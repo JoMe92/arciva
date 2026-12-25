@@ -219,6 +219,14 @@ All changes of an answer SHALL be undone together, however many photos they are,
 - **WHEN** the assistant made two photos brighter, the user changed one of them, and then undoes the answer
 - **THEN** the other one is as before, and the chat says that one change stays
 
+#### Scenario: Stopped at the wrong moment
+- **WHEN** the user stops an answer that goes on again, just while some photos are saved
+- **THEN** these photos count as changed, and can be undone
+
+#### Scenario: Undone on two devices
+- **WHEN** an answer is still being undone, and another device undoes it as well, continues it, sends a new request or starts a new chat
+- **THEN** the second one is told to wait, and nothing is undone twice
+
 ### Requirement: Decisions of the user
 Moving photos to the trash, removing them from a project, and changing more than 50 photos SHALL wait for the user. The question SHALL be written by Arciva and show the photos. Without an answer within five minutes, nothing SHALL change, and "Continue" SHALL ask once more.
 

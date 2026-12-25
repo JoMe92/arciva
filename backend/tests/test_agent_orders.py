@@ -7,6 +7,7 @@ import uuid
 import pytest
 import pytest_asyncio
 from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app import models, schemas
 from backend.app.services import (
@@ -551,3 +552,108 @@ async def test_other_changes_go_on_as_well(chat, library, monkeypatch):
     assert await with_five() == 60
     assert (await chat.client.post(f"{path}:undo")).json()["kept"] == 0
     assert await with_five() == 0
+
+
+@pytest.mark.asyncio
+async def test_a_stop_while_a_batch_is_saved_loses_nothing(chat, library, monkeypatch):
+    monkeypatch.setitem(agent_orders.BATCH, "values", 10)
+    monkeypatch.setattr(agent, "QUESTION_SECONDS", 0.1)
+    path = await chat.ask(FOUR_STARS, EDIT)
+    await chat.end(path)
+    monkeypatch.setattr(agent, "QUESTION_SECONDS", 60)
+
+    work_on_batch, commit = agent_orders._work_on_batch, AsyncSession.commit
+    saved, gate = asyncio.Event(), asyncio.Event()
+
+    async def commit_slowly(self):
+        await commit(self)
+        saved.set()
+        await gate.wait()
+
+    async def work(*args):
+        monkeypatch.setattr(AsyncSession, "commit", commit_slowly)
+        try:
+            await work_on_batch(*args)
+        finally:
+            monkeypatch.setattr(AsyncSession, "commit", commit)
+
+    monkeypatch.setattr(agent_orders, "_work_on_batch", work)
+    await chat.go_on(path)
+    await chat.decide(path)
+    await saved.wait()
+    [turn] = agent._running.values()
+    turn.stop()
+    await asyncio.sleep(0.05)
+    gate.set()
+    last = await chat.end(path)
+    assert (last["state"], last["changed"], last["left"]) == ("stopped", 10, 50), last
+    assert len(await library.exposures()) == 10
+    assert (await chat.client.post(f"{path}:undo")).json()["kept"] == 0
+    assert await library.exposures() == {}
+
+
+@pytest.mark.asyncio
+async def test_changes_are_taken_back_only_once(chat, library, monkeypatch):
+    path = await chat.ask(FOUR_STARS, EDIT)
+    await chat.decide(path)
+    await chat.end(path)
+    take_back = agent_orders.take_back
+    begun, gate = asyncio.Event(), asyncio.Event()
+
+    async def slowly(*args):
+        begun.set()
+        await gate.wait()
+        return await take_back(*args)
+
+    monkeypatch.setattr(agent_orders, "take_back", slowly)
+    first = asyncio.create_task(chat.client.post(f"{path}:undo"))
+    await begun.wait()
+    for request in (
+        chat.client.post(f"{path}:undo"),
+        chat.client.post(f"{path}:continue"),
+        chat.client.post("/v1/agent/turns", json={"text": "Work"}),
+        chat.client.delete("/v1/agent/turns"),
+    ):
+        refused = await request
+        assert refused.status_code == 409
+        assert "still being taken back" in refused.json()["detail"]
+    gate.set()
+    assert (await first).json()["kept"] == 0
+    assert await library.exposures() == {}
+    assert (await chat.client.post(f"{path}:undo")).json()["detail"] == (
+        "There is nothing to take back."
+    )
+
+
+@pytest.mark.asyncio
+async def test_answers_that_nobody_sees_any_more_go(
+    chat, library, monkeypatch, TestSessionLocal
+):
+    monkeypatch.setattr(agent, "SHOWN_TURNS", 2)
+    async with TestSessionLocal() as db:
+        other = models.User(email=f"{uuid.uuid4()}@example.com", password_hash="x")
+        db.add(other)
+        await db.flush()
+        theirs = models.AgentTurn(user_id=other.id, request="Hi", answer={}, undo=[])
+        db.add(theirs)
+        await db.commit()
+
+    async def orders():
+        async with TestSessionLocal() as db:
+            photo, order = models.AgentOrderPhoto, models.AgentOrder
+            rows = select(photo).join(order, order.id == photo.order_id)
+            rows = rows.where(order.turn_id == uuid.UUID(path.rsplit("/", 1)[1]))
+            return await db.scalar(select(func.count()).select_from(rows.subquery()))
+
+    path = await chat.ask(FOUR_STARS, EDIT)
+    await chat.decide(path)
+    await chat.end(path)
+    await chat.end(await chat.ask())
+    assert await orders() == 60
+    await chat.end(await chat.ask())
+    assert await orders() == 0
+    assert (await chat.client.post(f"{path}:undo")).status_code == 404
+    # The changes stay, and so do the answers of others.
+    assert len(await library.exposures()) == 60
+    async with TestSessionLocal() as db:
+        assert await db.get(models.AgentTurn, theirs.id)

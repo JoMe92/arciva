@@ -130,6 +130,8 @@ Shown = schemas.AgentAnswer
 
 SETTINGS = schemas.AgentPlace(page="settings", section="ai")
 _running: dict[UUID, "Turn"] = {}
+#: Answers whose changes are being taken back, and the user of each.
+_taking_back: dict[UUID, UUID] = {}
 
 
 class Busy(Exception):
@@ -260,10 +262,12 @@ class Turn:
                     return order
             order = next((order for order in known if order.left), None)
             make = {"refused": refused or [], "suggested": suggested or set()}
-            task = asyncio.create_task(
+            task = self._working[key] = asyncio.create_task(
                 self._carry_out(order, action, words, places, work, make)
             )
-            self._working[key] = task
+        return await self._outcome_of(key, task)
+
+    async def _outcome_of(self, key: str, task: asyncio.Task[Order]) -> Order:
         try:
             return await asyncio.shield(task)
         finally:
@@ -371,7 +375,12 @@ class Turn:
         async def work(order: Order, progress: Progress) -> None:
             await agent_orders.work_off(self, api, order, progress)
 
-        await self._carry_out(order, order.action, order.words, [], work, {})
+        # A stop that ended it while a batch is saved would leave open whether it was.
+        key = str(order.id)
+        task = self._working[key] = asyncio.create_task(
+            self._carry_out(order, order.action, order.words, [], work, {})
+        )
+        await self._outcome_of(key, task)
 
     def finished(self, order: Order) -> None:
         self._finished.add(order.id)
@@ -784,7 +793,25 @@ async def list_turns(db: Any, user_id: UUID) -> list[schemas.AgentTurnOut]:
     return [out(row) for row in await _recent(db, user_id, SHOWN_TURNS)]
 
 
+async def _drop_hidden(db: Any, user_id: UUID) -> None:
+    """Nobody sees older answers any more, but their orders have the edits of thousands
+    of photos."""
+    turn = models.AgentTurn
+    shown = (
+        select(turn.id)
+        .where(turn.user_id == user_id)
+        .order_by(turn.created_at.desc())
+        .limit(SHOWN_TURNS)
+    )
+    await db.execute(
+        delete(turn)
+        .where(turn.user_id == user_id, turn.id.not_in(shown))
+        .execution_options(synchronize_session=False)
+    )
+
+
 async def forget(db: Any, user_id: UUID) -> None:
+    _check_taken_back(user_id)
     if any(turn.user_id == user_id for turn in _running.values()):
         raise Busy("Please stop the current request first.")
     await db.execute(
@@ -897,7 +924,13 @@ async def _prompt(
     return "\n\n".join(parts)
 
 
+def _check_taken_back(user_id: UUID) -> None:
+    if user_id in _taking_back.values():
+        raise Busy("Your last changes are still being taken back. Please wait.")
+
+
 def _check_free(user_id: UUID) -> None:
+    _check_taken_back(user_id)
     if any(turn.user_id == user_id for turn in _running.values()):
         raise Busy("The assistant is still working on your last request.")
     if len(_running) >= MAX_RUNNING:
@@ -921,6 +954,8 @@ async def start(
         undo=[],
     )
     db.add(row)
+    await db.flush()
+    await _drop_hidden(db, user_id)
     await db.commit()
     turn = _running[row.id] = Turn(row, request)
     turn.task = asyncio.create_task(_work(turn, request, earlier, app, cookie))
@@ -931,18 +966,17 @@ async def go_on(
     db: Any, row: models.AgentTurn, app: Any, cookie: str | None
 ) -> models.AgentTurn:
     """Continues with a request that was interrupted, as a part of the same answer."""
-    _check_free(row.user_id)
     recent = await _recent(db, row.user_id, REMEMBERED + 1)
+    # Last, as another device may have gone on with it or taken it back meanwhile.
+    await db.refresh(row, ["answer", "undo", "memory"])
+    _check_free(row.user_id)
     if recent[-1].id != row.id:
         raise Busy("You have asked for something else since. Please ask again.")
     shown = _state_of(row.answer, row.id)
     if shown.undo == "done" or (shown.state == "done" and not shown.left):
         raise Busy("There is nothing left to do.")
-    memory = await db.scalar(
-        select(models.AgentTurn.memory).where(models.AgentTurn.id == row.id)
-    )
     # Requests of earlier versions have no memory. They begin again.
-    known = (memory or {}).get("request") or {"text": row.request}
+    known = (row.memory or {}).get("request") or {"text": row.request}
     request = schemas.AgentRequest.model_validate(known)
     turn = _running[row.id] = Turn(row, request)
     try:
@@ -1037,6 +1071,17 @@ async def _work(
 
 
 # Taking back
+
+
+@contextmanager
+def taking_back(row: models.AgentTurn) -> Iterator[None]:
+    """Large edits take a while, and to turn a photo back twice would be wrong."""
+    _check_taken_back(row.user_id)
+    _taking_back[row.id] = row.user_id
+    try:
+        yield
+    finally:
+        _taking_back.pop(row.id, None)
 
 
 async def take_back(row: models.AgentTurn, client: httpx.AsyncClient) -> Shown:

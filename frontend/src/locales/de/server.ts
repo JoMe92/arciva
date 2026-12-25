@@ -355,6 +355,8 @@ const texts: Texts = {
   'This question is no longer open.': 'Diese Frage ist nicht mehr offen.',
   'Please stop the current request first.': 'Stoppe zuerst die laufende Anfrage.',
   'There is nothing to take back.': 'Es gibt nichts zurückzunehmen.',
+  'Your last changes are still being taken back. Please wait.':
+    'Deine letzten Änderungen werden noch zurückgenommen. Bitte warte kurz.',
   'Please write this request again.': 'Bitte schreib diese Anfrage noch einmal.',
   'Please attach the picture again.': 'Bitte hänge das Bild noch einmal an.',
   'The assistant is still working on your last request.':

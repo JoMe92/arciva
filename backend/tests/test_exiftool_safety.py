@@ -342,7 +342,8 @@ def test_names_cannot_pretend_to_be_an_entry_of_the_log(taken_over, caplog, tmp_
 def test_a_tool_that_lost_its_place_leaves_no_process():
     tool = ExifTool(lambda: [sys.executable, "-c", _OBEYS])
     tool.retire()
-    assert tool.run(["1 + 1"]).strip() == b"2"
+    # On Windows, it also refuses the options for names of files.
+    assert tool.run(["1 + 1"]).split()[-1] == b"2"
     assert tool._process is None
 
 
@@ -352,7 +353,7 @@ def test_answers_have_a_longest_length(taken_over, monkeypatch):
     for code in ("'a' * 11_000", "print('a\\n' * 6000)"):
         with pytest.raises(ExifToolError, match="too much"):
             taken_over.run([code])
-    assert taken_over.run(["1 + 1"]).strip() == b"2"
+    assert taken_over.run(["1 + 1"]).split()[-1] == b"2"
 
 
 def test_each_account_has_its_own_process():

@@ -43,7 +43,8 @@ def in_one_process(command: list[str]) -> list[str] | None:
     if getattr(sys, "frozen", False):
         program = [sys.executable, exiftool_perl.FROZEN_OPTION]
     else:
-        program = [sys.executable, "-m", exiftool_perl.__name__]
+        # Alone, as the rest of Arciva has libraries that get in the way of Perl.
+        program = [sys.executable, "-I", exiftool_perl.__file__]
     return [*program, str(library), str(script), *command[1:]]
 
 

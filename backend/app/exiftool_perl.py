@@ -3,7 +3,7 @@
 Windows only starts programs in a container that it can put at any address. The file
 perl.exe is not made for that, but the library with all of Perl is.
 
-    python -m backend.app.exiftool_perl <library of Perl> <script> [arguments]
+    python -I exiftool_perl.py <library of Perl> <script> [arguments]
 """
 
 from __future__ import annotations

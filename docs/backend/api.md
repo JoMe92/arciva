@@ -223,4 +223,6 @@ All of these are limited to the account that asks. `/docs` on a development serv
 
 `GET /v1/storage-space` tells how full the disk with the photos is, and about how many more photos fit. The estimate rests on the latest 200 photos of the account with their previews, and leaves 1 GB free.
 
-`GET /health` answers without login. `/v1/settings/*` holds settings of the account.
+`GET /health` answers without login. With a random number as `nonce`, the answer has the public key of the server as `identity` and a signature of the number as `proof`. The app for phones and the desktop application use this to recognise their server without HTTPS. The key follows from `SECRET_KEY`.
+
+An account can have ten exports and galleries that are not finished. More are refused with 409. `/v1/settings/*` holds settings of the account.

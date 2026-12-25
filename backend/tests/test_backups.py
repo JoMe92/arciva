@@ -290,6 +290,9 @@ async def test_another_computer_takes_over(servers):
     mask = old.storage.root / "edits" / str(photo.id) / "mask.png"
     mask.parent.mkdir(parents=True)
     mask.write_bytes(b"mask")
+    table = old.storage.lookup_table("0" * 64)
+    table.parent.mkdir()
+    table.write_bytes(b"table")
     async with old.session() as db:
         # Not the same as no value at all.
         await set_app_setting(db, "nothing", None)
@@ -311,6 +314,7 @@ async def test_another_computer_takes_over(servers):
     assert result == (1, 1, 1, ["lost.jpg"])
     assert new.state() == LocationState.CONNECTED
     assert (new.storage.edit_images(photo.id) / "mask.png").read_bytes() == b"mask"
+    assert new.storage.lookup_table("0" * 64).read_bytes() == b"table"
     async with new.session() as db:
         found = await db.get(models.Asset, photo.id)
         assert found.metadata_json == {"Make": "Ünï"}

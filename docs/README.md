@@ -39,6 +39,7 @@ The pages for users are also a website with search: <https://jome92.github.io/ar
 - [Development setup](backend/dev-guide.md)
 - [Running without containers](operations/local-infra.md)
 - [Frontend](frontend/setup.md) and [HTTPS on your development machine](frontend/dev-https.md)
+- [Languages of the interface](frontend/languages.md): write texts, translate them, add a language
 - [HTTP API](backend/api.md)
 - [Export service](backend/export-service.md)
 - [App for Android](mobile/android.md)

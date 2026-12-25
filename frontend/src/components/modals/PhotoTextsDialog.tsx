@@ -3,6 +3,8 @@ import { useQuery } from '@tanstack/react-query'
 import { getAsset } from '../../shared/api/assets'
 import type { PhotoTextsChange } from '../../shared/api/hub'
 import ModalShell from './ModalShell'
+import { t } from '../../shared/i18n'
+import { countPhotos } from '../../shared/countPhotos'
 
 const FORM_ID = 'photo-texts-form'
 const EMPTY = { title: '', caption: '', copyright: '', keywords: '', remove: '' }
@@ -62,14 +64,14 @@ export default function PhotoTextsDialog(props: Props) {
     return <TextsForm {...props} before={before} />
   }
   return (
-    <ModalShell title="Title and keywords" onClose={props.onClose}>
+    <ModalShell title={t('Title and keywords')} onClose={props.onClose}>
       {error ? (
         <p role="alert" className="field-error">
-          The texts of the photo could not be loaded.
+          {t('The texts of the photo could not be loaded.')}
         </p>
       ) : (
         <p role="status" className="field-hint">
-          Loading…
+          {t('Loading…')}
         </p>
       )}
     </ModalShell>
@@ -93,53 +95,62 @@ function TextsForm({ photoIds, onChange, onClose, before }: Props & { before: Fi
       await onChange(change)
       onClose()
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'The texts could not be changed.')
+      setError(reason instanceof Error ? reason.message : t('The texts could not be changed.'))
       setBusy(false)
     }
   }
   const field = (name: keyof Fields) => ({
     value: fields[name],
-    placeholder: single ? undefined : name === 'remove' || name === 'keywords' ? '' : 'Unchanged',
+    placeholder: single
+      ? undefined
+      : name === 'remove' || name === 'keywords'
+        ? ''
+        : t('Unchanged'),
     onChange: (event: { target: { value: string } }) =>
       setFields((now) => ({ ...now, [name]: event.target.value })),
   })
 
   return (
     <ModalShell
-      title="Title and keywords"
-      subtitle={single ? undefined : `${photoIds.length} photos`}
+      title={t('Title and keywords')}
+      subtitle={single ? undefined : countPhotos(photoIds.length)}
       onClose={onClose}
       closeDisabled={busy}
       formId={FORM_ID}
-      primaryLabel={busy ? 'Saving…' : 'Save'}
+      primaryLabel={busy ? t('Saving…') : t('Save')}
       primaryDisabled={busy || !changed}
     >
       <form id={FORM_ID} onSubmit={submit} className="space-y-4">
         <label className="field-label">
-          Title
+          {t('Title')}
           <input className="field" maxLength={64} {...field('title')} />
         </label>
         <label className="field-label">
-          Caption
+          {t('Caption')}
           <textarea className="field resize-none" rows={3} maxLength={2000} {...field('caption')} />
         </label>
         <label className="field-label">
-          {single ? 'Keywords' : 'Add keywords'}
+          {single ? t('Keywords') : t('Add keywords')}
           <input className="field" autoCapitalize="none" {...field('keywords')} />
         </label>
         {single ? null : (
           <label className="field-label">
-            Remove keywords
+            {t('Remove keywords')}
             <input className="field" autoCapitalize="none" {...field('remove')} />
           </label>
         )}
         <label className="field-label">
-          Copyright
+          {t('Copyright')}
           <input className="field" maxLength={128} {...field('copyright')} />
         </label>
         <p className="field-hint">
-          Separate keywords with commas. {single ? '' : 'Empty fields stay as they are. '}The
-          original files are not changed. Exports get the new texts.
+          {single
+            ? t(
+                'Separate keywords with commas. The original files are not changed. Exports get the new texts.'
+              )
+            : t(
+                'Separate keywords with commas. Empty fields stay as they are. The original files are not changed. Exports get the new texts.'
+              )}
         </p>
         {error ? (
           <p role="alert" className="field-error">

@@ -10,8 +10,9 @@ import { ImportIcon } from '../features/workspace/components/icons'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import { takeDropped, type Dropped } from '../shared/droppedFiles'
 import { isMediaFile, isTouchDevice, photoFiles } from '../shared/photoFiles'
+import { t } from '../shared/i18n'
 
-const NOTHING_FOUND = { message: 'There are no photos or videos in what you chose.' }
+const NOTHING_FOUND = { message: t('There are no photos or videos in what you chose.') }
 
 /** All photos of the user, independent of projects. */
 export default function Library() {
@@ -61,21 +62,21 @@ export default function Library() {
         } else importFiles(taken.files)
       }}
     >
-      <AppHeader title="Library">
+      <AppHeader title={t('Library')}>
         <button
           type="button"
           onClick={askForFiles}
-          aria-label="Import photos"
-          title="Import photos"
+          aria-label={t('Import photos')}
+          title={t('Import photos')}
           className={compact ? 'icon-button' : 'btn btn--primary btn--compact'}
         >
           <ImportIcon className={compact ? 'h-5 w-5' : 'h-4 w-4'} aria-hidden="true" />
-          {compact ? null : 'Import'}
+          {compact ? null : t('Import', undefined, 'do it')}
         </button>
       </AppHeader>
 
       <main className="safe-x relative flex min-h-0 flex-1 flex-col">
-        {compact ? null : <h1 className="sr-only">Library</h1>}
+        {compact ? null : <h1 className="sr-only">{t('Library')}</h1>}
         <div className="flex min-h-0 flex-1 flex-col px-3 pt-3 lg:px-6 lg:pb-4 lg:pt-4">
           <ImageHubBrowser
             // A photo in the library can ask for those that look like it.
@@ -88,7 +89,7 @@ export default function Library() {
         {dragActive ? (
           <div className="pointer-events-none absolute inset-4 z-50 flex flex-col items-center justify-center gap-4 rounded-2xl border-2 border-dashed border-[var(--primary,#A56A4A)] bg-[var(--surface-subtle,#FBF7EF)] text-lg font-semibold">
             <ImportIcon className="h-12 w-12" aria-hidden="true" />
-            Drop photos to import them
+            {t('Drop photos to import them')}
           </div>
         ) : null}
       </main>
@@ -110,7 +111,7 @@ export default function Library() {
         type="file"
         multiple
         accept={photoFiles()}
-        aria-label="Photos to import"
+        aria-label={t('Photos to import')}
         className="hidden"
         onChange={(event) => {
           importFiles(Array.from(event.target.files ?? []))

@@ -15,6 +15,7 @@ import { describeUpload, type AboutPhoto } from '../../shared/api/moves'
 import { folderOf } from '../../shared/droppedFiles'
 import { isRawFile, isVideoFile } from '../../shared/photoFiles'
 import { expectChanges } from '../../shared/hooks/useChanges'
+import { t } from '../../shared/i18n'
 
 const PARALLEL_UPLOADS = 3
 const DONE_VISIBLE_MS = 8000
@@ -379,7 +380,7 @@ async function handleError(error: unknown, affected: Item[], mine: number) {
     if (halt.by === 'connection') goOnOnceItAnswers()
   } else {
     console.error(`Failed to upload ${affected.map(({ file }) => file.name).join(', ')}:`, error)
-    const reason = error instanceof Error ? error.message : 'The upload failed'
+    const reason = error instanceof Error ? error.message : t('The upload failed')
     for (const item of affected) fail(item, reason)
   }
   publish()
@@ -443,7 +444,7 @@ async function announce(mine: number) {
         item.fresh = true
         ready.push(item)
       } else if (existingId) change(item, { state: 'known', sent: item.file.size })
-      else if (status !== 507) fail(item, error ?? 'The upload failed')
+      else if (status !== 507) fail(item, error ?? t('The upload failed'))
     })
     if (answers.some(({ upload }) => upload)) noSpace = false
     if (tooMuch.length) sendLater(tooMuch, answers.find(({ status }) => status === 507)?.error)
@@ -582,7 +583,7 @@ export function setImportOwner(userId: string | null) {
     if (owner && owner !== userId) forgetImport()
     owner = userId
   } else if (state?.running && halt?.by !== 'user') {
-    halt = { by: 'server', reason: 'You were logged out.' }
+    halt = { by: 'server', reason: t('You were logged out.') }
     publish()
   }
 }

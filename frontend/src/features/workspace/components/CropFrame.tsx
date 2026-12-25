@@ -1,6 +1,7 @@
 import React, { useRef } from 'react'
 import type { CropRect } from '../types'
 import { moveFrame, resizeFrame, visibleFrame, type CropDraft, type CropHandle } from '../cropUtils'
+import { t } from '../../../shared/i18n'
 
 /** Large enough for a finger. The visible marks are smaller. */
 const TOUCH = 44
@@ -86,7 +87,7 @@ export function CropFrame({ width, height, draft, onChange }: CropFrameProps) {
       <div
         role="group"
         tabIndex={0}
-        aria-label="Crop frame. Arrow keys move it, Shift and arrow keys resize it."
+        aria-label={t('Crop frame. Arrow keys move it, Shift and arrow keys resize it.')}
         data-testid="crop-frame"
         className="absolute cursor-move touch-none outline outline-1 outline-white focus-visible:outline-2"
         style={box}

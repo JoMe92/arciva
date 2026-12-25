@@ -13,6 +13,7 @@ import { readConnectLink } from './connectLink'
 import HelpingHours from './HelpingHours'
 import StateSign from './StateSign'
 import { HELPING_STATES, photos } from './words'
+import { fromServer, rich, t } from '../../shared/i18n'
 
 function ConnectForm({ data }: { data: Helping }) {
   const queryClient = useQueryClient()
@@ -37,17 +38,18 @@ function ConnectForm({ data }: { data: Helping }) {
       }}
     >
       <p className="text-body">
-        Does your library live on another Arciva, such as a small server that is always on? This
-        computer can do the work that takes long there, whenever it is on.
+        {t(
+          'Does your library live on another Arciva, such as a small server that is always on? This computer can do the work that takes long there, whenever it is on.'
+        )}
       </p>
       <ol className="list-decimal space-y-1 pl-5 text-body">
-        <li>Open the other Arciva, and there Settings → Devices.</li>
-        <li>Choose “Connect a computer”.</li>
-        <li>Enter here what it shows, or paste the link.</li>
+        <li>{t('Open the other Arciva, and there Settings → Devices.')}</li>
+        <li>{t('Choose “Connect a computer”.')}</li>
+        <li>{t('Enter here what it shows, or paste the link.')}</li>
       </ol>
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="field-label sm:col-span-2">
-          Address or link
+          {t('Address or link')}
           <input
             required
             className="field"
@@ -65,7 +67,7 @@ function ConnectForm({ data }: { data: Helping }) {
           />
         </label>
         <label className="field-label">
-          Code
+          {t('Code')}
           <input
             required
             className="field font-mono uppercase"
@@ -78,7 +80,7 @@ function ConnectForm({ data }: { data: Helping }) {
           />
         </label>
         <label className="field-label">
-          Name of this computer
+          {t('Name of this computer')}
           <input required name="name" maxLength={50} defaultValue={data.name} className="field" />
         </label>
       </div>
@@ -89,7 +91,7 @@ function ConnectForm({ data }: { data: Helping }) {
           defaultChecked
           className="h-5 w-5 shrink-0 accent-primary"
         />
-        Also help while this window is closed, from the start of the computer
+        {t('Also help while this window is closed, from the start of the computer')}
       </label>
       {connect.error ? (
         <p role="alert" className="field-error">
@@ -97,7 +99,7 @@ function ConnectForm({ data }: { data: Helping }) {
         </p>
       ) : null}
       <button type="submit" className="btn btn--primary" disabled={connect.isPending}>
-        {connect.isPending ? 'Connecting…' : 'Connect'}
+        {connect.isPending ? t('Connecting…') : t('Connect')}
       </button>
     </form>
   )
@@ -123,34 +125,39 @@ function Connected({ data, onEnded }: { data: Helping; onEnded: (knows: boolean)
   const explanation =
     data.state === 'outdated'
       ? data.server_version === data.version
-        ? 'Its program was built differently. Install the same package of Arciva on both.'
-        : `The other Arciva has version ${data.server_version}, this one has ${data.version}. Install the same version on both.`
+        ? t('Its program was built differently. Install the same package of Arciva on both.')
+        : t(
+            'The other Arciva has version {server_version}, this one has {version}. Install the same version on both.',
+            { server_version: data.server_version, version: data.version }
+          )
       : data.active
         ? hint
-        : 'This computer does not help at the moment.'
+        : t('This computer does not help at the moment.')
   const card =
     data.graphics_state === 'used'
-      ? `In use: ${data.graphics_note}`
+      ? t('In use: {graphics_note}', { graphics_note: fromServer(data.graphics_note ?? '') })
       : data.graphics_state === 'unusable'
-        ? `${data.graphics_note} The processor does it instead.`
-        : 'Recognises people and things faster. It is tried with the first photo.'
+        ? t('{graphics_note} The processor does it instead.', {
+            graphics_note: fromServer(data.graphics_note ?? ''),
+          })
+        : t('Recognises people and things faster. It is tried with the first photo.')
   const switches = [
     {
       key: 'active',
-      name: 'Help',
-      text: 'Goes on while this window is closed. The computer stays awake while it works.',
+      name: t('Help'),
+      text: t('Goes on while this window is closed. The computer stays awake while it works.'),
       checked: wanted.active ?? data.active,
     },
     {
       key: 'with_computer',
-      name: 'Start with the computer',
-      text: 'Helps as soon as you have signed in, without opening Arciva.',
+      name: t('Start with the computer'),
+      text: t('Helps as soon as you have signed in, without opening Arciva.'),
       checked: wanted.with_computer ?? data.with_computer,
     },
     {
       key: 'graphics',
-      name: 'Use the graphics card',
-      text: data.graphics ? card : 'Recognises people and things faster. New, so off at first.',
+      name: t('Use the graphics card'),
+      text: data.graphics ? card : t('Recognises people and things faster. New, so off at first.'),
       checked: wanted.graphics ?? data.graphics,
     },
   ] as const
@@ -158,14 +165,31 @@ function Connected({ data, onEnded }: { data: Helping; onEnded: (knows: boolean)
     <div className="space-y-3">
       <div>
         <p className="break-words text-body">
-          Helps <strong className="break-all">{data.server}</strong> as {data.name}
+          {rich('Helps <0>{server}</0> as {name}', [<strong className="break-all" />], {
+            server: data.server,
+            name: data.name,
+          })}
         </p>
         <p className="flex flex-wrap items-center gap-x-2 text-footnote text-text-muted">
           <StateSign word={word} tone={tone} />
           <span className="tabular-nums">
-            {data.in_work ? `${photos(data.in_work)} in work · ` : ''}
-            {photos(data.done)} done since the last start
-            {data.failed ? ` · ${data.failed} failed` : ''}
+            {data.in_work
+              ? data.failed
+                ? t('{value} in work · {value2} done since the last start · {failed} failed', {
+                    value: photos(data.in_work),
+                    value2: photos(data.done),
+                    failed: data.failed,
+                  })
+                : t('{value} in work · {value2} done since the last start', {
+                    value: photos(data.in_work),
+                    value2: photos(data.done),
+                  })
+              : data.failed
+                ? t('{value} done since the last start · {failed} failed', {
+                    value: photos(data.done),
+                    failed: data.failed,
+                  })
+                : t('{value} done since the last start', { value: photos(data.done) })}
           </span>
         </p>
         {explanation ? <p className="field-hint mt-1">{explanation}</p> : null}
@@ -176,12 +200,14 @@ function Connected({ data, onEnded }: { data: Helping; onEnded: (knows: boolean)
             disabled={change.isPending}
             onClick={() => change.mutate({ paused: false })}
           >
-            Go on
+            {t('Go on')}
           </button>
         ) : null}
       </div>
       {data.problem ? (
-        <p className="message message--warning break-words">Last problem: {data.problem}</p>
+        <p className="message message--warning break-words">
+          {t('Last problem: {problem}', { problem: fromServer(data.problem) })}
+        </p>
       ) : null}
       <div className="divide-y divide-border border-y border-border">
         {switches.map(({ key, name, text, checked }) => (
@@ -215,20 +241,22 @@ function Connected({ data, onEnded }: { data: Helping; onEnded: (knows: boolean)
         </p>
       ) : null}
       <button type="button" className="btn btn--danger-plain" onClick={() => setAsking(true)}>
-        End the connection…
+        {t('End the connection…')}
       </button>
       {asking ? (
         <ModalShell
-          title="End the connection?"
+          title={t('End the connection?')}
           onClose={() => setAsking(false)}
           onPrimary={() => end.mutate()}
-          primaryLabel="End the connection"
+          primaryLabel={t('End the connection')}
           primaryDisabled={end.isPending}
           danger
         >
           <p className="text-body">
-            This computer does not help {data.server} any more. No photo is lost. To connect it
-            again, you need a new code.
+            {t(
+              'This computer does not help {server} any more. No photo is lost. To connect it again, you need a new code.',
+              { server: data.server }
+            )}
           </p>
           {end.error ? (
             <p role="alert" className="field-error mt-2">
@@ -252,16 +280,16 @@ export default function HelpAnother() {
   if (!data?.available) return null
   return (
     <section className="space-y-3">
-      <h2 className="text-title2">Help another Arciva</h2>
+      <h2 className="text-title2">{t('Help another Arciva')}</h2>
       <div className="space-y-4 rounded-card border border-border bg-surface p-4">
         {data.removed ? (
           <p role="status" className="message">
-            The other Arciva has removed this computer. You can connect it again.
+            {t('The other Arciva has removed this computer. You can connect it again.')}
           </p>
         ) : null}
         {!serverKnows && !data.connected ? (
           <p role="status" className="message message--warning">
-            The other Arciva did not answer. Remove this computer there as well.
+            {t('The other Arciva did not answer. Remove this computer there as well.')}
           </p>
         ) : null}
         {data.connected ? (

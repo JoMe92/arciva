@@ -1,5 +1,7 @@
 import type { PointerEvent, ReactNode } from 'react'
 import { MinusIcon, PlusIcon } from './icons'
+import { t } from '../../../shared/i18n'
+import { fixed } from '../../../shared/language'
 
 type Rect = { x: number; y: number; width: number; height: number }
 
@@ -70,11 +72,15 @@ export function ZoomControls({
           />
         </div>
       ) : null}
-      <div role="group" aria-label="Zoom" className="flex overflow-hidden rounded-full bg-black/60">
+      <div
+        role="group"
+        aria-label={t('Zoom')}
+        className="flex overflow-hidden rounded-full bg-black/60"
+      >
         <button
           type="button"
-          aria-label="Zoom out"
-          title="Zoom out"
+          aria-label={t('Zoom out')}
+          title={t('Zoom out')}
           disabled={!zoomed}
           onClick={() => onZoom(zoom / step)}
           className={button}
@@ -83,17 +89,17 @@ export function ZoomControls({
         </button>
         <button
           type="button"
-          aria-label="Fit the photo"
-          title="Fit the photo"
+          aria-label={t('Fit the photo')}
+          title={t('Fit the photo')}
           onClick={() => onZoom(minZoom)}
           className={`${button} min-w-14`}
         >
-          {zoomed ? `${zoom.toFixed(1)}×` : 'Fit'}
+          {zoomed ? `${fixed(zoom, 1)}×` : t('Fit')}
         </button>
         <button
           type="button"
-          aria-label="Zoom in"
-          title="Zoom in"
+          aria-label={t('Zoom in')}
+          title={t('Zoom in')}
           disabled={zoom >= maxZoom - 0.001}
           onClick={() => onZoom(zoom * step)}
           className={button}
@@ -103,9 +109,9 @@ export function ZoomControls({
         {onPhotoOnlyChange ? (
           <button
             type="button"
-            aria-label="Only the photo"
+            aria-label={t('Only the photo')}
             aria-pressed={photoOnly}
-            title={photoOnly ? 'Show the controls (F)' : 'Only the photo (F)'}
+            title={photoOnly ? t('Show the controls (F)') : t('Only the photo (F)')}
             onClick={() => onPhotoOnlyChange(!photoOnly)}
             className={button}
           >

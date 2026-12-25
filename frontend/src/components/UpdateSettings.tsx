@@ -6,6 +6,7 @@ import {
   OWNER_QUESTIONS_KEY,
   UPDATE_CHECK_KEY,
 } from '../shared/api/settings'
+import { rich, t } from '../shared/i18n'
 
 /** Tells the owner of the server about new versions, which often close security holes. */
 export default function UpdateSettings() {
@@ -29,9 +30,9 @@ export default function UpdateSettings() {
   const enabled = change.isPending ? change.variables : (data?.enabled ?? false)
   return (
     <section className="space-y-3 border-t border-border pt-5">
-      <h3 className="text-[15px] font-semibold">Updates</h3>
+      <h3 className="text-[15px] font-semibold">{t('Updates')}</h3>
       <label className="flex min-h-control max-w-sm items-center justify-between gap-3 text-body">
-        Look for new versions
+        {t('Look for new versions')}
         <input
           type="checkbox"
           role="switch"
@@ -42,15 +43,17 @@ export default function UpdateSettings() {
         />
       </label>
       <p className="field-hint">
-        Asks GitHub once a day. GitHub then sees the internet address of this server, and nothing
-        else.
+        {t(
+          'Asks GitHub once a day. GitHub then sees the internet address of this server, and nothing else.'
+        )}
       </p>
       {enabled && data?.version && data.url ? (
         <p className="message message--warning">
-          Version {data.version} is available.{' '}
-          <a href={data.url} target="_blank" rel="noopener noreferrer" className="underline">
-            What is new
-          </a>
+          {rich(
+            'Version {version} is available. <0>What is new</0>',
+            [<a href={data.url} target="_blank" rel="noopener noreferrer" className="underline" />],
+            { version: data.version }
+          )}
         </p>
       ) : null}
       {change.error ? (

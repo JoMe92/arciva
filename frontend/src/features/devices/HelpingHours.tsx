@@ -1,3 +1,4 @@
+import { rich, t } from '../../shared/i18n'
 const NIGHT = '22:00-07:00'
 
 type Props = {
@@ -19,11 +20,10 @@ export default function HelpingHours({ hours, disabled, onChange }: Props) {
     <div className="py-2">
       <label className="flex min-h-control cursor-pointer items-center justify-between gap-4 text-body">
         <span>
-          Only at certain hours
-          <span className="field-hint block">
-            Leaves the computer to you for the rest of the day. The server does the work itself
-            then.
-          </span>
+          {rich(
+            'Only at certain hours<0>Leaves the computer to you for the rest of the day. The server does the work itself then.</0>',
+            [<span className="field-hint block" />]
+          )}
         </span>
         <input
           type="checkbox"
@@ -36,7 +36,7 @@ export default function HelpingHours({ hours, disabled, onChange }: Props) {
       </label>
       {hours === null ? null : (
         <div className="mt-2 grid max-w-xs grid-cols-2 gap-3">
-          {['From', 'Until'].map((name, index) => (
+          {[t('From'), t('Until')].map((name, index) => (
             <label key={name} className="field-label">
               {name}
               <input

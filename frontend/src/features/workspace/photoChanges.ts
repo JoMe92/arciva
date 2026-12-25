@@ -1,5 +1,6 @@
 import type { AssetListItem, PhotoOrder } from '../../shared/api/assets'
 import type { Photo } from './types'
+import { t } from '../../shared/i18n'
 
 /** Its picture is still missing, because the import goes on. */
 export const isWaiting = (photo: Photo) =>
@@ -20,7 +21,7 @@ export function stackPairs(photos: Photo[]): Photo[] {
       // The JPEG is ready long before its RAW file, and is shown until then.
       const alone = photo.type === 'JPEG' ? waiting.has(partner) : waiting.has(photo.id)
       if (alone !== (photo.type === 'JPEG')) return []
-      if (!alone) return [{ ...photo, displayType: 'JPEG + RAW', isStacked: true }]
+      if (!alone) return [{ ...photo, displayType: t('JPEG + RAW'), isStacked: true }]
     }
     return [{ ...photo, isStacked: false }]
   })

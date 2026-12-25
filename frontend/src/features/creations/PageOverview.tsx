@@ -3,6 +3,8 @@ import ModalShell from '../../components/modals/ModalShell'
 import type { CreationAsset, CreationPage, CreationSize } from '../../shared/api/creations'
 import { ChevronLeftIcon, ChevronRightIcon } from '../workspace/components/icons'
 import PageView from './PageView'
+import { t } from '../../shared/i18n'
+import { countPages } from '../../shared/countPhotos'
 
 /** All pages of a draft. Those of a book lie side by side as in the open book. */
 export default function PageOverview({
@@ -29,21 +31,24 @@ export default function PageOverview({
   const pictures = Object.fromEntries(
     photos.map(({ id, medium_url, thumb_url }) => [id, medium_url ?? thumb_url])
   )
-  const name = (index: number) => (book && index === 0 ? 'Cover' : `Page ${index + 1}`)
+  const name = (index: number) =>
+    book && index === 0
+      ? t('Cover', undefined, 'of a book')
+      : t('Page {value}', { value: index + 1 })
   return createPortal(
     <ModalShell
-      title="All pages"
-      subtitle={`${pages.length} pages`}
+      title={t('All pages')}
+      subtitle={countPages(pages.length)}
       wide
       onClose={onClose}
       footerRight={
         <button type="button" onClick={onClose} className="btn btn--secondary">
-          Close
+          {t('Close')}
         </button>
       }
     >
       <ol
-        aria-label="Pages"
+        aria-label={t('Pages')}
         className={`grid gap-y-3 ${
           book ? 'grid-cols-2 gap-x-0 sm:grid-cols-4' : 'grid-cols-2 gap-x-3 sm:grid-cols-4'
         }`}
@@ -59,7 +64,7 @@ export default function PageOverview({
             <button
               type="button"
               aria-current={index === current ? 'page' : undefined}
-              aria-label={`Open ${name(index)}`}
+              aria-label={t('Open {index}', { index: name(index) })}
               onClick={() => onOpen(index)}
               className="block w-full border border-border shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus aria-[current]:outline-2 aria-[current]:outline-primary"
             >
@@ -68,7 +73,7 @@ export default function PageOverview({
             <div className="flex items-center justify-between">
               <button
                 type="button"
-                aria-label={`Move ${name(index)} forward`}
+                aria-label={t('Move {index} forward', { index: name(index) })}
                 disabled={index === 0}
                 onClick={() => onMove(index, index - 1)}
                 className="flex h-control w-control items-center justify-center disabled:opacity-30"
@@ -78,7 +83,7 @@ export default function PageOverview({
               <span className="text-caption text-text-muted">{name(index)}</span>
               <button
                 type="button"
-                aria-label={`Move ${name(index)} back`}
+                aria-label={t('Move {index} back', { index: name(index) })}
                 disabled={index === pages.length - 1}
                 onClick={() => onMove(index, index + 1)}
                 className="flex h-control w-control items-center justify-center disabled:opacity-30"

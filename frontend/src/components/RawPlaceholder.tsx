@@ -1,6 +1,7 @@
 import React, { useId } from 'react'
 import type { PlaceholderRatio } from '../shared/placeholder'
 import { RATIO_DIMENSIONS, toPlaceholderRatio as ratioFromString } from '../shared/placeholder'
+import { t } from '../shared/i18n'
 
 type RawPlaceholderProps = {
   ratio?: PlaceholderRatio
@@ -19,7 +20,7 @@ type RawPlaceholderProps = {
 export function RawPlaceholder({
   ratio = '1x1',
   className = '',
-  title = 'Placeholder image',
+  title = t('Placeholder image'),
   preserveAspectRatio = 'xMidYMid meet',
   fit = 'fill',
 }: RawPlaceholderProps) {
@@ -105,7 +106,7 @@ export function RawPlaceholderFrame({ ratio = '1x1', className = '', title }: Fr
     >
       <RawPlaceholder
         ratio={ratio}
-        title={title ?? 'Placeholder image'}
+        title={title ?? t('Placeholder image')}
         preserveAspectRatio="xMidYMid meet"
         fit="contain"
       />

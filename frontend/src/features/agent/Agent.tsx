@@ -15,6 +15,7 @@ import {
 } from './agentStore'
 import Pointer from './Pointer'
 import { useFollowAgent } from './useAgent'
+import { t } from '../../shared/i18n'
 
 const AgentPanel = lazy(() => import('./AgentPanel'))
 
@@ -63,7 +64,7 @@ function EnabledAgent() {
   )
 }
 
-const NEWS = { working: 'Assistant, working', finished: 'Assistant, finished' }
+const NEWS = { working: t('Assistant, working'), finished: t('Assistant, finished') }
 
 /** Opens the chat, or the settings if the AI functions are installed but not switched on. */
 export function AgentButton({
@@ -76,7 +77,7 @@ export function AgentButton({
 }) {
   const open = useAgentOpen()
   const news = useAgentNews()
-  const label = !open && news ? NEWS[news] : 'Assistant'
+  const label = !open && news ? NEWS[news] : t('Assistant')
   const ai = useAi().data
   if (!ai?.enabled) {
     if (!ai?.installed || onPhoto) return null
@@ -84,8 +85,8 @@ export function AgentButton({
       <button
         type="button"
         onClick={() => setAgentSettings(true, 'ai')}
-        aria-label="Set up the assistant"
-        title="Set up the assistant"
+        aria-label={t('Set up the assistant')}
+        title={t('Set up the assistant')}
         className="icon-button text-[var(--text-muted,#6B645B)]"
       >
         <SparkIcon className="h-5 w-5" />
@@ -110,7 +111,7 @@ export function AgentButton({
       }
     >
       <SparkIcon className={compact || onPhoto ? 'h-5 w-5' : 'h-4 w-4'} />
-      {compact || onPhoto ? null : 'Assistant'}
+      {compact || onPhoto ? null : t('Assistant')}
       {!open && news ? (
         <span
           aria-hidden="true"

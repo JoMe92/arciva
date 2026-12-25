@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Corners, Place } from '../../shared/api/colorProfiles'
 import { gridPlaces, moveCorner } from './chartPlaces'
+import { t } from '../../shared/i18n'
 
 const KEYS: Record<string, Place> = {
   ArrowLeft: [-1, 0],
@@ -8,7 +9,7 @@ const KEYS: Record<string, Place> = {
   ArrowUp: [0, -1],
   ArrowDown: [0, 1],
 }
-const CORNER_NAMES = ['dark skin', 'bluish green', 'black', 'white']
+const CORNER_NAMES = [t('dark skin'), t('bluish green'), t('black'), t('white')]
 /** Of the magnifier, which shows what is below the finger. */
 const LENS = 112
 const LENS_ZOOM = 4
@@ -50,12 +51,14 @@ export function ChartPhoto({
   return (
     <div className="flex items-center justify-center self-start rounded-card bg-photo-backdrop p-2 lg:sticky lg:top-0">
       {failed ? (
-        <p className="p-6 text-center text-body text-on-photo">The photo could not be loaded.</p>
+        <p className="p-6 text-center text-body text-on-photo">
+          {t('The photo could not be loaded.')}
+        </p>
       ) : (
         <div ref={boxRef} className="relative max-h-full touch-none select-none">
           <img
             src={src}
-            alt="Photo with the color chart"
+            alt={t('Photo with the color chart')}
             draggable={false}
             onError={() => setFailed(true)}
             className="block max-h-[38dvh] max-w-full rounded-tile lg:max-h-[62vh]"
@@ -99,7 +102,9 @@ export function ChartPhoto({
                 <button
                   key={index}
                   type="button"
-                  aria-label={`Corner at ${CORNER_NAMES[index]}. Arrow keys move it.`}
+                  aria-label={t('Corner at {value}. Arrow keys move it.', {
+                    value: CORNER_NAMES[index],
+                  })}
                   className="absolute grid h-control w-control -translate-x-1/2 -translate-y-1/2 cursor-move touch-none place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-focus"
                   style={{ left: corner[0] * width, top: corner[1] * height }}
                   onKeyDown={(event) => {

@@ -59,6 +59,7 @@ The menu **⋮** at the top right leads to this guide and to **Log out**. On a p
 ## Settings
 
 - **Appearance:** light, dark, or as your system is set.
+- **Language:** English or German, on this device. “Automatic” follows your browser. The page is loaded again after your changes are saved.
 - **Thumbnails:** small, medium or large, on phones. You can also pinch the grid.
 - **Around an open photo:** light gray, gray or dark gray, or one that fits the theme. It has no colour, so that you see the colours of the photo as they are.
 - **Account:** change your password, turn on a [second factor](../self-hosting.md#second-factor), and see the devices that are logged in and what happened to your account.

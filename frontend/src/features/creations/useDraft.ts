@@ -8,6 +8,7 @@ import {
 } from '../../shared/api/creations'
 import type { RequestError } from '../../shared/api/request'
 import { sameContent } from './document'
+import { t } from '../../shared/i18n'
 
 type Content = { title: string; document: CreationDocument }
 type State = {
@@ -82,7 +83,7 @@ export function useDraft(creation: Creation) {
         if (conflict.current) return false
         // A title that is empty while it is written must not stop the rest.
         const content = latest.current
-        const sent = { ...content, title: content.title.trim() || 'Untitled' }
+        const sent = { ...content, title: content.title.trim() || t('Untitled') }
         setSaveState('saving')
         try {
           let answer: Creation
@@ -103,7 +104,7 @@ export function useDraft(creation: Creation) {
           setPhotos(answer.photos)
           setMissing(answer.missing)
         } catch (error) {
-          setProblem(error instanceof Error ? error.message : 'Please try again.')
+          setProblem(error instanceof Error ? error.message : t('Please try again.'))
           setSaveState('failed')
           return false
         }

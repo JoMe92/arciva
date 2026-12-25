@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import DialogHeader from '../DialogHeader'
 import { trapTab } from '../../shared/trapTab'
+import { t } from '../../shared/i18n'
 
 export interface ModalShellProps {
   title: string
@@ -65,14 +66,14 @@ const ModalShell: React.FC<ModalShellProps> = ({
     if (!primaryLabel || !(onPrimary || formId)) {
       return (
         <button type="button" onClick={onClose} className="btn btn--secondary">
-          Close
+          {t('Close')}
         </button>
       )
     }
     return (
       <>
         <button type="button" onClick={onClose} className="btn btn--secondary">
-          Cancel
+          {t('Cancel')}
         </button>
         <button
           type={formId ? 'submit' : 'button'}
@@ -109,7 +110,7 @@ const ModalShell: React.FC<ModalShellProps> = ({
           onClose={onClose}
           actions={headerRight}
           closeDisabled={closeDisabled}
-          closeLabel={`Close ${title}`}
+          closeLabel={t('Close {title}', { title })}
         />
         {nav}
         <div className="flex-1 min-h-0 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">{children}</div>

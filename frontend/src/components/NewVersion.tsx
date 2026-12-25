@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { useImporting } from '../features/hub/importPhotos'
 import { PageNotice } from './PageNotices'
 import { useNewVersion } from '../shared/newVersion'
+import { t } from '../shared/i18n'
 
 /** Offers to load a new version. It never does so by itself, as somebody may be working. */
 export default function NewVersion() {
@@ -11,12 +12,12 @@ export default function NewVersion() {
   if (!load || later || importing) return null
   return (
     <PageNotice
-      title="A new version of Arciva is ready."
-      closeLabel="Later"
+      title={t('A new version of Arciva is ready.')}
+      closeLabel={t('Later')}
       onClose={() => setLater(true)}
       actions={
         <button type="button" onClick={load} className="btn btn--primary btn--compact">
-          Load it
+          {t('Load it')}
         </button>
       }
     />

@@ -16,6 +16,8 @@ import {
   newDocument,
 } from './document'
 import { pageSeconds } from './videoLength'
+import { t } from '../../shared/i18n'
+import { countPages, countPhotos } from '../../shared/countPhotos'
 
 export type ChosenPhoto = { id: string; ratio?: number; video?: boolean }
 
@@ -29,13 +31,15 @@ const lastFormat = () => {
 
 type Kind = 'pages' | 'book' | 'film'
 const KINDS: { value: Kind; label: string }[] = [
-  { value: 'pages', label: 'Pages' },
-  { value: 'book', label: 'Photo book' },
-  { value: 'film', label: 'Film' },
+  { value: 'pages', label: t('Pages') },
+  { value: 'book', label: t('Photo book') },
+  { value: 'film', label: t('Film') },
 ]
 const HINTS = {
-  book: 'A cover with the title, and pages with your photos in this order. You can change every page.',
-  film: 'The pages follow each other in a video. You choose how long they are shown.',
+  book: t(
+    'A cover with the title, and pages with your photos in this order. You can change every page.'
+  ),
+  film: t('The pages follow each other in a video. You choose how long they are shown.'),
 }
 const groupsIn = (unit: 'px' | 'mm') =>
   FORMAT_GROUPS.filter(({ formats }) => formats[0].unit === unit)
@@ -47,8 +51,6 @@ const usualFormat = (kind: Kind) =>
     : FORMATS.find(({ id }) => id === (kind === 'film' ? 'wide' : 'a4-landscape'))!
 const usualPerPage = (kind: Kind, photos: number) =>
   kind === 'film' || (kind === 'pages' && photos > MAX_ITEMS) ? 1 : 0
-
-const countPages = (count: number) => `${count} page${count === 1 ? '' : 's'}`
 
 /** Starts a draft with the chosen photos, and opens it. */
 export default function NewCreationDialog({
@@ -97,10 +99,10 @@ export default function NewCreationDialog({
       const seconds = film ? await pageSeconds([...videos]) : {}
       return createCreation({
         kind: kind !== 'pages' ? kind : format.unit === 'px' ? 'post' : 'collage',
-        title: title.trim() || 'Untitled',
+        title: title.trim() || t('Untitled'),
         project_id: projectId,
         document: book
-          ? newBook(ids, format, { perPage, ratios, title: title.trim() || 'Untitled' })
+          ? newBook(ids, format, { perPage, ratios, title: title.trim() || t('Untitled') })
           : newDocument(ids, format, { perPage: onOne, fill, film, ratios, videos, seconds }),
       })
     },
@@ -113,14 +115,12 @@ export default function NewCreationDialog({
 
   return createPortal(
     <ModalShell
-      title="New collage, book or film"
-      subtitle={
-        photos.length ? `${photos.length} photo${photos.length === 1 ? '' : 's'}` : undefined
-      }
+      title={t('New collage, book or film')}
+      subtitle={photos.length ? countPhotos(photos.length) : undefined}
       onClose={onClose}
       closeDisabled={create.isPending}
       formId={formId}
-      primaryLabel={create.isPending ? 'Creating…' : 'Create'}
+      primaryLabel={create.isPending ? t('Creating…') : t('Create')}
       primaryDisabled={create.isPending || tooMany}
     >
       <form
@@ -132,7 +132,7 @@ export default function NewCreationDialog({
         className="space-y-4"
       >
         <SegmentedChoice
-          label="What it becomes"
+          label={t('What it becomes')}
           name="creation-kind"
           options={KINDS}
           value={kind}
@@ -140,7 +140,7 @@ export default function NewCreationDialog({
         />
         {kind !== 'pages' ? <p className="field-hint">{HINTS[kind]}</p> : null}
         <label className="field-label">
-          Format
+          {t('Format')}
           <select
             value={format.id}
             onChange={({ target }) =>
@@ -160,20 +160,20 @@ export default function NewCreationDialog({
           </select>
         </label>
         {!film && videos.size ? (
-          <p className="field-hint">Only a film can show videos. They are left out here.</p>
+          <p className="field-hint">{t('Only a film can show videos. They are left out here.')}</p>
         ) : null}
         {photos.length > 1 ? (
           <label className="field-label">
-            Photos on a page
+            {t('Photos on a page')}
             <select
               value={perPage}
               onChange={({ target }) => setPerPage(Number(target.value))}
               className="field"
             >
               {book ? (
-                <option value={0}>Different from page to page</option>
+                <option value={0}>{t('Different from page to page')}</option>
               ) : photos.length <= MAX_ITEMS ? (
-                <option value={0}>All on one page</option>
+                <option value={0}>{t('All on one page')}</option>
               ) : null}
               {PER_PAGE.filter((count) => count < photos.length).map((count) => (
                 <option key={count} value={count}>
@@ -183,7 +183,10 @@ export default function NewCreationDialog({
             </select>
             <span className={tooMany ? 'field-error' : 'field-hint'}>
               {tooMany
-                ? `${countPages(pages)} are too many. Up to ${MAX_PAGES} are possible.`
+                ? t('{pages} are too many. Up to {MAX_PAGES} are possible.', {
+                    pages: countPages(pages),
+                    MAX_PAGES,
+                  })
                 : countPages(pages)}
             </span>
           </label>
@@ -196,23 +199,23 @@ export default function NewCreationDialog({
               onChange={({ target }) => setFill(target.checked)}
               className="accent-primary"
             />
-            Fill the places, and cut the edges off
+            {t('Fill the places, and cut the edges off')}
           </label>
         ) : null}
         <label className="field-label">
-          Title
+          {t('Title')}
           <input
             value={title}
             maxLength={120}
             onChange={({ target }) => setTitle(target.value)}
-            placeholder="Untitled"
+            placeholder={t('Untitled')}
             enterKeyHint="done"
             className="field"
           />
         </label>
         {create.error ? (
           <p role="alert" className="field-error">
-            Could not create the draft. {create.error.message}
+            {t('Could not create the draft. {message}', { message: create.error.message })}
           </p>
         ) : null}
       </form>

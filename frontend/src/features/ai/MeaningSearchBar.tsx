@@ -1,5 +1,6 @@
 import { SparkIcon } from './SparkIcon'
 import type { MeaningSearch } from './useMeaningSearch'
+import { count, t } from '../../shared/i18n'
 
 /** Below a search field: offers the search by meaning, and says how it went. */
 export default function MeaningSearchBar({
@@ -24,19 +25,19 @@ export default function MeaningSearchBar({
           className="inline-flex min-h-11 items-center gap-1.5 font-semibold hover:underline lg:min-h-8"
         >
           <SparkIcon className="h-4 w-4" />
-          Search by meaning
+          {t('Search by meaning')}
         </button>
       ) : (
         <>
           <span role="status" className="inline-flex min-h-11 items-center gap-1.5 lg:min-h-8">
             <SparkIcon className={`h-4 w-4 ${pending ? 'animate-pulse' : ''}`} />
             {pending
-              ? 'Looking for photos that fit…'
+              ? t('Looking for photos that fit…')
               : error
                 ? error
                 : photos?.length
-                  ? 'Best matches first'
-                  : 'No photo fits.'}
+                  ? t('Best matches first')
+                  : t('No photo fits.')}
           </span>
           {error
             ? null
@@ -45,8 +46,8 @@ export default function MeaningSearchBar({
                   key={id}
                   type="button"
                   disabled={pending}
-                  aria-label={`Search without: ${label}`}
-                  title={`Search without: ${label}`}
+                  aria-label={t('Search without: {label}', { label })}
+                  title={t('Search without: {label}', { label })}
                   onClick={() => takeBack(id)}
                   className="btn btn--secondary btn--compact whitespace-nowrap"
                 >
@@ -56,28 +57,34 @@ export default function MeaningSearchBar({
               ))}
           {!pending && more ? (
             <span className="text-text-muted">
-              {more.toLocaleString('en')} older {more === 1 ? 'photo fits' : 'photos fit'} as well.
-              The filters show all of them.
+              {count(
+                more,
+                '{n} older photo fits as well. The filters show all of them.',
+                '{n} older photos fit as well. The filters show all of them.'
+              )}
             </span>
           ) : null}
           {!pending && problem ? (
             <span className="text-text-muted">
-              {problem} These photos were found by what they look like.
+              {t('{problem} These photos were found by what they look like.', { problem })}
             </span>
           ) : null}
           {!pending && !error && unknown ? (
             <span className="text-text-muted">
-              {unknown.toLocaleString('en')} {unknown === 1 ? 'photo is' : 'photos are'} not
-              analyzed yet and cannot be found this way. Analyze them in Settings.
+              {count(
+                unknown,
+                '{n} photo is not analyzed yet and cannot be found this way. Analyze them in Settings.',
+                '{n} photos are not analyzed yet and cannot be found this way. Analyze them in Settings.'
+              )}
             </span>
           ) : null}
           {error || (problem && !pending) ? (
             <button type="button" onClick={ask} className={button}>
-              Try again
+              {t('Try again')}
             </button>
           ) : null}
           <button type="button" onClick={leave} className={button}>
-            {pending ? 'Cancel' : 'Search for words'}
+            {pending ? t('Cancel') : t('Search for words')}
           </button>
         </>
       )}

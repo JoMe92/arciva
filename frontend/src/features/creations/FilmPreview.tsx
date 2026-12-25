@@ -19,6 +19,7 @@ import {
 } from './document'
 import PageView from './PageView'
 import { usePictures } from './usePictures'
+import { t } from '../../shared/i18n'
 
 /** Plays the pages in the browser. The exported film looks the same. */
 export default function FilmPreview({
@@ -102,7 +103,7 @@ export default function FilmPreview({
       ref={dialogRef}
       role="dialog"
       aria-modal="true"
-      aria-label="Preview of the film"
+      aria-label={t('Preview of the film')}
       tabIndex={-1}
       onKeyDown={(event) => {
         if (event.key === 'Escape') onClose()
@@ -166,13 +167,17 @@ export default function FilmPreview({
       ) : null}
       <div className="flex flex-none items-center gap-2 p-3">
         <button type="button" onClick={play} className="btn btn--photo">
-          {playing ? 'Pause' : 'Play'}
+          {playing ? t('Pause') : t('Play')}
         </button>
         <span className="flex-1 text-xs tabular-nums">
-          {shown + 1} of {pages.length} · {timeLabel(filmLength(pages, film))}
+          {t('{value} of {length} · {value2}', {
+            value: shown + 1,
+            length: pages.length,
+            value2: timeLabel(filmLength(pages, film)),
+          })}
         </span>
         <button type="button" onClick={onClose} className="btn btn--photo">
-          Close
+          {t('Close')}
         </button>
       </div>
     </div>,

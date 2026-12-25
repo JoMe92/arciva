@@ -3,7 +3,8 @@ import type { FilmData } from '../../shared/api/hub'
 import { captureTime } from '../../shared/captureTime'
 import { extensionOf, pictureFormat } from '../../shared/photoFiles'
 import type { InspectorField, Photo } from './types'
-import { LOCALE } from '../../shared/language'
+import { LOCALE, fixed } from '../../shared/language'
+import { t } from '../../shared/i18n'
 
 /** What the badge of a photo says. */
 export const typeLabel = ({
@@ -13,7 +14,13 @@ export const typeLabel = ({
   name = '',
 }: Pick<Photo, 'type' | 'exported' | 'displayType'> & { name?: string }) =>
   displayType ??
-  (type === 'VIDEO' ? 'Video' : exported ? 'Export' : type === 'JPEG' ? pictureFormat(name) : type)
+  (type === 'VIDEO'
+    ? t('Video')
+    : exported
+      ? t('Export', undefined, 'a file')
+      : type === 'JPEG'
+        ? pictureFormat(name)
+        : type)
 
 type Metadata = Record<string, unknown> | null | undefined
 
@@ -38,7 +45,8 @@ function toNumber(value: unknown): number | null {
   return Number.isFinite(number) && number > 0 ? number : null
 }
 
-const rounded = (value: number, decimals: number) => String(Number(value.toFixed(decimals)))
+const rounded = (value: number, decimals: number) =>
+  value.toLocaleString(LOCALE, { maximumFractionDigits: decimals, useGrouping: false })
 
 export function formatDate(source: string | null | undefined): string | null {
   if (!source) return null
@@ -61,7 +69,7 @@ export function formatBytes(size: number): string {
     size /= 1024
     unit += 1
   }
-  return `${size.toFixed(size >= 10 || unit === 0 ? 0 : 1)} ${units[unit]}`
+  return `${fixed(size, size >= 10 || unit === 0 ? 0 : 1)} ${units[unit]}`
 }
 
 function formatExposure(metadata: Metadata, film?: FilmData | null): string | null {
@@ -90,12 +98,13 @@ const asText = (value: unknown) =>
 
 /** Elsewhere, only RAW files and all others are told apart. */
 function fileType(name: string, type: string) {
-  if (type === 'VIDEO') return `Video (${extensionOf(name).toUpperCase() || 'unknown'})`
+  if (type === 'VIDEO')
+    return t('Video ({value})', { value: extensionOf(name).toUpperCase() || t('unknown') })
   return type === 'JPEG' ? pictureFormat(name) : type
 }
 
 function formatPlace({ latitude, longitude }: AssetDetail): string {
-  if (latitude == null || longitude == null) return 'Unknown'
+  if (latitude == null || longitude == null) return t('Unknown')
   const part = (value: number, [positive, negative]: string) =>
     `${Math.abs(value).toFixed(4)}°\u00a0${value < 0 ? negative : positive}`
   return `${part(latitude, 'NS')}, ${part(longitude, 'EW')}`
@@ -115,38 +124,38 @@ export function buildPhotoFacts(
   // The file only knows the scanner, or the camera that took a picture of the film.
   const film = detail?.film
   const roll = [
-    film?.roll && `Roll ${film.roll}`,
-    film?.frame != null && `Frame ${film.frame}`,
+    film?.roll && t('Roll {roll}', { roll: film.roll }),
+    film?.frame != null && t('Frame {frame}', { frame: film.frame }),
   ].filter(Boolean)
   const facts: [string, string | null][] = [
-    ['Title', detail?.title || null],
+    [t('Title'), detail?.title || null],
     [
-      'Capture date',
+      t('Capture date'),
       // Not the date in the file, which may be corrected.
-      formatDate(detail ? captureTime(detail.taken_at) : photo.capturedAt) ?? 'Unknown',
+      formatDate(detail ? captureTime(detail.taken_at) : photo.capturedAt) ?? t('Unknown'),
     ],
-    ['Place', detail ? formatPlace(detail) : null],
-    ['Camera', film?.camera || asText(pick(metadata, ['model', 'cameramodelname']))],
+    [t('Place'), detail ? formatPlace(detail) : null],
+    [t('Camera'), film?.camera || asText(pick(metadata, ['model', 'cameramodelname']))],
     [
-      'Lens',
+      t('Lens'),
       // A lens of the camera that scanned the film did not take the photo.
       film?.lens || (film?.camera ? null : asText(pick(metadata, ['lensmodel', 'lens']))),
     ],
-    ['Exposure', formatExposure(film?.camera ? null : metadata, film)],
-    ['Film', [film?.stock, film?.format].filter(Boolean).join(' · ') || null],
-    ['Roll', roll.join(' · ') || null],
-    ['Development', film?.process || null],
-    ['Lab', film?.lab || null],
-    ['Scanner', film?.scanner || null],
-    ['Dimensions', detail?.width && detail.height ? `${detail.width}×${detail.height}` : null],
-    ['File name', detail?.original_filename ?? photo.name],
-    ['File type', fileType(detail?.original_filename ?? photo.name, photo.type)],
-    ['Folder', detail?.folders?.join(', ') || null],
-    ['Origin', detail?.exported ? 'Export, not the original' : null],
-    ['File size', detail ? formatBytes(detail.size_bytes) : null],
-    ['Keywords', detail?.keywords?.join(', ') || null],
-    ['Copyright', detail?.copyright || null],
-    ['Import date', formatDate(photo.importedAt)],
+    [t('Exposure'), formatExposure(film?.camera ? null : metadata, film)],
+    [t('Film'), [film?.stock, film?.format].filter(Boolean).join(' · ') || null],
+    [t('Roll'), roll.join(' · ') || null],
+    [t('Development'), film?.process || null],
+    [t('Lab'), film?.lab || null],
+    [t('Scanner'), film?.scanner || null],
+    [t('Dimensions'), detail?.width && detail.height ? `${detail.width}×${detail.height}` : null],
+    [t('File name'), detail?.original_filename ?? photo.name],
+    [t('File type'), fileType(detail?.original_filename ?? photo.name, photo.type)],
+    [t('Folder'), detail?.folders?.join(', ') || null],
+    [t('Origin'), detail?.exported ? t('Export, not the original') : null],
+    [t('File size'), detail ? formatBytes(detail.size_bytes) : null],
+    [t('Keywords'), detail?.keywords?.join(', ') || null],
+    [t('Copyright'), detail?.copyright || null],
+    [t('Import date'), formatDate(photo.importedAt)],
   ]
   return facts.flatMap(([label, value]) => (value ? [{ label, value }] : []))
 }
@@ -154,7 +163,7 @@ export function buildPhotoFacts(
 function formatValue(value: unknown): string {
   if (Array.isArray(value)) return value.map(formatValue).join(', ')
   if (typeof value === 'number') return rounded(value, 4)
-  if (typeof value === 'boolean') return value ? 'Yes' : 'No'
+  if (typeof value === 'boolean') return value ? t('Yes') : t('No')
   if (typeof value === 'object' && value) return JSON.stringify(value)
   return String(value).trim()
 }
@@ -196,27 +205,32 @@ export const isBroken = ({
 /** What is wrong with the photo in a few words, or null. */
 export const problemOf = (photo: Parameters<typeof isBroken>[0]) =>
   isBroken(photo)
-    ? 'could not be processed'
+    ? t('could not be processed')
     : photo.metadataWarnings?.includes('INCOMPLETE_FILE')
-      ? 'file is incomplete'
+      ? t('file is incomplete')
       : null
 
 /** Why nothing can be shown of a photo. The first one that fits is the most exact. */
 const REASONS: [RegExp, string][] = [
-  [/^EMPTY_FILE/, 'The file is empty. If you still have the photo, import it again.'],
+  [/^EMPTY_FILE/, t('The file is empty. If you still have the photo, import it again.')],
   [
     /^MAC_FILE/,
-    'macOS makes such files next to photos for its own notes. There is no picture in it, so you can delete it.',
+    t(
+      'macOS makes such files next to photos for its own notes. There is no picture in it, so you can delete it.'
+    ),
   ],
-  [/^NOT_A_PHOTO/, 'This file is no photo or video, although its name looks like one.'],
+  [/^NOT_A_PHOTO/, t('This file is no photo or video, although its name looks like one.')],
   [
     /^TOO_LARGE/,
-    'The picture has more pixels than this server accepts. The file is not damaged. Whoever runs the server can raise the limit.',
+    t(
+      'The picture has more pixels than this server accepts. The file is not damaged. Whoever runs the server can raise the limit.'
+    ),
   ],
-  [/^MISSING_ORIGINAL/, 'The original file is missing.'],
+  [/^MISSING_ORIGINAL/, t('The original file is missing.')],
 ]
-const UNKNOWN_REASON =
+const UNKNOWN_REASON = t(
   'The file could not be read. It may be damaged. If you still have the photo, import it again.'
+)
 
 export const reasonOf = (codes: string[]): string =>
   REASONS.find(([code]) => codes.some((warning) => code.test(warning)))?.[1] ?? UNKNOWN_REASON
@@ -224,9 +238,11 @@ export const reasonOf = (codes: string[]): string =>
 const WARNINGS: [RegExp, string][] = [
   [
     /^INCOMPLETE_FILE/,
-    'The file ends too early, so a part of the photo is missing. If you still have it on the memory card, import it again.',
+    t(
+      'The file ends too early, so a part of the photo is missing. If you still have it on the memory card, import it again.'
+    ),
   ],
-  [/^RAW_/, 'The RAW file could not be read completely, so the preview may be missing.'],
+  [/^RAW_/, t('The RAW file could not be read completely, so the preview may be missing.')],
 ]
 
 /** Only problems that a user can notice; a missing date is visible as such. */

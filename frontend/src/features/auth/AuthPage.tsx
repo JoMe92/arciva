@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import StoneTrailLogo from '../../components/StoneTrailLogo'
+import { t } from '../../shared/i18n'
 
 /** The pages before somebody is logged in: one card in front of the picture. */
 export default function AuthPage({ children }: { children: ReactNode }) {
@@ -11,7 +12,7 @@ export default function AuthPage({ children }: { children: ReactNode }) {
         <div className="mx-auto w-full max-w-7xl px-6 pt-8 sm:px-8 lg:px-10 short:pt-3">
           <StoneTrailLogo
             title="Arciva"
-            slogan="Organize once, find forever."
+            slogan={t('Organize once, find forever.')}
             className="drop-shadow-sm"
           />
         </div>

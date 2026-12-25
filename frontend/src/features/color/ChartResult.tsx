@@ -1,5 +1,7 @@
 import type { ChartReading } from '../../shared/api/colorProfiles'
 import { cssColor, PATCH_NAMES, qualityOf, warningText } from './colorValues'
+import { t } from '../../shared/i18n'
+import { fixed } from '../../shared/language'
 
 /** The patches as they should be (above) and as they are (below), and what that means. */
 export function ChartResult({
@@ -17,16 +19,16 @@ export function ChartResult({
     <div className="space-y-3">
       <div>
         <ul
-          aria-label="Patches of the chart"
+          aria-label={t('Patches of the chart')}
           className="grid grid-cols-6 gap-1 rounded-tile bg-photo-backdrop p-1.5"
         >
           {reading.shown_wanted.map((wanted, patch) => {
             const difference = reading.differences[patch]
             const text = reading.used[patch]
               ? calibrated && difference !== null
-                ? `difference ${difference.toFixed(1)}`
-                : 'read'
-              : 'left out'
+                ? t('difference {difference}', { difference: fixed(difference, 1) })
+                : t('read')
+              : t('left out')
             return (
               <li
                 key={patch}
@@ -52,14 +54,17 @@ export function ChartResult({
         </ul>
         <p className="field-hint">
           {calibrated
-            ? 'Top half: as it should be. Bottom half: with the calibration.'
-            : 'Top half: the chart. Bottom half: this picture, with gray made neutral.'}
+            ? t('Top half: as it should be. Bottom half: with the calibration.')
+            : t('Top half: the chart. Bottom half: this picture, with gray made neutral.')}
         </p>
       </div>
       {calibrated ? (
         <p className={`message ${quality.good ? 'message--success' : 'message--danger'}`}>
-          {quality.text} On average {reading.average.toFixed(1)}, and {reading.before.toFixed(1)}{' '}
-          without calibration.
+          {t('{text} On average {average}, and {before} without calibration.', {
+            text: quality.text,
+            average: fixed(reading.average, 1),
+            before: fixed(reading.before, 1),
+          })}
         </p>
       ) : null}
       {reading.warnings.length ? (

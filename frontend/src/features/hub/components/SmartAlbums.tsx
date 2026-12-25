@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type { ImageHubAssetFilters } from '../../../shared/api/hub'
 import { deleteAlbum, saveAlbum, type SmartAlbum } from '../../../shared/api/smartAlbums'
 import { ALBUMS_KEY } from '../utils'
+import { t } from '../../../shared/i18n'
 
 /** Saved filters: opens them, and saves those that are set. */
 export default function SmartAlbums({
@@ -42,7 +43,7 @@ export default function SmartAlbums({
   return (
     <div className="col-span-full flex w-full flex-wrap items-center gap-2">
       {albums.length ? (
-        <div role="group" aria-label="Albums" className="contents">
+        <div role="group" aria-label={t('Albums')} className="contents">
           {albums.map((album) => (
             <button
               key={album.id}
@@ -66,29 +67,29 @@ export default function SmartAlbums({
               onClick={() => remove.mutate(active.id)}
               className="btn btn--danger btn--compact"
             >
-              Delete “{active.name}”
+              {t('Delete “{name}”', { name: active.name })}
             </button>
             <button
               type="button"
               onClick={() => setDeleting(null)}
               className="btn btn--plain btn--compact"
             >
-              Keep
+              {t('Keep')}
             </button>
           </>
         ) : (
           <button
             type="button"
-            title="The photos stay"
+            title={t('The photos stay')}
             onClick={() => setDeleting(active.id)}
             className="btn btn--danger-plain btn--compact"
           >
-            Delete album
+            {t('Delete album')}
           </button>
         )
       ) : filters && name === null ? (
         <button type="button" onClick={() => setName('')} className="btn btn--plain btn--compact">
-          Save as album
+          {t('Save as album')}
         </button>
       ) : filters ? (
         <form
@@ -100,8 +101,8 @@ export default function SmartAlbums({
         >
           <input
             autoFocus
-            aria-label="Name of the album"
-            placeholder="Name of the album"
+            aria-label={t('Name of the album')}
+            placeholder={t('Name of the album')}
             value={name ?? ''}
             maxLength={60}
             autoComplete="off"
@@ -114,20 +115,20 @@ export default function SmartAlbums({
             disabled={!trimmed || save.isPending}
             className="btn btn--primary btn--compact"
           >
-            {albums.some((album) => album.name === trimmed) ? 'Replace' : 'Save'}
+            {albums.some((album) => album.name === trimmed) ? t('Replace') : t('Save')}
           </button>
           <button
             type="button"
             onClick={() => setName(null)}
             className="btn btn--plain btn--compact"
           >
-            Cancel
+            {t('Cancel')}
           </button>
         </form>
       ) : null}
       {failed ? (
         <p role="alert" className="field-error w-full">
-          The album could not be changed. {failed.message}
+          {t('The album could not be changed. {message}', { message: failed.message })}
         </p>
       ) : null}
     </div>

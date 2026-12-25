@@ -16,12 +16,11 @@ import {
   type Place,
 } from './printLayout'
 import type { Photo } from './types'
+import { rich, t } from '../../shared/i18n'
+import { countPages, countPhotos } from '../../shared/countPhotos'
 
 type PrintablePhoto = Pick<Photo, 'id' | 'name' | 'thumbSrc' | 'aspectRatio' | 'hasEdits'>
 type Progress = { completed: number; total: number }
-
-const countPhotos = (count: number) => `${count} photo${count === 1 ? '' : 's'}`
-const countPages = (count: number) => `${count} page${count === 1 ? '' : 's'}`
 
 /** Arranges photos on paper and makes a PDF of it, which every device can print. */
 export function PrintDialog({
@@ -73,7 +72,7 @@ export function PrintDialog({
       setPdf({ file, url: URL.createObjectURL(file) })
     } catch (reason) {
       if (controller.signal.aborted) return
-      setError(reason instanceof Error ? reason.message : 'The pages could not be made.')
+      setError(reason instanceof Error ? reason.message : t('The pages could not be made.'))
     } finally {
       setProgress(null)
     }
@@ -86,7 +85,7 @@ export function PrintDialog({
     } catch (reason) {
       // Closing the share sheet is not a failure.
       if ((reason as Error)?.name === 'AbortError') return
-      setError('This device could not share the pages. The download still works.')
+      setError(t('This device could not share the pages. The download still works.'))
     }
   }
 
@@ -99,30 +98,32 @@ export function PrintDialog({
   if (pdf) {
     return createPortal(
       <ModalShell
-        title="Ready to print"
+        title={t('Ready to print')}
         subtitle={countPages(pages)}
         onClose={onClose}
         footerRight={
           <button type="button" onClick={onClose} className="btn btn--secondary">
-            Done
+            {t('Done')}
           </button>
         }
       >
         <SkippedPhotos names={skipped} />
         <p className="text-body">
-          Open the PDF and print it from there. Choose <strong>Actual size</strong> or 100 %, so
-          that the margins are right.
+          {rich(
+            'Open the PDF and print it from there. Choose <0>Actual size</0> or 100 %, so that the margins are right.',
+            [<strong />]
+          )}
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
           {/* The app for phones shows no PDF. Other apps get it with "Share". */}
           {isNative() ? null : (
             <a href={pdf.url} target="_blank" rel="noreferrer" className="btn btn--primary">
-              Open PDF
+              {t('Open PDF')}
             </a>
           )}
           {canShare([pdf.file]) ? (
             <button type="button" onClick={() => void share()} className="btn btn--secondary">
-              Share or print
+              {t('Share or print')}
             </button>
           ) : null}
           <button
@@ -130,7 +131,7 @@ export function PrintDialog({
             onClick={() => triggerBrowserDownload(pdf.url, pdf.file.name)}
             className="btn btn--secondary"
           >
-            Download
+            {t('Download')}
           </button>
         </div>
         {problem}
@@ -142,7 +143,7 @@ export function PrintDialog({
   if (progress) {
     return createPortal(
       <ModalShell
-        title="Making the pages…"
+        title={t('Making the pages…')}
         onClose={onClose}
         closeDisabled
         footerRight={
@@ -151,13 +152,20 @@ export function PrintDialog({
             onClick={() => abortRef.current?.abort()}
             className="btn btn--secondary"
           >
-            Cancel
+            {t('Cancel')}
           </button>
         }
       >
-        <progress aria-label="Finished photos" value={progress.completed} max={progress.total} />
+        <progress
+          aria-label={t('Finished photos')}
+          value={progress.completed}
+          max={progress.total}
+        />
         <p className="field-hint">
-          {progress.completed} of {countPhotos(progress.total)}
+          {t('{completed} of {value}', {
+            completed: progress.completed,
+            value: countPhotos(progress.total),
+          })}
         </p>
       </ModalShell>,
       document.body
@@ -166,25 +174,27 @@ export function PrintDialog({
 
   return createPortal(
     <ModalShell
-      title={`Print ${countPhotos(photos.length)}`}
+      title={t('Print {value}', { value: countPhotos(photos.length) })}
       subtitle={countPages(pages)}
       onClose={onClose}
       formId={formId}
-      primaryLabel="Create PDF"
+      primaryLabel={t('Create PDF')}
       primaryDisabled={!photos.length || !page.hasRoom}
     >
       <form id={formId} onSubmit={start} className="grid gap-4 sm:grid-cols-2">
         <div className="flex flex-col items-center justify-center gap-2">
           <PagePreview layout={layout} photos={photos} />
           {photos.slice(0, layout.perPage).some((photo) => photo.hasEdits) ? (
-            <p className="field-hint text-center">Your edits are not shown here, but printed.</p>
+            <p className="field-hint text-center">
+              {t('Your edits are not shown here, but printed.')}
+            </p>
           ) : null}
         </div>
         <div className="space-y-3">
           {problem}
           <div className="grid grid-cols-2 gap-3">
             <label className="field-label">
-              Paper
+              {t('Paper')}
               <select
                 value={layout.paper}
                 onChange={(event) => change({ paper: event.target.value as PrintLayout['paper'] })}
@@ -198,18 +208,18 @@ export function PrintDialog({
               </select>
             </label>
             <label className="field-label">
-              Format
+              {t('Format')}
               <select
                 value={layout.landscape ? 'landscape' : 'portrait'}
                 onChange={(event) => change({ landscape: event.target.value === 'landscape' })}
                 className="field"
               >
-                <option value="portrait">Portrait</option>
-                <option value="landscape">Landscape</option>
+                <option value="portrait">{t('Portrait')}</option>
+                <option value="landscape">{t('Landscape')}</option>
               </select>
             </label>
             <label className="field-label">
-              Photos per page
+              {t('Photos per page')}
               <select
                 value={layout.perPage}
                 onChange={(event) =>
@@ -225,7 +235,7 @@ export function PrintDialog({
               </select>
             </label>
             <label className="field-label">
-              Below each photo
+              {t('Below each photo')}
               <select
                 value={layout.caption}
                 onChange={(event) =>
@@ -233,14 +243,14 @@ export function PrintDialog({
                 }
                 className="field"
               >
-                <option value="none">Nothing</option>
-                <option value="name">File name</option>
-                <option value="title">Title</option>
+                <option value="none">{t('Nothing')}</option>
+                <option value="name">{t('File name')}</option>
+                <option value="title">{t('Title')}</option>
               </select>
             </label>
           </div>
           <label className="field-label">
-            Margin: {layout.margin} mm
+            {t('Margin: {margin} mm', { margin: layout.margin })}
             <input
               type="range"
               min={0}
@@ -252,7 +262,7 @@ export function PrintDialog({
           </label>
           {layout.perPage > 1 ? (
             <label className="field-label">
-              Space between photos: {layout.gap} mm
+              {t('Space between photos: {gap} mm', { gap: layout.gap })}
               <input
                 type="range"
                 min={0}
@@ -270,7 +280,7 @@ export function PrintDialog({
               onChange={(event) => change({ turn: event.target.checked })}
               className="accent-primary"
             />
-            Turn photos to use the paper better
+            {t('Turn photos to use the paper better')}
           </label>
           <label className="flex min-h-control items-center gap-2.5 text-body">
             <input
@@ -279,12 +289,13 @@ export function PrintDialog({
               onChange={(event) => change({ fill: event.target.checked })}
               className="accent-primary"
             />
-            Fill the space, and cut the edges off
+            {t('Fill the space, and cut the edges off')}
           </label>
           {page.hasRoom ? null : (
             <p role="alert" className="field-error">
-              There is no room for the photos. Choose fewer photos per page, a smaller margin or
-              larger paper.
+              {t(
+                'There is no room for the photos. Choose fewer photos per page, a smaller margin or larger paper.'
+              )}
             </p>
           )}
         </div>
@@ -301,7 +312,7 @@ function PagePreview({ layout, photos }: { layout: PrintLayout; photos: Printabl
     <svg
       viewBox={`0 0 ${page.width} ${page.height}`}
       role="img"
-      aria-label="The first page"
+      aria-label={t('The first page')}
       className="max-h-44 max-w-full border border-border bg-white shadow-sm sm:max-h-80"
       style={{ aspectRatio: `${page.width} / ${page.height}` }}
     >

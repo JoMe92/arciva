@@ -9,6 +9,13 @@ import {
 } from '../../shared/api/auth'
 import { useAuth } from './AuthContext'
 import { formatTime } from './formatTime'
+import { fromServer, t } from '../../shared/i18n'
+
+/** The server writes "Firefox on Windows", or what it knows of it. */
+function nameOf(device: string) {
+  const [browser, system] = device.split(' on ')
+  return system ? t('{browser} on {system}', { browser, system }) : fromServer(device)
+}
 
 /** Where the account is logged in. */
 export default function Devices({ titled = true }: { titled?: boolean }) {
@@ -33,20 +40,24 @@ export default function Devices({ titled = true }: { titled?: boolean }) {
 
   return (
     <div className="space-y-3">
-      {titled ? <h4 className="text-body font-semibold">Devices</h4> : null}
+      {titled ? <h4 className="text-body font-semibold">{t('Devices')}</h4> : null}
       <p className="field-hint">
-        Your account is logged in on these devices. If you do not know one, log it out and change
-        your password.
+        {t(
+          'Your account is logged in on these devices. If you do not know one, log it out and change your password.'
+        )}
       </p>
       <ul className="divide-y divide-border rounded-2xl border border-border bg-surface">
         {data?.map((device) => (
           <li key={device.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2">
             <div className="min-w-0 flex-1 basis-48">
               <p className="break-words text-body">
-                {device.name} {device.new ? <span className="badge">New</span> : null}
+                {nameOf(device.name)}{' '}
+                {device.new ? <span className="badge">{t('New')}</span> : null}
               </p>
               <p className="field-hint">
-                {device.current ? 'This device' : `Last used ${formatTime(device.last_seen_at)}`}
+                {device.current
+                  ? t('This device')
+                  : t('Last used {value}', { value: formatTime(device.last_seen_at) })}
                 {device.ip_address ? ` · ${device.ip_address}` : ''}
               </p>
             </div>
@@ -55,10 +66,10 @@ export default function Devices({ titled = true }: { titled?: boolean }) {
                 type="button"
                 disabled={one.isPending}
                 onClick={() => one.mutate(device.id)}
-                aria-label={`Log out ${device.name}`}
+                aria-label={t('Log out {name}', { name: nameOf(device.name) })}
                 className="btn btn--danger-plain"
               >
-                Log out
+                {t('Log out')}
               </button>
             )}
           </li>
@@ -71,7 +82,7 @@ export default function Devices({ titled = true }: { titled?: boolean }) {
           onClick={() => others.mutate()}
           className="btn btn--secondary"
         >
-          Log out all other devices
+          {t('Log out all other devices')}
         </button>
       ) : null}
       {problem ? (

@@ -6,6 +6,7 @@ import { newId } from '../../../shared/newId'
 import { useAuth } from '../../auth/AuthContext'
 import { countLabel } from '../../hub/utils'
 import { formatBytes } from '../photoFacts'
+import { t } from '../../../shared/i18n'
 
 type ImportFromCardProps = {
   card: Card
@@ -52,11 +53,11 @@ export default function ImportFromCard({
 
   return (
     <ModalShell
-      title="Import from a card or drive"
+      title={t('Import from a card or drive')}
       onClose={onClose}
       footerLeft={
         <button type="button" onClick={onBack} className="btn btn--secondary">
-          Back
+          {t('Back')}
         </button>
       }
       footerRight={
@@ -66,7 +67,7 @@ export default function ImportFromCard({
           onClick={() => start.mutate()}
           className="btn btn--primary"
         >
-          Import {countLabel(card.photos)}
+          {t('Import {value}', { value: countLabel(card.photos) })}
         </button>
       }
     >
@@ -77,13 +78,14 @@ export default function ImportFromCard({
         </p>
         {card.photos ? null : (
           <p className="message message--warning">
-            There are no photos or videos in this folder. On most cards, they are in the folder
-            DCIM.
+            {t(
+              'There are no photos or videos in this folder. On most cards, they are in the folder DCIM.'
+            )}
           </p>
         )}
         {projectId ? null : (
           <label className="block">
-            <span className="field-label">New project</span>
+            <span className="field-label">{t('New project')}</span>
             <input
               className="field mt-1"
               value={title}
@@ -91,14 +93,14 @@ export default function ImportFromCard({
               onChange={(event) => setTitle(event.target.value)}
             />
             <span className="field-hint mt-1 block">
-              Leave it empty to add the photos to the library only.
+              {t('Leave it empty to add the photos to the library only.')}
             </span>
           </label>
         )}
         {card.canCopy ? (
           <div>
             <label className="flex min-h-control items-center justify-between gap-3 text-body">
-              Copy to this phone first
+              {t('Copy to this phone first')}
               <input
                 type="checkbox"
                 role="switch"
@@ -110,12 +112,17 @@ export default function ImportFromCard({
             </label>
             <p className="field-hint">
               {fits
-                ? 'Each copy is compared with the card. You can then take the card out, and the photos are sent later with Wi-Fi.'
-                : `The phone has only ${formatBytes(card.freeBytes)} left, so the photos are sent directly from the card.`}
+                ? t(
+                    'Each copy is compared with the card. You can then take the card out, and the photos are sent later with Wi-Fi.'
+                  )
+                : t(
+                    'The phone has only {value} left, so the photos are sent directly from the card.',
+                    { value: formatBytes(card.freeBytes) }
+                  )}
             </p>
           </div>
         ) : null}
-        <p className="field-hint">Nothing is deleted or changed on the card.</p>
+        <p className="field-hint">{t('Nothing is deleted or changed on the card.')}</p>
         {start.error ? (
           <p role="alert" className="field-error">
             {start.error.message}

@@ -24,12 +24,13 @@ import {
   timeLabel,
   type Spacing,
 } from './document'
+import { t } from '../../shared/i18n'
 
 const COLORS = [
-  { color: '#ffffff', name: 'White' },
-  { color: '#f3ebdd', name: 'Sand' },
-  { color: '#1f1e1b', name: 'Charcoal' },
-  { color: '#000000', name: 'Black' },
+  { color: '#ffffff', name: t('White') },
+  { color: '#f3ebdd', name: t('Sand') },
+  { color: '#1f1e1b', name: t('Charcoal') },
+  { color: '#000000', name: t('Black') },
 ]
 
 function ColorChoice({
@@ -58,8 +59,8 @@ function ColorChoice({
       ))}
       <input
         type="color"
-        aria-label={`${legend}: own color`}
-        title="Own color"
+        aria-label={t('{legend}: own color', { legend })}
+        title={t('Own color')}
         value={value}
         onChange={({ target }) => onChange(target.value, `color ${legend}`)}
         className="h-control w-12 flex-none cursor-pointer rounded-lg border border-border bg-transparent p-1"
@@ -112,7 +113,7 @@ function NumberField({
       </label>
       {wrong ? (
         <p id={errorId} className="field-error">
-          {min} to {max}
+          {t('{min} to {max}', { min, max })}
         </p>
       ) : null}
     </div>
@@ -171,22 +172,22 @@ function PlaceFields({
   )
   return (
     <div className="grid grid-cols-2 gap-3">
-      {field('x', 'From left')}
-      {field('y', 'From top')}
-      {field('width', 'Width')}
+      {field('x', t('From left'))}
+      {field('y', t('From top'))}
+      {field('width', t('Width'))}
       {/* The height of a text comes from its lines. */}
-      {item.type === 'photo' ? field('height', 'Height') : null}
+      {item.type === 'photo' ? field('height', t('Height')) : null}
     </div>
   )
 }
 
 const FILL = [
-  { value: 'fill', label: 'Fill' },
-  { value: 'whole', label: 'Whole photo' },
+  { value: 'fill', label: t('Fill') },
+  { value: 'whole', label: t('Whole photo') },
 ]
-const FILL_VIDEO = [FILL[0], { value: 'whole', label: 'Whole video' }]
+const FILL_VIDEO = [FILL[0], { value: 'whole', label: t('Whole video') }]
 
-const volumeLabel = (volume: number) => (volume ? `${Math.round(volume * 100)} %` : 'Silent')
+const volumeLabel = (volume: number) => (volume ? `${Math.round(volume * 100)} %` : t('Silent'))
 
 function PhotoFields({
   item,
@@ -202,7 +203,7 @@ function PhotoFields({
       {video ? (
         <>
           <NumberField
-            label="Begins at (seconds)"
+            label={t('Begins at (seconds)')}
             value={item.start ?? 0}
             min={0}
             max={86_400}
@@ -210,7 +211,7 @@ function PhotoFields({
             onChange={(start) => onChange({ ...item, start }, 'video start')}
           />
           <Slider
-            label="Volume"
+            label={t('Volume')}
             text={volumeLabel(item.volume ?? 1)}
             min={0}
             max={100}
@@ -220,7 +221,7 @@ function PhotoFields({
         </>
       ) : null}
       <SegmentedChoice
-        label={video ? 'Video in its place' : 'Photo in its place'}
+        label={video ? t('Video in its place') : t('Photo in its place')}
         name="fill"
         options={video ? FILL_VIDEO : FILL}
         value={item.fill ? 'fill' : 'whole'}
@@ -229,7 +230,7 @@ function PhotoFields({
       {item.fill ? (
         <div>
           <Slider
-            label="Zoom"
+            label={t('Zoom')}
             text={`${Math.round(item.zoom * 100)} %`}
             min={100}
             max={MAX_ZOOM * 100}
@@ -237,7 +238,7 @@ function PhotoFields({
             onChange={(value) => onChange({ ...item, zoom: value / 100 }, 'zoom')}
           />
           <Slider
-            label="Left or right"
+            label={t('Left or right')}
             text={`${Math.round(item.focus_x * 100)} %`}
             min={0}
             max={100}
@@ -245,7 +246,7 @@ function PhotoFields({
             onChange={(value) => onChange({ ...item, focus_x: value / 100 }, 'focus x')}
           />
           <Slider
-            label="Up or down"
+            label={t('Up or down')}
             text={`${Math.round(item.focus_y * 100)} %`}
             min={0}
             max={100}
@@ -259,9 +260,9 @@ function PhotoFields({
 }
 
 const ALIGN: { value: CreationText['align']; label: string }[] = [
-  { value: 'left', label: 'Left' },
-  { value: 'center', label: 'Center' },
-  { value: 'right', label: 'Right' },
+  { value: 'left', label: t('Left') },
+  { value: 'center', label: t('Center') },
+  { value: 'right', label: t('Right') },
 ]
 
 function TextFields({
@@ -280,7 +281,7 @@ function TextFields({
   return (
     <>
       <label className="field-label">
-        Text
+        {t('Text')}
         <textarea
           rows={3}
           maxLength={2000}
@@ -290,7 +291,7 @@ function TextFields({
         />
       </label>
       <NumberField
-        label={`Size of the letters (${size.unit})`}
+        label={t('Size of the letters ({unit})', { unit: size.unit })}
         value={item.size}
         min={1}
         max={Math.min(2000, Math.round(Math.max(size.width, size.height) / LINE_HEIGHT))}
@@ -298,14 +299,14 @@ function TextFields({
         onChange={(value) => change({ size: roundTo(value, size.unit) }, 'text size')}
       />
       <SegmentedChoice
-        label="Alignment"
+        label={t('Alignment')}
         name="align"
         options={ALIGN}
         value={item.align}
         onChange={(align) => change({ align })}
       />
       <ColorChoice
-        legend="Text color"
+        legend={t('Text color')}
         value={item.color}
         onChange={(color, step) => change({ color }, step)}
       />
@@ -342,10 +343,10 @@ export function ItemPanel({
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-body font-semibold">
-          {item.type === 'text' ? 'Text' : video ? 'Video' : 'Photo'}
+          {item.type === 'text' ? t('Text') : video ? t('Video') : t('Photo')}
         </h2>
         <button type="button" onClick={onDone} className="btn btn--plain btn--compact">
-          Done
+          {t('Done')}
         </button>
       </div>
       {item.type === 'photo' ? (
@@ -361,7 +362,7 @@ export function ItemPanel({
           onClick={() => onMove(count - 1)}
           className="btn btn--secondary btn--compact"
         >
-          To the front
+          {t('To the front')}
         </button>
         <button
           type="button"
@@ -369,10 +370,10 @@ export function ItemPanel({
           onClick={() => onMove(0)}
           className="btn btn--secondary btn--compact"
         >
-          To the back
+          {t('To the back')}
         </button>
         <button type="button" onClick={onRemove} className="btn btn--danger-plain btn--compact">
-          Remove
+          {t('Remove')}
         </button>
       </div>
     </div>
@@ -380,8 +381,8 @@ export function ItemPanel({
 }
 
 const TRANSITIONS: { value: CreationFilm['transition']; label: string }[] = [
-  { value: 'fade', label: 'Fade' },
-  { value: 'none', label: 'Cut' },
+  { value: 'fade', label: t('Fade') },
+  { value: 'none', label: t('Cut') },
 ]
 
 /** How the pages follow each other. */
@@ -410,16 +411,16 @@ export function FilmPanel({
   return (
     <div className="space-y-4 border-b border-border pb-4">
       <h2 className="flex justify-between gap-2 text-body font-semibold">
-        <span>Film</span>
+        <span>{t('Film')}</span>
         <span className="tabular-nums">{timeLabel(length)}</span>
       </h2>
       {length > MAX_FILM_MINUTES * 60 ? (
         <p role="alert" className="field-error">
-          Up to {MAX_FILM_MINUTES} minutes are possible.
+          {t('Up to {MAX_FILM_MINUTES} minutes are possible.', { MAX_FILM_MINUTES })}
         </p>
       ) : null}
       <NumberField
-        label="Seconds for each page"
+        label={t('Seconds for each page')}
         value={film.seconds}
         min={least}
         max={most}
@@ -427,7 +428,7 @@ export function FilmPanel({
         onChange={(seconds) => onFilm({ ...film, seconds }, 'film seconds')}
       />
       <label className="flex min-h-control items-center justify-between gap-3 text-body">
-        Another time for this page
+        {t('Another time for this page')}
         <input
           type="checkbox"
           role="switch"
@@ -439,7 +440,7 @@ export function FilmPanel({
       {own !== null ? (
         <NumberField
           key={current}
-          label="Seconds for this page"
+          label={t('Seconds for this page')}
           value={own}
           min={least}
           max={most}
@@ -448,14 +449,14 @@ export function FilmPanel({
         />
       ) : null}
       <SegmentedChoice
-        label="Transition"
+        label={t('Transition')}
         name="transition"
         options={TRANSITIONS}
         value={film.transition}
         onChange={(transition) => onFilm({ ...film, transition })}
       />
       <label className="flex min-h-control items-center justify-between gap-3 text-body">
-        Slow movement
+        {t('Slow movement')}
         <input
           type="checkbox"
           role="switch"
@@ -468,22 +469,22 @@ export function FilmPanel({
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-2">
             <p className="min-w-0 text-body">
-              <span className="field-label block">Music</span>
+              <span className="field-label block">{t('Music')}</span>
               <span className="block truncate">
-                {music ? music.title : music === null ? 'This music was deleted.' : '…'}
+                {music ? music.title : music === null ? t('This music was deleted.') : '…'}
               </span>
             </p>
             <div className="flex flex-none">
               <button type="button" onClick={onChooseMusic} className="btn btn--plain btn--compact">
-                Change
+                {t('Change')}
               </button>
               <button
                 type="button"
-                aria-label="Remove the music"
+                aria-label={t('Remove the music')}
                 onClick={() => onFilm({ ...film, music: null })}
                 className="btn btn--danger-plain btn--compact"
               >
-                Remove
+                {t('Remove')}
               </button>
             </div>
           </div>
@@ -491,7 +492,7 @@ export function FilmPanel({
             <>
               <NumberField
                 key={music.id}
-                label="The music begins at (seconds)"
+                label={t('The music begins at (seconds)')}
                 value={film.music.start}
                 min={0}
                 max={Math.max(0, Math.floor(music.seconds) - 1)}
@@ -501,7 +502,7 @@ export function FilmPanel({
                 }
               />
               <Slider
-                label="Volume of the music"
+                label={t('Volume of the music')}
                 text={volumeLabel(film.music.volume)}
                 min={0}
                 max={100}
@@ -518,7 +519,7 @@ export function FilmPanel({
         </div>
       ) : (
         <button type="button" onClick={onChooseMusic} className="btn btn--secondary btn--compact">
-          Add music
+          {t('Add music')}
         </button>
       )}
     </div>
@@ -555,11 +556,11 @@ export function PagePanel({
   const photos = page.items.filter(({ type }) => type === 'photo').length
   return (
     <div className="space-y-4">
-      <h2 className="text-body font-semibold">Page</h2>
+      <h2 className="text-body font-semibold">{t('Page')}</h2>
       {photos ? (
         <div>
           <Slider
-            label="White space around the photos"
+            label={t('White space around the photos')}
             text={`${Math.round(spacing.border * 100)} %`}
             min={0}
             max={30}
@@ -568,7 +569,7 @@ export function PagePanel({
           />
           {photos > 1 ? (
             <Slider
-              label="Between the photos"
+              label={t('Between the photos')}
               text={`${Math.round(spacing.gap * 200) / 2} %`}
               min={0}
               max={20}
@@ -581,16 +582,16 @@ export function PagePanel({
             onClick={() => onArrange(spacing)}
             className="btn btn--secondary btn--compact"
           >
-            Arrange in rows
+            {t('Arrange in rows')}
           </button>
           <p className="field-hint mt-1.5">
-            This puts all photos of the page in rows. Drag a photo to place it freely.
+            {t('This puts all photos of the page in rows. Drag a photo to place it freely.')}
           </p>
         </div>
       ) : null}
-      <ColorChoice legend="Background" value={page.background} onChange={onBackground} />
+      <ColorChoice legend={t('Background')} value={page.background} onChange={onBackground} />
       <label className="field-label">
-        Format
+        {t('Format')}
         <select
           value={format && !own ? format.id : OWN}
           onChange={({ target }) => {
@@ -609,20 +610,20 @@ export function PagePanel({
               ))}
             </optgroup>
           ))}
-          <option value={OWN}>Own size</option>
+          <option value={OWN}>{t('Own size')}</option>
         </select>
       </label>
       {!format || own ? (
         <div className="grid grid-cols-2 gap-3">
           <NumberField
-            label={`Width (${size.unit})`}
+            label={t('Width ({unit})', { unit: size.unit })}
             value={size.width}
             min={least}
             max={most}
             onChange={(width) => onSize({ ...size, width }, 'page size')}
           />
           <NumberField
-            label={`Height (${size.unit})`}
+            label={t('Height ({unit})', { unit: size.unit })}
             value={size.height}
             min={least}
             max={most}
@@ -632,7 +633,7 @@ export function PagePanel({
       ) : null}
       {safeShown !== undefined ? (
         <label className="flex min-h-control items-center justify-between gap-3 text-body">
-          Show what the apps cover
+          {t('Show what the apps cover')}
           <input
             type="checkbox"
             role="switch"

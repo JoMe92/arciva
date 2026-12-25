@@ -5,6 +5,7 @@ import { createDraft, finishDraft, type ProjectDraft } from './projectDraft'
 import { backupUrl } from '../../shared/api/backups'
 import { CheckIcon } from '../../features/workspace/components/icons'
 import type { Project } from '../../features/projects/types'
+import { t } from '../../shared/i18n'
 
 export interface ProjectSettingsDialogProps {
   open: boolean
@@ -51,7 +52,7 @@ function ProjectSettingsContent({
     if (busyRef.current) await busyRef.current
     const { title, desc, client, tags } = finishDraft(draftRef.current)
     if (!title) {
-      setTitleError('Project name is required.')
+      setTitleError(t('Project name is required.'))
       return false
     }
     const values = JSON.stringify([title, desc, client, tags])
@@ -106,20 +107,20 @@ function ProjectSettingsContent({
 
   return (
     <ModalShell
-      title={`Edit — ${project.title}`}
+      title={t('Edit — {title}', { title: project.title })}
       onClose={() => void saveThen(onClose)}
       footerRight={
         <>
           <span role="status" className="text-footnote text-text-muted">
-            {state === 'saving' ? 'Saving…' : state === 'saved' ? 'Saved' : ''}
+            {state === 'saving' ? t('Saving…') : state === 'saved' ? t('Saved') : ''}
           </span>
           {submitError !== null || titleError ? (
             <button type="button" onClick={onClose} className="btn btn--secondary">
-              Discard changes
+              {t('Discard changes')}
             </button>
           ) : null}
           <button type="button" onClick={() => void saveThen(onClose)} className="btn btn--primary">
-            {submitError !== null ? 'Try again' : 'Done'}
+            {submitError !== null ? t('Try again') : t('Done')}
           </button>
         </>
       }
@@ -130,7 +131,7 @@ function ProjectSettingsContent({
             onClick={() => void saveThen(() => (archived ? onUnarchive : onArchive)(project.id))}
             className="h-11 rounded-full border border-[var(--border,#E1D3B9)] px-4 text-[14px]"
           >
-            {archived ? 'Unarchive' : 'Archive'}
+            {archived ? t('Unarchive') : t('Archive', undefined, 'put away')}
           </button>
           {canDelete ? (
             <button
@@ -144,7 +145,7 @@ function ProjectSettingsContent({
               }
               className="h-11 rounded-full px-4 text-[14px] text-[var(--danger,#C73A37)] hover:underline"
             >
-              Delete…
+              {t('Delete…')}
             </button>
           ) : null}
         </>
@@ -166,20 +167,20 @@ function ProjectSettingsContent({
         />
         {submitError !== null ? (
           <p role="alert" className="text-[13px] text-[var(--danger,#C73A37)]">
-            The project could not be saved. {submitError}
+            {t('The project could not be saved. {submitError}', { submitError })}
           </p>
         ) : null}
         {previews.length ? (
-          <section role="group" aria-label="Cover">
+          <section role="group" aria-label={t('Cover')}>
             <p className="mb-1 text-[13px] font-medium" aria-hidden="true">
-              Cover
+              {t('Cover')}
             </p>
             <div className="flex gap-2 overflow-x-auto p-1">
               {previews.map(({ assetId, url, srcSet }, index) => (
                 <button
                   key={assetId ?? url}
                   type="button"
-                  aria-label={`Preview image ${index + 1}`}
+                  aria-label={t('Preview image {value}', { value: index + 1 })}
                   aria-pressed={index === 0}
                   disabled={!assetId || choosing}
                   onClick={() => void chooseCover(assetId!)}
@@ -203,13 +204,14 @@ function ProjectSettingsContent({
           </section>
         ) : null}
         {project.source === 'api' ? (
-          <section aria-label="Backup" className="border-t border-border pt-4">
+          <section aria-label={t('Backup')} className="border-t border-border pt-4">
             <a href={backupUrl(project.id)} download className="btn btn--secondary">
-              Download a backup
+              {t('Download a backup')}
             </a>
             <p className="field-hint">
-              One file with the photos, ratings, edits and versions of this project. Restore it
-              under New project, here or in another Arciva.
+              {t(
+                'One file with the photos, ratings, edits and versions of this project. Restore it under New project, here or in another Arciva.'
+              )}
             </p>
           </section>
         ) : null}

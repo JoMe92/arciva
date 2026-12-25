@@ -1,4 +1,7 @@
 import type { ColorTag, InteractionPatch, Photo } from './types'
+import { count, t } from '../../shared/i18n'
+import { countPhotos } from '../../shared/countPhotos'
+import { colorName } from '../../shared/colorName'
 
 /** Purple has no key: `0` takes the stars away, as in other programs. */
 export const LABEL_KEYS: Record<string, ColorTag> = {
@@ -14,15 +17,18 @@ export const givesMark = ({ rating, tag, picked, rejected }: InteractionPatch) =
 
 /** What was done, for example "4 stars on DSC_1036.jpg". */
 export function describeMarks(patch: InteractionPatch, photos: Pick<Photo, 'name'>[]): string {
-  const which = photos.length === 1 ? photos[0].name || '1 photo' : `${photos.length} photos`
-  if (patch.rating) return `${patch.rating} star${patch.rating === 1 ? '' : 's'} on ${which}`
-  if (patch.rating === 0) return `stars removed from ${which}`
+  const which = photos.length === 1 ? photos[0].name || countPhotos(1) : countPhotos(photos.length)
+  if (patch.rating)
+    return count(patch.rating, '{n} star on {which}', '{n} stars on {which}', { which })
+  if (patch.rating === 0) return t('stars removed from {which}', { which })
   if (patch.tag) {
-    return patch.tag === 'None' ? `label removed from ${which}` : `${patch.tag} label on ${which}`
+    return patch.tag === 'None'
+      ? t('label removed from {which}', { which })
+      : t('{tag} label on {which}', { tag: colorName(patch.tag), which })
   }
-  if (patch.picked) return `${which} picked`
-  if (patch.rejected) return `${which} rejected`
-  return `pick or reject removed from ${which}`
+  if (patch.picked) return t('{which} picked', { which })
+  if (patch.rejected) return t('{which} rejected', { which })
+  return t('pick or reject removed from {which}', { which })
 }
 
 /** The marks that a change replaces, for each photo that it changes. */

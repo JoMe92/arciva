@@ -209,8 +209,12 @@ async def new_export(
         raise CreationError("Add a photo first.")
     photos = await _own_photos(db, creation.user_id, ids)
     if lost := len(ids) - len(photos):
+        # Whole sentences, as the interface translates them.
         raise CreationError(
-            f"{lost} photo{' is' if lost == 1 else 's are'} no longer in the library. "
+            f"{lost} photo is no longer in the library. "
+            "Replace or remove the empty places first."
+            if lost == 1
+            else f"{lost} photos are no longer in the library. "
             "Replace or remove the empty places first."
         )
     clips = {id_ for id_, photo in photos.items() if photo.format in VIDEO_FORMATS}

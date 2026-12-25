@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import L from 'leaflet'
 import type { Place, PhotoPlaces } from '../../../shared/api/hub'
 import { PLACE_ZOOM, useMap } from './useMap'
+import { t } from '../../../shared/i18n'
 
 /** A map on which a click or a tap chooses a place. */
 export default function PlacePicker({
@@ -56,12 +57,12 @@ export default function PlacePicker({
       <div
         ref={elementRef}
         role="region"
-        aria-label="Map to choose a place"
+        aria-label={t('Map to choose a place')}
         className="photo-map h-full w-full"
       />
       {failed ? (
         <p role="alert" className="absolute inset-x-3 top-3 z-[1000] text-center text-sm">
-          Could not load the map. You can still enter coordinates.
+          {t('Could not load the map. You can still enter coordinates.')}
         </p>
       ) : null}
     </div>

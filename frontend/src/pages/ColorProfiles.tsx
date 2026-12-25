@@ -27,20 +27,21 @@ import {
 import { triggerBrowserDownload } from '../shared/downloads'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import TrashIcon from '../shared/icons/TrashIcon'
+import { t } from '../shared/i18n'
 
 type Entry = { id: string; name: string; kind: 'profile' | 'table' }
 type Task = { do: 'rename' | 'delete'; entry: Entry }
 
 const SOURCES: Record<LookupTable['source'], string> = {
-  file: 'Imported',
-  edits: 'Made from edits',
-  film: 'Made from a film profile',
+  file: t('Imported'),
+  edits: t('Made from edits'),
+  film: t('Made from a film profile'),
 }
 
 function describe({ camera, calibration, film }: ColorProfile): string {
   if (calibration)
     return [
-      camera ?? 'Unknown camera',
+      camera ?? t('Unknown camera'),
       ...calibration.lights.map(({ label, kelvin }) =>
         label ? `${label} (${kelvinText(kelvin)})` : kelvinText(kelvin)
       ),
@@ -48,9 +49,9 @@ function describe({ camera, calibration, film }: ColorProfile): string {
   if (!film) return ''
   const state = film.look
     ? film.source === 'raw'
-      ? 'for RAW photos'
-      : 'for lookup tables'
-    : 'not finished'
+      ? t('for RAW photos')
+      : t('for lookup tables')
+    : t('not finished')
   return [film.film, film.light, state].filter(Boolean).join(' · ')
 }
 
@@ -113,7 +114,7 @@ function Row({
       ) : (
         <div className="min-w-0 flex-1 px-4 py-2">{text}</div>
       )}
-      <OverflowMenu items={items} label={`Actions for ${name}`} />
+      <OverflowMenu items={items} label={t('Actions for {name}', { name })} />
     </li>
   )
 }
@@ -131,7 +132,7 @@ export default function ColorProfiles() {
   // Coming from the profile that the table was made of.
   const [notice, setNotice] = useState<{ message: string } | null>(() => {
     const added = (location.state as { added?: string } | null)?.added
-    return added ? { message: `Lookup table “${added}” made.` } : null
+    return added ? { message: t('Lookup table “{added}” made.', { added }) } : null
   })
   const closeNotice = useCallback(() => setNotice(null), [])
   const fileRef = useRef<HTMLInputElement | null>(null)
@@ -139,8 +140,8 @@ export default function ColorProfiles() {
     setNotice({
       message:
         added.length === 1
-          ? `“${added[0].name}” imported.`
-          : `${added.length} lookup tables imported.`,
+          ? t('“{name}” imported.', { name: added[0].name })
+          : t('{length} lookup tables imported.', { length: added.length }),
     })
   )
 
@@ -151,7 +152,7 @@ export default function ColorProfiles() {
     ])
 
   const itemsOf = (entry: Entry, downloads: [string, string][]): OverflowMenuItem[] => [
-    { key: 'rename', label: 'Rename…', onSelect: () => setTask({ do: 'rename', entry }) },
+    { key: 'rename', label: t('Rename…'), onSelect: () => setTask({ do: 'rename', entry }) },
     ...downloads.map(([label, url]) => ({
       key: label,
       label,
@@ -159,7 +160,7 @@ export default function ColorProfiles() {
     })),
     {
       key: 'delete',
-      label: 'Delete…',
+      label: t('Delete…'),
       separated: true,
       icon: <TrashIcon className="h-5 w-5" />,
       onSelect: () => setTask({ do: 'delete', entry }),
@@ -169,10 +170,10 @@ export default function ColorProfiles() {
     const { id, name, calibration, film } = profile
     const downloads: [string, string][] = []
     if (calibration?.from_xyz)
-      downloads.push(['Download for RAW programs (.dcp)', profileFile(id, 'dcp')])
-    if (film?.look) downloads.push(['Download for photos (.cube)', profileFile(id, 'cube')])
+      downloads.push([t('Download for RAW programs (.dcp)'), profileFile(id, 'dcp')])
+    if (film?.look) downloads.push([t('Download for photos (.cube)'), profileFile(id, 'cube')])
     if (film?.look && film.source === 'raw')
-      downloads.push(['Download for ACEScct video (.cube)', profileFile(id, 'footage')])
+      downloads.push([t('Download for ACEScct video (.cube)'), profileFile(id, 'footage')])
     return (
       <Row
         key={id}
@@ -189,39 +190,43 @@ export default function ColorProfiles() {
   const error = profiles.error ?? tables.error
   return (
     <div className="app-screen flex flex-col bg-surface-subtle text-text">
-      <AppHeader title="Color profiles" />
+      <AppHeader title={t('Color profiles')} />
       <main className="safe-x min-h-0 flex-1 overflow-y-auto">
         <div className="page page--reading flex flex-col gap-4">
-          <PageTitle>Color profiles</PageTitle>
+          <PageTitle>{t('Color profiles')}</PageTitle>
           {error ? (
             <div role="alert" className="message message--danger">
-              <p>Could not load the color profiles. {error.message}</p>
+              <p>{t('Could not load the color profiles. {message}', { message: error.message })}</p>
               <button type="button" onClick={() => void refresh()} className="btn btn--plain">
-                Try again
+                {t('Try again')}
               </button>
             </div>
           ) : !calibrations || !films || !tables.data ? (
             <p role="status" className="p-6 text-center text-body">
-              Loading the color profiles…
+              {t('Loading the color profiles…')}
             </p>
           ) : (
             <>
               <Section
-                title="Cameras"
-                intro="Calibrations with a color chart, for true colors in RAW photos."
+                title={t('Cameras')}
+                intro={t('Calibrations with a color chart, for true colors in RAW photos.')}
                 empty={
                   !calibrations.length &&
-                  'Take a RAW photo of a ColorChecker Classic, open it in a project, and choose Edit, Profile, “Use a color chart”.'
+                  t(
+                    'Take a RAW photo of a ColorChecker Classic, open it in a project, and choose Edit, Profile, “Use a color chart”.'
+                  )
                 }
               >
                 {calibrations.map(profileRow)}
               </Section>
               <Section
-                title="Films"
-                intro="Profiles that give photos the colors of a film that you use."
+                title={t('Films')}
+                intro={t('Profiles that give photos the colors of a film that you use.')}
                 empty={
                   !films.length &&
-                  'Take the same color chart with your camera and on film. Arciva calculates what the film does to the colors.'
+                  t(
+                    'Take the same color chart with your camera and on film. Arciva calculates what the film does to the colors.'
+                  )
                 }
                 action={
                   <button
@@ -229,18 +234,22 @@ export default function ColorProfiles() {
                     onClick={() => setCreating(true)}
                     className="btn btn--primary"
                   >
-                    New film profile
+                    {t('New film profile')}
                   </button>
                 }
               >
                 {films.map(profileRow)}
               </Section>
               <Section
-                title="Lookup tables"
-                intro="LUTs for all photos, applied after the other colors in Edit, Lookup Table."
+                title={t('Lookup tables')}
+                intro={t(
+                  'LUTs for all photos, applied after the other colors in Edit, Lookup Table.'
+                )}
                 empty={
                   !tables.data.length &&
-                  'Import .cube, .3dl or HaldCLUT files, or make one of a film profile or of the edits of a photo.'
+                  t(
+                    'Import .cube, .3dl or HaldCLUT files, or make one of a film profile or of the edits of a photo.'
+                  )
                 }
                 action={
                   <button
@@ -249,7 +258,7 @@ export default function ColorProfiles() {
                     onClick={() => fileRef.current?.click()}
                     className="btn btn--secondary"
                   >
-                    {files.busy ? 'Importing…' : 'Import files…'}
+                    {files.busy ? t('Importing…') : t('Import files…')}
                   </button>
                 }
               >
@@ -259,7 +268,7 @@ export default function ColorProfiles() {
                     name={name}
                     details={SOURCES[source]}
                     items={itemsOf({ id, name, kind: 'table' }, [
-                      ['Download (.cube)', lookupTableFile(id)],
+                      [t('Download (.cube)'), lookupTableFile(id)],
                     ])}
                   />
                 ))}
@@ -279,7 +288,7 @@ export default function ColorProfiles() {
         hidden
         multiple
         accept={TABLE_FILES}
-        aria-label="Files of lookup tables"
+        aria-label={t('Files of lookup tables')}
         onChange={(event) => {
           files.add([...(event.target.files ?? [])])
           event.target.value = ''
@@ -329,14 +338,27 @@ function TaskDialog({
         await (deleting ? deleteColorProfile(id) : changeColorProfile(id, { name: name.trim() }))
       }
     },
-    onSuccess: () => onDone(deleting ? `“${oldName}” deleted.` : `Renamed to “${name.trim()}”.`),
+    onSuccess: () =>
+      onDone(
+        deleting
+          ? t('“{name}” deleted.', { name: oldName })
+          : t('Renamed to “{name}”.', { name: name.trim() })
+      ),
   })
-  const verb = deleting ? 'Delete' : 'Rename'
-  const label = run.isPending ? `${verb.slice(0, -1)}ing…` : verb
+  const verb = deleting ? t('Delete') : t('Rename')
+  const label = !run.isPending ? verb : deleting ? t('Deleting…') : t('Renaming…')
   const formId = 'color-profile-task'
   return createPortal(
     <ModalShell
-      title={`${verb} ${kind === 'table' ? 'lookup table' : 'color profile'}`}
+      title={
+        deleting
+          ? kind === 'table'
+            ? t('Delete lookup table')
+            : t('Delete color profile')
+          : kind === 'table'
+            ? t('Rename lookup table')
+            : t('Rename color profile')
+      }
       subtitle={oldName}
       onClose={onClose}
       closeDisabled={run.isPending}
@@ -354,12 +376,13 @@ function TaskDialog({
       >
         {deleting ? (
           <p className="text-body">
-            This cannot be undone. Photos that use it stay as they are, because their edits keep its
-            values.
+            {t(
+              'This cannot be undone. Photos that use it stay as they are, because their edits keep its values.'
+            )}
           </p>
         ) : (
           <label className="field-label">
-            Name
+            {t('Name')}
             <input
               className="field"
               value={name}

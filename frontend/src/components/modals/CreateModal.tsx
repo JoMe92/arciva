@@ -4,6 +4,7 @@ import ProjectFields from './ProjectFields'
 import RestoreBackup from './RestoreBackup'
 import type { ProjectApiResponse } from '../../shared/api/projects'
 import { createDraft, finishDraft } from './projectDraft'
+import { t } from '../../shared/i18n'
 
 export interface CreateModalProps {
   open: boolean
@@ -32,15 +33,15 @@ function CreateModalContent({
     if (busy) return
     const { title, desc, client, tags } = finishDraft(draft)
     if (title) onCreate(title, desc, client, tags)
-    else setTitleError('Project name is required.')
+    else setTitleError(t('Project name is required.'))
   }
 
   return (
     <ModalShell
-      title="New project"
+      title={t('New project')}
       onClose={onClose}
       formId={formId}
-      primaryLabel={busy ? 'Creating…' : 'Create project'}
+      primaryLabel={busy ? t('Creating…') : t('Create project')}
       primaryDisabled={busy}
     >
       <form id={formId} noValidate onSubmit={submit} className="space-y-4">
@@ -56,7 +57,7 @@ function CreateModalContent({
         />
         {error ? (
           <p role="alert" className="text-[13px] text-[var(--danger,#C73A37)]">
-            The project could not be created. {error}
+            {t('The project could not be created. {error}', { error })}
           </p>
         ) : null}
       </form>

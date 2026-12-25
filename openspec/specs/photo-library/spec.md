@@ -213,9 +213,17 @@ Listing photos SHALL use indexes and SHALL NOT read data that the list does not 
 - **WHEN** a user jumps to photos in a list that was loaded without details
 - **THEN** names, pictures and projects are only loaded for the photos on the screen, and the tiles show their date until then
 
+#### Scenario: Photos by their stars in a large library
+- **WHEN** a client counts or lists the photos with four stars and up of 60,000 photos on a Raspberry Pi 5, also before the database has counted anything
+- **THEN** the number and each page arrive within three seconds
+
 #### Scenario: Statistics of the database
-- **WHEN** the library has grown a lot since the database counted its photos
+- **WHEN** any table has grown or shrunk a lot since the database counted its rows, such as the links to projects or what the AI says about the photos, or a week has passed
 - **THEN** the worker lets it count again, so that it keeps choosing the right index
+
+#### Scenario: Statistics during a large import
+- **WHEN** another 1,000 photos have been imported
+- **THEN** the worker looks at the tables again before it goes on with the photos that wait
 
 #### Scenario: Update of an existing installation
 - **WHEN** a version with a new index starts with an older database

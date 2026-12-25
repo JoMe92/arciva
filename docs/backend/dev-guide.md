@@ -86,7 +86,7 @@ How much memory a connection to SQLite gets (`_CACHE_KB` in `db.py`) hardly matt
 | **16 MB** | 0 pages | 10,847 pages, 42 MB |
 | 32 MB | not measured | 0 pages, 188 MB |
 
-SQLite chooses an index by its statistics, which the worker renews when the library has grown. `ensure_base_schema()` adds those of a new index. A new index can also slow down other queries, so measure with and without statistics (`ANALYZE`). Every index begins with `user_id`, and most servers have only a few accounts, so an index of `user_id` alone helps nobody. Use `belongs_to()` from `db.py` where SQLite should start with another column.
+SQLite chooses an index by its statistics. The worker looks every hour and after every 1,000 imported photos whether a table has grown or shrunk by half, and renews those of this table; once a week it renews all. `ensure_base_schema()` adds those of a new index. A new library has none. Of two indexes that seem equally good, SQLite then takes the one that was made last, which differs from library to library. So a query must be fast without statistics too: test the plan, as in `test_star_search.py`. Every index begins with `user_id`, and most servers have only a few accounts, so an index of `user_id` alone helps nobody. Use `belongs_to()` from `db.py` where SQLite should start with another column.
 
 ## Change a dependency
 

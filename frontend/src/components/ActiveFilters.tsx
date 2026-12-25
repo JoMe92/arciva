@@ -1,5 +1,6 @@
 import { useRef } from 'react'
 import { FilterIcon } from '../features/workspace/components/icons'
+import { t } from '../shared/i18n'
 
 export type ActiveFilter = {
   /** What the user chose, for example "3 stars and up". */
@@ -28,7 +29,7 @@ export default function ActiveFilters({
   return (
     <div
       role="group"
-      aria-label="Active filters"
+      aria-label={t('Active filters')}
       className={`flex shrink-0 items-center gap-2 rounded-card border border-primary bg-surface-muted py-1 pl-3 pr-1 text-footnote text-text ${className}`}
     >
       <FilterIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -39,8 +40,8 @@ export default function ActiveFilters({
           <button
             key={label}
             type="button"
-            aria-label={`Remove filter: ${label}`}
-            title={`Remove filter: ${label}`}
+            aria-label={t('Remove filter: {label}', { label })}
+            title={t('Remove filter: {label}', { label })}
             onClick={() => {
               // This button is about to disappear.
               clearRef.current?.focus()
@@ -59,7 +60,7 @@ export default function ActiveFilters({
         onClick={onClear}
         className="btn btn--plain btn--compact whitespace-nowrap underline"
       >
-        Clear all
+        {t('Clear all')}
       </button>
     </div>
   )
@@ -71,8 +72,8 @@ export function ClearFiltersButton({ onClear }: { onClear: () => void }) {
     <button
       type="button"
       onClick={onClear}
-      aria-label="Clear all filters"
-      title="Clear all filters"
+      aria-label={t('Clear all filters')}
+      title={t('Clear all filters')}
       className="icon-button text-headline"
     >
       <span aria-hidden="true">×</span>

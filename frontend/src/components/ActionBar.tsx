@@ -1,5 +1,6 @@
 import React from 'react'
 import { MoreIcon, OverflowMenu } from './OverflowMenu'
+import { t } from '../shared/i18n'
 
 export type BarAction = {
   key: string
@@ -49,7 +50,7 @@ export default function ActionBar({
   return (
     <div
       role="group"
-      aria-label="Selected photos"
+      aria-label={t('Selected photos')}
       className={`flex-shrink-0 border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] ${
         rail ? 'overflow-y-auto border-r' : 'safe-bottom border-t'
       } ${className}`}
@@ -65,7 +66,7 @@ export default function ActionBar({
               content: (
                 <>
                   <MoreIcon className="h-5 w-5" aria-hidden="true" />
-                  <span>More</span>
+                  <span>{t('More')}</span>
                 </>
               ),
             }}

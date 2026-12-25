@@ -4,6 +4,7 @@ import { fetchImageHubAssets, type ImageHubDateBucket } from '../../../shared/ap
 import { ChevronRightIcon, FolderIcon, CalendarIcon } from '../../workspace/components/icons'
 import { localizedMonthLabel } from '../../workspace/utils'
 import { formatCount } from '../utils'
+import { t } from '../../../shared/i18n'
 
 type DateTreeProps = {
   filtersPayload: any
@@ -29,11 +30,13 @@ export default function DateTree({ filtersPayload, selection, onSelect }: DateTr
   })
 
   if (isLoading)
-    return <div className="p-4 text-xs text-[var(--text-muted,#6B645B)]">Loading dates…</div>
+    return <div className="p-4 text-xs text-[var(--text-muted,#6B645B)]">{t('Loading dates…')}</div>
   if (error)
-    return <div className="p-4 text-xs text-[var(--danger,#C73A37)]">Failed to load dates</div>
+    return (
+      <div className="p-4 text-xs text-[var(--danger,#C73A37)]">{t('Failed to load dates')}</div>
+    )
   if (!years?.length)
-    return <div className="p-4 text-xs text-[var(--text-muted,#6B645B)]">No dates found</div>
+    return <div className="p-4 text-xs text-[var(--text-muted,#6B645B)]">{t('No dates found')}</div>
 
   return (
     <ul className="flex flex-col">
@@ -43,7 +46,7 @@ export default function DateTree({ filtersPayload, selection, onSelect }: DateTr
           onClick={() => onSelect({})}
           className={`w-full px-8 py-2.5 text-left text-sm hover:bg-[var(--sand-50,#FBF7EF)] lg:py-1.5 ${selection.year ? '' : 'bg-[var(--sand-100,#F3EBDD)] font-semibold'}`}
         >
-          All dates
+          {t('All dates')}
         </button>
       </li>
       {years.map((bucket) => (
@@ -164,7 +167,9 @@ function DateTreeNode({ bucket, level, filtersPayload, selection, onSelect }: Da
       {expanded && !isLeaf && (
         <div>
           {isLoading ? (
-            <div className="py-1 pl-12 text-xs text-[var(--text-muted,#6B645B)]">Loading…</div>
+            <div className="py-1 pl-12 text-xs text-[var(--text-muted,#6B645B)]">
+              {t('Loading…')}
+            </div>
           ) : children?.length ? (
             <ul className="flex flex-col">
               {children.map((child) => (
@@ -179,7 +184,9 @@ function DateTreeNode({ bucket, level, filtersPayload, selection, onSelect }: Da
               ))}
             </ul>
           ) : (
-            <div className="py-1 pl-12 text-xs text-[var(--text-muted,#6B645B)]">No items</div>
+            <div className="py-1 pl-12 text-xs text-[var(--text-muted,#6B645B)]">
+              {t('No items')}
+            </div>
           )}
         </div>
       )}

@@ -7,12 +7,13 @@ import MarkDialog from './MarkDialog'
 import { thingName } from './names'
 import ThingDialog from './ThingDialog'
 import { useRecognition } from './useRecognition'
+import { t } from '../../shared/i18n'
 
 const STATUS = {
-  waiting: 'Arciva will look at this photo soon.',
-  failed: 'This photo could not be looked at.',
-  done: 'Nothing was found.',
-  none: 'Arciva has not looked at this photo yet. You can start this in the settings.',
+  waiting: t('Arciva will look at this photo soon.'),
+  failed: t('This photo could not be looked at.'),
+  done: t('Nothing was found.'),
+  none: t('Arciva has not looked at this photo yet. You can start this in the settings.'),
 }
 
 function Alike({ assetId }: { assetId: string }) {
@@ -29,7 +30,7 @@ function Alike({ assetId }: { assetId: string }) {
         disabled={alike.isPending}
         onClick={() => alike.mutate()}
       >
-        Photos that look like this
+        {t('Photos that look like this')}
       </button>
       {alike.error ? (
         <p role="alert" className="field-error">
@@ -55,15 +56,15 @@ export default function InThisPhoto({ assetId }: { assetId: string }) {
   if (!recognition || !enabled || !data) return null
 
   return (
-    <section aria-label="In this photo" className="space-y-2">
+    <section aria-label={t('In this photo')} className="space-y-2">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-subhead">In this photo</h3>
+        <h3 className="text-subhead">{t('In this photo')}</h3>
         <button
           type="button"
           className="btn btn--plain btn--compact"
           onClick={() => setMarking(true)}
         >
-          Mark something
+          {t('Mark something')}
         </button>
       </div>
       {data.things.length ? (
@@ -77,7 +78,7 @@ export default function InThisPhoto({ assetId }: { assetId: string }) {
                 <button
                   type="button"
                   onClick={() => setOpen(thing)}
-                  aria-label={guess ? `${name}, a suggestion` : name}
+                  aria-label={guess ? t('{name}, a suggestion', { name }) : name}
                   className="group flex w-full flex-col items-center gap-1 rounded-item focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                 >
                   <img

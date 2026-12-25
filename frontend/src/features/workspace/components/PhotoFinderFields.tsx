@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { fetchImageHubFacets } from '../../../shared/api/hub'
 import MeaningSearchBar from '../../ai/MeaningSearchBar'
 import type { PhotoFinder } from '../photoFinder'
+import { t } from '../../../shared/i18n'
 
 const fieldClass =
   'h-11 w-full min-w-0 rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-4 text-base lg:h-9 lg:text-[13px]'
@@ -28,15 +29,15 @@ export default function PhotoFinderFields({ finder }: { finder: PhotoFinder }) {
   })
   const choices = [
     {
-      label: 'Camera',
-      all: 'All cameras',
+      label: t('Camera'),
+      all: t('All cameras'),
       value: finder.camera,
       set: finder.setCamera,
       options: facets?.cameras ?? [],
     },
     {
-      label: 'Lens',
-      all: 'All lenses',
+      label: t('Lens'),
+      all: t('All lenses'),
       value: finder.lens,
       set: finder.setLens,
       options: facets?.lenses ?? [],
@@ -48,12 +49,12 @@ export default function PhotoFinderFields({ finder }: { finder: PhotoFinder }) {
       <div>
         {/* Next to fields with a label, the search needs one as well. */}
         <span aria-hidden className={`${labelClass} hidden short:block`}>
-          Search
+          {t('Search')}
         </span>
         <input
           type="search"
-          aria-label="Search photos"
-          placeholder="Search name, camera, May 2024…"
+          aria-label={t('Search photos')}
+          placeholder={t('Search name, camera, May 2024…')}
           value={finder.search}
           onChange={(event) => finder.setSearch(event.target.value)}
           onKeyDown={(event) => {
@@ -64,7 +65,7 @@ export default function PhotoFinderFields({ finder }: { finder: PhotoFinder }) {
         <MeaningSearchBar meaning={finder.meaning} className="mt-1" />
         {finder.failed ? (
           <p role="alert" className="mt-2 text-[13px] text-[var(--danger,#C73A37)]">
-            The search is not available right now, so it is not applied.
+            {t('The search is not available right now, so it is not applied.')}
           </p>
         ) : null}
       </div>

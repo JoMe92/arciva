@@ -4,6 +4,7 @@ import { searchByMeaning } from '../../shared/api/ai'
 import type { RequestError } from '../../shared/api/request'
 import { withReset } from './limitReset'
 import { useAi } from './useAi'
+import { fromServer } from '../../shared/i18n'
 
 /** Long enough that nobody is still typing. */
 const PAUSE_MS = 600
@@ -73,7 +74,7 @@ export function useMeaningSearch(search: string, projectId?: string, wordsFound 
     takeBack,
     more: (active && data?.more) || 0,
     /** Only the look of the photos counted, and why. */
-    problem: active && data?.problem ? data.problem : null,
+    problem: active && data?.problem ? fromServer(data.problem) : null,
     ask,
     leave,
   }

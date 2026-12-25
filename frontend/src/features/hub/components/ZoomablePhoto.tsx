@@ -5,6 +5,7 @@ import { DOUBLE_TAP_MS, useSingleTap } from '../../../shared/hooks/useSingleTap'
 import { useSwipeTrack } from '../../../shared/hooks/useSwipeTrack'
 import { PREVIEW_LONG_EDGE, useSharpPart } from '../../../shared/hooks/useSharpPart'
 import { ZoomControls } from '../../workspace/components/ZoomControls'
+import { t } from '../../../shared/i18n'
 
 type Point = { x: number; y: number }
 /** How much the photo is magnified, and how far its middle is from that of the screen. */
@@ -322,7 +323,7 @@ export default function ZoomablePhoto({
         </div>
         {preview ? null : (
           <p className="absolute inset-x-0 bottom-4 text-center text-sm text-white/70">
-            The preview is not ready yet.
+            {t('The preview is not ready yet.')}
           </p>
         )}
       </div>

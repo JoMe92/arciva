@@ -1,4 +1,5 @@
 import { request } from './request'
+import { t } from '../i18n'
 
 /** Photos of a project that lie on each other. */
 export type PhotoStack = {

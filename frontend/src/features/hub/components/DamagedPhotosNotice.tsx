@@ -11,6 +11,7 @@ import { describeWarnings, isBroken } from '../../workspace/photoFacts'
 import { useDamagedPhotos } from '../damagedPhotos'
 import { useImport } from '../importPhotos'
 import { countLabel } from '../utils'
+import { count, t } from '../../../shared/i18n'
 
 const SHOWN_NAMES = 3
 
@@ -36,8 +37,8 @@ function describe(photos: DamagedPhoto[]) {
   const damaged = photos.filter(hasNoneOf(INTACT)).length
   const others = photos.length - damaged
   return [
-    damaged ? `${countLabel(damaged)} damaged` : '',
-    others ? `${countLabel(others, 'file')} cannot be shown` : '',
+    damaged ? t('{value} damaged', { value: countLabel(damaged) }) : '',
+    others ? t('{value} cannot be shown', { value: count(others, '{n} file', '{n} files') }) : '',
   ]
     .filter(Boolean)
     .join(', ')
@@ -65,14 +66,14 @@ export default function DamagedPhotosNotice() {
             onClick={() => setOpen(true)}
             className="btn btn--secondary btn--compact"
           >
-            What is wrong?
+            {t('What is wrong?')}
           </button>
         }
       >
         <span className="break-words">
           {names.join(', ')}
-          {more ? ` and ${more} more` : ''}.
-          {here.some(hasNoneOf(NO_LOSS)) ? ' Do not erase the memory card yet.' : ''}
+          {more ? ` ${t('and {more} more', { more })}` : ''}.
+          {here.some(hasNoneOf(NO_LOSS)) ? ` ${t('Do not erase the memory card yet.')}` : ''}
         </span>
       </PageNotice>
       {open
@@ -104,16 +105,17 @@ function DamagedPhotosDialog({ photos, onClose }: { photos: DamagedPhoto[]; onCl
     <ModalShell
       title={describe(photos)}
       onClose={onClose}
-      primaryLabel={again.isPending ? 'Trying again…' : 'Try all again'}
+      primaryLabel={again.isPending ? t('Trying again…') : t('Try all again')}
       primaryDisabled={again.isPending}
       onPrimary={() => again.mutate()}
     >
       <div className="space-y-4">
         <p className="text-body">
-          All other photos are ready.
           {photos.some(hasNoneOf(NO_LOSS))
-            ? ' If a photo looks right on the memory card or computer, keep it there and import it again.'
-            : ''}
+            ? t(
+                'All other photos are ready. If a photo looks right on the memory card or computer, keep it there and import it again.'
+              )
+            : t('All other photos are ready.')}
         </p>
         <ul className="divide-y divide-border rounded-card border border-border">
           {photos.map((photo) => (

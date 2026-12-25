@@ -1,3 +1,5 @@
+import { isNative } from '../../shared/native'
+import { phoneOriginal } from '../../shared/phone'
 import type { ExportSettingsSnapshot } from './exportPresets'
 import { renderedPayload, type QuickFixState } from './quickFixState'
 import type { Photo } from './types'
@@ -7,13 +9,19 @@ import { renderPhoto } from './worker/client'
 /** The previews have no more. */
 export const DEVICE_EDGE = 2048
 
-/** A photo with its edits, made on this device from its preview of up to 2048 px. */
+/** More would need too much memory while the edits are applied. */
+export const DEVICE_MEGAPIXELS = 24
+
+/**
+ * A photo with its edits, made on this device from its preview of up to 2048 px, or from `source`.
+ */
 export async function loadPhoto(
   photo: Photo,
   adjustments: QuickFixState | null,
-  signal: AbortSignal
+  signal: AbortSignal,
+  source?: string
 ): Promise<ImageBitmap> {
-  const url = developedPreview(photo, adjustments) || photo.thumbSrc || ''
+  const url = source ?? (developedPreview(photo, adjustments) || photo.thumbSrc || '')
   const payload = adjustments && renderedPayload(adjustments)
   if (payload)
     return createImageBitmap(await renderPhoto({ url, assetId: photo.id }, payload, signal))
@@ -32,6 +40,20 @@ export async function toFile(canvas: HTMLCanvasElement, name: string, quality = 
   return new File([blob], `${name}.jpg`, { type: blob.type })
 }
 
+/** In full size if the phone still has the file that was backed up, otherwise from the preview. */
+async function loadLarge(photo: Photo, adjustments: QuickFixState | null, signal: AbortSignal) {
+  // Only the server develops RAW files.
+  if (photo.type !== 'RAW' && isNative()) {
+    try {
+      const original = phoneOriginal(photo.id, DEVICE_MEGAPIXELS * 1_000_000)
+      return await loadPhoto(photo, adjustments, signal, original)
+    } catch {
+      signal.throwIfAborted()
+    }
+  }
+  return loadPhoto(photo, adjustments, signal)
+}
+
 /** Exports photos without the server. Those that are not on this device are skipped. */
 export async function exportOnDevice(
   photos: Photo[],
@@ -46,11 +68,12 @@ export async function exportOnDevice(
   const files: File[] = []
   const skipped: string[] = []
   const names = new Set<string>()
-  const longest = settings.sizeMode === 'original' ? DEVICE_EDGE : settings.longEdge
+  const longest = settings.sizeMode === 'original' ? Infinity : settings.longEdge
+  const load = longest > DEVICE_EDGE ? loadLarge : loadPhoto
   // One after another: each photo needs much memory while it is rendered.
   for (const [index, photo] of photos.entries()) {
     try {
-      const picture = await loadPhoto(photo, adjustments[photo.id] ?? null, options.signal)
+      const picture = await load(photo, adjustments[photo.id] ?? null, options.signal)
       const scale = Math.min(1, longest / Math.max(picture.width, picture.height))
       const canvas = document.createElement('canvas')
       canvas.width = Math.max(1, Math.round(picture.width * scale))

@@ -45,8 +45,10 @@ class OfflinePlugin : Plugin() {
     @PluginMethod
     fun clear(call: PluginCall) {
         waiting.clear()
-        store()?.clear()
+        val store = store()
+        // First, so that an answer on its way is not kept any more.
         Offline.owner?.account = null
+        store?.clear()
         call.resolve()
     }
 
@@ -67,7 +69,7 @@ class OfflinePlugin : Plugin() {
     private fun load(project: String, path: String) {
         val open = waiting[project] ?: return
         try {
-            if (context.filesDir.usableSpace > LEAST_SPACE) Offline.server?.load(path)
+            if (context.filesDir.usableSpace > AnswerStore.LEAST_SPACE) Offline.server?.load(path)
         } catch (_: IOException) {
             // The interface asks again when the project is opened the next time.
         } finally {
@@ -95,9 +97,5 @@ class OfflinePlugin : Plugin() {
             }
         }
         call.resolve()
-    }
-
-    private companion object {
-        const val LEAST_SPACE = 500L * 1024 * 1024
     }
 }

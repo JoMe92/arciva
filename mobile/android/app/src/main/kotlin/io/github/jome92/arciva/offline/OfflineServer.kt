@@ -53,30 +53,32 @@ class OfflineServer(
     }
 
     private fun picture(path: String): Answer {
-        val store = owner.account?.let(owner::store)
-        store?.find(AnswerStore.Kind.PICTURE, path)?.let { return answer(it, FOREVER) }
-        if (!mayTry()) return unavailable()
+        val account = owner.account
+        val stored = account?.let(owner::store)?.find(AnswerStore.Kind.PICTURE, path)
+        if (stored != null && !DEVELOPED.matches(path)) return answer(stored, FOREVER)
+        if (!mayTry()) return stored?.let { answer(it, NEVER) } ?: unavailable()
         return try {
-            val got = ask(path, quick = false)
-            if (got.status == 200) keep(AnswerStore.Kind.PICTURE, path, got)
+            val got = ask(path, account, quick = stored != null)
+            if (got.status == 200) keep(AnswerStore.Kind.PICTURE, path, got, account)
+            if (got.status in GATEWAY && stored != null) return answer(stored, NEVER)
             got.answer(if (got.status == 200 && got.fixed) FOREVER else NEVER)
         } catch (_: IOException) {
             lost()
-            unavailable()
+            stored?.let { answer(it, NEVER) } ?: unavailable()
         }
     }
 
     private fun list(path: String, keptFirst: Boolean): Answer {
-        val stored = owner.account?.let(owner::store)?.find(AnswerStore.Kind.LIST, path)
+        val account = owner.account
+        val stored = account?.let(owner::store)?.find(AnswerStore.Kind.LIST, path)
         if (keptFirst && stored != null) return answer(stored, NEVER)
         if (!mayTry()) return stored?.let { answer(it, NEVER) } ?: unavailable()
         return try {
-            val got = ask(path, quick = stored != null)
+            val got = ask(path, account, quick = stored != null)
             if (got.status == 200) {
-                if (path == ME) learnOwner(got)
-                keep(AnswerStore.Kind.LIST, path, got)
+                keep(AnswerStore.Kind.LIST, path, got, if (path == ME) learnOwner(got, account) else account)
             }
-            // A proxy answers for a server that is not there.
+            // The server is there, but cannot answer this at the moment.
             if (got.status in GATEWAY && stored != null) answer(stored, NEVER) else got.answer(NEVER)
         } catch (_: IOException) {
             lost()
@@ -96,11 +98,11 @@ class OfflineServer(
     /** Returns whether the answer is kept now. */
     fun load(path: String): Boolean {
         val kind = kindOf(path) ?: return false
-        val store = owner.account?.let(owner::store) ?: return false
-        if (kind == AnswerStore.Kind.PICTURE && store.find(kind, path) != null) return true
-        val got = ask(path, quick = false)
+        val account = owner.account ?: return false
+        if (kind == AnswerStore.Kind.PICTURE && owner.store(account).find(kind, path) != null) return true
+        val got = ask(path, account, quick = false)
         if (got.status != 200) return false
-        keep(kind, path, got)
+        keep(kind, path, got, account)
         return true
     }
 
@@ -123,13 +125,15 @@ class OfflineServer(
         fun answer(caching: String) = Answer(status, type, mapOf("Cache-Control" to caching), ByteArrayInputStream(content))
     }
 
+    /** `account` is who asks. Somebody else may be logged in when the answer comes. */
     @Throws(IOException::class)
-    private fun ask(path: String, quick: Boolean): Got {
+    private fun ask(path: String, account: String?, quick: Boolean): Got {
         checkServer()
         val connection = URL(origin + path).openConnection() as HttpURLConnection
         try {
             connection.connectTimeout = if (quick) 4_000 else 15_000
-            connection.readTimeout = if (quick) 20_000 else 60_000
+            // The server needs a while to develop a RAW photo.
+            connection.readTimeout = if (quick && !DEVELOPED.matches(path)) 20_000 else 60_000
             connection.instanceFollowRedirects = false
             cookies.read()?.let { connection.setRequestProperty("Cookie", it) }
             val status = connection.responseCode
@@ -138,9 +142,11 @@ class OfflineServer(
             // The login page of a hotel, for example. It is not the server.
             if (status in 300..399) throw IOException("This was no answer of Arciva.")
             val type = connection.contentType ?: "application/octet-stream"
+            // Arciva says what is wrong in JSON. Everything else comes from a proxy whose server is not there.
+            if (status in GATEWAY && !type.startsWith(JSON)) throw IOException("The proxy does not reach Arciva.")
             val stream = if (status >= 400) connection.errorStream else connection.inputStream
             val content = stream?.use(InputStream::readBytes) ?: ByteArray(0)
-            if (status == 401) owner.account = null
+            if (status == 401 && owner.account == account) owner.account = null
             if (!connected) {
                 connected = true
                 onChange(true)
@@ -153,23 +159,28 @@ class OfflineServer(
         }
     }
 
-    private fun learnOwner(got: Got) {
+    /** Returns whose answer this is. An answer from before a login or logout says nothing about now. */
+    private fun learnOwner(got: Got, account: String?): String? {
+        if (owner.account != account) return account
         owner.account = try {
             JSONObject(String(got.content)).getString("id")
         } catch (_: JSONException) {
             null
         }
+        return owner.account
     }
 
-    private fun keep(kind: AnswerStore.Kind, path: String, got: Got) {
+    private fun keep(kind: AnswerStore.Kind, path: String, got: Got, account: String?) {
+        // Somebody has logged in or out since the question.
+        if (account == null || owner.account != account) return
         val expected = when (kind) {
-            AnswerStore.Kind.LIST -> got.type.startsWith("application/json")
+            AnswerStore.Kind.LIST -> got.type.startsWith(JSON)
             // Otherwise the address names an older version than what came.
-            AnswerStore.Kind.PICTURE -> got.type.startsWith("image/") && got.fixed
+            AnswerStore.Kind.PICTURE -> got.type.startsWith("image/") && (got.fixed || DEVELOPED.matches(path))
         }
         if (!expected) return
         try {
-            owner.account?.let(owner::store)?.keep(kind, path, got.type, got.content, clock())
+            owner.store(account).keep(kind, path, got.type, got.content, clock())
         } catch (_: IOException) {
             // The phone is full. With a connection, everything still works.
         }
@@ -197,16 +208,23 @@ class OfflineServer(
         private const val PAUSE = 10_000L
         private const val FOREVER = "private, max-age=31536000, immutable"
         private const val NEVER = "no-store"
+        private const val JSON = "application/json"
         private val GATEWAY = setOf(502, 503, 504)
 
         private const val ID = "[0-9a-f-]{36}"
 
+        /**
+         * RAW photos with a camera profile. Their address has the version of the photo, but not
+         * how the server develops it. So it is asked first, and the kept one is for times without it.
+         */
+        private val DEVELOPED = Regex("/v1/assets/$ID/developed/[\\w.-]+/\\w+\\?(.*&)?v=.+")
+
         /** Their address has the version of the picture. */
         private val PICTURES = listOf(
             Regex("/v1/assets/$ID/(thumbs|derivatives)/\\w+\\?(.*&)?v=.+"),
-            Regex("/v1/assets/$ID/developed/[\\w.-]+/\\w+\\?(.*&)?v=.+"),
+            DEVELOPED,
             Regex("/v1/assets/$ID/preview\\?(.*&)?v=.+"),
-            Regex("/v1/assets/$ID/edit-images/\\w+"),
+            Regex("/v1/assets/$ID/edit-images/\\w+(\\?v=\\w+)?"),
         )
 
         /** What the interface needs to show photos and projects. All others need the server. */

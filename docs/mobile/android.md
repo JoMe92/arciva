@@ -43,17 +43,19 @@ While the backup is on, the library shows photos that wait for it with **On phon
 
 The app keeps the lists and pictures that it gets from the server, and answers with them while the server cannot be reached. A message says so. Edits, stars and labels wait in the outbox of the interface, as in a browser. Everything else needs the server.
 
-**Keep on this phone** in the menu of a project loads all its pictures. Later visits add what is new. Originals stay on the server: editing uses the preview, as always. An export without a connection is made on the phone, without watermarks and contact sheets. If the phone still has the photo as it was backed up, the export has up to 24 megapixels. Otherwise, and for RAW files, it is made from the preview with up to 2048 pixels. The images for social media are always made like that.
+**Keep on this phone** in the menu of a project loads all its pictures. Later visits add what is new. Originals stay on the server: editing uses the preview, as always. An export without a connection is made on the phone, without watermarks and contact sheets. If the phone still has the photo as it was backed up, the export has up to 24 megapixels. Otherwise, and for RAW files and photos that were turned in Arciva, it is made from the preview with up to 2048 pixels. The images for social media are always made like that.
 
 | File in `mobile/android/…/offline/` | Task |
 | --- | --- |
 | `OfflineServer.kt` | Decides whether the server or the phone answers. Only addresses listed there are kept. |
-| `AnswerStore.kt` | The kept answers of one account. Pictures of projects that are not kept make place for newer ones after 2 GB. |
+| `AnswerStore.kt` | The kept answers of one account. Pictures of projects that are not kept make place for newer ones after 2 GB, and none is kept when less than 500 MB are free. |
 | `OfflinePlugin.kt` | Projects on the phone, login and logout |
 
 - At the start, the list of projects and the library are shown at once with what the phone has kept, while the server is asked. The interface asks for this with the header `X-Arciva-Kept: first`, see `requestKept` in `frontend/src/shared/api/early.ts`. A project waits for the server, because nobody should edit an old state of it.
-- A server that has not answered is asked again after 10 seconds, so pages do not wait for it.
-- The login of the last session counts. After a logout, nothing is left on the phone. If the login ends, nothing is shown until the next one.
+- A server that has not answered is asked again after 10 seconds, so pages do not wait for it. A proxy that does not reach Arciva counts as no answer.
+- When the server is back, the waiting edits are sent before anything is loaded again. Otherwise the older edits of the server would show for a moment, and the next change would start from them.
+- Pictures are asked for only once, because their address names their version. A RAW photo with a camera profile is an exception: the server is asked first, as an update of Arciva may develop it in another way.
+- The login of the last session counts. After a logout, nothing is left on the phone, and an answer that comes later is not kept. If the login ends, nothing is shown until the next one.
 
 ## Memory cards and drives
 

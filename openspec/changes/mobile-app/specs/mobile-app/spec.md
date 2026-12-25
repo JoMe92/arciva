@@ -131,11 +131,15 @@ The app SHALL import, show, edit and export photos without a connection, and SHA
 
 #### Scenario: Project for the way
 - **WHEN** a user chooses to keep a project on the phone
-- **THEN** all its photos can be opened and edited later without a connection, and new ones are added whenever the project is opened with one
+- **THEN** all its photos can be opened and edited later without a connection, also RAW files with their camera profile, and new ones are added whenever the project is opened with one
+
+#### Scenario: Phone is almost full
+- **WHEN** less than 500 MB are free
+- **THEN** the app keeps no more pictures, and still shows them while there is a connection
 
 #### Scenario: Export without a connection
 - **WHEN** a user exports photos of a kept project without a connection
-- **THEN** the phone makes JPEG files with the edits, from its own unchanged photos with up to 24 megapixels and from all others with up to 2048 pixels, says so before, and names photos that it does not have
+- **THEN** the phone makes JPEG files with the edits, from its own photos that were neither changed nor turned with up to 24 megapixels and from all others with up to 2048 pixels, says so before, and names photos that it does not have
 
 #### Scenario: Something the phone does not have
 - **WHEN** a user opens something without a connection that the phone has not kept
@@ -143,11 +147,15 @@ The app SHALL import, show, edit and export photos without a connection, and SHA
 
 #### Scenario: Server is back
 - **WHEN** the server answers again
-- **THEN** changes are sent, and what is shown is brought up to date without a new start
+- **THEN** changes are sent first, then what is shown is brought up to date without a new start, and no edit goes back to an older state meanwhile
+
+#### Scenario: Proxy without its server
+- **WHEN** a proxy answers that it does not reach Arciva
+- **THEN** the app works as without a connection
 
 #### Scenario: Another account
 - **WHEN** a user logs out, or somebody else logs in
-- **THEN** nothing that was kept for the first account can be seen, and the logout deletes it
+- **THEN** nothing that was kept for the first account can be seen, the logout deletes it, and answers that come later are not kept
 
 #### Scenario: Event with a memory card
 - **WHEN** a user imports a card at an event, rates and edits photos, and imports the same files from a computer at home

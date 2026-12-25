@@ -42,6 +42,10 @@ A project SHALL show its photos in one of these orders: newest first, oldest fir
 - **WHEN** a user opens a project
 - **THEN** the newest photos come first
 
+#### Scenario: Another date
+- **WHEN** the capture date of a photo changes, by the user, the import or a correction
+- **THEN** the photo has its new place in every project it is in
+
 #### Scenario: Next visit
 - **WHEN** a user has chosen another order and opens a project later
 - **THEN** the order is the chosen one
@@ -70,6 +74,8 @@ The open photo SHALL stay open when the list changes and still contains it.
 
 ### Requirement: Large projects open quickly
 The first photos of a project SHALL be shown without waiting for the complete list. On a Raspberry Pi 5, the server SHALL create the complete list of 5,000 photos in less than half a second.
+
+The list SHALL NOT read the metadata of photos. The first photos SHALL be found without reading the rest of the project, in the orders newest, oldest and last added.
 
 #### Scenario: Open a large project
 - **WHEN** a user opens a project with 5,000 photos

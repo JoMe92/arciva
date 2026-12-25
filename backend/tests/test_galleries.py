@@ -15,7 +15,7 @@ from httpx import ASGITransport, AsyncClient
 from PIL import Image
 
 from backend.app import models
-from backend.app.services import export_jobs, galleries
+from backend.app.services import attempts, export_jobs, galleries, passwords
 from backend.app.storage import PosixStorage
 from backend.tests.test_image_pipeline import (  # noqa: F401  fixture
     _jpeg,
@@ -276,6 +276,43 @@ async def test_gallery_with_a_password(client, visitor, add_photo):  # noqa: F81
     opened = await client.put(url, json={"title": "Fjords", "password": ""})
     assert not opened.json()["has_password"]
     assert (await visitor(base)).is_success
+
+
+@pytest.mark.parametrize("password", ["12345678", "Hochzeit2026", "aaaaaaaaaa", "abc"])
+def test_passwords_that_anybody_guesses(password):
+    assert passwords.gallery_problem(password)
+    assert passwords.gallery_problem("fjord and sea") is None
+
+
+@pytest.mark.asyncio
+async def test_guessing_from_many_addresses(
+    client, add_photo, monkeypatch  # noqa: F811
+):
+    gallery = await _share(client, await add_photo(_jpeg()), password="fjord and sea")
+    numbers = iter(range(1000))
+    # Each request comes from another address.
+    monkeypatch.setattr(attempts, "network_of", lambda _: str(next(numbers)))
+    for _ in range(300):
+        attempts.whole_galleries.count(gallery["id"])
+    answer = await client.post(
+        f"/v1/shared/{gallery['token']}/visit", json={"password": "fjord and sea"}
+    )
+    assert answer.status_code == 429
+
+
+@pytest.mark.asyncio
+async def test_a_locked_account_shows_no_galleries(
+    client, visitor, add_photo, TestSessionLocal  # noqa: F811
+):
+    photo = await add_photo(_jpeg())
+    gallery = await _share(client, photo)
+    path = f"/v1/shared/{gallery['token']}"
+    assert (await visitor(path)).is_success
+    for locked, status in ((datetime.now(timezone.utc), 404), (None, 200)):
+        async with TestSessionLocal() as db:
+            (await db.get(models.User, photo.user_id)).locked_at = locked
+            await db.commit()
+        assert (await visitor(path)).status_code == status
 
 
 @pytest.mark.asyncio

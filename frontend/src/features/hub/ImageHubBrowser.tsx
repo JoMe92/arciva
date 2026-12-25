@@ -1005,7 +1005,7 @@ export default function ImageHubBrowser({
               type="button"
               onClick={onSelect}
               aria-label={label}
-              className={`inline-flex h-9 items-center gap-1.5 rounded-full px-2 text-[13px] font-semibold hover:bg-[var(--surface-hover,#F4EBDD)] xl:px-3 ${
+              className={`inline-flex h-9 items-center gap-1.5 rounded-full px-2 text-[13px] font-semibold hover:bg-[var(--surface-hover,#F4EBDD)] min-[1440px]:px-3 ${
                 danger ? 'text-[var(--danger,#C73A37)]' : ''
               }`}
             >

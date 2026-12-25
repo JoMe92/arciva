@@ -175,3 +175,18 @@ No edit SHALL be lost if two devices change the same photo without a connection.
 #### Scenario: Answer got lost
 - **WHEN** a device sends the same changes again, or a project that it has made
 - **THEN** nothing changes, and there is no second project or version
+
+### Requirement: The login goes only to the chosen server
+Without HTTPS, the app SHALL check that the server is the one that the user has chosen before it sends the login, and again after a change of the network. If another device has the address, the app SHALL send neither login nor photos to it and SHALL say so.
+
+#### Scenario: Foreign network
+- **WHEN** the phone is in a network in which another device has the address of the server
+- **THEN** the backup sends nothing and waits
+
+#### Scenario: Server was set up anew
+- **WHEN** the server has another key than before
+- **THEN** the user can choose it again on the login page
+
+#### Scenario: Older server
+- **WHEN** the server has no key yet
+- **THEN** the app works as before, and remembers the key as soon as there is one

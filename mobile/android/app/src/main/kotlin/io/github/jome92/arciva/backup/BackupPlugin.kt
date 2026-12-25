@@ -78,7 +78,7 @@ class BackupPlugin : Plugin() {
             true -> {
                 val origin = Server.saved(context) ?: return call.reject("No server is chosen.")
                 try {
-                    settings.account = ArcivaApi(origin, WebCookies(origin)).account()
+                    settings.account = ArcivaApi(origin, WebCookies(origin)) { Server.check(context, origin) }.account()
                     settings.problem = null
                 } catch (error: ApiError) {
                     return call.reject(error.message)

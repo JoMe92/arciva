@@ -23,9 +23,10 @@ from backend.desktop.linux import add_to_menu, icon_path, let_downloads_work
 from backend.desktop.server import (
     LOCAL_PORT,
     NETWORK_PORT,
+    Answer,
     DesktopServer,
-    is_arciva,
     listen,
+    who_answers,
 )
 
 
@@ -160,11 +161,13 @@ def _window(data_dir: Path, port: int, browser: bool, check: bool) -> int:
     try:
         sock = listen("127.0.0.1", LOCAL_PORT)
     except OSError:
-        if not is_arciva(LOCAL_PORT):
-            # Another program has the port. Any free one will do.
-            sock = listen("127.0.0.1", 0)
-        else:
-            sock = None
+        answer = who_answers(LOCAL_PORT, os.environ["SECRET_KEY"])
+        if answer is Answer.OLD:
+            # Two servers must not use the same data.
+            print("An older Arciva still runs. Close it first.", file=sys.stderr)
+            return 1
+        # If another program has the port, any free one will do.
+        sock = None if answer is Answer.OURS else listen("127.0.0.1", 0)
     local_port = sock.getsockname()[1] if sock else LOCAL_PORT
     if sock:
         preferences = Preferences(data_dir / "preferences.json")

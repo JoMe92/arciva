@@ -36,10 +36,12 @@ from . import (
     creation_pages,
     modern_photos,
     print_pages,
+    render_slots,
     videos,
     watermark,
 )
 from .raw_reader import RawReaderService
+from .storage_space import RESERVED_BYTES
 from .turning import turn_edits
 
 logger = logging.getLogger("arciva.exports")
@@ -392,6 +394,17 @@ async def load_assets_for_job(
 
 
 async def process_export_job(job_id: UUID) -> None:
+    async with SessionLocal() as db:
+        job = await db.get(models.ExportJob, job_id)
+        user_id = job.user_id if job else None
+    if user_id is None:
+        logger.warning("process_export_job: job=%s not found", job_id)
+        return
+    async with render_slots.slot(user_id):
+        await _process(job_id)
+
+
+async def _process(job_id: UUID) -> None:
     settings_obj = get_settings()
     storage = PosixStorage.from_env()
     async with SessionLocal() as db:
@@ -505,7 +518,7 @@ async def process_export_job(job_id: UUID) -> None:
                 )
                 rendering = asyncio.get_running_loop().run_in_executor(
                     pool,
-                    render_image,
+                    _render_if_room,
                     source_path,
                     dest_path,
                     # Photos in small places of a page need not be large.
@@ -528,6 +541,8 @@ async def process_export_job(job_id: UUID) -> None:
             ) in enumerate(renderings, start=1 + len(skipped)):
                 try:
                     copied = await rendering
+                except ExportFailed:
+                    raise
                 except (OSError, ValueError, RuntimeError) as exc:
                     name = _name_of(asset)
                     # Without their drive, all photos are gone, and none is damaged.
@@ -666,6 +681,17 @@ async def process_export_job(job_id: UUID) -> None:
             shutil.rmtree(job_dir, ignore_errors=True)
         finally:
             await _stop(pool)
+
+
+def _render_if_room(source: Path, target: Path, *args: Any) -> bool:
+    check_room(target.parent)
+    return render_image(source, target, *args)
+
+
+def check_room(folder: Path) -> None:
+    """Uploads leave this space free, and exports must not use it up either."""
+    if shutil.disk_usage(folder).free < RESERVED_BYTES:
+        raise ExportFailed("The disk of the server is full.")
 
 
 def _source_of(asset: models.Asset, storage: PosixStorage) -> Path | None:

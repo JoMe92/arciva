@@ -74,6 +74,7 @@ from backend.app.services.photo_index import (
     build_index,
     index_photo,
     keep_description,
+    search_form,
 )
 from backend.app.services.photo_readings import merge_metadata as _merge_metadata
 from backend.app.services.raw_development import DEVELOPED_QUALITY, develop_forever
@@ -877,6 +878,52 @@ async def index_photos(ctx):
         logger.info("index_photos: indexed=%s", indexed)
 
 
+#: Setting that says that the words of all photos have the present form.
+WORDS_COMPARABLE = "search_terms_without_accents"
+
+
+async def fold_search_terms(ctx):
+    """Let the search find words with accents in photos that are known already."""
+    asset = models.Asset
+    changed = 0
+    last: UUID | None = None
+    async with SessionLocal() as db:
+        if await get_app_setting(db, WORDS_COMPARABLE):
+            return
+        while True:
+            query = (
+                select(asset.id, asset.search_terms)
+                .where(asset.search_terms.is_not(None))
+                .order_by(asset.id)
+                .limit(INDEX_BATCH)
+            )
+            if last:
+                query = query.where(asset.id > last)
+            rows = await db.execute(query, execution_options={"include_deleted": True})
+            batch = rows.all()
+            for id_, terms in batch:
+                if terms.isascii() or (folded := search_form(terms)) == terms:
+                    continue
+                # Not if the photo was indexed again meanwhile.
+                await db.execute(
+                    update(asset)
+                    .where(asset.id == id_, asset.search_terms == terms)
+                    # Nothing that open pages show has changed.
+                    .values(search_terms=folded, changed_at=asset.changed_at)
+                    .execution_options(synchronize_session=False)
+                )
+                changed += 1
+            # Others can write between two steps.
+            await db.commit()
+            if len(batch) < INDEX_BATCH:
+                break
+            last = batch[-1].id
+        await set_app_setting(db, WORDS_COMPARABLE, True)
+        await db.commit()
+    if changed:
+        logger.info("fold_search_terms: changed=%s", changed)
+
+
 async def delete_expired_photos(ctx):
     """Delete photos that were in the trash for too long or never arrived."""
     storage = PosixStorage.from_env()
@@ -920,6 +967,7 @@ async def startup(ctx):
     await ctx["redis"].enqueue_job("match_all_pairs")
     await ctx["redis"].enqueue_job("refresh_statistics")
     await ctx["redis"].enqueue_job("index_photos")
+    await ctx["redis"].enqueue_job("fold_search_terms")
     # The computer may be off at the time of the daily job.
     await ctx["redis"].enqueue_job("delete_expired_photos")
     # Whatever this server had in work when it ended.
@@ -1016,6 +1064,7 @@ class WorkerSettings:
         create_missing_previews,
         correct_capture_dates,
         index_photos,
+        fold_search_terms,
         match_all_pairs,
         refresh_statistics,
         delete_expired_photos,

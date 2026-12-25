@@ -4,6 +4,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import AppMenu from '../components/AppMenu'
 import OfflineNotice from '../components/OfflineNotice'
 import NewVersion from '../components/NewVersion'
+import OwnerQuestions from '../components/OwnerQuestions'
 import { PageNotices } from '../components/PageNotices'
 import PwaInstallPrompt from '../components/PwaInstallPrompt'
 import NewDeviceNotice from '../features/auth/NewDeviceNotice'
@@ -47,6 +48,7 @@ const AppRoutes: React.FC = () => (
       <NewDeviceNotice />
       <TakenOverNotice />
       <DamagedPhotosNotice />
+      <OwnerQuestions />
       <NewVersion />
     </PageNotices>
     <Suspense fallback={<div className="app-screen" />}>

@@ -1,15 +1,19 @@
 import type { AssetDetail } from '../../shared/api/assets'
 import type { FilmData } from '../../shared/api/hub'
 import { captureTime } from '../../shared/captureTime'
+import { extensionOf, pictureFormat } from '../../shared/photoFiles'
 import type { InspectorField, Photo } from './types'
+import { LOCALE } from '../../shared/language'
 
 /** What the badge of a photo says. */
 export const typeLabel = ({
   type,
   exported,
   displayType,
-}: Pick<Photo, 'type' | 'exported' | 'displayType'>) =>
-  displayType ?? (type === 'VIDEO' ? 'Video' : exported ? 'Export' : type)
+  name = '',
+}: Pick<Photo, 'type' | 'exported' | 'displayType'> & { name?: string }) =>
+  displayType ??
+  (type === 'VIDEO' ? 'Video' : exported ? 'Export' : type === 'JPEG' ? pictureFormat(name) : type)
 
 type Metadata = Record<string, unknown> | null | undefined
 
@@ -40,7 +44,7 @@ export function formatDate(source: string | null | undefined): string | null {
   if (!source) return null
   const parsed = new Date(source)
   if (Number.isNaN(parsed.getTime())) return null
-  return new Intl.DateTimeFormat(undefined, {
+  return new Intl.DateTimeFormat(LOCALE, {
     year: 'numeric',
     month: 'short',
     day: '2-digit',
@@ -86,9 +90,8 @@ const asText = (value: unknown) =>
 
 /** Elsewhere, only RAW files and all others are told apart. */
 function fileType(name: string, type: string) {
-  const extension = /\.(\w+)$/.exec(name)?.[1].toUpperCase()
-  if (type === 'VIDEO') return `Video (${extension ?? 'unknown'})`
-  return type === 'RAW' || !extension || extension === 'JPG' ? type : extension
+  if (type === 'VIDEO') return `Video (${extensionOf(name).toUpperCase() || 'unknown'})`
+  return type === 'JPEG' ? pictureFormat(name) : type
 }
 
 function formatPlace({ latitude, longitude }: AssetDetail): string {

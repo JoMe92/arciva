@@ -9,8 +9,9 @@ import { listenForBack } from '../../../shared/back'
 import { ThemeProvider } from '../../../shared/theme'
 import { forgetImport, startImport } from '../../hub/importPhotos'
 
+const logout = vi.hoisted(() => vi.fn())
 vi.mock('../../auth/AuthContext', () => ({
-  useAuth: () => ({ user: { id: 'user' }, logout: vi.fn() }),
+  useAuth: () => ({ user: { id: 'user' }, logout }),
 }))
 vi.mock('../worker/client', async (original) => ({
   ...(await original<object>()),
@@ -311,6 +312,19 @@ it('ends its requests when it is left, however often it is opened', async () => 
   expect([most, running.size]).toEqual([1, 0])
   // Leaving is no error.
   expect(vi.mocked(console.error).mock.calls.flat().map(String).join()).not.toContain('ended')
+})
+
+it('says when the log out failed', async () => {
+  serve(0)
+  logout.mockRejectedValueOnce(new Error('No connection.'))
+  open()
+  await act(async () => {
+    first([])
+    complete([])
+  })
+  fireEvent.click(await screen.findByRole('button', { name: 'More actions' }))
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Log out' }))
+  expect(await screen.findByText('Could not log out. No connection.')).toBeVisible()
 })
 
 listenForBack()

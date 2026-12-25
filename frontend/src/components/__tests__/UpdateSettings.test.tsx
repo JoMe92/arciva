@@ -6,7 +6,8 @@ import UpdateSettings from '../UpdateSettings'
 
 const user = vi.hoisted(() => ({ is_owner: true }))
 vi.mock('../../features/auth/AuthContext', () => ({ useAuth: () => ({ user }) }))
-vi.mock('../../shared/api/settings', () => ({
+vi.mock('../../shared/api/settings', async (original) => ({
+  ...(await original<typeof import('../../shared/api/settings')>()),
   fetchUpdateCheck: vi.fn(),
   changeUpdateCheck: vi.fn(),
 }))

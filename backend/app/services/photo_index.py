@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import calendar
+import re
 import unicodedata
 from collections.abc import Mapping, Sequence
 from types import MappingProxyType
@@ -46,18 +47,26 @@ _REPLACED_TAGS = {
 _FILM_WORDS = ("stock", "format", "roll", "process", "lab", "scanner")
 _MAX_NAME = 255
 _MAX_WORDS = 10
-_MONTHS = {
-    name.lower(): number
-    for names in (calendar.month_name, calendar.month_abbr)
-    for number, name in enumerate(names)
-    if name
-}
+_GERMAN_MONTHS = (
+    "januar jan jänner jaenner",
+    "februar feb feber",
+    "märz mär mrz maerz",
+    "april apr",
+    "mai",
+    "juni jun",
+    "juli jul",
+    "august aug",
+    "september sep sept",
+    "oktober okt",
+    "november nov",
+    "dezember dez",
+)
 
 
 class PhotoIndex(NamedTuple):
     camera: str | None
     lens: str | None
-    #: Everything the search finds in the photo, normalized like the words searched
+    #: Everything the search finds in the photo, in the form of the words searched
     #: for. SQLite itself ignores the case of ASCII letters only.
     search_terms: str
     latitude: float | None = None
@@ -100,6 +109,29 @@ def _text(value: Any) -> str:
 
 def normalize(text: str) -> str:
     return unicodedata.normalize("NFKC", text).casefold()
+
+
+def search_form(text: str) -> str:
+    """How the search compares words: "umlaut" and "Ümläut" are the same.
+
+    Only accents of Latin letters and the like go. Signs that make another letter of
+    other scripts stay.
+    """
+    letters = unicodedata.normalize("NFD", normalize(text))
+    return unicodedata.normalize("NFC", _ACCENTS.sub("", letters))
+
+
+_ACCENTS = re.compile("[\u0300-\u036f]")
+#: In both languages at any time. What a user types is often not that of the interface.
+_MONTHS = {
+    search_form(name): number
+    for number in range(1, 13)
+    for name in (
+        calendar.month_name[number],
+        calendar.month_abbr[number],
+        *_GERMAN_MONTHS[number - 1].split(),
+    )
+}
 
 
 def _first_text(metadata: Mapping[str, Any] | None, tags: Sequence[str]) -> str | None:
@@ -207,7 +239,7 @@ def build_index(
         model[:_MAX_NAME] or None,
         lens[:_MAX_NAME] or None,
         # A word has no line break, so it never matches across two of them.
-        normalize("\n".join(filter(None, (filename, model, lens, *words)))),
+        search_form("\n".join(filter(None, (filename, model, lens, *words)))),
         *photo_place(data, place),
     )
 
@@ -239,17 +271,18 @@ def search_condition(
     photos that show what a word means.
     """
     names = [
-        (id_, normalize("\n".join([title, *(tags or [])])))
+        (id_, search_form("\n".join([title, *(tags or [])])))
         for id_, title, tags in projects
     ]
     conditions = []
-    for word in normalize(text).split()[:_MAX_WORDS]:
+    for typed in normalize(text).split()[:_MAX_WORDS]:
+        word = search_form(typed)
         matches: list[ColumnElement[bool]] = [
             models.Asset.search_terms.contains(word, autoescape=True),
             # A photo that is not indexed yet can at least be found by its name.
             and_(
                 models.Asset.search_terms.is_(None),
-                models.Asset.original_filename.icontains(word, autoescape=True),
+                models.Asset.original_filename.icontains(typed, autoescape=True),
             ),
         ]
         if found := [id_ for id_, name in names if word in name]:
@@ -261,9 +294,9 @@ def search_condition(
                     )
                 )
             )
-        if word in shown:
-            matches.append(shown[word])
-        if within := [path for path in folders if word in normalize(path)]:
+        if typed in shown:
+            matches.append(shown[typed])
+        if within := [path for path in folders if word in search_form(path)]:
             matches.append(
                 models.Asset.id.in_(
                     select(models.AssetFolder.asset_id).where(

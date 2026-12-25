@@ -28,6 +28,11 @@ async def is_enabled(db: AsyncSession) -> bool:
     return bool((await get_app_setting(db, _KEY, {})).get("enabled"))
 
 
+async def is_undecided(db: AsyncSession) -> bool:
+    """Nobody has answered yet whether the server may ask."""
+    return await get_app_setting(db, _KEY) is None
+
+
 async def enable(db: AsyncSession, enabled: bool) -> None:
     await set_app_setting(db, _KEY, {"enabled": enabled})
     await db.commit()

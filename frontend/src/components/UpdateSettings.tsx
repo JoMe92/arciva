@@ -1,18 +1,29 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../features/auth/AuthContext'
-import { changeUpdateCheck, fetchUpdateCheck } from '../shared/api/settings'
-
-const KEY = ['update-check']
+import {
+  changeUpdateCheck,
+  fetchUpdateCheck,
+  OWNER_QUESTIONS_KEY,
+  UPDATE_CHECK_KEY,
+} from '../shared/api/settings'
 
 /** Tells the owner of the server about new versions, which often close security holes. */
 export default function UpdateSettings() {
   const queryClient = useQueryClient()
   const { user } = useAuth()
   const isOwner = Boolean(user?.is_owner)
-  const { data } = useQuery({ queryKey: KEY, queryFn: fetchUpdateCheck, enabled: isOwner })
+  const { data } = useQuery({
+    queryKey: UPDATE_CHECK_KEY,
+    queryFn: fetchUpdateCheck,
+    enabled: isOwner,
+  })
   const change = useMutation({
     mutationFn: changeUpdateCheck,
-    onSuccess: (state) => queryClient.setQueryData(KEY, state),
+    onSuccess: (state) => {
+      queryClient.setQueryData(UPDATE_CHECK_KEY, state)
+      // Then nobody has to ask any more.
+      return queryClient.invalidateQueries({ queryKey: OWNER_QUESTIONS_KEY })
+    },
   })
   if (!isOwner) return null
   const enabled = change.isPending ? change.variables : (data?.enabled ?? false)

@@ -114,6 +114,8 @@ jobs:
     name: SBOM
     needs: publish
     permissions:
+      # Only its nightly check starts builds, but GitHub refuses the whole workflow without.
+      actions: write
       contents: write
       packages: read
       security-events: write

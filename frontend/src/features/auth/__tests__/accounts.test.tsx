@@ -89,6 +89,34 @@ describe('log in', () => {
     )
   })
 
+  it('goes back to the setup code if that was wrong', async () => {
+    serve({ 'GET /auth/signup': { open: true, needs_code: true } })
+    render(<AuthGate />)
+    fireEvent.change(await screen.findByLabelText(/Setup code/), { target: { value: 'wrong' } })
+    type(/Email/, 'me@example.com')
+    type(/^Password/, 'long enough to be safe')
+    auth.signup.mockRejectedValueOnce(
+      Object.assign(new Error('This setup code is wrong.'), { status: 403 })
+    )
+    press('Create account')
+    await screen.findByRole('alert')
+    expect(document.activeElement).toBe(screen.getByLabelText(/Setup code/))
+    auth.signup.mockRejectedValueOnce(
+      Object.assign(new Error('This password is too common.'), { status: 422 })
+    )
+    press('Create account')
+    await screen.findByText('This password is too common.')
+    expect(document.activeElement).toBe(screen.getByLabelText(/^Password/))
+  })
+
+  it('says what to do about a forgotten password', () => {
+    serve({ 'GET /auth/signup': { open: false, needs_code: false } })
+    render(<AuthGate />)
+    fireEvent.click(screen.getByText('Forgot your password?'))
+    expect(screen.getByText(/Ask the owner of this server/)).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'set it on the server' })).toBeTruthy()
+  })
+
   it('logs in with what a password manager filled in silently', async () => {
     serve({ 'GET /auth/signup': { open: false, needs_code: false } })
     auth.login.mockRejectedValueOnce(new Error('Wrong email or password.'))

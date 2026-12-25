@@ -20,7 +20,24 @@ Download the package from the [latest release](https://github.com/JoMe92/arciva/
 - [Phone and other devices](#phone-and-other-devices)
 - [Update and remove](#update-and-remove)
 
-The packages have no certificate of Microsoft or Apple yet. That is why Windows and macOS warn at the first start. Only continue if you downloaded the package from the page above. To be sure, compare its checksum with the file `SHA256SUMS` on the same page, or [check its signature](self-hosting.md#check-a-download):
+The packages have no certificate of Microsoft or Apple yet. That is why Windows and macOS warn at the first start, and cannot say who made the program. Only continue if you downloaded the package from the page above, and [check it](#check-the-package) to be sure.
+
+### Check the package
+
+GitHub signs each package when it builds it. The signature proves that the file was built from the source code of this repository, and that nobody changed it afterwards. To check it, you need the [GitHub CLI](https://cli.github.com/) and a free account at GitHub.
+
+On Windows, open **PowerShell** and enter:
+
+```powershell
+winget install --id GitHub.cli     # once, then open PowerShell again
+gh auth login                      # once
+cd ~\Downloads
+gh attestation verify arciva-windows-x64-setup.exe --repo JoMe92/arciva
+```
+
+**Verification succeeded!** means that the package is genuine. After any other answer, such as `HTTP 404: Not Found`, do not start the file: delete it, and download it again from the [release](https://github.com/JoMe92/arciva/releases/latest). On macOS and Linux, use the last command with the name of your package.
+
+Without the GitHub CLI, compare the checksum of the file with the one in `SHA256SUMS` on the page of the release. This finds damaged downloads, but does not prove where the file comes from:
 
 | System | Command |
 | :--- | :--- |
@@ -31,7 +48,7 @@ The packages have no certificate of Microsoft or Apple yet. That is why Windows 
 ## Windows
 
 1. Run `arciva-windows-x64-setup.exe`. It needs no administrator.
-2. If Windows shows **Windows protected your PC**, choose **More info**, then **Run anyway**.
+2. If Windows shows **Windows protected your PC**, [check the package](#check-the-package). Then choose **More info** and **Run anyway**.
 3. Follow the steps. Arciva is then in the start menu.
 
 On Windows 10, install the [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) if no window appears.

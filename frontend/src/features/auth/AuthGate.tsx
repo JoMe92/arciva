@@ -9,6 +9,10 @@ type AuthMode = 'login' | 'signup'
 
 /** Status of a login whose password is right, but that needs a second factor. */
 const CODE_NEEDED = 428
+/** While there is no account, only a wrong setup code is refused like this. */
+const REFUSED = 403
+const FORGOTTEN_HELP =
+  'https://github.com/JoMe92/arciva/blob/main/docs/self-hosting.md#accounts-and-passwords'
 
 /** Whether others in the network could read the password on its way. */
 function isReadable({ protocol, hostname }: Location): boolean {
@@ -68,10 +72,12 @@ export const AuthGate: React.FC = () => {
         return
       }
       setError((err instanceof Error && err.message) || 'Authentication failed')
-      // Ready for the next attempt.
-      const field = codeAsked
-        ? formRef.current?.querySelector<HTMLInputElement>('[name="code"]')
-        : passwordRef.current
+      // Ready for the next attempt, in the field that was wrong.
+      const wrongCode = setupCodeNeeded && (err as { status?: number }).status === REFUSED
+      const field =
+        codeAsked || wrongCode
+          ? formRef.current?.querySelector<HTMLInputElement>('[name="code"]')
+          : passwordRef.current
       field?.focus()
       field?.select()
     } finally {
@@ -185,6 +191,26 @@ export const AuthGate: React.FC = () => {
         >
           {submitting ? (mode === 'login' ? 'Logging in…' : 'Creating account…') : actionLabel}
         </button>
+        {mode === 'login' ? (
+          <details className="mt-3 text-[13px]">
+            <summary className="flex min-h-11 cursor-pointer items-center justify-center">
+              Forgot your password?
+            </summary>
+            <p className="field-hint">
+              Arciva sends no emails. Ask the owner of this server: under Settings, Accounts of this
+              server, the owner can set a new password for you. If you are the owner,{' '}
+              <a
+                href={FORGOTTEN_HELP}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline"
+              >
+                set it on the server
+              </a>
+              .
+            </p>
+          </details>
+        ) : null}
         {isNative() ? (
           <button
             type="button"

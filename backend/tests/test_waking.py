@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import re
 import socket
 from datetime import timedelta
@@ -153,6 +154,25 @@ async def test_only_woken_when_it_is_needed_and_allowed(
     ):
         await set_to(woken_at=long_ago, **reason)
         assert not await is_woken(), reason
+
+
+@pytest.mark.asyncio
+async def test_it_looks_again_and_again(monkeypatch):
+    looks: asyncio.Queue[None] = asyncio.Queue()
+
+    async def look():
+        looks.put_nowait(None)
+
+    monkeypatch.setattr(waking, "wake_who_is_needed", look)
+    monkeypatch.setattr(waking, "LOOK_SECONDS", 0)
+    quiet = False
+    loop = asyncio.create_task(waking.wake_forever(lambda: quiet))
+    await asyncio.sleep(0.05)
+    assert looks.empty()
+    quiet = True
+    for _ in range(2):
+        await asyncio.wait_for(looks.get(), 5)
+    loop.cancel()
 
 
 @pytest.mark.asyncio

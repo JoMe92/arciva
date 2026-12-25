@@ -74,4 +74,4 @@ The tests check it like German.
 
 ## What stays in English
 
-Emails, log files, the command line, the installer, the menus of the phone apps, the answers and descriptions of the AI unless you ask in another language, and this documentation.
+Emails, log files, the console of the browser, the command line, the installer, the menus of the phone apps, the answers and descriptions of the AI unless you ask in another language, and this documentation.

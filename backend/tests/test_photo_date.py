@@ -352,7 +352,8 @@ async def test_new_indexes_get_statistics_if_the_others_have_them(database):
     assert await measured() == {"ix_assets_listed"}
     await ensure_base_schema(database)
     names = await measured()
-    assert {"ix_assets_dated", "ix_assets_trashed", "ix_assets_row"} <= names
+    # Not the one of the trash: some versions of SQLite note nothing for empty indexes.
+    assert {"ix_assets_dated", "ix_assets_row"} <= names
     assert not any("project_assets" in name for name in names)
 
 

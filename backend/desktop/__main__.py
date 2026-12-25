@@ -18,6 +18,11 @@ if sys.argv[1:2] == ["--read-photos"]:
 
     os._exit(read_photos(sys.argv[2:]))
 
+if sys.argv[1:2] == ["--run-exiftool"]:
+    from backend.app.exiftool_perl import main as run_exiftool
+
+    os._exit(run_exiftool(sys.argv[2:]))
+
 # Not relative: PyInstaller runs this file as a script.
 from backend.desktop import database
 from backend.desktop.environment import (

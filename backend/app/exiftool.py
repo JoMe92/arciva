@@ -23,6 +23,7 @@ from .child_environment import without_secrets
 
 if TYPE_CHECKING:
     from .exiftool_guard import Guard
+    from .exiftool_windows import Container
 
 logger = logging.getLogger("arciva.exiftool")
 
@@ -48,8 +49,18 @@ _UNSAFE_VERSIONS = ((13, 20), (13, 68))
 NO_CONSOLE = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
-def _limit_memory(process: subprocess.Popen) -> None:
-    """A prepared file could ask for all of it. Only Linux limits a running program."""
+def _limit_memory(process: Any) -> Any:
+    """A prepared file could ask for all of it. The result has to stay as long as the
+    process. macOS has no such limit."""
+    if sys.platform == "win32":
+        from . import exiftool_windows
+
+        is_contained = not isinstance(process, subprocess.Popen)
+        handle = process.handle if is_contained else int(process._handle)
+        try:
+            return exiftool_windows.limit(handle, _MOST_MEMORY, is_alone=is_contained)
+        except OSError:
+            logger.warning("exiftool runs without a limit for its memory")
     if sys.platform == "linux":
         import resource
 
@@ -57,6 +68,7 @@ def _limit_memory(process: subprocess.Popen) -> None:
             resource.prlimit(process.pid, resource.RLIMIT_AS, (_MOST_MEMORY,) * 2)
         except (OSError, ValueError):
             logger.warning("exiftool runs without a limit for its memory")
+    return None
 
 
 class ExifToolError(RuntimeError):
@@ -109,8 +121,11 @@ class ExifTool:
         self._idle_seconds = idle_seconds
         self._messages = messages
         self._lock = threading.Lock()
-        self._process: subprocess.Popen[bytes] | None = None
+        # Has the same functions as Popen, in a container of Windows.
+        self._process: Any = None
         self._guard: Guard | None = None
+        self._container: Container | None = None
+        self._limit: Any = None
         self._version = (0, 0)
         self._idle: threading.Timer | None = None
         self._is_retired = False
@@ -126,6 +141,11 @@ class ExifTool:
             raise ExifToolError("No answer for the file") from exc
         if "ExifTool:Error" in entry:
             raise ExifToolError(str(entry["ExifTool:Error"]))
+        # It may have been a copy.
+        entry["SourceFile"] = str(path)
+        for tag, value in (("FileName", path.name), ("Directory", str(path.parent))):
+            if f"File:{tag}" in entry:
+                entry[f"File:{tag}"] = value
         return entry
 
     def run(
@@ -138,17 +158,12 @@ class ExifTool:
         """What exiftool prints for the arguments, with its warnings and errors if
         ``messages`` was chosen.
 
-        On Linux, it cannot open other files than these, which need absolute paths.
+        On Linux and Windows, it cannot open other files than these, which need
+        absolute paths. Each has to be an argument of its own.
         """
         # Every line is an argument.
         if any("\n" in argument for argument in arguments):
             raise ExifToolError("Unsupported file name")
-        with _without_percent_signs(arguments, reads) as (arguments, reads):
-            return self._run(arguments, reads, writes)
-
-    def _run(
-        self, arguments: list[str], reads: Iterable[Path], writes: Iterable[Path]
-    ) -> bytes:
         with self._lock:
             if self._idle:
                 self._idle.cancel()
@@ -158,7 +173,12 @@ class ExifTool:
                     self._start()
                 if _copies_tags(arguments):
                     self._check_version()
-                answer = self._ask(arguments, reads, writes)
+                if self._container:
+                    with self._container.copies(arguments, reads, writes) as copies:
+                        answer = self._ask(copies)
+                else:
+                    with _without_percent_signs(arguments, reads) as (changed, sources):
+                        answer = self._ask(changed, sources, writes)
             except (OSError, ExifToolError):
                 self._stop()
                 raise
@@ -209,9 +229,11 @@ class ExifTool:
                 raise FileNotFoundError(command[0])
             command[0] = str(Path(program).absolute())
             self._process, self._guard = exiftool_guard.start(command, **options)
+        elif sys.platform == "win32":
+            self._start_on_windows(command, options)
         else:
             self._process = subprocess.Popen(command, **options)
-        _limit_memory(self._process)
+        self._limit = _limit_memory(self._process)
         answer = self._ask(["-ver"]).decode(errors="replace")
         found = re.search(r"^(\d+)\.(\d+)", answer, re.MULTILINE)
         if not found:
@@ -219,6 +241,27 @@ class ExifTool:
         self._version = int(found[1]), int(found[2])
         if self._guard:
             self._guard.end_start()
+
+    def _start_on_windows(self, command: list[str], options: dict[str, Any]) -> None:
+        from . import exiftool_windows
+
+        alone = exiftool_windows.in_one_process(command)
+        if alone:
+            try:
+                self._container = exiftool_windows.Container()
+                self._process = self._container.start(
+                    alone, options["env"], self._messages
+                )
+                return
+            except OSError as exc:
+                logger.warning("this system cannot limit exiftool: %s", exc)
+                self._leave_container()
+        self._process = subprocess.Popen(command, **options)
+
+    def _leave_container(self) -> None:
+        container, self._container = self._container, None
+        if container:
+            container.close()
 
     def _ask(
         self,
@@ -257,6 +300,7 @@ class ExifTool:
     def _stop(self) -> None:
         process, self._process, self._guard = self._process, None, None
         if process is None:
+            self._leave_container()
             return
         process.kill()
         process.wait()
@@ -266,6 +310,8 @@ class ExifTool:
                     stream.close()
             except OSError:
                 pass
+        self._limit = None
+        self._leave_container()
 
 
 class ExifToolPool:

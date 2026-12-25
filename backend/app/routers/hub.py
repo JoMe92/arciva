@@ -15,9 +15,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
 from ..constants import VIDEO_FORMATS
-from ..db import get_db
+from ..db import belongs_to, get_db
 from ..security import get_current_user
-from ..services import library, originals_archive, similar, subjects, upright
+from ..services import (
+    library,
+    library_lists,
+    originals_archive,
+    similar,
+    subjects,
+    upright,
+)
 from ..services.broken_photos import is_broken
 from ..services.derivatives import derivative_urls
 from ..services.folders import (
@@ -28,6 +35,7 @@ from ..services.folders import (
     origin_condition,
 )
 from ..services.library import as_utc
+from ..services.library_lists import in_calendar, in_period
 from ..services.pairing import library_pairs, stacks_pairs
 from ..services.photo_dates import change_dates
 from ..services.film_data import change_film_data, known_film_data
@@ -51,7 +59,7 @@ logger = logging.getLogger("arciva.image_hub")
 router = APIRouter(prefix="/v1/image-hub", tags=["image-hub"])
 
 MAX_FACETS = 200
-#: Every page has to sort the whole library again, so few large ones are faster.
+#: Longer lists are loaded with `/assets/compact`.
 MAX_PAGE = 5000
 
 
@@ -260,11 +268,15 @@ async def _filter_conditions(
             matches = or_(matches, models.MetadataState.color_label.is_(None))
         conditions.append(matches)
 
-    if date_from := data.get("dateFrom"):
-        conditions.append(PHOTO_DATE >= _parse_day(date_from))
-    if date_to := data.get("dateTo"):
-        # The chosen day is included.
-        conditions.append(PHOTO_DATE < _parse_day(date_to) + timedelta(days=1))
+    date_from, date_to = data.get("dateFrom"), data.get("dateTo")
+    if date_from or date_to:
+        conditions.append(
+            in_period(
+                _parse_day(date_from) if date_from else None,
+                # The chosen day is included.
+                _parse_day(date_to) + timedelta(days=1) if date_to else None,
+            )
+        )
     return conditions
 
 
@@ -319,7 +331,7 @@ async def _load_project_refs(
         )
         .where(
             models.ProjectAsset.asset_id.in_(asset_ids),
-            models.ProjectAsset.user_id == user_id,
+            belongs_to(models.ProjectAsset.user_id, user_id),
         )
         .order_by(
             models.ProjectAsset.project_id != first, models.ProjectAsset.added_at.desc()
@@ -611,68 +623,117 @@ async def list_hub_changes(
     return schemas.ImageHubChanges(**changes._asdict())
 
 
+class _Source:
+    """What a list of the library shows. Both ways to load it ask in the same way."""
+
+    def __init__(
+        self,
+        mode: Literal["all", "project", "date", "folder"] = Query("project"),
+        project_id: UUID | None = Query(None),
+        year: int | None = Query(None, ge=1, le=9998),
+        month: int | None = Query(None, ge=1, le=12),
+        day: int | None = Query(None, ge=1, le=31),
+        folder: str | None = Query(None, description="With the folders below it"),
+        filters: str | None = Query(None),
+        cursor: str | None = Query(None, description="`next_cursor` of the last page"),
+    ) -> None:
+        self.mode, self.project_id = mode, project_id
+        self.year, self.month, self.day = year, month, day
+        self.folder = folder
+        self.filters = _filter_values(filters)
+        self.offset = int(cursor) if cursor and cursor.isdigit() else 0
+        # Joining them takes most of the time in a large library.
+        self.with_links = bool(
+            project_id or mode == "project" or _needs_links(self.filters)
+        )
+
+    async def photos(self, db: AsyncSession, user_id: UUID) -> Select:
+        photos = await _matching_photos(
+            db, user_id, self.filters, self.project_id, with_links=self.with_links
+        )
+        if self.folder:
+            photos = photos.where(in_folder(user_id, self.folder))
+        return photos.where(*in_calendar(self.year, self.month, self.day))
+
+    @property
+    def is_whole_library(self) -> bool:
+        return not (self.with_links or self.folder or self.filters or self.year) and (
+            self.month is None and self.day is None
+        )
+
+    def sorted(self, photos: Select, *first: ColumnElement) -> Select:
+        """The newest photos first, unless something else comes before that. A photo in
+        several projects is listed once."""
+        order = models.ProjectAsset.added_at if self.mode == "project" else PHOTO_DATE
+        if self.with_links:
+            order = func.max(order)
+            photos = photos.group_by(models.Asset.id)
+        return photos.order_by(*first, order.desc(), models.Asset.id)
+
+
+@router.get("/assets/compact", response_model=schemas.CompactPhotoList)
+async def list_compact_assets(
+    source: _Source = Depends(),
+    member_of: UUID | None = Query(
+        None, description="A project. The answer says which photos are in it"
+    ),
+    db: AsyncSession = Depends(get_db, scope="function"),
+    current_user: models.User = Depends(get_current_user),
+) -> Response:
+    """All photos of a list from `cursor` on, in the order of `/assets`. For lists that
+    are too long to load every detail; `/assets` with ids has those."""
+    photos = await source.photos(db, current_user.id)
+    compact = await library_lists.compact_list(
+        db,
+        source.sorted(photos),
+        user_id=current_user.id,
+        offset=source.offset,
+        project_id=source.project_id,
+        member_of=member_of,
+    )
+    # Checking megabytes of text again would take longer than everything else.
+    return Response(compact.model_dump_json(), media_type="application/json")
+
+
 @router.get("/assets", response_model=schemas.ImageHubAssetsPage)
 async def list_hub_assets(
-    mode: Literal["all", "project", "date", "folder"] = Query("project"),
-    project_id: UUID | None = Query(None),
-    year: int | None = Query(None, ge=1, le=9998),
-    month: int | None = Query(None, ge=1, le=12),
-    day: int | None = Query(None, ge=1, le=31),
-    folder: str | None = Query(None, description="With the folders below it"),
-    filters: str | None = Query(None),
-    cursor: str | None = Query(None),
+    source: _Source = Depends(),
     limit: int = Query(100, ge=0, le=MAX_PAGE),
     best_first: bool = Query(False, description="By the score of the AI"),
     db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ) -> schemas.ImageHubAssetsPage | Response:
-    data = _filter_values(filters)
-    # Joining them takes most of the time in a large library.
-    with_links = bool(project_id or mode == "project" or _needs_links(data))
-    photos = await _matching_photos(
-        db, current_user.id, data, project_id, with_links=with_links
-    )
-    if folder:
-        photos = photos.where(in_folder(current_user.id, folder))
-    for name, value in (("year", year), ("month", month), ("day", day)):
-        if value:
-            photos = photos.where(func.extract(name, PHOTO_DATE) == value)
-
-    total = await db.scalar(
-        photos.with_only_columns(func.count(models.Asset.id.distinct()))
-    )
-
-    order = models.ProjectAsset.added_at if mode == "project" else PHOTO_DATE
-    if with_links:
-        order = func.max(order)
-    order_by = [order.desc(), models.Asset.id]
-    if best_first:
-        score = (
-            select(models.PhotoAnalysis.score)
-            .where(models.PhotoAnalysis.asset_id == models.Asset.id)
-            .scalar_subquery()
+    data, project_id = source.filters, source.project_id
+    photos = await source.photos(db, current_user.id)
+    listed_ids = _listed_ids(data)
+    page = {"limit": limit, "offset": source.offset}
+    if source.is_whole_library and not best_first:
+        found = await library_lists.newest_page(db, photos, **page)
+    else:
+        first: list[ColumnElement] = []
+        if listed_ids:
+            # The best results of a search come first.
+            places = {id_: number for number, id_ in enumerate(listed_ids)}
+            first = [case(places, value=models.Asset.id)]
+        elif best_first:
+            score = (
+                select(models.PhotoAnalysis.score)
+                .where(models.PhotoAnalysis.asset_id == models.Asset.id)
+                .scalar_subquery()
+            )
+            first = [score.desc().nulls_last()]
+        found = await library_lists.sorted_page(
+            db, source.sorted(photos, *first), **page
         )
-        order_by = [score.desc().nulls_last(), *order_by]
-    if ids := _listed_ids(data):
-        # The best results first.
-        place = {id_: number for number, id_ in enumerate(ids)}
-        order_by = [case(place, value=models.Asset.id)]
-    offset = int(cursor) if cursor and cursor.isdigit() else 0
-    asset_ids: list[UUID] = []
-    if limit:
-        page = photos.order_by(*order_by).limit(limit).offset(offset)
-        if with_links:
-            # A photo in several projects is listed once.
-            page = page.group_by(models.Asset.id)
-        asset_ids = list((await db.execute(page)).scalars())
+    asset_ids, total = found
 
-    end = offset + len(asset_ids)
+    end = source.offset + len(asset_ids)
     rest = {
-        "total": total or 0,
-        "next_cursor": str(end) if asset_ids and end < (total or 0) else None,
+        "total": total,
+        "next_cursor": str(end) if asset_ids and end < total else None,
         "buckets": (
-            await _date_buckets(db, photos, year, month)
-            if mode == "date" and not day
+            await _date_buckets(db, photos, source.year, source.month)
+            if source.mode == "date" and not source.day
             else []
         ),
     }

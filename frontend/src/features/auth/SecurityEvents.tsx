@@ -18,6 +18,8 @@ const NAMES: Record<string, string> = {
   account_locked: 'Account locked',
   account_unlocked: 'Account unlocked',
   account_deleted: 'Account deleted',
+  helper_connected: 'Computer connected as a helper',
+  helper_removed: 'Helper removed',
 }
 
 /** What happened lately, for the question "was that me?". */

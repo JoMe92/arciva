@@ -6,16 +6,21 @@ import asyncio
 import contextlib
 import json
 import logging
+import secrets
 import socket
 import sys
 import threading
 import urllib.request
+from enum import Enum
+from http.client import HTTPException
+from pathlib import Path
 from typing import Any, Iterator
 
 import uvicorn
 
 from . import networks
 from .environment import Preferences
+from .helping import Helping
 
 logger = logging.getLogger("arciva.desktop")
 
@@ -43,15 +48,36 @@ def listen(host: str, port: int) -> socket.socket:
     return sock
 
 
-def is_arciva(port: int) -> bool:
-    """Whether Arciva answers at this port of this computer."""
+class Answer(Enum):
+    """Who has a port of this computer."""
+
+    #: Arciva with the data of this user.
+    OURS = "ours"
+    #: Arciva before it could say whose it is.
+    OLD = "old"
+    #: Any other program, or the Arciva of another user.
+    OTHER = "other"
+
+
+def who_answers(port: int, secret_key: str) -> Answer:
+    """Any program could take the port first and show a login that looks like ours."""
+    from backend.app.services import identity
+
+    nonce = secrets.token_urlsafe(32)
     try:
         with urllib.request.urlopen(
-            f"http://127.0.0.1:{port}/health", timeout=2
+            f"http://127.0.0.1:{port}/health?nonce={nonce}", timeout=2
         ) as response:
-            return json.load(response).get("app") == "arciva-desktop"
-    except (OSError, ValueError, AttributeError):
-        return False
+            answer = json.loads(response.read(10_000))
+    except (OSError, ValueError, HTTPException):
+        return Answer.OTHER
+    if not isinstance(answer, dict) or answer.get("app") != "arciva-desktop":
+        return Answer.OTHER
+    if "proof" not in answer:
+        return Answer.OLD
+    key = identity.public_key(secret_key)
+    is_ours = identity.is_proof(key, nonce, str(answer["proof"]))
+    return Answer.OURS if is_ours else Answer.OTHER
 
 
 class _Server(uvicorn.Server):
@@ -202,12 +228,13 @@ class DesktopServer:
     def __init__(
         self,
         sock: socket.socket,
-        preferences: Preferences,
+        data_dir: Path,
         *,
         network_port: int | None,
     ) -> None:
         self._sock = sock
-        self._preferences = preferences
+        self._data_dir = data_dir
+        self._preferences = Preferences(data_dir / "preferences.json")
         self._network_port = network_port
         self._ready = threading.Event()
         self._error: BaseException | None = None
@@ -247,6 +274,9 @@ class DesktopServer:
         if self._network_port is not None:
             access = NetworkAccess(app, self._preferences, self._network_port)
         app.state.network_access = access
+        # A server without a screen is told in the terminal what to do.
+        helping = Helping(self._data_dir, self._preferences) if access else None
+        app.state.helping = helping
         # The first account needs no code there. See services/setup_code.py.
         app.state.is_window = access is not None
         self._server = _server(app)
@@ -259,6 +289,11 @@ class DesktopServer:
         if access:
             await access.start()
         self._ready.set()
+        if helping:
+            try:
+                await helping.start_if_wanted()
+            except OSError:
+                logger.exception("The helper could not start")
         await task
         if access:
             await access.finish()

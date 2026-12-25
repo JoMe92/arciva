@@ -10,6 +10,7 @@ import { requireBase } from '../../shared/api/base'
 import { request } from '../../shared/api/request'
 import AppearanceSettings from '../AppearanceSettings'
 import BackupSettings from '../BackupSettings'
+import DevicesSettings from '../../features/devices/DevicesSettings'
 import NetworkSettings from '../NetworkSettings'
 import OriginalsSettings from '../OriginalsSettings'
 import PairSettings from '../PairSettings'
@@ -125,6 +126,7 @@ const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({
       {user?.is_owner ? (
         <Part id="settings-server">
           <ServerAccounts />
+          <DevicesSettings onLeave={onClose} />
           <NetworkSettings />
           <UpdateSettings />
         </Part>

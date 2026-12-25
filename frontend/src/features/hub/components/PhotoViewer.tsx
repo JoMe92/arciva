@@ -22,6 +22,7 @@ import {
 } from '../../workspace/components/icons'
 import VideoPlayer from '../../../shared/components/VideoPlayer'
 import ZoomablePhoto, { type ZoomHandle } from './ZoomablePhoto'
+import { useKnownTile } from '../lightPhotos'
 import type { HubTile } from '../types'
 import { photoDateLabel } from '../utils'
 
@@ -69,7 +70,9 @@ export default function PhotoViewer({
   const [menuAt, setMenuAt] = useState<MenuPlace | null>(null)
   const closeMenu = useCallback(() => setMenuAt(null), [])
   const asking = useAgentOpen()
-  const photo = tiles[index].primary
+  const { primary: photo } = useKnownTile(tiles[index])
+  const previous = useKnownTile(tiles[index - 1] as HubTile | undefined)
+  const next = useKnownTile(tiles[index + 1] as HubTile | undefined)
   const isVideo = photo.type === 'VIDEO'
   // A video has controls of its own.
   const photoOnly = photoOnlyWanted && !isVideo
@@ -89,11 +92,11 @@ export default function PhotoViewer({
 
   // The neighbours are loaded ahead, so stepping shows them at once.
   useEffect(() => {
-    for (const neighbour of [tiles[index + 1], tiles[index - 1]]) {
-      const url = withBase(neighbour?.primary.preview_url)
+    for (const tile of [next, previous]) {
+      const url = withBase(tile?.primary.preview_url)
       if (url) new Image().src = url
     }
-  }, [tiles, index])
+  }, [next, previous])
 
   const handleKeyDown = (event: React.KeyboardEvent) => {
     if (event.key === 'Escape') onClose()
@@ -211,7 +214,7 @@ export default function PhotoViewer({
       role="dialog"
       // The assistant is beside it and must stay within reach.
       aria-modal={!asking}
-      aria-label={photo.original_filename}
+      aria-label={photo.original_filename || 'Photo'}
       tabIndex={-1}
       onKeyDown={handleKeyDown}
       className={`beside-assistant fixed inset-0 z-[70] flex flex-col text-white outline-none ${photoOnly ? 'bg-black' : 'safe-top safe-bottom safe-x bg-[#161513]'}`}
@@ -312,8 +315,8 @@ export default function PhotoViewer({
             preview={preview}
             width={photo.width}
             height={photo.height}
-            previous={neighbour(tiles[index - 1])}
-            next={neighbour(tiles[index + 1])}
+            previous={neighbour(previous)}
+            next={neighbour(next)}
             onSwipe={step}
             photoOnly={photoOnly}
             onPhotoOnlyChange={setPhotoOnly}

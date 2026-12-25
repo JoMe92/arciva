@@ -57,6 +57,8 @@ gh attestation verify arciva-linux-x64.tar.gz --repo JoMe92/arciva
 
 ## Backup
 
+Arciva [backs up its database every night](backup.md), and another computer can take over with that. The commands here make a full copy that also has the photos, for a place outside of your home.
+
 A complete backup has three parts: the database, the photos, and your settings. Make it while nobody imports or edits.
 
 ```bash
@@ -102,7 +104,7 @@ With SQLite, unpack `arciva-db.tar.gz` the same way and skip the first two comma
 
 Whoever created the first account is the **owner**. Only the owner sees **Settings → Accounts of this server**, can add accounts there, lock and delete them, and set a new password for somebody who forgot it.
 
-- **Lock:** logs the account out everywhere and keeps its photos.
+- **Lock:** logs the account out everywhere and keeps its photos. Its shared galleries cannot be opened until you unlock it.
 - **Delete:** deletes the account and all of its photos for good, also those in shared galleries.
 - **Change your password:** **Settings → Account**. All other devices are logged out.
 - **Forgotten password of the owner:** set a new one on the server. It asks for the password twice and logs the account out everywhere.
@@ -163,14 +165,24 @@ Use [Tailscale or HTTPS](installation.md#use-it-from-a-phone-or-another-computer
 
 ### On the internet
 
-A server with a public address is found within hours, and passwords are tried all the time. If only your own devices need it, use Tailscale instead. Otherwise:
+A server with a public address is found within hours, and passwords are tried all the time. If only your own devices need it, use Tailscale instead. Otherwise follow [A server on the internet](public-server.md), which has files for a rented server and for Fly.io. In short:
 
 1. Only the proxy with [HTTPS](configuration.md#https) is reachable. Leave `APP_BIND` alone and `APP_ENV=prod`.
 2. `ALLOWED_HOSTS` has your name, and `FORWARDED_ALLOW_IPS=*` is set, so that the limits count for each visitor and not for all together.
-3. Every account has a long password of its own and a [second factor](#second-factor).
+3. Every account has a long password of its own and a [second factor](#second-factor). `REQUIRE_SECOND_FACTOR=true` makes sure of that.
 4. If people use it who do not know each other well, set `MAX_STORAGE_GB_PER_ACCOUNT` and `MAX_REQUESTS_PER_MINUTE`.
 5. Let the system install its updates itself, for example with `unattended-upgrades`, and log in to the server with SSH keys only.
 6. Look at **Activity of all accounts** from time to time.
+
+There are three ways to combine a server at home with the internet. There is always one server, as two cannot share a library:
+
+| Way | Good for | Keep in mind |
+| --- | --- | --- |
+| Server at home, reached with Tailscale | Your own devices. **Recommended** | Nobody else can open your galleries |
+| Server at home, with a small proxy or tunnel on a rented computer | Galleries for others | Works only while the server and your connection are on. Your upload sets the speed |
+| Server on a rented computer, your computers at home as [helpers](helpers.md) | A slow or changing connection at home | All photos are with the provider. You pay for the space, and originals go up and down again. You need a backup somewhere else |
+
+Arciva has no instructions for a certain provider, and the last two ways were not tried with one. App and worker need the same media folder, so both have to run on the same computer.
 
 Do not offer Arciva to the public, where anybody can get an account. It is not made for that, and nobody independent has examined its security.
 
@@ -181,7 +193,8 @@ Do not offer Arciva to the public, where anybody can get an account. It is not m
 | A container restarts again and again | `arciva logs app`. Often a setting is wrong: `SECRET_KEY` is missing, a path is not absolute, or `ALLOWED_ORIGINS` is no JSON list. |
 | `Unknown host.` | The name in the address is missing in `ALLOWED_HOSTS`. |
 | "This request came from another website" | The proxy changes the header `Host`. It must pass it on as it is. |
-| "Too many attempts" for everybody | Behind a proxy, `FORWARDED_ALLOW_IPS` is missing, see [Configuration](configuration.md#docker). |
+| "Too many attempts" for everybody | Behind a proxy, `FORWARDED_ALLOW_IPS` is missing, or the proxy has a public address and needs `CLIENT_ADDRESS_HEADER`, see [Configuration](configuration.md#docker). |
+| "This server requires a second factor" | `REQUIRE_SECOND_FACTOR` is on. Reload the page and set one up. |
 | Uploaded photos never become ready | `arciva ps`, then `arciva logs worker`. Restart with `arciva restart worker`. Check the free disk space with `df -h`. |
 | Uploads failed after a restart | Expected: a restart ends running uploads. Import the files again, finished ones are recognised. |
 | "The storage with the originals is not connected" | Check the drive, for example with `ls /mnt/photos`, then `arciva restart app worker`. See [Originals on a NAS](network-storage.md#when-the-drive-is-gone). |

@@ -17,11 +17,12 @@ from .. import models, schemas
 from ..db import get_db
 from ..deps import get_settings
 from ..security import get_current_user, hash_password, is_secure, verify_password
-from ..services import attempts, galleries, sealed, videos
+from ..services import attempts, galleries, passwords, sealed, videos
 from ..services.devices import address_of
 from ..services.export_jobs import file_stem
 from ..storage import PosixStorage
 from ..utils.projects import ensure_project_access
+from .export_jobs import check_turn
 
 router = APIRouter(prefix="/v1/galleries", tags=["galleries"])
 public_router = APIRouter(prefix="/v1/shared/{token}", tags=["shared galleries"])
@@ -65,17 +66,14 @@ def _out(gallery: models.Gallery, chosen: int = 0) -> schemas.GalleryOut:
     )
 
 
-MIN_PASSWORD = 6
-
-
 async def _password_hash(password: str | None, before: str | None) -> str | None:
     if password is None:
         return before
     password = password.strip()
     if not password:
         return None
-    if len(password) < MIN_PASSWORD:
-        raise HTTPException(422, f"Use at least {MIN_PASSWORD} characters.")
+    if problem := passwords.gallery_problem(password):
+        raise HTTPException(422, problem)
     return await hash_password(password)
 
 
@@ -117,6 +115,7 @@ async def create_gallery(
     db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> schemas.GalleryOut:
+    check_turn(user.id)
     photo_ids = list(dict.fromkeys(body.photo_ids))
     known = select(models.Asset.id).where(
         models.Asset.id.in_(photo_ids), models.Asset.user_id == user.id
@@ -276,7 +275,13 @@ async def _open_gallery(
     token: str, db: AsyncSession = Depends(get_db, scope="function")
 ) -> models.Gallery:
     gallery = await db.scalar(
-        select(models.Gallery).where(models.Gallery.token == sealed.fingerprint(token))
+        select(models.Gallery)
+        .join(models.User, models.User.id == models.Gallery.user_id)
+        .where(
+            models.Gallery.token == sealed.fingerprint(token),
+            # A locked account shows nothing to anybody.
+            models.User.locked_at.is_(None),
+        )
     )
     expires_at = gallery.expires_at if gallery else None
     if expires_at and expires_at.tzinfo is None:
@@ -311,6 +316,8 @@ async def visit(
     await db.close()
     key = f"{gallery.id}:{attempts.network_of(address_of(request))}"
     attempts.galleries.count(key)
+    # Whoever has many addresses must not get around the limit.
+    attempts.whole_galleries.count(str(gallery.id))
     if not await verify_password(body.password.strip(), gallery.password_hash):
         raise HTTPException(400, "This password is wrong.")
     attempts.galleries.forget(key)

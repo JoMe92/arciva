@@ -1,5 +1,6 @@
 import React, { useCallback, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { useLocation } from 'react-router-dom'
 import { AppHeader, BottomNav } from '../components/AppNav'
 import NoticeBar from '../components/NoticeBar'
 import ImageHubBrowser from '../features/hub/ImageHubBrowser'
@@ -16,6 +17,7 @@ const NOTHING_FOUND = { message: 'There are no photos or videos in what you chos
 export default function Library() {
   const { compact } = useCompactLayout()
   const queryClient = useQueryClient()
+  const location = useLocation()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [picking, setPicking] = useState(false)
   const [dragActive, setDragActive] = useState(false)
@@ -65,7 +67,13 @@ export default function Library() {
       <main className="safe-x relative flex min-h-0 flex-1 flex-col">
         {compact ? null : <h1 className="sr-only">Library</h1>}
         <div className="flex min-h-0 flex-1 flex-col px-3 pt-3 lg:px-6 lg:pb-4 lg:pt-4">
-          <ImageHubBrowser mode="page" onPickingChanged={setPicking} onImport={askForFiles} />
+          <ImageHubBrowser
+            // A photo in the library can ask for those that look like it.
+            key={(location.state as { alike?: string[] } | null)?.alike ? location.key : 'library'}
+            mode="page"
+            onPickingChanged={setPicking}
+            onImport={askForFiles}
+          />
         </div>
         {dragActive ? (
           <div className="pointer-events-none absolute inset-4 z-50 flex flex-col items-center justify-center gap-4 rounded-2xl border-2 border-dashed border-[var(--primary,#A56A4A)] bg-[var(--surface-subtle,#FBF7EF)] text-lg font-semibold">

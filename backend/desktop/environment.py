@@ -42,10 +42,14 @@ class Preferences:
         return self._data.get(name, default)
 
     def set(self, name: str, value: Any) -> None:
+        # Not above: it checks the native module, which a start should not wait for.
+        from backend.app.files import replace_patiently
+
         self._data[name] = value
         partial = self._path.with_suffix(".tmp")
         partial.write_text(json.dumps(self._data, indent=2), encoding="utf-8")
-        os.replace(partial, self._path)
+        # The helper may be reading it.
+        replace_patiently(partial, self._path)
 
 
 def _secret_key(path: Path) -> str:
@@ -98,3 +102,13 @@ def prepare(data_dir: Path) -> None:
     exiftool = _exiftool(resources)
     if exiftool:
         os.environ.setdefault("EXIFTOOL_PATH", exiftool)
+
+
+def prepare_helper(data_dir: Path) -> None:
+    """The helper has no database and no photos of its own.
+
+    The folders keep it away from those of the window, whose models it may use.
+    """
+    models = data_dir / "media" / "models"
+    prepare(data_dir / "helper")
+    os.environ.setdefault("EDIT_MODELS_DIR", str(models))

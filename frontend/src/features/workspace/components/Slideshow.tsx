@@ -25,11 +25,14 @@ function savedSeconds(): number {
 /** Shows photos one after the other on the whole screen, from the start again at the end. */
 export function Slideshow({
   photos,
+  complete = true,
   startId,
   adjustments,
   onClose,
 }: {
   photos: Photo[]
+  /** False while more photos may come. */
+  complete?: boolean
   startId?: string
   adjustments: Record<string, QuickFixState | undefined>
   onClose: () => void
@@ -278,6 +281,7 @@ export function Slideshow({
         >
           <span className="mt-4 inline-block rounded-full bg-photo-control px-3 py-1 text-xs tabular-nums">
             {index + 1} of {count}
+            {complete ? '' : ' so far'}
           </span>
         </p>
       ) : null}

@@ -36,6 +36,8 @@ type ExportDialogProps = {
   photos: ExportablePhoto[]
   /** The photos are all that are shown, not a selection. */
   everything?: boolean
+  /** More photos are on their way. The export waits for them. */
+  incomplete?: boolean
   /** Null for photos of the library. */
   projectId: string | null
   /** Leads to the image for social media, if one can be made of these photos. */
@@ -59,6 +61,7 @@ export function ExportDialog({ isOpen, ...props }: ExportDialogProps) {
 function ExportContent({
   photos,
   everything = false,
+  incomplete = false,
   projectId,
   onSocialImage,
   onClose,
@@ -85,7 +88,11 @@ function ExportContent({
 
   const count = photos.length
   const counted = countPhotos(count)
-  const title = everything ? `Export all ${counted}` : `Export ${counted}`
+  const title = incomplete
+    ? 'Export all photos'
+    : everything
+      ? `Export all ${counted}`
+      : `Export ${counted}`
   const asImages =
     !settings.contactSheetEnabled && (count === 1 || (count <= MAX_SHARED && prefersSharing()))
 
@@ -94,7 +101,7 @@ function ExportContent({
 
   const start = async (event: React.FormEvent) => {
     event.preventDefault()
-    if (!count || exportSettingsError(settings)) return
+    if (!count || incomplete || exportSettingsError(settings)) return
     const controller = new AbortController()
     abortRef.current = controller
     setError(null)
@@ -225,9 +232,14 @@ function ExportContent({
       onClose={onClose}
       formId={formId}
       primaryLabel="Export"
-      primaryDisabled={!count || Boolean(exportSettingsError(settings))}
+      primaryDisabled={!count || incomplete || Boolean(exportSettingsError(settings))}
     >
       <form id={formId} onSubmit={start} className="space-y-4">
+        {incomplete ? (
+          <p role="status" className="message">
+            Not all photos are loaded yet. The export can start as soon as they are.
+          </p>
+        ) : null}
         {error ? (
           <p role="alert" className="text-[13px] text-[var(--danger,#C73A37)]">
             {error}

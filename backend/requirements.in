@@ -1,7 +1,7 @@
 # The packages that Arciva needs. After a change, run in the main folder:
-#   uv pip compile --universal --python-version 3.11 --generate-hashes \
+#   uv pip compile --universal --python-version 3.12 --generate-hashes \
 #     backend/requirements.in -o backend/requirements.txt
-#   uv pip compile --universal --python-version 3.11 --generate-hashes \
+#   uv pip compile --universal --python-version 3.12 --generate-hashes \
 #     -c backend/requirements.txt packaging/requirements.in -o packaging/requirements.txt
 fastapi>=0.115
 uvicorn>=0.34
@@ -17,6 +17,7 @@ rawpy>=0.28
 mcp>=2.4,<3
 numpy>=2.0
 onnxruntime>=1.32.0
+sentencepiece>=0.2.1
 asyncpg>=0.32.0
 argon2-cffi>=25.1.0
 cryptography>=51
@@ -24,7 +25,7 @@ itsdangerous>=2.2
 segno>=1.6
 pillow>=13.0.0
 pillow-heif>=1.9
-av>=17
+av>=19.1
 opentelemetry-api
 opentelemetry-sdk
 opentelemetry-exporter-otlp

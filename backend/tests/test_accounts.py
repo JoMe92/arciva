@@ -212,7 +212,10 @@ async def test_change_password_logs_out_other_devices(browser, account):
     response = await computer.post("/auth/password", json=change)
     assert response.status_code == 204
 
-    assert (await computer.post("/auth/logout")).status_code == 204
+    left = await computer.post("/auth/logout")
+    assert left.status_code == 204
+    # Previews must not stay for the next person at this computer.
+    assert left.headers["clear-site-data"] == '"cache"'
     # A session that is gone cannot be logged out.
     assert (await phone.post("/auth/logout")).status_code == 401
     assert (await _login(phone, account)).status_code == 401
@@ -470,6 +473,32 @@ async def test_second_factor(browser, account, owner):
     kinds = [event["kind"] for event in (await computer.get("/auth/events")).json()]
     for kind in ("second_factor_on", "recovery_code_used", "wrong_code", "login"):
         assert kind in kinds
+
+
+@pytest.mark.asyncio
+async def test_server_can_require_a_second_factor(browser, account, owner, monkeypatch):
+    from backend.app import security
+
+    protected = "/v1/backup"
+    assert (await owner.get(protected)).status_code == 200
+    settings = security.get_settings()
+    monkeypatch.setattr(settings, "require_second_factor", True)
+    refused = await owner.get(protected)
+    assert refused.status_code == 403
+    assert "second factor" in refused.json()["detail"]
+
+    device = browser()
+    assert (await _login(device, account)).json()["second_factor_missing"] is True
+    own = {"own_password": account["password"]}
+    secret = (await device.post("/auth/second-factor", json=own)).json()["secret"]
+    # Preparing one is not enough.
+    assert (await device.get("/auth/me")).json()["second_factor_missing"] is True
+    turned_on = await device.put("/auth/second-factor", json={"code": _code(secret)})
+    recovery = turned_on.json()["codes"][0]
+    assert (await device.get("/auth/me")).json()["second_factor_missing"] is False
+    remove = {**own, "code": recovery}
+    off = await device.post("/auth/second-factor:remove", json=remove)
+    assert off.status_code == 409
 
 
 @pytest.mark.asyncio

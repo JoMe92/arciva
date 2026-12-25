@@ -1,6 +1,7 @@
 import { request } from './request'
 
-export type OriginalsState = 'connected' | 'not_prepared' | 'not_connected' | 'not_writable'
+export type OriginalsState =
+  'connected' | 'not_prepared' | 'not_connected' | 'not_writable' | 'taken_over'
 
 export type ProcessingState = {
   /** False while imported photos wait without anybody working on them. */

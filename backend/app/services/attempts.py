@@ -90,6 +90,11 @@ codes = Guard((Limit(5, 60), Limit(20, 3600)), _LATER)
 #: Wrong setup codes and passwords of galleries.
 setup_codes = Guard((Limit(10, 60), Limit(100, 3600)), _LATER)
 galleries = Guard((Limit(10, 60), Limit(100, 3600)), _LATER)
+#: Codes that connect another computer, from one address and from all of them.
+helper_codes = Guard((Limit(10, 60), Limit(60, 3600)), _LATER)
+all_helper_codes = Guard((Limit(100, 3600),), _LATER)
+#: Passwords for one gallery, from all addresses together.
+whole_galleries = Guard((Limit(300, 3600),), _LATER)
 
 
 def network_of(address: str | None) -> str:
@@ -106,5 +111,14 @@ def network_of(address: str | None) -> str:
 
 
 def forget_all() -> None:
-    for guard in (passwords, addresses, codes, setup_codes, galleries):
+    for guard in (
+        passwords,
+        addresses,
+        codes,
+        setup_codes,
+        galleries,
+        whole_galleries,
+        helper_codes,
+        all_helper_codes,
+    ):
         guard.clear()

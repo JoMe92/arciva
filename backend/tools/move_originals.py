@@ -90,7 +90,11 @@ def move_originals(
     if set(_files(old)) - set(files):
         raise MoveError("New photos arrived. Stop Arciva and run this again.")
     # The mark comes last: until then, Arciva does not use the new folder.
-    location.mark()
+    if location.marker.exists() and not location.note.exists():
+        # Of another server, which may still run. It must not go on writing.
+        location.take_over()
+    else:
+        location.mark()
     if files:
         old.rename(kept)
         tell(f"The old files are in {kept}. Delete them when everything works.")

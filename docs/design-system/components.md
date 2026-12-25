@@ -201,7 +201,8 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 
 - **Known length:** a bar, 6 px high, with the numbers in words: "12 of 40 photos". `progress` without any class, or a `div` with `role="progressbar"` and its values.
 - **Unknown length:** a word with `role="status"`: "Loading photos…". The assistant uses `.agent-thinking`.
-- **Content that arrives:** grey shapes of the same size, such as `ProjectTileSkeleton` in `ProjectTile.tsx`.
+- **Content that arrives:** grey shapes of the same size, such as `ProjectTileSkeleton` in `ProjectTile.tsx` and `PhotoGridSkeleton` in `LoadingPhotos.tsx`.
+- **Part of a list:** `LoadingNotice` in `LoadingPhotos.tsx` says how much is there, and numbers that can still grow end with "so far".
 - There is no spinner.
 
 `ImportStatus.tsx` shows a long task on every page, so that the user can go on. `AnalysisStatus.tsx` does the same for the AI, once the photos themselves are ready. Both use `ProgressButton.tsx` in the header, and only one of them is there at a time.
@@ -213,6 +214,14 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 ## Badge
 
 `.badge` for a number or a short fact, `.badge--photo` on a photo (RAW), `.badge--ai` for a suggestion. `.badge--news` for what has arrived and nobody has looked at. A badge cannot be clicked. A dot without a number only says that there is news, and the button says it in its `aria-label`.
+
+## Sign of a state
+
+`StateSign.tsx` for something that is watched, such as a computer that helps: a word with a small mark in front of it. The tone says how much it asks for: `good` is a green circle, `quiet` a hollow one, and `warning` a yellow diamond. The marks differ in shape, and the word alone is enough. Next to a warning stands a sentence that says what helps.
+
+## Map of devices
+
+`DeviceMap.tsx`, with `.device-map`: up to three cards with a line between them, for how parts work together. Beside each other on a desktop, below each other on a phone. It is a list for screen readers. It only shows; what can be changed is below it.
 
 ## Key
 

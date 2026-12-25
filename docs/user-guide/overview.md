@@ -124,6 +124,7 @@ Optional, with your own Claude or ChatGPT subscription. [Set up the AI](../ai-se
 - **Phone and tablet:** all functions, made for the thumb. Install it like an app. [Arciva on the phone](phone.md)
 - **Windows, macOS and Linux:** as a program in its own window. [Desktop application](../desktop.md)
 - **Raspberry Pi or server:** for all devices in your network. [Installation on a server](../installation.md)
+- **Several computers:** a fast one does the slow work for a small server. [Several devices](devices.md)
 - **Several people:** each account has its own library. [Settings](README.md#settings)
 - **Light or dark**, and [shortcuts](shortcuts.md) for quick work on a keyboard.
 

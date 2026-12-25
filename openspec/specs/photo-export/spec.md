@@ -169,6 +169,17 @@ Cancelling an export SHALL stop its work on the server and remove its files.
 - **WHEN** a user cancels an export of 100 photos after the third
 - **THEN** the server renders no further photos beyond those already begun
 
+### Requirement: Exports survive a restart
+An export that ended together with the server SHALL begin again at the next start, but only once.
+
+#### Scenario: Update during an export
+- **WHEN** the server is restarted while an export runs
+- **THEN** the export begins again and completes
+
+#### Scenario: The export is the reason
+- **WHEN** the server ends a second time during the same export
+- **THEN** the export fails and says so
+
 ### Requirement: Fill the format of a social media image
 A user SHALL be able to choose whether the whole photo is shown on a background, or fills the format with its edges cut off. The section that is kept SHALL be movable for each photo, by dragging and with a slider, and the image SHALL NOT be enlarged. The size in pixels SHALL be shown. The export SHALL lead to the social media image as well.
 
@@ -254,6 +265,17 @@ The time of an export SHALL be spent on the photo. The metadata tool SHALL stay 
 #### Scenario: Metadata tool fails
 - **WHEN** the place cannot be removed from a copied original
 - **THEN** the export fails
+
+### Requirement: Exports leave room for others
+The server SHALL make at most four exports and galleries at the same time, and two of one account. Others SHALL wait. An account with ten that are not finished SHALL get no more until one of them is. Exports SHALL leave 1 GB free on the disk.
+
+#### Scenario: Many exports of one account
+- **WHEN** one account starts five exports and another account starts one
+- **THEN** the one of the other account does not wait for all five
+
+#### Scenario: Full disk
+- **WHEN** the disk has less than 1 GB left
+- **THEN** the export ends with a message that says so
 
 ### Requirement: One unreadable photo does not stop the others
 A photo whose file is damaged or missing SHALL be left out of an export, and the result SHALL name it. The export SHALL only fail if no photo is left or the cause is not a single photo. Messages SHALL NOT contain internal details.

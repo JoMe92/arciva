@@ -871,7 +871,10 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
   return (
     <div className="min-h-dvh bg-[var(--surface-subtle,#FBF7EF)] text-[var(--text,#1F1E1B)]">
       <div className="sticky top-0 z-40">{header}</div>
-      <main className={`page ${isMobileLayout ? 'pb-24' : ''}`}>
+      <main
+        // The frame of the other pages has the room beside the buttons of the phone around it.
+        className={`page pr-[calc(0.75rem+var(--safe-right))] lg:pr-[calc(1.5rem+var(--safe-right))] ${isMobileLayout ? 'pb-24' : ''}`}
+      >
         <AskBar className="mb-5" />
         {filtersOpen ? (
           <FilterBar

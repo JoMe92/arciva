@@ -35,6 +35,8 @@ Click the circle at the top right of a photo, which appears below the mouse, and
 - **Title and keywords**
 - **Move to trash**
 
+One action can change up to 20,000 photos. For more, select them in parts, for example by year.
+
 ![Three selected photos and the actions above them](images/library-select.webp "The actions appear when you select photos.")
 
 Turning a photo or changing its date or texts applies everywhere: in the library, in all projects and in exports.

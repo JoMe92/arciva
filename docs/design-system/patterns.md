@@ -18,7 +18,7 @@
 - **Where am I:** every page belongs to a place of the navigation, which marks it. The pages of the library are in `libraryPages.ts`, and the title of a page is its name there, on a phone as well.
 - **Way back:** the navigation stays on a desktop; a phone has the arrow back instead of the logo.
 - **Empty or loading:** in the middle of the free room (`m-auto`), below the title.
-- Fixed bars use `.safe-top`, `.safe-bottom` and `.safe-x`, so that nothing lies under the notch or the home indicator.
+- Fixed bars use `.safe-top`, `.safe-bottom` and `.safe-x`, so that nothing lies under the notch or the home indicator. Elsewhere, `var(--safe-top)`, `--safe-right`, `--safe-bottom` and `--safe-left` say how much room is needed, not `env(safe-area-inset-top)`: the app for Android sets them itself.
 - Nothing scrolls sideways, except strips that are made for it.
 - The most important action on a phone is in reach of the thumb, at the bottom.
 - The same function has the same name and icon on every device.

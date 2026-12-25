@@ -71,7 +71,7 @@ Show photos to others by passing on a link. They need no account and no app, onl
 - Visitors get copies with your edits, at most 2048 pixels wide or high. The copies contain no place, no camera data and no file names. Later edits do not change them.
 - Without the download button, visitors can still save what their browser shows, as on every website.
 - Photos that you move to the trash disappear from the gallery too.
-- With a password, visitors see nothing before they enter it. Send it in another way than the link, for example by phone.
+- With a password, visitors see nothing before they enter it. It needs at least 8 characters and must not be easy to guess. Send it in another way than the link, for example by phone.
 
 ![A shared gallery with chosen photos](images/gallery.webp "What a visitor sees")
 

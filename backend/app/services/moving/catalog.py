@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
+import time
 from collections import Counter, defaultdict
 from collections.abc import Iterator
 from dataclasses import dataclass, field
@@ -13,6 +14,11 @@ from .record import PhotoRecord
 
 #: No text in a catalog is larger, except in a broken or malicious one.
 _MAX_VALUE = 64 * 1024 * 1024
+#: Seconds until the next row, and for the whole catalog. Others wait meanwhile.
+_MAX_WAIT = 2 * 60
+_MAX_TIME = 60 * 60
+#: Steps of SQLite until the time is looked at.
+_STEPS = 100_000
 
 
 class CatalogError(ValueError):
@@ -39,6 +45,8 @@ class CatalogFile:
     """An SQLite database that is only read, and whose own code never runs."""
 
     def __init__(self, path: Path) -> None:
+        self._ends_at = time.monotonic() + _MAX_TIME
+        self._wait()
         try:
             self._db = sqlite3.connect(
                 f"{path.absolute().as_uri()}?mode=ro&immutable=1",
@@ -47,16 +55,18 @@ class CatalogFile:
                 check_same_thread=False,
             )
             self._db.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, _MAX_VALUE)
+            self._db.set_progress_handler(self._is_too_late, _STEPS)
             self._db.execute("PRAGMA trusted_schema = OFF")
             self._db.row_factory = sqlite3.Row
             self._db.text_factory = lambda data: data.decode(
                 "utf-8", "replace"
             ).replace("\0", "")
-            # Views could contain anything.
+            # Views could contain anything, and virtual tables read from views.
             tables = [
                 row["name"]
                 for row in self._db.execute(
-                    "SELECT name FROM sqlite_master WHERE type = 'table'"
+                    "SELECT name FROM pragma_table_list"
+                    " WHERE schema = 'main' AND type = 'table'"
                 )
             ]
             self.columns = {
@@ -71,6 +81,12 @@ class CatalogFile:
         except sqlite3.Error as exc:
             self.close()
             raise CatalogError("The file is damaged, or no catalog.") from exc
+
+    def _wait(self) -> None:
+        self._row_by = min(time.monotonic() + _MAX_WAIT, self._ends_at)
+
+    def _is_too_late(self) -> bool:
+        return time.monotonic() > self._row_by
 
     def close(self) -> None:
         if db := getattr(self, "_db", None):
@@ -96,10 +112,13 @@ class CatalogFile:
             )
             for name in names
         )
+        self._wait()
         try:
-            yield from self._db.execute(
+            for row in self._db.execute(
                 f'SELECT {selected} FROM "{table}" {rest}', values
-            )
+            ):
+                yield row
+                self._wait()
         except sqlite3.Error as exc:
             raise CatalogError("The catalog is damaged.") from exc
 

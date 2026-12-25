@@ -120,7 +120,6 @@ export function MobileNav({
   )
 }
 
-/** Grid header on compact screens: photo count and select mode. */
 /** Why there are fewer photos than the project has, with a way to them. */
 export function HiddenRejects({
   count,
@@ -150,8 +149,10 @@ export function HiddenRejects({
   )
 }
 
+/** Grid header on compact screens: photo count and select mode. */
 export function MobileGridToolbar({
   count,
+  complete = true,
   hiddenRejects = 0,
   onShowRejects,
   selecting,
@@ -163,6 +164,8 @@ export function MobileGridToolbar({
   sort,
 }: {
   count: number
+  /** False while more photos may come. */
+  complete?: boolean
   /** Shown while nothing is being selected. */
   sort?: React.ReactNode
   hiddenRejects?: number
@@ -179,7 +182,9 @@ export function MobileGridToolbar({
     ? selectedCount
       ? `${selectedCount} selected`
       : 'Tap photos to select'
-    : `${count} photo${count === 1 ? '' : 's'}`
+    : !count && !complete
+      ? 'Loading…'
+      : `${count} photo${count === 1 ? '' : 's'}${complete ? '' : ' so far'}`
   return (
     <div className="flex h-12 flex-shrink-0 items-center justify-between px-3 text-[13px]">
       <span
@@ -208,7 +213,7 @@ export function MobileGridToolbar({
           <button
             type="button"
             onClick={onSelectAll}
-            disabled={selectedCount >= count}
+            disabled={complete && selectedCount >= count}
             className="h-11 rounded-full px-3 font-semibold text-[var(--text,#1F1E1B)] disabled:opacity-40"
           >
             Select all

@@ -497,6 +497,7 @@ export function DetailView({
   photoRatio,
   quickFixState,
   adjusting = false,
+  editing = false,
   compact = false,
   photoOnly = false,
   onPhotoOnlyChange,
@@ -531,6 +532,8 @@ export function DetailView({
   quickFixState?: QuickFixState | null
   /** A slider is moving, so speed matters more than detail. */
   adjusting?: boolean
+  /** The sliders are on the screen. */
+  editing?: boolean
   compact?: boolean
   /** Everything but the photo is hidden. A tap changes that. */
   photoOnly?: boolean
@@ -929,7 +932,8 @@ export function DetailView({
   const { rendered: newest, error: renderError } = useQuickFixRenderer(
     workerAsset,
     cur ? quickFixPayload : null,
-    adjusting
+    adjusting,
+    editing
   )
   const rendered = cropModeActive && newest?.cropped ? null : newest
 

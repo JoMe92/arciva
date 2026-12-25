@@ -6,7 +6,7 @@ import asyncio
 import ipaddress
 import logging
 import socket
-from collections.abc import Awaitable, Callable
+from collections.abc import Callable
 from datetime import timedelta
 
 from sqlalchemy import select
@@ -100,12 +100,12 @@ async def wake_who_is_needed() -> None:
                 await wake(db, helper)
 
 
-async def wake_forever(pause: Callable[[], Awaitable[None]]) -> None:
+async def wake_forever(is_quiet: Callable[[], bool]) -> None:
     while True:
         await asyncio.sleep(LOOK_SECONDS)
         try:
             # Not while photos arrive, whose number is only known afterwards.
-            await pause()
-            await wake_who_is_needed()
+            if is_quiet():
+                await wake_who_is_needed()
         except Exception:
             logger.exception("waking helpers: next attempt follows")

@@ -11,8 +11,8 @@ import pytest
 import pytest_asyncio
 from sqlalchemy import delete
 
-from backend.app import models
-from backend.app.services import agent, assistants, photo_analysis
+from backend.app import models, schemas
+from backend.app.services import agent, agent_tools, assistants, photo_analysis
 
 from test_image_pipeline import add_photo  # noqa: F401
 from test_turning import _photo
@@ -232,6 +232,42 @@ async def test_asks_before_the_trash(client, program, add_photo):  # noqa: F811
     assert last["steps"][0]["state"] == "declined"
     assert last["undo"] == "none" and last["question"] is None
     assert (await client.get(f"/v1/assets/{photo}")).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_a_tool_shows_that_it_is_at_work(client, program, monkeypatch):
+    """Claude Code gives up a call that says nothing for five minutes. Here, it is a
+    second, and the user takes three to answer."""
+    from mcp import Client
+    from mcp.client.streamable_http import create_mcp_http_client, streamable_http_client
+
+    monkeypatch.setattr(agent_tools, "SIGN_SECONDS", 0.2, raising=False)
+    row = models.AgentTurn(
+        id=uuid.uuid4(), user_id=USER, request="Work", answer={}, undo=[]
+    )
+    turn = agent.Turn(row, schemas.AgentRequest(text="Work"))
+    turn.lists["found-1"] = [str(uuid.uuid4())]
+    async with agent.serve_tools(client, turn) as (url, key):
+        http = create_mcp_http_client(headers={"Authorization": f"Bearer {key}"})
+        async with Client(streamable_http_client(url, http_client=http)) as assistant:
+            last_sign = time.monotonic()
+
+            async def sign(*_):
+                nonlocal last_sign
+                last_sign = time.monotonic()
+
+            call = asyncio.create_task(
+                assistant.call_tool(
+                    "move_to_trash", {"photos": "found-1"}, progress_callback=sign
+                )
+            )
+            question = await _until(lambda: turn.answer.question)
+            asked = time.monotonic()
+            while time.monotonic() - asked < 3:
+                await asyncio.sleep(0.05)
+                assert time.monotonic() - last_sign < 1, "Claude Code would have left"
+            assert turn.decide(question.id, False)
+            assert "said no" in (await call).content[0].text
 
 
 @pytest.mark.asyncio

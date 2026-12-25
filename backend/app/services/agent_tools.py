@@ -19,6 +19,7 @@ import asyncio
 import copy
 import inspect
 import io
+import itertools
 import json
 import re
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterable
@@ -28,7 +29,7 @@ from typing import Annotated, Any, Literal, Protocol, get_args
 from uuid import uuid4
 
 import httpx
-from mcp.server.mcpserver import Image, MCPServer
+from mcp.server.mcpserver import Context, Image, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from PIL import Image as PILImage
 from pydantic import (
@@ -51,6 +52,9 @@ LOOK_WIDTH = 768
 MANY = 50
 #: As many as can still be recognized in one picture.
 SHEET_PHOTOS = 30
+#: How often a tool says that it is still at work. Claude Code gives up a call after five
+#: minutes without a sign, also while the user has not answered a question yet.
+SIGN_SECONDS = 20
 _PAGE = 500
 _SLIDERS = {
     "exposure": ("exposure", "exposure", -2, 2),
@@ -259,7 +263,30 @@ def _short_schema(schema: Any, shared: dict[str, Any]) -> Any:
     return short
 
 
+async def _show_life(context: Context[Any, Any]) -> None:
+    for number in itertools.count(1):
+        await asyncio.sleep(SIGN_SECONDS)
+        try:
+            await context.report_progress(number)
+        except Exception:
+            # The program has ended. Whoever waits for the tool notices that, too.
+            return
+
+
 class _Server(MCPServer):
+    async def call_tool(
+        self,
+        name: str,
+        arguments: dict[str, Any],
+        context: Context[Any, Any] | None = None,
+    ) -> Any:
+        signs = asyncio.create_task(_show_life(context)) if context else None
+        try:
+            return await super().call_tool(name, arguments, context)
+        finally:
+            if signs:
+                signs.cancel()
+
     async def list_tools(self) -> list[Any]:
         tools = await super().list_tools()
         for tool in tools:

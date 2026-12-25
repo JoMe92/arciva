@@ -406,6 +406,10 @@ async def _ask_codex(user_id, instructions, text, schema, jpeg, timeout, model):
 
 
 KEY_VARIABLE = "ARCIVA_AGENT_KEY"
+#: Codex counts the whole call, whatever the tool reports meanwhile. Arciva itself ends
+#: what does not go on. Claude Code allows about 28 hours, and five minutes without a sign
+#: of life, see `agent_tools.SIGN_SECONDS`.
+_TOOL_SECONDS = 24 * 60 * 60
 
 
 #: Requests come minutes or days apart. Keeping what was read for an hour costs more than
@@ -528,7 +532,7 @@ def _codex_work(tools_url: str) -> list[str]:
         # The server asks the user where it is necessary.
         "default_tools_approval_mode": "approve",
         "required": True,
-        "tool_timeout_sec": 900,
+        "tool_timeout_sec": _TOOL_SECONDS,
     }
     arguments = [
         *("exec", "--json", "--ephemeral", "--skip-git-repo-check"),

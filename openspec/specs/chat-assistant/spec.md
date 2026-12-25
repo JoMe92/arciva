@@ -150,11 +150,15 @@ Answers about photography SHALL rest on a collection whose entries have sources,
 - **THEN** the answer says that it is not from the checked collection
 
 ### Requirement: Visible steps
-Each step SHALL be shown in words of Arciva while it happens. The user SHALL be able to stop the work at any time. It SHALL go on if the page is closed.
+Each step SHALL be shown in words of Arciva while it happens. The user SHALL be able to stop the work at any time. It SHALL go on if the page is closed. While a tool works or waits for the user, it SHALL give the program of the assistant a sign at least every minute, so that the program does not give it up.
 
 #### Scenario: Stopped half way
 - **WHEN** a user stops while 300 photos are being adjusted
 - **THEN** no further photo is changed, and those that were can be undone
+
+#### Scenario: A long step
+- **WHEN** a tool of the assistant needs ten minutes, for its work or because the user answers late
+- **THEN** Claude Code and Codex wait for its result, and do not begin something else meanwhile
 
 ### Requirement: Continue after a failure
 A request SHALL appear in the chat as soon as it is sent, and SHALL NOT be lost if it does not arrive. If an answer fails, the chat SHALL say why, and for a limit of the plan which one it is and when it ends, if known. What was done SHALL stay. The last request SHALL offer to continue, and SHALL NOT continue by itself.

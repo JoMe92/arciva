@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 from datetime import datetime, timedelta, timezone
@@ -65,23 +66,44 @@ def use_local_queue(queue: JobQueue | None) -> None:
     _local = queue
 
 
+# Opening a connection takes longer than handing over a job, and an import has thousands.
+_pool: tuple[asyncio.AbstractEventLoop, ArqRedis] | None = None
+
+
+async def _shared_pool() -> ArqRedis:
+    global _pool
+    loop = asyncio.get_running_loop()
+    # A connection belongs to the loop in which it was opened.
+    if _pool is None or _pool[0] is not loop:
+        redis = await connect()
+        if _pool is not None and _pool[0] is loop:
+            # Another request was faster.
+            await redis.close()
+        else:
+            _pool = (loop, redis)
+    return _pool[1]
+
+
+async def close() -> None:
+    """Before the process ends."""
+    global _pool
+    if _pool is not None and _pool[0] is asyncio.get_running_loop():
+        await _pool[1].close()
+    _pool = None
+
+
 async def enqueue(function: str, *args: str, first: bool = False) -> None:
     """`first` is for single tasks somebody waits for. They overtake hundreds of
     imported photos, but no job that is already running."""
     if _local is not None:
         await _local.enqueue_job(function, *args, first=first)
         return
-    redis = await connect()
-    try:
-        if first:
-            # Without its own limit, arq would count it from the earlier time.
-            await redis.enqueue_job(
-                function, *args, _defer_until=FIRST, _expires=KEEP_JOB
-            )
-        else:
-            await redis.enqueue_job(function, *args)
-    finally:
-        await redis.close()
+    redis = await _shared_pool()
+    if first:
+        # Without its own limit, arq would count it from the earlier time.
+        await redis.enqueue_job(function, *args, _defer_until=FIRST, _expires=KEEP_JOB)
+    else:
+        await redis.enqueue_job(function, *args)
 
 
 async def worker_is_running() -> bool:

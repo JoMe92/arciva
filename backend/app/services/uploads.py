@@ -7,7 +7,7 @@ import hashlib
 import hmac
 import logging
 import secrets
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from pathlib import Path
 from typing import Any, NamedTuple
 from uuid import UUID
@@ -26,7 +26,7 @@ from ..utils.assets import detect_asset_format
 from .dedup import adopt_duplicate_asset, find_content_key
 from .folders import remember_folder
 from .known_files import FileState, check_files
-from .metadata_states import ensure_state_for_link
+from .metadata_states import new_state
 from .storage_space import room_for
 
 logger = logging.getLogger("arciva.uploads")
@@ -58,68 +58,82 @@ def is_token(upload: models.Upload, token: str) -> bool:
     return hmac.compare_digest(upload.token_hash, _hash_token(token))
 
 
+class Begun(NamedTuple):
+    token: str
+    upload: models.Upload
+    asset: models.Asset
+
+
 async def begin(
     db: AsyncSession,
     storage: PosixStorage,
     user_id: UUID,
-    info: schemas.UploadInitIn,
+    files: Sequence[schemas.UploadInitIn],
     *,
     project_id: UUID | None = None,
-) -> schemas.UploadInitOut:
-    existing: UUID | None = None
-    if info.sha256:
-        [known] = await check_files(db, storage, user_id, [info.sha256])
+) -> list[Begun]:
+    """Announce files, in one transaction. The answer has the same order."""
+    checksums = [info.sha256 for info in files if info.sha256]
+    existing = {
+        known.sha256: known.asset_id
+        for known in await check_files(db, storage, user_id, checksums)
         # Somebody who imports a photo from the trash wants it back.
-        if known.state in (FileState.PRESENT, FileState.TRASHED):
-            existing = known.asset_id
-    if existing is None:
-        (await room_for(db, user_id)).check(info.size_bytes)
+        if known.state in (FileState.PRESENT, FileState.TRASHED)
+    }
+    new = [info.size_bytes for info in files if info.sha256 not in existing]
+    if new:
+        # Whether all of them fit is checked while they arrive.
+        (await room_for(db, user_id)).check(max(new))
 
-    asset = models.Asset(
-        user_id=user_id,
-        original_filename=info.filename,
-        mime=info.mime,
-        size_bytes=info.size_bytes,
-        status=models.AssetStatus.UPLOADING,
-        format=detect_asset_format(info.filename, info.mime) or "UNKNOWN",
-    )
-    db.add(asset)
+    assets = [
+        models.Asset(
+            user_id=user_id,
+            original_filename=info.filename,
+            mime=info.mime,
+            size_bytes=info.size_bytes,
+            status=models.AssetStatus.UPLOADING,
+            format=detect_asset_format(info.filename, info.mime) or "UNKNOWN",
+        )
+        for info in files
+    ]
+    db.add_all(assets)
     await db.flush()
-    if folder := remember_folder(asset, info.folder):
-        db.add(folder)
     if project_id:
         await ensure_preview_columns(db)
-        link = models.ProjectAsset(
-            project_id=project_id, asset_id=asset.id, user_id=user_id
-        )
-        db.add(link)
+        links = [
+            models.ProjectAsset(
+                project_id=project_id, asset_id=asset.id, user_id=user_id
+            )
+            for asset in assets
+        ]
+        db.add_all(links)
         await db.flush()
-        await ensure_state_for_link(db, link)
+        db.add_all(new_state(link) for link in links)
 
-    token = secrets.token_urlsafe(24)
-    db.add(
-        models.Upload(
+    begun = []
+    for info, asset in zip(files, assets, strict=True):
+        if folder := remember_folder(asset, info.folder):
+            db.add(folder)
+        token = secrets.token_urlsafe(24)
+        upload = models.Upload(
             asset_id=asset.id,
             token_hash=_hash_token(token),
             sha256=info.sha256,
-            duplicate_id=existing,
+            duplicate_id=existing.get(info.sha256) if info.sha256 else None,
         )
-    )
+        db.add(upload)
+        begun.append(Begun(token, upload, asset))
     await db.commit()
-    logger.info(
-        "upload begin: asset=%s project=%s size=%s mime=%s known=%s",
-        asset.id,
-        project_id,
-        info.size_bytes,
-        info.mime,
-        existing,
-    )
-    return schemas.UploadInitOut(
-        asset_id=asset.id,
-        upload_token=token,
-        max_bytes=info.size_bytes,
-        known=existing is not None,
-    )
+    for _, upload, asset in begun:
+        logger.info(
+            "upload begin: asset=%s project=%s size=%s mime=%s known=%s",
+            asset.id,
+            project_id,
+            asset.size_bytes,
+            asset.mime,
+            upload.duplicate_id,
+        )
+    return begun
 
 
 async def find(db: AsyncSession, asset_id: UUID, user_id: UUID) -> OpenUpload | None:

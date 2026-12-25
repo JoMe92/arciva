@@ -1,0 +1,191 @@
+"""Large imports announce many files at once, and finish each with its bytes."""
+
+import hashlib
+import uuid
+from io import BytesIO
+
+import pytest
+from PIL import Image
+from sqlalchemy import select
+
+from backend.app import models
+from backend.app.services import jobs
+from backend.app.storage import PosixStorage
+
+USER = uuid.UUID("12345678-1234-5678-1234-567812345678")
+
+
+def _photo() -> bytes:
+    with BytesIO() as buffer:
+        Image.frombytes("RGB", (8, 8), uuid.uuid4().bytes * 12).save(buffer, "JPEG")
+        return buffer.getvalue()
+
+
+def _info(data: bytes, name: str = "p.jpg", **more) -> dict:
+    return {
+        "filename": name,
+        "size_bytes": len(data),
+        "mime": "image/jpeg",
+        "sha256": hashlib.sha256(data).hexdigest(),
+        **more,
+    }
+
+
+@pytest.fixture
+def queued(monkeypatch) -> list[str]:
+    photos = []
+
+    async def enqueue(_function, asset_id, **_):
+        photos.append(asset_id)
+
+    monkeypatch.setattr(jobs, "enqueue", enqueue)
+    return photos
+
+
+@pytest.fixture
+def begin(client):
+    async def _begin(files: list[dict], project: str | None = None) -> list[dict]:
+        body = {"files": files, "project_id": project}
+        response = await client.post("/v1/uploads/begin", json=body)
+        assert response.status_code == 201, response.text
+        return response.json()["files"]
+
+    return _begin
+
+
+@pytest.fixture
+def put(client):
+    async def _put(upload: dict, data: bytes, **headers: str) -> dict:
+        response = await client.put(
+            f"/v1/uploads/{upload['asset_id']}",
+            content=data,
+            headers={
+                "X-Upload-Token": upload["upload_token"],
+                "Upload-Finish": "true",
+                **headers,
+            },
+        )
+        assert response.is_success, response.text
+        return response.json()
+
+    return _put
+
+
+@pytest.mark.asyncio
+async def test_many_files_with_one_request_each(
+    client, begin, put, queued, TestSessionLocal
+):
+    project = (await client.post("/v1/projects", json={"title": "Event"})).json()["id"]
+    photos = [_photo(), _photo()]
+    answers = await begin(
+        [_info(data, f"{n}.jpg", folder="2026/05") for n, data in enumerate(photos)],
+        project,
+    )
+    for answer, data in zip(answers, photos, strict=True):
+        assert (await put(answer["upload"], data))["status"] == "QUEUED"
+    ids = [answer["upload"]["asset_id"] for answer in answers]
+    assert queued == ids
+
+    async with TestSessionLocal() as db:
+        assets = [await db.get(models.Asset, uuid.UUID(one)) for one in ids]
+        assert [asset.original_filename for asset in assets] == ["0.jpg", "1.jpg"]
+        links = (
+            await db.scalars(
+                select(models.ProjectAsset).where(
+                    models.ProjectAsset.project_id == uuid.UUID(project)
+                )
+            )
+        ).all()
+        assert {str(link.asset_id) for link in links} == set(ids)
+        states = await db.scalars(
+            select(models.MetadataState).where(
+                models.MetadataState.link_id.in_([link.id for link in links])
+            )
+        )
+        assert len(states.all()) == 2
+        paths = await db.scalars(
+            select(models.AssetFolder.path).where(
+                models.AssetFolder.asset_id.in_([asset.id for asset in assets])
+            )
+        )
+        assert paths.all() == ["2026/05", "2026/05"]
+    # The upload is over.
+    response = await client.post("/v1/uploads/complete", json={"asset_id": ids[0]})
+    assert response.status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_known_files_are_finished_and_large_ones_named(
+    client, begin, put, queued, TestSessionLocal
+):
+    known, new = _photo(), _photo()
+    [first] = await begin([_info(known)])
+    await put(first["upload"], known)
+    asset_id = uuid.UUID(first["upload"]["asset_id"])
+    async with TestSessionLocal() as db:
+        # What the worker does with it.
+        asset = await db.get(models.Asset, asset_id)
+        storage = PosixStorage.from_env()
+        path = storage.originals / f"{asset_id}.jpg"
+        path.write_bytes(known)
+        asset.storage_uri = str(path)
+        asset.status = models.AssetStatus.READY
+        await db.commit()
+
+    project = (await client.post("/v1/projects", json={"title": "Again"})).json()["id"]
+    huge = {**_info(b""), "size_bytes": 10**12}
+    answers = await begin([huge, _info(known), _info(new)], project)
+    assert "larger than" in answers[0]["error"]
+    assert answers[1]["existing_id"] == str(asset_id)
+    assert answers[1]["upload"] is None
+    assert answers[2]["upload"]["known"] is False
+    async with TestSessionLocal() as db:
+        links = await db.scalars(
+            select(models.ProjectAsset.asset_id).where(
+                models.ProjectAsset.project_id == uuid.UUID(project)
+            )
+        )
+        assert set(links) == {asset_id, uuid.UUID(answers[2]["upload"]["asset_id"])}
+
+
+@pytest.mark.asyncio
+async def test_only_the_last_part_finishes_a_file(begin, put, queued):
+    data = _photo()
+    [answer] = await begin([_info(data)])
+    part = await put(answer["upload"], data[:100], **{"Upload-Offset": "0"})
+    assert part["complete"] is False and "status" not in part and not queued
+    rest = await put(answer["upload"], data[100:], **{"Upload-Offset": "100"})
+    assert rest["status"] == "QUEUED" and len(queued) == 1
+
+
+@pytest.mark.asyncio
+async def test_not_with_the_project_or_files_of_another_account(
+    client, begin, TestSessionLocal
+):
+    data = _photo()
+    async with TestSessionLocal() as db:
+        other = models.User(
+            email=f"{uuid.uuid4().hex}@example.com", password_hash="mock"
+        )
+        db.add(other)
+        await db.flush()
+        project = models.Project(title="Private", user_id=other.id)
+        db.add(project)
+        db.add(
+            models.Asset(
+                user_id=other.id,
+                original_filename="a.jpg",
+                mime="image/jpeg",
+                size_bytes=len(data),
+                status=models.AssetStatus.READY,
+                sha256=hashlib.sha256(data).hexdigest(),
+            )
+        )
+        await db.commit()
+        project_id = str(project.id)
+    response = await client.post(
+        "/v1/uploads/begin", json={"files": [_info(data)], "project_id": project_id}
+    )
+    assert response.status_code == 404
+    [answer] = await begin([_info(data)])
+    assert answer["existing_id"] is None and answer["upload"]

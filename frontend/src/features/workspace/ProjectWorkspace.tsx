@@ -101,7 +101,7 @@ const isTextInputTarget = (target: EventTarget | null): boolean => {
 }
 import ImportDialog from './components/ImportDialog'
 import ModalShell from '../../components/modals/ModalShell'
-import { startImport, useImport } from '../hub/importPhotos'
+import { startImport, useImporting, useImportingInto } from '../hub/importPhotos'
 import { useChanges } from '../../shared/hooks/useChanges'
 import { isWaiting, mergeChanges, stackPairs, waitingLast } from './photoChanges'
 import ErrorBoundary from '../../components/ErrorBoundary'
@@ -193,6 +193,7 @@ import {
 import ActionBar from '../../components/ActionBar'
 import ActiveFilters from '../../components/ActiveFilters'
 import EmptyState from '../../components/EmptyState'
+import ImportProgress from '../hub/components/ImportProgress'
 import TurnIcon from '../../components/TurnIcon'
 import UprightIcon from '../../components/UprightIcon'
 import { useCompactLayout } from '../../shared/hooks/useCompactLayout'
@@ -2256,7 +2257,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     pushStep: history.push,
   })
   const refreshedAtRef = useRef(0)
-  const importing = useImport()?.running ?? false
+  const importing = useImporting()
+  const importingHere = useImportingInto(id)
   const analyzing = Boolean(useAi().data?.waiting)
   const askForChanges = useCallback(
     (since?: string) => fetchProjectChanges(id as string, photoOrderRef.current, since),
@@ -3348,13 +3350,17 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
 
   const photosWorkspaceContent = !hasAny ? (
     <div className="flex h-full items-center justify-center overflow-auto p-6">
-      <EmptyState
-        icon={<ImportIcon />}
-        title="No photos in this project yet"
-        action={{ label: 'Import photos', onSelect: () => setImportOpen(true) }}
-      >
-        Import photos from this device, or add some from your library.
-      </EmptyState>
+      {importingHere ? (
+        <ImportProgress />
+      ) : (
+        <EmptyState
+          icon={<ImportIcon />}
+          title="No photos in this project yet"
+          action={{ label: 'Import photos', onSelect: () => setImportOpen(true) }}
+        >
+          Import photos from this device, or add some from your library.
+        </EmptyState>
+      )}
     </div>
   ) : visible.length === 0 ? (
     <div className="flex h-full items-center justify-center overflow-auto p-6">

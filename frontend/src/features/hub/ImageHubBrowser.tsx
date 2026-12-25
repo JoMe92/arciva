@@ -63,6 +63,9 @@ import type { ProjectApiResponse } from '../../shared/api/projects'
 import ActionBar, { type BarAction } from '../../components/ActionBar'
 import NoticeBar from '../../components/NoticeBar'
 import EmptyState from '../../components/EmptyState'
+import ImportProgress from './components/ImportProgress'
+import { useImporting } from './importPhotos'
+import { useServerQueue } from './importProgress'
 import SwitchHint from '../moving/SwitchHint'
 import LibraryIcon from '../../shared/icons/LibraryIcon'
 import TurnIcon from '../../components/TurnIcon'
@@ -237,6 +240,8 @@ export default function ImageHubBrowser({
 }: ImageHubBrowserProps) {
   const navigate = useNavigate()
   const location = useLocation()
+  const importing = useImporting()
+  const server = useServerQueue()
   const [kept, readViewRef] = useKeptView<LibraryView>(mode === 'page' ? 'library' : null)
   // The map asks for the photos of an area, and the page of a person for theirs, and not
   // for what the library showed before.
@@ -1044,6 +1049,8 @@ export default function ImageHubBrowser({
   const libraryEmpty =
     !!onImport && tab === 'all' && !filtersPayload && !loading && !assetQuery.error && !tiles.length
 
+  const arriving = libraryEmpty && (importing || Boolean(server?.waiting))
+
   return (
     <>
       <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden lg:gap-3">
@@ -1522,6 +1529,10 @@ export default function ImageHubBrowser({
                     </button>
                   </>
                 )
+              ) : arriving ? (
+                <div className="flex h-full items-center justify-center overflow-auto">
+                  <ImportProgress />
+                </div>
               ) : libraryEmpty ? (
                 <div className="flex h-full items-center justify-center overflow-auto">
                   <EmptyState

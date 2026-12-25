@@ -9,13 +9,26 @@
 
 ![The import window with the choice between device and library](images/import.webp "Choose files, drop them, or take photos from the library.")
 
-The import continues in the background while you look at other pages, and photos appear as soon as they are ready. **Keep the browser tab open** until all photos are uploaded. After that, the server finishes the work alone. The header of every page shows how much is left. Press it for more, for example how long it will take. A message says when all photos are ready.
+The import continues in the background while you look at other pages, and photos appear as soon as they are ready. **Keep the browser tab open** until all photos are uploaded. After that, the server finishes the work alone. The header of every page shows how many photos are left. Press it for more, for example how long it will take, and for the [queue](#the-import-queue). A message says when all photos are ready.
 
 If you import in one window and open Arciva in another, or on another device, it tells you there that photos are still on their way.
 
 If a photo fails, the others continue. Arciva names the photo and the reason, and offers **Try again**.
 
 A file can also arrive but be damaged, for example because of a faulty memory card. Arciva then says **1 photo damaged** and names it, until you close the message. Wait for the end of the import before you erase the card.
+
+### The import queue
+
+Press the number in the header, then **Show queue**. You see:
+
+- how many photos are uploaded, and how many the server still prepares
+- which photos are being sent now, and what comes next
+- the progress of each folder
+- photos that failed, with the reason and **Try again**
+
+**Pause** holds the import until you press **Go on**, for example while you need the connection for something else. **Stop import** leaves out the photos that still wait. What arrived stays, and if you import the folder again later, nothing is stored twice.
+
+If the server does not answer for a while, the import waits and goes on by itself. If its disk is full, the import pauses and says so.
 
 ### Many photos at once
 
@@ -30,6 +43,10 @@ You can start to look and rate while hundreds of photos are still on their way:
 ## A whole folder
 
 Choose only the top folder, for example `2026`. Arciva imports all photos, RAW files and videos in it and in all folders below, however deep they are. Before the import, you see every folder with its content and can leave out folders or single files.
+
+Reading a folder with many thousands of photos takes a moment. Arciva counts the files it has found meanwhile, and you can cancel.
+
+Some browsers do not let Arciva read a folder, for example Firefox and Safari, and all browsers if the address begins with `http://` and is not `localhost`. The browser then reads the folder itself, shows nothing for a while, and asks whether you want to **upload** all files. Agree to it: you still choose afterwards what to import. To avoid the wait and the question, drop the folder onto the window instead, or [open Arciva over HTTPS](../installation.md#use-it-from-a-phone-or-another-computer) with Chrome or Edge. These ask once whether Arciva may view the folder.
 
 Arciva remembers the folder of each file, for example `2026/05/Shooting/Original`. You find it again:
 

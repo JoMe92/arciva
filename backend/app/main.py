@@ -222,6 +222,7 @@ def create_app() -> FastAPI:
         if s.redis_url:
             yield
             await annotations.finish_writing()
+            await jobs.close()
             return
         from backend.worker.local import LocalJobs
 

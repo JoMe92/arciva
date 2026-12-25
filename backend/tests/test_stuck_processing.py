@@ -176,7 +176,10 @@ async def test_a_task_somebody_waits_for_is_queued_first(monkeypatch):
         async def close(self):
             pass
 
+    opened = []
+
     async def connect():
+        opened.append(1)
         return Redis()
 
     monkeypatch.setattr(jobs, "connect", connect)
@@ -186,6 +189,9 @@ async def test_a_task_somebody_waits_for_is_queued_first(monkeypatch):
     assert options["merge"]["_defer_until"] < datetime.now(timezone.utc)
     # Without it, arq would drop the job as expired.
     assert options["merge"]["_expires"] > timedelta(0)
+    # Thousands of imported photos share one connection.
+    assert len(opened) == 1
+    await jobs.close()
 
 
 @pytest.mark.asyncio

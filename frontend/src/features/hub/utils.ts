@@ -22,7 +22,8 @@ export function formatCount(count: number) {
   return String(count)
 }
 
-export const countLabel = (count: number) => `${count} ${count === 1 ? 'photo' : 'photos'}`
+export const countLabel = (count: number) =>
+  `${count.toLocaleString('en')} ${count === 1 ? 'photo' : 'photos'}`
 
 export function buildFilters(
   filters: HubFilterState,

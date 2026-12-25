@@ -15,7 +15,7 @@ import SimilarIcon from '../shared/icons/SimilarIcon'
 import TrashIcon from '../shared/icons/TrashIcon'
 import { useNarrowPage, useRoomBesideAgent } from '../features/agent/agentSize'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
-import { droppedFiles } from '../shared/droppedFiles'
+import { takeDropped, type Dropped } from '../shared/droppedFiles'
 import { isMediaFile, isTouchDevice, photoFiles } from '../shared/photoFiles'
 
 /** Pages that belong to the library. */
@@ -50,6 +50,11 @@ export default function Library() {
 
   const closeNotice = useCallback(() => setNothingFound(false), [])
   const [importing, setImporting] = useState(false)
+  const [dropped, setDropped] = useState<Dropped>()
+  const closeImport = () => {
+    setImporting(false)
+    setDropped(undefined)
+  }
   // Phones have a gallery instead of folders, which needs no question first.
   const askForFiles = () => (isTouchDevice() ? fileInputRef.current?.click() : setImporting(true))
 
@@ -67,7 +72,12 @@ export default function Library() {
       onDrop={(event) => {
         event.preventDefault()
         setDragActive(false)
-        void droppedFiles(event.dataTransfer).then(importFiles)
+        const taken = takeDropped(event.dataTransfer)
+        // Reading a folder can take a while, and not all of it may be wanted.
+        if (taken.hasFolder) {
+          setDropped(taken)
+          setImporting(true)
+        } else importFiles(taken.files)
       }}
     >
       <AppHeader
@@ -135,10 +145,11 @@ export default function Library() {
 
       {importing ? (
         <ImportDialog
-          onClose={() => setImporting(false)}
+          dropped={dropped}
+          onClose={closeImport}
           onFiles={(files) => {
             importFiles(files)
-            setImporting(false)
+            closeImport()
           }}
         />
       ) : null}

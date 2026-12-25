@@ -19,7 +19,7 @@ from ..storage import PosixStorage
 from ..services.pairing import pair_photos
 from ..services.full_photo import FullPhotos, PhotoKey
 from ..services.annotations import write_later
-from ..services.metadata_states import ensure_state_for_link
+from ..services.metadata_states import ensure_state_for_link, new_state
 from ..services.photo_suggestions import rating_basis
 from ..services.links import link_assets_to_project
 from ..services.turning import turn_photos
@@ -152,7 +152,10 @@ async def get_asset(
             )
         ).scalar_one_or_none()
         if metadata is None:
-            metadata = await ensure_state_for_link(db, link)
+            # Not stored: reading must not wait for whoever writes to the database.
+            metadata = new_state(link)
+            metadata.id = link.id
+            metadata.created_at, metadata.updated_at = link.added_at, link.updated_at
     storage = PosixStorage.from_env()
     await assets_service.ensure_asset_metadata_populated(asset, db, storage)
     return await assets_service.asset_detail(

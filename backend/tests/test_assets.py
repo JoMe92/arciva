@@ -4,13 +4,13 @@ from datetime import datetime
 from pathlib import Path
 
 import pytest
+from sqlalchemy import delete, event, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.exc import StaleDataError
-from sqlalchemy import select
 
 from backend.app import models
 from backend.app.services import pairing
-from backend.app.services.assets import load_asset_items
+from backend.app.services.assets import load_asset_items, write_metadata_cache
 from backend.app.storage import PosixStorage
 
 
@@ -267,3 +267,42 @@ async def test_raw_file_takes_over_the_rating_of_its_jpeg(client, TestSessionLoc
     assert (photos[other]["rating"], photos[other_raw]["rating"]) == (2, 3)
     # From now on, they are rated together.
     assert [item["rating"] for item in await rate(jpeg, 1)] == [1, 1]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("rated", [True, False])
+async def test_reading_a_photo_does_not_write(
+    client, TestSessionLocal, test_engine, rated
+):
+    """Otherwise, it waits for whoever writes to SQLite, and a large edit reads thousands
+    of photos."""
+    created = await client.post("/v1/projects", json={"title": "Read only"})
+    project = uuid.UUID(created.json()["id"])
+    async with TestSessionLocal() as db:
+        id_ = await _seed_asset(db, project, "a.jpg", "image/jpeg")
+        asset = await db.get(models.Asset, id_)
+        asset.metadata_json, asset.width, asset.height = {"Make": "Test"}, 60, 40
+        if not rated:
+            link = select(models.ProjectAsset.id).filter_by(asset_id=id_)
+            state = models.MetadataState
+            await db.execute(delete(state).where(state.link_id.in_(link)))
+        await db.commit()
+        # As the import leaves it.
+        known = {"metadata": asset.metadata_json, "width": 60, "height": 40}
+        write_metadata_cache(PosixStorage.from_env(), asset, {**known, "warnings": []})
+
+    said: list[str] = []
+
+    def listen(conn, cursor, statement, *_):
+        said.append(statement)
+
+    event.listen(test_engine.sync_engine, "before_cursor_execute", listen)
+    try:
+        path = f"/v1/assets/{id_}?project_id={project}"
+        answers = [(await client.get(path)).json() for _ in range(2)]
+    finally:
+        event.remove(test_engine.sync_engine, "before_cursor_execute", listen)
+    assert said and [x for x in said if not x.startswith("SELECT")] == []
+    assert answers[0] == answers[1]
+    assert answers[0]["metadata_state"]["rating"] == 0
+    assert answers[0]["metadata_warnings"] == []

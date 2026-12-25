@@ -18,7 +18,7 @@ arciva up -d --no-build
 | --- | --- | --- |
 | `APP_ENV` | `dev` (template: `prod`) | `prod` sends the login cookie only over HTTPS and `localhost`. `dev` also allows plain HTTP and shows the description of the API at `/docs`. Use it only in a trusted network. |
 | `SECRET_KEY` | – | Signs the logins. Required, at least 16 characters: `openssl rand -hex 32`. Whoever knows it can forge logins. It also encrypts the links of galleries and the secrets of second factors in the database. Changing it logs everyone out, hides existing links, and makes second factors work only with a recovery code, so keep it with your backups. |
-| `ALLOWED_HOSTS` | – (all) | The names under which browsers open Arciva, separated by commas, for example `photos.example.com`. Others are refused. Set it on every server that has a name. |
+| `ALLOWED_HOSTS` | – (found out) | The names under which browsers open Arciva, separated by commas, for example `photos.example.com`. Others are refused. Set it on every server that has a public name. Without it, Arciva answers to IP addresses, to names of the own network such as `nas` or `nas.local`, to Tailscale, and to your domain once a browser has opened it over HTTPS. `*` allows every name. |
 | `CLIENT_ADDRESS_HEADER` | – | The header in which a service in front of the server names the visitor, for example `Fly-Client-IP` on Fly.io or `CF-Connecting-IP` with Cloudflare. **Only** if nobody can reach the server without this service: others could write any address into it. |
 | `REQUIRE_SECOND_FACTOR` | `false` | With `true`, an account without a [second factor](self-hosting.md#second-factor) can do nothing but set one up. Recommended for every [server on the internet](public-server.md). |
 | `SETUP_CODE` | a random one, in the log | What the first account needs. Set it if you cannot read the log. |
@@ -102,8 +102,8 @@ See [Suggestions and AI](user-guide/suggestions.md) for what these functions do 
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `ALLOWED_ORIGINS` | local addresses | Only if the web app is served from another address than the API. A JSON list: `ALLOWED_ORIGINS=["https://photos.example.com"]`. A plain or comma-separated value stops the server from starting. The numbered form `ALLOWED_ORIGINS__0` from the templates has no effect. |
-| `ALLOW_LAN_FRONTEND_ORIGINS` | `true` | With `APP_ENV=dev`, also accept the development server on local network addresses. |
+| `ALLOWED_ORIGINS` | – | Only if the web app is served from another address than the API. A JSON list: `ALLOWED_ORIGINS=["https://photos.example.com"]`. A plain or comma-separated value stops the server from starting. The numbered form `ALLOWED_ORIGINS__0` from the templates has no effect. |
+| `ALLOW_LAN_FRONTEND_ORIGINS` | `true` | With `APP_ENV=dev`, accept the development server not only on this computer, but also on local network addresses. |
 | `DEV_FRONTEND_PORT` | `5173` | Port of that development server. |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | – | Where traces are sent. Without it, tracing is off. |
 | `FRONTEND_DIST_DIR` | set in the image | Folder with the built web app. |

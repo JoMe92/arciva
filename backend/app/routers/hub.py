@@ -35,7 +35,6 @@ from ..services.folders import (
     load_folders,
     origin_condition,
 )
-from ..services.library import as_utc
 from ..services.library_lists import in_calendar, in_period
 from ..services.pairing import library_pairs, stacks_pairs
 from ..services.photo_dates import change_dates
@@ -81,7 +80,7 @@ def _color_label_to_schema(
 async def list_hub_projects(
     query: str | None = Query(None),
     sort: str | None = Query("-updated_at"),
-    cursor: str | None = Query(None),
+    cursor: int = Query(0, ge=0, le=schemas.MAX_ROWS),
     limit: int = Query(100, ge=1, le=200),
     db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
@@ -121,11 +120,7 @@ async def list_hub_projects(
 
     # Pagination relies on offset here since cursor logic for grouped agg
     # is complex
-    offset = 0
-    if cursor and cursor.isdigit():
-        offset = int(cursor)
-
-    paged_q = q.limit(limit + 1).offset(offset)
+    paged_q = q.limit(limit + 1).offset(cursor)
     result = await db.execute(paged_q)
     rows = result.all()
 
@@ -152,7 +147,7 @@ async def list_hub_projects(
             )
         )
 
-    next_cursor = str(offset + limit) if has_more else None
+    next_cursor = str(cursor + limit) if has_more else None
 
     return schemas.ImageHubProjectListResponse(
         projects=projects, next_cursor=next_cursor
@@ -615,16 +610,14 @@ async def list_hub_matches(
 
 @router.get("/changes", response_model=schemas.ImageHubChanges)
 async def list_hub_changes(
-    since: datetime | None = Query(
+    since: schemas.Moment | None = Query(
         None, description="`until` of the last answer. Without it, no photo is named"
     ),
     db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ) -> schemas.ImageHubChanges:
     """Photos that are new, changed or deleted, for lists that are loaded already."""
-    changes = await library.find_changes(
-        db, user_id=current_user.id, since=as_utc(since)
-    )
+    changes = await library.find_changes(db, user_id=current_user.id, since=since)
     if changes.ids and await stacks_pairs(db, current_user.id):
         # A photo looks different as well once its other file has arrived.
         partners = await library_pairs(db, current_user.id, changes.ids)
@@ -644,13 +637,18 @@ class _Source:
         day: int | None = Query(None, ge=1, le=31),
         folder: str | None = Query(None, description="With the folders below it"),
         filters: str | None = Query(None),
-        cursor: str | None = Query(None, description="`next_cursor` of the last page"),
+        cursor: int = Query(
+            0,
+            ge=0,
+            le=schemas.MAX_ROWS,
+            description="`next_cursor` of the last page",
+        ),
     ) -> None:
         self.mode, self.project_id = mode, project_id
         self.year, self.month, self.day = year, month, day
         self.folder = folder
         self.filters = _filter_values(filters)
-        self.offset = int(cursor) if cursor and cursor.isdigit() else 0
+        self.offset = cursor
         # Joining them takes most of the time in a large library.
         self.with_links = bool(
             project_id or mode == "project" or _needs_links(self.filters)

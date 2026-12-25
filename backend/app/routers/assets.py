@@ -52,7 +52,7 @@ developer = developing.Developer()
 @router.get("/projects/{project_id}/assets", response_model=list[schemas.AssetListItem])
 async def list_assets(
     project_id: UUID,
-    limit: int | None = Query(None, ge=1),
+    limit: int | None = Query(None, ge=1, le=schemas.MAX_ROWS),
     sort: assets_service.PhotoOrder = Query("added"),
     db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
@@ -71,7 +71,7 @@ async def list_assets(
 )
 async def list_changes(
     project_id: UUID,
-    since: datetime | None = Query(
+    since: schemas.Moment | None = Query(
         None, description="`until` of the last answer. Without it, no photo is listed"
     ),
     sort: assets_service.PhotoOrder = Query("added"),
@@ -81,7 +81,6 @@ async def list_changes(
     """Photos that are new or changed, for lists that are loaded already."""
     await ensure_project_access(db, project_id=project_id, user_id=current_user.id)
     user_id = current_user.id
-    since = library.as_utc(since)
     changes = await library.find_changes(
         db, user_id=user_id, since=since, project_id=project_id
     )

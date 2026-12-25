@@ -104,13 +104,6 @@ async def library_json(
     )
 
 
-def as_utc(time: datetime | None) -> datetime | None:
-    """SQLite compares the text of times, which has no zone."""
-    if time is None or time.tzinfo is None:
-        return time
-    return time.astimezone(timezone.utc)
-
-
 class Changes(NamedTuple):
     #: The next question starts here.
     until: datetime

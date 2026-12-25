@@ -36,12 +36,8 @@ class Settings(BaseSettings):
     # Larger pictures are refused before they need memory.
     max_megapixels: int = 210
 
-    # Default to both localhost and loopback since browsers treat them as
-    # different origins.
-    allowed_origins: List[str] = [
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-    ]
+    # Other addresses with the web app. With APP_ENV=dev, the development server is added.
+    allowed_origins: List[str] = []
 
     # Database configuration (PostgreSQL via DATABASE_URL or SQLite fallback)
     app_db_path: str = "/data/db/app.db"
@@ -265,6 +261,18 @@ def _detect_local_ipv4_addresses() -> List[str]:
     return [ip for ip in dict.fromkeys(ips) if not ip.startswith("127.")]
 
 
+def _development_origins(s: Settings) -> list[str]:
+    """Where the development server of the web app is. A real server trusts no other
+    program on the same port."""
+    if s.app_env.lower() != "dev":
+        return []
+    # Browsers treat the first two as different origins.
+    hosts = ["localhost", "127.0.0.1"]
+    if s.allow_lan_frontend_origins:
+        hosts += _detect_local_ipv4_addresses()
+    return [f"http://{host}:{s.dev_frontend_port}" for host in hosts]
+
+
 def _subdir(root: Path, name: str) -> Path:
     sub = root / name
     _check_directory_access(sub, description=f"media subdirectory '{name}'")
@@ -330,16 +338,8 @@ def get_settings() -> Settings:
     logs_path.mkdir(parents=True, exist_ok=True)
     _keep_from_others(logs_path)
     s.logs_dir = str(logs_path)
-    if s.app_env.lower() == "dev" and s.allow_lan_frontend_origins:
-        lan_ips = _detect_local_ipv4_addresses()
-        extra_origins = [f"http://{ip}:{s.dev_frontend_port}" for ip in lan_ips if ip]
-        for origin in extra_origins:
-            if origin not in s.allowed_origins:
-                s.allowed_origins.append(origin)
-        if extra_origins:
-            _config_logger.info(
-                "Added LAN origins: %s",
-                ", ".join(extra_origins),
-            )
+    s.allowed_origins = list(
+        dict.fromkeys([*s.allowed_origins, *_development_origins(s)])
+    )
     _config_logger.info("Allowed origins: %s", ", ".join(s.allowed_origins) or "<none>")
     return s

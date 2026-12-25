@@ -14,17 +14,25 @@ import re
 import shutil
 import zipfile
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from io import BytesIO
+from io import BytesIO, FileIO
 from pathlib import Path
 from typing import Any, BinaryIO
 from uuid import UUID, uuid4
 
 import arciva_imaging
 from PIL import Image
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import (
+    BaseModel,
+    Field,
+    ValidationError,
+    ValidationInfo,
+    ValidatorFunctionWrapHandler,
+    field_validator,
+)
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -50,6 +58,10 @@ MAX_MANIFEST_BYTES = 64 * 1024 * 1024
 #: Larger ones are written without the spaces that make them easy to read.
 _READABLE_BYTES = 4 * 1024 * 1024
 MAX_PHOTOS = 100_000
+#: The list of all files at the end of the archive. Ours needs about 200 bytes for each
+#: photo, so this is enough for all of them with several masks. Python reads it at once,
+#: with ten times as much memory.
+MAX_DIRECTORY_BYTES = 48 * 1024 * 1024
 _COPY_BYTES = 1024 * 1024
 #: Files of a backup without a time of their own. It has to stay the same, or an
 #: interrupted download could not continue.
@@ -104,8 +116,23 @@ class SavedPhoto(BaseModel):
         return {table.externalId: table.name or "Lookup table" for table in tables}
 
 
+#: Earlier versions allowed texts of every length, and names of nothing but spaces.
+_LONGEST_TEXTS = {"title": 200, "client": 200, "note": 10_000}
+
+
 class SavedProject(schemas.ProjectCreate):
     archived: bool = False
+
+    @field_validator(*_LONGEST_TEXTS, mode="wrap")
+    @classmethod
+    def _shortened(
+        cls, value: Any, check: ValidatorFunctionWrapHandler, info: ValidationInfo
+    ) -> Any:
+        if isinstance(value, str):
+            value = value.strip()[: _LONGEST_TEXTS[str(info.field_name)]]
+            if info.field_name == "title":
+                value = schemas.one_line(value) or "Project"
+        return check(value)
 
 
 class Manifest(BaseModel):
@@ -300,6 +327,24 @@ class _Arrived:
     images: dict[str, bytes]
 
 
+class _Archive(FileIO):
+    """Refuses a list of files that would fill the memory, before it is read."""
+
+    is_open = False
+
+    def read(self, size: int | None = -1, /) -> bytes:
+        if not self.is_open and (size or 0) > MAX_DIRECTORY_BYTES:
+            raise BackupError("The backup has too many files.")
+        return super().read(size)
+
+
+@contextmanager
+def _opened(file: Path) -> Iterator[zipfile.ZipFile]:
+    with _Archive(file) as source, zipfile.ZipFile(source) as archive:
+        source.is_open = True
+        yield archive
+
+
 def _read_manifest(archive: zipfile.ZipFile) -> Manifest:
     try:
         info = archive.getinfo(MANIFEST)
@@ -405,7 +450,7 @@ def unpack(
     started: list[UUID] = []
     image_bytes = 0
     try:
-        with zipfile.ZipFile(file) as archive:
+        with _opened(file) as archive:
             manifest = _read_manifest(archive)
             sizes = [archive.getinfo(photo.file).file_size for photo in manifest.photos]
             if sum(sizes) > file.stat().st_size:

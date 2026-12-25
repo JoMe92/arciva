@@ -334,13 +334,13 @@ async def update_project(
 
     updated = False
     if body.title is not None:
-        proj.title = body.title.strip() or proj.title
+        proj.title = body.title
         updated = True
     if body.client is not None:
-        proj.client = body.client.strip() or None
+        proj.client = body.client or None
         updated = True
     if body.note is not None:
-        proj.note = body.note.strip() or None
+        proj.note = body.note or None
         updated = True
     if body.tags is not None:
         proj.tags = body.tags

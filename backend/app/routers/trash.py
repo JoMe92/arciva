@@ -18,7 +18,7 @@ router = APIRouter(prefix="/v1", tags=["trash"])
 
 @router.get("/trash", response_model=schemas.TrashPage)
 async def list_trash(
-    cursor: int = Query(0, ge=0),
+    cursor: int = Query(0, ge=0, le=schemas.MAX_ROWS),
     limit: int = Query(100, ge=1, le=500),
     db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),

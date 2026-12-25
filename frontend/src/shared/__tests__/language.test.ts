@@ -6,7 +6,9 @@ afterEach(() => {
 })
 
 it.each([
-  [['de-DE', 'de', 'en-US', 'en'], 'en-GB'],
+  [['de-AT', 'de', 'en-US', 'en'], 'de-AT'],
+  [['fr-FR', 'en-US'], 'en-GB'],
+  [['fr-FR', 'de-AT'], 'de-DE'],
   [['en-US', 'de'], 'en-US'],
   [['en'], 'en'],
   [[], 'en-GB'],

@@ -3,6 +3,7 @@ import creations from './creations'
 import develop from './develop'
 import devices from './devices'
 import library from './library'
+import fromServer from './server'
 import start from './start'
 import workspace from './workspace'
 
@@ -17,5 +18,5 @@ export default {
     ...creations,
     ...assistant,
   },
-  fromServer: {},
+  fromServer,
 }

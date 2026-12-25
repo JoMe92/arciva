@@ -123,8 +123,8 @@ const texts: Texts = {
   '{value} stay, because the server does not have them any more, or Android does not allow it.':
     '{value} bleiben, weil der Server sie nicht mehr hat oder Android es nicht erlaubt.',
   // components/LanguageSettings.tsx
-  'Counts on this device. German is not finished yet, so some texts are still in English.':
-    'Gilt auf diesem Gerät. Deutsch ist noch nicht fertig, einige Texte sind deshalb noch englisch.',
+  'Counts on this device. “Automatic” follows the browser.':
+    'Gilt auf diesem Gerät. „Automatisch“ richtet sich nach dem Browser.',
   Language: 'Sprache',
   'Try again when all photos and changes are on the server.':
     'Versuche es noch einmal, wenn alle Fotos und Änderungen auf dem Server sind.',

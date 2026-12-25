@@ -39,7 +39,7 @@ export const languageOfDevice = (wanted: readonly string[] = tags): Language =>
  * Of all texts of the interface. It stays the same until the page is loaded again, so texts
  * in constants have the right language as well.
  */
-export const LANGUAGE: Language = chosenLanguage() ?? 'en'
+export const LANGUAGE: Language = chosenLanguage() ?? languageOfDevice()
 
 /**
  * Only the first language of the browser says where somebody lives. German browsers also

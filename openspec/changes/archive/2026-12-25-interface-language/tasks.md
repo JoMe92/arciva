@@ -8,9 +8,9 @@
 - [x] 2.2 Library, projects, import and other pages
 - [x] 2.3 Workspace: grid, develop, export
 - [x] 2.4 Shared galleries, creations, devices, AI and moving from other apps
-- [ ] 2.5 Messages of the server
+- [x] 2.5 Messages of the server
 
 ## 3. Finish
-- [ ] 3.1 Use the language of the device, and offer German as finished
-- [ ] 3.2 Look at all pages in German on a phone and a desktop, as German words are longer
-- [ ] 3.3 User guide and guide for translators
+- [x] 3.1 Use the language of the device, and offer German as finished
+- [x] 3.2 Look at all pages in German on a phone and a desktop, as German words are longer
+- [x] 3.3 User guide and guide for translators

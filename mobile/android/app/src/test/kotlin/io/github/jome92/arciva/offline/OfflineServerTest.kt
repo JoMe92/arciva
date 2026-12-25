@@ -186,7 +186,7 @@ class OfflineServerTest {
     @Test
     fun `an answer that comes after the logout is not kept`() {
         get("/auth/me")
-        meanwhile = { owner.account = null }
+        meanwhile = { offline.clear() }
         get("/v1/projects")
         owner.account = "me"
         get(PICTURE)
@@ -199,6 +199,27 @@ class OfflineServerTest {
         there = false
         assertEquals(503, get("/v1/projects").first)
         assertEquals(503, get(PICTURE).first)
+    }
+
+    @Test
+    fun `the logout deletes everything, also if the login has ended before`() {
+        val isThere = { owner.store("me").find(AnswerStore.Kind.LIST, "/v1/projects") != null }
+        get("/auth/me")
+        get("/v1/projects")
+        status = 401
+        get("/v1/projects")
+        assertNull(owner.account)
+        // The same user may log in again.
+        assertTrue(isThere())
+        offline.clear()
+        assertFalse(isThere())
+        status = 200
+        get("/auth/me")
+        get("/v1/projects")
+        assertTrue(isThere())
+        offline.clear()
+        assertFalse(isThere())
+        assertNull(owner.account)
     }
 
     @Test

@@ -36,8 +36,8 @@ object Offline {
     }
 
     fun forgetAll(context: Context) {
-        // First, so that an answer on its way is not kept any more.
-        owner?.account = null
+        // Otherwise an answer that is still on its way would be kept afterwards.
+        server?.clear()
         server = null
         owner = null
         settings(context).edit(commit = true) { clear() }

@@ -41,6 +41,12 @@ class OfflineServer(
     /** Until then, nobody waits for a server that has just not answered. */
     private val nextTry = AtomicLong(0)
 
+    /** So that nothing is written after a logout. It also guards `ended`. */
+    private val keeping = Any()
+
+    /** The account whose login has ended on the server, until the user logs out here as well. */
+    private var ended: String? = null
+
     /**
      * Null if this question is not for here: then the WebView asks the server itself. With
      * `keptFirst`, nobody waits for the server if there is an older answer. The interface asks
@@ -106,6 +112,15 @@ class OfflineServer(
         return true
     }
 
+    /** Somebody has logged out. Nothing stays here, also not what is still on its way. */
+    fun clear() {
+        synchronized(keeping) {
+            (owner.account ?: ended)?.let { owner.store(it).clear() }
+            owner.account = null
+            ended = null
+        }
+    }
+
     private fun mayTry(): Boolean {
         if (connected) return true
         val next = nextTry.get()
@@ -146,7 +161,12 @@ class OfflineServer(
             if (status in GATEWAY && !type.startsWith(JSON)) throw IOException("The proxy does not reach Arciva.")
             val stream = if (status >= 400) connection.errorStream else connection.inputStream
             val content = stream?.use(InputStream::readBytes) ?: ByteArray(0)
-            if (status == 401 && owner.account == account) owner.account = null
+            if (status == 401 && account != null) {
+                ifStillThere(account) {
+                    ended = account
+                    owner.account = null
+                }
+            }
             if (!connected) {
                 connected = true
                 onChange(true)
@@ -159,28 +179,33 @@ class OfflineServer(
         }
     }
 
-    /** Returns whose answer this is. An answer from before a login or logout says nothing about now. */
+    /** A late answer says nothing about somebody who has logged in since the question. */
+    private inline fun ifStillThere(account: String?, action: () -> Unit) {
+        synchronized(keeping) {
+            if (owner.account == account) action()
+        }
+    }
+
+    /** Returns whose answer this is. */
     private fun learnOwner(got: Got, account: String?): String? {
-        if (owner.account != account) return account
-        owner.account = try {
+        val id = try {
             JSONObject(String(got.content)).getString("id")
         } catch (_: JSONException) {
             null
         }
-        return owner.account
+        ifStillThere(account) { owner.account = id }
+        return id
     }
 
     private fun keep(kind: AnswerStore.Kind, path: String, got: Got, account: String?) {
-        // Somebody has logged in or out since the question.
-        if (account == null || owner.account != account) return
         val expected = when (kind) {
             AnswerStore.Kind.LIST -> got.type.startsWith(JSON)
             // Otherwise the address names an older version than what came.
             AnswerStore.Kind.PICTURE -> got.type.startsWith("image/") && (got.fixed || DEVELOPED.matches(path))
         }
-        if (!expected) return
+        if (account == null || !expected) return
         try {
-            owner.store(account).keep(kind, path, got.type, got.content, clock())
+            ifStillThere(account) { owner.store(account).keep(kind, path, got.type, got.content, clock()) }
         } catch (_: IOException) {
             // The phone is full. With a connection, everything still works.
         }

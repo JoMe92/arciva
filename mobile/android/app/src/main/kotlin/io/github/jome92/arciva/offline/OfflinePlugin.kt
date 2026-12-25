@@ -1,11 +1,15 @@
 package io.github.jome92.arciva.offline
 
+import androidx.work.ExistingWorkPolicy
 import com.getcapacitor.JSArray
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
+import io.github.jome92.arciva.backup.BackupSchedule
+import io.github.jome92.arciva.card.CardSettings
+import io.github.jome92.arciva.card.CardWorker
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
@@ -38,6 +42,7 @@ class OfflinePlugin : Plugin() {
     @PluginMethod
     fun use(call: PluginCall) {
         Offline.owner?.account = call.getString("account")
+        lookWhoIsThere()
         call.resolve()
     }
 
@@ -45,11 +50,19 @@ class OfflinePlugin : Plugin() {
     @PluginMethod
     fun clear(call: PluginCall) {
         waiting.clear()
-        val store = store()
-        // First, so that an answer on its way is not kept any more.
-        Offline.owner?.account = null
-        store?.clear()
+        Offline.server?.clear()
+        lookWhoIsThere()
         call.resolve()
+    }
+
+    /**
+     * The backup and the import of a card look only at their start who is logged in. Without a
+     * new start, they would send the photos to whoever logs in next.
+     */
+    private fun lookWhoIsThere() {
+        BackupSchedule.run(context, policy = ExistingWorkPolicy.REPLACE)
+        val card = CardSettings(context)
+        if (card.current != null && !card.finished) CardWorker.start(context)
     }
 
     /** Loads a project, so that it can be shown and edited without a connection. */

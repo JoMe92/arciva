@@ -10,6 +10,7 @@ import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.webkit.CookieManager
+import androidx.core.content.FileProvider
 import androidx.exifinterface.media.ExifInterface
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -37,6 +38,7 @@ import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -273,6 +275,132 @@ class AppTest {
         key = null
         assertEquals("ok:502", await("fetch('/v1/echo').then(r => r.status)"))
         assertTrue(paths.toString(), paths.all { it.startsWith("/health") })
+    }
+
+    @Test
+    fun aSmuggledScriptGetsNothing() {
+        Server.save(context, origin)
+        open()
+        waitFor("login", "!!document.querySelector('input[type=password]')")
+        // Parts of Capacitor that the interface does not use.
+        for (call in listOf("'CapacitorHttp', 'get', {url: '$origin/health'}", "'WebView', 'getServerBasePath', {}", "'CapacitorCookies', 'getCookies', {url: '$origin'}")) {
+            val answer = await("Capacitor.nativePromise($call)")
+            assertTrue(answer, answer.startsWith("error:"))
+        }
+        assertEquals("ok:false", await("Capacitor.nativePromise('ArcivaBackup', 'status', {}).then(x => x.enabled)"))
+
+        val file = File(context.cacheDir, "somewhere.txt").apply { writeText("secret") }
+        assertEquals("ok:404", await("fetch('/_capacitor_file_${file.path}').then(r => r.status)"))
+
+        run("(() => { const s = document.createElement('script'); s.textContent = 'window.smuggled = true'; document.head.append(s) })()")
+        assertEquals("false", run("window.smuggled === true"))
+    }
+
+    @Test
+    fun closesWhatIsOpenBeforeItGoesBack() {
+        Server.save(context, origin)
+        open()
+        waitFor("page", "document.readyState", "\"complete\"")
+        run(
+            """(() => {
+                const dialog = document.createElement('div')
+                dialog.setAttribute('role', 'dialog')
+                dialog.textContent = 'open'
+                dialog.addEventListener('keydown', () => dialog.remove())
+                document.body.append(dialog)
+            })()""",
+        )
+        shell("input keyevent KEYCODE_BACK")
+        waitFor("closed dialog", "document.querySelector('[role=dialog]') === null")
+        // Then there is nothing left, and only an app in front answers.
+        shell("input keyevent KEYCODE_BACK")
+        val end = System.currentTimeMillis() + 30_000
+        while (run("1") != null && System.currentTimeMillis() < end) Thread.sleep(250)
+        assertNull(run("1"))
+    }
+
+    @Test
+    fun followsTheModeOfThePhone() {
+        val dark = "matchMedia('(prefers-color-scheme: dark)').matches"
+        try {
+            for (mode in listOf("yes" to "true", "no" to "false")) {
+                shell("cmd uimode night ${mode.first}")
+                open()
+                waitFor("dark mode ${mode.first}", dark, mode.second)
+            }
+        } finally {
+            shell("cmd uimode night auto")
+        }
+    }
+
+    @Test
+    fun takesPhotosThatOtherAppsShare() {
+        signedIn = true
+        Server.save(context, origin)
+        val photo = File(context.externalCacheDir, "shared-test.jpg")
+        photo.outputStream().use {
+            Bitmap.createBitmap(300, 200, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.JPEG, 90, it)
+        }
+        val target = "/storage/emulated/0/Pictures/shared-test-${System.currentTimeMillis()}.jpg"
+        shell("mkdir -p /sdcard/Pictures")
+        shell("cp ${photo.path} $target")
+        for (permission in PhoneMedia.permissions()) {
+            instrumentation.uiAutomation.grantRuntimePermission(context.packageName, permission)
+        }
+        try {
+            val found = CompletableFuture<Uri?>()
+            MediaScannerConnection.scanFile(context, arrayOf(target), null) { _, uri -> found.complete(uri) }
+            val shared = found.get(30, TimeUnit.SECONDS)!!
+            // Nobody may make Arciva read its own files for them.
+            val own = FileProvider.getUriForFile(context, "${context.packageName}.files", File(context.cacheDir, "outgoing/a/b.jpg"))
+            context.startActivity(
+                Intent(Intent.ACTION_SEND_MULTIPLE).setClass(context, MainActivity::class.java).setType("image/*")
+                    .putParcelableArrayListExtra(Intent.EXTRA_STREAM, arrayListOf(shared, own))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+            )
+            waitFor("import", "location.pathname === '/share' && document.body.innerText.includes('Import 1 photo')")
+            val first = "Capacitor.nativePromise('ArcivaShare', 'photos', {}).then(x => x.photos.length + ' ' + x.photos[0].name)"
+            assertEquals("ok:1 ${target.substringAfterLast('/')}", await(first))
+            val size = "Capacitor.nativePromise('ArcivaShare', 'photos', {}).then(x => fetch('/_phone/shared/' + x.photos[0].key)).then(r => r.blob()).then(b => b.size)"
+            assertEquals("ok:${photo.length()}", await(size))
+            await("Capacitor.nativePromise('ArcivaShare', 'forget', {})")
+            assertEquals("ok:0", await("Capacitor.nativePromise('ArcivaShare', 'photos', {}).then(x => x.photos.length)"))
+        } finally {
+            shell("rm $target")
+        }
+    }
+
+    @Test
+    fun hidesThePageUntilItIsUnlocked() {
+        Server.save(context, origin)
+        val settings = context.getSharedPreferences("lock", Context.MODE_PRIVATE)
+        settings.edit().putBoolean("on", true).commit()
+        try {
+            // Without a code there is nothing to ask for, and nobody is locked out.
+            open()
+            waitFor("login", "!!document.querySelector('input[type=password]')")
+            assertEquals("ok:false", await("Capacitor.nativePromise('ArcivaLock', 'status', {}).then(x => x.enabled)"))
+            shell("locksettings set-pin 1234")
+            open()
+            val end = System.currentTimeMillis() + 30_000
+            while (isPageShown() && System.currentTimeMillis() < end) Thread.sleep(250)
+            assertFalse("the page can be seen", isPageShown())
+        } finally {
+            settings.edit().clear().commit()
+            shell("locksettings clear --old 1234")
+        }
+    }
+
+    /** The question of Android lies above the app, which is then only paused. */
+    private fun isPageShown(): Boolean {
+        var shown = true
+        instrumentation.runOnMainSync {
+            val stages = listOf(Stage.RESUMED, Stage.PAUSED, Stage.STARTED, Stage.STOPPED)
+            val activity = stages.flatMap(ActivityLifecycleMonitorRegistry.getInstance()::getActivitiesInStage)
+                .filterIsInstance<MainActivity>().firstOrNull { !it.isFinishing }
+            shown = activity?.bridge?.webView?.isShown ?: true
+        }
+        return shown
     }
 
     private fun shell(command: String): String =

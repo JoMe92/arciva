@@ -29,12 +29,6 @@ export const formatSigned = (value: number, digits = 0) => {
   return `${value > 0 ? '+' : '−'}${text}`
 }
 
-/** Accepts both signs for minus, and a comma as in German. */
-export const parseNumber = (text: string) => {
-  const cleaned = text.trim().replace(/^[−–]/, '-').replace(',', '.')
-  return /^[+-]?(\d+\.?\d*|\.\d+)$/.test(cleaned) ? Number(cleaned) : null
-}
-
 /** The number in a text such as "−1.50 EV". Takes a comma as well. */
 export function numberIn(text: string): number | null {
   const found = /^\s*([+−–-]?)\s*(\d+(?:[.,]\d*)?|[.,]\d+)/.exec(text)

@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="background">#1F1E1B</color>
+    <color name="text">#F7F3EC</color>
+    <color name="primary">#C78772</color>
+    <color name="primary_contrast">#0F0E0C</color>
 </resources>

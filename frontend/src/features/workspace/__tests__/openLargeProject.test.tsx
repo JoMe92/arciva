@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import ProjectWorkspace from '../ProjectWorkspace'
 import { FIRST_PHOTOS, type AssetListItem } from '../../../shared/api/assets'
+import { openOutbox, outboxState } from '../../../shared/saving/outbox'
 import { ThemeProvider } from '../../../shared/theme'
 import { forgetImport, startImport } from '../../hub/importPhotos'
 
@@ -65,7 +66,7 @@ function serve(assetCount: number) {
   fail = () => start.answer(new Response('', { status: 503 }))
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (input: RequestInfo | URL) => {
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(String(input), 'http://localhost')
       if (url.pathname.endsWith('/assets/changes'))
         return json({
@@ -76,6 +77,11 @@ function serve(assetCount: number) {
           total: assetCount,
           items: [],
         })
+      if (url.pathname.endsWith('/interactions:apply')) {
+        const { asset_ids, ...marks } = JSON.parse(String(init?.body))
+        const saved = files(assetCount).filter(({ id }) => asset_ids.includes(id))
+        return json({ items: saved.map((item) => ({ ...item, ...marks })) })
+      }
       if (url.pathname.endsWith('/projects/p/assets'))
         return (url.searchParams.has('limit') ? start : rest).promise.then((r) => r.clone())
       if (url.pathname.endsWith('/projects/p'))
@@ -180,6 +186,46 @@ it('does not call a project empty that could not be loaded', async () => {
   expect(screen.queryByText(EMPTY)).toBeNull()
 })
 
+it('offers to try again when nothing could be loaded', async () => {
+  serve(TOTAL)
+  const fetch = vi.mocked(globalThis.fetch)
+  open()
+  await act(async () => fail())
+  const lists = () => fetch.mock.calls.filter(([url]) => /\/assets\?/.test(String(url))).length
+  const before = lists()
+  fireEvent.click(await screen.findByRole('button', { name: 'Try again' }))
+  await waitFor(() => expect(lists()).toBeGreaterThan(before))
+})
+
+for (const status of [404, 422]) {
+  it(`says that a project does not exist, ${status}`, async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('{"detail":"project not found"}', { status }))
+    )
+    const id = '3f0c8a52-0000-4000-8000-000000000000'
+    open(`/projects/${id}`)
+    expect(await screen.findByText('This project does not exist')).toBeInTheDocument()
+    expect(screen.queryByText(EMPTY)).toBeNull()
+    expect(screen.queryByText('Loading project details…')).toBeNull()
+    expect(document.body.textContent).not.toContain(id)
+    expect(document.title).not.toContain(id)
+    expect(screen.getByRole('button', { name: 'Go to the projects' })).toBeInTheDocument()
+  })
+}
+
+it('does not show the ID of a project while its name is not known', async () => {
+  const id = '3f0c8a52-0000-4000-8000-000000000000'
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => new Promise(() => {}))
+  )
+  open(`/projects/${id}`)
+  expect(await screen.findByText('Loading photos…')).toBeInTheDocument()
+  expect(document.body.textContent).not.toContain(id)
+  expect(document.title).not.toContain(id)
+})
+
 it('selects all photos only when all are known', async () => {
   serve(TOTAL)
   open()
@@ -193,6 +239,24 @@ it('selects all photos only when all are known', async () => {
   await screen.findByText(/of 300/)
   fireEvent.keyDown(window, { key: 'a', ctrlKey: true })
   expect(await screen.findByText('300 of 300 selected')).toBeInTheDocument()
+})
+
+it('keeps a rating that was saved while the complete list was on its way', async () => {
+  openOutbox('user')
+  serve(600)
+  open()
+  await act(async () => first(files(FIRST_PHOTOS)))
+  await screen.findByText(/of 100 so far/)
+  fireEvent.click(screen.getAllByRole('button', { name: /^Select IMG_/ })[0])
+  fireEvent.keyDown(window, { key: '4' })
+  await screen.findAllByLabelText('4 stars')
+  await waitFor(() => expect(outboxState()).toMatchObject({ waiting: 0, sending: false }))
+
+  // The server wrote this list before it got the rating.
+  await act(async () => complete(files(600)))
+  await screen.findByText(/of 300/)
+  expect(screen.getAllByLabelText('4 stars').length).toBeGreaterThan(0)
+  openOutbox(null)
 })
 
 it('keeps the chosen day until its photos have come', async () => {

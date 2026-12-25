@@ -11,6 +11,7 @@ import {
   type AgentPlace,
   type AgentTurn,
 } from '../../shared/api/agent'
+import { expectChanges } from '../../shared/hooks/useChanges'
 import { useCompactLayout } from '../../shared/hooks/useCompactLayout'
 import { useTheme } from '../../shared/theme'
 import { isAgentFull } from './agentSize'
@@ -29,8 +30,11 @@ import {
 const KEY = ['agent-turns']
 type Chat = { turns: AgentTurn[] }
 
-/** Everything a page shows about photos and projects. */
-const SHOWN = /^(agent-photo|ai-suggestions|asset-|imagehub-|looks$|project|trash$)/
+/**
+ * Everything a page shows about photos and projects. The lists of the library can have
+ * thousands of photos, and bring in those that changed by themselves.
+ */
+const SHOWN = /^(agent-photo|ai-suggestions|asset-|imagehub-(?!assets)|looks$|project|trash$)/
 
 const PATHS = {
   projects: '/',
@@ -74,6 +78,7 @@ const useChat = (enabled: boolean) => {
   )
   const refreshPages = useCallback(() => {
     void client.invalidateQueries({ predicate: ({ queryKey }) => SHOWN.test(String(queryKey[0])) })
+    expectChanges()
     agentChangedSomething()
   }, [client])
   const turns = query.data?.turns

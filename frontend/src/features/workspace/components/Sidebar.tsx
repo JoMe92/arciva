@@ -22,6 +22,7 @@ export function Sidebar({
   dateTree,
   photosLoading = false,
   projectOverview,
+  onReloadProject,
   onRenameProject,
   renamePending,
   renameError,
@@ -42,6 +43,8 @@ export function Sidebar({
   /** The dates of some photos are not known yet. */
   photosLoading?: boolean
   projectOverview: ProjectOverviewData | null
+  /** Only if they could not be loaded. */
+  onReloadProject?: () => void
   onRenameProject: (next: string) => Promise<void> | void
   renamePending?: boolean
   renameError?: string | null
@@ -284,6 +287,17 @@ export function Sidebar({
                   updatePending={projectOverviewPending}
                   updateError={projectOverviewError}
                 />
+              ) : onReloadProject ? (
+                <div role="alert" className="space-y-2 text-footnote">
+                  <p>The project details could not be loaded.</p>
+                  <button
+                    type="button"
+                    onClick={onReloadProject}
+                    className="btn btn--secondary btn--compact"
+                  >
+                    Try again
+                  </button>
+                </div>
               ) : (
                 <p className="text-sm text-[var(--text-muted,#6B645B)]">Loading project details…</p>
               )}

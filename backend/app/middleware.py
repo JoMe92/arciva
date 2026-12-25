@@ -148,12 +148,15 @@ class SignedInMiddleware:
     @staticmethod
     def _is_known(scope: Scope) -> bool:
         path = scope["path"]
-        if path == "/v1/helper/connect":
+        if path in ("/v1/helper/connect", "/v1/storage/connect"):
             # Has only a code, and a small limit of its own.
             size = Headers(scope=scope).get("content-length", "")
             return size.isdecimal() and int(size) <= MAX_CODE_BYTES
         if path.startswith("/v1/helper/"):
             return helpers.has_signed_login(Headers(scope=scope).get("authorization"))
+        if path.startswith("/v1/storage/"):
+            # Its key is in the database. The routes check it before they read much.
+            return "signature-input" in Headers(scope=scope)
         return security.has_signed_session(Request(scope))
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
@@ -195,7 +198,7 @@ class TakenOverMiddleware:
             await self.app(scope, receive, send)
             return
         # A helper then waits, instead of asking for an update of its program.
-        is_helper = scope["path"].startswith("/v1/helper/")
+        is_helper = scope["path"].startswith(("/v1/helper/", "/v1/storage/"))
         response = JSONResponse(
             {
                 "detail": "Another computer has taken over this library. This server "

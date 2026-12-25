@@ -10,6 +10,7 @@ import ConnectDialog from '../features/devices/ConnectDialog'
 import DeviceMap from '../features/devices/DeviceMap'
 import HelpAnother from '../features/devices/HelpAnother'
 import HelperCard from '../features/devices/HelperCard'
+import HomeStorage from '../features/devices/HomeStorage'
 import WorkList from '../features/devices/WorkList'
 import { fetchHelpers, HELPERS_KEY } from '../shared/api/helpers'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
@@ -62,6 +63,7 @@ function OfTheServer() {
         )}
       </section>
       <WorkList data={data} />
+      <HomeStorage />
       <BackupCard />
       {connecting ? (
         <ConnectDialog

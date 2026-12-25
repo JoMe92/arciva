@@ -97,7 +97,7 @@ There is always one server. You choose where it stands, and how you reach it:
 | **At home, with an address on the internet** | You want to [share galleries](exporting.md#share-a-gallery) with others | Works only while the server and your internet connection are on |
 | **On a rented computer,** for example with a hosting company such as Fly.io | Arciva should work even if your connection at home is off | All photos are with the company, and you pay for their space each month. Every import has to go up through your connection first |
 
-With all three, your fast computer at home can help. It finds the server on its own, so you do not have to open anything on it.
+With all three, your fast computer at home can help. Once connected, it always calls the server itself, so you do not have to open anything on it.
 
 The last two ways need somebody who knows how to run a server, see [On the internet](../self-hosting.md#on-the-internet). There are no instructions for a certain company yet.
 

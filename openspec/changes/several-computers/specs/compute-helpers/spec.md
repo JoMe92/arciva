@@ -18,6 +18,14 @@ The server SHALL hand out each piece of work to one computer at a time, for a li
 - **WHEN** a helper disappears while it develops a photo
 - **THEN** the photo is given to another computer within two minutes, and nobody has to do anything
 
+#### Scenario: Computer was asleep
+- **WHEN** a helper wakes up after its work was given to another computer
+- **THEN** its old result is refused, and it goes on with new work
+
+#### Scenario: Program hangs
+- **WHEN** a helper still reports, but does not finish within the limit for this kind of work
+- **THEN** the work is given to another computer
+
 #### Scenario: Orderly end
 - **WHEN** a helper is closed
 - **THEN** it gives its work back at once
@@ -36,6 +44,28 @@ Helpers SHALL ask for work when they have a free place. The owner SHALL be able 
 #### Scenario: Three helpers
 - **WHEN** three helpers are connected and one of them is busy with a film
 - **THEN** the other two get the next photos
+
+### Requirement: Failures
+Failures of a helper SHALL NOT mark a photo as failed. Only a failure on the server itself SHALL do so. A helper that fails several times in a row SHALL get no work for a time that grows with each failure. Nothing SHALL count as done without a stored result.
+
+#### Scenario: Broken helper
+- **WHEN** one of two helpers fails with every photo
+- **THEN** it gets a pause, the other one does the photos, and none is marked as failed
+
+#### Scenario: File that crashes the program
+- **WHEN** two helpers disappear while they work on the same photo
+- **THEN** only the server tries this photo again
+
+#### Scenario: Helper is there but finishes nothing
+- **WHEN** work waits and no helper has finished any for five minutes
+- **THEN** the server does it itself
+
+### Requirement: Visible state
+The settings SHALL show the owner the state of each helper, and for each kind of work how much waits, is in work and has failed. Failed photos SHALL be listed with a reason and SHALL be able to be tried again.
+
+#### Scenario: Helper has a pause
+- **WHEN** a helper gets no work because it failed several times
+- **THEN** the settings say so, with the reason and the time of the next attempt
 
 ### Requirement: Connect a helper
 Only the owner of the server SHALL be able to connect helpers, with a code that is valid once and for a short time. The owner SHALL see all helpers with their state and SHALL be able to remove them. A removed helper SHALL lose its access at once.

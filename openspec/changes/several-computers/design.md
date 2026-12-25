@@ -1,4 +1,4 @@
-State of the research: 25 December 2026, for version 0.50.0. Nothing of it is built yet.
+State of the research: 25 December 2026, for version 0.50.0. Nothing of it is built yet. How others do it, and what was tried, is in [research.md](research.md).
 
 ## In short
 
@@ -8,9 +8,9 @@ State of the research: 25 December 2026, for version 0.50.0. Nothing of it is bu
 | Can several computers share the work? | Yes, photo by photo. Each one fetches the next photo when it has a free place, so the least busy one gets it. |
 | Do all computers need access to the NAS? | No. Only the server does. Helpers get each file from the server. |
 | Does the database belong on the NAS? | Not in a shared folder. It stays on the SSD of the computer that is always on, with a backup on the NAS every night. |
-| Can a second Pi take over if the first one fails? | Yes, by hand. Safe automatic takeover needs three computers that are always on. |
+| Can a second Pi take over if the first one fails? | Yes, with one command. At most the last 15 minutes are lost. Safe automatic takeover needs three computers that are always on. |
 | Does the graphics card help? | For recognising people and things, yes. Not for developing RAW photos, as that code runs on the processor. |
-| New dependencies | None on the server. Helpers with a graphics card need another build of ONNX Runtime. |
+| New dependencies | None on the server, except `pg_dump` in the image for the backup of PostgreSQL. Helpers with a graphics card need an addition to ONNX Runtime. |
 | What limits the speed with a fast workstation? | The network. One gigabit carries about four RAW photos per second, and each one passes the port of the Pi several times. |
 
 **Recommendation:** one server, many helpers. The Pi (later the mini PC) stays the only computer with the database. The workstation runs a small part of Arciva that asks the server for work. Start with developing and recognition: these are most of the work after an import, and both are already separated from the rest of the code.
@@ -124,12 +124,12 @@ The price of B is that files pass through the server. If this becomes a problem,
 
 ### What others do
 
-| Program | Way | What we learn |
-| --- | --- | --- |
-| [Immich, machine learning](https://docs.immich.app/guides/remote-machine-learning) | B, but the server calls the helper. Sends previews. | Addresses are tried in order, so the local one is the way back. No balancing. The helper has "no security measures whatsoever". |
-| [Immich, workers](https://docs.immich.app/guides/scaling-immich) | A | Every worker needs the database and Redis, and usually mounted folders |
-| [Tdarr](https://docs.tdarr.io/docs/nodes/nodes) | Both. Nodes collect work from the server. "Mapped" ones share folders, "unmapped" ones get files. | Different paths on Windows and Linux need translation. Nodes that only calculate do not. |
-| [PhotoPrism](https://docs.photoprism.app/getting-started/advanced/docker-volumes) | Shared folders for originals | Database files never in a shared network folder |
+Nine programs were compared in [research.md](research.md). In short:
+
+- **Immich** and **PhotoPrism** send recognition to another computer. This is A or B with the server calling, so it needs the address of the helper, and has trouble when that one sleeps.
+- **Tdarr**, **GitHub** and **GitLab** let computers fetch their work, as B does. That fits computers that come and go.
+- **rffmpeg** falls back to the server itself. So does Arciva.
+- Nobody recommends a database file in a shared folder.
 
 ### Why not simply start a second worker?
 
@@ -171,7 +171,28 @@ arq is also in [maintenance only mode](https://github.com/python-arq/arq), and t
 
 [PhotoPrism](https://docs.photoprism.app/getting-started/troubleshooting/mariadb) gives the same advice: run the database server on the remote computer instead of sharing its files.
 
-SQLite stays possible for one server with helpers. A second server in reserve needs PostgreSQL.
+SQLite stays possible for everything in this concept, also for a second server in reserve.
+
+### The backup
+
+This is the first thing to build. One mechanism serves the nightly backup and later the reserve.
+
+| | |
+| --- | --- |
+| Database | SQLite: its [backup function](https://www.sqlite.org/backup.html), in one go. PostgreSQL: `pg_dump -Fc -Z1`. Both work during use, and both fit any processor. |
+| Order | First the database, then new masks and repairs. Files that are deleted later stay in the backup as long as the oldest copy that may need them. |
+| Place | `arciva-backups/` beside the folders of the accounts, readable for the user of Arciva only |
+| Writing | Under a temporary name, then checked, then renamed. So a half copy never looks like a backup. |
+| Check | Open the copy, count the photos, and compare with the server. For SQLite also `integrity_check`. |
+| Kept | 7 days, 4 weeks, 6 months. For 20,000 photos about 3 GB with PostgreSQL. |
+| Seen | The settings show the last good backup, and warn after two days without one |
+
+**Measured** with 20,000 invented photos on the busy Pi: 6 seconds for SQLite, 11 for PostgreSQL, and nobody had to wait noticeably.
+
+- `SECRET_KEY` is **not** in the backup, but links of galleries and second factors cannot be read without it. The user has to keep the settings in another place, and the page for the backup says so.
+- The backup contains accounts and face data. It has to be encrypted if it leaves the home.
+- A backup on the NAS does not help if the NAS breaks or is encrypted by an attacker. The [guide](../../../docs/self-hosting.md#backup) recommends a copy in another place.
+- After a restore, the drive can be **newer** than the database: photos that were imported, moved or deleted since. A command has to compare both and offer unknown originals for import. That does not exist today.
 
 ## Architecture
 
@@ -220,19 +241,35 @@ A lease says who works on what until when. It is a new table, and the only new t
 | `kind`, `subject_id` | What, for example `develop` and the photo. Together unique, so nothing is handed out twice. |
 | `helper_id` | Who. Empty for the server itself. |
 | `token` | New for each lease. A result with an old token is refused. |
-| `expires_at` | 60 seconds ahead. The clock of the server counts. |
+| `expires_at` | 60 seconds ahead, extended every 20 seconds. Finds a computer that is gone. |
+| `ends_at` | Never extended. Finds a program that hangs but still reports. To start with: 10 minutes for a photo, 2 hours for a film. |
 
-- What has to be done is **not** stored a second time. It follows from the states that exist, such as `assets.developed = false`. A lease that is lost costs time, but never a photo.
-- Only the server writes leases, by inserting a row with a unique key. That works the same in PostgreSQL and SQLite. `FOR UPDATE SKIP LOCKED` is only needed if the API runs several times one day.
+- **What has to be done is not stored a second time.** It follows from the states that exist, such as `assets.developed = false`. A lease that is lost costs time, but never a photo.
+- **One transaction** checks the token, removes the lease and stores the result. There is no moment between checking and writing.
+- **The server hands out one after the other**, as only one process does it. The unique key is the safety net, not the way to decide. Tried: this avoids thousands of collisions.
+- The clock of the server counts, and it sends all limits along with the work.
 - The server takes its own work through leases too. So there is one way for everything, and the tests cover both.
-- Work of helpers that fails counts as an attempt. After three, the server tries it itself, and only that result counts as an error.
+
+### When work fails
+
+A photo that cannot be read and a helper that is broken look the same at first. They must not be mixed up: in a trial, one broken helper used up all attempts of 85 out of 300 photos, which would then have gone back to the slow server.
+
+| What happens | Counts against | Then |
+| --- | --- | --- |
+| A helper reports a failure | The helper | The photo does not go to this helper again |
+| A photo failed on two helpers, or was lost twice with them | – | Only the server tries it, in its locked process. So a file that crashes the program cannot stop all helpers in turn. |
+| It fails on the server too | **The photo** | As today: three attempts for recognition. Then it is in the list of failed photos, with "Try again". |
+| A helper fails three times in a row | The helper | A pause of 1 minute, then 2, 4, up to 30. After it, one photo to try. A success ends it. |
+| A helper reports that it lives, but nothing gets done | The helper | The server starts to work itself, see below |
+| The storage is not connected | Nobody | The work waits |
 
 ### Who gets the work
 
 1. A helper asks when it has a free place. Whoever is done first, asks first. So the least busy one gets the next photo, without measuring load.
 2. The number of places comes from its cores and memory: one development needs up to 1 GB.
-3. While a helper is there that can do a kind of work, the server does not start such work itself and stays fast for the phone. It starts again 30 seconds after the last sign of life, or if work waits although helpers are there.
-4. What somebody waits for comes before what runs in the background.
+3. While helpers **finish** a kind of work, the server does not start such work itself and stays fast for the phone. Being there is not enough. The server starts again if no helper has reported for 30 seconds, if all of them have a pause, or if nothing was finished for 5 minutes although work is waiting.
+4. A helper may hold one or two photos more than it has places, and fetches their files while it calculates. So the processor does not wait for the network. These go back first when it ends.
+5. What somebody waits for comes before what runs in the background.
 
 A Pi beside a workstation adds little speed, but gets slow for the person with the phone. "Let the server help along" can be a setting. Two similar computers, such as two mini PCs, share the work evenly by rule 1.
 
@@ -245,14 +282,31 @@ A Pi beside a workstation adds little speed, but gets slow for the person with t
 | `GET /v1/helpers/leases/{id}/input` | The file, only while the lease is held |
 | `POST /v1/helpers/leases/{id}/renew` | Still working |
 | `PUT /v1/helpers/leases/{id}/files/{name}` | A result |
-| `POST /v1/helpers/leases/{id}/finish` | Done, failed, or given back |
+| `POST /v1/helpers/leases/{id}/finish` | Done, failed with a reason, or given back |
 | `GET /v1/helpers`, `PATCH`, `DELETE` | For the owner: list, choose kinds, remove |
 
 ### The helper
 
-`arciva helper --server https://…` runs the same decoding, Rust module and models as the server, but no API and no database. It is part of the desktop packages for Windows, Linux and macOS, and of the Docker image. On Windows it should start with the login and show in the notification area whether it works.
+`arciva helper --server https://…` runs the same decoding, Rust module and models as the server, but no API and no database. It is part of the desktop packages for Windows, Linux and macOS, and of the Docker image.
 
-It keeps Windows awake only while it has work. When it ends, it gives its work back.
+| Topic | Decision |
+| --- | --- |
+| Start on Windows | With the login of the user, as a program in the notification area. Not as a service: [services cannot show anything](https://learn.microsoft.com/en-us/windows/win32/services/interactive-services) to the user. The price: nobody works before somebody has logged in. |
+| Sleep | It [asks Windows to stay awake](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-setthreadexecutionstate) only while it has work. The user can still send the computer to sleep. After waking up, old results are refused, and it asks for new work. |
+| Pause | "Pause" and "Only at these times" in the notification area, for games or video editing. It then gives its work back. |
+| Priority | Low, so that the user of the workstation notices little |
+| End | It takes no new work and gives back what it has. The server does not have to wait for the lease to expire. |
+| Another version | It gets no work, and says so in the notification area with a link to the right version. It does not install updates by itself at first, as that would allow a server to run programs on it. |
+| Server not reachable | It asks again after 1 second, then 2, 4, up to 60, with some chance in it |
+
+### What the owner sees
+
+Silence was the worst problem in other programs. The settings therefore show:
+
+- each helper: working, idle, paused and why, needs an update, last seen
+- each kind of work: how many photos wait, are in work, are done today, have failed
+- the time that is probably left, from the last results
+- the failed photos with their reason, and "Try again"
 
 ### Same results on every computer
 
@@ -270,15 +324,21 @@ So duplicates are found regardless of who developed a photo. Previews may be com
 
 ### Graphics cards
 
-All seven kinds of models run through ONNX Runtime, and each asks for the processor by name: `upright.py`, `recognition_models.py`, `object_tools.py`. Choosing the provider in one place is a small change. The packages are the difficulty: they replace each other, so a helper needs a build of its own.
+All seven kinds of models run through ONNX Runtime, and each asks for the processor by name: `upright.py`, `recognition_models.py`, `object_tools.py`. Choosing the provider in one place is a small change.
 
-| Graphics card | Package | Note |
+Until recently, every graphics card needed another build of ONNX Runtime, and these builds replace each other. Now there are **additions** that are installed beside the usual one:
+
+| Package | Graphics card | Note |
 | --- | --- | --- |
-| Any with DirectX 12, on Windows | [`onnxruntime-directml`](https://pypi.org/project/onnxruntime-directml/) | Easiest to install. In ["sustained engineering"](https://onnxruntime.ai/docs/execution-providers/DirectML-ExecutionProvider.html): still supported, new work goes to Windows ML. Latest version 1.24.4 of March 2026, while Arciva uses 1.32.0. Only one photo at a time per model, as Arciva does already. |
-| NVIDIA, Windows and Linux | `onnxruntime-gpu` | Needs matching versions of [CUDA and cuDNN](https://onnxruntime.ai/docs/execution-providers/CUDA-ExecutionProvider.html), which are large |
-| NVIDIA in Docker on Windows | The same | [Docker Desktop](https://docs.docker.com/desktop/features/gpu/) documents only NVIDIA cards, through WSL 2 |
+| [`onnxruntime-ep-webgpu`](https://pypi.org/project/onnxruntime-ep-webgpu/) 0.6.0 | Many, on Windows, Linux and macOS | **Try first.** 7 to 18 MB. Young, so results and stability have to be checked. Linux needs Vulkan. |
+| [`onnxruntime-ep-openvino`](https://pypi.org/project/onnxruntime-ep-openvino/) 1.9.0 | Intel | 53 to 77 MB, Windows and Linux on x64 |
+| [`onnxruntime-gpu`](https://onnxruntime.ai/docs/execution-providers/CUDA-ExecutionProvider.html) 1.32.0 | NVIDIA | Replaces the usual one. Needs matching versions of CUDA and cuDNN, which are large. Probably the fastest for NVIDIA. |
+| [Windows ML](https://learn.microsoft.com/en-us/windows/ai/new-windows-ml/supported-execution-providers) | AMD, Intel, NVIDIA, chosen by Windows | Windows 11 from version 24H2. Has a build of its own for Python. |
+| [`onnxruntime-directml`](https://onnxruntime.ai/docs/execution-providers/DirectML-ExecutionProvider.html) 1.24.4 | Any with DirectX 12 | Replaces the usual one. Only maintained, and older than the 1.32.0 of Arciva. No longer the first choice. |
 
-**Recommendation:** first the processor of the workstation, which already shortens recognition from hours to minutes. Then DirectML, if measuring shows that it is worth a second Windows package. Vectors from a graphics card differ slightly, so the limits for "the same person" have to be checked with them.
+In Docker on Windows, only [NVIDIA cards](https://docs.docker.com/desktop/features/gpu/) are documented, through WSL 2.
+
+**Recommendation:** first the processor of the workstation, which already shortens recognition from hours to minutes. Then the WebGPU addition, with the processor as the way back if it does not start or gives other results. Vectors from a graphics card differ slightly, so the limits for "the same person" have to be checked with them.
 
 Developing RAW photos on a graphics card would mean writing LibRaw's and our own steps again as shaders. With a gigabit network, it would hardly make an import faster.
 
@@ -298,6 +358,9 @@ Developing RAW photos on a graphics card would mean writing LibRaw's and our own
 | Helper, orderly | Its work goes back at once |
 | Helper, power cut | Its photos wait up to 60 seconds, then somebody else starts them again |
 | All helpers | The server does everything itself |
+| Helper, asleep | Like a power cut. After waking up, it goes on with new photos. |
+| Program of a helper hangs | Ends after the limit for the whole work |
+| Helper is broken | It gets a pause, others go on, no photo is given up |
 | Network of a helper | Like a power cut. A late result is refused, or stored if nobody else has started. |
 | NAS | Browsing and editing go on. Imports, development, full size and exports wait. This is built already. Recognition goes on, as it uses previews. |
 | **Server** | **Nothing works**, even if the workstation is on. See the next section. |
@@ -309,12 +372,26 @@ The NAS and the server are single points. More helpers bring speed, not safety.
 | Step | How | Lost at worst | Needs |
 | --- | --- | --- | --- |
 | **1. Replace** | Restore the nightly backup on any computer, connect the NAS | The work of one day. Previews are calculated again or come from a backup. | Task 0.2 |
-| **2. Reserve** | A second computer has a constant copy of the database and previews. A command makes it the server. | Seconds, as the copy is asynchronous | PostgreSQL, two computers that are always on |
+| **2. Reserve** | A second computer gets the same backup every 15 minutes, and new previews and masks. One command makes it the server. | 15 minutes | Two computers that are always on |
 | **3. Automatic** | A cluster decides by itself | Nothing or seconds | Three computers that are always on, much more to operate |
 
 **Recommended: step 1 now, step 2 with the mini PC, not step 3.**
 
-Two computers cannot tell whether the other one is off or only the cable between them. Both would become the server, and both would accept edits. PostgreSQL [does not detect failures itself](https://www.postgresql.org/docs/current/warm-standby-failover.html) and warns of exactly this case. A third voice solves it. The workstation cannot be this voice, as it is usually off. For a home, a command that takes a minute is the better trade.
+**Why not a constant copy?** PostgreSQL can do that, but its [manual](https://www.postgresql.org/docs/16/warm-standby.html) says that "the hardware architecture must be the same". A mini PC with x64 and a Pi with ARM cannot do it. Logical replication could, but [does not copy changes of tables](https://www.postgresql.org/docs/16/logical-replication-restrictions.html), which come with updates of Arciva. A copy every 15 minutes takes the Pi about 11 seconds, works with SQLite too, and is the backup that has to be built anyway.
+
+**Why not automatic?** Two computers cannot tell whether the other one is off or only the cable between them. Both would become the server, and both would accept edits. PostgreSQL [does not detect failures itself](https://www.postgresql.org/docs/current/warm-standby-failover.html) and warns of exactly this case. A third voice solves it. The workstation cannot be this voice, as it is usually off. For a home, a command is the better trade.
+
+### Take over safely
+
+`arciva take-over` on the reserve:
+
+1. Shows how old its copy is, and asks whether the old server is really gone.
+2. Restores the last copy and checks it. If that fails, nothing has changed for the old server.
+3. Writes a **new identity** into the mark on the drive (`.arciva-originals`) and into its own note, and starts. The old server compares both, no longer finds its own, and cannot write originals any more. **Tried** with the existing code: it works. `--adopt` of today keeps the identity, so both servers stay connected.
+4. Compares the drive with the database, and offers originals that came later.
+5. Tells how to move the name to this computer.
+
+The old server must also notice this when it is switched on again: it shows that another server has taken over, and accepts no edits. This is new. Until then, it would still take edits that nobody ever sees again. If the drive is a disk at the broken Pi, it has to be connected to the new server first.
 
 The address stays the same if it is a name (DNS or Tailscale) and not a number. The app for phones keeps its data for one address, so this matters.
 
@@ -344,9 +421,10 @@ So the workstation should sleep instead of being shut down. It stays the decisio
 | | Server | Helper | Needed for |
 | --- | --- | --- | --- |
 | New Python packages | None (`httpx` is there already) | None | Parts 1 and 3 |
-| ONNX Runtime with graphics card | – | `onnxruntime-directml` or `onnxruntime-gpu`, instead of the usual one | Part 2, optional |
+| `pg_dump` in the image, same main version as the server | Yes, only with PostgreSQL | – | Part 0 |
+| Graphics card | – | `onnxruntime-ep-webgpu`, beside the usual ONNX Runtime | Part 2, optional |
 | Driver of the graphics card | – | Yes | Part 2, optional |
-| PostgreSQL | Optional as today | – | Required for part 4 |
+| PostgreSQL | Optional as today | – | – |
 | HTTPS or Tailscale | Recommended | – | From part 1 |
 | Cable, at least one gigabit | Yes | Yes | From part 1 |
 | Redis | As today, only inside the server | – | – |
@@ -383,18 +461,33 @@ Not needed: Kubernetes, a load balancer, object storage, Celery, a shared folder
 | **1. Helper for RAW and recognition** | An import is done in minutes instead of hours | Large: leases, login, helper, settings | Medium: Windows, power cuts |
 | 2. Exports, films, graphics card | Large exports and films are faster, and survive a restart | Medium | Medium: packages |
 | 3. Several helpers | More comfort, wake up | Small | Low |
-| 4. Reserve | Back within minutes | Medium | High: has to be exercised |
+| 4. Reserve | Back within minutes | Medium, as the backup of part 0 does most of it | Medium: has to be exercised |
 
 After part 1, measure again before starting part 2. If the network is the limit, the graphics card can wait.
+
+### When is part 1 good?
+
+Measured with 2,000 RAW photos on the real computers:
+
+| Goal | Limit |
+| --- | --- |
+| All photos developed and recognised, disk at the Pi, cable, workstation on | 45 minutes |
+| Library and normal view on the phone meanwhile | Not slower than without an import |
+| Workstation switched off at the plug in the middle | Nothing lost, nothing double, the next computer goes on within 2 minutes |
+| Workstation asleep for an hour | The same, and less than 10 lines of log about it |
+| A helper that always fails | No photo is given up |
+| Without any helper | Not more than 5 % slower than today |
+
+These limits are proposals, derived from calculated times. Task 0.4 may change them.
 
 ## Open decisions
 
 | Question | Recommendation |
 | --- | --- |
 | Is the storage a NAS of its own, or a disk at the Pi? | Both work. A NAS survives a broken Pi, but its traffic shares the port of the Pi with the helpers. |
-| Which graphics card has the workstation? | Decides between DirectML and CUDA. Not needed for part 1. |
+| Which graphics card has the workstation? | Decides whether the WebGPU addition is enough, or CUDA is worth it. Not needed for part 1. |
 | Which computer becomes the server when the mini PC comes? | The mini PC, as it is faster for zoom and exports. The Pi becomes the reserve. |
-| How much work may be lost if the server breaks? | One day at first. Seconds with part 4. |
+| How much work may be lost if the server breaks? | One day at first. 15 minutes with part 4. |
 | Does the helper start with Windows? | Yes, with a switch to turn it off |
 | Should the server help along while a helper is there? | No, so that the phone stays fast |
 
@@ -404,4 +497,7 @@ After part 1, measure again before starting part 2. If the network is the limit,
 - The x64 comparison ran in an emulator, with three RAW files, and previews of two of them compared pixel by pixel. Exports and models were not compared.
 - The Pi was busy during all measurements.
 - That two workers use the same photo was tried for developing. For the other loops, it was only read in the code.
-- The tools of others were judged by their documentation.
+- The rules for leases were tried with a small model, not in Arciva: with invented work, short times and all programs on one computer.
+- The backup was tried with invented data. `pg_dump` ran between two ARM computers only. That it fits x64 is what the manual says.
+- The additions for graphics cards were not tried with a model. On the Pi, WebGPU loads but finds no card.
+- The programs of others were judged by their documentation and reports of users, Flamenco only by excerpts in search results.

@@ -6,21 +6,25 @@ Arciva runs on one computer. A Raspberry Pi is always on and saves power, but af
 
 One computer stays **the server**: it is always on and has the database, the previews and the address that phones open. Any number of other computers can be **helpers**: they fetch work from the server, calculate, and send the result back. If no helper is there, the server does everything itself, as today.
 
+**Before that: a backup every night**
+- Database and masks go to the storage with the originals, during use. The settings show the last good one.
+
 **First part: a helper for the work after an import**
 - Develop RAW photos, and recognise people and things, on a helper.
 - Helpers are connected once with a code. The settings show which ones are there and what they do.
 - A photo whose helper disappears is given to another computer about a minute later.
+- A helper that keeps failing gets a pause. The settings show what waits, what failed and why.
 
 **Second part: exports, films and graphics cards**
 - Exports, films and merged photos can run on a helper.
-- Recognition can use the graphics card of a helper.
+- Recognition can use the graphics card of a helper, with an addition to ONNX Runtime.
 
 **Third part: several helpers**
 - Each one takes new work when it has a free place, so the least busy one gets it.
 - The owner decides what each helper may do. The server can wake a sleeping helper.
 
 **Fourth part: a second server in reserve**
-- A copy of the database and the previews on another computer that is always on, which takes over by hand.
+- Another computer that is always on gets a copy every 15 minutes, for SQLite and PostgreSQL. One command makes it the server and locks the old one out of the originals.
 
 ## Impact
 
@@ -28,7 +32,7 @@ One computer stays **the server**: it is always on and has the database, the pre
 - New tables: `helpers`, `leases`. The states of photos and exports stay as they are
 - New requests below `/v1/helpers`, with their own login that only gives access to work that was handed out
 - New mode of the desktop application: `arciva helper`
-- No new dependency for the server. Helpers with a graphics card need another build of ONNX Runtime
+- New in the image: `pg_dump`, for the backup of PostgreSQL. Helpers with a graphics card need an addition to ONNX Runtime
 - Affected code: worker loops, RAW development, recognition, exports, settings page, desktop packages
 
 ## Limits
@@ -39,4 +43,4 @@ One computer stays **the server**: it is always on and has the database, the pre
 - Descriptions by Claude or Codex do not get faster. They wait for an answer from the internet.
 - The storage with the originals has to be reachable for the server. Helpers never access it themselves.
 
-Research, measurements, alternatives and architecture are in [design.md](design.md).
+Architecture, measurements and alternatives are in [design.md](design.md). How other programs do it, and what was tried, is in [research.md](research.md).

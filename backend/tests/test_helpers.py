@@ -815,6 +815,8 @@ async def test_a_helper_beside_the_storage_takes_the_original_there(
     run, raw_photo, load, tmp_path, TestSessionLocal
 ):
     photo = await raw_photo(0.595)
+    # As it is after the import.
+    photo = await load(models.Asset, photo.id)
     original = PosixStorage.from_env().path_from_key(photo.storage_uri)
     # The storage has the names of today, which photos of tests lack.
     key = f"originals/a/2024/{original.stem}.dng"

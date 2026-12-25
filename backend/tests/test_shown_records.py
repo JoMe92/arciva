@@ -173,6 +173,8 @@ async def test_open_pages_do_not_read_the_whole_library(
     client, test_engine, TestSessionLocal
 ):
     """Also without statistics, which a new library does not have."""
+    if test_engine.dialect.name != "sqlite":
+        pytest.skip("Only SQLite needs help to choose an index")
     async with TestSessionLocal() as db:
         questions = {
             "broken": recently_broken(db, USER),

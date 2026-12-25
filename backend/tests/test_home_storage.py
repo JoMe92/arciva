@@ -1306,7 +1306,13 @@ def test_what_was_put_aside_stays_for_30_days(vault):
     assert not day.exists()
 
 
-def test_earlier_notes_are_kept(vault):
+def test_earlier_notes_are_kept(vault, monkeypatch):
+    class Slow(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls(2026, 7, 1, 12, 0, 0, 5, tzinfo=tz)
+
+    monkeypatch.setattr("backend.storage_agent.vault.datetime", Slow)
     vault.store(_part(vault, b"one"), "originals/u/a.jpg")
     with pytest.raises(Refused, match=".xmp"):
         vault.write_note("originals/u/a.jpg", _part(vault, b"#!/bin/sh"))

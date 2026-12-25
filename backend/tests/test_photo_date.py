@@ -330,6 +330,9 @@ async def test_new_indexes_get_statistics_if_the_others_have_them(database):
 
     async with async_sessionmaker(database)() as db:
         await _account(db, "one@example.com")
+        # Before version 3.46, SQLite has no statistics of an index without any entry.
+        await db.execute(update(models.Asset).values(trashed_at=IMPORTED))
+        await db.commit()
     async with database.begin() as conn:
         await conn.execute(text("DROP INDEX ix_assets_dated"))
     # A new library has no statistics, and does not get some of a few photos.

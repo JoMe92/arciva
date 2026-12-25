@@ -21,7 +21,7 @@ jobs:
     name: Build and test the app
     # GitHub often has no free Mac with an ARM processor. The simulator runs on both.
     runs-on: macos-15-intel
-    timeout-minutes: 90
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -58,12 +58,20 @@ jobs:
           version=$(jq -r .version ../../frontend/package.json)
           build=(-project Arciva.xcodeproj -scheme Arciva -destination "id=$device" -derivedDataPath build)
           xcodebuild build-for-testing "${build[@]}" \
-            MARKETING_VERSION="$version" CODE_SIGNING_ALLOWED=NO | xcbeautify --renderer github-actions
+            MARKETING_VERSION="$version" CODE_SIGN_IDENTITY=- | xcbeautify --renderer github-actions
           # Nobody can answer the question of iOS here.
           xcrun simctl bootstatus "$device" -b
           xcrun simctl install "$device" build/Build/Products/Debug-iphonesimulator/Arciva.app
           xcrun simctl privacy "$device" grant photos io.github.jome92.arciva
-          xcodebuild test-without-building "${build[@]}" \
+          # simctl writes the permission in an older form, which newer simulators ignore. This is
+          # the form that the answer of a user has.
+          permissions=~/Library/Developer/CoreSimulator/Devices/$device/data/Library/TCC/TCC.db
+          sqlite3 "$permissions" "UPDATE access SET auth_value = 2, auth_reason = 2, auth_version = 2 \
+            WHERE service = 'kTCCServicePhotos' AND client = 'io.github.jome92.arciva'; \
+            SELECT service, client, auth_value, auth_reason, auth_version FROM access;"
+          # A test that waits forever ends with a report that says where.
+          NSUnbufferedIO=YES xcodebuild test-without-building "${build[@]}" \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 300 \
             -resultBundlePath results.xcresult | xcbeautify --renderer github-actions
 
       - name: Collect the pictures of the tests

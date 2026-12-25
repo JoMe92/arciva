@@ -433,11 +433,6 @@ const texts: Texts = {
   'Photo in the format': 'Foto im Format',
   'Section, or drag the photo': 'Ausschnitt (oder das Foto verschieben)',
   'Border: {value} %': 'Rand: {value} %',
-  // features/workspace/models/modelWorker.ts
-  'Model not loaded ({status})': 'Modell nicht geladen ({status})',
-  'No graphics chip': 'Kein Grafikchip',
-  'No short numbers': 'Grafikchip ohne kurze Zahlen (16 Bit)',
-  'No usable result': 'Kein brauchbares Ergebnis',
   // features/workspace/models/objectModels.ts
   'No answer': 'Keine Antwort',
   'The worker failed': 'Der Hintergrundprozess ist abgestürzt',

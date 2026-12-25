@@ -62,6 +62,10 @@ The agent SHALL carry out only a fixed set of orders, and only within its folder
 - **WHEN** an order would move or put aside a file whose size or SHA-256 differs from what the server says
 - **THEN** the file is not touched, and the server notes the difference
 
+#### Scenario: Many versions of an `.xmp` file
+- **WHEN** a server that somebody has taken over replaces the `.xmp` file of a photo again and again
+- **THEN** each earlier version is still there for 30 days, and always the last ten
+
 #### Scenario: Reading everything
 - **WHEN** more originals are asked for than the limit of the day allows
 - **THEN** the agent pauses reading, and says so at home

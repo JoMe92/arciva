@@ -293,13 +293,31 @@ class Asset(Base):
             text(f'({FILE_NAME} COLLATE "C")'),
             info={"dialect": "postgresql"},
         ).ddl_if(dialect="postgresql"),
-        # For lists of projects, which ask whether each of their photos is shown.
-        Index("ix_assets_shown", "id", "status", "trashed_at"),
+        # For everything that starts with the photos of a project: whether each of them
+        # is shown, and its place in the order of the library.
+        Index(
+            "ix_assets_dated",
+            "id",
+            "user_id",
+            "status",
+            "trashed_at",
+            "taken_at",
+            "created_at",
+        ),
         Index("ix_assets_camera", "user_id", "status", "trashed_at", "camera"),
         Index("ix_assets_lens", "user_id", "status", "trashed_at", "lens"),
         Index("ix_assets_changed", "user_id", "changed_at"),
         Index("ix_assets_developed", "developed", "completed_at"),
         # Few photos at a time are in these, which open pages and the worker look for.
+        # Without the first one, SQLite reads all photos of the account for the trash.
+        Index(
+            "ix_assets_trashed",
+            "user_id",
+            "trashed_at",
+            "id",
+            sqlite_where=text("trashed_at IS NOT NULL"),
+            postgresql_where=text("trashed_at IS NOT NULL"),
+        ),
         Index(
             "ix_assets_undeveloped",
             "user_id",

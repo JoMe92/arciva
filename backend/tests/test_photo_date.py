@@ -6,7 +6,7 @@ from datetime import datetime
 
 import pytest
 import pytest_asyncio
-from sqlalchemy import event, select, text, update
+from sqlalchemy import event, inspect, select, text, update
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
@@ -19,6 +19,12 @@ from backend.app.services.photo_index import PHOTO_DATE
 USER = uuid.UUID("12345678-1234-5678-1234-567812345678")
 POSTGRESQL = os.environ.get("TEST_POSTGRESQL_URL")
 IMPORTED = datetime(2023, 7, 1, 12)
+NEW_INDEXES = {
+    "ix_assets_dated",
+    "ix_assets_trashed",
+    "ix_project_assets_chosen",
+    "ix_metadata_states_picked",
+}
 
 
 def _photo(user: uuid.UUID, name: str, taken: datetime | None) -> models.Asset:
@@ -148,6 +154,17 @@ async def test_the_date_follows_the_photo(database):
         assert await _names(db, other_user, project, "newest") == []
 
 
+async def _indexes(engine) -> set[str]:
+    sqlite = engine.dialect.name == "sqlite"
+    query = (
+        "SELECT name FROM sqlite_master WHERE type = 'index'"
+        if sqlite
+        else "SELECT indexname FROM pg_indexes"
+    )
+    async with engine.connect() as conn:
+        return set(await conn.scalars(text(query)))
+
+
 @pytest.mark.asyncio
 async def test_an_earlier_database_gets_its_dates(database):
     Session = async_sessionmaker(database, expire_on_commit=False)
@@ -174,12 +191,19 @@ async def test_an_earlier_database_gets_its_dates(database):
         await conn.execute(text("DROP INDEX ix_project_assets_dated"))
         await conn.execute(text("DROP INDEX IF EXISTS ix_project_assets_listed"))
         await conn.execute(text("DROP INDEX IF EXISTS ix_assets_row"))
+        for name in NEW_INDEXES:
+            await conn.execute(text(f"DROP INDEX {name}"))
+        await conn.execute(
+            text("CREATE INDEX ix_assets_shown ON assets (id, status, trashed_at)")
+        )
         await conn.execute(text("ALTER TABLE project_assets DROP COLUMN photo_date"))
 
     # API and worker both do this, one after the other.
     await ensure_base_schema(database)
     await ensure_base_schema(database)
 
+    indexes = await _indexes(database)
+    assert indexes >= NEW_INDEXES and "ix_assets_shown" not in indexes
     async with Session() as db:
         links = (await db.scalars(select(models.ProjectAsset))).all()
         assert len(links) == count and all(link.photo_date for link in links)
@@ -191,27 +215,44 @@ async def test_an_earlier_database_gets_its_dates(database):
         assert {link.photo_date.year for link in links} == {2001}
 
 
+async def _plans(engine, action) -> list[tuple[str, str]]:
+    """The queries of ``action`` and how SQLite answers them."""
+    seen: list[tuple[str, tuple]] = []
+
+    def _note(_conn, _cursor, statement, parameters, _context, _many):
+        if statement.startswith("SELECT"):
+            seen.append((statement, parameters))
+
+    event.listen(engine.sync_engine, "before_cursor_execute", _note)
+    try:
+        async with async_sessionmaker(engine)() as db:
+            await action(db)
+    finally:
+        event.remove(engine.sync_engine, "before_cursor_execute", _note)
+    plans = []
+    async with engine.connect() as conn:
+        for statement, parameters in seen:
+            rows = await conn.exec_driver_sql(
+                f"EXPLAIN QUERY PLAN {statement}", parameters
+            )
+            plans.append((statement, "\n".join(row[3] for row in rows)))
+    return plans
+
+
 @pytest.mark.asyncio
 async def test_sqlite_reads_no_rows_of_photos(database):
     """Also without statistics, which a new library does not have."""
     if database.dialect.name != "sqlite":
         pytest.skip("PostgreSQL keeps large values out of the rows")
-    seen: list[tuple[str, tuple]] = []
-
-    @event.listens_for(database.sync_engine, "before_cursor_execute")
-    def _note(_conn, _cursor, statement, parameters, _context, _many):
-        seen.append((statement, parameters))
 
     async def plan(**options) -> str:
-        seen.clear()
-        async with async_sessionmaker(database)() as db:
-            await assets_service.photo_list_json(db, project, user_id=user, **options)
-        statement, parameters = next(s for s in seen if "FROM project_assets" in s[0])
-        async with database.connect() as conn:
-            rows = await conn.exec_driver_sql(
-                f"EXPLAIN QUERY PLAN {statement}", parameters
-            )
-            return "\n".join(row[3] for row in rows)
+        plans = await _plans(
+            database,
+            lambda db: assets_service.photo_list_json(
+                db, project, user_id=user, **options
+            ),
+        )
+        return next(plan for query, plan in plans if "FROM project_assets" in query)
 
     async with async_sessionmaker(database)() as db:
         user, project = await _account(db, "one@example.com")
@@ -224,6 +265,88 @@ async def test_sqlite_reads_no_rows_of_photos(database):
         assert "assets USING COVERING INDEX ix_assets_row (id=?)" in first
         # Only photos of the same second are sorted, not the whole project.
         assert "TEMP B-TREE FOR ORDER BY" not in first
+
+
+@pytest.mark.asyncio
+async def test_covers_and_trash_read_only_their_photos(app, database):
+    # `app` replaces the login before it loads the routers, which then keep it.
+    from backend.app.routers import projects, trash
+
+    if database.dialect.name != "sqlite":
+        pytest.skip("Only SQLite needs help to choose an index")
+    found: dict[str, dict] = {}
+
+    async def covers(db) -> None:
+        found["covers"] = await projects.load_preview_map(
+            db, [project, other_project], user_id=user
+        )
+
+    async def trashed(db) -> None:
+        account = await db.get(models.User, user)
+        page = await trash.list_trash(cursor=0, limit=100, db=db, user=account)
+        found["trash"] = [photo.original_filename for photo in page.assets]
+
+    async with async_sessionmaker(database)() as db:
+        user, project = await _account(db, "one@example.com", photos=5)
+        other_user, other_project = await _account(db, "two@example.com", photos=5)
+        for account in (user, other_user):
+            links = (
+                await db.scalars(
+                    select(models.ProjectAsset)
+                    .join(models.Asset)
+                    .where(models.ProjectAsset.user_id == account)
+                    .order_by(models.Asset.original_filename)
+                )
+            ).all()
+            links[1].is_preview, links[1].preview_order = True, 0
+            db.add(models.MetadataState(link_id=links[2].id, picked=True))
+            (await db.get(models.Asset, links[0].asset_id)).trashed_at = IMPORTED
+            if account == user:
+                expected = [links[1].asset_id, links[2].asset_id]
+        await db.commit()
+
+    plans = await _plans(database, covers)
+    assert [image.asset_id for image in found["covers"][project]][:2] == expected
+    assert not found["covers"].get(other_project)
+    used = "\n".join(plan for _, plan in plans)
+    assert "project_assets USING INDEX ix_project_assets_chosen" in used
+    assert "asset_metadata_states USING INDEX ix_metadata_states_picked" in used
+
+    plans = await _plans(database, trashed)
+    assert found["trash"] == ["0.jpg"]
+    lists = [plan for query, plan in plans if "trashed_at IS NOT NULL" in query]
+    assert len(lists) == 2 and all("ix_assets_trashed" in plan for plan in lists)
+
+
+@pytest.mark.asyncio
+async def test_new_indexes_get_statistics_if_the_others_have_them(database):
+    """SQLite otherwise prefers them to all others, however many photos they find."""
+    if database.dialect.name != "sqlite":
+        pytest.skip("PostgreSQL gathers its own statistics")
+
+    async def measured() -> set[str]:
+        async with database.connect() as conn:
+            return set(await conn.scalars(text("SELECT idx FROM sqlite_stat1")))
+
+    async with async_sessionmaker(database)() as db:
+        await _account(db, "one@example.com")
+    async with database.begin() as conn:
+        await conn.execute(text("DROP INDEX ix_assets_dated"))
+    # A new library has no statistics, and does not get some of a few photos.
+    await ensure_base_schema(database)
+    async with database.connect() as conn:
+        assert not await conn.run_sync(
+            lambda sync: inspect(sync).has_table("sqlite_stat1")
+        )
+
+    async with database.begin() as conn:
+        await conn.execute(text("DROP INDEX ix_assets_dated"))
+        await conn.execute(text('ANALYZE "ix_assets_listed"'))
+    assert await measured() == {"ix_assets_listed"}
+    await ensure_base_schema(database)
+    names = await measured()
+    assert {"ix_assets_dated", "ix_assets_trashed", "ix_assets_row"} <= names
+    assert not any("project_assets" in name for name in names)
 
 
 @pytest.mark.asyncio

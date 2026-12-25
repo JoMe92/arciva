@@ -197,6 +197,14 @@ Listing photos SHALL use indexes and SHALL NOT read data that the list does not 
 - **WHEN** a user opens a library with 300,000 photos on a Raspberry Pi 5
 - **THEN** the first photos are shown within about a second, and all others follow with one request that only has what a grid needs to lay them out
 
+#### Scenario: Covers and trash
+- **WHEN** a user opens the overview of projects or the trash
+- **THEN** the server finds the chosen covers, the picks and the deleted photos without reading all others
+
+#### Scenario: Update of a large library
+- **WHEN** a new version adds an index to a library that has statistics of its tables
+- **THEN** the index gets its statistics with the update, so that no list becomes slower
+
 #### Scenario: Scroll through a grid
 - **WHEN** a user scrolls through the library or a project
 - **THEN** only tiles that come near the screen are rendered, and those that are there already stay as they are

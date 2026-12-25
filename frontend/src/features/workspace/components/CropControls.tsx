@@ -11,6 +11,7 @@ import {
   type CropDraft,
 } from '../cropUtils'
 import { t } from '../../../shared/i18n'
+import { fixed } from '../../../shared/language'
 
 type CropControlsProps = {
   draft: CropDraft
@@ -134,7 +135,7 @@ export function CropControls({ draft, onChange, onCancel, onDone, side }: CropCo
           onDoubleClick={() => setAngle(0)}
           className="h-1.5 min-w-0 flex-1 cursor-pointer appearance-none rounded-full bg-[var(--border,#EDE1C6)] accent-[var(--focus-ring,#1A73E8)]"
         />
-        <span className="w-12 text-right tabular-nums">{angle.toFixed(1)}°</span>
+        <span className="w-12 text-right tabular-nums">{fixed(angle, 1)}°</span>
       </label>
       <div className={`flex items-center gap-2 ${side ? '' : 'lg:w-[640px]'}`}>
         <button type="button" onClick={onCancel} className={BUTTON}>

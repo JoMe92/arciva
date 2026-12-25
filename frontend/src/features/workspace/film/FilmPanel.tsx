@@ -96,6 +96,7 @@ export function FilmPanel(props: FilmPanelProps) {
   const several = forSelection && selectionCount > 1
   const data = (
     <QuickFixGroup
+      name="Film data"
       title={t('Film data')}
       subtitle={t('Camera, film and date, for the search and exports')}
     >
@@ -188,7 +189,7 @@ export function FilmPanel(props: FilmPanelProps) {
           })}
         </p>
       ) : null}
-      <QuickFixGroup title={t('Film')} subtitle={KIND_HINTS[value.kind]}>
+      <QuickFixGroup name="Film" title={t('Film')} subtitle={KIND_HINTS[value.kind]}>
         <SegmentedChoice
           label={t('What is on the scan')}
           name="film-kind"
@@ -217,7 +218,7 @@ export function FilmPanel(props: FilmPanelProps) {
           </button>
         </div>
       </QuickFixGroup>
-      <QuickFixGroup title={t('Development profile')}>
+      <QuickFixGroup name="Development profile" title={t('Development profile')}>
         <ProfileChoice
           film={state.film ?? value}
           source={source}
@@ -231,11 +232,16 @@ export function FilmPanel(props: FilmPanelProps) {
           }
         />
       </QuickFixGroup>
-      <QuickFixGroup title={t('Tones')}>{sliders(TONES)}</QuickFixGroup>
+      <QuickFixGroup name="Tones" title={t('Tones')}>
+        {sliders(TONES)}
+      </QuickFixGroup>
       {value.kind === 'bw' ? null : (
-        <QuickFixGroup title={t('Colors')}>{sliders(COLORS)}</QuickFixGroup>
+        <QuickFixGroup name="Colors" title={t('Colors')}>
+          {sliders(COLORS)}
+        </QuickFixGroup>
       )}
       <QuickFixGroup
+        name="Frame"
         title={t('Frame', undefined, 'edges')}
         subtitle={t('The picture without the edge of the film')}
       >
@@ -292,6 +298,7 @@ export function FilmPanel(props: FilmPanelProps) {
         </div>
       </QuickFixGroup>
       <QuickFixGroup
+        name={value.kind === 'slide' ? 'Values of the scan' : 'Film base'}
         title={ends}
         subtitle={t('Which places of the scan become black and white')}
         defaultOpen={false}

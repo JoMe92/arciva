@@ -1,6 +1,7 @@
 import type { PointerEvent, ReactNode } from 'react'
 import { MinusIcon, PlusIcon } from './icons'
 import { t } from '../../../shared/i18n'
+import { fixed } from '../../../shared/language'
 
 type Rect = { x: number; y: number; width: number; height: number }
 
@@ -93,7 +94,7 @@ export function ZoomControls({
           onClick={() => onZoom(minZoom)}
           className={`${button} min-w-14`}
         >
-          {zoomed ? `${zoom.toFixed(1)}×` : t('Fit')}
+          {zoomed ? `${fixed(zoom, 1)}×` : t('Fit')}
         </button>
         <button
           type="button"

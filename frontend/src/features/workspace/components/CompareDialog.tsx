@@ -10,6 +10,7 @@ import type { Photo } from '../types'
 import { StarIcon } from './Common'
 import { ChevronLeftIcon, MinusIcon, PlusIcon } from './icons'
 import { count, t } from '../../../shared/i18n'
+import { fixed } from '../../../shared/language'
 
 export const MAX_COMPARED = 4
 const ZOOM_STEP = 1.5
@@ -113,7 +114,7 @@ export function CompareDialog({
           title={t('Fit the photos (0)')}
           className="h-11 min-w-16 rounded-full text-[13px] font-semibold tabular-nums hover:bg-white/10"
         >
-          {view.zoom > 1.001 ? `${view.zoom.toFixed(1)}×` : t('Fit')}
+          {view.zoom > 1.001 ? `${fixed(view.zoom, 1)}×` : t('Fit')}
         </button>
         {compact ? null : (
           <button

@@ -45,7 +45,8 @@ function toNumber(value: unknown): number | null {
   return Number.isFinite(number) && number > 0 ? number : null
 }
 
-const rounded = (value: number, decimals: number) => String(Number(value.toFixed(decimals)))
+const rounded = (value: number, decimals: number) =>
+  value.toLocaleString(LOCALE, { maximumFractionDigits: decimals, useGrouping: false })
 
 export function formatDate(source: string | null | undefined): string | null {
   if (!source) return null

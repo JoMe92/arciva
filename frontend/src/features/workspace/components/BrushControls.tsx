@@ -1,6 +1,7 @@
 import { brushRadius, type BrushSettings } from '../layers/brush'
 import { SliderControl } from './QuickFixSlider'
 import { t } from '../../../shared/i18n'
+import { fixed } from '../../../shared/language'
 
 export function BrushControls({
   brush,
@@ -21,7 +22,7 @@ export function BrushControls({
         min={0}
         max={1}
         initial={0.55}
-        format={(size) => `${(200 * brushRadius(size)).toFixed(1)} %`}
+        format={(size) => `${fixed(200 * brushRadius(size), 1)} %`}
         disabled={false}
         onChange={(size) => onChange({ ...brush, size })}
       />

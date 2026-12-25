@@ -54,6 +54,10 @@ export const localeFor = (first: string | undefined) =>
  */
 export const LOCALE = localeFor(tags[0])
 
-/** `value.toFixed(digits)` as the language writes it: "1.5" or "1,5". Not for fields to type in. */
+/** `value.toFixed(digits)` as the language writes it: "1.5" or "1,5". `numberIn` reads both. */
 export const fixed = (value: number, digits: number) =>
-  value.toLocaleString(LOCALE, { minimumFractionDigits: digits, maximumFractionDigits: digits })
+  value.toLocaleString(LOCALE, {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+    useGrouping: false,
+  })

@@ -22,7 +22,7 @@ The interface needs few things: look up a text, put in a value, choose between o
 
 ## One moment for the language
 
-The language is chosen before the application starts, and a change loads the page again. So texts in constants outside of components are translated as well, and no component needs a hook. Only the chosen translation is loaded, as a file of its own.
+The language is chosen before the application starts, and a change loads the page again. So texts in constants outside of components are translated as well, and no component needs a hook. Each translation is a file of its own, and the page only waits for the chosen one. The service worker stores the others in the background, like all pages.
 
 The page is loaded again only after all changes are saved, like after an update.
 

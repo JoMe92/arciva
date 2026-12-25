@@ -6,7 +6,7 @@ export type Texts = Readonly<Record<string, string>>
 type Translation = { texts: Texts; fromServer: Texts }
 type Values = Record<string, string | number | null | undefined>
 
-/** Each language is a file of its own, which only those load who use it. */
+/** Each language is a file of its own, and the page only waits for the chosen one. */
 const FILES: Partial<Record<Language, () => Promise<{ default: Translation }>>> = {
   de: () => import('../locales/de'),
 }

@@ -47,7 +47,7 @@ export function QuickFixHSL({
   }
 
   return (
-    <QuickFixGroup title="HSL">
+    <QuickFixGroup name="HSL" title="HSL">
       <div className="space-y-4">
         {/* Channel Selector */}
         <div className="flex flex-wrap gap-2">

@@ -1,24 +1,23 @@
-import { t } from '../../../shared/i18n'
 const KEY = 'workspace-edit-groups'
 /** Open are only the tools that most photos need. All of them fill seven screens. */
 const CLOSED_AT_FIRST = [
-  t('Profile'),
-  t('Levels'),
-  t('Curves'),
+  'Profile',
+  'Levels',
+  'Curves',
   'HSL',
-  t('Point Color'),
-  t('Black & White'),
-  t('Color Grading'),
-  t('Split Toning'),
-  t('Lookup Table'),
-  t('Detail'),
-  t('Detail & Denoise'),
-  t('Layers'),
-  t('Retouch'),
-  t('Versions'),
-  t('Grain'),
-  t('Vignette'),
-  t('Geometry'),
+  'Point Color',
+  'Black & White',
+  'Color Grading',
+  'Split Toning',
+  'Lookup Table',
+  'Detail',
+  'Detail & Denoise',
+  'Layers',
+  'Retouch',
+  'Versions',
+  'Grain',
+  'Vignette',
+  'Geometry',
 ]
 
 function read(): Record<string, boolean> {
@@ -30,13 +29,13 @@ function read(): Record<string, boolean> {
   }
 }
 
-export const isGroupOpen = (title: string, byDefault = !CLOSED_AT_FIRST.includes(title)) =>
-  read()[title] ?? byDefault
+export const isGroupOpen = (name: string, byDefault = !CLOSED_AT_FIRST.includes(name)) =>
+  read()[name] ?? byDefault
 
 /** This device remembers which tools the user works with. */
-export function rememberGroup(title: string, open: boolean) {
+export function rememberGroup(name: string, open: boolean) {
   try {
-    window.localStorage.setItem(KEY, JSON.stringify({ ...read(), [title]: open }))
+    window.localStorage.setItem(KEY, JSON.stringify({ ...read(), [name]: open }))
   } catch {
     // The group is as before the next time.
   }

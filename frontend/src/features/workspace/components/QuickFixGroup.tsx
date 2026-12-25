@@ -10,6 +10,8 @@ export const ActiveGroupContext = createContext<string | null>(null)
 export const ChangedGroupsContext = createContext<string[]>([])
 
 type QuickFixGroupProps = {
+  /** Under which the device remembers whether it is open. The same in every language. */
+  name: string
   title: string
   subtitle?: string
   children: React.ReactNode
@@ -19,18 +21,19 @@ type QuickFixGroupProps = {
 }
 
 export function QuickFixGroup({
+  name,
   title,
   subtitle,
   children,
   onAuto,
   defaultOpen,
 }: QuickFixGroupProps) {
-  const [open, setOpen] = useState(() => isGroupOpen(title, defaultOpen))
+  const [open, setOpen] = useState(() => isGroupOpen(name, defaultOpen))
   const activeGroup = useContext(ActiveGroupContext)
   const changed = useContext(ChangedGroupsContext).includes(title)
   const toggle = () => {
     setOpen(!open)
-    rememberGroup(title, !open)
+    rememberGroup(name, !open)
   }
 
   if (activeGroup !== null) {

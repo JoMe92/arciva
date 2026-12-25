@@ -16,6 +16,7 @@ import { ColorWheel } from './ColorWheel'
 import { QuickFixGroup } from './QuickFixGroup'
 import { formatSigned, SliderControl, type SliderEvents } from './QuickFixSlider'
 import { t } from '../../../shared/i18n'
+import { fixed } from '../../../shared/language'
 
 type ToolProps<T> = {
   state: T
@@ -71,7 +72,7 @@ export function LevelsTool({
     onChange((prev) => ({ ...prev, [channel]: { ...prev[channel], ...change } }))
   const common = { disabled, format: tone, steps: 255, min: 0, max: 1, ...sliderEvents }
   return (
-    <QuickFixGroup title={t('Levels')}>
+    <QuickFixGroup name="Levels" title={t('Levels')}>
       <div className="space-y-4">
         <SegmentedChoice
           label={t('Channel of the levels')}
@@ -93,7 +94,7 @@ export function LevelsTool({
           max={5}
           center={1}
           steps={200}
-          format={(value) => value.toFixed(2)}
+          format={(value) => fixed(value, 2)}
           value={range.gamma}
           onChange={(gamma) => set({ gamma })}
         />
@@ -144,7 +145,7 @@ export function BlackWhiteTool({
   sliderEvents,
 }: ToolProps<QuickFixBlackWhiteState>) {
   return (
-    <QuickFixGroup title={t('Black & White')}>
+    <QuickFixGroup name="Black & White" title={t('Black & White')}>
       <div className="space-y-4">
         <label className="flex min-h-control items-center gap-2.5 text-body">
           <input
@@ -204,7 +205,7 @@ export function ColorGradingTool({
     onChange((prev) => ({ ...prev, [part]: { ...prev[part], ...change } }))
   const common = { disabled, ...sliderEvents }
   return (
-    <QuickFixGroup title={t('Color Grading')}>
+    <QuickFixGroup name="Color Grading" title={t('Color Grading')}>
       <div className="space-y-4">
         <SegmentedChoice
           label={t('Tones to color')}
@@ -298,7 +299,7 @@ export function PointColorTool({
     onChange((prev) => prev.map((old, at) => (at === index ? { ...old, ...change } : old)))
   const common = { disabled, ...sliderEvents }
   return (
-    <QuickFixGroup title={t('Point Color')}>
+    <QuickFixGroup name="Point Color" title={t('Point Color')}>
       <div className="space-y-4">
         {state.length ? (
           <div role="group" aria-label={t('Chosen colors')} className="flex flex-wrap gap-2">

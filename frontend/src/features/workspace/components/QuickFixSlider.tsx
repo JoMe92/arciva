@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react'
 import { t } from '../../../shared/i18n'
+import { fixed } from '../../../shared/language'
 
 export type SliderEvents = Pick<
   React.DOMAttributes<HTMLElement>,
@@ -25,8 +26,8 @@ export type SliderControlProps = SliderEvents & {
 }
 
 export const formatSigned = (value: number, digits = 0) => {
-  const text = Math.abs(value).toFixed(digits)
-  if (Number(text) === 0) return text
+  const text = fixed(Math.abs(value), digits)
+  if (numberIn(text) === 0) return text
   return `${value > 0 ? '+' : '−'}${text}`
 }
 

@@ -55,7 +55,7 @@ export function QuickFixCurves({
   }
 
   return (
-    <QuickFixGroup title={t('Curves')}>
+    <QuickFixGroup name="Curves" title={t('Curves')}>
       <div className="space-y-4">
         {/* Channel Select */}
         <div className="grid grid-cols-5 gap-1 p-1 bg-[var(--surface-muted,#F3EBDD)] rounded-lg border border-[var(--border,#EDE1C6)]">

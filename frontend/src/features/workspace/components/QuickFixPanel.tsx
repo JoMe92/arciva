@@ -32,6 +32,7 @@ import type { LocalEdits } from '../layers/useLocalEdits'
 import type { QuickFixAction } from '../autoActions'
 import type { MirrorAxis } from '../cropUtils'
 import { t } from '../../../shared/i18n'
+import { fixed } from '../../../shared/language'
 
 /**
  * Tools in the bar on phones, in the order of the panel: first what most photos need. The
@@ -461,6 +462,7 @@ function QuickFixPanelComponent({
       ) : null}
 
       <QuickFixGroup
+        name="Exposure"
         title={t('Exposure')}
         onAuto={onAuto && !controlsDisabled ? () => onAuto('auto_exposure') : undefined}
       >
@@ -582,6 +584,7 @@ function QuickFixPanelComponent({
       </QuickFixGroup>
 
       <QuickFixGroup
+        name="Color"
         title={t('Color')}
         onAuto={onAuto && !controlsDisabled ? () => onAuto('auto_white_balance') : undefined}
       >
@@ -656,7 +659,7 @@ function QuickFixPanelComponent({
       </QuickFixGroup>
 
       {onLayer ? null : (
-        <QuickFixGroup title={t('Crop & Align')}>
+        <QuickFixGroup name="Crop & Align" title={t('Crop & Align')}>
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -729,7 +732,7 @@ function QuickFixPanelComponent({
       )}
 
       {onApplyLook && !onLayer ? (
-        <QuickFixGroup title={t('Looks')}>
+        <QuickFixGroup name="Looks" title={t('Looks')}>
           <LooksTool
             state={quickFixState && wholeState}
             disabled={controlsDisabled}
@@ -743,6 +746,7 @@ function QuickFixPanelComponent({
 
       {hasProfiles && !onLayer ? (
         <QuickFixGroup
+          name="Profile"
           title={t('Profile')}
           subtitle={quickFix.profile.own?.name ?? profileTitle(quickFix.profile.id)}
         >
@@ -864,7 +868,7 @@ function QuickFixPanelComponent({
       />
 
       {onLayer ? null : (
-        <QuickFixGroup title={t('Lookup Table')} subtitle={quickFix.lut?.name}>
+        <QuickFixGroup name="Lookup Table" title={t('Lookup Table')} subtitle={quickFix.lut?.name}>
           <TableTool
             state={wholeState}
             photo={photo}
@@ -876,7 +880,10 @@ function QuickFixPanelComponent({
         </QuickFixGroup>
       )}
 
-      <QuickFixGroup title={onLayer ? t('Detail') : t('Detail & Denoise')}>
+      <QuickFixGroup
+        name={onLayer ? 'Detail' : 'Detail & Denoise'}
+        title={onLayer ? t('Detail') : t('Detail & Denoise')}
+      >
         <div className="space-y-4">
           <SliderControl
             label={t('Sharpness')}
@@ -899,7 +906,7 @@ function QuickFixPanelComponent({
             max={3.0}
             initial={1}
             steps={29}
-            format={(value) => `${value.toFixed(1)} px`}
+            format={(value) => `${fixed(value, 1)} px`}
             disabled={controlsDisabled}
             onChange={(value) =>
               updateLiveState((prev) => ({
@@ -1046,7 +1053,7 @@ function QuickFixPanelComponent({
       </QuickFixGroup>
 
       {local ? (
-        <QuickFixGroup title={t('Layers')}>
+        <QuickFixGroup name="Layers" title={t('Layers')}>
           <LayersTool
             state={wholeState}
             local={local}
@@ -1058,7 +1065,7 @@ function QuickFixPanelComponent({
       ) : null}
 
       {local && !onLayer ? (
-        <QuickFixGroup title={t('Retouch')}>
+        <QuickFixGroup name="Retouch" title={t('Retouch')}>
           <RetouchTool
             state={wholeState}
             local={local}
@@ -1071,7 +1078,7 @@ function QuickFixPanelComponent({
       ) : null}
 
       {versions && !onLayer ? (
-        <QuickFixGroup title={t('Versions')}>
+        <QuickFixGroup name="Versions" title={t('Versions')}>
           <VersionsTool
             key={versions.photoId}
             {...versions}
@@ -1083,7 +1090,7 @@ function QuickFixPanelComponent({
 
       {onLayer ? null : (
         <>
-          <QuickFixGroup title={t('Grain')}>
+          <QuickFixGroup name="Grain" title={t('Grain')}>
             <div className="space-y-4">
               <SliderControl
                 label={t('Amount')}
@@ -1138,7 +1145,7 @@ function QuickFixPanelComponent({
             </div>
           </QuickFixGroup>
 
-          <QuickFixGroup title={t('Vignette')}>
+          <QuickFixGroup name="Vignette" title={t('Vignette')}>
             <div className="space-y-4">
               <SliderControl
                 label={t('Amount')}
@@ -1212,7 +1219,7 @@ function QuickFixPanelComponent({
             </div>
           </QuickFixGroup>
 
-          <QuickFixGroup title={t('Geometry')}>
+          <QuickFixGroup name="Geometry" title={t('Geometry')}>
             <div className="space-y-4">
               <SliderControl
                 label={t('Vertical')}

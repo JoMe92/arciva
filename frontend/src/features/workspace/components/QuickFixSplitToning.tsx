@@ -23,7 +23,7 @@ export function QuickFixSplitToning({
   sliderEvents,
 }: QuickFixSplitToningProps) {
   return (
-    <QuickFixGroup title={t('Split Toning')}>
+    <QuickFixGroup name="Split Toning" title={t('Split Toning')}>
       <div className="space-y-4">
         {/* Highlights */}
         <div className="space-y-2 rounded bg-[var(--surface-muted,#F3EBDD)] p-3">

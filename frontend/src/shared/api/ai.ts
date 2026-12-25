@@ -7,6 +7,10 @@ export type AiState = {
   company: string
   /** Receives questions and descriptions for the search, if somebody else. */
   search_service: string | null
+  /** The search by meaning works, with descriptions or with the look of the photos. */
+  can_search: boolean
+  /** It may start without being asked. */
+  searches_by_itself: boolean
   /** The program is installed on the server. */
   installed: boolean
   signed_in: boolean
@@ -43,6 +47,45 @@ export const judgeAgain = (assetIds?: string[]) =>
     method: 'POST',
     body: JSON.stringify({ again: true, asset_ids: assetIds }),
   })
+
+/** A program with the plan of the user, or the text service. */
+export type Chooser = 'claude' | 'codex' | 'service'
+
+export type SearchState = {
+  /** The name of the text service, for example "TensorX". */
+  service: string
+  /** Whose key it is. The key itself never leaves the server. */
+  key: 'own' | 'server' | null
+  key_end: string | null
+  /** Why the service refuses the key. */
+  problem: string | null
+  /** The service makes embeddings of the descriptions. */
+  prepare: boolean
+  prepared: number
+  described: number
+  /** Who decides which photos fit. */
+  chooser: Chooser
+  programs: {
+    id: 'claude' | 'codex'
+    name: string
+    installed: boolean
+    signed_in: boolean
+    sign_in_command: string | null
+  }[]
+  by_itself: boolean
+}
+
+const searchPath = `${path}/search/settings`
+const keyPath = `${path}/search/key`
+
+export const getSearch = () => request<SearchState>(searchPath)
+export const changeSearch = (
+  changes: Partial<Pick<SearchState, 'prepare' | 'chooser' | 'by_itself'>>
+) => request<SearchState>(searchPath, { method: 'PATCH', body: JSON.stringify(changes) })
+/** The server tries the key first, and stores it only if it works. */
+export const saveServiceKey = (key: string) =>
+  request<SearchState>(keyPath, { method: 'PUT', body: JSON.stringify({ key }) })
+export const deleteServiceKey = () => request<SearchState>(keyPath, { method: 'DELETE' })
 
 /** What a suggested rating is based on. */
 export type AiOpinion = {
@@ -86,6 +129,23 @@ export const acceptRatings = (assetIds: string[], projectId?: string) =>
   post<AcceptedRatings>('ratings:accept', { asset_ids: assetIds, project_id: projectId })
 export const takeBackRatings = (links: string[]) => post<void>('ratings:take-back', { links })
 
-/** Photos that fit what the question means, the best first. */
-export const searchByMeaning = (question: string, projectId?: string) =>
-  post<{ photos: string[]; searched: number }>('search', { question, project_id: projectId })
+/** What the question says about date, rating or people. All photos found meet it. */
+export type SearchCondition = { id: string; label: string }
+export type SearchAnswer = {
+  /** The best first. */
+  photos: string[]
+  /** Photos that cannot be found, as nobody has looked at them. */
+  missed: number
+  /** Photos that fit as well, but are too many to be listed. */
+  more: number
+  conditions: SearchCondition[]
+  /** Why no AI chose the photos, so that only their look counts. */
+  problem: string | null
+}
+/** Photos that fit what the question means, without the conditions the user took back. */
+export const searchByMeaning = (question: string, projectId?: string, without: string[] = []) =>
+  post<SearchAnswer>('search', {
+    question,
+    project_id: projectId,
+    without: without.length ? without : undefined,
+  })

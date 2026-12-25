@@ -17,6 +17,7 @@ rawpy>=0.28
 mcp>=2.4,<3
 numpy>=2.0
 onnxruntime>=1.32.0
+sentencepiece>=0.2.1
 asyncpg>=0.32.0
 argon2-cffi>=25.1.0
 cryptography>=51

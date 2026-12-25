@@ -69,6 +69,9 @@ COPY --from=exiftool /packaging/tools/exiftool /opt/exiftool
 ENV PATH=/opt/python/bin:/opt/exiftool:$PATH
 RUN exiftool -ver
 
+# Created here, because newer versions of BuildKit give a folder that `ADD` creates the
+# rights of the file. Without the right to open it, no photo could be imported.
+WORKDIR /app/models
 WORKDIR /app
 
 COPY --from=python-packages /opt/python /opt/python

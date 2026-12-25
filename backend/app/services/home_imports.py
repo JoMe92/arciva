@@ -64,11 +64,15 @@ def _folder(storage: PosixStorage, sha256: str) -> Path:
 def forget_old(storage: PosixStorage) -> None:
     """What nobody has gone on with: pictures of imports, and files of orders whose
     end was not heard. The last ones grow or are asked for while they are used."""
-    for path in home_files.arriving(storage).iterdir():
+    arriving = home_files.arriving(storage)
+    if not arriving.is_dir():
+        # Nobody has connected a storage yet.
+        return
+    for path in arriving.iterdir():
         if path.suffix in (".part", ".xmp"):
             if time.time() - path.stat().st_mtime > 4 * home_orders.LIFETIME:
                 path.unlink(missing_ok=True)
-    for folder in home_files.arriving(storage).glob("in-*"):
+    for folder in arriving.glob("in-*"):
         if time.time() - folder.stat().st_mtime > _FORGET_SECONDS:
             shutil.rmtree(folder, ignore_errors=True)
 

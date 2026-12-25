@@ -8,6 +8,7 @@ import hashlib
 import json
 import os
 import shutil
+import threading
 import time
 import uuid
 import zipfile
@@ -1009,6 +1010,9 @@ async def test_a_full_server_does_not_fetch(
 
 
 def test_what_nobody_goes_on_with_is_removed(library):
+    # A new server without a storage has no such folder, and gets none.
+    home_imports.forget_old(library.storage)
+    assert not library.storage.home.exists()
     home_files.prepare(library.storage)
     folder = home_files.arriving(library.storage)
     old, new = folder / "a.part", folder / "b.xmp"
@@ -1773,6 +1777,34 @@ async def test_the_same_photo_is_not_imported_twice(home, at_once, TestSessionLo
     assert (day / "arciva-incoming/again" / name).read_bytes() == content
     # Nothing deletes this one.
     assert (home.folder / "arciva-twice/other" / name).is_file()
+
+
+@pytest.mark.asyncio
+async def test_an_import_and_an_order_note_a_photo_at_the_same_moment(
+    home, library, photo, copy_of, TestSessionLocal, monkeypatch
+):
+    await home.connect()
+    asset = await photo()
+    both = threading.Barrier(2, timeout=10)
+
+    def note_file(*_):
+        # Neither has seen the entry of the other one.
+        both.wait()
+
+    monkeypatch.setattr(home_files, "note_file", note_file)
+
+    async def note() -> None:
+        async with TestSessionLocal() as db:
+            agent = await db.get_one(models.StorageAgent, home.known.id)
+            await home_orders.note_stored(
+                db, agent, asset.id, asset.storage_uri, 5, "0" * 64
+            )
+            # Callers go on with it.
+            assert str(agent.id) == home.known.id
+
+    await asyncio.gather(note(), note())
+    copy = await copy_of(asset)
+    assert (copy.key, copy.size, copy.problem) == (asset.storage_uri, 5, None)
 
 
 @pytest.mark.asyncio

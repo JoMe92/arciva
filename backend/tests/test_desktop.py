@@ -43,6 +43,8 @@ class Program:
         options = {}
         if sys.platform == "win32":
             options["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
+        self.log = data_dir.with_name(f"{data_dir.name}.log")
+        log = self.log.open("ab")
         self.process = subprocess.Popen(
             [
                 *(json.loads(os.environ.get("ARCIVA_PROGRAM", "null")) or self.source),
@@ -52,11 +54,12 @@ class Program:
             ],
             cwd=ROOT,
             stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
+            stderr=log,
             env={**os.environ, "SETUP_CODE": "code-of-the-tests"},
             text=True,
             **options,
         )
+        log.close()
         line = self.process.stdout.readline()
         match = re.search(r"http://\S+?:\d+", line)
         assert match, f"no address: {line!r}"
@@ -86,6 +89,8 @@ def start(tmp_path):
         if program.process.poll() is None:
             program.process.kill()
             program.process.wait()
+        # Only shown if the test has failed.
+        print(program.log.read_text(encoding="utf-8", errors="replace")[-20_000:])
 
 
 def _import(client: httpx.Client, data: bytes, name: str = "p.jpg") -> dict:
@@ -216,6 +221,7 @@ def test_one_computer_helps_another(start, tmp_path):
                 lambda state: state["state"] == "ready",
             )
             photo = _import(there, _raw(0.42), "raw.dng")
+            assert photo["status"] == "READY", photo
             helpers = _wait_for(
                 lambda: there.get("/v1/helpers").json(),
                 lambda state: state["work"][0]["done_today"] == 1,

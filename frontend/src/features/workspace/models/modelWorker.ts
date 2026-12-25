@@ -2,6 +2,7 @@
 import * as ort from 'onnxruntime-web/webgpu'
 import wasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url'
 import type { FoundObject, ObjectPoint } from '../../../shared/api/editTools'
+import { t } from '../../../shared/i18n'
 
 export type ModelJob =
   | {
@@ -41,7 +42,8 @@ async function read(url: string, onBytes: (count: number, total: number) => void
   const kept = await cache?.match(url)
   if (kept) return new Uint8Array(await kept.arrayBuffer())
   const response = await fetch(url, { credentials: 'include' })
-  if (!response.ok || !response.body) throw new Error(`Model not loaded (${response.status})`)
+  if (!response.ok || !response.body)
+    throw new Error(t('Model not loaded ({status})', { status: response.status }))
   const total = Number(response.headers.get('content-length')) || 0
   const parts: Uint8Array[] = []
   let count = 0
@@ -91,15 +93,15 @@ async function checkGpu(shortNumbers: boolean) {
   const { gpu } = navigator as unknown as { gpu?: Gpu }
   const adapter = await gpu?.requestAdapter()
   // Without a real graphics chip, the server is faster.
-  if (!adapter || adapter.info?.isFallbackAdapter) throw new Error('No graphics chip')
-  if (shortNumbers && !adapter.features.has('shader-f16')) throw new Error('No short numbers')
+  if (!adapter || adapter.info?.isFallbackAdapter) throw new Error(t('No graphics chip'))
+  if (shortNumbers && !adapter.features.has('shader-f16')) throw new Error(t('No short numbers'))
 }
 
 function stretched(image: ImageData): ort.Tensor {
   const context = new OffscreenCanvas(SIDE, SIDE).getContext('2d')
   const original = new OffscreenCanvas(image.width, image.height)
   original.getContext('2d')?.putImageData(image, 0, 0)
-  if (!context) throw new Error('The browser has no canvas')
+  if (!context) throw new Error(t('The browser has no canvas'))
   context.drawImage(original, 0, 0, SIDE, SIDE)
   const { data } = context.getImageData(0, 0, SIDE, SIDE)
   const values = new Float32Array(3 * SIDE * SIDE)
@@ -131,7 +133,7 @@ async function find(
   })
   const values = pred_masks.data as Float32Array
   // Some graphics chips give wrong results instead of an error.
-  if (values.some(Number.isNaN)) throw new Error('No usable result')
+  if (values.some(Number.isNaN)) throw new Error(t('No usable result'))
   const count = values.length / 3
   return {
     scores: [...(iou_scores.data as Float32Array)],

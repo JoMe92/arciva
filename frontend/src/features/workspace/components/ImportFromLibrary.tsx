@@ -7,6 +7,7 @@ import type { ImageHubAsset } from '../../../shared/api/hub'
 import { getImageHubSettings } from '../../../shared/api/settings'
 import { countLabel, mayHaveProjects } from '../../hub/utils'
 import ImageHubImportPane from '../ImageHubImportPane'
+import { t } from '../../../shared/i18n'
 
 type ImportFromLibraryProps = {
   projectId: string
@@ -49,14 +50,14 @@ export default function ImportFromLibrary({
       })
       onAdded()
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Please try again.')
+      setError(reason instanceof Error ? reason.message : t('Please try again.'))
       setBusy(false)
     }
   }
 
   return createPortal(
     <ModalShell
-      title="Add from the library"
+      title={t('Add from the library')}
       onClose={onClose}
       closeDisabled={busy}
       wide
@@ -67,7 +68,7 @@ export default function ImportFromLibrary({
           onClick={onBack}
           className="h-11 rounded-full border border-[var(--border,#E1D3B9)] px-5 text-[14px]"
         >
-          Back
+          {t('Back')}
         </button>
       }
       footerRight={
@@ -77,7 +78,11 @@ export default function ImportFromLibrary({
           onClick={() => void add()}
           className="h-11 rounded-full bg-[var(--primary,#A56A4A)] px-5 text-[14px] font-semibold text-[var(--primary-contrast,#FFFFFF)] disabled:opacity-50"
         >
-          {busy ? 'Adding…' : photos.length ? `Add ${countLabel(photos.length)}` : 'Add photos'}
+          {busy
+            ? t('Adding…')
+            : photos.length
+              ? t('Add {value}', { value: countLabel(photos.length) })
+              : t('Add photos')}
         </button>
       }
     >
@@ -94,12 +99,12 @@ export default function ImportFromLibrary({
               onChange={(event) => setKeep(event.target.checked)}
               className="h-5 w-5 flex-shrink-0 accent-[var(--primary,#A56A4A)]"
             />
-            Keep ratings and edits from other projects
+            {t('Keep ratings and edits from other projects')}
           </label>
         ) : null}
         {error !== null ? (
           <p role="alert" className="text-sm text-[var(--danger,#C73A37)]">
-            Could not add the photos. {error}
+            {t('Could not add the photos. {error}', { error })}
           </p>
         ) : null}
       </div>

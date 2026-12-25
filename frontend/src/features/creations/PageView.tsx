@@ -8,6 +8,7 @@ import {
 } from '../../shared/api/creations'
 import { LINE_HEIGHT } from './document'
 import { videoUrl } from './videoLength'
+import { t } from '../../shared/i18n'
 
 const FONT = 'Arciva page'
 let fontAdded = false
@@ -190,7 +191,7 @@ export default function PageView({
               <PhotoView photo={item} src={src} />
             ) : (
               <div className="flex h-full w-full items-center justify-center border border-dashed border-border-strong bg-surface-muted text-center text-caption text-text-muted">
-                {missing.includes(item.asset_id) ? 'Photo missing' : null}
+                {missing.includes(item.asset_id) ? t('Photo missing') : null}
               </div>
             )}
           </div>

@@ -20,6 +20,8 @@ import {
   PreviewIcon,
   StackIcon,
 } from './components/icons'
+import { t } from '../../shared/i18n'
+import { countPhotos } from '../../shared/countPhotos'
 
 const ICON = 'h-5 w-5'
 
@@ -51,28 +53,28 @@ export function buildPhotoMenu(actions: PhotoActions): MenuItem[] {
     [
       {
         key: 'open',
-        label: 'Open',
+        label: t('Open'),
         icon: <PreviewIcon className={ICON} />,
         shortcut: 'D',
         onSelect: actions.onOpen,
       },
       {
         key: 'edit',
-        label: 'Edit',
+        label: t('Edit'),
         icon: <SlidersIcon className={ICON} />,
         shortcut: 'Q',
         onSelect: actions.onEdit,
       },
       {
         key: 'info',
-        label: 'Info',
+        label: t('Info'),
         icon: <InfoIcon className={ICON} />,
         shortcut: 'I',
         onSelect: actions.onInfo,
       },
       {
         key: 'only',
-        label: 'Only the photo',
+        label: t('Only the photo'),
         shortcut: 'F',
         checked: actions.photoOnly,
         onSelect: actions.onPhotoOnly,
@@ -81,37 +83,37 @@ export function buildPhotoMenu(actions: PhotoActions): MenuItem[] {
     [
       {
         key: 'copy',
-        label: 'Copy edits',
+        label: t('Copy edits'),
         icon: <CopyIcon className={ICON} />,
         shortcut: 'C',
         onSelect: actions.onCopyEdits,
       },
       {
         key: 'paste',
-        label: 'Paste edits',
+        label: t('Paste edits'),
         icon: <PasteIcon className={ICON} />,
         shortcut: 'V',
         onSelect: actions.onPasteEdits,
       },
       {
         key: 'paste-chosen',
-        label: 'Paste some edits…',
+        label: t('Paste some edits…'),
         icon: <PasteIcon className={ICON} />,
-        shortcut: 'Shift + V',
+        shortcut: t('Shift + V'),
         onSelect: actions.onPasteChosen,
       },
     ],
     [
       {
         key: 'left',
-        label: 'Turn left',
+        label: t('Turn left'),
         icon: <TurnIcon left className={ICON} />,
-        shortcut: 'Shift + R',
+        shortcut: t('Shift + R'),
         onSelect: onTurn && (() => onTurn(3)),
       },
       {
         key: 'right',
-        label: 'Turn right',
+        label: t('Turn right'),
         icon: <TurnIcon className={ICON} />,
         shortcut: 'R',
         onSelect: onTurn && (() => onTurn(1)),
@@ -120,61 +122,61 @@ export function buildPhotoMenu(actions: PhotoActions): MenuItem[] {
     [
       {
         key: 'compare',
-        label: 'Compare',
+        label: t('Compare'),
         icon: <LayoutListIcon className={ICON} />,
-        shortcut: 'Shift + C',
+        shortcut: t('Shift + C'),
         onSelect: actions.onCompare,
       },
       {
         key: 'stack',
-        label: 'Stack',
+        label: t('Stack'),
         icon: <StackIcon className={ICON} />,
-        shortcut: 'Ctrl + G',
+        shortcut: t('Ctrl + G'),
         onSelect: stack.onStack,
       },
       {
         key: 'open-stack',
-        label: stack.open ? 'Close stack' : 'Open stack',
+        label: stack.open ? t('Close stack') : t('Open stack'),
         icon: <StackIcon className={ICON} />,
-        shortcut: 'Shift + S',
+        shortcut: t('Shift + S'),
         onSelect: stack.onToggle,
       },
       {
         key: 'unstack',
-        label: 'Dissolve stack',
+        label: t('Dissolve stack'),
         icon: <StackIcon className={ICON} />,
-        shortcut: 'Ctrl + Shift + G',
+        shortcut: t('Ctrl + Shift + G'),
         onSelect: stack.onUnstack,
       },
     ],
     [
       {
         key: 'date',
-        label: 'Change capture date',
+        label: t('Change capture date'),
         icon: <CalendarIcon className={ICON} />,
         onSelect: actions.onChangeDate,
       },
       {
         key: 'place',
-        label: 'Change place',
+        label: t('Change place'),
         icon: <MapIcon className={ICON} />,
         onSelect: actions.onChangePlace,
       },
       {
         key: 'texts',
-        label: 'Title and keywords',
+        label: t('Title and keywords'),
         icon: <LabelIcon className={ICON} />,
         onSelect: actions.onChangeTexts,
       },
       {
         key: 'film-data',
-        label: 'Film data',
+        label: t('Film data'),
         icon: <FilmIcon className={ICON} />,
         onSelect: actions.onChangeFilmData,
       },
       {
         key: 'export',
-        label: 'Export',
+        label: t('Export'),
         icon: <ExportIcon className={ICON} />,
         shortcut: 'E',
         onSelect: actions.onExport,
@@ -183,14 +185,14 @@ export function buildPhotoMenu(actions: PhotoActions): MenuItem[] {
     [
       {
         key: 'remove',
-        label: 'Remove from project',
+        label: t('Remove from project'),
         icon: <FolderMinusIcon className={ICON} />,
         shortcut: 'Delete',
         onSelect: onRemove && (() => onRemove('project')),
       },
       {
         key: 'trash',
-        label: 'Move to trash',
+        label: t('Move to trash'),
         icon: <TrashIcon className={ICON} />,
         onSelect: onRemove && (() => onRemove('trash')),
       },
@@ -220,8 +222,8 @@ export default function PhotoMenu({
   return (
     <ContextMenu
       place={place}
-      label="Photo"
-      title={photos.length > 1 ? `${photos.length} photos` : photos[0].name}
+      label={t('Photo')}
+      title={photos.length > 1 ? countPhotos(photos.length) : photos[0].name}
       top={
         <CullingRows
           value={commonCulling(photos)}

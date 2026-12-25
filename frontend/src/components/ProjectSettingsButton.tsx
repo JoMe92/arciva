@@ -1,5 +1,6 @@
 import React from 'react'
 import SettingsIcon from '../shared/icons/SettingsIcon'
+import { t } from '../shared/i18n'
 
 type ProjectSettingsButtonProps = {
   onClick: () => void
@@ -20,7 +21,7 @@ const ProjectSettingsButton: React.FC<ProjectSettingsButtonProps> = ({
   title,
   className,
 }) => {
-  const fallbackLabel = 'Open application settings'
+  const fallbackLabel = t('Open application settings')
   const ariaLabel = label || fallbackLabel
   const buttonTitle = title || fallbackLabel
   return (

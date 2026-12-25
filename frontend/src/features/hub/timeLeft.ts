@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { count as countOf, t } from '../../shared/i18n'
 
 type Sample = { at: number; left: number }
 
@@ -23,14 +24,14 @@ export function secondsLeft(samples: Sample[]): number | null {
 }
 
 export function timeLabel(seconds: number): string {
-  if (seconds < 60) return 'less than a minute left'
+  if (seconds < 60) return t('less than a minute left')
   const minutes = Math.ceil(seconds / 60)
   if (minutes < 90) {
     // More exact numbers would only pretend to know.
     const rounded = minutes > 20 ? 5 * Math.round(minutes / 5) : minutes
-    return `about ${rounded} minutes left`
+    return countOf(rounded, 'about {n} minute left', 'about {n} minutes left')
   }
-  return `about ${Math.round(minutes / 60)} hours left`
+  return t('about {value} hours left', { value: Math.round(minutes / 60) })
 }
 
 /** How long the rest takes at the pace of the last two minutes. Null until it is known. */

@@ -5,13 +5,15 @@ import { ChevronRightIcon } from '../workspace/components/icons'
 import { askInAgent } from '../agent/agentStore'
 import { SparkIcon } from './SparkIcon'
 import { AI_KEY, useAi } from './useAi'
+import { count, t } from '../../shared/i18n'
+import { LOCALE } from '../../shared/language'
 
 const muted = 'text-[var(--text-muted,#6B645B)]'
-const NAMES = { technique: 'Technique', composition: 'Composition', subject: 'Subject' }
+const NAMES = { technique: t('Technique'), composition: t('Composition'), subject: t('Subject') }
 
 const GIVEN_BY = {
-  ai: 'Your stars are the suggestion of the AI, which was accepted.',
-  assistant: 'The assistant gave these stars.',
+  ai: t('Your stars are the suggestion of the AI, which was accepted.'),
+  assistant: t('The assistant gave these stars.'),
 }
 
 /** What the suggested rating of a photo is based on, and who gave the stars it has. */
@@ -37,7 +39,7 @@ export default function RatingReasons({
   if (error) {
     return (
       <p role="alert" className={`text-[13px] ${muted}`}>
-        The reasons could not be loaded.
+        {t('The reasons could not be loaded.')}
       </p>
     )
   }
@@ -49,10 +51,10 @@ export default function RatingReasons({
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-[14px] font-semibold">
         <SparkIcon className="h-4 w-4 flex-shrink-0 text-[var(--ai,#2C5B58)]" />
         <span className="min-w-0 flex-1">
-          Why {opinion.rating} star{opinion.rating === 1 ? '' : 's'}?
+          {count(opinion.rating, 'Why {n} star?', 'Why {n} stars?')}
         </span>
         <span className={`text-[13px] font-normal tabular-nums ${muted}`}>
-          {opinion.score} of 100
+          {t('{score} of 100', { score: opinion.score })}
         </span>
         <ChevronRightIcon
           className="h-4 w-4 transition-transform group-open:rotate-90"
@@ -74,7 +76,7 @@ export default function RatingReasons({
                 {NAMES[name]}
                 <span
                   className={`font-normal tabular-nums ${muted}`}
-                  title={`Counts ${Math.round(weight * 100)} % of the score`}
+                  title={t('Counts {value} % of the score', { value: Math.round(weight * 100) })}
                 >
                   {score}
                 </span>
@@ -85,7 +87,7 @@ export default function RatingReasons({
         </dl>
         {opinion.improve.length ? (
           <div>
-            <p className="font-semibold">Could make it better</p>
+            <p className="font-semibold">{t('Could make it better')}</p>
             <ul className={`list-disc pl-4 ${muted}`}>
               {opinion.improve.map((step) => (
                 <li key={step}>{step}</li>
@@ -94,7 +96,7 @@ export default function RatingReasons({
           </div>
         ) : null}
         {explained ? null : (
-          <p className={muted}>An earlier version judged this photo and kept no reasons.</p>
+          <p className={muted}>{t('An earlier version judged this photo and kept no reasons.')}</p>
         )}
         {again.error ? (
           <p role="alert" className="text-[var(--danger,#C73A37)]">
@@ -110,32 +112,39 @@ export default function RatingReasons({
                 onClick={() =>
                   askInAgent(
                     opinion.improve.length
-                      ? 'Improve this photo as the AI suggests'
-                      : 'Tell me more about the rating of this photo'
+                      ? t('Improve this photo as the AI suggests')
+                      : t('Tell me more about the rating of this photo')
                   )
                 }
               >
-                Ask the assistant
+                {t('Ask the assistant')}
               </button>
             ) : null}
             <button
               type="button"
               className="btn btn--plain btn--compact"
               disabled={again.isPending || again.isSuccess}
-              title={`Sends the photo to ${ai.company} once more. Your own stars stay.`}
+              title={t('Sends the photo to {company} once more. Your own stars stay.', {
+                company: ai.company,
+              })}
               onClick={() => again.mutate()}
             >
-              {again.isSuccess ? 'Is judged again…' : 'Judge again'}
+              {again.isSuccess ? t('Is judged again…') : t('Judge again')}
             </button>
           </div>
         ) : null}
         {opinion.judge ? (
           <p className={`text-[12px] ${muted}`}>
-            Judged by {opinion.judge}
             {opinion.judged_at
-              ? ` on ${new Date(opinion.judged_at).toLocaleDateString('en', { dateStyle: 'medium' })}`
-              : ''}
-            . Only a suggestion: your own rating counts.
+              ? t('Judged by {judge} on {value}. Only a suggestion: your own rating counts.', {
+                  judge: opinion.judge,
+                  value: new Date(opinion.judged_at).toLocaleDateString(LOCALE, {
+                    dateStyle: 'medium',
+                  }),
+                })
+              : t('Judged by {judge}. Only a suggestion: your own rating counts.', {
+                  judge: opinion.judge,
+                })}
           </p>
         ) : null}
       </div>

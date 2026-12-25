@@ -6,6 +6,7 @@ import { hideThing, nameThing, refuseName, thingPicture, type Thing } from '../.
 import { refreshThings } from './keys'
 import NameForm from './NameForm'
 import { thingName } from './names'
+import { t } from '../../shared/i18n'
 
 /** Who or what something in a photo is, and the way to other photos of it. */
 export default function ThingDialog({ thing, onClose }: { thing: Thing; onClose: () => void }) {
@@ -32,7 +33,7 @@ export default function ThingDialog({ thing, onClose }: { thing: Thing; onClose:
           <div className="min-w-0 flex-1 space-y-4">
             {name && !thing.confirmed ? (
               <p className="text-footnote text-text-muted">
-                Arciva thinks that this is {name}. Is that right?
+                {t('Arciva thinks that this is {name}. Is that right?', { name })}
               </p>
             ) : null}
             {name && !thing.confirmed ? (
@@ -43,7 +44,7 @@ export default function ThingDialog({ thing, onClose }: { thing: Thing; onClose:
                   disabled={answer.isPending}
                   onClick={() => answer.mutate(() => nameThing(thing.id, name))}
                 >
-                  Yes
+                  {t('Yes')}
                 </button>
                 <button
                   type="button"
@@ -51,7 +52,7 @@ export default function ThingDialog({ thing, onClose }: { thing: Thing; onClose:
                   disabled={answer.isPending}
                   onClick={() => answer.mutate(() => refuseName(thing.id))}
                 >
-                  This is not {name}
+                  {t('This is not {name}', { name })}
                 </button>
               </div>
             ) : null}
@@ -63,7 +64,7 @@ export default function ThingDialog({ thing, onClose }: { thing: Thing; onClose:
             />
             <div className="flex flex-wrap gap-2 border-t border-border pt-4">
               <Link to={`/where-else/${thing.id}`} className="btn btn--secondary">
-                Where else?
+                {t('Where else?')}
               </Link>
               {name && thing.confirmed ? (
                 <button
@@ -72,17 +73,17 @@ export default function ThingDialog({ thing, onClose }: { thing: Thing; onClose:
                   disabled={answer.isPending}
                   onClick={() => answer.mutate(() => refuseName(thing.id))}
                 >
-                  This is not {name}
+                  {t('This is not {name}', { name })}
                 </button>
               ) : null}
               <button
                 type="button"
                 className="btn btn--danger-plain"
                 disabled={answer.isPending}
-                title="It does not appear in this photo any more. Mark it to get it back."
+                title={t('It does not appear in this photo any more. Mark it to get it back.')}
                 onClick={() => answer.mutate(() => hideThing(thing.id))}
               >
-                Remove
+                {t('Remove')}
               </button>
             </div>
             {answer.error ? (

@@ -15,6 +15,7 @@ import {
   createDefaultQuickFixState,
   type QuickFixState,
 } from '../quickFixState'
+import { t } from '../../../shared/i18n'
 
 const LOOKS_KEY = ['looks']
 const headingClasses = 'mb-2 text-xs font-medium text-[var(--text-muted,#6B645B)]'
@@ -101,18 +102,18 @@ export function LooksTool({
   const trimmed = name.trim()
   const replaces = saved.some((look) => look.name === trimmed)
   const failed = save.isError
-    ? 'The look could not be saved.'
+    ? t('The look could not be saved.')
     : remove.isError
-      ? 'The look could not be deleted.'
+      ? t('The look could not be deleted.')
       : isError
-        ? 'Your looks could not be loaded.'
+        ? t('Your looks could not be loaded.')
         : null
 
   return (
     <div className="space-y-4 text-[var(--text,#1F1E1B)]">
       {saved.length ? (
-        <div role="group" aria-label="Your looks">
-          <h4 className={headingClasses}>Your looks</h4>
+        <div role="group" aria-label={t('Your looks')}>
+          <h4 className={headingClasses}>{t('Your looks')}</h4>
           <div className={gridClasses}>
             {looks.map((look) =>
               deleting === look.id ? (
@@ -122,17 +123,17 @@ export function LooksTool({
                     autoFocus
                     disabled={remove.isPending}
                     onClick={() => remove.mutate(look.id)}
-                    aria-label={`Delete ${look.name} for good`}
+                    aria-label={t('Delete {name} for good', { name: look.name })}
                     className="h-11 min-w-0 flex-1 rounded-xl bg-[var(--danger-fill,#B42318)] px-2 text-[13px] font-semibold text-white disabled:opacity-60"
                   >
-                    Delete
+                    {t('Delete')}
                   </button>
                   <button
                     type="button"
                     onClick={() => setDeleting(null)}
                     className="h-11 rounded-xl px-2 text-[13px] font-semibold"
                   >
-                    Keep
+                    {t('Keep')}
                   </button>
                 </div>
               ) : (
@@ -141,8 +142,8 @@ export function LooksTool({
                   <button
                     type="button"
                     onClick={() => setDeleting(look.id)}
-                    aria-label={`Delete ${look.name}`}
-                    title="Delete"
+                    aria-label={t('Delete {name}', { name: look.name })}
+                    title={t('Delete')}
                     className={`absolute right-0 top-0 inline-flex h-8 w-8 items-center justify-center rounded-bl-lg pointer-coarse:h-control pointer-coarse:w-control ${photo?.thumbSrc ? 'bg-photo-control text-on-photo' : 'text-text-muted'}`}
                   >
                     <svg
@@ -164,8 +165,8 @@ export function LooksTool({
         </div>
       ) : null}
 
-      <div role="group" aria-label="Built-in looks">
-        {saved.length ? <h4 className={headingClasses}>Built in</h4> : null}
+      <div role="group" aria-label={t('Built-in looks')}>
+        {saved.length ? <h4 className={headingClasses}>{t('Built in')}</h4> : null}
         <div className={gridClasses}>
           {BUILT_IN_LOOKS.map((look) => (
             <div key={look.name} className="flex min-w-0">
@@ -178,7 +179,7 @@ export function LooksTool({
       {/* Below the looks, so that they stay in place while the user tries one after another. */}
       {active && onSlide ? (
         <SliderControl
-          label="Strength"
+          label={t('Strength')}
           value={active.strength ?? 1}
           min={LEAST_STRENGTH}
           max={1}
@@ -196,12 +197,12 @@ export function LooksTool({
       ) : null}
 
       {assistant ? (
-        <div role="group" aria-label="Looks by the assistant">
-          <h4 className={headingClasses}>By the assistant</h4>
+        <div role="group" aria-label={t('Looks by the assistant')}>
+          <h4 className={headingClasses}>{t('By the assistant')}</h4>
           <div className="grid grid-cols-2 gap-2">
             {[
-              ['Match a picture', 'Give this photo the look of the picture I attach'],
-              ['Photographer…', 'Develop this photo in the style of '],
+              [t('Match a picture'), t('Give this photo the look of the picture I attach')],
+              [t('Photographer…'), `${t('Develop this photo in the style of')} `],
             ].map(([label, request]) => (
               <button
                 key={label}
@@ -229,14 +230,14 @@ export function LooksTool({
         >
           <label className="block">
             <span className={`block ${headingClasses}`}>
-              Save the edits of this photo as a look
+              {t('Save the edits of this photo as a look')}
             </span>
             <span className="flex gap-2">
               <input
                 value={name}
                 onChange={(event) => setName(event.target.value)}
                 maxLength={60}
-                placeholder="Name"
+                placeholder={t('Name')}
                 enterKeyHint="done"
                 autoComplete="off"
                 className="field min-w-0 flex-1"
@@ -246,7 +247,7 @@ export function LooksTool({
                 disabled={!trimmed || save.isPending}
                 className="h-11 rounded-xl bg-[var(--primary,#A56A4A)] px-4 text-[13px] font-semibold text-[var(--primary-contrast,#FFFFFF)] disabled:opacity-50"
               >
-                {replaces ? 'Replace' : 'Save'}
+                {replaces ? t('Replace') : t('Save')}
               </button>
             </span>
           </label>

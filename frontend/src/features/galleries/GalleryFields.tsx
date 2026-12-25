@@ -1,5 +1,6 @@
 import type { GalleryOptions } from '../../shared/api/galleries'
 import { LOCALE } from '../../shared/language'
+import { t } from '../../shared/i18n'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const PERIODS = [7, 30, 90, 365]
@@ -28,7 +29,7 @@ export function GalleryFields({
   return (
     <div className="space-y-3">
       <label className="field-label">
-        Title
+        {t('Title')}
         <input
           type="text"
           value={options.title}
@@ -39,7 +40,7 @@ export function GalleryFields({
         />
       </label>
       <label className="field-label">
-        The link works
+        {t('The link works')}
         <select
           defaultValue={keptEnd === undefined ? USUAL_DAYS : 'kept'}
           onChange={({ target: { value } }) =>
@@ -51,30 +52,39 @@ export function GalleryFields({
           }
           className="field"
         >
-          {keptEnd ? <option value="kept">until {formatDay(keptEnd)}</option> : null}
+          {keptEnd ? (
+            <option value="kept">{t('until {keptEnd}', { keptEnd: formatDay(keptEnd) })}</option>
+          ) : null}
           {PERIODS.map((days) => (
             <option key={days} value={days}>
-              {days === 365 ? 'for a year' : `for ${days} days`}
-              {keptEnd === undefined ? '' : ' from now'}
+              {keptEnd === undefined
+                ? days === 365
+                  ? t('for a year')
+                  : t('for {days} days', { days })
+                : days === 365
+                  ? t('for a year from now')
+                  : t('for {days} days from now', { days })}
             </option>
           ))}
-          <option value={keptEnd === null ? 'kept' : 'always'}>until I delete the gallery</option>
+          <option value={keptEnd === null ? 'kept' : 'always'}>
+            {t('until I delete the gallery')}
+          </option>
         </select>
       </label>
       {hasPassword && options.password === undefined ? (
         <div className="flex flex-wrap items-center gap-2">
-          <span className="flex-1 text-body">Visitors have to enter a password.</span>
+          <span className="flex-1 text-body">{t('Visitors have to enter a password.')}</span>
           <button
             type="button"
             onClick={() => onChange({ ...options, password: '' })}
             className="btn btn--secondary"
           >
-            Change or remove
+            {t('Change or remove')}
           </button>
         </div>
       ) : (
         <label className="field-label">
-          Password for visitors (optional)
+          {t('Password for visitors (optional)')}
           <input
             type="text"
             autoComplete="off"
@@ -87,8 +97,9 @@ export function GalleryFields({
             className="field"
           />
           <span className="field-hint">
-            Then the link alone is not enough. Send the password in another way than the link, and
-            do not use one of your own.
+            {t(
+              'Then the link alone is not enough. Send the password in another way than the link, and do not use one of your own.'
+            )}
           </span>
         </label>
       )}
@@ -99,7 +110,7 @@ export function GalleryFields({
           onChange={(event) => onChange({ ...options, downloads: event.target.checked })}
           className="accent-primary"
         />
-        Offer a download button
+        {t('Offer a download button')}
       </label>
       <label className="flex min-h-control items-center gap-2.5 text-body">
         <input
@@ -108,11 +119,11 @@ export function GalleryFields({
           onChange={(event) => onChange({ ...options, selection: event.target.checked })}
           className="accent-primary"
         />
-        Let visitors choose photos
+        {t('Let visitors choose photos')}
       </label>
       {options.selection ? (
         <label className="field-label">
-          Number of photos to choose (optional)
+          {t('Number of photos to choose (optional)')}
           <input
             type="number"
             inputMode="numeric"
@@ -125,7 +136,7 @@ export function GalleryFields({
             className="field"
           />
           <span className="field-hint">
-            Visitors see it, but can choose more. They can also write a note for each photo.
+            {t('Visitors see it, but can choose more. They can also write a note for each photo.')}
           </span>
         </label>
       ) : null}

@@ -1,9 +1,9 @@
 import { useCallback } from 'react'
 import { changePhotoDates, restorePhotoDates, type PhotoDatesChange } from '../api/hub'
+import { t } from '../i18n'
+import { countPhotos as photos } from '../countPhotos'
 
 type Step = { description: string; undo: () => Promise<void>; redo: () => Promise<void> }
-
-const photos = (count: number) => `${count} photo${count === 1 ? '' : 's'}`
 
 /** Changes capture dates, shows the result and offers to undo it. */
 export function usePhotoDates({
@@ -25,9 +25,15 @@ export function usePhotoDates({
       const count = chosen || changed.length
       // Any other photo had this date before.
       const undated = change.shift_seconds === undefined ? 0 : ids.length - chosen
-      const missed = undated ? ` ${photos(undated)} without a date stayed the same.` : ''
+      const missed = undated
+        ? ` ${t('{undated} without a date stayed the same.', { undated: photos(undated) })}`
+        : ''
       if (!count) {
-        notify({ message: undated ? `Nothing to move.${missed}` : 'The dates were right already.' })
+        notify({
+          message: undated
+            ? t('Nothing to move.{missed}', { missed })
+            : t('The dates were right already.'),
+        })
         return
       }
       const put = (undo: boolean, message: string) => async () => {
@@ -43,17 +49,23 @@ export function usePhotoDates({
           notify({ message })
         } catch (error) {
           const reason = error instanceof Error ? error.message : ''
-          notify({ message: `The dates could not be changed. ${reason}`.trim(), failed: true })
+          notify({
+            message: t('The dates could not be changed. {reason}', { reason }).trim(),
+            failed: true,
+          })
         }
       }
       const step = {
-        description: 'Change date',
-        undo: put(true, `Previous date of ${photos(count)} restored.`),
-        redo: put(false, `Date of ${photos(count)} changed.`),
+        description: t('Change date'),
+        undo: put(true, t('Previous date of {count} restored.', { count: photos(count) })),
+        redo: put(false, t('Date of {count} changed.', { count: photos(count) })),
       }
       pushStep?.(step)
       await refresh([...changedIds])
-      notify({ message: `Date of ${photos(count)} changed.${missed}`, step })
+      notify({
+        message: t('Date of {count} changed.{missed}', { count: photos(count), missed }),
+        step,
+      })
     },
     [notify, pushStep, refresh]
   )

@@ -6,6 +6,7 @@ import {
   type ColorChart,
   type Corners,
 } from '../../shared/api/colorProfiles'
+import { t } from '../../shared/i18n'
 
 /** While corners are dragged, the server is only asked when they rest. */
 const REST_MS = 250
@@ -46,7 +47,7 @@ export function useColorChart(
       } catch (reason) {
         if (controller.signal.aborted) return
         setChart(null)
-        setError(reason instanceof Error ? reason.message : 'The photo could not be read.')
+        setError(reason instanceof Error ? reason.message : t('The photo could not be read.'))
       }
       setBusy(false)
     },

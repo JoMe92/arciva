@@ -1,6 +1,7 @@
 import { requireBase } from './base'
 import { read } from './early'
 import { send } from './send'
+import { fromServer, t } from '../i18n'
 
 /** The readable part of an API error, which is usually JSON with a `detail` text. */
 function errorDetail(text: string): string {
@@ -16,8 +17,8 @@ function errorDetail(text: string): string {
 /** When the server or a proxy gives no reason. A number alone helps nobody. */
 const withoutReason = (status: number) =>
   status >= 500
-    ? `The server has a problem. Try again in a moment. (${status})`
-    : `The server did not accept it. (${status})`
+    ? t('The server has a problem. Try again in a moment. ({status})', { status })
+    : t('The server did not accept it. ({status})', { status })
 
 /** Sent to `window` when the server does not know the session of this device (any more). */
 export const SESSION_ENDED = 'arciva:session-ended'
@@ -33,7 +34,7 @@ export async function errorFrom(res: Response): Promise<RequestError> {
   if (res.status === 401) window.dispatchEvent(new Event(SESSION_ENDED))
   const text = await res.text().catch(() => '')
   const seconds = Number(res.headers.get('Retry-After'))
-  return Object.assign(new Error(errorDetail(text) || withoutReason(res.status)), {
+  return Object.assign(new Error(fromServer(errorDetail(text)) || withoutReason(res.status)), {
     status: res.status,
     ...(seconds > 0 ? { retryAt: new Date(Date.now() + seconds * 1000).toISOString() } : {}),
   })

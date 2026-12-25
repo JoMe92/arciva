@@ -7,6 +7,7 @@ import {
 } from '../../../shared/api/hub'
 import { ChevronRightIcon } from '../../workspace/components/icons'
 import { formatCount } from '../utils'
+import { t } from '../../../shared/i18n'
 
 const parentOf = (path: string) => path.split('/').slice(0, -1).join('/')
 const nameOf = (path: string) => path.split('/').pop() ?? path
@@ -27,12 +28,19 @@ export default function FolderTree({ filtersPayload, selected, onSelect }: Folde
   const [toggled, setToggled] = useState<Record<string, boolean>>({})
   const note = 'p-4 text-caption text-text-muted'
 
-  if (isLoading) return <p className={note}>Loading folders…</p>
-  if (error) return <p className={note}>The folders could not be loaded. {error.message}</p>
+  if (isLoading) return <p className={note}>{t('Loading folders…')}</p>
+  if (error)
+    return (
+      <p className={note}>
+        {t('The folders could not be loaded. {message}', { message: error.message })}
+      </p>
+    )
   if (!data?.length)
     return (
       <p className={note}>
-        No folders yet. Import a folder, and its photos are listed here the way you sorted them.
+        {t(
+          'No folders yet. Import a folder, and its photos are listed here the way you sorted them.'
+        )}
       </p>
     )
 
@@ -61,7 +69,7 @@ export default function FolderTree({ filtersPayload, selected, onSelect }: Folde
                 <button
                   type="button"
                   aria-expanded={open}
-                  aria-label={`Folders in ${name}`}
+                  aria-label={t('Folders in {name}', { name })}
                   onClick={() => setToggled({ ...toggled, [path]: !open })}
                   className="flex h-control w-9 flex-shrink-0 items-center justify-center lg:h-control-compact"
                 >
@@ -81,7 +89,9 @@ export default function FolderTree({ filtersPayload, selected, onSelect }: Folde
                 className="flex h-control min-w-0 flex-1 items-center gap-2 text-left lg:h-control-compact"
               >
                 <span className="truncate">{name}</span>
-                {exported ? <span className="badge flex-shrink-0">Export</span> : null}
+                {exported ? (
+                  <span className="badge flex-shrink-0">{t('Export', undefined, 'a file')}</span>
+                ) : null}
                 <span className="ml-auto flex-shrink-0 text-caption font-normal text-text-muted">
                   {formatCount(asset_count)}
                 </span>

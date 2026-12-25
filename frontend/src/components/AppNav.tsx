@@ -21,11 +21,12 @@ import { ChevronLeftIcon, FolderIcon } from '../features/workspace/components/ic
 import ArchiveIcon from '../shared/icons/ArchiveIcon'
 import LibraryIcon from '../shared/icons/LibraryIcon'
 import { LIBRARY_PAGES, libraryPageOf } from './libraryPages'
+import { count, t } from '../shared/i18n'
 
 const PAGES = [
-  { to: '/', label: 'Projects', Icon: FolderIcon },
-  { to: '/library', label: 'Library', Icon: LibraryIcon },
-  { to: '/archive', label: 'Archive', Icon: ArchiveIcon },
+  { to: '/', label: t('Projects'), Icon: FolderIcon },
+  { to: '/library', label: t('Library'), Icon: LibraryIcon },
+  { to: '/archive', label: t('Archive'), Icon: ArchiveIcon },
 ]
 
 function usePages() {
@@ -48,7 +49,9 @@ function News({ children }: { children?: number }) {
 }
 
 const newsLabel = (label: string, news: number) =>
-  news ? `${label}, ${news} new ${news === 1 ? 'selection' : 'selections'}` : undefined
+  news
+    ? count(news, '{label}, {n} new selection', '{label}, {n} new selections', { label })
+    : undefined
 
 /** Where the user is in the library, and the way to its other pages. */
 function LibraryNav() {
@@ -56,7 +59,7 @@ function LibraryNav() {
   const news = useNewSelections()
   return (
     <nav
-      aria-label="Library"
+      aria-label={t('Library')}
       className="no-scrollbar flex h-12 items-center gap-1 overflow-x-auto border-t border-border px-3 lg:px-6"
     >
       {LIBRARY_PAGES.map(({ to, label, Icon }) => (
@@ -86,7 +89,7 @@ export function BottomNav({ className = '' }: { className?: string }) {
   const news = useNewSelections()
   return (
     <nav
-      aria-label="Main"
+      aria-label={t('Main')}
       className={`border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] ${
         short ? 'nav-rail border-r' : `safe-bottom safe-x flex-shrink-0 border-t ${className}`
       }`}
@@ -142,14 +145,14 @@ export function AppHeader({ title, children }: { title: string; children?: React
     compact && here
       ? LIBRARY_PAGES.filter(({ to }) => to !== here.to).map(({ to, label, Icon }) => ({
           key: to,
-          label: to === '/galleries' && news ? `${label} (${news} new)` : label,
+          label: to === '/galleries' && news ? t('{label} ({news} new)', { label, news }) : label,
           icon: <Icon className="h-5 w-5" />,
           onSelect: () => navigate(to),
         }))
       : []
   const settings: OverflowMenuItem = {
     key: 'settings',
-    label: 'Settings',
+    label: t('Settings'),
     icon: <SettingsIcon className="h-4 w-4" />,
     onSelect: () => setSettingsOpen(true),
   }
@@ -162,8 +165,8 @@ export function AppHeader({ title, children }: { title: string; children?: React
         {compact && here && here.to !== '/library' ? (
           <Link
             to="/library"
-            aria-label="Back to the library"
-            title="Back to the library"
+            aria-label={t('Back to the library')}
+            title={t('Back to the library')}
             className="icon-button"
           >
             <ChevronLeftIcon className="h-5 w-5" aria-hidden="true" />
@@ -174,7 +177,7 @@ export function AppHeader({ title, children }: { title: string; children?: React
         {compact ? (
           <h1 className="min-w-0 flex-1 truncate text-lg font-semibold">{title}</h1>
         ) : (
-          <nav aria-label="Main" className="flex flex-1 gap-1">
+          <nav aria-label={t('Main')} className="flex flex-1 gap-1">
             {pages.map(({ to, label, active, current }) => (
               <Link
                 key={to}
@@ -197,7 +200,7 @@ export function AppHeader({ title, children }: { title: string; children?: React
           {small ? null : (
             <ProjectSettingsButton
               onClick={() => setSettingsOpen(true)}
-              title="Application settings"
+              title={t('Application settings')}
             />
           )}
           <OverflowMenu
@@ -206,18 +209,21 @@ export function AppHeader({ title, children }: { title: string; children?: React
               ...(small ? [settings] : []),
               {
                 key: 'help',
-                label: 'User guide',
+                label: t('User guide'),
                 icon: <HelpIcon className="h-4 w-4" />,
                 onSelect: openHelp,
               },
               {
                 key: 'logout',
                 separated: true,
-                label: 'Log out',
+                label: t('Log out'),
                 icon: <LogoutIcon className="h-4 w-4" />,
                 onSelect: () => {
                   logout().catch(({ message }: Error) =>
-                    setLogoutProblem({ message: `Could not log out. ${message}`, failed: true })
+                    setLogoutProblem({
+                      message: t('Could not log out. {message}', { message }),
+                      failed: true,
+                    })
                   )
                 },
               },

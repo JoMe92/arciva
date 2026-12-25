@@ -1,3 +1,4 @@
+import { t } from '../../shared/i18n'
 export interface AspectRatioTemplate {
   id: string
   label: string
@@ -7,11 +8,11 @@ export interface AspectRatioTemplate {
 }
 
 export const SOCIAL_TEMPLATES: AspectRatioTemplate[] = [
-  { id: 'ig_portrait', label: 'Portrait', ratio: 4 / 5, description: '4:5' },
-  { id: 'tall', label: 'Tall', ratio: 3 / 4, description: '3:4' },
-  { id: 'square', label: 'Square', ratio: 1 / 1, description: '1:1' },
-  { id: 'landscape', label: 'Wide', ratio: 1.91 / 1, description: '1.91:1' },
-  { id: 'story', label: 'Story', ratio: 9 / 16, description: '9:16' },
+  { id: 'ig_portrait', label: t('Portrait'), ratio: 4 / 5, description: '4:5' },
+  { id: 'tall', label: t('Tall'), ratio: 3 / 4, description: '3:4' },
+  { id: 'square', label: t('Square'), ratio: 1 / 1, description: '1:1' },
+  { id: 'landscape', label: t('Wide'), ratio: 1.91 / 1, description: '1.91:1' },
+  { id: 'story', label: t('Story'), ratio: 9 / 16, description: '9:16' },
 ]
 
 export interface Dimensions {
@@ -126,7 +127,7 @@ export function drawPhotos(
   fill = false
 ): void {
   const context = canvas.getContext('2d')
-  if (!context) throw new Error('Could not get canvas context')
+  if (!context) throw new Error(t('Could not get canvas context'))
   canvas.width = size.width
   canvas.height = size.height
   context.fillStyle = background

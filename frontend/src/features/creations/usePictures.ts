@@ -3,6 +3,7 @@ import type { CreationAsset } from '../../shared/api/creations'
 import { profilePreviewUrl } from '../../shared/api/profiles'
 import { developmentOf, quickFixStateFromApi, renderedPayload } from '../workspace/quickFixState'
 import { renderPhoto } from '../workspace/worker/client'
+import { t } from '../../shared/i18n'
 
 /** With more photos on a page, smaller pictures are sharp enough and save memory. */
 const FEW_PHOTOS = 6
@@ -14,7 +15,7 @@ async function toPicture(image: ImageData, longEdge: number): Promise<string> {
   canvas.width = Math.round(image.width * scale)
   canvas.height = Math.round(image.height * scale)
   const context = canvas.getContext('2d')
-  if (!context) throw new Error('Could not get canvas context')
+  if (!context) throw new Error(t('Could not get canvas context'))
   const bitmap = await createImageBitmap(image)
   context.imageSmoothingQuality = 'high'
   context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
@@ -22,7 +23,7 @@ async function toPicture(image: ImageData, longEdge: number): Promise<string> {
   const blob = await new Promise<Blob | null>((resolve) =>
     canvas.toBlob(resolve, 'image/jpeg', 0.9)
   )
-  if (!blob) throw new Error('The canvas could not be saved')
+  if (!blob) throw new Error(t('The canvas could not be saved'))
   return URL.createObjectURL(blob)
 }
 

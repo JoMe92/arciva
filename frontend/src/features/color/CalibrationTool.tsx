@@ -9,6 +9,7 @@ import {
   type OwnProfile,
 } from '../../shared/api/profiles'
 import { calibrationForEdits, filmForEdits, kelvinText, PROFILES_KEY } from './colorValues'
+import { rich, t } from '../../shared/i18n'
 
 const headingClasses = 'mb-2 text-xs font-medium text-text-muted'
 
@@ -42,8 +43,8 @@ export function OwnFilms({
     films.unshift({ key: 'of this photo', profile: value })
   if (!films.length) return null
   return (
-    <div role="radiogroup" aria-label="Your films">
-      <h4 className={headingClasses}>Your films</h4>
+    <div role="radiogroup" aria-label={t('Your films')}>
+      <h4 className={headingClasses}>{t('Your films')}</h4>
       <div className="grid grid-cols-2 gap-2">
         {films.map(({ key, profile }) => {
           const active = Boolean(value) && isCurrent(profile)
@@ -119,10 +120,10 @@ export function CalibrationTool({
 
   return (
     <div className="space-y-3">
-      <h4 className="text-xs font-medium text-text-muted">Calibration with a color chart</h4>
+      <h4 className="text-xs font-medium text-text-muted">{t('Calibration with a color chart')}</h4>
       {offered.length || calibration ? (
         <label className="field-label">
-          <span className="sr-only">Calibration</span>
+          <span className="sr-only">{t('Calibration')}</span>
           <select
             className="field"
             disabled={disabled}
@@ -131,8 +132,10 @@ export function CalibrationTool({
               onChange({ camera: values.find(({ id }) => id === event.target.value) ?? null })
             }
           >
-            <option value="">No calibration</option>
-            {older ? <option value="older">{calibration.name} (as applied)</option> : null}
+            <option value="">{t('No calibration')}</option>
+            {older ? (
+              <option value="older">{t('{name} (as applied)', { name: calibration.name })}</option>
+            ) : null}
             {offered.map((profile) => (
               <option key={profile.id} value={profile.id}>
                 {profile.name}
@@ -148,14 +151,14 @@ export function CalibrationTool({
       ) : null}
       {neutral ? (
         <div className="flex min-h-control items-center justify-between gap-2 text-caption">
-          <span>White balance from a color chart</span>
+          <span>{t('White balance from a color chart')}</span>
           <button
             type="button"
             disabled={disabled}
             onClick={() => onChange({ neutral: null })}
             className="btn btn--plain btn--compact"
           >
-            Remove
+            {t('Remove')}
           </button>
         </div>
       ) : null}
@@ -166,15 +169,18 @@ export function CalibrationTool({
           onClick={onUseChart}
           className="btn btn--secondary w-full"
         >
-          Use a color chart…
+          {t('Use a color chart…')}
         </button>
       ) : null}
       <p className="text-xs text-text-muted">
-        {isError ? 'Your calibrations could not be loaded. ' : ''}
-        For a photo that shows a ColorChecker Classic.{' '}
-        <Link to="/color-profiles" className="font-semibold underline">
-          Manage color profiles
-        </Link>
+        {isError
+          ? rich(
+              'Your calibrations could not be loaded. For a photo that shows a ColorChecker Classic. <0>Manage color profiles</0>',
+              [<Link to="/color-profiles" className="font-semibold underline" />]
+            )
+          : rich('For a photo that shows a ColorChecker Classic. <0>Manage color profiles</0>', [
+              <Link to="/color-profiles" className="font-semibold underline" />,
+            ])}
       </p>
     </div>
   )

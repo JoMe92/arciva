@@ -19,6 +19,7 @@ import {
   PrintIcon,
   StackIcon,
 } from './icons'
+import { t } from '../../../shared/i18n'
 
 /** What can be done with the open or the selected photos. Undefined: not at the moment. */
 export type PhotoActions = {
@@ -73,7 +74,7 @@ export function shareItems({
       ? [
           {
             key: 'canvas',
-            label: 'Social media image',
+            label: t('Social media image'),
             icon: <FrameIcon className="h-5 w-5" />,
             onSelect: onOpenSocialExport,
             disabled: !selectedCount,
@@ -84,7 +85,7 @@ export function shareItems({
       ? [
           {
             key: 'compose',
-            label: 'New collage, book or film…',
+            label: t('New collage, book or film…'),
             icon: <CollageIcon className="h-5 w-5" />,
             onSelect: onCompose,
           },
@@ -92,14 +93,17 @@ export function shareItems({
       : []),
     {
       key: 'print',
-      label: selectedCount > 1 ? `Print ${selectedCount} photos` : 'Print',
+      label: selectedCount > 1 ? t('Print {selectedCount} photos', { selectedCount }) : t('Print'),
       icon: <PrintIcon className="h-5 w-5" aria-hidden="true" />,
       onSelect: () => onPrint?.(),
       disabled: !onPrint,
     },
     {
       key: 'share-gallery',
-      label: selectedCount > 1 ? `Share gallery of ${selectedCount} photos` : 'Share gallery',
+      label:
+        selectedCount > 1
+          ? t('Share gallery of {selectedCount} photos', { selectedCount })
+          : t('Share gallery'),
       icon: <LinkIcon className="h-5 w-5" />,
       onSelect: () => onShareGallery?.(),
       disabled: !onShareGallery,
@@ -127,7 +131,7 @@ export function photoItems({
     {
       key: 'copy-edits',
       shortcut: 'C',
-      label: 'Copy edits',
+      label: t('Copy edits'),
       icon: <CopyIcon className="h-5 w-5" />,
       onSelect: () => onCopyEdits?.(),
       disabled: !onCopyEdits,
@@ -137,60 +141,60 @@ export function photoItems({
       shortcut: 'V',
       label:
         onPasteEdits && selectedCount > 1
-          ? `Paste edits to ${selectedCount} photos`
-          : 'Paste edits',
+          ? t('Paste edits to {selectedCount} photos', { selectedCount })
+          : t('Paste edits'),
       icon: <PasteIcon className="h-5 w-5" />,
       onSelect: () => onPasteEdits?.(),
       disabled: !onPasteEdits,
     },
     {
       key: 'paste-chosen',
-      shortcut: 'Shift + V',
-      label: 'Paste some edits…',
+      shortcut: t('Shift + V'),
+      label: t('Paste some edits…'),
       icon: <PasteIcon className="h-5 w-5" />,
       onSelect: () => onPasteChosen?.(),
       disabled: !onPasteChosen,
     },
     ...([3, 1] as const).map((quarters) => ({
       key: `turn-${quarters}`,
-      shortcut: quarters === 1 ? 'R' : 'Shift + R',
+      shortcut: quarters === 1 ? 'R' : t('Shift + R'),
       separated: quarters === 3,
-      label: quarters === 1 ? 'Turn right' : 'Turn left',
+      label: quarters === 1 ? t('Turn right') : t('Turn left'),
       icon: <TurnIcon left={quarters === 3} className="h-5 w-5" />,
       onSelect: () => onTurn?.(quarters),
       disabled: !onTurn,
     })),
     {
       key: 'upright',
-      label: 'Turn upright',
+      label: t('Turn upright'),
       icon: <UprightIcon className="h-5 w-5" />,
       onSelect: () => onUpright?.(),
       disabled: !onUpright,
     },
     {
       key: 'date',
-      label: 'Change capture date',
+      label: t('Change capture date'),
       icon: <CalendarIcon className="h-5 w-5" />,
       onSelect: () => onChangeDate?.(),
       disabled: !onChangeDate,
     },
     {
       key: 'place',
-      label: 'Change place',
+      label: t('Change place'),
       icon: <MapIcon className="h-5 w-5" />,
       onSelect: () => onChangePlace?.(),
       disabled: !onChangePlace,
     },
     {
       key: 'texts',
-      label: 'Title and keywords',
+      label: t('Title and keywords'),
       icon: <LabelIcon className="h-5 w-5" />,
       onSelect: () => onChangeTexts?.(),
       disabled: !onChangeTexts,
     },
     {
       key: 'film-data',
-      label: 'Film data',
+      label: t('Film data'),
       icon: <FilmIcon className="h-5 w-5" />,
       onSelect: () => onChangeFilmData?.(),
       disabled: !onChangeFilmData,
@@ -198,47 +202,47 @@ export function photoItems({
     {
       key: 'merge-hdr',
       separated: true,
-      label: 'Merge to HDR',
+      label: t('Merge to HDR'),
       icon: <MergeIcon className="h-5 w-5" />,
       onSelect: () => onMerge?.('hdr'),
       disabled: !onMerge,
     },
     {
       key: 'merge-panorama',
-      label: 'Merge to panorama',
+      label: t('Merge to panorama'),
       icon: <PanoramaIcon className="h-5 w-5" />,
       onSelect: () => onMerge?.('panorama'),
       disabled: !onMerge,
     },
     {
       key: 'make-stack',
-      shortcut: 'Ctrl + G',
+      shortcut: t('Ctrl + G'),
       separated: true,
-      label: `Stack ${selectedCount} photos`,
+      label: t('Stack {selectedCount} photos', { selectedCount }),
       icon: <StackIcon className="h-5 w-5" />,
       onSelect: () => stack?.onStack?.(),
       disabled: !stack?.onStack,
     },
     {
       key: 'open-stack',
-      shortcut: 'Shift + S',
+      shortcut: t('Shift + S'),
       separated: !stack?.onStack,
-      label: stack?.open ? 'Close stack' : 'Open stack',
+      label: stack?.open ? t('Close stack') : t('Open stack'),
       icon: <StackIcon className="h-5 w-5" />,
       onSelect: () => stack?.onToggle?.(),
       disabled: !stack?.onToggle,
     },
     {
       key: 'stack-top',
-      label: 'Put on top of the stack',
+      label: t('Put on top of the stack'),
       icon: <StackIcon className="h-5 w-5" />,
       onSelect: () => stack?.onPutOnTop?.(),
       disabled: !stack?.onPutOnTop,
     },
     {
       key: 'unstack',
-      shortcut: 'Ctrl + Shift + G',
-      label: 'Dissolve stack',
+      shortcut: t('Ctrl + Shift + G'),
+      label: t('Dissolve stack'),
       icon: <StackIcon className="h-5 w-5" />,
       onSelect: () => stack?.onUnstack?.(),
       disabled: !stack?.onUnstack,
@@ -247,14 +251,14 @@ export function photoItems({
       key: 'remove',
       shortcut: 'Delete',
       separated: true,
-      label: 'Remove from project',
+      label: t('Remove from project'),
       icon: <FolderMinusIcon className="h-5 w-5" />,
       onSelect: () => onRemove?.('project'),
       disabled: !onRemove,
     },
     {
       key: 'trash',
-      label: 'Move to trash',
+      label: t('Move to trash'),
       icon: <TrashIcon className="h-5 w-5" />,
       onSelect: () => onRemove?.('trash'),
       disabled: !onRemove,

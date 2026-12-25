@@ -4,6 +4,7 @@ import type { MapArea, PhotoPlaces } from '../../../shared/api/hub'
 import { groupPlaces } from '../photoMap'
 import { countLabel, formatCount } from '../utils'
 import { areaOf, PLACE_ZOOM, useMap } from './useMap'
+import { t } from '../../../shared/i18n'
 
 export type MapView = { latitude: number; longitude: number; zoom: number }
 
@@ -69,7 +70,9 @@ export default function PlacesMap({
             html: `<span>${formatCount(count)}</span>`,
           }),
         }).addTo(markers)
-        marker.getElement()?.setAttribute('aria-label', `Zoom to ${countLabel(count)}`)
+        marker
+          .getElement()
+          ?.setAttribute('aria-label', t('Zoom to {value}', { value: countLabel(count) }))
         marker.on('click', () => {
           const closer = Math.min(map.getMaxZoom(), Math.max(zoom + 2, PLACE_ZOOM))
           if (area.south === area.north && area.west === area.east)
@@ -88,10 +91,15 @@ export default function PlacesMap({
 
   return (
     <div className="relative isolate h-full w-full">
-      <div ref={elementRef} role="region" aria-label="Map" className="photo-map h-full w-full" />
+      <div
+        ref={elementRef}
+        role="region"
+        aria-label={t('Map')}
+        className="photo-map h-full w-full"
+      />
       {failed ? (
         <p role="alert" className="absolute inset-x-3 top-3 z-[1000] text-center text-sm">
-          Could not load the map. The numbers still show where photos are.
+          {t('Could not load the map. The numbers still show where photos are.')}
         </p>
       ) : null}
     </div>

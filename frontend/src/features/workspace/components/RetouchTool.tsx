@@ -4,6 +4,7 @@ import type { RetouchStep } from '../layers/types'
 import type { LocalEdits, RetouchKind } from '../layers/useLocalEdits'
 import { BrushControls } from './BrushControls'
 import { SliderControl, type SliderEvents } from './QuickFixSlider'
+import { t, count as countOf } from '../../../shared/i18n'
 
 const BUTTON = 'btn btn--secondary btn--compact min-w-0 shrink px-3'
 const CHOSEN = 'border-text bg-surface-muted'
@@ -11,34 +12,40 @@ const CHOSEN = 'border-text bg-surface-muted'
 const KINDS: { type: RetouchKind; label: string; hint: string }[] = [
   {
     type: 'remove',
-    label: 'Remove',
-    hint: 'Paint over something, with its shadow, or tap it. What could be behind it takes its place.',
+    label: t('Remove'),
+    hint: t(
+      'Paint over something, with its shadow, or tap it. What could be behind it takes its place.'
+    ),
   },
   {
     type: 'heal',
-    label: 'Heal',
-    hint: 'Paint over spots and small things. A similar place replaces them and is fitted to the light around.',
+    label: t('Heal'),
+    hint: t(
+      'Paint over spots and small things. A similar place replaces them and is fitted to the light around.'
+    ),
   },
   {
     type: 'clone',
-    label: 'Clone',
-    hint: 'Paint over a place to cover it with an exact copy of another one.',
+    label: t('Clone'),
+    hint: t('Paint over a place to cover it with an exact copy of another one.'),
   },
   {
     type: 'dust',
-    label: 'Dust',
-    hint: 'Finds the spots that dust on the sensor leaves, and covers all of them. Tap a spot to change or delete it, and paint over one that was missed.',
+    label: t('Dust'),
+    hint: t(
+      'Finds the spots that dust on the sensor leaves, and covers all of them. Tap a spot to change or delete it, and paint over one that was missed.'
+    ),
   },
 ]
 const NAMES: Record<RetouchStep['type'], string> = {
-  heal: 'Healed place',
-  clone: 'Copied place',
-  patch: 'Removed object',
+  heal: t('Healed place'),
+  clone: t('Copied place'),
+  patch: t('Removed object'),
 }
 
 const dustText = (count: number, found: number) => {
-  if (!count && !found) return 'No dust was found.'
-  return count === 1 ? '1 spot covered' : `${count} spots covered`
+  if (!count && !found) return t('No dust was found.')
+  return countOf(count, '{n} spot covered', '{n} spots covered')
 }
 
 export function RetouchTool({
@@ -61,7 +68,7 @@ export function RetouchTool({
   const dustCount = state.retouch.filter(isDust).length
   return (
     <div className="space-y-3 text-[var(--text,#1F1E1B)]">
-      <div role="group" aria-label="Retouch tools" className="grid grid-cols-4 gap-2">
+      <div role="group" aria-label={t('Retouch tools')} className="grid grid-cols-4 gap-2">
         {KINDS.map(({ type, label }) => (
           <button
             key={type}
@@ -79,7 +86,7 @@ export function RetouchTool({
         <>
           <p className="text-[11px] text-[var(--text-muted,#6B645B)]">{kind.hint}</p>
           {kind.type === 'remove' ? (
-            <div role="group" aria-label="What to remove" className="grid grid-cols-2 gap-2">
+            <div role="group" aria-label={t('What to remove')} className="grid grid-cols-2 gap-2">
               {(['paint', 'object'] as const).map((by) => (
                 <button
                   key={by}
@@ -88,7 +95,7 @@ export function RetouchTool({
                   onClick={() => local.setRemoveBy(by)}
                   className={`${BUTTON} ${local.removeBy === by ? CHOSEN : ''}`}
                 >
-                  {by === 'paint' ? 'Paint' : 'Tap an object'}
+                  {by === 'paint' ? t('Paint') : t('Tap an object')}
                 </button>
               ))}
             </div>
@@ -101,7 +108,7 @@ export function RetouchTool({
                 onClick={local.removeDust}
                 className="btn btn--secondary btn--compact w-full"
               >
-                {dustCount || local.dust ? 'Search again' : 'Remove dust'}
+                {dustCount || local.dust ? t('Search again') : t('Remove dust')}
               </button>
               {local.dust || dustCount ? (
                 <div className="flex min-h-9 items-center justify-between gap-2 text-xs">
@@ -113,14 +120,14 @@ export function RetouchTool({
                       onClick={local.restoreDust}
                       className="btn btn--plain btn--compact"
                     >
-                      Bring back
+                      {t('Bring back')}
                     </button>
                   ) : null}
                 </div>
               ) : null}
               {local.dust?.spots.length ? (
                 <SliderControl
-                  label="Sensitivity"
+                  label={t('Sensitivity')}
                   value={local.dust.sensitivity}
                   min={0}
                   max={1}
@@ -131,7 +138,7 @@ export function RetouchTool({
                 />
               ) : null}
               <label className="flex min-h-9 items-center justify-between gap-2 text-xs">
-                Show faint spots
+                {t('Show faint spots')}
                 <input
                   type="checkbox"
                   role="switch"
@@ -153,7 +160,7 @@ export function RetouchTool({
       ) : null}
       {local.working ? (
         <p role="status" className="text-xs">
-          {local.progress ?? 'Working…'}
+          {local.progress ?? t('Working…')}
         </p>
       ) : null}
       {local.error ? (
@@ -165,7 +172,7 @@ export function RetouchTool({
         <div className="space-y-2 border-t border-[var(--border,#EDE1C6)] pt-3">
           <div className="flex items-center justify-between gap-2">
             <h4 className="text-xs font-semibold">
-              {isDust(chosen) ? 'Dust' : NAMES[chosen.type]}
+              {isDust(chosen) ? t('Dust') : NAMES[chosen.type]}
             </h4>
             <button
               type="button"
@@ -173,16 +180,16 @@ export function RetouchTool({
               onClick={() => local.removeStep(local.step!)}
               className={BUTTON}
             >
-              Delete
+              {t('Delete')}
             </button>
           </div>
           {chosen.type === 'patch' ? null : (
             <p className="text-[11px] text-[var(--text-muted,#6B645B)]">
-              Drag the source on the photo to use another place.
+              {t('Drag the source on the photo to use another place.')}
             </p>
           )}
           <SliderControl
-            label="Opacity"
+            label={t('Opacity')}
             value={chosen.opacity}
             min={0}
             max={1}
@@ -202,14 +209,14 @@ export function RetouchTool({
       ) : null}
       {state.retouch.length ? (
         <div className="flex items-center justify-between text-xs text-[var(--text-muted,#6B645B)]">
-          <span>{state.retouch.length === 1 ? '1 repair' : `${state.retouch.length} repairs`}</span>
+          <span>{countOf(state.retouch.length, '{n} repair', '{n} repairs')}</span>
           <button
             type="button"
             disabled={disabled}
             onClick={onReset}
             className="font-medium text-[var(--text,#1F1E1B)] underline-offset-2 hover:underline disabled:opacity-60"
           >
-            Delete all
+            {t('Delete all')}
           </button>
         </div>
       ) : null}

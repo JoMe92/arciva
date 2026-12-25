@@ -6,17 +6,18 @@ import PaletteIcon from '../shared/icons/PaletteIcon'
 import PeopleIcon from '../shared/icons/PeopleIcon'
 import SimilarIcon from '../shared/icons/SimilarIcon'
 import TrashIcon from '../shared/icons/TrashIcon'
+import { t } from '../shared/i18n'
 
 /** Everything that belongs to the library. The title of each page is its name here. */
 export const LIBRARY_PAGES = [
-  { to: '/library', label: 'All photos', Icon: LibraryIcon },
-  { to: '/map', label: 'Map', Icon: MapIcon },
-  { to: '/people', label: 'People and things', Icon: PeopleIcon, also: '/where-else' },
-  { to: '/similar', label: 'Similar photos', Icon: SimilarIcon },
-  { to: '/creations', label: 'Collages', Icon: CollageIcon },
-  { to: '/galleries', label: 'Shared galleries', Icon: LinkIcon },
-  { to: '/color-profiles', label: 'Color profiles', Icon: PaletteIcon },
-  { to: '/trash', label: 'Trash', Icon: TrashIcon },
+  { to: '/library', label: t('All photos'), Icon: LibraryIcon },
+  { to: '/map', label: t('Map'), Icon: MapIcon },
+  { to: '/people', label: t('People and things'), Icon: PeopleIcon, also: '/where-else' },
+  { to: '/similar', label: t('Similar photos'), Icon: SimilarIcon },
+  { to: '/creations', label: t('Collages'), Icon: CollageIcon },
+  { to: '/galleries', label: t('Shared galleries'), Icon: LinkIcon },
+  { to: '/color-profiles', label: t('Color profiles'), Icon: PaletteIcon },
+  { to: '/trash', label: t('Trash'), Icon: TrashIcon },
 ]
 
 /** The page of the library that an address belongs to. */

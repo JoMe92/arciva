@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import MenuEntries, { handleMenuKey, menuEntries, type MenuItem } from './MenuEntries'
+import { t } from '../shared/i18n'
 
 export type OverflowMenuItem = MenuItem
 
@@ -20,7 +21,7 @@ export function MoreIcon(props: React.SVGProps<SVGSVGElement>) {
 /** One menu for header actions that do not fit into the bar. */
 export function OverflowMenu({
   items,
-  label = 'More actions',
+  label = t('More actions'),
   trigger,
   disabled,
 }: {

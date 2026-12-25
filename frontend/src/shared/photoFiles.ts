@@ -1,3 +1,6 @@
+import { t } from './i18n'
+import { LOCALE } from './language'
+import { countPhotos, countVideos } from './countPhotos'
 /** RAW files of all cameras. The backend has the same list in constants.py. */
 const RAW = (
   '3fr arw cr2 cr3 crw dcr dng erf fff iiq kdc mef mos mrw nef nrw orf ori pef raf raw ' +
@@ -39,10 +42,9 @@ export const isMediaFile = (file: File) =>
 export function mediaLabel(names: string[]): string {
   const videos = names.filter(isVideoFile).length
   const photos = names.length - videos
-  const count = (number: number, word: string) =>
-    `${number.toLocaleString('en')} ${word}${number === 1 ? '' : 's'}`
-  if (!videos) return count(photos, 'photo')
-  return photos ? `${count(photos, 'photo')} and ${count(videos, 'video')}` : count(videos, 'video')
+  if (!videos) return countPhotos(photos)
+  if (!photos) return countVideos(videos)
+  return t('{photos} and {videos}', { photos: countPhotos(photos), videos: countVideos(videos) })
 }
 
 const NAMES: Record<string, string> = {

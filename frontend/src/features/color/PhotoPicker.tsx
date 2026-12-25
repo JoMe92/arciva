@@ -4,6 +4,7 @@ import ModalShell from '../../components/modals/ModalShell'
 import type { ImageHubAsset } from '../../shared/api/hub'
 import ImageHubBrowser from '../hub/ImageHubBrowser'
 import type { HubTile } from '../hub/types'
+import { t } from '../../shared/i18n'
 
 /** Chooses one photo of the library. */
 export function PhotoPicker({
@@ -38,7 +39,7 @@ export function PhotoPicker({
       wide
       onClose={onClose}
       onPrimary={() => photo && onChoose(photo)}
-      primaryLabel="Read the chart"
+      primaryLabel={t('Read the chart')}
       primaryDisabled={!photo || isVideo || unsuitable}
     >
       <div className="flex h-full flex-col gap-2">
@@ -51,7 +52,7 @@ export function PhotoPicker({
         </div>
         {isVideo || unsuitable ? (
           <p role="status" className="message message--warning">
-            {isVideo ? 'Choose a photo, not a video.' : 'Choose a RAW photo here.'}
+            {isVideo ? t('Choose a photo, not a video.') : t('Choose a RAW photo here.')}
           </p>
         ) : null}
       </div>

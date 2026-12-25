@@ -6,6 +6,7 @@ import type {
   RawHandlingStrategy,
   ExportSizeMode,
 } from '../../shared/api/exports'
+import { t } from '../../shared/i18n'
 
 const STORAGE_KEY = 'workspace-export-presets'
 const LAST_KEY = 'workspace-export-last'
@@ -45,20 +46,20 @@ export const FULL_SIZE: ExportSettingsSnapshot = {
 export const EXPORT_PURPOSES: (ExportPreset & { hint: string })[] = [
   {
     id: 'share',
-    name: 'To share',
-    hint: 'JPEG, up to 2048 px. Small and quick to send.',
+    name: t('To share'),
+    hint: t('JPEG, up to 2048 px. Small and quick to send.'),
     settings: { ...FULL_SIZE, sizeMode: 'resize', jpegQuality: 80 },
   },
   {
     id: 'full',
-    name: 'Full size',
-    hint: 'JPEG with all pixels. For printing and keeping.',
+    name: t('Full size'),
+    hint: t('JPEG with all pixels. For printing and keeping.'),
     settings: FULL_SIZE,
   },
   {
     id: 'edit',
-    name: 'To edit further',
-    hint: 'TIFF without loss. Large files for other programs.',
+    name: t('To edit further'),
+    hint: t('TIFF without loss. Large files for other programs.'),
     settings: { ...FULL_SIZE, outputFormat: 'TIFF' },
   },
 ]
@@ -157,7 +158,7 @@ export function useExportPresets() {
   const addPreset = useCallback((name: string, snapshot: ExportSettingsSnapshot) => {
     const trimmed = name.trim()
     if (!trimmed) {
-      throw new Error('Preset name required')
+      throw new Error(t('Preset name required'))
     }
     const preset: ExportPreset = {
       id: makePresetId(),

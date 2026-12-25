@@ -17,6 +17,7 @@ import { useNewerAnswer } from '../../shared/hooks/useNewerAnswer'
 import { openOutbox, sendNow } from '../../shared/saving/outbox'
 import { forgetVisits } from '../workspace/lastVisit'
 import { forgetAccount, keepFor } from '../../shared/offline'
+import { t } from '../../shared/i18n'
 
 export type AuthContextValue = {
   user: authApi.AuthUser | null

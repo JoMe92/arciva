@@ -8,6 +8,7 @@ import { getImageHubSettings } from '../../../shared/api/settings'
 import type { HubTile } from '../types'
 import { countLabel, mayHaveProjects, photosNotInProject } from '../utils'
 import ProjectPicker from './ProjectPicker'
+import { t } from '../../../shared/i18n'
 
 const SETTINGS_QUERY = {
   queryKey: ['image-hub-settings'],
@@ -61,7 +62,7 @@ export default function AddToProjectDialog({ tiles, onAdded, onClose }: AddToPro
 
   return createPortal(
     <ModalShell
-      title="Add to project"
+      title={t('Add to project')}
       subtitle={countLabel(tiles.length)}
       onClose={onClose}
       closeDisabled={busy}
@@ -76,19 +77,19 @@ export default function AddToProjectDialog({ tiles, onAdded, onClose }: AddToPro
               onChange={(event) => setKeep(event.target.checked)}
               className="h-5 w-5 flex-shrink-0 accent-[var(--primary,#A56A4A)]"
             />
-            Keep ratings and edits from other projects
+            {t('Keep ratings and edits from other projects')}
           </label>
         ) : undefined
       }
     >
       {error !== null ? (
         <p role="alert" className="mb-4 text-sm text-[var(--danger,#C73A37)]">
-          Could not add the photos. {error}
+          {t('Could not add the photos. {error}', { error })}
         </p>
       ) : null}
       {busy ? (
         <p role="status" className="py-6 text-center text-sm font-semibold">
-          Adding {countLabel(tiles.length)}…
+          {t('Adding {value}…', { value: countLabel(tiles.length) })}
         </p>
       ) : (
         <ProjectPicker
@@ -103,7 +104,7 @@ export default function AddToProjectDialog({ tiles, onAdded, onClose }: AddToPro
           }
           unavailable={(project) =>
             tiles.every((tile) => !photosNotInProject(tile, project.id).length)
-              ? 'Already added'
+              ? t('Already added')
               : undefined
           }
         />

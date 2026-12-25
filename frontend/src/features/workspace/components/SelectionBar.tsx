@@ -2,6 +2,7 @@ import ActionBar from '../../../components/ActionBar'
 import { ExportIcon, FolderMinusIcon } from './icons'
 import { SlidersIcon } from './MobileComponents'
 import { apart, photoItems, shareItems, type PhotoActions } from './photoActions'
+import { t } from '../../../shared/i18n'
 
 /** What a phone offers for the selected photos of a project. */
 export default function SelectionBar({
@@ -27,20 +28,20 @@ export default function SelectionBar({
       actions={[
         {
           key: 'edit',
-          label: 'Edit',
+          label: t('Edit'),
           icon: <SlidersIcon className="h-5 w-5" aria-hidden="true" />,
           onSelect: onEdit,
         },
         {
           key: 'export',
-          label: 'Export',
+          label: t('Export'),
           icon: <ExportIcon className="h-5 w-5" aria-hidden="true" />,
           onSelect: onExport,
         },
         ...more.map((item) => ({ ...item, icon: item.icon, more: true })),
         {
           key: 'remove',
-          label: 'Remove',
+          label: t('Remove'),
           icon: <FolderMinusIcon className="h-5 w-5" />,
           onSelect: () => onRemove?.('project'),
           danger: true,

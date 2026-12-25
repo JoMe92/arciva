@@ -2,6 +2,7 @@ import { sendsInParts } from '../native'
 import { requireBase } from './base'
 import { errorFrom, request } from './request'
 import { send } from './send'
+import { fromServer, t } from '../i18n'
 
 export type InitUploadPayload = {
   filename: string
@@ -83,7 +84,7 @@ export async function beginUploads(
   return begun.map(({ upload, existing_id, error, status }) => ({
     upload: upload ? fromAnswer(upload) : undefined,
     existingId: existing_id ?? undefined,
-    error: error ?? undefined,
+    error: error ? fromServer(error) : undefined,
     status: status ?? undefined,
   }))
 }
@@ -184,7 +185,7 @@ function putPart(
     xhr.upload.onprogress = (event) => onProgress?.(offset + event.loaded)
 
     xhr.onerror = () => {
-      reject(new Error('Network error while uploading file'))
+      reject(new Error(t('Network error while uploading file')))
     }
 
     xhr.onload = async () => {

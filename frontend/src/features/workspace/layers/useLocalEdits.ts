@@ -35,6 +35,7 @@ import {
 import { hslOf, stepsBeforePointColors } from './pointColor'
 import { colorAt, loadPixels, photoPixels } from './photoPixels'
 import type { ImageMask, Layer, MaskPart, MaskType, Position, RetouchStep, Stroke } from './types'
+import { t } from '../../../shared/i18n'
 
 export type RetouchKind = 'heal' | 'clone' | 'remove' | 'dust'
 /** What a finger or the mouse does on the photo. */
@@ -142,7 +143,7 @@ export function useLocalEdits({
   )
 
   const changeLayer = useCallback(
-    (id: string, change: (layer: Layer) => Layer, description = 'Change layer') =>
+    (id: string, change: (layer: Layer) => Layer, description = t('Change layer')) =>
       onChange(
         (prev) => ({
           ...prev,
@@ -173,7 +174,7 @@ export function useLocalEdits({
               // The server lacks something and says what.
               (reason as { status?: number }).status === 503 && reason instanceof Error
                 ? reason.message
-                : `${description} did not work. Please try again.`
+                : t('{description} did not work. Please try again.', { description })
             )
         } finally {
           setWorking((count) => count - 1)
@@ -196,13 +197,13 @@ export function useLocalEdits({
       }
       const created: Layer = {
         id: newId(),
-        name: freeName(type ? MASK_NAMES[type] : 'Layer', state.layers),
+        name: freeName(type ? MASK_NAMES[type] : t('Layer'), state.layers),
         enabled: true,
         opacity: 1,
         look: createLayerLook(),
         mask: type ? [createMaskPart(type)] : [],
       }
-      onChange((prev) => ({ ...prev, layers: [...prev.layers, created] }), 'Add layer')
+      onChange((prev) => ({ ...prev, layers: [...prev.layers, created] }), t('Add layer'))
       setErase(false)
       update({
         layerId: created.id,
@@ -219,7 +220,7 @@ export function useLocalEdits({
         return update({ tool: { type: 'object', op } })
       }
       const part = { ...createMaskPart(type), op }
-      changeLayer(layer.id, (prev) => ({ ...prev, mask: [...prev.mask, part] }), 'Change mask')
+      changeLayer(layer.id, (prev) => ({ ...prev, mask: [...prev.mask, part] }), t('Change mask'))
       setErase(false)
       update({ tool: { type: 'mask', part: layer.mask.length }, showMask: true })
     }
@@ -287,7 +288,7 @@ export function useLocalEdits({
       removeLayer: (id: string) => {
         onChange(
           (prev) => ({ ...prev, layers: prev.layers.filter((entry) => entry.id !== id) }),
-          'Delete layer'
+          t('Delete layer')
         )
         if (id === session.layerId) update({ layerId: null, tool: null, showMask: false })
       },
@@ -298,22 +299,22 @@ export function useLocalEdits({
         onChange((prev) => {
           const at = prev.layers.findIndex((entry) => entry.id === id) + 1
           return { ...prev, layers: [...prev.layers.slice(0, at), copy, ...prev.layers.slice(at)] }
-        }, 'Duplicate layer')
+        }, t('Duplicate layer'))
         update({ layerId: copy.id, tool: null })
       },
       moveLayer: (id: string, by: 1 | -1) =>
-        onChange((prev) => ({ ...prev, layers: moveLayer(prev.layers, id, by) }), 'Move layer'),
+        onChange((prev) => ({ ...prev, layers: moveLayer(prev.layers, id, by) }), t('Move layer')),
       addPart,
       /** Forgets a change that was only shown. */
       cancel: () => onLive(null),
       changePart: (index: number, part: MaskPart, done = true) =>
-        change(withPart(index, part), done, 'Change mask'),
+        change(withPart(index, part), done, t('Change mask')),
       removePart: (index: number) => {
         if (!layer) return
         changeLayer(
           layer.id,
           (prev) => ({ ...prev, mask: prev.mask.filter((_, at) => at !== index) }),
-          'Change mask'
+          t('Change mask')
         )
         update({ tool: null })
       },
@@ -324,7 +325,7 @@ export function useLocalEdits({
         void work(async () => {
           const color = colorAt(await photoPixels(source.url, 1024, source.film), place)
           return withPart(index, { ...part, color } as MaskPart)
-        }, 'Choosing a color')
+        }, t('Choosing a color'))
       },
       /** Takes the color at a place for a point color, as it is where they are applied. */
       pickPointColor: (place: Position) => {
@@ -346,7 +347,7 @@ export function useLocalEdits({
                 : [...points, { ...NEW_POINT_COLOR, ...color }].slice(0, MAX_POINT_COLORS)
             return unfocusLayer(prev, layerId, { ...focused, pointColors })
           }
-        }, 'Choosing a color')
+        }, t('Choosing a color'))
       },
       /** Takes the value at a place of the scan, such as the edge of the film, as an end. */
       pickFilmEnd: (place: Position) => {
@@ -357,7 +358,7 @@ export function useLocalEdits({
           const plain = needsPlainValues(state?.film)
           const value = colorAt(await loadPixels(source.url, 1024, plain), place)
           return (prev) => (prev.film ? { ...prev, film: withEnd(prev.film, end, value) } : prev)
-        }, 'Choosing a value')
+        }, t('Choosing a value'))
       },
       /** Finds the object at a place, or adds the place to the chosen object. */
       pickObject: (place: Position) => {
@@ -373,7 +374,7 @@ export function useLocalEdits({
           const found = await findObject(source, points, setProgress)
           const answer = bestAnswer(found)
           if (answer === null) {
-            setError('Nothing was found here. Please tap another place.')
+            setError(t('Nothing was found here. Please tap another place.'))
             return null
           }
           const image = await storeMask(found, answer)
@@ -406,7 +407,7 @@ export function useLocalEdits({
           }
           show({ layerId: created.id, tool: { type: 'mask', part: 0 } })
           return (prev) => ({ ...prev, layers: [...prev.layers, created] })
-        }, 'Finding the object')
+        }, t('Finding the object'))
       },
       /** If there is an answer that is smaller (-1) or larger (1) than the chosen one. */
       canResize: (by: 1 | -1) => {
@@ -424,7 +425,7 @@ export function useLocalEdits({
           const image = await storeMask(currentFinding.found, answer)
           setFinding({ ...currentFinding, image, answer })
           return withPart(index, { ...chosenPart, image })
-        }, 'Changing the object')
+        }, t('Changing the object'))
       },
       /** Removes what a stroke covers, or the object at a place. */
       remove: (what: Stroke | Position) => {
@@ -438,7 +439,7 @@ export function useLocalEdits({
             const found = await findObject(source, [{ x, y, keep: true }], setProgress)
             const answer = bestAnswer(found)
             if (answer === null) {
-              setError('Nothing was found here. Please paint over it.')
+              setError(t('Nothing was found here. Please paint over it.'))
               return null
             }
             const { width, height } = photo
@@ -453,7 +454,7 @@ export function useLocalEdits({
             step: latest.current.state?.retouch.length ?? null,
           }))
           return (prev) => ({ ...prev, retouch: [...prev.retouch, patch] })
-        }, 'Removing')
+        }, t('Removing'))
       },
       /** What was found, or null before the photo was searched. */
       dust,
@@ -464,7 +465,7 @@ export function useLocalEdits({
       removeDust: () => {
         if (!source || !state || working) return
         void work(async () => {
-          setProgress('Looking for dust…')
+          setProgress(t('Looking for dust…'))
           const [spots, photo] = await Promise.all([
             findDust(source.assetId),
             photoPixels(source.url, PREVIEW_EDGE, source.film),
@@ -474,7 +475,7 @@ export function useLocalEdits({
           setSearched({ assetId: source.assetId, spots, ratio, sensitivity })
           setSession((prev) => ({ ...(prev?.assetId === assetId ? prev : session), step: null }))
           return (prev) => coverDust(prev, spots, sensitivity, ratio)
-        }, 'Removing dust')
+        }, t('Removing dust'))
       },
       /** Takes more or fewer of the spots that were found, for `onSlide`. */
       changeSensitivity: (sensitivity: number) => {
@@ -486,7 +487,7 @@ export function useLocalEdits({
       restoreDust: () => {
         onChange(
           (prev) => ({ ...prev, retouch: prev.retouch.filter((step) => !isDust(step)) }),
-          'Delete dust repairs'
+          t('Delete dust repairs')
         )
         update({ step: null })
       },
@@ -509,11 +510,11 @@ export function useLocalEdits({
             const step: RetouchStep = { type, strokes: [stroke], offset: [...offset], opacity: 1 }
             return (prev) => ({ ...prev, retouch: [...prev.retouch, step] })
           },
-          type === 'heal' ? 'Healing' : 'Copying'
+          type === 'heal' ? t('Healing') : t('Copying')
         )
       },
       changeStep: (index: number, step: RetouchStep, done = true) =>
-        change(withStep(index, step), done, 'Change repair'),
+        change(withStep(index, step), done, t('Change repair')),
       removeStep: (index: number) => {
         const step = state?.retouch[index]
         if (dust && step && isDust(step)) {
@@ -524,7 +525,7 @@ export function useLocalEdits({
         }
         onChange(
           (prev) => ({ ...prev, retouch: prev.retouch.filter((_, at) => at !== index) }),
-          'Delete repair'
+          t('Delete repair')
         )
         update({ step: null })
       },

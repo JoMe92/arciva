@@ -8,6 +8,7 @@ import type { QuickFixState } from '../quickFixState'
 import type { PhotoSource } from '../worker/client'
 import { boundsOf, grow, resample, soften } from './masks'
 import { fillGap, type Report } from './objectModels'
+import { t } from '../../../shared/i18n'
 
 /** `[x, y, width, height]` as fractions of the photo. */
 export type Rect = [number, number, number, number]
@@ -69,7 +70,7 @@ function gapIn(part: Rect, unwanted: Unwanted, ratio: number, width: number, hei
   canvas.width = width
   canvas.height = height
   const context = canvas.getContext('2d', { willReadFrequently: true })
-  if (!context) throw new Error('The browser has no canvas')
+  if (!context) throw new Error(t('The browser has no canvas'))
   context.lineCap = context.lineJoin = 'round'
   const [left, top, partWidth, partHeight] = part
   const longEdge = width / (partWidth * scaleOf(ratio)[0])

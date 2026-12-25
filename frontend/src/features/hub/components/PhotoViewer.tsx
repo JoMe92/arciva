@@ -25,6 +25,7 @@ import ZoomablePhoto, { type ZoomHandle } from './ZoomablePhoto'
 import { useKnownTile } from '../lightPhotos'
 import type { HubTile } from '../types'
 import { photoDateLabel } from '../utils'
+import { t } from '../../../shared/i18n'
 
 const neighbour = (tile: HubTile | undefined) => {
   if (!tile) return null
@@ -128,7 +129,7 @@ export default function PhotoViewer({
   const menuItems: MenuItem[] = [
     {
       key: 'info',
-      label: 'Info',
+      label: t('Info'),
       icon: <InfoIcon className="h-5 w-5" />,
       shortcut: 'I',
       onSelect: onShowDetails,
@@ -138,7 +139,7 @@ export default function PhotoViewer({
       : [
           {
             key: 'only',
-            label: 'Only the photo',
+            label: t('Only the photo'),
             shortcut: 'F',
             checked: photoOnly,
             onSelect: () => setPhotoOnly(!photoOnly),
@@ -147,21 +148,21 @@ export default function PhotoViewer({
     {
       key: 'add',
       separated: true,
-      label: 'Add to project',
+      label: t('Add to project'),
       icon: <FolderPlusIcon className="h-5 w-5" />,
       shortcut: 'L',
       onSelect: onAdd,
     },
     {
       key: 'export',
-      label: 'Export',
+      label: t('Export'),
       icon: <ExportIcon className="h-5 w-5" />,
       shortcut: 'E',
       onSelect: onExport,
     },
     ...(photo.projects ?? []).slice(0, 3).map((project) => ({
       key: project.project_id,
-      label: `Go to ${project.title}`,
+      label: t('Go to {title}', { title: project.title }),
       icon: <FolderIcon className="h-5 w-5" />,
       onSelect: () => navigate(`/projects/${project.project_id}`),
     })),
@@ -172,14 +173,14 @@ export default function PhotoViewer({
           {
             key: 'left',
             separated: true,
-            label: 'Turn left',
+            label: t('Turn left'),
             icon: <TurnIcon left className="h-5 w-5" />,
-            shortcut: 'Shift + R',
+            shortcut: t('Shift + R'),
             onSelect: () => onTurn(3),
           },
           {
             key: 'right',
-            label: 'Turn right',
+            label: t('Turn right'),
             icon: <TurnIcon className="h-5 w-5" />,
             shortcut: 'R',
             onSelect: () => onTurn(1),
@@ -188,14 +189,14 @@ export default function PhotoViewer({
     {
       key: 'date',
       separated: isVideo,
-      label: 'Change date',
+      label: t('Change date'),
       icon: <CalendarIcon className="h-5 w-5" />,
       onSelect: onChangeDate,
     },
     {
       key: 'trash',
       separated: true,
-      label: 'Move to trash',
+      label: t('Move to trash'),
       icon: <TrashIcon className="h-5 w-5" />,
       shortcut: 'Delete',
       onSelect: onDelete,
@@ -214,7 +215,7 @@ export default function PhotoViewer({
       role="dialog"
       // The assistant is beside it and must stay within reach.
       aria-modal={!asking}
-      aria-label={photo.original_filename || 'Photo'}
+      aria-label={photo.original_filename || t('Photo')}
       tabIndex={-1}
       onKeyDown={handleKeyDown}
       className={`beside-assistant fixed inset-0 z-[70] flex flex-col text-white outline-none ${photoOnly ? 'bg-black' : 'safe-top safe-bottom safe-x bg-[#161513]'}`}
@@ -225,7 +226,7 @@ export default function PhotoViewer({
         <button
           type="button"
           onClick={onClose}
-          aria-label="Back to the library"
+          aria-label={t('Back to the library')}
           className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full hover:bg-white/10"
         >
           <ChevronLeftIcon className="h-5 w-5" aria-hidden="true" />
@@ -233,7 +234,7 @@ export default function PhotoViewer({
         <button
           type="button"
           onClick={onChangeDate}
-          title="Change capture date"
+          title={t('Change capture date')}
           className="h-11 min-w-0 flex-1 rounded-lg text-left hover:bg-white/10"
         >
           <h2 className="truncate text-sm font-semibold">{photo.original_filename}</h2>
@@ -252,8 +253,8 @@ export default function PhotoViewer({
         <button
           type="button"
           onClick={onShowDetails}
-          aria-label="Info"
-          title="Info (I)"
+          aria-label={t('Info')}
+          title={t('Info (I)')}
           className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full hover:bg-white/10"
         >
           <InfoIcon className="h-5 w-5" aria-hidden="true" />
@@ -261,8 +262,8 @@ export default function PhotoViewer({
         <button
           type="button"
           onClick={onExport}
-          aria-label="Export"
-          title="Export (E)"
+          aria-label={t('Export')}
+          title={t('Export (E)')}
           className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full hover:bg-white/10"
         >
           <ExportIcon className="h-5 w-5" aria-hidden="true" />
@@ -270,8 +271,8 @@ export default function PhotoViewer({
         <button
           type="button"
           onClick={onDelete}
-          aria-label="Move to trash"
-          title="Move to trash (Delete)"
+          aria-label={t('Move to trash')}
+          title={t('Move to trash (Delete)')}
           className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full hover:bg-white/10"
         >
           <TrashIcon className="h-5 w-5" />
@@ -281,7 +282,7 @@ export default function PhotoViewer({
       {menuAt ? (
         <ContextMenu
           place={menuAt}
-          label="Photo"
+          label={t('Photo')}
           title={photo.original_filename}
           items={menuItems}
           onClose={closeMenu}
@@ -326,7 +327,7 @@ export default function PhotoViewer({
           type="button"
           onClick={() => step(-1)}
           disabled={!hasPrevious}
-          aria-label="Previous photo"
+          aria-label={t('Previous photo')}
           className={`${stepButton} left-3`}
         >
           <ChevronLeftIcon className="h-6 w-6" aria-hidden="true" />
@@ -335,7 +336,7 @@ export default function PhotoViewer({
           type="button"
           onClick={() => step(1)}
           disabled={!hasNext}
-          aria-label="Next photo"
+          aria-label={t('Next photo')}
           className={`${stepButton} right-3`}
         >
           <ChevronRightIcon className="h-6 w-6" aria-hidden="true" />
@@ -348,19 +349,19 @@ export default function PhotoViewer({
         <button
           type="button"
           onClick={onAdd}
-          title="Add to project (A)"
+          title={t('Add to project (L)')}
           className="flex h-11 flex-shrink-0 items-center gap-2 rounded-full border border-white/40 px-4 text-sm font-medium hover:bg-white/10"
         >
           <FolderPlusIcon className="h-4 w-4" aria-hidden="true" />
-          Add to project
+          {t('Add to project')}
         </button>
         {isVideo ? null : (
           <>
             <button
               type="button"
               onClick={() => onTurn(3)}
-              aria-label="Turn left"
-              title="Turn left (Shift + R)"
+              aria-label={t('Turn left')}
+              title={t('Turn left (Shift + R)')}
               className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full border border-white/40 hover:bg-white/10"
             >
               <TurnIcon left className="h-5 w-5" />
@@ -368,8 +369,8 @@ export default function PhotoViewer({
             <button
               type="button"
               onClick={() => onTurn(1)}
-              aria-label="Turn right"
-              title="Turn right (R)"
+              aria-label={t('Turn right')}
+              title={t('Turn right (R)')}
               className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full border border-white/40 hover:bg-white/10"
             >
               <TurnIcon className="h-5 w-5" />

@@ -4,6 +4,7 @@ import './PlacesMap.css'
 import worldMapUrl from '../../../assets/world-map.json?url'
 import type { MapArea, PhotoPlaces } from '../../../shared/api/hub'
 import { clampArea, visibleTowns, type Town } from '../photoMap'
+import { t } from '../../../shared/i18n'
 
 export type WorldMap = {
   land: L.LatLngTuple[][][]
@@ -158,7 +159,7 @@ export function useMap(
     }
     const loading = new AbortController()
     let remove: (() => void) | undefined
-    map.attributionControl.addAttribution('Natural Earth')
+    map.attributionControl.addAttribution(t('Natural Earth'))
     fetchWorldMap(loading.signal)
       .then((world) => {
         if (loading.signal.aborted) return

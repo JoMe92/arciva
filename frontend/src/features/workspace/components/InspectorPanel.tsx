@@ -11,6 +11,7 @@ import {
 } from './icons'
 import { InspectorRailButton, RailDivider } from './Buttons'
 import { withChanges } from './ChangeableFacts'
+import { colorName } from '../../../shared/colorName'
 import KeyDataGrid from './KeyDataGrid'
 import SegmentedChoice from '../../../components/SegmentedChoice'
 import FilmIcon from '../../../shared/icons/FilmIcon'
@@ -25,6 +26,7 @@ import type { QuickFixAction } from '../autoActions'
 import type { MirrorAxis } from '../cropUtils'
 import type { VersionsOf } from './VersionsTool'
 import type { LocalEdits } from '../layers/useLocalEdits'
+import { t } from '../../../shared/i18n'
 
 const RIGHT_PANEL_ID = 'workspace-image-details-panel'
 const RIGHT_PANEL_CONTENT_ID = `${RIGHT_PANEL_ID}-content`
@@ -81,7 +83,7 @@ function Description({ text }: { text: string }) {
           onClick={() => setOpen((shown) => !shown)}
           className="min-h-9 text-[var(--text-muted,#6B645B)] underline decoration-dotted underline-offset-4 hover:decoration-solid pointer-coarse:min-h-11"
         >
-          {open ? 'Show less' : 'Show more'}
+          {open ? t('Show less') : t('Show more')}
         </button>
       ) : null}
     </div>
@@ -190,19 +192,19 @@ export function InspectorPanel({
 
   const keyDataRows = useMemo(
     () => [
-      ...withChanges(facts, { 'Capture date': onChangeDate, Place: onChangePlace }),
+      ...withChanges(facts, { [t('Capture date')]: onChangeDate, [t('Place')]: onChangePlace }),
       // Only what somebody decided. The controls are below the photo.
       ...(metadataSummary?.rating
-        ? [{ label: 'Rating', value: `${metadataSummary.rating} / 5` }]
+        ? [{ label: t('Rating'), value: `${metadataSummary.rating} / 5` }]
         : []),
       ...(suggestion
         ? [
             {
-              label: 'AI suggests',
+              label: t('AI suggests'),
               value: (
                 <span className="inline-flex items-center gap-1 text-[var(--ai,#2C5B58)]">
                   <SparkIcon className="h-3.5 w-3.5" />
-                  {suggestion.rating} / 5{suggestion.pick ? ', pick' : ''}
+                  {suggestion.rating} / 5{suggestion.pick ? t(', pick') : ''}
                 </span>
               ),
             },
@@ -211,13 +213,13 @@ export function InspectorPanel({
       ...(metadataSummary && metadataSummary.colorLabel !== 'None'
         ? [
             {
-              label: 'Color Label',
+              label: t('Color Label'),
               value: <ColorLabelValue value={metadataSummary.colorLabel} />,
             },
           ]
         : []),
       ...(metadataSummary?.pickRejectLabel
-        ? [{ label: 'Choice', value: metadataSummary.pickRejectLabel }]
+        ? [{ label: t('Choice'), value: metadataSummary.pickRejectLabel }]
         : []),
     ],
     [facts, metadataSummary, onChangeDate, onChangePlace, suggestion]
@@ -308,7 +310,7 @@ export function InspectorPanel({
     <aside
       id={RIGHT_PANEL_ID}
       role="complementary"
-      aria-label="Photo panel"
+      aria-label={t('Photo panel')}
       className={`relative h-full min-h-0 ${isMobilePanel ? `touch-panel ${activeTab === 'quick-fix' ? 'px-3 pt-3' : ''}` : ''}`}
       data-state={collapsedState ? 'collapsed' : 'expanded'}
     >
@@ -323,7 +325,7 @@ export function InspectorPanel({
               <div className="flex items-center gap-3 mb-2">
                 <button
                   type="button"
-                  aria-label="Collapse photo panel"
+                  aria-label={t('Collapse photo panel')}
                   aria-controls={RIGHT_PANEL_CONTENT_ID}
                   onClick={onCollapse}
                   className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border,#EDE1C6)] text-[var(--text,#1F1E1B)] transition hover:border-[var(--text,#1F1E1B)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
@@ -331,11 +333,13 @@ export function InspectorPanel({
                   <ChevronRightIcon className="h-4 w-4" aria-hidden="true" />
                 </button>
                 <InspectorIcon className="h-4 w-4 text-[var(--text,#1F1E1B)]" aria-hidden="true" />
-                <span className="text-sm font-semibold text-[var(--text,#1F1E1B)]">Photo</span>
+                <span className="text-sm font-semibold text-[var(--text,#1F1E1B)]">
+                  {t('Photo')}
+                </span>
               </div>
               <div
                 role="tablist"
-                aria-label="Photo panel"
+                aria-label={t('Photo panel')}
                 onKeyDown={moveBetweenTabs}
                 className="grid auto-cols-fr grid-flow-col rounded-lg bg-[var(--surface-muted,#F3EBDD)] p-1"
               >
@@ -353,7 +357,7 @@ export function InspectorPanel({
                       : 'text-[var(--text-muted,#6B645B)] hover:text-[var(--text,#1F1E1B)]'
                   }`}
                 >
-                  Info
+                  {t('Info')}
                 </button>
                 {filmPanel ? (
                   <button
@@ -370,7 +374,7 @@ export function InspectorPanel({
                         : 'text-[var(--text-muted,#6B645B)] hover:text-[var(--text,#1F1E1B)]'
                     }`}
                   >
-                    Film
+                    {t('Film')}
                   </button>
                 ) : null}
                 <button
@@ -387,7 +391,7 @@ export function InspectorPanel({
                       : 'text-[var(--text-muted,#6B645B)] hover:text-[var(--text,#1F1E1B)]'
                   }`}
                 >
-                  Edit
+                  {t('Edit')}
                 </button>
               </div>
             </header>
@@ -396,11 +400,11 @@ export function InspectorPanel({
             {isMobilePanel && filmPanel && activeTab !== 'details' ? (
               <div className={`shrink-0 pb-2 ${activeTab === 'film' ? 'px-3 pt-3' : ''}`}>
                 <SegmentedChoice
-                  label="Tools"
+                  label={t('Tools')}
                   name="film-studio-tools"
                   options={[
-                    { value: 'film', label: 'Film' },
-                    { value: 'quick-fix', label: 'Fine-tune' },
+                    { value: 'film', label: t('Film') },
+                    { value: 'quick-fix', label: t('Fine-tune') },
                   ]}
                   value={activeTab}
                   onChange={setActiveTab}
@@ -413,13 +417,15 @@ export function InspectorPanel({
                   id={RIGHT_KEY_SECTION_ID}
                   ref={keyDataSectionRef}
                   icon={<InfoIcon className="h-4 w-4" aria-hidden="true" />}
-                  label="Key data"
+                  label={t('Key data')}
                   open={keyDataOpen}
                   onToggle={() => setKeyDataOpen((open) => !open)}
                 >
                   <div className="mb-3 space-y-2 empty:hidden">
                     {metadataLoading ? (
-                      <p className="text-xs text-[var(--text-muted,#6B645B)]">Loading details…</p>
+                      <p className="text-xs text-[var(--text-muted,#6B645B)]">
+                        {t('Loading details…')}
+                      </p>
                     ) : null}
                     {metadataError ? (
                       <p className="text-xs text-[var(--danger,#C73A37)]">{metadataError}</p>
@@ -436,7 +442,7 @@ export function InspectorPanel({
                     </>
                   ) : (
                     <p className="text-sm text-[var(--text-muted,#6B645B)]">
-                      Select a photo from the gallery to inspect its details.
+                      {t('Select a photo from the gallery to inspect its details.')}
                     </p>
                   )}
                 </PanelSection>
@@ -445,7 +451,7 @@ export function InspectorPanel({
                     id={RIGHT_PROJECT_SECTION_ID}
                     ref={projectsSectionRef}
                     icon={<FolderIcon className="h-4 w-4" aria-hidden="true" />}
-                    label="Also in"
+                    label={t('Also in')}
                     open={projectsOpen}
                     onToggle={() => setProjectsOpen((open) => !open)}
                   >
@@ -456,7 +462,7 @@ export function InspectorPanel({
                   id={RIGHT_METADATA_SECTION_ID}
                   ref={metadataSectionRef}
                   icon={<CameraIcon className="h-4 w-4" aria-hidden="true" />}
-                  label="All metadata"
+                  label={t('All metadata')}
                   open={metadataOpen}
                   onToggle={() => setMetadataOpen((open) => !open)}
                 >
@@ -465,19 +471,19 @@ export function InspectorPanel({
                       <KeyDataGrid rows={metadataRows} />
                     ) : (
                       <p className="text-sm text-[var(--text-muted,#6B645B)]">
-                        The file has no other metadata.
+                        {t('The file has no other metadata.')}
                       </p>
                     )
                   ) : (
                     <p className="text-sm text-[var(--text-muted,#6B645B)]">
-                      Select a photo to review metadata.
+                      {t('Select a photo to review metadata.')}
                     </p>
                   )}
                 </PanelSection>
               </div>
             ) : quickFixControls?.photo?.type === 'VIDEO' ? (
               <p className="p-3 text-body text-text-muted">
-                Videos can be watched, rated and exported, but not edited.
+                {t('Videos can be watched, rated and exported, but not edited.')}
               </p>
             ) : activeTab === 'film' ? (
               filmPanel
@@ -550,7 +556,7 @@ function ColorLabelValue({ value }: { value: ColorTag }) {
         className="h-3 w-3 rounded-full border border-[var(--border,#EDE1C6)]"
         style={{ backgroundColor: swatch }}
       />
-      {value}
+      {colorName(value)}
     </span>
   )
 }
@@ -571,13 +577,13 @@ function InspectorRail({
   return (
     <div
       role="toolbar"
-      aria-label="Photo panel rail"
+      aria-label={t('Photo panel rail')}
       className="pointer-events-auto flex h-full w-full flex-col items-center bg-[var(--surface,#FFFFFF)] px-1 py-3"
     >
       <div className="flex flex-col items-center gap-2">
         <InspectorRailButton
           icon={<ChevronLeftIcon className="h-4 w-4" />}
-          label="Expand photo panel"
+          label={t('Expand photo panel')}
           onClick={onExpand}
         />
         <RailDivider />
@@ -586,25 +592,25 @@ function InspectorRail({
         {onFilm ? (
           <InspectorRailButton
             icon={<FilmIcon className="h-4 w-4" />}
-            label="Film"
+            label={t('Film')}
             onClick={onFilm}
           />
         ) : null}
         <InspectorRailButton
           icon={<InfoIcon className="h-4 w-4" />}
-          label="Key data"
+          label={t('Key data')}
           onClick={onKeyData}
         />
         {onProjects ? (
           <InspectorRailButton
             icon={<FolderIcon className="h-4 w-4" />}
-            label="Also in"
+            label={t('Also in')}
             onClick={onProjects}
           />
         ) : null}
         <InspectorRailButton
           icon={<CameraIcon className="h-4 w-4" />}
-          label="Metadata"
+          label={t('Metadata')}
           onClick={onMetadata}
         />
       </div>
@@ -630,7 +636,7 @@ function OtherProjects({
           <button
             type="button"
             disabled={busy}
-            aria-label={`Use adjustments of ${project.name}`}
+            aria-label={t('Use adjustments of {name}', { name: project.name })}
             onClick={async () => {
               setBusy(true)
               await onUseAdjustments(project)
@@ -638,7 +644,7 @@ function OtherProjects({
             }}
             className="inline-flex min-h-9 flex-none items-center rounded-full border border-[var(--border,#EDE1C6)] px-4 text-[12px] font-semibold text-[var(--text,#1F1E1B)] transition hover:border-[var(--text,#1F1E1B)] disabled:opacity-60"
           >
-            Use adjustments
+            {t('Use adjustments')}
           </button>
         </li>
       ))}

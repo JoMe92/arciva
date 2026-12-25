@@ -16,13 +16,15 @@ import {
 } from '../shared/api/creations'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import CollageIcon from '../shared/icons/CollageIcon'
+import { t } from '../shared/i18n'
+import { countPages, countPhotos } from '../shared/countPhotos'
 
 function describe({ kind, size, page_count, photo_count }: CreationSummary): string {
   return [
-    kind === 'film' ? 'Film' : kind === 'book' ? 'Photo book' : null,
+    kind === 'film' ? t('Film') : kind === 'book' ? t('Photo book') : null,
     sizeLabel(size),
-    page_count > 1 ? `${page_count} pages` : null,
-    `${photo_count} photo${photo_count === 1 ? '' : 's'}`,
+    page_count > 1 ? countPages(page_count) : null,
+    countPhotos(photo_count),
   ]
     .filter(Boolean)
     .join(' · ')
@@ -43,55 +45,70 @@ export default function Creations() {
   const restore = useMutation({
     mutationFn: restoreCreation,
     onError: (error) =>
-      setNotice({ message: `Could not restore the draft. ${error.message}`, failed: true }),
+      setNotice({
+        message: t('Could not restore the draft. {message}', { message: error.message }),
+        failed: true,
+      }),
     onSettled: refresh,
   })
   const remove = useMutation({
     mutationFn: ({ id }: CreationSummary) => trashCreation(id),
     onSuccess: (_, { id, title }) =>
-      setNotice({ message: `“${title}” deleted.`, undo: () => restore.mutate(id) }),
+      setNotice({
+        message: t('“{name}” deleted.', { name: title }),
+        undo: () => restore.mutate(id),
+      }),
     onError: (error) =>
-      setNotice({ message: `Could not delete the draft. ${error.message}`, failed: true }),
+      setNotice({
+        message: t('Could not delete the draft. {message}', { message: error.message }),
+        failed: true,
+      }),
     onSettled: refresh,
   })
 
   return (
     <div className="app-screen flex flex-col bg-surface-subtle text-text">
-      <AppHeader title="Collages">
+      <AppHeader title={t('Collages')}>
         {query.data?.length ? (
           <button
             type="button"
             onClick={() => setCreating(true)}
             className="btn btn--primary btn--compact"
           >
-            New
+            {t('New')}
           </button>
         ) : null}
       </AppHeader>
       <main className="safe-x min-h-0 flex-1 overflow-y-auto">
         <div className="page flex min-h-full flex-col gap-3">
-          <PageTitle>Collages</PageTitle>
+          <PageTitle>{t('Collages')}</PageTitle>
           {query.error ? (
             <div className="p-6 text-center text-sm">
-              <p role="alert">Could not load the drafts. {query.error.message}</p>
+              <p role="alert">
+                {t('Could not load the drafts. {message}', { message: query.error.message })}
+              </p>
               <button type="button" onClick={() => query.refetch()} className="btn btn--plain">
-                Try again
+                {t('Try again')}
               </button>
             </div>
           ) : !query.data ? (
             <p role="status" className="p-6 text-center text-sm">
-              Loading the drafts…
+              {t('Loading the drafts…')}
             </p>
           ) : !query.data.length ? (
             <div className="m-auto">
               <EmptyState
                 icon={<CollageIcon />}
-                title="No collages, books or films"
-                action={{ label: 'New collage, book or film', onSelect: () => setCreating(true) }}
-                secondAction={{ label: 'To the library', onSelect: () => navigate('/library') }}
+                title={t('No collages, books or films')}
+                action={{
+                  label: t('New collage, book or film'),
+                  onSelect: () => setCreating(true),
+                }}
+                secondAction={{ label: t('To the library'), onSelect: () => navigate('/library') }}
               >
-                Select photos in the library or in a project, and choose “New collage, book or
-                film”. Or start with an empty page.
+                {t(
+                  'Select photos in the library or in a project, and choose “New collage, book or film”. Or start with an empty page.'
+                )}
               </EmptyState>
             </div>
           ) : (
@@ -132,10 +149,10 @@ export default function Creations() {
                   <button
                     type="button"
                     onClick={() => remove.mutate(creation)}
-                    aria-label={`Delete ${creation.title}`}
+                    aria-label={t('Delete {title}', { title: creation.title })}
                     className="btn btn--danger-plain btn--compact m-1 self-start"
                   >
-                    Delete
+                    {t('Delete')}
                   </button>
                 </li>
               ))}

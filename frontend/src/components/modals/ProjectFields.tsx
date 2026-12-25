@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { ChevronRightIcon } from '../../features/workspace/components/icons'
 import { withNewTag, type ProjectDraft } from './projectDraft'
+import { t } from '../../shared/i18n'
 
 const FIELD =
   'w-full rounded-2xl border bg-[var(--surface,#FFFFFF)] px-4 py-3 text-[14px] outline-none transition-colors focus-visible:ring-1'
@@ -37,7 +38,7 @@ export default function ProjectFields({
     <div className="space-y-4">
       <div>
         <label className={LABEL}>
-          Project name
+          {t('Project name')}
           <input
             value={title}
             maxLength={200}
@@ -50,7 +51,7 @@ export default function ProjectFields({
                 ? 'border-[var(--danger-border,#F7C9C9)] focus-visible:border-[var(--danger-border,#F7C9C9)] focus-visible:ring-[var(--danger-border,#F7C9C9)]'
                 : FIELD_COLORS
             }`}
-            placeholder="For example, Summer 2026"
+            placeholder={t('For example, Summer 2026')}
           />
         </label>
         {titleError ? (
@@ -71,14 +72,14 @@ export default function ProjectFields({
             className={`h-4 w-4 transition-transform ${open ? 'rotate-90' : ''}`}
             aria-hidden="true"
           />
-          Description, client and tags
+          {t('Description, client and tags')}
         </button>
       ) : null}
 
       {open ? (
         <>
           <label className={LABEL}>
-            Description
+            {t('Description')}
             <textarea
               value={desc}
               maxLength={10000}
@@ -88,7 +89,7 @@ export default function ProjectFields({
             />
           </label>
           <label className={LABEL}>
-            Client
+            {t('Client')}
             <input
               value={client}
               maxLength={200}
@@ -96,9 +97,9 @@ export default function ProjectFields({
               className={`${FIELD} ${FIELD_COLORS} mt-1`}
             />
           </label>
-          <div role="group" aria-label="Tags">
+          <div role="group" aria-label={t('Tags')}>
             <p className={LABEL} aria-hidden="true">
-              Tags
+              {t('Tags')}
             </p>
             {allTags.length ? (
               <div className="mt-1 flex flex-wrap gap-2">
@@ -130,8 +131,8 @@ export default function ProjectFields({
                   event.preventDefault()
                   addTag()
                 }}
-                aria-label="New tag"
-                placeholder="New tag"
+                aria-label={t('New tag')}
+                placeholder={t('New tag')}
                 className={`${FIELD} ${FIELD_COLORS} h-11 min-w-0 flex-1`}
               />
               <button
@@ -140,7 +141,7 @@ export default function ProjectFields({
                 disabled={!newTag.trim()}
                 className="h-11 rounded-full border border-[var(--border,#E1D3B9)] px-5 text-[13px] font-semibold hover:border-[var(--text,#1F1E1B)] disabled:opacity-40"
               >
-                Add
+                {t('Add')}
               </button>
             </div>
           </div>

@@ -1,5 +1,6 @@
 import React from 'react'
 import { CheckIcon } from '../features/workspace/components/icons'
+import { t } from '../shared/i18n'
 
 /** The circle on a photo that says whether it is selected. */
 export function SelectMark({ selected }: { selected: boolean }) {
@@ -33,7 +34,7 @@ export function SelectButton({
       type="button"
       // The keys of the grid select as well, and the way through it stays short.
       tabIndex={-1}
-      aria-label={`Select ${name}`}
+      aria-label={t('Select {name}', { name })}
       aria-pressed={selected}
       onClick={onClick}
       className={`absolute right-0 top-0 flex h-control min-w-control items-start justify-end p-1.5 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 ${

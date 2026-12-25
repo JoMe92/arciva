@@ -125,6 +125,8 @@ import ActiveFilters, {
 } from '../../components/ActiveFilters'
 import { useThumbSize } from '../../shared/thumbSize'
 import { LOCALE } from '../../shared/language'
+import { t } from '../../shared/i18n'
+import { colorName } from '../../shared/colorName'
 
 const START_PATH = libraryStartPath()
 
@@ -140,14 +142,14 @@ const RETRY_AFTER_MS = 10_000
 const LOAD_AHEAD = 5
 
 const SOURCES: { value: HubBrowserTab; label: string }[] = [
-  { value: 'all', label: 'All' },
-  { value: 'project', label: 'Projects' },
-  { value: 'date', label: 'Dates' },
-  { value: 'folder', label: 'Folders' },
+  { value: 'all', label: t('All') },
+  { value: 'project', label: t('Projects') },
+  { value: 'date', label: t('Dates') },
+  { value: 'folder', label: t('Folders') },
 ]
 
 const RATING_OPTIONS = [
-  { label: 'All ratings', value: 0 },
+  { label: t('All ratings'), value: 0 },
   ...[1, 2, 3, 4, 5].map((value) => ({ label: ratingLabel(value), value })),
 ]
 
@@ -171,7 +173,7 @@ const dayLabel = (day: string) =>
   new Date(`${day}T00:00`).toLocaleDateString(LOCALE, { dateStyle: 'medium' })
 
 function dateLabel({ year, month, day }: DateSelection): string {
-  if (!year) return 'All dates'
+  if (!year) return t('All dates')
   if (!month) return String(year)
   return new Date(year, month - 1, day ?? 1).toLocaleDateString(LOCALE, {
     year: 'numeric',
@@ -512,7 +514,7 @@ export default function ImageHubBrowser({
           photo_id: shownTile?.primary.asset_id,
           selected: pickedIds,
           label: pickedTiles.length
-            ? `${countLabel(pickedTiles.length)} selected`
+            ? t('{value} selected', { value: countLabel(pickedTiles.length) })
             : openTile?.primary.original_filename || undefined,
         }
       : null
@@ -581,7 +583,7 @@ export default function ImageHubBrowser({
     try {
       await moveToTrash(ids)
       setNotice({
-        message: `${countLabel(ids.length)} moved to the trash.`,
+        message: t('{value} moved to the trash.', { value: countLabel(ids.length) }),
         action: () => void undoTrash(ids),
       })
     } catch (error) {
@@ -589,10 +591,10 @@ export default function ImageHubBrowser({
       // They come back, and so does what was selected, for another try.
       setPicked(before)
       setNotice({
-        message: `Could not move the photos to the trash. ${reason}`.trim(),
+        message: t('Could not move the photos to the trash. {reason}', { reason }).trim(),
         failed: true,
         action: () => void trashTiles(removed),
-        actionLabel: 'Try again',
+        actionLabel: t('Try again'),
       })
     }
     refreshAll(ids)
@@ -603,7 +605,10 @@ export default function ImageHubBrowser({
       await restoreFromTrash(ids)
     } catch (error) {
       const reason = error instanceof Error ? error.message : ''
-      setNotice({ message: `Could not restore the photos. ${reason}`.trim(), failed: true })
+      setNotice({
+        message: t('Could not restore the photos. {reason}', { reason }).trim(),
+        failed: true,
+      })
     }
     refreshAll(ids)
   }
@@ -624,9 +629,9 @@ export default function ImageHubBrowser({
     void queryClient.invalidateQueries({ queryKey: ['projects'] })
     const count = adding?.length ?? 0
     setNotice({
-      message: `${countLabel(count)} added to ${project.title}.`,
+      message: t('{count} added to {title}.', { count: countLabel(count), title: project.title }),
       action: () => navigate(`/projects/${project.id}`),
-      actionLabel: 'Open',
+      actionLabel: t('Open'),
     })
     setAdding(null)
     setPicked(null)
@@ -747,7 +752,9 @@ export default function ImageHubBrowser({
   }
   const failRatings = (error: unknown) =>
     setNotice({
-      message: `The ratings could not be changed. ${error instanceof Error ? error.message : ''}`,
+      message: t('The ratings could not be changed. {word}', {
+        word: error instanceof Error ? error.message : '',
+      }),
       failed: true,
     })
 
@@ -758,8 +765,8 @@ export default function ImageHubBrowser({
       ? [
           {
             key: 'ai',
-            label: 'Use AI ratings',
-            shortLabel: 'AI rating',
+            label: t('Use AI ratings'),
+            shortLabel: t('AI rating'),
             icon: <SparkIcon className="h-5 w-5" />,
             onSelect: () => void acceptAiRatings(list),
           },
@@ -767,42 +774,42 @@ export default function ImageHubBrowser({
       : []),
     {
       key: 'add',
-      label: 'Add to project',
-      shortLabel: 'Add',
+      label: t('Add to project'),
+      shortLabel: t('Add'),
       icon: <FolderPlusIcon className="h-5 w-5" aria-hidden="true" />,
       onSelect: () => setAdding(list),
     },
     {
       key: 'export',
-      label: 'Export',
+      label: t('Export'),
       icon: <ExportIcon className="h-5 w-5" aria-hidden="true" />,
       onSelect: () => askForExport(list),
     },
     {
       key: 'left',
-      label: 'Turn left',
+      label: t('Turn left'),
       icon: <TurnIcon left className="h-5 w-5" />,
       onSelect: () => turnTiles(list, 3),
     },
     {
       key: 'right',
-      label: 'Turn right',
+      label: t('Turn right'),
       icon: <TurnIcon className="h-5 w-5" />,
       onSelect: () => turnTiles(list, 1),
     },
     {
       key: 'upright',
       more: true,
-      label: 'Turn upright',
-      shortLabel: 'Upright',
+      label: t('Turn upright'),
+      shortLabel: t('Upright'),
       icon: <UprightIcon className="h-5 w-5" />,
       onSelect: () => turnUpright(list.map((tile) => tile.assetIds)),
     },
     {
       key: 'compose',
       more: true,
-      label: 'New collage, book or film…',
-      shortLabel: 'Collage',
+      label: t('New collage, book or film…'),
+      shortLabel: t('Collage'),
       icon: <CollageIcon className="h-5 w-5" />,
       onSelect: () =>
         setComposing(
@@ -816,47 +823,47 @@ export default function ImageHubBrowser({
     {
       key: 'share-gallery',
       more: true,
-      label: 'Share gallery',
-      shortLabel: 'Share',
+      label: t('Share gallery'),
+      shortLabel: t('Share'),
       icon: <LinkIcon className="h-5 w-5" />,
       onSelect: () => setSharing(list.map(({ primary }) => primary.asset_id)),
     },
     {
       key: 'date',
       more: true,
-      label: 'Change date',
-      shortLabel: 'Date',
+      label: t('Change date'),
+      shortLabel: t('Date'),
       icon: <CalendarIcon className="h-5 w-5" aria-hidden="true" />,
       onSelect: () => askForDate(list),
     },
     {
       key: 'place',
       more: true,
-      label: 'Change place',
-      shortLabel: 'Place',
+      label: t('Change place'),
+      shortLabel: t('Place'),
       icon: <MapIcon className="h-5 w-5" />,
       onSelect: () => askForPlace(list),
     },
     {
       key: 'texts',
       more: true,
-      label: 'Title and keywords',
-      shortLabel: 'Keywords',
+      label: t('Title and keywords'),
+      shortLabel: t('Keywords'),
       icon: <LabelIcon className="h-5 w-5" aria-hidden="true" />,
       onSelect: () => askForTexts(list),
     },
     {
       key: 'film-data',
       more: true,
-      label: 'Film data',
-      shortLabel: 'Film',
+      label: t('Film data'),
+      shortLabel: t('Film'),
       icon: <FilmIcon className="h-5 w-5" />,
       onSelect: () => askForFilmData(list),
     },
     {
       key: 'trash',
-      label: 'Move to trash',
-      shortLabel: 'Trash',
+      label: t('Move to trash'),
+      shortLabel: t('Trash'),
       icon: <TrashIcon className="h-5 w-5" />,
       onSelect: () => void trashTiles(list),
       danger: true,
@@ -867,7 +874,9 @@ export default function ImageHubBrowser({
     if (list.reduce((count, tile) => count + tile.assetIds.length, 0) <= MOST_AT_ONCE) act()
     else
       setNotice({
-        message: `Select at most ${countLabel(MOST_AT_ONCE)} at once, for example a year or a folder.`,
+        message: t('Select at most {MOST_AT_ONCE} at once, for example a year or a folder.', {
+          MOST_AT_ONCE: countLabel(MOST_AT_ONCE),
+        }),
       })
   }
   const actionsFor = (list: HubTile[]) =>
@@ -914,20 +923,20 @@ export default function ImageHubBrowser({
     )
     // The keys are for picked photos.
     const keys: Record<string, string> = picked?.has(tile.id)
-      ? { add: 'L', export: 'E', left: 'Shift + R', right: 'R', trash: 'Delete' }
+      ? { add: 'L', export: 'E', left: t('Shift + R'), right: 'R', trash: 'Delete' }
       : {}
     return [
       ...(list.length === 1
         ? [
             {
               key: 'open',
-              label: 'Open',
+              label: t('Open'),
               icon: <PreviewIcon className="h-5 w-5" />,
               onSelect: () => showPhoto(tile),
             },
             ...(tile.primary.projects ?? []).slice(0, 3).map((project) => ({
               key: project.project_id,
-              label: `Go to ${project.title}`,
+              label: t('Go to {title}', { title: project.title }),
               icon: <FolderIcon className="h-5 w-5" />,
               onSelect: () =>
                 navigate(`/projects/${project.project_id}`, {
@@ -941,7 +950,7 @@ export default function ImageHubBrowser({
         : [
             {
               key: 'select',
-              label: 'Select',
+              label: t('Select'),
               icon: <CheckIcon className="h-5 w-5" />,
               onSelect: () => (picked ? pick(tile, false) : startPicking(tile)),
             },
@@ -963,7 +972,7 @@ export default function ImageHubBrowser({
             ? [
                 {
                   key: 'import',
-                  label: 'Import photos',
+                  label: t('Import photos'),
                   icon: <ImportIcon className="h-5 w-5" />,
                   onSelect: onImport,
                 },
@@ -973,21 +982,21 @@ export default function ImageHubBrowser({
             ? [
                 {
                   key: 'select',
-                  label: 'Select photos',
+                  label: t('Select photos'),
                   icon: <CheckIcon className="h-5 w-5" />,
                   onSelect: () => startPicking(),
                 },
               ]
             : []),
           ...(pickAll
-            ? [{ key: 'all', label: 'Select all', shortcut: 'Ctrl + A', onSelect: pickAll }]
+            ? [{ key: 'all', label: t('Select all'), shortcut: t('Ctrl + A'), onSelect: pickAll }]
             : []),
           ...(picked
             ? [
                 {
                   key: 'done',
-                  label: 'End the selection',
-                  shortcut: 'Esc',
+                  label: t('End the selection'),
+                  shortcut: t('Esc'),
                   onSelect: () => setPicked(null),
                 },
               ]
@@ -1025,7 +1034,7 @@ export default function ImageHubBrowser({
   const change = (next: Partial<HubFilterState>) => setFilters((prev) => ({ ...prev, ...next }))
   for (const type of filters.types)
     currentFilters.push({
-      label: type === 'VIDEO' ? 'Video' : type,
+      label: type === 'VIDEO' ? t('Video') : type,
       onRemove: () =>
         change({ types: new Set([...filters.types].filter((other) => other !== type)) }),
     })
@@ -1036,7 +1045,7 @@ export default function ImageHubBrowser({
     })
   if (filters.label !== 'Any')
     currentFilters.push({
-      label: filters.label === 'None' ? 'No label' : filters.label,
+      label: filters.label === 'None' ? t('No label') : colorName(filters.label),
       onRemove: () => change({ label: 'Any' }),
     })
   for (const key of ['camera', 'lens'] as const) {
@@ -1047,7 +1056,7 @@ export default function ImageHubBrowser({
     const day = filters[key]
     if (day)
       currentFilters.push({
-        label: `${key === 'dateFrom' ? 'From' : 'To'} ${dayLabel(day)}`,
+        label: `${key === 'dateFrom' ? t('From') : t('To')} ${dayLabel(day)}`,
         onRemove: () => change({ [key]: undefined }),
       })
   }
@@ -1055,19 +1064,22 @@ export default function ImageHubBrowser({
   for (const { label, without } of shown.chosen)
     currentFilters.push({ label, onRemove: () => change(without) })
   if (filters.aiPicks)
-    currentFilters.push({ label: 'AI picks', onRemove: () => change({ aiPicks: false }) })
+    currentFilters.push({ label: t('AI picks'), onRemove: () => change({ aiPicks: false }) })
   if (filters.origin)
     currentFilters.push({
-      label: filters.origin === 'original' ? 'Originals only' : 'Exports only',
+      label: filters.origin === 'original' ? t('Originals only') : t('Exports only'),
       onRemove: () => change({ origin: undefined }),
     })
   if (alike)
     currentFilters.push({
-      label: 'Photos that look alike',
+      label: t('Photos that look alike'),
       onRemove: () => change({ alike: undefined }),
     })
   if (filters.area)
-    currentFilters.push({ label: 'Area on the map', onRemove: () => change({ area: undefined }) })
+    currentFilters.push({
+      label: t('Area on the map'),
+      onRemove: () => change({ area: undefined }),
+    })
   const filterCount = currentFilters.length
   const typed = search.trim()
   // The button counts only what its panel holds.
@@ -1078,19 +1090,19 @@ export default function ImageHubBrowser({
   }
   const sourceLabel =
     tab === 'all'
-      ? (activeAlbum?.name ?? (filters.area ? 'Area on the map' : 'All photos'))
+      ? (activeAlbum?.name ?? (filters.area ? t('Area on the map') : t('All photos')))
       : tab === 'date'
         ? dateLabel(dateSelection)
         : tab === 'folder'
-          ? (folder?.split('/').join(' / ') ?? 'All folders')
-          : (activeProject?.name ?? 'Projects')
+          ? (folder?.split('/').join(' / ') ?? t('All folders'))
+          : (activeProject?.name ?? t('Projects'))
 
   const viewSwitch = (
     <Segmented
-      label="View"
+      label={t('View')}
       options={[
-        { value: 'grid', label: 'Grid' },
-        { value: 'list', label: 'List' },
+        { value: 'grid', label: t('Grid') },
+        { value: 'list', label: t('List') },
       ]}
       value={viewMode}
       onChange={setViewMode}
@@ -1103,8 +1115,8 @@ export default function ImageHubBrowser({
   const titleRow = !summaryOnTop || tab !== 'all' || (short && !!filtersPayload)
   const pickedLabel =
     compact && !pickedTiles.length
-      ? 'Select photos'
-      : `${pickedTiles.length.toLocaleString(LOCALE)} selected`
+      ? t('Select photos')
+      : t('{value} selected', { value: pickedTiles.length.toLocaleString(LOCALE) })
   const summary = (
     <div
       className={`flex items-center gap-1 ${
@@ -1117,7 +1129,9 @@ export default function ImageHubBrowser({
         aria-live="polite"
       >
         {picked ? pickedLabel : null}
-        {selectedIds?.size ? `${selectedIds.size.toLocaleString(LOCALE)} selected` : ''}
+        {selectedIds?.size
+          ? t('{value} selected', { value: selectedIds.size.toLocaleString(LOCALE) })
+          : ''}
         {/* On a phone, both numbers would leave no room for the name of the source. */}
         {selectedIds?.size && !compact ? ' · ' : ''}
         {picked || (selectedIds?.size && compact) ? null : countLabel(total)}
@@ -1129,7 +1143,7 @@ export default function ImageHubBrowser({
           disabled={!pickAll || pickedTiles.length === tiles.length}
           className="inline-flex h-11 items-center rounded-full px-3 text-[13px] font-semibold hover:bg-[var(--surface-hover,#F4EBDD)] disabled:opacity-40 lg:h-9"
         >
-          Select all
+          {t('Select all')}
         </button>
       ) : null}
       {mode === 'select' && tiles.length ? (
@@ -1139,7 +1153,7 @@ export default function ImageHubBrowser({
           disabled={!allSelected && !pickAll}
           className="inline-flex h-11 items-center whitespace-nowrap rounded-full px-3 text-[13px] font-semibold hover:bg-[var(--surface-hover,#F4EBDD)] disabled:opacity-40 lg:h-9"
         >
-          {allSelected ? 'Select none' : 'Select all'}
+          {allSelected ? t('Select none') : t('Select all')}
         </button>
       ) : null}
       {pickedTiles.length && !compact ? (
@@ -1148,14 +1162,14 @@ export default function ImageHubBrowser({
             .filter(({ key, danger }) => WIDE_ACTIONS.has(key) && !danger)
             .map(barButton)}
           <OverflowMenu
-            label="More actions for the selected photos"
+            label={t('More actions for the selected photos')}
             items={pickedActions.filter(({ key }) => !WIDE_ACTIONS.has(key))}
             trigger={{
               className: BAR_BUTTON,
               content: (
                 <>
                   <MoreIcon className="h-5 w-5" aria-hidden="true" />
-                  More
+                  {t('More')}
                 </>
               ),
             }}
@@ -1173,7 +1187,7 @@ export default function ImageHubBrowser({
           }}
           className="inline-flex h-11 min-w-[64px] items-center justify-end rounded-full pl-3 pr-1 text-[13px] font-semibold lg:h-9"
         >
-          {picked ? 'Done' : 'Select'}
+          {picked ? t('Done') : t('Select')}
         </button>
       ) : null}
     </div>
@@ -1211,7 +1225,7 @@ export default function ImageHubBrowser({
           ) : null}
           <div className={summaryOnTop && picking ? 'max-md:hidden' : undefined}>
             <Segmented
-              label="Source"
+              label={t('Source')}
               options={SOURCES}
               value={tab}
               onChange={(next) => {
@@ -1226,11 +1240,11 @@ export default function ImageHubBrowser({
           <input
             ref={searchRef}
             type="search"
-            aria-label="Search photos"
-            title={mode === 'page' ? 'Search photos (/)' : undefined}
+            aria-label={t('Search photos')}
+            title={mode === 'page' ? t('Search photos (/)') : undefined}
             // Too wide for the first row of a phone.
             className="h-11 min-w-[120px] flex-1 rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-4 text-sm max-sm:basis-3/5 lg:h-10"
-            placeholder="Search name, camera, May 2024…"
+            placeholder={t('Search name, camera, May 2024…')}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             onKeyDown={(event) => {
@@ -1240,7 +1254,7 @@ export default function ImageHubBrowser({
           {compact ? null : viewSwitch}
           <button
             type="button"
-            aria-label={filterCount ? `Filters (${filterCount})` : 'Filters'}
+            aria-label={filterCount ? t('Filters ({filterCount})', { filterCount }) : t('Filters')}
             aria-expanded={filtersOpen}
             onClick={() => setFiltersOpen((open) => !open)}
             className={`inline-flex h-11 items-center gap-2 rounded-full border px-4 text-[13px] font-semibold lg:h-10 ${
@@ -1253,7 +1267,9 @@ export default function ImageHubBrowser({
             {compact ? (
               filterCount || null
             ) : (
-              <span>{filterCount ? `Filters (${filterCount})` : 'Filters'}</span>
+              <span>
+                {filterCount ? t('Filters ({filterCount})', { filterCount }) : t('Filters')}
+              </span>
             )}
           </button>
           {short && compact && filterCount ? <ClearFiltersButton onClear={clearAll} /> : null}
@@ -1268,7 +1284,7 @@ export default function ImageHubBrowser({
             filters={currentFilters}
             summary={
               loading
-                ? 'Loading…'
+                ? t('Loading…')
                 : compact && tab === 'all' && activeAlbum
                   ? `${activeAlbum.name} · ${countLabel(total)}`
                   : countLabel(total)
@@ -1291,7 +1307,7 @@ export default function ImageHubBrowser({
               }}
             />
             <div className="flex items-center gap-1 lg:gap-2">
-              <span className="sr-only font-medium lg:not-sr-only">Type</span>
+              <span className="sr-only font-medium lg:not-sr-only">{t('Type')}</span>
               {(['JPEG', 'RAW', 'VIDEO'] as const).map((type) => {
                 const active = filters.types.has(type)
                 return (
@@ -1308,7 +1324,7 @@ export default function ImageHubBrowser({
                     }
                     className={`rounded-full border px-3 py-1 ${active ? 'border-[var(--text,#1F1E1B)] bg-[var(--sand-100,#F3EBDD)]' : 'border-[var(--border,#E1D3B9)]'}`}
                   >
-                    {type === 'VIDEO' ? 'Video' : type}
+                    {type === 'VIDEO' ? t('Video') : type}
                   </button>
                 )
               })}
@@ -1317,27 +1333,27 @@ export default function ImageHubBrowser({
               <button
                 type="button"
                 onClick={() => setFilters((prev) => ({ ...prev, area: undefined }))}
-                aria-label="Remove the area on the map"
+                aria-label={t('Remove the area on the map')}
                 className="col-span-2 inline-flex items-center gap-1 justify-self-start whitespace-nowrap rounded-full border border-[var(--primary,#A56A4A)] bg-[var(--sand-100,#F3EBDD)] px-3 py-1"
               >
                 <MapIcon className="h-4 w-4" />
-                Area on the map <span aria-hidden="true">×</span>
+                {t('Area on the map')} <span aria-hidden="true">×</span>
               </button>
             ) : null}
             {ai?.done || filters.aiPicks ? (
               <button
                 type="button"
                 aria-pressed={Boolean(filters.aiPicks)}
-                title="The best of the whole library, as the AI sees it"
+                title={t('The best of the whole library, as the AI sees it')}
                 onClick={() => setFilters((prev) => ({ ...prev, aiPicks: !prev.aiPicks }))}
                 className={`col-span-2 inline-flex items-center gap-1 justify-self-start whitespace-nowrap rounded-full border border-dashed px-3 py-1 text-[var(--ai,#2C5B58)] ${filters.aiPicks ? 'border-[var(--ai,#2C5B58)] bg-[var(--sand-100,#F3EBDD)]' : 'border-[var(--border,#E1D3B9)]'}`}
               >
                 <SparkIcon />
-                AI picks
+                {t('AI picks')}
               </button>
             ) : null}
             <label className="flex min-w-0 flex-col gap-1 lg:flex-row lg:items-center lg:gap-2">
-              <span className="font-medium">Rating</span>
+              <span className="font-medium">{t('Rating')}</span>
               <select
                 value={filters.rating}
                 onChange={(event) =>
@@ -1353,7 +1369,7 @@ export default function ImageHubBrowser({
               </select>
             </label>
             <label className="flex min-w-0 flex-col gap-1 lg:flex-row lg:items-center lg:gap-2">
-              <span className="font-medium">Color</span>
+              <span className="font-medium">{t('Color')}</span>
               <select
                 value={filters.label}
                 onChange={(event) =>
@@ -1364,16 +1380,16 @@ export default function ImageHubBrowser({
                 }
                 className={fieldClass}
               >
-                <option value="Any">All colors</option>
+                <option value="Any">{t('All colors')}</option>
                 {LABEL_OPTIONS.map((label) => (
                   <option key={label} value={label}>
-                    {label}
+                    {colorName(label)}
                   </option>
                 ))}
               </select>
             </label>
             <label className="flex min-w-0 flex-col gap-1 lg:flex-row lg:items-center lg:gap-2">
-              <span className="font-medium">Origin</span>
+              <span className="font-medium">{t('Origin')}</span>
               <select
                 value={filters.origin ?? ''}
                 onChange={(event) =>
@@ -1384,9 +1400,9 @@ export default function ImageHubBrowser({
                 }
                 className={fieldClass}
               >
-                <option value="">Originals and exports</option>
-                <option value="original">Originals only</option>
-                <option value="export">Exports only</option>
+                <option value="">{t('Originals and exports')}</option>
+                <option value="original">{t('Originals only')}</option>
+                <option value="export">{t('Exports only')}</option>
               </select>
             </label>
             {(['camera', 'lens'] as const).map((key) => {
@@ -1398,7 +1414,7 @@ export default function ImageHubBrowser({
                   key={key}
                   className="flex min-w-0 flex-col gap-1 lg:flex-row lg:items-center lg:gap-2"
                 >
-                  <span className="font-medium">{key === 'camera' ? 'Camera' : 'Lens'}</span>
+                  <span className="font-medium">{key === 'camera' ? t('Camera') : t('Lens')}</span>
                   <select
                     value={filters[key] ?? ''}
                     onChange={(event) =>
@@ -1406,7 +1422,9 @@ export default function ImageHubBrowser({
                     }
                     className={`${fieldClass} lg:max-w-44`}
                   >
-                    <option value="">{key === 'camera' ? 'All cameras' : 'All lenses'}</option>
+                    <option value="">
+                      {key === 'camera' ? t('All cameras') : t('All lenses')}
+                    </option>
                     {options.map((option) => (
                       <option key={option.name} value={option.name}>
                         {option.name} ({option.asset_count})
@@ -1428,7 +1446,7 @@ export default function ImageHubBrowser({
                     }
                     className={`${fieldClass} lg:max-w-44`}
                   >
-                    <option value="">{chosen.length ? 'And also…' : all}</option>
+                    <option value="">{chosen.length ? t('And also…') : all}</option>
                     {options.map((option) => (
                       <option key={option.value} value={option.value}>
                         {option.label}
@@ -1440,7 +1458,7 @@ export default function ImageHubBrowser({
                   <button
                     key={name}
                     type="button"
-                    aria-label={`Remove filter: ${name}`}
+                    aria-label={t('Remove filter: {name}', { name })}
                     onClick={() => change(without)}
                     className="btn btn--secondary btn--compact"
                   >
@@ -1455,7 +1473,7 @@ export default function ImageHubBrowser({
                   key={key}
                   className="flex min-w-0 flex-col gap-1 lg:flex-row lg:items-center lg:gap-2"
                 >
-                  <span className="font-medium">{key === 'dateFrom' ? 'From' : 'To'}</span>
+                  <span className="font-medium">{key === 'dateFrom' ? t('From') : t('To')}</span>
                   <input
                     type="date"
                     value={filters[key] ?? ''}
@@ -1474,7 +1492,7 @@ export default function ImageHubBrowser({
                   onClick={() => setFilters(createDefaultFilters())}
                   className="px-2 font-semibold underline"
                 >
-                  Clear filters
+                  {t('Clear filters')}
                 </button>
               ) : null}
               {compact ? (
@@ -1484,8 +1502,8 @@ export default function ImageHubBrowser({
                   className="rounded-full bg-[var(--text,#1F1E1B)] px-4 font-semibold text-[var(--surface,#FFFFFF)]"
                 >
                   {assetQuery.isFetching && !tiles.length
-                    ? 'Show photos'
-                    : `Show ${countLabel(total)}`}
+                    ? t('Show photos')
+                    : t('Show {total}', { total: countLabel(total) })}
                 </button>
               ) : null}
             </div>
@@ -1521,7 +1539,7 @@ export default function ImageHubBrowser({
                     }}
                     className={`h-control flex-shrink-0 px-9 text-left text-body lg:h-control-compact ${folder ? '' : 'bg-surface-muted font-semibold'}`}
                   >
-                    All folders
+                    {t('All folders')}
                   </button>
                   <FolderTree
                     filtersPayload={filtersPayload}
@@ -1546,7 +1564,7 @@ export default function ImageHubBrowser({
           )}
 
           <section
-            aria-label="Photos"
+            aria-label={t('Photos')}
             className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
           >
             {titleRow && !libraryEmpty ? (
@@ -1589,18 +1607,22 @@ export default function ImageHubBrowser({
               {assetQuery.error && !tiles.length ? (
                 message(
                   <>
-                    <p role="alert">Could not load the photos. {assetQuery.error.message}</p>
+                    <p role="alert">
+                      {t('Could not load the photos. {message}', {
+                        message: assetQuery.error.message,
+                      })}
+                    </p>
                     <button
                       type="button"
                       onClick={() => assetQuery.refetch()}
                       className="h-11 px-3 font-semibold underline"
                     >
-                      Try again
+                      {t('Try again')}
                     </button>
                   </>
                 )
               ) : loading ? (
-                message('Loading photos…')
+                message(t('Loading photos…'))
               ) : timeline.length ? (
                 <VirtualizedAssetGrid
                   // A new source starts at the top.
@@ -1659,10 +1681,10 @@ export default function ImageHubBrowser({
               ) : filtersPayload ? (
                 message(
                   <>
-                    <p>No photos match the search and filters.</p>
+                    <p>{t('No photos match the search and filters.')}</p>
                     {meaning.available && !meaning.active ? (
                       <button type="button" onClick={meaning.ask} className="btn btn--primary">
-                        Search by meaning
+                        {t('Search by meaning')}
                       </button>
                     ) : null}
                     <button
@@ -1670,7 +1692,7 @@ export default function ImageHubBrowser({
                       onClick={clearAll}
                       className="h-11 px-3 font-semibold underline"
                     >
-                      Show all photos
+                      {t('Show all photos')}
                     </button>
                   </>
                 )
@@ -1682,27 +1704,27 @@ export default function ImageHubBrowser({
                 <div className="flex h-full items-center justify-center overflow-auto">
                   <EmptyState
                     icon={<LibraryIcon />}
-                    title="No photos yet"
-                    action={{ label: 'Import photos', onSelect: onImport }}
+                    title={t('No photos yet')}
+                    action={{ label: t('Import photos'), onSelect: onImport }}
                     extra={<SwitchHint />}
                   >
-                    All your photos will be here, whether or not they belong to a project.
+                    {t('All your photos will be here, whether or not they belong to a project.')}
                   </EmptyState>
                 </div>
               ) : (
-                message('No photos.')
+                message(t('No photos.'))
               )}
             </div>
             {loadingStopped && tiles.length ? (
               <div role="alert" className="flex items-center justify-between gap-3 px-3 text-sm">
-                <span>Older photos could not be loaded.</span>
+                <span>{t('Older photos could not be loaded.')}</span>
                 <button
                   type="button"
                   disabled={isFetching}
                   onClick={fetchOlder}
                   className="h-11 flex-shrink-0 px-3 font-semibold underline disabled:opacity-50"
                 >
-                  {isFetching ? 'Loading…' : 'Try again'}
+                  {isFetching ? t('Loading…') : t('Try again')}
                 </button>
               </div>
             ) : null}
@@ -1733,11 +1755,11 @@ export default function ImageHubBrowser({
         {menu ? (
           <ContextMenu
             place={menu.place}
-            label="Photo"
+            label={t('Photo')}
             title={
               menu.tiles.length > 1
                 ? countLabel(menu.tiles.length)
-                : menu.tiles[0].primary.original_filename || 'Photo'
+                : menu.tiles[0].primary.original_filename || t('Photo')
             }
             items={menuItems(menu.tiles)}
             onClose={closeMenu}

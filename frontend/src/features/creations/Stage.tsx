@@ -3,6 +3,7 @@ import type { CreationItem, CreationPage, CreationSize } from '../../shared/api/
 import { isDeleteKey } from '../../shared/keyboard'
 import { itemAt, moveItem, resizeItem, type Corner, type Guides } from './document'
 import PageView, { placeStyle } from './PageView'
+import { t } from '../../shared/i18n'
 
 /** So near, in pixels of the screen, an edge meets a line. */
 const REACH = 6
@@ -175,8 +176,8 @@ export default function Stage({
             aria-pressed={index === chosen}
             aria-label={
               entry.type === 'text'
-                ? `Text: ${entry.text.split('\n')[0] || 'empty'}`
-                : `Photo: ${names[entry.asset_id] ?? 'missing'}`
+                ? t('Text: {value}', { value: entry.text.split('\n')[0] || t('empty') })
+                : t('Photo: {value}', { value: names[entry.asset_id] ?? t('missing') })
             }
             onFocus={({ currentTarget }) => {
               // Reached with the keyboard. A pointer has chosen it already.

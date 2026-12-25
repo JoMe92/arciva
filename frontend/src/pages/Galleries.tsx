@@ -19,25 +19,31 @@ import {
 } from '../shared/api/galleries'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import LinkIcon from '../shared/icons/LinkIcon'
+import { rich, count, t } from '../shared/i18n'
+import { countPhotos } from '../shared/countPhotos'
 
 const ended = ({ expires_at }: Gallery) =>
   expires_at !== null && new Date(expires_at).getTime() <= Date.now()
 
 function describe(gallery: Gallery): string {
-  const photos = `${gallery.total} photo${gallery.total === 1 ? '' : 's'}`
+  const photos = countPhotos(gallery.total)
   const end = !gallery.expires_at
-    ? 'no end'
-    : `${ended(gallery) ? 'ended on' : 'until'} ${formatDay(gallery.expires_at)}`
+    ? t('no end')
+    : ended(gallery)
+      ? t('ended on {day}', { day: formatDay(gallery.expires_at) })
+      : t('until {keptEnd}', { keptEnd: formatDay(gallery.expires_at) })
   const views = !gallery.views
-    ? 'not opened yet'
-    : `opened ${gallery.views === 1 ? 'once' : `${gallery.views} times`}`
+    ? t('not opened yet')
+    : count(gallery.views, 'opened once', 'opened {n} times')
   return [
     photos,
     end,
-    gallery.has_password ? 'with password' : null,
-    gallery.downloads ? 'with downloads' : null,
+    gallery.has_password ? t('with password') : null,
+    gallery.downloads ? t('with downloads') : null,
     views,
-    gallery.selection && !gallery.selection_sent_at ? `${gallery.chosen} chosen so far` : null,
+    gallery.selection && !gallery.selection_sent_at
+      ? t('{chosen} chosen so far', { chosen: gallery.chosen })
+      : null,
   ]
     .filter(Boolean)
     .join(' · ')
@@ -63,7 +69,7 @@ export default function Galleries() {
   const remove = useMutation({
     mutationFn: ({ id }: Gallery) => deleteGallery(id),
     onSuccess: () => {
-      setNotice({ message: 'Gallery deleted. Its link does not work any more.' })
+      setNotice({ message: t('Gallery deleted. Its link does not work any more.') })
       setDeleting(null)
     },
     onSettled: refresh,
@@ -76,57 +82,60 @@ export default function Galleries() {
         <button
           type="button"
           onClick={() => setSelection(gallery)}
-          aria-label={`Selection of ${gallery.title}`}
+          aria-label={t('Selection of {title}', { title: gallery.title })}
           className="btn btn--secondary"
         >
-          Selection
+          {t('Selection')}
         </button>
       ) : null}
       <button
         type="button"
         onClick={() => setChanging(gallery)}
-        aria-label={`Change ${gallery.title}`}
+        aria-label={t('Change {title}', { title: gallery.title })}
         className="btn btn--secondary"
       >
-        Change
+        {t('Change')}
       </button>
       <button
         type="button"
         onClick={() => setDeleting(gallery)}
-        aria-label={`Delete ${gallery.title}`}
+        aria-label={t('Delete {title}', { title: gallery.title })}
         className="btn btn--danger-plain"
       >
-        Delete
+        {t('Delete')}
       </button>
     </>
   )
 
   return (
     <div className="app-screen flex flex-col bg-surface-subtle text-text">
-      <AppHeader title="Shared galleries" />
+      <AppHeader title={t('Shared galleries')} />
       <main className="safe-x min-h-0 flex-1 overflow-y-auto">
         <div className="page page--reading flex min-h-full flex-col gap-3">
-          <PageTitle>Shared galleries</PageTitle>
+          <PageTitle>{t('Shared galleries')}</PageTitle>
           {query.error ? (
             <div className="p-6 text-center text-sm">
-              <p role="alert">Could not load the galleries. {query.error.message}</p>
+              <p role="alert">
+                {t('Could not load the galleries. {message}', { message: query.error.message })}
+              </p>
               <button type="button" onClick={() => query.refetch()} className="btn btn--plain">
-                Try again
+                {t('Try again')}
               </button>
             </div>
           ) : !query.data ? (
             <p role="status" className="p-6 text-center text-sm">
-              Loading the galleries…
+              {t('Loading the galleries…')}
             </p>
           ) : !query.data.length ? (
             <div className="m-auto">
               <EmptyState
                 icon={<LinkIcon />}
-                title="No shared galleries"
-                action={{ label: 'To the library', onSelect: () => navigate('/library') }}
+                title={t('No shared galleries')}
+                action={{ label: t('To the library'), onSelect: () => navigate('/library') }}
               >
-                Select photos in the library or in a project, and choose “Share gallery” to show
-                them to others by link.
+                {t(
+                  'Select photos in the library or in a project, and choose “Share gallery” to show them to others by link.'
+                )}
               </EmptyState>
             </div>
           ) : (
@@ -142,32 +151,45 @@ export default function Galleries() {
                       <h2 className="break-words font-semibold">
                         {gallery.title}
                         {gallery.selection_new ? (
-                          <span className="badge badge--news ml-2 align-middle">New selection</span>
+                          <span className="badge badge--news ml-2 align-middle">
+                            {t('New selection')}
+                          </span>
                         ) : null}
                       </h2>
                       <p className="field-hint">{describe(gallery)}</p>
                     </div>
                     {gallery.status === 'rendering' ? (
                       <p role="status" className="field-hint">
-                        {gallery.finished} of {gallery.total} photos are ready.
+                        {t('{finished} of {total} photos are ready.', {
+                          finished: gallery.finished,
+                          total: gallery.total,
+                        })}
                       </p>
                     ) : gallery.status === 'failed' ? (
                       <p className="message message--danger">
-                        Only {gallery.finished} of {gallery.total} photos could be prepared. Delete
-                        the gallery, and create it again.
+                        {t(
+                          'Only {finished} of {total} photos could be prepared. Delete the gallery, and create it again.',
+                          { finished: gallery.finished, total: gallery.total }
+                        )}
                       </p>
                     ) : null}
                     {gallery.selection_sent_at ? (
                       <p className="message message--success">
-                        {gallery.chosen} photo{gallery.chosen === 1 ? '' : 's'} chosen. The
-                        selection was sent on {formatDay(gallery.selection_sent_at)}.
+                        {count(
+                          gallery.chosen,
+                          '{n} photo chosen. The selection was sent on {value}.',
+                          '{n} photos chosen. The selection was sent on {value}.',
+                          { value: formatDay(gallery.selection_sent_at) }
+                        )}
                       </p>
                     ) : null}
                     {ended(gallery) ? (
                       <>
                         <p className="message message--warning">
-                          The link does not work any more. Choose <strong>Change</strong> to open it
-                          again.
+                          {rich(
+                            'The link does not work any more. Choose <0>Change</0> to open it again.',
+                            [<strong />]
+                          )}
                         </p>
                         <div className="flex flex-wrap gap-2">{actions(gallery)}</div>
                       </>
@@ -204,17 +226,18 @@ export default function Galleries() {
       {deleting
         ? createPortal(
             <ModalShell
-              title="Delete gallery"
+              title={t('Delete gallery')}
               subtitle={deleting.title}
               onClose={() => setDeleting(null)}
               closeDisabled={remove.isPending}
               onPrimary={() => remove.mutate(deleting)}
-              primaryLabel={remove.isPending ? 'Deleting…' : 'Delete gallery'}
+              primaryLabel={remove.isPending ? t('Deleting…') : t('Delete gallery')}
               primaryDisabled={remove.isPending}
             >
               <p className="text-body">
-                The link stops working at once and cannot be brought back. Your photos stay in the
-                library.
+                {t(
+                  'The link stops working at once and cannot be brought back. Your photos stay in the library.'
+                )}
               </p>
               {remove.error ? (
                 <p role="alert" className="field-error">
@@ -253,10 +276,10 @@ function ChangeDialog({
   })
   return createPortal(
     <ModalShell
-      title="Change gallery"
+      title={t('Change gallery')}
       onClose={onClose}
       formId={formId}
-      primaryLabel={change.isPending ? 'Saving…' : 'Save'}
+      primaryLabel={change.isPending ? t('Saving…') : t('Save')}
       primaryDisabled={change.isPending || !options.title.trim()}
     >
       <form

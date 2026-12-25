@@ -9,6 +9,7 @@ import { photoPixels } from '../layers/photoPixels'
 import type { PhotoSource } from '../worker/client'
 import type { ModelAnswer, ModelJob, ModelRequest } from './modelWorker'
 import ModelWorker from './modelWorker?worker'
+import { t } from '../../../shared/i18n'
 
 /** What takes long, to be shown. */
 export type Report = (text: string | null) => void
@@ -69,14 +70,18 @@ function runInWorker<T>(job: ModelJob, report: Report): Promise<T> {
     }
     const wait = () => {
       clearTimeout(timer)
-      timer = setTimeout(() => finish(() => reject(new Error('No answer'))), PATIENCE_MS)
+      timer = setTimeout(() => finish(() => reject(new Error(t('No answer')))), PATIENCE_MS)
     }
-    const fail = () => finish(() => reject(new Error('The worker failed')))
+    const fail = () => finish(() => reject(new Error(t('The worker failed'))))
     const receive = ({ data }: MessageEvent<ModelAnswer>) => {
       if (data.id !== id) return
       if (data.type === 'loading') {
         wait()
-        report(data.done < 1 ? `Loading the model, ${Math.floor(data.done * 100)} %` : null)
+        report(
+          data.done < 1
+            ? t('Loading the model, {value} %', { value: Math.floor(data.done * 100) })
+            : null
+        )
       } else if (data.type === 'result') finish(() => resolve(data.result as T))
       else finish(() => reject(new Error(data.message)))
     }
@@ -121,7 +126,12 @@ export async function findObject(
   report: Report
 ): Promise<FoundObject> {
   const image = await photoPixels(source.url, 1024, source.film)
-  const job: ModelJob = { type: 'find', photo: source.url + JSON.stringify(source.film ?? ''), image, points }
+  const job: ModelJob = {
+    type: 'find',
+    photo: source.url + JSON.stringify(source.film ?? ''),
+    image,
+    points,
+  }
   return (
     (await onDevice<FoundObject>(job, report)) ?? (await findObjectOnServer(source.assetId, points))
   )

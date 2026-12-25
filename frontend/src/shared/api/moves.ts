@@ -1,5 +1,6 @@
 import { requireBase } from './base'
 import { errorFrom, request } from './request'
+import { t } from '../i18n'
 
 export type CatalogSummary = {
   photos: number
@@ -50,7 +51,8 @@ export function sendCatalog(file: File, onProgress: (part: number) => void): Pro
     xhr.withCredentials = true
     xhr.setRequestHeader('Content-Type', 'application/octet-stream')
     xhr.upload.onprogress = ({ loaded }) => onProgress(file.size ? loaded / file.size : 1)
-    xhr.onerror = () => reject(new Error('The catalog could not be sent. Is the server reachable?'))
+    xhr.onerror = () =>
+      reject(new Error(t('The catalog could not be sent. Is the server reachable?')))
     xhr.onload = async () => {
       if (xhr.status >= 200 && xhr.status < 300) {
         resolve(JSON.parse(xhr.responseText) as Catalog)

@@ -5,15 +5,16 @@ import { formatBytes } from '../../shared/formatBytes'
 import { formatTime } from '../auth/formatTime'
 import StateSign from './StateSign'
 import { photos, type Tone } from './words'
+import { fromServer, t } from '../../shared/i18n'
 
 function signOf(backup: Backup): { word: string; tone: Tone } {
-  if (backup.running) return { word: 'Running', tone: 'good' }
-  if (backup.problem) return { word: 'Did not work', tone: 'warning' }
-  if (backup.late) return { word: 'Too old', tone: 'warning' }
-  if (!backup.interval_hours) return { word: 'Turned off', tone: 'quiet' }
+  if (backup.running) return { word: t('Running'), tone: 'good' }
+  if (backup.problem) return { word: t('Did not work'), tone: 'warning' }
+  if (backup.late) return { word: t('Too old'), tone: 'warning' }
+  if (!backup.interval_hours) return { word: t('Turned off'), tone: 'quiet' }
   return backup.made_at
-    ? { word: 'Up to date', tone: 'good' }
-    : { word: 'Starts soon', tone: 'quiet' }
+    ? { word: t('Up to date'), tone: 'good' }
+    : { word: t('Starts soon'), tone: 'quiet' }
 }
 
 const TWO_DAYS_MS = 2 * 24 * 3600_000
@@ -29,9 +30,12 @@ function savedAt(madeAt: string | null, agents: StorageAgent[] = []) {
 }
 
 function rhythm(hours: number) {
-  if (!hours) return 'Backups are turned off in the settings of the server (BACKUP_INTERVAL_HOURS).'
-  if (hours === 1) return 'A new one is made every hour.'
-  return hours === 24 ? 'A new one is made every night.' : `A new one is made every ${hours} hours.`
+  if (!hours)
+    return t('Backups are turned off in the settings of the server (BACKUP_INTERVAL_HOURS).')
+  if (hours === 1) return t('A new one is made every hour.')
+  return hours === 24
+    ? t('A new one is made every night.')
+    : t('A new one is made every {hours} hours.', { hours })
 }
 
 /** Whether another computer could take over, and what would be lost. */
@@ -50,14 +54,16 @@ export default function BackupCard() {
   })
   return (
     <section className="space-y-3">
-      <h2 className="text-title2">Backup</h2>
+      <h2 className="text-title2">{t('Backup')}</h2>
       {data ? (
         <div className="space-y-3 rounded-card border border-border bg-surface p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
               <StateSign {...signOf(data)} />
               <p className="text-body font-semibold">
-                {data.made_at ? `Last one: ${formatTime(data.made_at)}` : 'There is no backup yet'}
+                {data.made_at
+                  ? t('Last one: {value}', { value: formatTime(data.made_at) })
+                  : t('There is no backup yet')}
               </p>
             </div>
             <button
@@ -66,35 +72,52 @@ export default function BackupCard() {
               disabled={data.running || now.isPending}
               onClick={() => now.mutate()}
             >
-              Back up now
+              {t('Back up now')}
             </button>
           </div>
           {data.problem ? (
             <p role="alert" className="message message--warning">
-              The last attempt did not work. {data.problem}
-              {data.made_at ? ' The earlier backups are still there.' : ''}
+              {data.made_at
+                ? t(
+                    'The last attempt did not work. {problem} The earlier backups are still there.',
+                    { problem: fromServer(data.problem) }
+                  )
+                : t('The last attempt did not work. {problem}', {
+                    problem: fromServer(data.problem),
+                  })}
             </p>
           ) : null}
           {saved ? (
             <p className="field-hint">
-              {saved.name} has a copy at home, the last one from {formatTime(saved.at)}.
+              {t('{name} has a copy at home, the last one from {value}.', {
+                name: saved.name,
+                value: formatTime(saved.at),
+              })}
             </p>
           ) : null}
           {data.same_disk && !saved && !home.isPending ? (
             <p className="message message--warning">
-              The backups are on the same disk as Arciva. If it breaks, they are lost as well.
-              Choose a folder on another drive with BACKUP_DIR.
+              {t(
+                'The backups are on the same disk as Arciva. If it breaks, they are lost as well. Choose a folder on another drive with BACKUP_DIR.'
+              )}
             </p>
           ) : null}
           {data.made_at ? (
             <p className="field-hint">
-              Projects, ratings, edits and accounts for {photos(data.photos ?? 0)},{' '}
-              {formatBytes(data.size ?? 0)}. {rhythm(data.interval_hours)} With it, another computer
-              can take over. The photos themselves are not in it.
+              {t(
+                'Projects, ratings, edits and accounts for {value}, {value2}. {value3} With it, another computer can take over. The photos themselves are not in it.',
+                {
+                  value: photos(data.photos ?? 0),
+                  value2: formatBytes(data.size ?? 0),
+                  value3: rhythm(data.interval_hours),
+                }
+              )}
             </p>
           ) : (
             <p className="field-hint">
-              It has projects, ratings, edits and accounts. {rhythm(data.interval_hours)}
+              {t('It has projects, ratings, edits and accounts. {value}', {
+                value: rhythm(data.interval_hours),
+              })}
             </p>
           )}
           {data.folder ? (
@@ -103,7 +126,9 @@ export default function BackupCard() {
         </div>
       ) : (
         <p role={error ? 'alert' : 'status'} className={error ? 'field-error' : 'field-hint'}>
-          {error ? `Could not load the backup. ${error.message}` : 'Loading…'}
+          {error
+            ? t('Could not load the backup. {message}', { message: error.message })
+            : t('Loading…')}
         </p>
       )}
       {now.error ? (

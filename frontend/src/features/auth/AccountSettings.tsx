@@ -5,6 +5,7 @@ import { useAuth } from './AuthContext'
 import Devices from './Devices'
 import SecondFactor from './SecondFactor'
 import SecurityEvents from './SecurityEvents'
+import { t } from '../../shared/i18n'
 
 /** The account that is logged in, and what can be done with it. */
 export default function AccountSettings() {
@@ -15,11 +16,11 @@ export default function AccountSettings() {
   return (
     <section className="space-y-5">
       <div className="space-y-3">
-        <h3 className="text-[15px] font-semibold">Account</h3>
+        <h3 className="text-[15px] font-semibold">{t('Account')}</h3>
         <p className="field-hint break-words">{user?.email}</p>
         {changing ? (
           <AccountForm
-            action="Change password"
+            action={t('Change password')}
             onCancel={() => setChanging(false)}
             onSubmit={async (data) => {
               await changePassword({
@@ -27,20 +28,22 @@ export default function AccountSettings() {
                 new_password: String(data.get('new')),
               })
               setChanging(false)
-              setDone('The password is changed. All other devices are logged out.')
+              setDone(t('The password is changed. All other devices are logged out.'))
             }}
           >
             {/* Tells password managers which account this is. */}
             <input type="hidden" autoComplete="username" value={user?.email ?? ''} readOnly />
             <Field
-              label="Current password"
+              label={t('Current password')}
               name="current"
               type="password"
               autoComplete="current-password"
               autoFocus
             />
             <Field
-              label={`New password (at least ${MIN_PASSWORD_LENGTH} characters)`}
+              label={t('New password (at least {MIN_PASSWORD_LENGTH} characters)', {
+                MIN_PASSWORD_LENGTH,
+              })}
               name="new"
               type="password"
               autoComplete="new-password"
@@ -56,7 +59,7 @@ export default function AccountSettings() {
             }}
             className="btn btn--secondary"
           >
-            Change password
+            {t('Change password')}
           </button>
         )}
         {done ? (
@@ -67,7 +70,7 @@ export default function AccountSettings() {
       </div>
       <SecondFactor />
       <Devices />
-      <SecurityEvents load={() => fetchEvents()} title="Recent activity" />
+      <SecurityEvents load={() => fetchEvents()} title={t('Recent activity')} />
     </section>
   )
 }

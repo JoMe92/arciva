@@ -16,6 +16,7 @@ import {
   type SharedPhoto,
 } from '../shared/api/galleries'
 import { trapTab } from '../shared/trapTab'
+import { count as countOf, t } from '../shared/i18n'
 
 /** What visitors with a link see. It knows nothing about accounts. */
 export default function SharedGallery({ token }: { token: string }) {
@@ -41,23 +42,25 @@ export default function SharedGallery({ token }: { token: string }) {
     return (
       <main className="app-screen flex flex-col items-center justify-center gap-2 bg-surface-subtle p-6 text-center text-text">
         {!query.error ? (
-          <p role="status">Loading the photos…</p>
+          <p role="status">{t('Loading the photos…')}</p>
         ) : gone ? (
           <>
-            <h1 className="text-lg font-semibold">This gallery is not available</h1>
+            <h1 className="text-lg font-semibold">{t('This gallery is not available')}</h1>
             <p className="text-body">
-              The link has ended, or part of it is missing. Ask the person who sent it to you.
+              {t(
+                'The link has ended, or part of it is missing. Ask the person who sent it to you.'
+              )}
             </p>
           </>
         ) : (
           <>
-            <p role="alert">Could not load the photos.</p>
+            <p role="alert">{t('Could not load the photos.')}</p>
             <button
               type="button"
               onClick={() => void query.refetch()}
               className="btn btn--secondary"
             >
-              Try again
+              {t('Try again')}
             </button>
           </>
         )}
@@ -73,8 +76,13 @@ export default function SharedGallery({ token }: { token: string }) {
           <div className="px-4 pb-4 pt-6 lg:px-8 lg:pt-10">
             <h1 className="break-words text-2xl font-semibold">{gallery.title}</h1>
             <p className="field-hint">
-              {photos.length} photo{photos.length === 1 ? '' : 's'}
-              {gallery.complete ? '' : ' · more are being added'}
+              {gallery.complete
+                ? countOf(photos.length, '{n} photo', '{n} photos')
+                : countOf(
+                    photos.length,
+                    '{n} photo · more are being added',
+                    '{n} photos · more are being added'
+                  )}
             </p>
           </div>
         </header>
@@ -96,7 +104,7 @@ export default function SharedGallery({ token }: { token: string }) {
                   <button
                     type="button"
                     onClick={() => setOpen(index)}
-                    aria-label={`Open photo ${index + 1}`}
+                    aria-label={t('Open photo {value}', { value: index + 1 })}
                     className="block h-full w-full overflow-hidden rounded-md bg-sand-100"
                   >
                     <img
@@ -110,7 +118,7 @@ export default function SharedGallery({ token }: { token: string }) {
                     <button
                       type="button"
                       aria-pressed={chosen}
-                      aria-label={`Choose photo ${index + 1}`}
+                      aria-label={t('Choose photo {value}', { value: index + 1 })}
                       disabled={gallery.selection_sent}
                       onClick={() => void change(photo, { chosen: !chosen })}
                       className="absolute right-0 top-0 flex h-control w-control items-center justify-center"
@@ -171,9 +179,9 @@ function Entrance({ token, onEnter }: { token: string; onEnter: () => Promise<un
   return (
     <main className="app-screen flex flex-col items-center justify-center bg-surface-subtle p-6 text-text">
       <form onSubmit={enter} className="w-full max-w-sm space-y-4">
-        <h1 className="text-lg font-semibold">This gallery has a password</h1>
+        <h1 className="text-lg font-semibold">{t('This gallery has a password')}</h1>
         <label className="field-label">
-          Password
+          {t('Password')}
           <input
             type="password"
             name="password"
@@ -183,7 +191,9 @@ function Entrance({ token, onEnter }: { token: string; onEnter: () => Promise<un
             aria-invalid={error ? true : undefined}
             className="field"
           />
-          <span className="field-hint">You got it from the person who sent you the link.</span>
+          <span className="field-hint">
+            {t('You got it from the person who sent you the link.')}
+          </span>
         </label>
         {error ? (
           <p role="alert" className="field-error">
@@ -191,7 +201,7 @@ function Entrance({ token, onEnter }: { token: string; onEnter: () => Promise<un
           </p>
         ) : null}
         <button type="submit" disabled={pending} className="btn btn--primary">
-          Show the photos
+          {t('Show the photos')}
         </button>
       </form>
     </main>
@@ -262,14 +272,14 @@ function Viewer({
       ref={dialogRef}
       role="dialog"
       aria-modal="true"
-      aria-label={`Photo ${index + 1} of ${photos.length}`}
+      aria-label={t('Photo {value} of {length}', { value: index + 1, length: photos.length })}
       tabIndex={-1}
       onKeyDown={handleKeyDown}
       className="fixed inset-0 z-[70] bg-black text-white outline-none"
     >
       <ZoomablePhoto
         assetId={String(photo.number)}
-        name={`Photo ${index + 1}`}
+        name={t('Photo {value}', { value: index + 1 })}
         placeholder={sharedPhotoUrl(token, photo.number, 'thumb')}
         // Without the size of an original, nothing more is asked from the server.
         preview={sharedPhotoUrl(token, photo.number, 'preview')}
@@ -283,7 +293,7 @@ function Viewer({
       <div className={`safe-top safe-x absolute inset-x-0 top-0 z-10 ${bar}`}>
         <div className="flex items-center gap-2 p-3">
           <span className="rounded-full bg-photo-control px-3 py-1 text-xs tabular-nums">
-            {index + 1} of {photos.length}
+            {t('{value} of {length}', { value: index + 1, length: photos.length })}
           </span>
           <span className="flex-1" />
           {gallery.downloads ? (
@@ -292,11 +302,11 @@ function Viewer({
               download
               className="btn btn--photo"
             >
-              Download
+              {t('Download')}
             </a>
           ) : null}
           <button type="button" onClick={close} className="btn btn--photo">
-            Close
+            {t('Close')}
           </button>
         </div>
       </div>
@@ -316,8 +326,8 @@ function Viewer({
         <button
           type="button"
           onClick={() => step(-1)}
-          aria-label="Previous photo"
-          title="Previous photo (←)"
+          aria-label={t('Previous photo')}
+          title={t('Previous photo (←)')}
           className={`${arrow} left-3 max-lg:hidden`}
         >
           <ChevronLeftIcon className="h-5 w-5" aria-hidden="true" />
@@ -327,8 +337,8 @@ function Viewer({
         <button
           type="button"
           onClick={() => step(1)}
-          aria-label="Next photo"
-          title="Next photo (→)"
+          aria-label={t('Next photo')}
+          title={t('Next photo (→)')}
           className={`${arrow} right-3 max-lg:hidden`}
         >
           <ChevronRightIcon className="h-5 w-5" aria-hidden="true" />

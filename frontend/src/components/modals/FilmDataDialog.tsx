@@ -3,6 +3,8 @@ import { useQuery } from '@tanstack/react-query'
 import { getAsset } from '../../shared/api/assets'
 import { listFilmData, type FilmData, type FilmDataChange } from '../../shared/api/hub'
 import ModalShell from './ModalShell'
+import { t } from '../../shared/i18n'
+import { countPhotos } from '../../shared/countPhotos'
 
 const FORM_ID = 'film-data-form'
 
@@ -17,21 +19,21 @@ type FieldInfo = {
 }
 
 const EXPOSURE: FieldInfo[] = [
-  { name: 'camera', label: 'Camera', example: 'Nikon FM2', maxLength: 100 },
-  { name: 'lens', label: 'Lens', example: '50mm f/1.8', maxLength: 100 },
-  { name: 'aperture', label: 'Aperture', example: '5.6', inputMode: 'decimal', maxLength: 8 },
-  { name: 'shutter', label: 'Exposure time', example: '1/125', maxLength: 16 },
+  { name: 'camera', label: t('Camera'), example: 'Nikon FM2', maxLength: 100 },
+  { name: 'lens', label: t('Lens'), example: t('50mm f/1.8'), maxLength: 100 },
+  { name: 'aperture', label: t('Aperture'), example: '5.6', inputMode: 'decimal', maxLength: 8 },
+  { name: 'shutter', label: t('Exposure time'), example: '1/125', maxLength: 16 },
 ]
 const FILM: FieldInfo[] = [
-  { name: 'stock', label: 'Film', example: 'Kodak Portra 400', maxLength: 100 },
-  { name: 'iso', label: 'Exposed at ISO', example: '400', inputMode: 'numeric', maxLength: 7 },
-  { name: 'format', label: 'Format', example: '35 mm', maxLength: 40 },
-  { name: 'roll', label: 'Roll', example: '2026-07', maxLength: 60 },
+  { name: 'stock', label: t('Film'), example: 'Kodak Portra 400', maxLength: 100 },
+  { name: 'iso', label: t('Exposed at ISO'), example: '400', inputMode: 'numeric', maxLength: 7 },
+  { name: 'format', label: t('Format'), example: t('35 mm'), maxLength: 40 },
+  { name: 'roll', label: t('Roll'), example: '2026-07', maxLength: 60 },
 ]
 const LAB: FieldInfo[] = [
-  { name: 'process', label: 'Development', example: 'C-41, +1 stop', maxLength: 200 },
-  { name: 'lab', label: 'Lab', example: 'Own darkroom', maxLength: 100 },
-  { name: 'scanner', label: 'Scanner', example: 'Epson V600', maxLength: 100 },
+  { name: 'process', label: t('Development'), example: t('C-41, +1 stop'), maxLength: 200 },
+  { name: 'lab', label: t('Lab'), example: t('Own darkroom'), maxLength: 100 },
+  { name: 'scanner', label: t('Scanner'), example: 'Epson V600', maxLength: 100 },
 ]
 /** Without photos of the user, these help with the first ones. */
 const COMMON: Partial<Record<Name, string[]>> = {
@@ -60,8 +62,18 @@ const COMMON: Partial<Record<Name, string[]>> = {
     'Fomapan 400',
     'CineStill 800T',
   ],
-  format: ['35 mm', '6 × 4.5', '6 × 6', '6 × 7', '6 × 9', '4 × 5 in', 'Half frame', '110', 'APS'],
-  process: ['C-41', 'E-6', 'ECN-2', 'Black and white'],
+  format: [
+    t('35 mm'),
+    '6 × 4.5',
+    '6 × 6',
+    '6 × 7',
+    '6 × 9',
+    t('4 × 5 in'),
+    t('Half frame'),
+    '110',
+    'APS',
+  ],
+  process: ['C-41', 'E-6', 'ECN-2', t('Black and white')],
 }
 
 const NUMBERS: Name[] = ['iso', 'aperture', 'frame']
@@ -121,14 +133,14 @@ export default function FilmDataDialog(props: Props) {
   if (!single) return <FilmDataForm {...props} before={fieldsOf(null)} />
   if (data) return <FilmDataForm {...props} before={fieldsOf(data.film ?? null)} />
   return (
-    <ModalShell title="Film data" onClose={props.onClose}>
+    <ModalShell title={t('Film data')} onClose={props.onClose}>
       {error ? (
         <p role="alert" className="field-error">
-          The film data of the photo could not be loaded.
+          {t('The film data of the photo could not be loaded.')}
         </p>
       ) : (
         <p role="status" className="field-hint">
-          Loading…
+          {t('Loading…')}
         </p>
       )}
     </ModalShell>
@@ -149,7 +161,7 @@ function FilmDataForm({ photoIds, onChange, onClose, before }: Props & { before:
     event.preventDefault()
     if (busy || !changed) return
     if (!change) {
-      setError('Please enter numbers for ISO, aperture and frame.')
+      setError(t('Please enter numbers for ISO, aperture and frame.'))
       return
     }
     setBusy(true)
@@ -158,14 +170,14 @@ function FilmDataForm({ photoIds, onChange, onClose, before }: Props & { before:
       await onChange(change)
       onClose()
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'The film data could not be changed.')
+      setError(reason instanceof Error ? reason.message : t('The film data could not be changed.'))
       setBusy(false)
     }
   }
   const input = (name: keyof Fields, example: string) => ({
     className: 'field',
     value: fields[name],
-    placeholder: single || name === 'first_frame' ? example : 'Unchanged',
+    placeholder: single || name === 'first_frame' ? example : t('Unchanged'),
     onChange: (event: { target: { value: string } }) =>
       setFields((now) => ({ ...now, [name]: event.target.value })),
   })
@@ -198,29 +210,34 @@ function FilmDataForm({ photoIds, onChange, onClose, before }: Props & { before:
 
   return (
     <ModalShell
-      title="Film data"
-      subtitle={single ? undefined : `${photoIds.length} photos`}
+      title={t('Film data')}
+      subtitle={single ? undefined : countPhotos(photoIds.length)}
       onClose={onClose}
       closeDisabled={busy}
       formId={FORM_ID}
-      primaryLabel={busy ? 'Saving…' : 'Save'}
+      primaryLabel={busy ? t('Saving…') : t('Save')}
       primaryDisabled={busy || !changed}
     >
       <form id={FORM_ID} onSubmit={submit} className="space-y-6">
-        {group('Film', FILM)}
+        {group(t('Film'), FILM)}
         <label className="field-label">
-          {single ? 'Frame' : 'Number the frames, beginning with'}
+          {single ? t('Frame', undefined, 'number') : t('Number the frames, beginning with')}
           <input
             {...input(single ? 'frame' : 'first_frame', single ? '12' : '1')}
             inputMode="numeric"
             maxLength={6}
           />
         </label>
-        {group('Camera', EXPOSURE)}
-        {group('Lab and scan', LAB)}
+        {group(t('Camera'), EXPOSURE)}
+        {group(t('Lab and scan'), LAB)}
         <p className="field-hint">
-          {single ? '' : 'Empty fields stay as they are. '}The original files are not changed. The
-          search finds this data, and exports contain it.
+          {single
+            ? t(
+                'The original files are not changed. The search finds this data, and exports contain it.'
+              )
+            : t(
+                'Empty fields stay as they are. The original files are not changed. The search finds this data, and exports contain it.'
+              )}
         </p>
         {error ? (
           <p role="alert" className="field-error">

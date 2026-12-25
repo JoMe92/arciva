@@ -6,6 +6,7 @@ import {
   useAgentWidth,
   useMaxAgentWidth,
 } from './agentSize'
+import { t } from '../../shared/i18n'
 
 const STEP = 24
 
@@ -48,12 +49,12 @@ export default function ResizeHandle() {
     <div
       role="separator"
       aria-orientation="vertical"
-      aria-label="Resize assistant"
-      title="Drag to resize, double-click to reset"
+      aria-label={t('Resize assistant')}
+      title={t('Drag to resize, double-click to reset')}
       aria-valuemin={MIN_WIDTH}
       aria-valuemax={max}
       aria-valuenow={width}
-      aria-valuetext={`${width} pixels`}
+      aria-valuetext={t('{width} pixels', { width })}
       tabIndex={0}
       onPointerDown={drag}
       onDoubleClick={() => setAgentWidth(DEFAULT_WIDTH)}

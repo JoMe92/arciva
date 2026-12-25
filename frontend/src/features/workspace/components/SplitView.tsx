@@ -1,4 +1,5 @@
 import { useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
+import { t } from '../../../shared/i18n'
 
 type Box = { left: number; top: number; width: number; height: number }
 
@@ -50,15 +51,15 @@ export function SplitView({
         className="badge badge--photo absolute bottom-3 -translate-x-full"
         style={{ left: line - 8 }}
       >
-        Before
+        {t('Before')}
       </span>
       <span className="badge badge--photo absolute bottom-3" style={{ left: line + 8 }}>
-        After
+        {t('After')}
       </span>
       <div
         role="slider"
         tabIndex={0}
-        aria-label="Line between before and after"
+        aria-label={t('Line between before and after')}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.round(part * 100)}
@@ -80,7 +81,15 @@ export function SplitView({
           aria-hidden="true"
           className="relative grid h-8 w-8 place-items-center rounded-full bg-on-photo text-photo-backdrop shadow-raised"
         >
-          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <svg
+            viewBox="0 0 24 24"
+            className="h-5 w-5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
             <path d="M8 8l-4 4 4 4M16 8l4 4-4 4M4 12h16" />
           </svg>
         </span>

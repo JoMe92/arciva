@@ -1,6 +1,7 @@
 import { useAuth } from './AuthContext'
 import AuthPage from './AuthPage'
 import SecondFactor from './SecondFactor'
+import { t } from '../../shared/i18n'
 
 /** For servers that require a second factor. Stays until the recovery codes are kept. */
 export default function SecondFactorGate() {
@@ -9,12 +10,13 @@ export default function SecondFactorGate() {
     <AuthPage>
       <div className="w-full max-w-md space-y-4 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6">
         <p className="text-body">
-          This server requires a second factor. Set it up to continue. You need an authenticator
-          app, for example on your phone.
+          {t(
+            'This server requires a second factor. Set it up to continue. You need an authenticator app, for example on your phone.'
+          )}
         </p>
         <SecondFactor onDone={() => noteChange({ second_factor_missing: false })} />
         <button type="button" onClick={() => void logout()} className="btn btn--secondary">
-          Log out
+          {t('Log out')}
         </button>
       </div>
     </AuthPage>

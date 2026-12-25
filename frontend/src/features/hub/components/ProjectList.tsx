@@ -3,6 +3,7 @@ import { withBase } from '../../../shared/api/base'
 import type { ImageHubProject } from '../../../shared/api/hub'
 import { countLabel } from '../utils'
 import { LOCALE } from '../../../shared/language'
+import { t } from '../../../shared/i18n'
 
 const DATE_FULL_FORMAT = new Intl.DateTimeFormat(LOCALE, {
   year: 'numeric',
@@ -32,17 +33,21 @@ export default function ProjectList({
   isFetchingMore,
 }: ProjectListProps) {
   if (isLoading) {
-    return <div className="p-4 text-xs text-[var(--text-muted,#6B645B)]">Loading projects…</div>
+    return (
+      <div className="p-4 text-xs text-[var(--text-muted,#6B645B)]">{t('Loading projects…')}</div>
+    )
   }
   if (error) {
     return (
       <div className="p-4 text-xs text-[var(--danger,#C73A37)]">
-        Failed to load projects. {error.message}
+        {t('Failed to load projects. {message}', { message: error.message })}
       </div>
     )
   }
   if (!projects.length) {
-    return <div className="p-4 text-xs text-[var(--text-muted,#6B645B)]">No projects found.</div>
+    return (
+      <div className="p-4 text-xs text-[var(--text-muted,#6B645B)]">{t('No projects found.')}</div>
+    )
   }
   return (
     <div className="flex h-full flex-col">
@@ -69,10 +74,12 @@ export default function ProjectList({
                 <div className="min-w-0 flex-1">
                   <div className="truncate">{project.name}</div>
                   <div className="text-xs text-[var(--text-muted,#6B645B)]">
-                    {countLabel(project.asset_count)} • Updated{' '}
-                    {project.updated_at
-                      ? DATE_FULL_FORMAT.format(new Date(project.updated_at))
-                      : '—'}
+                    {t('{value} • Updated {word}', {
+                      value: countLabel(project.asset_count),
+                      word: project.updated_at
+                        ? DATE_FULL_FORMAT.format(new Date(project.updated_at))
+                        : '—',
+                    })}
                   </div>
                 </div>
               </button>
@@ -88,7 +95,7 @@ export default function ProjectList({
             disabled={isFetchingMore}
             className={`rounded border border-[var(--border,#E1D3B9)] px-3 py-1.5 text-xs ${isFetchingMore ? 'opacity-60' : ''}`}
           >
-            {isFetchingMore ? 'Loading…' : 'Load more projects'}
+            {isFetchingMore ? t('Loading…') : t('Load more projects')}
           </button>
         </div>
       )}

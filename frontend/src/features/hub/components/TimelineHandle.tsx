@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { t } from '../../../shared/i18n'
 
 const HANDLE_HEIGHT = 44
 const VISIBLE_MS = 1500
@@ -63,7 +64,7 @@ export default function TimelineHandle({
       <div
         role="slider"
         tabIndex={0}
-        aria-label="Go to date"
+        aria-label={t('Go to date')}
         aria-orientation="vertical"
         aria-valuemin={0}
         aria-valuemax={100}

@@ -36,7 +36,7 @@ from backend.app.originals import (
     OriginalsUnavailable,
 )
 from backend.app.storage import PosixStorage
-from backend.app.schema_utils import ensure_asset_metadata_column, ensure_base_schema
+from backend.app.schema_utils import ensure_base_schema
 from backend.app.services import (
     accounts,
     annotations,
@@ -288,8 +288,6 @@ async def _ingest_asset(asset_id: str):
             asset.status,
             asset.size_bytes,
         )
-
-        await ensure_asset_metadata_column(db)
 
         if storage.location.state() != LocationState.CONNECTED:
             return await _wait_for_originals(db, asset)

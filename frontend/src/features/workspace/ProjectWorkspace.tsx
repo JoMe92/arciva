@@ -3419,18 +3419,20 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   )
   const selectionBarShown = selecting && view === 'grid' && activeMobilePanel === 'photos'
   const picked = visible.filter((photo) => photo.picked).length
-  const photoPosition = [
-    view === 'grid' && actionCount !== 1
-      ? t('{actionCount} of {length}{soFar} selected', {
-          actionCount,
-          length: visible.length,
-          soFar,
-        })
-      : t('{value} of {value2}', { value: current + 1, value2: visible.length }) + soFar,
-    picked ? t('{picked} picked', { picked }) + soFar : null,
-  ]
-    .filter(Boolean)
-    .join(' · ')
+  const photoPosition = finder.meaning.unanswered
+    ? ''
+    : [
+        view === 'grid' && actionCount !== 1
+          ? t('{actionCount} of {length}{soFar} selected', {
+              actionCount,
+              length: visible.length,
+              soFar,
+            })
+          : t('{value} of {value2}', { value: current + 1, value2: visible.length }) + soFar,
+        picked ? t('{picked} picked', { picked }) + soFar : null,
+      ]
+        .filter(Boolean)
+        .join(' · ')
   const photoActions: PhotoActions = {
     selectedCount: actionCount,
     onOpenSocialExport: socialPhotos.length ? () => setSocialExportOpen(true) : undefined,

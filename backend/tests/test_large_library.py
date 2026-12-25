@@ -295,8 +295,10 @@ async def test_statistics_are_gathered_once_the_library_has_grown(
 @pytest.mark.asyncio
 async def test_statistics_follow_each_table(library, TestSessionLocal, monkeypatch):
     """The AI judges photos long after they were imported, when nothing else grows."""
-    async with TestSessionLocal() as db:
-        monkeypatch.setattr(statistics, "engine", db.bind)
+    engine = TestSessionLocal.kw["bind"]
+    if engine.dialect.name != "sqlite":
+        pytest.skip("PostgreSQL gathers its own")
+    monkeypatch.setattr(statistics, "engine", engine)
     monkeypatch.setattr(statistics, "SessionLocal", TestSessionLocal)
     monkeypatch.setattr(statistics, "MIN_ROWS", 20)
 

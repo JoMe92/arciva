@@ -164,6 +164,20 @@ describe('formats for posts and stories', () => {
     expect(ratioLabel('Free', turned)).toBe('Free')
   })
 
+  it('names them as the frame is after turning a format of its own', () => {
+    const upright = turnFrame(chooseRatio(draft(), '5:4'))
+    const original = turnFrame(chooseRatio(upright, 'original'))
+    expect(original.ratio).toBeCloseTo(2 / 3)
+    expect(ratioLabel('5:4', original)).toBe('4:5')
+    const wide = turnFrame(original)
+    expect(wide.ratio).toBeCloseTo(1.5)
+    expect(ratioLabel('5:4', wide)).toBe('5:4')
+    const own = turnFrame(chooseOwnRatio(chooseRatio(upright, 'own'), 7, 5))
+    expect(ratioLabel('16:9', own)).toBe('9:16')
+    const square = turnFrame(chooseRatio(draft(), '1:1'))
+    expect(ratioLabel('5:4', square)).toBe('4:5')
+  })
+
   it('stays upright for the next format, and after opening it again', () => {
     const story = chooseRatio(turnFrame(chooseRatio(draft(), '5:4')), '16:9')
     expect(story.ratio).toBeCloseTo(9 / 16)

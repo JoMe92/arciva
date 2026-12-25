@@ -218,8 +218,10 @@ export function ratioNumbers(ratio: number): [number, number] {
 
 /** Swaps width and height of the frame, or of the formats if none is chosen yet. */
 export function turnFrame(draft: CropDraft): CropDraft {
-  const turned = { ...draft, tall: !isTall(draft) }
-  return draft.ratio ? withRatio(turned, 1 / draft.ratio) : turned
+  const ratio = draft.ratio && 1 / draft.ratio
+  // "Original" and "Own" can lie across the format that was chosen before.
+  const tall = ratio && ratio !== 1 ? ratio < 1 : !isTall(draft)
+  return ratio ? withRatio({ ...draft, tall }, ratio) : { ...draft, tall }
 }
 
 function matchRatio(crop: QuickFixCropState, photoRatio: number): CropAspectRatioId {

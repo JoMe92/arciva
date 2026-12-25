@@ -20,6 +20,7 @@ import {
   MergeIcon,
   PanoramaIcon,
   StackIcon,
+  ImportIcon,
 } from './icons'
 import FilmIcon from '../../../shared/icons/FilmIcon'
 import { AgentButton } from '../../agent/Agent'
@@ -74,6 +75,7 @@ export function TopBar({
   onLogout,
   backLabel = 'Back to projects',
   onQuickFix,
+  keepOnPhone,
   onUndo,
   filmStudio = false,
   onToggleFilmStudio,
@@ -109,6 +111,8 @@ export function TopBar({
   onLogout?: () => void
   backLabel?: string
   onQuickFix?: (action: QuickFixAction) => void
+  /** Only in the app for phones. */
+  keepOnPhone?: { label: string; disabled: boolean; onSelect: () => void }
   /** Phones have no undo key; the Edit panel has its own buttons. */
   onUndo?: () => void
   /** Whether the tools for scans of film are open. */
@@ -268,6 +272,15 @@ export function TopBar({
             key: 'compare',
             label: `Compare ${selectedCount} photos`,
             onSelect: onCompare,
+          },
+        ]
+      : []),
+    ...(keepOnPhone
+      ? [
+          {
+            key: 'keep',
+            icon: <ImportIcon className="h-5 w-5" aria-hidden="true" />,
+            ...keepOnPhone,
           },
         ]
       : []),

@@ -147,11 +147,14 @@ import { acceptRatings, getSuggestions, takeBackRatings } from '../../shared/api
 import { useOpenPhotoPlace } from './useOpenPhotoPlace'
 import { usePhotoAids } from './usePhotoAids'
 import ExportDialog from './ExportDialog'
+import { exportOnDevice } from './deviceExport'
 import { MergeDialog } from './MergeDialog'
 import { PrintDialog } from './PrintDialog'
 import { ShareGalleryDialog } from '../galleries/ShareGalleryDialog'
 import { arrangeStacks, withStacked } from './photoStacks'
 import { usePhotoStacks } from './usePhotoStacks'
+import { useKeptProject } from './useKeptProject'
+import { isConnected, subscribeConnection } from '../../shared/offline'
 import { warmUpRenderer } from './worker/client'
 import NoticeBar, { type Notice } from '../../components/NoticeBar'
 import {
@@ -1025,6 +1028,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     },
     [id, showEdits]
   )
+
+  const notifyMessage = useCallback((message: string) => setNotice({ message }), [])
+  const keepOnPhone = useKeptProject(id, photoOrder, photosComplete, notifyMessage)
+  // Without a connection, the photos came from this phone.
+  useEffect(() => subscribeConnection(() => isConnected() && void refreshAssets()), [refreshAssets])
 
   // The photos are known, so only their order is requested.
   const { rejectOrder } = finder
@@ -3433,6 +3441,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             nextAfterRating={nextAfterRating}
             onNextAfterRatingChange={setNextAfterRating}
             onOpenExport={() => setExportDialogOpen(true)}
+            keepOnPhone={keepOnPhone}
             onOpenSettings={openGeneralSettings}
             onQuickFix={cropping ? undefined : autoAdjustSelection}
             onUndo={history.canUndo ? history.undo : undefined}
@@ -3848,6 +3857,14 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
               : undefined
           }
           onClose={() => setExportDialogOpen(false)}
+          onDevice={(settings, options) =>
+            exportOnDevice(
+              actionCount > 0 ? selectedPhotos : visible,
+              quickFixStateByPhoto,
+              settings,
+              options
+            )
+          }
         />
         {merging && projectId ? (
           <MergeDialog

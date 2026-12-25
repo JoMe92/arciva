@@ -117,6 +117,30 @@ The app SHALL import photos and videos from a folder of a connected memory card 
 ### Requirement: Work without the server
 The app SHALL import, show, edit and export photos without a connection, and SHALL send the changes later.
 
+#### Scenario: Seen before
+- **WHEN** the server cannot be reached
+- **THEN** the app starts, shows the projects, lists and pictures that it has got before, and says that there is no connection
+
+#### Scenario: Project for the way
+- **WHEN** a user chooses to keep a project on the phone
+- **THEN** all its photos can be opened and edited later without a connection, and new ones are added whenever the project is opened with one
+
+#### Scenario: Export without a connection
+- **WHEN** a user exports photos of a kept project without a connection
+- **THEN** the phone makes JPEG files with the edits and up to 2048 pixels, says so before, and names photos that it does not have
+
+#### Scenario: Something the phone does not have
+- **WHEN** a user opens something without a connection that the phone has not kept
+- **THEN** the app says so, and does not wait for the server
+
+#### Scenario: Server is back
+- **WHEN** the server answers again
+- **THEN** changes are sent, and what is shown is brought up to date without a new start
+
+#### Scenario: Another account
+- **WHEN** a user logs out, or somebody else logs in
+- **THEN** nothing that was kept for the first account can be seen, and the logout deletes it
+
 #### Scenario: Event with a memory card
 - **WHEN** a user imports a card at an event, rates and edits photos, and imports the same files from a computer at home
 - **THEN** every photo is on the server once, with the ratings and edits of the phone

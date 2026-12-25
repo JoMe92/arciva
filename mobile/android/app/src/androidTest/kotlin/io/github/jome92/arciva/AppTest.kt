@@ -27,6 +27,7 @@ import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
+import okhttp3.mockwebserver.SocketPolicy
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
@@ -48,6 +49,9 @@ class AppTest {
 
     @Volatile
     private var signedIn = false
+
+    @Volatile
+    private var reachable = true
     private val announced = CopyOnWriteArrayList<JSONObject>()
     private val paths = CopyOnWriteArrayList<String>()
     private val arrived = CopyOnWriteArrayList<ByteArray>()
@@ -57,8 +61,9 @@ class AppTest {
         override fun dispatch(request: RecordedRequest): MockResponse {
             val json = MockResponse().setHeader("Content-Type", "application/json")
             request.path?.let { paths += it }
+            if (!reachable) return MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST)
             return when (request.path) {
-                "/v1/projects" -> json.setBody(request.body.readUtf8())
+                "/v1/projects" -> json.setBody(if (request.method == "GET") """[{"title": "Summer"}]""" else request.body.readUtf8())
                 "/health" -> json.setBody("""{"ok": true}""")
                 "/v1/login" -> json.setHeader("Set-Cookie", "session=secret; HttpOnly; SameSite=Lax; Path=/")
                     .setBody("{}")
@@ -198,6 +203,31 @@ class AppTest {
         val paths = generateSequence { server.takeRequest(1, TimeUnit.SECONDS) }.map { it.path!! }.toList()
         assertTrue(paths.toString(), "/auth/me" in paths)
         assertTrue(paths.toString(), paths.all(ServerRequests::isForServer))
+    }
+
+    @Test
+    fun showsWhatItKnowsWithoutAConnection() {
+        signedIn = true
+        Server.save(context, origin)
+        open()
+        waitFor("page of the server", "location.origin", "\"$origin\"")
+        assertEquals("ok:me", await("fetch('/auth/me').then(r => r.json()).then(x => x.id)"))
+        val projects = "fetch('/v1/projects').then(r => r.json()).then(x => x[0].title)"
+        assertEquals("ok:Summer", await(projects))
+
+        reachable = false
+        assertEquals("ok:Summer", await(projects))
+        assertEquals("ok:503", await("fetch('/v1/looks?never=asked').then(r => r.status)"))
+        waitFor("message", "document.body.innerText.includes('No connection.')")
+        // As after a new start of the app.
+        open()
+        waitFor("page without a connection", "location.origin", "\"$origin\"")
+        assertEquals("ok:me", await("fetch('/auth/me').then(r => r.json()).then(x => x.id)"))
+
+        reachable = true
+        await("Capacitor.nativePromise('ArcivaOffline', 'clear', {})")
+        reachable = false
+        assertEquals("ok:503", await("fetch('/v1/projects').then(r => r.status)"))
     }
 
     private fun shell(command: String): String =

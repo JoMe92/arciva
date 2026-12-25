@@ -1,6 +1,6 @@
 # App for Android
 
-In work, and not published yet. It shows the interface of Arciva, connects with a server, and shares and saves exported files. It backs up the photos of the phone, shows them in the library, frees up space, and imports memory cards and drives. Work without a connection comes later, see the [plan](../../openspec/changes/mobile-app/tasks.md).
+In work, and not published yet. It shows the interface of Arciva, connects with a server, and shares and saves exported files. It backs up the photos of the phone, shows them in the library, frees up space, and imports memory cards and drives. Without a connection, it shows and edits what it has kept. More is planned, see the [plan](../../openspec/changes/mobile-app/tasks.md).
 
 [ADR-0012](../architecture/adrs/ADR-0012-mobile-app.md) explains how it is built.
 
@@ -37,6 +37,21 @@ While the backup is on, the library shows photos that wait for it with **On phon
 | `SpaceOnPhone.kt` | Asks the server whether it still has each file |
 
 **Free up space** in the settings of the backup deletes photos from the phone that are on the server. It needs Android 11 or later. Photos stay if they were changed after the backup, or if they are in the trash of the server.
+
+## Without a connection
+
+The app keeps the lists and pictures that it gets from the server, and answers with them while the server cannot be reached. A message says so. Edits, stars and labels wait in the outbox of the interface, as in a browser. Everything else needs the server.
+
+**Keep on this phone** in the menu of a project loads all its pictures. Later visits add what is new. Originals stay on the server: editing uses the preview, as always. An export without a connection is made on the phone from the previews, with up to 2048 pixels, and without watermarks and contact sheets. The images for social media are always made like that.
+
+| File in `mobile/android/…/offline/` | Task |
+| --- | --- |
+| `OfflineServer.kt` | Decides whether the server or the phone answers. Only addresses listed there are kept. |
+| `AnswerStore.kt` | The kept answers of one account. Pictures of projects that are not kept make place for newer ones after 2 GB. |
+| `OfflinePlugin.kt` | Projects on the phone, login and logout |
+
+- A server that has not answered is asked again after 10 seconds, so pages do not wait for it.
+- The login of the last session counts. After a logout, nothing is left on the phone. If the login ends, nothing is shown until the next one.
 
 ## Memory cards and drives
 

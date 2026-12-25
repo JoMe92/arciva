@@ -152,9 +152,9 @@ export const projectAssetsPath = (projectId: string, sort: PhotoOrder, limit?: n
 export async function listProjectAssets(
   projectId: string,
   sort: PhotoOrder,
-  limit?: number
+  { limit, signal }: { limit?: number; signal?: AbortSignal } = {}
 ): Promise<AssetListItem[]> {
-  const res = await read(projectAssetsPath(projectId, sort, limit))
+  const res = await read(projectAssetsPath(projectId, sort, limit), { signal })
   if (!res.ok) {
     throw await errorFrom(res)
   }
@@ -168,14 +168,25 @@ export type ProjectChanges = PhotoChanges & {
   items: AssetListItem[]
 }
 
-export const fetchProjectChanges = (projectId: string, sort: PhotoOrder, since?: string) =>
+export const fetchProjectChanges = (
+  projectId: string,
+  sort: PhotoOrder,
+  since?: string,
+  signal?: AbortSignal
+) =>
   request<ProjectChanges>(
-    `/v1/projects/${projectId}/assets/changes?${new URLSearchParams({ sort, ...(since && { since }) })}`
+    `/v1/projects/${projectId}/assets/changes?${new URLSearchParams({ sort, ...(since && { since }) })}`,
+    { signal }
   )
 
-export async function fetchPhotoOrder(projectId: string, sort: PhotoOrder): Promise<string[]> {
+export async function fetchPhotoOrder(
+  projectId: string,
+  sort: PhotoOrder,
+  signal?: AbortSignal
+): Promise<string[]> {
   const res = await send(withBase(`/v1/projects/${projectId}/assets/order?sort=${sort}`)!, {
     credentials: 'include',
+    signal,
   })
   if (!res.ok) throw await errorFrom(res)
   return (await res.json()) as string[]

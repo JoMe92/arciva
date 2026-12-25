@@ -40,13 +40,15 @@ export async function errorFrom(res: Response): Promise<RequestError> {
 }
 
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = init
-    ? await send(requireBase(path), {
-        credentials: 'include',
-        ...init,
-        headers: { 'Content-Type': 'application/json', ...(init.headers || {}) },
-      })
-    : await read(path)
+  // Only reading with a signal may take over an earlier answer.
+  const res =
+    init && Object.keys(init).some((name) => name !== 'signal')
+      ? await send(requireBase(path), {
+          credentials: 'include',
+          ...init,
+          headers: { 'Content-Type': 'application/json', ...(init.headers || {}) },
+        })
+      : await read(path, init)
 
   if (!res.ok) throw await errorFrom(res)
 

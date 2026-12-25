@@ -41,3 +41,22 @@ it('does not use outdated answers', async () => {
   expect(await (await read('/v1/projects')).text()).toBe('new')
   now.mockRestore()
 })
+
+it('ends an early request nobody waits for any more', async () => {
+  const signals: AbortSignal[] = []
+  const fetch = vi.fn((_url: string, { signal }: { signal: AbortSignal }) => {
+    signals.push(signal)
+    return new Promise<Response>((_, reject) => {
+      const end = () => reject(new DOMException('ended', 'AbortError'))
+      if (signal.aborted) end()
+      signal.addEventListener('abort', end)
+    })
+  })
+  vi.stubGlobal('fetch', fetch)
+  requestEarly('/v1/projects/p/assets')
+  const page = new AbortController()
+  const waiting = read('/v1/projects/p/assets', { signal: page.signal })
+  page.abort()
+  await expect(waiting).rejects.toThrow('ended')
+  expect(signals.every(({ aborted }) => aborted)).toBe(true)
+})

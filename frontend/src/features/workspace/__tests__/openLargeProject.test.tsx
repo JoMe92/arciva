@@ -180,6 +180,46 @@ it('does not call a project empty that could not be loaded', async () => {
   expect(screen.queryByText(EMPTY)).toBeNull()
 })
 
+it('offers to try again when nothing could be loaded', async () => {
+  serve(TOTAL)
+  const fetch = vi.mocked(globalThis.fetch)
+  open()
+  await act(async () => fail())
+  const lists = () => fetch.mock.calls.filter(([url]) => /\/assets\?/.test(String(url))).length
+  const before = lists()
+  fireEvent.click(await screen.findByRole('button', { name: 'Try again' }))
+  await waitFor(() => expect(lists()).toBeGreaterThan(before))
+})
+
+for (const status of [404, 422]) {
+  it(`says that a project does not exist, ${status}`, async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('{"detail":"project not found"}', { status }))
+    )
+    const id = '3f0c8a52-0000-4000-8000-000000000000'
+    open(`/projects/${id}`)
+    expect(await screen.findByText('This project does not exist')).toBeInTheDocument()
+    expect(screen.queryByText(EMPTY)).toBeNull()
+    expect(screen.queryByText('Loading project details…')).toBeNull()
+    expect(document.body.textContent).not.toContain(id)
+    expect(document.title).not.toContain(id)
+    expect(screen.getByRole('button', { name: 'Go to the projects' })).toBeInTheDocument()
+  })
+}
+
+it('does not show the ID of a project while its name is not known', async () => {
+  const id = '3f0c8a52-0000-4000-8000-000000000000'
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => new Promise(() => {}))
+  )
+  open(`/projects/${id}`)
+  expect(await screen.findByText('Loading photos…')).toBeInTheDocument()
+  expect(document.body.textContent).not.toContain(id)
+  expect(document.title).not.toContain(id)
+})
+
 it('selects all photos only when all are known', async () => {
   serve(TOTAL)
   open()

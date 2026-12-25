@@ -48,6 +48,7 @@ import {
 } from './components/MobileComponents'
 import { NoResults } from './components/Common'
 import { LoadingNotice, PhotoGridSkeleton } from './components/LoadingPhotos'
+import { ProjectGone } from './components/ProjectGone'
 import { computeCols } from './utils'
 import {
   type DateTreeYearNode,
@@ -202,6 +203,8 @@ import {
 import ActionBar from '../../components/ActionBar'
 import ActiveFilters from '../../components/ActiveFilters'
 import EmptyState from '../../components/EmptyState'
+import WarningIcon from '../../shared/icons/WarningIcon'
+import type { RequestError } from '../../shared/api/request'
 import ImportProgress from '../hub/components/ImportProgress'
 import TurnIcon from '../../components/TurnIcon'
 import UprightIcon from '../../components/UprightIcon'
@@ -647,6 +650,10 @@ export default function ProjectWorkspacePage() {
   return <ProjectWorkspace key={id} id={id} />
 }
 
+/** 422 is the answer to an address that cannot be one of a project. */
+const isGone = (error: Error | null) =>
+  [404, 422].includes((error as RequestError | null)?.status ?? 0)
+
 function ProjectWorkspace({ id }: { id: string | undefined }) {
   const projectId = id ?? undefined
   const navigate = useNavigate()
@@ -656,13 +663,21 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const queryClient = useQueryClient()
   const cachedProjects = queryClient.getQueryData<ProjectApiResponse[]>(['projects'])
   const cachedProject = cachedProjects?.find((proj) => proj.id === id)
-  const { data: projectDetail } = useQuery<ProjectApiResponse | undefined>({
+  const {
+    data: projectDetail,
+    error: projectError,
+    refetch: reloadProject,
+  } = useQuery<ProjectApiResponse | undefined>({
     queryKey: ['project', id],
     queryFn: () => getProject(id as string),
     enabled: Boolean(id),
     initialData: cachedProject,
+    retry: (failures, error) => !isGone(error) && failures < 3,
   })
-  const projectName = projectDetail?.title?.trim() || `Project ${id || '—'}`
+  // Also after it was deleted on another device.
+  const projectGone = isGone(projectError)
+  // Its ID says nothing to anybody.
+  const projectName = projectDetail?.title?.trim() || 'Project'
   const [stackPairsEnabled, setStackPairsEnabled] = useState(
     projectDetail?.stack_pairs_enabled ?? false
   )
@@ -2306,7 +2321,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     [id]
   )
   useChanges<ProjectChanges>(
-    id ? askForChanges : null,
+    id && !projectGone ? askForChanges : null,
     async ({ complete, items, total }, { askedAt, finished }) => {
       // Before, only the time of the first question counts.
       if (!photosCompleteRef.current) return complete && !items.length
@@ -3427,8 +3442,17 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
 
   const photosWorkspaceContent =
     !hasAny && !photosComplete ? (
-      // The message above says why nothing comes.
-      photosMissing ? null : (
+      photosMissing ? (
+        <div role="alert" className="flex h-full items-center justify-center overflow-auto p-6">
+          <EmptyState
+            icon={<WarningIcon />}
+            title="The photos could not be loaded."
+            action={{ label: 'Try again', onSelect: () => void refreshAssets() }}
+          >
+            The server did not answer as expected. Nothing was changed or deleted.
+          </EmptyState>
+        </div>
+      ) : (
         <PhotoGridSkeleton
           size={isMobileLayout ? COMPACT_SKELETON_SIZE : gridSize}
           gap={isMobileLayout ? 4 : GAP}
@@ -3497,6 +3521,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     ) : (
       renderDetailView(!isShortLayout)
     )
+  if (projectGone) return <ProjectGone />
+
   return (
     <WorkspaceContexts suggestions={suggestions} filmEdits={filmEdits}>
       <div
@@ -3576,16 +3602,12 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         {photosComplete || photosMissing ? null : (
           <LoadingNotice loaded={photos.length} total={projectDetail?.asset_count} />
         )}
-        {photosMissing ? (
+        {photosMissing && photos.length ? (
           <div
             role="alert"
             className="safe-x flex shrink-0 items-center gap-3 border-b border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-sm text-[var(--text,#1F1E1B)]"
           >
-            <span className="flex-1 py-2 pl-4">
-              {photos.length
-                ? 'Older photos could not be loaded.'
-                : 'The photos could not be loaded.'}
-            </span>
+            <span className="flex-1 py-2 pl-4">Older photos could not be loaded.</span>
             <button
               type="button"
               className="h-11 px-4 font-semibold underline"
@@ -3606,6 +3628,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                     dateTree={dateTree}
                     photosLoading={!photosComplete}
                     projectOverview={projectOverview}
+                    onReloadProject={projectError ? () => void reloadProject() : undefined}
                     onRenameProject={handleRename}
                     renamePending={renameMutation.isPending}
                     renameError={renameErrorMessage}
@@ -3699,6 +3722,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                 dateTree={dateTree}
                 photosLoading={!photosComplete}
                 projectOverview={projectOverview}
+                onReloadProject={projectError ? () => void reloadProject() : undefined}
                 onRenameProject={handleRename}
                 renamePending={renameMutation.isPending}
                 renameError={renameErrorMessage}

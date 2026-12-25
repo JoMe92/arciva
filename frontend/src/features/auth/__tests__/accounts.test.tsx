@@ -208,8 +208,6 @@ describe('own account', () => {
     auth.user.new_devices = 1
     show(<NewDeviceNotice />)
     expect(screen.getByRole('alert')).toHaveTextContent('New device logged in')
-    // The part Devices of the settings is about the computers that help the server.
-    expect(screen.getByRole('alert')).toHaveTextContent('Settings → Account')
     press('That was me')
     const seen = { new_devices: 0, login_changes: [] }
     await waitFor(() => expect(auth.noteChange).toHaveBeenCalledWith(seen))

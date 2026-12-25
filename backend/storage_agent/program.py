@@ -23,6 +23,7 @@ from urllib.parse import urlencode
 import httpx
 
 from backend.app.services import signed_requests
+from backend.app.task_groups import end_if_cancelled, problems_of
 
 from . import orders
 from .incoming import Incoming
@@ -199,6 +200,7 @@ class StorageProgram:
             except (ValueError, KeyError, TypeError) as exc:
                 logger.warning("an answer makes no sense: %s", type(exc).__name__)
                 self._tell(state="refused", problem="The server answers nonsense.")
+            end_if_cancelled()
             await asyncio.sleep(self._pause * random.uniform(0.7, 1.3))
             self._pause = min(_LONGEST_PAUSE, self._pause * 2)
 
@@ -685,13 +687,6 @@ class StorageProgram:
 def _first(group: BaseExceptionGroup) -> BaseException:
     """Several loops can fail at the same moment. A mistake of this program must not
     look like one of the network."""
-    errors: list[BaseException] = []
-    left: list[BaseException] = [group]
-    while left:
-        error = left.pop()
-        if isinstance(error, BaseExceptionGroup):
-            left.extend(error.exceptions)
-        else:
-            errors.append(error)
+    errors = problems_of(group)
     network = (httpx.HTTPError, _Gone)
     return next((e for e in errors if not isinstance(e, network)), errors[0])

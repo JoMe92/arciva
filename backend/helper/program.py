@@ -22,6 +22,7 @@ import httpx
 from backend.app.decoding import pool
 from backend.app.services import helpers
 from backend.app.services.model_files import ModelUnavailable
+from backend.app.task_groups import end_if_cancelled, problems_of
 from backend.storage_agent.vault import Refused, Vault, checksum
 
 from . import tasks
@@ -81,16 +82,8 @@ class _Running:
 
 
 def _most_important(group: BaseExceptionGroup) -> BaseException:
-    """Several requests can fail at the same moment. Not `except*`, which would only
-    make another group of what is raised in it."""
-    errors: list[BaseException] = []
-    left: list[BaseException] = [group]
-    while left:
-        error = left.pop()
-        if isinstance(error, BaseExceptionGroup):
-            left.extend(error.exceptions)
-        else:
-            errors.append(error)
+    """Several requests can fail at the same moment."""
+    errors = problems_of(group)
     for error in errors:
         if isinstance(error, Removed):
             return error
@@ -163,6 +156,7 @@ class HelperProgram:
                 except httpx.HTTPError as exc:
                     logger.warning("the server does not answer: %s", type(exc).__name__)
                     self._tell(state="unreachable", in_work=0)
+                    end_if_cancelled()
                 if time.monotonic() - started > _LONGEST_PAUSE:
                     pause = 1.0
                 # Not all helpers at the same moment, once the server is back.

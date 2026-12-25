@@ -95,9 +95,13 @@ def main() -> None:
     Image.new("RGB", (64, 64)).save(source, exif=tags)
     Image.new("RGB", (64, 64)).save(target)
     copy = ["-overwrite_original", "-tagsFromFile", str(source), "-Make", str(target)]
-    run_exiftool(copy)
+    run_exiftool(copy, reads=[source], writes=[target])
     with Image.open(target) as photo:
         assert photo.getexif().get(271) == "Camera", "exiftool"
+    name = ["-FileName", str(source)]
+    assert b"source.jpg" in run_exiftool(name, reads=[source], writes=[])
+    # All files that Arciva did not name stay closed.
+    assert not run_exiftool(name, reads=[target], writes=[]), "exiftool opens any file"
     print("RAW, HEIC, video and tags: fine, and the protections are active")
 
 

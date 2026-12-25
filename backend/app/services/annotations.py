@@ -9,9 +9,9 @@ from collections.abc import Iterable
 from pathlib import Path
 from uuid import UUID
 
-from .. import models, schemas
+from .. import models, photo_owner, schemas
 from ..constants import EMBEDDED_RAW_EXTENSIONS, RAW_EXTENSIONS, VIDEO_EXTENSIONS
-from ..exiftool import OWN_TAGS, ExifTool, ExifToolError
+from ..exiftool import OWN_TAGS, ExifToolError, ExifToolPool
 from ..imaging import _get_exiftool_cmd
 from ..originals import OriginalsUnavailable
 from ..storage import PosixStorage, placeholder
@@ -19,7 +19,7 @@ from ..storage import PosixStorage, placeholder
 logger = logging.getLogger("arciva.annotations")
 
 # Starting exiftool takes much longer than writing a rating.
-_WRITER = ExifTool(lambda: [*_get_exiftool_cmd(), *OWN_TAGS], messages=True)
+_WRITER = ExifToolPool(lambda: [*_get_exiftool_cmd(), *OWN_TAGS], messages=True)
 atexit.register(_WRITER.close)
 _FAILED = re.compile(r"^Error|due to errors", re.MULTILINE)
 
@@ -160,28 +160,32 @@ def _write_with_exiftool(
     path: Path, arguments: list[str], *, sidecar: Path | None
 ) -> bool:
     options = ["-overwrite_original"]
-    target = path
-    if sidecar is not None and sidecar.exists():
-        # Only the given values change. Others, like a description, stay.
-        target = sidecar
-    elif sidecar is not None:
-        options += ["-o", str(sidecar)]
     # Absolute, so that a name never looks like an option.
-    lines = [*options, *arguments, str(target.absolute())]
+    source = target = path.absolute()
+    if sidecar is not None:
+        target = sidecar.absolute()
+        if target.exists():
+            # Only the given values change. Others, like a description, stay.
+            source = target
+        else:
+            # A single percent sign stands for a part of the name of the source.
+            options += ["-o", str(target).replace("%", "%%")]
+    lines = [*options, *arguments, str(source)]
     # Every line is an argument, so a line break in one would start another.
     if any("\n" in line or "\r" in line for line in lines):
         logger.warning("annotations: line break in the arguments path=%s", path)
         return False
     try:
-        answer = _WRITER.run(lines).decode(errors="replace")
+        answer = _WRITER.run(lines, reads=[source], writes=[target])
     except FileNotFoundError:
         logger.warning("annotations: exiftool missing path=%s", path)
         return False
     except (OSError, ExifToolError) as exc:
         logger.warning("annotations: exiftool failed path=%s error=%s", path, exc)
         return False
-    if _FAILED.search(answer):
-        logger.warning("annotations: not written path=%s answer=%s", path, answer)
+    said = answer.decode(errors="replace")
+    if _FAILED.search(said):
+        logger.warning("annotations: not written path=%s answer=%s", path, said)
         return False
     return True
 
@@ -230,9 +234,12 @@ async def write_photo_metadata(
     path = _resolve_asset_path(asset, storage)
     if path:
         beside = storage.home.is_dir()
-        await asyncio.to_thread(
-            _write_annotations_sync, path, state, description, opinion, beside=beside
-        )
+        with photo_owner.photos_of(asset.user_id):
+            await asyncio.to_thread(
+                _write_annotations_sync,
+                *(path, state, description, opinion),
+                beside=beside,
+            )
         if beside:
             from . import home_files
 

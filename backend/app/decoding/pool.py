@@ -10,9 +10,12 @@ import sys
 import threading
 import time
 from collections.abc import Iterator
+from collections import Counter
 from pathlib import Path
 from typing import Any, BinaryIO
+from uuid import UUID
 
+from .. import photo_owner
 from ..child_environment import without_secrets
 from ..deps import get_settings
 from . import protocol
@@ -21,6 +24,9 @@ logger = logging.getLogger("arciva.decoding")
 
 #: Of each kind. More would only take turns with the processor.
 _MOST_PROCESSES = 2
+#: Whose processes stay for the next photo. With one, two imports at the same time would
+#: start a new process for most of their photos.
+_MOST_ACCOUNTS = 2
 #: The largest photos take a small computer about a minute.
 _ANSWER_SECONDS = 300
 #: For all parts of a long answer, without the time in which they are used.
@@ -53,7 +59,8 @@ def work_in_background() -> None:
 
 
 class _Process:
-    def __init__(self, kind: str, background: bool) -> None:
+    def __init__(self, kind: str, background: bool, owner: UUID | None) -> None:
+        self.owner = owner
         pixels = str(get_settings().max_megapixels * 1_000_000)
         arguments = [kind, pixels, *(["background"] if background else [])]
         if getattr(sys, "frozen", False):
@@ -188,6 +195,7 @@ class _Pool:
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
+        self._busy: Counter[tuple[str, bool]] = Counter()
         self._idle: dict[tuple[str, bool], list[_Process]] = {}
         self._places: dict[tuple[str, bool], threading.BoundedSemaphore] = {}
         self._timer: threading.Timer | None = None
@@ -197,21 +205,20 @@ class _Pool:
     ) -> tuple[dict[str, Any], bytes]:
         key = (kind, getattr(_background, "active", False))
         with self._places_for(key):
-            process = self._take(key) or _Process(*key)
+            process = self._take(key)
+            is_usable = False
             try:
                 answer = process.ask(source, request)
+                is_usable = True
             except FileNotFoundError:
                 # Nothing was sent.
-                self._give_back(key, process)
+                is_usable = True
                 raise
             except (EOFError, OSError) as exc:
-                process.end()
                 logger.warning("the process that reads %s has ended", kind)
                 raise DecodingError("the file cannot be read") from exc
-            except BaseException:
-                process.end()
-                raise
-            self._give_back(key, process)
+            finally:
+                self._give_back(key, process, is_usable)
         if "error" in answer[0]:
             raise DecodingError(str(answer[0].get("text")), str(answer[0]["error"]))
         return answer
@@ -225,7 +232,7 @@ class _Pool:
         """
         key = (kind, getattr(_background, "active", False))
         with self._places_for(key):
-            process = self._take(key) or _Process(*key)
+            process = self._take(key)
             complete = False
             info: dict[str, Any] = {}
             try:
@@ -237,10 +244,7 @@ class _Pool:
                 logger.warning("the process that reads %s has ended", kind)
                 raise DecodingError("the file cannot be read") from exc
             finally:
-                if complete:
-                    self._give_back(key, process)
-                else:
-                    process.end()
+                self._give_back(key, process, complete)
         if "error" in info:
             raise DecodingError(str(info.get("text")), str(info["error"]))
 
@@ -250,25 +254,49 @@ class _Pool:
                 key, threading.BoundedSemaphore(_MOST_PROCESSES)
             )
 
-    def _take(self, key: tuple[str, bool]) -> _Process | None:
+    def _take(self, key: tuple[str, bool]) -> _Process:
+        """A process that has only read photos of the same account."""
+        owner = photo_owner.current()
         with self._lock:
-            idle = self._idle.get(key, [])
-            while idle:
-                process = idle.pop()
-                if process.is_alive:
-                    return process
-                process.end()
-        return None
-
-    def _give_back(self, key: tuple[str, bool], process: _Process) -> None:
-        if process.photos >= _MOST_PHOTOS:
+            idle = self._idle.setdefault(key, [])
+            ended = [process for process in idle if not process.is_alive]
+            for process in ended:
+                idle.remove(process)
+            known = [process for process in idle if process.owner == owner]
+            if known:
+                idle.remove(known[-1])
+            # A new one takes the place of the one that has waited longest.
+            alive = len(idle) + self._busy[key]
+            surplus = 0 if known else alive + 1 - _MOST_ACCOUNTS * _MOST_PROCESSES
+            ended += [idle.pop(0) for _ in range(min(surplus, len(idle)))]
+            self._busy[key] += 1
+        for process in ended:
             process.end()
-            return
+        if known:
+            return known[-1]
+        try:
+            return _Process(*key, owner)
+        except BaseException:
+            with self._lock:
+                self._busy[key] -= 1
+            raise
+
+    def _give_back(
+        self, key: tuple[str, bool], process: _Process, is_usable: bool
+    ) -> None:
+        # Without an owner, nobody can say whose photos may come next.
+        is_kept = (
+            is_usable and process.owner is not None and process.photos < _MOST_PHOTOS
+        )
+        if not is_kept:
+            process.end()
         process.idle_since = time.monotonic()
         with self._lock:
-            self._idle.setdefault(key, []).append(process)
-            if self._timer is None:
-                self._wait_for_idle()
+            self._busy[key] -= 1
+            if is_kept:
+                self._idle[key].append(process)
+                if self._timer is None:
+                    self._wait_for_idle()
 
     def _wait_for_idle(self) -> None:
         self._timer = threading.Timer(_IDLE_SECONDS, self._end_idle)

@@ -306,7 +306,7 @@ async def test_developed_by_a_helper(
     # The same photo on the server gives the same pixels.
     async with raw_development.SessionLocal() as db:
         source = await raw_development.source_of(db, photo.id)
-    here = await asyncio.to_thread(raw_development.develop_file, *source)
+    here = await asyncio.to_thread(raw_development.develop_file, *source[:3])
     assert here.pixel_hash == answer["pixel_hash"]
 
     # It is there, so the server leaves the other one to it.

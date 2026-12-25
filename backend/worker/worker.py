@@ -17,7 +17,7 @@ from arq.connections import RedisSettings
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.app import models
+from backend.app import models, photo_owner
 from backend.app.deps import get_settings
 from backend.app.db import SessionLocal
 from backend.app.decoding import pool as decoding_pool
@@ -253,7 +253,8 @@ IMPORTS = _Imports()
 
 @trace_job
 async def ingest_asset(ctx, asset_id: str):
-    with IMPORTS.one():
+    # The desktop application continues with the photos of others in the same task.
+    with IMPORTS.one(), photo_owner.photos_of(None):
         return await _ingest_asset(asset_id)
 
 
@@ -273,6 +274,7 @@ async def _ingest_asset(asset_id: str):
         if not asset:
             logger.warning("ingest_asset: asset=%s not found", asset_id)
             return {"error": "asset not found"}
+        photo_owner.begin(asset.user_id)
 
         logger.info(
             "ingest_asset: start asset=%s status=%s size=%s",
@@ -705,7 +707,8 @@ async def create_missing_previews(ctx, after: str | None = None):
             if asset is None:
                 continue
             try:
-                created += await create_missing_derivatives(db, asset, storage)
+                with photo_owner.photos_of(asset.user_id):
+                    created += await create_missing_derivatives(db, asset, storage)
                 await db.commit()
             except (OSError, ValueError) as exc:
                 await db.rollback()

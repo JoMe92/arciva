@@ -18,7 +18,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageOps
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .. import models, schemas
+from .. import models, photo_owner, schemas
 from ..db import SessionLocal
 from ..decoding.raw import RawDecoder
 from ..deps import get_settings
@@ -428,7 +428,8 @@ async def process_export_job(job_id: UUID) -> None:
         logger.warning("process_export_job: job=%s not found", job_id)
         return
     async with render_slots.slot(user_id):
-        await _process(job_id)
+        with photo_owner.photos_of(user_id):
+            await _process(job_id)
 
 
 async def _process(job_id: UUID) -> None:
@@ -519,7 +520,9 @@ async def _process(job_id: UUID) -> None:
 
         def render_here(photo: Photo, target: Path) -> asyncio.Future[bool]:
             return asyncio.get_running_loop().run_in_executor(
-                pool, _render_if_room, photo.source, target, *photo[2:]
+                pool,
+                photo_owner.for_thread(_render_if_room),
+                *(photo.source, target, *photo[2:]),
             )
 
         renderer = Renderer(job.id, render_here, PARALLEL_PHOTOS)

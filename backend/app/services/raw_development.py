@@ -19,7 +19,7 @@ import arciva_imaging
 from sqlalchemy import Select, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .. import models
+from .. import models, photo_owner
 from ..db import SessionLocal
 from ..decoding import pool
 from ..originals import LocationState, OriginalsUnavailable
@@ -196,6 +196,7 @@ class Source(NamedTuple):
     #: What the camera made, for photos that cannot be developed.
     picture: Path | None
     turn: int
+    user_id: UUID
 
 
 async def source_of(
@@ -213,6 +214,7 @@ async def source_of(
         await asyncio.to_thread(fresh_originals.find, storage, asset, original),
         find_whole(asset, storage),
         asset.turn or 0,
+        asset.user_id,
     )
 
 
@@ -241,9 +243,13 @@ async def develop_next() -> bool:
         if source is None:
             raise ValueError("the photo is gone")
         async with leases.kept(held):
-            photo = await asyncio.get_running_loop().run_in_executor(
-                _thread, develop_file, *source, storage.location.check_now
-            )
+            with photo_owner.photos_of(source.user_id):
+                photo = await asyncio.get_running_loop().run_in_executor(
+                    _thread,
+                    photo_owner.for_thread(develop_file),
+                    *source[:3],
+                    storage.location.check_now,
+                )
             await store(held, source.turn, photo)
     except OriginalsUnavailable:
         logger.info("develop_next: asset=%s waits for the originals", held.subject_id)

@@ -14,7 +14,7 @@ from typing import Any, Iterable, Mapping, Optional, Tuple
 from PIL import ExifTags, Image
 
 from .deps import get_settings
-from .exiftool import ExifTool, ExifToolError
+from .exiftool import ExifToolError, ExifToolPool
 
 logger = logging.getLogger("arciva.imaging")
 
@@ -130,13 +130,15 @@ def _get_exiftool_cmd() -> list[str]:
     return list(_EXIFTOOL_CMD)
 
 
-_EXIFTOOL = ExifTool(_get_exiftool_cmd)
+_EXIFTOOL = ExifToolPool(_get_exiftool_cmd)
 atexit.register(_EXIFTOOL.close)
 
 
-def run_exiftool(arguments: list[str]) -> bytes:
+def run_exiftool(
+    arguments: list[str], *, reads: Iterable[Path], writes: Iterable[Path]
+) -> bytes:
     """Raises OSError without exiftool, and ExifToolError."""
-    return _EXIFTOOL.run(arguments)
+    return _EXIFTOOL.run(arguments, reads=reads, writes=writes)
 
 
 # From the time the camera noted to dates that programs may have written.

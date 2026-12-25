@@ -213,14 +213,17 @@ def app(test_settings, TestSessionLocal, test_engine):
     galleries.SessionLocal = TestSessionLocal  # type: ignore[assignment]
 
     # override get_current_user
-    from backend.app import security
+    from backend.app import photo_owner, security
     from backend.app import models
     import uuid
 
     async def _get_current_user_override():
         # Return the same user created by mock_user fixture
+        user_id = uuid.UUID("12345678-1234-5678-1234-567812345678")
+        # As `resolve_session` does.
+        photo_owner.begin(user_id)
         return models.User(
-            id=uuid.UUID("12345678-1234-5678-1234-567812345678"),
+            id=user_id,
             email="test@example.com",
             password_hash="mock",
             is_owner=True,

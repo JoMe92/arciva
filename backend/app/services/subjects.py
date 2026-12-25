@@ -132,7 +132,9 @@ async def _load_faces(
     )
     # In parts, so that others get their turn meanwhile.
     result = await db.stream(query.execution_options(yield_per=_CHUNK))
-    rows = [row async for row in result]
+    rows = []
+    async for part in result.partitions():
+        rows += part
     if not rows:
         return None
     ids, photos, owners, clear, vectors = map(list, zip(*rows))

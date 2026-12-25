@@ -22,7 +22,7 @@ for line in sys.stdin:
     if line != "-execute":
         asked.append(line)
         continue
-    print("{version}" if asked == ["-ver"] else "|".join(asked))
+    print("{version}" if asked[-1] == "-ver" else "|".join(asked))
     print("{{ready}}", flush=True)
     asked = []
 """
@@ -33,6 +33,11 @@ def _tool(version: str) -> ExifTool:
     return ExifTool(lambda: [sys.executable, "-c", code])
 
 
+def _sent(answer: bytes) -> list[str]:
+    """What the tool was asked, without what is added on Windows."""
+    return answer.decode().strip().split("|")[len(exiftool.FILE_NAME_OPTIONS) :]
+
+
 @pytest.mark.parametrize("version", ["13.20", "13.25", "13.67"])
 def test_unsafe_versions_copy_no_tags(version):
     tool = _tool(version)
@@ -41,7 +46,7 @@ def test_unsafe_versions_copy_no_tags(version):
             with pytest.raises(ExifToolError, match="not safe"):
                 tool.run(COPY)
         # Reading and writing still work.
-        assert tool.run(["-json", "/a.jpg"]).split() == [b"-json|/a.jpg"]
+        assert _sent(tool.run(["-json", "/a.jpg"])) == ["-json", "/a.jpg"]
     finally:
         tool.close()
 
@@ -50,7 +55,7 @@ def test_unsafe_versions_copy_no_tags(version):
 def test_safe_versions_copy_tags(version):
     tool = _tool(version)
     try:
-        assert tool.run(COPY).decode().split() == ["|".join(COPY)]
+        assert _sent(tool.run(COPY)) == COPY
     finally:
         tool.close()
 

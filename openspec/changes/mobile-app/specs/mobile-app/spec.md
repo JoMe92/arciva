@@ -145,10 +145,6 @@ The app SHALL import, show, edit and export photos without a connection, and SHA
 - **WHEN** a user chooses to keep a project on the phone
 - **THEN** all its photos can be opened and edited later without a connection, also RAW files with their camera profile, and new ones are added whenever the project is opened with one
 
-#### Scenario: Phone is almost full
-- **WHEN** less than 500 MB are free
-- **THEN** the app keeps no more pictures, and still shows them while there is a connection
-
 #### Scenario: Export without a connection
 - **WHEN** a user exports photos of a kept project without a connection
 - **THEN** the phone makes JPEG files with the edits, from its own photos that were neither changed nor turned with up to 24 megapixels and from all others with up to 2048 pixels, says so before, and names photos that it does not have
@@ -167,7 +163,7 @@ The app SHALL import, show, edit and export photos without a connection, and SHA
 
 #### Scenario: Another account
 - **WHEN** a user logs out, or somebody else logs in
-- **THEN** nothing that was kept for the first account can be seen, the logout deletes it, and answers that come later are not kept
+- **THEN** nothing that was kept for the first account can be seen, and the logout deletes it, also if the login had ended on the server before
 
 #### Scenario: Logout while something is loading
 - **WHEN** a user logs out, and an answer of the server arrives only afterwards

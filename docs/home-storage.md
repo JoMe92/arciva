@@ -145,8 +145,8 @@ At home, you have all originals and the backups of the server in `arciva-backups
 **On a new rented server:**
 
 1. Install Arciva there with the same `SECRET_KEY`, but do not start it.
-2. Copy the newest folder from `arciva-backups`, and the folder `edits` beside it, to the server.
-3. Bring it back with `--from` and this folder, see [Backup](backup.md#take-over-with-another-computer). The command lists all originals as missing. That is right, as they are at home.
+2. Copy the newest folder from `arciva-backups`, and the folder `edits` beside it, into one new folder on the server.
+3. Bring it back with `--from` and this new folder, see [Backup](backup.md#take-over-with-another-computer). The command lists all originals as missing. That is right, as they are at home.
 4. Start Arciva, and connect the storage again with **Replace** in its menu, and with the same folder at home.
 5. The server asks for each photo whether it is there, and makes the previews again. For this, all originals come up once, within the limit for reading. Raise it for this time.
 

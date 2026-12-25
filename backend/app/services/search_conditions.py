@@ -17,7 +17,7 @@ from uuid import UUID
 from sqlalchemy import ColumnElement, Text, and_, func, or_, select
 
 from .. import models
-from .photo_index import PHOTO_DATE, normalize
+from .photo_index import PHOTO_DATE, normalize, search_form
 from .photo_suggestions import stars_condition
 from .subjects import photos_with
 
@@ -336,7 +336,7 @@ def _shows(user_id: UUID, name: str, ids: Sequence[UUID]) -> ColumnElement[bool]
     return or_(
         photos_with(models.PhotoThing.subject_id.in_(ids), user_id),
         # Somebody may have written the name, where no face can be seen.
-        (" " + terms + " ").contains(f" {normalize(name)} ", autoescape=True),
+        (" " + terms + " ").contains(f" {search_form(name)} ", autoescape=True),
     )
 
 

@@ -311,6 +311,24 @@ async def test_the_owner_asks_for_one(servers):
     assert seen.made_at and not seen.running
 
 
+@pytest.mark.asyncio
+async def test_a_long_import_does_not_put_it_off_for_ever(servers):
+    async def look_during_import() -> datetime | None:
+        await backups._look(lambda: False)
+        return (await backups.overview()).made_at
+
+    async def note(age: timedelta) -> datetime:
+        made = backups.now() - age
+        await backups._note(made_at=made.isoformat(), problem=None)
+        return made
+
+    assert await look_during_import() is None
+    recent = await note(timedelta(days=1.6))
+    assert await look_during_import() == recent
+    old = await note(timedelta(days=3.1))
+    assert await look_during_import() > old
+
+
 # --- another computer takes over ---
 
 

@@ -42,7 +42,7 @@ it('marks photos in the film strip that could not be processed, and loads nothin
 it('says it in the large view, also when the import itself has ended', () => {
   const damaged = photo('damaged', { metadataWarnings: ['DERIVATIVES_FAILED'], thumbSrc: null })
   render(strip([damaged]))
-  expect(screen.getByText(/file is damaged or missing/)).toBeInTheDocument()
+  expect(screen.getByText(/may be damaged/)).toBeInTheDocument()
   expect(screen.getByRole('button', { name: /damaged.jpg, could not be processed/ })).toBeVisible()
 })
 
@@ -62,4 +62,10 @@ it('shows the placeholder for a picture that is gone, until there is another one
 it.each([false, true])('marks them in the grid (compact: %s)', (compact) => {
   render(<GridView items={PHOTOS} size={100} onOpen={vi.fn()} compact={compact} />)
   expect(screen.getAllByText('Error')).toHaveLength(compact ? 2 : 1)
+})
+
+it('does not call a photo damaged that is only too large', () => {
+  const metadataWarnings = ['DERIVATIVES_FAILED', 'TOO_LARGE']
+  render(strip([photo('huge', { metadataWarnings, thumbSrc: null })]))
+  expect(screen.getByText(/The file is not damaged/)).toBeInTheDocument()
 })

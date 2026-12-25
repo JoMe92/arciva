@@ -18,12 +18,14 @@ from PIL import Image, ImageDraw, ImageFont, ImageOps
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .. import models, schemas
+from .. import models, photo_owner, schemas
 from ..db import SessionLocal
 from ..decoding.raw import RawDecoder
 from ..deps import get_settings
 from ..originals import OriginalLost, OriginalsUnavailable
 from ..decoding.pool import DecodingError
+from ..resources import RENDERED_AT_ONCE
+from ..sql import one_of
 from ..storage import PosixStorage
 from .export_metadata import (
     ExportedFile,
@@ -53,10 +55,6 @@ from .storage_space import RESERVED_BYTES
 from .turning import turn_edits
 
 logger = logging.getLogger("arciva.exports")
-
-# Decoding uses one core, everything after it all cores. More than two photos at once
-# are no faster and take 250 MB each.
-PARALLEL_PHOTOS = 2
 
 SHARPENING = {
     schemas.ExportSharpening.NONE: 0.0,
@@ -327,7 +325,7 @@ async def load_edits_of(
         )
         .where(
             models.ProjectAsset.user_id == user_id,
-            models.ProjectAsset.asset_id.in_(asset_ids),
+            one_of(models.ProjectAsset.asset_id, asset_ids),
         )
         # Of several projects, the one the photo was added to last counts.
         .order_by(models.ProjectAsset.added_at)
@@ -390,7 +388,7 @@ async def load_assets_for_job(
     raw_to_jpeg: dict[UUID, UUID] = {}
     if settings.raw_handling == schemas.ExportRawStrategy.DEVELOPED and photo_ids:
         pairs = select(models.ProjectAssetPair).where(
-            models.ProjectAssetPair.raw_asset_id.in_(photo_ids)
+            one_of(models.ProjectAssetPair.raw_asset_id, photo_ids)
         )
         if job.project_id:
             pairs = pairs.where(models.ProjectAssetPair.project_id == job.project_id)
@@ -399,7 +397,7 @@ async def load_assets_for_job(
             wanted_ids.add(pair.jpeg_asset_id)
 
     query = select(models.Asset).where(
-        models.Asset.id.in_(wanted_ids), models.Asset.user_id == job.user_id
+        one_of(models.Asset.id, wanted_ids), models.Asset.user_id == job.user_id
     )
     if job.project_id:
         query = query.join(
@@ -428,7 +426,8 @@ async def process_export_job(job_id: UUID) -> None:
         logger.warning("process_export_job: job=%s not found", job_id)
         return
     async with render_slots.slot(user_id):
-        await _process(job_id)
+        with photo_owner.photos_of(user_id):
+            await _process(job_id)
 
 
 async def _process(job_id: UUID) -> None:
@@ -515,19 +514,23 @@ async def _process(job_id: UUID) -> None:
         skipped: list[str] = []
         used_names: set[str] = set()
         total = len(resolved_ids)
-        pool = ThreadPoolExecutor(PARALLEL_PHOTOS, thread_name_prefix="export")
+        pool = ThreadPoolExecutor(RENDERED_AT_ONCE, thread_name_prefix="export")
 
         def render_here(photo: Photo, target: Path) -> asyncio.Future[bool]:
             return asyncio.get_running_loop().run_in_executor(
-                pool, _render_if_room, photo.source, target, *photo[2:]
+                pool,
+                photo_owner.for_thread(_render_if_room),
+                *(photo.source, target, *photo[2:]),
             )
 
-        renderer = Renderer(job.id, render_here, PARALLEL_PHOTOS)
+        renderer = Renderer(job.id, render_here, RENDERED_AT_ONCE)
 
         try:
             waiting = []
             # Chosen once for the whole export. It goes on if they disappear.
             is_shared = await Renderer.has_helpers(db)
+            # Originals may have to come from home, and need no connection meanwhile.
+            await db.commit()
             await asyncio.to_thread(
                 home_files.ask_for,
                 storage,
@@ -739,8 +742,9 @@ async def _process(job_id: UUID) -> None:
 
 
 def _render_if_room(source: Path, target: Path, *args: Any) -> bool:
-    check_room(target.parent)
-    return render_image(source, target, *args)
+    with render_slots.one_photo:
+        check_room(target.parent)
+        return render_image(source, target, *args)
 
 
 def check_room(folder: Path) -> None:
@@ -862,6 +866,8 @@ async def _write_creation(
 
 async def _check_cancelled(db: AsyncSession, job: models.ExportJob) -> None:
     await db.refresh(job, ["status"])
+    # What follows takes a while and needs no connection to the database.
+    await db.commit()
     if job.status == models.ExportJobStatus.CANCELLED:
         raise ExportCancelled
 

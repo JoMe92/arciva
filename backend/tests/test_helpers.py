@@ -8,6 +8,7 @@ import sys
 import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -16,7 +17,7 @@ from httpx import ASGITransport
 from PIL import Image
 from sqlalchemy import delete, select, update
 
-from backend.app import models
+from backend.app import models, resources
 from backend.app.services import helpers, leases, photo_scan, raw_development
 from backend.app.services import recognition_models, shared_work
 from backend.app.services.model_files import ModelUnavailable
@@ -305,7 +306,7 @@ async def test_developed_by_a_helper(
     # The same photo on the server gives the same pixels.
     async with raw_development.SessionLocal() as db:
         source = await raw_development.source_of(db, photo.id)
-    here = await asyncio.to_thread(raw_development.develop_file, *source)
+    here = await asyncio.to_thread(raw_development.develop_file, *source[:3])
     assert here.pixel_hash == answer["pixel_hash"]
 
     # It is there, so the server leaves the other one to it.
@@ -598,6 +599,34 @@ class _Server(ASGITransport):
         return await super().handle_async_request(request)
 
 
+@pytest.mark.asyncio
+async def test_connects_under_a_public_name(app, owner, monkeypatch):  # noqa: F811
+    """A server that has just started does not know this name yet."""
+    from backend.app import security
+    from backend.app.middleware import KnownHostMiddleware
+
+    monkeypatch.setattr(
+        security, "has_signed_session", lambda request: bool(request.cookies)
+    )
+
+    def guarded():
+        settings = SimpleNamespace(allowed_hosts="", allowed_origins=[])
+        return ASGITransport(KnownHostMiddleware(app, settings))
+
+    client = httpx.AsyncClient
+    address = "https://photos.example.com"
+    async with client(transport=guarded(), base_url=address) as stranger:
+        assert (await stranger.get("/health")).status_code == 421
+    monkeypatch.setattr(
+        helper_login.httpx,
+        "AsyncClient",
+        lambda **options: client(**{"transport": guarded(), **options}),
+    )
+    login = await helper_login.connect(address, await _code(owner), "Desk")
+    assert login.server == address
+    assert await helper_login.disconnect(login)
+
+
 @pytest.fixture
 def run(app, owner, monkeypatch, tmp_path):  # noqa: F811
     """Ends inside of the test, because the event loop does as well."""
@@ -626,13 +655,36 @@ def run(app, owner, monkeypatch, tmp_path):  # noqa: F811
     return _run
 
 
-async def _until(is_so, seconds: float = 20) -> None:
+async def _until(is_so, seconds: float = 60) -> None:
     async with asyncio.timeout(seconds):
         while True:
             result = is_so()
             if await result if asyncio.iscoroutine(result) else result:
                 return
             await asyncio.sleep(0.05)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("request_of", ["/hello", "/claim"])
+async def test_the_program_ends_even_if_the_line_breaks_at_that_moment(run, request_of):
+    async with run() as helper:
+        answer, asks = helper.server.handle_async_request, asyncio.Event()
+
+        async def breaks(request):
+            if request.url.path.endswith(request_of):
+                asks.set()
+                try:
+                    await asyncio.sleep(60)
+                except asyncio.CancelledError:
+                    raise httpx.ReadError("cut") from None
+            return await answer(request)
+
+        helper.server.handle_async_request = breaks
+        async with asyncio.timeout(30):
+            await asks.wait()
+        helper.task.cancel()
+        await asyncio.wait({helper.task}, timeout=10)
+        assert helper.task.cancelled()
 
 
 @pytest.mark.asyncio
@@ -793,10 +845,60 @@ def test_addresses():
 
 def test_as_many_photos_as_the_computer_can_take():
     gib = 1024**3
-    assert tasks.photos_at_once(4, 8 * gib) == 1
-    assert tasks.photos_at_once(16, 32 * gib) == 4
-    assert tasks.photos_at_once(16, 8 * gib) == 2
-    assert tasks.photos_at_once(2, 0) == 1
+    assert resources.photos_at_once(4, 8 * gib) == 1
+    assert resources.photos_at_once(16, 32 * gib) == 4
+    assert resources.photos_at_once(16, 8 * gib) == 2
+    assert resources.photos_at_once(2, 0) == 1
+
+
+@pytest.mark.asyncio
+async def test_a_larger_server_develops_several_photos(monkeypatch):
+    # Two that develop, and this test.
+    meeting = asyncio.Barrier(3)
+    others = asyncio.all_tasks()
+
+    async def develop_next() -> bool:
+        await meeting.wait()
+        return True
+
+    monkeypatch.setattr(raw_development, "DEVELOPED_AT_ONCE", 2)
+    monkeypatch.setattr(raw_development, "develop_next", develop_next)
+    work = asyncio.create_task(raw_development.develop_forever(lambda: True))
+    async with asyncio.timeout(10):
+        await meeting.wait()
+    work.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await work
+    assert asyncio.all_tasks() <= others
+
+
+def test_a_container_can_have_less_than_the_computer(tmp_path, monkeypatch):
+    monkeypatch.setattr(resources, "_CONTROL_GROUP", tmp_path)
+    cores, memory = resources.core_count(), resources.memory_bytes()
+    assert cores >= 1 and memory > 0
+    (tmp_path / "cpu.max").write_text("max 100000\n")
+    (tmp_path / "memory.max").write_text("max\n")
+    assert (resources.core_count(), resources.memory_bytes()) == (cores, memory)
+    (tmp_path / "cpu.max").write_text("50000 100000\n")
+    (tmp_path / "memory.max").write_text("1048576\n")
+    assert (resources.core_count(), resources.memory_bytes()) == (1, 1048576)
+
+
+def test_a_container_of_an_older_system_has_its_limits(tmp_path, monkeypatch):
+    monkeypatch.setattr(resources, "_CONTROL_GROUP", tmp_path)
+    everything = (resources.core_count(), resources.memory_bytes())
+    for folder in ("cpu", "memory"):
+        (tmp_path / folder).mkdir()
+    quota = tmp_path / "cpu" / "cpu.cfs_quota_us"
+    limit = tmp_path / "memory" / "memory.limit_in_bytes"
+    (tmp_path / "cpu" / "cpu.cfs_period_us").write_text("100000\n")
+    # What it says without a limit.
+    quota.write_text("-1\n")
+    limit.write_text("9223372036854771712\n")
+    assert (resources.core_count(), resources.memory_bytes()) == everything
+    quota.write_text("100000\n")
+    limit.write_text("1048576\n")
+    assert (resources.core_count(), resources.memory_bytes()) == (1, 1048576)
 
 
 def test_only_this_user_reads_the_login(tmp_path):

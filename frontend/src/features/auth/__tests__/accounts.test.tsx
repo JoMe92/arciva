@@ -89,6 +89,34 @@ describe('log in', () => {
     )
   })
 
+  it('goes back to the setup code if that was wrong', async () => {
+    serve({ 'GET /auth/signup': { open: true, needs_code: true } })
+    render(<AuthGate />)
+    fireEvent.change(await screen.findByLabelText(/Setup code/), { target: { value: 'wrong' } })
+    type(/Email/, 'me@example.com')
+    type(/^Password/, 'long enough to be safe')
+    auth.signup.mockRejectedValueOnce(
+      Object.assign(new Error('This setup code is wrong.'), { status: 403 })
+    )
+    press('Create account')
+    await screen.findByRole('alert')
+    expect(document.activeElement).toBe(screen.getByLabelText(/Setup code/))
+    auth.signup.mockRejectedValueOnce(
+      Object.assign(new Error('This password is too common.'), { status: 422 })
+    )
+    press('Create account')
+    await screen.findByText('This password is too common.')
+    expect(document.activeElement).toBe(screen.getByLabelText(/^Password/))
+  })
+
+  it('says what to do about a forgotten password', () => {
+    serve({ 'GET /auth/signup': { open: false, needs_code: false } })
+    render(<AuthGate />)
+    fireEvent.click(screen.getByText('Forgot your password?'))
+    expect(screen.getByText(/Ask the owner of this server/)).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'set it on the server' })).toBeTruthy()
+  })
+
   it('logs in with what a password manager filled in silently', async () => {
     serve({ 'GET /auth/signup': { open: false, needs_code: false } })
     auth.login.mockRejectedValueOnce(new Error('Wrong email or password.'))
@@ -208,12 +236,34 @@ describe('own account', () => {
     auth.user.new_devices = 1
     show(<NewDeviceNotice />)
     expect(screen.getByRole('alert')).toHaveTextContent('New device logged in')
-    // The part Devices of the settings is about the computers that help the server.
-    expect(screen.getByRole('alert')).toHaveTextContent('Settings → Account')
     press('That was me')
     const seen = { new_devices: 0, login_changes: [] }
     await waitFor(() => expect(auth.noteChange).toHaveBeenCalledWith(seen))
     expect(sent[0].path).toBe('/auth/devices:seen')
+  })
+
+  it('can be closed without an answer', () => {
+    const sent = serve({})
+    auth.user.new_devices = 1
+    show(<NewDeviceNotice />)
+    press('Ask me later')
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(sent).toHaveLength(0)
+  })
+
+  it('leads from the message to the devices', async () => {
+    const device = { last_seen_at: '2026-12-24T12:00:00Z', created_at: '2026-12-24T12:00:00Z' }
+    const sent = serve({
+      'GET /auth/devices': [
+        { ...device, id: 'b', name: 'Chrome on Android', current: false, new: true },
+      ],
+    })
+    auth.user.new_devices = 1
+    show(<NewDeviceNotice />)
+    press('Look at the devices')
+    expect(await screen.findByRole('button', { name: 'Log out Chrome on Android' })).toBeVisible()
+    // Whoever has seen the list is not asked again.
+    await waitFor(() => expect(sent[0].path).toBe('/auth/devices:seen'))
   })
 
   it('tells about changes of the login on another device', () => {

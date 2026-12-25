@@ -35,6 +35,43 @@ UtcDatetime = Annotated[
 ]
 
 
+#: Of a list. More photos than any library has, and still a number for each database.
+MAX_ROWS = 1_000_000_000
+
+
+def _comparable(value: datetime) -> datetime:
+    """In UTC. Near the ends of the calendar, databases cannot work with a time zone."""
+    if not 1900 <= value.year <= 9000:
+        raise ValueError("The time has to be between the years 1900 and 9000.")
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
+
+#: For questions about what has changed.
+Moment = Annotated[datetime, AfterValidator(_comparable)]
+
+# Control characters, which PostgreSQL refuses in part, and those that turn the direction
+# of the text around them.
+_INVISIBLE = re.compile(
+    "[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]"
+)
+
+
+def one_line(value: Any) -> Any:
+    if not isinstance(value, str):
+        return value
+    return " ".join(_INVISIBLE.sub("", " ".join(value.split())).split())
+
+
+def _lines(value: Any) -> Any:
+    return _INVISIBLE.sub("", value).strip() if isinstance(value, str) else value
+
+
+OneLine = Annotated[str, BeforeValidator(one_line)]
+SeveralLines = Annotated[str, BeforeValidator(_lines)]
+
+
 class UserOut(BaseModel):
     id: UUID
     email: EmailStr
@@ -467,7 +504,7 @@ class MetadataInheritanceMode(str, Enum):
 
 def _clean_tags(tags: List[str]) -> List[str]:
     """Trim tags and drop empty and repeated ones."""
-    return list(dict.fromkeys(tag.strip() for tag in tags if tag.strip()))
+    return list(dict.fromkeys(filter(None, map(one_line, tags))))
 
 
 ProjectTags = Annotated[
@@ -477,13 +514,18 @@ ProjectTags = Annotated[
 ]
 
 
+ProjectTitle = Annotated[OneLine, Field(min_length=1, max_length=200)]
+ProjectClient = Annotated[OneLine, Field(max_length=200)]
+ProjectNote = Annotated[SeveralLines, Field(max_length=10_000)]
+
+
 class ProjectCreate(BaseModel):
     # Chosen by a device that makes projects without a connection. Sent again, it
     # answers with the project that is there already.
     id: Optional[UUID] = None
-    title: str = Field(..., min_length=1)
-    client: Optional[str] = None
-    note: Optional[str] = None
+    title: ProjectTitle
+    client: Optional[ProjectClient] = None
+    note: Optional[ProjectNote] = None
     tags: ProjectTags = Field(default_factory=list)
 
 
@@ -518,9 +560,9 @@ class ProjectDelete(BaseModel):
 
 
 class ProjectUpdate(BaseModel):
-    title: Optional[str] = Field(default=None, min_length=1)
-    client: Optional[str] = None
-    note: Optional[str] = None
+    title: Optional[ProjectTitle] = None
+    client: Optional[ProjectClient] = None
+    note: Optional[ProjectNote] = None
     tags: Optional[ProjectTags] = None
     archived: Optional[bool] = None
     stack_pairs_enabled: Optional[bool] = None
@@ -862,9 +904,15 @@ class PhotosTurn(BaseModel):
     quarters: int = Field(ge=1, le=3)
 
 
-class BrokenPhoto(BaseModel):
+class NamedPhoto(BaseModel):
     asset_id: UUID
     name: str
+
+
+class BrokenPhoto(NamedPhoto):
+    # Codes that say what is wrong.
+    warnings: list[str]
+    projects: list[UUID]
 
 
 class ProcessingState(BaseModel):
@@ -901,6 +949,15 @@ class UpdateCheck(UpdateCheckIn):
     #: Only if it is newer than this server.
     version: Optional[str] = None
     url: Optional[str] = None
+
+
+class OwnerQuestions(BaseModel):
+    """What the owner of the server should decide or know, once."""
+
+    #: Whether the server may look for new versions.
+    updates: bool
+    #: With photos or the database, and other people of the computer can open them.
+    open_folders: List[str] = Field(default_factory=list)
 
 
 class NetworkAccess(BaseModel):
@@ -984,16 +1041,12 @@ MAX_KEYWORD = 200
 MAX_KEYWORDS = 1000
 
 
-def _one_line(value: Any) -> Any:
-    return " ".join(value.split()) if isinstance(value, str) else value
-
-
 def _keyword_list(value: Any) -> Any:
     """Without empty and repeated ones, whatever their case is."""
     if not isinstance(value, list):
         return value
     words: dict[str, str] = {}
-    for word in map(_one_line, value):
+    for word in map(one_line, value):
         if not isinstance(word, str):
             return value
         if word:
@@ -1001,9 +1054,6 @@ def _keyword_list(value: Any) -> Any:
     return list(words.values())
 
 
-# Title, caption and copyright have the lengths that IPTC, the oldest of the standards
-# in the files, allows.
-OneLine = Annotated[str, BeforeValidator(_one_line)]
 Keyword = Annotated[str, Field(max_length=MAX_KEYWORD)]
 Keywords = Annotated[
     List[Keyword], BeforeValidator(_keyword_list), Field(max_length=MAX_KEYWORDS)
@@ -1013,6 +1063,7 @@ Keywords = Annotated[
 class PhotoTexts(BaseModel):
     """What is missing stays as it is. Empty texts replace those in the file, too."""
 
+    # The lengths are those of IPTC, the oldest of the standards in the files.
     title: Optional[OneLine] = Field(None, max_length=64)
     caption: Optional[OneLine] = Field(None, max_length=2000)
     keywords: Optional[Keywords] = None
@@ -1244,7 +1295,7 @@ class ExportWatermark(BaseModel):
 
     @field_validator("text")
     @classmethod
-    def one_line(cls, value: str) -> str:
+    def _one_line(cls, value: str) -> str:
         value = " ".join(value.split())
         if not value:
             raise ValueError("The watermark needs a text")
@@ -1367,9 +1418,7 @@ class CreationDocument(BaseModel):
 
 
 CreationFormat = Literal["JPEG", "PNG", "PDF", "MP4"]
-CreationTitle = Annotated[
-    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)
-]
+CreationTitle = Annotated[OneLine, Field(min_length=1, max_length=120)]
 
 
 class CreationIn(BaseModel):
@@ -1848,6 +1897,10 @@ class PhotoChanges(BaseModel):
 
 class ImageHubChanges(PhotoChanges):
     ids: List[UUID] = Field(..., description="Also those of deleted photos")
+    import_state: ProcessingState = Field(..., description="Like `GET /v1/processing`")
+    ai: Optional[AiState] = Field(
+        None, description="Like `GET /v1/ai`, while the assistant looks at photos"
+    )
 
 
 class ProjectChanges(PhotoChanges):
@@ -2978,7 +3031,7 @@ class SmartAlbumOut(BaseModel):
 
 
 class GalleryIn(BaseModel):
-    title: str = Field(..., min_length=1, max_length=120)
+    title: OneLine = Field(..., min_length=1, max_length=120)
     downloads: bool = False
     #: Without it, the link works until the gallery is deleted.
     expires_at: Optional[AwareDatetime] = None
@@ -2988,11 +3041,6 @@ class GalleryIn(BaseModel):
     selection: bool = False
     #: How many the owner expects. Visitors may choose more.
     selection_limit: Optional[int] = Field(default=None, ge=1, le=500)
-
-    @field_validator("title", mode="before")
-    @classmethod
-    def _strip_title(cls, value: Any) -> Any:
-        return value.strip() if isinstance(value, str) else value
 
 
 class GalleryCreate(GalleryIn):
@@ -3053,16 +3101,11 @@ class SharedGalleryOut(BaseModel):
 
 class GalleryChoiceIn(BaseModel):
     chosen: bool
-    note: str = Field(default="", max_length=500)
-
-    @field_validator("note")
-    @classmethod
-    def _strip_note(cls, value: str) -> str:
-        return value.strip()
+    note: SeveralLines = Field(default="", max_length=500)
 
 
 class GallerySelectionIn(BaseModel):
-    message: str = Field(default="", max_length=2000)
+    message: SeveralLines = Field(default="", max_length=2000)
 
 
 class GalleryChosenPhoto(BaseModel):
@@ -3083,14 +3126,9 @@ class GallerySelectionOut(BaseModel):
 
 
 class EditVersionIn(BaseModel):
-    name: str = Field(..., min_length=1, max_length=60)
+    name: OneLine = Field(..., min_length=1, max_length=60)
     #: Empty for the photo without edits.
     adjustments: QuickFixAdjustments
-
-    @field_validator("name", mode="before")
-    @classmethod
-    def _strip_name(cls, value: Any) -> Any:
-        return value.strip() if isinstance(value, str) else value
 
 
 class EditVersionOut(BaseModel):
@@ -3284,7 +3322,7 @@ class WorkOut(BaseModel):
     done_today_here: int
     failed: int
     # The first of those that belong to the owner.
-    failed_photos: list[BrokenPhoto]
+    failed_photos: list[NamedPhoto]
     seconds_left: Optional[int] = None
 
 

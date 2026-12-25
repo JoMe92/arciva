@@ -13,17 +13,16 @@ from sqlalchemy import (
     ColumnElement,
     Integer,
     Select,
-    String,
     cast,
     delete,
     func,
     select,
-    type_coerce,
 )
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
 from ..constants import RAW_EXTENSIONS
+from ..sql import as_stored
 
 #: PostgreSQL cannot index much longer texts.
 _MAX_LENGTH = 500
@@ -172,8 +171,8 @@ async def count_folders(
     """All folders with the photos in and below them. A photo counts once in each."""
     folder = models.AssetFolder
     rows = await db.execute(
-        # Thousands of ids stay the text that SQLite has.
-        select(folder.path, type_coerce(folder.asset_id, String)).where(
+        # Thousands of ids stay text.
+        select(folder.path, as_stored(folder.asset_id)).where(
             folder.user_id == user_id, folder.asset_id.in_(photos)
         )
     )

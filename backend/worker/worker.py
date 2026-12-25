@@ -6,7 +6,8 @@ import asyncio
 import logging
 import os
 import time
-from datetime import datetime, timezone
+from collections.abc import Awaitable, Callable
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Iterable, Iterator, List, Optional, Sequence, Tuple
 from uuid import UUID
@@ -15,9 +16,10 @@ import arciva_imaging
 from arq import cron
 from arq.connections import RedisSettings
 from sqlalchemy import func, select, update
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.app import models
+from backend.app import models, photo_owner
 from backend.app.deps import get_settings
 from backend.app.db import SessionLocal
 from backend.app.decoding import pool as decoding_pool
@@ -35,7 +37,7 @@ from backend.app.originals import (
     OriginalsUnavailable,
 )
 from backend.app.storage import PosixStorage
-from backend.app.schema_utils import ensure_asset_metadata_column, ensure_base_schema
+from backend.app.schema_utils import ensure_base_schema
 from backend.app.services import (
     accounts,
     annotations,
@@ -61,6 +63,7 @@ from backend.app.services import (
     videos,
     waking,
 )
+from backend.app.resources import RENDERED_AT_ONCE
 from backend.app.services.app_settings import get_app_setting, set_app_setting
 from backend.app.services.moving.arrival import bring_over
 from backend.app.services.moving.catalogs import delete_old_moves
@@ -71,6 +74,7 @@ from backend.app.services.photo_index import (
     build_index,
     index_photo,
     keep_description,
+    search_form,
 )
 from backend.app.services.photo_readings import merge_metadata as _merge_metadata
 from backend.app.services.raw_development import DEVELOPED_QUALITY, develop_forever
@@ -128,6 +132,11 @@ logger.info("worker process started")
 PREVIEW_BACKFILL_BATCH = 25
 INDEX_BATCH = 500
 WATCH_SECONDS = 15
+#: After the time limit of a job, until its photo counts as lost.
+LOST_MARGIN = timedelta(minutes=5)
+LOST_SECONDS = 20 * 60
+STATISTICS_SECONDS = 60 * 60
+GROUPING_SECONDS = 10 * 60
 
 RAW_READER = RawReaderService()
 
@@ -160,6 +169,16 @@ async def _process_photo_async(
     )
 
 
+def _reason(exc: Exception) -> str:
+    """What the user reads about a failed import."""
+    name = type(exc).__name__
+    if isinstance(exc, SQLAlchemyError):
+        # The text has the statement with its values.
+        return name
+    # The text of a system error has a folder of the server.
+    return f"{name}: {exc.strerror if isinstance(exc, OSError) else exc}"
+
+
 def _is_wide(size: Sequence[Any]) -> bool:
     return size[0] > size[1]
 
@@ -171,12 +190,6 @@ def _same_shape(a: tuple[int, int], b: tuple[int, int]) -> bool:
 def _warnings_to_text(warnings: Iterable[str]) -> str | None:
     filtered = [w for w in warnings if w]
     return "\n".join(filtered) if filtered else None
-
-
-def _warnings_from_text(data: str | None) -> List[str]:
-    if not data:
-        return []
-    return [entry for entry in data.split("\n") if entry]
 
 
 #: Photos that wait until the drive with the originals is back.
@@ -213,6 +226,18 @@ async def continue_waiting(queue: jobs.JobQueue) -> int:
         await queue.enqueue_job("ingest_asset", asset_id)
     logger.info("continue_waiting: photos=%s", len(photos))
     return len(photos)
+
+
+async def _repeat(
+    seconds: float, work: Callable[..., Awaitable[None]], *args: Any
+) -> None:
+    """For what cannot be a job: those wait behind all photos of a long import."""
+    while True:
+        await asyncio.sleep(seconds)
+        try:
+            await work(*args)
+        except Exception:
+            logger.exception("%s: next attempt follows", work.__name__)
 
 
 async def watch_originals(queue: jobs.JobQueue) -> None:
@@ -253,7 +278,8 @@ IMPORTS = _Imports()
 
 @trace_job
 async def ingest_asset(ctx, asset_id: str):
-    with IMPORTS.one():
+    # The desktop application continues with the photos of others in the same task.
+    with IMPORTS.one(), photo_owner.photos_of(None):
         return await _ingest_asset(asset_id)
 
 
@@ -273,6 +299,7 @@ async def _ingest_asset(asset_id: str):
         if not asset:
             logger.warning("ingest_asset: asset=%s not found", asset_id)
             return {"error": "asset not found"}
+        photo_owner.begin(asset.user_id)
 
         logger.info(
             "ingest_asset: start asset=%s status=%s size=%s",
@@ -280,8 +307,6 @@ async def _ingest_asset(asset_id: str):
             asset.status,
             asset.size_bytes,
         )
-
-        await ensure_asset_metadata_column(db)
 
         if storage.location.state() != LocationState.CONNECTED:
             return await _wait_for_originals(db, asset)
@@ -423,8 +448,10 @@ async def _ingest_asset(asset_id: str):
                 and raw_result.can_be_shown
             )
 
+            why_unreadable: str | None = None
+
             async def _pixels():
-                nonlocal raw_preview_bytes, develop_later
+                nonlocal raw_preview_bytes, develop_later, why_unreadable
                 try:
                     if develop_later:
                         photo = await _process_photo_async(raw_preview_bytes)
@@ -458,6 +485,9 @@ async def _ingest_asset(asset_id: str):
                 except ValueError as exc:
                     logger.warning(
                         "ingest_asset: cannot decode asset=%s error=%s", asset_id, exc
+                    )
+                    why_unreadable = await asyncio.to_thread(
+                        broken_photos.why_unreadable, source_path, exc
                     )
                     return None
 
@@ -512,7 +542,9 @@ async def _ingest_asset(asset_id: str):
                     # Not comparable to those of other RAW photos.
                     pixel_hash = None
             else:
-                warnings.append("DERIVATIVES_FAILED")
+                warnings.append(broken_photos.NO_PICTURE)
+                if why_unreadable:
+                    warnings.append(why_unreadable)
             if processed and await asyncio.to_thread(
                 broken_photos.ends_too_early, source_path
             ):
@@ -657,19 +689,59 @@ async def _ingest_asset(asset_id: str):
                 await db.rollback()
             return {"ok": True, "sha256": sha}
 
-        except Exception as exc:  # pragma: no cover - protection
-            if isinstance(exc, OSError) and not await _originals_answer(storage):
-                await db.rollback()
-                await db.refresh(asset)
-                return await _wait_for_originals(db, asset)
+        except Exception as exc:
             logger.exception("ingest_asset: asset=%s failed", asset_id)
+            # After an error of the database, nothing can be written before this.
+            await db.rollback()
+            asset = await db.scalar(
+                select(models.Asset)
+                .where(models.Asset.id == asset_uuid)
+                .execution_options(include_deleted=True, populate_existing=True)
+            )
+            if asset is None or asset.status == models.AssetStatus.READY:
+                # It was merged into another photo, or only what follows went wrong.
+                return {"error": str(exc)}
+            if isinstance(exc, OSError) and not await _originals_answer(storage):
+                return await _wait_for_originals(db, asset)
             asset.status = models.AssetStatus.ERROR
-            # The text of a system error has a folder of the server.
-            reason = exc.strerror if isinstance(exc, OSError) else exc
-            asset.last_error = f"{exc.__class__.__name__}: {reason}"
+            asset.last_error = _reason(exc)
             asset.completed_at = datetime.now(timezone.utc)
             await db.commit()
             return {"error": str(exc)}
+
+
+async def give_up_lost(ctx) -> None:
+    """Photos whose job ended without a word, because it reached its time limit.
+
+    They would be shown as in work until the next start. A job that is interrupted by the
+    end of the worker is still in the queue.
+    """
+    limit = timedelta(seconds=WorkerSettings.job_timeout) + LOST_MARGIN
+    asset = models.Asset
+    async with SessionLocal() as db:
+        old = await db.scalars(
+            select(asset.id).where(
+                asset.status == models.AssetStatus.PROCESSING,
+                asset.processing_started_at < datetime.now(timezone.utc) - limit,
+            ),
+            execution_options={"include_deleted": True},
+        )
+        lost = await jobs.without_job(ctx["redis"], list(old))
+        for asset_id in lost:
+            await db.execute(
+                update(asset)
+                .where(
+                    asset.id == asset_id, asset.status == models.AssetStatus.PROCESSING
+                )
+                .values(
+                    status=models.AssetStatus.ERROR,
+                    last_error="Processing took too long.",
+                    completed_at=datetime.now(timezone.utc),
+                )
+            )
+        await db.commit()
+    if lost:
+        logger.warning("give_up_lost: photos=%s", len(lost))
 
 
 async def create_missing_previews(ctx, after: str | None = None):
@@ -703,7 +775,8 @@ async def create_missing_previews(ctx, after: str | None = None):
             if asset is None:
                 continue
             try:
-                created += await create_missing_derivatives(db, asset, storage)
+                with photo_owner.photos_of(asset.user_id):
+                    created += await create_missing_derivatives(db, asset, storage)
                 await db.commit()
             except (OSError, ValueError) as exc:
                 await db.rollback()
@@ -805,6 +878,52 @@ async def index_photos(ctx):
         logger.info("index_photos: indexed=%s", indexed)
 
 
+#: Setting that says that the words of all photos have the present form.
+WORDS_COMPARABLE = "search_terms_without_accents"
+
+
+async def fold_search_terms(ctx):
+    """Let the search find words with accents in photos that are known already."""
+    asset = models.Asset
+    changed = 0
+    last: UUID | None = None
+    async with SessionLocal() as db:
+        if await get_app_setting(db, WORDS_COMPARABLE):
+            return
+        while True:
+            query = (
+                select(asset.id, asset.search_terms)
+                .where(asset.search_terms.is_not(None))
+                .order_by(asset.id)
+                .limit(INDEX_BATCH)
+            )
+            if last:
+                query = query.where(asset.id > last)
+            rows = await db.execute(query, execution_options={"include_deleted": True})
+            batch = rows.all()
+            for id_, terms in batch:
+                if terms.isascii() or (folded := search_form(terms)) == terms:
+                    continue
+                # Not if the photo was indexed again meanwhile.
+                await db.execute(
+                    update(asset)
+                    .where(asset.id == id_, asset.search_terms == terms)
+                    # Nothing that open pages show has changed.
+                    .values(search_terms=folded, changed_at=asset.changed_at)
+                    .execution_options(synchronize_session=False)
+                )
+                changed += 1
+            # Others can write between two steps.
+            await db.commit()
+            if len(batch) < INDEX_BATCH:
+                break
+            last = batch[-1].id
+        await set_app_setting(db, WORDS_COMPARABLE, True)
+        await db.commit()
+    if changed:
+        logger.info("fold_search_terms: changed=%s", changed)
+
+
 async def delete_expired_photos(ctx):
     """Delete photos that were in the trash for too long or never arrived."""
     storage = PosixStorage.from_env()
@@ -848,6 +967,7 @@ async def startup(ctx):
     await ctx["redis"].enqueue_job("match_all_pairs")
     await ctx["redis"].enqueue_job("refresh_statistics")
     await ctx["redis"].enqueue_job("index_photos")
+    await ctx["redis"].enqueue_job("fold_search_terms")
     # The computer may be off at the time of the daily job.
     await ctx["redis"].enqueue_job("delete_expired_photos")
     # Whatever this server had in work when it ended.
@@ -866,6 +986,13 @@ async def startup(ctx):
     ctx["backups"] = asyncio.create_task(backups.back_up_forever(IMPORTS.pause))
     ctx["waking"] = asyncio.create_task(waking.wake_forever(IMPORTS.pause))
     ctx["previews"] = asyncio.create_task(lost_previews.make_all_again(IMPORTS.pause))
+    ctx["faces"] = asyncio.create_task(
+        _repeat(GROUPING_SECONDS, photo_scan.group_waiting)
+    )
+    # A large import can multiply the library within hours.
+    ctx["statistics"] = asyncio.create_task(
+        _repeat(STATISTICS_SECONDS, refresh_statistics, ctx)
+    )
     if not os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT"):
         return
     resource = Resource.create(attributes={"service.name": "arciva-worker"})
@@ -898,6 +1025,7 @@ async def waiting_photos() -> list[UUID]:
 async def startup_with_redis(ctx):
     await startup(ctx)
     await jobs.enqueue_lost(ctx["redis"], await waiting_photos())
+    ctx["lost"] = asyncio.create_task(_repeat(LOST_SECONDS, give_up_lost, ctx))
 
 
 _LOOPS = (
@@ -911,6 +1039,9 @@ _LOOPS = (
     "previews",
     "waking",
     "fresh",
+    "faces",
+    "statistics",
+    "lost",
 )
 
 
@@ -933,6 +1064,7 @@ class WorkerSettings:
         create_missing_previews,
         correct_capture_dates,
         index_photos,
+        fold_search_terms,
         match_all_pairs,
         refresh_statistics,
         delete_expired_photos,
@@ -940,7 +1072,7 @@ class WorkerSettings:
     ]
     job_serializer = jobs.pack
     job_deserializer = jobs.unpack
-    max_jobs = SETTINGS.worker_concurrency
+    max_jobs = SETTINGS.worker_concurrency or RENDERED_AT_ONCE
     # A panorama of many large photos takes minutes on a small computer.
     job_timeout = 1800
     # Photos arrive one by one. With the usual 0.5 s, most of them wait longer than their
@@ -948,8 +1080,6 @@ class WorkerSettings:
     poll_delay = 0.1
     cron_jobs = [
         cron(delete_expired_photos, hour=4, minute=0),
-        # A large import can multiply the library within hours.
-        cron(refresh_statistics, minute=30),
     ]
     # Tells the API that a worker is there.
     health_check_interval = jobs.WORKER_SIGN_SECONDS

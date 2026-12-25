@@ -18,7 +18,8 @@ from backend.helper import tasks
 
 from test_accounts import account, browser, owner  # noqa: F401
 from test_fast_import import _raw
-from test_helpers import _claim, _until, connect, load, run  # noqa: F401
+from test_helpers import _claim, _until, connect, load  # noqa: F401
+from test_helpers import only_own_work, run  # noqa: F401
 from test_image_pipeline import USER_ID, _jpeg, add_photo  # noqa: F401
 
 LOOK = {"quick_fix": {"exposure": {"exposure": 0.5}}}
@@ -95,7 +96,7 @@ async def test_a_helper_renders_the_same_photo(
         await _until(lambda: _covered(TestSessionLocal))
         there = await export(_raw(0.41), output_format=output)
         await export_jobs.process_export_job(there.id)
-        await _until(lambda: helper.status.done == 1)
+        await _until(lambda: _has_rendered(helper))
     jobs = [await load(models.ExportJob, one.id) for one in (here, there)]
     assert [one.status.value for one in jobs] == ["completed"] * 2, jobs[1]
     first, second = map(_picture, jobs)
@@ -122,12 +123,17 @@ async def test_a_helper_gets_the_lookup_table(
         await _until(lambda: _covered(TestSessionLocal))
         job = await export(_raw(0.43), edits=edits)
         await export_jobs.process_export_job(job.id)
-        await _until(lambda: helper.status.done == 1)
+        await _until(lambda: _has_rendered(helper))
         assert helper.status.failed == 0
     job = await load(models.ExportJob, job.id)
     assert job.status.value == "completed", job.error_message
     middle = _picture(job).resize((1, 1)).getpixel((0, 0))
     assert middle == pytest.approx((51, 102, 153), abs=3)
+
+
+def _has_rendered(helper) -> bool:
+    # It also develops the photo, so the number of finished tasks says nothing.
+    return any(path.endswith("/files/result") for path in helper.server.requests)
 
 
 async def _covered(TestSessionLocal) -> bool:

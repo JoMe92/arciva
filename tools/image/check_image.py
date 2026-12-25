@@ -29,7 +29,7 @@ from raw_files import dng  # noqa: E402
 
 from backend.app.decoding.raw import RawDecoder  # noqa: E402
 from backend.app.imaging import run_exiftool  # noqa: E402
-from backend.app.services import modern_photos, videos  # noqa: E402
+from backend.app.services import modern_photos, upright, videos  # noqa: E402
 
 COLOR = (200, 30, 30)
 
@@ -69,7 +69,26 @@ def _is_red(picture: bytes, size: tuple[int, int]) -> bool:
         return image.size == size and near
 
 
+def _closed(folder: str) -> list[str]:
+    """What this user cannot read, although it is a part of the program."""
+    closed: list[str] = []
+    for place, folders, files in os.walk(
+        folder, onerror=lambda error: closed.append(str(error.filename))
+    ):
+        for name in folders + files:
+            path = os.path.join(place, name)
+            needed = os.R_OK | (os.X_OK if name in folders else 0)
+            if not os.path.islink(path) and not os.access(path, needed):
+                closed.append(path)
+    return closed
+
+
 def main() -> None:
+    # The server runs as this user, and the build as root, who can read everything.
+    assert os.getuid() == 1000, os.getuid()
+    closed = [path for folder in ("/app", "/opt") for path in _closed(folder)]
+    assert not closed, ("closed for the user of the server", closed[:10])
+
     messages = _Messages()
     logger = logging.getLogger("arciva.decoding")
     logger.setLevel(logging.INFO)
@@ -95,9 +114,16 @@ def main() -> None:
     Image.new("RGB", (64, 64)).save(source, exif=tags)
     Image.new("RGB", (64, 64)).save(target)
     copy = ["-overwrite_original", "-tagsFromFile", str(source), "-Make", str(target)]
-    run_exiftool(copy)
+    run_exiftool(copy, reads=[source], writes=[target])
     with Image.open(target) as photo:
         assert photo.getexif().get(271) == "Camera", "exiftool"
+    name = ["-FileName", str(source)]
+    assert b"source.jpg" in run_exiftool(name, reads=[source], writes=[])
+    # All files that Arciva did not name stay closed.
+    assert not run_exiftool(name, reads=[target], writes=[]), "exiftool opens any file"
+
+    assert upright.is_available(), "this user cannot read the model"
+    upright.find_turn(source)
     print("RAW, HEIC, video and tags: fine, and the protections are active")
 
 

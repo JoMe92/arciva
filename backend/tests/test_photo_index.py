@@ -4,10 +4,15 @@ from datetime import datetime
 
 import pytest
 import pytest_asyncio
-from sqlalchemy import update
+from sqlalchemy import select, update
 
 from backend.app import models
-from backend.app.services.photo_index import build_index, index_photo
+from backend.app.services.photo_index import (
+    _MONTHS,
+    build_index,
+    index_photo,
+    search_form,
+)
 
 USER_ID = uuid.UUID("12345678-1234-5678-1234-567812345678")
 URL = "/v1/image-hub/assets"
@@ -41,7 +46,7 @@ def test_index_of_a_photo():
         },
     )
     assert index.lens == "XF35mmF2 R WR"
-    assert index.search_terms == "gr\u00fcn.jpg\nxf35mmf2 r wr\nforest autumn\n2024"
+    assert index.search_terms == "grun.jpg\nxf35mmf2 r wr\nforest autumn\n2024"
     assert build_index("a.jpg", None) == (
         None,
         None,
@@ -117,6 +122,63 @@ async def test_search(photos):
     assert await photos("0%b") == {"b"}
     assert await photos("canon fujifilm") == set()
     assert await photos("\u00e4pfelb") == await photos("A\u0308PFELB") == {"b"}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("month", ["May", "Mai", "mai,", "MAI."])
+async def test_months_in_both_languages(photos, month):
+    assert await photos(f"{month} 2024") == {"a", "c"}
+
+
+def test_all_ways_to_write_a_month():
+    def month(*names):
+        return {_MONTHS.get(search_form(name)) for name in names}
+
+    assert month("März", "Marz", "Maerz", "MÄR", "mrz", "March", "mar") == {3}
+    assert month("Dezember", "Dez", "December", "dec") == {12}
+    assert month("Oktober", "okt", "oct") == {10}
+
+
+@pytest.mark.asyncio
+async def test_accents_do_not_matter(photos):
+    assert await photos("apfelb") == await photos("äpfelb") == {"b"}
+    assert await photos("ete") == await photos("été") == {"a", "b", "c"}
+
+
+def test_other_scripts_keep_their_signs():
+    assert search_form("Ümläut Größe Été") == "umlaut grosse ete"
+    assert search_form("ガ") != search_form("カ")
+    assert search_form("й") == search_form("й")
+
+
+@pytest.mark.asyncio
+async def test_worker_changes_the_words_of_earlier_versions(
+    photos, TestSessionLocal, monkeypatch
+):
+    from backend.app.services.app_settings import set_app_setting
+    from backend.worker import worker
+
+    asset = models.Asset
+    async with TestSessionLocal() as db:
+        await db.execute(
+            update(asset)
+            .where(asset.original_filename == "b.jpg")
+            .values(search_terms="b.jpg\näpfelb")
+        )
+        await set_app_setting(db, worker.WORDS_COMPARABLE, False)
+        await db.commit()
+    assert await photos("apfelb") == set()
+
+    monkeypatch.setattr(worker, "SessionLocal", TestSessionLocal)
+    monkeypatch.setattr(worker, "INDEX_BATCH", 2)
+    await worker.fold_search_terms({})
+    assert await photos("apfelb") == {"b"}
+    # Once is enough.
+    async with TestSessionLocal() as db:
+        query = select(asset.search_terms).where(asset.search_terms.contains("ä"))
+        assert not (await db.scalars(query)).all()
+        monkeypatch.setattr(worker, "search_form", None)
+    await worker.fold_search_terms({})
 
 
 @pytest.mark.asyncio

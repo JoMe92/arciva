@@ -273,15 +273,38 @@ A photo that cannot be uploaded SHALL NOT stop the others. It SHALL be named wit
 - **WHEN** a photo is imported again whose first upload did not finish
 - **THEN** it is stored and processed like a new one
 
+#### Scenario: Several photos at the same time
+- **WHEN** two photos are processed at the same time, with SQLite as the database
+- **THEN** none of them waits for the other while it keeps the database from writing, and both are ready
+
+#### Scenario: Database reports an error
+- **WHEN** the database refuses to store a photo that is processed
+- **THEN** the photo is marked as an error, and does not stay in preparation
+
 #### Scenario: Photo cannot be processed
 - **WHEN** a photo in a project could not be processed, or its file is missing
 - **THEN** the grid and the film strip mark it as an error, and show a placeholder if there is no picture of it
 
+#### Scenario: Processing does not end
+- **WHEN** processing a photo reaches its time limit, or fails because of the database
+- **THEN** the photo is marked as an error within half an hour and can be tried again, instead of staying in work
+
 #### Scenario: Damaged file
 - **WHEN** the upload of a damaged file ends
-- **THEN** the import names the file and says that it is damaged, instead of "All photos are ready"
-- **AND** it stays until the user closes it, also after a reload
+- **THEN** a message above the page names the file and says that it is damaged, instead of "All photos are ready"
+- **AND** it takes its own room, covers nothing, and stays until the user closes it, also after a reload
+- **AND** the overview and the library name all such files, a project only its own, and other pages none
 - **AND** the library, the grid and the large view say that the photo could not be read
+
+#### Scenario: Reason of a damaged file
+- **WHEN** a file is empty, is a text or document, holds the notes of macOS, or has more pixels than the server accepts
+- **THEN** the message, the info of the photo and the large view say exactly this
+- **AND** a file is only called damaged if it is: one with too many pixels, the notes of macOS and a text "cannot be shown"
+- **AND** the message only warns of erasing the memory card if one of the files could still be right there
+
+#### Scenario: Try again
+- **WHEN** a user presses "Try again" for a photo that could not be read
+- **THEN** the server reads the file once more, and the photo appears if that works now
 
 #### Scenario: File ends too early
 - **WHEN** a JPEG is imported of which only the first half arrived on the memory card
@@ -381,11 +404,15 @@ A device SHALL be able to ask with the SHA-256 checksums of its files which of t
 - **THEN** it is new
 
 ### Requirement: Files cannot harm the server
-Photos and videos that native libraries have to decode SHALL be read in processes of their own, which know no secrets, reach no other photo, and cannot open files or connections where the system allows such limits. A photo with more pixels than the server allows, or whose pixels need more than 1 GB, SHALL be refused before it needs memory for them. Color profiles above 16 MB SHALL be left out.
+Photos and videos that native libraries have to decode SHALL be read in processes of their own, which know no secrets, reach no other photo, and cannot open files or connections where the system allows such limits. The program that reads and writes metadata SHALL only get the files it is asked about on Linux, and the log SHALL say if the system does not allow this limit. None of these processes SHALL get photos of two accounts. A photo with more pixels than the server allows, or whose pixels need more than 1 GB, SHALL be refused before it needs memory for them. Color profiles above 16 MB SHALL be left out.
 
 #### Scenario: Prepared file
 - **WHEN** a file makes the library that reads it crash or hang
 - **THEN** only the reading of this photo fails, and the import of the others goes on
+
+#### Scenario: Process that was taken over
+- **WHEN** code from a prepared photo runs in the process that reads it
+- **THEN** it finds no other photo, and none of another account comes later
 
 #### Scenario: Photo without pixels
 - **WHEN** a file says that its photo has a width or height of 0

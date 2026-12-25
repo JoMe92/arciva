@@ -5,6 +5,7 @@ import logging
 import uuid
 
 import httpx
+import numpy as np
 import pytest
 import pytest_asyncio
 from sqlalchemy import delete
@@ -162,6 +163,46 @@ async def test_embeddings_of_the_service_and_the_choice_of_claude(
     await client.post("/v1/ai/search", json=question)
     assert not await photo_vectors.store_missing()
     assert not no_server_key
+
+
+@pytest.mark.asyncio
+async def test_closest_photos_come_first(
+    add_photo, db_session, TestSessionLocal, monkeypatch  # noqa: F811
+):
+    photos = [await add_photo(_photo((810 + n, 300))) for n in range(3)]
+    documents = [photo_search.Document(p.id, f"Photo {p.id}") for p in photos]
+    model = text_service.embedding_model()
+    question = np.eye(1, text_service.DIMENSIONS, dtype=np.float32)[0]
+    for document, closeness in zip(documents, (0.2, 0.9, 0.5)):
+        # The last one was described again after its vector was made.
+        text = "before" if closeness == 0.5 else document.text
+        db_session.add(
+            models.PhotoVector(
+                asset_id=document.asset_id,
+                model=model,
+                text_hash=photo_vectors._hash(text),
+                vector=(closeness * question).astype(np.float16).tobytes(),
+            )
+        )
+    await db_session.commit()
+
+    async def embed(_texts, _key, timeout):
+        return [question]
+
+    monkeypatch.setattr(text_service, "embed", embed)
+    monkeypatch.setattr(photo_vectors, "_CHUNK", 2)
+
+    async def ask():
+        async with TestSessionLocal() as db:
+            found = await photo_vectors.nearest(db, USER, "Which?", documents, OWN_KEY)
+            # An answer in words may follow, which takes seconds.
+            assert not db.in_transaction()
+            return found
+
+    first, second, third = (photo.id for photo in photos)
+    assert await ask() == [second, third, first]
+    # Until the worker has made the missing vector again, there is no complete answer.
+    assert await ask() is None
 
 
 @pytest.mark.asyncio

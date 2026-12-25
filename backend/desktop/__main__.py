@@ -48,6 +48,7 @@ def _parser() -> argparse.ArgumentParser:
             "storage",
             "restore",
             "database",
+            "password",
             "menu",
         ],
         default="window",
@@ -57,6 +58,7 @@ def _parser() -> argparse.ArgumentParser:
         "`arciva storage --help`. "
         "restore: bring back the last backup, or take over from another server. "
         "database: show where the database is, or move it to a faster disk. "
+        "password: set a new one for an account, if it was forgotten. "
         "menu: add Arciva to the menu of a Linux desktop.",
     )
     parser.add_argument("--data-dir", type=Path, help="folder for photos and database")
@@ -114,6 +116,13 @@ def _parser() -> argparse.ArgumentParser:
         "--forget",
         action="store_true",
         help="use the usual folder again, without the database that is lost",
+    )
+    password = parser.add_argument_group("password")
+    password.add_argument("--account", help="the email address of the account")
+    password.add_argument(
+        "--remove-second-factor",
+        action="store_true",
+        help="for somebody who lost the phone and the recovery codes",
     )
     parser.add_argument("--check-window", action="store_true", help=argparse.SUPPRESS)
     return parser
@@ -307,6 +316,8 @@ def main(arguments: list[str] | None = None) -> int:
             hours=options.hours,
             originals=options.originals,
         )
+    if options.mode == "password" and not options.account:
+        parser.error("--account needs the email address of the account")
     if options.mode == "database":
         return database.run(data_dir, options.move_to, options.forget)
     try:
@@ -319,6 +330,10 @@ def main(arguments: list[str] | None = None) -> int:
         from backend.tools.restore_backup import bring_back
 
         return asyncio.run(bring_back(options))
+    if options.mode == "password":
+        from backend.tools.set_password import ask
+
+        return ask(options.account, options.remove_second_factor)
     if options.mode == "serve":
         return _serve(data_dir, options.host, options.port)
     return _window(data_dir, options.port, options.browser, options.check_window)

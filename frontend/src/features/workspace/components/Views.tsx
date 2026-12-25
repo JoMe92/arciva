@@ -1003,7 +1003,7 @@ export function DetailView({
       )
     }
 
-    if (isBroken(cur)) return <BrokenPhoto large />
+    if (isBroken(cur)) return <BrokenPhoto large codes={cur.metadataWarnings} />
 
     return (
       <div className="pointer-events-none">

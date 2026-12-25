@@ -3,12 +3,17 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
+import re
 import secrets
 import shlex
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
+
+logger = logging.getLogger("arciva.desktop")
 
 
 def resources_dir() -> Path:
@@ -76,9 +81,51 @@ def _exiftool(resources: Path) -> str | None:
     return f"perl {shlex.quote(str(script))}" if script.is_file() else None
 
 
+def create_private(folder: Path) -> None:
+    """Creates a folder that no other account of the computer can open.
+
+    One that exists stays as it is, as it may be shared on purpose.
+    """
+    folder.parent.mkdir(parents=True, exist_ok=True)
+    # Windows only knows this mode: the owner, the system and administrators. The other
+    # systems let the group read, as backups may depend on that.
+    is_windows = sys.platform == "win32"
+    try:
+        folder.mkdir(mode=0o700 if is_windows else 0o750)
+    except FileExistsError:
+        if not folder.is_dir():
+            raise
+        return
+    if is_windows:
+        _let_user_in(folder)
+
+
+def _let_user_in(folder: Path) -> None:
+    """If Arciva runs as administrator, the folder belongs to the group of them. The user
+    could not open it at the next start without these rights."""
+    programs = Path(os.environ.get("SYSTEMROOT", r"C:\Windows")) / "System32"
+    options: dict[str, Any] = {
+        "capture_output": True,
+        "check": True,
+        "creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    }
+    try:
+        about = subprocess.run(
+            [programs / "whoami.exe", "/user", "/fo", "csv", "/nh"], **options
+        )
+        # The name before it has another encoding, depending on the language.
+        number = re.findall(rb"S-1-[0-9-]+", about.stdout)[-1].decode()
+        subprocess.run(
+            [programs / "icacls.exe", folder, "/grant", f"*{number}:(OI)(CI)F"],
+            **options,
+        )
+    except (OSError, subprocess.SubprocessError, IndexError) as exc:
+        logger.warning("the rights of %s stay as they are: %s", folder, exc)
+
+
 def prepare(data_dir: Path, database_dir: Path | None = None) -> None:
     """Has to run before anything of ``backend.app`` is imported."""
-    data_dir.mkdir(parents=True, exist_ok=True)
+    create_private(data_dir)
     resources = resources_dir()
     values = {
         # Not "prod", whose cookies need HTTPS.

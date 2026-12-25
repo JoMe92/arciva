@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import Row, Select, select, func, and_
+from sqlalchemy import Row, Select, and_, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import load_only
 
@@ -17,7 +17,6 @@ from ..services.derivatives import derivative_urls
 from ..services.pairing import set_stacks_pairs, stacks_pairs
 from ..services.trash import move_to_trash
 from ..storage import PosixStorage
-from ..schema_utils import ensure_preview_columns
 
 MAX_PREVIEW_IMAGES = 36
 # Reading the metadata of all covers takes longer than everything else.
@@ -55,8 +54,10 @@ async def _find_covers(
     picks = (
         select(link.project_id)
         .join(state, state.link_id == link.id)
-        .where(belongs_to(link.user_id, user_id), state.picked.is_(True))
+        .where(belongs_to(link.user_id, user_id), text(models.PICKED))
         .distinct()
+        # A library has few picks. Without them, this reads the state of every photo.
+        .with_hint(state, f"INDEXED BY {models.PICKED_STATES}", "sqlite")
     )
     with_picks = set(await db.scalars(picks))
     covers: list[Row] = []
@@ -100,7 +101,7 @@ async def load_preview_map(
             .where(
                 models.ProjectAsset.project_id.in_(project_ids),
                 models.ProjectAsset.user_id == user_id,
-                models.ProjectAsset.is_preview.is_(True),
+                text(models.CHOSEN),
             )
             .order_by(
                 models.ProjectAsset.project_id,
@@ -108,6 +109,9 @@ async def load_preview_map(
                 models.ProjectAsset.added_at.desc(),
             )
             .options(_COVER_COLUMNS)
+            .with_hint(
+                models.ProjectAsset, f"INDEXED BY {models.CHOSEN_COVERS}", "sqlite"
+            )
         )
     ).all()
 
@@ -240,7 +244,6 @@ async def list_projects(
     current_user: models.User = Depends(get_current_user),
 ):
     logger.info("list_projects: fetching projects")
-    await ensure_preview_columns(db)
     rows = (
         await db.execute(
             select(
@@ -261,7 +264,10 @@ async def list_projects(
     ).all()
 
     project_ids = [proj.id for proj, _ in rows]
-    preview_map = await load_preview_map(db, project_ids, user_id=current_user.id)
+    # Only the settings of a project show more, and they ask for that project.
+    preview_map = await load_preview_map(
+        db, project_ids, user_id=current_user.id, count=1
+    )
 
     stack_pairs = await stacks_pairs(db, current_user.id)
     response = [
@@ -279,7 +285,6 @@ async def get_project(
     current_user: models.User = Depends(get_current_user),
 ):
     logger.info("get_project: id=%s", project_id)
-    await ensure_preview_columns(db)
     proj = (
         await db.execute(
             select(models.Project).where(
@@ -319,7 +324,6 @@ async def update_project(
     current_user: models.User = Depends(get_current_user),
 ):
     logger.info("update_project: id=%s", project_id)
-    await ensure_preview_columns(db)
     proj = (
         await db.execute(
             select(models.Project).where(
@@ -334,13 +338,13 @@ async def update_project(
 
     updated = False
     if body.title is not None:
-        proj.title = body.title.strip() or proj.title
+        proj.title = body.title
         updated = True
     if body.client is not None:
-        proj.client = body.client.strip() or None
+        proj.client = body.client or None
         updated = True
     if body.note is not None:
-        proj.note = body.note.strip() or None
+        proj.note = body.note or None
         updated = True
     if body.tags is not None:
         proj.tags = body.tags

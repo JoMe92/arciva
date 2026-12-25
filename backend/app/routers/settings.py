@@ -1,10 +1,12 @@
+import asyncio
+
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
 from ..db import get_db
 from ..security import get_current_user, require_owner
-from ..services import updates
+from ..services import private_folders, updates
 from ..services.app_settings import get_app_setting, set_app_setting
 from ..services.pairing import set_stacks_pairs, stacks_pairs
 
@@ -75,6 +77,22 @@ async def update_image_hub_settings(
     )
     await db.commit()
     return body
+
+
+@router.get(
+    "/questions",
+    response_model=schemas.OwnerQuestions,
+    dependencies=[Depends(require_owner)],
+)
+async def get_owner_questions(
+    db: AsyncSession = Depends(get_db, scope="function"),
+) -> schemas.OwnerQuestions:
+    """What the owner should decide or know about the server. Nothing is sent to others
+    before the owner has agreed."""
+    return schemas.OwnerQuestions(
+        updates=await updates.is_undecided(db),
+        open_folders=await asyncio.to_thread(private_folders.open_folders),
+    )
 
 
 async def _update_check(request: Request, enabled: bool) -> schemas.UpdateCheck:

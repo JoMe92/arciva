@@ -55,6 +55,8 @@ gh attestation verify oci://ghcr.io/jome92/arciva:latest --repo JoMe92/arciva
 gh attestation verify arciva-linux-x64.tar.gz --repo JoMe92/arciva
 ```
 
+The page of the desktop application has the [steps for Windows](desktop.md#check-the-package).
+
 ## Backup
 
 Arciva [backs up its database every night](backup.md), and another computer can take over with that. The commands here make a full copy that also has the photos, for a place outside of your home.
@@ -113,7 +115,7 @@ Whoever created the first account is the **owner**. Only the owner sees **Settin
   arciva exec app python -m backend.tools.set_password me@example.com
   ```
 
-  With `--remove-second-factor` after the email address, the account also gets rid of its second factor.
+  In the [desktop application](desktop.md), the command is `arciva password --account me@example.com`, on Windows `arciva-server.exe password --account me@example.com` in the program folder. With `--remove-second-factor` after the email address, the account also gets rid of its second factor.
 
 Passwords need at least 12 characters and must not be common ones. A few words in a row are easy to remember and hard to guess. After 10 wrong passwords within a minute, an account is blocked for a short time, but not on devices on which it was used before.
 
@@ -157,6 +159,18 @@ Arciva keeps photos and the database as normal files. The login does not protect
 - [Tracing](learning/jaeger.md) shows how long each step takes. It is off, and has no login if you turn it on.
 - The logs name photos and accounts by their ID, not by their names.
 
+## Larger servers
+
+Arciva decides by itself how much it does at the same time: one RAW photo to develop and two photos to import or export for every 4 cores and 6 GB of memory, up to four times as much. A Raspberry Pi 5 is the smallest step.
+
+With Docker, `app` and `worker` get at most 6 GB each, so a server with more cores does not do more by itself. Raise the limit in `.env`, for example for 16 cores and 64 GB:
+
+```bash
+ARCIVA_MEMORY=24g
+```
+
+`WORKER_CONCURRENCY` sets the number of photos to import yourself. An `.env` file from an earlier version contains `WORKER_CONCURRENCY=2`: remove the line, so that Arciva decides. To use other computers as well, connect them as [helpers](helpers.md).
+
 ## Security
 
 The supplied files are closed at first: only this computer reaches Arciva, nobody reaches the database and the queue, and the programs run without the rights of root. The libraries that read photos run [on their own](architecture/adrs/ADR-0011-isolated-decoding.md), because prepared photos are the usual way to attack them.
@@ -192,7 +206,7 @@ Do not offer Arciva to the public, where anybody can get an account. It is not m
 | Problem | What to do |
 | --- | --- |
 | A container restarts again and again | `arciva logs app`. Often a setting is wrong: `SECRET_KEY` is missing, a path is not absolute, or `ALLOWED_ORIGINS` is no JSON list. |
-| `Unknown host.` | The name in the address is missing in `ALLOWED_HOSTS`. |
+| `Unknown host.` | The name in the address is missing in [`ALLOWED_HOSTS`](configuration.md#application). It is also needed for your own domain if it has no HTTPS, or if it is only opened with old browsers, such as Safari before 16.4. |
 | "This request came from another website" | The proxy changes the header `Host`. It must pass it on as it is. |
 | "Too many attempts" for everybody | Behind a proxy, `FORWARDED_ALLOW_IPS` is missing, or the proxy has a public address and needs `CLIENT_ADDRESS_HEADER`, see [Configuration](configuration.md#docker). |
 | "This server requires a second factor" | `REQUIRE_SECOND_FACTOR` is on. Reload the page and set one up. |
@@ -202,7 +216,7 @@ Do not offer Arciva to the public, where anybody can get an account. It is not m
 | Large files are refused | Raise `MAX_UPLOAD_MB`, and the limit of your proxy if it has one. |
 | "Not authenticated" right after login | Plain HTTP with an address other than `localhost`, see [Installation](installation.md#use-it-from-a-phone-or-another-computer). |
 | The page loads, but shows no data | See the log of `app`. Behind a proxy, check that it also forwards `/v1`. |
-| The machine runs out of memory during an import | Lower `WORKER_CONCURRENCY` to 1, and `AI_PHOTOS_AT_ONCE` to 2 if the AI functions are on. |
+| The machine runs out of memory during an import | Set `WORKER_CONCURRENCY` to 1, and `AI_PHOTOS_AT_ONCE` to 2 if the AI functions are on. |
 | All photos are missing after a change | The app started with other folders. Stop it, and compare `ARCIVA_MEDIA`, `ARCIVA_DB` and `docker-compose.local.yml`. The old data is still in the old place, see [From version 0.49 or older](#from-version-049-or-older). |
 
 If this does not help, open an [issue](https://github.com/JoMe92/arciva/issues) with the version, the relevant log lines and what you did. Remove passwords and email addresses first.

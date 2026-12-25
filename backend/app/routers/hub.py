@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
 from ..constants import VIDEO_FORMATS
-from ..db import belongs_to, get_db
+from ..db import get_db
 from ..security import get_current_user
 from ..services import (
     library,
@@ -26,16 +26,13 @@ from ..services import (
     subjects,
     upright,
 )
-from ..services.broken_photos import is_broken
 from ..services.derivatives import derivative_urls
 from ..services.folders import (
     count_folders,
     folder_paths,
     in_folder,
-    load_folders,
     origin_condition,
 )
-from ..services.library import as_utc
 from ..services.library_lists import in_calendar, in_period
 from ..services.pairing import library_pairs, stacks_pairs
 from ..services.photo_dates import change_dates
@@ -45,14 +42,14 @@ from ..services.place_changes import change_places
 from ..services.photo_index import PHOTO_DATE, search_condition
 from ..services.photo_places import area_condition, count_places, map_tiles
 from ..services.photo_suggestions import (
-    Suggestion,
-    load_suggestions,
     pick_condition,
     stars_condition,
 )
 from ..services.turning import turn_photos
 from ..storage import PosixStorage
 from ..utils.archive_response import send_archive
+from .ai import working_state
+from .processing import processing_state
 from .projects import load_preview_map
 
 logger = logging.getLogger("arciva.image_hub")
@@ -64,24 +61,11 @@ MAX_FACETS = 200
 MAX_PAGE = 5000
 
 
-def _color_label_to_schema(
-    value: models.ColorLabel | str | None,
-) -> schemas.ColorLabel:
-    if isinstance(value, models.ColorLabel):
-        return schemas.ColorLabel(value.value)
-    if isinstance(value, str):
-        try:
-            return schemas.ColorLabel(value)
-        except ValueError:
-            return schemas.ColorLabel.NONE
-    return schemas.ColorLabel.NONE
-
-
 @router.get("/projects", response_model=schemas.ImageHubProjectListResponse)
 async def list_hub_projects(
     query: str | None = Query(None),
     sort: str | None = Query("-updated_at"),
-    cursor: str | None = Query(None),
+    cursor: int = Query(0, ge=0, le=schemas.MAX_ROWS),
     limit: int = Query(100, ge=1, le=200),
     db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
@@ -121,11 +105,7 @@ async def list_hub_projects(
 
     # Pagination relies on offset here since cursor logic for grouped agg
     # is complex
-    offset = 0
-    if cursor and cursor.isdigit():
-        offset = int(cursor)
-
-    paged_q = q.limit(limit + 1).offset(offset)
+    paged_q = q.limit(limit + 1).offset(cursor)
     result = await db.execute(paged_q)
     rows = result.all()
 
@@ -152,7 +132,7 @@ async def list_hub_projects(
             )
         )
 
-    next_cursor = str(offset + limit) if has_more else None
+    next_cursor = str(cursor + limit) if has_more else None
 
     return schemas.ImageHubProjectListResponse(
         projects=projects, next_cursor=next_cursor
@@ -322,95 +302,6 @@ async def _date_buckets(
             }
         buckets.append(schemas.ImageHubDateBucket(**bucket, asset_count=count))
     return buckets
-
-
-async def _load_project_refs(
-    db: AsyncSession, asset_ids: list[UUID], user_id: UUID, first: UUID | None
-) -> tuple[dict[UUID, list[schemas.HubAssetProjectRef]], dict[UUID, UUID]]:
-    """Projects and RAW/JPEG pair per photo.
-
-    The project the user is looking at comes first and decides about the pair.
-    """
-    rows = await db.execute(
-        select(models.ProjectAsset, models.Project, models.MetadataState)
-        .join(models.Project, models.Project.id == models.ProjectAsset.project_id)
-        .outerjoin(
-            models.MetadataState,
-            models.MetadataState.link_id == models.ProjectAsset.id,
-        )
-        .where(
-            models.ProjectAsset.asset_id.in_(asset_ids),
-            belongs_to(models.ProjectAsset.user_id, user_id),
-        )
-        .order_by(
-            models.ProjectAsset.project_id != first, models.ProjectAsset.added_at.desc()
-        )
-    )
-    refs: dict[UUID, list[schemas.HubAssetProjectRef]] = {}
-    pairs: dict[UUID, UUID] = {}
-    for link, project, metadata in rows:
-        if link.pair_id and (first is None or project.id == first):
-            # Both photos of a pair must agree if they are paired in two projects.
-            known = pairs.get(link.asset_id, link.pair_id)
-            pairs[link.asset_id] = min(known, link.pair_id)
-        state = metadata and schemas.MetadataStateOut(
-            id=metadata.id,
-            link_id=link.id,
-            rating=int(metadata.rating or 0),
-            color_label=_color_label_to_schema(metadata.color_label),
-            project_id=project.id,
-            picked=bool(metadata.picked),
-            rejected=bool(metadata.rejected),
-            rating_basis=metadata.rating_basis,
-            edits=metadata.edits,
-            source_project_id=metadata.source_project_id,
-            created_at=metadata.created_at,
-            updated_at=metadata.updated_at,
-        )
-        refs.setdefault(link.asset_id, []).append(
-            schemas.HubAssetProjectRef(
-                project_id=project.id,
-                title=project.title,
-                linked_at=link.added_at,
-                metadata_state=state,
-            )
-        )
-    return refs, pairs
-
-
-def hub_asset(
-    asset: models.Asset,
-    projects: list[schemas.HubAssetProjectRef],
-    pair_id: UUID | None,
-    storage: PosixStorage,
-    suggestion: Suggestion | None = None,
-    exported: bool = False,
-) -> schemas.HubAsset:
-    asset_format = (asset.format or "").upper()
-    state = projects[0].metadata_state if projects else None
-    return schemas.HubAsset(
-        asset_id=asset.id,
-        original_filename=asset.original_filename,
-        type=(
-            "RAW"
-            if asset_format == "RAW"
-            else "VIDEO" if asset_format in VIDEO_FORMATS else "JPEG"
-        ),
-        exported=exported,
-        broken=is_broken(asset),
-        width=asset.width,
-        height=asset.height,
-        created_at=asset.created_at,
-        taken_at=asset.taken_at,
-        **derivative_urls(asset, storage)._asdict(),
-        ai_rating=suggestion.rating if suggestion else None,
-        ai_pick=bool(suggestion and suggestion.pick),
-        rating=state.rating if state else 0,
-        label=state.color_label if state else schemas.ColorLabel.NONE,
-        projects=projects,
-        is_paired=pair_id is not None,
-        pair_id=str(pair_id) if pair_id else None,
-    )
 
 
 @router.get("/facets", response_model=schemas.ImageHubFacets)
@@ -615,21 +506,24 @@ async def list_hub_matches(
 
 @router.get("/changes", response_model=schemas.ImageHubChanges)
 async def list_hub_changes(
-    since: datetime | None = Query(
+    since: schemas.Moment | None = Query(
         None, description="`until` of the last answer. Without it, no photo is named"
     ),
     db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ) -> schemas.ImageHubChanges:
     """Photos that are new, changed or deleted, for lists that are loaded already."""
-    changes = await library.find_changes(
-        db, user_id=current_user.id, since=as_utc(since)
-    )
+    changes = await library.find_changes(db, user_id=current_user.id, since=since)
     if changes.ids and await stacks_pairs(db, current_user.id):
         # A photo looks different as well once its other file has arrived.
         partners = await library_pairs(db, current_user.id, changes.ids)
         changes = changes._replace(ids=list({*changes.ids, *partners}))
-    return schemas.ImageHubChanges(**changes._asdict())
+    # Open pages need all of this every few seconds. Together it is one request.
+    return schemas.ImageHubChanges(
+        **changes._asdict(),
+        import_state=await processing_state(db, current_user),
+        ai=await working_state(db, current_user),
+    )
 
 
 class _Source:
@@ -644,13 +538,18 @@ class _Source:
         day: int | None = Query(None, ge=1, le=31),
         folder: str | None = Query(None, description="With the folders below it"),
         filters: str | None = Query(None),
-        cursor: str | None = Query(None, description="`next_cursor` of the last page"),
+        cursor: int = Query(
+            0,
+            ge=0,
+            le=schemas.MAX_ROWS,
+            description="`next_cursor` of the last page",
+        ),
     ) -> None:
         self.mode, self.project_id = mode, project_id
         self.year, self.month, self.day = year, month, day
         self.folder = folder
         self.filters = _filter_values(filters)
-        self.offset = int(cursor) if cursor and cursor.isdigit() else 0
+        self.offset = cursor
         # Joining them takes most of the time in a large library.
         self.with_links = bool(
             project_id or mode == "project" or _needs_links(self.filters)
@@ -675,9 +574,12 @@ class _Source:
         several projects is listed once."""
         order = models.ProjectAsset.added_at if self.mode == "project" else PHOTO_DATE
         if self.with_links:
-            order = func.max(order)
+            # Photos without a project have no date in one.
+            order = func.max(order).desc().nulls_last()
             photos = photos.group_by(models.Asset.id)
-        return photos.order_by(*first, order.desc(), models.Asset.id)
+        else:
+            order = order.desc()
+        return photos.order_by(*first, order, models.Asset.id)
 
 
 @router.get("/assets/compact", response_model=schemas.CompactPhotoList)
@@ -711,7 +613,7 @@ async def list_hub_assets(
     best_first: bool = Query(False, description="By the score of the AI"),
     db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
-) -> schemas.ImageHubAssetsPage | Response:
+) -> Response:
     data, project_id = source.filters, source.project_id
     photos = await source.photos(db, current_user.id)
     listed_ids = _listed_ids(data)
@@ -746,43 +648,12 @@ async def list_hub_assets(
             else []
         ),
     }
-    if db.bind.dialect.name == "sqlite":
-        listed = await library.library_json(
-            db, asset_ids, user_id=current_user.id, first=project_id
-        )
-        page_start = schemas.ImageHubAssetsPage(assets=[], **rest).model_dump_json()
-        body = page_start.encode().replace(b"[]", listed, 1)
-        return Response(body, media_type="application/json")
-
-    assets: list[schemas.HubAsset] = []
-    if asset_ids:
-        refs, pairs = await _load_project_refs(
-            db, asset_ids, current_user.id, project_id
-        )
-        if not await stacks_pairs(db, current_user.id):
-            pairs = {}
-        elif not project_id:
-            pairs = {**await library_pairs(db, current_user.id, asset_ids), **pairs}
-        rows = await db.execute(
-            select(models.Asset).where(models.Asset.id.in_(asset_ids))
-        )
-        by_id = {asset.id: asset for asset in rows.scalars()}
-        storage = PosixStorage.from_env()
-        suggestions = await load_suggestions(db, current_user.id, asset_ids)
-        folders = await load_folders(db, asset_ids)
-        assets = [
-            hub_asset(
-                by_id[asset_id],
-                refs.get(asset_id, []),
-                pairs.get(asset_id),
-                storage,
-                suggestions.get(asset_id),
-                asset_id in folders and folders[asset_id].exported,
-            )
-            for asset_id in asset_ids
-        ]
-
-    return schemas.ImageHubAssetsPage(assets=assets, **rest)
+    listed = await library.library_json(
+        db, asset_ids, user_id=current_user.id, first=project_id
+    )
+    page_start = schemas.ImageHubAssetsPage(assets=[], **rest).model_dump_json()
+    body = page_start.encode().replace(b"[]", listed, 1)
+    return Response(body, media_type="application/json")
 
 
 @router.get("/places", response_model=schemas.PhotoPlaces)
@@ -815,7 +686,7 @@ async def list_similar_photos(
     groups = await similar.find_similar(db, current_user.id, storage)
     shown = groups[:limit]
     ids = [shot.photo.id for group in shown for shot in group.shots]
-    refs, _ = await _load_project_refs(db, ids, current_user.id, None)
+    refs = await library.project_refs(db, ids, current_user.id)
     rows = await db.scalars(select(models.Asset).where(models.Asset.id.in_(ids)))
     assets = {asset.id: asset for asset in rows}
     return schemas.SimilarPhotos(
@@ -825,11 +696,8 @@ async def list_similar_photos(
                 best_asset_id=group.best.photo.id,
                 shots=[
                     schemas.SimilarShot(
-                        asset=hub_asset(
-                            assets[shot.photo.id],
-                            refs.get(shot.photo.id, []),
-                            None,
-                            storage,
+                        asset=library.hub_asset(
+                            assets[shot.photo.id], storage, refs.get(shot.photo.id, [])
                         ),
                         asset_ids=shot.asset_ids,
                     )

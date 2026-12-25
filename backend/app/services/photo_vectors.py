@@ -14,13 +14,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
 from ..db import SessionLocal
+from ..sql import one_of
 from . import search_settings, text_service
 from .photo_analysis import load_settings
 from .photo_search import Document, load_documents
+from .subjects import as_rows
 
 logger = logging.getLogger("arciva.vectors")
 
 BATCH = 128
+_CHUNK = 4000
 POLL_SECONDS = 10
 PAUSE_SECONDS = 300
 #: Without it, short questions find almost nothing.
@@ -46,30 +49,35 @@ async def nearest(
     Raises ``Unavailable``.
     """
     vector = models.PhotoVector
-    rows = await db.execute(
-        select(vector.asset_id, vector.text_hash, vector.vector)
-        .join(models.Asset, models.Asset.id == vector.asset_id)
-        .where(
-            models.Asset.user_id == user_id,
-            vector.model == text_service.embedding_model(),
-        )
+    own = (
+        models.Asset.user_id == user_id,
+        vector.model == text_service.embedding_model(),
     )
-    stored = {id_: (hash_, data) for id_, hash_, data in rows}
+    join = (models.Asset, models.Asset.id == vector.asset_id)
+    hashes = select(vector.asset_id, vector.text_hash).join(*join).where(*own)
+    stored = {id_: hash_ for id_, hash_ in await db.execute(hashes)}
+    await db.close()
     known = [d for d in documents if d.asset_id in stored]
-    changed = [d.asset_id for d in known if stored[d.asset_id][0] != _hash(d.text)]
+    changed = [d.asset_id for d in known if stored[d.asset_id] != _hash(d.text)]
+    found = None
+    if known and len(known) >= 0.9 * len(documents):
+        asked = (await text_service.embed([_QUESTION + question], key, timeout=15))[0]
+        closeness: dict[UUID, float] = {}
+        # In parts, as those of a large library need hundreds of megabytes.
+        vectors = select(vector.asset_id, vector.vector).join(*join).where(*own)
+        result = await db.stream(vectors.execution_options(yield_per=_CHUNK))
+        async for rows in result.partitions():
+            part = as_rows([row.vector for row in rows]) @ asked
+            closeness.update(zip([row.asset_id for row in rows], part.tolist()))
+        ids = [d.asset_id for d in known if d.asset_id in closeness]
+        found = sorted(ids, key=closeness.__getitem__, reverse=True)
     if changed:
         # The worker makes new ones. For this question, the old ones will do.
-        await db.execute(delete(vector).where(vector.asset_id.in_(changed)))
+        await db.execute(delete(vector).where(one_of(vector.asset_id, changed)))
         await db.commit()
+    # An answer in words follows, which takes seconds and needs no connection.
     await db.close()
-    if not known or len(known) < 0.9 * len(documents):
-        return None
-    matrix = np.frombuffer(
-        b"".join(stored[d.asset_id][1] for d in known), dtype=np.float16
-    ).reshape(len(known), -1)
-    asked = (await text_service.embed([_QUESTION + question], key, timeout=15))[0]
-    closeness = matrix.astype(np.float32) @ asked
-    return [known[i].asset_id for i in np.argsort(-closeness, kind="stable")]
+    return found
 
 
 async def _store_some(user_id: UUID, key: str) -> bool:

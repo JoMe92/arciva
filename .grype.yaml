@@ -11,52 +11,62 @@ ignore:
     fix-state: unknown
     package:
       name: ffmpeg
-    reason: "In a filter of libavfilter. Arciva uses none, it only decodes and encodes."
+    reason: "In a filter that Arciva does not use. For sound, PyAV uses abuffer,
+      aresample, aformat and abuffersink. Films need none."
   - vulnerability: CVE-2026-151021
     fix-state: unknown
     package:
       name: ffmpeg
-    reason: "In a filter of libavfilter. Arciva uses none, it only decodes and encodes."
+    reason: "In a filter that Arciva does not use. For sound, PyAV uses abuffer,
+      aresample, aformat and abuffersink. Films need none."
   - vulnerability: CVE-2026-151025
     fix-state: unknown
     package:
       name: ffmpeg
-    reason: "In a filter of libavfilter. Arciva uses none, it only decodes and encodes."
+    reason: "In a filter that Arciva does not use. For sound, PyAV uses abuffer,
+      aresample, aformat and abuffersink. Films need none."
   - vulnerability: CVE-2026-151029
     fix-state: unknown
     package:
       name: ffmpeg
-    reason: "In a filter of libavfilter. Arciva uses none, it only decodes and encodes."
+    reason: "In a filter that Arciva does not use. For sound, PyAV uses abuffer,
+      aresample, aformat and abuffersink. Films need none."
   - vulnerability: CVE-2026-151034
     fix-state: unknown
     package:
       name: ffmpeg
-    reason: "In a filter of libavfilter. Arciva uses none, it only decodes and encodes."
+    reason: "In a filter that Arciva does not use. For sound, PyAV uses abuffer,
+      aresample, aformat and abuffersink. Films need none."
   - vulnerability: CVE-2026-151035
     fix-state: unknown
     package:
       name: ffmpeg
-    reason: "In a filter of libavfilter. Arciva uses none, it only decodes and encodes."
+    reason: "In a filter that Arciva does not use. For sound, PyAV uses abuffer,
+      aresample, aformat and abuffersink. Films need none."
   - vulnerability: CVE-2026-151036
     fix-state: unknown
     package:
       name: ffmpeg
-    reason: "In a filter of libavfilter. Arciva uses none, it only decodes and encodes."
+    reason: "In a filter that Arciva does not use. For sound, PyAV uses abuffer,
+      aresample, aformat and abuffersink. Films need none."
   - vulnerability: CVE-2026-151040
     fix-state: unknown
     package:
       name: ffmpeg
-    reason: "In a filter of libavfilter. Arciva uses none, it only decodes and encodes."
+    reason: "In a filter that Arciva does not use. For sound, PyAV uses abuffer,
+      aresample, aformat and abuffersink. Films need none."
   - vulnerability: CVE-2026-151041
     fix-state: unknown
     package:
       name: ffmpeg
-    reason: "In a filter of libavfilter. Arciva uses none, it only decodes and encodes."
+    reason: "In a filter that Arciva does not use. For sound, PyAV uses abuffer,
+      aresample, aformat and abuffersink. Films need none."
   - vulnerability: CVE-2026-151042
     fix-state: unknown
     package:
       name: ffmpeg
-    reason: "In a filter of libavfilter. Arciva uses none, it only decodes and encodes."
+    reason: "In a filter that Arciva does not use. For sound, PyAV uses abuffer,
+      aresample, aformat and abuffersink. Films need none."
   - vulnerability: CVE-2026-154739
     fix-state: unknown
     package:
@@ -69,3 +79,169 @@ ignore:
       name: sqlite-libs
     reason: "Needs a full text query. Arciva has none, and refuses them in the catalogs of
       users, see backend/app/services/moving/catalog.py."
+  - vulnerability: CVE-2026-137076
+    fix-state: unknown
+    package:
+      name: ffmpeg
+    reason: "Needs a decoder that is used for several users. Arciva opens a new one for
+      each film."
+  - vulnerability: CVE-2026-150646
+    fix-state: unknown
+    package:
+      name: ffmpeg
+    reason: "Needs parameters of the scaler from the attacker. Arciva sets none."
+  - vulnerability: CVE-2026-151018
+    fix-state: unknown
+    package:
+      name: ffmpeg
+    reason: "In a filter that Arciva does not use. For sound, PyAV uses abuffer,
+      aresample, aformat and abuffersink. Films need none."
+  - vulnerability: CVE-2026-151020
+    fix-state: unknown
+    package:
+      name: ffmpeg
+    reason: "In a filter that Arciva does not use. For sound, PyAV uses abuffer,
+      aresample, aformat and abuffersink. Films need none."
+  - vulnerability: CVE-2026-151022
+    fix-state: unknown
+    package:
+      name: ffmpeg
+    reason: "In a filter that Arciva does not use. For sound, PyAV uses abuffer,
+      aresample, aformat and abuffersink. Films need none."
+  - vulnerability: CVE-2026-151023
+    fix-state: unknown
+    package:
+      name: ffmpeg
+    reason: "In a filter that Arciva does not use. For sound, PyAV uses abuffer,
+      aresample, aformat and abuffersink. Films need none."
+  - vulnerability: CVE-2026-151024
+    fix-state: unknown
+    package:
+      name: ffmpeg
+    reason: "In a filter that Arciva does not use. For sound, PyAV uses abuffer,
+      aresample, aformat and abuffersink. Films need none."
+  - vulnerability: CVE-2026-151026
+    fix-state: unknown
+    package:
+      name: ffmpeg
+    reason: "In a filter that Arciva does not use. For sound, PyAV uses abuffer,
+      aresample, aformat and abuffersink. Films need none."
+  - vulnerability: CVE-2026-151027
+    fix-state: unknown
+    package:
+      name: ffmpeg
+    reason: "In a filter that Arciva does not use. For sound, PyAV uses abuffer,
+      aresample, aformat and abuffersink. Films need none."
+  - vulnerability: CVE-2026-151028
+    fix-state: unknown
+    package:
+      name: ffmpeg
+    reason: "In a filter that Arciva does not use. For sound, PyAV uses abuffer,
+      aresample, aformat and abuffersink. Films need none."
+  - vulnerability: CVE-2026-151030
+    fix-state: unknown
+    package:
+      name: ffmpeg
+    reason: "In a filter that Arciva does not use. For sound, PyAV uses abuffer,
+      aresample, aformat and abuffersink. Films need none."
+  - vulnerability: CVE-2026-151031
+    fix-state: unknown
+    package:
+      name: ffmpeg
+    reason: "In a filter that Arciva does not use. For sound, PyAV uses abuffer,
+      aresample, aformat and abuffersink. Films need none."
+  - vulnerability: CVE-2026-151032
+    fix-state: unknown
+    package:
+      name: ffmpeg
+    reason: "In a filter that Arciva does not use. For sound, PyAV uses abuffer,
+      aresample, aformat and abuffersink. Films need none."
+  - vulnerability: CVE-2026-151033
+    fix-state: unknown
+    package:
+      name: ffmpeg
+    reason: "In a filter that Arciva does not use. For sound, PyAV uses abuffer,
+      aresample, aformat and abuffersink. Films need none."
+  - vulnerability: CVE-2026-151037
+    fix-state: unknown
+    package:
+      name: ffmpeg
+    reason: "In a filter that Arciva does not use. For sound, PyAV uses abuffer,
+      aresample, aformat and abuffersink. Films need none."
+  - vulnerability: CVE-2026-151038
+    fix-state: unknown
+    package:
+      name: ffmpeg
+    reason: "In a filter that Arciva does not use. For sound, PyAV uses abuffer,
+      aresample, aformat and abuffersink. Films need none."
+  - vulnerability: CVE-2026-151039
+    fix-state: unknown
+    package:
+      name: ffmpeg
+    reason: "In a filter that Arciva does not use. For sound, PyAV uses abuffer,
+      aresample, aformat and abuffersink. Films need none."
+  - vulnerability: CVE-2026-151043
+    fix-state: unknown
+    package:
+      name: ffmpeg
+    reason: "In a filter that Arciva does not use. For sound, PyAV uses abuffer,
+      aresample, aformat and abuffersink. Films need none."
+  - vulnerability: CVE-2026-151044
+    fix-state: unknown
+    package:
+      name: ffmpeg
+    reason: "In a filter that Arciva does not use. For sound, PyAV uses abuffer,
+      aresample, aformat and abuffersink. Films need none."
+  - vulnerability: CVE-2026-151045
+    fix-state: unknown
+    package:
+      name: ffmpeg
+    reason: "In a filter that Arciva does not use. For sound, PyAV uses abuffer,
+      aresample, aformat and abuffersink. Films need none."
+  - vulnerability: CVE-2026-155675
+    fix-state: unknown
+    package:
+      name: ffmpeg
+    reason: "In a bitstream filter. Arciva uses none."
+  - vulnerability: GHSA-rr9w-vmjp-9cg9
+    fix-state: not-fixed
+    package:
+      name: pillow
+    reason: "In ImageMath, which Arciva does not use."
+  - vulnerability: CVE-2026-19552
+    fix-state: unknown
+    package:
+      name: python-3.12
+    reason: "In ssl.get_server_certificate, which Arciva does not use."
+  - vulnerability: CVE-2026-115559
+    fix-state: unknown
+    package:
+      name: python-3.12
+    reason: "In imaplib, which Arciva does not use."
+  - vulnerability: CVE-2026-115791
+    fix-state: unknown
+    package:
+      name: python-3.12
+    reason: "Only when tarfile or zipfile are started as programs. Arciva never does
+      that."
+  - vulnerability: CVE-2026-152923
+    fix-state: unknown
+    package:
+      name: sqlite-libs
+    reason: "Needs a virtual table or a view. Arciva has no full text search, and the
+      catalogs of users are read without both, see
+      backend/app/services/moving/catalog.py."
+  - vulnerability: CVE-2026-154741
+    fix-state: unknown
+    package:
+      name: sqlite-libs
+    reason: "Needs a virtual table or a view. Arciva has no full text search, and the
+      catalogs of users are read without both, see
+      backend/app/services/moving/catalog.py."
+  - vulnerability: CVE-2026-154742
+    fix-state: unknown
+    package:
+      name: sqlite-libs
+    reason: "Needs a virtual table or a view. Arciva has no full text search, and the
+      catalogs of users are read without both, see
+      backend/app/services/moving/catalog.py."

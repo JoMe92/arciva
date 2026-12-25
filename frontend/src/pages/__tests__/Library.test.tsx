@@ -43,7 +43,8 @@ vi.mock('../../shared/api/uploads', () => ({
   putUpload: vi.fn(),
   completeUpload: vi.fn(),
 }))
-vi.mock('../../shared/api/processing', () => ({
+vi.mock('../../shared/api/processing', async (original) => ({
+  ...(await original<object>()),
   fetchProcessingState: vi.fn(async () => ({ running: true, waiting: 0, originals: 'connected' })),
 }))
 vi.mock('../../shared/api/trash', () => ({ moveToTrash: vi.fn(), restoreFromTrash: vi.fn() }))
@@ -96,7 +97,15 @@ function renderLibrary() {
   )
 }
 
-const NO_CHANGES = { until: 'now', complete: true, processing: 0, developing: 0, ids: [] }
+const NO_CHANGES = {
+  until: 'now',
+  complete: true,
+  processing: 0,
+  developing: 0,
+  ids: [],
+  import_state: { running: true, waiting: 0, uploading: 0, originals: 'connected' as const },
+  ai: null,
+}
 
 const tile = (name: string) => screen.findByRole('button', { name: new RegExp(`^${name}.jpg`) })
 

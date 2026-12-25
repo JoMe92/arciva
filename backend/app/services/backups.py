@@ -391,9 +391,13 @@ async def _look(is_quiet: Callable[[], bool]) -> None:
         state = await get_app_setting(db, STATE) or {}
         interval = timedelta(hours=get_settings().backup_interval_hours)
         if not wanted:
-            if not interval or not is_quiet():
+            at = now().astimezone()
+            if not interval or not is_due(state, at, interval):
                 return
-            if not is_due(state, now().astimezone(), interval):
+            # An import can take days, and nothing would be safe until its end. The first
+            # backup waits, as there is hardly anything to save yet.
+            is_late = state.get("made_at") and is_due(state, at, 2 * interval)
+            if not is_late and not is_quiet():
                 return
         else:
             await set_app_setting(db, WANTED, False)

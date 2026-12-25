@@ -132,11 +132,23 @@ Lesson: the NAS must not be reachable, and snapshots alone are not enough. A cop
 
 `ProxyHeadersMiddleware` of Uvicorn 0.58.0 with an invented `X-Forwarded-For`: with `*`, the invented address counts. With the addresses of the proxy, the right one. See [security.md](security.md#the-address-of-a-visitor). That Fly.io adds to the header is reported in its [forum](https://community.fly.io/t/recommended-setting-for-trust-proxy-on-express/6346) and fits its manual. It was not tried there.
 
+The image in a virtual machine (QEMU with KVM, Linux 6.12, arm64) with the settings of `deploy/fly.toml`, so one process, SQLite, no Redis and a second factor. 12 RAW photos and 12 JPEG files with 17 megapixels and one file with 950 MB were uploaded, then recognised, exported and joined to an HDR photo:
+
+| Memory | Recognition | Least that was free | Result |
+| --- | --- | --- | --- |
+| 4 GB, 4 cores | On | 1,812 MB | Everything worked |
+| 2 GB, 2 cores | Off | 422 MB | Everything worked |
+| 2 GB, 2 cores | On | 220 MB | Worked once. In two runs with an earlier version, the system ended the process that reads RAW photos, and once the server too |
+
+- The health check with `Host: localhost` was answered 16 to 19 seconds after the start of the machine, and within 4 seconds afterwards, also under load. Another name got 421, and an account without a second factor 403.
+- A file with 950 MB arrived, one with 1,100 MB was refused.
+- The processes that read photos were locked in with `seccomp`.
+- It also found three errors: a folder in the published images that only root could open, two writers in SQLite that waited for each other, and photos that stayed in work forever after such an error.
+
 ## What was not checked
 
-- Nothing ran at Fly.io, and no NAS was available. All times are calculated from sizes and 40 Mbit/s.
-- Whether the isolation of the decoders works in a machine of Fly.io.
-- How much memory recognition needs there.
+- Nothing ran at Fly.io, and no NAS was available. Unless a trial is named, times are calculated from sizes and 40 Mbit/s.
+- Whether the isolation of the decoders works with the kernel of Fly.io, and how its proxy treats large uploads and long requests.
 - Whether Fly.io can limit the bill.
 - Which NAS can run the image. Older kernels lack `seccomp`, see `backend/app/decoding/sandbox.py`.
 - The legal notes are no legal advice.

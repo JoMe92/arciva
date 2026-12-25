@@ -124,6 +124,7 @@ import ActiveFilters, {
   type ActiveFilter,
 } from '../../components/ActiveFilters'
 import { useThumbSize } from '../../shared/thumbSize'
+import { LOCALE } from '../../shared/language'
 
 const START_PATH = libraryStartPath()
 
@@ -167,12 +168,12 @@ type LibraryView = {
 }
 
 const dayLabel = (day: string) =>
-  new Date(`${day}T00:00`).toLocaleDateString(undefined, { dateStyle: 'medium' })
+  new Date(`${day}T00:00`).toLocaleDateString(LOCALE, { dateStyle: 'medium' })
 
 function dateLabel({ year, month, day }: DateSelection): string {
   if (!year) return 'All dates'
   if (!month) return String(year)
-  return new Date(year, month - 1, day ?? 1).toLocaleDateString(undefined, {
+  return new Date(year, month - 1, day ?? 1).toLocaleDateString(LOCALE, {
     year: 'numeric',
     month: 'long',
     day: day ? 'numeric' : undefined,
@@ -1103,7 +1104,7 @@ export default function ImageHubBrowser({
   const pickedLabel =
     compact && !pickedTiles.length
       ? 'Select photos'
-      : `${pickedTiles.length.toLocaleString()} selected`
+      : `${pickedTiles.length.toLocaleString(LOCALE)} selected`
   const summary = (
     <div
       className={`flex items-center gap-1 ${
@@ -1116,7 +1117,7 @@ export default function ImageHubBrowser({
         aria-live="polite"
       >
         {picked ? pickedLabel : null}
-        {selectedIds?.size ? `${selectedIds.size.toLocaleString()} selected` : ''}
+        {selectedIds?.size ? `${selectedIds.size.toLocaleString(LOCALE)} selected` : ''}
         {/* On a phone, both numbers would leave no room for the name of the source. */}
         {selectedIds?.size && !compact ? ' · ' : ''}
         {picked || (selectedIds?.size && compact) ? null : countLabel(total)}

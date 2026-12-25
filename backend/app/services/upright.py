@@ -54,7 +54,8 @@ def model_path() -> Path:
 
 
 def is_available() -> bool:
-    return model_path().is_file()
+    # Unlike `Path.is_file`, this is also false for a folder that nobody may open.
+    return os.path.isfile(model_path())
 
 
 @lru_cache(maxsize=1)

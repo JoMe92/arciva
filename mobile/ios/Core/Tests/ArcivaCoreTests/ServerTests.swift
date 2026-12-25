@@ -26,6 +26,7 @@ final class ServerTests: XCTestCase {
 
     private func finder(_ answers: [String: (Int, [String: String], String)]) -> ServerFinder {
         ServerFinder(ServerQuestion(load: { request in
+            XCTAssertEqual(request.value(forHTTPHeaderField: "Sec-Arciva-Client"), "ios")
             // The number is another one each time.
             let place = request.url!.absoluteString.components(separatedBy: "?nonce=")[0]
             guard let (status, headers, text) = answers[place] else {
@@ -193,6 +194,7 @@ final class PageRequestTests: XCTestCase {
         XCTAssertEqual(sent.httpBody, Data("{}".utf8))
         XCTAssertEqual(sent.value(forHTTPHeaderField: "Origin"), "https://photos.example.com")
         XCTAssertNil(sent.value(forHTTPHeaderField: "Referer"))
+        XCTAssertEqual(sent.value(forHTTPHeaderField: "Sec-Arciva-Client"), "ios")
         XCTAssertEqual(sent.value(forHTTPHeaderField: "Content-Type"), "application/json")
         XCTAssertNil(PageRequest.forServer(URLRequest(url: URL(string: "arciva://server/library")!), origin: "https://x"))
     }

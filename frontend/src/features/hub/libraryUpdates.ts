@@ -1,5 +1,10 @@
 import { useCallback, useRef } from 'react'
-import { useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query'
+import {
+  useQuery,
+  useQueryClient,
+  type InfiniteData,
+  type QueryClient,
+} from '@tanstack/react-query'
 import { captureTime } from '../../shared/captureTime'
 import {
   fetchImageHubAssets,
@@ -11,7 +16,8 @@ import {
   type LibraryChanges,
 } from '../../shared/api/hub'
 import { useChanges, type AboutChanges } from '../../shared/hooks/useChanges'
-import { useAi } from '../ai/useAi'
+import { PROCESSING_KEY, type ProcessingState } from '../../shared/api/processing'
+import { AI_KEY, useAi } from '../ai/useAi'
 import { useImporting } from './importPhotos'
 import { LightPhoto } from './lightPhotos'
 
@@ -185,15 +191,26 @@ export async function refreshLibrary(queryClient: QueryClient, ids?: string[]) {
   if (!updated) void queryClient.invalidateQueries({ queryKey: LISTS })
 }
 
-/** Brings imported, developed and analyzed photos to all pages. */
+/**
+ * Brings imported, developed and analyzed photos to all pages.
+ *
+ * The answer also has how far the import and the assistant are, so that nothing else has
+ * to ask regularly.
+ */
 export function LibraryUpdates() {
   const queryClient = useQueryClient()
   const importing = useImporting()
   const analyzing = Boolean(useAi().data?.waiting)
+  // Also from other windows and devices. `ImportStatus` asks for the first answer.
+  const { data: server } = useQuery<ProcessingState>({ queryKey: PROCESSING_KEY, enabled: false })
+  const arriving = Boolean(server?.uploading)
   const overviews = useRef({ outdated: false, at: 0 })
 
   const apply = useCallback(
-    async ({ complete, ids }: LibraryChanges, { finished }: AboutChanges) => {
+    async (answer: LibraryChanges, { finished }: AboutChanges) => {
+      const { complete, ids } = answer
+      queryClient.setQueryData(PROCESSING_KEY, answer.import_state)
+      if (answer.ai) queryClient.setQueryData(AI_KEY, answer.ai)
       if (!complete) {
         await refreshLibrary(queryClient)
         return true
@@ -223,6 +240,6 @@ export function LibraryUpdates() {
     },
     [queryClient]
   )
-  useChanges(fetchLibraryChanges, apply, importing || analyzing)
+  useChanges(fetchLibraryChanges, apply, importing || analyzing || arriving)
   return null
 }

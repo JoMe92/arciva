@@ -24,6 +24,7 @@ from ..services import (
     text_service,
 )
 from ..services.annotations import write_later
+from ..sql import one_of
 from ..utils.projects import ensure_project_access
 
 #: The first words are those that matter most.
@@ -64,6 +65,14 @@ async def _state(db: AsyncSession, user: models.User) -> schemas.AiState:
         failed=counts.get(models.AnalysisStatus.FAILED, 0),
         unexplained=await photo_analysis.count_unexplained(db, user.id),
     )
+
+
+async def working_state(db: AsyncSession, user: models.User) -> schemas.AiState | None:
+    """Nothing if the assistant is off, or if one has to ask it whether it answers."""
+    settings = await photo_analysis.load_settings(db, user.id)
+    if not settings.enabled or settings.problem:
+        return None
+    return await _state(db, user)
 
 
 async def _require_enabled(db: AsyncSession, user: models.User) -> None:
@@ -289,7 +298,7 @@ async def list_notes(
     analysis = models.PhotoAnalysis
     rows = await db.execute(
         select(analysis.asset_id, analysis.search_words, analysis.score).where(
-            analysis.asset_id.in_(body.asset_ids),
+            one_of(analysis.asset_id, body.asset_ids),
             analysis.user_id == user.id,
             analysis.description.is_not(None),
         )

@@ -13,6 +13,7 @@ import os
 import re
 import shutil
 import stat
+import time
 import unicodedata
 import uuid
 import zipfile
@@ -434,10 +435,16 @@ class Vault:
     def _keep_note(self, note: Path, parts: list[str]) -> None:
         earlier = self.inside([REMOVED, _NOTES, *parts])
         earlier.mkdir(parents=True, exist_ok=True)
-        moment = datetime.now().strftime("%Y-%m-%dT%H%M%S.%f")
-        shutil.copyfile(note, earlier / f"{moment}.xmp")
+        moment = datetime.now()
+        # The clock of Windows stands still for up to 16 ms, but the order must be right.
+        while (place := earlier / f"{moment:%Y-%m-%dT%H%M%S.%f}.xmp").exists():
+            moment += timedelta(microseconds=1)
+        shutil.copyfile(note, place)
+        # Not only by their number, or a bad server could push out the good one.
+        last = time.time() - KEEP_REMOVED.total_seconds()
         for old in sorted(earlier.glob("*.xmp"))[:-KEEP_NOTES]:
-            old.unlink()
+            if old.stat().st_mtime < last:
+                old.unlink()
 
     def _free_place(self, parts: list[str]) -> Path:
         target = self.inside(parts)

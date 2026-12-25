@@ -18,6 +18,10 @@ Without a valid session, the answer is 401. After 10 wrong passwords for an acco
 
 Changes with an `Origin` that is neither the server itself nor in `ALLOWED_ORIGINS` get 403. Scripts that send no `Origin` are not affected.
 
+A server without `ALLOWED_HOSTS` answers 421 to a script that uses a public name, until a browser has opened this name over HTTPS or the script sends a session. A program of your own can send the header `Sec-Arciva-Client`, which no page in a browser can.
+
+Values outside of what a list or text can have get 422: a `cursor` or `limit` above 1,000,000,000, a `since` outside of the years 1900 to 9000, or a project title that is empty or longer than 200 characters.
+
 | Request | Purpose |
 | --- | --- |
 | `GET /auth/signup` | Is the first account still to be created, and does it need the setup code? |
@@ -38,6 +42,7 @@ Only for the owner, and changes need `own_password`:
 | `GET`, `POST /auth/accounts` | List, add |
 | `POST /auth/accounts/{id}/lock`, `/password`, `/delete` | Lock or unlock, set a new password, delete with all photos |
 | `GET`, `PUT /v1/settings/updates` | Whether there is a newer version, if the owner wants to be told |
+| `GET /v1/settings/questions` | What the owner has not decided yet, and folders that other accounts of a Windows computer can open. Only for the owner |
 
 ## Projects
 
@@ -118,7 +123,7 @@ A photo has one of these states: `UPLOADING`, `QUEUED`, `PROCESSING`, `READY`, `
 | --- | --- |
 | `GET /v1/image-hub/assets` | Search and filter the library, at most 5000 photos for each request |
 | `GET /v1/image-hub/assets/compact` | All photos of the same list from `cursor` on, with only ID, time, kind and pair as packed numbers. For lists of more than 5000 photos; `assets` with the filter `ids` has the details |
-| `GET /v1/image-hub/changes?since=` | IDs of the photos that changed, and how many are still being processed or developed |
+| `GET /v1/image-hub/changes?since=` | IDs of the photos that changed, how many are still being processed or developed, and the answers of `/v1/processing` and `/v1/ai`. Open pages only ask for this regularly |
 | `POST /v1/device-changes` | Changes that a device made without a connection, see [below](#changes-made-without-a-connection) |
 | `GET /v1/image-hub/facets`, `projects`, `matches` | Values for the filters, projects, positions of the results |
 | `GET /v1/image-hub/folders` | Folders the photos were imported from, with their number |
@@ -127,7 +132,7 @@ A photo has one of these states: `UPLOADING`, `QUEUED`, `PROCESSING`, `READY`, `
 | `GET /v1/helpers`, `POST /v1/helpers/code`, `PATCH`, `DELETE /v1/helpers/{id}` | [Computers that help](../helpers.md): their state and work, a code to connect one, changing and removing it. Only for the owner |
 | `POST /v1/helpers/{id}/wake` | Wakes one that sleeps. Answers before it is known whether that works |
 | `GET`, `POST`, `PATCH`, `DELETE /v1/helping` | This computer as a helper of another Arciva: its state, connecting, pause, hours and graphics card. Only in the desktop application |
-| `GET /v1/processing` | Whether a worker is running that processes imported photos, and how many photos of the user wait |
+| `GET /v1/processing` | Whether a worker is running that processes imported photos, how many photos of the user wait, and which ones were damaged lately, with the reasons and their projects |
 | `GET`, `PUT /v1/settings/pairs` | Whether RAW and JPEG of a shot are one photo, in the library and in all projects |
 | `GET /v1/image-hub/places` | Where photos were taken, with their number. The filter `area` finds the photos |
 | `GET /v1/image-hub/similar` | Groups of similar photos |

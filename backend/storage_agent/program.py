@@ -23,11 +23,12 @@ from urllib.parse import urlencode
 import httpx
 
 from backend.app.services import signed_requests
+from backend.app.task_groups import cancellation_first, problems_of, together
 
 from . import orders
 from .incoming import Incoming
 from .limits import Counter, read_json, write_json
-from .login import Login, detail_of, program
+from .login import HEADERS, Login, detail_of, program
 from .orders import Order, Reader, WrongOrder
 from .server_backups import ServerBackups
 from .vault import Missing, NotThere, Other, Refused, Taken, Vault, checksum, put
@@ -146,29 +147,30 @@ class StorageProgram:
         if method == "POST":
             headers["Content-Type"] = "application/json"
         url = f"{path}?{search}" if search else path
-        async with client.stream(
-            method, url, content=content or None, headers=headers
-        ) as answer:
-            data = bytearray()
-            async for part in answer.aiter_bytes():
-                data += part
-                if len(data) > most:
-                    raise _Refuses("refused", "The server sends too much.")
-            if answer.status_code in (200, 201, 204):
-                return bytes(data)
-            # `detail_of` reads it from there.
-            complete = httpx.Response(answer.status_code, content=bytes(data))
-            detail = detail_of(complete)
-            if answer.status_code == 401:
-                clock = "X-Arciva-Time" in answer.headers
-                raise _Refuses("clock" if clock else "refused", detail)
-            if answer.status_code == 403:
-                raise _Refuses("unconfirmed", detail)
-            if answer.status_code == 409:
-                raise _Gone(detail)
-            raise httpx.HTTPStatusError(
-                detail, request=answer.request, response=complete
-            )
+        with cancellation_first():
+            async with client.stream(
+                method, url, content=content or None, headers=headers
+            ) as answer:
+                data = bytearray()
+                async for part in answer.aiter_bytes():
+                    data += part
+                    if len(data) > most:
+                        raise _Refuses("refused", "The server sends too much.")
+                if answer.status_code in (200, 201, 204):
+                    return bytes(data)
+                # `detail_of` reads it from there.
+                complete = httpx.Response(answer.status_code, content=bytes(data))
+                detail = detail_of(complete)
+                if answer.status_code == 401:
+                    clock = "X-Arciva-Time" in answer.headers
+                    raise _Refuses("clock" if clock else "refused", detail)
+                if answer.status_code == 403:
+                    raise _Refuses("unconfirmed", detail)
+                if answer.status_code == 409:
+                    raise _Gone(detail)
+                raise httpx.HTTPStatusError(
+                    detail, request=answer.request, response=complete
+                )
 
     async def _post(
         self, client: httpx.AsyncClient, path: str, body: dict[str, Any]
@@ -209,6 +211,7 @@ class StorageProgram:
             timeout=_TIMEOUT,
             transport=self._transport,
             follow_redirects=False,
+            headers=HEADERS,
         )
 
     async def _say(self, state: str) -> None:
@@ -259,16 +262,16 @@ class StorageProgram:
                 return
             await self._look_after()
             self._tell(state="full" if self._is_full else "connected")
+            # A backup only once, as its parts have the same names.
+            others = set(orders.KINDS) - {orders.BACKUP}
             try:
-                async with asyncio.TaskGroup() as group:
-                    group.create_task(self._ask(client, {orders.READ}))
-                    group.create_task(self._ask(client, set(orders.KINDS)))
-                    # A backup only once, as its parts have the same names.
-                    others = set(orders.KINDS) - {orders.BACKUP}
-                    for _ in range(AT_ONCE - 2):
-                        group.create_task(self._ask(client, others))
-                    group.create_task(self._look_after_forever())
-                    group.create_task(self._take_incoming(client))
+                await together(
+                    self._ask(client, {orders.READ}),
+                    self._ask(client, set(orders.KINDS)),
+                    *[self._ask(client, others) for _ in range(AT_ONCE - 2)],
+                    self._look_after_forever(),
+                    self._take_incoming(client),
+                )
             except BaseExceptionGroup as found:
                 raise _first(found) from found
 
@@ -684,13 +687,6 @@ class StorageProgram:
 def _first(group: BaseExceptionGroup) -> BaseException:
     """Several loops can fail at the same moment. A mistake of this program must not
     look like one of the network."""
-    errors: list[BaseException] = []
-    left: list[BaseException] = [group]
-    while left:
-        error = left.pop()
-        if isinstance(error, BaseExceptionGroup):
-            left.extend(error.exceptions)
-        else:
-            errors.append(error)
+    errors = problems_of(group)
     network = (httpx.HTTPError, _Gone)
     return next((e for e in errors if not isinstance(e, network)), errors[0])

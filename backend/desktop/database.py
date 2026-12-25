@@ -15,7 +15,7 @@ import sys
 from contextlib import closing
 from pathlib import Path
 
-from backend.desktop.environment import Preferences
+from backend.desktop.environment import Preferences, create_private
 
 DATABASE = "arciva.db"
 _MOVED = "arciva-before-move.db"
@@ -198,8 +198,8 @@ def move(data_dir: Path, folder: Path) -> Path | None:
         raise PlaceError(f"{folder} has a database already. Choose another folder.")
     if not source.is_file() and old_folder != data_dir / "db":
         raise PlaceError(f"The database is not in {old_folder}. Connect its disk.")
-    folder.mkdir(parents=True, exist_ok=True)
-    data_dir.mkdir(parents=True, exist_ok=True)
+    create_private(folder)
+    create_private(data_dir)
     partial = target.with_suffix(".partial")
     partial.unlink(missing_ok=True)
     try:

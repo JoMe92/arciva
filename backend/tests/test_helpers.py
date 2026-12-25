@@ -665,6 +665,29 @@ async def _until(is_so, seconds: float = 60) -> None:
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("request_of", ["/hello", "/claim"])
+async def test_the_program_ends_even_if_the_line_breaks_at_that_moment(run, request_of):
+    async with run() as helper:
+        answer, asks = helper.server.handle_async_request, asyncio.Event()
+
+        async def breaks(request):
+            if request.url.path.endswith(request_of):
+                asks.set()
+                try:
+                    await asyncio.sleep(60)
+                except asyncio.CancelledError:
+                    raise httpx.ReadError("cut") from None
+            return await answer(request)
+
+        helper.server.handle_async_request = breaks
+        async with asyncio.timeout(30):
+            await asks.wait()
+        helper.task.cancel()
+        await asyncio.wait({helper.task}, timeout=10)
+        assert helper.task.cancelled()
+
+
+@pytest.mark.asyncio
 async def test_the_program_develops_all(run, raw_photo, load, tmp_path):
     photos = [await raw_photo(gray) for gray in (0.574, 0.577, 0.580)]
     async with run() as helper:

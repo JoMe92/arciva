@@ -427,6 +427,32 @@ async def test_reaches_a_server_that_does_not_know_its_name(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("request_of", ["/hello", "/next"])
+async def test_ends_even_if_the_line_breaks_at_that_moment(home, request_of):
+    asks = asyncio.Event()
+
+    class Breaks(httpx.AsyncBaseTransport):
+        async def handle_async_request(self, request):
+            if request.url.path.endswith(request_of):
+                asks.set()
+                try:
+                    await asyncio.sleep(60)
+                except asyncio.CancelledError:
+                    raise httpx.ReadError("cut") from None
+            return await home.transport.handle_async_request(request)
+
+    await home.connect()
+    program = asyncio.create_task(home.program(Breaks()).run())
+    async with asyncio.timeout(30):
+        await asks.wait()
+    program.cancel()
+    await asyncio.wait({program}, timeout=10)
+    ended = program.cancelled()
+    program.cancel()
+    assert ended
+
+
+@pytest.mark.asyncio
 async def test_a_request_counts_once_and_only_as_it_was_sent(home, app):
     await home.connect()
     body = {**login.program(), "folder_mark": home.known.folder_mark}

@@ -7,13 +7,13 @@ import zoneinfo
 from datetime import datetime
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import String, literal, select
 from sqlalchemy.dialects import postgresql, sqlite
 
 from backend.app import models
 from backend.app.db import server_zone
 from backend.app.services.photo_index import PHOTO_DATE
-from backend.app.sql import as_stored, by_bytes, one_of
+from backend.app.sql import as_stored, by_bytes, has_word, one_of
 
 USER = uuid.UUID("12345678-1234-5678-1234-567812345678")
 
@@ -133,3 +133,23 @@ def test_sqlite_still_sees_plain_columns():
     text = str(query.compile(dialect=postgresql.dialect()))
     assert "replace(CAST(assets.id AS TEXT), '-', '')" in text
     assert text.endswith('ORDER BY (assets.sha256) COLLATE "C"')
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "text, found",
+    [
+        ("cat", True),
+        ("a cat, asleep", True),
+        ("two dogs\ncat\nbird", True),
+        ("location", False),
+        ("cats", False),
+        ("cat5", False),
+        ("", False),
+        (None, None),
+    ],
+)
+async def test_words_of_their_own(db_session, text, found):
+    column = literal(text, String())
+    answer = await db_session.scalar(select(has_word(column, "cat")))
+    assert answer == found

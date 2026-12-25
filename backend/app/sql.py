@@ -176,3 +176,30 @@ def _in_json(element: one_of, compiler: SQLCompiler, **kw: Any) -> str:
 def _in_array(element: one_of, compiler: SQLCompiler, **kw: Any) -> str:
     column, ids = (compiler.process(clause, **kw) for clause in element.clauses)
     return f"({column} = ANY ({ids}))"
+
+
+class has_word(FunctionElement[bool]):  # noqa: N801  used like a function
+    """Whether a text in lower case has a word that is not only a part of another one.
+
+    The word may only have letters from a to z and digits, as others mean something here.
+    """
+
+    name = "has_word"
+    inherit_cache = True
+    type = Boolean()
+    _is_implicitly_boolean = True
+
+
+@compiles(has_word)
+def _glob(element: has_word, compiler: SQLCompiler, **kw: Any) -> str:
+    column, word = (compiler.process(clause, **kw) for clause in element.clauses)
+    # The line breaks are there for a word at the start or the end.
+    other = "[^a-z0-9]"
+    text = f"char(10) || {column} || char(10)"
+    return f"({text} GLOB '*{other}' || {word} || '{other}*')"
+
+
+@compiles(has_word, "postgresql")
+def _match(element: has_word, compiler: SQLCompiler, **kw: Any) -> str:
+    column, word = (compiler.process(clause, **kw) for clause in element.clauses)
+    return rf"({column} ~ ('\m' || {word} || '\M'))"

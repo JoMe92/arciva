@@ -30,6 +30,14 @@ The app SHALL delete photos from the phone that are on the server, only if the u
 - **WHEN** another app changed a photo after the backup
 - **THEN** it stays until the new version is backed up
 
+#### Scenario: Photo with a RAW file
+- **WHEN** a photo of an iPhone has a RAW file, and the server has only one of both files
+- **THEN** the photo stays on the phone
+
+#### Scenario: Server has only a part
+- **WHEN** a photo of an iPhone is a Live Photo, belongs to a burst, or was edited in the app of Apple
+- **THEN** it stays on the phone, and the app says so before
+
 #### Scenario: Server does not answer
 - **WHEN** the server cannot be reached
 - **THEN** nothing is deleted
@@ -86,6 +94,10 @@ The app SHALL send new photos and videos of the chosen albums to the server whil
 #### Scenario: Another account or server
 - **WHEN** somebody else logs in on the phone, or the app is connected with another server
 - **THEN** no photos are sent until the backup is turned on again
+
+#### Scenario: Login changes during a run
+- **WHEN** a user logs out while photos are being sent, and somebody else logs in
+- **THEN** the run ends, and no photo of the first user gets into the other account
 
 #### Scenario: Server is still busy with the first part
 - **WHEN** the connection is back before the server has noticed the break
@@ -156,6 +168,14 @@ The app SHALL import, show, edit and export photos without a connection, and SHA
 #### Scenario: Another account
 - **WHEN** a user logs out, or somebody else logs in
 - **THEN** nothing that was kept for the first account can be seen, the logout deletes it, and answers that come later are not kept
+
+#### Scenario: Logout while something is loading
+- **WHEN** a user logs out, and an answer of the server arrives only afterwards
+- **THEN** it is not kept for anybody
+
+#### Scenario: Little free space
+- **WHEN** a user looks at pictures while the phone has less than 500 MB of free space
+- **THEN** they are shown, but not kept
 
 #### Scenario: Event with a memory card
 - **WHEN** a user imports a card at an event, rates and edits photos, and imports the same files from a computer at home

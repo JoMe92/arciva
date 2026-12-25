@@ -20,10 +20,8 @@ router = APIRouter(prefix="/v1/processing", tags=["processing"])
 STILL_ARRIVING = timedelta(minutes=10)
 
 
-@router.get("", response_model=schemas.ProcessingState)
-async def get_processing_state(
-    db: AsyncSession = Depends(get_db, scope="function"),
-    current_user: models.User = Depends(get_current_user),
+async def processing_state(
+    db: AsyncSession, current_user: models.User
 ) -> schemas.ProcessingState:
     waiting = await db.scalar(
         select(func.count(models.Asset.id)).where(
@@ -50,6 +48,14 @@ async def get_processing_state(
         ],
         originals=PosixStorage.from_env().location.state(),
     )
+
+
+@router.get("", response_model=schemas.ProcessingState)
+async def get_processing_state(
+    db: AsyncSession = Depends(get_db, scope="function"),
+    current_user: models.User = Depends(get_current_user),
+) -> schemas.ProcessingState:
+    return await processing_state(db, current_user)
 
 
 @router.get("/originals", response_model=schemas.OriginalsPlace)

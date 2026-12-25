@@ -1848,6 +1848,10 @@ class PhotoChanges(BaseModel):
 
 class ImageHubChanges(PhotoChanges):
     ids: List[UUID] = Field(..., description="Also those of deleted photos")
+    import_state: ProcessingState = Field(..., description="Like `GET /v1/processing`")
+    ai: Optional[AiState] = Field(
+        None, description="Like `GET /v1/ai`, while the assistant looks at photos"
+    )
 
 
 class ProjectChanges(PhotoChanges):

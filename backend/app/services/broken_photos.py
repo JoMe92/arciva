@@ -7,8 +7,9 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, or_, select
+from sqlalchemy import ColumnElement, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import load_only
 
 from .. import models
 
@@ -59,18 +60,26 @@ def without_picture() -> ColumnElement[bool]:
 
 async def recently_broken(db: AsyncSession, user_id: UUID) -> list[models.Asset]:
     """What the user should know before the memory card is erased, latest first."""
+    asset = models.Asset
     query = (
-        select(models.Asset)
+        select(asset)
         .where(
-            models.Asset.user_id == user_id,
-            models.Asset.trashed_at.is_(None),
-            models.Asset.completed_at > datetime.now(timezone.utc) - REPORTED_FOR,
-            or_(
-                without_picture(),
-                models.Asset.metadata_warnings.contains(INCOMPLETE),
-            ),
+            asset.user_id == user_id,
+            asset.trashed_at.is_(None),
+            asset.completed_at > datetime.now(timezone.utc) - REPORTED_FOR,
+            text(models.BROKEN),
         )
-        .order_by(models.Asset.created_at.desc(), models.Asset.id)
+        # Open pages ask all the time, and nearly all photos of an import are fine.
+        .with_hint(asset, f"INDEXED BY {models.BROKEN_ASSETS}", "sqlite")
+        .options(
+            load_only(
+                asset.original_filename,
+                asset.metadata_warnings,
+                asset.status,
+                raiseload=True,
+            )
+        )
+        .order_by(asset.created_at.desc(), asset.id)
         .limit(MOST_REPORTED)
     )
     return list((await db.scalars(query)).all())

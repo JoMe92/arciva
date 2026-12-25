@@ -24,7 +24,10 @@ vi.mock('../../../shared/api/uploads', () => ({
   receivedBytes: vi.fn(),
   completeUpload: vi.fn(),
 }))
-vi.mock('../../../shared/api/processing', () => ({ fetchProcessingState: vi.fn() }))
+vi.mock('../../../shared/api/processing', async (original) => ({
+  ...(await original<object>()),
+  fetchProcessingState: vi.fn(),
+}))
 vi.mock('../../../shared/api/homeStorage', async (original) => ({
   ...(await original<object>()),
   fetchHomeWaiting: vi.fn(),

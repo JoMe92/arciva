@@ -23,6 +23,9 @@ export type OriginalsPlace = {
   folder: string | null
 }
 
+/** `LibraryUpdates` keeps the answer up to date. */
+export const PROCESSING_KEY = ['processing-state']
+
 export const fetchProcessingState = () => request<ProcessingState>('/v1/processing')
 
 export const fetchOriginalsPlace = () => request<OriginalsPlace>('/v1/processing/originals')

@@ -10,14 +10,14 @@ from datetime import datetime, timezone
 from typing import NamedTuple
 from uuid import UUID
 
-from sqlalchemy import Text, cast, delete, func, select, update
+from sqlalchemy import ColumnElement, delete, func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
 from ..db import SessionLocal
 from ..deps import get_settings
 from ..storage import PosixStorage
-from . import assistants
+from . import assistants, shown_records
 from .annotations import write_photo_metadata
 from .app_settings import get_app_setting, set_app_setting
 from .derivatives import GRID_VARIANT, find_file, find_preview
@@ -25,6 +25,7 @@ from .pairing import find_partner, is_raw
 from .photo_index import DESCRIPTION_TAG, index_photo, photo_description
 from .photo_opinion import PhotoOpinion, look_at
 from .photo_suggestions import WEIGHTS, opinion_of
+from .shown_records import count_records
 from .turning import turn_photos
 from .upright import turn_unchecked
 
@@ -95,27 +96,24 @@ async def queue_photos(
     return len(wanted)
 
 
-def _unexplained():
+def _unexplained() -> ColumnElement[bool]:
     """Judged by an earlier version, which kept no reasons."""
-    analysis = models.PhotoAnalysis
-    return (
-        (analysis.status == models.AnalysisStatus.DONE)
-        & analysis.score.is_not(None)
-        & cast(analysis.details, Text).not_like('%"reasons"%')
-    )
+    return text(models.UNEXPLAINED)
 
 
 async def count_unexplained(db: AsyncSession, user_id: UUID) -> int:
-    analysis = models.PhotoAnalysis
+    analysis, asset = models.PhotoAnalysis, models.Asset
     query = (
         select(func.count())
         .select_from(analysis)
-        .join(models.Asset, models.Asset.id == analysis.asset_id)
+        .join(asset, asset.id == analysis.asset_id)
         .where(
             analysis.user_id == user_id,
-            models.Asset.status == models.AssetStatus.READY,
+            asset.status == models.AssetStatus.READY,
             _unexplained(),
         )
+        # Otherwise the text of every analysis is searched.
+        .with_hint(analysis, f"INDEXED BY {models.UNEXPLAINED_ANALYSES}", "sqlite")
     )
     return await db.scalar(query) or 0
 
@@ -198,19 +196,15 @@ async def count_photos(
     db: AsyncSession, user_id: UUID
 ) -> dict[models.AnalysisStatus | None, int]:
     """Photos by the state of their analysis; ``None`` are those without one."""
-    rows = await db.execute(
-        select(models.PhotoAnalysis.status, func.count())
-        .select_from(models.Asset)
-        .outerjoin(
-            models.PhotoAnalysis, models.PhotoAnalysis.asset_id == models.Asset.id
-        )
-        .where(
-            models.Asset.user_id == user_id,
-            models.Asset.status == models.AssetStatus.READY,
-        )
-        .group_by(models.PhotoAnalysis.status)
-    )
-    return {status: count for status, count in rows}
+    analysis = models.PhotoAnalysis
+    found = await count_records(db, user_id, analysis, (analysis.status,))
+    counts: dict[models.AnalysisStatus | None, int] = {
+        status: count for (status,), count in found.items()
+    }
+    # A photo that arrives between the questions counts next time.
+    if new := max(0, await shown_records.count_photos(db, user_id) - found.total()):
+        counts[None] = new
+    return counts
 
 
 async def _was_edited(db: AsyncSession, asset_id: UUID) -> bool:

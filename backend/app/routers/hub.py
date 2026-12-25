@@ -53,6 +53,8 @@ from ..services.photo_suggestions import (
 from ..services.turning import turn_photos
 from ..storage import PosixStorage
 from ..utils.archive_response import send_archive
+from .ai import working_state
+from .processing import processing_state
 from .projects import load_preview_map
 
 logger = logging.getLogger("arciva.image_hub")
@@ -629,7 +631,12 @@ async def list_hub_changes(
         # A photo looks different as well once its other file has arrived.
         partners = await library_pairs(db, current_user.id, changes.ids)
         changes = changes._replace(ids=list({*changes.ids, *partners}))
-    return schemas.ImageHubChanges(**changes._asdict())
+    # Open pages need all of this every few seconds. Together it is one request.
+    return schemas.ImageHubChanges(
+        **changes._asdict(),
+        import_state=await processing_state(db, current_user),
+        ai=await working_state(db, current_user),
+    )
 
 
 class _Source:

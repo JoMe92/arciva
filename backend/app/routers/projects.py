@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import Row, Select, select, func, and_
+from sqlalchemy import Row, Select, and_, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import load_only
 
@@ -55,8 +55,10 @@ async def _find_covers(
     picks = (
         select(link.project_id)
         .join(state, state.link_id == link.id)
-        .where(belongs_to(link.user_id, user_id), state.picked.is_(True))
+        .where(belongs_to(link.user_id, user_id), text(models.PICKED))
         .distinct()
+        # A library has few picks. Without them, this reads the state of every photo.
+        .with_hint(state, f"INDEXED BY {models.PICKED_STATES}", "sqlite")
     )
     with_picks = set(await db.scalars(picks))
     covers: list[Row] = []
@@ -100,7 +102,7 @@ async def load_preview_map(
             .where(
                 models.ProjectAsset.project_id.in_(project_ids),
                 models.ProjectAsset.user_id == user_id,
-                models.ProjectAsset.is_preview.is_(True),
+                text(models.CHOSEN),
             )
             .order_by(
                 models.ProjectAsset.project_id,
@@ -108,6 +110,9 @@ async def load_preview_map(
                 models.ProjectAsset.added_at.desc(),
             )
             .options(_COVER_COLUMNS)
+            .with_hint(
+                models.ProjectAsset, f"INDEXED BY {models.CHOSEN_COVERS}", "sqlite"
+            )
         )
     ).all()
 
@@ -261,7 +266,10 @@ async def list_projects(
     ).all()
 
     project_ids = [proj.id for proj, _ in rows]
-    preview_map = await load_preview_map(db, project_ids, user_id=current_user.id)
+    # Only the settings of a project show more, and they ask for that project.
+    preview_map = await load_preview_map(
+        db, project_ids, user_id=current_user.id, count=1
+    )
 
     stack_pairs = await stacks_pairs(db, current_user.id)
     response = [

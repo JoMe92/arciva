@@ -1,15 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
-import { fetchProcessingState } from '../../../shared/api/processing'
-
-const CHECK_MS = 10000
+import { fetchProcessingState, PROCESSING_KEY } from '../../../shared/api/processing'
 
 /** Says that photos wait for nothing, which otherwise looks like slow processing. */
 export function ProcessingNotice() {
-  const { data } = useQuery({
-    queryKey: ['processing-state'],
-    queryFn: fetchProcessingState,
-    refetchInterval: CHECK_MS,
-  })
+  const { data } = useQuery({ queryKey: PROCESSING_KEY, queryFn: fetchProcessingState })
   const isAway = data !== undefined && data.originals !== 'connected'
   if (data?.running !== false && !isAway) return null
   // Said for all pages at once.

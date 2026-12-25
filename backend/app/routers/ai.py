@@ -66,6 +66,14 @@ async def _state(db: AsyncSession, user: models.User) -> schemas.AiState:
     )
 
 
+async def working_state(db: AsyncSession, user: models.User) -> schemas.AiState | None:
+    """Nothing if the assistant is off, or if one has to ask it whether it answers."""
+    settings = await photo_analysis.load_settings(db, user.id)
+    if not settings.enabled or settings.problem:
+        return None
+    return await _state(db, user)
+
+
 async def _require_enabled(db: AsyncSession, user: models.User) -> None:
     if not (await photo_analysis.load_settings(db, user.id)).enabled:
         raise HTTPException(409, "Please switch on the AI functions first.")

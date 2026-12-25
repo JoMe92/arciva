@@ -31,7 +31,14 @@ from ..deps import get_settings
 from ..imaging import sha256_file
 from ..originals import OriginalLost, OriginalsUnavailable
 from ..storage import ORIGINALS_KEY, PosixStorage, placeholder
-from . import backups, home_files, home_storage, identity, original_places
+from . import (
+    backups,
+    home_files,
+    home_storage,
+    identity,
+    original_places,
+    sounds,
+)
 from .known_files import content_keys
 from .leases import now
 from .storage_space import RESERVED_BYTES
@@ -211,8 +218,21 @@ def _read(agent: models.StorageAgent, copy: models.HomeCopy) -> Order:
     return _new(agent, READ, copy.asset_id, _place(copy))
 
 
+async def _music(db: AsyncSession, storage: PosixStorage) -> list[models.Sound]:
+    """What is really there. After a restore, only the entry may be."""
+    there = (await db.scalars(select(models.Sound).order_by(models.Sound.id))).all()
+
+    def is_whole(sound: models.Sound) -> bool:
+        try:
+            return sounds.path_of(storage, sound).stat().st_size == sound.size_bytes
+        except OSError:
+            return False
+
+    return await asyncio.to_thread(lambda: [s for s in there if is_whole(s)])
+
+
 async def _backup(
-    agent: models.StorageAgent, storage: PosixStorage, busy: set[UUID]
+    db: AsyncSession, agent: models.StorageAgent, storage: PosixStorage, busy: set[UUID]
 ) -> Order | None:
     if agent.id in busy:
         return None
@@ -225,31 +245,31 @@ async def _backup(
         newest = next(iter(backups.found_in(folder)), None)
         if newest is None or newest.folder.name == agent.last_backup:
             return None
-        files = [newest.folder / backups.ABOUT, newest.folder / backups.DATABASE]
-        names = [f"{newest.folder.name}/{path.name}" for path in files]
-        edits = folder / backups.EDITS
-        for path in sorted(edits.rglob("*")) if edits.is_dir() else []:
-            if (
-                path.is_file()
-                and not path.name.startswith(".")
-                and path.parent != edits
-            ):
+        listed, files = [], []
+        for path in [
+            newest.folder / backups.ABOUT,
+            newest.folder / backups.DATABASE,
+            *sorted((folder / backups.EDITS).glob("*/*")),
+            *sorted((folder / backups.TABLES).glob("*.lut")),
+        ]:
+            if path.is_file() and not path.name.startswith("."):
+                name = path.relative_to(folder).as_posix()
+                size, sha256 = path.stat().st_size, backups.checksum(path)
+                listed.append({"path": name, "size": size, "sha256": sha256})
                 files.append(path)
-                names.append(path.relative_to(folder).as_posix())
-        listed = [
-            {
-                "path": name,
-                "size": path.stat().st_size,
-                "sha256": backups.checksum(path),
-            }
-            for name, path in zip(names, files)
-        ]
         return newest.folder.name, listed, files, newest.rows.get("assets", 0)
 
     found = await asyncio.to_thread(find)
     if found is None:
         return None
     name, listed, files, photos = found
+    # Not from the backup, as one on the disk of the server has no music. To read all of
+    # it for the checksums would hold up the other orders.
+    for sound in await _music(db, storage):
+        path = sounds.path_of(storage, sound)
+        place = f"{backups.MUSIC}/{sound.user_id}/{path.name}"
+        listed.append({"path": place, "size": sound.size_bytes, "sha256": sound.sha256})
+        files.append(path)
     details = {"name": name, "files": listed, "photos": photos}
     return _new(agent, BACKUP, agent.id, details, files)
 
@@ -560,7 +580,7 @@ async def next_order(
             if book.quiet.get(quiet, 0) > time.monotonic():
                 continue
             if search is None:
-                found = await _backup(agent, storage, busy)
+                found = await _backup(db, agent, storage, busy)
             else:
                 found = await search(db, agent, storage, busy)
             if found is None:

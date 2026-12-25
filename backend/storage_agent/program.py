@@ -660,12 +660,15 @@ class StorageProgram:
             await asyncio.to_thread(self.backups.place_of, order.name, file.path)
             for file in order.files
         ]
-        await self._need(sum(file.size for file in order.files))
-        for number, (file, place) in enumerate(zip(order.files, places)):
-            if not await asyncio.to_thread(
+        missing = [
+            (number, file, place)
+            for number, (file, place) in enumerate(zip(order.files, places))
+            if await asyncio.to_thread(
                 self.backups.needs, place, file.size, file.sha256
-            ):
-                continue
+            )
+        ]
+        await self._need(sum(file.size for _, file, _ in missing))
+        for number, file, place in missing:
             part = await self._fetch(
                 client, order, number, file.path, file.size, file.sha256
             )

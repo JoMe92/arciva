@@ -16,12 +16,22 @@ from pathlib import Path
 from typing import Any
 
 from backend.app.services import backups
+from backend.app.services.sounds import MEDIA_TYPES
 
 from .vault import BACKUPS, Refused, Vault, checksum, write_through
 
 _NAME = re.compile(r"\d{4}-\d{2}-\d{2}T\d{6}Z")
-#: As `edits/<photo>/<name of the mask>`.
-_EDIT = re.compile(r"edits/[0-9a-f-]{36}/[A-Za-z0-9_][A-Za-z0-9_.-]{0,150}")
+_ID = r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
+_MUSIC_TYPES = "|".join(suffix[1:] for suffix in MEDIA_TYPES)
+#: What all backups share. Exact, as a server that was taken over names the files.
+_SHARED = (
+    # <photo>/<name of the mask>
+    re.compile(rf"{backups.EDITS}/{_ID}/[A-Za-z0-9_][A-Za-z0-9_.-]{{0,150}}"),
+    # <checksum>
+    re.compile(rf"{backups.TABLES}/[0-9a-f]{{64}}\.lut"),
+    # <account>/<music>
+    re.compile(rf"{backups.MUSIC}/{_ID}/{_ID}\.(?:{_MUSIC_TYPES})"),
+)
 _ARRIVED = "arrived.txt"
 #: Of one backup, so that nobody fills the drive with small files.
 MOST_FILES = 200_000
@@ -45,7 +55,7 @@ class ServerBackups:
         part = f"{name}.part"
         if path in (f"{name}/{backups.ABOUT}", f"{name}/{backups.DATABASE}"):
             place = [BACKUPS, part, path.partition("/")[2]]
-        elif _EDIT.fullmatch(path) and ".." not in path:
+        elif any(p.fullmatch(path) for p in _SHARED) and ".." not in path:
             place = [BACKUPS, *path.split("/")]
         else:
             raise Refused("This file does not belong to a backup.")
@@ -60,7 +70,7 @@ class ServerBackups:
         if place.parent.suffix == ".part":
             place.unlink()
             return True
-        raise Refused("A mask that is there already has changed.")
+        raise Refused("A file that is there already has changed.")
 
     def finish(self, name: str) -> None:
         """Reads it again, and makes it count."""

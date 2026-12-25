@@ -93,7 +93,7 @@ Agent and server SHALL both show the same six words, and nothing SHALL be sent b
 - **THEN** both sides show different words, and trying out keys before does not help
 
 ### Requirement: Copy of the server at home
-The agent SHALL fetch a backup of the database and the masks every night, read it again, and decide itself which older ones it keeps.
+The agent SHALL fetch a backup of the database, the masks, the lookup tables and the music of films every night, read it again, and decide itself which older ones it keeps. It SHALL fetch the music also if the server keeps its own backups on the same disk, and so without music.
 
 #### Scenario: Server lost
 - **WHEN** the machine in the cloud is gone

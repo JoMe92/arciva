@@ -37,6 +37,7 @@ from backend.app.services import (
     identity,
     original_places,
     signed_requests,
+    sounds,
     trash,
 )
 from backend.app.storage import PosixStorage, placeholder
@@ -1003,17 +1004,59 @@ def _backup_files(folder: Path, name: str, photos: int, content=b"x" * 1000):
     return place
 
 
+@pytest_asyncio.fixture
+async def songs(library, TestSessionLocal):
+    """One with its file, and one that a restore brought back without it."""
+    async with TestSessionLocal() as db:
+        user_id = await db.scalar(select(models.User.id).limit(1))
+        there, lost = (
+            models.Sound(
+                id=uuid.uuid4(),
+                user_id=user_id,
+                title=name,
+                seconds=1,
+                suffix=".mp3",
+                sha256=hashlib.sha256(name.encode()).hexdigest(),
+                size_bytes=len(name),
+            )
+            for name in ("there", "lost")
+        )
+        path = sounds.path_of(PosixStorage.from_env(), there)
+        path.parent.mkdir(parents=True)
+        path.write_bytes(b"there")
+        path.with_name(f"{uuid.uuid4()}.part").write_bytes(b"still written")
+        db.add_all([there, lost])
+        await db.commit()
+        yield there, lost
+        await db.execute(delete(models.Sound))
+        await db.commit()
+
+
 @pytest.mark.asyncio
-async def test_the_backup_goes_home(home, library):
-    edits = library.folder / backups.FOLDER / "edits" / str(uuid.uuid4())
+async def test_the_backup_goes_home(home, library, songs):
+    shared = library.folder / backups.FOLDER
+    edits = shared / "edits" / str(uuid.uuid4())
     edits.mkdir(parents=True)
     (edits / "mask.png").write_bytes(b"mask")
+    tables = shared / "lookup-tables"
+    tables.mkdir()
+    table = f"{hashlib.sha256(b'table').hexdigest()}.lut"
+    (tables / table).write_bytes(b"table")
+    # Notes of the server about what it deletes later.
+    for folder in (shared / "edits", tables):
+        (folder / "gone.json").write_text("{}")
     part = _backup_files(library.folder / backups.FOLDER, "2026-12-24T020000Z", 5)
     part.rename(part.with_suffix(""))
     await home.connect()
     there = home.folder / "arciva-backups"
     await home.work_until((there / "2026-12-24T020000Z").exists)
     assert (there / "edits" / edits.name / "mask.png").read_bytes() == b"mask"
+    assert (there / "lookup-tables" / table).read_bytes() == b"table"
+    music = [path for path in (there / "sounds").rglob("*") if path.is_file()]
+    assert [path.name for path in music] == [f"{songs[0].id}.mp3"]
+    assert music[0].parent.name == str(songs[0].user_id)
+    assert music[0].read_bytes() == b"there"
+    assert not list(there.rglob("gone.json"))
     assert backups.read(there / "2026-12-24T020000Z").rows == {"assets": 5}
 
     async def is_said():
@@ -1076,6 +1119,11 @@ def test_damaged_backups_do_not_count(vault):
         ("2026-01-01T000000Z", "edits/../../a.jpg"),
         ("2026-01-01T000000Z", f"edits/{uuid.uuid4()}/../x"),
         ("2026-01-01T000000Z", f"edits/{uuid.uuid4()}/.hidden"),
+        ("2026-01-01T000000Z", f"lookup-tables/{'0' * 64}.sh"),
+        ("2026-01-01T000000Z", f"lookup-tables/../{'0' * 64}.lut"),
+        ("2026-01-01T000000Z", f"sounds/{uuid.uuid4()}.mp3"),
+        ("2026-01-01T000000Z", f"sounds/{uuid.uuid4()}/{uuid.uuid4()}.sh"),
+        ("2026-01-01T000000Z", f"sounds/{'-' * 36}/{uuid.uuid4()}.mp3"),
         ("2026-01-01T000000Z", "/etc/passwd"),
     ],
 )

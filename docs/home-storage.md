@@ -17,7 +17,7 @@ Is this right for you?
 | | Server | Home |
 | --- | --- | --- |
 | Originals and `.xmp` files | For a while, or all of them. You choose | **All** |
-| Accounts, projects, edits | **Yes** | A backup every night |
+| Accounts, projects, edits, lookup tables, music | **Yes** | A backup every night |
 | Previews up to 2048 pixels | Yes | No |
 
 The folder at home has the same structure as that of a server: `<account>/<year>/<month>/<name>`. You can open and copy the photos there with any program. Do not rename or change them.
@@ -148,7 +148,7 @@ At home, you have all originals and the backups of the server in `arciva-backups
 **On a new rented server:**
 
 1. Install Arciva there with the same `SECRET_KEY`, but do not start it.
-2. Copy the newest folder from `arciva-backups`, and the folder `edits` beside it, into one new folder on the server.
+2. Copy the newest folder from `arciva-backups`, and the folders `edits`, `lookup-tables` and `sounds` beside it, into one new folder on the server. The last two are only there if you have used lookup tables or music.
 3. Bring it back with `--from` and this new folder, see [Backup](backup.md#take-over-with-another-computer). The command lists all originals as missing. That is right, as they are at home.
 4. Start Arciva, and connect the storage again with **Replace** in its menu, and with the same folder at home.
 5. The server asks for each photo whether it is there, and makes the previews again. For this, all originals come up once, within the limit for reading. Raise it for this time.

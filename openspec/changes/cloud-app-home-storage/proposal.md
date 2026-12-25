@@ -13,7 +13,7 @@ The application moves to the cloud, the originals stay at home. A small program 
 - New originals go home, are compared there, and only then leave the cloud.
 - Browsing, searching, rating and most of editing work without the home. Full size, exports and downloads of originals need it.
 - The agent does not trust the server. Even somebody who has taken over the server cannot delete or change originals at home.
-- Database and masks are copied home every night, where the server cannot delete them.
+- Database, masks, lookup tables and music are copied home every night, where the server cannot delete them.
 
 **Before that: what the internet needs.** Some protections have to be better before Arciva should be reachable by everybody, whatever happens to the rest of this change. They are part 0 of [tasks.md](tasks.md).
 

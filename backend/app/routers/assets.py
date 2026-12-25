@@ -28,6 +28,7 @@ from ..services import (
     camera_profiles,
     derivatives,
     developing,
+    dust,
     edit_images,
     jobs,
     library,
@@ -482,6 +483,51 @@ async def get_region(
         raise HTTPException(422, "This part cannot be shown.") from None
     return Response(
         jpeg, media_type="image/jpeg", headers={"Cache-Control": "no-store"}
+    )
+
+
+@router.post(
+    "/assets/{asset_id}/dust",
+    response_model=schemas.FoundDustOut,
+    response_model_exclude_none=True,
+)
+async def find_dust(
+    asset_id: UUID,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    current_user: models.User = Depends(get_current_user),
+) -> schemas.FoundDustOut:
+    """The dust on the sensor that is seen in a photo, as repairs that cover it."""
+    asset = await _ready_asset(db, asset_id, current_user)
+    storage = PosixStorage.from_env()
+    source = derivatives.find_full_size(asset, storage)
+    if not source:
+        raise HTTPException(404, "The original is not available.")
+    key = PhotoKey(source, None, asset.turn or 0)
+    # Looking takes a while and needs no connection to the database.
+    await db.close()
+    try:
+        photo = await full_photos.whole(key, dust.LONG_EDGE)
+        found = await dust.find(photo)
+    except (RawPyAdapterError, ValueError, OSError) as exc:
+        logger.warning("find_dust: asset=%s failed: %s", asset_id, exc)
+        raise HTTPException(422, "This photo cannot be searched.") from None
+    return schemas.FoundDustOut(
+        spots=[
+            schemas.DustSpot(
+                confidence=round(repair.confidence, 3),
+                repair=schemas.Repair(
+                    type="heal",
+                    strokes=[
+                        schemas.BrushStroke(
+                            points=repair.points, radius=repair.radius, hardness=0.7
+                        )
+                    ],
+                    offset=repair.offset,
+                    dust=True,
+                ),
+            )
+            for repair in found
+        ]
     )
 
 

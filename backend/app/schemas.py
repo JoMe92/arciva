@@ -2140,6 +2140,8 @@ class Repair(BaseModel):
     #: From the place to its source.
     offset: Position
     opacity: Share = 1.0
+    #: It covers dust that was found, and not a place that the user painted.
+    dust: Optional[Literal[True]] = None
 
 
 class Patch(BaseModel):
@@ -2293,6 +2295,18 @@ class FoundObjectOut(BaseModel):
     scores: list[float]
     #: Base64 of 256 x 256 values for the whole photo. The edge is at 127.5.
     masks: list[str]
+
+
+class DustSpot(BaseModel):
+    #: From 0 to 1.
+    confidence: float
+    #: What covers it.
+    repair: Repair
+
+
+class FoundDustOut(BaseModel):
+    #: The most certain ones first.
+    spots: list[DustSpot]
 
 
 #: A place in the upright photo before its crop, as fractions of width and height.

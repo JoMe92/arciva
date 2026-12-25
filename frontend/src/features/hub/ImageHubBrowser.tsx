@@ -17,6 +17,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import {
   fetchImageHubProjects,
   fetchImageHubAssets,
+  fetchCompactPhotos,
   fetchImageHubFacets,
   turnLibraryPhotos,
   type ImageHubAssetsPage,
@@ -52,6 +53,7 @@ import {
   withProject,
   withTurned,
 } from './utils'
+import { isUnknown, knownTile, unpackPhotos, useKnownTile } from './lightPhotos'
 import { useDebouncedValue } from './hooks'
 import { refreshLibrary } from './libraryUpdates'
 import ProjectList from './components/ProjectList'
@@ -118,6 +120,10 @@ const PAGE_SIZE = 100
 /** The rest follows in larger steps once the first photos are shown. For each of them,
  * the server sorts the whole library. */
 const NEXT_PAGE_SIZE = 5000
+/** Marks the position from which on a longer list comes all at once, without details. */
+const COMPACT = 'compact:'
+/** The server changes no more photos with one request. */
+const MOST_AT_ONCE = 20_000
 const RETRY_AFTER_MS = 10_000
 /** Tiles before the end at which the viewer asks for the next page. */
 const LOAD_AHEAD = 5
@@ -221,6 +227,16 @@ type ImageHubBrowserProps = {
   onPickingChanged?: (picking: boolean) => void
   /** Offered while there are no photos at all. */
   onImport?: () => void
+}
+
+/** A tile of a long list, which loads the rest of its photo once it is on the screen. */
+function LoadedTile({
+  tile,
+  projectId,
+  ...props
+}: React.ComponentProps<typeof AssetTile> & { projectId?: string }) {
+  const known = useKnownTile(tile, { projectId, passing: props.passing })
+  return <AssetTile {...props} tile={known} />
 }
 
 /** What another page wants to see here. */
@@ -327,21 +343,39 @@ export default function ImageHubBrowser({
   const activeAlbum = albumFilters
     ? albums.find((album) => sameFilters(album.filters, albumFilters))
     : undefined
-  const assetQueryKey = ['imagehub-assets', source, filtersPayload]
+  const assetQueryKey = [
+    'imagehub-assets',
+    source,
+    filtersPayload,
+    // The answer for a long list says which photos are in this project.
+    ...(currentProjectId ? [currentProjectId] : []),
+  ]
   const listKey = JSON.stringify(assetQueryKey)
 
   const assetQuery = useInfiniteQuery({
     queryKey: assetQueryKey,
     initialPageParam: null as string | null,
     enabled: tab !== 'project' || !!activeProjectId,
-    queryFn: ({ pageParam }) =>
-      fetchImageHubAssets({
+    queryFn: async ({ pageParam }): Promise<ImageHubAssetsPage> => {
+      if (!pageParam?.startsWith(COMPACT))
+        return fetchImageHubAssets({
+          ...source,
+          limit: pageParam ? NEXT_PAGE_SIZE : PAGE_SIZE,
+          cursor: pageParam,
+          filters: filtersPayload,
+        })
+      const list = await fetchCompactPhotos({
         ...source,
-        limit: pageParam ? NEXT_PAGE_SIZE : PAGE_SIZE,
-        cursor: pageParam,
+        cursor: pageParam.slice(COMPACT.length),
         filters: filtersPayload,
-      }),
-    getNextPageParam: (last) => last.next_cursor ?? undefined,
+        memberOf: currentProjectId,
+      })
+      return { assets: unpackPhotos(list, currentProjectId), total: list.total }
+    },
+    getNextPageParam: ({ next_cursor, total }) =>
+      next_cursor && total - Number(next_cursor) > NEXT_PAGE_SIZE
+        ? COMPACT + next_cursor
+        : (next_cursor ?? undefined),
     // Changes of the server come in through `LibraryUpdates`, so nothing is a reason to
     // load thousands of photos again.
     staleTime: Infinity,
@@ -405,9 +439,13 @@ export default function ImageHubBrowser({
   // The open photo is part of the history, so going back closes it.
   const openPhotoId =
     mode === 'page' ? (location.state as { photo?: string } | null)?.photo : undefined
-  const openIndex = openPhotoId
-    ? tiles.findIndex((tile) => tile.id === openPhotoId || tile.assetIds.includes(openPhotoId))
-    : -1
+  const openIndex = useMemo(
+    () =>
+      openPhotoId
+        ? tiles.findIndex((tile) => tile.id === openPhotoId || tile.assetIds.includes(openPhotoId))
+        : -1,
+    [openPhotoId, tiles]
+  )
   const showPhoto = (tile: HubTile, replace = false) =>
     navigate(location.pathname + location.search, { state: { photo: tile.id }, replace })
 
@@ -423,18 +461,22 @@ export default function ImageHubBrowser({
   } | null>(null)
   const [adding, setAdding] = useState<HubTile[] | null>(null)
   const closeNotice = useCallback(() => setNotice(null), [])
-  const pickedTiles = picked ? tiles.filter((tile) => picked.has(tile.id)) : []
+  const pickedTiles = useMemo(
+    () => (picked?.size ? tiles.filter((tile) => picked.has(tile.id)).map(knownTile) : []),
+    [picked, tiles]
+  )
   const picking = picked !== null
-  const openTile = openIndex >= 0 ? tiles[openIndex] : undefined
-  const pickedIds = pickedTiles.flatMap((tile) => tile.assetIds)
+  const shownTile = openIndex >= 0 ? tiles[openIndex] : undefined
+  const openTile = useKnownTile(shownTile)
+  const pickedIds = useMemo(() => pickedTiles.flatMap((tile) => tile.assetIds), [pickedTiles])
   useTellAgent(
     mode === 'page'
       ? {
-          photo_id: openTile?.primary.asset_id,
+          photo_id: shownTile?.primary.asset_id,
           selected: pickedIds,
           label: pickedTiles.length
             ? `${countLabel(pickedTiles.length)} selected`
-            : (openTile?.primary.original_filename ?? undefined),
+            : openTile?.primary.original_filename || undefined,
         }
       : null
   )
@@ -450,14 +492,17 @@ export default function ImageHubBrowser({
   const pickAll =
     selectable.length && !hasNextPage
       ? () => {
-          if (mode === 'select') onSelect?.(selectable, true)
+          if (mode === 'select') onSelect?.(selectable.map(knownTile), true)
           else setPicked(new Set(tiles.map((tile) => tile.id)))
         }
       : undefined
-  const allSelected =
-    mode === 'select' &&
-    selectable.length > 0 &&
-    selectable.every((tile) => selectedIds?.has(tile.id))
+  const allSelected = useMemo(
+    () =>
+      mode === 'select' &&
+      selectable.length > 0 &&
+      selectable.every((tile) => selectedIds?.has(tile.id)),
+    [mode, selectable, selectedIds]
+  )
 
   const pick = (tile: HubTile, range: boolean) => {
     const from = range ? tiles.findIndex((other) => other.id === lastPickedRef.current) : -1
@@ -467,11 +512,8 @@ export default function ImageHubBrowser({
     if (mode === 'select') {
       if (from >= 0) {
         const added = new Set(between)
-        onSelect?.(
-          selectable.filter((other) => added.has(other)),
-          true
-        )
-      } else onSelect?.([tile], !selectedIds?.has(tile.id))
+        onSelect?.(selectable.filter((other) => added.has(other)).map(knownTile), true)
+      } else onSelect?.([knownTile(tile)], !selectedIds?.has(tile.id))
       return
     }
     setPicked((prev) => {
@@ -483,7 +525,10 @@ export default function ImageHubBrowser({
     })
   }
 
-  const refreshAll = (ids?: string[]) => void refreshLibrary(queryClient, ids)
+  const refreshAll = useCallback(
+    (ids?: string[]) => void refreshLibrary(queryClient, ids),
+    [queryClient]
+  )
 
   const trashTiles = async (removed: HubTile[]) => {
     const ids = removed.flatMap((tile) => tile.assetIds)
@@ -584,31 +629,42 @@ export default function ImageHubBrowser({
       turned.length
     )
 
+  const refreshAfterDates = useCallback(
+    (ids: string[]) => {
+      refreshAll(ids)
+      // Years and months have numbers, which only the server knows.
+      void queryClient.invalidateQueries({
+        predicate: ({ queryKey }) =>
+          queryKey[0] === 'imagehub-assets' && (queryKey[1] as { mode: string }).mode === 'date',
+      })
+    },
+    [queryClient, refreshAll]
+  )
   const [dating, setDating] = useState<HubTile[] | null>(null)
   const askForDate = (list: HubTile[]) => {
     // A message would cover the dialog.
     setNotice(null)
     setDating(list)
   }
-  const changeDates = usePhotoDates({ refresh: () => refreshAll(), notify: notifyStep })
+  const changeDates = usePhotoDates({ refresh: refreshAfterDates, notify: notifyStep })
   const [placing, setPlacing] = useState<HubTile[] | null>(null)
   const askForPlace = (list: HubTile[]) => {
     setNotice(null)
     setPlacing(list)
   }
-  const changePlaces = usePhotoPlaces({ refresh: () => refreshAll(), notify: notifyStep })
+  const changePlaces = usePhotoPlaces({ refresh: refreshAll, notify: notifyStep })
   const [writing, setWriting] = useState<string[] | null>(null)
   const askForTexts = (list: HubTile[]) => {
     setNotice(null)
     setWriting(list.map((tile) => tile.primary.asset_id))
   }
-  const changeTexts = usePhotoTexts({ refresh: () => refreshAll(), notify: notifyStep })
+  const changeTexts = usePhotoTexts({ refresh: refreshAll, notify: notifyStep })
   const [filmDataOf, setFilmDataOf] = useState<string[] | null>(null)
   const askForFilmData = (list: HubTile[]) => {
     setNotice(null)
     setFilmDataOf(list.map((tile) => tile.primary.asset_id))
   }
-  const changeFilm = useFilmData({ refresh: () => refreshAll(), notify: notifyStep })
+  const changeFilm = useFilmData({ refresh: refreshAll, notify: notifyStep })
 
   const [exporting, setExporting] = useState<HubTile[] | null>(null)
   const [sharing, setSharing] = useState<string[] | null>(null)
@@ -641,8 +697,10 @@ export default function ImageHubBrowser({
       message: `The ratings could not be changed. ${error instanceof Error ? error.message : ''}`,
     })
 
-  const actionsFor = (list: HubTile[]): BarAction[] => [
-    ...(list.some((tile) => tile.primary.ai_rating && !tile.primary.rating)
+  const allActionsFor = (list: HubTile[]): BarAction[] => [
+    ...(list.some(({ primary }) =>
+      isUnknown(primary) ? Boolean(ai?.done) : primary.ai_rating && !primary.rating
+    )
       ? [
           {
             key: 'ai',
@@ -752,6 +810,19 @@ export default function ImageHubBrowser({
       danger: true,
     },
   ]
+  /** Says so at once if there are more photos than the server accepts. */
+  const ifNotTooMany = (list: HubTile[], act: () => void) => () => {
+    if (list.reduce((count, tile) => count + tile.assetIds.length, 0) <= MOST_AT_ONCE) act()
+    else
+      setNotice({
+        message: `Select at most ${countLabel(MOST_AT_ONCE)} at once, for example a year or a folder.`,
+      })
+  }
+  const actionsFor = (list: HubTile[]) =>
+    allActionsFor(list).map((action) => ({
+      ...action,
+      onSelect: ifNotTooMany(list, action.onSelect),
+    }))
   const pickedActions = actionsFor(pickedTiles)
   const startPicking = (tile?: HubTile) => {
     lastPickedRef.current = tile?.id ?? null
@@ -769,7 +840,7 @@ export default function ImageHubBrowser({
       if (!picked?.has(tile.id)) pick(tile, false)
       return
     }
-    setMenu({ place, tiles: picked?.has(tile.id) ? pickedTiles : [tile] })
+    setMenu({ place, tiles: picked?.has(tile.id) ? pickedTiles : [knownTile(tile)] })
   }
   const menuItems = (list: HubTile[]): MenuItem[] => {
     const [tile] = list
@@ -866,7 +937,9 @@ export default function ImageHubBrowser({
     mode === 'page'
       ? {
           '/': () => searchRef.current?.focus(),
-          l: pickedTiles.length ? () => setAdding(pickedTiles) : undefined,
+          l: pickedTiles.length
+            ? ifNotTooMany(pickedTiles, () => setAdding(pickedTiles))
+            : undefined,
           escape: picked ? () => setPicked(null) : undefined,
         }
       : {}
@@ -874,9 +947,15 @@ export default function ImageHubBrowser({
   useEditShortcuts({
     onSelectAll: pickAll,
     inDialog: mode === 'select',
-    onTurn: pickedTiles.length ? (quarters) => turnTiles(pickedTiles, quarters) : undefined,
-    onRemove: pickedTiles.length ? () => void trashTiles(pickedTiles) : undefined,
-    onExport: pickedTiles.length ? () => askForExport(pickedTiles) : undefined,
+    onTurn: pickedTiles.length
+      ? (quarters) => ifNotTooMany(pickedTiles, () => turnTiles(pickedTiles, quarters))()
+      : undefined,
+    onRemove: pickedTiles.length
+      ? ifNotTooMany(pickedTiles, () => void trashTiles(pickedTiles))
+      : undefined,
+    onExport: pickedTiles.length
+      ? ifNotTooMany(pickedTiles, () => askForExport(pickedTiles))
+      : undefined,
   })
 
   const currentFilters: ActiveFilter[] = []
@@ -955,7 +1034,9 @@ export default function ImageHubBrowser({
   // While something is filtered, the row with the filters has the number of photos.
   const titleRow = !summaryOnTop || tab !== 'all' || (short && !!filtersPayload)
   const pickedLabel =
-    compact && !pickedTiles.length ? 'Select photos' : `${pickedTiles.length} selected`
+    compact && !pickedTiles.length
+      ? 'Select photos'
+      : `${pickedTiles.length.toLocaleString()} selected`
   const summary = (
     <div
       className={`flex items-center gap-1 ${
@@ -968,7 +1049,7 @@ export default function ImageHubBrowser({
         aria-live="polite"
       >
         {picked ? pickedLabel : null}
-        {selectedIds?.size ? `${selectedIds.size} selected` : ''}
+        {selectedIds?.size ? `${selectedIds.size.toLocaleString()} selected` : ''}
         {/* On a phone, both numbers would leave no room for the name of the source. */}
         {selectedIds?.size && !compact ? ' · ' : ''}
         {picked || (selectedIds?.size && compact) ? null : countLabel(total)}
@@ -1459,11 +1540,12 @@ export default function ImageHubBrowser({
                   pinch={compact}
                   place={place}
                   listKey={listKey}
-                  openIndex={openTile ? timeline.indexOf(openTile) : -1}
+                  openIndex={shownTile ? timeline.indexOf(shownTile) : -1}
                   gap={viewMode === 'list' ? 8 : compact ? 4 : 12}
                   renderItem={(tile, passing, width) => (
-                    <AssetTile
+                    <LoadedTile
                       key={tile.id}
+                      projectId={source.projectId}
                       tile={tile}
                       passing={passing}
                       viewMode={viewMode}
@@ -1548,7 +1630,7 @@ export default function ImageHubBrowser({
           </section>
         </div>
 
-        {openIndex >= 0 ? (
+        {openTile ? (
           <PhotoViewer
             tiles={tiles}
             index={openIndex}
@@ -1557,10 +1639,10 @@ export default function ImageHubBrowser({
               showPhoto(tiles[index], true)
               if (index >= tiles.length - LOAD_AHEAD) loadMore()
             }}
-            onAdd={() => setAdding([tiles[openIndex]])}
-            onTurn={(quarters) => turnTiles([tiles[openIndex]], quarters)}
-            onChangeDate={() => askForDate([tiles[openIndex]])}
-            onExport={() => askForExport([tiles[openIndex]])}
+            onAdd={() => setAdding([openTile])}
+            onTurn={(quarters) => turnTiles([openTile], quarters)}
+            onChangeDate={() => askForDate([openTile])}
+            onExport={() => askForExport([openTile])}
             onShowDetails={() => setDetailsShown(true)}
             onDelete={trashOpenPhoto}
             onClose={() => navigate(-1)}
@@ -1576,7 +1658,7 @@ export default function ImageHubBrowser({
             title={
               menu.tiles.length > 1
                 ? countLabel(menu.tiles.length)
-                : menu.tiles[0].primary.original_filename
+                : menu.tiles[0].primary.original_filename || 'Photo'
             }
             items={menuItems(menu.tiles)}
             onClose={closeMenu}
@@ -1590,24 +1672,24 @@ export default function ImageHubBrowser({
             onUndo={notice.action}
           />
         ) : null}
-        {detailsShown && openIndex >= 0 ? (
+        {detailsShown && openTile ? (
           <PhotoDetailsDialog
-            photo={tiles[openIndex].primary}
+            photo={openTile.primary}
             onChangeDate={() => {
               setDetailsShown(false)
-              askForDate([tiles[openIndex]])
+              askForDate([openTile])
             }}
             onChangePlace={() => {
               setDetailsShown(false)
-              askForPlace([tiles[openIndex]])
+              askForPlace([openTile])
             }}
             onChangeTexts={() => {
               setDetailsShown(false)
-              askForTexts([tiles[openIndex]])
+              askForTexts([openTile])
             }}
             onChangeFilmData={() => {
               setDetailsShown(false)
-              askForFilmData([tiles[openIndex]])
+              askForFilmData([openTile])
             }}
             onClose={() => setDetailsShown(false)}
           />

@@ -6,6 +6,7 @@ import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
 import Library from '../Library'
 import ImportStatus from '../../features/hub/components/ImportStatus'
 import {
+  fetchCompactPhotos,
   fetchImageHubAssets,
   fetchImageHubFacets,
   fetchImageHubFolders,
@@ -24,6 +25,7 @@ import { expectChanges } from '../../shared/hooks/useChanges'
 
 vi.mock('../../shared/api/hub', () => ({
   fetchImageHubProjects: vi.fn(),
+  fetchCompactPhotos: vi.fn(),
   fetchImageHubAssets: vi.fn(),
   fetchImageHubFacets: vi.fn(),
   fetchLibraryChanges: vi.fn(),
@@ -117,6 +119,54 @@ describe('Library', () => {
     expect(await tile('two')).toBeInTheDocument()
     expect(screen.getByText('240 photos')).toBeInTheDocument()
     expect(fetchAssets).toHaveBeenCalledWith(expect.objectContaining({ mode: 'all' }))
+  })
+
+  it('loads a very long list without details, and those only for photos on the screen', async () => {
+    const id = '00000000-0000-4000-8000-000000000001'
+    const packed = (data: ArrayBufferView) =>
+      btoa(String.fromCharCode(...new Uint8Array(data.buffer)))
+    fetchAssets.mockImplementation(async ({ filters }) =>
+      filters?.ids
+        ? { assets: filters.ids.map((asset_id) => ({ ...photo('late'), asset_id })), total: 1 }
+        : { assets: [photo('one')], total: 300_000, next_cursor: '1' }
+    )
+    vi.mocked(fetchCompactPhotos).mockResolvedValue({
+      total: 300_000,
+      count: 1,
+      ids: packed(
+        new Uint8Array(
+          id
+            .replace(/-/g, '')
+            .match(/../g)!
+            .map((x) => parseInt(x, 16))
+        )
+      ),
+      times: packed(new Float64Array([Date.UTC(2020, 0, 5)])),
+      kinds: packed(new Uint8Array([0])),
+      paired: '',
+      pairs: '',
+      members: '',
+    })
+    renderLibrary()
+    expect(await tile('one')).toBeInTheDocument()
+    expect(await tile('late')).toBeInTheDocument()
+    expect(fetchCompactPhotos).toHaveBeenCalledWith(
+      expect.objectContaining({ mode: 'all', cursor: '1' })
+    )
+    // The first photos, and those of the long list that are shown.
+    expect(fetchAssets).toHaveBeenCalledTimes(2)
+  })
+
+  it('says how many photos an action can change', async () => {
+    const assets = Array.from({ length: 20_001 }, (_, number) => photo(`many${number}`))
+    fetchAssets.mockResolvedValue({ assets, total: assets.length, next_cursor: null })
+    renderLibrary()
+    await tile('many0')
+    fireEvent.keyDown(document.body, { key: 'a', ctrlKey: true })
+    expect(await screen.findByText(`${(20_001).toLocaleString()} selected`)).toBeInTheDocument()
+    fireEvent.keyDown(document.body, { key: 'Delete' })
+    expect(await screen.findByText(/^Select at most/)).toBeInTheDocument()
+    expect(moveToTrash).not.toHaveBeenCalled()
   })
 
   it('offers the import instead of a search while there are no photos', async () => {

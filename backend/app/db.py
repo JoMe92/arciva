@@ -1,12 +1,15 @@
 # backend/app/db.py
-from sqlalchemy import event
+from typing import Any
+
+from sqlalchemy import ColumnElement, UnaryExpression, event
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     create_async_engine,
     async_sessionmaker,
     AsyncSession,
 )
-from sqlalchemy.orm import DeclarativeBase
+from sqlalchemy.orm import DeclarativeBase, InstrumentedAttribute
+from sqlalchemy.sql.operators import custom_op
 from .deps import get_settings
 
 
@@ -15,7 +18,18 @@ class Base(DeclarativeBase):
 
 
 _settings = get_settings()
-engine = create_async_engine(_settings.database_url, echo=False, pool_pre_ping=True)
+engine = create_async_engine(
+    _settings.database_url,
+    echo=False,
+    pool_pre_ping=True,
+    # A connection to SQLite reads the statistics of the tables once.
+    pool_recycle=1800,
+)
+
+#: Read as part of the memory instead of being copied, and shared by all connections.
+_MAPPED_BYTES = 1024 * 1024 * 1024
+#: For each connection. The default of 2 MB is too little to join large tables.
+_CACHE_KB = 16 * 1024
 
 
 def configure_sqlite(target: AsyncEngine) -> None:
@@ -30,11 +44,29 @@ def configure_sqlite(target: AsyncEngine) -> None:
         cursor.execute("PRAGMA journal_mode = WAL")
         cursor.execute("PRAGMA synchronous = NORMAL")
         cursor.execute("PRAGMA foreign_keys = ON")
+        cursor.execute(f"PRAGMA mmap_size = {_MAPPED_BYTES}")
+        cursor.execute(f"PRAGMA cache_size = -{_CACHE_KB}")
+        # Sorts long lists without files.
+        cursor.execute("PRAGMA temp_store = MEMORY")
         cursor.close()
 
 
 configure_sqlite(engine)
 SessionLocal = async_sessionmaker(engine, expire_on_commit=False, class_=AsyncSession)
+
+
+def belongs_to(
+    account: InstrumentedAttribute[Any], user_id: Any
+) -> ColumnElement[bool]:
+    """For queries that name single rows: whether they are those of the account.
+
+    Without statistics, SQLite believes that an account has about ten rows, and reads
+    all of them instead of the few that are named. The plus keeps it from that.
+    """
+    if engine.dialect.name != "sqlite":
+        return account == user_id
+    plain = UnaryExpression(account, operator=custom_op("+"), type_=account.type)
+    return plain == user_id
 
 
 async def get_db() -> AsyncSession:

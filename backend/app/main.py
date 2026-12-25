@@ -163,12 +163,12 @@ class RequestLogMiddleware:
 
 
 class TextGZipMiddleware(GZipMiddleware):
-    """Compress everything except photos and archives."""
+    """Compress everything except photos, archives and packed numbers."""
 
     async def __call__(self, scope, receive, send):
         path = scope.get("path", "")
         if path.endswith(
-            ("/preview", "/download", "/thumbs/256", "/thumb", ".zip")
+            ("/preview", "/download", "/thumbs/256", "/thumb", ".zip", "/compact")
         ) or ("/derivatives/" in path):
             await self.app(scope, receive, send)
         else:

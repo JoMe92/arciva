@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import ModalShell from '../../components/modals/ModalShell'
 import type { ImageHubAsset } from '../../shared/api/hub'
 import ImageHubBrowser from '../hub/ImageHubBrowser'
+import { withDetails } from '../hub/lightPhotos'
 import type { HubTile } from '../hub/types'
 import { countLabel } from '../hub/utils'
 
@@ -21,7 +22,6 @@ export default function AddPhotosDialog({
   onClose: () => void
 }) {
   const [chosen, setChosen] = useState<Map<string, ImageHubAsset>>(() => new Map())
-  const [busy, setBusy] = useState(false)
   const select = useCallback(
     (tiles: HubTile[], selected: boolean) =>
       setChosen((before) => {
@@ -37,15 +37,24 @@ export default function AddPhotosDialog({
   )
   const ids = useMemo(() => new Set(chosen.keys()), [chosen])
   const tooMany = chosen.size > most
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const add = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      await onAdd(await withDetails([...chosen.values()]))
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : '')
+      setBusy(false)
+    }
+  }
   return createPortal(
     <ModalShell
       title={videos ? 'Add photos and videos' : 'Add photos'}
       wide
       onClose={onClose}
-      onPrimary={() => {
-        setBusy(true)
-        void onAdd([...chosen.values()])
-      }}
+      onPrimary={() => void add()}
       primaryLabel={
         busy ? 'Adding…' : chosen.size ? `Add ${countLabel(chosen.size)}` : 'Add photos'
       }
@@ -55,6 +64,11 @@ export default function AddPhotosDialog({
         <div className="flex min-h-0 flex-1 flex-col">
           <ImageHubBrowser mode="select" selectedIds={ids} onSelect={select} />
         </div>
+        {error !== null ? (
+          <p role="alert" className="field-error">
+            Could not add the photos. {error}
+          </p>
+        ) : null}
         {tooMany ? (
           <p role="alert" className="field-error">
             Only {countLabel(most)} more fit on this page.

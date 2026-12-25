@@ -212,29 +212,69 @@ class Asset(Base):
     __tablename__ = "assets"
     __table_args__ = (
         # Everything that finds and sorts the photos of the library. The rows themselves
-        # are large, so a library of 30,000 photos is read from here only.
+        # are large, so a library of 300,000 photos is read from here only.
         Index(
-            "ix_assets_library",
+            "ix_assets_listed",
             "user_id",
             "status",
             "trashed_at",
             "taken_at",
             "created_at",
             "id",
+            "format",
         ),
+        # The same for the search. PostgreSQL cannot index texts of any length.
+        Index(
+            "ix_assets_search",
+            "user_id",
+            "status",
+            "trashed_at",
+            "taken_at",
+            "created_at",
+            "id",
+            "search_terms",
+            "original_filename",
+            info={"dialect": "sqlite"},
+        ).ddl_if(dialect="sqlite"),
         # For lists of projects, which ask whether each of their photos is shown.
         Index("ix_assets_shown", "id", "status", "trashed_at"),
         Index("ix_assets_camera", "user_id", "status", "trashed_at", "camera"),
         Index("ix_assets_lens", "user_id", "status", "trashed_at", "lens"),
         Index("ix_assets_changed", "user_id", "changed_at"),
         Index("ix_assets_developed", "developed", "completed_at"),
+        # Few photos at a time are in these, which open pages and the worker look for.
+        Index(
+            "ix_assets_undeveloped",
+            "user_id",
+            "trashed_at",
+            sqlite_where=text("developed IS 0"),
+            postgresql_where=text("developed IS false"),
+        ),
+        Index(
+            "ix_assets_not_indexed",
+            "status",
+            sqlite_where=text("search_terms IS NULL"),
+            postgresql_where=text("search_terms IS NULL"),
+        ),
+        Index(
+            "ix_assets_places",
+            "user_id",
+            "status",
+            "trashed_at",
+            "latitude",
+            "longitude",
+            sqlite_where=text("latitude IS NOT NULL"),
+            postgresql_where=text("latitude IS NOT NULL"),
+        ),
+        # The import asks for every photo whether the account has the same picture.
+        Index("ix_assets_pixels", "user_id", "pixel_hash"),
         # Finds names that are taken. Network drives often ignore upper and lower case.
         Index("ix_assets_original", text("lower(storage_uri)")),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
     sha256: Mapped[Optional[str]] = mapped_column(
         String(64), nullable=True, unique=True
@@ -421,7 +461,7 @@ class ProjectAsset(Base):
         "link_id", GUID, primary_key=True, default=uuid.uuid4
     )
     user_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
     project_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("projects.id", ondelete="CASCADE")
@@ -815,12 +855,14 @@ class PhotoAnalysis(Base):
     """What the AI found in a photo, or that it still has to look at it."""
 
     __tablename__ = "photo_analyses"
+    # Finds the best photos of an account.
+    __table_args__ = (Index("ix_photo_analyses_score", "user_id", "score", "asset_id"),)
 
     asset_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("assets.id", ondelete="CASCADE"), primary_key=True
     )
     user_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
     status: Mapped[AnalysisStatus] = mapped_column(
         SAEnum(

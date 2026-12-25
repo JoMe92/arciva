@@ -89,6 +89,19 @@ The list SHALL NOT read the metadata of photos. The first photos SHALL be found 
 - **WHEN** a project contains pairs of RAW and JPEG, turned photos and adjustments
 - **THEN** the list names them like the answers for single photos do
 
+### Requirement: One request for the list at a time
+A window SHALL have at most one running request for the complete list of a project. Whoever asks for the list meanwhile SHALL get the next answer, because the running one can be older than their change. Leaving the project SHALL end its requests.
+
+The server does not notice that a request was ended, and still creates the whole answer. A window therefore MUST NOT ask again to replace a running request.
+
+#### Scenario: Leave and come back
+- **WHEN** a user opens a large project, leaves it before the list is complete, and opens it again
+- **THEN** the first request has ended, and one new request is running
+
+#### Scenario: Several changes at once
+- **WHEN** three parts of a page ask for the list while it is loading
+- **THEN** one more request follows, and all three get its answer
+
 ### Requirement: Say what is still loading
 Until the list of a project is complete, the project SHALL say so. It SHALL NOT say that a project has no photos before the server has said it, and SHALL mark every number of photos that can still grow. Files and photos are counted apart, as RAW and JPEG of a shot can be one photo.
 

@@ -104,6 +104,7 @@ import ImportDialog from './components/ImportDialog'
 import ModalShell from '../../components/modals/ModalShell'
 import { startImport, useImport } from '../hub/importPhotos'
 import { useChanges } from '../../shared/hooks/useChanges'
+import { useListRequests } from './useListRequests'
 import { isWaiting, mergeChanges, stackPairs, waitingLast } from './photoChanges'
 import ErrorBoundary from '../../components/ErrorBoundary'
 import { menuPlace, type MenuPlace } from '../../components/menuPlace'
@@ -974,8 +975,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     [id]
   )
 
-  const refreshAssets = useCallback(
-    async (focusNewest: boolean = false) => {
+  const loadAssets = useCallback(
+    async (focusNewest: boolean, signal: AbortSignal) => {
       if (!id) return
       let order = photoOrderRef.current
       const showAll = (items: AssetListItem[]) => {
@@ -1004,7 +1005,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       }
       try {
         if (!prevPhotosRef.current.length) {
-          const newest = await listProjectAssets(id, order, FIRST_PHOTOS)
+          const newest = await listProjectAssets(id, order, { limit: FIRST_PHOTOS, signal })
+          if (signal.aborted) return
           if (newest.length < FIRST_PHOTOS) {
             showAll(newest)
             return
@@ -1015,11 +1017,13 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         do {
           order = photoOrderRef.current
           requestedAt = performance.now()
-          items = await listProjectAssets(id, order)
+          items = await listProjectAssets(id, order, { signal })
+          if (signal.aborted) return
           // Another order may have been chosen meanwhile.
         } while (order !== photoOrderRef.current)
         showAll(items)
       } catch (err) {
+        if (signal.aborted) return
         console.error(err)
         // Later requests only bring news about photos that are already shown.
         if (!photosCompleteRef.current) setPhotosMissing(true)
@@ -1027,27 +1031,27 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     },
     [id, showEdits]
   )
+  const { refresh: refreshAssets, stop: stopLoading } = useListRequests(loadAssets)
 
   // The photos are known, so only their order is requested.
   const { rejectOrder } = finder
   useEffect(() => {
     if (!id || !photosComplete || shownOrderRef.current === photoOrder) return
-    let outdated = false
-    fetchPhotoOrder(id, photoOrder)
+    const stop = new AbortController()
+    fetchPhotoOrder(id, photoOrder, stop.signal)
       .then((ids) => {
-        if (outdated) return
+        if (stop.signal.aborted) return
         const place = new Map(ids.map((assetId, index) => [assetId, index]))
         const placeOf = (photo: Photo) => place.get(photo.id) ?? ids.length
         shownOrderRef.current = photoOrder
         setPhotos((current) => [...current].sort((a, b) => placeOf(a) - placeOf(b)))
       })
       .catch((err) => {
+        if (stop.signal.aborted) return
         console.error(err)
-        if (!outdated) rejectOrder(shownOrderRef.current)
+        rejectOrder(shownOrderRef.current)
       })
-    return () => {
-      outdated = true
-    }
+    return () => stop.abort()
   }, [id, photoOrder, photosComplete, rejectOrder])
 
   const autoAdjustRef = useRef<(action: QuickFixAction) => void>(() => {})
@@ -1892,8 +1896,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   // Custom events vom Grid
   useEffect(() => {
     if (!id) return
-    refreshAssets()
-  }, [id, refreshAssets])
+    void refreshAssets()
+    // Nobody waits for the list any more after leaving the project.
+    return stopLoading
+  }, [id, refreshAssets, stopLoading])
 
   useEffect(() => {
     if (!photosMissing) return
@@ -2275,7 +2281,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const importing = useImport()?.running ?? false
   const analyzing = Boolean(useAi().data?.waiting)
   const askForChanges = useCallback(
-    (since?: string) => fetchProjectChanges(id as string, photoOrderRef.current, since),
+    (since: string | undefined, signal: AbortSignal) =>
+      fetchProjectChanges(id as string, photoOrderRef.current, since, signal),
     [id]
   )
   useChanges<ProjectChanges>(

@@ -90,7 +90,7 @@ function serve(assetCount: number) {
 }
 
 function open(address = '/projects/p') {
-  render(
+  return render(
     <ThemeProvider>
       <QueryClientProvider
         client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
@@ -193,4 +193,42 @@ it('keeps the chosen day until its photos have come', async () => {
   const day = { taken_at: '2023-01-02T10:00:00' }
   await act(async () => complete([...others, { ...jpeg, ...day }, { ...raw, ...day }]))
   expect(await within(active).findByText('1 of 300 photos')).toBeInTheDocument()
+})
+
+it('ends its requests when it is left, however often it is opened', async () => {
+  const running = new Set<string>()
+  let most = 0
+  const ended: string[] = []
+  serve(TOTAL)
+  const answer = fetch
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input), 'http://localhost')
+      const { signal } = init ?? {}
+      const isList = url.pathname.endsWith('/projects/p/assets')
+      const name = `${url.searchParams.has('limit') ? 'first' : 'all'} ${Math.random()}`
+      if (!isList || name.startsWith('first')) return answer(input, init)
+      running.add(name)
+      most = Math.max(most, running.size)
+      return new Promise<Response>((_, reject) => {
+        signal?.addEventListener('abort', () => {
+          running.delete(name)
+          ended.push(name)
+          reject(new DOMException('ended', 'AbortError'))
+        })
+      })
+    })
+  )
+  first(files(FIRST_PHOTOS))
+  for (let visit = 1; visit <= 3; visit += 1) {
+    const page = open()
+    await screen.findByText('200 of 10,900 files loaded…')
+    await waitFor(() => expect(running.size).toBe(1))
+    page.unmount()
+    expect(ended).toHaveLength(visit)
+  }
+  expect([most, running.size]).toEqual([1, 0])
+  // Leaving is no error.
+  expect(vi.mocked(console.error).mock.calls.flat().map(String).join()).not.toContain('ended')
 })

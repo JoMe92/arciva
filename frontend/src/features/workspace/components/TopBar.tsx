@@ -20,6 +20,7 @@ import {
   MergeIcon,
   PanoramaIcon,
   StackIcon,
+  ImportIcon,
 } from './icons'
 import FilmIcon from '../../../shared/icons/FilmIcon'
 import { AgentButton } from '../../agent/Agent'
@@ -74,6 +75,7 @@ export function TopBar({
   onLogout,
   backLabel = 'Back to projects',
   onQuickFix,
+  keepOnPhone,
   onUndo,
   filmStudio = false,
   onToggleFilmStudio,
@@ -109,6 +111,8 @@ export function TopBar({
   onLogout?: () => void
   backLabel?: string
   onQuickFix?: (action: QuickFixAction) => void
+  /** Only in the app for phones. */
+  keepOnPhone?: { label: string; disabled: boolean; onSelect: () => void }
   /** Phones have no undo key; the Edit panel has its own buttons. */
   onUndo?: () => void
   /** Whether the tools for scans of film are open. */
@@ -271,6 +275,15 @@ export function TopBar({
           },
         ]
       : []),
+    ...(keepOnPhone
+      ? [
+          {
+            key: 'keep',
+            icon: <ImportIcon className="h-5 w-5" aria-hidden="true" />,
+            ...keepOnPhone,
+          },
+        ]
+      : []),
     {
       key: 'slideshow',
       shortcut: 'S',
@@ -367,7 +380,7 @@ export function TopBar({
         onBlur={handleBlur}
         disabled={renamePending}
         aria-label="Project name"
-        className="h-10 w-full max-w-md rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-4 text-sm font-semibold text-[var(--text,#1F1E1B)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring,#C78772)]"
+        className="h-10 w-full max-w-md rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-4 text-sm font-semibold text-[var(--text,#1F1E1B)] focus:outline-none focus:ring-2 focus:ring-focus"
       />
       {renameError ? (
         <span
@@ -473,11 +486,11 @@ export function TopBar({
         : 'text-[var(--text-muted,#6B645B)] hover:text-[var(--text,#1F1E1B)]'
     }`
   const pillLabel = narrow ? 'sr-only' : undefined
-  const pillClasses = `${narrow ? 'min-w-9 px-2' : 'px-4'} inline-flex h-9 flex-shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-[13px] font-medium text-[var(--text,#1F1E1B)] transition-colors hover:border-[var(--text-muted,#6B645B)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring,#C78772)] disabled:cursor-not-allowed disabled:opacity-50`
+  const pillClasses = `${narrow ? 'min-w-9 px-2' : 'px-4'} inline-flex h-9 flex-shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-[13px] font-medium text-[var(--text,#1F1E1B)] transition-colors hover:border-[var(--text-muted,#6B645B)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50`
 
   return (
     <header className="z-40 flex-shrink-0 border-b border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]">
-      <div className={`flex h-16 w-full items-center px-4 ${narrow ? 'gap-2' : 'gap-3'}`}>
+      <div className={`wide-bar flex h-16 w-full items-center px-4 ${narrow ? 'gap-2' : 'gap-3'}`}>
         <nav
           className="flex min-w-0 flex-1 items-center gap-2 text-sm text-[var(--text-muted,#6B645B)]"
           aria-label="Breadcrumb"

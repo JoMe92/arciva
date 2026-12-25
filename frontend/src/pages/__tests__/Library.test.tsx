@@ -12,8 +12,10 @@ import {
   fetchImageHubFolders,
   fetchImageHubProjects,
   fetchLibraryChanges,
+  libraryStartPath,
   turnLibraryPhotos,
 } from '../../shared/api/hub'
+import { NEWER_ANSWER } from '../../shared/api/early'
 import { linkAssetsToProject } from '../../shared/api/assets'
 import { createProject, listProjects } from '../../shared/api/projects'
 import { getImageHubSettings } from '../../shared/api/settings'
@@ -25,6 +27,7 @@ import { expectChanges } from '../../shared/hooks/useChanges'
 
 vi.mock('../../shared/api/hub', () => ({
   FIRST_LIBRARY_PHOTOS: 100,
+  libraryStartPath: () => '/v1/image-hub/assets',
   fetchImageHubProjects: vi.fn(),
   fetchCompactPhotos: vi.fn(),
   fetchImageHubAssets: vi.fn(),
@@ -120,6 +123,17 @@ describe('Library', () => {
     expect(await tile('two')).toBeInTheDocument()
     expect(screen.getByText('240 photos')).toBeInTheDocument()
     expect(fetchAssets).toHaveBeenCalledWith(expect.objectContaining({ mode: 'all' }))
+  })
+
+  it('replaces the photos that the phone has kept as soon as there are newer ones', async () => {
+    renderLibrary()
+    await tile('one')
+    fetchAssets.mockResolvedValue({ assets: [photo('three')], total: 1, next_cursor: null })
+    act(() => {
+      window.dispatchEvent(new CustomEvent(NEWER_ANSWER, { detail: libraryStartPath() }))
+    })
+    expect(await tile('three')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^one.jpg/ })).toBeNull()
   })
 
   it('loads a very long list without details, and those only for photos on the screen', async () => {
@@ -511,7 +525,8 @@ describe('Library', () => {
     fireEvent.keyDown(document.body, { key: 'a', ctrlKey: true })
     expect(screen.getByText('2 selected')).toBeInTheDocument()
     const calls = fetchAssets.mock.calls.length
-    fireEvent.click(screen.getByRole('button', { name: 'Turn right' }))
+    fireEvent.click(screen.getByRole('button', { name: 'More actions for the selected photos' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Turn right' }))
     expect(await screen.findByText('2 photos turned.')).toBeInTheDocument()
     expect(turnLibraryPhotos).toHaveBeenCalledWith(['one', 'two'], 1)
     expect((await tile('one')).querySelector('img')!.src).toContain('/thumb/one.r1.jpg')
@@ -574,6 +589,19 @@ describe('Library', () => {
     expect(screen.getByRole('searchbox', { name: 'Search photos' })).toHaveFocus()
   })
 
+  it('shows few actions for selected photos, and the others in a menu', async () => {
+    renderLibrary()
+    await tile('one')
+    fireEvent.click(screen.getByRole('button', { name: 'Select' }))
+    fireEvent.click(await tile('one'))
+    for (const name of ['Add to project', 'Export', 'Share gallery', 'Move to trash'])
+      expect(screen.getByRole('button', { name })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Change date' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'More actions for the selected photos' }))
+    expect(screen.getByRole('menuitem', { name: 'Change date' })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: 'Export' })).toBeNull()
+  })
+
   it('selects a range with shift', async () => {
     fetchAssets.mockResolvedValue({ assets: ['a', 'b', 'c', 'd'].map((id) => photo(id)), total: 4 })
     renderLibrary()
@@ -582,6 +610,19 @@ describe('Library', () => {
     fireEvent.click(await tile('a'))
     fireEvent.click(await tile('c'), { shiftKey: true })
     expect(screen.getByText('3 selected')).toBeInTheDocument()
+  })
+
+  it('keeps what was selected if the trash fails, and offers another try', async () => {
+    vi.mocked(moveToTrash).mockRejectedValueOnce(new Error('No connection'))
+    renderLibrary()
+    await tile('one')
+    fireEvent.click(screen.getByRole('button', { name: 'Select' }))
+    fireEvent.click(await tile('one'))
+    fireEvent.click(screen.getByRole('button', { name: 'Move to trash' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/No connection/)
+    expect(screen.getByText('1 selected')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByText('1 photo moved to the trash.')).toBeInTheDocument()
   })
 
   it('shows the photos again if the server refuses', async () => {

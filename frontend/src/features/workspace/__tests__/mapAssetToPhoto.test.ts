@@ -61,4 +61,11 @@ describe('mapAssetToPhoto', () => {
         const photo = mapAssetToPhoto(item)
         expect(photo.hasEdits).toBe(false)
     })
+
+    it('knows by how much a photo was turned, also from a short answer', () => {
+        const photo = mapAssetToPhoto({ ...mockAsset, turn: 1 } as any)
+        expect(photo.turn).toBe(1)
+        expect(mapAssetToPhoto(mockAsset as any, photo).turn).toBe(1)
+        expect(mapAssetToPhoto({ ...mockAsset, turn: 0 } as any, photo).turn).toBe(0)
+    })
 })

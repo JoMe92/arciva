@@ -11,6 +11,7 @@ import sys
 from dataclasses import asdict
 from pathlib import Path
 
+from backend.app.logging_utils import OneLineFormatter
 from backend.app.version import VERSION
 from backend.desktop import autostart, helping
 from backend.app.services import model_sessions
@@ -133,12 +134,10 @@ def _log_to(folder: Path, background: bool) -> None:
     if not background:
         handlers.append(logging.StreamHandler())
         handlers[1].setLevel(logging.ERROR)
-    logging.basicConfig(
-        level=logging.INFO,
-        handlers=handlers,
-        format="%(asctime)s %(levelname)s %(name)s %(message)s",
-        force=True,
-    )
+    formatter = OneLineFormatter("%(asctime)s %(levelname)s %(name)s %(message)s")
+    for handler in handlers:
+        handler.setFormatter(formatter)
+    logging.basicConfig(level=logging.INFO, handlers=handlers, force=True)
     # Would write each request, one every second.
     logging.getLogger("httpx").setLevel(logging.WARNING)
 

@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { AppHeader, BottomNav } from '../components/AppNav'
 import EmptyState from '../components/EmptyState'
 import NoticeBar from '../components/NoticeBar'
+import PageTitle from '../components/PageTitle'
 import { sizeLabel } from '../features/creations/document'
 import NewCreationDialog from '../features/creations/NewCreationDialog'
 import PageView from '../features/creations/PageView'
@@ -27,7 +28,7 @@ function describe({ kind, size, page_count, photo_count }: CreationSummary): str
     .join(' · ')
 }
 
-type Notice = { message: string; undo?: () => void }
+type Notice = { message: string; failed?: boolean; undo?: () => void }
 
 /** All collages, books and films of the user. */
 export default function Creations() {
@@ -41,20 +42,22 @@ export default function Creations() {
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['creations'] })
   const restore = useMutation({
     mutationFn: restoreCreation,
-    onError: (error) => setNotice({ message: `Could not restore the draft. ${error.message}` }),
+    onError: (error) =>
+      setNotice({ message: `Could not restore the draft. ${error.message}`, failed: true }),
     onSettled: refresh,
   })
   const remove = useMutation({
     mutationFn: ({ id }: CreationSummary) => trashCreation(id),
     onSuccess: (_, { id, title }) =>
       setNotice({ message: `“${title}” deleted.`, undo: () => restore.mutate(id) }),
-    onError: (error) => setNotice({ message: `Could not delete the draft. ${error.message}` }),
+    onError: (error) =>
+      setNotice({ message: `Could not delete the draft. ${error.message}`, failed: true }),
     onSettled: refresh,
   })
 
   return (
     <div className="app-screen flex flex-col bg-surface-subtle text-text">
-      <AppHeader title={compact ? 'Collages' : 'Collages, books and films'}>
+      <AppHeader title="Collages">
         {query.data?.length ? (
           <button
             type="button"
@@ -66,8 +69,8 @@ export default function Creations() {
         ) : null}
       </AppHeader>
       <main className="safe-x min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-6xl space-y-3 p-4 lg:py-6">
-          {compact ? null : <h1 className="text-lg font-semibold">Collages, books and films</h1>}
+        <div className="page flex min-h-full flex-col gap-3">
+          <PageTitle>Collages</PageTitle>
           {query.error ? (
             <div className="p-6 text-center text-sm">
               <p role="alert">Could not load the drafts. {query.error.message}</p>
@@ -80,15 +83,17 @@ export default function Creations() {
               Loading the drafts…
             </p>
           ) : !query.data.length ? (
-            <EmptyState
-              icon={<CollageIcon />}
-              title="No collages, books or films"
-              action={{ label: 'New collage, book or film', onSelect: () => setCreating(true) }}
-              secondAction={{ label: 'To the library', onSelect: () => navigate('/library') }}
-            >
-              Select photos in the library or in a project, and choose “New collage, book or film”.
-              Or start with an empty page.
-            </EmptyState>
+            <div className="m-auto">
+              <EmptyState
+                icon={<CollageIcon />}
+                title="No collages, books or films"
+                action={{ label: 'New collage, book or film', onSelect: () => setCreating(true) }}
+                secondAction={{ label: 'To the library', onSelect: () => navigate('/library') }}
+              >
+                Select photos in the library or in a project, and choose “New collage, book or
+                film”. Or start with an empty page.
+              </EmptyState>
+            </div>
           ) : (
             <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
               {query.data.map((creation) => (

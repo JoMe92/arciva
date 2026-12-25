@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { addPicture } from '../../shared/api/agent'
+import { addPicture, pictureUrl } from '../../shared/api/agent'
 
 export const MAX_PICTURES = 4
 
@@ -53,5 +53,8 @@ export function usePictures() {
   }
 
   const clear = useCallback(() => setPictures([]), [])
-  return { pictures, problem, add, drop, clear }
+  /** Those of a request that comes back to be changed. */
+  const restore = (ids: string[]) =>
+    setPictures(ids.map((id) => ({ key: nextKey.current++, preview: pictureUrl(id), id })))
+  return { pictures, problem, add, drop, clear, restore }
 }

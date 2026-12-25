@@ -43,7 +43,7 @@ const DeleteModalContent: React.FC<Omit<DeleteModalProps, 'open'> & { project: P
       danger
       headerRight={
         <span className="rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-2 py-0.5 text-[11px] text-[var(--text-muted,#6B645B)]">
-          {project.assetCount ?? 0} image{(project.assetCount ?? 0) === 1 ? '' : 's'}
+          {project.assetCount ?? 0} photo{(project.assetCount ?? 0) === 1 ? '' : 's'}
         </span>
       }
     >

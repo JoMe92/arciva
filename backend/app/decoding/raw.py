@@ -8,6 +8,7 @@ from typing import Any, Optional
 import arciva_imaging
 import numpy as np
 
+from ..adapters import raw_colors
 from ..adapters.raw_py import (
     RawPyAdapterError,
     RawPyReadResult,
@@ -27,6 +28,11 @@ def _ask(path: Path, operation: str, **options: Any) -> tuple[dict[str, Any], by
 def _size(value: Any) -> tuple[int, int]:
     width, height = value
     return int(width), int(height)
+
+
+def _light(info: dict[str, Any]) -> Optional[raw_colors.Light]:
+    light = info.get("light")
+    return raw_colors.Light(*light) if light else None
 
 
 class RawDecoder:
@@ -76,4 +82,9 @@ class RawDecoder:
             arciva_imaging.LinearPhoto.from_pixels(pixels, width, height),
             data[end:] or None,
             bool(info["colors_known"]),
+            _light(info),
         )
+
+    def chart(self, path: Path, wanted: str) -> tuple[str, Optional[raw_colors.Light]]:
+        info, data = _ask(path, "chart", wanted=wanted)
+        return data.decode(), _light(info)

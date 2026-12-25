@@ -33,7 +33,7 @@ Choose by meaning, never by look. The dark theme then works on its own.
 
 **Not in new code:** `--sand-100`, `--river-500` and the other tokens named after a colour, and `--focus-ring`, which is too pale in the light theme. `--stone-trail-mark-surface`, `--placeholder-bg-beige` and their relatives belong to the logo and to the pictures of empty projects.
 
-Text needs a contrast of 4.5 to 1, icons, marks and the focus ring 3 to 1. All approved pairs are in [colors.ts](../../frontend/src/design-system/colors.ts), and a test measures them. Add a pair there before you use a new one. `--success` and `--warning` are for shapes, not for text.
+Text needs a contrast of 4.5 to 1, icons, marks and the focus ring 3 to 1. All approved pairs are in [colors.ts](../../frontend/src/design-system/colors.ts), and a test measures them. Add a pair there before you use a new one. `--success` and `--warning` are for shapes, not for text. What stands on them is `--on-state`, in both themes.
 
 **The colour labels** (red, yellow, green, blue, purple) are data of the user. Do not use them for the interface.
 
@@ -54,12 +54,16 @@ The font is that of the device. One style is size, line height and weight togeth
 
 The column "Apple" names the style with the same role. Apple uses 17 for text on a phone and 13 on a computer; Arciva uses 14 on both, because the photos need the room.
 
-- Nothing is smaller than 11 px.
+- Only these eight sizes. Nothing is smaller than 11 px.
 - Two weights are enough: 400 for reading, 600 for titles and actions. 500 is for labels of fields and chips.
 - No capitals for emphasis, no italics, no other fonts. `font-mono` is only for commands, addresses and keys.
 - Numbers that change use `tabular-nums`, so that nothing jumps.
 - Names are cut with `truncate`, and the full name is in the `title`. Messages and buttons are never cut.
 - On touch screens the text in fields is 16 px, or iOS zooms in. `index.css` does this.
+
+## What browsers draw
+
+`progress`, checkboxes, radio buttons, sliders, the cross in a search field and the arrow of `summary` look different in every browser. `components.css` gives them the colours of both themes without a class. Something else that the browser draws, for example `meter`, gets its look there first.
 
 ## Distances
 

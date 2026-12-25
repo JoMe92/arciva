@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import PhotoFinderFields from '../components/PhotoFinderFields'
+import SortSelect, { SortProblem } from '../components/SortSelect'
 import { usePhotoFinder } from '../photoFinder'
 import type { Photo } from '../types'
 import { fetchImageHubFacets, fetchImageHubMatches } from '../../../shared/api/hub'
@@ -20,6 +21,8 @@ function Finder({ photos = PHOTOS }: { photos?: Photo[] }) {
   return (
     <>
       <PhotoFinderFields finder={finder} />
+      <SortSelect finder={finder} />
+      <SortProblem finder={finder} />
       <output>{finder.matches ? [...finder.matches].join() : 'all'}</output>
       <button onClick={finder.reset}>Reset</button>
       <button onClick={() => finder.rejectOrder('newest')}>Reject order</button>
@@ -76,20 +79,20 @@ it('says so if the search fails', async () => {
 
 it('remembers the order', () => {
   const { unmount } = renderFinder()
-  expect(screen.getByLabelText('Order')).toHaveValue('newest')
-  fireEvent.change(screen.getByLabelText('Order'), { target: { value: 'name' } })
+  expect(screen.getByLabelText('Sort')).toHaveValue('newest')
+  fireEvent.change(screen.getByLabelText('Sort'), { target: { value: 'name' } })
   unmount()
   renderFinder()
-  expect(screen.getByLabelText('Order')).toHaveValue('name')
+  expect(screen.getByLabelText('Sort')).toHaveValue('name')
 })
 
 it('goes back to the shown order if the chosen one is not available', () => {
   renderFinder()
-  fireEvent.change(screen.getByLabelText('Order'), { target: { value: 'name' } })
+  fireEvent.change(screen.getByLabelText('Sort'), { target: { value: 'name' } })
   fireEvent.click(screen.getByText('Reject order'))
-  expect(screen.getByLabelText('Order')).toHaveValue('newest')
+  expect(screen.getByLabelText('Sort')).toHaveValue('newest')
   expect(screen.getByRole('alert')).toHaveTextContent('could not be changed')
-  fireEvent.change(screen.getByLabelText('Order'), { target: { value: 'oldest' } })
+  fireEvent.change(screen.getByLabelText('Sort'), { target: { value: 'oldest' } })
   expect(screen.queryByRole('alert')).toBeNull()
 })
 

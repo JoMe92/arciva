@@ -9,8 +9,8 @@ export function ProjectGone() {
   return (
     <div className="app-screen flex flex-col bg-surface-subtle text-text">
       <AppHeader title="Project not found" />
-      <main className="safe-x flex min-h-0 flex-1 overflow-y-auto">
-        <div className="m-auto" role="alert">
+      <main className="safe-x flex min-h-0 flex-1 flex-col overflow-y-auto">
+        <div className="page m-auto" role="alert">
           <EmptyState
             icon={<WarningIcon />}
             title="This project does not exist"

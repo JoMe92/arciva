@@ -11,6 +11,11 @@ permissions:
   actions: read
   security-events: write
 
+concurrency:
+  # A new push to a pull request ends the checks of the commit before.
+  group: codeql-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   analyze:
     name: CodeQL Analysis

@@ -29,12 +29,7 @@ function WorkRow({ work, helped }: { work: Work; helped: boolean }) {
         </p>
       </div>
       {left ? (
-        <progress
-          aria-label={name}
-          className="ai-progress block h-1.5 w-full"
-          max={all}
-          value={work.done_today}
-        />
+        <progress aria-label={name} max={all} value={work.done_today} />
       ) : null}
       {work.done_today ? (
         <p className="field-hint tabular-nums">

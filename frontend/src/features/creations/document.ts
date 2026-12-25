@@ -94,6 +94,8 @@ export const MAX_FILM_MINUTES = 15
 /** How long a transition takes, and how much larger a page becomes, as on the server. */
 export const FADE_SECONDS = 0.8
 export const MOTION = 0.08
+/** What is left of the music while a video can be heard, as on the server. */
+export const BEHIND_A_VIDEO = 0.2
 
 export const secondsOf = (page: CreationPage, film: CreationFilm) => page.seconds ?? film.seconds
 
@@ -156,22 +158,49 @@ export const newPhoto = (assetId: string, place: CreationPlace, fill = true): Cr
   focus_x: 0.5,
   focus_y: 0.5,
   zoom: 1,
+  start: 0,
+  volume: 1,
 })
 
 const EMPTY_PLACE = { x: 0, y: 0, width: 1, height: 1 }
 
+/** The photos of each page. A video is alone on its page. */
+export function groupsOf(
+  ids: string[],
+  perPage: number,
+  videos: ReadonlySet<string> = new Set()
+): string[][] {
+  const groups: string[][] = []
+  let open = false
+  for (const id of ids) {
+    const alone = videos.has(id)
+    if (alone || !open || groups[groups.length - 1].length >= perPage) groups.push([id])
+    else groups[groups.length - 1].push(id)
+    open = !alone
+  }
+  return groups.length ? groups : [[]]
+}
+
 export function newDocument(
   photoIds: string[],
   { width, height, unit }: CreationSize,
-  options: { perPage: number; fill: boolean; ratios: Ratios; film?: boolean }
+  options: {
+    perPage: number
+    fill: boolean
+    ratios: Ratios
+    film?: boolean
+    videos?: ReadonlySet<string>
+    /** How long the pages of the videos are shown. */
+    seconds?: Record<string, number>
+  }
 ): CreationDocument {
   const size = { width, height, unit }
   const pages: CreationPage[] = []
-  for (let first = 0; first < Math.max(1, photoIds.length); first += options.perPage) {
-    const items = photoIds
-      .slice(first, first + options.perPage)
-      .map((id) => newPhoto(id, EMPTY_PLACE, options.fill))
+  for (const ids of groupsOf(photoIds, options.perPage, options.videos)) {
+    const items = ids.map((id) => newPhoto(id, EMPTY_PLACE, options.fill))
     const page: CreationPage = { background: options.film ? '#000000' : '#ffffff', items }
+    const seconds = options.seconds?.[ids[0]]
+    if (seconds) page.seconds = seconds
     pages.push(arrange(page, size, options.ratios, options.film ? NO_SPACING : NORMAL_SPACING))
   }
   return { version: 1, size, pages, ...(options.film ? { film: NEW_FILM } : {}) }
@@ -425,14 +454,11 @@ export const photoIdsOf = (pages: CreationPage[]) => [
 export const sizeLabel = ({ width, height, unit }: CreationSize) =>
   unit === 'mm' ? `${width / 10} × ${height / 10} cm` : `${width} × ${height} px`
 
-/** Equal content, whatever order the fields have. */
+/** Equal content, whatever order the fields have. The server writes null for what is not set. */
 export const sameContent = (a: unknown, b: unknown): boolean => {
-  if (a === b) return true
+  if (a === b || (a == null && b == null)) return true
   if (typeof a !== 'object' || typeof b !== 'object' || !a || !b) return false
   const [left, right] = [a as Record<string, unknown>, b as Record<string, unknown>]
-  const keys = Object.keys(left)
-  return (
-    keys.length === Object.keys(right).length &&
-    keys.every((key) => sameContent(left[key], right[key]))
-  )
+  const keys = new Set([...Object.keys(left), ...Object.keys(right)])
+  return [...keys].every((key) => sameContent(left[key], right[key]))
 }

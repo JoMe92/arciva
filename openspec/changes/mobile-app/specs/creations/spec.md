@@ -75,11 +75,49 @@ A user SHALL be able to make a film of a draft: its pages follow each other, eac
 
 #### Scenario: Stopped
 - **WHEN** a user closes the window while the film is made
-- **THEN** the server stops after the page it is working on
+- **THEN** the server stops after the still page, or the second of moving pictures, that it is working on
 
 #### Scenario: More photos
 - **WHEN** a user adds two photos to a film
 - **THEN** each gets a page of its own after the shown one
+
+### Requirement: Videos in films
+A film SHALL be able to have one video on each page, among photos and texts. A user SHALL choose where it begins, how long it is shown and how loud it is. Videos SHALL only be read by the processes that are locked in. Exports other than films SHALL refuse them with a message.
+
+#### Scenario: Page is longer than the video
+- **WHEN** a page with a video of 2 seconds is shown for 3 seconds
+- **THEN** the last picture of the video stays for the last second
+
+#### Scenario: Video on its side
+- **WHEN** a phone has filmed upright and noted how to turn the video
+- **THEN** the video is upright in the film
+
+#### Scenario: Sound that begins later or pauses
+- **WHEN** the sound of a video begins after its pictures, or has gaps
+- **THEN** the film is silent for this time, and sound and pictures stay together
+
+#### Scenario: Damaged part
+- **WHEN** a part of a video or of music cannot be read
+- **THEN** the film goes on with what can be read after it
+
+### Requirement: Music in films
+A user SHALL be able to upload music and to choose it for a film, with its beginning and its volume. It SHALL begin again if the film is longer, SHALL be quieter while a video can be heard, and SHALL fade out at the end. Music SHALL belong to one account, SHALL be kept once, and SHALL count towards the space of the account.
+
+#### Scenario: Music of another account
+- **WHEN** a request names music of another account
+- **THEN** the answer is the same as for music that does not exist
+
+#### Scenario: Deleted music
+- **WHEN** a user exports a film whose music was deleted
+- **THEN** the answer says so, and no film without music is made
+
+#### Scenario: No music
+- **WHEN** a user uploads a file without music
+- **THEN** it is refused, and nothing of it is kept
+
+#### Scenario: File is gone
+- **WHEN** a user uploads music again whose file was lost, as after a restored backup
+- **THEN** films that use it can be made again
 
 ### Requirement: Photo books
 A user SHALL be able to make a photo book of chosen photos: a cover with the title, and pages with all photos in their order. The number of photos SHALL change from page to page, or be the same on each. All pages SHALL be shown side by side, where a user opens and moves them. A PDF with a size in millimetres SHALL be able to have up to 20 mm more paper on each side, into which photos at an edge of the page go on, while everything else keeps its place and size on the page.

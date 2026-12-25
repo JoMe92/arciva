@@ -46,12 +46,7 @@ export default function RestoreBackup({
         </>
       ) : (
         <>
-          <progress
-            aria-label="Restoring the backup"
-            value={sent < 1 ? sent : undefined}
-            max={1}
-            className="h-2 w-full accent-primary"
-          />
+          <progress aria-label="Restoring the backup" value={sent < 1 ? sent : undefined} max={1} />
           <div className="flex items-center justify-between gap-3">
             <p className="field-hint">
               {sent < 1 ? `Sending the backup: ${Math.floor(sent * 100)} %` : 'Unpacking…'}

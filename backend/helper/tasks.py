@@ -66,6 +66,7 @@ def render(folder: Path, details: dict[str, Any]) -> Result:
         int(details["turn"]),
         images,
         int(details["metadata_bytes"]),
+        folder / renderings.TABLE if details["table"] else None,
     )
     return Result({}, (renderings.RESULT,))
 
@@ -83,7 +84,7 @@ def combine(folder: Path, details: dict[str, Any]) -> Result:
             if isinstance(item, schemas.CreationPhoto)
         }
         *_, film = creation_film.write_film(document, photos, working, "film")
-        film.replace(target)
+        film.path.replace(target)
     else:
         sources = []
         for number, photo in enumerate(details["photos"]):

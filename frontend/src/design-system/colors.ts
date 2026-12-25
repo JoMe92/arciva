@@ -20,6 +20,8 @@ export const COLOR_PAIRS: ColorPair[] = [
   { on: '--on-photo', below: '--danger-fill', min: 4.5, use: 'Final delete' },
   { on: '--warning-text', below: '--warning-surface', min: 4.5, use: 'Warning' },
   { on: '--success-text', below: '--success-surface', min: 4.5, use: 'Success' },
+  { on: '--on-state', below: '--success', min: 4.5, use: 'Pick, badge' },
+  { on: '--on-state', below: '--warning', min: 4.5, use: 'Badge' },
   ...onSurfaces('--ai', 'Suggestions of the AI'),
   { on: '--on-photo', below: '--photo-backdrop', min: 4.5, use: 'Text in the photo viewer' },
   ...onSurfaces('--focus', 'Focus ring', 3),

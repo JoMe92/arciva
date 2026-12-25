@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 import logging
+from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Header, Request
@@ -20,11 +21,26 @@ logger = logging.getLogger("arciva.uploads")
 router = APIRouter(prefix="/v1", tags=["uploads"])
 
 
-def _check_size(size_bytes: int) -> None:
-    """Refuse a file before it is sent. Videos can take minutes."""
+def _too_large(size_bytes: int) -> str | None:
     limit = get_settings().max_upload_mb
     if size_bytes > limit * 1024 * 1024:
-        raise HTTPException(413, f"The file is larger than {limit} MB.")
+        return f"The file is larger than {limit} MB."
+    return None
+
+
+def _check_size(size_bytes: int) -> None:
+    """Refuse a file before it is sent. Videos can take minutes."""
+    if message := _too_large(size_bytes):
+        raise HTTPException(413, message)
+
+
+def _begun(begun: uploads.Begun) -> schemas.UploadInitOut:
+    return schemas.UploadInitOut(
+        asset_id=begun.asset.id,
+        upload_token=begun.token,
+        max_bytes=begun.asset.size_bytes,
+        known=begun.upload.duplicate_id is not None,
+    )
 
 
 async def _process(db: AsyncSession, asset: models.Asset) -> None:
@@ -45,6 +61,20 @@ async def _process(db: AsyncSession, asset: models.Asset) -> None:
         logger.exception("upload_complete: enqueue failed asset=%s", asset.id)
         raise HTTPException(503, "failed to enqueue ingest job")
     logger.info("upload_complete: enqueue success asset=%s", asset.id)
+
+
+async def _finish(
+    db: AsyncSession, storage: PosixStorage, found: uploads.OpenUpload
+) -> dict[str, Any]:
+    """End an upload whose file is there, and hand the photo to the worker."""
+    existing = await uploads.finish(db, storage, found)
+    if existing is None:
+        await _process(db, found.asset)
+        return {"status": models.AssetStatus.QUEUED.value}
+    if not storage.has_original(existing.storage_uri):
+        await _process(db, existing)
+        return {"status": models.AssetStatus.QUEUED.value, "asset_id": existing.id}
+    return {"status": models.AssetStatus.DUPLICATE.value, "asset_id": existing.id}
 
 
 @router.post("/uploads/check", response_model=schemas.FilesCheckOut)
@@ -72,9 +102,10 @@ async def upload_init(
 ):
     await ensure_project_access(db, project_id=project_id, user_id=current_user.id)
     _check_size(body.size_bytes)
-    return await uploads.begin(
-        db, PosixStorage.from_env(), current_user.id, body, project_id=project_id
+    [begun] = await uploads.begin(
+        db, PosixStorage.from_env(), current_user.id, [body], project_id=project_id
     )
+    return _begun(begun)
 
 
 @router.post(
@@ -88,7 +119,54 @@ async def upload_init_direct(
     current_user: models.User = Depends(get_current_user),
 ):
     _check_size(body.size_bytes)
-    return await uploads.begin(db, PosixStorage.from_env(), current_user.id, body)
+    [begun] = await uploads.begin(db, PosixStorage.from_env(), current_user.id, [body])
+    return _begun(begun)
+
+
+@router.post("/uploads/begin", response_model=schemas.UploadsBeginOut, status_code=201)
+async def begin_uploads(
+    body: schemas.UploadsBeginIn,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    current_user: models.User = Depends(get_current_user),
+):
+    """Announce many files at once. Those that the account has are finished with it.
+
+    For a large import, asking for each file costs more time than sending it.
+    """
+    if body.project_id:
+        await ensure_project_access(
+            db, project_id=body.project_id, user_id=current_user.id
+        )
+    storage = PosixStorage.from_env()
+    errors = [_too_large(info.size_bytes) for info in body.files]
+    accepted = [
+        info for info, error in zip(body.files, errors, strict=True) if not error
+    ]
+    begun = iter(
+        await uploads.begin(
+            db, storage, current_user.id, accepted, project_id=body.project_id
+        )
+        if accepted
+        else []
+    )
+    answer = []
+    for error in errors:
+        if error:
+            answer.append(schemas.BegunUploadOut(error=error, status=413))
+            continue
+        one = next(begun)
+        if isinstance(one, HTTPException):
+            answer.append(
+                schemas.BegunUploadOut(error=one.detail, status=one.status_code)
+            )
+        elif one.upload.duplicate_id:
+            done = await _finish(db, storage, uploads.OpenUpload(one.upload, one.asset))
+            answer.append(
+                schemas.BegunUploadOut(existing_id=done.get("asset_id", one.asset.id))
+            )
+        else:
+            answer.append(schemas.BegunUploadOut(upload=_begun(one)))
+    return schemas.UploadsBeginOut(files=answer)
 
 
 async def open_upload(
@@ -113,14 +191,21 @@ async def upload_state(found: uploads.OpenUpload = Depends(open_upload)):
 async def upload_file(
     request: Request,
     upload_offset: int | None = Header(default=None, ge=0),
+    upload_finish: bool = Header(default=False),
     found: uploads.OpenUpload = Depends(open_upload),
     db: AsyncSession = Depends(get_db, scope="function"),
 ):
-    """Receive the file, or the part of it from `Upload-Offset` on."""
+    """Receive the file, or the part of it from `Upload-Offset` on.
+
+    With `Upload-Finish`, a file that is there in full is processed at once, without
+    another request.
+    """
+    storage = PosixStorage.from_env()
+    asset_id, user_id = found.asset.id, found.asset.user_id
     try:
-        return await uploads.receive(
+        received = await uploads.receive(
             db,
-            PosixStorage.from_env(),
+            storage,
             found,
             request.stream(),
             offset=upload_offset,
@@ -128,6 +213,12 @@ async def upload_file(
         )
     except uploads.UploadError as exc:
         raise HTTPException(exc.status, str(exc)) from exc
+    if not upload_finish or not received["complete"]:
+        return received
+    whole = await uploads.find(db, asset_id, user_id)
+    if not whole:
+        raise HTTPException(404, "asset not found")
+    return {**received, **await _finish(db, storage, whole)}
 
 
 @router.post("/uploads/complete")
@@ -143,11 +234,4 @@ async def upload_complete(
     if not uploads.state(storage, found)["complete"]:
         raise HTTPException(409, "The file has not arrived in full.")
 
-    existing = await uploads.finish(db, storage, found)
-    if existing is None:
-        await _process(db, found.asset)
-        return {"status": models.AssetStatus.QUEUED.value}
-    if not storage.has_original(existing.storage_uri):
-        await _process(db, existing)
-        return {"status": models.AssetStatus.QUEUED.value, "asset_id": existing.id}
-    return {"status": models.AssetStatus.DUPLICATE.value, "asset_id": existing.id}
+    return await _finish(db, storage, found)

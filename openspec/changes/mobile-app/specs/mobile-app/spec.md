@@ -30,6 +30,14 @@ The app SHALL delete photos from the phone that are on the server, only if the u
 - **WHEN** another app changed a photo after the backup
 - **THEN** it stays until the new version is backed up
 
+#### Scenario: Photo with a RAW file
+- **WHEN** a photo of an iPhone has a RAW file, and the server has only one of both files
+- **THEN** the photo stays on the phone
+
+#### Scenario: Server has only a part
+- **WHEN** a photo of an iPhone is a Live Photo, belongs to a burst, or was edited in the app of Apple
+- **THEN** it stays on the phone, and the app says so before
+
 #### Scenario: Server does not answer
 - **WHEN** the server cannot be reached
 - **THEN** nothing is deleted
@@ -87,6 +95,10 @@ The app SHALL send new photos and videos of the chosen albums to the server whil
 - **WHEN** somebody else logs in on the phone, or the app is connected with another server
 - **THEN** no photos are sent until the backup is turned on again
 
+#### Scenario: Login changes during a run
+- **WHEN** a user logs out while photos are being sent, and somebody else logs in
+- **THEN** the run ends, and no photo of the first user gets into the other account
+
 #### Scenario: Server is still busy with the first part
 - **WHEN** the connection is back before the server has noticed the break
 - **THEN** the backup tries this file again later, and does not count it as failed
@@ -116,6 +128,50 @@ The app SHALL import photos and videos from a folder of a connected memory card 
 
 ### Requirement: Work without the server
 The app SHALL import, show, edit and export photos without a connection, and SHALL send the changes later.
+
+#### Scenario: Seen before
+- **WHEN** the server cannot be reached
+- **THEN** the app starts, shows the projects, lists and pictures that it has got before, and says that there is no connection
+
+#### Scenario: Start with a connection
+- **WHEN** a user opens the app on the list of projects or the library, and the server can be reached
+- **THEN** the app shows at once what it got last time, asks the server meanwhile, and shows what is newer without a new start
+
+#### Scenario: Login that has ended
+- **WHEN** the app starts with what it got last time, and the server says that the login has ended
+- **THEN** the login is shown instead
+
+#### Scenario: Project for the way
+- **WHEN** a user chooses to keep a project on the phone
+- **THEN** all its photos can be opened and edited later without a connection, also RAW files with their camera profile or calibration and photos with a lookup table, and new ones are added whenever the project is opened with one
+
+#### Scenario: Export without a connection
+- **WHEN** a user exports photos of a kept project without a connection
+- **THEN** the phone makes JPEG files with the edits, from its own photos that were neither changed nor turned with up to 24 megapixels and from all others with up to 2048 pixels, says so before, and names photos that it does not have
+
+#### Scenario: Something the phone does not have
+- **WHEN** a user opens something without a connection that the phone has not kept
+- **THEN** the app says so, and does not wait for the server
+
+#### Scenario: Server is back
+- **WHEN** the server answers again
+- **THEN** changes are sent first, then what is shown is brought up to date without a new start, and no edit goes back to an older state meanwhile
+
+#### Scenario: Proxy without its server
+- **WHEN** a proxy answers that it does not reach Arciva
+- **THEN** the app works as without a connection
+
+#### Scenario: Another account
+- **WHEN** a user logs out, or somebody else logs in
+- **THEN** nothing that was kept for the first account can be seen, and the logout deletes it, also if the login had ended on the server before
+
+#### Scenario: Logout while something is loading
+- **WHEN** a user logs out, and an answer of the server arrives only afterwards
+- **THEN** it is not kept for anybody
+
+#### Scenario: Little free space
+- **WHEN** a user looks at pictures while the phone has less than 500 MB of free space
+- **THEN** they are shown, but not kept
 
 #### Scenario: Event with a memory card
 - **WHEN** a user imports a card at an event, rates and edits photos, and imports the same files from a computer at home

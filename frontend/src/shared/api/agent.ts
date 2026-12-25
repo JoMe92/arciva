@@ -1,11 +1,16 @@
 import { requireBase } from './base'
 import { errorFrom, request } from './request'
+import { send } from './send'
 
 export type AgentPhoto = { id: string; project_id: string | null }
+
+export type SettingsSection = 'general' | 'account' | 'ai' | 'photos' | 'server'
 
 /** Where to lead the user. A project or a photo has a page of its own. */
 export type AgentPlace = {
   page: 'projects' | 'library' | 'archive' | 'trash' | 'similar' | 'settings' | null
+  /** The part of the settings, if it is about one. */
+  section: SettingsSection | null
   project_id: string | null
   photo_id: string | null
   /** What to press there, one after the other, each with the names a control can have. */
@@ -55,12 +60,13 @@ const post = <T>(url: string, body: unknown = {}) =>
   request<T>(url, { method: 'POST', body: JSON.stringify(body) })
 
 export const getTurns = () => request<{ turns: AgentTurn[] }>(path)
-export const askAgent = (text: string, context: AgentContext, pictures: string[]) =>
-  post<AgentTurn>(path, { text, context, pictures })
+/** Sent again with the same id, a request that had arrived is not done twice. */
+export const askAgent = (id: string, text: string, context: AgentContext, pictures: string[]) =>
+  post<AgentTurn>(path, { id, text, context, pictures })
 export const pictureUrl = (id: string) => requireBase(`/v1/agent/pictures/${id}`)
 /** Sends an example picture. It stays out of the library. */
 export async function addPicture(file: File): Promise<{ id: string }> {
-  const response = await fetch(requireBase('/v1/agent/pictures'), {
+  const response = await send(requireBase('/v1/agent/pictures'), {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/octet-stream' },

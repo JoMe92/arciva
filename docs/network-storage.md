@@ -4,7 +4,7 @@ Arciva can keep the originals on a network drive (NAS) or a USB disk, and everyt
 
 | On the server, best on an SSD | On the other drive |
 | --- | --- |
-| Database, previews, masks of edits, uploads that are not processed yet | Originals, and the `.xmp` files of RAW photos |
+| Database, previews, masks of edits, lookup tables, uploads that are not processed yet | Originals, and the `.xmp` files of RAW photos |
 
 Browsing, searching and the normal view need only the server. The other drive is used for imports, full size, RAW profiles and exports. It needs no SSD. Connect both by cable.
 

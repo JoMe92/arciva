@@ -63,6 +63,7 @@ All functions at a glance, with a picture and a link to the details. New here? B
 ![The tool Curves](images/tool-curves.webp "Curves") ![The tool HSL](images/tool-hsl.webp "HSL") ![The tool for colour grading](images/tool-grading.webp "Colour grading")
 
 - **RAW photos:** developed by Arciva, with the looks of Fujifilm, Sony, Canon and Nikon cameras to choose from. [RAW photos](raw.md)
+- **Color charts and LUTs:** calibrate your camera with a ColorChecker, make the profile of a film you use, and use `.cube` files. [Color charts and lookup tables](color-profiles.md)
 
 ![A RAW photo with the tool Profile open](images/raw-profile.webp "Camera profiles for RAW photos")
 

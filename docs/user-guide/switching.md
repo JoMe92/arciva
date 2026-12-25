@@ -1,6 +1,6 @@
 # Switching from another app
 
-Bring your photos to Arciva with the work you have put into them. A new account is asked once which app you come from. Choose **Skip** if you start fresh. Later you find it under **Settings → Switch from another app**.
+Bring your photos to Arciva with the work you have put into them. A new account is asked once how you want to begin. Choose **Start** for new photos, or the app you come from. Later you find it under **Settings → Switch from another app**.
 
 Do this on the computer that has your photos. Your other app and its files stay as they are, so you can try it with one folder first.
 

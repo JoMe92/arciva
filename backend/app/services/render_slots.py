@@ -7,16 +7,54 @@ limit, one account could keep the server busy for all others.
 from __future__ import annotations
 
 import asyncio
-from collections import Counter
+import threading
+from collections import Counter, deque
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from uuid import UUID
+
+from ..resources import RENDERED_AT_ONCE
 
 AT_ONCE = 4
 #: So that the others need not wait for the long exports of one account.
 AT_ONCE_PER_ACCOUNT = 2
 #: Including those that wait for their turn.
 MAX_PER_ACCOUNT = 10
+
+
+class FairLimit:
+    """Lets some threads in at the same time. Who waits longest is next.
+
+    A semaphore does not promise that: a thread of a large export would get in again
+    before one that waits has noticed, and a small export would wait for all its photos.
+    """
+
+    def __init__(self, places: int) -> None:
+        self._free = places
+        self._waiting: deque[threading.Event] = deque()
+        self._lock = threading.Lock()
+
+    def __enter__(self) -> None:
+        with self._lock:
+            if self._free:
+                self._free -= 1
+                return
+            turn = threading.Event()
+            self._waiting.append(turn)
+        turn.wait()
+
+    def __exit__(self, *_: object) -> None:
+        with self._lock:
+            if self._waiting:
+                # The place is handed over, and never free for others in between.
+                self._waiting.popleft().set()
+            else:
+                self._free += 1
+
+
+#: Each export has its own threads, so that none waits for the end of another. All of them
+#: together have the memory for these photos only.
+one_photo = FairLimit(RENDERED_AT_ONCE)
 
 _running: Counter[UUID] = Counter()
 _present: Counter[UUID] = Counter()

@@ -529,6 +529,8 @@ async def _process(job_id: UUID) -> None:
             waiting = []
             # Chosen once for the whole export. It goes on if they disappear.
             is_shared = await Renderer.has_helpers(db)
+            # Originals may have to come from home, and need no connection meanwhile.
+            await db.commit()
             await asyncio.to_thread(
                 home_files.ask_for,
                 storage,
@@ -740,8 +742,9 @@ async def _process(job_id: UUID) -> None:
 
 
 def _render_if_room(source: Path, target: Path, *args: Any) -> bool:
-    check_room(target.parent)
-    return render_image(source, target, *args)
+    with render_slots.one_photo:
+        check_room(target.parent)
+        return render_image(source, target, *args)
 
 
 def check_room(folder: Path) -> None:
@@ -863,6 +866,8 @@ async def _write_creation(
 
 async def _check_cancelled(db: AsyncSession, job: models.ExportJob) -> None:
     await db.refresh(job, ["status"])
+    # What follows takes a while and needs no connection to the database.
+    await db.commit()
     if job.status == models.ExportJobStatus.CANCELLED:
         raise ExportCancelled
 

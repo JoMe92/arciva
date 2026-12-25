@@ -67,8 +67,9 @@ def remove_files(storage: PosixStorage, gallery_id: UUID) -> None:
 
 
 def _render_photo(source: Path, preview: Path, thumb: Path, *edits: Any) -> tuple:
-    export_jobs.check_room(preview.parent)
-    export_jobs.render_image(source, preview, _SETTINGS, *edits)
+    with render_slots.one_photo:
+        export_jobs.check_room(preview.parent)
+        export_jobs.render_image(source, preview, _SETTINGS, *edits)
     with Image.open(preview) as image:
         size = image.size
         profile = image.info.get("icc_profile")
@@ -133,6 +134,8 @@ async def _render(
     )
     assets, sources = await export_jobs.load_assets_for_job(db, job, _SETTINGS)
     edits = await export_jobs.load_edits(db, job, set(assets))
+    # Originals may have to come from home, and need no connection meanwhile.
+    await db.commit()
     folder(storage, gallery_id).mkdir(parents=True, exist_ok=True)
 
     loop = asyncio.get_running_loop()

@@ -12,7 +12,7 @@ Arciva helps with the decisions that take the most time: how to correct a photo,
 | [Search by meaning](#search-by-meaning) | Claude or ChatGPT |
 | [Assistant](#assistant) | Claude or ChatGPT |
 
-The first four need nothing else, and no photo leaves your server. People and things are off until you turn them on in the settings, and the last three until you [switch on the AI](#switch-on-the-ai). They are new in version 0.48.0, as is turning photos upright.
+The first four need nothing else, and no photo leaves your server. People and things are off until you turn them on in the settings, and the last three until you [switch on the AI](#switch-on-the-ai).
 
 ## Automatic corrections
 
@@ -56,6 +56,8 @@ Arciva can find out what is in your photos, and in which others the same person,
 **Find a kind.** Search for `bicycle`, `dog` or `car`, also in German, or choose **Filters → In the photo**. Several kinds mean that all of them are in the photo.
 
 **Find the same one.** Open a photo and choose **Info**. Below **In this photo** are the people and things that were found. Tap one, then **Where else?**. The result is in two parts: **Probably the same** and **Similar**. Choose photos and say **The same** or **Not the same**. Each answer makes the next results better, because the same car looks different from the front and from the side.
+
+![A window with a thing from a photo and the button Where else](images/things.webp "A thing that was found in a photo")
 
 **Give a name.** "Anna" or "My red bicycle" then works in the search, in **Filters → Who or which**, and in [smart albums](library.md#smart-albums). If you give the same name twice, both become one. A name with a question mark is a guess: tap it to say **Yes** or **This is not Anna**.
 

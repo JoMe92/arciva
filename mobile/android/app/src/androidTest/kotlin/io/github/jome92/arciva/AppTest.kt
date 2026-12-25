@@ -20,6 +20,10 @@ import io.github.jome92.arciva.backup.BackupSettings
 import io.github.jome92.arciva.backup.PhoneMedia
 import io.github.jome92.arciva.phone.PhonePictures
 import java.io.File
+import java.security.KeyPair
+import java.security.KeyPairGenerator
+import java.security.Signature
+import java.util.Base64
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
@@ -56,15 +60,35 @@ class AppTest {
     private val paths = CopyOnWriteArrayList<String>()
     private val arrived = CopyOnWriteArrayList<ByteArray>()
 
+    /** Which server answers. Without a key, it is one of an older version. */
+    @Volatile
+    private var key: KeyPair? = null
+
+    private fun health(nonce: String?): String {
+        val answer = JSONObject().put("ok", true)
+        key?.let { pair ->
+            val proof = Signature.getInstance("SHA256withECDSA").run {
+                initSign(pair.private)
+                update("arciva-identity-1\n$nonce".toByteArray())
+                sign()
+            }
+            answer.put("identity", Base64.getEncoder().encodeToString(pair.public.encoded))
+                .put("proof", Base64.getEncoder().encodeToString(proof))
+        }
+        return answer.toString()
+    }
+
+    private fun newKey(): KeyPair = KeyPairGenerator.getInstance("EC").apply { initialize(256) }.generateKeyPair()
+
     /** Answers like Arciva, and repeats what it got. */
     private val arciva = object : Dispatcher() {
         override fun dispatch(request: RecordedRequest): MockResponse {
             val json = MockResponse().setHeader("Content-Type", "application/json")
             request.path?.let { paths += it }
             if (!reachable) return MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST)
-            return when (request.path) {
+            return when (request.path?.substringBefore('?')) {
                 "/v1/projects" -> json.setBody(if (request.method == "GET") """[{"title": "Summer"}]""" else request.body.readUtf8())
-                "/health" -> json.setBody("""{"ok": true}""")
+                "/health" -> json.setBody(health(request.requestUrl?.queryParameter("nonce")))
                 "/v1/login" -> json.setHeader("Set-Cookie", "session=secret; HttpOnly; SameSite=Lax; Path=/")
                     .setBody("{}")
                 "/v1/echo" -> json.setBody("${request.getHeader("Cookie")}|${request.body.readUtf8()}")
@@ -200,7 +224,7 @@ class AppTest {
         // A page inside the app is no file, and must not be asked from the server.
         assertEquals("ok:text/html", await("fetch('/library').then(r => r.headers.get('content-type').split(';')[0])"))
 
-        val paths = generateSequence { server.takeRequest(1, TimeUnit.SECONDS) }.map { it.path!! }.toList()
+        val paths = generateSequence { server.takeRequest(1, TimeUnit.SECONDS) }.map { it.path!!.substringBefore('?') }.toList()
         assertTrue(paths.toString(), "/auth/me" in paths)
         assertTrue(paths.toString(), paths.all(ServerRequests::isForServer))
     }
@@ -228,6 +252,26 @@ class AppTest {
         await("Capacitor.nativePromise('ArcivaOffline', 'clear', {})")
         reachable = false
         assertEquals("ok:503", await("fetch('/v1/projects').then(r => r.status)"))
+    }
+
+    @Test
+    fun sendsNoLoginToAnotherServerWithTheSameAddress() {
+        key = newKey()
+        Server.save(context, origin)
+        open()
+        waitFor("login", "!!document.querySelector('input[type=password]')")
+        assertEquals("ok:200", await("fetch('/v1/login', {method: 'POST'}).then(r => r.status)"))
+        paths.clear()
+
+        // As in a foreign network.
+        key = newKey()
+        Server.forgetAnswers()
+        assertEquals("ok:502", await("fetch('/v1/echo', {method: 'POST', body: 'hello'}).then(r => r.status)"))
+        assertTrue(paths.toString(), paths.all { it.startsWith("/health") })
+        // Nor does it help to have no key at all.
+        key = null
+        assertEquals("ok:502", await("fetch('/v1/echo').then(r => r.status)"))
+        assertTrue(paths.toString(), paths.all { it.startsWith("/health") })
     }
 
     private fun shell(command: String): String =

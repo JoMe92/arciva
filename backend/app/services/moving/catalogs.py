@@ -181,14 +181,45 @@ def _next_rows(
     return rows
 
 
-def _same_folders(one: Sequence[str], other: Sequence[str]) -> int:
-    """How many parts of two paths are the same, from the end."""
-    count = 0
-    for a, b in zip(reversed(one), reversed(other)):
-        if a != b:
-            break
-        count += 1
-    return count
+class _Folder:
+    """The photos below the same last parts of a path."""
+
+    __slots__ = ("inner", "count", "photo")
+
+    def __init__(self) -> None:
+        self.inner: dict[str, _Folder] = {}
+        self.count = 0
+        self.photo: tuple[UUID, bool] | None = None
+
+
+def _match(
+    rows: Sequence[tuple[UUID, str, bool]], wanted: Sequence[str]
+) -> list[schemas.MoveMatch]:
+    """For each path the photo with which it shares the most parts, from the end.
+
+    A tree, as comparing each path with each photo takes minutes if a catalog has the
+    same name very often.
+    """
+    root = _Folder()
+    for id_, path, arrived in rows:
+        folder = root
+        for part in reversed(path.split("/")):
+            folder = folder.inner.setdefault(part, _Folder())
+            folder.count += 1
+            folder.photo = (id_, arrived)
+    matches = []
+    for path in wanted:
+        folder = root
+        for part in reversed(path.split("/")):
+            if part not in folder.inner:
+                break
+            folder = folder.inner[part]
+        if folder.count == 1 and folder.photo:
+            id_, arrived = folder.photo
+            matches.append(schemas.MoveMatch(photo_id=id_, arrived=arrived))
+        else:
+            matches.append(schemas.MoveMatch(unclear=folder.count > 1))
+    return matches
 
 
 async def find_photos(
@@ -198,39 +229,20 @@ async def find_photos(
 
     A catalog knows where its photos were, but not where they are now.
     """
-    wanted = [normal_path(path).split("/") for path in paths]
-    names = list({parts[-1] for parts in wanted})
-    known: dict[str, list[tuple[UUID, list[str], bool]]] = {}
+    wanted = [normal_path(path) for path in paths]
+    names = list({path.rsplit("/", 1)[-1] for path in wanted})
+    known: list[tuple[UUID, str, bool]] = []
     for start in range(0, len(names), _BATCH):
         rows = await db.execute(
             select(
-                models.MovePhoto.id,
-                models.MovePhoto.name,
-                models.MovePhoto.path,
-                models.MovePhoto.asset_id,
+                models.MovePhoto.id, models.MovePhoto.path, models.MovePhoto.asset_id
             ).where(
                 models.MovePhoto.move_id == move_id,
                 models.MovePhoto.name.in_(names[start : start + _BATCH]),
             )
         )
-        for id_, name, path, asset_id in rows:
-            known.setdefault(name, []).append(
-                (id_, path.split("/"), asset_id is not None)
-            )
-    matches = []
-    for parts in wanted:
-        found = [
-            (_same_folders(parts, path), id_, arrived)
-            for id_, path, arrived in known.get(parts[-1], [])
-        ]
-        best = max((same for same, _, _ in found), default=0)
-        closest = [entry for entry in found if entry[0] == best]
-        if len(closest) == 1:
-            _, id_, arrived = closest[0]
-            matches.append(schemas.MoveMatch(photo_id=id_, arrived=arrived))
-        else:
-            matches.append(schemas.MoveMatch(unclear=bool(closest)))
-    return matches
+        known.extend((id_, path, asset is not None) for id_, path, asset in rows)
+    return await asyncio.to_thread(_match, known, wanted)
 
 
 async def delete_old_moves(db: AsyncSession) -> None:

@@ -12,6 +12,7 @@ updates:
     directories:
       - "/backend"
       - "/packaging"
+      - "/native"
     schedule:
       interval: "weekly"
     target-branch: "develop"

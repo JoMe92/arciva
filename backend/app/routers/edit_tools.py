@@ -13,6 +13,7 @@ from ..db import get_db
 from ..middleware import STREAMED
 from ..security import get_current_user
 from ..services import derivatives, edit_images, edit_models, object_tools, selections
+from ..services.storage_space import room_for
 from ..storage import PosixStorage
 
 router = APIRouter(
@@ -73,9 +74,11 @@ async def select_part(
 ) -> schemas.SelectionOut:
     """Makes an exact mask of the sky, an object or what was drawn roughly, and keeps it
     for the edits of the photo. For somebody who cannot paint, such as the assistant."""
+    room = await room_for(db, user.id)
     key, preview = await _preview_of(db, asset_id, user)
     try:
         selection = await selections.select(key, preview, body)
+        room.check(len(selection.png))
         name = await asyncio.to_thread(
             edit_images.store, PosixStorage.from_env(), asset_id, selection.png
         )

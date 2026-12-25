@@ -188,6 +188,23 @@ describe('dust', () => {
     expect(places(hook)).toEqual([0.3, 0.6])
   })
 
+  it('can be painted over spot by spot, without marks that are in the way', async () => {
+    const hook = open()
+    const paint = async (x: number) => {
+      const stroke = { points: [x, 0.5], radius: 0.01, hardness: 0.5, opacity: 1, erase: false }
+      act(() => hook.current.local.addRepair('heal', stroke))
+      await waitFor(() => expect(hook.current.local.working).toBe(false))
+    }
+    act(() => hook.current.local.selectTool({ type: 'dust' }))
+    await paint(0.2)
+    await paint(0.25)
+    expect(places(hook)).toEqual([0.2, 0.25])
+    expect(hook.current.local.step).toBeNull()
+    act(() => hook.current.local.selectTool({ type: 'heal' }))
+    await paint(0.7)
+    expect(hook.current.local.step).toBe(2)
+  })
+
   it('says so if the server cannot search', async () => {
     mocks.findDust.mockReset().mockRejectedValue(new Error('offline'))
     const hook = await search()

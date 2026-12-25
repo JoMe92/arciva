@@ -502,7 +502,9 @@ export function useLocalEdits({
             }
             setSession((prev) => {
               const base = prev?.assetId === assetId ? prev : session
-              return { ...base, step: latest.current.state?.retouch.length ?? null }
+              // The marks of a chosen repair would cover the next spot of dust to paint.
+              const step = base.tool?.type === 'dust' ? null : latest.current.state?.retouch.length
+              return { ...base, step: step ?? null }
             })
             const step: RetouchStep = { type, strokes: [stroke], offset: [...offset], opacity: 1 }
             return (prev) => ({ ...prev, retouch: [...prev.retouch, step] })

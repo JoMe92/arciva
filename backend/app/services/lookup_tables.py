@@ -14,7 +14,6 @@ import os
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from tempfile import NamedTemporaryFile
 from uuid import UUID
 
 import arciva_imaging
@@ -23,6 +22,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
+from ..files import unfinished_file
 from ..storage import PosixStorage
 
 logger = logging.getLogger("arciva.lookup_tables")
@@ -43,9 +43,8 @@ def store(storage: PosixStorage, table: bytes) -> str:
     if path.exists():
         os.utime(path)
         return content
-    with NamedTemporaryFile(dir=path.parent, suffix=".part", delete=False) as file:
+    with unfinished_file(path.parent) as file:
         file.write(table)
-    os.chmod(file.name, 0o640)
     os.replace(file.name, path)
     return content
 

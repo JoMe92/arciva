@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .. import models
 from ..db import SessionLocal
 from ..deps import get_settings
+from ..sql import one_of
 from ..storage import PosixStorage
 from . import assistants
 from .annotations import write_photo_metadata
@@ -126,7 +127,7 @@ async def _with_partners(
     """Both files of a RAW and JPEG pair have the same result."""
     assets = await db.scalars(
         select(models.Asset).where(
-            models.Asset.user_id == user_id, models.Asset.id.in_(asset_ids)
+            models.Asset.user_id == user_id, one_of(models.Asset.id, asset_ids)
         )
     )
     partners = [await find_partner(db, asset) for asset in assets.all()]
@@ -154,7 +155,7 @@ async def judge_again(
             (
                 _unexplained()
                 if asset_ids is None
-                else analysis.asset_id.in_(list(asset_ids))
+                else one_of(analysis.asset_id, asset_ids)
             ),
         )
         .values(

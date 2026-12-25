@@ -25,6 +25,7 @@ from ..deps import get_settings
 from ..originals import OriginalsUnavailable
 from ..decoding.pool import DecodingError
 from ..resources import RENDERED_AT_ONCE
+from ..sql import one_of
 from ..storage import PosixStorage
 from .export_metadata import (
     ExportedFile,
@@ -323,7 +324,7 @@ async def load_edits_of(
         )
         .where(
             models.ProjectAsset.user_id == user_id,
-            models.ProjectAsset.asset_id.in_(asset_ids),
+            one_of(models.ProjectAsset.asset_id, asset_ids),
         )
         # Of several projects, the one the photo was added to last counts.
         .order_by(models.ProjectAsset.added_at)
@@ -386,7 +387,7 @@ async def load_assets_for_job(
     raw_to_jpeg: dict[UUID, UUID] = {}
     if settings.raw_handling == schemas.ExportRawStrategy.DEVELOPED and photo_ids:
         pairs = select(models.ProjectAssetPair).where(
-            models.ProjectAssetPair.raw_asset_id.in_(photo_ids)
+            one_of(models.ProjectAssetPair.raw_asset_id, photo_ids)
         )
         if job.project_id:
             pairs = pairs.where(models.ProjectAssetPair.project_id == job.project_id)
@@ -395,7 +396,7 @@ async def load_assets_for_job(
             wanted_ids.add(pair.jpeg_asset_id)
 
     query = select(models.Asset).where(
-        models.Asset.id.in_(wanted_ids), models.Asset.user_id == job.user_id
+        one_of(models.Asset.id, wanted_ids), models.Asset.user_id == job.user_id
     )
     if job.project_id:
         query = query.join(

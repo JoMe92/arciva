@@ -12,7 +12,7 @@ from sqlalchemy.dialects import postgresql, sqlite
 from backend.app import models
 from backend.app.db import server_zone
 from backend.app.services.photo_index import PHOTO_DATE
-from backend.app.sql import as_stored, by_bytes
+from backend.app.sql import as_stored, by_bytes, one_of
 
 USER = uuid.UUID("12345678-1234-5678-1234-567812345678")
 
@@ -59,6 +59,23 @@ async def test_values_are_read_as_text_and_numbers(db_session):
         '{"EXIF:Artist":"J\\u00f6rg"}',
     )
     assert row[4:] == (0, 60, None)
+
+
+@pytest.mark.asyncio
+async def test_any_number_of_ids(db_session):
+    asset = models.Asset
+    wanted = await _photo(db_session)
+    other = await _photo(db_session)
+
+    async def find(*conditions) -> set[uuid.UUID]:
+        both = asset.id.in_([wanted.id, other.id])
+        return set(await db_session.scalars(select(asset.id).where(both, *conditions)))
+
+    # More than both databases take as single values.
+    many = [*(uuid.uuid4() for _ in range(40_000)), wanted.id]
+    assert await find(one_of(asset.id, many)) == {wanted.id}
+    assert await find(~one_of(asset.id, many)) == {other.id}
+    assert await find(one_of(asset.id, set())) == set()
 
 
 @pytest.mark.skipif(not hasattr(time, "tzset"), reason="Needs another time zone")

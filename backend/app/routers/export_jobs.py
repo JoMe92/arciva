@@ -11,6 +11,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from fastapi.responses import FileResponse
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import defer
 
 from .. import models, schemas
 from ..db import get_db
@@ -18,6 +19,7 @@ from ..security import get_current_user
 from ..services.export_jobs import process_export_job, cleanup_export_jobs
 from ..services import print_pages, render_slots, videos
 from ..services.watermark import missing_letters
+from ..sql import one_of
 from ..storage import PosixStorage
 from ..utils.projects import ensure_project_access
 
@@ -29,6 +31,8 @@ _ACTIVE = {models.ExportJobStatus.QUEUED, models.ExportJobStatus.RUNNING}
 # Shorter than any proxy waits.
 WAIT_SECONDS = 10
 _LOOK_SECONDS = 0.03
+#: Nobody who asks for a job needs them, and there can be 100,000.
+_WITHOUT_IDS = defer(models.ExportJob.photo_ids, raiseload=True)
 
 
 def check_turn(user_id: UUID) -> None:
@@ -91,12 +95,12 @@ async def start_export_job(
         )
         known = select(models.ProjectAsset.asset_id).where(
             models.ProjectAsset.project_id == body.project_id,
-            models.ProjectAsset.asset_id.in_(photo_ids),
+            one_of(models.ProjectAsset.asset_id, photo_ids),
             models.ProjectAsset.user_id == current_user.id,
         )
     else:
         known = select(models.Asset.id).where(
-            models.Asset.id.in_(photo_ids), models.Asset.user_id == current_user.id
+            one_of(models.Asset.id, photo_ids), models.Asset.user_id == current_user.id
         )
     found = set(await db.scalars(known))
     missing = [str(pid) for pid in photo_ids if pid not in found]
@@ -152,6 +156,7 @@ async def list_export_jobs(
     stmt = (
         select(models.ExportJob)
         .where(models.ExportJob.user_id == current_user.id)
+        .options(_WITHOUT_IDS)
         .order_by(models.ExportJob.created_at.desc())
         .limit(200)
     )
@@ -181,30 +186,30 @@ async def get_export_job(
     db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ):
-    query = (
-        select(models.ExportJob)
-        .where(
-            models.ExportJob.id == job_id,
-            models.ExportJob.user_id == current_user.id,
-        )
-        .execution_options(populate_existing=True)
-    )
+    own = (models.ExportJob.id == job_id, models.ExportJob.user_id == current_user.id)
+    # Only what changes. The job itself has the ids of all its photos.
+    look = select(
+        models.ExportJob.status,
+        models.ExportJob.exported_files,
+        models.ExportJob.progress,
+    ).where(*own)
     end = time.monotonic() + WAIT_SECONDS
-    while True:
-        job = (await db.execute(query)).scalar_one_or_none()
-        if not job:
-            raise HTTPException(status_code=404, detail="Export job not found")
+    while known_files is not None and time.monotonic() < end:
+        now = (await db.execute(look)).one_or_none()
         if (
-            known_files is None
-            or job.status not in _ACTIVE
-            or job.exported_files > known_files
-            or job.progress > known_progress
-            or time.monotonic() >= end
+            now is None
+            or now.status not in _ACTIVE
+            or now.exported_files > known_files
+            or now.progress > known_progress
         ):
-            return _serialize_job(job)
+            break
         # Gives the connection back, and lets the next look see the changes.
         await db.commit()
         await asyncio.sleep(_LOOK_SECONDS)
+    job = await db.scalar(select(models.ExportJob).where(*own).options(_WITHOUT_IDS))
+    if not job:
+        raise HTTPException(status_code=404, detail="Export job not found")
+    return _serialize_job(job)
 
 
 @router.post("/{job_id}:cancel", response_model=schemas.ExportJobOut)

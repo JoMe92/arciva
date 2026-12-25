@@ -297,6 +297,28 @@ for (const phone of [false, true]) {
   })
 }
 
+for (const phone of [false, true]) {
+  it(`offers the dates along the grid only when all are known, ${phone ? 'phone' : 'desktop'}`, async () => {
+    setPhone(phone)
+    // The test browser has no layout, and a grid that fits on the screen needs no handle.
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(768)
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(51_200)
+    const handle = () => screen.queryByRole('slider', { name: 'Go to date' })
+    serve(TOTAL)
+    open()
+    await act(async () => first(files(FIRST_PHOTOS)))
+    await screen.findByText('200 of 10,900 files loaded…')
+    const grid = () => screen.getAllByRole('button', { name: /IMG_/ })[0].closest('.grid')!
+    act(() => void fireEvent.scroll(grid().parentElement!))
+    expect(handle()).toBeNull()
+
+    await act(async () => complete(files(600)))
+    await waitFor(() => expect(screen.queryByText(/files loaded/)).toBeNull())
+    act(() => void fireEvent.scroll(grid().parentElement!))
+    await waitFor(() => expect(handle()).not.toBeNull())
+  })
+}
+
 it('ends its requests when it is left, however often it is opened', async () => {
   const running = new Set<string>()
   let most = 0

@@ -94,7 +94,7 @@ A pick SHALL only be suggested for photos fit for a portfolio: with a high score
 - **THEN** photos that no longer belong to the best lose the suggestion, while picks of the user stay
 
 ### Requirement: Search by meaning
-Library and projects SHALL find photos for a question in any language, by what the descriptions mean, with the best matches first. Other filters SHALL still count. It SHALL start when the user asks for it, and by itself when no photo has the typed words and a text service is configured. The user SHALL be able to return to the search for words.
+Library and projects SHALL find photos for a question in any language, by what the descriptions mean, with the best matches first. Other filters SHALL still count. It SHALL start when the user asks for it, and by itself when no photo has the typed words, a text service chooses the photos and the user allows it. The user SHALL be able to return to the search for words.
 
 #### Scenario: Other language, other words
 - **WHEN** a user searches by meaning for "Schmiererei an der Wand"
@@ -116,8 +116,38 @@ Library and projects SHALL find photos for a question in any language, by what t
 - **WHEN** a search for words finds nothing
 - **THEN** the empty page offers the search by meaning
 
+### Requirement: Who prepares and who answers a search
+Each account SHALL choose, apart from each other, whether a text service prepares the search with embeddings of the descriptions, and who chooses the photos: Claude Code, Codex or the text service. Only what is ready SHALL be selectable: a program after the sign-in, the service with a key. Without a choice, the program of the server SHALL choose the photos, or the text service if the server has a key for it and the user has none. Programs SHALL use a small model for it by default. The analysis of photos and the assistant SHALL NOT depend on this choice.
+
+#### Scenario: Embeddings of the service, choice of Claude Code
+- **WHEN** a user has a key for the text service and lets Claude Code choose
+- **THEN** the service gets descriptions and questions for embeddings, and Claude Code reads the candidates
+
+#### Scenario: Not signed in
+- **WHEN** a user is not signed in to Codex
+- **THEN** Codex cannot be chosen, and the settings offer the sign-in
+
+#### Scenario: Limit of the plan
+- **WHEN** Claude Code chooses the photos and the limit of its plan is reached
+- **THEN** the search says so, and the paid service is not asked instead
+
+### Requirement: Own key for the text service
+Users SHALL be able to enter, replace and remove a key in the settings. It SHALL be tried before it is saved, stored encrypted, used only for their account, and never be sent back or written to a log; only its last four characters SHALL be shown. The settings SHALL warn if the connection is not encrypted, and SHALL say why the service refuses a key. An own key SHALL replace that of the server. The address of the service SHALL only be set by the server. No restart SHALL be needed.
+
+#### Scenario: Wrong key
+- **WHEN** a user enters a key that the service refuses
+- **THEN** the settings say so, and nothing is saved
+
+#### Scenario: Two accounts
+- **WHEN** one of two accounts has a key
+- **THEN** descriptions of the other account are not sent to the service
+
+#### Scenario: No credit left
+- **WHEN** the service refuses a key that worked before
+- **THEN** the settings say why, and searches work without the service
+
 ### Requirement: Text service for the search
-With a configured text service, only descriptions, dates, ratings and questions SHALL be sent there, never photos. Without it, or if it fails, the program of the user SHALL answer.
+Only descriptions, dates, ratings and questions SHALL be sent to a text service, never photos. Without it, or if it fails, a program with the plan of the user SHALL answer.
 
 #### Scenario: The service fails
 - **WHEN** the text service gives no answer to a search by meaning

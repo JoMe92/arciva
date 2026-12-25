@@ -10,7 +10,7 @@ const PAUSE_MS = 600
 
 /**
  * Search for what photos show. It starts when asked to, or by itself when no photo has the
- * words. The latter only with a quick service, not with the plan of the user.
+ * words. The latter only if the user allows it, as it costs money.
  */
 export function useMeaningSearch(search: string, projectId?: string, wordsFound = true) {
   const { data: ai } = useAi()
@@ -37,7 +37,7 @@ export function useMeaningSearch(search: string, projectId?: string, wordsFound 
   }, [question])
   const available = Boolean(ai?.enabled && ai.done && question)
   const starts =
-    available && Boolean(ai?.search_service) && !wordsFound && !active && question !== left
+    available && Boolean(ai?.searches_by_itself) && !wordsFound && !active && question !== left
   useEffect(() => {
     if (!starts || question.length < 3) return
     const timer = window.setTimeout(() => setAsked(question), PAUSE_MS)

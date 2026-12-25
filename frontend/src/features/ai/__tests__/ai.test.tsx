@@ -7,10 +7,14 @@ import AnalysisPaused from '../AnalysisPaused'
 import { resetSentence } from '../limitReset'
 import { AI_KEY } from '../useAi'
 
+// It has its own tests and its own requests.
+vi.mock('../SearchSettings', () => ({ default: () => null }))
+
 const SIGNED_OUT: AiState = {
   program: 'Claude Code',
   company: 'Anthropic',
   search_service: null,
+  searches_by_itself: false,
   installed: true,
   signed_in: false,
   sign_in_command: 'claude auth login',

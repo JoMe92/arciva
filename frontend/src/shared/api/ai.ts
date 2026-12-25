@@ -7,6 +7,8 @@ export type AiState = {
   company: string
   /** Receives questions and descriptions for the search, if somebody else. */
   search_service: string | null
+  /** The search by meaning may start without being asked. */
+  searches_by_itself: boolean
   /** The program is installed on the server. */
   installed: boolean
   signed_in: boolean
@@ -43,6 +45,45 @@ export const judgeAgain = (assetIds?: string[]) =>
     method: 'POST',
     body: JSON.stringify({ again: true, asset_ids: assetIds }),
   })
+
+/** A program with the plan of the user, or the text service. */
+export type Chooser = 'claude' | 'codex' | 'service'
+
+export type SearchState = {
+  /** The name of the text service, for example "TensorX". */
+  service: string
+  /** Whose key it is. The key itself never leaves the server. */
+  key: 'own' | 'server' | null
+  key_end: string | null
+  /** Why the service refuses the key. */
+  problem: string | null
+  /** The service makes embeddings of the descriptions. */
+  prepare: boolean
+  prepared: number
+  described: number
+  /** Who decides which photos fit. */
+  chooser: Chooser
+  programs: {
+    id: 'claude' | 'codex'
+    name: string
+    installed: boolean
+    signed_in: boolean
+    sign_in_command: string | null
+  }[]
+  by_itself: boolean
+}
+
+const searchPath = `${path}/search/settings`
+const keyPath = `${path}/search/key`
+
+export const getSearch = () => request<SearchState>(searchPath)
+export const changeSearch = (
+  changes: Partial<Pick<SearchState, 'prepare' | 'chooser' | 'by_itself'>>
+) => request<SearchState>(searchPath, { method: 'PATCH', body: JSON.stringify(changes) })
+/** The server tries the key first, and stores it only if it works. */
+export const saveServiceKey = (key: string) =>
+  request<SearchState>(keyPath, { method: 'PUT', body: JSON.stringify({ key }) })
+export const deleteServiceKey = () => request<SearchState>(keyPath, { method: 'DELETE' })
 
 /** What a suggested rating is based on. */
 export type AiOpinion = {

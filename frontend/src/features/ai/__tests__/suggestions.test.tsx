@@ -112,16 +112,16 @@ describe('suggestions', () => {
   })
 
   it.each([
-    ['TensorX', 1],
-    [null, 0],
-  ])('searches by itself without matching words only with %s', async (search_service, asked) => {
+    [true, 1],
+    [false, 0],
+  ])('searches without matching words by itself: %s', async (searches_by_itself, asked) => {
     const client = new QueryClient()
-    client.setQueryData(AI_KEY, { enabled: true, done: 3, search_service })
+    client.setQueryData(AI_KEY, { enabled: true, done: 3, searches_by_itself })
     const bodies: unknown[] = []
     vi.stubGlobal('fetch', async (_: string, init?: RequestInit) => {
       if (init?.body) bodies.push(init.body)
       return Response.json(
-        init?.body ? { photos: ['one'] } : { enabled: true, done: 3, search_service }
+        init?.body ? { photos: ['one'] } : { enabled: true, done: 3, searches_by_itself }
       )
     })
     const Search = () => (

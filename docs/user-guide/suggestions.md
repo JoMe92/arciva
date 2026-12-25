@@ -113,6 +113,20 @@ Photos judged by earlier versions have no reasons. **Judge again** there, or **J
 
 The normal search finds words while you type. **Search by meaning** finds photos by what they show, in your own words and language: "Schmiererei an der Wand" also finds a photo described as graffiti. It takes a few seconds. **Search for words** takes you back.
 
+A search has two steps, and in **Settings → AI → Search by meaning** you decide who does them:
+
+1. **Find candidates.** Without anything else, the program below turns your question into search words. With a key for [TensorX](https://tensorx.ai/), that service compares the meaning of your question with all descriptions instead.
+2. **Choose the photos.** Claude Code, Codex or TensorX reads up to 120 descriptions and decides which photos fit.
+
+| Who chooses | What it costs |
+| --- | --- |
+| Claude Code or Codex | A part of your plan, which photos and the assistant need as well |
+| TensorX | About one US cent per search, in December 2026 |
+
+Finding candidates with TensorX costs much less: about 7 US cents once for the descriptions of 10,000 photos, and next to nothing per search. **Search by itself** starts a search when no photo has the words you typed. It is only available if TensorX chooses.
+
+**Add a key:** create one only for Arciva in your account at TensorX, with a spend limit if it is offered there. Then choose **Add TensorX key**. Arciva tries it, stores it encrypted and never shows it again. TensorX receives descriptions, dates, ratings and your questions, never photos. **Remove key** stops this. If the key no longer works, the settings say so, and searches go on without it.
+
 ![Four photos of waterfalls found by meaning](images/ai-search.webp "\"Tosendes Wasser\" is German for roaring water.")
 
 ### Assistant

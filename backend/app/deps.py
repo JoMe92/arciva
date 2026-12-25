@@ -64,14 +64,19 @@ class Settings(BaseSettings):
     claude_path: str = "claude"
     claude_model: str = "claude-sonnet-5-6"
     claude_chat_model: str = "claude-sonnet-5-6"
+    # Only reads descriptions, for which a small one is enough.
+    claude_search_model: str = "claude-haiku-5-5"
     codex_path: str = "codex"
     # The default of Codex if not set.
     codex_model: str = ""
+    # The one above if not set.
+    codex_search_model: str = ""
     # Each is a process that mostly waits for the answer.
     ai_photos_at_once: int = Field(default=8, ge=1)
     # Holds the sign-ins. Next to the database if not set.
     ai_config_root: str = ""
-    # With a key, this service searches by meaning instead of the program above.
+    # A service for the search by meaning. Its key is for all accounts, and each one can
+    # also enter its own in the settings.
     ai_service_url: str = "https://api.tensorx.ai/v1"
     ai_service_key: SecretStr = SecretStr("")
     ai_embedding_model: str = "qwen/qwen3-embedding-8b"

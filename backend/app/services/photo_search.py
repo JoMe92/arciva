@@ -1,10 +1,11 @@
 """Finds photos by meaning, from the descriptions an assistant wrote.
 
 Retrieval in two steps. The first finds candidates: with embeddings, joined with a search
-for the words themselves (BM25), if a text service is configured. Neither Claude Code nor
-Codex offers embeddings, so there the assistant turns the question into English words, with
-synonyms, for the BM25. In the second step a model reads the candidates and decides which
-photos really fit. In a small library it reads all of them at once.
+for the words themselves (BM25), if the account uses a text service. Neither Claude Code
+nor Codex offers embeddings, so without them a model turns the question into English words,
+with synonyms, for the BM25. In the second step a model reads the candidates and decides
+which photos really fit. In a small library it reads all of them at once. Which model that
+is, the user chooses, whether there are embeddings or not.
 """
 
 from __future__ import annotations
@@ -23,15 +24,16 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
-from . import assistants, text_service
+from . import search_settings, text_service
 from .photo_index import PHOTO_DATE, photo_description
+from .search_choosers import Chooser, ServiceChooser, chooser_of, substitute_of
+from .search_settings import SearchSettings
 
 logger = logging.getLogger("arciva.search")
 
 #: Descriptions the model reads for one question.
 CANDIDATES = 120
 MAX_RESULTS = 60
-TIMEOUT_SECONDS = 60
 #: Room for a detailed description, the search words and what a person wrote.
 _MAX_TEXT = 2400
 
@@ -187,25 +189,65 @@ async def load_documents(
     return documents
 
 
-async def _ask(
-    user_id: UUID, *, instructions: str, text: str, schema: dict[str, Any]
-) -> dict[str, Any]:
-    question = {"instructions": instructions, "text": text, "schema": schema}
-    if text_service.configured():
+class _Search:
+    """One question of an account, and who answers it."""
+
+    def __init__(
+        self, db: AsyncSession, user_id: UUID, settings: SearchSettings
+    ) -> None:
+        self.db = db
+        self.user_id = user_id
+        self.embedding_key = settings.embedding_key
+        self._chooser: Chooser = chooser_of(user_id, settings)
+        self._refused: str | None = None
+        self._service_answered = False
+
+    def service_failed(self, exc: text_service.Unavailable) -> None:
+        logger.warning("search: %s", exc)
+        if isinstance(exc, text_service.KeyRefused):
+            self._refused = str(exc)
+
+    async def ask(
+        self, *, instructions: str, text: str, schema: dict[str, Any]
+    ) -> dict[str, Any]:
+        question = {"instructions": instructions, "text": text, "schema": schema}
         try:
-            return await text_service.ask(**question, timeout=20)
+            answer = await self._chooser.ask(**question)
+            self._service_answered |= isinstance(self._chooser, ServiceChooser)
+            return answer
         except text_service.Unavailable as exc:
-            logger.warning("search: %s, asking %s instead", exc, assistants.name())
-    return await assistants.ask(user_id, **question, timeout=TIMEOUT_SECONDS)
+            self.service_failed(exc)
+        self._chooser = substitute_of(self.user_id)
+        return await self._chooser.ask(**question)
+
+    async def nearest(
+        self, question: str, documents: list[Document]
+    ) -> list[UUID] | None:
+        from .photo_vectors import nearest
+
+        if not self.embedding_key:
+            return None
+        try:
+            found = await nearest(
+                self.db, self.user_id, question, documents, self.embedding_key
+            )
+        except text_service.Unavailable as exc:
+            self.service_failed(exc)
+            return None
+        self._service_answered |= found is not None
+        return found
+
+    async def note_problem(self) -> None:
+        if self._refused or self._service_answered:
+            await search_settings.note_problem(self.db, self.user_id, self._refused)
 
 
-async def _understand(user_id: UUID, question: str) -> list[list[str]]:
+async def _understand(search: _Search, question: str) -> list[list[str]]:
     key = question.casefold()
     if known := _understood.get(key):
         _understood.move_to_end(key)
         return known
-    answer = await _ask(
-        user_id,
+    answer = await search.ask(
         instructions=_UNDERSTAND,
         text=f"Question: {question}",
         schema=_UNDERSTAND_SCHEMA,
@@ -229,32 +271,18 @@ def join_rankings(*rankings: Sequence[UUID]) -> list[UUID]:
     return sorted(points, key=points.__getitem__, reverse=True)
 
 
-async def _nearest(
-    db: AsyncSession, user_id: UUID, question: str, documents: list[Document]
-) -> list[UUID] | None:
-    from .photo_vectors import nearest
-
-    if not text_service.configured():
-        return None
-    try:
-        return await nearest(db, user_id, question, documents)
-    except text_service.Unavailable as exc:
-        logger.warning("search without embeddings: %s", exc)
-        return None
-
-
 async def _candidates(
-    db: AsyncSession, user_id: UUID, question: str, documents: list[Document]
+    search: _Search, question: str, documents: list[Document]
 ) -> list[Document]:
     if len(documents) <= CANDIDATES:
         return documents
-    near = await _nearest(db, user_id, question, documents)
+    near = await search.nearest(question, documents)
     # The question itself may contain a name, or already be English.
     if near is not None:
         words = [[word] for word in question.split()]
         ranked = join_rankings(near, await asyncio.to_thread(rank, documents, words))
     else:
-        groups = [*await _understand(user_id, question), [question]]
+        groups = [*await _understand(search, question), [question]]
         ranked = await asyncio.to_thread(rank, documents, groups)
     by_id = {document.asset_id: document for document in documents}
     return [by_id[id_] for id_ in ranked[:CANDIDATES]]
@@ -274,16 +302,21 @@ async def find_photos(
 ) -> Found:
     """Raises ``NotReady`` or ``ValueError``."""
     documents = await load_documents(db, user_id, project_id)
+    search = _Search(db, user_id, await search_settings.load(db, user_id))
     # The answers take seconds and need no connection to the database.
     await db.close()
-    candidates = await _candidates(db, user_id, question, documents)
-    if not candidates:
-        return Found([], len(documents))
-    photos = "\n".join(f"{n}. {d.facts}: {d.text}" for n, d in enumerate(candidates, 1))
-    answer = await _ask(
-        user_id,
-        instructions=_CHOOSE,
-        text=f"Today is {date.today()}.\nQuestion: {question}\n\nPhotos:\n{photos}",
-        schema=_CHOOSE_SCHEMA,
-    )
+    try:
+        candidates = await _candidates(search, question, documents)
+        if not candidates:
+            return Found([], len(documents))
+        photos = "\n".join(
+            f"{n}. {d.facts}: {d.text}" for n, d in enumerate(candidates, 1)
+        )
+        answer = await search.ask(
+            instructions=_CHOOSE,
+            text=f"Today is {date.today()}.\nQuestion: {question}\n\nPhotos:\n{photos}",
+            schema=_CHOOSE_SCHEMA,
+        )
+    finally:
+        await search.note_problem()
     return Found(_chosen(answer, candidates), len(documents))

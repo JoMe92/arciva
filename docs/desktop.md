@@ -179,7 +179,14 @@ The two numbers are the system and the administrators. `icacls "D:\Arciva"` show
 ### Database on a faster disk
 
 If the photos are on a hard disk, large projects open slowly, because SQLite reads thousands of small
-pieces from all over its file. Keep the database on an SSD of the same computer then. Close Arciva and run:
+pieces from all over its file. Keep the database on an SSD of the same computer then:
+
+1. Open **Settings → Place of the database**, and enter a folder on the SSD, such as `C:\ArcivaDatabase`.
+2. Close Arciva and start it again. It moves the database first, which takes a moment for a large library.
+
+If it did not work, Arciva goes on with the old place, and the settings say why.
+
+Without a window, close Arciva and run:
 
 | System | Command |
 | :--- | :--- |

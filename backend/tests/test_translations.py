@@ -13,7 +13,7 @@ _VALUE = re.compile(r"\{[^{}]*\}")
 
 def _sentences_of_the_server() -> set[str]:
     found = set()
-    for folder in ("app", "worker", "helper"):
+    for folder in ("app", "worker", "helper", "desktop"):
         for path in (_MAIN / "backend" / folder).rglob("*.py"):
             for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
                 if isinstance(node, ast.Constant) and isinstance(node.value, str):

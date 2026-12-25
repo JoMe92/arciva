@@ -994,6 +994,21 @@ class NetworkAccessChange(BaseModel):
     scope: Literal["tailscale", "home"] = "tailscale"
 
 
+class DatabasePlace(BaseModel):
+    # False if whoever set up the server decides about it.
+    available: bool
+    folder: Optional[str] = None
+    # Where the next start moves it.
+    next_folder: Optional[str] = None
+    # Why the last start could not move it.
+    problem: Optional[str] = None
+
+
+class DatabasePlaceChange(BaseModel):
+    # None leaves the database where it is.
+    folder: Optional[str] = Field(default=None, min_length=1, max_length=1000)
+
+
 class PhotosToCheck(BaseModel):
     # Each one takes up to a few seconds.
     asset_ids: List[UUID] = Field(min_length=1, max_length=8)

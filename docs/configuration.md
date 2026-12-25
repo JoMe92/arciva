@@ -116,6 +116,7 @@ See [Suggestions and AI](user-guide/suggestions.md) for what these functions do 
 | --- | --- | --- |
 | `/data/media/originals` | Your photos, in [folders by year and month](network-storage.md#folders-and-names). A RAW file can have an `.xmp` file next to it with its rating. | **Yes** |
 | `/data/media/edits` | Masks of layers, and parts of photos without removed objects | **Yes** |
+| `/data/media/sounds` | Music that was uploaded for films | Useful |
 | `/data/media/derivatives` | Previews, can be created again | Useful |
 | `/data/media/uploads`, `/data/media/exports` | Temporary files | No |
 | `/data/db` | SQLite database, if used | **Yes**, if used |

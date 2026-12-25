@@ -17,7 +17,7 @@ A helper takes over work that can take hours after a large import:
 - develop RAW photos
 - [recognise people and things](suggestions.md#people-and-things)
 - export photos
-- make films, HDR photos and panoramas
+- make HDR photos, panoramas, and films without videos and music
 
 It asks the server for one photo after the other. So a fast computer does more of them, and nobody has to distribute anything. If no helper is there, the server does everything itself, only slower.
 

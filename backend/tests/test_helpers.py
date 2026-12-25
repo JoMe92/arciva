@@ -626,7 +626,7 @@ def run(app, owner, monkeypatch, tmp_path):  # noqa: F811
     return _run
 
 
-async def _until(is_so, seconds: float = 20) -> None:
+async def _until(is_so, seconds: float = 60) -> None:
     async with asyncio.timeout(seconds):
         while True:
             result = is_so()

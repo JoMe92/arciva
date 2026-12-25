@@ -6,6 +6,7 @@
 use crate::photo;
 use image::RgbImage;
 use rayon::prelude::*;
+use std::panic::catch_unwind;
 use std::path::PathBuf;
 
 const GRID: usize = 16;
@@ -38,8 +39,12 @@ const OTHERS: Limits = Limits {
 pub fn describe_files(paths: &[PathBuf]) -> Vec<Option<Vec<u8>>> {
     let describe = |path: &PathBuf| {
         let bytes = std::fs::read(path).ok()?;
-        let image = photo::open(&bytes, 0).ok()?.image;
-        describe(&photo::flatten(image))
+        // One broken photo must not cost the others their descriptions.
+        catch_unwind(|| {
+            let image = photo::open(&bytes, 0).ok()?.image;
+            describe(&photo::flatten(image))
+        })
+        .ok()?
     };
     paths.par_iter().map(describe).collect()
 }

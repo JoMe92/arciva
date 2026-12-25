@@ -119,7 +119,7 @@ class PhonePlugin : Plugin() {
         }
         if (deletion != null) return call.reject("Android is still asking about other photos.")
         val found = try {
-            val api = ArcivaApi(origin, WebCookies(origin))
+            val api = ArcivaApi(origin, WebCookies(origin)) { Server.check(context, origin) }
             if (api.account() != account) return call.reject("The backup belongs to another account.")
             val log = log(account)
             SpaceOnPhone<PhonePhoto>(api) { log.checksum(it)?.sha256 }

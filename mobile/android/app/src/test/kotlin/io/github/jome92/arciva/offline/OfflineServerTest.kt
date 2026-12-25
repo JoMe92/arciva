@@ -1,6 +1,7 @@
 package io.github.jome92.arciva.offline
 
 import io.github.jome92.arciva.Cookies
+import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
@@ -38,6 +39,7 @@ class OfflineServerTest {
         override var account: String? = null
         override fun store(account: String) = AnswerStore(folder.root.resolve(account))
     }
+    private var isOther = false
     private lateinit var offline: OfflineServer
 
     @Before
@@ -63,7 +65,7 @@ class OfflineServerTest {
             override fun read() = "session=1"
             override fun write(header: String) = Unit
         }
-        offline = OfflineServer(server.url("").toString().trimEnd('/'), cookies, owner, { now }) { changes += it }
+        offline = OfflineServer(server.url("").toString().trimEnd('/'), cookies, owner, { now }, { if (isOther) throw IOException() }) { changes += it }
     }
 
     @After
@@ -94,6 +96,18 @@ class OfflineServerTest {
         now += 11_000
         assertEquals(200 to "[\"third\"]", get("$PROJECT/assets?sort=newest"))
         assertEquals(listOf(false, true), changes)
+    }
+
+    @Test
+    fun `another server with the same address gets no question`() {
+        get("/auth/me")
+        get("/v1/projects")
+        asked.clear()
+        isOther = true
+        assertEquals("[\"first\"]", get("/v1/projects").second)
+        assertEquals(503, get(PICTURE).first)
+        assertTrue(asked.isEmpty())
+        assertFalse(offline.connected)
     }
 
     @Test

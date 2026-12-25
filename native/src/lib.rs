@@ -24,6 +24,7 @@ use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::PyBytes;
 use std::collections::HashMap;
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::PathBuf;
 
 /// A photo given as a file path or as encoded bytes.
@@ -44,6 +45,21 @@ impl Source {
     }
 }
 
+/// Works without the GIL, and turns a panic into an error like any other.
+///
+/// In Python a panic is no `Exception`, so it would end the worker instead of failing for
+/// the one photo. Whatever the work had in memory is gone by then.
+fn guarded<T, E>(py: Python<'_>, work: impl FnOnce() -> Result<T, E> + Send) -> Result<T, E>
+where
+    T: Send,
+    E: From<String> + Send,
+{
+    py.detach(|| {
+        catch_unwind(AssertUnwindSafe(work))
+            .unwrap_or_else(|_| Err(E::from("the photo cannot be processed".to_string())))
+    })
+}
+
 /// `(jpeg, width, height)`
 type PyDerivative = (Py<PyBytes>, u32, u32);
 
@@ -62,13 +78,12 @@ fn process_photo(
     quarters: u8,
     whole: Option<u8>,
 ) -> PyResult<(u32, u32, String, Vec<PyDerivative>)> {
-    let result = py
-        .detach(|| {
-            let bytes = source.read()?;
-            let _turn = photo::wait_for_memory(&bytes);
-            background::run(|| photo::process(&bytes, &sizes, quarters, whole))
-        })
-        .map_err(PyValueError::new_err)?;
+    let result = guarded(py, || {
+        let bytes = source.read()?;
+        let _turn = photo::wait_for_memory(&bytes);
+        background::run(|| photo::process(&bytes, &sizes, quarters, whole))
+    })
+    .map_err(PyValueError::new_err)?;
     let derivatives = result
         .derivatives
         .into_iter()
@@ -137,7 +152,7 @@ fn export_photo(
         .map(finish::Mark::try_from)
         .transpose()
         .map_err(PyValueError::new_err)?;
-    py.detach(|| {
+    guarded(py, || {
         let photo = photo::open(&source.read()?, quarters)?;
         let unchanged =
             adjustments.is_none() && long_edge.is_none() && sharpen <= 0.0 && mark.is_none();
@@ -179,7 +194,7 @@ impl FinishedPhoto {
         quarters: u8,
         images: Option<PathBuf>,
     ) -> PyResult<Self> {
-        py.detach(|| {
+        guarded(py, || {
             let photo = photo::open(&source.read()?, quarters)?;
             photo::Finished::new(photo, adjustments.as_deref(), images.as_deref())
         })
@@ -196,9 +211,8 @@ impl FinishedPhoto {
     /// The part `(x, y, width, height)`, given as fractions of the photo, as a JPEG in
     /// which the whole photo would be `photo_width` wide.
     fn region(&self, py: Python<'_>, part: [f64; 4], photo_width: u32) -> PyResult<Py<PyBytes>> {
-        let jpeg = py
-            .detach(|| self.0.region(part, photo_width))
-            .map_err(PyValueError::new_err)?;
+        let jpeg =
+            guarded(py, || self.0.region(part, photo_width)).map_err(PyValueError::new_err)?;
         Ok(PyBytes::new(py, &jpeg).unbind())
     }
 }
@@ -236,9 +250,11 @@ impl LinearPhoto {
             balance,
             matrix,
         };
-        py.detach(|| background::run(|| raw::Linear::from_mosaic(&values, &sensor)))
-            .map(|photo| Self(photo.upright(flip)))
-            .map_err(PyValueError::new_err)
+        guarded(py, || {
+            background::run(|| raw::Linear::from_mosaic(&values, &sensor))
+        })
+        .map(|photo| Self(photo.upright(flip)))
+        .map_err(PyValueError::new_err)
     }
 
     /// From pixels that already are in linear Rec. 2020.
@@ -277,13 +293,15 @@ impl LinearPhoto {
         if long_edge == 0 {
             return Err(PyValueError::new_err("the size must not be 0"));
         }
-        Ok(Self(py.detach(|| self.0.small(long_edge))))
+        guarded(py, || Ok(self.0.small(long_edge)))
+            .map(Self)
+            .map_err(|e: String| PyValueError::new_err(e))
     }
 
     /// The photo with straight lines and bright corners, as far as the camera corrected
     /// them in `reference`, its picture. None if there is nothing to correct.
     fn corrected(&self, py: Python<'_>, reference: Vec<u8>) -> PyResult<Option<Self>> {
-        py.detach(|| {
+        guarded(py, || {
             background::run(|| {
                 let reference = photo::open(&reference, 0)?.image.into_rgb8();
                 let lens = lens::Lens::find(&self.0, &reference);
@@ -304,28 +322,27 @@ impl LinearPhoto {
         deep: bool,
         profile: Option<String>,
     ) -> PyResult<Py<PyBytes>> {
-        let file = py
-            .detach(|| {
-                background::run(|| {
-                    let exposure = match reference {
-                        Some(bytes) => {
-                            let reference = photo::open(&bytes, 0)?.image.into_rgb8();
-                            profile::matching_exposure(&self.0.pixels, 65535.0, &reference)
-                        }
-                        None => profile::USUAL_EXPOSURE,
-                    };
-                    let size = (self.0.width, self.0.height);
-                    let profile = profile.as_deref();
-                    Ok(profile::develop(
-                        &self.0.pixels,
-                        size,
-                        exposure,
-                        profile,
-                        deep,
-                    ))
-                })
+        let file = guarded(py, || {
+            background::run(|| {
+                let exposure = match reference {
+                    Some(bytes) => {
+                        let reference = photo::open(&bytes, 0)?.image.into_rgb8();
+                        profile::matching_exposure(&self.0.pixels, 65535.0, &reference)
+                    }
+                    None => profile::USUAL_EXPOSURE,
+                };
+                let size = (self.0.width, self.0.height);
+                let profile = profile.as_deref();
+                Ok(profile::develop(
+                    &self.0.pixels,
+                    size,
+                    exposure,
+                    profile,
+                    deep,
+                ))
             })
-            .map_err(|e: String| PyValueError::new_err(e))?;
+        })
+        .map_err(|e: String| PyValueError::new_err(e))?;
         Ok(PyBytes::new(py, &file).unbind())
     }
 }
@@ -340,7 +357,7 @@ fn suggest_adjustments(
     source: Source,
     adjustments: Option<String>,
 ) -> PyResult<String> {
-    py.detach(|| {
+    guarded(py, || {
         let film = film::of_edits(adjustments.as_deref())?;
         let suggestion = auto::suggest(&source.read()?, film.as_ref())?;
         serde_json::to_string(&suggestion).map_err(|e| e.to_string())
@@ -361,7 +378,7 @@ fn analyze_film(py: Python<'_>, source: Source, kind: Option<&str>) -> PyResult<
         Some("slide") => Some(film::Kind::Slide),
         Some(_) => return Err(PyValueError::new_err("unknown kind")),
     };
-    py.detach(|| {
+    guarded(py, || {
         let analysis = film::analyze(&source.read()?, kind)?;
         serde_json::to_string(&analysis).map_err(|e| e.to_string())
     })
@@ -371,9 +388,7 @@ fn analyze_film(py: Python<'_>, source: Source, kind: Option<&str>) -> PyResult<
 /// The JSON of the photos in `rows`, with the URLs of the images that exist.
 #[pyfunction]
 fn photo_list(py: Python<'_>, rows: Vec<list::Row>, images: list::Images) -> PyResult<Py<PyBytes>> {
-    let json = py
-        .detach(|| list::to_json(&rows, &images))
-        .map_err(PyValueError::new_err)?;
+    let json = guarded(py, || list::to_json(&rows, &images)).map_err(PyValueError::new_err)?;
     Ok(PyBytes::new(py, &json).unbind())
 }
 
@@ -390,9 +405,10 @@ fn library_list(
     within: Option<String>,
     pairs: Option<HashMap<String, String>>,
 ) -> PyResult<Py<PyBytes>> {
-    let json = py
-        .detach(|| list::library_json(&rows, &links, &images, within.as_deref(), pairs.as_ref()))
-        .map_err(PyValueError::new_err)?;
+    let json = guarded(py, || {
+        list::library_json(&rows, &links, &images, within.as_deref(), pairs.as_ref())
+    })
+    .map_err(PyValueError::new_err)?;
     Ok(PyBytes::new(py, &json).unbind())
 }
 
@@ -419,8 +435,7 @@ fn similar_photos(
     py: Python<'_>,
     photos: Vec<(Vec<u8>, Option<f64>)>,
 ) -> PyResult<Vec<Vec<usize>>> {
-    py.detach(|| similar::groups(&photos))
-        .map_err(PyValueError::new_err)
+    guarded(py, || similar::groups(&photos)).map_err(PyValueError::new_err)
 }
 
 /// Camera profiles as `(id, name, maker, description, measured)`, in the order to show
@@ -483,7 +498,7 @@ fn merge_photos(
             focal: focal.filter(|focal| (4.0..=3000.0).contains(focal)),
         })
         .collect();
-    py.detach(|| {
+    guarded(py, || {
         let merge::Merged { image, icc } = merge::merge(&inputs, kind, most_pixels)?;
         let file = jpeg::encode(
             &image,
@@ -512,12 +527,11 @@ fn layer_mask(
     adjustments: String,
     images: Option<PathBuf>,
 ) -> PyResult<(u32, u32, Py<PyBytes>)> {
-    let (width, height, mask) = py
-        .detach(|| {
-            let photo = photo::open(&source.read()?, 0)?;
-            photo::layer_mask(photo, &adjustments, images.as_deref())
-        })
-        .map_err(|e: String| PyValueError::new_err(e))?;
+    let (width, height, mask) = guarded(py, || {
+        let photo = photo::open(&source.read()?, 0)?;
+        photo::layer_mask(photo, &adjustments, images.as_deref())
+    })
+    .map_err(|e: String| PyValueError::new_err(e))?;
     Ok((width, height, PyBytes::new(py, &mask).unbind()))
 }
 
@@ -530,9 +544,10 @@ fn refine_mask(
     mask: Vec<u8>,
     radius: usize,
 ) -> PyResult<Py<PyBytes>> {
-    let refined = py
-        .detach(|| photo::refine_mask(photo::open(&source.read()?, 0)?, &mask, radius))
-        .map_err(|e: String| PyValueError::new_err(e))?;
+    let refined = guarded(py, || {
+        photo::refine_mask(photo::open(&source.read()?, 0)?, &mask, radius)
+    })
+    .map_err(|e: String| PyValueError::new_err(e))?;
     Ok(PyBytes::new(py, &refined).unbind())
 }
 

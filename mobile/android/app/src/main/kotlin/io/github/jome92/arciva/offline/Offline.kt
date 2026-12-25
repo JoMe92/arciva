@@ -2,6 +2,7 @@ package io.github.jome92.arciva.offline
 
 import android.content.Context
 import androidx.core.content.edit
+import io.github.jome92.arciva.Server
 import io.github.jome92.arciva.WebCookies
 import java.io.File
 import java.security.MessageDigest
@@ -31,7 +32,7 @@ object Offline {
         // Reading the size of all pictures takes a moment, and nobody waits for it.
         val known = PhoneOwner(app, origin)
         owner = known
-        server = OfflineServer(origin, WebCookies(origin), known, onChange = onChange)
+        server = OfflineServer(origin, WebCookies(origin), known, checkServer = { Server.check(app, origin) }, onChange = onChange)
         Thread { known.account?.let(known::store)?.trim(PICTURES) }.start()
     }
 

@@ -22,7 +22,8 @@ class ServerPlugin : Plugin() {
         val errors = mutableListOf<IOException>()
         for (candidate in candidates) {
             try {
-                Server.save(context, Server.find(candidate))
+                val found = Server.find(candidate)
+                Server.save(context, found.origin, found.identity)
                 call.resolve()
                 return openAgain()
             } catch (error: IOException) {
@@ -31,7 +32,7 @@ class ServerPlugin : Plugin() {
         }
         call.reject(
             when {
-                errors.any { it is Server.NotArciva } -> "There is a server, but no Arciva at this address."
+                errors.any { it is Server.NotArciva || it is Server.OtherServer } -> "There is a server, but no Arciva at this address."
                 // Without HTTPS there is no answer to HTTPS either, so this says more only if it was asked for.
                 errors.all { it is SSLException } ->
                     "The certificate of this server is not trusted. Install it on this device first."

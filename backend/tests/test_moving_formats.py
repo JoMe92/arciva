@@ -9,7 +9,7 @@ import sqlite3
 import numpy as np
 import pytest
 
-from backend.app.services.moving import adobe, capture_one, lightroom
+from backend.app.services.moving import adobe, capture_one, catalog, lightroom
 from backend.app.services.moving.catalog import CatalogError, CatalogFile
 from backend.app.services.moving.catalogs import _open
 from backend.app.services.moving.edits import PhotoFacts, crop_to_rect, curve_through
@@ -151,6 +151,44 @@ def test_a_catalog_cannot_run_its_own_code(tmp_path):
     file = CatalogFile(path)
     assert not file.has("AgLibraryIPTC")
     assert list(file.rows("AgLibraryIPTC", "image caption")) == []
+    file.close()
+
+
+def test_a_catalog_cannot_hide_code_in_a_virtual_table(tmp_path):
+    path = tmp_path / "a.lrcat"
+    catalogs.lightroom(path)
+    db = sqlite3.connect(path)
+    db.execute("DROP TABLE AgLibraryIPTC")
+    db.execute(
+        "CREATE VIEW endless AS WITH RECURSIVE n(image, caption) AS "
+        "(SELECT 1, 'x' UNION ALL SELECT image + 1, 'x' FROM n) SELECT * FROM n"
+    )
+    db.execute(
+        "CREATE VIRTUAL TABLE AgLibraryIPTC USING "
+        "fts5(image, caption, content='endless')"
+    )
+    db.commit()
+    db.close()
+    file = CatalogFile(path)
+    assert not file.has("AgLibraryIPTC")
+    assert file.has("Adobe_images")
+    file.close()
+
+
+def test_a_catalog_cannot_be_read_for_ever(tmp_path, monkeypatch):
+    path = tmp_path / "a.lrcat"
+    db = sqlite3.connect(path)
+    db.execute("CREATE TABLE a (b)")
+    db.executemany("INSERT INTO a VALUES (?)", [(n,) for n in range(2000)])
+    db.commit()
+    db.close()
+    monkeypatch.setattr(catalog, "_STEPS", 100)
+    file = CatalogFile(path)
+    # Slow on purpose: each row with each other one.
+    slow = "WHERE (SELECT count(*) FROM a AS x, a AS y WHERE x.b + y.b < a.b) < 0"
+    monkeypatch.setattr(catalog, "_MAX_WAIT", 0.05)
+    with pytest.raises(CatalogError, match="damaged"):
+        list(file.rows("a", "b", slow))
     file.close()
 
 

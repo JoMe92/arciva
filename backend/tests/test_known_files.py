@@ -10,7 +10,11 @@ from PIL import Image
 
 from backend.app import models
 from backend.app.services import jobs, trash
-from backend.app.services.known_files import check_files, remember_files
+from backend.app.services.known_files import (
+    check_files,
+    content_keys,
+    remember_files,
+)
 from backend.app.storage import PosixStorage
 
 USER = uuid.UUID("12345678-1234-5678-1234-567812345678")
@@ -206,6 +210,11 @@ async def test_accounts_learn_nothing_about_each_other(send, check, TestSessionL
     own = await send(theirs)
     assert own != str(photo.id)
     assert await check(theirs) == [("present", own)]
+    # Nor does the photo tell whether another account has the file, too.
+    async with TestSessionLocal() as db:
+        for data, id_ in ((mine, asset_id), (theirs, own)):
+            asset = await db.get(models.Asset, uuid.UUID(id_))
+            assert asset.sha256 == content_keys(_sha(data), asset.user_id)[1]
 
 
 @pytest.mark.asyncio

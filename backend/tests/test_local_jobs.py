@@ -41,6 +41,42 @@ async def test_upload_is_processed_without_redis(client, local_jobs):
 
 
 @pytest.mark.asyncio
+async def test_a_panic_does_not_stop_the_queue(client, local_jobs, monkeypatch):
+    class Panic(BaseException):
+        """Like that of native code, which is no `Exception`."""
+
+    done = []
+
+    async def work(_ctx, name):
+        if name == "broken":
+            raise Panic
+        done.append(name)
+
+    monkeypatch.setitem(local_jobs._functions, "ingest_asset", work)
+    await local_jobs.start()
+    # More than there are workers.
+    for name in ("broken", "broken", "broken", "good"):
+        await local_jobs.enqueue_job("ingest_asset", name)
+    await asyncio.wait_for(local_jobs.join(), 10)
+    await local_jobs.stop()
+    assert done[-1:] == ["good"]
+
+
+@pytest.mark.asyncio
+async def test_photo_without_pixels_fails_alone(
+    client, local_jobs, add_photo, TestSessionLocal  # noqa: F811
+):
+    broken = await add_photo(b"P6 0 0 255\n", "a.ppm", imported=False)
+    good = await add_photo(_jpeg((646, 360), (3, 22, 177)), imported=False)
+    await local_jobs.start()
+    await asyncio.wait_for(local_jobs.join(), 60)
+    await local_jobs.stop()
+    async with TestSessionLocal() as db:
+        assert (await db.get(models.Asset, good.id)).status == models.AssetStatus.READY
+        assert (await db.get(models.Asset, broken.id)).width is None
+
+
+@pytest.mark.asyncio
 async def test_new_start_continues(
     client, local_jobs, add_photo, TestSessionLocal  # noqa: F811
 ):

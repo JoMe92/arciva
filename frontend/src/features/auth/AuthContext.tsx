@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import { useQueryClient } from '@tanstack/react-query'
 import * as authApi from '../../shared/api/auth'
 import { forgetImport } from '../hub/importPhotos'
+import { forgetSharedPhotos } from '../hub/sharedPhotos'
 import { SESSION_ENDED } from '../../shared/api/request'
 import { openOutbox, sendNow } from '../../shared/saving/outbox'
 import { forgetVisits } from '../workspace/lastVisit'
@@ -98,6 +99,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (error.status !== 401) throw error
     })
     await forgetAccount()
+    // Photos that were shared with Arciva, but not imported yet.
+    await forgetSharedPhotos().catch(() => undefined)
     forgetImport()
     forgetVisits()
     queryClient.clear()

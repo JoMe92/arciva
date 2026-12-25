@@ -21,7 +21,11 @@ final class Offline {
         }
         let owner = DeviceOwner(origin)
         self.owner = owner
-        server = OfflineServer(origin: origin, owner: owner, load: Server.loadWithoutRedirects) { connected in
+        let load = { (request: URLRequest) in
+            try await Server.check(origin).check()
+            return try await Server.loadWithoutRedirects(request)
+        }
+        server = OfflineServer(origin: origin, owner: owner, load: load) { connected in
             DispatchQueue.main.async { onChange(connected) }
         }
         // Reading the size of all pictures takes a moment, and nobody waits for it.

@@ -11,6 +11,8 @@ import { hasPlugin, isApple } from '../../../shared/native'
 import { countLabel } from '../utils'
 
 const PROBLEMS: Record<string, string> = {
+  'other-server':
+    'Another device has the address of your server in this network. The import waits for yours.',
   'signed-out': 'You were logged out. Log in and try again.',
   'other-account': 'This import belongs to another account. Log in with it and try again.',
   'card-gone': 'The card or drive is not connected. Put it in again and go on.',

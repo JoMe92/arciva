@@ -27,6 +27,8 @@ class OfflineServer(
     private val cookies: Cookies,
     private val owner: Owner,
     private val clock: () -> Long = System::currentTimeMillis,
+    /** Before each question. Throws if another server has the address, which gets no login. */
+    private val checkServer: () -> Unit = {},
     /** The connection is gone, or it is back. */
     private val onChange: (connected: Boolean) -> Unit = {},
 ) {
@@ -118,6 +120,7 @@ class OfflineServer(
 
     @Throws(IOException::class)
     private fun ask(path: String, quick: Boolean): Got {
+        checkServer()
         val connection = URL(origin + path).openConnection() as HttpURLConnection
         try {
             connection.connectTimeout = if (quick) 4_000 else 15_000

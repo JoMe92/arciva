@@ -40,7 +40,9 @@ async def find_content_key(
             return other.sha256, other
     if asset.sha256 in keys:
         return asset.sha256, None
-    return (keys[1] if others else sha256), None
+    # Always the one of the account. With the plain checksum for the first account and
+    # this one for the next, everybody could find out whether others have a file.
+    return keys[1], None
 
 
 async def adopt_duplicate_asset(

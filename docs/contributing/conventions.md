@@ -43,9 +43,8 @@ CI uses `black` 24.3.0.
 | --- | --- |
 | `backend-ci.yml` | Checks and tests for Python and Rust |
 | `frontend-ci.yml` | Lint, tests and build |
-| `android.yml` | Builds the app for Android, and tests it in an emulator |
+| `android.yml` | Builds the app for Android, tests it in an emulator, and attaches it to a release |
 | `docker-check.yml` | Builds the image |
-| `android.yml` | Builds and tests the app for Android |
 | `codeql.yml` | Security analysis |
 | `sbom.yml` | Lists all packages (SBOM), and looks for known vulnerabilities in them |
 | `commit-lint.yml` | Title of the pull request |

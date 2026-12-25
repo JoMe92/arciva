@@ -14,15 +14,16 @@ import threading
 from functools import lru_cache
 from io import BytesIO
 from pathlib import Path
-from typing import Any, Mapping, Sequence
+from typing import Any, Callable, Mapping, Sequence
 from uuid import UUID
 
 import numpy as np
 from PIL import Image
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
+from ..db import SessionLocal
 from ..storage import PosixStorage
 from . import model_sessions, videos
 from .derivatives import MEDIUM_VARIANT, find_file, find_preview
@@ -46,6 +47,10 @@ _TURNS = {
 
 # One photo at a time, as each takes several cores.
 _lock = threading.Lock()
+# The AI looks at new photos as well, and must not turn one a second time.
+_checking = asyncio.Lock()
+
+POLL_SECONDS = 5
 
 
 def model_path() -> Path:
@@ -75,8 +80,12 @@ def _scores(image: Image.Image) -> np.ndarray:
     return exp / exp.sum()
 
 
-def find_turn(source: Path | bytes) -> int:
-    """Quarters, clockwise, that make a photo upright. 0 if that is not certain."""
+def find_turn(source: Path | bytes, wanted: Sequence[int] = (1, 2, 3)) -> int:
+    """Quarters, clockwise, that make a photo upright. 0 if that is not certain.
+
+    The model takes seconds on a small computer, so it only answers as often as needed:
+    a turn that is not one of those ``wanted`` is not worth finding.
+    """
     with Image.open(BytesIO(source) if isinstance(source, bytes) else source) as file:
         image = file.convert("RGB")
     with _lock:
@@ -84,56 +93,117 @@ def find_turn(source: Path | bytes) -> int:
         if total[0] >= MIN_CONFIDENCE:
             return 0
         # The answers have to agree when the photo is shown in all four ways.
-        for quarters, transpose in _TURNS.items():
+        for asked, (quarters, transpose) in enumerate(_TURNS.items(), start=1):
+            # Even if all answers to come were certain, it could not be enough.
+            if total[list(wanted)].max() + 4 - asked < 4 * MIN_CONFIDENCE:
+                return 0
             total = total + np.roll(_scores(image.transpose(transpose)), quarters)
     best = int(total.argmax())
-    return best if total[best] / 4 >= MIN_CONFIDENCE else 0
+    return best if best in wanted and total[best] / 4 >= MIN_CONFIDENCE else 0
 
 
 def _notes_orientation(metadata: Mapping[str, Any] | None) -> bool:
     return any(key.split(":")[-1] == "Orientation" for key in metadata or {})
 
 
-async def turn_for_import(
-    preview: bytes, size: tuple[int, int], metadata: Mapping[str, Any] | None
-) -> int | None:
-    """Quarters by which a new photo is turned without asking, ``None`` if unchecked.
+def may_lie_on_its_side(
+    size: tuple[int, int], metadata: Mapping[str, Any] | None
+) -> bool:
+    """Whether the content of a new photo has to say how it was held.
 
-    Stricter than `find_turn`: cameras note the orientation, and their sensors are
-    wide, so only a wide photo without that note can lie on its side. A photo that is
-    upside down is so rare that the model is more likely to be wrong.
+    Cameras note the orientation, and their sensors are wide, so only a wide photo
+    without that note can lie on its side.
     """
     width, height = size
-    if not is_available():
-        return None
-    if width <= height or _notes_orientation(metadata):
-        return 0
-    try:
-        quarters = await asyncio.to_thread(find_turn, preview)
-    except Exception:  # An import must not fail because of this.
-        logger.exception("turn_for_import: orientation not found")
-        return None
-    return quarters if quarters % 2 else 0
+    return width > height and not _notes_orientation(metadata)
+
+
+async def was_edited(db: AsyncSession, asset_id: UUID) -> bool:
+    """Whoever edited a photo has looked at it, so it should stay that way."""
+    edits = await db.scalars(
+        select(models.MetadataState.edits)
+        .join(
+            models.ProjectAsset,
+            models.ProjectAsset.id == models.MetadataState.link_id,
+        )
+        .where(models.ProjectAsset.asset_id == asset_id)
+    )
+    return any(edits)
 
 
 async def turn_unchecked(db: AsyncSession, asset: models.Asset) -> None:
-    """What the import does for new photos, for one that was there before."""
-    if asset.turn is not None or not asset.width or not asset.height:
+    """Turn a photo upright, unless this was looked at before or the user did it."""
+    if not is_available() or not asset.width or not asset.height:
         return
-    storage = PosixStorage.from_env()
-    file = find_file(asset, MEDIUM_VARIANT, storage) or find_preview(asset, storage)
-    if file is None:
-        return
-    preview = await asyncio.to_thread(file[1].read_bytes)
-    size = (asset.width, asset.height)
-    quarters = await turn_for_import(preview, size, asset.metadata_json)
-    if quarters:
-        await turn_photos(db, [asset.id], quarters, user_id=asset.user_id)
-    elif quarters == 0:
+    async with _checking:
         await db.refresh(asset, ["turn"])
-        if asset.turn is None:
+        if asset.turn is not None:
+            return
+        quarters = 0
+        if may_lie_on_its_side((asset.width, asset.height), asset.metadata_json):
+            storage = PosixStorage.from_env()
+            file = find_file(asset, MEDIUM_VARIANT, storage) or find_preview(
+                asset, storage
+            )
+            if file is None:
+                return
+            # A photo that is upside down is so rare that the model is more likely to
+            # be wrong.
+            try:
+                quarters = await asyncio.to_thread(find_turn, file[1], (1, 3))
+            except Exception:  # It just stays as it is.
+                logger.exception("turn_unchecked: asset=%s failed", asset.id)
+                return
+        await db.refresh(asset, ["turn"])
+        if asset.turn is not None:
+            return
+        if quarters:
+            await turn_photos(db, [asset.id], quarters, user_id=asset.user_id)
+        else:
             asset.turn = 0
             await db.commit()
+
+
+async def check_next() -> bool:
+    """Look at one of the photos that were just imported. False if there is none."""
+    asset = models.Asset
+    async with SessionLocal() as db:
+        photo = await db.scalar(
+            select(asset)
+            .where(asset.turn_due.is_(True), asset.status == models.AssetStatus.READY)
+            .limit(1)
+        )
+        if photo is None:
+            return False
+        asset_id = photo.id
+        try:
+            if not await was_edited(db, asset_id):
+                await turn_unchecked(db, photo)
+        except Exception:
+            # It stays as it is. Trying the same photo for ever helps nobody.
+            logger.exception("check_next: asset=%s failed", asset_id)
+            await db.rollback()
+        await db.execute(
+            update(asset)
+            .where(asset.id == asset_id)
+            # Nothing that open pages show has changed by this.
+            .values(turn_due=None, changed_at=asset.changed_at)
+            .execution_options(synchronize_session=False, include_deleted=True)
+        )
+        await db.commit()
+    return True
+
+
+async def check_forever(is_quiet: Callable[[], bool]) -> None:
+    """Runs beside the jobs of the worker. An import takes twice as long with it."""
+    while True:
+        busy = False
+        try:
+            busy = is_quiet() and is_available() and await check_next()
+        except Exception:
+            logger.exception("check_forever: next attempt follows")
+        if not busy:
+            await asyncio.sleep(POLL_SECONDS)
 
 
 async def find_turns(

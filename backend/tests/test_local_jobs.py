@@ -64,6 +64,26 @@ async def test_a_panic_does_not_stop_the_queue(client, local_jobs, monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_a_job_can_wait(client, local_jobs, monkeypatch):
+    done = []
+
+    async def work(_ctx, name):
+        done.append(name)
+
+    monkeypatch.setitem(local_jobs._functions, "create_missing_previews", work)
+    await local_jobs.start()
+    await local_jobs.enqueue_job("create_missing_previews", "soon", _defer_by=0.2)
+    await local_jobs.enqueue_job("create_missing_previews", "tomorrow", _defer_by=9e4)
+    await local_jobs.enqueue_job("create_missing_previews", None)
+    for _ in range(100):
+        if len(done) > 1:
+            break
+        await asyncio.sleep(0.1)
+    await asyncio.wait_for(local_jobs.stop(), 10)
+    assert done == [None, "soon"]
+
+
+@pytest.mark.asyncio
 async def test_photo_without_pixels_fails_alone(
     client, local_jobs, add_photo, TestSessionLocal  # noqa: F811
 ):

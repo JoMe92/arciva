@@ -49,6 +49,14 @@ The system SHALL provide grid images with a long edge of 256, 512 and 1024 px fo
 - **WHEN** a photo has no 512 px image
 - **THEN** the other sizes are offered and the missing one is created in the background from the existing preview
 
+#### Scenario: Photo without a usable file
+- **WHEN** the missing image cannot be created, because the file is lost or damaged
+- **THEN** the worker tries it again after a week, and not at every start
+
+#### Scenario: Import at the same time
+- **WHEN** photos are imported while images of older photos are still missing
+- **THEN** the older photos wait until the import is over
+
 #### Scenario: Cover of a project
 - **WHEN** a cover is shown 435 px wide on a screen with one pixel per CSS pixel
 - **THEN** the 512 px image is loaded instead of enlarging the 256 px one

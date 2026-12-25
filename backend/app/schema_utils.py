@@ -49,6 +49,8 @@ ADDED_COLUMNS = {
     "projects": ("tags", "archived_at", "moved_from"),
     "assets": (
         "metadata_json",
+        "given_up_at",
+        "turn_due",
         "trashed_at",
         "camera",
         "lens",

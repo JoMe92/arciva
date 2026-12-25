@@ -377,6 +377,13 @@ A photo that waits for its processing SHALL be processed once a worker runs, how
 - **WHEN** photos were imported and the worker starts two days later
 - **THEN** all of them are processed without another import
 
+### Requirement: Maintenance keeps nobody waiting
+Jobs that go through all photos of the library SHALL save what they did in small steps, so that others can write in between.
+
+#### Scenario: Dates of an earlier version
+- **WHEN** the worker corrects the dates of 50,000 photos after an update
+- **THEN** ratings and imports are saved meanwhile, and none of them fails
+
 ### Requirement: No processing with a wrong image module
 The API and the worker SHALL NOT start with a native image module that was built from other sources than the checkout they run from. Waiting photos SHALL stay in the queue instead of failing.
 

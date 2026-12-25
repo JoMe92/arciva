@@ -28,7 +28,7 @@ from .photo_opinion import PhotoOpinion, look_at
 from .photo_suggestions import WEIGHTS, opinion_of
 from .shown_records import count_records
 from .turning import turn_photos
-from .upright import turn_unchecked
+from .upright import turn_unchecked, was_edited
 
 logger = logging.getLogger("arciva.analysis")
 
@@ -208,18 +208,6 @@ async def count_photos(
     return counts
 
 
-async def _was_edited(db: AsyncSession, asset_id: UUID) -> bool:
-    edits = await db.scalars(
-        select(models.MetadataState.edits)
-        .join(
-            models.ProjectAsset,
-            models.ProjectAsset.id == models.MetadataState.link_id,
-        )
-        .where(models.ProjectAsset.asset_id == asset_id)
-    )
-    return any(edits)
-
-
 async def apply_opinion(
     db: AsyncSession, asset_id: UUID, opinion: PhotoOpinion
 ) -> None:
@@ -228,7 +216,7 @@ async def apply_opinion(
     asset = await db.get_one(models.Asset, asset_id, populate_existing=True)
     turned = 0
     # Whoever turned or edited the photo looked at it.
-    if opinion.quarters and not asset.turn and not await _was_edited(db, asset_id):
+    if opinion.quarters and not asset.turn and not await was_edited(db, asset_id):
         if await turn_photos(db, [asset_id], opinion.quarters, user_id=asset.user_id):
             turned = opinion.quarters
         asset = await db.get_one(models.Asset, asset_id, populate_existing=True)
@@ -344,7 +332,7 @@ async def analyze(asset_id: UUID) -> None:
             return
         user_id = asset.user_id
         # The model here finds more than the assistant, which then sees an upright photo.
-        if not await _was_edited(db, asset_id):
+        if not await was_edited(db, asset_id):
             await turn_unchecked(db, asset)
             await db.refresh(asset)
         storage = PosixStorage.from_env()

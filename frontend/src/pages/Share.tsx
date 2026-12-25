@@ -43,10 +43,10 @@ function PhotoStrip({ photos }: { photos: SharedPhoto[] }) {
   )
 }
 
-/** Photos shared from another app: asks where they go and imports them. */
 const missingLabel = (count: number) =>
   `${countLabel(count)} could not be read. Please share ${count === 1 ? 'it' : 'them'} again.`
 
+/** Photos shared from another app: asks where they go and imports them. */
 export default function Share() {
   const { compact } = useCompactLayout()
   const navigate = useNavigate()

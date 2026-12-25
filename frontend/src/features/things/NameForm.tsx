@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { fetchSubjects, type ThingKind } from '../../shared/api/things'
 import { SUBJECTS_KEY } from './keys'
 import { namesFor } from './names'
+import { t } from '../../shared/i18n'
 
 /** Asks who or which one it is, and offers the names that are known. */
 export default function NameForm({
@@ -32,7 +33,7 @@ export default function NameForm({
       }}
     >
       <label className="field-label">
-        {kind === 'person' ? 'Who is this?' : 'Which one is this?'}
+        {kind === 'person' ? t('Who is this?') : t('Which one is this?')}
         <input
           className="field"
           value={text}
@@ -40,7 +41,7 @@ export default function NameForm({
           list={`${id}-names`}
           autoComplete="off"
           enterKeyHint="done"
-          placeholder={kind === 'person' ? 'Anna' : 'My red bicycle'}
+          placeholder={kind === 'person' ? t('Anna') : t('My red bicycle')}
           aria-describedby={known ? `${id}-known` : undefined}
           onChange={(event) => setText(event.target.value)}
         />
@@ -52,7 +53,7 @@ export default function NameForm({
       </datalist>
       {known ? (
         <p id={`${id}-known`} className="field-hint">
-          You have this name already. Both become one.
+          {t('You have this name already. Both become one.')}
         </p>
       ) : null}
       <button
@@ -60,7 +61,7 @@ export default function NameForm({
         className="btn btn--primary"
         disabled={busy || !wanted || wanted === name}
       >
-        {busy ? 'Saving…' : 'Save name'}
+        {busy ? t('Saving…') : t('Save name')}
       </button>
     </form>
   )

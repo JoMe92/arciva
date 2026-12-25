@@ -7,6 +7,7 @@ import { requireBase } from '../../shared/api/base'
 import { fetchSelection, reopenSelection, type Gallery } from '../../shared/api/galleries'
 import { createProject } from '../../shared/api/projects'
 import { countLabel } from '../hub/utils'
+import { t } from '../../shared/i18n'
 
 /** As many as the server marks in one request. */
 const MARKED_AT_ONCE = 200
@@ -37,25 +38,27 @@ export function GallerySelectionDialog({
       }
     },
     onSuccess: () => {
-      setDone(`${countLabel(chosen.length)} marked as picks in the project.`)
+      setDone(t('{value} marked as picks in the project.', { value: countLabel(chosen.length) }))
       void queryClient.invalidateQueries()
     },
   })
   const collect = useMutation({
     mutationFn: async () => {
-      const project = await createProject({ title: `${gallery.title}: selection` })
+      const project = await createProject({
+        title: t('{title}: selection', { title: gallery.title }),
+      })
       await linkAssetsToProject(project.id, { assetIds, inheritLatest: true })
       return project
     },
     onSuccess: ({ title }) => {
-      setDone(`The project “${title}” has the chosen photos.`)
+      setDone(t('The project “{title}” has the chosen photos.', { title }))
       void queryClient.invalidateQueries({ queryKey: ['projects'] })
     },
   })
   const reopen = useMutation({
     mutationFn: () => reopenSelection(gallery.id),
     onSuccess: () => {
-      setDone('Visitors can change their selection again.')
+      setDone(t('Visitors can change their selection again.'))
       void queryClient.invalidateQueries({ queryKey: key })
     },
   })
@@ -64,28 +67,41 @@ export function GallerySelectionDialog({
 
   return createPortal(
     <ModalShell
-      title="Selection of the visitors"
+      title={t('Selection of the visitors')}
       subtitle={gallery.title}
       onClose={onClose}
       closeDisabled={busy}
       footerRight={
         <button type="button" onClick={onClose} disabled={busy} className="btn btn--secondary">
-          Close
+          {t('Close')}
         </button>
       }
     >
       {!selection ? (
         query.error ? null : (
-          <p role="status">Loading the selection…</p>
+          <p role="status">{t('Loading the selection…')}</p>
         )
       ) : (
         <div className="space-y-4">
           <p className="text-body">
-            {countLabel(chosen.length)} chosen
-            {gallery.selection_limit ? ` of ${gallery.selection_limit} expected` : ''}.{' '}
-            {selection.sent_at
-              ? 'The visitors have sent their selection.'
-              : 'The visitors have not sent their selection yet, so it can still change.'}
+            {gallery.selection_limit
+              ? selection.sent_at
+                ? t(
+                    '{value} chosen of {selection_limit} expected. The visitors have sent their selection.',
+                    { value: countLabel(chosen.length), selection_limit: gallery.selection_limit }
+                  )
+                : t(
+                    '{value} chosen of {selection_limit} expected. The visitors have not sent their selection yet, so it can still change.',
+                    { value: countLabel(chosen.length), selection_limit: gallery.selection_limit }
+                  )
+              : selection.sent_at
+                ? t('{value} chosen. The visitors have sent their selection.', {
+                    value: countLabel(chosen.length),
+                  })
+                : t(
+                    '{value} chosen. The visitors have not sent their selection yet, so it can still change.',
+                    { value: countLabel(chosen.length) }
+                  )}
           </p>
           {selection.message ? (
             <blockquote className="whitespace-pre-line break-words rounded-card border border-border p-3 text-body">
@@ -101,7 +117,7 @@ export function GallerySelectionDialog({
                   onClick={() => pick.mutate(selection.project_id!)}
                   className="btn btn--primary"
                 >
-                  Mark as picks in the project
+                  {t('Mark as picks in the project')}
                 </button>
               ) : null}
               <button
@@ -110,7 +126,7 @@ export function GallerySelectionDialog({
                 onClick={() => collect.mutate()}
                 className="btn btn--secondary"
               >
-                Make a new project
+                {t('Make a new project')}
               </button>
             </div>
           ) : null}
@@ -121,21 +137,21 @@ export function GallerySelectionDialog({
               onClick={() => reopen.mutate()}
               className="btn btn--secondary"
             >
-              Let visitors change it again
+              {t('Let visitors change it again')}
             </button>
           ) : null}
           {selection.photos.length ? (
-            <ul aria-label="Chosen photos and notes" className="space-y-2">
+            <ul aria-label={t('Chosen photos and notes')} className="space-y-2">
               {selection.photos.map((photo) => (
                 <li key={photo.number} className="flex items-start gap-3">
                   <img
                     src={requireBase(`/v1/assets/${photo.asset_id}/thumbs/256`)}
-                    alt={`Photo ${photo.number}`}
+                    alt={t('Photo {number}', { number: photo.number })}
                     loading="lazy"
                     className="h-20 w-20 flex-shrink-0 rounded-lg bg-sand-100 object-cover"
                   />
                   <div className="min-w-0 text-body">
-                    <p className="font-semibold">{photo.chosen ? 'Chosen' : 'Not chosen'}</p>
+                    <p className="font-semibold">{photo.chosen ? t('Chosen') : t('Not chosen')}</p>
                     {photo.note ? (
                       <p className="whitespace-pre-line break-words">{photo.note}</p>
                     ) : null}

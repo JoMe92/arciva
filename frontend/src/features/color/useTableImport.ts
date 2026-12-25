@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { importLookupTable, type LookupTable } from '../../shared/api/lookupTables'
 import { TABLES_KEY } from './colorValues'
+import { t } from '../../shared/i18n'
 
 export const TABLE_FILES = '.cube,.3dl,.png,.tif,.tiff'
 const MAX_NAME = 80
@@ -19,11 +20,11 @@ export function useTableImport(onAdded?: (added: LookupTable[]) => void) {
     const added: LookupTable[] = []
     const failed: string[] = []
     for (const file of files) {
-      const name = file.name.replace(/\.[^.]+$/, '').slice(0, MAX_NAME) || 'Lookup table'
+      const name = file.name.replace(/\.[^.]+$/, '').slice(0, MAX_NAME) || t('Lookup table')
       try {
         added.push(await importLookupTable(file, name))
       } catch (reason) {
-        failed.push(`${file.name}: ${reason instanceof Error ? reason.message : 'not imported'}`)
+        failed.push(`${file.name}: ${reason instanceof Error ? reason.message : t('not imported')}`)
       }
     }
     if (failed.length) setError(failed.join(' '))

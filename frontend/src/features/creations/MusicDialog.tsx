@@ -11,6 +11,7 @@ import {
   type Sound,
 } from '../../shared/api/sounds'
 import { timeLabel } from './document'
+import { t } from '../../shared/i18n'
 
 export const SOUNDS_KEY = ['sounds']
 
@@ -51,11 +52,11 @@ export default function MusicDialog({
   const error = upload.error ?? remove.error ?? sounds.error
   return createPortal(
     <ModalShell
-      title="Music"
-      subtitle="Use only music that you may use for your film."
+      title={t('Music')}
+      subtitle={t('Use only music that you may use for your film.')}
       onClose={onClose}
       onPrimary={() => choice && onChoose(choice)}
-      primaryLabel="Use"
+      primaryLabel={t('Use')}
       primaryDisabled={!choice || upload.isPending}
     >
       <div className="space-y-4">
@@ -63,7 +64,7 @@ export default function MusicDialog({
           ref={fileRef}
           type="file"
           accept={SOUND_FILES}
-          aria-label="Music file"
+          aria-label={t('Music file')}
           className="sr-only"
           tabIndex={-1}
           onChange={({ target }) => {
@@ -78,23 +79,27 @@ export default function MusicDialog({
           disabled={upload.isPending}
           className="btn btn--secondary"
         >
-          {upload.isPending ? `Uploading, ${Math.round(sent * 100)} %` : 'Upload music'}
+          {upload.isPending
+            ? t('Uploading, {value} %', { value: Math.round(sent * 100) })
+            : t('Upload music')}
         </button>
         {error ? (
           <p role="alert" className="field-error">
             {error.message}
           </p>
         ) : null}
-        {sounds.isPending ? <p role="status">Loading the music…</p> : null}
+        {sounds.isPending ? <p role="status">{t('Loading the music…')}</p> : null}
         {sounds.data?.length === 0 ? (
           <p className="field-hint">
-            No music yet. MP3, M4A, AAC, FLAC, OGG, Opus and WAV files up to 100 MB are possible.
+            {t(
+              'No music yet. MP3, M4A, AAC, FLAC, OGG, Opus and WAV files up to 100 MB are possible.'
+            )}
           </p>
         ) : null}
         {sounds.data?.length ? (
           // Otherwise it is as wide as the longest title.
           <fieldset className="min-w-0">
-            <legend className="field-label mb-1.5">Your music</legend>
+            <legend className="field-label mb-1.5">{t('Your music')}</legend>
             <ul className="divide-y divide-border">
               {sounds.data.map((sound) => (
                 <li key={sound.id} className="flex items-center gap-2 py-1">
@@ -116,11 +121,11 @@ export default function MusicDialog({
                   </label>
                   <button
                     type="button"
-                    aria-label={`Delete ${sound.title}`}
+                    aria-label={t('Delete {title}', { title: sound.title })}
                     onClick={() => setDeleting(sound)}
                     className="btn btn--danger-plain btn--compact"
                   >
-                    Delete
+                    {t('Delete')}
                   </button>
                 </li>
               ))}
@@ -134,7 +139,11 @@ export default function MusicDialog({
             role="alert"
             className="message message--warning space-y-2"
           >
-            <p>Delete “{deleting.title}”? Films that use it need other music then.</p>
+            <p>
+              {t('Delete “{title}”? Films that use it need other music then.', {
+                title: deleting.title,
+              })}
+            </p>
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
@@ -142,14 +151,14 @@ export default function MusicDialog({
                 disabled={remove.isPending}
                 className="btn btn--danger btn--compact"
               >
-                Delete the music
+                {t('Delete the music')}
               </button>
               <button
                 type="button"
                 onClick={() => setDeleting(null)}
                 className="btn btn--plain btn--compact"
               >
-                Keep it
+                {t('Keep it')}
               </button>
             </div>
           </div>
@@ -160,7 +169,7 @@ export default function MusicDialog({
             src={soundUrl(choice.id)}
             controls
             preload="none"
-            aria-label={`Listen to ${choice.title}`}
+            aria-label={t('Listen to {title}', { title: choice.title })}
             className="w-full"
           />
         ) : null}

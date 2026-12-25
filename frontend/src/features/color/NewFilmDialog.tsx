@@ -4,18 +4,19 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import ModalShell from '../../components/modals/ModalShell'
 import { addColorProfile, type FilmDocument } from '../../shared/api/colorProfiles'
 import { PROFILES_KEY } from './colorValues'
+import { t } from '../../shared/i18n'
 
 const FORM_ID = 'new-film-form'
 const SOURCES: { value: FilmDocument['source']; title: string; text: string }[] = [
   {
     value: 'raw',
-    title: 'RAW photo and film',
-    text: 'For your RAW photos, and as a lookup table for all others. The best quality.',
+    title: t('RAW photo and film'),
+    text: t('For your RAW photos, and as a lookup table for all others. The best quality.'),
   },
   {
     value: 'picture',
-    title: 'Two finished pictures',
-    text: 'Without RAW photos, for example to match two scans. Becomes a lookup table only.',
+    title: t('Two finished pictures'),
+    text: t('Without RAW photos, for example to match two scans. Becomes a lookup table only.'),
   },
 ]
 
@@ -30,7 +31,7 @@ export function NewFilmDialog({
   const queryClient = useQueryClient()
   const [name, setName] = useState('')
   const [film, setFilm] = useState('')
-  const [light, setLight] = useState('Daylight')
+  const [light, setLight] = useState(t('Daylight'))
   const [source, setSource] = useState<FilmDocument['source']>('raw')
   const create = useMutation({
     mutationFn: () =>
@@ -54,11 +55,11 @@ export function NewFilmDialog({
   const ready = Boolean(name.trim()) && !create.isPending
   return createPortal(
     <ModalShell
-      title="New film profile"
+      title={t('New film profile')}
       onClose={onClose}
       closeDisabled={create.isPending}
       formId={FORM_ID}
-      primaryLabel={create.isPending ? 'Creating…' : 'Create profile'}
+      primaryLabel={create.isPending ? t('Creating…') : t('Create profile')}
       primaryDisabled={!ready}
     >
       <form
@@ -70,20 +71,20 @@ export function NewFilmDialog({
         }}
       >
         <label className="field-label">
-          Name
+          {t('Name')}
           <input
             className="field"
             value={name}
             maxLength={80}
             autoFocus
             autoComplete="off"
-            placeholder="Portra 400, my scanner"
+            placeholder={t('Portra 400, my scanner')}
             onChange={(event) => setName(event.target.value)}
           />
         </label>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="field-label">
-            Film
+            {t('Film')}
             <input
               className="field"
               value={film}
@@ -93,7 +94,7 @@ export function NewFilmDialog({
             />
           </label>
           <label className="field-label">
-            Light
+            {t('Light', undefined, 'that shines')}
             <input
               className="field"
               value={light}
@@ -104,7 +105,7 @@ export function NewFilmDialog({
           </label>
         </div>
         <fieldset className="space-y-2">
-          <legend className="field-label">Made from</legend>
+          <legend className="field-label">{t('Made from')}</legend>
           {SOURCES.map(({ value, title, text }) => (
             <label
               key={value}

@@ -16,6 +16,7 @@ import {
 } from '../workspace/quickFixState'
 import { TABLES_KEY } from './colorValues'
 import { TABLE_FILES, useTableImport } from './useTableImport'
+import { t } from '../../shared/i18n'
 
 /** Each small picture needs its table, which takes time and memory. */
 const MOST_PICTURES = 12
@@ -111,7 +112,7 @@ export function TableTool({
           />
         ) : null}
         <span className="flex min-h-8 w-full items-center px-2 pointer-coarse:min-h-control">
-          <span className="truncate">{table?.name ?? 'None'}</span>
+          <span className="truncate">{table?.name ?? t('None')}</span>
         </span>
       </button>
     )
@@ -119,22 +120,27 @@ export function TableTool({
 
   const error =
     files.error ??
-    (save.isError ? save.error.message : isError ? 'Your lookup tables could not be loaded.' : null)
+    (save.isError
+      ? save.error.message
+      : isError
+        ? t('Your lookup tables could not be loaded.')
+        : null)
   return (
     <div className="space-y-4 text-text">
       {shown.length ? (
-        <div role="radiogroup" aria-label="Lookup table" className="grid grid-cols-3 gap-2">
+        <div role="radiogroup" aria-label={t('Lookup table')} className="grid grid-cols-3 gap-2">
           {[null, ...shown].map(option)}
         </div>
       ) : (
         <p className="text-xs text-text-muted">
-          A lookup table (LUT) gives the finished photo the colors of a film or of a style. Import a
-          file, or make one of the edits of a photo.
+          {t(
+            'A lookup table (LUT) gives the finished photo the colors of a film or of a style. Import a file, or make one of the edits of a photo.'
+          )}
         </p>
       )}
       {lut ? (
         <SliderControl
-          label="Strength"
+          label={t('Strength')}
           value={lut.intensity}
           min={0}
           max={1}
@@ -154,7 +160,7 @@ export function TableTool({
         hidden
         multiple
         accept={TABLE_FILES}
-        aria-label="File of a lookup table"
+        aria-label={t('File of a lookup table')}
         onChange={(event) => {
           files.add([...(event.target.files ?? [])])
           event.target.value = ''
@@ -166,7 +172,7 @@ export function TableTool({
         onClick={() => fileRef.current?.click()}
         className="btn btn--secondary w-full"
       >
-        {files.busy ? 'Importing…' : 'Import a lookup table…'}
+        {files.busy ? t('Importing…') : t('Import a lookup table…')}
       </button>
       {edits ? (
         <form
@@ -176,13 +182,13 @@ export function TableTool({
           }}
         >
           <label className="field-label">
-            Save the colors of this photo as a lookup table
+            {t('Save the colors of this photo as a lookup table')}
             <span className="flex gap-2">
               <input
                 className="field min-w-0 flex-1"
                 value={name}
                 maxLength={80}
-                placeholder="Name"
+                placeholder={t('Name')}
                 enterKeyHint="done"
                 autoComplete="off"
                 onChange={(event) => setName(event.target.value)}
@@ -192,12 +198,12 @@ export function TableTool({
                 disabled={disabled || !name.trim() || save.isPending}
                 className="btn btn--secondary"
               >
-                {save.isPending ? 'Saving…' : 'Save'}
+                {save.isPending ? t('Saving…') : t('Save')}
               </button>
             </span>
           </label>
           <p className="field-hint">
-            Tones and colors only: no crop, layers, sharpness, grain or vignette.
+            {t('Tones and colors only: no crop, layers, sharpness, grain or vignette.')}
           </p>
         </form>
       ) : null}
@@ -208,7 +214,7 @@ export function TableTool({
       ) : null}
       <p className="text-xs">
         <Link to="/color-profiles" className="font-semibold underline">
-          Manage lookup tables
+          {t('Manage lookup tables')}
         </Link>
       </p>
     </div>

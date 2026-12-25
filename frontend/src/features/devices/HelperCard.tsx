@@ -13,6 +13,7 @@ import {
 import { ComputerIcon } from './icons'
 import StateSign from './StateSign'
 import { explain, KINDS, photos, stateOf, systemName } from './words'
+import { fromServer, rich, t } from '../../shared/i18n'
 
 /** One computer that helps, with everything that can be changed about it. */
 export default function HelperCard({
@@ -56,12 +57,12 @@ export default function HelperCard({
           </p>
         </div>
         <OverflowMenu
-          label={`More for ${helper.name}`}
+          label={t('More for {name}', { name: helper.name })}
           items={[
-            { key: 'rename', label: 'Rename…', onSelect: () => setDialog('rename') },
+            { key: 'rename', label: t('Rename…'), onSelect: () => setDialog('rename') },
             {
               key: 'remove',
-              label: 'Remove…',
+              label: t('Remove…'),
               separated: true,
               onSelect: () => setDialog('remove'),
             },
@@ -69,8 +70,16 @@ export default function HelperCard({
         />
       </div>
       <p className="mt-3 text-body tabular-nums">
-        {inWork ? `${photos(inWork)} in work, ` : ''}
-        {done ? photos(done) : inWork ? 'none' : 'Nothing'} done today
+        {inWork
+          ? done
+            ? t('{inWork} in work, {done} done today', {
+                inWork: photos(inWork),
+                done: photos(done),
+              })
+            : t('{inWork} in work, none done today', { inWork: photos(inWork) })
+          : done
+            ? t('{done} done today', { done: photos(done) })
+            : t('Nothing done today')}
       </p>
       {hint ? <p className="field-hint mt-1">{hint}</p> : null}
       {isAway && helper.can_be_woken ? (
@@ -81,17 +90,19 @@ export default function HelperCard({
             disabled={wake.isPending}
             onClick={() => wake.mutate()}
           >
-            Wake up
+            {t('Wake up')}
           </button>
           <p role="status" className="field-hint mt-1">
             {wake.isSuccess
-              ? 'Sent. If it wakes, it appears here within a few minutes.'
+              ? t('Sent. If it wakes, it appears here within a few minutes.')
               : wake.error?.message}
           </p>
         </div>
       ) : null}
       {problem ? (
-        <p className="message message--warning mt-3 break-words">Last failure: {problem}</p>
+        <p className="message message--warning mt-3 break-words">
+          {t('Last failure: {problem}', { problem: fromServer(problem) })}
+        </p>
       ) : null}
       <div className="mt-3 divide-y divide-border border-t border-border">
         {helper.work.map((work) => (
@@ -117,10 +128,10 @@ export default function HelperCard({
         {helper.can_be_woken ? (
           <label className="flex min-h-control cursor-pointer items-center justify-between gap-4 py-2 text-body">
             <span>
-              Wake it when there is much to do
-              <span className="field-hint block">
-                From 20 photos on, if it sleeps. Its network card has to allow it.
-              </span>
+              {rich(
+                'Wake it when there is much to do<0>From 20 photos on, if it sleeps. Its network card has to allow it.</0>',
+                [<span className="field-hint block" />]
+              )}
             </span>
             <input
               type="checkbox"
@@ -134,10 +145,9 @@ export default function HelperCard({
         ) : null}
         <label className="flex min-h-control cursor-pointer items-center justify-between gap-4 py-2 text-body">
           <span>
-            Pause
-            <span className="field-hint block">
-              It finishes what it has begun, and gets nothing new.
-            </span>
+            {rich('Pause<0>It finishes what it has begun, and gets nothing new.</0>', [
+              <span className="field-hint block" />,
+            ])}
           </span>
           <input
             type="checkbox"
@@ -156,10 +166,10 @@ export default function HelperCard({
       ) : null}
       {dialog === 'rename' ? (
         <ModalShell
-          title="Rename computer"
+          title={t('Rename computer')}
           onClose={() => setDialog(null)}
           formId="rename-helper"
-          primaryLabel="Rename"
+          primaryLabel={t('Rename')}
           primaryDisabled={change.isPending}
         >
           <form
@@ -171,7 +181,7 @@ export default function HelperCard({
             }}
           >
             <label className="field-label">
-              Name
+              {t('Name')}
               <input
                 name="name"
                 required
@@ -191,16 +201,17 @@ export default function HelperCard({
       ) : null}
       {dialog === 'remove' ? (
         <ModalShell
-          title={`Remove ${helper.name}?`}
+          title={t('Remove {name}?', { name: helper.name })}
           onClose={() => setDialog(null)}
           onPrimary={() => remove.mutate()}
-          primaryLabel="Remove"
+          primaryLabel={t('Remove')}
           primaryDisabled={remove.isPending}
           danger
         >
           <p className="text-body">
-            It cannot open photos of this server any more. What it has in work is done by another
-            computer. No photo is lost, and you can connect it again with a new code.
+            {t(
+              'It cannot open photos of this server any more. What it has in work is done by another computer. No photo is lost, and you can connect it again with a new code.'
+            )}
           </p>
           {remove.error ? (
             <p role="alert" className="field-error mt-2">

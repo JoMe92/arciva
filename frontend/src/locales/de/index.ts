@@ -1,4 +1,7 @@
+import assistant from './assistant'
+import creations from './creations'
 import develop from './develop'
+import devices from './devices'
 import library from './library'
 import start from './start'
 import workspace from './workspace'
@@ -10,6 +13,9 @@ export default {
     ...library,
     ...workspace,
     ...develop,
+    ...devices,
+    ...creations,
+    ...assistant,
   },
   fromServer: {},
 }

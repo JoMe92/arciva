@@ -5,6 +5,8 @@ import ModalShell from '../../components/modals/ModalShell'
 import { createGallery, fetchGalleries, type GalleryOptions } from '../../shared/api/galleries'
 import { GalleryFields, inDays, USUAL_DAYS } from './GalleryFields'
 import { GalleryLink, LinkReach } from './GalleryLink'
+import { rich, t } from '../../shared/i18n'
+import { countPhotos } from '../../shared/countPhotos'
 
 /** As many as the server accepts. */
 const MAX_PHOTOS = 500
@@ -50,17 +52,17 @@ export function ShareGalleryDialog({
       state.data?.find(({ id }) => id === created?.id)?.status === 'rendering' ? POLL_MS : false,
   })
   const gallery = list.data?.find(({ id }) => id === created?.id) ?? created
-  const count = `${photoIds.length} photo${photoIds.length === 1 ? '' : 's'}`
+  const count = countPhotos(photoIds.length)
 
   if (gallery) {
     return createPortal(
       <ModalShell
-        title="Gallery shared"
+        title={t('Gallery shared')}
         subtitle={gallery.title}
         onClose={onClose}
         footerRight={
           <button type="button" onClick={onClose} className="btn btn--secondary">
-            Done
+            {t('Done')}
           </button>
         }
       >
@@ -69,18 +71,27 @@ export function ShareGalleryDialog({
           <LinkReach />
           {gallery.status === 'rendering' ? (
             <div>
-              <progress aria-label="Finished photos" value={gallery.finished} max={gallery.total} />
+              <progress
+                aria-label={t('Finished photos')}
+                value={gallery.finished}
+                max={gallery.total}
+              />
               <p className="field-hint">
-                {gallery.finished} of {gallery.total} photos are ready. You can close this window.
+                {t('{finished} of {total} photos are ready. You can close this window.', {
+                  finished: gallery.finished,
+                  total: gallery.total,
+                })}
               </p>
             </div>
           ) : gallery.status === 'failed' ? (
             <p role="alert" className="message message--danger">
-              Not all photos could be prepared. Delete the gallery, and create it again.
+              {t('Not all photos could be prepared. Delete the gallery, and create it again.')}
             </p>
           ) : null}
           <p className="field-hint">
-            You find all galleries in the library, under <strong>Shared galleries</strong>.
+            {rich('You find all galleries in the library, under <0>Shared galleries</0>.', [
+              <strong />,
+            ])}
           </p>
         </div>
       </ModalShell>,
@@ -91,10 +102,10 @@ export function ShareGalleryDialog({
   const tooMany = photoIds.length > MAX_PHOTOS
   return createPortal(
     <ModalShell
-      title={`Share ${count}`}
+      title={t('Share {count}', { count })}
       onClose={onClose}
       formId={formId}
-      primaryLabel={create.isPending ? 'Creating…' : 'Create link'}
+      primaryLabel={create.isPending ? t('Creating…') : t('Create link')}
       primaryDisabled={create.isPending || tooMany || !photoIds.length || !options.title.trim()}
     >
       <form
@@ -106,14 +117,14 @@ export function ShareGalleryDialog({
         className="space-y-4"
       >
         <p className="text-body">
-          Everybody with the link can see these photos, without an account. They see copies with
-          your edits, 2048 pixels wide or high, without place and camera data. Your originals and
-          all other photos stay private.
+          {t(
+            'Everybody with the link can see these photos, without an account. They see copies with your edits, 2048 pixels wide or high, without place and camera data. Your originals and all other photos stay private.'
+          )}
         </p>
         <GalleryFields options={options} onChange={setOptions} />
         {tooMany ? (
           <p role="alert" className="field-error">
-            A gallery can have up to {MAX_PHOTOS} photos. Select fewer.
+            {t('A gallery can have up to {MAX_PHOTOS} photos. Select fewer.', { MAX_PHOTOS })}
           </p>
         ) : null}
         {create.error ? (

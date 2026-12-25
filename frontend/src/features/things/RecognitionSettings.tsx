@@ -8,21 +8,26 @@ import {
 } from '../../shared/api/things'
 import { RECOGNITION_KEY, refreshThings } from './keys'
 import { useRecognition } from './useRecognition'
-
-const photos = (count: number) => `${count.toLocaleString('en')} photo${count === 1 ? '' : 's'}`
+import { fromServer, t } from '../../shared/i18n'
+import { LOCALE } from '../../shared/language'
+import { countPhotos as photos } from '../../shared/countPhotos'
 
 const CHOICES = [
   {
     key: 'things',
-    label: 'Find animals and things',
-    hint: 'For example every photo with a bicycle, or with this bicycle. The search by meaning then also finds photos by what they look like.',
-    lost: 'All animals and things that were found, and their names, will be deleted.',
+    label: t('Find animals and things'),
+    hint: t(
+      'For example every photo with a bicycle, or with this bicycle. The search by meaning then also finds photos by what they look like.'
+    ),
+    lost: t('All animals and things that were found, and their names, will be deleted.'),
   },
   {
     key: 'people',
-    label: 'Recognise people',
-    hint: 'Arciva remembers what faces look like, which is biometric data. If you take photos for others, you usually need the consent of the people in them.',
-    lost: 'What Arciva knows about faces, and the names of people, will be deleted.',
+    label: t('Recognise people'),
+    hint: t(
+      'Arciva remembers what faces look like, which is biometric data. If you take photos for others, you usually need the consent of the people in them.'
+    ),
+    lost: t('What Arciva knows about faces, and the names of people, will be deleted.'),
   },
 ] as const
 type Key = (typeof CHOICES)[number]['key']
@@ -51,11 +56,11 @@ export default function RecognitionSettings() {
 
   return (
     <section className="space-y-3 border-t border-border pt-5">
-      <h3 className="text-[15px] font-semibold">People and things</h3>
+      <h3 className="text-[15px] font-semibold">{t('People and things')}</h3>
       <p className="text-footnote text-text-muted">
-        Finds what is in new photos, and where else it is. This happens on your server, or on
-        computers that its owner has connected as helpers. Nothing is sent to anybody else. The
-        first time, it loads about 740 MB of models from the internet.
+        {t(
+          'Finds what is in new photos, and where else it is. This happens on your server, or on computers that its owner has connected as helpers. Nothing is sent to anybody else. The first time, it loads about 740 MB of models from the internet.'
+        )}
       </p>
       {CHOICES.map(({ key, label, hint, lost }) => (
         <div key={key} className="space-y-1">
@@ -76,14 +81,14 @@ export default function RecognitionSettings() {
           </p>
           {leaving === key ? (
             <div role="alert" className="message message--warning space-y-2">
-              <p>{lost} This cannot be undone.</p>
+              <p>{t('{lost} This cannot be undone.', { lost })}</p>
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
                   className="btn btn--secondary btn--compact"
                   onClick={() => setLeaving(null)}
                 >
-                  Cancel
+                  {t('Cancel')}
                 </button>
                 <button
                   type="button"
@@ -91,7 +96,7 @@ export default function RecognitionSettings() {
                   disabled={act.isPending}
                   onClick={() => change(key, false)}
                 >
-                  Turn off and delete
+                  {t('Turn off and delete')}
                 </button>
               </div>
             </div>
@@ -102,22 +107,27 @@ export default function RecognitionSettings() {
         <div className="space-y-2">
           <p role="status" className="text-footnote">
             {state.waiting
-              ? `${state.done.toLocaleString('en')} of ${photos(total)} done`
+              ? t('{done} of {total} done', {
+                  done: state.done.toLocaleString(LOCALE),
+                  total: photos(total),
+                })
               : state.done
-                ? `${photos(state.done)} done.`
-                : 'New photos are looked at after the import.'}
+                ? t('{value} done.', { value: photos(state.done) })
+                : t('New photos are looked at after the import.')}
           </p>
           {state.waiting ? (
-            <progress aria-label="Photos that were looked at" max={total} value={state.done} />
+            <progress aria-label={t('Photos that were looked at')} max={total} value={state.done} />
           ) : null}
           {state.problem ? (
             <p className="text-footnote text-warning-text">
-              {state.problem} Photos wait and continue by themselves.
+              {t('{problem} Photos wait and continue by themselves.', {
+                problem: fromServer(state.problem),
+              })}
             </p>
           ) : null}
           {state.failed ? (
             <p className="text-footnote text-text-muted">
-              {photos(state.failed)} could not be looked at.
+              {t('{value} could not be looked at.', { value: photos(state.failed) })}
             </p>
           ) : null}
           <div className="flex flex-wrap gap-2">
@@ -126,10 +136,12 @@ export default function RecognitionSettings() {
                 type="button"
                 className="btn btn--secondary"
                 disabled={act.isPending}
-                title="Runs in the background. On a small computer, a large library takes days."
+                title={t(
+                  'Runs in the background. On a small computer, a large library takes days.'
+                )}
                 onClick={() => act.mutate(scanLibrary)}
               >
-                Look at {photos(older)} from before
+                {t('Look at {older} from before', { older: photos(older) })}
               </button>
             ) : null}
             {state.waiting ? (
@@ -139,7 +151,7 @@ export default function RecognitionSettings() {
                 disabled={act.isPending}
                 onClick={() => act.mutate(stopScanning)}
               >
-                Stop
+                {t('Stop')}
               </button>
             ) : null}
           </div>

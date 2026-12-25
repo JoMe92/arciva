@@ -1,6 +1,11 @@
 import type { Subject, Thing, ThingKind } from '../../shared/api/things'
+import { t } from '../../shared/i18n'
 
-const KINDS: Record<ThingKind, string> = { person: 'Person', animal: 'Animal', thing: 'Thing' }
+const KINDS: Record<ThingKind, string> = {
+  person: t('Person'),
+  animal: t('Animal'),
+  thing: t('Thing'),
+}
 
 /** What to call it: its name, or what it is. */
 export const thingName = ({ subject, label, kind }: Pick<Thing, 'subject' | 'label' | 'kind'>) =>

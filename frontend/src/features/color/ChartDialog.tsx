@@ -18,6 +18,7 @@ import {
   withLight,
 } from './colorValues'
 import { useColorChart } from './useColorChart'
+import { rich, t } from '../../shared/i18n'
 
 const FORM_ID = 'color-chart-form'
 const NEW = 'new'
@@ -69,7 +70,7 @@ export function ChartDialog({
   // A second photo of the same camera usually adds another light.
   const target = own.find(({ id }) => id === (chosen ?? own[0]?.id))
   const wantedLabel = label ?? lightName(chart?.kelvin ?? null)
-  const wantedName = name ?? chart?.camera ?? 'My camera'
+  const wantedName = name ?? chart?.camera ?? t('My camera')
   const usable = Boolean(chart?.raw && chart.reading && !state.busy)
   const ready = usable && (calibrates || balances) && Boolean(target || wantedName.trim())
 
@@ -99,21 +100,26 @@ export function ChartDialog({
       await onApply(change, scope, chart.camera)
       onClose()
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'The calibration could not be saved.')
+      setError(reason instanceof Error ? reason.message : t('The calibration could not be saved.'))
       setSaving(false)
     }
   }
 
   const scopes: { value: ChartScope; label: string }[] = [
-    { value: 'photo', label: 'Only this photo' },
+    { value: 'photo', label: t('Only this photo') },
     ...(selectionCount > 1
-      ? [{ value: 'selection' as const, label: `The ${selectionCount} selected RAW photos` }]
+      ? [
+          {
+            value: 'selection' as const,
+            label: t('The {selectionCount} selected RAW photos', { selectionCount }),
+          },
+        ]
       : []),
     ...(chart?.camera
       ? [
           {
             value: 'camera' as const,
-            label: `All RAW photos of the ${chart.camera} in this project`,
+            label: t('All RAW photos of the {camera} in this project', { camera: chart.camera }),
           },
         ]
       : []),
@@ -121,26 +127,27 @@ export function ChartDialog({
 
   return (
     <ModalShell
-      title="Use a color chart"
+      title={t('Use a color chart')}
       subtitle={photo.name}
       wide
       onClose={onClose}
       closeDisabled={saving}
       formId={FORM_ID}
-      primaryLabel={saving ? 'Applying…' : calibrates ? 'Save and apply' : 'Apply'}
+      primaryLabel={saving ? t('Applying…') : calibrates ? t('Save and apply') : t('Apply')}
       primaryDisabled={!ready || saving}
     >
       <ChartFinder src={src} state={state} shows="calibration">
         {chart?.reading && !chart.raw ? (
           <p className="message message--warning">
-            Only RAW photos that Arciva can develop calibrate a camera. In this file, the camera has
-            already changed the colors.
+            {t(
+              'Only RAW photos that Arciva can develop calibrate a camera. In this file, the camera has already changed the colors.'
+            )}
           </p>
         ) : null}
         {chart?.reading && chart.raw ? (
           <form id={FORM_ID} onSubmit={save} className="space-y-4">
             <fieldset className="space-y-1">
-              <legend className="field-label">Take from the chart</legend>
+              <legend className="field-label">{t('Take from the chart')}</legend>
               <label className="flex min-h-control items-center gap-3">
                 <input
                   type="checkbox"
@@ -148,7 +155,7 @@ export function ChartDialog({
                   checked={calibrates}
                   onChange={(event) => setCalibrates(event.target.checked)}
                 />
-                True colors of the camera
+                {t('True colors of the camera')}
               </label>
               <label className="flex min-h-control items-center gap-3">
                 <input
@@ -158,8 +165,9 @@ export function ChartDialog({
                   onChange={(event) => setBalances(event.target.checked)}
                 />
                 <span>
-                  White balance
-                  <span className="field-hint block">Suits photos in the same light only.</span>
+                  {rich('White balance<0>Suits photos in the same light only.</0>', [
+                    <span className="field-hint block" />,
+                  ])}
                 </span>
               </label>
             </fieldset>
@@ -167,7 +175,7 @@ export function ChartDialog({
               <>
                 {own.length ? (
                   <label className="field-label">
-                    Calibration
+                    {t('Calibration')}
                     <select
                       className="field"
                       value={target?.id ?? NEW}
@@ -175,16 +183,16 @@ export function ChartDialog({
                     >
                       {own.map((profile) => (
                         <option key={profile.id} value={profile.id}>
-                          Add to {profile.name}
+                          {t('Add to {name}', { name: profile.name })}
                         </option>
                       ))}
-                      <option value={NEW}>New calibration</option>
+                      <option value={NEW}>{t('New calibration')}</option>
                     </select>
                   </label>
                 ) : null}
                 {target ? null : (
                   <label className="field-label">
-                    Name
+                    {t('Name')}
                     <input
                       className="field"
                       value={wantedName}
@@ -195,7 +203,7 @@ export function ChartDialog({
                   </label>
                 )}
                 <label className="field-label">
-                  Light
+                  {t('Light', undefined, 'that shines')}
                   <input
                     className="field"
                     value={wantedLabel}
@@ -205,17 +213,32 @@ export function ChartDialog({
                   />
                 </label>
                 <p className="field-hint">
-                  {chart.kelvin ? `Measured: about ${kelvinText(chart.kelvin)}. ` : ''}
-                  With charts in daylight and lamp light, one calibration suits every light between
-                  them.
-                  {target?.calibration?.lights.some((light) => light.label === wantedLabel.trim())
-                    ? ' This replaces the light of the same name.'
-                    : ''}
+                  {chart.kelvin
+                    ? target?.calibration?.lights.some(
+                        (light) => light.label === wantedLabel.trim()
+                      )
+                      ? t(
+                          'Measured: about {value}. With charts in daylight and lamp light, one calibration suits every light between them. This replaces the light of the same name.',
+                          { value: kelvinText(chart.kelvin) }
+                        )
+                      : t(
+                          'Measured: about {value}. With charts in daylight and lamp light, one calibration suits every light between them.',
+                          { value: kelvinText(chart.kelvin) }
+                        )
+                    : target?.calibration?.lights.some(
+                          (light) => light.label === wantedLabel.trim()
+                        )
+                      ? t(
+                          'With charts in daylight and lamp light, one calibration suits every light between them. This replaces the light of the same name.'
+                        )
+                      : t(
+                          'With charts in daylight and lamp light, one calibration suits every light between them.'
+                        )}
                 </p>
               </>
             ) : null}
             <label className="field-label">
-              Apply to
+              {t('Apply to')}
               <select
                 className="field"
                 value={scope}

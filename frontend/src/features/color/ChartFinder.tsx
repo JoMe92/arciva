@@ -5,10 +5,11 @@ import { ChartPhoto } from './ChartPhoto'
 import { ChartResult } from './ChartResult'
 import { Extra } from './Extra'
 import type { ColorChartState } from './useColorChart'
+import { t } from '../../shared/i18n'
 
 const EDITIONS: { value: ChartEdition; label: string }[] = [
-  { value: 'current', label: 'Since Nov. 2014' },
-  { value: 'before2014', label: 'Older' },
+  { value: 'current', label: t('Since Nov. 2014') },
+  { value: 'before2014', label: t('Older') },
 ]
 
 function State({ state }: { state: ColorChartState }) {
@@ -16,31 +17,35 @@ function State({ state }: { state: ColorChartState }) {
   if (error)
     return (
       <div role="alert" className="message message--danger">
-        <p>Could not read the chart. {error}</p>
+        <p>{t('Could not read the chart. {error}', { error })}</p>
         <button type="button" onClick={() => search(false)} className="btn btn--plain">
-          Try again
+          {t('Try again')}
         </button>
       </div>
     )
-  if (busy && !chart?.reading) return <p role="status">Looking for the color chart…</p>
+  if (busy && !chart?.reading) return <p role="status">{t('Looking for the color chart…')}</p>
   if (chart?.reading) return null
   if (corners)
     return (
       <p className="message message--warning">
-        This is no color chart. Drag the corners to those of the 24 patches, with dark skin first.
+        {t(
+          'This is no color chart. Drag the corners to those of the 24 patches, with dark skin first.'
+        )}
       </p>
     )
   return (
     <div className="space-y-3">
       <p className="message message--warning">
         {chart?.miss === 'other-chart'
-          ? 'This is another kind of chart. Arciva knows the ColorChecker Classic with 24 patches, also in the Passport.'
-          : 'No ColorChecker Classic was found in this photo.'}
+          ? t(
+              'This is another kind of chart. Arciva knows the ColorChecker Classic with 24 patches, also in the Passport.'
+            )
+          : t('No ColorChecker Classic was found in this photo.')}
       </p>
       <div className="flex flex-wrap gap-2">
         {searchedCloser ? null : (
           <button type="button" onClick={() => search(true)} className="btn btn--secondary">
-            Look for a small chart
+            {t('Look for a small chart')}
           </button>
         )}
         <button
@@ -48,7 +53,7 @@ function State({ state }: { state: ColorChartState }) {
           onClick={() => setCorners(DEFAULT_CORNERS)}
           className="btn btn--secondary"
         >
-          Mark it myself
+          {t('Mark it myself')}
         </button>
       </div>
     </div>
@@ -80,27 +85,27 @@ export function ChartFinder({
           </div>
         ) : null}
         {corners ? (
-          <Extra title="Correct the chart">
+          <Extra title={t('Correct the chart')}>
             <p className="field-hint">
-              Drag the round corners, if the marks do not lie on the patches.
+              {t('Drag the round corners, if the marks do not lie on the patches.')}
             </p>
             <button
               type="button"
               onClick={() => setCorners(turnCorners(corners))}
               className="btn btn--secondary btn--compact"
             >
-              Turn the marks by a quarter
+              {t('Turn the marks by a quarter')}
             </button>
             <div>
-              <p className="field-label">Chart made</p>
+              <p className="field-label">{t('Chart made')}</p>
               <SegmentedChoice
-                label="Chart made"
+                label={t('Chart made')}
                 name="chart-edition"
                 options={EDITIONS}
                 value={edition}
                 onChange={setEdition}
               />
-              <p className="field-hint">The date is on the back of the chart.</p>
+              <p className="field-hint">{t('The date is on the back of the chart.')}</p>
             </div>
           </Extra>
         ) : null}

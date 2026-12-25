@@ -8,6 +8,7 @@ import { withBase } from '../../shared/api/base'
 import { markThing, type RecognitionState, type Thing } from '../../shared/api/things'
 import { refreshThings } from './keys'
 import { thingName } from './names'
+import { t } from '../../shared/i18n'
 
 type Kind = 'thing' | 'person'
 
@@ -42,15 +43,15 @@ export default function MarkDialog({
 
   return createPortal(
     <div onKeyDown={(event) => event.stopPropagation()}>
-      <ModalShell title="Mark something" onClose={onClose}>
+      <ModalShell title={t('Mark something')} onClose={onClose}>
         <div className="space-y-3">
           {recognition.things && recognition.people ? (
             <SegmentedChoice
               name="kind-of-thing"
-              label="What is it?"
+              label={t('What is it?')}
               options={[
-                { value: 'thing', label: 'Animal or thing' },
-                { value: 'person', label: 'Person' },
+                { value: 'thing', label: t('Animal or thing') },
+                { value: 'person', label: t('Person') },
               ]}
               value={kind}
               onChange={setKind}
@@ -58,13 +59,13 @@ export default function MarkDialog({
           ) : null}
           <p role="status" className="text-footnote text-text-muted">
             {mark.isPending
-              ? 'Looking for its outline. This takes a few seconds…'
-              : 'Click on it in the photo. What is framed was found already.'}
+              ? t('Looking for its outline. This takes a few seconds…')
+              : t('Click on it in the photo. What is framed was found already.')}
           </p>
           {src ? (
             <button
               type="button"
-              aria-label="Choose a place in the photo. The keyboard takes its middle."
+              aria-label={t('Choose a place in the photo. The keyboard takes its middle.')}
               disabled={mark.isPending}
               onClick={(event) => {
                 const area = event.currentTarget.getBoundingClientRect()

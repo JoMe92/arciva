@@ -30,9 +30,10 @@ import {
 import ResizeHandle from './ResizeHandle'
 import { isGuide, useAgent, useOpenPlace } from './useAgent'
 import { MAX_PICTURES, usePictures } from './usePictures'
+import { fromServer, count, t } from '../../shared/i18n'
 
 /** The assistant knows the earlier requests and what it has changed for them. */
-const CONTINUE = 'Continue with my last request where you stopped'
+const CONTINUE = t('Continue with my last request where you stopped')
 const muted = 'text-[13px] text-[var(--text-muted,#6B645B)]'
 const pill =
   'inline-flex h-11 items-center justify-center rounded-full border border-[var(--border,#E1D3B9)] px-4 text-[14px] hover:border-[var(--text-muted,#6B645B)] disabled:opacity-50 lg:h-9 lg:text-[13px]'
@@ -42,30 +43,30 @@ const primary =
 function examples({ photo_id, selected, project_id }: PageContext): string[] {
   if (selected && selected.length > 1)
     return [
-      'Make these photos a bit brighter',
-      'Develop them in the style of Saul Leiter',
-      'Create a new project with these photos',
+      t('Make these photos a bit brighter'),
+      t('Develop them in the style of Saul Leiter'),
+      t('Create a new project with these photos'),
     ]
   if (photo_id)
     return [
-      'What works in this photo, and what does not?',
-      'Develop this photo so that it looks its best, and tell me what you changed',
-      'Why does it have this rating?',
-      'How should I crop it?',
-      'Develop it in the style of Saul Leiter',
-      'What could I do better when I take a photo like this?',
+      t('What works in this photo, and what does not?'),
+      t('Develop this photo so that it looks its best, and tell me what you changed'),
+      t('Why does it have this rating?'),
+      t('How should I crop it?'),
+      t('Develop it in the style of Saul Leiter'),
+      t('What could I do better when I take a photo like this?'),
     ]
   if (project_id)
     return [
-      'Correct exposure and horizon of all photos here',
-      'Choose the ten best photos and give them 5 stars',
-      'Export the photos with 4 stars or more, 2048 pixels wide',
+      t('Correct exposure and horizon of all photos here'),
+      t('Choose the ten best photos and give them 5 stars'),
+      t('Export the photos with 4 stars or more, 2048 pixels wide'),
     ]
   return [
-    'Sort all photos without a project into projects by subject',
-    'Show me my ten best photos',
-    'How do I get a blurred background?',
-    'What can I do with Arciva, and how do I start?',
+    t('Sort all photos without a project into projects by subject'),
+    t('Show me my ten best photos'),
+    t('How do I get a blurred background?'),
+    t('What can I do with Arciva, and how do I start?'),
   ]
 }
 
@@ -152,7 +153,7 @@ export default function AgentPanel() {
   const ready = Boolean(text.trim() || pictures.length) && !arriving
   const send = (wanted: string) => {
     const request =
-      wanted.trim() || (pictures.length ? 'Give my photo the look of this picture' : '')
+      wanted.trim() || (pictures.length ? t('Give my photo the look of this picture') : '')
     if (!request || arriving || working || sending) return
     atEndRef.current = true
     const { label: _, ...seen } = context
@@ -176,7 +177,7 @@ export default function AgentPanel() {
   return (
     <aside
       ref={panelRef}
-      aria-label="Assistant"
+      aria-label={t('Assistant')}
       role={full ? 'dialog' : undefined}
       aria-modal={full || undefined}
       tabIndex={full ? -1 : undefined}
@@ -211,7 +212,7 @@ export default function AgentPanel() {
       {compact || full ? null : <ResizeHandle />}
       <header className="flex h-14 flex-shrink-0 items-center gap-2 border-b border-[var(--border,#E1D3B9)] pl-4 pr-2 lg:h-16">
         <SparkIcon className="h-4 w-4 text-[var(--ai,#2C5B58)]" />
-        <h2 className="flex-1 text-[15px] font-semibold">Assistant</h2>
+        <h2 className="flex-1 text-[15px] font-semibold">{t('Assistant')}</h2>
         {turns?.length ? (
           <button
             type="button"
@@ -219,13 +220,13 @@ export default function AgentPanel() {
             disabled={Boolean(working) || forget.isPending}
             onClick={() => forget.mutate()}
           >
-            New chat
+            {t('New chat')}
           </button>
         ) : null}
         <button
           type="button"
-          aria-label={full ? 'Leave full screen' : 'Full screen'}
-          title={full ? 'Leave full screen' : 'Full screen'}
+          aria-label={full ? t('Leave full screen') : t('Full screen')}
+          title={full ? t('Leave full screen') : t('Full screen')}
           className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-[var(--surface-hover,#F4EBDD)]"
           onClick={() => setAgentFull(!full)}
         >
@@ -250,7 +251,7 @@ export default function AgentPanel() {
         </button>
         <button
           type="button"
-          aria-label="Close assistant"
+          aria-label={t('Close assistant')}
           className="h-11 w-11 rounded-full text-xl hover:bg-[var(--surface-hover,#F4EBDD)]"
           onClick={() => setAgentOpen(false)}
         >
@@ -308,11 +309,15 @@ export default function AgentPanel() {
           ) : null}
           {context.label ? (
             <p className="truncate px-1 pb-1 text-[12px] text-[var(--text-muted,#6B645B)]">
-              About: {context.label}
+              {t('About: {label}', { label: context.label })}
             </p>
           ) : null}
           {turns?.length && !working && !text && context.photo_id ? (
-            <div role="group" aria-label="Questions about this photo" className="agent-questions">
+            <div
+              role="group"
+              aria-label={t('Questions about this photo')}
+              className="agent-questions"
+            >
               {examples(context).map((request) => (
                 <button
                   key={request}
@@ -327,17 +332,17 @@ export default function AgentPanel() {
             </div>
           ) : null}
           {pictures.length ? (
-            <ul aria-label="Attached pictures" className="flex gap-2 px-1 pb-2">
+            <ul aria-label={t('Attached pictures')} className="flex gap-2 px-1 pb-2">
               {pictures.map(({ key, preview, id }, index) => (
                 <li key={key} className="relative">
                   <img
                     src={preview}
-                    alt={`Example ${index + 1}`}
+                    alt={t('Example {value}', { value: index + 1 })}
                     className={`h-16 w-16 rounded-xl object-cover ${id ? '' : 'agent-thinking'}`}
                   />
                   <button
                     type="button"
-                    aria-label={`Remove example ${index + 1}`}
+                    aria-label={t('Remove example {value}', { value: index + 1 })}
                     onClick={() => drop(key)}
                     className="absolute -right-2 -top-2 flex h-7 w-7 items-center justify-center rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-base leading-none"
                   >
@@ -366,8 +371,8 @@ export default function AgentPanel() {
           >
             <button
               type="button"
-              aria-label="Attach an example picture"
-              title="Attach an example picture"
+              aria-label={t('Attach an example picture')}
+              title={t('Attach an example picture')}
               disabled={pictures.length >= MAX_PICTURES}
               onClick={() => fileRef.current?.click()}
               className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full text-[var(--text-muted,#6B645B)] hover:bg-[var(--surface-hover,#F4EBDD)] disabled:opacity-40"
@@ -387,8 +392,10 @@ export default function AgentPanel() {
             </button>
             <textarea
               ref={inputRef}
-              aria-label="Your request"
-              placeholder={dragging ? 'Drop the example picture here' : 'Ask or hand over a task'}
+              aria-label={t('Your request')}
+              placeholder={
+                dragging ? t('Drop the example picture here') : t('Ask or hand over a task')
+              }
               rows={1}
               maxLength={4000}
               value={text}
@@ -408,8 +415,8 @@ export default function AgentPanel() {
             {working ? (
               <button
                 type="button"
-                aria-label="Stop"
-                title="Stop"
+                aria-label={t('Stop')}
+                title={t('Stop')}
                 className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-[var(--text,#1F1E1B)]"
                 onClick={() => void stopTurn(working).catch(() => undefined)}
               >
@@ -418,8 +425,8 @@ export default function AgentPanel() {
             ) : (
               <button
                 type="submit"
-                aria-label="Send"
-                title="Send"
+                aria-label={t('Send')}
+                title={t('Send')}
                 disabled={!ready || sending}
                 className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-[var(--primary,#A56A4A)] text-[var(--primary-contrast,#FFFFFF)] disabled:opacity-40"
               >
@@ -458,9 +465,9 @@ function Welcome({
   return (
     <div className="space-y-4">
       <p className="text-[14px] leading-relaxed">
-        Hand me a task: find, sort, develop or export photos. Attach a picture whose look you like,
-        or name a photographer, and I bring your photo there. Ask me anything about photography or
-        about how this works.
+        {t(
+          'Hand me a task: find, sort, develop or export photos. Attach a picture whose look you like, or name a photographer, and I bring your photo there. Ask me anything about photography or about how this works.'
+        )}
       </p>
       <div className="flex flex-col items-start gap-2">
         {requests.map((request) => (
@@ -476,11 +483,15 @@ function Welcome({
         ))}
       </div>
       <ul className={`list-disc space-y-1 pl-4 ${muted}`}>
-        <li>You can undo every change, and your original files stay as they are.</li>
-        <li>I ask before I move anything to the trash. I cannot delete anything for good.</li>
+        <li>{t('You can undo every change, and your original files stay as they are.')}</li>
         <li>
-          Your requests, and small versions of photos and pictures I look at, go to {company} and
-          count towards your plan.
+          {t('I ask before I move anything to the trash. I cannot delete anything for good.')}
+        </li>
+        <li>
+          {t(
+            'Your requests, and small versions of photos and pictures I look at, go to {company} and count towards your plan.',
+            { company }
+          )}
         </li>
       </ul>
     </div>
@@ -497,7 +508,7 @@ function Request({ text, pictures }: { text: string; pictures: string[] }) {
             <img
               key={id}
               src={pictureUrl(id)}
-              alt={`Example ${index + 1}`}
+              alt={t('Example {value}', { value: index + 1 })}
               loading="lazy"
               className="max-h-32 min-w-0 rounded-card object-contain"
             />
@@ -526,15 +537,15 @@ function UnsentTurn({
       <Request text={text} pictures={pictures} />
       {problem === null ? (
         <p role="status" className="text-right text-footnote text-text-muted">
-          Sending…
+          {t('Sending…')}
         </p>
       ) : (
         <div className="flex flex-wrap items-center justify-end gap-2">
           <p role="alert" className="basis-full text-right text-footnote text-danger">
-            Not sent. {problem}
+            {t('Not sent. {problem}', { problem })}
           </p>
           <button type="button" onClick={onEdit} className="btn btn--plain btn--compact">
-            Edit
+            {t('Edit')}
           </button>
           <button
             type="button"
@@ -542,7 +553,7 @@ function UnsentTurn({
             disabled={!onRetry}
             className="btn btn--secondary btn--compact"
           >
-            Try again
+            {t('Try again')}
           </button>
         </div>
       )}
@@ -584,10 +595,12 @@ function Turn({
       {!working && turn.open && isGuide(turn.open) ? <Guide place={turn.open} /> : null}
       {turn.files.map((file) => (
         <a key={file.url} href={withBase(file.url) ?? undefined} download className={primary}>
-          <span className="truncate">Download {file.name}</span>
+          <span className="truncate">{t('Download {name}', { name: file.name })}</span>
         </a>
       ))}
-      {turn.state === 'stopped' ? <p className={muted}>{turn.problem ?? 'Stopped.'}</p> : null}
+      {turn.state === 'stopped' ? (
+        <p className={muted}>{turn.problem ? fromServer(turn.problem) : t('Stopped.')}</p>
+      ) : null}
       {turn.state === 'failed' ? (
         <p role="alert" className="text-[13px] text-[var(--danger,#C73A37)]">
           {withReset(turn.problem, turn.resets_at)}
@@ -601,7 +614,7 @@ function Turn({
           onClick={onContinue}
           className={`${pill} mr-2`}
         >
-          Continue
+          {t('Continue')}
         </button>
       ) : null}
       {working ? null : <Undo turn={turn} undoing={undoing} onUndo={onUndo} />}
@@ -614,7 +627,7 @@ function Sources({ sources }: { sources: AgentTurn['sources'] }) {
   return (
     <details>
       <summary className={`w-fit cursor-pointer py-1 ${muted}`}>
-        Checked: {sources.map(({ title }) => title).join(', ')}
+        {t('Checked: {value}', { value: sources.map(({ title }) => title).join(', ') })}
       </summary>
       <ul className={`space-y-1 pt-1 ${muted}`}>
         {sources.flatMap(({ title, urls }) =>
@@ -643,7 +656,11 @@ function Guide({ place }: { place: AgentPlace }) {
         openPlace(place)
       }}
     >
-      {place.point_at.length ? 'Show me' : place.page === 'settings' ? 'Open settings' : 'Open'}
+      {place.point_at.length
+        ? t('Show me')
+        : place.page === 'settings'
+          ? t('Open settings')
+          : t('Open')}
     </button>
   )
 }
@@ -675,8 +692,8 @@ function Steps({ turn }: { turn: AgentTurn }) {
           </svg>
           <span className="min-w-0 [overflow-wrap:anywhere]">
             {step.label}
-            {step.state === 'declined' ? ' (you said no)' : ''}
-            {step.state === 'failed' ? ' (did not work)' : ''}
+            {step.state === 'declined' ? ` ${t('(you said no)')}` : ''}
+            {step.state === 'failed' ? ` ${t('(did not work)')}` : ''}
           </span>
         </li>
       ))}
@@ -688,7 +705,7 @@ function Steps({ turn }: { turn: AgentTurn }) {
         {steps.length ? list : null}
         {steps.some((step) => step.state === 'working') || turn.question ? null : (
           <p role="status" className={`agent-thinking ${muted}`}>
-            Thinking…
+            {t('Thinking…')}
           </p>
         )}
       </div>
@@ -698,7 +715,7 @@ function Steps({ turn }: { turn: AgentTurn }) {
   return (
     <details>
       <summary className={`w-fit cursor-pointer py-1 ${muted}`}>
-        {steps.length === 1 ? '1 step' : `${steps.length} steps`}
+        {count(steps.length, '{n} step', '{n} steps')}
       </summary>
       <div className="pt-1">{list}</div>
     </details>
@@ -725,7 +742,7 @@ function Question({
           {question.button}
         </button>
         <button type="button" className={pill} disabled={sent} onClick={() => answer(false)}>
-          No
+          {t('No')}
         </button>
       </div>
     </Card>
@@ -757,10 +774,13 @@ function Undo({
   if (turn.undo === 'done') {
     return (
       <p role="status" className={muted}>
-        Undone.
         {turn.kept
-          ? ` ${turn.kept === 1 ? 'One change stays, because it was' : `${turn.kept} changes stay, because they were`} changed again since.`
-          : ''}
+          ? count(
+              turn.kept,
+              'Undone. One change stays, because it was changed again since.',
+              'Undone. {n} changes stay, because they were changed again since.'
+            )
+          : t('Undone.')}
       </p>
     )
   }
@@ -769,13 +789,17 @@ function Undo({
       <Card
         label={
           turn.new_projects.length === 1
-            ? `Undo removes the project “${turn.new_projects[0]}”, with everything you did in it since.`
-            : `Undo removes the ${turn.new_projects.length} new projects, with everything you did in them since.`
+            ? t('Undo removes the project “{value}”, with everything you did in it since.', {
+                value: turn.new_projects[0],
+              })
+            : t('Undo removes the {length} new projects, with everything you did in them since.', {
+                length: turn.new_projects.length,
+              })
         }
       >
         <div className="flex flex-wrap gap-2">
           <button type="button" className={primary} disabled={!onUndo} onClick={onUndo}>
-            {undoing ? 'Undoing…' : 'Undo'}
+            {undoing ? t('Undoing…') : t('Undo')}
           </button>
           <button
             type="button"
@@ -783,7 +807,7 @@ function Undo({
             disabled={undoing}
             onClick={() => setAsking(false)}
           >
-            Keep it
+            {t('Keep it')}
           </button>
         </div>
       </Card>
@@ -796,7 +820,7 @@ function Undo({
       disabled={!onUndo}
       onClick={() => (turn.new_projects.length ? setAsking(true) : onUndo?.())}
     >
-      {undoing ? 'Undoing…' : 'Undo'}
+      {undoing ? t('Undoing…') : t('Undo')}
     </button>
   )
 }

@@ -7,7 +7,7 @@
 - [x] 2.1 Settings, log in and accounts
 - [x] 2.2 Library, projects, import and other pages
 - [x] 2.3 Workspace: grid, develop, export
-- [ ] 2.4 Shared galleries, creations, devices, AI and moving from other apps
+- [x] 2.4 Shared galleries, creations, devices, AI and moving from other apps
 - [ ] 2.5 Messages of the server
 
 ## 3. Finish

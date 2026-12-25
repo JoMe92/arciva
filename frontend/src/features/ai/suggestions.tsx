@@ -1,6 +1,8 @@
 import { createContext, useContext } from 'react'
 import type { AcceptedRatings, AiSuggestion } from '../../shared/api/ai'
 import { SparkIcon } from './SparkIcon'
+import { count as countOf, t } from '../../shared/i18n'
+import { countPhotos as photos } from '../../shared/countPhotos'
 
 export type Suggestions = Record<string, AiSuggestion>
 
@@ -18,7 +20,9 @@ export const shownStars = (photo: Rated, suggestions: Suggestions): number =>
   photo.rating || (openSuggestion(photo, suggestions)?.rating ?? 0)
 
 export const suggestionLabel = ({ rating, pick }: AiSuggestion) =>
-  `AI suggests ${rating} star${rating === 1 ? '' : 's'}${pick ? ' and a pick' : ''}`
+  pick
+    ? countOf(rating, 'AI suggests {n} star and a pick', 'AI suggests {n} stars and a pick')
+    : countOf(rating, 'AI suggests {n} star', 'AI suggests {n} stars')
 
 /** The suggested rating, which must never look like one of the user. */
 export function SuggestionBadge({
@@ -43,7 +47,7 @@ export function SuggestionBadge({
     >
       <SparkIcon className="h-2.5 w-2.5" />
       {suggestion.rating}
-      {suggestion.pick ? <span aria-hidden="true">· Pick</span> : null}
+      {suggestion.pick ? <span aria-hidden="true">{t('· Pick')}</span> : null}
     </span>
   )
 }
@@ -53,13 +57,19 @@ export function PhotoSuggestion({ photo, onPhoto }: { photo: Rated; onPhoto?: bo
   return <SuggestionBadge suggestion={suggestion} onPhoto={onPhoto} />
 }
 
-const photos = (count: number) => `${count} photo${count === 1 ? '' : 's'}`
-
 /** What happened after "Use AI ratings". */
 export function acceptedMessage({ photos: changed, kept, without_project }: AcceptedRatings) {
-  const parts = [changed ? `AI rating used for ${photos(changed)}.` : 'No rating was changed.']
-  if (kept) parts.push(`Your own rating stays for ${photos(kept)}.`)
+  const parts = [
+    changed
+      ? t('AI rating used for {changed}.', { changed: photos(changed) })
+      : t('No rating was changed.'),
+  ]
+  if (kept) parts.push(t('Your own rating stays for {kept}.', { kept: photos(kept) }))
   if (without_project)
-    parts.push(`${photos(without_project)} must be added to a project before a rating.`)
+    parts.push(
+      t('{without_project} must be added to a project before a rating.', {
+        without_project: photos(without_project),
+      })
+    )
   return parts.join(' ')
 }

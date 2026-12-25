@@ -7,6 +7,8 @@ import {
   type Work,
 } from '../../shared/api/helpers'
 import { KINDS, pieces, timeLeft } from './words'
+import { rich, t } from '../../shared/i18n'
+import { LOCALE } from '../../shared/language'
 
 function WorkRow({ work, helped }: { work: Work; helped: boolean }) {
   const queryClient = useQueryClient()
@@ -24,27 +26,47 @@ function WorkRow({ work, helped }: { work: Work; helped: boolean }) {
         <h3 className="text-body font-semibold">{name}</h3>
         <p className="text-footnote tabular-nums text-text-muted">
           {left
-            ? `${pieces(left, work.kind)} left${work.seconds_left ? `, ${timeLeft(work.seconds_left)}` : ''}`
-            : 'Nothing to do'}
+            ? [
+                t('{value} left', { value: pieces(left, work.kind) }),
+                work.seconds_left && timeLeft(work.seconds_left),
+              ]
+                .filter(Boolean)
+                .join(', ')
+            : t('Nothing to do')}
         </p>
       </div>
       {left ? <progress aria-label={name} max={all} value={work.done_today} /> : null}
       {work.done_today ? (
         <p className="field-hint tabular-nums">
-          {pieces(work.done_today, work.kind)} done today
           {helped
-            ? `, ${(work.done_today - work.done_today_here).toLocaleString('en')} by helpers and ${work.done_today_here.toLocaleString('en')} by the server`
-            : ''}
+            ? t('{value} done today, {value2} by helpers and {done_today_here} by the server', {
+                value: pieces(work.done_today, work.kind),
+                value2: (work.done_today - work.done_today_here).toLocaleString(LOCALE),
+                done_today_here: work.done_today_here.toLocaleString(LOCALE),
+              })
+            : t('{value} done today', { value: pieces(work.done_today, work.kind) })}
         </p>
       ) : null}
       {work.failed ? (
         <div className="message message--warning flex flex-wrap items-center justify-between gap-3">
           <p className="min-w-0 flex-1 basis-52 break-words">
-            {pieces(work.failed, work.kind)} could not be done
             {work.failed_photos.length
-              ? `: ${work.failed_photos.map((photo) => photo.name).join(', ')}${others ? ` and ${others} more` : ''}`
-              : ''}
-            . The photos themselves are safe.
+              ? others
+                ? t(
+                    '{value} could not be done: {value2} and {others} more. The photos themselves are safe.',
+                    {
+                      value: pieces(work.failed, work.kind),
+                      value2: work.failed_photos.map((photo) => photo.name).join(', '),
+                      others,
+                    }
+                  )
+                : t('{value} could not be done: {value2}. The photos themselves are safe.', {
+                    value: pieces(work.failed, work.kind),
+                    value2: work.failed_photos.map((photo) => photo.name).join(', '),
+                  })
+              : t('{value} could not be done. The photos themselves are safe.', {
+                  value: pieces(work.failed, work.kind),
+                })}
           </p>
           <button
             type="button"
@@ -52,7 +74,7 @@ function WorkRow({ work, helped }: { work: Work; helped: boolean }) {
             disabled={again.isPending}
             onClick={() => again.mutate()}
           >
-            Try again
+            {t('Try again')}
           </button>
         </div>
       ) : null}
@@ -74,7 +96,7 @@ export default function WorkList({ data }: { data: DevicesOverview }) {
   })
   return (
     <section className="space-y-3">
-      <h2 className="text-title2">Work</h2>
+      <h2 className="text-title2">{t('Work')}</h2>
       <ul className="divide-y divide-border rounded-card border border-border bg-surface">
         {data.work.map((work) => (
           <WorkRow key={work.kind} work={work} helped={data.helpers.length > 0} />
@@ -83,11 +105,10 @@ export default function WorkList({ data }: { data: DevicesOverview }) {
           <li>
             <label className="flex min-h-control cursor-pointer items-center justify-between gap-4 p-4 text-body">
               <span>
-                The server works as well while others help
-                <span className="field-hint block">
-                  Off keeps it fast for looking at photos. It always takes over when no other
-                  computer is ready.
-                </span>
+                {rich(
+                  'The server works as well while others help<0>Off keeps it fast for looking at photos. It always takes over when no other computer is ready.</0>',
+                  [<span className="field-hint block" />]
+                )}
               </span>
               <input
                 type="checkbox"

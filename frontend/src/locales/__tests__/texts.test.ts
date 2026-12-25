@@ -16,20 +16,7 @@ const FILES = import.meta.glob<{ default: Texts }>(['../*/*.ts', '!../__tests__/
   eager: true,
 })
 const languages = [...new Set(Object.keys(FILES).map((path) => path.split('/')[1]))]
-/** Areas that are not translated yet. */
-const LATER = [
-  'features/devices/',
-  'features/creations/',
-  'features/color/',
-  'features/ai/',
-  'features/agent/',
-  'features/things/',
-  'features/moving/',
-  'features/galleries/',
-]
-const paths = Object.keys(SOURCES).filter(
-  (path) => !LATER.some((folder) => path.startsWith(folder))
-)
+const paths = Object.keys(SOURCES)
 const used = new Set(paths.flatMap(textsOf))
 
 /** What a sentence is filled with, and the elements in it. */

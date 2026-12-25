@@ -6,6 +6,7 @@ import ImageHubBrowser from '../hub/ImageHubBrowser'
 import { withDetails } from '../hub/lightPhotos'
 import type { HubTile } from '../hub/types'
 import { countLabel } from '../hub/utils'
+import { t } from '../../shared/i18n'
 
 /** Chooses photos of the library for a page. */
 export default function AddPhotosDialog({
@@ -51,12 +52,16 @@ export default function AddPhotosDialog({
   }
   return createPortal(
     <ModalShell
-      title={videos ? 'Add photos and videos' : 'Add photos'}
+      title={videos ? t('Add photos and videos') : t('Add photos')}
       wide
       onClose={onClose}
       onPrimary={() => void add()}
       primaryLabel={
-        busy ? 'Adding…' : chosen.size ? `Add ${countLabel(chosen.size)}` : 'Add photos'
+        busy
+          ? t('Adding…')
+          : chosen.size
+            ? t('Add {value}', { value: countLabel(chosen.size) })
+            : t('Add photos')
       }
       primaryDisabled={!chosen.size || tooMany || busy}
     >
@@ -66,12 +71,12 @@ export default function AddPhotosDialog({
         </div>
         {error !== null ? (
           <p role="alert" className="field-error">
-            Could not add the photos. {error}
+            {t('Could not add the photos. {error}', { error })}
           </p>
         ) : null}
         {tooMany ? (
           <p role="alert" className="field-error">
-            Only {countLabel(most)} more fit on this page.
+            {t('Only {most} more fit on this page.', { most: countLabel(most) })}
           </p>
         ) : null}
       </div>

@@ -5,6 +5,7 @@ import { createHelperCode, type Helper } from '../../shared/api/helpers'
 import { fetchNetworkAccess } from '../../shared/api/network'
 import { OwnPassword } from '../auth/AccountForm'
 import { connectLink, isOnlyHere } from './connectLink'
+import { rich, count, t } from '../../shared/i18n'
 
 /** The address at which other computers find this server, or null if there is none. */
 function useServerAddress(): { address: string | null; canOpen: boolean } {
@@ -52,13 +53,15 @@ export default function ConnectDialog({
   if (arrived) {
     return (
       <ModalShell
-        title="Connect a computer"
+        title={t('Connect a computer')}
         onClose={onClose}
         onPrimary={onClose}
-        primaryLabel="Done"
+        primaryLabel={t('Done')}
       >
         <p role="status" className="message message--success">
-          {arrived.name} is connected. It starts with the next photos on its own.
+          {t('{name} is connected. It starts with the next photos on its own.', {
+            name: arrived.name,
+          })}
         </p>
       </ModalShell>
     )
@@ -67,10 +70,10 @@ export default function ConnectDialog({
   if (!code) {
     return (
       <ModalShell
-        title="Connect a computer"
+        title={t('Connect a computer')}
         onClose={onClose}
         formId="helper-password"
-        primaryLabel="Show the code"
+        primaryLabel={t('Show the code')}
         primaryDisabled={make.isPending}
       >
         <form
@@ -82,12 +85,14 @@ export default function ConnectDialog({
           }}
         >
           <p className="text-body">
-            A faster computer can develop your photos and find people and things in them, whenever
-            it is on. It gets each photo only for as long as it works on it.
+            {t(
+              'A faster computer can develop your photos and find people and things in them, whenever it is on. It gets each photo only for as long as it works on it.'
+            )}
           </p>
           <p className="message message--warning">
-            It sees photos of all accounts of this server. Only connect computers that belong to
-            you.
+            {t(
+              'It sees photos of all accounts of this server. Only connect computers that belong to you.'
+            )}
           </p>
           <OwnPassword autoFocus />
           {make.error ? (
@@ -102,34 +107,39 @@ export default function ConnectDialog({
 
   const minutes = minutesUntil(code.expires_at)
   return (
-    <ModalShell title="Connect a computer" onClose={onClose}>
+    <ModalShell title={t('Connect a computer')} onClose={onClose}>
       <ol className="list-decimal space-y-4 pl-5 text-body">
         <li>
-          Install the <strong>desktop application</strong> of Arciva on the other computer, in the
-          same version as here: {version}.{' '}
-          <a
-            href={`https://github.com/JoMe92/arciva/releases/tag/v${version}`}
-            target="_blank"
-            rel="noreferrer"
-            className="underline"
-          >
-            Open the downloads
-          </a>
+          {rich(
+            'Install the <0>desktop application</0> of Arciva on the other computer, in the same version as here: {version}. <1>Open the downloads</1>',
+            [
+              <strong />,
+              <a
+                href={`https://github.com/JoMe92/arciva/releases/tag/v${version}`}
+                target="_blank"
+                rel="noreferrer"
+                className="underline"
+              />,
+            ],
+            { version }
+          )}
         </li>
         <li>
-          Open it there and choose <strong>Settings → Devices → Help another Arciva</strong>.
+          {rich('Open it there and choose <0>Settings → Devices → Help another Arciva</0>.', [
+            <strong />,
+          ])}
         </li>
         <li>
-          Enter this:
+          {t('Enter this:')}
           <dl className="mt-2 space-y-2 rounded-card border border-border bg-surface-subtle p-4">
             <div>
-              <dt className="text-caption text-text-muted">Address</dt>
+              <dt className="text-caption text-text-muted">{t('Address')}</dt>
               <dd className="select-all break-all font-mono text-body">
-                {address ?? 'Not reachable for other computers yet'}
+                {address ?? t('Not reachable for other computers yet')}
               </dd>
             </div>
             <div>
-              <dt className="text-caption text-text-muted">Code</dt>
+              <dt className="text-caption text-text-muted">{t('Code')}</dt>
               <dd className="select-all font-mono text-title tracking-wider">{code.code}</dd>
             </div>
           </dl>
@@ -144,7 +154,7 @@ export default function ConnectDialog({
                 )
               }
             >
-              {copied ? 'Copied' : 'Copy both as a link'}
+              {copied ? t('Copied') : t('Copy both as a link')}
             </button>
           ) : null}
         </li>
@@ -153,27 +163,35 @@ export default function ConnectDialog({
         {!address ? (
           <p className="message message--warning">
             {canOpen
-              ? 'Only this computer can open this Arciva. Choose first in Settings, under “Phone and other devices”, who else can.'
-              : 'This address works only on this computer. Open Arciva with the address that your other devices use, and connect from there.'}
+              ? t(
+                  'Only this computer can open this Arciva. Choose first in Settings, under “Phone and other devices”, who else can.'
+                )
+              : t(
+                  'This address works only on this computer. Open Arciva with the address that your other devices use, and connect from there.'
+                )}
           </p>
         ) : address.startsWith('http:') ? (
           <p className="message message--warning">
-            This address is not encrypted. Others in the same network could read the photos on their
-            way. With Tailscale or https, nobody can.
+            {t(
+              'This address is not encrypted. Others in the same network could read the photos on their way. With Tailscale or https, nobody can.'
+            )}
           </p>
         ) : null}
         {minutes ? (
           <p role="status" className="field-hint">
-            Waiting for the other computer… The code works once, for {minutes}{' '}
-            {minutes === 1 ? 'more minute' : 'more minutes'}.
+            {count(
+              minutes,
+              'Waiting for the other computer… The code works once, for {n} more minute.',
+              'Waiting for the other computer… The code works once, for {n} more minutes.'
+            )}
           </p>
         ) : (
           <div className="space-y-2">
             <p role="status" className="message">
-              The code has expired.
+              {t('The code has expired.')}
             </p>
             <button type="button" className="btn btn--secondary" onClick={() => make.reset()}>
-              Get a new code
+              {t('Get a new code')}
             </button>
           </div>
         )}

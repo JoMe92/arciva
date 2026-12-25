@@ -16,6 +16,7 @@ import CompareWords from './CompareWords'
 import { DriveIcon } from './icons'
 import StateSign from './StateSign'
 import { photos, STORAGE_STATES, systemName } from './words'
+import { rich, t } from '../../shared/i18n'
 
 const TWO_DAYS_MS = 2 * 24 * 3600_000
 const SHOWN_NAMES = 5
@@ -59,22 +60,22 @@ export default function StorageCard({
           <h3 className="break-words text-subhead">{agent.name}</h3>
           <p className="flex flex-wrap items-center gap-x-2 text-footnote text-text-muted">
             <StateSign word={word} tone={tone} />
-            {[agent.is_main ? null : 'Another copy', systemName(agent.system)]
+            {[agent.is_main ? null : t('Another copy'), systemName(agent.system)]
               .filter(Boolean)
               .join(' · ')}
           </p>
         </div>
         <OverflowMenu
-          label={`More for ${agent.name}`}
+          label={t('More for {name}', { name: agent.name })}
           items={[
-            { key: 'rename', label: 'Rename…', onSelect: () => setDialog('rename') },
+            { key: 'rename', label: t('Rename…'), onSelect: () => setDialog('rename') },
             ...(isNew
               ? []
-              : [{ key: 'check', label: 'Check all files', onSelect: () => check.mutate() }]),
-            { key: 'replace', label: 'Replace…', onSelect: onReplace },
+              : [{ key: 'check', label: t('Check all files'), onSelect: () => check.mutate() }]),
+            { key: 'replace', label: t('Replace…'), onSelect: onReplace },
             {
               key: 'remove',
-              label: 'Remove…',
+              label: t('Remove…'),
               separated: true,
               onSelect: () => setDialog('remove'),
             },
@@ -83,20 +84,30 @@ export default function StorageCard({
       </div>
       {isNew ? (
         <button type="button" className="btn btn--primary mt-3" onClick={() => setDialog('words')}>
-          Compare the words
+          {t('Compare the words')}
         </button>
       ) : (
         <>
           <p className="mt-3 text-body tabular-nums">
-            {photos(agent.stored)} at home, {formatBytes(agent.stored_bytes)}
-            {agent.waiting ? ` · ${photos(agent.waiting)} on the way` : ''}
+            {agent.waiting
+              ? t('{value} at home, {value2} · {value3} on the way', {
+                  value: photos(agent.stored),
+                  value2: formatBytes(agent.stored_bytes),
+                  value3: photos(agent.waiting),
+                })
+              : t('{value} at home, {value2}', {
+                  value: photos(agent.stored),
+                  value2: formatBytes(agent.stored_bytes),
+                })}
           </p>
           <p className="field-hint">
             {[
-              agent.free_bytes !== null ? `${formatBytes(agent.free_bytes)} free there` : null,
+              agent.free_bytes !== null
+                ? t('{value} free there', { value: formatBytes(agent.free_bytes) })
+                : null,
               agent.last_backup_at
-                ? `Last backup there: ${formatTime(agent.last_backup_at)}`
-                : 'No backup there yet',
+                ? t('Last backup there: {value}', { value: formatTime(agent.last_backup_at) })
+                : t('No backup there yet'),
             ]
               .filter(Boolean)
               .join(' · ')}
@@ -106,37 +117,54 @@ export default function StorageCard({
       {hint ? <p className="field-hint mt-1">{hint}</p> : null}
       {agent.state === 'away' ? (
         <p className="field-hint mt-1">
-          {agent.last_seen_at ? `Last seen ${formatTime(agent.last_seen_at)}. ` : ''}
-          New photos wait on this server until it is back.
+          {agent.last_seen_at
+            ? t('Last seen {value}. New photos wait on this server until it is back.', {
+                value: formatTime(agent.last_seen_at),
+              })
+            : t('New photos wait on this server until it is back.')}
         </p>
       ) : null}
       {agent.must_agree ? (
         <p className="message message--warning mt-3">
-          {photos(agent.must_agree)} were deleted, more than usual on one day. They stay at home
-          until somebody runs <code>arciva storage agree</code> there.
+          {rich(
+            '{value} were deleted, more than usual on one day. They stay at home until somebody runs <0>arciva storage agree</0> there.',
+            [<code />],
+            { value: photos(agent.must_agree) }
+          )}
         </p>
       ) : null}
       {names.length ? (
         <p role="alert" className="message message--danger mt-3 break-words">
-          Not as they should be at home: {names.join(', ')}
-          {agent.problems.length > SHOWN_NAMES ? ' and more' : ''}. Bring them back from a backup or
-          snapshot of your NAS.
+          {agent.problems.length > SHOWN_NAMES
+            ? t(
+                'Not as they should be at home: {names} and more. Bring them back from a backup or snapshot of your NAS.',
+                { names: names.join(', ') }
+              )
+            : t(
+                'Not as they should be at home: {names}. Bring them back from a backup or snapshot of your NAS.',
+                { names: names.join(', ') }
+              )}
         </p>
       ) : null}
       {lateBackup ? (
         <p className="message message--warning mt-3">
-          No new backup of this server has arrived at home for two days.
+          {t('No new backup of this server has arrived at home for two days.')}
         </p>
       ) : null}
       {agent.limits && !isNew ? (
         <p className="field-hint mt-3">
-          At home, this server may read {formatBytes(agent.limits.read_bytes_a_day)} and delete{' '}
-          {photos(agent.limits.aside_a_day)} a day. This can only be changed there.
+          {t(
+            'At home, this server may read {value} and delete {value2} a day. This can only be changed there.',
+            {
+              value: formatBytes(agent.limits.read_bytes_a_day),
+              value2: photos(agent.limits.aside_a_day),
+            }
+          )}
         </p>
       ) : null}
       {check.isSuccess ? (
         <p role="status" className="field-hint mt-2">
-          All files are read again, one after the other. What is wrong appears here.
+          {t('All files are read again, one after the other. What is wrong appears here.')}
         </p>
       ) : check.error ? (
         <p role="alert" className="field-error mt-2">
@@ -146,10 +174,10 @@ export default function StorageCard({
       {dialog === 'words' ? <CompareWords agent={agent} onClose={() => setDialog(null)} /> : null}
       {dialog === 'rename' ? (
         <ModalShell
-          title="Rename storage"
+          title={t('Rename storage')}
           onClose={() => setDialog(null)}
           formId="rename-storage"
-          primaryLabel="Rename"
+          primaryLabel={t('Rename')}
           primaryDisabled={rename.isPending}
         >
           <form
@@ -160,7 +188,7 @@ export default function StorageCard({
             }}
           >
             <label className="field-label">
-              Name
+              {t('Name')}
               <input
                 name="name"
                 required
@@ -180,15 +208,15 @@ export default function StorageCard({
       ) : null}
       {dialog === 'remove' ? (
         <ModalShell
-          title={`Remove ${agent.name}?`}
+          title={t('Remove {name}?', { name: agent.name })}
           onClose={() => setDialog(null)}
           onPrimary={() => remove.mutate()}
-          primaryLabel="Remove"
+          primaryLabel={t('Remove')}
           primaryDisabled={remove.isPending}
           danger
         >
           <p className="text-body">
-            It gets no more photos and backups of this server. All files at home stay there.
+            {t('It gets no more photos and backups of this server. All files at home stay there.')}
           </p>
           {remove.error ? (
             <p role="alert" className="field-error mt-2">

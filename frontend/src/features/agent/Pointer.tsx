@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { t } from '../../shared/i18n'
 
 const CONTROLS =
   'button, a, summary, label, input, [role=tab], [role=menuitem], [role=menuitemcheckbox]'
@@ -76,7 +77,7 @@ export default function Pointer({ steps, onEnd }: { steps: string[][]; onEnd: ()
   return (
     <>
       <p role="status" className="sr-only">
-        {box ? `Press ${box.name}` : ''}
+        {box ? t('Press {name}', { name: box.name }) : ''}
       </p>
       {box ? (
         <div

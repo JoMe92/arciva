@@ -6,21 +6,24 @@ import { exportCreation, type CreationFormat, type CreationSize } from '../../sh
 import { fetchExportedFile } from '../../shared/api/exports'
 import { triggerBrowserDownload } from '../../shared/downloads'
 import { canShare, prefersSharing } from '../../shared/share'
+import { t } from '../../shared/i18n'
 
 const FORMATS: { value: CreationFormat; label: string }[] = [
   { value: 'JPEG', label: 'JPEG' },
   { value: 'PNG', label: 'PNG' },
   { value: 'PDF', label: 'PDF' },
 ]
-const FILM_FORMATS = [{ value: 'MP4' as const, label: 'Film (MP4)' }, ...FORMATS]
+const FILM_FORMATS = [{ value: 'MP4' as const, label: t('Film (MP4)') }, ...FORMATS]
 /** Formats that have all pages in one file. */
 const ONE_FILE: CreationFormat[] = ['PDF', 'MP4']
 
 const HINTS: Record<CreationFormat, string> = {
-  JPEG: 'For social media, messages and most print shops.',
-  PNG: 'Without any loss, but with large files.',
-  PDF: 'All pages in one file, for printing.',
-  MP4: 'Full HD, for phones, televisions and social media. A minute of film can take several minutes.',
+  JPEG: t('For social media, messages and most print shops.'),
+  PNG: t('Without any loss, but with large files.'),
+  PDF: t('All pages in one file, for printing.'),
+  MP4: t(
+    'Full HD, for phones, televisions and social media. A minute of film can take several minutes.'
+  ),
 }
 
 /** Makes the finished files, and shares or saves them. */
@@ -58,9 +61,9 @@ export default function ExportCreationDialog({
     abortRef.current = controller
     const { signal } = controller
     setError(null)
-    setProgress('Saving…')
+    setProgress(t('Saving…'))
     try {
-      if (!(await save())) throw new Error('The draft is not saved yet.')
+      if (!(await save())) throw new Error(t('The draft is not saved yet.'))
       signal.throwIfAborted()
       if (!sharing) {
         const file = await exportCreation(
@@ -71,8 +74,8 @@ export default function ExportCreationDialog({
             onProgress: ({ completed, total, percent = 0 }) =>
               setProgress(
                 format === 'MP4'
-                  ? `Making the film, ${percent} %`
-                  : `${completed} of ${total} photos…`
+                  ? t('Making the film, {percent} %', { percent })
+                  : t('{completed} of {total} photos…', { completed, total })
               ),
           }
         )
@@ -85,7 +88,11 @@ export default function ExportCreationDialog({
       const parts =
         ONE_FILE.includes(format) || pages === 1 ? [undefined] : [...Array(pages).keys()]
       for (const index of parts) {
-        setProgress(index === undefined ? 'Creating the file…' : `${index + 1} of ${pages} images…`)
+        setProgress(
+          index === undefined
+            ? t('Creating the file…')
+            : t('{value} of {pages} images…', { value: index + 1, pages })
+        )
         const page = index === undefined ? undefined : index + 1
         made.push(
           await fetchExportedFile(
@@ -96,7 +103,8 @@ export default function ExportCreationDialog({
                 signal,
                 onProgress:
                   format === 'MP4'
-                    ? ({ percent = 0 }) => setProgress(`Making the film, ${percent} %`)
+                    ? ({ percent = 0 }) =>
+                        setProgress(t('Making the film, {percent} %', { percent }))
                     : undefined,
               }
             ),
@@ -108,7 +116,7 @@ export default function ExportCreationDialog({
       setFiles(made)
     } catch (reason) {
       if (signal.aborted) return
-      setError(reason instanceof Error ? reason.message : 'Please try again.')
+      setError(reason instanceof Error ? reason.message : t('Please try again.'))
     } finally {
       if (!signal.aborted) setProgress(null)
     }
@@ -135,10 +143,10 @@ export default function ExportCreationDialog({
 
   return createPortal(
     <ModalShell
-      title="Export"
+      title={t('Export')}
       onClose={onClose}
       formId={formId}
-      primaryLabel={progress ?? (files ? 'Share or save' : 'Export')}
+      primaryLabel={progress ?? (files ? t('Share or save') : t('Export'))}
       primaryDisabled={progress !== null}
     >
       <form
@@ -151,7 +159,7 @@ export default function ExportCreationDialog({
         className="space-y-2"
       >
         <SegmentedChoice
-          label="File"
+          label={t('File')}
           name="creation-format"
           options={film ? FILM_FORMATS : FORMATS}
           value={format}
@@ -164,12 +172,12 @@ export default function ExportCreationDialog({
         <p className="field-hint">
           {HINTS[format]}
           {pages > 1 && !ONE_FILE.includes(format)
-            ? ` ${pages} images${sharing ? '' : ' in a ZIP archive'}.`
+            ? ` ${sharing ? t('{pages} images.', { pages }) : t('{pages} images in a ZIP archive.', { pages })}`
             : ''}
         </p>
         {unit === 'mm' ? (
           <label className="field-label">
-            Extra paper on each side
+            {t('Extra paper on each side')}
             <select
               value={bleed}
               disabled={progress !== null}
@@ -179,26 +187,28 @@ export default function ExportCreationDialog({
               }}
               className="field"
             >
-              <option value={0}>None</option>
+              <option value={0}>{t('None', undefined, 'margin')}</option>
               {[2, 3, 5].map((width) => (
                 <option key={width} value={width}>
-                  {width} mm
+                  {t('{width} mm', { width })}
                 </option>
               ))}
             </select>
             <span className="field-hint">
-              Print shops often ask for 3 mm and cut it off. Photos at an edge go on into it.
+              {t('Print shops often ask for 3 mm and cut it off. Photos at an edge go on into it.')}
             </span>
           </label>
         ) : null}
         {files ? (
           <p role="status" className="message message--success">
-            {files.length === 1 ? 'The file is ready.' : `${files.length} images are ready.`}
+            {files.length === 1
+              ? t('The file is ready.')
+              : t('{length} images are ready.', { length: files.length })}
           </p>
         ) : null}
         {error !== null ? (
           <p role="alert" className="message message--danger">
-            Could not export the draft. {error}
+            {t('Could not export the draft. {error}', { error })}
           </p>
         ) : null}
       </form>

@@ -6,6 +6,8 @@ import type { ChartPair, ColorChart, FilmDocument } from '../../shared/api/color
 import type { ImageHubAsset } from '../../shared/api/hub'
 import { PairChartDialog } from './PairChartDialog'
 import { PhotoPicker } from './PhotoPicker'
+import { t } from '../../shared/i18n'
+import { fixed } from '../../shared/language'
 
 type Side = 'camera' | 'picture'
 type Task = { pair: number; side: Side; photo?: ImageHubAsset }
@@ -15,12 +17,14 @@ export const isComplete = (pair: ChartPair) => Boolean(pair.camera && pair.pictu
 
 const stopsText = (stops: number) => {
   const rounded = Math.round(stops * 10) / 10
-  return rounded ? `${rounded < 0 ? '−' : '+'}${Math.abs(rounded).toFixed(1)} stops` : 'as measured'
+  return rounded
+    ? t('{stops} stops', { stops: `${rounded < 0 ? '−' : '+'}${fixed(Math.abs(rounded), 1)}` })
+    : t('as measured')
 }
 
 const TITLES: Record<FilmDocument['source'], Record<Side, string>> = {
-  raw: { camera: 'RAW photo', picture: 'Film' },
-  picture: { camera: 'Start', picture: 'Goal' },
+  raw: { camera: t('RAW photo'), picture: t('Film') },
+  picture: { camera: t('Start'), picture: t('Goal') },
 }
 
 function Slot({
@@ -48,7 +52,11 @@ function Slot({
     <button
       type="button"
       onClick={onClick}
-      aria-label={`${filled ? 'Change' : 'Choose'} the photo: ${label}`}
+      aria-label={
+        filled
+          ? t('Change the photo: {label}', { label })
+          : t('Choose the photo: {label}', { label })
+      }
       className={`flex min-w-0 flex-col overflow-hidden rounded-item border text-left ${
         filled ? 'border-border bg-surface' : 'border-dashed border-border-strong bg-surface-subtle'
       }`}
@@ -57,17 +65,17 @@ function Slot({
         {thumb ? (
           <img src={thumb} alt="" className="h-full w-full object-cover" />
         ) : filled ? (
-          'Chart read'
+          t('Chart read')
         ) : (
-          'Choose a photo…'
+          t('Choose a photo…')
         )}
       </span>
       <span className="block px-3 py-2">
         <span className="block text-footnote font-semibold">{title}</span>
         <span className="block truncate text-caption text-text-muted">
           {filled
-            ? (data?.original_filename ?? 'The photo is gone, its colors are kept.')
-            : 'Missing'}
+            ? (data?.original_filename ?? t('The photo is gone, its colors are kept.'))
+            : t('Missing')}
         </span>
       </span>
     </button>
@@ -126,8 +134,8 @@ export function ChartPairs({
               <div className="flex min-h-control items-center justify-between gap-2">
                 <h3 className="text-body font-semibold">
                   {index < pairs.length || !pairs.length
-                    ? `Exposure ${index + 1}`
-                    : 'One more exposure'}
+                    ? t('Exposure {value}', { value: index + 1 })
+                    : t('One more exposure')}
                   {stops !== undefined && isComplete(pair) ? (
                     <span className="ml-2 font-normal text-text-muted">{stopsText(stops)}</span>
                   ) : null}
@@ -136,10 +144,10 @@ export function ChartPairs({
                   <button
                     type="button"
                     onClick={() => onChange(pairs.filter((_, other) => other !== index))}
-                    aria-label={`Remove exposure ${index + 1}`}
+                    aria-label={t('Remove exposure {value}', { value: index + 1 })}
                     className="btn btn--danger-plain btn--compact"
                   >
-                    Remove
+                    {t('Remove')}
                   </button>
                 ) : null}
               </div>
@@ -148,7 +156,10 @@ export function ChartPairs({
                   <Slot
                     key={side}
                     title={titles[side]}
-                    label={`${titles[side]}, exposure ${index + 1}`}
+                    label={t('{value}, exposure {value2}', {
+                      value: titles[side],
+                      value2: index + 1,
+                    })}
                     photoId={pair[`${side}_photo`]}
                     filled={Boolean(pair[side])}
                     onClick={() => setTask({ pair: index, side })}
@@ -161,8 +172,8 @@ export function ChartPairs({
       </ul>
       {task && !task.photo ? (
         <PhotoPicker
-          title="Choose a photo"
-          subtitle={`${titles[task.side]}, with the color chart`}
+          title={t('Choose a photo')}
+          subtitle={t('{value}, with the color chart', { value: titles[task.side] })}
           raw={role === 'camera'}
           onChoose={(photo) => setTask({ ...task, photo })}
           onClose={() => setTask(null)}

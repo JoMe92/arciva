@@ -20,6 +20,7 @@ final class Backup {
 
     private(set) var progress: Progress?
     private var run: (id: UUID, task: Task<Void, Never>)?
+    private var later: Task<Void, Never>?
     private var logs: [String: BackupLog] = [:]
     private let monitor = NWPathMonitor()
     private var network: NWPath?
@@ -89,7 +90,18 @@ final class Backup {
             guard self.run?.id == id else { return }
             self.run = nil
             self.progress = nil
+            self.tryLater()
         })
+    }
+
+    /// The server may be off for a moment. In the background, iOS says when it goes on.
+    private func tryLater() {
+        later?.cancel()
+        guard let problem = BackupSettings.problem, ["no-connection", "other-server"].contains(problem) else { return }
+        later = Task {
+            try? await Task.sleep(nanoseconds: 60_000_000_000)
+            if !Task.isCancelled, UIApplication.shared.applicationState == .active { start() }
+        }
     }
 
     func stop() {

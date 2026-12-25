@@ -53,8 +53,9 @@ final class OfflinePlugin: Plugin {
     @MainActor
     private func status() -> [String: Any] {
         let store = Offline.shared.store
-        let projects = (store?.keptProjects() ?? []).map { project -> [String: Any] in
-            let pictures = store?.keptPictures(project) ?? (0, 0)
+        let kept: [String] = store?.keptProjects() ?? []
+        let projects = kept.map { project -> [String: Any] in
+            let pictures = store?.keptPictures(project) ?? (wanted: 0, here: 0)
             return ["id": project, "pictures": pictures.wanted, "here": pictures.here, "running": loading[project] != nil]
         }
         return ["connected": Offline.shared.server?.connected ?? true, "projects": projects]

@@ -212,7 +212,10 @@ async def test_change_password_logs_out_other_devices(browser, account):
     response = await computer.post("/auth/password", json=change)
     assert response.status_code == 204
 
-    assert (await computer.post("/auth/logout")).status_code == 204
+    left = await computer.post("/auth/logout")
+    assert left.status_code == 204
+    # Previews must not stay for the next person at this computer.
+    assert left.headers["clear-site-data"] == '"cache"'
     # A session that is gone cannot be logged out.
     assert (await phone.post("/auth/logout")).status_code == 401
     assert (await _login(phone, account)).status_code == 401

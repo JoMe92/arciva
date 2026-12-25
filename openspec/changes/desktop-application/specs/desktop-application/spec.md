@@ -36,3 +36,14 @@ The owner SHALL be able to open the library of the window to the own devices wit
 #### Scenario: Port in use
 - **WHEN** another program uses the port
 - **THEN** a message says so, and Arciva stays closed to the network
+
+### Requirement: The window shows only its own server
+If the port is taken when Arciva starts, the window SHALL show what answers there only if it proves to be the Arciva of the same user. Otherwise Arciva SHALL use a free port. The entrance for Tailscale SHALL open only at an address that belongs to Tailscale.
+
+#### Scenario: Another program has the port
+- **WHEN** another program, or the Arciva of another user, answers at the port
+- **THEN** the window shows a server of its own at a free port
+
+#### Scenario: Provider with the same addresses
+- **WHEN** a network gives out addresses such as those of Tailscale
+- **THEN** Arciva is not reachable there

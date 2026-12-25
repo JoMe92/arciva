@@ -1,6 +1,9 @@
 package io.github.jome92.arciva
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.os.SystemClock
+import androidx.annotation.VisibleForTesting
 import androidx.core.content.edit
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -14,6 +17,10 @@ object Server {
     const val NONE = "https://arciva.invalid"
 
     private const val KEY = "origin"
+    private const val IDENTITY = "identity"
+
+    /** How long an answer counts while the device stays in the same network. */
+    private const val TRUSTED_MS = 10 * 60_000L
     private const val MAX_REDIRECTS = 3
     private val REDIRECTS = setOf(301, 302, 303, 307, 308)
 
@@ -21,20 +28,85 @@ object Server {
 
     fun saved(context: Context): String? = settings(context).getString(KEY, null)
 
-    fun save(context: Context, origin: String?) = settings(context).edit(commit = true) {
-        if (origin == null) remove(KEY) else putString(KEY, origin)
+    /** `identity` is the public key of the server. Without one, the first answer brings it. */
+    fun save(context: Context, origin: String?, identity: String? = null) {
+        settings(context).edit(commit = true) {
+            if (origin == null) remove(KEY) else putString(KEY, origin)
+            if (identity == null) remove(IDENTITY) else putString(IDENTITY, identity)
+        }
+        trusted = null
     }
+
+    /** An answer of the chosen server, and where the device was then. */
+    private class Trusted(val origin: String, val network: Long, val at: Long)
+
+    @Volatile
+    private var trusted: Trusted? = null
+
+    /**
+     * Has to be called before the login goes to the server. Without HTTPS, it asks the server
+     * who it is, and again after the device has moved to another network.
+     */
+    @Throws(IOException::class)
+    fun check(context: Context, origin: String) {
+        // Certificates show it already.
+        if (origin.startsWith("https:")) return
+        val network = context.getSystemService(ConnectivityManager::class.java)?.activeNetwork?.networkHandle ?: 0
+        if (isTrusted(origin, network)) return
+        // Many requests at once wait for one answer.
+        synchronized(this) {
+            if (isTrusted(origin, network)) return
+            val known = settings(context).getString(IDENTITY, null)
+            val identity = ask(origin).identity
+            // An older version of the server has none.
+            if (known != null && identity != known) throw OtherServer()
+            if (known == null && identity != null) {
+                settings(context).edit(commit = true) { putString(IDENTITY, identity) }
+            }
+            trusted = Trusted(origin, network, SystemClock.elapsedRealtime())
+        }
+    }
+
+    /** For tests: as if the device had moved to another network. */
+    @VisibleForTesting
+    fun forgetAnswers() {
+        trusted = null
+    }
+
+    private fun isTrusted(origin: String, network: Long) = trusted?.let {
+        it.origin == origin && it.network == network && SystemClock.elapsedRealtime() - it.at < TRUSTED_MS
+    } ?: false
+
+    private fun ask(origin: String): Found {
+        val nonce = ServerIdentity.nonce()
+        val connection = health(origin, nonce)
+        try {
+            if (connection.responseCode != 200) throw NotArciva()
+            return Found(origin, identityIn(connection, nonce))
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun health(origin: String, nonce: String): HttpURLConnection {
+        val connection = URL("$origin/health?nonce=$nonce").openConnection() as HttpURLConnection
+        connection.connectTimeout = 5_000
+        connection.readTimeout = 10_000
+        connection.instanceFollowRedirects = false
+        return connection
+    }
+
+    /** Where Arciva answered, and the public key it has shown to be its own. */
+    class Found(val origin: String, val identity: String?)
 
     /** Looks for Arciva at an origin. Returns the origin that answered, after redirects. */
     @Throws(IOException::class)
-    fun find(origin: String): String {
+    fun find(origin: String): Found {
         var current = origin
         repeat(MAX_REDIRECTS + 1) {
-            val connection = URL("$current/health").openConnection() as HttpURLConnection
+            val nonce = ServerIdentity.nonce()
+            val connection = health(current, nonce)
             try {
-                connection.connectTimeout = 5_000
-                connection.readTimeout = 10_000
-                connection.instanceFollowRedirects = false
                 if (connection.responseCode in REDIRECTS) {
                     val target = URL(connection.url, connection.getHeaderField("Location") ?: "")
                     val next = ServerAddress.origin(target.toString())
@@ -43,8 +115,8 @@ object Server {
                     current = next!!
                     return@repeat
                 }
-                if (connection.responseCode != 200 || !isArciva(connection)) throw NotArciva()
-                return current
+                if (connection.responseCode != 200) throw NotArciva()
+                return Found(current, identityIn(connection, nonce))
             } finally {
                 connection.disconnect()
             }
@@ -52,15 +124,32 @@ object Server {
         throw NotArciva()
     }
 
-    private fun isArciva(connection: HttpURLConnection): Boolean {
-        val start = CharArray(1_000)
-        val length = connection.inputStream.reader().use { it.read(start) }
-        return try {
-            JSONObject(String(start, 0, maxOf(length, 0))).optBoolean("ok")
-        } catch (_: JSONException) {
-            false
+    /** The public key of the server, if it has one. */
+    private fun identityIn(connection: HttpURLConnection, nonce: String): String? {
+        val text = connection.inputStream.reader().use { reader ->
+            val start = CharArray(2_000)
+            var length = 0
+            while (length < start.size) {
+                val more = reader.read(start, length, start.size - length)
+                if (more < 0) break
+                length += more
+            }
+            String(start, 0, length)
         }
+        val answer = try {
+            JSONObject(text)
+        } catch (_: JSONException) {
+            throw NotArciva()
+        }
+        if (!answer.optBoolean("ok")) throw NotArciva()
+        if (!answer.has("identity")) return null
+        val identity = answer.optString("identity")
+        if (!ServerIdentity.isProof(identity, nonce, answer.optString("proof"))) throw OtherServer()
+        return identity
     }
 
     class NotArciva : IOException()
+
+    /** Something else has the address of the server at the moment. */
+    class OtherServer : IOException()
 }

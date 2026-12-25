@@ -18,6 +18,8 @@ const PROBLEMS: Record<string, string> = {
   'other-account':
     'The backup belongs to another account of this server. Turn it off and on again to use yours.',
   'signed-out': 'You were logged out. The backup goes on after the next login.',
+  'other-server':
+    'Another device has the address of your server in this network. The backup waits for yours. If it was set up anew, choose it again on the login page.',
   'no-connection': 'The server does not answer. The backup tries it again later.',
 }
 

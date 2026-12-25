@@ -249,7 +249,7 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 [[package]]
 name = "color-profiles"
 version = "0.1.0"
-source = "git+https://github.com/JoMe92/arciva-chroma-lab?rev=1a04c18023f0cb9a6ce4e677ffc8b62d503d5807#1a04c18023f0cb9a6ce4e677ffc8b62d503d5807"
+source = "git+https://github.com/JoMe92/arciva-chroma-lab?rev=0488e03d776243fd0d42d4312a6c1d173ac866d9#0488e03d776243fd0d42d4312a6c1d173ac866d9"
 dependencies = [
  "rayon",
  "serde",

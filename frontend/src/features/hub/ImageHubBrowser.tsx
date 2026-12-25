@@ -16,6 +16,7 @@ import {
 import { useLocation, useNavigate } from 'react-router-dom'
 import {
   FIRST_LIBRARY_PHOTOS,
+  libraryStartPath,
   fetchImageHubProjects,
   fetchImageHubAssets,
   fetchCompactPhotos,
@@ -108,6 +109,7 @@ import PhotoTextsDialog from '../../components/modals/PhotoTextsDialog'
 import FilmDataDialog from '../../components/modals/FilmDataDialog'
 import { useTurnPhotos } from '../workspace/useTurnPhotos'
 import { useCompactLayout } from '../../shared/hooks/useCompactLayout'
+import { useNewerAnswer } from '../../shared/hooks/useNewerAnswer'
 import { useKeptView } from '../../shared/hooks/useKeptView'
 import { newPlace, type GridPlace } from '../../shared/gridPlace'
 import { ratingLabel } from '../../shared/ratingLabel'
@@ -116,6 +118,8 @@ import ActiveFilters, {
   type ActiveFilter,
 } from '../../components/ActiveFilters'
 import { useThumbSize } from '../../shared/thumbSize'
+
+const START_PATH = libraryStartPath()
 
 /** The rest follows in larger steps once the first photos are shown. For each of them,
  * the server sorts the whole library. */
@@ -451,6 +455,10 @@ export default function ImageHubBrowser({
 
   // Photos picked on the library page.
   const queryClient = useQueryClient()
+  // Further pages may have begun after an old first page, so all are loaded again.
+  useNewerAnswer(START_PATH, () => {
+    void queryClient.invalidateQueries({ queryKey: ['imagehub-assets'] })
+  })
   const [picked, setPicked] = useState<Set<string> | null>(null)
   const lastPickedRef = useRef<string | null>(null)
   const [notice, setNotice] = useState<{

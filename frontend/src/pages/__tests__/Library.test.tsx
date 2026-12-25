@@ -12,8 +12,10 @@ import {
   fetchImageHubFolders,
   fetchImageHubProjects,
   fetchLibraryChanges,
+  libraryStartPath,
   turnLibraryPhotos,
 } from '../../shared/api/hub'
+import { NEWER_ANSWER } from '../../shared/api/early'
 import { linkAssetsToProject } from '../../shared/api/assets'
 import { createProject, listProjects } from '../../shared/api/projects'
 import { getImageHubSettings } from '../../shared/api/settings'
@@ -25,6 +27,7 @@ import { expectChanges } from '../../shared/hooks/useChanges'
 
 vi.mock('../../shared/api/hub', () => ({
   FIRST_LIBRARY_PHOTOS: 100,
+  libraryStartPath: () => '/v1/image-hub/assets',
   fetchImageHubProjects: vi.fn(),
   fetchCompactPhotos: vi.fn(),
   fetchImageHubAssets: vi.fn(),
@@ -120,6 +123,17 @@ describe('Library', () => {
     expect(await tile('two')).toBeInTheDocument()
     expect(screen.getByText('240 photos')).toBeInTheDocument()
     expect(fetchAssets).toHaveBeenCalledWith(expect.objectContaining({ mode: 'all' }))
+  })
+
+  it('replaces the photos that the phone has kept as soon as there are newer ones', async () => {
+    renderLibrary()
+    await tile('one')
+    fetchAssets.mockResolvedValue({ assets: [photo('three')], total: 1, next_cursor: null })
+    act(() => {
+      window.dispatchEvent(new CustomEvent(NEWER_ANSWER, { detail: libraryStartPath() }))
+    })
+    expect(await tile('three')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^one.jpg/ })).toBeNull()
   })
 
   it('loads a very long list without details, and those only for photos on the screen', async () => {

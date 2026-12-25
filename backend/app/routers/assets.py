@@ -38,6 +38,7 @@ from ..services import (
     videos,
 )
 from ..services.raw_reader import raw_file
+from ..services.storage_space import room_for
 from ..adapters.raw_py import RawPyAdapterError
 from ..utils.projects import ensure_project_access
 
@@ -508,12 +509,14 @@ async def add_edit_image(
 ):
     """Keeps a PNG for the edits of a photo: a mask, or a part without an object."""
     asset = await _ready_asset(db, asset_id, current_user)
+    room = await room_for(db, current_user.id)
     await db.close()
     data = bytearray()
     async for chunk in request.stream():
         data += chunk
         if len(data) > edit_images.MAX_BYTES:
             raise HTTPException(413, "The image is too large.")
+    room.check(len(data))
     storage = PosixStorage.from_env()
     try:
         name = await asyncio.to_thread(

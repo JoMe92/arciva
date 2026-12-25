@@ -1,0 +1,18 @@
+# Security
+
+## Report a problem
+
+Please do not open a public issue for something that others could misuse. Use **Security → Report a vulnerability** on GitHub if it is offered there. Otherwise open an issue that only asks for a private contact, without details.
+
+Fixes go into the latest version. Older ones get none, so keep your server [up to date](docs/self-hosting.md).
+
+## What Arciva protects
+
+- **Photos of an account:** nobody else gets them, except for visitors of a gallery that the user shared. Whoever runs the server can open the files on its disk.
+- **The server:** files, catalogs, backups and edits of users can be prepared. They may lead to an error, but not to code that runs, to files of others, or to the end of the server. Native libraries read photos in [processes of their own](docs/architecture/adrs/ADR-0011-isolated-decoding.md).
+- **The login:** see [Accounts and passwords](docs/self-hosting.md#accounts-and-passwords).
+
+## What it does not protect
+
+- **Without HTTPS**, others in the same network can read passwords and photos on their way. The app for phones and the desktop application notice when another device takes the place of the server, but not when somebody listens or passes everything on. Use HTTPS or Tailscale.
+- **Against whoever controls the computer** on which Arciva runs, or the account of the user on it.

@@ -44,7 +44,10 @@ FORMAT = "arciva-project"
 VERSION = 1
 MANIFEST = "project.json"
 SUFFIX = ".backup"
-MAX_MANIFEST_BYTES = 256 * 1024 * 1024
+#: Python needs about twenty times as much memory to read it.
+MAX_MANIFEST_BYTES = 64 * 1024 * 1024
+#: Larger ones are written without the spaces that make them easy to read.
+_READABLE_BYTES = 4 * 1024 * 1024
 MAX_PHOTOS = 100_000
 _COPY_BYTES = 1024 * 1024
 #: Files of a backup without a time of their own. It has to stay the same, or an
@@ -272,6 +275,11 @@ def find_members(
             size = table.stat().st_size
             members.append(Member(_table_file(content), _NO_TIME, size, table, 0))
     text = json.dumps(manifest, ensure_ascii=False, indent=1).encode()
+    if len(text) > _READABLE_BYTES:
+        text = json.dumps(manifest, ensure_ascii=False, separators=(",", ":")).encode()
+    if len(text) > MAX_MANIFEST_BYTES:
+        # Now, and not when the backup is needed.
+        raise BackupError("The project has too many edits for one backup.")
     # First, so that a reader finds it without the rest.
     return [Member(MANIFEST, _NO_TIME, len(text), text), *members]
 
@@ -346,7 +354,12 @@ def _edit_image(archive: zipfile.ZipFile, photo_id: UUID, name: str) -> bytes | 
         raise BackupError("The backup is damaged.")
     try:
         with Image.open(BytesIO(data), formats=["PNG"]) as image:
-            if max(image.size) > edit_images.MAX_SIDE:
+            width, height = image.size
+            pixels = width * height
+            if (
+                max(width, height) > edit_images.MAX_SIDE
+                or not 0 < pixels <= edit_images.MAX_PIXELS
+            ):
                 raise BackupError("The backup is damaged.")
     except (OSError, SyntaxError, Image.DecompressionBombError) as exc:
         raise BackupError("The backup is damaged.") from exc

@@ -16,7 +16,7 @@ from .. import models, schemas
 from ..db import get_db
 from ..security import get_current_user
 from ..services.export_jobs import process_export_job, cleanup_export_jobs
-from ..services import print_pages, videos
+from ..services import print_pages, render_slots, videos
 from ..services.watermark import missing_letters
 from ..storage import PosixStorage
 from ..utils.projects import ensure_project_access
@@ -29,6 +29,13 @@ _ACTIVE = {models.ExportJobStatus.QUEUED, models.ExportJobStatus.RUNNING}
 # Shorter than any proxy waits.
 WAIT_SECONDS = 10
 _LOOK_SECONDS = 0.03
+
+
+def check_turn(user_id: UUID) -> None:
+    if render_slots.is_full(user_id):
+        raise HTTPException(
+            409, "Many exports are still running. Wait until some are finished."
+        )
 
 
 def _download_url(job: models.ExportJob) -> Optional[str]:
@@ -76,6 +83,7 @@ async def start_export_job(
 ):
     if body.settings.creation:
         raise HTTPException(422, "Drafts are exported with /v1/creations.")
+    check_turn(current_user.id)
     photo_ids = list(dict.fromkeys(body.photo_ids))
     if body.project_id:
         await ensure_project_access(
@@ -115,11 +123,11 @@ async def start_export_job(
     job = models.ExportJob(
         user_id=current_user.id,
         project_id=body.project_id,
-        photo_ids=[str(pid) for pid in body.photo_ids],
+        photo_ids=[str(pid) for pid in photo_ids],
         settings=body.settings.model_dump(),
         status=models.ExportJobStatus.QUEUED,
         progress=0,
-        total_photos=len(body.photo_ids),
+        total_photos=len(photo_ids),
     )
     db.add(job)
     await db.commit()
@@ -130,7 +138,7 @@ async def start_export_job(
         "start_export_job: job=%s project=%s photos=%d",
         job.id,
         job.project_id,
-        len(body.photo_ids),
+        len(photo_ids),
     )
     return _serialize_job(job)
 

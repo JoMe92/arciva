@@ -60,7 +60,11 @@ class LocalJobs:
             _, _, function, args = await self._queue.get()
             try:
                 await self._functions[function](self._context, *args)
-            except Exception:
+            except (asyncio.CancelledError, KeyboardInterrupt, SystemExit):
+                raise
+            except BaseException:
+                # A panic in native code is no `Exception`, and it must not end the
+                # loop: all photos after this one would wait for ever.
                 logger.exception("job failed: %s%s", function, args)
             finally:
                 self._queue.task_done()

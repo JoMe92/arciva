@@ -15,6 +15,7 @@ from ..services.export_jobs import cleanup_export_jobs, process_export_job
 from ..services.watermark import FONT_FILE
 from ..storage import PosixStorage
 from ..utils.projects import ensure_project_access
+from .export_jobs import check_turn
 
 router = APIRouter(prefix="/v1/creations", tags=["creations"])
 
@@ -119,6 +120,7 @@ async def export(
     db: AsyncSession = Depends(get_db, scope="function"),
 ) -> schemas.CreationJob:
     """Makes the finished files. The job is one of `/v1/export-jobs`."""
+    check_turn(creation.user_id)
     try:
         job = await creations.new_export(
             db, creation, body.format, body.page, body.bleed

@@ -19,6 +19,7 @@ from ..middleware import STREAMED
 from ..security import get_current_user
 from ..services import color_profiles, derivatives, lookup_tables
 from ..services.raw_reader import raw_file
+from ..services.storage_space import room_for
 from ..storage import PosixStorage
 
 logger = logging.getLogger("arciva.color_profiles")
@@ -202,6 +203,16 @@ async def get_profile_file(
     return _download(text, "text/plain", profile.name, ".cube")
 
 
+async def _keep(
+    db: AsyncSession, user_id: UUID, name: str, table: bytes, source: str
+) -> models.LookupTable:
+    (await room_for(db, user_id)).check(len(table))
+    content = await asyncio.to_thread(
+        lookup_tables.store, PosixStorage.from_env(), table
+    )
+    return await lookup_tables.add(db, user_id, name, content, source)
+
+
 @router.post(
     "/{profile_id}/lookup-table",
     response_model=schemas.LookupTableOut,
@@ -222,10 +233,7 @@ async def add_table_of_film(
         )
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from None
-    content = await asyncio.to_thread(
-        lookup_tables.store, PosixStorage.from_env(), table
-    )
-    return await lookup_tables.add(db, profile.user_id, body.name, content, "film")
+    return await _keep(db, profile.user_id, body.name, table, "film")
 
 
 # Lookup tables
@@ -301,10 +309,7 @@ async def add_lookup_table(
         # Everything else is a picture that cannot be read.
         message = _FAULTS.get(str(exc), _FAULTS["unknown kind of file"])
         raise HTTPException(422, message) from None
-    content = await asyncio.to_thread(
-        lookup_tables.store, PosixStorage.from_env(), table
-    )
-    return await lookup_tables.add(db, user_id, name, content, "file")
+    return await _keep(db, user_id, name, table, "file")
 
 
 @tables_router.post("/of-edits", response_model=schemas.LookupTableOut, status_code=201)
@@ -324,8 +329,7 @@ async def add_table_of_edits(
         raise HTTPException(422, "These edits cannot become a lookup table.") from None
     if table == await asyncio.to_thread(arciva_imaging.edits_table, "{}"):
         raise HTTPException(422, "These edits do not change any colors.")
-    content = await asyncio.to_thread(lookup_tables.store, storage, table)
-    return await lookup_tables.add(db, user.id, body.name, content, "edits")
+    return await _keep(db, user.id, body.name, table, "edits")
 
 
 @tables_router.patch("/{table_id}", response_model=schemas.LookupTableOut)

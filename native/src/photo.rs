@@ -6,6 +6,7 @@ use image::{imageops, DynamicImage, ImageDecoder, ImageReader, Limits, RgbImage,
 use jpeg_encoder::SamplingFactor;
 use quickfix_renderer::masks::{self, named_image, Images};
 use quickfix_renderer::{operations, QuickFixAdjustments};
+use std::collections::BTreeSet;
 use std::io::Cursor;
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -20,6 +21,10 @@ const MAX_DECODED_BYTES: u64 = 1024 * 1024 * 1024;
 const LARGE_PIXELS: u64 = 60_000_000;
 /// A small file can claim any size. The application sets its own limit at the start.
 static MAX_PIXELS: AtomicU64 = AtomicU64::new(210_000_000);
+/// All images of the edits of a photo together, which are in memory at the same time.
+const MAX_NAMED_PIXELS: u64 = 200_000_000;
+/// Pixels. The memory and time for sharpening grow with the radius.
+const MAX_SHARPEN_RADIUS: f32 = 40.0;
 static LARGE_PHOTO: Mutex<()> = Mutex::new(());
 
 pub fn limit_pixels(pixels: u64) {
@@ -88,6 +93,10 @@ fn decode(bytes: &[u8]) -> Result<Decoded, String> {
     reader.limits(limits);
     let mut decoder = reader.into_decoder().map_err(|e| e.to_string())?;
     let (width, height) = decoder.dimensions();
+    // Some formats allow this, but there is nothing to show or to divide by.
+    if width == 0 || height == 0 {
+        return Err("the photo has no pixels".into());
+    }
     let most = MAX_PIXELS.load(Ordering::Relaxed);
     if width as u64 * height as u64 > most {
         return Err(format!(
@@ -247,12 +256,27 @@ pub fn process(
     })
 }
 
+/// Reads adjustments, and keeps values in the limits that the renderer needs.
+fn parse(adjustments: &str) -> Result<QuickFixAdjustments, String> {
+    let mut adjustments: QuickFixAdjustments =
+        serde_json::from_str(adjustments).map_err(|e| format!("invalid adjustments: {e}"))?;
+    let layers = adjustments.layers.iter_mut().flatten();
+    let sharpen = layers
+        .filter_map(|layer| layer.adjustments.sharpen.as_mut())
+        .chain(adjustments.sharpen.as_mut());
+    for settings in sharpen {
+        settings.radius = settings.radius.clamp(0.0, MAX_SHARPEN_RADIUS);
+    }
+    Ok(adjustments)
+}
+
 /// The PNG files in `folder` that the adjustments refer to.
 fn named_images(
     adjustments: &QuickFixAdjustments,
     folder: Option<&Path>,
 ) -> Result<Images, String> {
-    let names = adjustments.image_names();
+    let names: BTreeSet<&str> = adjustments.image_names().into_iter().collect();
+    let mut pixels = 0;
     let load = |name: &str| {
         // Nothing but a name, so that it cannot lead out of the folder.
         if name.is_empty() || !name.bytes().all(|b| b.is_ascii_alphanumeric()) {
@@ -262,6 +286,16 @@ fn named_images(
             .ok_or("the images of the adjustments are missing")?
             .join(format!("{name}.png"));
         let bytes = std::fs::read(path).map_err(|e| format!("image {name}: {e}"))?;
+        // Known from the start of the file, before the image needs memory.
+        let (width, height) = ImageReader::new(Cursor::new(&bytes))
+            .with_guessed_format()
+            .map_err(|e| e.to_string())?
+            .into_dimensions()
+            .map_err(|e| e.to_string())?;
+        pixels += width as u64 * height as u64;
+        if pixels > MAX_NAMED_PIXELS {
+            return Err("the edits have too many images".into());
+        }
         let image = decode(&bytes)?.image.into_rgba8();
         let (width, height) = image.dimensions();
         let image = named_image(width, height, image.into_raw()).ok_or("unexpected image size")?;
@@ -284,10 +318,7 @@ pub fn render(
     }
     let has_alpha = image.color().has_alpha();
     let table = table::in_edits(adjustments)?;
-    let adjustments: Option<QuickFixAdjustments> = adjustments
-        .map(serde_json::from_str)
-        .transpose()
-        .map_err(|e| format!("invalid adjustments: {e}"))?;
+    let adjustments = adjustments.map(parse).transpose()?;
 
     let (mut width, mut height) = (image.width(), image.height());
     let (mut pixels, pixel_type) = if has_alpha {
@@ -352,8 +383,7 @@ pub fn layer_mask(
     adjustments: &str,
     images: Option<&Path>,
 ) -> Result<(u32, u32, Vec<u8>), String> {
-    let adjustments: QuickFixAdjustments =
-        serde_json::from_str(adjustments).map_err(|e| format!("invalid adjustments: {e}"))?;
+    let adjustments = parse(adjustments)?;
     let mut pipeline = operations::PreviewPipeline::default();
     for (name, image) in named_images(&adjustments, images)? {
         pipeline.set_image(&name, image.as_ref().clone());
@@ -459,8 +489,43 @@ mod tests {
     }
 
     #[test]
-    fn small_files_cannot_claim_many_pixels() {
-        // The first part of a PNG file: 20000 x 20000 pixels, without any data.
+    fn photos_without_pixels_are_refused() {
+        for file in ["P6 0 0 255\n", "P6 0 5 255\n", "P5 5 0 255\n"] {
+            let error = process(file.as_bytes(), &[100], 0, Some(90)).err();
+            assert!(error.is_some(), "{file}");
+        }
+    }
+
+    #[test]
+    fn sharpening_with_a_huge_radius_needs_little_memory() {
+        let photo = || decode(&jpeg(40, 30)).unwrap();
+        let sharpen = r#"{"amount": 1, "radius": 1e30, "threshold": 0}"#;
+        for edits in [
+            format!(r#"{{"sharpen": {sharpen}}}"#),
+            format!(r#"{{"layers": [{{"adjustments": {{"sharpen": {sharpen}}}}}]}}"#),
+        ] {
+            let done = render(photo(), Some(&edits), None, None).unwrap();
+            assert_eq!((done.width, done.height), (40, 30));
+        }
+    }
+
+    #[test]
+    fn the_images_of_edits_are_counted_before_they_are_read() {
+        let folder = std::env::temp_dir().join(format!("arciva-masks-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        // Only the start of a file, which claims 20,000 x 20,000 pixels.
+        std::fs::write(folder.join("a.png"), claiming_png()).unwrap();
+        let edits = r#"{"layers": [{"mask": [{"type": "image", "image": "a"}]}]}"#;
+        let photo = decode(&jpeg(40, 30)).unwrap();
+        let error = render(photo, Some(edits), None, Some(&folder))
+            .err()
+            .unwrap();
+        std::fs::remove_dir_all(&folder).unwrap();
+        assert!(error.contains("too many images"), "{error}");
+    }
+
+    /// The first part of a PNG file: 20000 x 20000 pixels, without any data.
+    fn claiming_png() -> Vec<u8> {
         let mut png = Vec::new();
         image::codecs::png::PngEncoder::new(&mut png)
             .write_image(&[0; 3], 1, 1, ExtendedColorType::Rgb8)
@@ -471,7 +536,12 @@ mod tests {
         let mut checksum = flate2::Crc::new();
         checksum.update(&png[12..29]);
         png[29..33].copy_from_slice(&checksum.sum().to_be_bytes());
+        png
+    }
 
+    #[test]
+    fn small_files_cannot_claim_many_pixels() {
+        let png = claiming_png();
         let error = process(&png, &[100], 0, None).err().unwrap();
         assert_eq!(error, "the photo has more than 210 megapixels");
         assert!(wait_for_memory(&png).is_some());

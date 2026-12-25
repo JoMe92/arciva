@@ -6,10 +6,13 @@ import asyncio
 import contextlib
 import json
 import logging
+import secrets
 import socket
 import sys
 import threading
 import urllib.request
+from enum import Enum
+from http.client import HTTPException
 from typing import Any, Iterator
 
 import uvicorn
@@ -43,15 +46,36 @@ def listen(host: str, port: int) -> socket.socket:
     return sock
 
 
-def is_arciva(port: int) -> bool:
-    """Whether Arciva answers at this port of this computer."""
+class Answer(Enum):
+    """Who has a port of this computer."""
+
+    #: Arciva with the data of this user.
+    OURS = "ours"
+    #: Arciva before it could say whose it is.
+    OLD = "old"
+    #: Any other program, or the Arciva of another user.
+    OTHER = "other"
+
+
+def who_answers(port: int, secret_key: str) -> Answer:
+    """Any program could take the port first and show a login that looks like ours."""
+    from backend.app.services import identity
+
+    nonce = secrets.token_urlsafe(32)
     try:
         with urllib.request.urlopen(
-            f"http://127.0.0.1:{port}/health", timeout=2
+            f"http://127.0.0.1:{port}/health?nonce={nonce}", timeout=2
         ) as response:
-            return json.load(response).get("app") == "arciva-desktop"
-    except (OSError, ValueError, AttributeError):
-        return False
+            answer = json.loads(response.read(10_000))
+    except (OSError, ValueError, HTTPException):
+        return Answer.OTHER
+    if not isinstance(answer, dict) or answer.get("app") != "arciva-desktop":
+        return Answer.OTHER
+    if "proof" not in answer:
+        return Answer.OLD
+    key = identity.public_key(secret_key)
+    is_ours = identity.is_proof(key, nonce, str(answer["proof"]))
+    return Answer.OURS if is_ours else Answer.OTHER
 
 
 class _Server(uvicorn.Server):

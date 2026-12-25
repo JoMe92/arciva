@@ -302,6 +302,10 @@ The server SHALL refuse edits with values that are no finite numbers or far outs
 - **WHEN** a request asks for sharpening with a radius of a million pixels
 - **THEN** it is refused, and other requests are answered as before
 
+#### Scenario: Edits that take hours
+- **WHEN** the strokes and repairs of an edit need far more time or memory than anything drawn by hand
+- **THEN** rendering is refused before it starts, and other photos are shown as before
+
 ### Requirement: Tones and colors
 Users SHALL be able to change whites, blacks and brightness, levels for all colors or one channel, a brightness curve that keeps the colors, a black and white mix of eight colors, and the color of dark, middle, bright and all tones. Texture, sharpening only at edges, and removing purple and green fringes SHALL be offered with the details. Layers SHALL offer the same, except for the fringes. Preview and export SHALL look the same.
 

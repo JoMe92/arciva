@@ -8,6 +8,7 @@ import PwaInstallPrompt from '../components/PwaInstallPrompt'
 import NewDeviceNotice from '../features/auth/NewDeviceNotice'
 import { AuthProvider, useAuth } from '../features/auth/AuthContext'
 import AuthGate from '../features/auth/AuthGate'
+import SecondFactorGate from '../features/auth/SecondFactorGate'
 import Agent from '../features/agent/Agent'
 import TakenOverNotice from '../features/devices/TakenOverNotice'
 import { LibraryUpdates } from '../features/hub/libraryUpdates'
@@ -70,6 +71,10 @@ const ProtectedApp: React.FC = () => {
 
   if (!user) {
     return <AuthGate />
+  }
+
+  if (user.second_factor_missing) {
+    return <SecondFactorGate />
   }
 
   return (

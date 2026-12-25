@@ -721,7 +721,9 @@ export function FiltersDialog({
       onClick={onClose}
       className={`h-11 rounded-full bg-[var(--primary,#A56A4A)] px-5 text-[13px] font-semibold text-[var(--primary-contrast,#FFFFFF)] ${className}`}
     >
-      {controls.resultCount ? `Show ${countLabel(controls.resultCount)}` : 'No photos match'}
+      {controls.resultCount
+        ? `Show ${countLabel(controls.resultCount)}${controls.resultsSoFar ?? ''}`
+        : `No photos match${controls.resultsSoFar ?? ''}`}
     </button>
   )
   return (

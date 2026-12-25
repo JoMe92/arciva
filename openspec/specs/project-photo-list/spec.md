@@ -42,6 +42,10 @@ A project SHALL show its photos in one of these orders: newest first, oldest fir
 - **WHEN** a user opens a project
 - **THEN** the newest photos come first
 
+#### Scenario: Another date
+- **WHEN** the capture date of a photo changes, by the user, the import or a correction
+- **THEN** the photo has its new place in every project it is in
+
 #### Scenario: Next visit
 - **WHEN** a user has chosen another order and opens a project later
 - **THEN** the order is the chosen one
@@ -68,8 +72,29 @@ The open photo SHALL stay open when the list changes and still contains it.
 - **WHEN** a photo is open and a filter removes photos before it
 - **THEN** the same photo is open
 
+### Requirement: Pairs are found when photos change
+The RAW and the JPEG file of a shot SHALL become a pair when they arrive in a project, come back, are removed, or get another name. Reading a project SHALL NOT look for pairs. Only files with the same name as a changed one SHALL be compared.
+
+#### Scenario: Files arrive one after the other or at the same time
+- **WHEN** both files of a shot are imported, in any order
+- **THEN** they are a pair as soon as both are in the project
+
+#### Scenario: The AI rates a photo
+- **WHEN** a photo changes in another way, such as an AI rating
+- **THEN** no pairs are looked for
+
+#### Scenario: Names that exist several times
+- **WHEN** a project has several JPEG or several RAW files with the same name in the same folder
+- **THEN** they stay single photos, and the log has one line with the number of such names
+
+#### Scenario: Libraries of earlier versions
+- **WHEN** photos arrived before the update, but their project was not opened since
+- **THEN** the worker finds their pairs after its next start
+
 ### Requirement: Large projects open quickly
 The first photos of a project SHALL be shown without waiting for the complete list. On a Raspberry Pi 5, the server SHALL create the complete list of 5,000 photos in less than half a second.
+
+The list SHALL NOT read the metadata of photos. The first photos SHALL be found without reading the rest of the project, in the orders newest, oldest and last added.
 
 #### Scenario: Open a large project
 - **WHEN** a user opens a project with 5,000 photos
@@ -82,3 +107,41 @@ The first photos of a project SHALL be shown without waiting for the complete li
 #### Scenario: Pairs and adjustments
 - **WHEN** a project contains pairs of RAW and JPEG, turned photos and adjustments
 - **THEN** the list names them like the answers for single photos do
+
+### Requirement: Say what is still loading
+Until the list of a project is complete, the project SHALL say so. It SHALL NOT say that a project has no photos before the server has said it, and SHALL mark every number of photos that can still grow. Files and photos are counted apart, as RAW and JPEG of a shot can be one photo.
+
+#### Scenario: Slow server
+- **WHEN** a user opens a project and the first answer takes long
+- **THEN** grey tiles are shown with "Loading photos…", and not "No photos in this project yet"
+
+#### Scenario: First photos
+- **WHEN** the first 200 files of 10,900 are there, which are 101 photos
+- **THEN** "200 of 10,900 files loaded" is above the photos, and the position is "1 of 101 so far", on phones and desktops
+
+#### Scenario: Empty project
+- **WHEN** the server says that a project has no photos
+- **THEN** the project offers to import some
+
+#### Scenario: Photos cannot be loaded
+- **WHEN** the first answer fails
+- **THEN** the project says that the photos could not be loaded, and not that there are none
+
+### Requirement: Nothing works on a part unnoticed
+What applies to all photos of a project SHALL wait until all are known, or say that some are missing.
+
+#### Scenario: Select all
+- **WHEN** a user selects all photos, prints or shares all, or develops all scans, before the list is complete
+- **THEN** nothing is selected or sent, and a message says that not all photos are loaded yet
+
+#### Scenario: Export
+- **WHEN** a user opens the export of all photos before the list is complete
+- **THEN** the export can start as soon as all photos are known, and names their number then
+
+#### Scenario: Filters
+- **WHEN** filters are active before the list is complete
+- **THEN** the numbers say "so far", and without a match the project says that not all photos are loaded yet
+
+#### Scenario: Dates
+- **WHEN** the list is not complete
+- **THEN** the dates in the sidebar are marked as those of the photos loaded so far, a chosen day stays chosen, and the handle for dates is not shown

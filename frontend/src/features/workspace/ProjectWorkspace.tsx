@@ -47,6 +47,7 @@ import {
   SlidersIcon,
 } from './components/MobileComponents'
 import { NoResults } from './components/Common'
+import { LoadingNotice, PhotoGridSkeleton } from './components/LoadingPhotos'
 import { computeCols } from './utils'
 import {
   type DateTreeYearNode,
@@ -213,6 +214,7 @@ const RIGHT_DEFAULT_WIDTH = 320
 const RIGHT_COLLAPSED_WIDTH = 56
 const HANDLE_WIDTH = 12
 const RESIZE_STEP = 16
+const COMPACT_SKELETON_SIZE = 110
 /** Changes come one by one. The whole list only follows if they do not explain it. */
 const FULL_REFRESH_MS = 15_000
 const DETAIL_MIN_ZOOM = 1
@@ -1389,18 +1391,21 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   }, [normalizedYear, normalizedMonth, normalizedDay])
 
   useEffect(() => {
-    if (!maybeSelectedKey) return
+    if (!maybeSelectedKey || !photosComplete) return
     if (dayNodeMap.has(maybeSelectedKey)) return
     const next = new URLSearchParams(searchParams)
     next.delete('year')
     next.delete('month')
     next.delete('day')
     setSearchParams(next, { replace: true })
-  }, [maybeSelectedKey, dayNodeMap, searchParams, setSearchParams])
+  }, [maybeSelectedKey, dayNodeMap, photosComplete, searchParams, setSearchParams])
 
+  // Until all photos are there, its photos may still come.
   const selectedDayKey =
-    maybeSelectedKey && dayNodeMap.has(maybeSelectedKey) ? maybeSelectedKey : null
-  const selectedDayNode = selectedDayKey ? dayNodeMap.get(selectedDayKey)! : null
+    maybeSelectedKey && (dayNodeMap.has(maybeSelectedKey) || !photosComplete)
+      ? maybeSelectedKey
+      : null
+  const selectedDayNode = (selectedDayKey && dayNodeMap.get(selectedDayKey)) || null
 
   const handleDaySelect = useCallback(
     (day: DateTreeDayNode) => {
@@ -1707,6 +1712,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     selectionAnchorRef.current = photo.id
   }, [current, visible, view, selectedPhotoIds])
 
+  /** Follows every number of photos until all of them are known. */
+  const soFar = photosComplete ? '' : ' so far'
   const filterControls: WorkspaceFilterControls = {
     minStars,
     setMinStars,
@@ -1724,11 +1731,12 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     setOnlyPicked,
     hideRejected,
     setHideRejected,
-    selectedDayLabel: selectedDayNode ? selectedDayNode.label : null,
+    selectedDayLabel: selectedDayNode ? selectedDayNode.label : selectedDayKey,
     dateFilterActive: Boolean(selectedDayKey),
     clearDateFilter,
     finder,
     resultCount: visible.length,
+    resultsSoFar: soFar,
   }
   const currentFilters = activeFilters(filterControls)
   const filtersActive = currentFilters.length > 0
@@ -1996,11 +2004,19 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     },
     [visible, current]
   )
+  /** For everything that means all photos. Otherwise it would leave most of them out. */
+  const allLoaded = useCallback(() => {
+    if (!photosComplete)
+      setNotice({
+        message: 'Not all photos are loaded yet. Please try again when the list is complete.',
+      })
+    return photosComplete
+  }, [photosComplete])
   const selectAll = useCallback(() => {
-    if (!visible.length) return
+    if (!visible.length || !allLoaded()) return
     setSelectedPhotoIds(new Set(visible.map((photo) => photo.id)))
     setSelectionEmpty(false)
-  }, [visible])
+  }, [allLoaded, visible])
   useEditShortcuts({ onSelectAll: view === 'grid' ? selectAll : undefined })
   const toggleSelecting = () => {
     if (selecting) handlePhotoSelect(current)
@@ -3207,9 +3223,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         : activeMobilePanel === 'details'
           ? 'details'
           : null
-  const rollIds = (
-    applyToSelection && selectedPhotos.length > 1 ? selectedPhotos : visible
-  ).flatMap(({ id: photoId }) =>
+  const rollOfSelection = applyToSelection && selectedPhotos.length > 1
+  const rollIds = (rollOfSelection ? selectedPhotos : visible).flatMap(({ id: photoId }) =>
     photoId !== currentAssetId && quickFixStateByPhoto[photoId]?.film?.kind === currentFilm?.kind
       ? photoId
       : []
@@ -3236,6 +3251,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       }}
       others={currentFilm ? rollIds.length : 0}
       onUseForOthers={() =>
+        (rollOfSelection || allLoaded()) &&
         transferEdits(rollIds, 'Use development', (own) => ({ ...own, film: currentFilm! }))
       }
       facts={photoFacts.filter(({ label }) => FILM_FACTS.has(label))}
@@ -3278,9 +3294,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const picked = visible.filter((photo) => photo.picked).length
   const photoPosition = [
     view === 'grid' && actionCount !== 1
-      ? `${actionCount} of ${visible.length} selected`
-      : `${current + 1} of ${visible.length}`,
-    picked ? `${picked} picked` : null,
+      ? `${actionCount} of ${visible.length}${soFar} selected`
+      : `${current + 1} of ${visible.length}${soFar}`,
+    picked ? `${picked} picked${soFar}` : null,
   ]
     .filter(Boolean)
     .join(' · ')
@@ -3308,8 +3324,14 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     onChangeTexts: actionCount > 0 && !cropping ? () => askForTexts(selectedPhotos) : undefined,
     onChangeFilmData:
       actionCount > 0 && !cropping ? () => askForFilmData(selectedPhotos) : undefined,
-    onPrint: visible.length && !cropping ? () => setPrinting(true) : undefined,
-    onShareGallery: visible.length && !cropping ? () => setSharing(true) : undefined,
+    onPrint:
+      visible.length && !cropping
+        ? () => (actionCount > 0 || allLoaded()) && setPrinting(true)
+        : undefined,
+    onShareGallery:
+      visible.length && !cropping
+        ? () => (actionCount > 1 || allLoaded()) && setSharing(true)
+        : undefined,
     onMerge: stackable.length > 1 ? (kind) => setMerging({ kind, photos: stackable }) : undefined,
     stack: stackActions,
   }
@@ -3353,61 +3375,74 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     />
   )
 
-  const photosWorkspaceContent = !hasAny ? (
-    <div className="flex h-full items-center justify-center overflow-auto p-6">
-      <EmptyState
-        icon={<ImportIcon />}
-        title="No photos in this project yet"
-        action={{ label: 'Import photos', onSelect: () => setImportOpen(true) }}
-      >
-        Import photos from this device, or add some from your library.
-      </EmptyState>
-    </div>
-  ) : visible.length === 0 ? (
-    <div className="flex h-full items-center justify-center overflow-auto p-6">
-      <NoResults
-        onReset={resetFilters}
-        onSearchMeaning={
-          finder.meaning.available && !finder.meaning.active ? finder.meaning.ask : undefined
-        }
-      />
-    </div>
-  ) : view === 'grid' ? (
-    <div className="relative h-full">
-      <div
-        key={finder.listKey}
-        className={`h-full overflow-auto [overflow-anchor:none] ${isMobileLayout ? 'touch-pan-y' : ''}`}
-      >
-        <GridView
-          items={visible}
-          place={gridPlaceRef}
-          handle={gridRef}
-          listKey={finder.listKey}
-          size={gridSize}
-          gap={GAP}
-          compact={isMobileLayout}
-          selecting={isMobileLayout && selecting}
-          onOpen={(idx) => {
-            if (isMobileLayout) handlePhotoSelect(idx)
-            else setCurrent(idx)
-            setView('detail')
-          }}
-          onSelect={isMobileLayout ? handleCompactSelect : handlePhotoSelect}
-          onMenu={openPhotoMenu}
-          selectedIds={isMobileLayout && selectionEmpty ? undefined : selectedPhotoIds}
-          onToggleStack={toggleStack}
-          adjustmentsOf={gridAdjustmentsOf}
-          dateLabel={
-            !finder.ranks && (photoOrder === 'newest' || photoOrder === 'oldest')
-              ? photoMonth
-              : undefined
+  const photosWorkspaceContent =
+    !hasAny && !photosComplete ? (
+      // The message above says why nothing comes.
+      photosMissing ? null : (
+        <PhotoGridSkeleton
+          size={isMobileLayout ? COMPACT_SKELETON_SIZE : gridSize}
+          gap={isMobileLayout ? 4 : GAP}
+        />
+      )
+    ) : !hasAny ? (
+      <div className="flex h-full items-center justify-center overflow-auto p-6">
+        <EmptyState
+          icon={<ImportIcon />}
+          title="No photos in this project yet"
+          action={{ label: 'Import photos', onSelect: () => setImportOpen(true) }}
+        >
+          Import photos from this device, or add some from your library.
+        </EmptyState>
+      </div>
+    ) : visible.length === 0 ? (
+      <div className="flex h-full items-center justify-center overflow-auto p-6">
+        <NoResults
+          incomplete={!photosComplete}
+          onReset={resetFilters}
+          onSearchMeaning={
+            finder.meaning.available && !finder.meaning.active ? finder.meaning.ask : undefined
           }
         />
       </div>
-    </div>
-  ) : (
-    renderDetailView(!isShortLayout)
-  )
+    ) : view === 'grid' ? (
+      <div className="relative h-full">
+        <div
+          key={finder.listKey}
+          className={`h-full overflow-auto [overflow-anchor:none] ${isMobileLayout ? 'touch-pan-y' : ''}`}
+        >
+          <GridView
+            items={visible}
+            place={gridPlaceRef}
+            handle={gridRef}
+            listKey={finder.listKey}
+            size={gridSize}
+            gap={GAP}
+            compact={isMobileLayout}
+            selecting={isMobileLayout && selecting}
+            onOpen={(idx) => {
+              if (isMobileLayout) handlePhotoSelect(idx)
+              else setCurrent(idx)
+              setView('detail')
+            }}
+            onSelect={isMobileLayout ? handleCompactSelect : handlePhotoSelect}
+            onMenu={openPhotoMenu}
+            selectedIds={isMobileLayout && selectionEmpty ? undefined : selectedPhotoIds}
+            onToggleStack={toggleStack}
+            adjustmentsOf={gridAdjustmentsOf}
+            dateLabel={
+              // The handle would end at the last photo that is loaded.
+              photosComplete &&
+              !finder.ranks &&
+              (photoOrder === 'newest' || photoOrder === 'oldest')
+                ? photoMonth
+                : undefined
+            }
+          />
+        </div>
+      </div>
+    ) : (
+      renderDetailView(!isShortLayout)
+    )
   return (
     <WorkspaceContexts suggestions={suggestions} filmEdits={filmEdits}>
       <div
@@ -3468,7 +3503,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             total={visible.length}
             open={undeveloped.length}
             progress={developing}
-            onDevelop={() => develop(undeveloped.map((photo) => photo.id))}
+            soFar={soFar}
+            onDevelop={() => {
+              if (allLoaded()) develop(undeveloped.map((photo) => photo.id))
+            }}
             onClose={toggleFilmStudio}
           />
         ) : null}
@@ -3481,6 +3519,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           />
         ) : null}
         {photosWait ? <ProcessingNotice /> : null}
+        {photosComplete || photosMissing ? null : (
+          <LoadingNotice loaded={photos.length} total={projectDetail?.asset_count} />
+        )}
         {photosMissing ? (
           <div
             role="alert"
@@ -3509,6 +3550,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                 <div className="h-full overflow-y-auto">
                   <Sidebar
                     dateTree={dateTree}
+                    photosLoading={!photosComplete}
                     projectOverview={projectOverview}
                     onRenameProject={handleRename}
                     renamePending={renameMutation.isPending}
@@ -3557,7 +3599,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                   {view === 'grid' && !isShortLayout ? (
                     <ActiveFilters
                       filters={currentFilters}
-                      summary={`${visible.length} of ${countLabel(unfilteredCount)}`}
+                      summary={`${visible.length} of ${countLabel(unfilteredCount)}${soFar}`}
                       onClear={resetFilters}
                       className="mx-2 mt-2"
                     />
@@ -3565,6 +3607,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                   {view === 'grid' ? (
                     <MobileGridToolbar
                       count={visible.length}
+                      complete={photosComplete}
                       hiddenRejects={hiddenRejects}
                       onShowRejects={showRejects}
                       selecting={selecting}
@@ -3596,6 +3639,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             {photoOnly ? null : (
               <Sidebar
                 dateTree={dateTree}
+                photosLoading={!photosComplete}
                 projectOverview={projectOverview}
                 onRenameProject={handleRename}
                 renamePending={renameMutation.isPending}
@@ -3646,15 +3690,15 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
               {photoOnly || cropping ? null : (
                 <ActiveFilters
                   filters={currentFilters}
-                  summary={`${visible.length} of ${countLabel(unfilteredCount)}`}
+                  summary={`${visible.length} of ${countLabel(unfilteredCount)}${soFar}`}
                   onClear={resetFilters}
                   className="m-3"
                 />
               )}
               {hiddenRejects && view === 'grid' ? (
                 <p className="flex items-center gap-1.5 px-3 pt-2 text-footnote text-text-muted">
-                  {countLabel(visible.length)} ·{' '}
-                  <HiddenRejects count={hiddenRejects} onShow={showRejects} />
+                  {countLabel(visible.length)}
+                  {soFar} · <HiddenRejects count={hiddenRejects} onShow={showRejects} />
                 </p>
               ) : null}
               <div className="flex-1 min-h-0 min-w-0 overflow-hidden">{photosWorkspaceContent}</div>
@@ -3835,6 +3879,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         {slideshow && slides.length ? (
           <Slideshow
             photos={slides}
+            complete={Boolean(slideshow.ids) || photosComplete}
             startId={slideshow.ids ? undefined : visible[current]?.id}
             adjustments={quickFixStateByPhoto}
             onClose={() => navigate(-1)}
@@ -3845,6 +3890,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           isOpen={exportDialogOpen}
           photos={actionCount > 0 ? selectedPhotos : visible}
           everything={actionCount === 0}
+          incomplete={actionCount === 0 && !photosComplete}
           projectId={projectId ?? null}
           onSocialImage={
             // Without a selection, the export takes all photos, and this only the open one.

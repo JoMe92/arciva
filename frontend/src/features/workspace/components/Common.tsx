@@ -227,9 +227,12 @@ export function Badge({
 }
 
 export function NoResults({
+  incomplete = false,
   onReset,
   onSearchMeaning,
 }: {
+  /** Matching photos may still come. */
+  incomplete?: boolean
   onReset: () => void
   /** Only while words were searched, and photos can be found by what they show. */
   onSearchMeaning?: () => void
@@ -237,13 +240,17 @@ export function NoResults({
   return (
     <div className="grid place-items-center h-[60vh] text-center">
       <div className="inline-flex flex-col items-center gap-3 p-6 rounded-xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]">
-        <div className="text-base font-semibold">No matches</div>
-        <div className="text-xs text-[var(--text-muted,#6B645B)] max-w-[420px]">
-          {onSearchMeaning
-            ? 'No photo has these words. The search by meaning looks at what the photos show.'
-            : 'Your filters hide all photos. Try lowering the minimum rating or clearing the color/type filters.'}
+        <div className="text-base font-semibold">
+          {incomplete ? 'No matches so far' : 'No matches'}
         </div>
-        {onSearchMeaning ? (
+        <div className="text-xs text-[var(--text-muted,#6B645B)] max-w-[420px]">
+          {incomplete
+            ? 'Not all photos are loaded yet. Matching photos appear here as soon as they are.'
+            : onSearchMeaning
+              ? 'No photo has these words. The search by meaning looks at what the photos show.'
+              : 'Your filters hide all photos. Try lowering the minimum rating or clearing the color/type filters.'}
+        </div>
+        {onSearchMeaning && !incomplete ? (
           <button type="button" onClick={onSearchMeaning} className="btn btn--primary">
             Search by meaning
           </button>

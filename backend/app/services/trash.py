@@ -17,7 +17,7 @@ from ..storage import PosixStorage
 from . import photo_scan
 from .annotations import sidecar_path
 from .known_files import remember_files
-from .pairing import sync_project_pairs
+from .pairing import match_again, pair_photos, places_of
 
 logger = logging.getLogger("arciva.trash")
 
@@ -33,11 +33,6 @@ def _batches(ids: Iterable[UUID]) -> Iterable[list[UUID]]:
     return (unique[i : i + BATCH] for i in range(0, len(unique), BATCH))
 
 
-async def _sync_pairs(db: AsyncSession, project_ids: Iterable[UUID]) -> None:
-    for project_id in set(project_ids):
-        await sync_project_pairs(db, project_id)
-
-
 async def set_removed(
     db: AsyncSession,
     *,
@@ -48,7 +43,8 @@ async def set_removed(
 ) -> int:
     """Remove photos from a project, or bring removed ones back."""
     changed = 0
-    for batch in _batches(asset_ids):
+    ids = list(asset_ids)
+    for batch in _batches(ids):
         # Links of photos in the trash come back with the photo, not here.
         in_library = select(models.Asset.id).where(
             models.Asset.id.in_(batch),
@@ -68,7 +64,7 @@ async def set_removed(
         )
         changed += result.rowcount
     await db.commit()
-    await _sync_pairs(db, [project_id])
+    await pair_photos(db, ids, project_id)
     return changed
 
 
@@ -78,7 +74,7 @@ async def move_to_trash(
     """Hide photos everywhere. Their links are marked with the same time."""
     now = datetime.now(timezone.utc)
     moved = 0
-    projects: set[UUID] = set()
+    own: list[UUID] = []
     for batch in _batches(asset_ids):
         ids = (
             await db.scalars(
@@ -88,9 +84,6 @@ async def move_to_trash(
             )
         ).all()
         links = models.ProjectAsset.asset_id.in_(ids)
-        projects.update(
-            await db.scalars(select(models.ProjectAsset.project_id).where(links))
-        )
         await db.execute(
             update(models.ProjectAsset)
             .where(links, models.ProjectAsset.removed_at.is_(None))
@@ -104,8 +97,9 @@ async def move_to_trash(
             .execution_options(synchronize_session=False)
         )
         moved += len(ids)
+        own += ids
     await db.commit()
-    await _sync_pairs(db, projects)
+    await pair_photos(db, own)
     logger.info("move_to_trash: photos=%s", moved)
     return moved
 
@@ -115,7 +109,7 @@ async def restore_from_trash(
 ) -> int:
     """Bring photos back to the projects they were in when they were deleted."""
     restored = 0
-    projects: set[UUID] = set()
+    own: list[UUID] = []
     for batch in _batches(asset_ids):
         rows = (
             await db.execute(
@@ -132,12 +126,6 @@ async def restore_from_trash(
                 models.ProjectAsset.asset_id == asset_id,
                 models.ProjectAsset.removed_at == trashed_at,
             )
-            projects.update(
-                await db.scalars(
-                    select(models.ProjectAsset.project_id).where(*links),
-                    execution_options=INCLUDE_DELETED,
-                )
-            )
             await db.execute(
                 update(models.ProjectAsset)
                 .where(*links)
@@ -151,8 +139,9 @@ async def restore_from_trash(
             .execution_options(synchronize_session=False)
         )
         restored += len(rows)
+        own += [row.id for row in rows]
     await db.commit()
-    await _sync_pairs(db, projects)
+    await pair_photos(db, own)
     logger.info("restore_from_trash: photos=%s", restored)
     return restored
 
@@ -258,8 +247,11 @@ async def tidy_unfinished_uploads(db: AsyncSession, storage: PosixStorage) -> li
         complete = asset.sha256 and storage.temp_path_for(str(asset.id)).is_file()
         (arrived if complete else broken).append(asset)
     arrived_ids = [str(asset.id) for asset in arrived]
+    # Two files with the same name have no pair. One of them may go now.
+    places = await places_of(db, [asset.id for asset in broken])
     for start in range(0, len(broken), BATCH):
         await delete_for_good(db, broken[start : start + BATCH], storage)
+    await match_again(db, places)
     if unfinished:
         logger.info(
             "tidy_unfinished_uploads: deleted=%s arrived=%s",

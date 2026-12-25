@@ -30,6 +30,12 @@ Use the search on the start page, or filter by year, month, client and tags. The
 
 As long as a search or a filter is active, a bar above the projects says so. It names every filter and how many projects are left. Tap a filter to remove only that one, or **Clear all** to see everything again.
 
+## Open a large project
+
+The first photos of a project appear at once. The rest of a large project follows, and until then a line above the photos says how much is there, for example "200 of 10,900 files loaded". These are files: a RAW photo and its JPEG are two, even if Arciva shows them as one photo.
+
+Numbers with "so far" can still grow. You can already look at photos, rate and edit them. **Select all** and an export of all photos wait until the list is complete, so that no photo is left out.
+
 ## Change a project
 
 Open the menu on a project tile, or the project settings inside the project. You can change the name, client, description, tags and cover. Changes are saved as you make them.

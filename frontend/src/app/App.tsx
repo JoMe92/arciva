@@ -13,6 +13,7 @@ import Agent from '../features/agent/Agent'
 import TakenOverNotice from '../features/devices/TakenOverNotice'
 import { LibraryUpdates } from '../features/hub/libraryUpdates'
 import CardStatus from '../features/hub/components/CardStatus'
+import SharedIntoApp from '../features/hub/SharedIntoApp'
 import ImportStatus from '../features/hub/components/ImportStatus'
 import Splash from '../components/Splash'
 import { pages, sharedToken } from './pages'
@@ -65,6 +66,7 @@ const AppRoutes: React.FC = () => (
       </Routes>
     </Suspense>
     <Agent />
+    <SharedIntoApp />
     <AppMenu />
   </BrowserRouter>
 )

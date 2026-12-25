@@ -14,7 +14,7 @@ from ..constants import EMBEDDED_RAW_EXTENSIONS, RAW_EXTENSIONS, VIDEO_EXTENSION
 from ..exiftool import OWN_TAGS, ExifToolError, ExifToolPool
 from ..imaging import _get_exiftool_cmd
 from ..originals import OriginalsUnavailable
-from ..storage import PosixStorage
+from ..storage import PosixStorage, placeholder
 
 logger = logging.getLogger("arciva.annotations")
 
@@ -27,13 +27,13 @@ _FAILED = re.compile(r"^Error|due to errors", re.MULTILINE)
 def _resolve_asset_path(asset: models.Asset, storage: PosixStorage) -> Path | None:
     if asset.storage_uri:
         try:
-            path = storage.path_from_key(asset.storage_uri)
+            path = storage.place_of(asset.storage_uri)
         except ValueError:
             path = None
         except OriginalsUnavailable:
             # The database has the rating. The file gets it with the next change.
             return None
-        if path and path.exists():
+        if path and (path.exists() or placeholder(path).exists()):
             return path
     if asset.sha256:
         ext = Path(asset.original_filename or "").suffix or ".bin"
@@ -195,7 +195,10 @@ def _write_annotations_sync(
     state: models.MetadataState | None,
     description: str | None = None,
     opinion: schemas.AiOpinion | None = None,
+    *,
+    beside: bool = False,
 ) -> None:
+    """``beside`` leaves the photo alone, as another place has a copy of it."""
     arguments = _state_arguments(state) if state else []
     if description:
         arguments.append(f"-XMP-dc:Description={' '.join(description.split())}")
@@ -204,7 +207,11 @@ def _write_annotations_sync(
     if not arguments:
         return
     sidecar = sidecar_path(path)
-    if not _should_use_sidecar(path):
+    if beside and not path.exists() and not sidecar.exists():
+        # The photo is not here, so there is nothing to begin with.
+        empty = models.MetadataState(rating=0)
+        sidecar.write_text(_render_sidecar_xml(state or empty), encoding="utf-8")
+    if not beside and not _should_use_sidecar(path):
         if _write_with_exiftool(path, arguments, sidecar=None):
             return
         logger.info("annotations: falling back to sidecar for %s", path.name)
@@ -223,12 +230,20 @@ async def write_photo_metadata(
 ) -> None:
     """Write what is given into the file of a photo: the rating, a description, and why
     the AI suggests a rating."""
-    path = _resolve_asset_path(asset, PosixStorage.from_env())
+    storage = PosixStorage.from_env()
+    path = _resolve_asset_path(asset, storage)
     if path:
+        beside = storage.home.is_dir()
         with photo_owner.photos_of(asset.user_id):
             await asyncio.to_thread(
-                _write_annotations_sync, path, state, description, opinion
+                _write_annotations_sync,
+                *(path, state, description, opinion),
+                beside=beside,
             )
+        if beside:
+            from . import home_files
+
+            home_files.note_changed(storage, asset.id)
 
 
 class _Later:

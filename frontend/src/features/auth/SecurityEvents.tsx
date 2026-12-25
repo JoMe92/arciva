@@ -20,6 +20,11 @@ const NAMES: Record<string, string> = {
   account_deleted: 'Account deleted',
   helper_connected: 'Computer connected as a helper',
   helper_removed: 'Helper removed',
+  storage_connected: 'Storage at home connected',
+  storage_stopped: 'Storage at home disconnected there',
+  storage_removed: 'Storage at home removed',
+  storage_only_home: 'Originals are kept only at home',
+  storage_also_here: 'Originals are kept on the server again',
 }
 
 /** What happened lately, for the question "was that me?". */

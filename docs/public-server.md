@@ -113,6 +113,7 @@ On Fly.io, use `fly logs -a my-arciva --no-tail`. If there is such a line, a pre
 
 ## Afterwards
 
+- **Originals:** they can live on a NAS at home, see [Originals at home, Arciva somewhere else](home-storage.md).
 - **Backups outside of this server:** a volume or a snapshot at the same provider is not enough. See [Backup](self-hosting.md#backup), encrypt them, and try a restore once.
 - **Updates:** turn on **Settings → Updates** to hear of new versions. They also bring fixes for the libraries that read photos, so install them soon.
 - **Fixed packages:** if a package in the image of the newest version gets a serious hole, this version is built again. Set `ARCIVA_IMAGE` in `deploy/.env.arciva` to `ghcr.io/jome92/arciva:` with the number of your version, and add this line with `crontab -e`:

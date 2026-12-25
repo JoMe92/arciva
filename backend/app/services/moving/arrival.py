@@ -16,6 +16,7 @@ from ...adapters.raw_py import RawPyAdapterError
 from ...constants import RAW_EXTENSIONS
 from ...decoding.raw import RawDecoder
 from ...storage import PosixStorage
+from .. import home_files
 from ..links import link_asset_to_project
 from ..metadata_states import ensure_state_for_link
 from ..photo_index import DESCRIPTION_TAG, index_photo, photo_description
@@ -258,7 +259,7 @@ async def _facts(
     light = balance = None
     if is_raw and any({"Temperature", "balance"} & set(entry) for entry in edits):
         try:
-            path = storage.path_from_key(asset.storage_uri)
+            path = await home_files.bring(storage, asset.storage_uri)
             known = await asyncio.to_thread(RawDecoder().white_balance, path)
         except (RawPyAdapterError, OSError) as exc:
             logger.warning("bring_over: asset=%s no balance: %s", asset.id, exc)

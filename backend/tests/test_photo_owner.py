@@ -232,3 +232,27 @@ def test_a_server_that_does_not_say_whose_photo_it_is(tmp_path):
     with photo_owner.photos_of(uuid.uuid4()):
         tasks.calculate(tasks.Work(run, 1), tmp_path, {"turn": 0})
     assert asked == [None]
+
+
+def test_photos_that_are_read_at_home(monkeypatch, tmp_path):
+    from backend.app.services import photo_readings
+    from backend.storage_agent.incoming import Incoming
+    from backend.storage_agent.vault import INCOMING, Vault
+
+    seen = {}
+
+    def read_photo(path):
+        seen[path.relative_to(tmp_path / INCOMING).as_posix()] = photo_owner.current()
+        return photo_readings.Reading({"warnings": []}, {})
+
+    monkeypatch.setattr(photo_readings, "read_photo", read_photo)
+    incoming = Incoming(Vault(tmp_path, Vault.prepare(tmp_path, take_over=False)))
+    for name in ("a.jpg", "Trip/b.jpg", "@mia/c.jpg", "@mia/Trip/d.jpg", "@ben/e.jpg"):
+        path = tmp_path / INCOMING / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"photo")
+        incoming.look()
+        incoming.read(path)
+    own, _, mia, _, ben = seen.values()
+    assert list(seen.values()) == [own, own, mia, mia, ben]
+    assert len({own, mia, ben}) == 3 and None not in seen.values()

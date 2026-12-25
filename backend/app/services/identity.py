@@ -61,3 +61,26 @@ def is_proof(identity: str, nonce: str, proof: str) -> bool:
     except (ValueError, InvalidSignature):
         return False
     return True
+
+
+def _purpose(name: str, text: str) -> bytes:
+    # Never the same as the message of a number, or somebody could ask for a signature.
+    return f"arciva-{name}-1\n{text}".encode("utf-8")
+
+
+def sign_text(secret_key: str, purpose: str, text: str) -> str:
+    signature = _key(secret_key).sign(_purpose(purpose, text), ec.ECDSA(SHA256()))
+    return base64.b64encode(signature).decode("ascii")
+
+
+def is_signed(identity: str, purpose: str, text: str, signature: str) -> bool:
+    """Whether the server with this public key has signed the text for this purpose."""
+    try:
+        key = load_der_public_key(base64.b64decode(identity, validate=True))
+        if not isinstance(key, ec.EllipticCurvePublicKey):
+            return False
+        given = base64.b64decode(signature, validate=True)
+        key.verify(given, _purpose(purpose, text), ec.ECDSA(SHA256()))
+    except (ValueError, InvalidSignature):
+        return False
+    return True

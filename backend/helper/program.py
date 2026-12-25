@@ -22,6 +22,7 @@ import httpx
 from backend.app.decoding import pool
 from backend.app.services import helpers
 from backend.app.services.model_files import ModelUnavailable
+from backend.storage_agent.vault import Refused, Vault, checksum
 
 from . import tasks
 from .awake import Awake
@@ -109,6 +110,7 @@ class HelperProgram:
         work: dict[str, tasks.Work] | None = None,
         graphics: Graphics | None = None,
         reason_to_wait: Callable[[], str | None] = lambda: None,
+        originals: Path | None = None,
     ) -> None:
         self._login = login
         self._folder = folder / "work"
@@ -125,6 +127,8 @@ class HelperProgram:
         self._last_work = time.monotonic()
         self._graphics = graphics
         self._reason_to_wait = reason_to_wait
+        #: The folder of the storage at home, if this computer sees it.
+        self._originals = Vault(originals, "") if originals else None
         self._waits: str | None = None
         self._may_ask = asyncio.Event()
         self.status = Status(graphics=graphics.state.word if graphics else None)
@@ -345,6 +349,10 @@ class HelperProgram:
         try:
             await asyncio.to_thread(folder.mkdir, parents=True, exist_ok=True)
             for name in task["files"]:
+                if name == "original" and await asyncio.to_thread(
+                    self._take_from_home, task.get("original_at_home"), folder / name
+                ):
+                    continue
                 await self._load(running.client, f"{base}/files/{name}", folder / name)
             result = await asyncio.get_running_loop().run_in_executor(
                 self._threads[kind], tasks.calculate, work, folder, task["details"]
@@ -388,6 +396,22 @@ class HelperProgram:
                 continue
             except (_Lost, Removed):
                 return
+
+    def _take_from_home(self, known: dict[str, Any] | None, target: Path) -> bool:
+        """The original from the storage beside this computer, if it is the same."""
+        if self._originals is None or not known:
+            return False
+        try:
+            shutil.copyfile(self._originals.find(known["key"]), target)
+            if (target.stat().st_size, checksum(target)) == (
+                known["size"],
+                known["sha256"],
+            ):
+                return True
+            logger.warning("the original at home is another one")
+        except (Refused, OSError) as exc:
+            logger.info("the original is not taken from home: %s", type(exc).__name__)
+        return False
 
     async def _load(self, client: httpx.AsyncClient, path: str, target: Path) -> None:
         for attempt in range(_ATTEMPTS):

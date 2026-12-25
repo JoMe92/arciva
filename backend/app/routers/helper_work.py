@@ -182,6 +182,7 @@ async def claim(
                     kind=held.kind,
                     details=task.details,
                     files=sorted(task.files),
+                    original_at_home=await shared_work.original_at_home(db, held, task),
                 )
             )
         # Nobody else needs to wait for this connection to the database.

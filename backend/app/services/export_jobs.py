@@ -22,7 +22,7 @@ from .. import models, photo_owner, schemas
 from ..db import SessionLocal
 from ..decoding.raw import RawDecoder
 from ..deps import get_settings
-from ..originals import OriginalsUnavailable
+from ..originals import OriginalLost, OriginalsUnavailable
 from ..decoding.pool import DecodingError
 from ..storage import PosixStorage
 from .export_metadata import (
@@ -36,6 +36,7 @@ from . import (
     camera_profiles,
     creation_film,
     creation_pages,
+    home_files,
     lookup_tables,
     makings,
     modern_photos,
@@ -530,11 +531,16 @@ async def _process(job_id: UUID) -> None:
             waiting = []
             # Chosen once for the whole export. It goes on if they disappear.
             is_shared = await Renderer.has_helpers(db)
+            await asyncio.to_thread(
+                home_files.ask_for,
+                storage,
+                [a.storage_uri for i in resolved_ids if (a := asset_map.get(i))],
+            )
             for number, (photo_id, asset_id) in enumerate(
                 zip(photo_ids, resolved_ids), start=settings.first_number
             ):
                 asset = asset_map.get(asset_id)
-                source_path = _source_of(asset, storage) if asset else None
+                source_path = await _source_of(asset, storage) if asset else None
                 if not asset or not source_path:
                     logger.warning(
                         "process_export_job: job=%s asset=%s has no file",
@@ -698,6 +704,7 @@ async def _process(job_id: UUID) -> None:
             except ValueError:
                 job.artifact_path = str(artifact_path)
             job.artifact_filename = artifact_name
+            job.home_state = "waiting" if settings.to_home else None
             job.artifact_size = (
                 artifact_path.stat().st_size if artifact_path.exists() else None
             )
@@ -745,13 +752,13 @@ def check_room(folder: Path) -> None:
         raise ExportFailed("The disk of the server is full.")
 
 
-def _source_of(asset: models.Asset, storage: PosixStorage) -> Path | None:
-    """The original on the disk, if it is still there."""
+async def _source_of(asset: models.Asset, storage: PosixStorage) -> Path | None:
+    """The original on the disk, if it is still there. Raises OriginalsUnavailable."""
     if not asset.storage_uri:
         return None
     try:
-        path = storage.path_from_key(asset.storage_uri)
-    except ValueError:
+        path = await home_files.bring(storage, asset.storage_uri)
+    except (ValueError, OriginalLost):
         return None
     return path if path.exists() else None
 

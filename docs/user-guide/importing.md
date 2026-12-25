@@ -15,7 +15,7 @@ If you import in one window and open Arciva in another, or on another device, it
 
 If a photo fails, the others continue. Arciva names the photo and the reason, and offers **Try again**.
 
-A file can also arrive but be damaged, for example because of a faulty memory card. Arciva then says **1 photo damaged** and names it, until you close the message. Wait for the end of the import before you erase the card.
+A file can also arrive but be damaged, for example because of a faulty memory card. Arciva then says **1 photo damaged** and names it, until you close the message. Wait for the end of the import before you erase the card. If the [originals are at home](devices.md#originals-at-home), wait until Arciva says that all photos are there.
 
 ### The import queue
 

@@ -12,7 +12,8 @@ type Job = {
 }
 type Thumb = { url: string; key: string; image: ImageData }
 
-const MAX_KEPT = 120
+/** Without compression. Thumbnails of one photo have between half a megabyte and seven. */
+const MAX_BYTES = 200 * 1024 * 1024
 
 /** Newest render of each photo, so that tiles have it at once when they come back. */
 const finished = new Map<string, Thumb>()
@@ -25,11 +26,28 @@ const sources = new Map<string, ImageData | null>()
 const waiting = new Map<object, Job>()
 let running = false
 
-function keep<Value>(map: Map<string, Value>, key: string, value: Value) {
+/** Keeps what was used last, and always the newest one. */
+function keep<Value>(
+  map: Map<string, Value>,
+  key: string,
+  value: Value,
+  imageOf: (value: Value) => ImageData | null
+) {
   map.delete(key)
   map.set(key, value)
-  if (map.size > MAX_KEPT) map.delete(map.keys().next().value as string)
+  let bytes = 0
+  for (const kept of map.values()) bytes += imageOf(kept)?.data.byteLength ?? 0
+  for (const [oldest, kept] of map) {
+    if (bytes <= MAX_BYTES || oldest === key) return
+    const image = imageOf(kept)
+    // It is still loading, and needs nothing yet.
+    if (!image) continue
+    bytes -= image.data.byteLength
+    map.delete(oldest)
+  }
 }
+const keepSource = (source: string, image: ImageData | null) =>
+  keep(sources, source, image, (kept) => kept)
 
 /** What to load. The same file has other colors when it is read as film. */
 const sourceOf = ({ url, adjustments }: Pick<Job, 'url' | 'adjustments'>) =>
@@ -51,9 +69,9 @@ async function readPixels(source: string): Promise<ImageData> {
 }
 
 async function loadSource(source: string) {
-  keep(sources, source, null)
+  keepSource(source, null)
   try {
-    keep(sources, source, await readPixels(source))
+    keepSource(source, await readPixels(source))
   } catch (error) {
     console.error('Loading a thumbnail failed:', error)
     // The next change tries again.
@@ -74,11 +92,11 @@ async function work() {
     waiting.delete(tile)
     const source = sourceOf(job)
     const pixels = sources.get(source) as ImageData
-    keep(sources, source, pixels)
+    keepSource(source, pixels)
     try {
       const image = await renderPixels(pixels, job.assetId, job.adjustments, job.signal)
       const thumb = { url: job.url, key: job.key, image }
-      keep(finished, job.assetId, thumb)
+      keep(finished, job.assetId, thumb, (kept) => kept.image)
       if (!job.signal.aborted) job.done(thumb)
     } catch (error) {
       if (!job.signal.aborted) console.error('Rendering a thumbnail failed:', error)

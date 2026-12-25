@@ -40,10 +40,10 @@ At each border, the right side trusts nothing that comes from the left. Border 4
 | **Password of a user** | Without a second factor: everything of this account, also the trash | Other accounts, `removed/` at home |
 | **Session in a browser** | The same until it ends or is removed in the settings | Change the password without knowing it |
 | **Decoder**, by a prepared photo | Change the pictures it makes, for up to 200 photos | Open files, connect to anything, read secrets |
-| **Server process** | See and change everything in the cloud. Read originals up to the limit of the day. Fill the space at home up to the reserve. Put aside photos up to the limit | Delete or overwrite originals, reach the NAS or the home network, start programs at home, delete backups at home |
+| **Server process** | See and change everything in the cloud. Read originals up to the limit of the day. Fill the space at home up to the reserve. Put aside photos up to the limit, and give others a new name | Delete or overwrite originals, reach the NAS or the home network, start programs at home, delete backups at home |
 | **Account at the provider** | The same, and delete the machine | The same |
 | **Proxy or network in between** | See everything, as HTTPS ends at the proxy of the provider. Hold requests back | Send orders or answers of its own, or repeat old ones |
-| **Agent**, or the computer it runs on | Read, change and delete the originals. Refuse to work. Send wrong files | Read accounts, sessions or previews. Delete snapshots, if its user has no right to |
+| **Agent**, or the computer it runs on | Read, change and delete the originals. Refuse to work. Send wrong files. **Read the backups, and ask for new ones:** the whole database with addresses, places, faces, and passwords as slow hashes | Log in with what it finds, as sessions are only there as checksums and second factors encrypted, unless it finds out a password. Delete snapshots, if its user has no right to |
 | **NAS** | Everything on it | Get into the cloud |
 | **Image or a package that Arciva uses** | Everything the server can. In the agent, also what the agent can | Delete snapshots and copies that are not connected |
 
@@ -62,7 +62,7 @@ The last line is why snapshots and a copy elsewhere are not optional: the agent 
 | Stolen password | Second factor. Exists, but nobody has to use it | 🟡 |
 | Second factor is typed into a wrong page | Passkeys, which only work with the right address | ❌ |
 | Stolen session | `HttpOnly`, `Secure`, `__Host-`, ends after 14 days without use and 90 days at most, list of devices | ✅ |
-| Owner does not notice a login | Is in the activity, but nobody is told | 🟡 |
+| Owner does not notice a login | Arciva tells it on the other devices, also for changed passwords, recovery codes and a second factor that was turned off. Nothing is sent, so only whoever opens Arciva sees it | 🟢 |
 | First visitor of a new server creates the owner | Setup code | ✅ |
 
 ### Web
@@ -98,11 +98,12 @@ AI functions read texts in photos. A photo could contain "delete everything". So
 
 | Threat | Measure |
 | --- | --- |
-| Wrong server at the first contact | Code for one use, and six words that are compared on both sides |
+| Wrong server at the first contact | Code for one use, and six words that are compared on both sides. They rest on random numbers that are fixed first, so nobody can try out keys until the words fit |
 | Wrong server later | Known public key of the server, as for helpers today. HTTPS only, no redirects |
 | Login of the agent is stolen in the cloud | There is only its public key |
 | Request is recorded and sent again | Signature over method, path, time, number and SHA-256 of the content. Each number counts once, times only within a minute |
-| Order is changed on the way | Signed by the server, with number and end |
+| Order is changed on the way | Signed by the server, with number and end. So are the answers that say what happens to a photo in `arciva-incoming` |
+| Server was restored from an older backup | The agent compares SHA-256 before it moves or puts aside a file, and the server before it takes a file as the original |
 | Taken-over server sends orders | Fixed list, limits, 30 days before deleting. Nothing on the server can raise a limit |
 | Taken-over server sends prepared files | They are stored, not opened. Only known types, never executable |
 | Taken-over server copies all originals | Limit for a day, 20 GB at first. Notice at home. **Slows it down, does not prevent it** |
@@ -181,7 +182,7 @@ What has to be done **before** a server is public, also without the rest of this
 | 4 | Check of the image and all packages on every pull request and every night. Known serious errors with a fix stop a release. Debian brings fixes later than the source, so for readers of photos the version of the source counts | Small |
 | 5 | Results of CodeQL are shown at the pull request and stop it | Small |
 | 6 | Waiting time of a week for new versions that are no security updates | Small |
-| 7 | A notice to the user about logins from new devices and changed passwords | Medium: needs a way to send it |
+| 7 | A notice to the user about logins from new devices and changed passwords | Built in the application. Sending it by email is open |
 
 Later: passkeys, SBOM, and an examination by somebody independent. The last one should happen before Arciva is recommended for the internet.
 

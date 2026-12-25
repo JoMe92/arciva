@@ -2,11 +2,16 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 type Render = { assetId: string; exposure: number; finish: () => Promise<void> }
+/** Instead of pixels, it says what was drawn. */
+const picture = (drawn: string, megabytes = 0) => ({
+  drawn,
+  data: { byteLength: megabytes * 1024 * 1024 },
+})
 const renders = vi.hoisted(() => [] as unknown[]) as Render[]
 
 vi.mock('../client', () => ({
   renderPixels: (
-    pixels: { url: string },
+    pixels: { drawn: string },
     assetId: string,
     adjustments: { exposure: { exposure: number } }
   ) =>
@@ -15,7 +20,7 @@ vi.mock('../client', () => ({
       renders.push({
         assetId,
         exposure,
-        finish: () => act(async () => resolve(`${pixels.url}:${exposure}`)),
+        finish: () => act(async () => resolve(picture(`${pixels.drawn}:${exposure}`))),
       })
     }),
 }))
@@ -56,7 +61,7 @@ describe('useThumbRender', () => {
           let drawn = ''
           return {
             drawImage: ({ url }: { url: string }) => (drawn = url),
-            getImageData: () => ({ url: drawn }),
+            getImageData: () => picture(drawn, drawn.startsWith('/large') ? 90 : 0),
           }
         }
       }
@@ -74,11 +79,11 @@ describe('useThumbRender', () => {
     await waitFor(() => expect(renders).toHaveLength(1))
     for (const exposure of [0.2, 0.3, 0.4]) rerender({ exposure, url: '/drag' })
     await renders[0].finish()
-    expect(result.current).toBe('/drag:0.1')
+    expect(result.current).toMatchObject({ drawn: '/drag:0.1' })
     await waitFor(() => expect(renders).toHaveLength(2))
     expect(renders[1].exposure).toBe(0.4)
     await renders[1].finish()
-    expect(result.current).toBe('/drag:0.4')
+    expect(result.current).toMatchObject({ drawn: '/drag:0.4' })
     expect(fetch).toHaveBeenCalledTimes(1)
   })
 
@@ -114,7 +119,7 @@ describe('useThumbRender', () => {
     await renders[0].finish()
     first.unmount()
     const { result, rerender } = show('back', 0.1)
-    expect(result.current).toBe('/back:0.1')
+    expect(result.current).toMatchObject({ drawn: '/back:0.1' })
     expect(renders).toHaveLength(1)
     rerender({ exposure: null, url: '/back' })
     expect(result.current).toBeNull()
@@ -129,6 +134,26 @@ describe('useThumbRender', () => {
     expect(result.current).toBeNull()
     await waitFor(() => expect(renders).toHaveLength(2))
     await renders[1].finish()
-    expect(result.current).toBe('/turn?2:0.1')
+    expect(result.current).toMatchObject({ drawn: '/turn?2:0.1' })
+  })
+
+  it('keeps the files of many small photos, but only some of large ones', async () => {
+    const render = async (id: string, exposure: number) => {
+      const before = renders.length
+      const { unmount } = show(id, exposure)
+      await waitFor(() => expect(renders).toHaveLength(before + 1))
+      await renders[before].finish()
+      unmount()
+    }
+    const small = Array.from({ length: 150 }, (_, index) => `small-${index}`)
+    for (const id of small) await render(id, 0.1)
+    await render(small[0], 0.2)
+    expect(fetch).toHaveBeenCalledTimes(150)
+
+    for (const id of ['large-1', 'large-2', 'large-3']) await render(id, 0.1)
+    await render('large-3', 0.2)
+    expect(fetch).toHaveBeenCalledTimes(153)
+    await render('large-1', 0.2)
+    expect(fetch).toHaveBeenCalledTimes(154)
   })
 })

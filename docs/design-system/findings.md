@@ -21,7 +21,7 @@ What did not fit in the interface, which rule it breaks, and what keeps it from 
 | D36 | Low | Beside the assistant, a project of 1440 px has four columns, and the grid only two photos side by side | [Layout](patterns.md#layout) |
 | D38 | Low | Outlines of fields and the track of the slider have a contrast of 1.4. A darker line would change the look everywhere, so this is undecided | [Colours](foundations.md#colours) |
 | D40 | Low | Fields with 8 and 14 px radius in several dialogs | [Fields](components.md#fields) |
-| D41 | Low | Tags are built by hand in `Tag.tsx` and `ProjectFields.tsx`, switches in `OverflowMenu.tsx` and `NetworkSettings.tsx`, `CountBadge` twice | [Components](components.md) |
+| D41 | Low | Tags are built by hand in `ProjectFields.tsx`, switches in `OverflowMenu.tsx` and `NetworkSettings.tsx`, `CountBadge` twice | [Components](components.md) |
 | D42 | Low | Older colours with a value behind the comma, buttons from single classes, levels as numbers | [Limits](#limits) |
 | D43 | Low | In the app for Android, a download that fails shows the alert of the system (`downloads.ts`) | [Feedback](patterns.md#feedback) |
 

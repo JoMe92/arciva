@@ -345,6 +345,8 @@ class AgentPlace(BaseModel):
     page: Optional[
         Literal["projects", "library", "archive", "trash", "similar", "settings"]
     ] = None
+    # The part of the settings, if it is about one.
+    section: Optional[Literal["general", "account", "ai", "photos", "server"]] = None
     project_id: Optional[UUID] = None
     photo_id: Optional[UUID] = None
     # What to press there, one after the other. Each entry has the names a control has

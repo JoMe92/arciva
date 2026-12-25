@@ -8,6 +8,7 @@ import SectionNav from '../SectionNav'
 import { useAuth } from '../../features/auth/AuthContext'
 import { requireBase } from '../../shared/api/base'
 import { request } from '../../shared/api/request'
+import type { SettingsSection } from '../../shared/api/agent'
 import AppearanceSettings from '../AppearanceSettings'
 import BackupSettings from '../BackupSettings'
 import DevicesSettings from '../../features/devices/DevicesSettings'
@@ -24,7 +25,7 @@ type GeneralSettingsDialogProps = {
   open: boolean
   onClose: () => void
   /** Where to begin, for buttons that lead to one setting. */
-  section?: 'ai'
+  section?: SettingsSection
 }
 
 const SECTIONS = [

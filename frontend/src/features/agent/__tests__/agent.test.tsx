@@ -43,6 +43,7 @@ const PLACE: AgentPlace = {
   theme: null,
 }
 const turn = (changes: Partial<AgentTurn> = {}): AgentTurn => ({
+  section: null,
   ...ANSWER,
   id: 't1',
   request: 'Brighter, please',

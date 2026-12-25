@@ -45,9 +45,9 @@ export function useOpenPlace() {
   const navigate = useNavigate()
   const { setPreference } = useTheme()
   return useCallback(
-    ({ page, project_id, photo_id, point_at, theme }: AgentPlace) => {
+    ({ page, section, project_id, photo_id, point_at, theme }: AgentPlace) => {
       if (theme) setPreference(theme)
-      setAgentSettings(page === 'settings')
+      setAgentSettings(page === 'settings', section ?? undefined)
       if (project_id) {
         const workspace = { panel: 'photos', photoOpen: Boolean(photo_id) }
         const state = { workspace, photo: photo_id ?? undefined }

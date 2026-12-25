@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
-import type { AgentContext } from '../../shared/api/agent'
+import type { AgentContext, SettingsSection } from '../../shared/api/agent'
 
 /** What the page shows, so that "this photo" has a meaning. */
 export type PageContext = AgentContext & {
@@ -22,7 +22,7 @@ type Level = 'page' | 'over'
 
 const NOTHING: PageContext = {}
 let open = false
-let settingsOpen = false
+let settings: { section?: SettingsSection } | null = null
 let pointAt: string[][] | null = null
 let news: 'working' | 'finished' | null = null
 let context = NOTHING
@@ -75,12 +75,12 @@ export function dropUnsent(gone: (request: Unsent) => boolean) {
 export const useAsked = () => useSyncExternalStore(subscribe, () => asked)
 export const isAgentOpen = () => open
 
-/** Shows the settings on whatever page is open. */
-export function setAgentSettings(next: boolean) {
-  settingsOpen = next
+/** Shows the settings on whatever page is open, and begins at the given part. */
+export function setAgentSettings(next: boolean, section?: SettingsSection) {
+  settings = next ? { section } : null
   tell()
 }
-export const useAgentSettings = () => useSyncExternalStore(subscribe, () => settingsOpen)
+export const useAgentSettings = () => useSyncExternalStore(subscribe, () => settings)
 
 /** Highlights what the user has to press. */
 export function setPointAt(steps: string[][] | null) {

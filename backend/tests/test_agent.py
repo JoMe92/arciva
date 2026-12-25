@@ -278,7 +278,7 @@ async def test_says_why_it_cannot_work(client, program):
 
 @pytest.mark.asyncio
 async def test_says_that_it_is_signed_out(client, program):
-    settings = {"page": "settings", "project_id": None, "photo_id": None}
+    settings = {"page": "settings", "section": "ai", "project_id": None}
     program.plan(is_error=True, result="Not logged in. Please run /login")
     last = (await _follow(client, await _ask(client, "Hello")))[-1]
     assert last["problem"] == "Please sign in to Claude Code again."

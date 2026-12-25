@@ -4,9 +4,13 @@ import { send } from './send'
 
 export type AgentPhoto = { id: string; project_id: string | null }
 
+export type SettingsSection = 'general' | 'account' | 'ai' | 'photos' | 'server'
+
 /** Where to lead the user. A project or a photo has a page of its own. */
 export type AgentPlace = {
   page: 'projects' | 'library' | 'archive' | 'trash' | 'similar' | 'settings' | null
+  /** The part of the settings, if it is about one. */
+  section: SettingsSection | null
   project_id: string | null
   photo_id: string | null
   /** What to press there, one after the other, each with the names a control can have. */

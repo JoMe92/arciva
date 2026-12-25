@@ -120,7 +120,7 @@ beside your answer, so do not list them."""
 
 Shown = schemas.AgentAnswer
 
-SETTINGS = schemas.AgentPlace(page="settings")
+SETTINGS = schemas.AgentPlace(page="settings", section="ai")
 _running: dict[UUID, "Turn"] = {}
 
 

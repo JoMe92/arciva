@@ -603,12 +603,17 @@ async def test_photos_that_are_not_here_now_are_tried_again(
 
     monkeypatch.setattr(worker, "SessionLocal", TestSessionLocal)
     monkeypatch.setattr(worker, "IMPORTS", worker._Imports())
-    away = AsyncMock(side_effect=OriginalAtHome("On its way"))
+    tried = []
+
+    async def away(_db, asset, _storage):
+        tried.append(asset.id)
+        raise OriginalAtHome("On its way")
+
     monkeypatch.setattr(worker, "create_missing_derivatives", away)
     photo = await add_photo(_jpeg())
     before = str(uuid.UUID(int=photo.id.int - 1))
     await worker.create_missing_previews({"redis": AsyncMock()}, before)
-    assert photo.id in [call.args[1].id for call in away.await_args_list]
+    assert photo.id in tried
     async with TestSessionLocal() as db:
         assert (await db.get(models.Asset, photo.id)).given_up_at is None
 
@@ -831,10 +836,11 @@ async def test_worker_corrects_stored_capture_dates(
     from backend.worker import worker
 
     changed = datetime(2024, 12, 24, 10, tzinfo=timezone.utc)
-    dated, undated = await add_photo(_jpeg()), await add_photo(_jpeg())
+    dated, other, undated = [await add_photo(_jpeg()) for _ in range(3)]
     async with TestSessionLocal() as db:
         for photo, metadata in (
             (dated, {"EXIF:DateTimeOriginal": "2020:06:01 23:30:00"}),
+            (other, {"EXIF:DateTimeOriginal": "2021:06:01 23:30:00"}),
             (undated, {"EXIF:Make": "Fujifilm"}),
         ):
             stored = await db.get(models.Asset, photo.id)
@@ -842,17 +848,10 @@ async def test_worker_corrects_stored_capture_dates(
         await db.commit()
 
     commits = []
-    sizes = []
 
     class Session(AsyncSession):
-        async def execute(self, statement, *args, **kwargs):
-            if getattr(statement, "is_update", False):
-                sizes.append(statement)
-            return await super().execute(statement, *args, **kwargs)
-
         async def commit(self):
-            commits.append(len(sizes))
-            sizes.clear()
+            commits.append(1)
             await super().commit()
 
     monkeypatch.setattr(
@@ -860,10 +859,20 @@ async def test_worker_corrects_stored_capture_dates(
         "SessionLocal",
         async_sessionmaker(TestSessionLocal.kw["bind"], class_=Session),
     )
-    monkeypatch.setattr(worker, "DATES_BATCH", 1)
+    monkeypatch.setattr(worker, "DATES_STEP", 1)
+    steps = []
+    store = worker._store_dates
+
+    async def note(db, dates):
+        # Nothing of an earlier step is still open.
+        steps.append((len(commits), len(dates)))
+        await store(db, dates)
+
+    monkeypatch.setattr(worker, "_store_dates", note)
     await worker.correct_capture_dates({})
     # Others can write after each step.
-    assert len(commits) > 2 and max(commits) <= 1
+    assert len(steps) == 2 and {size for _, size in steps} == {1}
+    assert len({before for before, _ in steps}) == len(steps)
 
     async with TestSessionLocal() as db:
         taken_at = (await db.get(models.Asset, dated.id)).taken_at

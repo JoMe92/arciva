@@ -14,7 +14,7 @@ from uuid import UUID
 import arciva_imaging
 from arq import cron
 from arq.connections import RedisSettings
-from sqlalchemy import Row, func, select, update
+from sqlalchemy import Row, bindparam, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app import models
@@ -130,6 +130,10 @@ PREVIEW_BACKFILL_BATCH = 25
 IMPORT_PAUSE_SECONDS = 60
 INDEX_BATCH = 500
 DATES_BATCH = 200
+#: Dates that are written at once, and the time for others before the next ones. SQLite looks
+#: every 0.1 s whether it is its turn.
+DATES_STEP = 50
+TURN_OF_OTHERS_SECONDS = 0.15
 WATCH_SECONDS = 15
 
 RAW_READER = RawReaderService()
@@ -760,11 +764,15 @@ async def correct_capture_dates(ctx):
                 query = query.where(asset.id > last)
             rows = await db.execute(query, execution_options={"include_deleted": True})
             batch = rows.all()
-            for row in batch:
-                corrected += await _correct_date(db, row)
             # Everybody else can only write between two steps, and SQLite gives up
             # after some seconds.
             await db.commit()
+            wrong = [date for row in batch if (date := _corrected_date(row))]
+            for start in range(0, len(wrong), DATES_STEP):
+                await _store_dates(db, wrong[start : start + DATES_STEP])
+                await db.commit()
+                await asyncio.sleep(TURN_OF_OTHERS_SECONDS)
+            corrected += len(wrong)
             if len(batch) < DATES_BATCH:
                 break
             last = batch[-1].id
@@ -776,19 +784,22 @@ async def correct_capture_dates(ctx):
         logger.info("correct_capture_dates: corrected=%s", corrected)
 
 
-async def _correct_date(db: AsyncSession, row: Row) -> int:
+def _corrected_date(row: Row) -> dict[str, Any] | None:
     noted = capture_date(row._mapping)
     stored = row.taken_at and row.taken_at.replace(tzinfo=timezone.utc)
-    if noted is None or stored == noted:
-        return 0
-    # The user may have chosen a date in the meantime.
-    result = await db.execute(
-        update(models.Asset)
-        .where(models.Asset.id == row.id, models.Asset.date_chosen.is_not(True))
-        .values(taken_at=noted)
-        .execution_options(synchronize_session=False)
+    return None if noted in (None, stored) else {"photo": row.id, "noted": noted}
+
+
+async def _store_dates(db: AsyncSession, dates: list[dict[str, Any]]) -> None:
+    table = models.Asset.__table__
+    # All at once, as each trip to the database takes long on a busy server. The user may
+    # have chosen a date in the meantime.
+    await (await db.connection()).execute(
+        update(table)
+        .where(table.c.id == bindparam("photo"), table.c.date_chosen.is_not(True))
+        .values(taken_at=bindparam("noted")),
+        dates,
     )
-    return result.rowcount
 
 
 async def match_all_pairs(ctx):

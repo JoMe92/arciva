@@ -45,3 +45,5 @@
   - [x] Photo books: cover, pages, overview, extra paper for the print shop
 - [ ] 5.3 iPhone
 - [ ] 5.4 Stores
+  - [x] Signed app for Android with each GitHub release
+  - [ ] Key of the owner, F-Droid or Google Play

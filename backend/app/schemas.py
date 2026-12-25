@@ -904,9 +904,12 @@ class PhotosTurn(BaseModel):
     quarters: int = Field(ge=1, le=3)
 
 
-class BrokenPhoto(BaseModel):
+class FailedPhoto(BaseModel):
     asset_id: UUID
     name: str
+
+
+class BrokenPhoto(FailedPhoto):
     # Codes that say what is wrong.
     warnings: list[str]
     projects: list[UUID]
@@ -3306,7 +3309,7 @@ class WorkOut(BaseModel):
     done_today_here: int
     failed: int
     # The first of those that belong to the owner.
-    failed_photos: list[BrokenPhoto]
+    failed_photos: list[FailedPhoto]
     seconds_left: Optional[int] = None
 
 

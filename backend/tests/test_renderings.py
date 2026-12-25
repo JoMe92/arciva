@@ -18,7 +18,8 @@ from backend.helper import tasks
 
 from test_accounts import account, browser, owner  # noqa: F401
 from test_fast_import import _raw
-from test_helpers import _claim, _until, connect, load, run  # noqa: F401
+from test_helpers import _claim, _until, connect, load  # noqa: F401
+from test_helpers import only_own_work, run  # noqa: F401
 from test_image_pipeline import USER_ID, _jpeg, add_photo  # noqa: F401
 
 LOOK = {"quick_fix": {"exposure": {"exposure": 0.5}}}

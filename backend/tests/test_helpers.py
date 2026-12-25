@@ -832,6 +832,7 @@ def test_as_many_photos_as_the_computer_can_take():
 async def test_a_larger_server_develops_several_photos(monkeypatch):
     # Two that develop, and this test.
     meeting = asyncio.Barrier(3)
+    others = asyncio.all_tasks()
 
     async def develop_next() -> bool:
         await meeting.wait()
@@ -845,7 +846,7 @@ async def test_a_larger_server_develops_several_photos(monkeypatch):
     work.cancel()
     with pytest.raises(asyncio.CancelledError):
         await work
-    assert len(asyncio.all_tasks()) == 1
+    assert asyncio.all_tasks() <= others
 
 
 def test_a_container_can_have_less_than_the_computer(tmp_path, monkeypatch):

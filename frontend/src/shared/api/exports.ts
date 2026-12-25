@@ -64,6 +64,8 @@ export type ExportPhotosPayload = ExportFinish & {
   firstNumber?: number
   /** One PDF with these pages, instead of the photos. */
   printPages?: PrintLayout
+  /** Into a folder of the storage at home, and not to this device. */
+  toHome?: boolean
 }
 
 export type ExportProgressSnapshot = {
@@ -153,6 +155,7 @@ export async function exportSelectedPhotos(
       watermark: payload.watermark.text.trim() ? payload.watermark : undefined,
       max_file_kb: payload.outputFormat === 'JPEG' ? (payload.maxFileKb ?? undefined) : undefined,
       print_pages: payload.printPages && printBody(payload.printPages),
+      to_home: payload.toHome || undefined,
     },
   }
 

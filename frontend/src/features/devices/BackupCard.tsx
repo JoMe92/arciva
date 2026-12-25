@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { BACKUP_KEY, backUpNow, fetchBackup, type Backup } from '../../shared/api/backup'
+import { fetchHomeStorage, HOME_KEY, type StorageAgent } from '../../shared/api/homeStorage'
 import { formatBytes } from '../../shared/formatBytes'
 import { formatTime } from '../auth/formatTime'
 import StateSign from './StateSign'
@@ -13,6 +14,18 @@ function signOf(backup: Backup): { word: string; tone: Tone } {
   return backup.made_at
     ? { word: 'Up to date', tone: 'good' }
     : { word: 'Starts soon', tone: 'quiet' }
+}
+
+const TWO_DAYS_MS = 2 * 24 * 3600_000
+
+/** The storage at home that has a backup which is about as new as the one here. */
+function savedAt(madeAt: string | null, agents: StorageAgent[] = []) {
+  const [newest] = agents
+    .filter(({ last_backup_at }) => last_backup_at !== null)
+    .sort((a, b) => b.last_backup_at!.localeCompare(a.last_backup_at!))
+  if (!newest?.last_backup_at || !madeAt) return null
+  const behind = new Date(madeAt).getTime() - new Date(newest.last_backup_at).getTime()
+  return behind < TWO_DAYS_MS ? { name: newest.name, at: newest.last_backup_at } : null
 }
 
 function rhythm(hours: number) {
@@ -29,6 +42,8 @@ export default function BackupCard() {
     queryFn: fetchBackup,
     refetchInterval: (query) => (query.state.data?.running ? 3_000 : 30_000),
   })
+  const home = useQuery({ queryKey: HOME_KEY, queryFn: fetchHomeStorage })
+  const saved = savedAt(data?.made_at ?? null, home.data?.agents)
   const now = useMutation({
     mutationFn: backUpNow,
     onSuccess: (backup) => queryClient.setQueryData(BACKUP_KEY, backup),
@@ -60,7 +75,12 @@ export default function BackupCard() {
               {data.made_at ? ' The earlier backups are still there.' : ''}
             </p>
           ) : null}
-          {data.same_disk ? (
+          {saved ? (
+            <p className="field-hint">
+              {saved.name} has a copy at home, the last one from {formatTime(saved.at)}.
+            </p>
+          ) : null}
+          {data.same_disk && !saved && !home.isPending ? (
             <p className="message message--warning">
               The backups are on the same disk as Arciva. If it breaks, they are lost as well.
               Choose a folder on another drive with BACKUP_DIR.

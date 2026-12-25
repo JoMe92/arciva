@@ -41,8 +41,23 @@ class LocationState(str, Enum):
 class OriginalsUnavailable(OSError):
     """The photos still exist, but cannot be reached now."""
 
-    def __init__(self) -> None:
-        super().__init__("The storage with the originals is not connected.")
+    def __init__(
+        self, text: str = "The storage with the originals is not connected."
+    ) -> None:
+        super().__init__(text)
+
+
+class OriginalLost(OSError):
+    """The storage at home does not have it any more, or has another file instead."""
+
+
+class OriginalAtHome(OriginalsUnavailable):
+    """Only at the other place, see `services/home_files.py`. It can be fetched."""
+
+    def __init__(
+        self, text: str = "This photo is at home, and has to be fetched first."
+    ) -> None:
+        super().__init__(text)
 
 
 def _read_identities(path: Path) -> list[str]:

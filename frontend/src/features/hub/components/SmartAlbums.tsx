@@ -87,11 +87,7 @@ export default function SmartAlbums({
           </button>
         )
       ) : filters && name === null ? (
-        <button
-          type="button"
-          onClick={() => setName('')}
-          className="btn btn--plain btn--compact"
-        >
+        <button type="button" onClick={() => setName('')} className="btn btn--plain btn--compact">
           Save as album
         </button>
       ) : filters ? (

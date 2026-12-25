@@ -175,7 +175,8 @@ async def delete_for_good(
     for asset in assets:
         storage.remove_temp(asset.id)
         try:
-            original = storage.path_from_key(keys.get(asset.id))
+            # Also if the file is only at home. It is put aside there, too.
+            original = storage.place_of(keys.get(asset.id))
         except ValueError:
             original = None
         if original:

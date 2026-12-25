@@ -12,6 +12,8 @@ export type AuthUser = {
   second_factor_missing?: boolean
   /** Logins from unknown devices since the user last looked at the list. */
   new_devices?: number
+  /** Kinds of events about the login on other devices, since then. */
+  login_changes?: string[]
 }
 
 export type Credentials = { email: string; password: string }

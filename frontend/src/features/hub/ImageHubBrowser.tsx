@@ -62,6 +62,7 @@ import ProjectList from './components/ProjectList'
 import DateTree from './components/DateTree'
 import FolderTree from './components/FolderTree'
 import VirtualizedAssetGrid from './components/VirtualizedAssetGrid'
+import { useHomeWaiting } from '../../shared/hooks/useHomeWaiting'
 import AssetTile from './components/AssetTile'
 import type { ProjectApiResponse } from '../../shared/api/projects'
 import ActionBar, { type BarAction } from '../../components/ActionBar'
@@ -89,6 +90,7 @@ import ContextMenu from '../../components/ContextMenu'
 import type { MenuItem } from '../../components/MenuEntries'
 import { menuPlace, type MenuPlace } from '../../components/menuPlace'
 import { usePageMenu } from '../../components/pageMenu'
+import { useBack } from '../../shared/back'
 import { useShortcuts } from '../../shared/hooks/useShortcuts'
 import {
   CalendarIcon,
@@ -241,10 +243,18 @@ type ImageHubBrowserProps = {
 function LoadedTile({
   tile,
   projectId,
+  notAtHome,
   ...props
-}: React.ComponentProps<typeof AssetTile> & { projectId?: string }) {
+}: React.ComponentProps<typeof AssetTile> & {
+  projectId?: string
+  /** One set for all tiles, as each one would ask the server for it again. */
+  notAtHome?: ReadonlySet<string>
+}) {
   const known = useKnownTile(tile, { projectId, passing: props.passing })
-  return <AssetTile {...props} tile={known} />
+  const goesHome = [tile.primary, tile.secondary].some(
+    (photo) => photo && notAtHome?.has(photo.asset_id)
+  )
+  return <AssetTile {...props} tile={known} goesHome={goesHome} />
 }
 
 /** What another page wants to see here. */
@@ -266,6 +276,7 @@ export default function ImageHubBrowser({
 }: ImageHubBrowserProps) {
   const navigate = useNavigate()
   const location = useLocation()
+  const { ids: notAtHome } = useHomeWaiting()
   const importing = useImporting()
   const server = useServerQueue()
   const [kept, readViewRef] = useKeptView<LibraryView>(mode === 'page' ? 'library' : null)
@@ -506,6 +517,7 @@ export default function ImageHubBrowser({
       : null
   )
   useEffect(() => onPickingChanged?.(picking), [onPickingChanged, picking])
+  useBack(picking && mode === 'page', () => setPicked(null))
   // Photos that are still loading would be missing without a notice.
   const selectable = useMemo(
     () =>
@@ -1608,6 +1620,7 @@ export default function ImageHubBrowser({
                     <LoadedTile
                       projectId={source.projectId}
                       tile={tile}
+                      notAtHome={notAtHome}
                       passing={passing}
                       viewMode={viewMode}
                       compact={compact}

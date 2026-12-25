@@ -320,7 +320,12 @@ def space_left(monkeypatch, TestSessionLocal):
                 ),
                 execution_options={"include_deleted": True},
             )
-        limit = ((used or 0) + more) / 1024**3
+            music = await db.scalar(
+                select(func.sum(models.Sound.size_bytes)).where(
+                    models.Sound.user_id == USER
+                )
+            )
+        limit = ((used or 0) + (music or 0) + more) / 1024**3
         monkeypatch.setattr(
             storage_space,
             "get_settings",

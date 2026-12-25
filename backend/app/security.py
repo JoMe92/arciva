@@ -364,7 +364,19 @@ async def resolve_session(
     cookie_value = session_cookie(request)
     if not cookie_value:
         return None
-    return await _load_session(db, cookie_value, settings=active_settings)
+    ctx = await _load_session(db, cookie_value, settings=active_settings)
+    if ctx and lacks_second_factor(ctx.user) and request.url.path.startswith("/v1/"):
+        # The routes below /auth/ stay open, as they set it up.
+        raise HTTPException(403, "This server requires a second factor. Set it up.")
+    return ctx
+
+
+def requires_second_factor() -> bool:
+    return get_settings().require_second_factor
+
+
+def lacks_second_factor(user: models.User) -> bool:
+    return requires_second_factor() and user.totp_enabled_at is None
 
 
 async def require_session(

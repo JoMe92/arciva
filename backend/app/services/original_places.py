@@ -25,11 +25,14 @@ from ..constants import JPEG_EXTENSIONS, RAW_EXTENSIONS, VIDEO_EXTENSIONS
 from ..db import SessionLocal
 from ..originals import LocationState
 from ..storage import ORIGINALS_KEY, PosixStorage
+from . import fresh_originals
 from .annotations import sidecar_path
 
 logger = logging.getLogger("arciva.places")
 
 UNDATED = "undated"
+#: Next to those of the accounts, see `backups`.
+BACKUPS = "arciva-backups"
 INCLUDE_DELETED = {"include_deleted": True}
 WATCH_SECONDS = 15
 # A change can become visible a little after the time it carries.
@@ -86,6 +89,7 @@ async def account_folder(db: AsyncSession, user_id: UUID) -> str:
     if user.originals_folder is None:
         base = safe_name(user.email.partition("@")[0].lower())
         taken = set(await db.scalars(select(models.User.originals_folder)))
+        taken.add(BACKUPS)
         number, folder = 1, base
         while folder in taken:
             number += 1
@@ -216,9 +220,9 @@ async def store_new(
         except BaseException:
             await asyncio.to_thread(_release, storage, key)
             raise
-    await asyncio.to_thread(
-        storage.move_to_originals, received, storage.path_from_key(key)
-    )
+    target = storage.path_from_key(key)
+    await asyncio.to_thread(fresh_originals.keep, storage, asset.id, received, target)
+    await asyncio.to_thread(storage.move_to_originals, received, target)
 
 
 def _notes(storage: PosixStorage) -> Path:

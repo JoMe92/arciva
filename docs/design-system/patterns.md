@@ -14,7 +14,7 @@
 | Controls | 44 px | 44 px | 36 px in bars |
 
 - A page is `.app-screen`: header, content that scrolls, navigation. Only the content scrolls.
-- Fixed bars use `.safe-top`, `.safe-bottom` and `.safe-x`, so that nothing lies under the notch or the home indicator.
+- Fixed bars use `.safe-top`, `.safe-bottom` and `.safe-x`, so that nothing lies under the notch or the home indicator. Elsewhere, `var(--safe-top)`, `--safe-right`, `--safe-bottom` and `--safe-left` say how much room is needed, not `env(safe-area-inset-top)`: the app for Android sets them itself.
 - Nothing scrolls sideways, except strips that are made for it.
 - The most important action on a phone is in reach of the thumb, at the bottom.
 - The same function has the same name and icon on every device.

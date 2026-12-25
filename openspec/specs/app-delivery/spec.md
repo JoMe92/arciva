@@ -27,6 +27,10 @@ The app SHALL load page code on demand, and text responses SHALL be compressed. 
 - **WHEN** a logged in user opens the link of a project
 - **THEN** the login check, the code of the workspace and the first photos are requested at the same time
 
+#### Scenario: Open the library
+- **WHEN** a logged in user opens the library
+- **THEN** the login check, the code of the library and its first photos are requested at the same time
+
 #### Scenario: Not logged in
 - **WHEN** a visitor without a session opens the link of a project and logs in
 - **THEN** the project is shown

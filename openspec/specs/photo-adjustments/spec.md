@@ -12,6 +12,10 @@ While a slider moves, the photo SHALL follow with a smaller render. The full ren
 - **WHEN** a user drags a slider of a large photo
 - **THEN** the photo is rendered with at most 960 px on the long edge
 
+#### Scenario: First move
+- **WHEN** a user opens the sliders of a photo without edits
+- **THEN** the photo is loaded for rendering before the first slider moves
+
 #### Scenario: Release
 - **WHEN** the user releases the slider
 - **THEN** the photo is shown in full preview size at the same position and size
@@ -290,6 +294,17 @@ The app SHALL say what was corrected or that there is nothing to correct, and SH
 #### Scenario: No connection
 - **WHEN** the photos cannot be analysed
 - **THEN** a message says so
+
+### Requirement: Values have limits
+The server SHALL refuse edits with values that are no finite numbers or far outside of what the interface offers. Whatever the values are, rendering a photo SHALL NOT end the server or use memory without a limit.
+
+#### Scenario: Huge radius
+- **WHEN** a request asks for sharpening with a radius of a million pixels
+- **THEN** it is refused, and other requests are answered as before
+
+#### Scenario: Edits that take hours
+- **WHEN** the strokes and repairs of an edit need far more time or memory than anything drawn by hand
+- **THEN** rendering is refused before it starts, and other photos are shown as before
 
 ### Requirement: Tones and colors
 Users SHALL be able to change whites, blacks and brightness, levels for all colors or one channel, a brightness curve that keeps the colors, a black and white mix of eight colors, and the color of dark, middle, bright and all tones. Texture, sharpening only at edges, and removing purple and green fringes SHALL be offered with the details. Layers SHALL offer the same, except for the fringes. Preview and export SHALL look the same.

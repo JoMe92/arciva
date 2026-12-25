@@ -20,7 +20,7 @@ Usual types: `feat`, `fix`, `refactor`, `docs`, `style`, `test`, `chore`, `perf`
 
 ## Code
 
-- **Python:** 3.11, type hints, `black` and `flake8` with 88 characters. Logic belongs in `services/`, not in `routers/`. Use `logging`, not `print`, and never log passwords or tokens.
+- **Python:** 3.12, type hints, `black` and `flake8` with 88 characters. Logic belongs in `services/`, not in `routers/`. Use `logging`, not `print`, and never log passwords or tokens.
 - **TypeScript:** ESLint must pass. Requests belong in `src/shared/api/`, and the interface follows the [design system](../design-system/README.md).
 - **Rust:** `cargo fmt`, and no warnings from `clippy`. Image processing that needs much computing power belongs here and not in Python.
 - **Both screen sizes:** check every change of the interface on a phone and a desktop.
@@ -46,6 +46,7 @@ CI uses `black` 24.3.0.
 | `android.yml` | Builds the app for Android, tests it in an emulator, and attaches it to a release |
 | `docker-check.yml` | Builds the image |
 | `codeql.yml` | Security analysis |
+| `sbom.yml` | Lists all packages (SBOM), and looks for known vulnerabilities in them |
 | `commit-lint.yml` | Title of the pull request |
 | `release-drafter.yml` | Draft of the release notes |
 | `docker-release.yml` | Publishes the image |
@@ -58,12 +59,31 @@ You can run a workflow on your machine with [act](https://github.com/nektos/act)
 pixi run act -W .github/workflows/backend-ci.yml
 ```
 
+### SBOM and vulnerabilities
+
+`sbom.yml` creates two lists, each as CycloneDX and SPDX: `source` with the packages of the lockfiles (interface, backend, native module, desktop, Android app, website, actions), and `image` with what is installed in the Docker image for amd64. [Grype](https://github.com/anchore/grype) compares them with the known vulnerabilities.
+
+It runs for pull requests that change packages, for every push to `develop` and `main`, and every Monday for `main` and the published image. All findings are in the summary of the run and, except for pull requests, under **Security → Code scanning**. The run fails if a finding is **high or critical and has a fix**:
+
+1. Update the package. For the system packages of the image, build and publish it again.
+2. If Arciva is not affected, add the vulnerability to `.grype.yaml`, with the reason.
+
+On your machine, with [Syft](https://github.com/anchore/syft), Grype, `jq` and Java:
+
+```bash
+(cd mobile/android && ./gradlew -q -I ../../tools/sbom/android-lock.init.gradle \
+  :app:dependencies --configuration releaseRuntimeClasspath --write-locks > /dev/null)
+tools/sbom/create.sh dir:. source
+tools/sbom/check.sh source
+```
+
 ## Releases
 
-1. Set the new version in `backend/app/main.py`, `frontend/package.json`, `native/Cargo.toml` and `native/Cargo.lock`, and merge `develop` into `main` as `chore: release vX.Y.Z`.
+1. Set the new version in `backend/app/version.py`, `frontend/package.json`, `native/Cargo.toml` and `native/Cargo.lock`, and merge `develop` into `main` as `chore: release vX.Y.Z`.
 2. Publish the GitHub release with the tag `vX.Y.Z`.
 3. `docker-release.yml` builds the image for amd64 and arm64 and publishes it as `ghcr.io/jome92/arciva` with the version and `latest`.
 4. `desktop.yml` attaches the desktop packages with their checksums. If one is missing, run its failed jobs again within a day: `gh run rerun <ID> --failed`. Later, run the whole workflow again.
+5. `docker-release.yml` also attaches the SBOMs of the source code and the image. If its check finds a vulnerability with a fix, the release is still out: update the package, and publish a new version.
 
 ## Decisions
 

@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { fetchThings, thingPicture, type Thing } from '../../shared/api/things'
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { useNavigate } from 'react-router-dom'
+import { fetchAlike, fetchThings, thingPicture, type Thing } from '../../shared/api/things'
 import { thingsKey } from './keys'
 import MarkDialog from './MarkDialog'
 import { thingName } from './names'
@@ -12,6 +13,31 @@ const STATUS = {
   failed: 'This photo could not be looked at.',
   done: 'Nothing was found.',
   none: 'Arciva has not looked at this photo yet. You can start this in the settings.',
+}
+
+function Alike({ assetId }: { assetId: string }) {
+  const navigate = useNavigate()
+  const alike = useMutation({
+    mutationFn: () => fetchAlike(assetId),
+    onSuccess: ({ photos }) => navigate('/library', { state: { alike: photos } }),
+  })
+  return (
+    <>
+      <button
+        type="button"
+        className="btn btn--secondary btn--compact"
+        disabled={alike.isPending}
+        onClick={() => alike.mutate()}
+      >
+        Photos that look like this
+      </button>
+      {alike.error ? (
+        <p role="alert" className="field-error">
+          {alike.error.message}
+        </p>
+      ) : null}
+    </>
+  )
 }
 
 /** The people, animals and things in a photo. Shows nothing while the recognition is off. */
@@ -74,6 +100,7 @@ export default function InThisPhoto({ assetId }: { assetId: string }) {
       ) : (
         <p className="text-footnote text-text-muted">{STATUS[data.status ?? 'none']}</p>
       )}
+      {recognition.things && data.status === 'done' ? <Alike assetId={assetId} /> : null}
       {marking ? (
         <MarkDialog
           assetId={assetId}

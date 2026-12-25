@@ -67,4 +67,13 @@ describe('a session that ended on the server', () => {
       expect(alert).not.toHaveBeenCalled()
     }
   )
+
+  it('leaves no shared photos behind after "Log out"', async () => {
+    const forget = vi.fn(async () => true)
+    vi.stubGlobal('caches', { delete: forget })
+    await show()
+    fireEvent.click(screen.getByRole('button', { name: 'Log out' }))
+    expect(await screen.findByText('Log in')).toBeTruthy()
+    expect(forget).toHaveBeenCalledWith('arciva-shared')
+  })
 })

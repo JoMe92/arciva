@@ -7,6 +7,7 @@ import type {
   MapArea,
   TurnedPhoto,
 } from '../../shared/api/hub'
+import { changedPhoto, isUnknown } from './lightPhotos'
 import type { HubFilterState, HubTile, ImgType } from './types'
 
 export function createDefaultFilters(): HubFilterState {
@@ -22,7 +23,8 @@ export function formatCount(count: number) {
   return String(count)
 }
 
-export const countLabel = (count: number) => `${count} ${count === 1 ? 'photo' : 'photos'}`
+export const countLabel = (count: number) =>
+  `${count.toLocaleString()} ${count === 1 ? 'photo' : 'photos'}`
 
 export function buildFilters(
   filters: HubFilterState,
@@ -165,7 +167,12 @@ export function withProject(
     pages: data.pages.map((page) => ({
       ...page,
       assets: page.assets.map((asset) =>
-        ids.has(asset.asset_id) ? { ...asset, projects: [...(asset.projects ?? []), added] } : asset
+        ids.has(asset.asset_id)
+          ? changedPhoto(asset, (known) => ({
+              ...known,
+              projects: [...(known.projects ?? []), added],
+            }))
+          : asset
       ),
     })),
   }
@@ -183,14 +190,15 @@ export function withTurned(
       ...page,
       assets: page.assets.map((asset) => {
         const photo = byId.get(asset.asset_id)
-        return photo ? { ...asset, ...photo } : asset
+        return photo ? changedPhoto(asset, (known) => ({ ...known, ...photo })) : asset
       }),
     })),
   }
 }
 
-/** Whether the photo has edits in the project it was added to last. */
+/** Whether the photo has edits in the project it was added to last, or may have some. */
 export function hasLatestEdits(asset: ImageHubAsset): boolean {
+  if (isUnknown(asset)) return true
   const latest = asset.projects?.reduce(
     (last, project) =>
       Date.parse(project.linked_at) > Date.parse(last.linked_at) ? project : last,
@@ -198,6 +206,10 @@ export function hasLatestEdits(asset: ImageHubAsset): boolean {
   )
   return Object.values(latest?.metadata_state?.edits ?? {}).some(Boolean)
 }
+
+/** Whether the photo is in a project, or may be in one. */
+export const mayHaveProjects = (asset: ImageHubAsset) =>
+  isUnknown(asset) || Boolean(asset.projects?.length)
 
 /** Photos of the tile that a project does not contain yet. */
 export function photosNotInProject(tile: HubTile, projectId?: string | null): ImageHubAsset[] {

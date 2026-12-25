@@ -7,6 +7,8 @@ const PROBLEMS: Record<Exclude<OriginalsState, 'connected'>, string> = {
   not_connected:
     'Not connected. You can look at your photos, but imports wait, and exports and full size need the originals.',
   not_writable: 'Arciva is not allowed to write to this folder.',
+  taken_over:
+    'Another computer has taken over this drive. This is the earlier server, and it accepts no changes.',
 }
 
 /** Where the originals are, if the server keeps them on a drive of their own. */

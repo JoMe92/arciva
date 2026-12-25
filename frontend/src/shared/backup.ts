@@ -4,7 +4,7 @@ export type BackupAlbum = { id: string; name: string; photos: number; chosen: bo
 
 /** Why the backup waits for the user, or the message of the server. */
 export type BackupProblem =
-  'not-permitted' | 'other-account' | 'signed-out' | 'no-connection' | (string & {})
+  'not-permitted' | 'other-account' | 'signed-out' | 'other-server' | 'no-connection' | (string & {})
 
 export type BackupStatus = {
   enabled: boolean

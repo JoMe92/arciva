@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import mimetypes
 import os
@@ -5,7 +6,7 @@ import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
-from fastapi import FastAPI
+from fastapi import FastAPI, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from starlette.datastructures import Headers
@@ -18,10 +19,12 @@ from . import db
 from .deps import get_settings, without_password
 from .middleware import (
     MAX_JSON_BYTES,
+    ClientAddressMiddleware,
     KnownHostMiddleware,
     SameOriginMiddleware,
     SecurityHeadersMiddleware,
     SignedInMiddleware,
+    TakenOverMiddleware,
     without_token,
 )
 from .routers import (
@@ -29,6 +32,7 @@ from .routers import (
     projects,
     uploads,
     assets,
+    backups,
     settings,
     hub,
     edit_versions,
@@ -43,6 +47,9 @@ from .routers import (
     edit_tools,
     export_jobs,
     galleries,
+    helper_work,
+    helpers,
+    helping,
     auth,
     ai,
     agent,
@@ -54,8 +61,10 @@ from .routers import (
 from .routers.galleries import PRIVATE_PAGE
 from .logging_utils import setup_logging
 from .originals import OriginalsUnavailable
-from .services import annotations, jobs, setup_code
+from .services import annotations, identity, jobs, setup_code
+from .services import export_jobs as export_jobs_service
 from .schema_utils import ensure_base_schema
+from .version import VERSION
 
 try:  # Optional OpenTelemetry integration
     from opentelemetry import trace
@@ -162,12 +171,12 @@ class RequestLogMiddleware:
 
 
 class TextGZipMiddleware(GZipMiddleware):
-    """Compress everything except photos and archives."""
+    """Compress everything except photos, archives and packed numbers."""
 
     async def __call__(self, scope, receive, send):
         path = scope.get("path", "")
         if path.endswith(
-            ("/preview", "/download", "/thumbs/256", "/thumb", ".zip")
+            ("/preview", "/download", "/thumbs/256", "/thumb", ".zip", "/compact")
         ) or ("/derivatives/" in path):
             await self.app(scope, receive, send)
         else:
@@ -219,8 +228,10 @@ def create_app() -> FastAPI:
         startup_logger.info("Base schema ready on %s", db_label)
         async with db.SessionLocal() as session:
             await setup_code.announce(session)
+        exports = asyncio.create_task(export_jobs_service.continue_unfinished())
         if s.redis_url:
             yield
+            exports.cancel()
             await annotations.finish_writing()
             return
         from backend.worker.local import LocalJobs
@@ -231,6 +242,7 @@ def create_app() -> FastAPI:
         try:
             yield
         finally:
+            exports.cancel()
             jobs.use_local_queue(None)
             await local_jobs.stop()
 
@@ -238,7 +250,7 @@ def create_app() -> FastAPI:
     with_docs = s.app_env.lower() in ("dev", "test")
     app = FastAPI(
         title="Arciva API",
-        version="0.50.0",
+        version=VERSION,
         lifespan=lifespan,
         max_body_size=MAX_JSON_BYTES,
         docs_url="/docs" if with_docs else None,
@@ -250,6 +262,7 @@ def create_app() -> FastAPI:
             app, tracer_provider=tracer_provider, server_request_hook=hide_tokens
         )
 
+    app.add_middleware(TakenOverMiddleware)
     app.add_middleware(SignedInMiddleware)
     app.add_middleware(TextGZipMiddleware, minimum_size=1024, compresslevel=5)
     app.add_middleware(
@@ -265,6 +278,8 @@ def create_app() -> FastAPI:
     app.add_middleware(KnownHostMiddleware, settings=s)
     app.add_middleware(RequestLogMiddleware)
     app.add_middleware(SecurityHeadersMiddleware, settings=s)
+    if s.client_address_header.strip():
+        app.add_middleware(ClientAddressMiddleware, header=s.client_address_header)
 
     @app.exception_handler(OriginalsUnavailable)
     async def originals_unavailable(_request, exc: OriginalsUnavailable):
@@ -293,16 +308,31 @@ def create_app() -> FastAPI:
     app.include_router(ai.router)
     app.include_router(agent.router)
     app.include_router(network.router)
+    app.include_router(helpers.router)
+    app.include_router(backups.router)
+    app.include_router(helper_work.router)
+    app.include_router(helping.router)
     app.include_router(processing.router)
     app.include_router(storage_space.router)
     app.include_router(things.router)
 
     @app.get("/health")
-    async def health():
+    async def health(
+        nonce: str | None = Query(
+            default=None,
+            pattern=identity.NONCE,
+            description="A random number to sign, so that the answer shows which "
+            "server this is.",
+        )
+    ) -> dict[str, bool | str]:
+        answer: dict[str, bool | str] = {"ok": True}
         # Lets a second start of the desktop application find the first one.
         if s.app_env == "desktop":
-            return {"ok": True, "app": "arciva-desktop"}
-        return {"ok": True}
+            answer["app"] = "arciva-desktop"
+        if nonce is not None:
+            answer["identity"] = identity.public_key(s.secret_key)
+            answer["proof"] = identity.prove(s.secret_key, nonce)
+        return answer
 
     frontend_dist = Path(os.environ.get("FRONTEND_DIST_DIR", "/app/frontend_dist"))
     if frontend_dist.exists():

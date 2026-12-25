@@ -1,0 +1,16 @@
+# HTTPS for a server on the internet, see docs/public-server.md.
+{
+	servers {
+		timeouts {
+			# Slow senders may not keep connections open. Photos can take as long as they need.
+			read_header 10s
+			idle 2m
+		}
+		max_header_size 32KB
+	}
+}
+
+{$ARCIVA_DOMAIN} {
+	# Caddy replaces X-Forwarded-For, so visitors cannot invent their address.
+	reverse_proxy app:8000
+}

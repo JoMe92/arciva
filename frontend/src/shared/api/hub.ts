@@ -1,4 +1,4 @@
-import { requireBase } from './base'
+import { read } from './early'
 import { errorFrom, request } from './request'
 import type { ColorLabelValue } from './assets'
 import type { PhotoChanges } from '../hooks/useChanges'
@@ -157,11 +157,13 @@ function serializeFilters(filters?: ImageHubAssetFilters) {
 
 export const fetchPhotoPlaces = () => request<PhotoPlaces>('/v1/image-hub/places')
 
-async function get<T>(path: string, search: URLSearchParams): Promise<T> {
+const withQuery = (path: string, search: URLSearchParams) => {
   const query = search.toString()
-  const res = await fetch(requireBase(query ? `${path}?${query}` : path), {
-    credentials: 'include',
-  })
+  return query ? `${path}?${query}` : path
+}
+
+async function get<T>(path: string, search: URLSearchParams): Promise<T> {
+  const res = await read(withQuery(path, search))
   if (!res.ok) throw await errorFrom(res)
   return (await res.json()) as T
 }
@@ -178,21 +180,57 @@ export function fetchImageHubProjects(params: FetchImageHubProjectParams = {}) {
   )
 }
 
+const listQuery = (params: FetchImageHubAssetsParams) => ({
+  mode: params.mode,
+  project_id: params.projectId,
+  year: params.year,
+  month: params.month,
+  day: params.day,
+  folder: params.folder,
+  cursor: params.cursor,
+  filters: serializeFilters(params.filters),
+})
+
+/** Photos of the library that are loaded first. */
+export const FIRST_LIBRARY_PHOTOS = 100
+
+const assetsQuery = (params: FetchImageHubAssetsParams) =>
+  buildQueryString({ ...listQuery(params), view: params.view, limit: params.limit })
+
+/** What the library asks for when it opens with all photos. */
+export const libraryStartPath = () =>
+  withQuery('/v1/image-hub/assets', assetsQuery({ mode: 'all', limit: FIRST_LIBRARY_PHOTOS }))
+
 export function fetchImageHubAssets(params: FetchImageHubAssetsParams) {
-  return get<ImageHubAssetsPage>(
-    '/v1/image-hub/assets',
-    buildQueryString({
-      mode: params.mode,
-      project_id: params.projectId,
-      year: params.year,
-      month: params.month,
-      day: params.day,
-      folder: params.folder,
-      cursor: params.cursor,
-      view: params.view,
-      limit: params.limit,
-      filters: serializeFilters(params.filters),
-    })
+  return get<ImageHubAssetsPage>('/v1/image-hub/assets', assetsQuery(params))
+}
+
+/** Rows of numbers in Base64, little-endian, with one entry for each photo. */
+export type CompactPhotoList = {
+  /** Photos in the whole list. */
+  total: number
+  /** Photos in this answer. */
+  count: number
+  /** 16 bytes each. */
+  ids: string
+  /** Milliseconds as float64: the clock of the camera, or the import in UTC. */
+  times: string
+  /** 0 JPEG, 1 RAW, 2 video, and 4 more if the time is that of the import. */
+  kinds: string
+  /** Positions of photos of a pair as uint32, and the pair of each of them. */
+  paired: string
+  pairs: string
+  /** Positions of the photos in the project `memberOf`, as uint32. */
+  members: string
+}
+
+/** All photos of a list from the cursor on, in the same order, with hardly any details. */
+export function fetchCompactPhotos(
+  params: Omit<FetchImageHubAssetsParams, 'view' | 'limit'> & { memberOf?: string | null }
+) {
+  return get<CompactPhotoList>(
+    '/v1/image-hub/assets/compact',
+    buildQueryString({ ...listQuery(params), member_of: params.memberOf })
   )
 }
 

@@ -25,6 +25,7 @@ export const SECTIONS = [
       { source: 'user-guide/suggestions.md', path: 'guide/suggestions/', nav: 'Suggestions and AI' },
       { source: 'user-guide/exporting.md', path: 'guide/exporting/', nav: 'Exporting' },
       { source: 'user-guide/phone.md', path: 'guide/phone/', nav: 'On the phone' },
+      { source: 'user-guide/devices.md', path: 'guide/devices/', nav: 'Several devices' },
     ],
   },
   {
@@ -33,6 +34,8 @@ export const SECTIONS = [
       { source: 'user-guide/shortcuts.md', path: 'guide/shortcuts/', nav: 'Keyboard shortcuts' },
       { source: 'user-guide/faq.md', path: 'guide/faq/', nav: 'Questions and problems' },
       { source: 'self-hosting.md', path: 'operations/', nav: 'Running a server' },
+      { source: 'backup.md', path: 'backup/', nav: 'Backup and taking over' },
+      { source: 'helpers.md', path: 'helpers/', nav: 'Several computers in detail' },
       { source: 'network-storage.md', path: 'network-storage/', nav: 'Originals on a NAS' },
     ],
   },

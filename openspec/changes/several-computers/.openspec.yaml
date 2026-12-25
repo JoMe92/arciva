@@ -1,0 +1,4 @@
+schema: spec-driven
+created: 2026-12-25
+# They are in openspec/specs already, with the parts that were built.
+skip_specs: true

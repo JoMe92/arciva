@@ -5,7 +5,8 @@ They run on this computer, so no photo leaves it. All may be used freely:
 - D-FINE-S finds 365 kinds of things (Apache-2.0),
   https://huggingface.co/onnx-community/dfine_s_obj365-ONNX
 - SigLIP 2 ViT-B/16 turns a picture into a vector (Apache-2.0),
-  https://huggingface.co/onnx-community/siglip2-base-patch16-224-ONNX
+  https://huggingface.co/onnx-community/siglip2-base-patch16-224-ONNX. Its other half
+  does the same with words, in many languages, and both kinds of vectors compare.
 - YuNet finds faces (MIT), https://huggingface.co/opencv/face_detection_yunet
 - SFace turns a face into a vector (Apache-2.0),
   https://huggingface.co/opencv/face_recognition_sface
@@ -13,7 +14,7 @@ They run on this computer, so no photo leaves it. All may be used freely:
 
 from __future__ import annotations
 
-import os
+import re
 import threading
 from functools import lru_cache
 from typing import NamedTuple, Sequence
@@ -21,7 +22,7 @@ from typing import NamedTuple, Sequence
 import numpy as np
 from PIL import Image
 
-from . import edit_models, model_files, thing_kinds
+from . import edit_models, model_files, model_sessions, thing_kinds
 from .model_files import ModelFile
 
 _HUB = "https://huggingface.co"
@@ -35,6 +36,17 @@ FILES = {
         f"{_HUB}/onnx-community/siglip2-base-patch16-224-ONNX/resolve/"
         "dedd1e35000301332db9d8d769b3c0f9d5af72ad/onnx/vision_model.onnx",
         "c0573e3f4140c3a7c4e9cc5912bd6b26a033b46a6a8e8af26cbea262b163bcad",
+    ),
+    # With small numbers, a quarter of the size.
+    "read_words.onnx": ModelFile(
+        f"{_HUB}/onnx-community/siglip2-base-patch16-224-ONNX/resolve/"
+        "dedd1e35000301332db9d8d769b3c0f9d5af72ad/onnx/text_model_quantized.onnx",
+        "3a0603d3a00c05a80a6ded4743c16aaac7b1e62cdcc7e362e7ce418659b96400",
+    ),
+    "split_words.model": ModelFile(
+        f"{_HUB}/onnx-community/siglip2-base-patch16-224-ONNX/resolve/"
+        "dedd1e35000301332db9d8d769b3c0f9d5af72ad/tokenizer.model",
+        "61a7b147390c64585d6c3543dd6fc636906c9af3865a5548f27f31aee1d4c8e2",
     ),
     "find_faces.onnx": ModelFile(
         f"{_HUB}/opencv/face_detection_yunet/resolve/"
@@ -51,6 +63,11 @@ FILES = {
 #: Names of the vectors in the database. Those of different models do not compare.
 LOOK_MODEL = "siglip2-b16-224"
 FACE_MODEL = "sface-2021"
+
+_WORD_FILES = ("read_words.onnx", "split_words.model")
+#: The model learned from texts of this length, filled up with zeros.
+_TEXT_LENGTH = 64
+_END_OF_TEXT = 1
 
 MIN_SCORE = 0.4
 MIN_FACE_SCORE = 0.65
@@ -72,6 +89,8 @@ _FACE_POINTS = np.array(
 
 #: One after another, as each takes several cores.
 _lock = threading.Lock()
+#: Searches do not wait for the photos the worker looks at.
+_reading = threading.Lock()
 
 Box = tuple[float, float, float, float]
 
@@ -97,20 +116,28 @@ def load_all() -> None:
         model_files.fetch(name, file, edit_models.folder())
 
 
+def _open(name: str, *, for_photos: bool = True):
+    path = model_files.fetch(name, FILES[name], edit_models.folder())
+    if for_photos:
+        return model_sessions.open_for_photos(path)
+    return model_sessions.on_processor(path)
+
+
 @lru_cache(maxsize=None)
 def _session(name: str):
-    # Takes a while to load, and most processes never need it.
-    import onnxruntime
+    return _open(name)
 
-    options = onnxruntime.SessionOptions()
-    # Leaves room for requests and imports.
-    options.intra_op_num_threads = max(1, (os.cpu_count() or 2) // 2)
-    options.enable_cpu_mem_arena = False
-    options.log_severity_level = 3
-    path = model_files.fetch(name, FILES[name], edit_models.folder())
-    return onnxruntime.InferenceSession(
-        str(path), options, providers=["CPUExecutionProvider"]
+
+@lru_cache(maxsize=1)
+def _reader() -> tuple:
+    """Apart from the other models, as searches keep it for a while."""
+    import sentencepiece
+
+    path = model_files.fetch(
+        "split_words.model", FILES["split_words.model"], edit_models.folder()
     )
+    splitter = sentencepiece.SentencePieceProcessor(model_file=str(path))
+    return splitter, _open("read_words.onnx", for_photos=False)
 
 
 def release() -> None:
@@ -197,6 +224,38 @@ def describe(image: Image.Image) -> np.ndarray:
     pixels = np.asarray(resized, np.float32).transpose(2, 0, 1)[None] / 127.5 - 1
     result = _run("compare_things.onnx", pixels)
     return _normalized(result["pooler_output"][0])
+
+
+def can_read_words() -> bool:
+    """The files are here, so that no search has to wait for them."""
+    return all((edit_models.folder() / name).is_file() for name in _WORD_FILES)
+
+
+def load_word_files() -> None:
+    """May take minutes. Raises ``ModelUnavailable``."""
+    for name in _WORD_FILES:
+        model_files.fetch(name, FILES[name], edit_models.folder())
+
+
+def describe_words(text: str) -> np.ndarray:
+    """What a picture with this content looks like, to compare with ``describe``."""
+    # The model only knows small letters without punctuation.
+    text = " ".join(re.sub(r"[^\w\s]", " ", text.lower()).split())
+    with _reading:
+        splitter, session = _reader()
+        pieces = splitter.encode(text)[: _TEXT_LENGTH - 1] + [_END_OF_TEXT]
+        pieces += [0] * (_TEXT_LENGTH - len(pieces))
+        names = [output.name for output in session.get_outputs()]
+        results = session.run(
+            None, {session.get_inputs()[0].name: np.array([pieces], np.int64)}
+        )
+    return _normalized(dict(zip(names, results))["pooler_output"][0])
+
+
+def release_words() -> None:
+    """Gives the memory for searches back."""
+    with _reading:
+        _reader.cache_clear()
 
 
 def find_faces(image: Image.Image) -> list[Face]:

@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import os
-import time
 import uuid
 from io import BytesIO
 from pathlib import Path
@@ -17,6 +15,7 @@ from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
+from ..files import replace_patiently
 from ..storage import PosixStorage
 from . import modern_photos, videos
 from .raw_reader import RawReaderService
@@ -61,9 +60,6 @@ def _versioned(url: str, sha256: str, variant: str) -> str:
 def _previews(turn: int | None) -> Iterable[str]:
     # The preview of a RAW file is kept as it is, so it only fits an unturned photo.
     return (v for v in PREVIEW_VARIANTS if not turn or v != RAW_PREVIEW_VARIANT)
-
-
-REPLACE_ATTEMPTS = 40 if os.name == "nt" else 1
 
 
 class DerivativeUrls(NamedTuple):
@@ -149,15 +145,7 @@ def replace_file(path: Path, data: bytes) -> None:
     partial = path.with_name(f"{path.stem}.{uuid.uuid4().hex}.tmp")
     try:
         partial.write_bytes(data)
-        for attempt in range(REPLACE_ATTEMPTS):
-            try:
-                os.replace(partial, path)
-                break
-            except PermissionError:
-                # Windows refuses while somebody reads or replaces the same file.
-                if attempt == REPLACE_ATTEMPTS - 1:
-                    raise
-                time.sleep(0.05)
+        replace_patiently(partial, path)
     finally:
         partial.unlink(missing_ok=True)
 

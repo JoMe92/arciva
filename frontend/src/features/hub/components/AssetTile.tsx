@@ -107,6 +107,8 @@ export default function AssetTile({
 }: AssetTileProps) {
   const { primary } = tile
   const date = photoDateLabel(primary)
+  // In long lists, the name follows once the tile is on the screen.
+  const name = primary.original_filename || 'Photo'
   const type =
     tile.isPaired && tile.secondary
       ? 'JPEG + RAW'
@@ -148,7 +150,7 @@ export default function AssetTile({
       onContextMenu={onContextMenu}
       disabled={disabled}
       aria-pressed={selected}
-      aria-label={`${primary.original_filename}, ${date}${primary.type === 'VIDEO' ? ', video' : ''}${primary.exported ? ', export' : ''}${primary.broken ? ', could not be read' : ''}${tile.phone ? ', only on this phone' : ''}${disabled ? ', already in this project' : ''}`}
+      aria-label={`${name}, ${date}${primary.type === 'VIDEO' ? ', video' : ''}${primary.exported ? ', export' : ''}${primary.broken ? ', could not be read' : ''}${tile.phone ? ', only on this phone' : ''}${disabled ? ', already in this project' : ''}`}
       className={`relative flex h-full w-full min-w-0 overflow-hidden text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--focus-ring,#C78772)] disabled:cursor-not-allowed ${
         list
           ? 'items-center gap-3 rounded-lg border bg-[var(--surface,#FFFFFF)] px-3'
@@ -215,7 +217,7 @@ export default function AssetTile({
   return (
     <div className="group relative h-full w-full min-w-0">
       {button}
-      <SelectButton name={primary.original_filename} selected={false} onClick={onSelect} />
+      <SelectButton name={name} selected={false} onClick={onSelect} />
     </div>
   )
 }

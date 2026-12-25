@@ -24,6 +24,7 @@ Turn it on in the settings of Arciva. The code is in `mobile/android/…/backup/
 
 - The login is that of the interface. If it ends, the backup waits for the next login.
 - If the app is closed, Android gives a run about ten minutes. A long backup goes on in the next one. While the app is open, it runs without a break.
+- Without HTTPS, the app asks the server who it is before it sends the login, and again in each other network or after ten minutes (`ServerIdentity.kt`). The key comes from the first answer. If another device has the address, the backup waits and the interface shows a message. After a change of `SECRET_KEY`, choose the server again on the login page.
 - Photos that were deleted on the server are not sent again, and the backup deletes nothing on the phone.
 
 ## Photos of the phone in the library

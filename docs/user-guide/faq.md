@@ -34,6 +34,23 @@ Exports are kept for 24 hours. Start it again.
 **My export presets are gone.**
 They are stored in the browser. Another device or cleared browser data means new presets.
 
+## Several devices
+
+**My import takes hours.**
+Large RAW files are slow on a small server. A faster computer can [do that work](devices.md#connect-a-computer) whenever it is on.
+
+**May I switch off the computer that helps?**
+Yes, at any time. Another computer or the server goes on, and no photo is lost.
+
+**Do I need a NAS?**
+No. The photos can stay on the disk of the server. [Copy them](devices.md#keep-your-photos-safe) to a second disk regularly.
+
+**The server is broken. Is everything lost?**
+Not if you have the photos and a backup on another disk. Another computer can then [take over](../backup.md#take-over-with-another-computer).
+
+**Can I use one Arciva at home and one on the internet together?**
+Not with one library. There is always one server, see [what does not work](devices.md#what-does-not-work).
+
 ## Account and access
 
 **I forgot my password.**

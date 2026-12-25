@@ -24,20 +24,24 @@ One computer stays **the server**: it is always on and has the database, the pre
 - The owner decides what each helper may do. The server can wake a sleeping helper.
 
 **Fourth part: a second server in reserve**
-- Another computer that is always on gets a copy every 15 minutes, for SQLite and PostgreSQL. One command makes it the server and locks the old one out of the originals.
+- The backup is on the drive with the originals, every night or every hour. One command makes any computer that reaches the drive the server, and the old one then accepts no changes.
 
 ## Impact
 
-- New capability: compute-helpers (built, see `openspec/specs/compute-helpers`), server-reserve
-- New tables: `helpers`, `leases`. The states of photos and exports stay as they are
+- New capabilities, both built: `compute-helpers` and `server-reserve`, see `openspec/specs`
+- New tables, among them `helpers`, `leases`, `renderings` and `makings`. The states of photos and exports stay as they are
 - New requests below `/v1/helpers`, with their own login that only gives access to work that was handed out
 - New mode of the desktop application: `arciva helper`
-- New in the image: `pg_dump`, for the backup of PostgreSQL. Helpers with a graphics card need an addition to ONNX Runtime
+- The backup is always an SQLite file, so `pg_dump` is not needed. Helpers with a graphics card need an addition to ONNX Runtime
 - Affected code: worker loops, RAW development, recognition, exports, settings page, desktop packages
+
+## State
+
+All parts are built. What needs real devices is open in [tasks.md](tasks.md): a NAS, the workstation, its graphics card, and an import of 2,000 RAW photos. How it is used is in the [user guide](../../../docs/user-guide/devices.md), and in detail in [Several computers](../../../docs/helpers.md) and [Backup](../../../docs/backup.md).
 
 ## Limits
 
-- The server has to run. If only the workstation is on, Arciva cannot be used, until the fourth part exists.
+- The server has to run. If only the workstation is on, Arciva cannot be used, unless the workstation takes over for good.
 - One photo is never split between computers.
 - Graphics cards do not make developing RAW photos faster, because that code runs on the processor.
 - Descriptions by Claude or Codex do not get faster. They wait for an answer from the internet.

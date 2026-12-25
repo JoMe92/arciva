@@ -480,6 +480,36 @@ Measured with 2,000 RAW photos on the real computers:
 
 These limits are proposals, derived from calculated times. Task 0.4 may change them.
 
+## A part on the internet
+
+Asked after this change was built: can a server at home be combined with a hosted one, for example on Fly.io? With what exists, only with **one** server:
+
+| | Server at home, proxy on the internet | Server hosted, helpers at home |
+| --- | --- | --- |
+| Originals | At home | With the provider |
+| Import of 2,000 RAW photos of 27 MB | In the home network | 54 GB up, about 3 hours with 40 Mbit/s, and down again to the helpers |
+| Works while the home is offline | No | Yes |
+| Space on [Fly.io](https://docs.fly.io/about/pricing), December 2026 | None | $0.15 per GB and month, so $75 for 500 GB, which is the [largest volume](https://docs.fly.io/volumes/overview) |
+| Safety | As today | A volume is on one machine and is not copied by the provider |
+
+Neither was tried. For own devices, Tailscale is enough.
+
+### Not built: a hosted copy for looking
+
+The originals would stay at home, and a small hosted instance would show previews while the server is off. The server stays the only one that decides:
+
+1. It sends previews and the data of what is shared. The connection starts at home.
+2. The hosted instance shows them. It has no originals, so no full size, no export and no developing.
+3. Changes made there wait until the server is back, like those of a device [without a connection](../../../docs/backend/api.md#changes-made-without-a-connection).
+
+| Step | Content | Difficulty |
+| --- | --- | --- |
+| 1 | Only shared galleries, with the selection of visitors | Small. Only photos that were shared leave the home |
+| 2 | The whole library for looking | Accounts, search, and deleting on both sides |
+| 3 | Changes and uploads as well | Two sides can change the same photo |
+
+20,000 previews of JPEG photos need about 10 GB. The large preview of a RAW photo is about ten times as big, so only smaller sizes would be sent. This would be a change of its own, beginning with step 1.
+
 ## Decisions
 
 These were made with the building of this change. The first three depend on the devices of the user, and nothing in Arciva has to change for another answer.

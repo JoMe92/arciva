@@ -18,7 +18,7 @@ final class PageController: UIViewController, WKNavigationDelegate, WKUIDelegate
         files = FilesPlugin()
         phone = PhonePlugin(files: files)
         super.init(nibName: nil, bundle: nil)
-        let bridge = Bridge([ServerPlugin(onChanged: onServerChanged), files, bars, BackupPlugin(), phone])
+        let bridge = Bridge([ServerPlugin(onChanged: onServerChanged), files, bars, BackupPlugin(), phone, OfflinePlugin()])
         let settings = WKWebViewConfiguration()
         settings.setURLSchemeHandler(source, forURLScheme: PageRequest.scheme)
         settings.userContentController.addUserScript(bridge.script(origin: origin))
@@ -28,6 +28,11 @@ final class PageController: UIViewController, WKNavigationDelegate, WKUIDelegate
         webView = WKWebView(frame: .zero, configuration: settings)
         files.owner = self
         phone.owner = self
+        Offline.shared.open(origin) { [weak self] connected in
+            // `offline.ts` waits for it.
+            let event = "Object.assign(new Event('arciva:connection'), { connected: \(connected) })"
+            self?.webView.evaluateJavaScript("window.dispatchEvent(\(event))")
+        }
         bars.owner = self
     }
 

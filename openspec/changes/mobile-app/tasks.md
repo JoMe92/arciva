@@ -49,6 +49,7 @@
   - [x] App with the existing interface, connection with a server, sharing and saving
   - [x] Backup, photos of the phone, free space
   - [ ] The films of Live Photos, and photos as they were edited on the iPhone
-  - [ ] Work without a connection, cards and drives
+  - [x] Work without a connection
+  - [ ] Cards and drives
   - [ ] Checked on a device
 - [ ] 5.4 Stores

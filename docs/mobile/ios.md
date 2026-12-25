@@ -1,6 +1,6 @@
 # App for iPhone
 
-In work, and not published yet. It shows the interface of Arciva, connects with a server, shares and saves exported files, and backs up the photos of the device. It runs on iOS 16 and later, also on an iPad. It does not work without a connection yet, see the [plan](../../openspec/changes/mobile-app/tasks.md). Until then, [install Arciva from Safari](../user-guide/README.md).
+In work, and not published yet. It shows the interface of Arciva, connects with a server, shares and saves exported files, backs up the photos of the device, and works without a connection. It runs on iOS 16 and later, also on an iPad. It cannot import from memory cards yet, see the [plan](../../openspec/changes/mobile-app/tasks.md). Until then, [install Arciva from Safari](../user-guide/README.md).
 
 [ADR-0012](../architecture/adrs/ADR-0012-mobile-app.md) explains how it is built, and what is different from the [app for Android](android.md).
 
@@ -18,6 +18,7 @@ In work, and not published yet. It shows the interface of Arciva, connects with 
 | `PageSource.swift` | Answers all requests of the interface: with files of the app, or with what the server says |
 | `Bridge.swift` | Passes calls of the interface to the plugins |
 | `Backup/` | The photos of the device, and the backup |
+| `Offline/` | What the app keeps for times without a connection |
 
 - The interface has the address `arciva://server`. The app sends its requests to the real address, with the login, which the interface never sees.
 - WebKit loses files that a page sends to an app. So the interface sends their bytes instead, and large files in parts of 8 MB.
@@ -30,6 +31,10 @@ It follows the rules of the [app for Android](android.md): only what the server 
 - Files are sent as they were taken. If a photo has a RAW file as well, both are sent. Photos that are only in iCloud are loaded first.
 - **Live Photos and edited photos:** the server gets the original picture, without the film and without the changes. So **Free up space** never deletes these photos.
 - `BackupLog` keeps what was sent as lines in a file, because iOS may end the app at any time.
+
+## Without a connection
+
+The app keeps what the server answered, and shows it again if the server does not answer. The rules are those of the [app for Android](android.md), and are in `OfflineServer`. iOS does not include these files in the backup of the device. Whoever logs out leaves nothing behind.
 
 ## Build it
 

@@ -8,6 +8,7 @@ final class PageSource: NSObject, WKURLSchemeHandler, URLSessionDataDelegate {
     private let origin: String?
     private var running: [ObjectIdentifier: URLSessionDataTask] = [:]
     private var pictures: [ObjectIdentifier: PHImageRequestID] = [:]
+    private var questions: [ObjectIdentifier: Task<Void, Never>] = [:]
     private var waiting: [Int: WKURLSchemeTask] = [:]
     private lazy var session = URLSession(configuration: Server.session.configuration, delegate: self, delegateQueue: .main)
 
@@ -25,6 +26,8 @@ final class PageSource: NSObject, WKURLSchemeHandler, URLSessionDataDelegate {
         switch PageRequest(url) {
         case .file(let path):
             answer(task, url, withFile: path)
+        case .server(let path) where answersOffline(task, url, path):
+            break
         case .server:
             guard let origin, let request = PageRequest.forServer(task.request, origin: origin) else {
                 return answer(task, url, status: 503, type: "application/json", Data(#"{"detail": "No server is chosen."}"#.utf8))
@@ -45,6 +48,7 @@ final class PageSource: NSObject, WKURLSchemeHandler, URLSessionDataDelegate {
         if let picture = pictures.removeValue(forKey: ObjectIdentifier(task)) {
             return PHImageManager.default().cancelImageRequest(picture)
         }
+        if let question = questions.removeValue(forKey: ObjectIdentifier(task)) { return question.cancel() }
         guard let load = running.removeValue(forKey: ObjectIdentifier(task)) else { return }
         waiting[load.taskIdentifier] = nil
         load.cancel()
@@ -56,6 +60,23 @@ final class PageSource: NSObject, WKURLSchemeHandler, URLSessionDataDelegate {
             return answer(task, url, status: 404, type: "text/plain", Data())
         }
         answer(task, url, status: 200, type: PageRequest.type(ofFile: path), data)
+    }
+
+    /// What can be kept on the device goes another way, because it also works without a connection.
+    private func answersOffline(_ task: WKURLSchemeTask, _ url: URL, _ path: String) -> Bool {
+        let request = task.request
+        guard
+            let server = MainActor.assumeIsolated({ Offline.shared.server }), OfflineServer.kind(of: path) != nil,
+            // Films are played in parts.
+            request.httpMethod ?? "GET" == "GET", request.value(forHTTPHeaderField: "Range") == nil
+        else { return false }
+        let key = ObjectIdentifier(task)
+        questions[key] = Task { @MainActor in
+            let found = await server.answer(path)
+            guard questions.removeValue(forKey: key) != nil else { return }
+            answer(task, url, status: found?.status ?? 404, headers: found?.headers ?? [:], found?.content ?? Data())
+        }
+        return true
     }
 
     /// A photo of this device that the server does not have yet.
@@ -85,7 +106,11 @@ final class PageSource: NSObject, WKURLSchemeHandler, URLSessionDataDelegate {
     }
 
     private func answer(_ task: WKURLSchemeTask, _ url: URL, status: Int, type: String, _ data: Data) {
-        let headers = ["Content-Type": type, "Content-Length": String(data.count), "Cache-Control": "no-cache"]
+        answer(task, url, status: status, headers: ["Content-Type": type, "Cache-Control": "no-cache"], data)
+    }
+
+    private func answer(_ task: WKURLSchemeTask, _ url: URL, status: Int, headers: [String: String], _ data: Data) {
+        let headers = headers.merging(["Content-Length": String(data.count)]) { $1 }
         guard let answer = HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: headers) else {
             return task.didFailWithError(URLError(.badServerResponse))
         }

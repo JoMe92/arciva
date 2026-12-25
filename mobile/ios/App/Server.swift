@@ -22,6 +22,13 @@ enum Server {
         return URLSession(configuration: settings)
     }()
 
+    /// For what is kept on the device. A redirect is no answer of the server.
+    static func loadWithoutRedirects(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        let (data, answer) = try await session.data(for: request, delegate: NoRedirects())
+        guard let answer = answer as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+        return (data, answer)
+    }
+
     static func find(_ input: String) async throws -> String {
         let session = URLSession(configuration: .ephemeral, delegate: NoRedirects(), delegateQueue: nil)
         defer { session.finishTasksAndInvalidate() }

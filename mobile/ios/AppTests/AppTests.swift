@@ -13,6 +13,7 @@ final class AppTests: XCTestCase {
 
     override func setUp() async throws {
         Server.forget()
+        Offline.shared.forgetAll()
         changes = 0
         server = try FakeServer()
         server.answer = { request in
@@ -198,6 +199,52 @@ final class AppTests: XCTestCase {
         let files = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil)?.compactMap { $0 as? URL } ?? []
         let texts = files.filter { $0.lastPathComponent == "photo.jpg" }.compactMap { try? String(contentsOf: $0, encoding: .utf8) }
         XCTAssertTrue(texts.contains("hello world"), "\(files)")
+    }
+
+    func testShowsWhatItKnowsWithoutAConnection() async throws {
+        let others = server.answer
+        let id = "3f0c8f0e-0000-4000-8000-000000000001"
+        server.answer = { request in
+            var answer = others(request)
+            switch request.path {
+            case "/auth/me": answer = FakeServer.Answer(body: Data(#"{"id": "7", "email": "test@example.com"}"#.utf8))
+            case "/v1/projects": answer = FakeServer.Answer(body: Data("[]".utf8))
+            case "/v1/assets/\(id)/thumbs/256?v=1":
+                answer = FakeServer.Answer(headers: ["Content-Type": "image/webp", "Cache-Control": "private, immutable"], body: Data("picture".utf8))
+            default: break
+            }
+            return answer
+        }
+        open(server.origin)
+        try await wait(for: "page", "document.querySelector('#root')?.childElementCount")
+        let kept = try await run("""
+            window.changes = []
+            addEventListener('arciva:connection', ({ connected }) => changes.push(connected))
+            await fetch('/auth/me')
+            await fetch('/v1/projects')
+            const pictures = ['/v1/assets/\(id)/thumbs/256?v=1']
+            await Capacitor.nativePromise('ArcivaOffline', 'keep', {project: '\(id)', lists: ['/v1/projects'], pictures})
+            for (let tries = 0; tries < 40; tries++) {
+              const { projects } = await Capacitor.nativePromise('ArcivaOffline', 'status')
+              if (!projects[0].running) return projects[0].here
+              await new Promise((done) => setTimeout(done, 250))
+            }
+            """) as? Int
+        XCTAssertEqual(kept, 1)
+
+        server.stop()
+        let shown = try await run("""
+            const text = async (path) => { const answer = await fetch(path, {cache: 'no-store'}); return answer.status + (await answer.text()) }
+            return [await text('/v1/projects'), await text('/v1/assets/\(id)/thumbs/256?v=1'), await text('/v1/looks'), String(changes)]
+            """) as? [String]
+        XCTAssertEqual(shown?.prefix(2), ["200[]", "200picture"])
+        XCTAssertTrue(shown?[2].hasPrefix("503") == true, "\(shown ?? [])")
+        XCTAssertEqual(shown?.last, "false")
+
+        // Nothing stays after the logout.
+        _ = try await run("await Capacitor.nativePromise('ArcivaOffline', 'clear')")
+        let status = try await run("return (await fetch('/v1/projects')).status") as? Int
+        XCTAssertEqual(status, 503)
     }
 
     /// Adds a picture to the library of the simulator, sends all of it, and looks what arrived.

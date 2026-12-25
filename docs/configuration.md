@@ -42,7 +42,7 @@ Only for the supplied Compose file.
 | `ARCIVA_MEDIA`, `ARCIVA_LOGS`, `ARCIVA_DB` | Docker volumes | Folders for photos, logs and the SQLite file, see [Where data is stored](#where-data-is-stored). |
 | `PUID`, `PGID` | `1000` | The user and the group that own these files. Arciva runs as this user, without the rights of root. At the first start, existing files get this owner. |
 | `ARCIVA_MEMORY` | `6g` | The most memory for each of `app` and `worker`. If less than 4 GB, photos with many megapixels can fail. |
-| `FORWARDED_ALLOW_IPS` | `127.0.0.1` | Which proxies may tell the address of a visitor. Set `*` if a proxy such as Caddy or Tailscale is in front, and **only** if nobody can go around it. Otherwise, all visitors share one limit for wrong passwords. |
+| `FORWARDED_ALLOW_IPS` | `127.0.0.1` | Which proxies may tell the address of a visitor. Set `*` if a proxy such as Caddy or Tailscale is in front, and **only** if nobody can go around it. Some proxies add to the header `X-Forwarded-For` of the visitor instead of replacing it, for example the one of Fly.io. With `*`, visitors could then invent their address, so give the addresses of the proxy instead. Otherwise, all visitors share one limit for wrong passwords. |
 
 ### Database and queue
 

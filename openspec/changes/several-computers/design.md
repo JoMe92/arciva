@@ -510,6 +510,8 @@ The originals would stay at home, and a small hosted instance would show preview
 
 20,000 previews of JPEG photos need about 10 GB. The large preview of a RAW photo is about ten times as big, so only smaller sizes would be sent. This would be a change of its own, beginning with step 1.
 
+The other way round, with the server in the cloud and the originals at home, is described in [cloud-app-home-storage](../cloud-app-home-storage/proposal.md).
+
 ## Decisions
 
 These were made with the building of this change. The first three depend on the devices of the user, and nothing in Arciva has to change for another answer.

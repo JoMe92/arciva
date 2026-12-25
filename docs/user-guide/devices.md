@@ -21,6 +21,15 @@ A helper takes over work that can take hours after a large import:
 
 It asks the server for one photo after the other. So a fast computer does more of them, and nobody has to distribute anything. If no helper is there, the server does everything itself, only slower.
 
+### What happens with a photo
+
+1. You import a RAW photo. You see it at once, with the picture that the camera made.
+2. Your fast computer asks the server for work, and gets the photo.
+3. It develops the photo and sends the result back. The server checks and stores it.
+4. The developed photo appears on all your devices.
+
+If the computer disappears in the middle, somebody else gets the photo after about a minute. You do not have to do anything.
+
 ## What do I need?
 
 | You have | Do this |
@@ -80,9 +89,19 @@ If the server breaks, another computer can [take over](../backup.md#take-over-wi
 
 ## Open Arciva away from home
 
-Use [Tailscale](../installation.md#use-it-from-a-phone-or-another-computer) if only your own devices need it. The connection is encrypted, and nothing is open to the internet.
+There is always one server. You choose where it stands, and how you reach it:
 
-To [share galleries](exporting.md#share-a-gallery) with others, the server needs an [address on the internet](../self-hosting.md#on-the-internet). At home, it can be reached only while the server and your internet connection are on.
+| Way | Choose it if | Keep in mind |
+| --- | --- | --- |
+| **At home, with Tailscale** (recommended) | Only you and your own devices need Arciva | Install [Tailscale](../installation.md#use-it-from-a-phone-or-another-computer) on each device. Others cannot open your galleries |
+| **At home, with an address on the internet** | You want to [share galleries](exporting.md#share-a-gallery) with others | Works only while the server and your internet connection are on |
+| **On a rented computer,** for example with a hosting company such as Fly.io | Arciva should work even if your connection at home is off | All photos are with the company, and you pay for their space each month. Every import has to go up through your connection first |
+
+With all three, your fast computer at home can help. It finds the server on its own, so you do not have to open anything on it.
+
+The last two ways need somebody who knows how to run a server, see [On the internet](../self-hosting.md#on-the-internet). There are no instructions for a certain company yet.
+
+**Can I have both, photos at home and a copy on the internet that is always there?** Not yet. Until then, [export](exporting.md) the photos that others should always be able to see.
 
 ## What does not work
 

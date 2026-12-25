@@ -6,7 +6,7 @@ Define how the server finds people, animals and things in photos, how a user fin
 ## Requirements
 
 ### Requirement: Recognition on the server
-The system SHALL find people, animals and things in photos on the server itself, and SHALL NOT send photos, parts of them or their vectors anywhere for it. It SHALL be off until the user turns it on. Imports SHALL NOT wait for it.
+The system SHALL find people, animals and things in photos on the server itself or on [helpers](../compute-helpers/spec.md) that its owner has connected, and SHALL NOT send photos, parts of them or their vectors to anybody else for it. It SHALL be off until the user turns it on. Imports SHALL NOT wait for it.
 
 #### Scenario: Import
 - **WHEN** photos are imported while the recognition is on

@@ -34,18 +34,25 @@ from backend.app.schema_utils import ensure_asset_metadata_column, ensure_base_s
 from backend.app.services import (
     accounts,
     annotations,
+    backups,
     broken_photos,
     creations,
     edit_images,
+    fresh_originals,
     galleries,
+    helpers,
     jobs,
+    leases,
+    lost_previews,
     modern_photos,
     original_places,
     photo_merges,
+    shared_work,
     project_backup,
     security_events,
     statistics,
     videos,
+    waking,
 )
 from backend.app.services.app_settings import get_app_setting, set_app_setting
 from backend.app.services.moving.arrival import bring_over
@@ -855,12 +862,22 @@ async def startup(ctx):
     await ctx["redis"].enqueue_job("index_photos")
     # The computer may be off at the time of the daily job.
     await ctx["redis"].enqueue_job("delete_expired_photos")
+    # Whatever this server had in work when it ended.
+    async with SessionLocal() as db:
+        await leases.end_all_of(db, None)
+        await leases.try_again(db, helpers.DEVELOP)
+        known = list(await db.scalars(select(models.Lease.id)))
+    await asyncio.to_thread(shared_work.delete_other_files, known)
     ctx["analysis"] = asyncio.create_task(analyze_forever())
     ctx["vectors"] = asyncio.create_task(store_forever())
     ctx["originals"] = asyncio.create_task(watch_originals(ctx["redis"]))
     ctx["places"] = asyncio.create_task(original_places.arrange_forever())
+    ctx["fresh"] = asyncio.create_task(fresh_originals.tidy_forever())
     ctx["development"] = asyncio.create_task(develop_forever(IMPORTS.pause))
     ctx["scan"] = asyncio.create_task(photo_scan.scan_forever(IMPORTS.pause))
+    ctx["backups"] = asyncio.create_task(backups.back_up_forever(IMPORTS.pause))
+    ctx["waking"] = asyncio.create_task(waking.wake_forever(IMPORTS.pause))
+    ctx["previews"] = asyncio.create_task(lost_previews.make_all_again(IMPORTS.pause))
     if not os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT"):
         return
     resource = Resource.create(attributes={"service.name": "arciva-worker"})
@@ -895,7 +912,18 @@ async def startup_with_redis(ctx):
     await jobs.enqueue_lost(ctx["redis"], await waiting_photos())
 
 
-_LOOPS = ("analysis", "vectors", "originals", "places", "development", "scan")
+_LOOPS = (
+    "analysis",
+    "vectors",
+    "originals",
+    "places",
+    "development",
+    "scan",
+    "backups",
+    "previews",
+    "waking",
+    "fresh",
+)
 
 
 async def shutdown(ctx):

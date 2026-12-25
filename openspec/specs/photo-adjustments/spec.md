@@ -12,6 +12,10 @@ While a slider moves, the photo SHALL follow with a smaller render. The full ren
 - **WHEN** a user drags a slider of a large photo
 - **THEN** the photo is rendered with at most 960 px on the long edge
 
+#### Scenario: First move
+- **WHEN** a user opens the sliders of a photo without edits
+- **THEN** the photo is loaded for rendering before the first slider moves
+
 #### Scenario: Release
 - **WHEN** the user releases the slider
 - **THEN** the photo is shown in full preview size at the same position and size

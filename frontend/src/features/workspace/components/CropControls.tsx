@@ -66,7 +66,7 @@ export function CropControls({ draft, onChange, onCancel, onDone, side }: CropCo
       className={`touch-panel flex flex-shrink-0 flex-col gap-2 border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)] ${
         side
           ? 'w-[min(46%,380px)] justify-between overflow-y-auto border-l p-2'
-          : 'border-t px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 lg:items-center'
+          : 'border-t px-3 pb-[max(0.75rem,var(--safe-bottom))] pt-2 lg:items-center'
       }`}
     >
       <div className={`flex items-center gap-2 ${side ? '' : 'lg:w-[640px]'}`}>

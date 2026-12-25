@@ -39,9 +39,10 @@ def event_loop():
 def own_lock_for_names(monkeypatch):
     # Each test has its own event loop. A lock stays with the first one in which
     # two photos wait for it, and fails in all others.
-    from backend.app.services import original_places
+    from backend.app.services import original_places, shared_work
 
     monkeypatch.setattr(original_places, "_choosing", asyncio.Lock())
+    monkeypatch.setattr(shared_work, "_handing_out", asyncio.Lock())
 
 
 @pytest.fixture(scope="session")
@@ -84,6 +85,8 @@ def test_settings(temp_fs_root):
         edit_models_dir = str(temp_fs_root / "models")
         export_retention_hours = 24
         trash_retention_days = 30
+        backup_dir = ""
+        backup_interval_hours = 24
         ai_program = "claude"
         ai_photos_at_once = 2
         map_tiles_url = ""

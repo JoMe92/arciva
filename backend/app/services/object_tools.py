@@ -6,7 +6,6 @@ Browsers with WebGPU use the same models, see frontend/src/features/workspace/mo
 from __future__ import annotations
 
 import asyncio
-import os
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 from io import BytesIO
@@ -16,7 +15,7 @@ from typing import Any, Callable, Sequence, TypeVar
 import numpy as np
 from PIL import Image
 
-from . import edit_models
+from . import edit_models, model_sessions
 
 T = TypeVar("T")
 #: Left, top, right and bottom, as fractions of the photo.
@@ -46,19 +45,9 @@ async def _run(job: Callable[..., T], *args: Any) -> T:
 
 
 def _session(name: str):
-    # Takes a while to load, and most processes never need it.
-    import onnxruntime
-
-    options = onnxruntime.SessionOptions()
-    # Leaves room for requests and photos.
-    options.intra_op_num_threads = max(1, (os.cpu_count() or 2) // 2)
-    # Gives the memory back. Loading a model again takes less than a second.
-    options.enable_cpu_mem_arena = False
     if f"{name}_data" in edit_models.FILES:
         edit_models.path_of(f"{name}_data")
-    return onnxruntime.InferenceSession(
-        str(edit_models.path_of(name)), options, providers=["CPUExecutionProvider"]
-    )
+    return model_sessions.on_processor(edit_models.path_of(name))
 
 
 def _look_at(preview: Path, part: Box | None = None) -> list[np.ndarray]:

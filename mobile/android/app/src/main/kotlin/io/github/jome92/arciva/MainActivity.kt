@@ -18,6 +18,7 @@ import io.github.jome92.arciva.card.CardPlugin
 import io.github.jome92.arciva.offline.Offline
 import io.github.jome92.arciva.offline.OfflinePlugin
 import io.github.jome92.arciva.phone.PhonePlugin
+import org.json.JSONObject
 
 class MainActivity : BridgeActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -30,6 +31,11 @@ class MainActivity : BridgeActivity() {
             .setAndroidScheme(scheme)
             .setHostname(host)
             .setHTML5mode(true)
+            // The WebView does not always tell the page about the system bars, and the clock would
+            // cover it. So the app sets them as `--safe-area-inset-top` and so on, see `index.css`.
+            .setPluginsConfiguration(
+                JSONObject("""{"SystemBars": {"insetsHandling": "css", "initialViewportFitValueHint": "cover"}}"""),
+            )
             .create()
         registerPlugins(
             listOf(ServerPlugin::class.java, FilesPlugin::class.java, BackupPlugin::class.java, CardPlugin::class.java, PhonePlugin::class.java, OfflinePlugin::class.java),

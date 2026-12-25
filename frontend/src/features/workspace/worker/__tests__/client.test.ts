@@ -18,7 +18,7 @@ vi.mock('@JoMe92/quickfix-renderer/client.js', () => ({
   },
 }))
 
-import { renderPhoto, warmUpRenderer } from '../client'
+import { loadPhoto, renderPhoto, warmUpRenderer } from '../client'
 
 describe('renderPhoto', () => {
   let finishFetch: Record<string, () => void>
@@ -67,6 +67,17 @@ describe('renderPhoto', () => {
       finishFetch[url]()
       expect((await render).data[0]).toBe(url.charCodeAt(0))
     }
+  })
+
+  it('renders a photo that was loaded ahead without loading it again', async () => {
+    const signal = new AbortController().signal
+    const loaded = loadPhoto({ url: 'E', assetId: 'photo' }, signal)
+    await vi.waitFor(() => expect(finishFetch.E).toBeDefined())
+    finishFetch.E()
+    await loaded
+    const render = await renderPhoto({ url: 'E', assetId: 'photo' }, {}, signal)
+    expect(render.data[0]).toBe('E'.charCodeAt(0))
+    expect(fetch).toHaveBeenCalledTimes(1)
   })
 
   it('starts ahead without getting in the way of the first photo', async () => {

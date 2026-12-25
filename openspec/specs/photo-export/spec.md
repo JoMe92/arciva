@@ -169,6 +169,17 @@ Cancelling an export SHALL stop its work on the server and remove its files.
 - **WHEN** a user cancels an export of 100 photos after the third
 - **THEN** the server renders no further photos beyond those already begun
 
+### Requirement: Exports survive a restart
+An export that ended together with the server SHALL begin again at the next start, but only once.
+
+#### Scenario: Update during an export
+- **WHEN** the server is restarted while an export runs
+- **THEN** the export begins again and completes
+
+#### Scenario: The export is the reason
+- **WHEN** the server ends a second time during the same export
+- **THEN** the export fails and says so
+
 ### Requirement: Fill the format of a social media image
 A user SHALL be able to choose whether the whole photo is shown on a background, or fills the format with its edges cut off. The section that is kept SHALL be movable for each photo, by dragging and with a slider, and the image SHALL NOT be enlarged. The size in pixels SHALL be shown. The export SHALL lead to the social media image as well.
 

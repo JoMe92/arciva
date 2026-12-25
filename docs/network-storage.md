@@ -8,6 +8,8 @@ Arciva can keep the originals on a network drive (NAS) or a USB disk, and everyt
 
 Browsing, searching and the normal view need only the server. The other drive is used for imports, full size, RAW profiles and exports. It needs no SSD. Connect both by cable.
 
+If at least 10 GB are free on the server, it also keeps a copy of each new RAW photo until it is developed, so that nothing has to be loaded from the other drive again. These copies in `media/fresh` disappear by themselves.
+
 Previews need about 0.5 MB for a JPEG and 5 MB for a RAW photo.
 
 ## 1. Connect the drive
@@ -121,8 +123,10 @@ Arciva also notices when another drive is connected at the same place, or when `
 
 ## Backup
 
-RAID is no backup. Back up the drive **and** the server: projects, ratings and edits are in the database, and the masks of edits are in the media folder. See [Operations](self-hosting.md#backup). The command there does not include a drive of its own; use the backup of the NAS for it, including the hidden file `.arciva-originals`.
+RAID is no backup. Arciva puts a [backup of its database](backup.md) into `arciva-backups` on the drive every night. So use the backup of the NAS for the whole drive, including the hidden file `.arciva-originals`.
 
 ## Move to a new server
 
-Copy the database and the media folder, connect the drive, and set `ORIGINALS_DIR` again. If you do not copy the file `originals-location` from the media folder, run the command above with `--adopt`. Never let two servers use the same drive.
+Let the new server [take over with the last backup](backup.md#take-over-with-another-computer). The old one then notices that the drive is not its own any more, and accepts no changes.
+
+You can also stop the old server and copy its database and whole media folder. Never let two servers use the same drive. If the new server has no file `originals-location` in the media folder, the command above needs `--adopt`, and the old server stops writing.

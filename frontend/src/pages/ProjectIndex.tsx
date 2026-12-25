@@ -882,7 +882,13 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
   return (
     <div className="min-h-dvh bg-[var(--surface-subtle,#FBF7EF)] text-[var(--text,#1F1E1B)]">
       <div className="sticky top-0 z-40">{header}</div>
-      <main className={isMobileLayout ? 'px-4 pb-24 pt-4' : 'mx-auto max-w-[1800px] px-6 py-6'}>
+      <main
+        className={
+          isMobileLayout
+            ? 'pb-24 pl-4 pr-[calc(1rem+var(--safe-right))] pt-4'
+            : 'mx-auto max-w-[1800px] py-6 pl-6 pr-[calc(1.5rem+var(--safe-right))]'
+        }
+      >
         <AskBar className="mb-5" />
         {filtersOpen ? (
           <FilterBar

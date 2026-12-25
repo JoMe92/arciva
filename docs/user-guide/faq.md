@@ -15,7 +15,7 @@ Exact duplicates are stored once, and files that are not photos are left out.
 The camera clock was probably wrong. Correct all of them in one step with [Move](library.md#correct-the-capture-date).
 
 **I deleted a photo by accident.**
-Open the trash in the library and choose **Restore**. After 30 days, or **Delete for good**, only a backup of the server helps.
+Open the trash in the library and choose **Restore**. After 30 days, or **Delete for good**, only a [backup](../backup.md) of the server helps.
 
 ## Editing and export
 

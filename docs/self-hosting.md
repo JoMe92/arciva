@@ -57,6 +57,8 @@ gh attestation verify arciva-linux-x64.tar.gz --repo JoMe92/arciva
 
 ## Backup
 
+Arciva [backs up its database every night](backup.md), and another computer can take over with that. The commands here make a full copy that also has the photos, for a place outside of your home.
+
 A complete backup has three parts: the database, the photos, and your settings. Make it while nobody imports or edits.
 
 ```bash

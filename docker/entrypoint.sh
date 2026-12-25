@@ -9,6 +9,9 @@ export LOGS_DIR="${LOGS_DIR:-/data/logs}"
 umask 027
 
 folders=("$(dirname "$APP_DB_PATH")" "$APP_MEDIA_ROOT" "$LOGS_DIR")
+if [[ "${1:-}" == helper ]]; then
+  folders+=(/data/helper)
+fi
 
 as_user=()
 if [[ "$(id -u)" == 0 ]]; then
@@ -36,6 +39,9 @@ case "${1:-api}" in
     ;;
   worker)
     exec "${as_user[@]}" arq backend.worker.worker.WorkerSettings
+    ;;
+  helper)
+    exec "${as_user[@]}" python -m backend.desktop helper --data-dir /data "${@:2}"
     ;;
   *)
     exec "${as_user[@]}" "$@"

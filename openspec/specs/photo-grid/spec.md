@@ -98,3 +98,10 @@ Below an open photo, the project SHALL show its position, the number of photos, 
 #### Scenario: After 41 picks
 - **WHEN** a user opens photo 128 of 500, of which 41 are picked
 - **THEN** it says "128 of 500 · 41 picked"
+
+### Requirement: Name of the format
+A photo SHALL be labelled with the format of its file, in the grid as in the details.
+
+#### Scenario: Other formats than JPEG
+- **WHEN** a project contains a PNG, a TIFF and a WebP file
+- **THEN** their labels say PNG, TIFF and WebP

@@ -3591,7 +3591,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                   : 'Back to photos'
             }
             onLogout={() => {
-              void logout().catch((error) => console.error('Log out failed', error))
+              logout().catch(({ message }: Error) =>
+                setNotice({ message: `Could not log out. ${message}`, failed: true })
+              )
             }}
           />
         )}

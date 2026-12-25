@@ -8,6 +8,7 @@ import { SelectButton, SelectMark } from '../../../components/SelectMark'
 import type { HubTile, HubViewMode } from '../types'
 import { GoesHomeIcon } from '../../../shared/icons/GoesHomeIcon'
 import { photoDateLabel } from '../utils'
+import { pictureFormat } from '../../../shared/photoFiles'
 
 type AssetTileProps = {
   tile: HubTile
@@ -122,7 +123,9 @@ export default function AssetTile({
           : 'Video'
         : primary.exported
           ? 'Export'
-          : primary.type
+          : primary.type === 'JPEG'
+            ? pictureFormat(name)
+            : primary.type
   const selectable = selected !== undefined && !disabled
   const list = viewMode === 'list'
 

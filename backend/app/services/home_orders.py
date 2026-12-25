@@ -23,6 +23,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from sqlalchemy import and_, delete, exists, false, func, or_, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
@@ -656,16 +657,31 @@ async def note_stored(
 ) -> None:
     storage = PosixStorage.from_env()
     place = storage.place_of(key)
-    copy = await db.get(models.HomeCopy, (agent.id, asset_id), populate_existing=True)
-    if copy is None:
-        copy = models.HomeCopy(agent_id=agent.id, asset_id=asset_id)
-        db.add(copy)
-        copy.stored_at = now()
+    copy_id = agent.id, asset_id
+    copy = await db.get(models.HomeCopy, copy_id, populate_existing=True)
     is_here = await asyncio.to_thread(lambda: place.is_file() and place.stat().st_size)
     note = await asyncio.to_thread(home_files.note_file, storage, key)
-    copy.key, copy.size, copy.sha256 = key, size, sha256
-    copy.checked_at, copy.problem = now(), None
-    copy.here, copy.noted = bool(is_here), note is None
+    found = {
+        "key": key,
+        "size": size,
+        "sha256": sha256,
+        "checked_at": now(),
+        "problem": None,
+        "here": bool(is_here),
+        "noted": note is None,
+    }
+    if copy is None:
+        copy = models.HomeCopy(
+            agent_id=agent.id, asset_id=asset_id, stored_at=now(), **found
+        )
+        try:
+            async with db.begin_nested():
+                db.add(copy)
+        except IntegrityError:
+            # An import and an order can say the same at the same moment.
+            copy = await db.get_one(models.HomeCopy, copy_id, populate_existing=True)
+    for name, value in found.items():
+        setattr(copy, name, value)
     if agent.is_main:
         await asyncio.to_thread(home_files.write_note, place, asset_id, size, sha256)
     await db.commit()

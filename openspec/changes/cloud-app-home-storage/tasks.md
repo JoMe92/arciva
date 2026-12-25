@@ -9,7 +9,7 @@ Each part can be released on its own. Part 0 helps every server on the internet 
 - [x] 0.6 Waiting time for new versions in Dependabot, not for security updates
 - [x] 0.7 Notice about new devices and changed passwords. It appears in Arciva on the other devices. There is no way yet to send it
 - [x] 0.8 Publish a list of the parts of the image (SBOM)
-- [ ] 0.9 Try the server with invented photos at a provider: isolation of the decoders, health check, long requests, large uploads, memory with recognition. Correct design.md, and write a guide
+- [ ] 0.9 Try the server with invented photos at a provider: isolation of the decoders, health check, long requests, large uploads, memory with recognition. Correct design.md, and write a guide. Tried in a virtual machine with the same settings, and the guide is written. A real provider is still missing
 
 ## 1. The copy at home
 The smallest useful agent. It only fetches, so nothing at home can be damaged.

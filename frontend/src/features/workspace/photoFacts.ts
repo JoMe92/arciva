@@ -2,6 +2,7 @@ import type { AssetDetail } from '../../shared/api/assets'
 import type { FilmData } from '../../shared/api/hub'
 import { captureTime } from '../../shared/captureTime'
 import type { InspectorField, Photo } from './types'
+import { LOCALE } from '../../shared/language'
 
 /** What the badge of a photo says. */
 export const typeLabel = ({
@@ -40,7 +41,7 @@ export function formatDate(source: string | null | undefined): string | null {
   if (!source) return null
   const parsed = new Date(source)
   if (Number.isNaN(parsed.getTime())) return null
-  return new Intl.DateTimeFormat(undefined, {
+  return new Intl.DateTimeFormat(LOCALE, {
     year: 'numeric',
     month: 'short',
     day: '2-digit',

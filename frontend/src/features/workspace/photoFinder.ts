@@ -6,6 +6,7 @@ import { storedPhotoOrder, storePhotoOrder } from '../../shared/photoOrder'
 import { useMeaningSearch } from '../ai/useMeaningSearch'
 import { useDebouncedValue } from '../hub/hooks'
 import type { Photo } from './types'
+import { LOCALE } from '../../shared/language'
 
 export const PHOTO_ORDERS: { value: PhotoOrder; label: string }[] = [
   { value: 'newest', label: 'Newest first' },
@@ -14,7 +15,7 @@ export const PHOTO_ORDERS: { value: PhotoOrder; label: string }[] = [
   { value: 'name', label: 'File name' },
 ]
 
-const MONTH = new Intl.DateTimeFormat(undefined, { year: 'numeric', month: 'long' })
+const MONTH = new Intl.DateTimeFormat(LOCALE, { year: 'numeric', month: 'long' })
 
 export function photoMonth(photo: Photo) {
   const date = photo.capturedAt ?? photo.uploadedAt ?? photo.date

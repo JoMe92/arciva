@@ -3,12 +3,13 @@ import type { PhotoDatesChange } from '../../shared/api/hub'
 import { captureTime } from '../../shared/captureTime'
 import SegmentedChoice from '../SegmentedChoice'
 import ModalShell from './ModalShell'
+import { LOCALE } from '../../shared/language'
 
 const FORM_ID = 'photo-date-form'
 const FIELD =
   'h-11 w-full min-w-0 rounded-[14px] border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-3 text-[14px]'
 const HINT = 'text-[13px] text-[var(--text-muted,#6B645B)]'
-const DATE = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+const DATE = new Intl.DateTimeFormat(LOCALE, { dateStyle: 'medium', timeStyle: 'short' })
 
 type Way = 'set' | 'move' | 'file'
 const WAYS: { value: Way; label: string }[] = [

@@ -19,6 +19,7 @@ if sys.argv[1:2] == ["--read-photos"]:
     os._exit(read_photos(sys.argv[2:]))
 
 # Not relative: PyInstaller runs this file as a script.
+from backend.desktop import database
 from backend.desktop.environment import (
     default_data_dir,
     prepare,
@@ -40,13 +41,22 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "mode",
         nargs="?",
-        choices=["window", "serve", "helper", "storage", "restore", "menu"],
+        choices=[
+            "window",
+            "serve",
+            "helper",
+            "storage",
+            "restore",
+            "database",
+            "menu",
+        ],
         default="window",
         help="window: work on this computer (default). serve: only for browsers. "
         "helper: work on the photos of an Arciva on another computer. "
         "storage: keep the originals of an Arciva that runs somewhere else, see "
         "`arciva storage --help`. "
         "restore: bring back the last backup, or take over from another server. "
+        "database: show where the database is, or move it to a faster disk. "
         "menu: add Arciva to the menu of a Linux desktop.",
     )
     parser.add_argument("--data-dir", type=Path, help="folder for photos and database")
@@ -95,6 +105,15 @@ def _parser() -> argparse.ArgumentParser:
     restore.add_argument("--list", action="store_true", help="only show the backups")
     restore.add_argument(
         "--replace", action="store_true", help="replace what this Arciva has"
+    )
+    place = parser.add_argument_group("database")
+    place.add_argument(
+        "--move-to", type=Path, help="a folder on a disk of this computer"
+    )
+    place.add_argument(
+        "--forget",
+        action="store_true",
+        help="use the usual folder again, without the database that is lost",
     )
     parser.add_argument("--check-window", action="store_true", help=argparse.SUPPRESS)
     return parser
@@ -235,6 +254,15 @@ def _storage(arguments: list[str]) -> int:
     return keep_originals(arguments, data_dir)
 
 
+def _tell(message: str, *, in_window: bool) -> None:
+    print(message, file=sys.stderr)
+    if in_window and sys.platform == "win32" and getattr(sys, "frozen", False):
+        import ctypes
+
+        # The program with a window has no console.
+        ctypes.windll.user32.MessageBoxW(None, message, "Arciva", 0x10)
+
+
 def main(arguments: list[str] | None = None) -> int:
     # A program without a console has no output, which logging needs.
     for name in ("stdout", "stderr"):
@@ -279,7 +307,14 @@ def main(arguments: list[str] | None = None) -> int:
             hours=options.hours,
             originals=options.originals,
         )
-    prepare(data_dir)
+    if options.mode == "database":
+        return database.run(data_dir, options.move_to, options.forget)
+    try:
+        folder = database.folder_to_start(data_dir)
+    except database.PlaceError as exc:
+        _tell(str(exc), in_window=options.mode == "window")
+        return 1
+    prepare(data_dir, folder)
     if options.mode == "restore":
         from backend.tools.restore_backup import bring_back
 

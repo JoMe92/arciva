@@ -154,6 +154,31 @@ def test_serve_imports_and_remembers(start):
             assert client.get(f"/v1/assets/{photo['id']}").json()["status"] == "READY"
 
 
+def test_database_on_another_disk(start, tmp_path):
+    port = str(_free_port())
+    program = start("serve", "--host", "127.0.0.1", "--port", port)
+    with httpx.Client(base_url=program.url, timeout=30) as client:
+        client.post("/auth/signup", json=ACCOUNT).raise_for_status()
+        project = client.post("/v1/projects", json={"title": "Moved"})
+        project.raise_for_status()
+        fast = tmp_path / "fast disk"
+        move = [*Program.command(), "database", "--move-to", str(fast)]
+        move += ["--data-dir", str(program.data_dir)]
+        refused = subprocess.run(move, cwd=ROOT, capture_output=True, text=True)
+        assert (refused.returncode, "running" in refused.stderr) == (1, True)
+    program.end()
+
+    moved = subprocess.run(move, cwd=ROOT, capture_output=True, text=True)
+    assert moved.returncode == 0, moved.stderr
+    again = start("serve", "--host", "127.0.0.1", "--port", port)
+    with httpx.Client(base_url=again.url, timeout=30) as client:
+        client.post("/auth/login", json=ACCOUNT).raise_for_status()
+        titles = [found["title"] for found in client.get("/v1/projects").json()]
+        assert titles == ["Moved"]
+    assert (fast / "arciva.db").is_file()
+    assert not (program.data_dir / "db" / "arciva.db").exists()
+
+
 def test_network_access(start):
     port = _free_port()
     program = start("--browser", "--port", str(port))

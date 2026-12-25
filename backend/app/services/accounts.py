@@ -22,7 +22,13 @@ from .trash import BATCH, INCLUDE_DELETED, delete_for_good
 logger = logging.getLogger("arciva.accounts")
 
 #: Settings are stored under a name that ends with the account.
-_SETTINGS_OF_ACCOUNTS = ("stack_pairs", "photo_analysis", "image_hub")
+_SETTINGS_OF_ACCOUNTS = (
+    "stack_pairs",
+    "photo_analysis",
+    "photo_search",
+    "photo_search_problem",
+    "image_hub",
+)
 
 
 async def list_accounts(db: AsyncSession) -> list[schemas.AccountOut]:

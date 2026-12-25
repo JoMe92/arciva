@@ -57,6 +57,17 @@ For each person, animal or thing found in an open photo, the system SHALL show o
 - **WHEN** nothing is close enough
 - **THEN** the user learns this, and can still see similar ones
 
+### Requirement: Photos that look alike
+For a photo that was looked at, the system SHALL show the photos of the account that look most like it, the closest first, without sending anything.
+
+#### Scenario: Similar scene
+- **WHEN** a user asks for photos that look like one of a foggy forest
+- **THEN** the library shows other foggy forests first, and the user can go back to all photos
+
+#### Scenario: Not looked at yet
+- **WHEN** nobody looked at the photo yet
+- **THEN** the function is not offered
+
 ### Requirement: The user decides who and which
 The system SHALL group faces by itself, and SHALL only suggest which photos show the same thing. Confirmed and refused assignments SHALL never be changed by the system, also after a change of the model.
 

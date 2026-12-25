@@ -94,6 +94,8 @@ def test_settings(temp_fs_root):
         claude_chat_model = "test-chat-model"
         codex_path = "codex-of-the-tests"
         codex_model = ""
+        claude_search_model = "test-search-model"
+        codex_search_model = ""
         ai_config_root = str(temp_fs_root / "ai")
         setup_code = SecretStr("")
         allowed_hosts = ""

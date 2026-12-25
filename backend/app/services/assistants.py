@@ -1,4 +1,4 @@
-"""Asks Claude Code or Codex, whichever is installed on the server and chosen there.
+"""Asks Claude Code or Codex: the one chosen on the server, unless another one is named.
 
 Users sign in to the program themselves, with its own command. Arciva never sees their
 credentials: each account only has a folder of its own, in which the program keeps them.
@@ -21,7 +21,7 @@ from collections.abc import AsyncIterator, Iterator
 from datetime import datetime, timezone
 from contextvars import ContextVar
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 from ..deps import get_settings
@@ -29,6 +29,9 @@ from ..exiftool import NO_CONSOLE
 from ..imaging import common_jpeg
 
 logger = logging.getLogger(__name__)
+
+Program = Literal["claude", "codex"]
+PROGRAMS: tuple[Program, ...] = ("claude", "codex")
 
 STATUS_TIMEOUT_SECONDS = 15
 ANSWER_TIMEOUT_SECONDS = 180
@@ -90,12 +93,12 @@ _CODEX_RESET = re.compile(
 )
 
 
-def _is_codex() -> bool:
-    return get_settings().ai_program == "codex"
+def _is_codex(program: Program | None = None) -> bool:
+    return (program or get_settings().ai_program) == "codex"
 
 
-def name() -> str:
-    return "Codex" if _is_codex() else "Claude Code"
+def name(program: Program | None = None) -> str:
+    return "Codex" if _is_codex(program) else "Claude Code"
 
 
 def judge() -> str:
@@ -105,55 +108,55 @@ def judge() -> str:
     return f"{name()} ({model})" if model else name()
 
 
-def company() -> str:
+def company(program: Program | None = None) -> str:
     """Who receives the photos."""
-    return "OpenAI" if _is_codex() else "Anthropic"
+    return "OpenAI" if _is_codex(program) else "Anthropic"
 
 
-def _program() -> str | None:
+def _executable(program: Program | None = None) -> str | None:
     """Services often lack the folder of the user in their search path."""
     settings = get_settings()
-    wanted = settings.codex_path if _is_codex() else settings.claude_path
+    wanted = settings.codex_path if _is_codex(program) else settings.claude_path
     return shutil.which(wanted) or shutil.which(
         wanted, path=str(Path.home() / ".local" / "bin")
     )
 
 
-def installed() -> bool:
-    return _program() is not None
+def installed(program: Program | None = None) -> bool:
+    return _executable(program) is not None
 
 
-def config_dir(user_id: UUID) -> Path:
+def config_dir(user_id: UUID, program: Program | None = None) -> Path:
     root = Path(get_settings().ai_config_root)
-    return root / ("codex" if _is_codex() else "claude") / str(user_id)
+    return root / ("codex" if _is_codex(program) else "claude") / str(user_id)
 
 
-def _config_variable() -> str:
-    return "CODEX_HOME" if _is_codex() else "CLAUDE_CONFIG_DIR"
+def _config_variable(program: Program | None = None) -> str:
+    return "CODEX_HOME" if _is_codex(program) else "CLAUDE_CONFIG_DIR"
 
 
-def sign_in_command(user_id: UUID) -> str:
+def sign_in_command(user_id: UUID, program: Program | None = None) -> str:
     # The server has no browser that could be opened.
-    login = "login --device-auth" if _is_codex() else "auth login"
+    login = "login --device-auth" if _is_codex(program) else "auth login"
+    variable = _config_variable(program)
+    parts = (config_dir(user_id, program), _executable(program) or "")
     if sys.platform == "win32":  # For PowerShell
-        folder, program = (
-            "'" + str(part).replace("'", "''") + "'"
-            for part in (config_dir(user_id), _program() or "")
+        folder, executable = (
+            "'" + str(part).replace("'", "''") + "'" for part in parts
         )
         return (
             f"mkdir -Force {folder} | Out-Null; "
-            f"$env:{_config_variable()}={folder}; & {program} {login}"
+            f"$env:{variable}={folder}; & {executable} {login}"
         )
-    folder = shlex.quote(str(config_dir(user_id)))
-    program = shlex.quote(_program() or "")
+    folder, executable = (shlex.quote(str(part)) for part in parts)
     # Codex wants the folder to exist.
-    return f"mkdir -p {folder} && {_config_variable()}={folder} {program} {login}"
+    return f"mkdir -p {folder} && {variable}={folder} {executable} {login}"
 
 
-def _environment(user_id: UUID) -> dict[str, str]:
+def _environment(user_id: UUID, program: Program | None = None) -> dict[str, str]:
     # Nothing else: neither secrets of the server nor an API key somebody else pays for.
     kept = {k: v for k in _KEPT_VARIABLES if (v := os.environ.get(k))}
-    return {**kept, _config_variable(): str(config_dir(user_id))}
+    return {**kept, _config_variable(program): str(config_dir(user_id, program))}
 
 
 async def _start(
@@ -162,19 +165,20 @@ async def _start(
     folder: Path | None = None,
     extra: dict[str, str] | None = None,
     stderr: Any = asyncio.subprocess.DEVNULL,
+    program: Program | None = None,
 ) -> asyncio.subprocess.Process:
-    program = _program()
-    if program is None:
-        raise NotReady(f"{name()} is not installed on the server.")
-    config = config_dir(user_id)
+    executable = _executable(program)
+    if executable is None:
+        raise NotReady(f"{name(program)} is not installed on the server.")
+    config = config_dir(user_id, program)
     config.mkdir(parents=True, exist_ok=True, mode=0o700)
     process = await asyncio.create_subprocess_exec(
-        program,
+        executable,
         *arguments,
         stdin=asyncio.subprocess.PIPE,
         stdout=asyncio.subprocess.PIPE,
         stderr=stderr,
-        env={**_environment(user_id), **(extra or {})},
+        env={**_environment(user_id, program), **(extra or {})},
         cwd=folder or config,
         limit=_LONGEST_LINE,
         creationflags=NO_CONSOLE,
@@ -198,8 +202,9 @@ async def _run(
     folder: Path | None = None,
     stdin: bytes = b"",
     timeout: float,
+    program: Program | None = None,
 ) -> tuple[int, bytes]:
-    process = await _start(user_id, arguments, folder)
+    process = await _start(user_id, arguments, folder, program=program)
     try:
         output, _ = await asyncio.wait_for(process.communicate(stdin), timeout)
     except (asyncio.TimeoutError, asyncio.CancelledError):
@@ -208,11 +213,14 @@ async def _run(
     return process.returncode or 0, output
 
 
-async def signed_in(user_id: UUID) -> bool:
-    status = ["login", "status"] if _is_codex() else ["auth", "status"]
+async def signed_in(user_id: UUID, program: Program | None = None) -> bool:
+    codex = _is_codex(program)
+    status = ["login", "status"] if codex else ["auth", "status"]
     try:
-        code, output = await _run(user_id, status, timeout=STATUS_TIMEOUT_SECONDS)
-        return code == 0 and (_is_codex() or json.loads(output).get("loggedIn") is True)
+        code, output = await _run(
+            user_id, status, timeout=STATUS_TIMEOUT_SECONDS, program=program
+        )
+        return code == 0 and (codex or json.loads(output).get("loggedIn") is True)
     except (NotReady, OSError, ValueError, asyncio.TimeoutError):
         return False
 
@@ -248,7 +256,9 @@ def _codex_reset(text: str) -> datetime | None:
         return None
 
 
-def _limit_reached(text: str, limit: dict[str, Any] | None) -> LimitReached:
+def _limit_reached(
+    text: str, limit: dict[str, Any] | None, program: Program
+) -> LimitReached:
     kind, resets_at = "usage", _codex_reset(text)
     if limit:
         type_ = str(limit.get("rateLimitType") or "")
@@ -263,30 +273,33 @@ def _limit_reached(text: str, limit: dict[str, Any] | None) -> LimitReached:
     if resets_at and resets_at <= datetime.now(timezone.utc):
         resets_at = None
     return LimitReached(
-        f"The {kind} limit of your {name()} plan is reached.", resets_at
+        f"The {kind} limit of your {name(program)} plan is reached.", resets_at
     )
 
 
 def _refuse(
-    text: str, status: int | None = None, limit: dict[str, Any] | None = None
+    text: str,
+    program: Program,
+    status: int | None = None,
+    limit: dict[str, Any] | None = None,
 ) -> None:
     lower = text.lower()
     if status in (401, 403) or "/login" in lower or "logged in" in lower:
-        raise SignedOut(f"Please sign in to {name()} again.")
+        raise SignedOut(f"Please sign in to {name(program)} again.")
     if "401 unauthorized" in lower:
-        raise SignedOut(f"Please sign in to {name()} again.")
+        raise SignedOut(f"Please sign in to {name(program)} again.")
     # Too much to do for everybody, which passes sooner than a limit of the plan.
     busy = "not your usage limit" in lower
     if limit or (not busy and (status == 429 or _PLAN_LIMIT.search(lower))):
-        raise _limit_reached(text, limit)
+        raise _limit_reached(text, limit, program)
     if (
         busy
         or status in (500, 502, 503, 504, 529)
         or "stream disconnected" in lower
         or "exceeded retry limit" in lower
     ):
-        raise NotReady(f"{name()} cannot be reached at the moment.")
-    raise ValueError(text[:300] or f"{name()} reported an error")
+        raise NotReady(f"{name(program)} cannot be reached at the moment.")
+    raise ValueError(text[:300] or f"{name(program)} reported an error")
 
 
 def read_claude(output: bytes) -> dict[str, Any]:
@@ -295,7 +308,8 @@ def read_claude(output: bytes) -> dict[str, Any]:
         raise ValueError("Claude Code gave no answer")
     if result.get("is_error"):
         limit = next(filter(None, map(_claude_limit, _messages(output))), None)
-        _refuse(str(result.get("result") or ""), result.get("api_error_status"), limit)
+        text = str(result.get("result") or "")
+        _refuse(text, "claude", result.get("api_error_status"), limit)
     answer = result.get("structured_output")
     if not isinstance(answer, dict):
         raise ValueError("the answer has the wrong form")
@@ -306,7 +320,7 @@ def read_codex(output: bytes) -> dict[str, Any]:
     for message in _messages(output):
         if message.get("type") in ("turn.failed", "error"):
             error = message.get("error") or message
-            _refuse(str(error.get("message") or ""))
+            _refuse(str(error.get("message") or ""), "codex")
         item = message.get("item") or {}
         if item.get("type") == "agent_message":
             answer = json.loads(item.get("text") or "")
@@ -324,17 +338,21 @@ async def ask(
     schema: dict[str, Any],
     jpeg: bytes | None = None,
     timeout: float = ANSWER_TIMEOUT_SECONDS,
+    program: Program | None = None,
+    model: str = "",
 ) -> dict[str, Any]:
     """An answer in the form of the schema. Raises ``NotReady`` or ``ValueError``.
+
+    Without a model, it is the one for photos.
 
     Whatever a photo or a text says: the program has no tools, so there is nothing it
     could do except answer.
     """
-    ask_program = _ask_codex if _is_codex() else _ask_claude
-    return await ask_program(user_id, instructions, text, schema, jpeg, timeout)
+    ask_program = _ask_codex if _is_codex(program) else _ask_claude
+    return await ask_program(user_id, instructions, text, schema, jpeg, timeout, model)
 
 
-async def _ask_claude(user_id, instructions, text, schema, jpeg, timeout):
+async def _ask_claude(user_id, instructions, text, schema, jpeg, timeout, model):
     content: list[dict[str, Any]] = [{"type": "text", "text": text}]
     if jpeg:
         data = base64.b64encode(jpeg).decode("ascii")
@@ -347,16 +365,18 @@ async def _ask_claude(user_id, instructions, text, schema, jpeg, timeout):
         "--verbose",
         *("--tools", "", "--strict-mcp-config", "--setting-sources", ""),
         *("--safe-mode", "--no-session-persistence"),
-        *("--model", get_settings().claude_model, "--effort", "low"),
+        *("--model", model or get_settings().claude_model, "--effort", "low"),
         *("--json-schema", json.dumps(schema)),
         *("--system-prompt", instructions),
     ]
     stdin = json.dumps(message).encode() + b"\n"
-    _, output = await _run(user_id, arguments, stdin=stdin, timeout=timeout)
+    _, output = await _run(
+        user_id, arguments, stdin=stdin, timeout=timeout, program="claude"
+    )
     return read_claude(output)
 
 
-async def _ask_codex(user_id, instructions, text, schema, jpeg, timeout):
+async def _ask_codex(user_id, instructions, text, schema, jpeg, timeout, model):
     # An empty folder of its own, as Codex reads files instead of arguments.
     with tempfile.TemporaryDirectory(prefix="arciva-codex-") as name_:
         folder = Path(name_)
@@ -368,7 +388,7 @@ async def _ask_codex(user_id, instructions, text, schema, jpeg, timeout):
             *("-c", "model_reasoning_effort=low", "-c", "approval_policy=never"),
             *("--output-schema", "schema.json"),
         ]
-        if model := get_settings().codex_model:
+        if model := model or get_settings().codex_model:
             arguments += ["--model", model]
         if jpeg:
             photo = await asyncio.to_thread(common_jpeg, jpeg)
@@ -380,6 +400,7 @@ async def _ask_codex(user_id, instructions, text, schema, jpeg, timeout):
             folder=folder,
             stdin=f"{instructions}\n\n{text}".encode(),
             timeout=timeout,
+            program="codex",
         )
     return read_codex(output)
 
@@ -486,9 +507,8 @@ def _claude_text(
 ) -> str | None:
     if message.get("type") == "result":
         if message.get("is_error"):
-            _refuse(
-                str(message.get("result") or ""), message.get("api_error_status"), limit
-            )
+            text = str(message.get("result") or "")
+            _refuse(text, "claude", message.get("api_error_status"), limit)
         return str(message.get("result") or written)
     event = message.get("event") or {}
     if event.get("type") == "content_block_start":
@@ -530,7 +550,7 @@ def _codex_text(
     message: dict[str, Any], _written: str, _limit: None = None
 ) -> str | None:
     if message.get("type") == "turn.failed":
-        _refuse(str((message.get("error") or {}).get("message") or ""))
+        _refuse(str((message.get("error") or {}).get("message") or ""), "codex")
     item = message.get("item") or {}
     if item.get("type") == "agent_message":
         return str(item.get("text") or "")

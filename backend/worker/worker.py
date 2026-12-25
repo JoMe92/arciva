@@ -144,6 +144,8 @@ LOST_MARGIN = timedelta(minutes=5)
 LOST_SECONDS = 20 * 60
 STATISTICS_SECONDS = 60 * 60
 GROUPING_SECONDS = 10 * 60
+#: Photos of an import after which the database looks again at how large it is.
+STATISTICS_EVERY = 1000
 
 RAW_READER = RawReaderService()
 
@@ -263,6 +265,7 @@ class _Imports:
     QUIET_SECONDS = 2.0
 
     def __init__(self) -> None:
+        self.finished = 0
         self._running = 0
         self._last = float("-inf")
 
@@ -272,6 +275,7 @@ class _Imports:
         try:
             yield
         finally:
+            self.finished += 1
             self._running -= 1
             self._last = time.monotonic()
 
@@ -287,7 +291,11 @@ IMPORTS = _Imports()
 async def ingest_asset(ctx, asset_id: str):
     # The desktop application continues with the photos of others in the same task.
     with IMPORTS.one(), photo_owner.photos_of(None):
-        return await _ingest_asset(asset_id)
+        result = await _ingest_asset(asset_id)
+    if IMPORTS.finished % STATISTICS_EVERY == 0:
+        # A large import can be over before the hour is.
+        await jobs.enqueue("refresh_statistics", first=True)
+    return result
 
 
 async def _ingest_asset(asset_id: str):

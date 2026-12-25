@@ -275,7 +275,7 @@ async def test_statistics_are_gathered_once_the_library_has_grown(
     monkeypatch.setattr(statistics, "engine", engine)
     assert not await statistics.refresh()
 
-    monkeypatch.setattr(statistics, "MIN_PHOTOS", 10)
+    monkeypatch.setattr(statistics, "MIN_ROWS", 10)
     assert await statistics.refresh()
     async with TestSessionLocal() as db:
         rows = await db.execute(text("SELECT idx, stat FROM sqlite_stat1"))
@@ -290,3 +290,70 @@ async def test_statistics_are_gathered_once_the_library_has_grown(
         for table in ("sqlite_stat1",):
             await db.execute(text(f"DELETE FROM {table}"))
         await db.commit()
+
+
+@pytest.mark.asyncio
+async def test_statistics_follow_each_table(library, TestSessionLocal, monkeypatch):
+    """The AI judges photos long after they were imported, when nothing else grows."""
+    async with TestSessionLocal() as db:
+        monkeypatch.setattr(statistics, "engine", db.bind)
+    monkeypatch.setattr(statistics, "SessionLocal", TestSessionLocal)
+    monkeypatch.setattr(statistics, "MIN_ROWS", 20)
+
+    async def known() -> dict[str, str]:
+        async with TestSessionLocal() as db:
+            rows = await db.execute(text("SELECT idx, stat FROM sqlite_stat1"))
+            return dict(tuple(row) for row in rows)
+
+    try:
+        async with TestSessionLocal() as db:
+            await db.execute(delete(models.PhotoAnalysis))
+            await db.commit()
+        assert await statistics.refresh()
+        assert "ix_photo_analyses_score" not in await known()
+        async with TestSessionLocal() as db:
+            for photo in library["photos"]:
+                db.add(
+                    models.PhotoAnalysis(
+                        asset_id=photo.id,
+                        user_id=USER,
+                        status=models.AnalysisStatus.DONE,
+                        score=60,
+                    )
+                )
+            await db.commit()
+        assert await statistics.refresh()
+        assert (await known())["ix_photo_analyses_score"].startswith("36 ")
+        assert not await statistics.refresh()
+
+        # Once a week in any case, as the contents of a table change, too.
+        monkeypatch.setattr(statistics, "MAX_AGE", timedelta(seconds=-5))
+        assert await statistics.refresh()
+    finally:
+        async with TestSessionLocal() as db:
+            await db.execute(
+                delete(models.AppSetting).where(models.AppSetting.key == "statistics")
+            )
+            await db.execute(text("DELETE FROM sqlite_stat1"))
+            await db.commit()
+
+
+@pytest.mark.asyncio
+async def test_a_large_import_asks_for_statistics(monkeypatch):
+    from backend.worker import worker
+
+    asked = []
+
+    async def ingest(_):
+        return {"ok": True}
+
+    async def enqueue(function, *_args, first=False):
+        asked.append((function, first))
+
+    monkeypatch.setattr(worker, "_ingest_asset", ingest)
+    monkeypatch.setattr(worker, "IMPORTS", worker._Imports())
+    monkeypatch.setattr(worker, "STATISTICS_EVERY", 3)
+    monkeypatch.setattr(worker.jobs, "enqueue", enqueue)
+    for _ in range(7):
+        assert (await worker.ingest_asset({}, "photo"))["ok"]
+    assert asked == [("refresh_statistics", True)] * 2

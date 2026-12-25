@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from .. import models, schemas
+from ..db import belongs_to
 from .metadata_states import ensure_states_for_links
 
 #: What the score is made of.
@@ -187,7 +188,8 @@ def stars_condition(
             ~select(later.id)
             .where(
                 later.asset_id == models.Asset.id,
-                later.user_id == user_id,
+                # Else SQLite reads all links of the account for each photo.
+                belongs_to(later.user_id, user_id),
                 later.added_at > link.added_at,
             )
             .correlate(models.Asset, link)

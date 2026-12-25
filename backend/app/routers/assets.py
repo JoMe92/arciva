@@ -1124,6 +1124,8 @@ async def suggest_adjustments(
         for asset_id, edits in states
         if (film := ((edits or {}).get("quick_fix") or {}).get("film"))
     }
+    # Looking at them takes a while and needs no connection to the database.
+    await db.close()
     return await suggestions.suggest(assets, PosixStorage.from_env(), films)
 
 
@@ -1153,4 +1155,6 @@ async def analyse_film(
         )
     )
     assets = (await db.scalars(query)).all()
+    # Looking at them takes a while and needs no connection to the database.
+    await db.close()
     return await suggestions.analyse_film(assets, PosixStorage.from_env(), body.kind)

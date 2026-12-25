@@ -72,13 +72,13 @@ With `print_pages`, the result is one PDF with 300 dpi instead of the photos. Fo
 ## How a job runs
 
 1. The route checks that all photos belong to the user, stores the job and answers at once.
-2. The job runs as a background task **in the API process**, not in the worker. Two photos are rendered at the same time.
+2. The job runs as a background task **in the API process**, not in the worker. All jobs together render two photos at the same time, and more on a server with more cores and memory (`RENDERED_AT_ONCE` in `backend/app/resources.py`). A job holds no connection to the database meanwhile.
 3. Rust decodes the original, applies the edits with the same renderer as the browser preview, sharpens for the output, adds the watermark, and encodes the result with the colour profile of the original. If a JPEG is larger than allowed, it is encoded again with a lower quality, down to 20. Rust does not write AVIF: Pillow makes it from an uncompressed TIFF.
 4. exiftool writes date, camera data, copyright, title and keywords. The location is written only if requested.
 5. One photo stays an image file. Several files, or a contact sheet, become an uncompressed ZIP. Pages for printing are a PDF, and step 4 is left out.
 
 The font of the watermark (DejaVu Sans) has Latin, Greek and Cyrillic letters. Requests with other characters are refused.
 
-If one photo cannot be rendered, the job fails and names it. A restart of the API ends running jobs.
+A photo that cannot be rendered is left out, and the job names it. It fails only if no photo is left, or if a page or collage would have a gap. After a restart of the API, running jobs begin once more. One that is interrupted a second time fails.
 
 The files are in `exports/` in the media folder and expire after `EXPORT_RETENTION_HOURS`. They are removed when the next export starts, not on a schedule.

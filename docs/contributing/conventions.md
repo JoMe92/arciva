@@ -20,7 +20,7 @@ Usual types: `feat`, `fix`, `refactor`, `docs`, `style`, `test`, `chore`, `perf`
 
 ## Code
 
-- **Python:** 3.11, type hints, `black` and `flake8` with 88 characters. Logic belongs in `services/`, not in `routers/`. Use `logging`, not `print`, and never log passwords or tokens.
+- **Python:** 3.12, type hints, `black` and `flake8` with 88 characters. Logic belongs in `services/`, not in `routers/`. Use `logging`, not `print`, and never log passwords or tokens.
 - **TypeScript:** ESLint must pass. Requests belong in `src/shared/api/`, and the interface follows the [design system](../design-system/README.md).
 - **Rust:** `cargo fmt`, and no warnings from `clippy`. Image processing that needs much computing power belongs here and not in Python.
 - **Both screen sizes:** check every change of the interface on a phone and a desktop.

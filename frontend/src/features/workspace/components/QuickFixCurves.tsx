@@ -55,7 +55,7 @@ export function QuickFixCurves({ state, onChange, disabled, onReset, sliderEvent
                                 onClick={() => setActiveChannel(channel.id)}
                                 disabled={disabled}
                                 className={`
-                                    rounded-md py-1 text-[10px] font-bold uppercase tracking-wider transition-all
+                                    rounded-md py-1 text-[11px] font-bold uppercase tracking-wider transition-all
                                     ${isActive
                                         ? 'bg-[var(--surface,#FFFFFF)] shadow-sm scale-100'
                                         : 'text-[var(--text-muted,#6B645B)] hover:text-[var(--text,#1F1E1B)] hover:bg-black/5 scale-95'

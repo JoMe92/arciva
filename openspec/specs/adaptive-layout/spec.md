@@ -52,6 +52,14 @@ Projects, library and archive SHALL be reachable from each other with one tap an
 - **WHEN** the library is opened at 844×390
 - **THEN** the navigation is at the left edge and photos use at least 60 % of the height
 
+#### Scenario: Page of the library
+- **WHEN** a user opens the map, the shared galleries or another page of the library
+- **THEN** a second row on a wide screen leads to all of them, and on a phone the header leads back to the library
+
+#### Scenario: Unknown address
+- **WHEN** a user opens an address that does not exist
+- **THEN** a page says so, and leads to the projects and the library
+
 ### Requirement: Project tiles
 The start page and the archive SHALL show projects as tiles of equal cover height, with the number of photos and always in the same order and size, and with at least two tiles per row. A tap anywhere on a tile except its menu SHALL open the project.
 

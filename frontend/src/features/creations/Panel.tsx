@@ -8,6 +8,7 @@ import type {
   CreationSize,
   CreationText,
 } from '../../shared/api/creations'
+import type { Sound } from '../../shared/api/sounds'
 import {
   FILM_SECONDS,
   filmLength,
@@ -183,20 +184,45 @@ const FILL = [
   { value: 'fill', label: 'Fill' },
   { value: 'whole', label: 'Whole photo' },
 ]
+const FILL_VIDEO = [FILL[0], { value: 'whole', label: 'Whole video' }]
+
+const volumeLabel = (volume: number) => (volume ? `${Math.round(volume * 100)} %` : 'Silent')
 
 function PhotoFields({
   item,
+  video,
   onChange,
 }: {
   item: CreationPhoto
+  video: boolean
   onChange: (item: CreationItem, step?: string) => void
 }) {
   return (
     <>
+      {video ? (
+        <>
+          <NumberField
+            label="Begins at (seconds)"
+            value={item.start ?? 0}
+            min={0}
+            max={86_400}
+            step={0.5}
+            onChange={(start) => onChange({ ...item, start }, 'video start')}
+          />
+          <Slider
+            label="Volume"
+            text={volumeLabel(item.volume ?? 1)}
+            min={0}
+            max={100}
+            value={Math.round((item.volume ?? 1) * 100)}
+            onChange={(value) => onChange({ ...item, volume: value / 100 }, 'video volume')}
+          />
+        </>
+      ) : null}
       <SegmentedChoice
-        label="Photo in its place"
+        label={video ? 'Video in its place' : 'Photo in its place'}
         name="fill"
-        options={FILL}
+        options={video ? FILL_VIDEO : FILL}
         value={item.fill ? 'fill' : 'whole'}
         onChange={(value) => onChange({ ...item, fill: value === 'fill' })}
       />
@@ -290,6 +316,7 @@ function TextFields({
 /** What can be changed on the chosen photo or text. */
 export function ItemPanel({
   item,
+  video = false,
   size,
   place,
   count,
@@ -299,6 +326,8 @@ export function ItemPanel({
   onDone,
 }: {
   item: CreationItem
+  /** Whether it is a video, which only a film can play. */
+  video?: boolean
   size: CreationSize
   /** Its position from the bottom, of `count`. */
   place: number
@@ -312,13 +341,15 @@ export function ItemPanel({
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-body font-semibold">{item.type === 'photo' ? 'Photo' : 'Text'}</h2>
+        <h2 className="text-body font-semibold">
+          {item.type === 'text' ? 'Text' : video ? 'Video' : 'Photo'}
+        </h2>
         <button type="button" onClick={onDone} className="btn btn--plain btn--compact">
           Done
         </button>
       </div>
       {item.type === 'photo' ? (
-        <PhotoFields item={item} onChange={onChange} />
+        <PhotoFields item={item} video={video} onChange={onChange} />
       ) : (
         <TextFields item={item} size={size} onChange={onChange} />
       )}
@@ -356,12 +387,17 @@ const TRANSITIONS: { value: CreationFilm['transition']; label: string }[] = [
 /** How the pages follow each other. */
 export function FilmPanel({
   film,
+  music,
+  onChooseMusic,
   pages,
   current,
   onFilm,
   onSeconds,
 }: {
   film: CreationFilm
+  /** Null if the music of the film was deleted, undefined until it is known. */
+  music?: Sound | null
+  onChooseMusic: () => void
   pages: CreationPage[]
   current: number
   onFilm: (film: CreationFilm, step?: string) => void
@@ -428,6 +464,63 @@ export function FilmPanel({
           className="switch"
         />
       </label>
+      {film.music ? (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <p className="min-w-0 text-body">
+              <span className="field-label block">Music</span>
+              <span className="block truncate">
+                {music ? music.title : music === null ? 'This music was deleted.' : '…'}
+              </span>
+            </p>
+            <div className="flex flex-none">
+              <button type="button" onClick={onChooseMusic} className="btn btn--plain btn--compact">
+                Change
+              </button>
+              <button
+                type="button"
+                aria-label="Remove the music"
+                onClick={() => onFilm({ ...film, music: null })}
+                className="btn btn--danger-plain btn--compact"
+              >
+                Remove
+              </button>
+            </div>
+          </div>
+          {music ? (
+            <>
+              <NumberField
+                key={music.id}
+                label="The music begins at (seconds)"
+                value={film.music.start}
+                min={0}
+                max={Math.max(0, Math.floor(music.seconds) - 1)}
+                step={0.5}
+                onChange={(start) =>
+                  onFilm({ ...film, music: { ...film.music!, start } }, 'music start')
+                }
+              />
+              <Slider
+                label="Volume of the music"
+                text={volumeLabel(film.music.volume)}
+                min={0}
+                max={100}
+                value={Math.round(film.music.volume * 100)}
+                onChange={(value) =>
+                  onFilm(
+                    { ...film, music: { ...film.music!, volume: value / 100 } },
+                    'music volume'
+                  )
+                }
+              />
+            </>
+          ) : null}
+        </div>
+      ) : (
+        <button type="button" onClick={onChooseMusic} className="btn btn--secondary btn--compact">
+          Add music
+        </button>
+      )}
     </div>
   )
 }

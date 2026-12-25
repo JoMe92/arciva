@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { AppHeader, BottomNav } from '../components/AppNav'
+import PageTitle from '../components/PageTitle'
 import { startMove } from '../features/hub/importPhotos'
 import { countLabel } from '../features/hub/utils'
 import { OTHER_APPS, type OtherApp } from '../features/moving/apps'
@@ -187,36 +188,42 @@ export default function Switch() {
       entry.state === 'ready' && entry.id !== catalogId && entry.app === otherApp?.app
   )
 
+  const title = welcome ? 'Welcome to Arciva' : 'Switch to Arciva'
   return (
     <div className="app-screen flex flex-col bg-[var(--surface-subtle,#FBF7EF)] text-[var(--text,#1F1E1B)]">
-      <AppHeader title={welcome ? 'Welcome' : 'Switch to Arciva'} />
+      <AppHeader title={title} />
       <main className="safe-x min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex max-w-2xl flex-col gap-4 p-4 lg:py-8">
-          <div>
-            <h1 className="text-xl font-semibold lg:text-2xl">
-              {welcome ? 'Welcome to Arciva' : 'Bring your photos along'}
-            </h1>
-            <p className={`mt-1 text-sm ${muted}`}>
-              {welcome ? 'Do you have photos in another app? ' : null}
-              Arciva takes over your photos with their ratings, keywords, albums and edits. Your
-              other app and its files stay as they are.
-            </p>
-          </div>
+        <div className="page page--reading flex flex-col gap-4">
+          <PageTitle
+            hint={
+              welcome
+                ? 'How do you want to begin? You can do both, one after the other.'
+                : 'Arciva takes over your photos with their ratings, keywords, albums and edits. Your other app and its files stay as they are.'
+            }
+          >
+            {title}
+          </PageTitle>
 
           {!otherApp ? (
             <>
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="font-semibold">Which app do you come from?</h2>
-                {welcome ? (
+              {welcome ? (
+                <div className={`${card} flex flex-wrap items-center justify-between gap-3`}>
+                  <div>
+                    <h2 className="text-headline">Start with new photos</h2>
+                    <p className={muted}>From your camera, your phone or a folder.</p>
+                  </div>
                   <button
                     type="button"
                     onClick={() => navigate('/', { replace: true })}
-                    className={`${otherButton} flex-shrink-0`}
+                    className="btn btn--primary"
                   >
-                    Skip
+                    Start
                   </button>
-                ) : null}
-              </div>
+                </div>
+              ) : null}
+              <h2 className="text-headline">
+                {welcome ? 'Or bring photos from another app' : 'Which app do you come from?'}
+              </h2>
               <ul className="grid gap-2 sm:grid-cols-2">
                 {OTHER_APPS.map((entry) => (
                   <li key={entry.id}>

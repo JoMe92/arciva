@@ -7,14 +7,14 @@ import hashlib
 import hmac
 import logging
 import secrets
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Mapping, Sequence
 from pathlib import Path
 from typing import Any, NamedTuple
 from uuid import UUID
 
 from fastapi import HTTPException
 from sqlalchemy import delete, select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.requests import ClientDisconnect
 
@@ -26,8 +26,9 @@ from ..storage import PosixStorage
 from ..utils.assets import detect_asset_format
 from .dedup import adopt_duplicate_asset, find_content_key
 from .folders import remember_folder
+from .pairing import pair_photos
 from .known_files import FileState, check_files
-from .metadata_states import ensure_state_for_link
+from .metadata_states import new_state
 from .storage_space import room_for
 
 logger = logging.getLogger("arciva.uploads")
@@ -59,68 +60,120 @@ def is_token(upload: models.Upload, token: str) -> bool:
     return hmac.compare_digest(upload.token_hash, _hash_token(token))
 
 
+class Begun(NamedTuple):
+    token: str
+    upload: models.Upload
+    asset: models.Asset
+
+
+async def _refuse_too_much(
+    db: AsyncSession,
+    user_id: UUID,
+    files: Sequence[schemas.UploadInitIn],
+    existing: Mapping[str, UUID | None],
+) -> dict[int, HTTPException]:
+    """Why files do not fit, by their place in the list.
+
+    What is announced takes its space at once. If all files were announced although only
+    some fit, each of them would find the space of the others taken, and none arrived.
+    """
+    new = [at for at, info in enumerate(files) if info.sha256 not in existing]
+    if not new:
+        return {}
+    try:
+        room = await room_for(db, user_id)
+    except HTTPException as exc:
+        return dict.fromkeys(new, exc)
+    refused = {}
+    for at in new:
+        try:
+            room.check(files[at].size_bytes)
+            room.take(files[at].size_bytes)
+        except HTTPException as exc:
+            refused[at] = exc
+    return refused
+
+
 async def begin(
     db: AsyncSession,
     storage: PosixStorage,
     user_id: UUID,
-    info: schemas.UploadInitIn,
+    files: Sequence[schemas.UploadInitIn],
     *,
     project_id: UUID | None = None,
-) -> schemas.UploadInitOut:
-    existing: UUID | None = None
-    if info.sha256:
-        [known] = await check_files(db, storage, user_id, [info.sha256])
-        # Somebody who imports a photo from the trash wants it back.
-        if known.state in (FileState.PRESENT, FileState.TRASHED):
-            existing = known.asset_id
-    if existing is None:
-        (await room_for(db, user_id)).check(info.size_bytes)
+) -> list[Begun | HTTPException]:
+    """Announce files, in one transaction. The answer has the same order.
 
-    asset = models.Asset(
-        user_id=user_id,
-        original_filename=info.filename,
-        mime=info.mime,
-        size_bytes=info.size_bytes,
-        status=models.AssetStatus.UPLOADING,
-        format=detect_asset_format(info.filename, info.mime) or "UNKNOWN",
-    )
-    db.add(asset)
+    Files without space get an error in it. It is raised if that is so for all of them.
+    """
+    checksums = [info.sha256 for info in files if info.sha256]
+    existing = {
+        known.sha256: known.asset_id
+        for known in await check_files(db, storage, user_id, checksums)
+        # Somebody who imports a photo from the trash wants it back.
+        if known.state in (FileState.PRESENT, FileState.TRASHED)
+    }
+    refused = await _refuse_too_much(db, user_id, files, existing)
+    if len(refused) == len(files):
+        raise refused[0]
+    accepted = [info for at, info in enumerate(files) if at not in refused]
+
+    assets = [
+        models.Asset(
+            user_id=user_id,
+            original_filename=info.filename,
+            mime=info.mime,
+            size_bytes=info.size_bytes,
+            status=models.AssetStatus.UPLOADING,
+            format=detect_asset_format(info.filename, info.mime) or "UNKNOWN",
+        )
+        for info in accepted
+    ]
+    db.add_all(assets)
     await db.flush()
-    if folder := remember_folder(asset, info.folder):
-        db.add(folder)
     if project_id:
         await ensure_preview_columns(db)
-        link = models.ProjectAsset(
-            project_id=project_id, asset_id=asset.id, user_id=user_id
-        )
-        db.add(link)
+        links = [
+            models.ProjectAsset(
+                project_id=project_id, asset_id=asset.id, user_id=user_id
+            )
+            for asset in assets
+        ]
+        db.add_all(links)
         await db.flush()
-        await ensure_state_for_link(db, link)
+        db.add_all(new_state(link) for link in links)
 
-    token = secrets.token_urlsafe(24)
-    db.add(
-        models.Upload(
+    begun = []
+    for info, asset in zip(accepted, assets, strict=True):
+        if folder := remember_folder(asset, info.folder):
+            db.add(folder)
+        token = secrets.token_urlsafe(24)
+        upload = models.Upload(
             asset_id=asset.id,
             token_hash=_hash_token(token),
             sha256=info.sha256,
-            duplicate_id=existing,
+            duplicate_id=existing.get(info.sha256) if info.sha256 else None,
         )
-    )
+        db.add(upload)
+        begun.append(Begun(token, upload, asset))
     await db.commit()
-    logger.info(
-        "upload begin: asset=%s project=%s size=%s mime=%s known=%s",
-        asset.id,
-        project_id,
-        info.size_bytes,
-        info.mime,
-        existing,
-    )
-    return schemas.UploadInitOut(
-        asset_id=asset.id,
-        upload_token=token,
-        max_bytes=info.size_bytes,
-        known=existing is not None,
-    )
+    if project_id:
+        try:
+            await pair_photos(db, [asset.id for asset in assets], project_id)
+        except SQLAlchemyError:
+            # The worker does it again when the files are there.
+            logger.exception("upload begin: project=%s not matched", project_id)
+    for _, upload, asset in begun:
+        logger.info(
+            "upload begin: asset=%s project=%s size=%s mime=%s known=%s",
+            asset.id,
+            project_id,
+            asset.size_bytes,
+            asset.mime,
+            upload.duplicate_id,
+        )
+    answers = iter(begun)
+    return [refused.get(at) or next(answers) for at in range(len(files))]
 
 
 async def find(db: AsyncSession, asset_id: UUID, user_id: UUID) -> OpenUpload | None:

@@ -1,0 +1,91 @@
+name: iPhone
+
+on:
+  pull_request:
+    paths:
+      - 'mobile/ios/**'
+      - 'frontend/src/shared/native.ts'
+      - '.github/workflows/ios.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: Build and test the app
+    # GitHub often has no free Mac with an ARM processor. The simulator runs on both.
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: Build the interface
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          pnpm config set @JoMe92:registry https://npm.pkg.github.com
+          pnpm config set //npm.pkg.github.com/:_authToken "$GITHUB_TOKEN"
+          pnpm install --frozen-lockfile --filter ./frontend
+          pnpm --filter ./frontend build
+
+      - name: Test what does not need iOS
+        working-directory: mobile/ios/Core
+        run: swift test
+
+      - name: Make the project
+        working-directory: mobile/ios
+        run: |
+          brew install --quiet xcodegen
+          xcodegen generate
+
+      - name: Test in a simulator
+        working-directory: mobile/ios
+        run: |
+          set -o pipefail
+          device=$(xcrun simctl list devices available --json | jq -r '[.devices | to_entries | sort_by(.key) | .[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone") and contains("Pro"))] | last | .udid')
+          version=$(jq -r .version ../../frontend/package.json)
+          build=(-project Arciva.xcodeproj -scheme Arciva -destination "id=$device" -derivedDataPath build)
+          xcodebuild build-for-testing "${build[@]}" \
+            MARKETING_VERSION="$version" CODE_SIGN_IDENTITY=- | xcbeautify --renderer github-actions
+          # Nobody can answer the question of iOS here.
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" build/Build/Products/Debug-iphonesimulator/Arciva.app
+          xcrun simctl privacy "$device" grant photos io.github.jome92.arciva
+          # simctl writes the permission in an older form, which newer simulators ignore. This is
+          # the form that the answer of a user has.
+          permissions=~/Library/Developer/CoreSimulator/Devices/$device/data/Library/TCC/TCC.db
+          sqlite3 "$permissions" "UPDATE access SET auth_value = 2, auth_reason = 2, auth_version = 2 \
+            WHERE service = 'kTCCServicePhotos' AND client = 'io.github.jome92.arciva'; \
+            SELECT client, auth_value, auth_reason, auth_version FROM access WHERE service = 'kTCCServicePhotos';"
+          # A test that waits forever ends with a report that says where.
+          NSUnbufferedIO=YES xcodebuild test-without-building "${build[@]}" \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 300 \
+            -resultBundlePath results.xcresult | xcbeautify --renderer github-actions
+
+      - name: Collect the pictures of the tests
+        if: always()
+        working-directory: mobile/ios
+        run: xcrun xcresulttool export attachments --path results.xcresult --output-path pictures || true
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: iphone-reports
+          path: |
+            mobile/ios/results.xcresult
+            mobile/ios/pictures
+          retention-days: 7

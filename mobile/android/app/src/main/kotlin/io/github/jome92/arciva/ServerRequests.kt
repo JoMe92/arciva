@@ -5,6 +5,8 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import com.getcapacitor.Bridge
 import com.getcapacitor.BridgeWebViewClient
+import io.github.jome92.arciva.offline.Offline
+import io.github.jome92.arciva.offline.OfflineServer
 import io.github.jome92.arciva.phone.PhonePictures
 import java.io.IOException
 import org.json.JSONObject
@@ -27,11 +29,26 @@ class ServerRequests(bridge: Bridge) : BridgeWebViewClient(bridge) {
             return super.shouldInterceptRequest(view, request)
         }
         return when {
-            isForServer(path) -> refuse(origin)
+            // Films are played in parts, and downloads are not for the interface.
+            isForServer(path) && (request.method != "GET" || request.isForMainFrame || request.requestHeaders.keys.any { it.equals("Range", ignoreCase = true) }) -> refuse(origin)
+            isForServer(path) -> request.url.encodedQuery.let { query ->
+                val keptFirst = request.requestHeaders.any { it.key.equals(OfflineServer.KEPT, ignoreCase = true) }
+                Offline.server?.answer(request.url.encodedPath + if (query == null) "" else "?$query", keptFirst)?.let(::response)
+            } ?: refuse(origin)
             path.startsWith(PhonePictures.PATH) -> pictures.answer(request.url)
             else -> super.shouldInterceptRequest(view, request)
         }
     }
+
+    private fun response(answer: OfflineServer.Answer) = WebResourceResponse(
+        answer.type.substringBefore(';').trim(),
+        if ("json" in answer.type) "utf-8" else null,
+        answer.status,
+        // The WebView wants some text, and shows it nowhere.
+        if (answer.status == 200) "OK" else "Error",
+        answer.headers,
+        answer.content,
+    )
 
     /** Null if the request may leave the device, with the login. */
     private fun refuse(origin: String): WebResourceResponse? = try {

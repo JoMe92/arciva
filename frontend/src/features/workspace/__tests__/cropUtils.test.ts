@@ -7,6 +7,7 @@ import {
   cropForPhoto,
   cropFromDraft,
   moveFrame,
+  ratioLabel,
   ratioNumbers,
   resizeFrame,
   turnFrame,
@@ -149,6 +150,39 @@ describe('own ratio', () => {
     expect(ratioNumbers(5 / 7)).toEqual([5, 7])
     expect(ratioNumbers(2.391)).toEqual([2.39, 1])
     expect(ratioNumbers(1 / 2.391)).toEqual([1, 2.39])
+  })
+})
+
+describe('formats for posts and stories', () => {
+  it('names them as the frame will be, also before one is chosen', () => {
+    expect(ratioLabel('5:4', draft())).toBe('5:4')
+    const turned = turnFrame(draft())
+    expect(turned.ratio).toBeNull()
+    expect(ratioLabel('16:9', turned)).toBe('9:16')
+    expect(chooseRatio(turned, '16:9').ratio).toBeCloseTo(9 / 16)
+    expect(ratioLabel('5:4', { ...draft(), photoRatio: 2 / 3 })).toBe('4:5')
+    expect(ratioLabel('Free', turned)).toBe('Free')
+  })
+
+  it('names them as the frame is after turning a format of its own', () => {
+    const upright = turnFrame(chooseRatio(draft(), '5:4'))
+    const original = turnFrame(chooseRatio(upright, 'original'))
+    expect(original.ratio).toBeCloseTo(2 / 3)
+    expect(ratioLabel('5:4', original)).toBe('4:5')
+    const wide = turnFrame(original)
+    expect(wide.ratio).toBeCloseTo(1.5)
+    expect(ratioLabel('5:4', wide)).toBe('5:4')
+    const own = turnFrame(chooseOwnRatio(chooseRatio(upright, 'own'), 7, 5))
+    expect(ratioLabel('16:9', own)).toBe('9:16')
+    const square = turnFrame(chooseRatio(draft(), '1:1'))
+    expect(ratioLabel('5:4', square)).toBe('4:5')
+  })
+
+  it('stays upright for the next format, and after opening it again', () => {
+    const story = chooseRatio(turnFrame(chooseRatio(draft(), '5:4')), '16:9')
+    expect(story.ratio).toBeCloseTo(9 / 16)
+    const reopened = createCropDraft('photo', cropFromDraft(story), 1.5)
+    expect(ratioLabel('16:9', reopened)).toBe('9:16')
   })
 })
 

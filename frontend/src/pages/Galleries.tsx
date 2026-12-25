@@ -6,6 +6,7 @@ import { AppHeader, BottomNav } from '../components/AppNav'
 import EmptyState from '../components/EmptyState'
 import ModalShell from '../components/modals/ModalShell'
 import NoticeBar from '../components/NoticeBar'
+import PageTitle from '../components/PageTitle'
 import { formatDay, GalleryFields } from '../features/galleries/GalleryFields'
 import { GallerySelectionDialog } from '../features/galleries/GallerySelectionDialog'
 import { GalleryLink, LinkReach } from '../features/galleries/GalleryLink'
@@ -70,7 +71,8 @@ export default function Galleries() {
 
   const actions = (gallery: Gallery) => (
     <>
-      {gallery.selection || gallery.chosen ? (
+      {/* Also a selection without photos is news, and can have a message. */}
+      {gallery.selection || gallery.chosen || gallery.selection_sent_at ? (
         <button
           type="button"
           onClick={() => setSelection(gallery)}
@@ -103,8 +105,8 @@ export default function Galleries() {
     <div className="app-screen flex flex-col bg-surface-subtle text-text">
       <AppHeader title="Shared galleries" />
       <main className="safe-x min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-3xl space-y-3 p-4 lg:py-6">
-          {compact ? null : <h1 className="text-lg font-semibold">Shared galleries</h1>}
+        <div className="page page--reading flex min-h-full flex-col gap-3">
+          <PageTitle>Shared galleries</PageTitle>
           {query.error ? (
             <div className="p-6 text-center text-sm">
               <p role="alert">Could not load the galleries. {query.error.message}</p>
@@ -117,14 +119,16 @@ export default function Galleries() {
               Loading the galleries…
             </p>
           ) : !query.data.length ? (
-            <EmptyState
-              icon={<LinkIcon />}
-              title="No shared galleries"
-              action={{ label: 'To the library', onSelect: () => navigate('/library') }}
-            >
-              Select photos in the library or in a project, and choose “Share gallery” to show them
-              to others by link.
-            </EmptyState>
+            <div className="m-auto">
+              <EmptyState
+                icon={<LinkIcon />}
+                title="No shared galleries"
+                action={{ label: 'To the library', onSelect: () => navigate('/library') }}
+              >
+                Select photos in the library or in a project, and choose “Share gallery” to show
+                them to others by link.
+              </EmptyState>
+            </div>
           ) : (
             <>
               <LinkReach />
@@ -135,7 +139,12 @@ export default function Galleries() {
                     className="space-y-3 rounded-2xl border border-border bg-surface p-4"
                   >
                     <div>
-                      <h2 className="break-words font-semibold">{gallery.title}</h2>
+                      <h2 className="break-words font-semibold">
+                        {gallery.title}
+                        {gallery.selection_new ? (
+                          <span className="badge badge--news ml-2 align-middle">New selection</span>
+                        ) : null}
+                      </h2>
                       <p className="field-hint">{describe(gallery)}</p>
                     </div>
                     {gallery.status === 'rendering' ? (

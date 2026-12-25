@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
 from uuid import UUID
 
@@ -108,7 +108,7 @@ def _shown_part(photo: Image.Image, item: schemas.CreationPhoto, place: Box) -> 
     return x, y, x + width, y + height
 
 
-def _draw_photo(
+def draw_photo(
     paper: Image.Image, photo: Image.Image, item: schemas.CreationPhoto, scale: float
 ) -> None:
     left, top = item.x * scale, item.y * scale
@@ -168,17 +168,30 @@ def draw_page(
     scale: float | None = None,
 ) -> Image.Image:
     scale = scale or scale_of(size)
-    paper = Image.new(
-        "RGB", (round(size.width * scale), round(size.height * scale)), page.background
+    paper = new_paper(size, page.background, scale)
+    draw_items(paper, page.items, photos, scale)
+    return paper
+
+
+def new_paper(size: schemas.CreationSize, color: str, scale: float) -> Image.Image:
+    return Image.new(
+        "RGB", (round(size.width * scale), round(size.height * scale)), color
     )
-    for item in page.items:
+
+
+def draw_items(
+    paper: Image.Image,
+    items: Sequence[schemas.CreationPhoto | schemas.CreationText],
+    photos: Mapping[UUID, Path],
+    scale: float,
+) -> None:
+    for item in items:
         if isinstance(item, schemas.CreationText):
             _draw_text(paper, item, scale)
             continue
         with Image.open(photos[item.asset_id]) as opened:
             photo = to_srgb(ImageOps.exif_transpose(opened))
-        _draw_photo(paper, photo, item, scale)
-    return paper
+        draw_photo(paper, photo, item, scale)
 
 
 def write_files(

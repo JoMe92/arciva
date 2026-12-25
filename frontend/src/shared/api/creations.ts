@@ -14,6 +14,9 @@ export type CreationPhoto = CreationPlace & {
   focus_x: number
   focus_y: number
   zoom: number
+  /** Only for a video in a film: the second it begins with, and how loud it is. */
+  start?: number
+  volume?: number
 }
 
 export type CreationText = CreationPlace & {
@@ -39,7 +42,10 @@ export type CreationFilm = {
   transition: 'none' | 'fade'
   /** The pages become slowly larger or smaller. */
   motion: boolean
+  /** Is played again if the film is longer. */
+  music?: CreationMusic | null
 }
+export type CreationMusic = { sound_id: string; start: number; volume: number }
 export type CreationSize = { width: number; height: number; unit: 'mm' | 'px' }
 export type CreationDocument = {
   version: 1
@@ -74,6 +80,7 @@ export type CreationAsset = {
   id: string
   name: string
   raw: boolean
+  video?: boolean
   width: number | null
   height: number | null
   thumb_url: string | null

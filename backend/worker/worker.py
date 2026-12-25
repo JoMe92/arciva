@@ -43,6 +43,7 @@ from backend.app.services import (
     helpers,
     jobs,
     leases,
+    lookup_tables,
     lost_previews,
     modern_photos,
     original_places,
@@ -78,6 +79,7 @@ from backend.app.services.derivatives import (
     store_derivative,
 )
 from backend.app.services.metadata_states import changed_states
+from backend.app.services.pairing import match_all_projects, pair_photos
 from backend.app.services.known_files import remember_files
 from backend.app.services.trash import delete_expired, tidy_unfinished_uploads
 from backend.app.services.upright import turn_for_import
@@ -666,6 +668,8 @@ async def _ingest_asset(asset_id: str):
             rated = await changed_states(db, [asset.id]) if temp_exists else []
             # Only photos that are new. Those processed again have what the user gave them.
             await bring_over(db, asset, storage, is_new=temp_exists)
+            # Also in the projects that another app had the photo in.
+            await pair_photos(db, [asset.id])
             # Rated before there was a file to write to.
             annotations.write_later((asset, state) for state in rated[:1])
             try:
@@ -780,6 +784,12 @@ async def correct_capture_dates(ctx):
         logger.info("correct_capture_dates: corrected=%s", corrected)
 
 
+async def match_all_pairs(ctx):
+    """Find the pairs that earlier versions looked for when a project was opened."""
+    async with SessionLocal() as db:
+        await match_all_projects(db)
+
+
 async def refresh_statistics(ctx):
     """Keep the database fast while the library grows."""
     await statistics.refresh()
@@ -830,6 +840,7 @@ async def delete_expired_photos(ctx):
         arrived = await tidy_unfinished_uploads(db, storage)
         await project_backup.delete_lost_files(db, storage)
         await edit_images.delete_unused(db, storage)
+        await lookup_tables.delete_unused(db, storage)
         await galleries.delete_unused(db, storage)
         await delete_old_moves(db)
         await creations.delete_expired(db, get_settings().trash_retention_days)
@@ -858,6 +869,7 @@ async def startup(ctx):
         dates_corrected = await get_app_setting(db, DATES_CORRECTED)
     if not dates_corrected:
         await ctx["redis"].enqueue_job("correct_capture_dates")
+    await ctx["redis"].enqueue_job("match_all_pairs")
     await ctx["redis"].enqueue_job("refresh_statistics")
     await ctx["redis"].enqueue_job("index_photos")
     # The computer may be off at the time of the daily job.
@@ -945,6 +957,7 @@ class WorkerSettings:
         create_missing_previews,
         correct_capture_dates,
         index_photos,
+        match_all_pairs,
         refresh_statistics,
         delete_expired_photos,
         delete_accounts,

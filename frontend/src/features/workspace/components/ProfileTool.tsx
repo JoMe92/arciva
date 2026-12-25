@@ -4,6 +4,7 @@ import {
   fetchPhotoProfiles,
   profilePreviewUrl,
   type CameraProfile,
+  type Development,
 } from '../../../shared/api/profiles'
 
 const headingClasses = 'mb-2 text-xs font-medium text-[var(--text-muted,#6B645B)]'
@@ -33,12 +34,18 @@ export type ProfilePhoto = {
 export function ProfileTool({
   photo,
   value,
+  replaced = false,
+  development,
   disabled,
   onChange,
 }: {
   photo: ProfilePhoto
   /** Null for the standard profile. */
   value: string | null
+  /** A profile of the user counts instead. */
+  replaced?: boolean
+  /** Calibration and white balance of the photo, for the small pictures. */
+  development?: Development
   disabled: boolean
   onChange: (profile: string | null) => void
 }) {
@@ -80,7 +87,7 @@ export function ProfileTool({
 
   const option = (profile: CameraProfile) => {
     const id = profile === standard ? null : profile.id
-    const active = value === id || (id === null && !current)
+    const active = !replaced && (value === id || (id === null && !current))
     const used = profile.id === data.used
     return (
       <button
@@ -102,7 +109,13 @@ export function ProfileTool({
       >
         <span className="relative block aspect-[3/2] w-full bg-[var(--surface-muted,#F3EBDD)]">
           <img
-            src={profilePreviewUrl(photo.previewSrc, profile.id, 'thumb') ?? undefined}
+            src={
+              profilePreviewUrl(
+                photo.previewSrc,
+                { ...development, profile: profile.id },
+                'thumb'
+              ) ?? undefined
+            }
             alt=""
             loading="lazy"
             decoding="async"
@@ -110,7 +123,7 @@ export function ProfileTool({
             className="absolute inset-0 h-full w-full object-cover"
           />
           {used ? (
-            <span className="absolute left-1 top-1 rounded bg-black/65 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+            <span className="absolute left-1 top-1 rounded bg-black/65 px-1.5 py-0.5 text-[11px] font-semibold text-white">
               In camera
             </span>
           ) : null}
@@ -148,14 +161,18 @@ export function ProfileTool({
           <button
             type="button"
             onClick={() => setAllShown(true)}
-            className="h-11 w-full rounded-xl border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] text-[13px] font-semibold text-[var(--text,#1F1E1B)]"
+            className="btn btn--secondary btn--compact w-full"
           >
             {`Show ${newer.length} from other cameras`}
           </button>
         )
       ) : null}
       <p className={noteClasses}>
-        <span className="font-semibold">{shown.name}:</span> {shown.description}.
+        {replaced ? null : (
+          <>
+            <span className="font-semibold">{shown.name}:</span> {shown.description}.
+          </>
+        )}
         {data.profiles.some((profile) => !profile.measured)
           ? ' ≈ is an approximation from the description of the maker, the others were measured from photos.'
           : null}

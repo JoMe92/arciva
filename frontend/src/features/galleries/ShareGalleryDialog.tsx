@@ -69,12 +69,7 @@ export function ShareGalleryDialog({
           <LinkReach />
           {gallery.status === 'rendering' ? (
             <div>
-              <progress
-                aria-label="Finished photos"
-                value={gallery.finished}
-                max={gallery.total}
-                className="h-2 w-full accent-primary"
-              />
+              <progress aria-label="Finished photos" value={gallery.finished} max={gallery.total} />
               <p className="field-hint">
                 {gallery.finished} of {gallery.total} photos are ready. You can close this window.
               </p>

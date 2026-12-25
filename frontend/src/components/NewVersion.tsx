@@ -1,11 +1,11 @@
 import React, { useState } from 'react'
-import { useImport } from '../features/hub/importPhotos'
+import { useImporting } from '../features/hub/importPhotos'
 import { useNewVersion } from '../shared/newVersion'
 
 /** Offers to load a new version. It never does so by itself, as somebody may be working. */
 export default function NewVersion() {
   const load = useNewVersion()
-  const importing = useImport()?.running ?? false
+  const importing = useImporting()
   const [later, setLater] = useState(false)
   if (!load || later || importing) return null
   return (

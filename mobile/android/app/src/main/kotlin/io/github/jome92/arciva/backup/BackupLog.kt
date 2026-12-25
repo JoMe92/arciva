@@ -51,6 +51,14 @@ class BackupLog(private val database: BackupDatabase, private val account: Strin
             }
         }
 
+    /** The key and the version of the file that became this photo on the server. */
+    fun fileOf(assetId: String): Pair<String, String>? = database.readableDatabase
+        .query(
+            "files", arrayOf("file", "version"), "account = ? AND asset_id = ? AND state = ?",
+            arrayOf(account, assetId, DONE), null, null, null,
+        )
+        .use { row -> if (row.moveToFirst()) row.getString(0) to row.getString(1) else null }
+
     /** Tries files again that did not work. */
     fun forgetFailures() {
         database.writableDatabase.delete("files", "account = ? AND state = ?", arrayOf(account, FAILED))

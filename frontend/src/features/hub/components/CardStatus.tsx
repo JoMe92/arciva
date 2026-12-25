@@ -7,7 +7,7 @@ import {
   retryCardImport,
   type CardStatus as Status,
 } from '../../../shared/card'
-import { isNative } from '../../../shared/native'
+import { hasPlugin, isApple } from '../../../shared/native'
 import { countLabel } from '../utils'
 
 const PROBLEMS: Record<string, string> = {
@@ -32,7 +32,7 @@ export default function CardStatus() {
   const { data } = useQuery({
     queryKey: CARD_KEY,
     queryFn: fetchCardImport,
-    enabled: isNative(),
+    enabled: hasPlugin('ArcivaCard'),
     refetchInterval: ({ state }) => (state.data?.name && !state.data.finished ? 1_500 : false),
   })
   const save = {
@@ -62,11 +62,15 @@ export default function CardStatus() {
     ? (PROBLEMS[problem] ?? problem)
     : finished
       ? copy
-        ? 'You can take the card out. The photos are sent with Wi-Fi.'
+        ? `You can take the card out. The photos are sent with Wi-Fi${isApple() ? ' while Arciva is open. Until then, they are in the app Files' : ''}.`
         : null
       : copy
-        ? 'Leave the card in. You can use the phone for something else.'
-        : 'Leave the card in. The import goes on while you do something else.'
+        ? isApple()
+          ? 'Leave the card in, and Arciva open.'
+          : 'Leave the card in. You can use the phone for something else.'
+        : isApple()
+          ? 'Leave the card in, and Arciva open.'
+          : 'Leave the card in. The import goes on while you do something else.'
   const canRetry = finished && (problem || failed.length)
 
   return (

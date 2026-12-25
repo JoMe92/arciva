@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
 from sqlalchemy.orm.exc import StaleDataError
@@ -16,7 +17,7 @@ from .. import models, schemas
 from ..security import get_current_user
 from ..storage import PosixStorage
 from ..schema_utils import ensure_preview_columns, ensure_asset_metadata_column
-from ..services.pairing import sync_project_pairs
+from ..services.pairing import pair_photos
 from ..services.full_photo import FullPhotos, PhotoKey
 from ..services.annotations import write_later
 from ..services.metadata_states import ensure_state_for_link
@@ -28,14 +29,16 @@ from ..services import (
     camera_profiles,
     derivatives,
     developing,
+    dust,
     edit_images,
     jobs,
     library,
+    lookup_tables,
     quick_fixes,
     suggestions,
     videos,
 )
-from ..services.raw_reader import RawReaderService
+from ..services.raw_reader import raw_file
 from ..services.storage_space import room_for
 from ..adapters.raw_py import RawPyAdapterError
 from ..utils.projects import ensure_project_access
@@ -57,12 +60,6 @@ async def list_assets(
     await ensure_project_access(db, project_id=project_id, user_id=current_user.id)
     await ensure_asset_metadata_column(db)
     await ensure_preview_columns(db)
-    total = await db.scalar(
-        select(func.count()).where(models.ProjectAsset.project_id == project_id)
-    )
-    # The start of a large project has to be quick; the complete list follows.
-    if limit is None or total <= limit:
-        await sync_project_pairs(db, project_id)
     photos = await assets_service.photo_list_json(
         db, project_id, user_id=current_user.id, limit=limit, sort=sort
     )
@@ -88,12 +85,6 @@ async def list_changes(
     changes = await library.find_changes(
         db, user_id=user_id, since=since, project_id=project_id
     )
-    if changes.ids:
-        # The RAW file of a JPEG may be new. Its pair is a change as well.
-        await sync_project_pairs(db, project_id)
-        changes = await library.find_changes(
-            db, user_id=user_id, since=since, project_id=project_id
-        )
     total = await db.scalar(
         select(func.count()).where(models.ProjectAsset.project_id == project_id)
     )
@@ -371,14 +362,6 @@ async def get_video(
     )
 
 
-def _raw_file(asset: models.Asset, storage: PosixStorage) -> Path | None:
-    """The RAW file of a photo, if it is one."""
-    if not RawReaderService().supports(Path(asset.original_filename or "")):
-        return None
-    path = storage.path_from_key(asset.storage_uri) if asset.storage_uri else None
-    return path if path and path.exists() else None
-
-
 @router.get("/assets/{asset_id}/profiles", response_model=schemas.PhotoProfilesOut)
 async def list_profiles(
     asset_id: UUID,
@@ -387,7 +370,7 @@ async def list_profiles(
 ):
     """The camera profiles for a RAW photo, those of its camera first."""
     asset = await _ready_asset(db, asset_id, current_user)
-    source = _raw_file(asset, PosixStorage.from_env())
+    source = raw_file(asset, PosixStorage.from_env())
     if not source:
         return schemas.PhotoProfilesOut(available=False, profiles=[])
     photo = await developer.read(source)
@@ -415,14 +398,24 @@ async def get_developed(
     asset_id: UUID,
     profile: str,
     size: Literal["preview", "thumb"],
+    values: str | None = Query(default=None, max_length=6000),
     db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ):
-    """A RAW photo with a camera profile, without its other edits."""
+    """A RAW photo with a camera profile, without its other edits. `values` is JSON with
+    what else belongs to the development: a profile of the user, a calibration, and what
+    is gray."""
     if profile not in camera_profiles.PROFILES:
         raise HTTPException(404, "This profile does not exist.")
+    if values:
+        try:
+            wanted = schemas.Development.model_validate_json(values)
+        except ValidationError:
+            raise HTTPException(422, "These values cannot be used.") from None
+        wanted.profile = profile
+        profile = camera_profiles.development(wanted) or profile
     asset = await _ready_asset(db, asset_id, current_user)
-    source = _raw_file(asset, PosixStorage.from_env())
+    source = raw_file(asset, PosixStorage.from_env())
     if not source:
         raise HTTPException(404, "This photo has no RAW file.")
     # Reading a RAW file takes a while and needs no connection to the database.
@@ -448,18 +441,18 @@ async def get_region(
     storage = PosixStorage.from_env()
     source = derivatives.find_full_size(asset, storage)
     # The standard is what the photo was imported with.
-    profile = camera_profiles.known(body.adjustments and body.adjustments.profile)
+    profile = camera_profiles.development(body.adjustments)
     is_film = bool(body.adjustments and body.adjustments.film)
     if is_film:
         # The file from the import has 8 bits only, too few for a negative.
         profile = profile or camera_profiles.STANDARD
-    raw_file = _raw_file(asset, storage) if profile else None
-    if raw_file:
-        source = raw_file
+    sensor = raw_file(asset, storage) if profile else None
+    if sensor:
+        source = sensor
     if not source:
         raise HTTPException(404, "The original is not available.")
     adjustments = (
-        body.adjustments.model_dump_json(exclude_none=True, exclude={"profile"})
+        lookup_tables.for_renderer(storage, body.adjustments)
         if body.adjustments
         else None
     )
@@ -467,7 +460,7 @@ async def get_region(
         source,
         adjustments,
         asset.turn or 0,
-        profile if raw_file else None,
+        profile if sensor else None,
         storage.edit_images(asset.id),
         is_film,
     )
@@ -482,6 +475,51 @@ async def get_region(
         raise HTTPException(422, "This part cannot be shown.") from None
     return Response(
         jpeg, media_type="image/jpeg", headers={"Cache-Control": "no-store"}
+    )
+
+
+@router.post(
+    "/assets/{asset_id}/dust",
+    response_model=schemas.FoundDustOut,
+    response_model_exclude_none=True,
+)
+async def find_dust(
+    asset_id: UUID,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    current_user: models.User = Depends(get_current_user),
+) -> schemas.FoundDustOut:
+    """The dust on the sensor that is seen in a photo, as repairs that cover it."""
+    asset = await _ready_asset(db, asset_id, current_user)
+    storage = PosixStorage.from_env()
+    source = derivatives.find_full_size(asset, storage)
+    if not source:
+        raise HTTPException(404, "The original is not available.")
+    key = PhotoKey(source, None, asset.turn or 0)
+    # Looking takes a while and needs no connection to the database.
+    await db.close()
+    try:
+        photo = await full_photos.whole(key, dust.LONG_EDGE)
+        found = await dust.find(photo)
+    except (RawPyAdapterError, ValueError, OSError) as exc:
+        logger.warning("find_dust: asset=%s failed: %s", asset_id, exc)
+        raise HTTPException(422, "This photo cannot be searched.") from None
+    return schemas.FoundDustOut(
+        spots=[
+            schemas.DustSpot(
+                confidence=round(repair.confidence, 3),
+                repair=schemas.Repair(
+                    type="heal",
+                    strokes=[
+                        schemas.BrushStroke(
+                            points=repair.points, radius=repair.radius, hardness=0.7
+                        )
+                    ],
+                    offset=repair.offset,
+                    dust=True,
+                ),
+            )
+            for repair in found
+        ]
     )
 
 
@@ -604,7 +642,7 @@ async def link_existing_assets(
         duplicates,
     )
 
-    await sync_project_pairs(db, project_id)
+    await pair_photos(db, want_ids, project_id)
     ordered_items = await assets_service.load_asset_items(
         db, project_id, want_ids, user_id=current_user.id
     )
@@ -989,7 +1027,7 @@ async def save_quick_fix(
         metadata = await ensure_state_for_link(db, link)
 
     if edit_images.missing(PosixStorage.from_env(), asset_id, body):
-        raise HTTPException(422, "An image of these edits is missing.")
+        raise HTTPException(422, "A file of these edits is missing.")
 
     try:
         metadata.edits = quick_fixes.merged_edits(metadata.edits, body)

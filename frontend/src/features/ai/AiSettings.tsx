@@ -50,13 +50,6 @@ export default function AiSettings() {
             <p className="text-[13px]">
               <Dot /> Signed in to {state.program}.
             </p>
-            <p className={muted}>
-              A small version of each photo, and what you ask, is sent to {state.company} and counts
-              towards your plan.
-              {state.search_service
-                ? ` For the search, descriptions and questions go to ${state.search_service}.`
-                : ''}
-            </p>
             <button
               type="button"
               className={primary}
@@ -69,6 +62,16 @@ export default function AiSettings() {
         ) : (
           <Progress state={state} />
         )}
+        {/* Also while it is on: before more photos are analyzed, it matters most. */}
+        {state?.installed && state.signed_in ? (
+          <p className={muted}>
+            A small version of each photo, and what you ask, is sent to {state.company} and counts
+            towards your plan.
+            {state.search_service
+              ? ` For the search, descriptions and questions go to ${state.search_service}.`
+              : ''}
+          </p>
+        ) : null}
         {state?.enabled ? (
           <div className="flex flex-wrap gap-2">
             {state.signed_in && state.new + state.failed > 0 ? (
@@ -135,12 +138,7 @@ function Progress({ state }: { state: AiState }) {
         )}
       </p>
       {state.waiting ? (
-        <progress
-          aria-label="Analyzed photos"
-          max={total}
-          value={state.done}
-          className="ai-progress block h-1.5 w-full"
-        />
+        <progress aria-label="Analyzed photos" max={total} value={state.done} />
       ) : null}
       {state.problem ? (
         <p className="text-[13px] text-[var(--warning-text,#92400E)]">

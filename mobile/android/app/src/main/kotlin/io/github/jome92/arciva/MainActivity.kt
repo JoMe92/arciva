@@ -39,6 +39,8 @@ class MainActivity : BridgeActivity() {
             .setAndroidScheme(scheme)
             .setHostname(host)
             .setHTML5mode(true)
+            // The list of devices then says that this is the app, see `devices.py`.
+            .setAppendedUserAgentString("ArcivaApp")
             // The WebView does not always tell the page about the system bars, and the clock would
             // cover it. So the app sets them as `--safe-area-inset-top` and so on, see `index.css`.
             .setPluginsConfiguration(

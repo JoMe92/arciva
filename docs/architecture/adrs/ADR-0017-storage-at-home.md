@@ -1,4 +1,4 @@
-# ADR-0016: The Storage at Home Does Not Trust the Server
+# ADR-0017: The Storage at Home Does Not Trust the Server
 
 **Status:** Accepted
 

@@ -53,6 +53,18 @@ android {
         // Without this, files whose names start with an underscore would be left out.
         ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~"
     }
+    // Without a key, the app for a release stays unsigned, and no device installs it.
+    val keystore = providers.environmentVariable("ARCIVA_KEYSTORE").orNull
+    if (keystore != null) {
+        val password = providers.environmentVariable("ARCIVA_KEYSTORE_PASSWORD").get()
+        signingConfigs.create("release") {
+            storeFile = file(keystore)
+            storePassword = password
+            keyAlias = "arciva"
+            keyPassword = password
+        }
+        buildTypes.getByName("release") { signingConfig = signingConfigs.getByName("release") }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21

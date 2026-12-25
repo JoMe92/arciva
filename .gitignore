@@ -69,3 +69,6 @@ ux-audit-output/
 # Changes of one server, see docs/installation.md
 deploy/docker-compose.local.yml
 deploy/Caddyfile
+
+# Keys that sign the app for Android
+*.keystore

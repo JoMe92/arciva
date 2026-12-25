@@ -6,6 +6,8 @@ on:
       - 'frontend/**'
       - 'mobile/**'
       - '.github/workflows/android.yml'
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -54,6 +56,18 @@ jobs:
           path: mobile/android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14
 
+      - name: Build it as for a release, with a key that nobody keeps
+        working-directory: mobile/android
+        env:
+          ARCIVA_KEYSTORE: ${{ runner.temp }}/test.keystore
+          ARCIVA_KEYSTORE_PASSWORD: only-for-this-run
+        run: |
+          keytool -genkeypair -keystore "$ARCIVA_KEYSTORE" -storetype PKCS12 -alias arciva \
+            -storepass "$ARCIVA_KEYSTORE_PASSWORD" -keyalg RSA -keysize 2048 -validity 1 -dname CN=Test
+          ./gradlew --no-daemon assembleRelease
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk
+
       - name: Let the emulator use the processor directly
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -83,3 +97,69 @@ jobs:
             mobile/android/app/build/reports
             mobile/android/app/build/outputs/connected_android_test_additional_output
           retention-days: 7
+
+  signed:
+    name: Signed app
+    if: github.event_name != 'pull_request'
+    needs: app
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      packages: read
+    steps:
+      - id: key
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+        run: |
+          if [ -z "$KEYSTORE" ]; then
+            echo '::notice::There is no key to sign the app, see docs/mobile/android.md.'
+            exit 0
+          fi
+          printf %s "$KEYSTORE" | base64 --decode > "$RUNNER_TEMP/arciva.keystore"
+          echo there=true >> "$GITHUB_OUTPUT"
+      - if: steps.key.outputs.there
+        uses: actions/checkout@v7
+      - if: steps.key.outputs.there
+        uses: pnpm/action-setup@v6
+        with:
+          version: 12
+      - if: steps.key.outputs.there
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - if: steps.key.outputs.there
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - if: steps.key.outputs.there
+        name: Build the interface
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          pnpm config set @JoMe92:registry https://npm.pkg.github.com
+          pnpm config set //npm.pkg.github.com/:_authToken "$GITHUB_TOKEN"
+          pnpm install --frozen-lockfile --filter ./frontend
+          pnpm --filter ./frontend build
+      - if: steps.key.outputs.there
+        name: Build and sign the app
+        working-directory: mobile/android
+        env:
+          ARCIVA_KEYSTORE: ${{ runner.temp }}/arciva.keystore
+          ARCIVA_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          ./gradlew --no-daemon assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/arciva-android.apk"
+      - if: always()
+        run: rm -f "$RUNNER_TEMP/arciva.keystore"
+      - if: steps.key.outputs.there
+        uses: actions/upload-artifact@v7
+        with:
+          name: arciva-apk
+          path: arciva-android.apk
+          retention-days: 14
+      - if: steps.key.outputs.there && github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "$GITHUB_REF_NAME" arciva-android.apk --repo "$GITHUB_REPOSITORY" --clobber

@@ -121,8 +121,10 @@ it('itemAt finds the topmost item', () => {
   expect(itemAt(items, 900, 900)).toBe(-1)
 })
 
-it('sameContent ignores the order of fields', () => {
+it('sameContent ignores the order of fields and what is not set', () => {
   expect(sameContent({ a: 1, b: [{ c: 2 }] }, { b: [{ c: 2 }], a: 1 })).toBe(true)
-  expect(sameContent({ a: 1 }, { a: 1, b: undefined })).toBe(false)
+  // The server names everything that is not set.
+  expect(sameContent({ a: 1 }, { a: 1, b: null })).toBe(true)
+  expect(sameContent({ a: 1 }, { a: 1, b: 2 })).toBe(false)
   expect(sameContent([1, 2], [2, 1])).toBe(false)
 })

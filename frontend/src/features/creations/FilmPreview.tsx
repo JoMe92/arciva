@@ -1,8 +1,22 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import type { CreationAsset, CreationDocument, CreationFilm } from '../../shared/api/creations'
+import type {
+  CreationAsset,
+  CreationDocument,
+  CreationFilm,
+  CreationMusic,
+} from '../../shared/api/creations'
+import { soundUrl } from '../../shared/api/sounds'
 import { trapTab } from '../../shared/trapTab'
-import { FADE_SECONDS, filmLength, MOTION, photoIdsOf, secondsOf, timeLabel } from './document'
+import {
+  BEHIND_A_VIDEO,
+  FADE_SECONDS,
+  filmLength,
+  MOTION,
+  photoIdsOf,
+  secondsOf,
+  timeLabel,
+} from './document'
 import PageView from './PageView'
 import { usePictures } from './usePictures'
 
@@ -12,6 +26,7 @@ export default function FilmPreview({
   film,
   photos,
   first = 0,
+  hasMusic = false,
   onClose,
 }: {
   document: CreationDocument
@@ -19,10 +34,13 @@ export default function FilmPreview({
   photos: CreationAsset[]
   /** The page it begins with. */
   first?: number
+  /** False if the music of the film was deleted. */
+  hasMusic?: boolean
   onClose: () => void
 }) {
   const dialogRef = useRef<HTMLDivElement>(null)
-  const [shown, setShown] = useState(first)
+  /** `showing` changes also if the same page begins again. */
+  const [{ shown, showing }, setPlace] = useState({ shown: first, showing: 0 })
   const [playing, setPlaying] = useState(true)
   const page = pages[shown]
   const seconds = secondsOf(page, film)
@@ -30,6 +48,8 @@ export default function FilmPreview({
   // Only the pages around this one, because many large pictures fill the memory of a phone.
   const near = pages.slice(Math.max(0, shown - 1), shown + 2)
   const ids = new Set(photoIdsOf(near))
+  const videos = new Set(photos.filter(({ video }) => video).map(({ id }) => id))
+  const hasVideo = (index: number) => photoIdsOf([pages[index]]).some((id) => videos.has(id))
   const pictures = usePictures(
     useSteady(
       photos.filter(({ id }) => ids.has(id)),
@@ -37,25 +57,45 @@ export default function FilmPreview({
     )
   )
 
+  const show = useCallback(
+    (to: number) => setPlace(({ showing }) => ({ shown: to, showing: showing + 1 })),
+    []
+  )
+  /** Milliseconds of this page. A break must not begin it again, as its video goes on. */
+  const left = useRef(0)
+  useEffect(() => {
+    left.current = seconds * 1000
+  }, [showing, seconds])
   useEffect(() => {
     if (!playing) return
+    const begun = performance.now()
     const timer = setTimeout(() => {
-      if (shown + 1 < pages.length) setShown(shown + 1)
+      left.current = 0
+      if (shown + 1 < pages.length) show(shown + 1)
       else setPlaying(false)
-    }, seconds * 1000)
-    return () => clearTimeout(timer)
-  }, [playing, shown, seconds, pages.length])
+    }, left.current)
+    return () => {
+      clearTimeout(timer)
+      left.current -= performance.now() - begun
+    }
+  }, [playing, shown, showing, seconds, pages.length, show])
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null
     dialogRef.current?.focus()
     return () => before?.focus({ preventScroll: true })
   }, [])
 
-  const go = (to: number) => setShown(Math.min(pages.length - 1, Math.max(0, to)))
+  const go = (to: number) => {
+    if (pages[to]) show(to)
+  }
   const play = () => {
-    if (!playing && shown === pages.length - 1) setShown(0)
+    // After the end, the film begins again.
+    if (!playing && shown === pages.length - 1 && left.current <= 0) show(0)
     setPlaying(!playing)
   }
+  const audible = page.items.some(
+    (item) => item.type === 'photo' && videos.has(item.asset_id) && (item.volume ?? 1) > 0
+  )
   const over = Math.min(FADE_SECONDS, seconds / 2)
   return createPortal(
     <div
@@ -91,7 +131,7 @@ export default function FilmPreview({
                 style={{ animationDuration: `${over}s` }}
               >
                 <div
-                  className={film.motion ? 'film-motion' : ''}
+                  className={film.motion && !hasVideo(index) ? 'film-motion' : ''}
                   style={
                     {
                       '--film-from': index % 2 ? 1 + MOTION : 1,
@@ -101,13 +141,29 @@ export default function FilmPreview({
                     } as React.CSSProperties
                   }
                 >
-                  <PageView size={size} page={pages[index]} pictures={pictures} />
+                  <PageView
+                    size={size}
+                    page={pages[index]}
+                    pictures={pictures}
+                    videos={videos}
+                    playing={playing && index === shown}
+                    showing={index === shown ? showing : undefined}
+                  />
                 </div>
               </div>
             ) : null
           )}
         </div>
       </div>
+      {film.music && hasMusic ? (
+        <FilmMusic
+          music={film.music}
+          at={pages.slice(0, shown).reduce((sum, entry) => sum + secondsOf(entry, film), 0)}
+          showing={showing}
+          playing={playing}
+          quiet={audible}
+        />
+      ) : null}
       <div className="flex flex-none items-center gap-2 p-3">
         <button type="button" onClick={play} className="btn btn--photo">
           {playing ? 'Pause' : 'Play'}
@@ -121,6 +177,58 @@ export default function FilmPreview({
       </div>
     </div>,
     document.body
+  )
+}
+
+/** The music behind the pages. It follows when another page is chosen. */
+function FilmMusic({
+  music: { sound_id, start, volume },
+  at,
+  showing,
+  playing,
+  quiet,
+}: {
+  music: CreationMusic
+  /** When the shown page begins. */
+  at: number
+  /** Changes when a page begins. */
+  showing: number
+  playing: boolean
+  /** While a video can be heard. */
+  quiet: boolean
+}) {
+  const ref = useRef<HTMLAudioElement>(null)
+  useEffect(() => {
+    if (ref.current) ref.current.volume = volume * (quiet ? BEHIND_A_VIDEO : 1)
+  }, [volume, quiet])
+  useEffect(() => {
+    if (!playing) ref.current?.pause()
+    // Without permission for sound, the pages still show what the film looks like.
+    else ref.current?.play().catch(() => {})
+  }, [playing])
+  const follow = useCallback(() => {
+    const audio = ref.current
+    if (!audio || !Number.isFinite(audio.duration)) return
+    const length = audio.duration - start
+    if (length <= 0) return
+    const wanted = start + (at % length)
+    // Small differences come from loading. Correcting them would be heard.
+    if (Math.abs(audio.currentTime - wanted) > 1) audio.currentTime = wanted
+  }, [at, start])
+  useEffect(follow, [follow, showing])
+  return (
+    <audio
+      ref={ref}
+      src={soundUrl(sound_id)}
+      // iPhones do not let a page change the volume.
+      muted={volume === 0}
+      preload="auto"
+      onLoadedMetadata={follow}
+      onEnded={({ currentTarget }) => {
+        currentTarget.currentTime = start
+        currentTarget.play().catch(() => {})
+      }}
+    />
   )
 }
 

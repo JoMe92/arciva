@@ -7,6 +7,7 @@ import re
 import shutil
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import suppress
 from datetime import datetime, timedelta, timezone
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -22,6 +23,7 @@ from ..db import SessionLocal
 from ..decoding.raw import RawDecoder
 from ..deps import get_settings
 from ..originals import OriginalsUnavailable
+from ..decoding.pool import DecodingError
 from ..storage import PosixStorage
 from .export_metadata import (
     ExportedFile,
@@ -39,6 +41,7 @@ from . import (
     print_pages,
     render_slots,
     renderings,
+    sounds,
     videos,
     watermark,
 )
@@ -498,6 +501,8 @@ async def _process(job_id: UUID) -> None:
         shutil.rmtree(job_dir, ignore_errors=True)
         files_dir.mkdir(parents=True, exist_ok=True)
 
+        # Videos in a film. They are read where they are, and not copied.
+        clips: dict[UUID, Path] = {}
         exported: list[ExportedFile] = []
         exported_ids: list[UUID] = []
         skipped: list[str] = []
@@ -531,6 +536,9 @@ async def _process(job_id: UUID) -> None:
                     continue
 
                 is_video = videos.supports(source_path)
+                if is_video and settings.creation:
+                    clips[photo_id] = source_path
+                    continue
                 dest_path = files_dir / _generate_file_name(
                     _file_name(settings.name_pattern, asset, number, title),
                     (
@@ -610,7 +618,7 @@ async def _process(job_id: UUID) -> None:
             job.skipped = skipped
             # Otherwise the database stays locked while the files are finished.
             await db.commit()
-            if not exported:
+            if not exported and not clips:
                 raise ExportFailed(_nothing_left(skipped))
             if skipped and settings.creation:
                 # A page with a hole in it is of no use, unlike an archive.
@@ -650,7 +658,7 @@ async def _process(job_id: UUID) -> None:
             elif settings.creation:
                 rendered = {id_: file.path for id_, file in zip(exported_ids, exported)}
                 artifact_path = await _write_creation(
-                    db, job, settings.creation, rendered, job_dir
+                    db, job, settings.creation, rendered, clips, job_dir
                 )
                 artifact_name = artifact_path.name
             elif len(exported) == 1 and not settings.contact_sheet_enabled:
@@ -763,11 +771,24 @@ async def _count(
     await _check_cancelled(db, job)
 
 
+async def _music_of(
+    db: AsyncSession, document: schemas.CreationDocument, user_id: UUID
+) -> Path | None:
+    if not document.film or not document.film.music:
+        return None
+    sound = await sounds.find(db, document.film.music.sound_id, user_id)
+    path = sound and sounds.path_of(PosixStorage.from_env(), sound)
+    if not path or not path.exists():
+        raise ExportFailed("The music of the film is no longer there.")
+    return path
+
+
 async def _write_creation(
     db: AsyncSession,
     job: models.ExportJob,
     creation: schemas.CreationExport,
     photos: dict[UUID, Path],
+    clips: dict[UUID, Path],
     job_dir: Path,
 ) -> Path:
     """One file, or an archive with an image for each page."""
@@ -775,7 +796,9 @@ async def _write_creation(
     folder.mkdir()
     stem = file_stem(f"{creation.title}.x")
     is_film = creation.format == "MP4"
-    if is_film:
+    music = await _music_of(db, creation.document, job.user_id) if is_film else None
+    # Helpers get only the photos, and would make a film without sound.
+    if is_film and not clips and not music:
         artifact = job_dir / f"{stem}.mp4"
         document = {"document": creation.document.model_dump(mode="json")}
         files = {str(id_): path for id_, path in photos.items()}
@@ -784,20 +807,34 @@ async def _write_creation(
         ):
             return artifact
     if is_film:
-        files = creation_film.write_film(creation.document, photos, folder, stem)
+        files = creation_film.write_film(
+            creation.document, photos, folder, stem, clips, music
+        )
     else:
         files = creation_pages.write_files(creation, photos, folder, stem)
     written: Path | None = None
     pages = 0
-    while path := await asyncio.to_thread(next, files, None):
-        written = path
-        pages += 1
-        if is_film:
-            # Most of the time goes into the film, and not into its photos.
-            done = pages / len(creation.document.pages)
-            job.progress = round(_PHOTOS_OF_A_FILM + (99 - _PHOTOS_OF_A_FILM) * done)
-            await db.commit()
-        await _check_cancelled(db, job)
+    try:
+        while step := await asyncio.to_thread(next, files, None):
+            if is_film:
+                written, pages, share = step
+                # Most of the time goes into the film, and not into its photos.
+                job.progress = round(
+                    _PHOTOS_OF_A_FILM + (99 - _PHOTOS_OF_A_FILM) * share
+                )
+                await db.commit()
+            else:
+                written = step
+            await _check_cancelled(db, job)
+    except DecodingError as exc:
+        raise ExportFailed(
+            f"A video or the music on page {pages + 1} could not be read: {exc}"
+        ) from exc
+    finally:
+        # It still runs if the server ends meanwhile. The export then begins again.
+        with suppress(ValueError):
+            # Ends the process that reads a video.
+            await asyncio.to_thread(files.close)
     if written is None:
         raise RuntimeError("The draft has no pages")
     if creation.format in ("PDF", "MP4") or len(creation.document.pages) == 1:

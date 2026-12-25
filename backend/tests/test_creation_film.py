@@ -64,8 +64,11 @@ def _two_colors(tmp_path: Path, **film) -> list[np.ndarray]:
         {**draft, "film": {"seconds": 2, **film}}
     )
     steps = list(creation_film.write_film(document, photos, tmp_path, "film"))
-    assert len(steps) == 2
-    return _frames(str(steps[-1]))
+    # While something moves, it can also be stopped in the middle of a page.
+    moves = film.get("motion", True)
+    assert [step.pages for step in steps] == ([0, 1, 1, 2] if moves else [1, 2])
+    assert [step.share for step in steps][-2:] == [0.75 if moves else 0.5, 1]
+    return _frames(str(steps[-1].path))
 
 
 def test_pages_fade_into_each_other(tmp_path: Path):

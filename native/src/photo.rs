@@ -1,5 +1,6 @@
 use crate::film;
 use crate::jpeg;
+use crate::table;
 use fast_image_resize::{images::Image, images::ImageRef, PixelType, ResizeOptions, Resizer};
 use image::{imageops, DynamicImage, ImageDecoder, ImageReader, Limits, RgbImage, RgbaImage};
 use jpeg_encoder::SamplingFactor;
@@ -282,6 +283,7 @@ pub fn render(
         icc = icc.filter(|_| film.keeps_profile());
     }
     let has_alpha = image.color().has_alpha();
+    let table = table::in_edits(adjustments)?;
     let adjustments: Option<QuickFixAdjustments> = adjustments
         .map(serde_json::from_str)
         .transpose()
@@ -324,7 +326,9 @@ pub fn render(
             width,
             height,
             &adjustments,
-            None,
+            table
+                .as_ref()
+                .map(|t| (t.colors().as_flattened(), t.size() as u32)),
             &images,
         )?;
         if !has_alpha {

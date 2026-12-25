@@ -36,7 +36,15 @@ const PAGES = [
     to: '/library',
     label: 'Library',
     Icon: LibraryIcon,
-    also: ['/trash', '/similar', '/galleries', '/creations', '/people', '/where-else'],
+    also: [
+      '/trash',
+      '/similar',
+      '/galleries',
+      '/creations',
+      '/color-profiles',
+      '/people',
+      '/where-else',
+    ],
   },
   { to: '/archive', label: 'Archive', Icon: ArchiveIcon },
 ]

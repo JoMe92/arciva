@@ -1,4 +1,20 @@
-State of the research: 24 December 2026. Nothing of it is built yet.
+State of the research: 24 December 2026. It was built on 25 December 2026. Where the result differs from this concept, "What was built" counts.
+
+## What was built
+
+| Concept | Built |
+| --- | --- |
+| Edits refer to profiles, which never change | Edits contain the values, so profiles can be changed and deleted. See [ADR-0013](../../../../../docs/architecture/adrs/ADR-0013-values-in-edits.md) |
+| Tables `color_charts` and `color_profiles` | `color_profiles` with the measured charts in it, and `lookup_tables` |
+| `POST /v1/color-profiles/calibration` | Part of the answer of `color-chart`, as it needs no time |
+| Reading `.cube` files is left out | Built, with `.3dl` and HaldCLUT, and tables from edits |
+| Look "Faithful" | Not built. The profile "Faithful" of Canon is another one |
+| Film profiles wait for real photos | Built and tested with simulated films, as real photos do not exist yet |
+| Checklist for taking the photos, suggested pairs | A text with tips. The user chooses the pairs |
+| Limit for other charts | A misfit of 0.15. Real charts had 0.064 to 0.103 |
+| Below 0.3 s to find a chart | 0.12 to 0.18 s at 1600 px on the Raspberry Pi 5, 0.29 s at 3200 px |
+
+Drawn charts were found and read right in 124 of 132 pictures that were not too bright, and never in a wrong place. The number is that of the crate `color-profiles`, `cargo run --release --example find`. Charts 5 % to 25 % of the width were all found, those of half the width in 9 of 12.
 
 ## In short
 
@@ -265,7 +281,7 @@ A crate of its own keeps the renderer small, which every browser loads (0.6 MB t
 Four places need care:
 
 - **Accounts:** previews are stored by the content of the photo, which several accounts can share. An own profile must be checked against the account before a stored preview is sent.
-- **Isolated decoding:** RAW files are read in a process without access to anything ([ADR-0011](../../../docs/architecture/adrs/ADR-0011-isolated-decoding.md)). It cannot look up a profile, so it gets the values. The chart is searched outside of it, in the pixels it returns.
+- **Isolated decoding:** RAW files are read in a process without access to anything ([ADR-0011](../../../../docs/architecture/adrs/ADR-0011-isolated-decoding.md)). It cannot look up a profile, so it gets the values. The chart is searched outside of it, in the pixels it returns.
 - **Previews in the browser:** the browser does not develop RAW files. Previews with a calibration come from the server, as those with a profile do today. `quickfix-renderer` stays as it is.
 - **Two repositories:** the crate is released first, then Arciva takes its new tag. The release of Chroma Lab only watches `quickfix-renderer` today and has to include the new crate.
 

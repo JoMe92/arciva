@@ -7,6 +7,7 @@ mod align;
 mod auto;
 mod background;
 mod blend;
+mod chart;
 mod export;
 mod film;
 mod finish;
@@ -18,6 +19,7 @@ mod photo;
 mod profile;
 mod raw;
 mod similar;
+mod table;
 
 use pyo3::buffer::PyBuffer;
 use pyo3::exceptions::PyValueError;
@@ -295,7 +297,8 @@ impl LinearPhoto {
 
     /// The photo in sRGB as a PPM file, with 16 bits per color if `deep`. It becomes as
     /// bright as `reference`, the picture the camera made of it, and gets the look of
-    /// the camera `profile`. Without one, or an unknown one, that is the standard.
+    /// the camera `profile`. Without one, or an unknown one, that is the standard. It can
+    /// also be JSON with values of the user, see `profile::Development`.
     #[pyo3(signature = (reference=None, deep=false, profile=None))]
     fn finish(
         &self,
@@ -316,18 +319,111 @@ impl LinearPhoto {
                     };
                     let size = (self.0.width, self.0.height);
                     let profile = profile.as_deref();
-                    Ok(profile::develop(
-                        &self.0.pixels,
-                        size,
-                        exposure,
-                        profile,
-                        deep,
-                    ))
+                    profile::develop(&self.0.pixels, size, exposure, profile, deep)
                 })
             })
             .map_err(|e: String| PyValueError::new_err(e))?;
         Ok(PyBytes::new(py, &file).unbind())
     }
+
+    /// Finds a color chart and reads it, see `chart::Wanted` and `chart::Answer`, both as
+    /// JSON.
+    fn chart(&self, py: Python<'_>, wanted: &str) -> PyResult<String> {
+        py.detach(|| chart::in_raw(&self.0, wanted))
+            .map_err(PyValueError::new_err)
+    }
+}
+
+/// Like `LinearPhoto.chart`, but in a finished picture. If the edits `adjustments` (JSON)
+/// develop a scan of film, it is the chart of the developed photo.
+#[pyfunction]
+#[pyo3(signature = (source, wanted, adjustments=None))]
+fn picture_chart(
+    py: Python<'_>,
+    source: Source,
+    wanted: &str,
+    adjustments: Option<&str>,
+) -> PyResult<String> {
+    py.detach(|| chart::in_picture(&source.read()?, wanted, adjustments))
+        .map_err(PyValueError::new_err)
+}
+
+/// The profile (JSON) that turns colors of the camera into those of a film, from readings
+/// of charts. None if they say too little. See `chart::fit`.
+#[pyfunction]
+fn film_profile(py: Python<'_>, charts: &str) -> PyResult<Option<String>> {
+    py.detach(|| chart::fit(charts))
+        .map_err(PyValueError::new_err)
+}
+
+/// Reads a lookup table: a .cube or .3dl file, or a HaldCLUT picture. The result is what
+/// `lut.file` in adjustments refers to, once it is written to a file.
+#[pyfunction]
+fn read_table(py: Python<'_>, file: Vec<u8>) -> PyResult<Py<PyBytes>> {
+    let table = py
+        .detach(|| table::read(&file))
+        .map_err(PyValueError::new_err)?;
+    Ok(PyBytes::new(py, &table).unbind())
+}
+
+/// The lookup table of a profile (JSON), for finished pictures (`picture`), pictures like
+/// those the profile was made from (`direct`), or footage in ACEScct (`acescct`). `stops`
+/// makes the colors brighter first.
+#[pyfunction]
+#[pyo3(signature = (look, input, size, stops=0.0))]
+fn profile_table(
+    py: Python<'_>,
+    look: &str,
+    input: &str,
+    size: usize,
+    stops: f64,
+) -> PyResult<Py<PyBytes>> {
+    let table = py
+        .detach(|| table::of_look(look, input, size, stops))
+        .map_err(PyValueError::new_err)?;
+    Ok(PyBytes::new(py, &table).unbind())
+}
+
+/// The lookup table of adjustments (JSON), as far as they treat all places alike.
+#[pyfunction]
+fn edits_table(py: Python<'_>, adjustments: &str) -> PyResult<Py<PyBytes>> {
+    let table = py
+        .detach(|| table::of_edits(adjustments))
+        .map_err(PyValueError::new_err)?;
+    Ok(PyBytes::new(py, &table).unbind())
+}
+
+/// A lookup table as a .cube file.
+#[pyfunction]
+fn cube_file(py: Python<'_>, table: Vec<u8>, title: &str) -> PyResult<String> {
+    py.detach(|| table::cube(&table, title))
+        .map_err(PyValueError::new_err)
+}
+
+/// A DNG camera profile (.dcp) of a calibration: `lights` are `(kelvin, matrix)`,
+/// `from_xyz` leads from XYZ to the camera, and `to_rec2020` from its balanced colors to
+/// Rec. 2020.
+#[pyfunction]
+fn camera_file(
+    py: Python<'_>,
+    name: &str,
+    model: &str,
+    from_xyz: [[f64; 3]; 3],
+    to_rec2020: [[f64; 3]; 3],
+    lights: Vec<(f64, [f64; 6])>,
+) -> PyResult<Py<PyBytes>> {
+    let camera = color_profiles::dcp::Camera {
+        model,
+        from_xyz,
+        to_rec2020,
+    };
+    let lights: Vec<_> = lights
+        .into_iter()
+        .map(|(kelvin, matrix)| color_profiles::dcp::Light { kelvin, matrix })
+        .collect();
+    let file = color_profiles::dcp::write(name, &camera, &lights)
+        .ok_or_else(|| PyValueError::new_err("a calibration needs a light"))?;
+    Ok(PyBytes::new(py, &file).unbind())
 }
 
 /// Adjustments (JSON) that suit the photo: `exposure`, `color` and `crop`. Whatever is
@@ -550,6 +646,13 @@ fn arciva_imaging(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(describe_photos, module)?)?;
     module.add_function(wrap_pyfunction!(similar_photos, module)?)?;
     module.add_function(wrap_pyfunction!(camera_profiles, module)?)?;
+    module.add_function(wrap_pyfunction!(picture_chart, module)?)?;
+    module.add_function(wrap_pyfunction!(film_profile, module)?)?;
+    module.add_function(wrap_pyfunction!(read_table, module)?)?;
+    module.add_function(wrap_pyfunction!(profile_table, module)?)?;
+    module.add_function(wrap_pyfunction!(edits_table, module)?)?;
+    module.add_function(wrap_pyfunction!(cube_file, module)?)?;
+    module.add_function(wrap_pyfunction!(camera_file, module)?)?;
     module.add_function(wrap_pyfunction!(layer_mask, module)?)?;
     module.add_function(wrap_pyfunction!(refine_mask, module)?)?;
     module.add_function(wrap_pyfunction!(library_list, module)?)?;

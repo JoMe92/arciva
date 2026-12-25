@@ -117,6 +117,8 @@ import { useFilmData } from '../../shared/hooks/useFilmData'
 import { useKeptView } from '../../shared/hooks/useKeptView'
 import { newPlace, type GridPlace } from '../../shared/gridPlace'
 import { PasteEditsDialog } from './components/PasteEditsDialog'
+import { fetchImageHubMatches } from '../../shared/api/hub'
+import { ChartDialog, type ChartChange, type ChartScope } from '../color/ChartDialog'
 import PhotoDateDialog from '../../components/modals/PhotoDateDialog'
 import PhotoPlaceDialog from '../../components/modals/PhotoPlaceDialog'
 import PhotoTextsDialog from '../../components/modals/PhotoTextsDialog'
@@ -2798,6 +2800,31 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     return () => window.removeEventListener('keydown', handleKeyDown, { capture: true })
   }, [cancelCrop, confirmCrop, cropping])
 
+  const [readingChart, setReadingChart] = useState<Photo | null>(null)
+  const readChart = useCallback(
+    () => setReadingChart(currentPhoto?.type === 'RAW' ? currentPhoto : null),
+    [currentPhoto]
+  )
+  const selectedRawIds = selectedPhotos.flatMap(({ id: photoId, type }) =>
+    type === 'RAW' ? photoId : []
+  )
+  const applyChart = async (change: ChartChange, scope: ChartScope, camera: string | null) => {
+    if (!readingChart || !projectId) return
+    let ids = [readingChart.id]
+    if (scope === 'selection') ids = selectedRawIds
+    if (scope === 'camera' && camera) {
+      const matches = await fetchImageHubMatches(projectId, { cameras: [camera] })
+      ids = matches.filter((photoId) => photoById.get(photoId)?.type === 'RAW')
+    }
+    transferEdits(ids, 'Calibrate', (own) => ({
+      ...own,
+      calibration: {
+        camera: change.calibration ?? own.calibration.camera,
+        neutral: change.neutral ?? own.calibration.neutral,
+      },
+    }))
+    setNotice({ message: `${countLabel(ids.length)} calibrated.` })
+  }
   const quickFixControls = useMemo(
     () => ({
       photo: currentPhoto,
@@ -2812,6 +2839,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       onQuickFixGroupReset: handleQuickFixGroupReset,
       onQuickFixGlobalReset: handleQuickFixGlobalReset,
       onApplyLook: handleApplyLook,
+      onUseChart: readChart,
       versions,
       previewBusy: false,
       onAdjustingChange: handleQuickFixAdjustingChange,
@@ -2835,6 +2863,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       handleStartCrop,
       local,
       versions,
+      readChart,
       turnOpenPhoto,
       applyToSelection,
       history.canUndo,
@@ -3767,6 +3796,16 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             groups={groupsToCopy(copiedEdits.state)}
             onPaste={pasteChosen}
             onClose={() => setPasting(null)}
+          />
+        ) : null}
+        {readingChart ? (
+          <ChartDialog
+            photo={readingChart}
+            // Without edits, as the corners belong to the whole photo.
+            src={readingChart.previewSrc ?? readingChart.thumbSrc ?? ''}
+            selectionCount={selectedRawIds.includes(readingChart.id) ? selectedRawIds.length : 1}
+            onApply={applyChart}
+            onClose={() => setReadingChart(null)}
           />
         ) : null}
         {dating ? (

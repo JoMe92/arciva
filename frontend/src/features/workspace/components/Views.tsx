@@ -11,6 +11,7 @@ import { Photo, GridSelectOptions } from '../types'
 import {
   createDefaultQuickFixState,
   QuickFixState,
+  developmentOf,
   renderedPayload,
   withoutLook,
 } from '../quickFixState'
@@ -380,12 +381,12 @@ function GridImage({
     [isVideo, state]
   )
   const isFilm = Boolean(state?.film) && !isVideo
-  const profile = photo.type === 'RAW' ? state?.profile.id : null
+  const development = photo.type === 'RAW' ? developmentOf(state) : null
   const loaded = loadedGridImage(photo)
   const image = useThumbRender(
     photo.id,
-    profile ? profilePreviewUrl(photo.previewSrc, profile, 'thumb') : loaded,
-    adjustments ?? (profile ? NO_ADJUSTMENTS : null)
+    development ? profilePreviewUrl(photo.previewSrc, development, 'thumb') : loaded,
+    adjustments ?? (development ? NO_ADJUSTMENTS : null)
   )
   return (
     <>
@@ -1050,11 +1051,11 @@ export function DetailView({
     height: scaledHeight,
   }
 
-  const profile = cur?.type === 'RAW' ? quickFixState?.profile.id : null
-  const sharpAdjustments = useMemo(
-    () => (profile ? { ...quickFixPayload, profile } : quickFixPayload),
-    [profile, quickFixPayload]
-  )
+  const isRaw = cur?.type === 'RAW'
+  const sharpAdjustments = useMemo(() => {
+    const development = isRaw ? developmentOf(quickFixState) : null
+    return development ? { ...quickFixPayload, ...development } : quickFixPayload
+  }, [isRaw, quickFixState, quickFixPayload])
   const sharp = useSharpPart({
     assetId: cur?.id,
     previewUrl: developedSrc,

@@ -26,6 +26,17 @@ const DRAFT_SOURCE = 'draft';
 const DRAFT_EDGE = 960;
 let draftImage: { data: Uint8Array; width: number; height: number } | null = null;
 
+// Lookup tables by the name of their content. The renderer only has the last one.
+const tables = new Map<string, { data: Float32Array; size: number }>();
+let currentTable: string | null = null;
+
+async function useTable(name: string | undefined) {
+    const table = name === undefined ? undefined : tables.get(name);
+    if (!renderer || !name || !table || name === currentTable) return;
+    await renderer.set_lut(table, name);
+    currentTable = name;
+}
+
 function readPixels(image: ImageBitmap, width: number, height: number): Uint8Array {
     const context = new OffscreenCanvas(width, height).getContext('2d');
     if (!context) throw new Error("Could not get OffscreenCanvas context");
@@ -78,6 +89,7 @@ ctx.onmessage = async (e: MessageEvent) => {
                         console.warn('Failed to free previous renderer:', err);
                     }
                     renderer = null;
+                    currentTable = null;
                 }
 
                 await initializeWasm();
@@ -194,6 +206,7 @@ ctx.onmessage = async (e: MessageEvent) => {
                 procOpts.returnImageBitmap = false; // We handle conversion here for now
                 // procOpts.sourceId = ... (if we were using renderer caching)
 
+                await useTable(adjustments?.lut?.externalId);
                 const result = renderer.process_frame(developed(data, adjustments?.film), width, height, adjustments, procOpts);
                 const finalResult = (result instanceof Promise) ? await result : result;
 
@@ -237,6 +250,17 @@ ctx.onmessage = async (e: MessageEvent) => {
                 finalResult.free();
                 break;
             }
+
+            case 'SET_TABLE': {
+                const { name, data } = msg.payload;
+                const values = new Float32Array(data);
+                tables.set(name, { data: values, size: Math.round(Math.cbrt(values.length / 3)) });
+                break;
+            }
+
+            case 'REMOVE_TABLE':
+                tables.delete(msg.payload.name);
+                break;
 
             case 'SET_NAMED_IMAGE': {
                 const { name, data, width, height } = msg.payload;

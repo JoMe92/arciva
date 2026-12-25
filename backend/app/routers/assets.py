@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
 from sqlalchemy.orm.exc import StaleDataError
@@ -31,11 +32,12 @@ from ..services import (
     edit_images,
     jobs,
     library,
+    lookup_tables,
     quick_fixes,
     suggestions,
     videos,
 )
-from ..services.raw_reader import RawReaderService
+from ..services.raw_reader import raw_file
 from ..adapters.raw_py import RawPyAdapterError
 from ..utils.projects import ensure_project_access
 
@@ -370,14 +372,6 @@ async def get_video(
     )
 
 
-def _raw_file(asset: models.Asset, storage: PosixStorage) -> Path | None:
-    """The RAW file of a photo, if it is one."""
-    if not RawReaderService().supports(Path(asset.original_filename or "")):
-        return None
-    path = storage.path_from_key(asset.storage_uri) if asset.storage_uri else None
-    return path if path and path.exists() else None
-
-
 @router.get("/assets/{asset_id}/profiles", response_model=schemas.PhotoProfilesOut)
 async def list_profiles(
     asset_id: UUID,
@@ -386,7 +380,7 @@ async def list_profiles(
 ):
     """The camera profiles for a RAW photo, those of its camera first."""
     asset = await _ready_asset(db, asset_id, current_user)
-    source = _raw_file(asset, PosixStorage.from_env())
+    source = raw_file(asset, PosixStorage.from_env())
     if not source:
         return schemas.PhotoProfilesOut(available=False, profiles=[])
     photo = await developer.read(source)
@@ -414,14 +408,24 @@ async def get_developed(
     asset_id: UUID,
     profile: str,
     size: Literal["preview", "thumb"],
+    values: str | None = Query(default=None, max_length=6000),
     db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ):
-    """A RAW photo with a camera profile, without its other edits."""
+    """A RAW photo with a camera profile, without its other edits. `values` is JSON with
+    what else belongs to the development: a profile of the user, a calibration, and what
+    is gray."""
     if profile not in camera_profiles.PROFILES:
         raise HTTPException(404, "This profile does not exist.")
+    if values:
+        try:
+            wanted = schemas.Development.model_validate_json(values)
+        except ValidationError:
+            raise HTTPException(422, "These values cannot be used.") from None
+        wanted.profile = profile
+        profile = camera_profiles.development(wanted) or profile
     asset = await _ready_asset(db, asset_id, current_user)
-    source = _raw_file(asset, PosixStorage.from_env())
+    source = raw_file(asset, PosixStorage.from_env())
     if not source:
         raise HTTPException(404, "This photo has no RAW file.")
     # Reading a RAW file takes a while and needs no connection to the database.
@@ -447,18 +451,18 @@ async def get_region(
     storage = PosixStorage.from_env()
     source = derivatives.find_full_size(asset, storage)
     # The standard is what the photo was imported with.
-    profile = camera_profiles.known(body.adjustments and body.adjustments.profile)
+    profile = camera_profiles.development(body.adjustments)
     is_film = bool(body.adjustments and body.adjustments.film)
     if is_film:
         # The file from the import has 8 bits only, too few for a negative.
         profile = profile or camera_profiles.STANDARD
-    raw_file = _raw_file(asset, storage) if profile else None
-    if raw_file:
-        source = raw_file
+    sensor = raw_file(asset, storage) if profile else None
+    if sensor:
+        source = sensor
     if not source:
         raise HTTPException(404, "The original is not available.")
     adjustments = (
-        body.adjustments.model_dump_json(exclude_none=True, exclude={"profile"})
+        lookup_tables.for_renderer(storage, body.adjustments)
         if body.adjustments
         else None
     )
@@ -466,7 +470,7 @@ async def get_region(
         source,
         adjustments,
         asset.turn or 0,
-        profile if raw_file else None,
+        profile if sensor else None,
         storage.edit_images(asset.id),
         is_film,
     )
@@ -986,7 +990,7 @@ async def save_quick_fix(
         metadata = await ensure_state_for_link(db, link)
 
     if edit_images.missing(PosixStorage.from_env(), asset_id, body):
-        raise HTTPException(422, "An image of these edits is missing.")
+        raise HTTPException(422, "A file of these edits is missing.")
 
     try:
         metadata.edits = quick_fixes.merged_edits(metadata.edits, body)

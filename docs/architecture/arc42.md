@@ -54,6 +54,8 @@ The [desktop application](../desktop.md) runs all of this in one process, with S
 | `derivatives` | Available previews |
 | `edit_versions` | Edits of a photo in a project that were kept under a name |
 | `looks` | Own looks |
+| `color_profiles` | Own calibrations of cameras and profiles of films |
+| `lookup_tables` | The names of the lookup tables of an account |
 | `smart_albums` | Saved filters of the library |
 | `moves`, `move_photos` | Catalogs of other apps, and what they know about each photo |
 | `arriving_records` | The same for a photo that is still being processed |
@@ -71,6 +73,7 @@ media/
   moving/                        originals that are on their way to another month
   derivatives/<sha256>/          thumb_256, thumb_512, thumb_1024, preview_2048, preview_raw
   edits/<asset id>/<sha256>.png  masks and repairs that the edits of a photo refer to
+  lookup-tables/<sha256>.lut     lookup tables that edits refer to
   exports/                       finished exports
   galleries/<gallery id>/        copies of photos that visitors of a link see
 ```
@@ -94,6 +97,8 @@ Open pages ask for changes instead of loading their lists again (`GET …/change
 ### RAW photos
 
 LibRaw (`rawpy`) reads the sensor data, and Rust develops them (`native/src/raw.rs`, `lens.rs`, `profile.rs`). The worker stores the developed photo as a JPEG in full size, from which the smaller previews are made. Exports use the same development, so they look like the screen. The browser cannot develop RAW files: the server delivers the preview with the chosen camera profile, and the browser renders the other edits on top. The profiles are in `native/src/profiles.json`, and `tools/camera_profiles` makes them.
+
+Calibrations, own film profiles and lookup tables come from the crate `color-profiles` of Chroma Lab, which also finds color charts and calculates the grid of every profile. `backend/app/services/color_profiles.py` and `lookup_tables.py` keep them, see [ADR-0013](adrs/ADR-0013-values-in-edits.md).
 
 ### Editing
 

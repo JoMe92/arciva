@@ -10,6 +10,7 @@ import { ImportIcon } from '../features/workspace/components/icons'
 import CollageIcon from '../shared/icons/CollageIcon'
 import LinkIcon from '../shared/icons/LinkIcon'
 import MapIcon from '../shared/icons/MapIcon'
+import PaletteIcon from '../shared/icons/PaletteIcon'
 import PeopleIcon from '../shared/icons/PeopleIcon'
 import SimilarIcon from '../shared/icons/SimilarIcon'
 import TrashIcon from '../shared/icons/TrashIcon'
@@ -25,6 +26,7 @@ const LINKS = [
   { to: '/galleries', label: 'Shared galleries', Icon: LinkIcon },
   { to: '/people', label: 'People and things', Icon: PeopleIcon },
   { to: '/similar', label: 'Similar photos', Icon: SimilarIcon },
+  { to: '/color-profiles', label: 'Color profiles', Icon: PaletteIcon },
   { to: '/trash', label: 'Trash', Icon: TrashIcon },
 ]
 
@@ -87,15 +89,15 @@ export default function Library() {
                 to={to}
                 aria-label={label}
                 title={label}
-                className="inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-full border border-border text-[13px] font-medium hover:border-text-muted min-[1440px]:px-4 max-[1560px]:group-has-[[data-progress]]/header:px-0"
+                className="inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-full border border-border text-[13px] font-medium hover:border-text-muted min-[1600px]:px-4 max-[1760px]:group-has-[[data-progress]]/header:px-0"
               >
                 <Icon className="h-4 w-4" />
                 {/* Narrower windows have no room for the names, least of all during an import. */}
                 <span
                   className={
-                    room !== null && room < 1560
+                    room !== null && room < 1760
                       ? 'hidden'
-                      : 'max-[1440px]:hidden max-[1560px]:group-has-[[data-progress]]/header:hidden'
+                      : 'max-[1600px]:hidden max-[1760px]:group-has-[[data-progress]]/header:hidden'
                   }
                 >
                   {label}

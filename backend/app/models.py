@@ -637,6 +637,59 @@ class Look(Base):
     )
 
 
+class ColorProfile(Base):
+    """A calibration of a camera or the look of a film, made from color charts.
+
+    Edits contain the values they use, so photos stay as they are when a profile changes
+    or is deleted.
+    """
+
+    __tablename__ = "color_profiles"
+
+    id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    #: "calibration" or "film"
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    #: As `Asset.camera`. Only for calibrations.
+    camera: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)
+    #: schemas.CalibrationDocument or schemas.FilmDocument
+    document: Mapped[dict[str, Any]] = mapped_column(
+        JSON().with_variant(JSONB, "postgresql"), nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class LookupTable(Base):
+    """A lookup table that a user can apply. See services/lookup_tables.py."""
+
+    __tablename__ = "lookup_tables"
+    __table_args__ = (
+        UniqueConstraint("user_id", "content", name="uq_lookup_tables_user_content"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    #: Name of the file, which is the checksum of its content.
+    content: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    #: "file", "edits" or "film"
+    source: Mapped[str] = mapped_column(String(16), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    #: Not offered any more, but edits may still refer to it.
+    removed_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
 class Creation(Base):
     """A draft that a user makes of photos, such as a collage."""
 

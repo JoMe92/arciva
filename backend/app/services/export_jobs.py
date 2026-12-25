@@ -34,6 +34,7 @@ from . import (
     camera_profiles,
     creation_film,
     creation_pages,
+    lookup_tables,
     modern_photos,
     print_pages,
     videos,
@@ -148,8 +149,7 @@ def _adjustments_json(edits: dict[str, Any] | None) -> str | None:
     if not quick_fix:
         return None
     adjustments = schemas.QuickFixAdjustments.model_validate(quick_fix)
-    # The profile is part of the development, not of what follows.
-    changes = adjustments.model_dump_json(exclude={"profile"}, exclude_none=True)
+    changes = lookup_tables.for_renderer(PosixStorage.from_env(), adjustments)
     return None if changes == "{}" else changes
 
 

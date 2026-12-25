@@ -44,6 +44,8 @@ It is saved, undone, reset, copied and exported like other edits. It is also par
 
 The tool only appears for RAW photos. JPEG and other finished pictures have no profile.
 
+In the same tool, you can [calibrate your camera with a color chart](color-profiles.md#calibrate-a-camera), and choose [profiles of your own films](color-profiles.md#make-the-profile-of-a-film).
+
 ## Which profiles there are
 
 | Maker | Measured from photos | Approximated (≈), for example |

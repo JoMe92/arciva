@@ -17,15 +17,16 @@ The same chart answers a second question: what does a film do with colors? If a 
 - The profile appears with the others in the "Profile" tool, for RAW photos of every camera.
 - Each kind of light gets a profile of its own.
 
-**Third part: use it elsewhere**
+**Third part: lookup tables**
+- Every photo can have a lookup table, with a strength. Users import `.cube`, `.3dl` and HaldCLUT files, or make tables of edits and of film profiles.
 - Profiles can be saved as a lookup table (`.cube`) and calibrations as a DNG camera profile (`.dcp`).
 
 ## Impact
 
-- New capability: color-charts. Changed: camera-profiles
-- New tables: `color_charts`, `color_profiles`. New fields in the edits: `calibration`, `white`
+- New capabilities: color-charts, lookup-tables. Changed: camera-profiles
+- New tables: `color_profiles`, `lookup_tables`. New fields in the edits: `ownProfile`, `calibration`, `neutral`, `lut`
 - New crate `color-profiles` in Chroma Lab (`arciva-chroma-lab`), written in Rust. It finds charts and calculates profiles. No new Python dependency
-- Affected code: native module, RAW decoding, developed previews, exports, project backups, profile tool
+- Affected code: native module, RAW decoding, developed previews, exports, project backups, editor, new page "Color profiles"
 
 ## Limits
 

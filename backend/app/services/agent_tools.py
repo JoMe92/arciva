@@ -72,9 +72,13 @@ _AREA: TypeAdapter[Any] = TypeAdapter(schemas.MaskPart)
 #: They move the content, and places are those before that.
 _PLACED = ("crop", "geometry", "distortion")
 #: These depend on the single photo.
-_FRAMING = ("film", "crop", "geometry", "distortion", "retouch")
+_LIGHT = ("calibration", "neutral")
+_FRAMING = ("film", *_LIGHT, "crop", "geometry", "distortion", "retouch")
+_PROFILES = ("profile", "ownProfile")
 #: What the edits of the look build on. The profile develops a RAW photo.
-_BASIS = (*_FRAMING, "profile", "layers")
+_BASIS = (*_FRAMING, *_PROFILES, "layers")
+#: They only make sense as a whole.
+_WHOLE = ("crop", "pointColors", "calibration", "neutral", "lut", *_PROFILES)
 #: Pictures to compare, side by side.
 _COMPARED = (512, 512)
 #: Some results are enough to judge many photos by.
@@ -1883,7 +1887,7 @@ def put_advanced(adjustments: _Adjustments, advanced: _Adjustments) -> None:
     for group, settings in advanced.items():
         if settings is None:
             adjustments.pop(group, None)
-        elif group in ("crop", "profile", "pointColors"):
+        elif group in _WHOLE:
             adjustments[group] = settings
         else:
             adjustments[group] = {**(adjustments.get(group) or {}), **settings}
@@ -1946,8 +1950,8 @@ def _with_style(
         layers += filter(schemas.is_drawn, adjustments.get("layers", []))
         if layers:
             copied["layers"] = layers[-schemas.MAX_LAYERS :]
-        if "profile" in adjustments:
-            copied.setdefault("profile", adjustments["profile"])
+        if not any(name in copied for name in _PROFILES):
+            copied |= {k: v for k, v in adjustments.items() if k in _PROFILES}
         return {**copied, **framing}
 
     return edit

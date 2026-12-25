@@ -71,7 +71,8 @@ export default function Galleries() {
 
   const actions = (gallery: Gallery) => (
     <>
-      {gallery.selection || gallery.chosen ? (
+      {/* Also a selection without photos is news, and can have a message. */}
+      {gallery.selection || gallery.chosen || gallery.selection_sent_at ? (
         <button
           type="button"
           onClick={() => setSelection(gallery)}

@@ -119,4 +119,4 @@ If the owner asks for it, visitors SHALL be able to choose photos of a gallery, 
 
 #### Scenario: New for the owner
 - **WHEN** a visitor has sent a selection, and the owner opens any page of the application
-- **THEN** the library in the navigation and the gallery are marked, until the owner has opened the selection
+- **THEN** the library in the navigation and the gallery are marked, until the owner has opened the selection, which is also possible if it has no photos

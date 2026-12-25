@@ -97,6 +97,13 @@ describe('Galleries', () => {
     )
   })
 
+  it('leads to a selection that was sent without photos', async () => {
+    const sent = { selection_sent_at: '2026-12-24T13:00:00Z', selection_new: true }
+    show([gallery(), gallery({ id: 'two', title: 'Alps', ...sent })])
+    expect(await screen.findByRole('button', { name: 'Selection of Alps' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Selection of Norway' })).toBeNull()
+  })
+
   it('asks before it deletes', async () => {
     vi.mocked(api.deleteGallery).mockResolvedValue()
     show([gallery()])

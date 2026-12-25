@@ -145,6 +145,30 @@ it('plays the film', async () => {
   expect(dialog.getByRole('button', { name: 'Play' })).toBeInTheDocument()
 })
 
+it('goes on after a break with what is left of the page', async () => {
+  show(null)
+  const play = await screen.findByRole('button', { name: 'Play' })
+  vi.useFakeTimers()
+  fireEvent.click(play)
+  const dialog = within(screen.getByRole('dialog', { name: 'Preview of the film' }))
+  act(() => vi.advanceTimersByTime(3000))
+  fireEvent.click(dialog.getByRole('button', { name: 'Pause' }))
+  act(() => vi.advanceTimersByTime(10_000))
+  fireEvent.click(dialog.getByRole('button', { name: 'Play' }))
+  act(() => vi.advanceTimersByTime(900))
+  expect(dialog.getByText(/^1 of 3/)).toBeInTheDocument()
+  act(() => vi.advanceTimersByTime(100))
+  expect(dialog.getByText(/^2 of 3/)).toBeInTheDocument()
+  // Also on the last page, which is not the end yet.
+  act(() => vi.advanceTimersByTime(3000))
+  fireEvent.click(dialog.getByRole('button', { name: 'Pause' }))
+  fireEvent.click(dialog.getByRole('button', { name: 'Play' }))
+  expect(dialog.getByText(/^3 of 3/)).toBeInTheDocument()
+  act(() => vi.advanceTimersByTime(3000))
+  fireEvent.click(dialog.getByRole('button', { name: 'Play' }))
+  expect(dialog.getByText(/^1 of 3/)).toBeInTheDocument()
+})
+
 it('exports one file and tells how far it is', async () => {
   let finish = () => {}
   vi.mocked(api.exportCreation).mockImplementation(async (_id, _body, options) => {
@@ -218,6 +242,32 @@ it('plays videos from the chosen moment, and only while their page is shown', as
   fireEvent.keyDown(screen.getByRole('dialog'), { key: 'ArrowRight' })
   expect(HTMLMediaElement.prototype.pause).toHaveBeenCalled()
   expect(document.querySelectorAll('.film-motion')).toHaveLength(1)
+})
+
+it('begins again with the video and the music', async () => {
+  const pages = [structuredClone(FILM.document.pages[0])]
+  Object.assign(pages[0].items[0], { start: 3 })
+  const film = { ...FILM.document.film!, music: { sound_id: 'song', start: 5, volume: 0 } }
+  vi.mocked(api.fetchCreation).mockResolvedValue({
+    ...FILM,
+    document: { ...FILM.document, pages, film },
+    photos: [asset('a', true)],
+  })
+  vi.mocked(soundsApi.fetchSounds).mockResolvedValue([SONG])
+  vi.spyOn(HTMLMediaElement.prototype, 'duration', 'get').mockReturnValue(95)
+  show(null)
+  await screen.findByText('Summer rain')
+  const play = screen.getByRole('button', { name: 'Play' })
+  vi.useFakeTimers()
+  fireEvent.click(play)
+  const [video, audio] = [document.querySelector('video')!, document.querySelector('audio')!]
+  expect(audio.muted).toBe(true)
+  act(() => vi.advanceTimersByTime(4000))
+  video.currentTime = 7
+  audio.currentTime = 9
+  const dialog = within(screen.getByRole('dialog', { name: 'Preview of the film' }))
+  fireEvent.click(dialog.getByRole('button', { name: 'Play' }))
+  expect([video.currentTime, audio.currentTime]).toEqual([3, 5])
 })
 
 const SONG: soundsApi.Sound = {

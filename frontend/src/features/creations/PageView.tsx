@@ -58,10 +58,21 @@ const partClass = (photo: CreationPhoto, part: unknown) =>
   }`
 
 /** Plays from the chosen second on. After its end, the last picture stays. */
-function VideoView({ photo, playing }: { photo: CreationPhoto; playing: boolean }) {
+function VideoView({
+  photo,
+  playing,
+  showing,
+}: {
+  photo: CreationPhoto
+  playing: boolean
+  showing?: number
+}) {
   const [ratio, setRatio] = useState<number | null>(null)
   const ref = useRef<HTMLVideoElement>(null)
   const { start = 0, volume = 1 } = photo
+  useEffect(() => {
+    if (ref.current && showing !== undefined) ref.current.currentTime = start
+  }, [showing, start])
   useEffect(() => {
     const video = ref.current
     if (!video) return
@@ -117,6 +128,7 @@ export default function PageView({
   missing = [],
   videos,
   playing = false,
+  showing,
 }: {
   size: CreationSize
   page: CreationPage
@@ -126,6 +138,8 @@ export default function PageView({
   /** Videos that are played. Without it, a picture stands for them. */
   videos?: ReadonlySet<string>
   playing?: boolean
+  /** Videos begin again when it changes, but not while the page only disappears. */
+  showing?: number
 }) {
   useEffect(addFont, [])
   return (
@@ -171,7 +185,7 @@ export default function PageView({
         return (
           <div key={index} className="absolute overflow-hidden" style={style}>
             {videos?.has(item.asset_id) ? (
-              <VideoView photo={item} playing={playing} />
+              <VideoView photo={item} playing={playing} showing={showing} />
             ) : src ? (
               <PhotoView photo={item} src={src} />
             ) : (

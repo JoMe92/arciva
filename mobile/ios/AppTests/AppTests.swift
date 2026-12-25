@@ -237,7 +237,7 @@ final class AppTests: XCTestCase {
             const text = async (path) => { const answer = await fetch(path, {cache: 'no-store'}); return answer.status + (await answer.text()) }
             return [await text('/v1/projects'), await text('/v1/assets/\(id)/thumbs/256?v=1'), await text('/v1/looks'), String(changes)]
             """) as? [String]
-        XCTAssertEqual(shown?.prefix(2), ["200[]", "200picture"])
+        XCTAssertEqual(shown.map { Array($0.prefix(2)) }, ["200[]", "200picture"])
         XCTAssertTrue(shown?[2].hasPrefix("503") == true, "\(shown ?? [])")
         XCTAssertEqual(shown?.last, "false")
 

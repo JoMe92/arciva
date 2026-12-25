@@ -6,7 +6,7 @@ import Foundation
 final class Offline {
     static let shared = Offline()
     /// For pictures that were shown. Those of kept projects may need more.
-    private static let pictures = 2_000_000_000
+    private nonisolated static let pictures = 2_000_000_000
 
     private(set) var server: OfflineServer?
     private(set) var owner: DeviceOwner?

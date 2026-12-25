@@ -44,14 +44,17 @@ CI uses `black` 24.3.0.
 | `backend-ci.yml` | Checks and tests for Python and Rust |
 | `frontend-ci.yml` | Lint, tests and build |
 | `android.yml` | Builds the app for Android, tests it in an emulator, and attaches it to a release |
-| `docker-check.yml` | Builds the image |
+| `docker-check.yml` | Builds the image, reads photos in it, and starts it like on a server (`tools/image/check.sh`) |
 | `codeql.yml` | Security analysis |
 | `sbom.yml` | Lists all packages (SBOM), and looks for known vulnerabilities in them |
 | `commit-lint.yml` | Title of the pull request |
 | `release-drafter.yml` | Draft of the release notes |
 | `docker-release.yml` | Publishes the image |
+| `ios.yml` | Builds and tests the app for iPhone |
 | `desktop.yml` | Builds and tests the desktop application, and attaches it to a release |
 | `website.yml` | Checks the website of the user guide, and publishes it from `main` |
+
+A new push to a pull request ends the checks of the commit before.
 
 You can run a workflow on your machine with [act](https://github.com/nektos/act), which is part of the Pixi environment and needs Docker:
 
@@ -81,7 +84,7 @@ tools/sbom/check.sh source
 
 1. Set the new version in `backend/app/version.py`, `frontend/package.json`, `native/Cargo.toml` and `native/Cargo.lock`, and merge `develop` into `main` as `chore: release vX.Y.Z`.
 2. Publish the GitHub release with the tag `vX.Y.Z`.
-3. `docker-release.yml` builds the image for amd64 and arm64 and publishes it as `ghcr.io/jome92/arciva` with the version and `latest`.
+3. `docker-release.yml` runs `docker-check.yml` first. Then it builds the image for amd64 and arm64 and publishes it as `ghcr.io/jome92/arciva` with the version and `latest`.
 4. `desktop.yml` attaches the desktop packages with their checksums. If one is missing, run its failed jobs again within a day: `gh run rerun <ID> --failed`. Later, run the whole workflow again.
 5. `docker-release.yml` also attaches the SBOMs of the source code and the image. If its check finds a vulnerability with a fix, the release is still out: update the package, and publish a new version.
 

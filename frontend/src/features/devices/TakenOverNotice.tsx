@@ -14,7 +14,7 @@ export default function TakenOverNotice() {
   return (
     <div
       role="alert"
-      className="fixed inset-x-4 top-[max(1rem,var(--safe-top))] z-[75] mx-auto max-w-md space-y-3 rounded-2xl border border-border bg-surface p-4 text-text shadow-xl"
+      className="fixed inset-x-4 top-[max(1rem,var(--safe-top))] z-(--layer-notice) mx-auto max-w-md space-y-3 rounded-2xl border border-border bg-surface p-4 text-text shadow-xl"
     >
       <p className="text-body">
         <strong className="block">Another computer has taken over</strong>

@@ -40,6 +40,7 @@ from .routers import (
     photo_stacks,
     smart_albums,
     looks,
+    color_profiles,
     creations,
     sounds,
     device_changes,
@@ -234,6 +235,7 @@ def create_app() -> FastAPI:
             yield
             exports.cancel()
             await annotations.finish_writing()
+            await jobs.close()
             return
         from backend.worker.local import LocalJobs
 
@@ -295,6 +297,9 @@ def create_app() -> FastAPI:
     app.include_router(settings.router)
     app.include_router(hub.router)
     app.include_router(looks.router)
+    app.include_router(color_profiles.router)
+    app.include_router(color_profiles.photos_router)
+    app.include_router(color_profiles.tables_router)
     app.include_router(creations.router)
     app.include_router(sounds.router)
     app.include_router(device_changes.router)

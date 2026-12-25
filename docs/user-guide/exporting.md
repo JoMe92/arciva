@@ -85,7 +85,7 @@ A client or friend can mark the photos they want, for example for prints or a ph
 2. Visitors tap the circle on a photo, or **Choose** in the large view. With **Add note**, they write a wish for a photo.
 3. With **Send selection**, they tell you that they are done. Afterwards, nothing changes any more.
 
-Under **Library → Shared galleries**, open **Selection**. There you see the chosen photos and all notes. **Mark as picks in the project** marks them in the project you shared them from, and **Make a new project** collects them in one of their own. **Let visitors change it again** opens a sent selection.
+When a selection arrives, a number appears at **Library**, until you have looked at it. Under **Library → Shared galleries**, open **Selection**. There you see the chosen photos and all notes. **Mark as picks in the project** marks them in the project you shared them from, and **Make a new project** collects them in one of their own. **Let visitors change it again** opens a sent selection.
 
 All visitors of a link share one selection. If several people should choose on their own, share a gallery with each of them.
 
@@ -109,7 +109,7 @@ If several photos are selected, choose between:
 A collage or post is a draft: Arciva keeps it, and you change it later on any device. Use it for pages with white space, exact positions or text, and for posts with several images.
 
 1. Select photos in a project or in the library.
-2. Choose **New collage, book or film**: in a project under **Share** at the top, in the library above the photos, on a phone under **More**.
+2. Choose **New collage, book or film**: in a project under **Share** at the top, in the library under **More**.
 3. Choose the format, and how many photos are on a page. With one photo on each page, you get a post with several images.
 4. Arrange the page, and choose **Export**.
 

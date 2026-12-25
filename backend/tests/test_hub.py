@@ -553,7 +553,32 @@ async def test_library_shows_all_photos(client, library):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("filters", ["{", "[]", '{"dateTo": "soon"}'])
+@pytest.mark.parametrize(
+    "filters",
+    [
+        "{",
+        "[]",
+        "[" * 20_000,
+        '{"dateTo": "soon"}',
+        '{"dateTo": "9999-12-31"}',
+        '{"dateFrom": 5}',
+        '{"cameras": 5}',
+        '{"lenses": [{}]}',
+        '{"cameras": ["a\\u0000"]}',
+        '{"search": "a\\u0000"}',
+        '{"search": {"a": 1}}',
+        '{"types": [[]]}',
+        '{"things": [5]}',
+        '{"subjects": "me"}',
+        '{"ids": [1]}',
+        '{"ratings": "many"}',
+        '{"ratings": [99999999999999999999]}',
+        '{"labels": ["Pink"]}',
+        '{"only": ["picked"]}',
+        '{"origin": {}}',
+        '{"area": 5}',
+    ],
+)
 async def test_invalid_filters_are_rejected(client, filters):
     response = await client.get("/v1/image-hub/assets", params={"filters": filters})
     assert response.status_code == 422

@@ -224,15 +224,20 @@ def _bytes_read() -> int:
     raise SystemExit("Counting pages needs Linux.")
 
 
-async def _measure(path: Path, rounds: int, project: str) -> dict[str, dict]:
+async def _measure(
+    path: Path, rounds: int, project: str, cache_mb: int | None
+) -> dict[str, dict]:
     from httpx import ASGITransport, AsyncClient
     from sqlalchemy import event
 
+    from backend.app import db as database
     from backend.app import models
     from backend.app.db import SessionLocal, engine
     from backend.app.main import app
     from backend.app.security import get_current_user
 
+    if cache_mb is not None:
+        database._CACHE_KB = cache_mb * 1024
     counting = False
 
     @event.listens_for(engine.sync_engine, "connect")
@@ -241,7 +246,8 @@ async def _measure(path: Path, rounds: int, project: str) -> dict[str, dict]:
             cursor = connection.cursor()
             # Every page is read once, and with a call that Linux counts.
             cursor.execute("PRAGMA mmap_size = 0")
-            cursor.execute("PRAGMA cache_size = -1000000")
+            if cache_mb is None:
+                cursor.execute("PRAGMA cache_size = -1000000")
             cursor.close()
 
     async with SessionLocal() as db:
@@ -300,6 +306,7 @@ async def _measure(path: Path, rounds: int, project: str) -> dict[str, dict]:
                 before_work = time.process_time()
                 warm.append(await ask(url))
                 work.append((time.process_time() - before_work) * 1000)
+            memory = Path("/proc/self/status").read_text().split("RssAnon:")[1]
             results[name] = {
                 "pages": pages,
                 "cold_ms": round(statistics.median(cold)),
@@ -307,6 +314,7 @@ async def _measure(path: Path, rounds: int, project: str) -> dict[str, dict]:
                 "warm_best_ms": round(min(warm)),
                 # Says more than the time on a computer that is busy with other things.
                 "cpu_ms": round(statistics.median(work)),
+                "memory_mb": round(int(memory.split()[0]) / 1024),
             }
             print(f"{name:26}{json.dumps(results[name])}", flush=True)
     await engine.dispose()
@@ -338,7 +346,7 @@ async def _main(args: argparse.Namespace) -> None:
         await planner.refresh()
     size = path.stat().st_size / 1e6
     print(f"database: {size:.0f} MB, load: {os.getloadavg()[0]:.0f}")
-    results = await _measure(path, args.rounds, str(PROJECT))
+    results = await _measure(path, args.rounds, str(PROJECT), args.cache_mb)
     if args.output:
         args.output.write_text(json.dumps(results, indent=2))
 
@@ -351,6 +359,12 @@ if __name__ == "__main__":
     )
     parser.add_argument("--folder", type=Path, required=True)
     parser.add_argument("--rounds", type=int, default=5)
+    parser.add_argument(
+        "--cache-mb",
+        type=int,
+        help="for each connection instead of what Arciva uses. Pages then also count "
+        "again when they no longer fit",
+    )
     parser.add_argument("--output", type=Path, help="writes the numbers as JSON")
     parser.add_argument(
         "--statistics", action="store_true", help="as the worker collects them"

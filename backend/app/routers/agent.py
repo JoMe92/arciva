@@ -46,8 +46,15 @@ async def ask(
     db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> schemas.AgentTurnOut:
-    """Starts to work on a request. It goes on if the page is closed."""
+    """Starts to work on a request. It goes on if the page is closed.
+
+    A request that is sent again with the same id is not started again.
+    """
     await _require_enabled(db, user)
+    if body.id and (known := await db.get(models.AgentTurn, body.id)):
+        if known.user_id != user.id:
+            raise HTTPException(409, "Please write this request again.")
+        return agent.out(known)
     for picture in body.pictures:
         if not agent_pictures.find(user.id, picture):
             raise HTTPException(404, "Please attach the picture again.")

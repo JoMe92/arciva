@@ -82,6 +82,29 @@ The owner SHALL be able to choose who opens the desktop application: only this c
 - **WHEN** the laptop is in the home network again
 - **THEN** the phone reaches Arciva without a further step
 
+### Requirement: Place of the database in the desktop application
+The owner SHALL be able to keep the database in another folder than the photos, so that it can be on a faster disk. `arciva database --move-to` SHALL bring an existing one there without changing it, and later starts SHALL use it. A new database SHALL NOT be on a network drive.
+
+#### Scenario: Photos on a hard disk
+- **WHEN** the owner moves the database to a folder on an SSD
+- **THEN** Arciva starts with all photos, accounts and settings, and the old file is still there under another name
+
+#### Scenario: Arciva is running
+- **WHEN** the database is in use
+- **THEN** it is not moved, and the owner is told to close Arciva
+
+#### Scenario: Network drive
+- **WHEN** the owner chooses a folder on a network drive, or starts for the first time with all data on one
+- **THEN** Arciva refuses it and says why
+
+#### Scenario: Library on a network drive from before
+- **WHEN** the database already is on a network drive
+- **THEN** Arciva starts and warns
+
+#### Scenario: Disk not connected
+- **WHEN** the disk with the database is not there
+- **THEN** Arciva does not start with an empty library, but says which folder it needs
+
 ### Requirement: Protection in the browser
 All answers SHALL carry headers that allow only code of Arciva itself and forbid other websites to show its pages in a frame. Changes that a page of another website asks for SHALL be refused. If the operator names the hosts of the server, others SHALL be refused.
 
@@ -90,11 +113,15 @@ All answers SHALL carry headers that allow only code of Arciva itself and forbid
 - **THEN** it is refused, although the browser is logged in
 
 ### Requirement: Private logs
-Logs and traces SHALL NOT contain passwords, codes, tokens, the names of files, projects or clients, or the secret part of a gallery link.
+Logs and traces SHALL NOT contain passwords, codes, tokens, the names of files, projects or clients, or the secret part of a gallery link. Each entry SHALL begin a line, and nothing else SHALL: what comes from outside is written without control characters.
 
 #### Scenario: Log for a question
 - **WHEN** a user sends the log to somebody who helps
 - **THEN** it names photos and projects by their ID only
+
+#### Scenario: Line break in an address
+- **WHEN** a request without a login has an address with a line break
+- **THEN** the log has one entry for it, with the line break as `\n`
 
 ### Requirement: Hint at new versions
 The owner SHALL be able to let the server ask once a day whether there is a newer version. Without that choice, it SHALL NOT ask.

@@ -7,7 +7,7 @@ Arciva backs up its database by itself every night. If the server breaks, anothe
 | Part | In the backup? |
 | --- | --- |
 | Projects, ratings, edits, people, galleries and accounts | Yes |
-| Masks of edits | Yes |
+| Masks of edits, and lookup tables | Yes |
 | Music for films | **No**, only its title. Upload the same file again, and your films have it back |
 | Photos | **No.** Back up their drive yourself, for example with the backup of the NAS |
 | Previews | No. Arciva makes them again |

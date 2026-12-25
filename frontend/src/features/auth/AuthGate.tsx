@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { signupState } from '../../shared/api/auth'
 import { MIN_PASSWORD_LENGTH } from './AccountForm'
-import { disconnectServer, isNative } from '../../shared/native'
+import { disconnectServer, isNative, serverOrigin } from '../../shared/native'
 import { useAuth } from './AuthContext'
 import AuthPage from './AuthPage'
 
@@ -181,7 +181,7 @@ export const AuthGate: React.FC = () => {
           data-testid="login-submit"
           type="submit"
           disabled={submitting}
-          className="inline-flex w-full items-center justify-center rounded-2xl border border-transparent bg-[var(--text,#1F1E1B)] px-4 py-3 text-sm font-semibold text-[var(--surface,#FFFFFF)] transition hover:bg-[var(--text,#1F1E1B)]/90 disabled:cursor-wait disabled:opacity-70"
+          className="btn btn--primary w-full"
         >
           {submitting ? (mode === 'login' ? 'Logging in…' : 'Creating account…') : actionLabel}
         </button>
@@ -191,7 +191,7 @@ export const AuthGate: React.FC = () => {
             onClick={() => void disconnectServer()}
             className="mt-2 inline-flex min-h-11 w-full items-center justify-center break-all text-[13px] text-[var(--text-muted,#6B645B)] hover:text-[var(--text,#1F1E1B)]"
           >
-            {window.location.host} · Change server
+            {new URL(serverOrigin()).host} · Change server
           </button>
         ) : null}
       </form>

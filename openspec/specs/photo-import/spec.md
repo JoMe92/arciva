@@ -112,6 +112,25 @@ On devices with a mouse, the library and projects SHALL import all photos, RAW f
 - **WHEN** a user takes out the folder "2026/05/Export"
 - **THEN** its files are not imported, and all others are
 
+### Requirement: Reading a folder is visible
+From the moment a folder is chosen or dropped, the import SHALL say that it is being read. Where the browser lets the page read folders, it SHALL do so itself, show how many files were found so far and in which folder it is, and offer to cancel. Otherwise it SHALL explain that the browser reads the folder and then asks a question of its own. Large folders SHALL be listed without loading their photos; photos are loaded for the tiles that are shown.
+
+#### Scenario: Folder with 15,000 photos
+- **WHEN** a user chooses a folder with 15,000 photos over HTTPS
+- **THEN** the dialog shows a rising number of files until the folders are listed, and the browser does not ask whether to upload them
+
+#### Scenario: Browser without access to folders
+- **WHEN** a user presses "A whole folder" over HTTP or in a browser that does not let pages read folders
+- **THEN** the dialog says that the browser reads the folder, that it will ask whether to upload the files, and that nothing is imported before the user says so
+
+#### Scenario: Dropped on the library
+- **WHEN** a user drops a folder on the library
+- **THEN** the import opens and shows how far it is, and then the folders
+
+#### Scenario: Changed their mind
+- **WHEN** a user presses "Cancel" while a folder is read
+- **THEN** the reading ends and nothing is imported
+
 ### Requirement: Folders are remembered
 The system SHALL store the folders of an imported file, starting with the chosen one. They SHALL only be visible to the account that imported the file.
 
@@ -172,6 +191,30 @@ The import SHALL go on while the user looks at photos or opens another page, and
 - **WHEN** a user closes the page while photos are being uploaded
 - **THEN** the browser asks before leaving
 
+### Requirement: Import queue
+While photos are uploaded, the header SHALL show how many are left. The user SHALL be able to open the queue, which shows how much is uploaded, how many photos the server still prepares, what is being sent, what comes next, each folder with its progress, and every photo that failed with its reason. The import SHALL be possible to pause, continue and stop. A library or project without photos SHALL show the progress of its import instead of saying that it is empty.
+
+#### Scenario: Large import into an empty library
+- **WHEN** a user starts the import of 9,000 photos and none of them is ready
+- **THEN** the page says that 9,000 photos are being imported and how many are uploaded, until the first photos appear
+
+#### Scenario: See what waits
+- **WHEN** a user opens the queue while 8,900 of 9,000 photos wait
+- **THEN** it names this number and shows the progress of each folder
+
+#### Scenario: Pause
+- **WHEN** a user pauses the import
+- **THEN** the photos on their way still arrive, no other is sent until the user goes on, and the header says that the import is paused
+- **AND** the screen of the device may turn off again
+
+#### Scenario: Queue is open when the first photos arrive
+- **WHEN** a user opens the queue from an empty library and the first photos appear
+- **THEN** the queue stays open until the user closes it
+
+#### Scenario: Stop
+- **WHEN** a user stops the import
+- **THEN** the photos that wait are left out, and those that arrived stay
+
 ### Requirement: Space for more photos
 The settings SHALL show how much of the disk with the photos is used and free, and keep this current while they are open. They SHALL estimate how many more photos fit from the latest photos of the account with their previews, and SHALL NOT give a number if there are none. They SHALL warn when the disk is almost full.
 
@@ -193,6 +236,26 @@ A photo that cannot be uploaded SHALL NOT stop the others. It SHALL be named wit
 #### Scenario: Connection breaks
 - **WHEN** the connection breaks for two of ten photos
 - **THEN** eight are imported, and one tap uploads the other two
+
+#### Scenario: Server does not answer
+- **WHEN** the server is started again while thousands of photos wait
+- **THEN** the import says so, waits, and goes on by itself, and no photo counts as failed
+
+#### Scenario: Server takes no more photos
+- **WHEN** the disk or the account is full, or the login has ended during an import
+- **THEN** the import pauses with the reason, instead of failing for each photo
+
+#### Scenario: Space for some of the photos
+- **WHEN** 60 MB are left for an account that imports a video of 2 GB and many photos of 5 MB
+- **THEN** the photos that fit arrive, and the import pauses only after that
+
+#### Scenario: Somebody else logs in
+- **WHEN** the login of a user ends during an import, and another user logs in on the same page
+- **THEN** no photo of the first user is sent to the second account, and its queue is not shown there
+
+#### Scenario: Queue of the server starts again
+- **WHEN** Redis is started again and answers after a few seconds while photos arrive
+- **THEN** the photos are processed, and none counts as failed
 
 #### Scenario: Large file
 - **WHEN** the connection breaks or the server restarts after most of a file arrived, and the upload is tried again
@@ -338,6 +401,10 @@ An upload SHALL be refused when the disk is almost full, or when the account has
 #### Scenario: Space used up
 - **WHEN** an account has reached its limit and imports another photo
 - **THEN** the photo is refused with a message that says so, and other accounts can go on
+
+#### Scenario: Several files at the same time
+- **WHEN** several uploads run at the same time and send more than they announced
+- **THEN** together they do not take more space than the account has
 
 #### Scenario: Not logged in
 - **WHEN** somebody without a login sends a large request

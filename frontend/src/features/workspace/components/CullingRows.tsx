@@ -48,7 +48,7 @@ export default function CullingRows({
           aria-label="Pick"
           title="Pick (P)"
           onClick={() => onChange({ picked: !value.picked })}
-          className={`${ENTRY} ${value.picked ? 'bg-[var(--success,#34B37A)] text-white' : ''}`}
+          className={`${ENTRY} ${value.picked ? 'bg-success text-on-state' : ''}`}
         >
           <svg
             viewBox="0 0 24 24"

@@ -268,12 +268,7 @@ function Messages({ onNotice }: { onNotice: () => void }) {
           Could not load the photos. The server does not answer.
         </p>
       </div>
-      <progress
-        aria-label="Imported photos"
-        max={10}
-        value={6}
-        className="ai-progress block h-1.5 w-full"
-      />
+      <progress aria-label="Imported photos" max={10} value={6} />
       <Row>
         <span className="badge">12</span>
         <span className="rounded-tile bg-[var(--accent)] p-2">

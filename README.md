@@ -13,7 +13,8 @@ Arciva is a self-hosted photo archive and editor that is organised around projec
 - **Projects and library.** Group photos into projects with client, description and tags. One photo can be in several projects without being stored twice. The library shows all photos of your account, also on a map and in smart albums that fill themselves.
 - **Import.** JPEG, PNG, TIFF, HEIC, AVIF, WebP, GIF, BMP, common RAW formats and videos, also as a folder with everything in it. Uploads run in the background, exact duplicates are recognised, and RAW and JPEG of the same shot are stacked.
 - **Choosing.** Stars, colour labels, pick and reject, filters, side-by-side comparison of up to four photos, stacks, versions, slideshow, and a view for similar photos. Merge photos to HDR or a panorama.
-- **RAW.** Files of all common cameras, developed with lens correction and the looks of Fujifilm, Sony, Canon and Nikon.
+- **RAW.** Files of all common cameras, developed with lens correction and the looks of Fujifilm, Sony, Canon and Nikon. Calibrate your camera with a ColorChecker, or make a profile of the film you use.
+- **Lookup tables.** Use `.cube`, `.3dl` and HaldCLUT files, and make your own from edits and films.
 - **Editing.** Crop, exposure, levels, curves, colour grading, HSL, black and white, layers with masks, repairs, detail, grain, vignette, geometry, automatic corrections and your own looks. Edits never change the pixels of the original.
 - **Film studio.** Develop scans of negatives: invert them, find the picture, choose a profile, and add camera and film.
 - **People and things.** Find a person, an animal or a thing again. This runs on your own machine and is off until you turn it on.
@@ -54,7 +55,7 @@ A FastAPI backend serves the API and the built React app from one container. A s
 backend/    FastAPI app, background worker, tests
 frontend/   React app (installable PWA)
 native/     Rust image pipeline, used from Python
-mobile/     App for Android
+mobile/     Apps for Android and iPhone
 packaging/  Desktop application for Windows, macOS and Linux
 deploy/     Docker Compose files and settings template
 openspec/   Specifications of the current behaviour, and past changes

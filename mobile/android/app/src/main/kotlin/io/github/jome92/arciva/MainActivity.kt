@@ -15,13 +15,18 @@ import com.getcapacitor.CapConfig
 import io.github.jome92.arciva.backup.BackupPlugin
 import io.github.jome92.arciva.backup.BackupSchedule
 import io.github.jome92.arciva.card.CardPlugin
+import io.github.jome92.arciva.offline.Offline
+import io.github.jome92.arciva.offline.OfflinePlugin
 import io.github.jome92.arciva.phone.PhonePlugin
 import org.json.JSONObject
 
 class MainActivity : BridgeActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
-        val (scheme, host) = (Server.saved(this) ?: Server.NONE).split("://")
+        // A grid asks for more pictures at once than the 5 connections that Android keeps open.
+        System.setProperty("http.maxConnections", "16")
+        val server = Server.saved(this)
+        val (scheme, host) = (server ?: Server.NONE).split("://")
         config = CapConfig.Builder(this)
             .setAndroidScheme(scheme)
             .setHostname(host)
@@ -33,11 +38,14 @@ class MainActivity : BridgeActivity() {
             )
             .create()
         registerPlugins(
-            listOf(ServerPlugin::class.java, FilesPlugin::class.java, BackupPlugin::class.java, CardPlugin::class.java, PhonePlugin::class.java),
+            listOf(ServerPlugin::class.java, FilesPlugin::class.java, BackupPlugin::class.java, CardPlugin::class.java, PhonePlugin::class.java, OfflinePlugin::class.java),
         )
         super.onCreate(savedInstanceState)
         // Only missing if no WebView is installed.
         val bridge = bridge ?: return
+        Offline.open(this, server) { connected ->
+            bridge.triggerWindowJSEvent("arciva:connection", "{connected: $connected}")
+        }
         bridge.webViewClient = ServerRequests(bridge)
         bridge.webView.setDownloadListener { url, _, disposition, type, _ -> download(url, disposition, type) }
         // While the app is open, Android lets a long backup run without a break.

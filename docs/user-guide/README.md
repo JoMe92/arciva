@@ -29,7 +29,7 @@ Taking a photo out of a project therefore never deletes it. Only the [trash](lib
 | **Projects** (start page) | All projects. From here you reach the archive. |
 | **Library** | All photos, similar photos, shared galleries and the trash. |
 | **A project** | Viewing, choosing, editing and exporting its photos. |
-| **Settings** | Appearance, thumbnail size, account, download of all originals. |
+| **Settings** | Five parts: General (appearance, RAW and JPEG), Account, AI, Photos (storage, switching, download of all originals), and Server for whoever set it up. |
 
 Inside a project on a computer, the date filter, **Import** and **Overview** are on the left, the photos in the middle, and the **Info** and **Edit** tabs on the right. On a phone, the same areas are at the bottom of the screen, see [Arciva on the phone](phone.md).
 
@@ -44,6 +44,7 @@ Inside a project on a computer, the date filter, **Import** and **Overview** are
 - [Editing](editing.md)
 - [RAW photos](raw.md)
 - [Film studio](film.md)
+- [Color charts and lookup tables](color-profiles.md)
 - [Suggestions and AI](suggestions.md)
 - [Exporting](exporting.md)
 - [Arciva on the phone](phone.md)

@@ -325,8 +325,7 @@ export function FilmPanel(props: FilmPanelProps) {
   )
 }
 
-const buttonClasses =
-  'inline-flex min-h-9 items-center justify-center gap-2 rounded border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-3 py-2 text-xs font-semibold text-[var(--text,#1F1E1B)] transition hover:bg-[var(--surface-muted,#F3EBDD)] disabled:opacity-60 pointer-coarse:min-h-11'
+const buttonClasses = 'btn btn--secondary btn--compact'
 
 const COMMIT_MS = 350
 

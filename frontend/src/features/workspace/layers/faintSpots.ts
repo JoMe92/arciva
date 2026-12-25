@@ -1,5 +1,5 @@
 /** How much stronger differences in brightness become. */
-const STRENGTH = 9
+const STRENGTH = 14
 
 /** The mean of the squares around each pixel. The time does not depend on `radius`. */
 function blurred(light: Float32Array, width: number, height: number, radius: number): Float32Array {
@@ -37,7 +37,7 @@ export function faintSpots({ data, width, height }: ImageData): ImageData {
     light[at] = 0.3 * data[at * 4] + 0.59 * data[at * 4 + 1] + 0.11 * data[at * 4 + 2]
   const long = Math.max(width, height)
   // Less noise, which would become as strong as the dust.
-  const detail = blurred(light, width, height, Math.max(1, Math.round(long / 800)))
+  const detail = blurred(light, width, height, Math.max(1, Math.round(long / 600)))
   const area = blurred(light, width, height, Math.max(3, Math.round(long / 45)))
   const result = new ImageData(width, height)
   for (let at = 0; at < light.length; at++) {

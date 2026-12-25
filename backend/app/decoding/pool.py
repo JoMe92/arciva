@@ -24,6 +24,9 @@ logger = logging.getLogger("arciva.decoding")
 
 #: Of each kind. More would only take turns with the processor.
 _MOST_PROCESSES = 2
+#: Whose processes stay for the next photo. With one, two imports at the same time would
+#: start a new process for most of their photos.
+_MOST_ACCOUNTS = 2
 #: The largest photos take a small computer about a minute.
 _ANSWER_SECONDS = 300
 #: For all parts of a long answer, without the time in which they are used.
@@ -263,7 +266,8 @@ class _Pool:
             if known:
                 idle.remove(known[-1])
             # A new one takes the place of the one that has waited longest.
-            surplus = 0 if known else len(idle) + self._busy[key] + 1 - _MOST_PROCESSES
+            alive = len(idle) + self._busy[key]
+            surplus = 0 if known else alive + 1 - _MOST_ACCOUNTS * _MOST_PROCESSES
             ended += [idle.pop(0) for _ in range(min(surplus, len(idle)))]
             self._busy[key] += 1
         for process in ended:

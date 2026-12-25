@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import errno
 import os
+import subprocess
 import sys
 import uuid
 
@@ -234,7 +235,7 @@ def test_systems_that_cannot_limit_the_files(monkeypatch, tmp_path, caplog):
     from backend.app import exiftool_guard
 
     def refuse(*_, **__):
-        raise OSError(errno.ENOSYS, "seccomp: Function not implemented")
+        raise exiftool_guard._Impossible("Function not implemented")
 
     monkeypatch.setattr(exiftool_guard, "_possible", True)
     monkeypatch.setattr(exiftool_guard, "_start_guarded", refuse)
@@ -259,6 +260,88 @@ def test_systems_that_cannot_limit_the_files(monkeypatch, tmp_path, caplog):
         assert [answer.split(":")[0] for answer in others] == ["refused"] * 4
     # Said once, and not for every photo.
     assert caplog.text.count("cannot limit which files exiftool opens") == 1
+
+
+#: A container whose own filter forbids the call that lets Arciva answer questions.
+_FORBIDS_QUESTIONS = """
+import ctypes, platform, struct, sys
+from backend.app import exiftool_start
+from backend.app.exiftool import ExifTool
+number = exiftool_start._SECCOMP[platform.machine()]
+lines = b"".join(struct.pack("<HBBI", *line) for line in (
+    (0x20, 0, 0, 0), (0x15, 0, 1, number), (6, 0, 0, 0x50001), (6, 0, 0, 0x7FFF0000)
+))
+exiftool_start._alone(lines)
+tool = ExifTool(lambda: [sys.executable, "-c", sys.argv[1]])
+print(tool.run(["1 + 1", "socket.socket()"]).decode())
+tool.close()
+"""
+
+
+@_only_linux
+def test_a_container_that_forbids_questions():
+    answer = subprocess.run(
+        [sys.executable, "-c", _FORBIDS_QUESTIONS, _OBEYS],
+        capture_output=True,
+        text=True,
+        env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)},
+    )
+    assert "cannot limit which files exiftool opens" in answer.stderr
+    assert answer.stdout.split("\n")[:2] == ["2", "refused: PermissionError"]
+
+
+@_only_linux
+@pytest.mark.parametrize("place", ["Popen", "_listener", "start"])
+def test_a_short_problem_does_not_end_the_limit(
+    taken_over, monkeypatch, tmp_path, place
+):
+    from backend.app import exiftool_guard
+
+    if exiftool_guard.rules(guarded=True) is None or not exiftool_guard._possible:
+        pytest.skip("this system cannot limit which files exiftool opens")
+    started, real = [], subprocess.Popen
+
+    def note(*arguments, **options):
+        started.append(real(*arguments, **options))
+        return started[-1]
+
+    def fail(*_, **__):
+        if place == "start":
+            raise RuntimeError("can't start new thread")
+        raise BlockingIOError(errno.EAGAIN, "Resource temporarily unavailable")
+
+    before = set(os.listdir("/proc/self/fd"))
+    with monkeypatch.context() as patch:
+        patch.setattr(exiftool_guard.subprocess, "Popen", note)
+        where = {
+            "Popen": exiftool_guard.subprocess,
+            "_listener": exiftool_guard,
+            "start": exiftool_guard.Guard,
+        }
+        patch.setattr(where[place], place, fail)
+        with pytest.raises(OSError):
+            taken_over.run(["1 + 1"])
+    # Nothing is left of the attempt, and only this photo has failed.
+    assert all(process.returncode is not None for process in started)
+    assert len(os.listdir("/proc/self/fd")) <= len(before)
+    other = tmp_path / "other.jpg"
+    other.write_text("other")
+    answers = _answers(taken_over, [f"open({str(other)!r}).read()"])
+    assert answers == ["refused: FileNotFoundError"]
+
+
+@_only_linux
+def test_names_cannot_pretend_to_be_an_entry_of_the_log(taken_over, caplog, tmp_path):
+    (tmp_path / "a\nERROR | b").write_text("photo")
+    _answers(taken_over, [f"open({str(tmp_path)!r} + '/a' + chr(10) + 'ERROR | b')"])
+    assert "a\\nERROR | b" in caplog.text
+
+
+def test_a_tool_that_lost_its_place_leaves_no_process():
+    tool = ExifTool(lambda: [sys.executable, "-c", _OBEYS])
+    tool.retire()
+    assert tool.run(["1 + 1"]).strip() == b"2"
+    assert tool._process is None
 
 
 def test_answers_have_a_longest_length(taken_over, monkeypatch):

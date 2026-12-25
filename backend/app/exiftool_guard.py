@@ -432,7 +432,7 @@ class Guard(threading.Thread):
     ) -> None:
         path = question.path(folder, address)
         if flags & (os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_TRUNC):
-            file = self._create(path, flags & os.O_ACCMODE)
+            file = self._create(path)
         elif path in self._readable or path in _DEVICES:
             file = os.open(path, os.O_RDONLY | os.O_CLOEXEC)
         else:
@@ -451,20 +451,21 @@ class Guard(threading.Thread):
             if not is_file or not self._is_own(os.fsencode(os.readlink(opened))):
                 # It also wants the names of users and groups, but works without them.
                 if not path.startswith(b"/etc/"):
-                    self._report("exiftool wanted to open %s", os.fsdecode(path))
+                    self._report("exiftool wanted to open %r", os.fsdecode(path))
                 raise FileNotFoundError(errno.ENOENT, "not for exiftool")
             return os.open(opened, os.O_RDONLY | os.O_CLOEXEC)
         finally:
             os.close(place)
 
-    def _create(self, path: bytes, access: int) -> int:
+    def _create(self, path: bytes) -> int:
         """A new file. What exists is only replaced, and only with a complete one."""
         target = path.removesuffix(_UNFINISHED)
         if target not in self._writable:
-            self._report("exiftool wanted to write %s", os.fsdecode(path))
+            self._report("exiftool wanted to write %r", os.fsdecode(path))
             raise PermissionError(errno.EPERM, "not for exiftool")
-        flags = access | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC
-        file = os.open(path, flags, 0o666)
+        # With the rights that all new files of Arciva have.
+        with open(path, "x+b") as new:
+            file = os.dup(new.fileno())
         self._made.add(path)
         if path != target:
             # exiftool wants to do that too, but cannot.
@@ -519,6 +520,13 @@ class Guard(threading.Thread):
 # --- Starting -------------------------------------------------------------------------
 
 _possible = True
+#: What a kernel or container answers that does not allow it. Everything else, like too
+#: little memory, passes.
+_REFUSED = (errno.ENOSYS, errno.EINVAL, errno.EPERM, errno.EACCES, errno.EBUSY)
+
+
+class _Impossible(Exception):
+    """This system cannot limit the files, now or later."""
 
 
 def start(
@@ -527,13 +535,13 @@ def start(
     """Runs a command whose first part is an absolute path.
 
     Without a guard, exiftool can open every file that Arciva can open, but no
-    connections.
+    connections. Raises OSError if the start fails for another reason.
     """
     global _possible
     if _possible:
         try:
             return _start_guarded(command, **options)
-        except OSError as exc:
+        except _Impossible as exc:
             _possible = False
             logger.warning(
                 "This system cannot limit which files exiftool opens. If somebody "
@@ -561,7 +569,7 @@ def _start_guarded(
 ) -> tuple[subprocess.Popen[bytes], Guard]:
     lines = rules(guarded=True)
     if lines is None:
-        raise OSError(errno.ENOSYS, f"unknown machine {platform.machine()}")
+        raise _Impossible(f"unknown machine {platform.machine()}")
     ours, theirs = socket.socketpair()
     with ours:
         with theirs:
@@ -572,21 +580,31 @@ def _start_guarded(
                 **options,
             )
         try:
-            guard = Guard(_listener(ours, process.pid), process.pid, command)
-        except OSError:
+            listener = _listener(ours, process.pid)
+            try:
+                guard = Guard(listener, process.pid, command)
+                guard.start()
+            except BaseException as exc:
+                os.close(listener)
+                if isinstance(exc, RuntimeError):
+                    raise OSError(errno.EAGAIN, str(exc)) from exc
+                raise
+        except BaseException:
             with process:
                 process.kill()
             raise
-    guard.start()
     return process, guard
 
 
 def _listener(connection: socket.socket, process: int) -> int:
-    """Where the questions arrive. Raises OSError if they cannot be answered."""
+    """Where the questions arrive. Raises `_Impossible` if nobody can answer them."""
     connection.settimeout(_START_SECONDS)
     text, files, _, _ = socket.recv_fds(connection, 200, 1, socket.MSG_CMSG_CLOEXEC)
     if not files:
-        raise OSError(errno.EPERM, text.decode(errors="replace") or "it has ended")
+        number, _, reason = text.decode(errors="replace").partition(" ")
+        if number.isdecimal() and int(number) in _REFUSED:
+            raise _Impossible(reason)
+        raise OSError(errno.EAGAIN, f"exiftool did not start: {reason or 'it ended'}")
     try:
         # Some systems do not let anybody read the memory of a program.
         os.close(os.open(f"/proc/{process}/mem", os.O_RDONLY))
@@ -594,7 +612,9 @@ def _listener(connection: socket.socket, process: int) -> int:
             # There is no question 0. Kernels before 5.14 do not even get that far.
             nothing = _FILE.pack(0, _AS_ANSWER, files[0], 0, 0)
             fcntl.ioctl(files[0], _HAND_OVER, nothing)
-    except OSError:
+    except OSError as exc:
         os.close(files[0])
-        raise
+        if exc.errno in (*_REFUSED, errno.ENOTTY) or not os.path.exists("/proc/self"):
+            raise _Impossible(str(exc)) from exc
+        raise OSError(errno.EAGAIN, f"exiftool did not start: {exc}") from exc
     return files[0]

@@ -86,6 +86,7 @@ class ExifTool:
         self._guard: Guard | None = None
         self._version = (0, 0)
         self._idle: threading.Timer | None = None
+        self._is_retired = False
 
     def read(self, path: Path) -> dict[str, Any]:
         """All tags of a file. Raises ``FileNotFoundError`` without exiftool."""
@@ -128,13 +129,22 @@ class ExifTool:
             except (OSError, ExifToolError):
                 self._stop()
                 raise
-            self._idle = threading.Timer(self._idle_seconds, self.close)
-            self._idle.daemon = True
-            self._idle.start()
+            if self._is_retired:
+                self._stop()
+            else:
+                self._idle = threading.Timer(self._idle_seconds, self.close)
+                self._idle.daemon = True
+                self._idle.start()
         return answer
 
     def close(self) -> None:
         with self._lock:
+            self._stop()
+
+    def retire(self) -> None:
+        """Whoever has got it already can still use it, but no process stays."""
+        with self._lock:
+            self._is_retired = True
             self._stop()
 
     def _check_version(self) -> None:
@@ -274,5 +284,5 @@ class ExifToolPool:
             self._tools[owner] = tool
         if longest_unused:
             # Waits until it has finished its photo.
-            longest_unused.close()
+            longest_unused.retire()
         yield tool

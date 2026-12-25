@@ -17,6 +17,7 @@ import socket
 import sys
 
 _PR_SET_NO_NEW_PRIVS = 38
+_PR_SET_SECCOMP, _WITH_FILTER = 22, 2
 _SECCOMP = {"x86_64": 317, "aarch64": 277}
 _SET_FILTER, _NEW_LISTENER = 1, 8
 #: Instead of a connection: nobody answers questions.
@@ -27,17 +28,23 @@ class _Program(ctypes.Structure):
     _fields_ = [("length", ctypes.c_ushort), ("lines", ctypes.c_char_p)]
 
 
-def install(lines: bytes, flags: int) -> int:
-    """With `_NEW_LISTENER`, returns where the questions of this process arrive."""
+def _without_more_rights() -> ctypes.CDLL:
     libc = ctypes.CDLL(None, use_errno=True)
     word = ctypes.c_ulong
     if libc.prctl(_PR_SET_NO_NEW_PRIVS, word(1), word(0), word(0), word(0)):
         raise OSError(ctypes.get_errno(), "no_new_privs")
+    return libc
+
+
+def _install_with_questions(lines: bytes) -> int:
+    """Returns where the questions of this process arrive."""
+    libc = _without_more_rights()
+    word = ctypes.c_ulong
     libc.syscall.restype = ctypes.c_long
     result = libc.syscall(
         ctypes.c_long(_SECCOMP[platform.machine()]),
         word(_SET_FILTER),
-        word(flags),
+        word(_NEW_LISTENER),
         ctypes.byref(_Program(len(lines) // 8, lines)),
     )
     if result < 0:
@@ -48,9 +55,9 @@ def install(lines: bytes, flags: int) -> int:
 
 def _hand_over_questions(connection: socket.socket, lines: bytes) -> None:
     try:
-        listener = install(lines, _NEW_LISTENER)
+        listener = _install_with_questions(lines)
     except OSError as exc:
-        connection.send(str(exc).encode())
+        connection.send(f"{exc.errno} {exc.strerror}".encode())
         sys.exit(1)
     socket.send_fds(connection, [b"ready"], [listener])
     # Otherwise the next question would wait forever if nobody is there to answer it.
@@ -58,12 +65,14 @@ def _hand_over_questions(connection: socket.socket, lines: bytes) -> None:
 
 
 def _alone(lines: bytes) -> None:
-    try:
-        install(lines, 0)
-    except OSError as exc:
+    # Some containers forbid `seccomp`, but not this older way.
+    libc = _without_more_rights()
+    program = ctypes.byref(_Program(len(lines) // 8, lines))
+    if libc.prctl(_PR_SET_SECCOMP, ctypes.c_ulong(_WITH_FILTER), program):
+        problem = ctypes.get_errno()
         # The kernels of some network storages were built without it.
-        if exc.errno not in (errno.ENOSYS, errno.EINVAL):
-            raise
+        if problem not in (errno.ENOSYS, errno.EINVAL):
+            raise OSError(problem, "seccomp")
 
 
 if __name__ == "__main__":

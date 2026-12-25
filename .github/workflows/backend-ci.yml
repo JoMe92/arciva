@@ -35,9 +35,21 @@ jobs:
           cache: 'pip'
           cache-dependency-path: backend/requirements.txt
 
+      # The one of the distribution is not safe, so Arciva refuses to copy tags with it.
+      # The same file as in the Dockerfile.
+      - name: Install exiftool
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL --retry 3 -o exiftool.tar.gz \
+            https://sourceforge.net/projects/exiftool/files/Image-ExifTool-13.70.tar.gz/download
+          echo "ccbdf91d0d1ce9e2178f543eade27fc68353b9ee9f69f153d97506a4705484b9  exiftool.tar.gz" \
+            | sha256sum --check
+          mkdir exiftool
+          tar xzf exiftool.tar.gz -C exiftool --strip-components=1
+          echo "$RUNNER_TEMP/exiftool" >> "$GITHUB_PATH"
+
       - name: Install dependencies
         run: |
-          sudo apt-get update && sudo apt-get install -y libimage-exiftool-perl
           python -m pip install --upgrade pip
           pip install --require-hashes -r requirements.txt
           pip install flake8 black==24.3.0

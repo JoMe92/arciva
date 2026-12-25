@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+import re
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 from httpx import ASGITransport, AsyncClient
+from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from backend.app.middleware import (
     MAX_JSON_BYTES,
+    ClientAddressMiddleware,
     KnownHostMiddleware,
     content_security_policy,
 )
@@ -177,3 +181,66 @@ def test_public_secrets_are_refused():
         with pytest.raises(RuntimeError):
             _check_secrets(Settings(**{**good, **bad}))
     assert "geheim" not in without_password(url.format("geheim"))
+
+
+async def _address_seen(app, headers, proxy="172.18.0.5"):
+    """Which address a route sees behind the proxy."""
+    seen = {}
+
+    async def receive():
+        return {"type": "http.request", "body": b""}
+
+    async def inner(scope, _receive, _send):
+        seen["client"] = scope["client"]
+
+    raw = [(name.lower().encode(), value.encode()) for name, value in headers]
+    scope = {"type": "http", "scheme": "http", "client": (proxy, 5), "headers": raw}
+    await app(inner)(scope, receive, None)
+    return seen["client"][0]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "values, address",
+    [
+        (["203.0.113.7"], "203.0.113.7"),
+        ([" 2001:db8::7 "], "2001:db8::7"),
+        # Both ways to write an address have one limit.
+        (["::ffff:203.0.113.7"], "203.0.113.7"),
+        # The proxy replaces the header, so these did not come from it.
+        (["198.51.100.1, 203.0.113.7"], "172.18.0.5"),
+        (["198.51.100.1", "203.0.113.7"], "172.18.0.5"),
+        (["somebody"], "172.18.0.5"),
+        ([""], "172.18.0.5"),
+        ([], "172.18.0.5"),
+    ],
+)
+async def test_address_in_the_header_of_the_proxy(values, address):
+    headers = [("X-Forwarded-For", "192.0.2.9")]
+    headers += [("Fly-Client-IP", value) for value in values]
+    seen = await _address_seen(
+        lambda inner: ClientAddressMiddleware(inner, "Fly-Client-IP"), headers
+    )
+    assert seen == address
+
+
+def _trusted_networks() -> str:
+    """What the container makes of `FORWARDED_ALLOW_IPS=*`."""
+    script = Path(__file__).parents[2] / "docker" / "entrypoint.sh"
+    found = re.search(r'export FORWARDED_ALLOW_IPS="([^"]+)"', script.read_text())
+    assert found
+    return found[1]
+
+
+@pytest.mark.asyncio
+async def test_visitors_cannot_invent_their_address():
+    def app(inner):
+        return ProxyHeadersMiddleware(inner, trusted_hosts=_trusted_networks())
+
+    # The proxy added the last one, the visitor wrote the others.
+    for forwarded in ("203.0.113.7", "198.51.100.1, 10.0.0.1, 203.0.113.7"):
+        headers = [("X-Forwarded-For", forwarded)]
+        assert await _address_seen(app, headers) == "203.0.113.7"
+    # Without a proxy, nothing in the header counts.
+    headers = [("X-Forwarded-For", "198.51.100.1")]
+    assert await _address_seen(app, headers, proxy="203.0.113.7") == "203.0.113.7"

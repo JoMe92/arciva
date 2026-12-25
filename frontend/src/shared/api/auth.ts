@@ -8,6 +8,8 @@ export type AuthUser = {
   is_owner: boolean
   /** Whether a code of an app is asked for at each login. */
   second_factor: boolean
+  /** The server requires one, so nothing else works before it is set up. */
+  second_factor_missing?: boolean
   /** Logins from unknown devices since the user last looked at the list. */
   new_devices?: number
   /** Kinds of events about the login on other devices, since then. */

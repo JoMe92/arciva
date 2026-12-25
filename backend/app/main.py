@@ -19,6 +19,7 @@ from . import db
 from .deps import get_settings, without_password
 from .middleware import (
     MAX_JSON_BYTES,
+    ClientAddressMiddleware,
     KnownHostMiddleware,
     SameOriginMiddleware,
     SecurityHeadersMiddleware,
@@ -282,6 +283,8 @@ def create_app() -> FastAPI:
     app.add_middleware(KnownHostMiddleware, settings=s)
     app.add_middleware(RequestLogMiddleware)
     app.add_middleware(SecurityHeadersMiddleware, settings=s)
+    if s.client_address_header.strip():
+        app.add_middleware(ClientAddressMiddleware, header=s.client_address_header)
 
     @app.exception_handler(OriginalsUnavailable)
     async def originals_unavailable(_request, exc: OriginalsUnavailable):

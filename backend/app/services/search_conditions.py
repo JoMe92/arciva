@@ -230,7 +230,7 @@ _MONTH_ALONE = re.compile(rf"(?<!\w)(?:in|im|from|vom)\s+({_MONTH})(?!\w)", re.I
 
 _STARS = re.compile(
     r"(?<!\w)(?:(?:rated|with|at least|mindestens|mit|ab|min\.?|bewertet)\s+)*"
-    r"([1-5])\s*\+?\s*(?:or more|oder mehr)?[\s-]*(?:stars?|sternen?)(?!\w)"
+    r"([1-5]) ?(?:\+ ?)?(?:(?:or more|oder mehr) ?)?(?:- ?)?(?:stars?|sternen?)(?!\w)"
     r"(?:\s+(?:or more|or better|and up|oder mehr|oder besser|und mehr)(?!\w))?",
     re.I,
 )
@@ -349,12 +349,13 @@ def read(
     without: Collection[str] = (),
 ) -> Asked:
     """Conditions in English or German. `without` has those the user took back."""
-    # An umlaut may come as two characters.
-    text = unicodedata.normalize("NFC", question)
+    # An umlaut may come as two characters. Single spaces keep the patterns fast: with
+    # many in a row, some of them would try every way to divide them.
+    text = " ".join(unicodedata.normalize("NFC", question).split())
     conditions: list[Condition] = []
 
     def cut(span: tuple[int, int]) -> str:
-        return f"{text[:span[0]]} {text[span[1]:]}"
+        return " ".join(f"{text[:span[0]]} {text[span[1]:]}".split())
 
     known: dict[str, tuple[str, list[UUID]]] = {}
     for id_, name in names:

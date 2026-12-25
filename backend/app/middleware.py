@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ipaddress
 import re
 from urllib.parse import urlsplit
 
@@ -63,6 +64,36 @@ def content_security_policy(map_tiles_url: str) -> str:
             "frame-ancestors 'none'",
         )
     )
+
+
+class ClientAddressMiddleware:
+    """Takes the address of the visitor from a header that the proxy sets.
+
+    For proxies whose `X-Forwarded-For` also has what the visitor wrote there. Anything
+    but one single address is ignored, so that the address of the proxy counts.
+    """
+
+    def __init__(self, app: ASGIApp, header: str) -> None:
+        self.app = app
+        self._header = header.strip()
+
+    def _address(self, scope: Scope) -> str | None:
+        values = Headers(scope=scope).getlist(self._header)
+        if len(values) != 1:
+            return None
+        try:
+            address = ipaddress.ip_address(values[0].strip())
+        except ValueError:
+            return None
+        if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped:
+            return str(address.ipv4_mapped)
+        return str(address)
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] in ("http", "websocket") and OWN_REQUEST not in scope:
+            if address := self._address(scope):
+                scope = {**scope, "client": (address, 0)}
+        await self.app(scope, receive, send)
 
 
 class SecurityHeadersMiddleware:

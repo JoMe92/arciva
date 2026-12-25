@@ -1,14 +1,14 @@
 Each part can be released on its own. Part 0 helps every server on the internet and does not need the rest.
 
 ## 0. Before a server is public
-- [ ] 0.1 `CLIENT_ADDRESS_HEADER` for proxies that add to `X-Forwarded-For`, with tests for an invented address
-- [ ] 0.2 ExifTool in a process that can open nothing: the file goes in, tags or a new file come out
-- [ ] 0.3 `REQUIRE_SECOND_FACTOR`
+- [x] 0.1 `CLIENT_ADDRESS_HEADER` for proxies that add to `X-Forwarded-For`, with tests for an invented address
+- [x] 0.2 ExifTool in a process that can open nothing: the file goes in, tags or a new file come out
+- [x] 0.3 `REQUIRE_SECOND_FACTOR`
 - [ ] 0.4 Check image and packages for known errors, on pull requests and every night. Build the image again if a base image has one
 - [ ] 0.5 Show the results of CodeQL at the pull request. Add Rust and the workflows
 - [ ] 0.6 Waiting time for new versions in Dependabot, not for security updates
 - [x] 0.7 Notice about new devices and changed passwords. It appears in Arciva on the other devices. There is no way yet to send it
-- [ ] 0.8 Publish a list of the parts of the image (SBOM)
+- [x] 0.8 Publish a list of the parts of the image (SBOM)
 - [ ] 0.9 Try the server with invented photos at a provider: isolation of the decoders, health check, long requests, large uploads, memory with recognition. Correct design.md, and write a guide
 
 ## 1. The copy at home

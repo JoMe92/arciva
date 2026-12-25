@@ -476,6 +476,32 @@ async def test_second_factor(browser, account, owner):
 
 
 @pytest.mark.asyncio
+async def test_server_can_require_a_second_factor(browser, account, owner, monkeypatch):
+    from backend.app import security
+
+    protected = "/v1/backup"
+    assert (await owner.get(protected)).status_code == 200
+    settings = security.get_settings()
+    monkeypatch.setattr(settings, "require_second_factor", True)
+    refused = await owner.get(protected)
+    assert refused.status_code == 403
+    assert "second factor" in refused.json()["detail"]
+
+    device = browser()
+    assert (await _login(device, account)).json()["second_factor_missing"] is True
+    own = {"own_password": account["password"]}
+    secret = (await device.post("/auth/second-factor", json=own)).json()["secret"]
+    # Preparing one is not enough.
+    assert (await device.get("/auth/me")).json()["second_factor_missing"] is True
+    turned_on = await device.put("/auth/second-factor", json={"code": _code(secret)})
+    recovery = turned_on.json()["codes"][0]
+    assert (await device.get("/auth/me")).json()["second_factor_missing"] is False
+    remove = {**own, "code": recovery}
+    off = await device.post("/auth/second-factor:remove", json=remove)
+    assert off.status_code == 409
+
+
+@pytest.mark.asyncio
 async def test_codes_cannot_be_guessed(browser, account):
     device = browser()
     await _login(device, account)

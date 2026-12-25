@@ -29,7 +29,9 @@ engine = create_async_engine(
 
 #: Read as part of the memory instead of being copied, and shared by all connections.
 _MAPPED_BYTES = 1024 * 1024 * 1024
-#: For each connection. The default of 2 MB is too little to join large tables.
+#: For each connection, of which there may be 15. It only counts for what is not mapped:
+#: up to 1 GB, 2 MB read as few pages as 16 MB. Without the mapping, a project with 10,900
+#: files needs 32 MB to be read once only, which is too much for a small computer.
 _CACHE_KB = 16 * 1024
 
 

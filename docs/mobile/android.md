@@ -39,6 +39,18 @@ While the backup is on, the library shows photos that wait for it with **On phon
 
 **Free up space** in the settings of the backup deletes photos from the phone that are on the server. It needs Android 11 or later. Photos stay if they were changed after the backup, or if they are in the trash of the server.
 
+## Photos that other apps share
+
+Share photos or videos in the gallery and choose **Arciva**. The app asks where they should go, and imports them like chosen files. The code is in `mobile/android/…/share/`:
+
+| File | Task |
+| --- | --- |
+| `SharedPhotos.kt` | Copies them at once, because Android lets the app read them only for a while. The copies wait for a week, and are deleted after the import. |
+| `SharePlugin.kt` | Tells the page about them |
+
+- If the app may read the photos of the phone, they keep the place where they were taken. Otherwise Android removes it.
+- Other apps can send any address. So the app takes only photos and videos, and never files of its own.
+
 ## Without a connection
 
 The app keeps the lists and pictures that it gets from the server, and answers with them while the server cannot be reached. A message says so. Edits, stars and labels wait in the outbox of the interface, as in a browser. Everything else needs the server.

@@ -250,3 +250,18 @@ Without another choice in the settings, the app SHALL be light or dark as the ph
 #### Scenario: Dark in the evening
 - **WHEN** the phone becomes dark while the app is open
 - **THEN** the app becomes dark, and the clock can still be read
+
+### Requirement: Shared photos
+The app SHALL take photos and videos that other apps share, and SHALL ask where they go before it imports them.
+
+#### Scenario: From the gallery
+- **WHEN** a user shares three photos in the gallery with Arciva
+- **THEN** the app shows them, and imports them into the library or the chosen project
+
+#### Scenario: Photo that cannot be read
+- **WHEN** one of the shared photos cannot be read
+- **THEN** the app imports the others, and says how many are missing
+
+#### Scenario: Address of a file that belongs to the app
+- **WHEN** another app shares an address of the files of Arciva
+- **THEN** the app ignores it

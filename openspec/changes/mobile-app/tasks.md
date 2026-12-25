@@ -24,6 +24,8 @@
 
 - [x] 3.5 Lock with the fingerprint or the code, and limits for the page
 
+- [x] 3.6 Photos that other apps share
+
 ## 4. Android: offline
 - [x] 4.0 Rendering without Python: not needed as packages of their own, because the interface already renders with the same Rust code as WebAssembly
 - [ ] 4.1 Memory cards and drives

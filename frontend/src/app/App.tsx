@@ -24,6 +24,7 @@ const People = lazy(pages.people)
 const WhereElse = lazy(pages.whereElse)
 const PhotoMap = lazy(pages.map)
 const Switch = lazy(pages.switch)
+const Devices = lazy(pages.devices)
 const Galleries = lazy(pages.galleries)
 const Creations = lazy(pages.creations)
 const CreationEditor = lazy(pages.creationEditor)
@@ -44,6 +45,7 @@ const AppRoutes: React.FC = () => (
         <Route path="/where-else/:thingId" element={<WhereElse />} />
         <Route path="/map" element={<PhotoMap />} />
         <Route path="/switch" element={<Switch />} />
+        <Route path="/devices" element={<Devices />} />
         <Route path="/galleries" element={<Galleries />} />
         <Route path="/creations" element={<Creations />} />
         <Route path="/creations/:id" element={<CreationEditor />} />

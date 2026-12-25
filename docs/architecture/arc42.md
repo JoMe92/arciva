@@ -111,6 +111,10 @@ Optional, for each account. The worker starts Claude Code or Codex, which looks 
 
 Optional, for each account, and without any service. A loop in the worker (`backend/app/services/photo_scan.py`) looks at the preview of each new photo while nothing is imported. A detector finds people, animals and things; each is cut out and turned into a vector, faces with a model of their own. `subjects.py` compares the vectors, groups faces, and keeps what the user confirmed or refused. Both files of a RAW and JPEG pair share one result. See the specification [photo-recognition](../../openspec/specs/photo-recognition/spec.md) and [ADR-0009](adrs/ADR-0009-recognition.md).
 
+### Helpers
+
+Developing and recognising can also happen on [other computers](../helpers.md). `leases.py` decides who works on which photo and until when, for the worker of the server as well. A helper (`backend/helper/`) asks for work at `/v1/helper` (`backend/app/routers/helper_work.py`), fetches the file, and sends the result back. `shared_work.py` says for each kind of work what waits, what a helper gets, and how its answer is checked and stored. In the desktop application, `backend/desktop/helping.py` starts and ends the helper as a process of its own. See the specification [compute-helpers](../../openspec/specs/compute-helpers/spec.md) and [ADR-0013](adrs/ADR-0013-one-server-with-helpers.md).
+
 ### Deleting
 
 Taking a photo out of a project removes a link. Moving it to the trash sets a time stamp. The worker deletes photos for good after 30 days, daily at 4:00 and at its start.

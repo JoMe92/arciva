@@ -38,10 +38,13 @@ from backend.app.services import (
     creations,
     edit_images,
     galleries,
+    helpers,
     jobs,
+    leases,
     modern_photos,
     original_places,
     photo_merges,
+    shared_work,
     project_backup,
     security_events,
     statistics,
@@ -855,6 +858,12 @@ async def startup(ctx):
     await ctx["redis"].enqueue_job("index_photos")
     # The computer may be off at the time of the daily job.
     await ctx["redis"].enqueue_job("delete_expired_photos")
+    # Whatever this server had in work when it ended.
+    async with SessionLocal() as db:
+        await leases.end_all_of(db, None)
+        await leases.try_again(db, helpers.DEVELOP)
+        known = list(await db.scalars(select(models.Lease.id)))
+    await asyncio.to_thread(shared_work.delete_other_files, known)
     ctx["analysis"] = asyncio.create_task(analyze_forever())
     ctx["vectors"] = asyncio.create_task(store_forever())
     ctx["originals"] = asyncio.create_task(watch_originals(ctx["redis"]))

@@ -43,6 +43,9 @@ from .routers import (
     edit_tools,
     export_jobs,
     galleries,
+    helper_work,
+    helpers,
+    helping,
     auth,
     ai,
     agent,
@@ -56,6 +59,7 @@ from .logging_utils import setup_logging
 from .originals import OriginalsUnavailable
 from .services import annotations, identity, jobs, setup_code
 from .schema_utils import ensure_base_schema
+from .version import VERSION
 
 try:  # Optional OpenTelemetry integration
     from opentelemetry import trace
@@ -238,7 +242,7 @@ def create_app() -> FastAPI:
     with_docs = s.app_env.lower() in ("dev", "test")
     app = FastAPI(
         title="Arciva API",
-        version="0.50.0",
+        version=VERSION,
         lifespan=lifespan,
         max_body_size=MAX_JSON_BYTES,
         docs_url="/docs" if with_docs else None,
@@ -293,6 +297,9 @@ def create_app() -> FastAPI:
     app.include_router(ai.router)
     app.include_router(agent.router)
     app.include_router(network.router)
+    app.include_router(helpers.router)
+    app.include_router(helper_work.router)
+    app.include_router(helping.router)
     app.include_router(processing.router)
     app.include_router(storage_space.router)
     app.include_router(things.router)

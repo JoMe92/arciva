@@ -1,0 +1,321 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  changeHelper,
+  changeHelping,
+  createHelperCode,
+  fetchHelpers,
+  fetchHelping,
+  letServerHelp,
+  removeHelper,
+  startHelping,
+  stopHelping,
+  tryWorkAgain,
+  type DevicesOverview,
+  type Helper,
+  type Helping,
+} from '../../shared/api/helpers'
+import { fetchNetworkAccess } from '../../shared/api/network'
+import { fetchOriginalsPlace } from '../../shared/api/processing'
+import { ThemeProvider } from '../../shared/theme'
+import Devices from '../Devices'
+
+const user = vi.hoisted(() => ({ id: 'u', is_owner: true }))
+vi.mock('../../features/auth/AuthContext', () => ({
+  useAuth: () => ({ user, logout: vi.fn(), noteChange: vi.fn() }),
+}))
+vi.mock('../../shared/api/helpers', async (original) => ({
+  ...(await original<object>()),
+  changeHelper: vi.fn(),
+  changeHelping: vi.fn(),
+  createHelperCode: vi.fn(),
+  fetchHelpers: vi.fn(),
+  fetchHelping: vi.fn(),
+  letServerHelp: vi.fn(),
+  removeHelper: vi.fn(),
+  startHelping: vi.fn(),
+  stopHelping: vi.fn(),
+  tryWorkAgain: vi.fn(),
+}))
+vi.mock('../../shared/api/network', () => ({ fetchNetworkAccess: vi.fn() }))
+vi.mock('../../shared/api/processing', () => ({ fetchOriginalsPlace: vi.fn() }))
+vi.mock('../../shared/api/auth', () => ({
+  DEVICES_KEY: ['auth', 'devices'],
+  fetchDevices: vi.fn().mockResolvedValue([]),
+  devicesSeen: vi.fn(),
+  logOutDevice: vi.fn(),
+  logOutOthers: vi.fn(),
+}))
+
+const DESK: Helper = {
+  id: 'h1',
+  name: 'Desk',
+  system: 'win32',
+  version: '1.0.0',
+  ip_address: '192.0.2.7',
+  state: 'working',
+  created_at: '2026-12-01T10:00:00Z',
+  last_seen_at: '2026-12-01T10:00:00Z',
+  work: [
+    {
+      kind: 'develop',
+      enabled: true,
+      in_work: 2,
+      done_today: 40,
+      rests_until: null,
+      problem: null,
+    },
+    {
+      kind: 'recognize',
+      enabled: false,
+      in_work: 0,
+      done_today: 0,
+      rests_until: null,
+      problem: null,
+    },
+  ],
+}
+const IDLE = {
+  waiting: 0,
+  in_work: 0,
+  in_work_here: 0,
+  done_today: 0,
+  done_today_here: 0,
+  failed: 0,
+  failed_photos: [],
+  seconds_left: null,
+}
+const OVERVIEW: DevicesOverview = {
+  name: 'pi',
+  version: '1.0.0',
+  server_helps: false,
+  helpers: [DESK],
+  work: [
+    { ...IDLE, kind: 'develop', waiting: 98, in_work: 2, done_today: 40, seconds_left: 300 },
+    { ...IDLE, kind: 'recognize' },
+  ],
+}
+const HELPING: Helping = {
+  available: true,
+  connected: false,
+  removed: false,
+  name: 'desk',
+  server: null,
+  active: true,
+  with_computer: false,
+  state: null,
+  in_work: 0,
+  done: 0,
+  failed: 0,
+  version: '1.0.0',
+  server_version: null,
+  problem: null,
+}
+
+const show = (path = '/devices') =>
+  render(
+    <ThemeProvider>
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <MemoryRouter initialEntries={[path]}>
+          <Devices />
+        </MemoryRouter>
+      </QueryClientProvider>
+    </ThemeProvider>
+  )
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  user.is_owner = true
+  vi.mocked(fetchHelpers).mockResolvedValue(OVERVIEW)
+  vi.mocked(fetchHelping).mockResolvedValue({ ...HELPING, available: false })
+  vi.mocked(fetchOriginalsPlace).mockResolvedValue({
+    chosen: false,
+    state: 'connected',
+    folder: null,
+  })
+  vi.mocked(fetchNetworkAccess).mockResolvedValue({
+    available: true,
+    enabled: true,
+    scope: 'home',
+    urls: ['http://192.0.2.1:8000'],
+  })
+})
+
+describe('the page of the owner', () => {
+  it('shows who does what', async () => {
+    show()
+    const map = await screen.findByRole('list', { name: /work together/ })
+    expect(within(map).getByText('pi')).toBeInTheDocument()
+    expect(within(map).getByText('Desk')).toBeInTheDocument()
+    expect(screen.getByText('2 photos in work, 40 photos done today')).toBeInTheDocument()
+    expect(screen.getByText('100 photos left, about 5 minutes left')).toBeInTheDocument()
+    expect(screen.getByText(/40 by helpers and 0 by the server/)).toBeInTheDocument()
+    expect(screen.getByRole('progressbar', { name: 'Develop RAW photos' })).toHaveValue(40)
+  })
+
+  it('changes what a computer does', async () => {
+    show()
+    const kind = await screen.findByRole('switch', { name: 'Recognise people and things' })
+    expect(kind).not.toBeChecked()
+    fireEvent.click(kind)
+    await waitFor(() =>
+      expect(changeHelper).toHaveBeenCalledWith('h1', { kinds: { recognize: true } })
+    )
+    fireEvent.click(screen.getByRole('switch', { name: /^Pause/ }))
+    await waitFor(() => expect(changeHelper).toHaveBeenCalledWith('h1', { paused: true }))
+    fireEvent.click(screen.getByRole('switch', { name: /The server works as well/ }))
+    await waitFor(() => expect(vi.mocked(letServerHelp).mock.calls[0][0]).toBe(true))
+  })
+
+  it('renames and removes it', async () => {
+    show()
+    const open = async (entry: string) => {
+      fireEvent.click(await screen.findByRole('button', { name: 'More for Desk' }))
+      fireEvent.click(await screen.findByRole('menuitem', { name: entry }))
+    }
+    await open('Rename…')
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Studio' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Rename' }))
+    await waitFor(() => expect(changeHelper).toHaveBeenCalledWith('h1', { name: 'Studio' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await open('Remove…')
+    expect(removeHelper).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
+    await waitFor(() => expect(removeHelper).toHaveBeenCalledWith('h1'))
+  })
+
+  it.each([
+    [{ state: 'outdated' as const, version: '0.9.0' }, /has version 0.9.0, but this server has/],
+    [{ state: 'away' as const, last_seen_at: null }, /goes on as soon as it is there again/],
+    [{ state: 'resting' as const }, /failed one after the other/],
+  ])('explains %o', async (change, text) => {
+    vi.mocked(fetchHelpers).mockResolvedValue({ ...OVERVIEW, helpers: [{ ...DESK, ...change }] })
+    show()
+    expect(await screen.findByText(text)).toBeInTheDocument()
+  })
+
+  it('names photos that failed, and tries them again', async () => {
+    const failed = { failed: 3, failed_photos: [{ asset_id: 'a', name: 'IMG_1.CR3' }] }
+    const work = [{ ...OVERVIEW.work[0], ...failed }, OVERVIEW.work[1]]
+    vi.mocked(fetchHelpers).mockResolvedValue({ ...OVERVIEW, work })
+    show()
+    expect(await screen.findByText(/IMG_1.CR3 and 2 more/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(tryWorkAgain).toHaveBeenCalledWith('develop'))
+  })
+
+  it('shows a code, and notices the new computer', async () => {
+    vi.mocked(fetchHelpers).mockResolvedValueOnce({ ...OVERVIEW, helpers: [] })
+    vi.mocked(fetchHelpers).mockResolvedValue(OVERVIEW)
+    vi.mocked(createHelperCode)
+      .mockRejectedValueOnce(new Error('The current password is wrong.'))
+      .mockResolvedValue({
+        code: 'ABCD-EFGH',
+        expires_at: new Date(Date.now() + 570_000).toISOString(),
+      })
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: 'Connect a computer' }))
+    const password = screen.getByLabelText('Your own password')
+    fireEvent.change(password, { target: { value: 'secret' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Show the code' }))
+    expect(await screen.findByText('The current password is wrong.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Show the code' }))
+    expect(await screen.findByText('ABCD-EFGH')).toBeInTheDocument()
+    // Not "localhost", which would lead the other computer to itself.
+    expect(screen.getByText('http://192.0.2.1:8000')).toBeInTheDocument()
+    expect(screen.getByText(/not encrypted/)).toBeInTheDocument()
+    expect(
+      await screen.findByText(/Desk is connected/, undefined, { timeout: 5_000 })
+    ).toBeInTheDocument()
+  })
+
+  it('says when no other computer can reach the server', async () => {
+    vi.mocked(fetchNetworkAccess).mockResolvedValue({
+      available: true,
+      enabled: false,
+      scope: null,
+      urls: [],
+    })
+    vi.mocked(createHelperCode).mockResolvedValue({
+      code: 'ABCD-EFGH',
+      expires_at: new Date(Date.now() - 1).toISOString(),
+    })
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: 'Connect a computer' }))
+    fireEvent.change(screen.getByLabelText('Your own password'), { target: { value: 'secret' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Show the code' }))
+    expect(await screen.findByText(/Only this computer can open/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Get a new code' }))
+    expect(await screen.findByLabelText('Your own password')).toBeInTheDocument()
+  })
+})
+
+it('shows others only their own devices', async () => {
+  user.is_owner = false
+  show()
+  expect(await screen.findByText('Phones and browsers')).toBeInTheDocument()
+  expect(screen.queryByText('Computers that help')).not.toBeInTheDocument()
+  expect(fetchHelpers).not.toHaveBeenCalled()
+  expect(fetchHelping).not.toHaveBeenCalled()
+})
+
+describe('this computer as a helper', () => {
+  it('connects with a link', async () => {
+    vi.mocked(fetchHelping).mockResolvedValue(HELPING)
+    vi.mocked(startHelping)
+      .mockRejectedValueOnce(new Error('The server does not answer.'))
+      .mockResolvedValue({
+        ...HELPING,
+        connected: true,
+        server: 'http://192.0.2.1:8000',
+        state: 'ready',
+      })
+    show()
+    fireEvent.change(await screen.findByLabelText('Address or link'), {
+      target: { value: 'http://192.0.2.1:8000/devices#connect=ABCD-EFGH' },
+    })
+    expect(screen.getByLabelText('Address or link')).toHaveValue('http://192.0.2.1:8000')
+    expect(screen.getByLabelText('Code')).toHaveValue('ABCD-EFGH')
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }))
+    expect(await screen.findByText('The server does not answer.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }))
+    expect(await screen.findByText('http://192.0.2.1:8000')).toBeInTheDocument()
+    expect(vi.mocked(startHelping).mock.calls[1][0]).toEqual({
+      server: 'http://192.0.2.1:8000',
+      code: 'ABCD-EFGH',
+      name: 'desk',
+      with_computer: true,
+    })
+  })
+
+  it('stops helping, and says if the server does not know', async () => {
+    const connected: Helping = {
+      ...HELPING,
+      connected: true,
+      server: 'http://pi',
+      state: 'outdated',
+      server_version: '2.0.0',
+    }
+    vi.mocked(fetchHelping).mockResolvedValue(connected)
+    vi.mocked(changeHelping).mockResolvedValue({ ...connected, active: false, state: 'stopped' })
+    vi.mocked(stopHelping).mockResolvedValue({ server_knows: false })
+    show()
+    expect(await screen.findByText(/has version 2.0.0, this one has 1.0.0/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('switch', { name: /^Help/ }))
+    expect(await screen.findByText(/does not help at the moment/)).toBeInTheDocument()
+    expect(vi.mocked(changeHelping).mock.calls[0][0]).toEqual({ active: false })
+    fireEvent.click(screen.getByRole('button', { name: 'End the connection…' }))
+    vi.mocked(fetchHelping).mockResolvedValue(HELPING)
+    fireEvent.click(screen.getByRole('button', { name: 'End the connection' }))
+    expect(await screen.findByText(/Remove this computer there as well/)).toBeInTheDocument()
+  })
+})
+
+it('explains a link that was opened in a browser', async () => {
+  show('/devices#connect=ABCD-EFGH')
+  expect(await screen.findByText(/This link connects a computer/)).toBeInTheDocument()
+})

@@ -10,7 +10,6 @@ import uuid
 from pathlib import Path
 
 import pytest
-from sqlalchemy import select
 
 from backend.app import models, storage as storage_module
 from backend.app.deps import _validate_originals_dir
@@ -243,16 +242,11 @@ async def test_raw_photo_is_developed_once_the_drive_is_back(
     asset = await add_photo(_raw(0.44), "waits.DNG", imported=False)
     assert (await worker.ingest_asset({}, str(asset.id))).get("ok")
     # Those of other tests are in another folder.
-    others = await db_session.scalars(
-        select(models.Asset.id)
-        .where(models.Asset.developed.is_(False), models.Asset.id != asset.id)
-        .execution_options(include_deleted=True)
-    )
-    skipped = set(others)
-    failed = set(skipped)
+    waiting = raw_development.waiting().where(models.Asset.id == asset.id)
+    monkeypatch.setattr(raw_development, "waiting", lambda: waiting)
 
     drive.disconnect()
-    assert not await raw_development.develop_next(failed)
+    assert not await raw_development.develop_next()
     drive.connect()
 
     # Gone while it is developed: the picture of the camera must not stay for good.
@@ -262,14 +256,14 @@ async def test_raw_photo_is_developed_once_the_drive_is_back(
             drive.disconnect()
 
         patch.setattr(raw_development.RawReaderService, "develop", develop)
-        assert not await raw_development.develop_next(failed)
+        assert not await raw_development.develop_next()
     asset = await _stored(db_session, asset)
-    assert asset.developed is False and failed == skipped
+    assert asset.developed is False
 
     drive.connect()
-    assert await raw_development.develop_next(failed)
+    assert await raw_development.develop_next()
     asset = await _stored(db_session, asset)
-    assert asset.developed is None and failed == skipped
+    assert asset.developed is None
 
 
 @pytest.mark.asyncio

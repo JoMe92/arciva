@@ -10,7 +10,7 @@ from PIL import Image
 from sqlalchemy import select
 
 from backend.app import models
-from backend.app.services import annotations, raw_development
+from backend.app.services import annotations, helpers, leases, raw_development
 from backend.app.services.metadata_states import ensure_states_for_links
 from backend.app.storage import PosixStorage
 
@@ -59,11 +59,14 @@ def load(TestSessionLocal):
     return load
 
 
-async def _develop_all() -> None:
-    failed: set = set()
-    while await raw_development.develop_next(failed):
+async def _develop_all() -> set:
+    """The photos that failed, which get another chance afterwards."""
+    while await raw_development.develop_next():
         pass
-    assert not failed
+    async with raw_development.SessionLocal() as db:
+        failed = set(await db.scalars(select(models.WorkTrouble.subject_id)))
+        await leases.try_again(db, helpers.DEVELOP)
+    return failed
 
 
 async def _shown(client, project_id, photo_id) -> tuple[dict, Image.Image]:
@@ -97,7 +100,7 @@ async def test_photo_appears_before_it_is_developed(
     before, image = await _shown(client, add_photo.project_id, photo.id)
     assert _is_red(image)
 
-    await _develop_all()
+    assert not await _develop_all()
     asset = await load(photo.id)
     assert asset.developed is None and asset.pixel_hash
     assert (asset.width, asset.height) == (1200, 800)
@@ -131,16 +134,16 @@ async def test_photo_that_was_turned_and_rated_stays_so(
     assert _is_red(image) and image.size == (1000, 1500)
 
     # Once more while it is developed: that result does not fit any more.
-    store, attempts = raw_development._store, []
+    store, attempts = raw_development.store, []
 
-    async def store_late(*args) -> None:
+    async def store_late(*args) -> bool:
         if not attempts:
             await turn()
         attempts.append(args[1])
-        await store(*args)
+        return await store(*args)
 
-    monkeypatch.setattr(raw_development, "_store", store_late)
-    await _develop_all()
+    monkeypatch.setattr(raw_development, "store", store_late)
+    assert not await _develop_all()
     assert attempts == [1, 2]
     asset = await load(photo.id)
     assert (asset.turn, asset.width, asset.height) == (2, 1200, 800)
@@ -159,7 +162,7 @@ async def test_portrait_format(client, add_photo, worker, load):  # noqa: F811
     assert (asset.developed, asset.width, asset.height) == (False, 800, 1200)
     _, image = await _shown(client, add_photo.project_id, photo.id)
     assert image.size == (1000, 1500)
-    await _develop_all()
+    assert not await _develop_all()
 
     # The picture does not say that it lies on its side.
     lying = _raw(0.34, 6, _picture((200, 40, 40)))
@@ -176,7 +179,7 @@ async def test_picture_stays_if_the_file_cannot_be_developed(
     monkeypatch.setattr(raw_development.RawReaderService, "develop", lambda *_: None)
     photo = await add_photo(_raw(0.35), "unknown.DNG", imported=False)
     assert (await worker.ingest_asset({}, str(photo.id))).get("ok")
-    await _develop_all()
+    assert not await _develop_all()
     asset = await load(photo.id)
     assert asset.developed is None and (asset.width, asset.height) == (1500, 1000)
     _, image = await _shown(client, add_photo.project_id, photo.id)
@@ -194,29 +197,26 @@ async def test_failure_does_not_stop_the_others(
     for photo in photos:
         assert (await worker.ingest_asset({}, str(photo.id))).get("ok")
     broken = (await load(photos[0].id)).storage_uri
-    develop = raw_development._develop
+    develop = raw_development.develop_file
 
     def fail_once(source, *args):
         if str(source).endswith(broken.rsplit("/", 1)[-1]):
             raise OSError("disk")
         return develop(source, *args)
 
-    monkeypatch.setattr(raw_development, "_develop", fail_once)
-    failed: set = set()
-    while await raw_development.develop_next(failed):
-        pass
-    assert failed == {photos[0].id}
+    monkeypatch.setattr(raw_development, "develop_file", fail_once)
+    assert await _develop_all() == {photos[0].id}
     assert [(await load(photo.id)).developed for photo in photos] == [False, None]
     monkeypatch.undo()
     monkeypatch.setattr(raw_development, "SessionLocal", TestSessionLocal)
-    await _develop_all()
+    assert not await _develop_all()
 
 
 @pytest.mark.asyncio
 async def test_same_photo_with_other_metadata_is_merged(
     add_photo, worker, load, TestSessionLocal  # noqa: F811
 ):
-    await _develop_all()
+    assert not await _develop_all()
     first, again, rated, named, saved = [
         await add_photo(_raw(0.38) + bytes(extra), "same.DNG", imported=False)
         for extra in (0, 2, 4, 6, 8)
@@ -230,7 +230,7 @@ async def test_same_photo_with_other_metadata_is_merged(
         (state,) = await _states(db, saved.id)
         db.add(models.EditVersion(link_id=state.link_id, name="Warm", edits={}))
         await db.commit()
-    await _develop_all()
+    assert not await _develop_all()
     assert await load(first.id) and await load(again.id) is None
     # What the user has done to a photo does not disappear.
     for photo in (rated, named, saved):

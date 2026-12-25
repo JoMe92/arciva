@@ -81,6 +81,10 @@ If Windows asks about the firewall, allow access in private networks.
 
 On an iPhone, **Share → Add to Home Screen** in Safari makes it look like an application.
 
+## Help another Arciva
+
+If your library is on a small server, this computer can develop the photos for it, see [Several computers](helpers.md).
+
 ## Without a screen
 
 ```bash

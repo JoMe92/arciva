@@ -1,7 +1,8 @@
 """Develops RAW photos that were shown with the picture of the camera so far.
 
 Developing takes seconds and all processor cores. After an event with a thousand RAW
-photos, nobody should have to wait for that before looking at them.
+photos, nobody should have to wait for that before looking at them. Another computer
+can do it as well, see `helpers.py`.
 """
 
 from __future__ import annotations
@@ -15,7 +16,7 @@ from typing import NamedTuple
 from uuid import UUID
 
 import arciva_imaging
-from sqlalchemy import func, select, update
+from sqlalchemy import Select, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
@@ -23,6 +24,7 @@ from ..db import SessionLocal
 from ..decoding import pool
 from ..originals import LocationState, OriginalsUnavailable
 from ..storage import PosixStorage
+from . import helpers, leases
 from .dedup import adopt_duplicate_asset
 from .derivatives import (
     DERIVATIVE_SIZES,
@@ -31,6 +33,7 @@ from .derivatives import (
     remove_camera_images,
     store_derivative,
 )
+from .leases import Held
 from .metadata_states import changed_states
 from .raw_reader import RawReaderService
 
@@ -44,7 +47,7 @@ DEVELOPED_QUALITY = 92
 _thread = ThreadPoolExecutor(1, "develop", initializer=pool.work_in_background)
 
 
-class _Developed(NamedTuple):
+class Developed(NamedTuple):
     width: int
     height: int
     pixel_hash: str
@@ -52,17 +55,24 @@ class _Developed(NamedTuple):
     smaller: list[tuple[bytes, int, int]]
 
 
-def _develop(
-    source: Path, picture: Path | None, turn: int, storage: PosixStorage
-) -> _Developed:
+def develop_file(
+    source: Path,
+    picture: Path | None,
+    turn: int,
+    check: Callable[[], None] = lambda: None,
+) -> Developed:
+    """Only calculates, so it does not matter on which computer.
+
+    `check` raises if the file cannot be read because its drive is gone.
+    """
     sizes = list(DERIVATIVE_SIZES.values())
     if developed := RawReaderService().develop(source):
         *photo, (whole, *smaller) = arciva_imaging.process_photo(
             developed, sizes, turn, DEVELOPED_QUALITY
         )
-        return _Developed(*photo, whole, smaller)
+        return Developed(*photo, whole, smaller)
     # A drive that is gone looks like a file that cannot be read.
-    storage.location.check_now()
+    check()
     if picture is None:
         raise ValueError("cannot be developed and has no picture")
     # Nothing better will come than what the camera made.
@@ -71,7 +81,7 @@ def _develop(
         data, sizes, turn, None
     )
     size = (height, width) if turn % 2 else (width, height)
-    return _Developed(width, height, pixel_hash, (data, *size), smaller)
+    return Developed(width, height, pixel_hash, (data, *size), smaller)
 
 
 async def _is_touched(db: AsyncSession, asset: models.Asset) -> bool:
@@ -111,16 +121,22 @@ async def _merge_into_same(
     return True
 
 
-async def _store(asset_id: UUID, turn: int, photo: _Developed) -> None:
+async def store(held: Held, turn: int, photo: Developed) -> bool:
+    """False if somebody else has this work by now. The result is then lost."""
     storage = PosixStorage.from_env()
+    asset_id = held.subject_id
     async with SessionLocal() as db:
+        if not await leases.finish(db, held):
+            await db.rollback()
+            return False
         asset = await db.get(
             models.Asset, asset_id, execution_options={"include_deleted": True}
         )
         if asset is None:
-            return
+            await db.commit()
+            return True
         if await _merge_into_same(db, asset, photo.pixel_hash, storage):
-            return
+            return True
         # First, so that nobody turns the photo while its files are written. If that
         # has happened already, its turn comes again.
         result = await db.execute(
@@ -139,8 +155,8 @@ async def _store(asset_id: UUID, turn: int, photo: _Developed) -> None:
             .execution_options(synchronize_session=False)
         )
         if not result.rowcount:
-            await db.rollback()
-            return
+            await db.commit()
+            return True
         await db.refresh(asset)
         files = {RAW_PREVIEW_VARIANT: photo.whole}
         files.update(zip(DERIVATIVE_SIZES, photo.smaller))
@@ -157,56 +173,90 @@ async def _store(asset_id: UUID, turn: int, photo: _Developed) -> None:
         await db.commit()
         await asyncio.to_thread(remove_camera_images, asset.sha256, storage)
     logger.info("developed asset=%s", asset_id)
+    return True
 
 
-async def develop_next(failed: set[UUID]) -> bool:
-    """Develop the photo that waits longest. Returns whether there was one."""
+def waiting() -> Select[tuple[UUID]]:
+    """Those in the trash too, so that a restored photo is ready."""
+    return (
+        select(models.Asset.id)
+        .where(
+            models.Asset.developed.is_(False),
+            models.Asset.status == models.AssetStatus.READY,
+        )
+        .order_by(models.Asset.completed_at)
+    )
+
+
+class Source(NamedTuple):
+    original: Path
+    #: What the camera made, for photos that cannot be developed.
+    picture: Path | None
+    turn: int
+
+
+async def source_of(db: AsyncSession, asset_id: UUID) -> Source | None:
     storage = PosixStorage.from_env()
-    if await asyncio.to_thread(storage.location.state) != LocationState.CONNECTED:
+    asset = await db.get(
+        models.Asset, asset_id, execution_options={"include_deleted": True}
+    )
+    if asset is None:
+        return None
+    return Source(
+        storage.path_from_key(asset.storage_uri or ""),
+        find_whole(asset, storage),
+        asset.turn or 0,
+    )
+
+
+async def originals_are_there() -> bool:
+    location = PosixStorage.from_env().location
+    return await asyncio.to_thread(location.state) == LocationState.CONNECTED
+
+
+async def develop_next() -> bool:
+    """Develop the photo that waits longest. Returns whether there was one."""
+    if not await originals_are_there():
         return False
     async with SessionLocal() as db:
-        asset = await db.scalar(
-            select(models.Asset)
-            .where(
-                models.Asset.developed.is_(False),
-                models.Asset.status == models.AssetStatus.READY,
-                models.Asset.id.not_in(failed),
-            )
-            .order_by(models.Asset.completed_at)
-            .limit(1),
-            # Those in the trash too, so that a restored photo is ready.
-            execution_options={"include_deleted": True},
+        held = await leases.take(
+            db,
+            helpers.DEVELOP,
+            waiting,
+            models.Asset.id,
+            only_troubled=await helpers.leaves_to_helpers(db, helpers.DEVELOP),
         )
-    if asset is None:
+        source = await source_of(db, held.subject_id) if held else None
+    if held is None:
         return False
-    turn = asset.turn or 0
+    storage = PosixStorage.from_env()
     try:
-        photo = await asyncio.get_running_loop().run_in_executor(
-            _thread,
-            _develop,
-            storage.path_from_key(asset.storage_uri or ""),
-            find_whole(asset, storage),
-            turn,
-            storage,
-        )
-        await _store(asset.id, turn, photo)
+        if source is None:
+            raise ValueError("the photo is gone")
+        async with leases.kept(held):
+            photo = await asyncio.get_running_loop().run_in_executor(
+                _thread, develop_file, *source, storage.location.check_now
+            )
+            await store(held, source.turn, photo)
     except OriginalsUnavailable:
-        logger.info("develop_next: asset=%s waits for the originals", asset.id)
+        logger.info("develop_next: asset=%s waits for the originals", held.subject_id)
+        async with SessionLocal() as db:
+            await leases.give_back(db, held)
         return False
-    except Exception:
-        # It stays the way it is, until the next start.
-        logger.exception("develop_next: asset=%s failed", asset.id)
-        failed.add(asset.id)
+    except Exception as exc:
+        # It stays the way it is, until the next start or until somebody asks for it.
+        logger.exception("develop_next: asset=%s failed", held.subject_id)
+        async with SessionLocal() as db:
+            await leases.fail(db, held, type(exc).__name__)
     return True
 
 
 async def develop_forever(is_quiet: Callable[[], bool]) -> None:
     """Runs beside the jobs of the worker, whenever no photo is imported."""
-    failed: set[UUID] = set()
     while True:
         busy = False
         try:
-            busy = is_quiet() and await develop_next(failed)
+            busy = is_quiet() and await develop_next()
         except Exception:
             logger.exception("develop_forever: next attempt follows")
         if not busy:

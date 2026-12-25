@@ -22,10 +22,11 @@ import pytest
 
 from backend.app.imaging import _command_from_raw
 from backend.app.services import identity
-from backend.desktop import linux, networks
+from backend.desktop import autostart, helping, linux, networks
 from backend.desktop.environment import Preferences
 from backend.desktop.server import Answer, who_answers
 
+from test_fast_import import _raw
 from test_image_pipeline import _jpeg
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -42,6 +43,8 @@ class Program:
         options = {}
         if sys.platform == "win32":
             options["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
+        self.log = data_dir.with_name(f"{data_dir.name}.log")
+        log = self.log.open("ab")
         self.process = subprocess.Popen(
             [
                 *(json.loads(os.environ.get("ARCIVA_PROGRAM", "null")) or self.source),
@@ -51,11 +54,12 @@ class Program:
             ],
             cwd=ROOT,
             stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
+            stderr=log,
             env={**os.environ, "SETUP_CODE": "code-of-the-tests"},
             text=True,
             **options,
         )
+        log.close()
         line = self.process.stdout.readline()
         match = re.search(r"http://\S+?:\d+", line)
         assert match, f"no address: {line!r}"
@@ -76,8 +80,8 @@ def start(tmp_path):
     programs = []
 
     # The name of a user may have letters that are not ASCII.
-    def _start(*arguments: str) -> Program:
-        programs.append(Program(tmp_path / "Jürgen Ä", *arguments))
+    def _start(*arguments: str, folder: str = "Jürgen Ä") -> Program:
+        programs.append(Program(tmp_path / folder, *arguments))
         return programs[-1]
 
     yield _start
@@ -85,10 +89,13 @@ def start(tmp_path):
         if program.process.poll() is None:
             program.process.kill()
             program.process.wait()
+        # Only shown if the test has failed.
+        print(program.log.read_text(encoding="utf-8", errors="replace")[-20_000:])
 
 
-def _import(client: httpx.Client, data: bytes) -> dict:
-    body = {"filename": "p.jpg", "size_bytes": len(data), "mime": "image/jpeg"}
+def _import(client: httpx.Client, data: bytes, name: str = "p.jpg") -> dict:
+    mime = "image/jpeg" if name.endswith("jpg") else "image/x-adobe-dng"
+    body = {"filename": name, "size_bytes": len(data), "mime": mime}
     begun = client.post("/v1/uploads/init", json=body).raise_for_status().json()
     url = f"/v1/uploads/{begun['asset_id']}"
     headers = {"X-Upload-Token": begun["upload_token"]}
@@ -175,6 +182,101 @@ def test_network_access(start):
         # Can be opened again at once.
         client.put("/v1/network-access", json=at_home).raise_for_status()
         assert httpx.get(f"{outside}/health").json()["ok"]
+
+
+def _wait_for(look, is_so, seconds: float = 60):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        if is_so(found := look()):
+            return found
+        time.sleep(0.2)
+    raise AssertionError(f"still {found}")
+
+
+def test_one_computer_helps_another(start, tmp_path):
+    """Both as programs of their own, connected the way people do it."""
+    port = str(_free_port())
+    server = start("serve", "--host", "127.0.0.1", "--port", port, folder="server")
+    desk = start("--browser", "--port", str(_free_port()))
+    connect = httpx.Client(base_url=server.url, timeout=60)
+    window = httpx.Client(base_url=desk.url, timeout=60)
+    with connect as there, window as here:
+        for client in (there, here):
+            client.post("/auth/signup", json=ACCOUNT).raise_for_status()
+        # A server without a window does not help others that way.
+        assert there.get("/v1/helping").json()["available"] is False
+        state = here.get("/v1/helping").json()
+        assert state["available"] and state["name"] and not state["connected"]
+
+        password = {"own_password": ACCOUNT["password"]}
+        code = there.post("/v1/helpers/code", json=password).json()["code"]
+        body = {"server": server.url, "name": "Desk", "with_computer": False}
+        wrong = here.post("/v1/helping", json={**body, "code": "AAAA-AAAA"})
+        assert wrong.status_code == 400 and "code" in wrong.json()["detail"]
+        answer = here.post("/v1/helping", json={**body, "code": code})
+        assert answer.status_code == 201, answer.text
+        try:
+            _wait_for(
+                lambda: here.get("/v1/helping").json(),
+                lambda state: state["state"] == "ready",
+            )
+            photo = _import(there, _raw(0.42), "raw.dng")
+            assert photo["status"] == "READY", photo
+            helpers = _wait_for(
+                lambda: there.get("/v1/helpers").json(),
+                lambda state: state["work"][0]["done_today"] == 1,
+            )
+            assert helpers["work"][0]["done_today_here"] == 0
+            assert helpers["helpers"][0]["name"] == "Desk"
+            detail = there.get(f"/v1/assets/{photo['id']}").json()
+            assert (detail["width"], detail["height"]) == (1200, 800)
+
+            # Paused here, it ends. The server sees that.
+            off = here.patch("/v1/helping", json={"active": False}).json()
+            assert (off["active"], off["state"]) == (False, "stopped")
+            assert there.get("/v1/helpers").json()["helpers"][0]["state"] == "away"
+            here.patch("/v1/helping", json={"active": True}).raise_for_status()
+        finally:
+            ended = here.delete("/v1/helping").json()
+        assert ended == {"server_knows": True}
+        assert here.get("/v1/helping").json()["connected"] is False
+        assert there.get("/v1/helpers").json()["helpers"] == []
+
+
+def test_the_helper_in_a_terminal(tmp_path):
+    command = json.loads(os.environ.get("ARCIVA_PROGRAM", "null")) or Program.source
+    result = subprocess.run(
+        [*command, "helper", "--data-dir", str(tmp_path / "x")],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert result.returncode == 1 and "--code" in result.stderr
+
+
+def test_one_helper_for_each_folder(tmp_path):
+    with helping.only_one(tmp_path) as first:
+        with helping.only_one(tmp_path) as second:
+            assert (first, second) == (True, False)
+    with helping.only_one(tmp_path) as again:
+        assert again
+
+
+@pytest.mark.parametrize("system", ["linux", "darwin"])
+def test_starts_with_the_computer(tmp_path, monkeypatch, system):
+    monkeypatch.setattr(autostart.sys, "platform", system)
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / ".config"))
+    monkeypatch.setattr(autostart.Path, "home", lambda: tmp_path)
+    assert not autostart.is_on()
+    autostart.turn_on(tmp_path / "my photos")
+    assert autostart.is_on()
+    (entry,) = [path for path in tmp_path.rglob("*") if path.is_file()]
+    text = entry.read_text(encoding="utf-8")
+    assert "helper" in text and "my photos" in text
+    autostart.turn_off()
+    autostart.turn_off()
+    assert not autostart.is_on()
 
 
 @contextmanager

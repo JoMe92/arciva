@@ -8,8 +8,8 @@ const tiles = () => screen.getAllByRole('button').map((tile) => Number(tile.text
 it('creates only the tiles near the screen', () => {
   render(
     <div data-testid="scroller">
-      <PhotoGridLayout items={items} minTileWidth={100} gap={0} padding={0}>
-        {(item) => <button key={item}>{item}</button>}
+      <PhotoGridLayout items={items} itemKey={Number} minTileWidth={100} gap={0} padding={0}>
+        {(item) => <button>{item}</button>}
       </PhotoGridLayout>
     </div>
   )
@@ -35,12 +35,13 @@ it('shows no photos while passing them, and a handle with the date if there is o
       <div data-testid="scroller">
         <PhotoGridLayout
           items={items}
+          itemKey={Number}
           minTileWidth={100}
           gap={0}
           padding={0}
           dateLabel={(item) => `Row ${item}`}
         >
-          {(item, _, passing) => <button key={item}>{passing ? 'passing' : item}</button>}
+          {(item, _, passing) => <button>{passing ? 'passing' : item}</button>}
         </PhotoGridLayout>
       </div>
     </div>
@@ -66,12 +67,15 @@ it('scrolls to a photo for the keyboard and gives it the focus', () => {
   const handle = createRef<GridHandle>()
   render(
     <div data-testid="scroller">
-      <PhotoGridLayout items={items} minTileWidth={100} gap={0} padding={0} handle={handle}>
-        {(item) => (
-          <button key={item} data-grid-index={item}>
-            {item}
-          </button>
-        )}
+      <PhotoGridLayout
+        items={items}
+        itemKey={Number}
+        minTileWidth={100}
+        gap={0}
+        padding={0}
+        handle={handle}
+      >
+        {(item) => <button data-grid-index={item}>{item}</button>}
       </PhotoGridLayout>
     </div>
   )
@@ -93,4 +97,28 @@ it('scrolls to a photo for the keyboard and gives it the focus', () => {
     fireEvent.scroll(scroller)
   })
   expect(scroller.scrollTop).toBe(0)
+})
+
+it('renders only new tiles while it is scrolled', () => {
+  const show = vi.fn((item: number) => <button>{item}</button>)
+  render(
+    <div data-testid="scroller">
+      <PhotoGridLayout items={items} itemKey={Number} minTileWidth={100} gap={0} padding={0}>
+        {show}
+      </PhotoGridLayout>
+    </div>
+  )
+  const scroller = screen.getByTestId('scroller')
+  Object.defineProperty(scroller, 'clientHeight', { value: 768 })
+  const before = show.mock.calls.map(([item]) => item)
+  show.mockClear()
+  for (let top = 0; top <= 2000; top += 20)
+    act(() => {
+      scroller.scrollTop = top
+      fireEvent.scroll(scroller)
+    })
+  const after = show.mock.calls.map(([item]) => item)
+  expect(after.length).toBeGreaterThan(0)
+  expect(after).toHaveLength(new Set(after).size)
+  expect(after.filter((item) => before.includes(item))).toEqual([])
 })

@@ -197,6 +197,10 @@ Listing photos SHALL use indexes and SHALL NOT read data that the list does not 
 - **WHEN** a user opens a library with 300,000 photos on a Raspberry Pi 5
 - **THEN** the first photos are shown within about a second, and all others follow with one request that only has what a grid needs to lay them out
 
+#### Scenario: Scroll through a grid
+- **WHEN** a user scrolls through the library or a project
+- **THEN** only tiles that come near the screen are rendered, and those that are there already stay as they are
+
 #### Scenario: Photos of a very long list
 - **WHEN** a user jumps to photos in a list that was loaded without details
 - **THEN** names, pictures and projects are only loaded for the photos on the screen, and the tiles show their date until then

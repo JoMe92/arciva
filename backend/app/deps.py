@@ -25,6 +25,11 @@ class Settings(BaseSettings):
     setup_code: SecretStr = SecretStr("")
     # The names this server answers to, separated by commas. Empty: all of them.
     allowed_hosts: str = ""
+    # The header in which the proxy names the visitor, such as Fly-Client-IP. Only if
+    # nobody can reach the server without this proxy.
+    client_address_header: str = ""
+    # Accounts without a second factor can only set one up.
+    require_second_factor: bool = False
     # Limits for each account, for servers with users who do not know each other.
     max_requests_per_minute: int = 0
     max_storage_gb_per_account: float = 0
@@ -64,14 +69,19 @@ class Settings(BaseSettings):
     claude_path: str = "claude"
     claude_model: str = "claude-sonnet-5-6"
     claude_chat_model: str = "claude-sonnet-5-6"
+    # Only reads descriptions, for which a small one is enough.
+    claude_search_model: str = "claude-haiku-5-5"
     codex_path: str = "codex"
     # The default of Codex if not set.
     codex_model: str = ""
+    # The one above if not set.
+    codex_search_model: str = ""
     # Each is a process that mostly waits for the answer.
     ai_photos_at_once: int = Field(default=8, ge=1)
     # Holds the sign-ins. Next to the database if not set.
     ai_config_root: str = ""
-    # With a key, this service searches by meaning instead of the program above.
+    # A service for the search by meaning. Its key is for all accounts, and each one can
+    # also enter its own in the settings.
     ai_service_url: str = "https://api.tensorx.ai/v1"
     ai_service_key: SecretStr = SecretStr("")
     ai_embedding_model: str = "qwen/qwen3-embedding-8b"
@@ -84,6 +94,11 @@ class Settings(BaseSettings):
     map_tiles_attribution: str = "© OpenStreetMap contributors"
     export_retention_hours: int = 24
     trash_retention_days: int = 30
+    # Where backups of the database and of masks go. On the drive with the originals if
+    # not set, or in the media if they have none of their own.
+    backup_dir: str = ""
+    # 0 makes none.
+    backup_interval_hours: int = Field(default=24, ge=0)
     allow_lan_frontend_origins: bool = True
     dev_frontend_port: int = 5173
 
@@ -148,6 +163,17 @@ def _check_secrets(s: Settings) -> None:
             "The password in DATABASE_URL is printed in the manual. How to change it: "
             "docs/self-hosting.md, Change the password of the database"
         )
+
+
+def _hide_from_other_programs() -> None:
+    """Programs of the same user cannot read the secrets in the environment or in the
+    memory of this one, such as exiftool after a prepared photo took it over."""
+    if sys.platform != "linux":
+        return
+    import ctypes
+
+    pr_set_dumpable = 4
+    ctypes.CDLL(None).prctl(pr_set_dumpable, ctypes.c_ulong(0), 0, 0, 0)
 
 
 def _normalize_path(raw: str, *, name: str) -> Path:
@@ -249,6 +275,8 @@ def _subdir(root: Path, name: str) -> Path:
 def get_settings() -> Settings:
     s = Settings()
     _check_secrets(s)
+    if s.app_env.lower() == "prod":
+        _hide_from_other_programs()
     if os.name == "posix":
         # For all files that this process creates from now on.
         os.umask(0o027)

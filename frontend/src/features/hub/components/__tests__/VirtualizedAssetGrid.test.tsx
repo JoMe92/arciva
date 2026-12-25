@@ -24,7 +24,8 @@ const grid = (onScrollMetrics: () => void) => (
     rowHeight={100}
     columnWidth={100}
     gap={0}
-    renderItem={(item, passing) => <p key={item}>{passing ? 'placeholder' : `photo ${item}`}</p>}
+    itemKey={(item) => item}
+    renderItem={(item, _, passing) => <p>{passing ? 'placeholder' : `photo ${item}`}</p>}
     onScrollMetrics={onScrollMetrics}
   />
 )
@@ -50,4 +51,31 @@ it('shows photos again if the page changes while scrolling', () => {
   rerender(grid(vi.fn()))
   act(() => void vi.advanceTimersByTime(200))
   expect(screen.queryByText('placeholder')).toBeNull()
+})
+
+it('renders only new tiles while the list is scrolled', () => {
+  const renderItem = vi.fn((item: number) => <p>{item}</p>)
+  const { container } = render(
+    <VirtualizedAssetGrid
+      items={Array.from({ length: 1000 }, (_, index) => index)}
+      viewMode="grid"
+      rowHeight={100}
+      columnWidth={100}
+      gap={0}
+      itemKey={(item) => item}
+      renderItem={renderItem}
+    />
+  )
+  const list = container.querySelector('.overflow-y-auto')!
+  Object.defineProperty(list, 'clientHeight', { value: 800 })
+  const before = new Set(renderItem.mock.calls.map(([item]) => item))
+  renderItem.mockClear()
+  for (let top = 0; top <= 2000; top += 20) {
+    list.scrollTop = top
+    fireEvent.scroll(list)
+  }
+  expect(screen.getByText('20')).toBeInTheDocument()
+  const rendered = renderItem.mock.calls.map(([item]) => item)
+  expect(rendered).toHaveLength(new Set(rendered).size)
+  expect(rendered.filter((item) => before.has(item))).toEqual([])
 })

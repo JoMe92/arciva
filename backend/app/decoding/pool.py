@@ -100,7 +100,7 @@ class _Process:
         self, source: Path | bytes, request: dict[str, Any]
     ) -> tuple[dict[str, Any], bytes]:
         self.photos += 1
-        turn_taken = False
+        turn_taken, turns = False, _developing
         try:
             self._send(source, request)
             while True:
@@ -109,12 +109,12 @@ class _Process:
                     return info, data
                 if turn_taken:
                     raise protocol.BrokenMessage("it asks twice for its turn")
-                _developing.acquire()
+                turns.acquire()
                 turn_taken = True
                 protocol.send(self._target, {})
         finally:
             if turn_taken:
-                _developing.release()
+                turns.release()
 
     def parts(
         self, source: Path | bytes, request: dict[str, Any]
@@ -168,7 +168,14 @@ class _Process:
 
 
 #: One RAW photo at a time. They use all cores and a lot of memory.
-_developing = threading.Lock()
+_developing = threading.BoundedSemaphore(1)
+
+
+def develop_at_once(photos: int) -> None:
+    """For computers with many cores and much memory. Before the first photo only."""
+    global _developing, _MOST_PROCESSES
+    _developing = threading.BoundedSemaphore(photos)
+    _MOST_PROCESSES = max(_MOST_PROCESSES, photos)
 
 
 class _Pool:

@@ -121,6 +121,10 @@ A photo has one of these states: `UPLOADING`, `QUEUED`, `PROCESSING`, `READY`, `
 | `GET /v1/image-hub/facets`, `projects`, `matches` | Values for the filters, projects, positions of the results |
 | `GET /v1/image-hub/folders` | Folders the photos were imported from, with their number |
 | `GET /v1/image-hub/asset-status` | Progress of the processing |
+| `GET /v1/backup`, `POST /v1/backup` | The last [backup](../backup.md) of the database, and making one now. Only for the owner |
+| `GET /v1/helpers`, `POST /v1/helpers/code`, `PATCH`, `DELETE /v1/helpers/{id}` | [Computers that help](../helpers.md): their state and work, a code to connect one, changing and removing it. Only for the owner |
+| `POST /v1/helpers/{id}/wake` | Wakes one that sleeps. Answers before it is known whether that works |
+| `GET`, `POST`, `PATCH`, `DELETE /v1/helping` | This computer as a helper of another Arciva: its state, connecting, pause, hours and graphics card. Only in the desktop application |
 | `GET /v1/processing` | Whether a worker is running that processes imported photos, and how many photos of the user wait |
 | `GET`, `PUT /v1/settings/pairs` | Whether RAW and JPEG of a shot are one photo, in the library and in all projects |
 | `GET /v1/image-hub/places` | Where photos were taken, with their number. The filter `area` finds the photos |
@@ -128,6 +132,7 @@ A photo has one of these states: `UPLOADING`, `QUEUED`, `PROCESSING`, `READY`, `
 | `GET`, `PUT /v1/recognition` | State of the recognition, turn things and people on or off. What is turned off is deleted. |
 | `POST`, `DELETE /v1/recognition/photos` | Look at photos from before, or stop with those that wait |
 | `GET`, `POST /v1/assets/{id}/things` | People, animals and things in a photo, or mark one by hand |
+| `GET /v1/assets/{id}/alike` | Photos that look like this one, the closest first |
 | `GET /v1/things/{id}/matches`, `picture` | Where else it is, and the part of the photo that shows it |
 | `POST /v1/things/{id}/same`, `wrong` | Which others are the same or not, or that a name is wrong |
 | `PUT /v1/things/{id}/name`, `DELETE /v1/things/{id}` | Give it a name, or remove it |
@@ -210,7 +215,7 @@ All of these are limited to the account that asks. `/docs` on a development serv
 | `GET`, `PUT /v1/ai` | State of the AI functions, switch them on or off |
 | `POST /v1/ai/photos` | Analyze photos from before, or with `again` judge photos once more |
 | `GET /v1/ai/photos/{id}` | The reasons of a suggested rating |
-| `POST /v1/ai/search` | Search by meaning |
+| `POST /v1/ai/search` | Search by meaning. The answer names the `conditions` read from the question, and `without` takes some of them back. |
 | `GET /v1/ai/suggestions`, `POST /v1/ai/notes` | Suggested ratings, descriptions |
 | `POST /v1/ai/ratings:accept`, `:take-back` | Use suggested ratings, undo it |
 | `GET`, `POST`, `DELETE /v1/agent/turns` | The chat of the assistant |
@@ -222,7 +227,7 @@ All of these are limited to the account that asks. `/docs` on a development serv
 
 `GET`, `PUT /v1/network-access` opens the desktop application to other devices. Only the owner can change it, with the `scope` `tailscale` or `home`.
 
-`GET /v1/processing` tells whether imported photos are being processed, and whether the originals can be reached. `GET /v1/processing/originals` tells the owner of the server the folder of the originals, and everybody whether it is connected, if the server has [a drive for them](../network-storage.md). Requests that need an original answer 503 while that drive is gone.
+`GET /v1/processing` tells whether imported photos are being processed, and whether the originals can be reached. `GET /v1/processing/originals` tells the owner of the server the folder of the originals, and everybody whether it is connected, if the server has [a drive for them](../network-storage.md). Requests that need an original answer 503 while that drive is gone. If another server [has taken over](../backup.md) the drive, all changes below `/v1/` answer 409.
 
 `GET /v1/storage-space` tells how full the disk with the photos is, and about how many more photos fit. The estimate rests on the latest 200 photos of the account with their previews, and leaves 1 GB free.
 

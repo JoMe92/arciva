@@ -6,6 +6,7 @@ export function FilmBar({
   total,
   open,
   progress,
+  soFar = '',
   onDevelop,
   onClose,
 }: {
@@ -14,6 +15,8 @@ export function FilmBar({
   /** Those that are not developed. */
   open: number
   progress: { done: number; all: number } | null
+  /** Follows the numbers while more photos may come. */
+  soFar?: string
   onDevelop: () => void
   onClose: () => void
 }) {
@@ -28,7 +31,7 @@ export function FilmBar({
         <span className="text-[var(--text-muted,#6B645B)]" role="status">
           {progress
             ? ` · ${progress.done} of ${progress.all}…`
-            : ` · ${total - open} of ${total} developed`}
+            : ` · ${total - open} of ${total} developed${soFar}`}
         </span>
       </p>
       {open ? (

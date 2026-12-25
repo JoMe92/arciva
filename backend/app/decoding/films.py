@@ -13,6 +13,9 @@ from PIL import Image
 
 from . import SOUND_RATE
 
+#: Those of the endings that Arciva accepts. FFmpeg looks at the content and reads
+#: hundreds of others, in whose rarely used code most errors are found.
+_FORMATS = "mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,avi,mpegts,mpeg,mpegvideo,asf"
 #: Many videos begin with a black or blurred picture.
 _SKIPPED_SECONDS = 1
 _JPEG_QUALITY = 90
@@ -20,7 +23,7 @@ _JPEG_QUALITY = 90
 
 def picture(file: BinaryIO, most_pixels: int) -> bytes:
     """An upright picture of the video."""
-    with av.open(file) as video:
+    with av.open(file, options={"format_whitelist": _FORMATS}) as video:
         stream = video.streams.video[0]
         if stream.width * stream.height > most_pixels:
             raise ValueError("the picture of the video is too large")

@@ -7,12 +7,12 @@ Arciva helps with the decisions that take the most time: how to correct a photo,
 | [Automatic corrections](#automatic-corrections) | On your server |
 | [Best of similar photos](#best-of-similar-photos) | On your server |
 | [Photos that lie on their side](#photos-that-lie-on-their-side) | On your server |
-| [People and things](#people-and-things) | On your server |
+| [People and things](#people-and-things) | On your server, or on [your computers that help it](../helpers.md) |
 | [Descriptions and suggested ratings](#descriptions-and-suggested-ratings) | Claude or ChatGPT |
-| [Search by meaning](#search-by-meaning) | Claude or ChatGPT |
+| [Search by meaning](#search-by-meaning) | On your server, better with Claude or ChatGPT |
 | [Assistant](#assistant) | Claude or ChatGPT |
 
-The first four need nothing else, and no photo leaves your server. People and things are off until you turn them on in the settings, and the last three until you [switch on the AI](#switch-on-the-ai).
+The first four need nothing else, and no photo leaves your own computers. People and things are off until you turn them on in the settings, and what needs Claude or ChatGPT until you [switch on the AI](#switch-on-the-ai).
 
 ## Automatic corrections
 
@@ -51,7 +51,7 @@ For photos you already have, select them and choose **Turn upright**. Only those
 Arciva can find out what is in your photos, and in which others the same person, animal or thing is: not just any bicycle, but this one.
 
 1. Open **Settings → People and things** and turn on **Find animals and things**, **Recognise people**, or both.
-2. The server looks at new photos after each import. For those you already have, choose **Look at … photos from before**. On a small computer, this takes hours or, for a large library, days. You can go on working, and new photos come first.
+2. The server looks at new photos after each import. For those you already have, choose **Look at … photos from before**. On a small computer, this takes hours or, for a large library, days, unless [a faster one helps](../helpers.md). You can go on working, and new photos come first.
 
 **Find a kind.** Search for `bicycle`, `dog` or `car`, also in German, or choose **Filters → In the photo**. Several kinds mean that all of them are in the photo.
 
@@ -62,6 +62,8 @@ Arciva can find out what is in your photos, and in which others the same person,
 **Give a name.** "Anna" or "My red bicycle" then works in the search, in **Filters → Who or which**, and in [smart albums](library.md#smart-albums). If you give the same name twice, both become one. A name with a question mark is a guess: tap it to say **Yes** or **This is not Anna**.
 
 **Library → People and things** shows everybody and everything with a name. People who are in at least three photos appear there by themselves, below **Who is this?**. You can name them, hide those you do not care about, or let Arciva forget them.
+
+**Find by the look.** With **Find animals and things** on, [Search by meaning](#search-by-meaning) also works without the AI. **Photos that look like this**, below **In this photo**, shows photos with a similar scene, light and mood in the library, the closest first.
 
 **Something is missing?** Choose **Mark something** and click on it in the photo. Arciva finds its outline and can then look for it like all others.
 
@@ -111,7 +113,34 @@ Photos judged by earlier versions have no reasons. **Judge again** there, or **J
 
 ### Search by meaning
 
-The normal search finds words while you type. **Search by meaning** finds photos by what they show, in your own words and language: "Schmiererei an der Wand" also finds a photo described as graffiti. It takes a few seconds. **Search for words** takes you back.
+The normal search finds words while you type. **Search by meaning** finds photos by what they show, in your own words and language: "Schmiererei an der Wand" also finds a photo described as graffiti. **Search for words** takes you back.
+
+There are two ways to find a photo, and Arciva joins them:
+
+| | By the look | By the description |
+| --- | --- | --- |
+| Turn on | **Settings → People and things → Find animals and things** | [The AI](#switch-on-the-ai) |
+| Runs | On your server, nothing is sent | With Claude, ChatGPT or TensorX |
+| Costs | Nothing | A part of your plan, or money |
+| Good at | Scenes, things, colours, light | Details, text in the photo, "without people", what you wrote yourself |
+
+If only the look is available, it answers alone, and a search starts by itself when no photo has the words you typed. It is less precise: some photos will not fit. If the AI cannot answer, for example at the limit of your plan, the look answers instead, and Arciva says so.
+
+**Date, stars and names** in your question are conditions: "Anna am Strand, Sommer 2024" or "sunset last year with 4 stars". Each is shown below the search. If one was misread, tap it to search without it. Arciva understands them in English and German, for example `June 2024`, `24.12.2023`, `before 2020`, `letzten Sommer`, `last 7 days`, `mindestens 3 Sterne`, and the names from [People and things](#people-and-things). Seasons are those of the northern half of the earth. Conditions are read on your server, and are not sent as part of the question. A question with nothing but conditions, such as "photos from June 2024", asks no AI at all.
+
+A search by description has two steps, and in **Settings → AI → Search by meaning** you decide who does them:
+
+1. **Find candidates.** Without anything else, the program below turns your question into search words. With a key for [TensorX](https://tensorx.ai/), that service compares the meaning of your question with all descriptions instead.
+2. **Choose the photos.** Claude Code, Codex or TensorX reads up to 120 descriptions and decides which photos fit.
+
+| Who chooses | What it costs |
+| --- | --- |
+| Claude Code or Codex | A part of your plan, which photos and the assistant need as well |
+| TensorX | About one US cent per search, in December 2026 |
+
+Finding candidates with TensorX costs much less: about 7 US cents once for the descriptions of 10,000 photos, and next to nothing per search. **Search by itself** starts a search when no photo has the words you typed. It is only available if TensorX chooses.
+
+**Add a key:** create one only for Arciva in your account at TensorX, with a spend limit if it is offered there. Then choose **Add TensorX key**. Arciva tries it, stores it encrypted and never shows it again. TensorX receives descriptions, dates, ratings and your questions, never photos. **Remove key** stops this. If the key no longer works, the settings say so, and searches go on without it.
 
 ![Four photos of waterfalls found by meaning](images/ai-search.webp "\"Tosendes Wasser\" is German for roaring water.")
 

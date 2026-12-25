@@ -15,7 +15,6 @@ from ..originals import OriginalsUnavailable
 from ..storage import PosixStorage
 from ..imaging import capture_date, read_exif
 from .photo_index import (
-    PHOTO_DATE,
     index_photo,
     keep_description,
     photo_copyright,
@@ -174,8 +173,11 @@ _LIST_COLUMNS = (
 PhotoOrder = Literal["newest", "oldest", "added", "name"]
 _ORDERS = {
     # Photos of a burst have the same second, so their names decide.
-    "newest": (PHOTO_DATE.desc(), models.Asset.original_filename.desc()),
-    "oldest": (PHOTO_DATE, models.Asset.original_filename),
+    "newest": (
+        models.ProjectAsset.photo_date.desc(),
+        models.Asset.original_filename.desc(),
+    ),
+    "oldest": (models.ProjectAsset.photo_date, models.Asset.original_filename),
     "added": (models.ProjectAsset.added_at.desc(),),
     "name": (func.lower(models.Asset.original_filename), models.Asset.id),
 }
@@ -193,7 +195,23 @@ async def photo_ids_in_order(
         )
         .order_by(*_ORDERS[sort])
     )
-    return list((await db.scalars(query)).all())
+    return list((await db.scalars(_from_indexes(query))).all())
+
+
+def _from_indexes(query: Select, *, whole: bool = True) -> Select:
+    """Lets SQLite read rows of photos from the index that has all their columns.
+
+    By itself it only does so with statistics, and reads six times as much without them.
+    The start of a list comes from the index of its order instead.
+    """
+    query = query.with_hint(
+        models.Asset, f"INDEXED BY {models.LISTED_ASSETS}", "sqlite"
+    )
+    if whole:
+        query = query.with_hint(
+            models.ProjectAsset, f"INDEXED BY {models.LISTED_LINKS}", "sqlite"
+        )
+    return query
 
 
 def raw_columns(model: type, columns: str) -> list:
@@ -235,7 +253,9 @@ async def photo_list_json(
     asset_ids: Sequence[UUID] | None = None,
 ) -> bytes:
     """What `load_asset_items` returns, as JSON and fast enough for thousands."""
-    query = _photos_query(_RAW_COLUMNS, project_id, user_id, sort).limit(limit)
+    query = _photos_query(
+        _RAW_COLUMNS, project_id, user_id, sort, whole=limit is None
+    ).limit(limit)
     if asset_ids is not None:
         query = query.where(models.ProjectAsset.asset_id.in_(asset_ids))
     rows = (await db.execute(query)).all()
@@ -244,9 +264,14 @@ async def photo_list_json(
 
 
 def _photos_query(
-    columns: Sequence, project_id: UUID, user_id: UUID, sort: PhotoOrder
+    columns: Sequence,
+    project_id: UUID,
+    user_id: UUID,
+    sort: PhotoOrder,
+    *,
+    whole: bool = True,
 ) -> Select:
-    return (
+    query = (
         select(*columns)
         .select_from(models.ProjectAsset)
         .join(models.Asset, models.Asset.id == models.ProjectAsset.asset_id)
@@ -264,6 +289,7 @@ def _photos_query(
         )
         .order_by(*_ORDERS[sort])
     )
+    return _from_indexes(query, whole=whole)
 
 
 async def load_asset_items(

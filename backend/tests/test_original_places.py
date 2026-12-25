@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import uuid
 from datetime import datetime, timezone
 from pathlib import PurePosixPath
@@ -9,7 +10,7 @@ from pathlib import PurePosixPath
 import pytest
 from sqlalchemy import select, update
 
-from backend.app import models
+from backend.app import files, models
 from backend.app.originals import OriginalsUnavailable
 from backend.app.services import accounts, original_places, trash
 from backend.app.services.annotations import sidecar_path
@@ -371,3 +372,24 @@ async def test_deleted_account_leaves_no_folder(
     await delete()
     assert not folder.exists()
     await place(other)
+
+
+def test_a_virus_scanner_looks_at_the_file(tmp_path, monkeypatch):
+    """Windows refuses to move a file that somebody else has open."""
+    source, target = tmp_path / "a", tmp_path / "b"
+    source.write_bytes(b"photo")
+    replace, refusals = os.replace, [1, 2]
+
+    def _replace(*paths):
+        if refusals:
+            refusals.pop()
+            raise PermissionError(13, "in use")
+        replace(*paths)
+
+    monkeypatch.setattr(files.os, "replace", _replace)
+    monkeypatch.setattr(files, "REPLACE_ATTEMPTS", 2)
+    with pytest.raises(PermissionError):
+        files.replace_patiently(source, target)
+    refusals.append(1)
+    files.replace_patiently(source, target)
+    assert target.read_bytes() == b"photo"

@@ -24,6 +24,7 @@ import { LibraryUpdates } from '../../features/hub/libraryUpdates'
 import { expectChanges } from '../../shared/hooks/useChanges'
 
 vi.mock('../../shared/api/hub', () => ({
+  FIRST_LIBRARY_PHOTOS: 100,
   fetchImageHubProjects: vi.fn(),
   fetchCompactPhotos: vi.fn(),
   fetchImageHubAssets: vi.fn(),

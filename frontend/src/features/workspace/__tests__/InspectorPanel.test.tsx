@@ -13,7 +13,6 @@ const props = {
   facts: [{ label: 'Camera', value: 'X-T5' }],
   metadataSummary: null,
   metadataRows: [],
-  metadataWarnings: [],
   metadataLoading: false,
   metadataError: null,
   mode: 'mobile' as const,

@@ -210,6 +210,30 @@ describe('own account', () => {
     await waitFor(() => expect(auth.noteChange).toHaveBeenCalledWith({ new_devices: 0 }))
     expect(sent[0].path).toBe('/auth/devices:seen')
   })
+
+  it('can be closed without an answer', () => {
+    const sent = serve({})
+    auth.user.new_devices = 1
+    show(<NewDeviceNotice />)
+    press('Ask me later')
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(sent).toHaveLength(0)
+  })
+
+  it('leads from the message to the devices', async () => {
+    const device = { last_seen_at: '2026-12-24T12:00:00Z', created_at: '2026-12-24T12:00:00Z' }
+    const sent = serve({
+      'GET /auth/devices': [
+        { ...device, id: 'b', name: 'Chrome on Android', current: false, new: true },
+      ],
+    })
+    auth.user.new_devices = 1
+    show(<NewDeviceNotice />)
+    press('Look at the devices')
+    expect(await screen.findByRole('button', { name: 'Log out Chrome on Android' })).toBeVisible()
+    // Whoever has seen the list is not asked again.
+    await waitFor(() => expect(sent[0].path).toBe('/auth/devices:seen'))
+  })
 })
 
 describe('accounts of the server', () => {

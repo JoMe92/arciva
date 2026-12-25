@@ -128,6 +128,10 @@ A user SHALL see the devices that are logged in, SHALL be able to log out each o
 - **WHEN** somebody logs in to the account from another device
 - **THEN** the devices of the user say so until the user has looked at the list
 
+#### Scenario: Not sure who it was
+- **WHEN** a user closes this message without an answer
+- **THEN** nothing is confirmed, the message covers nothing meanwhile, and the next visit shows it again
+
 #### Scenario: Lost phone
 - **WHEN** a user logs out the phone in the settings of the computer
 - **THEN** the next request of the phone is refused

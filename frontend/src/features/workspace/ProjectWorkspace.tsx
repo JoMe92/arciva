@@ -85,7 +85,8 @@ import {
   resetQuickFixGroup,
   type QuickFixGroupKey,
 } from './quickFixState'
-import { buildMetadataRows, buildPhotoFacts, describeWarnings, formatBytes } from './photoFacts'
+import PhotoWarnings from '../../components/PhotoWarnings'
+import { buildMetadataRows, buildPhotoFacts, formatBytes, isInWork } from './photoFacts'
 import { useHistory, type HistoryItem } from '../../shared/hooks/useHistory'
 import { describeMarks, givesMark, groupMarks, LABEL_KEYS, marksBefore } from './marks'
 import { useNextAfterRating } from './useNextAfterRating'
@@ -2147,13 +2148,13 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     () => buildMetadataRows(currentAssetDetail?.metadata),
     [currentAssetDetail?.metadata]
   )
-  const metadataWarnings = useMemo(
-    () =>
-      describeWarnings(
-        currentAssetDetail?.metadata_warnings ?? currentPhoto?.metadataWarnings ?? []
-      ),
-    [currentAssetDetail?.metadata_warnings, currentPhoto?.metadataWarnings]
-  )
+  const photoWarnings = currentPhoto ? (
+    <PhotoWarnings
+      assetId={currentPhoto.id}
+      status={currentAssetDetail?.status ?? currentPhoto.status}
+      codes={currentAssetDetail?.metadata_warnings ?? currentPhoto.metadataWarnings ?? []}
+    />
+  ) : null
   const metadataSummary = useMemo(() => {
     if (!currentPhoto) return null
     const edits = currentAssetDetail?.metadata_state?.edits
@@ -3323,7 +3324,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       about={aboutPhoto}
       metadataSummary={metadataSummary}
       metadataRows={metadataRows}
-      metadataWarnings={metadataWarnings}
+      warnings={photoWarnings}
       metadataLoading={metadataLoading}
       metadataError={metadataErrorMessage}
       mode="mobile"
@@ -3812,7 +3813,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                 about={aboutPhoto}
                 metadataSummary={metadataSummary}
                 metadataRows={metadataRows}
-                metadataWarnings={metadataWarnings}
+                warnings={photoWarnings}
                 metadataLoading={metadataLoading}
                 metadataError={metadataErrorMessage}
                 quickFixControls={quickFixControls}
@@ -4050,9 +4051,6 @@ const FILM_FACTS = new Set([
   'Lab',
   'Scanner',
 ])
-
-const isInWork = (status?: string | null) =>
-  ['UPLOADING', 'QUEUED', 'PROCESSING'].includes(status ?? '')
 
 const inferTypeFromName = (name: string): ImgType =>
   isRawFile(name) ? 'RAW' : isVideoFile(name) ? 'VIDEO' : 'JPEG'

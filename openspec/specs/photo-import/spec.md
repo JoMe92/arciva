@@ -279,9 +279,19 @@ A photo that cannot be uploaded SHALL NOT stop the others. It SHALL be named wit
 
 #### Scenario: Damaged file
 - **WHEN** the upload of a damaged file ends
-- **THEN** the import names the file and says that it is damaged, instead of "All photos are ready"
-- **AND** it stays until the user closes it, also after a reload
+- **THEN** a message above the page names the file and says that it is damaged, instead of "All photos are ready"
+- **AND** it takes its own room, covers nothing, and stays until the user closes it, also after a reload
+- **AND** the overview and the library name all such files, a project only its own, and other pages none
 - **AND** the library, the grid and the large view say that the photo could not be read
+
+#### Scenario: Reason of a damaged file
+- **WHEN** a file is empty, is a text or document, holds the notes of macOS, or has more pixels than the server accepts
+- **THEN** the message, the info of the photo and the large view say exactly this
+- **AND** a photo with too many pixels is not called damaged
+
+#### Scenario: Try again
+- **WHEN** a user presses "Try again" for a photo that could not be read
+- **THEN** the server reads the file once more, and the photo appears if that works now
 
 #### Scenario: File ends too early
 - **WHEN** a JPEG is imported of which only the first half arrived on the memory card

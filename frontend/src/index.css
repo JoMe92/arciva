@@ -31,6 +31,8 @@ body {
   --safe-right: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
   --safe-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
   --safe-left: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
+  /* Where the page begins. Lower while there is news above it, see PageNotices.tsx. */
+  --page-top: var(--safe-top);
   --text: #1f1e1b;
   --text-muted: #6b645b;
   --surface: #ffffff;
@@ -395,8 +397,18 @@ body {
 
 /* Shared sizing for touch and safe areas */
 .app-screen {
-  height: 100vh;
-  height: 100dvh;
+  height: calc(100vh - var(--notices-height, 0px));
+  height: calc(100dvh - var(--notices-height, 0px));
+}
+
+/* News above the page keeps clear of the notch, so the page does not have to. */
+.page-notices:not(:empty) {
+  padding-top: var(--safe-top);
+  background-color: var(--surface, #ffffff);
+}
+
+body[data-notices] .app-screen > .safe-top {
+  padding-top: 0;
 }
 
 .icon-button {

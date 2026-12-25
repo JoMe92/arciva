@@ -11,8 +11,8 @@ import pytest
 from PIL import Image
 
 from backend.app import models
-from backend.app.services.broken_photos import ends_too_early
-from backend.tests.test_image_pipeline import USER_ID
+from backend.app.services.broken_photos import ends_too_early, why_unreadable
+from backend.tests.test_image_pipeline import USER_ID, add_photo  # noqa: F401  fixture
 
 
 def _asset(name: str, user_id: uuid.UUID = USER_ID, **values) -> models.Asset:
@@ -60,6 +60,67 @@ async def test_only_own_photos_of_the_last_days(client, TestSessionLocal):
     names = {photo["name"] for photo in broken}
     assert {"no-picture.jpg", "failed.jpg", "half.jpg"} <= names
     assert not names & {"good.jpg", "old.jpg", "trashed.jpg", "somebody-else.jpg"}
+
+
+@pytest.mark.asyncio
+async def test_the_news_say_why_and_where(client, TestSessionLocal):
+    async with TestSessionLocal() as db:
+        photo = _asset("empty.jpg", metadata_warnings="DERIVATIVES_FAILED\nEMPTY_FILE")
+        project = models.Project(user_id=USER_ID, title="Trip")
+        db.add_all([photo, project])
+        await db.flush()
+        db.add(
+            models.ProjectAsset(
+                project_id=project.id, asset_id=photo.id, user_id=USER_ID
+            )
+        )
+        await db.commit()
+        wanted = {
+            "asset_id": str(photo.id),
+            "name": "empty.jpg",
+            "warnings": ["DERIVATIVES_FAILED", "EMPTY_FILE"],
+            "projects": [str(project.id)],
+        }
+    assert wanted in (await client.get("/v1/processing")).json()["broken"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("data", "name", "why"),
+    [
+        (b"", "empty.jpg", "EMPTY_FILE"),
+        (b"Shopping list: bread", "list.png", "NOT_A_PHOTO"),
+        (b"\x00\x05\x16\x07\x00\x02\x00\x00Mac OS X", "._a.jpg", "MAC_FILE"),
+        (b"\xff\xd8\xff\xe0\x00\x01\x02", "half.jpg", None),
+    ],
+)
+async def test_import_says_why_there_is_no_picture(
+    add_photo, TestSessionLocal, data, name, why  # noqa: F811
+):
+    from backend.worker import worker
+
+    photo = await add_photo(data, name, imported=False)
+    assert (await worker.ingest_asset({}, str(photo.id))).get("ok")
+    async with TestSessionLocal() as db:
+        asset = await db.get_one(models.Asset, photo.id)
+        codes = asset.metadata_warnings.splitlines()
+    assert "DERIVATIVES_FAILED" in codes
+    known = {"EMPTY_FILE", "NOT_A_PHOTO", "MAC_FILE", "TOO_LARGE"} & set(codes)
+    assert known == ({why} if why else set())
+
+
+def test_too_large_is_not_damaged(tmp_path):
+    import arciva_imaging
+
+    path = tmp_path / "huge.png"
+    Image.new("L", (3000, 1000)).save(path)
+    arciva_imaging.limit_pixels(1_000_000)
+    try:
+        with pytest.raises(ValueError) as refused:
+            arciva_imaging.process_photo(path.read_bytes(), [], 0)
+    finally:
+        arciva_imaging.limit_pixels(210_000_000)
+    assert why_unreadable(path, refused.value) == "TOO_LARGE"
 
 
 def _jpeg(**options) -> bytes:

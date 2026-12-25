@@ -16,10 +16,38 @@ from .. import models
 NO_PICTURE = "DERIVATIVES_FAILED"
 # A part of the picture is grey.
 INCOMPLETE = "INCOMPLETE_FILE"
+# Why there is no picture. Without one of them, nobody knows.
+EMPTY = "EMPTY_FILE"
+MAC_NOTES = "MAC_FILE"
+NOT_A_PHOTO = "NOT_A_PHOTO"
+TOO_LARGE = "TOO_LARGE"
+# "._photo.jpg", which macOS puts next to a photo on memory cards and other drives.
+_MAC_MAGIC = b"\x00\x05\x16\x07"
+# Documents and archives, as those of offices are ZIP files.
+_OTHER_FILES = (b"%PDF-", b"PK\x03\x04")
+_TEXT = bytes([9, 10, 12, 13, *range(32, 127), *range(128, 256)])
+# From `native/src/photo.rs`, `decoding/pictures.py`, `decoding/films.py` and Pillow.
+_WORDS_FOR_TOO_LARGE = ("megapixels", "too much memory", "too large", "exceeds limit")
 _FAILED = (models.AssetStatus.ERROR, models.AssetStatus.MISSING_SOURCE)
 # Later, the memory card is empty and the news is of no use.
 REPORTED_FOR = timedelta(days=7)
 MOST_REPORTED = 100
+
+
+def why_unreadable(path: Path, error: Exception) -> str | None:
+    """The code of what is wrong with a file that could not be decoded."""
+    if any(words in str(error) for words in _WORDS_FOR_TOO_LARGE):
+        return TOO_LARGE
+    with path.open("rb") as file:
+        head = file.read(4096)
+    if not head:
+        return EMPTY
+    if head.startswith(_MAC_MAGIC):
+        return MAC_NOTES
+    # Only what is certain: other files may be photos with a damaged beginning.
+    if head.startswith(_OTHER_FILES) or not head.translate(None, _TEXT):
+        return NOT_A_PHOTO
+    return None
 
 
 def ends_too_early(path: Path) -> bool:
@@ -74,3 +102,18 @@ async def recently_broken(db: AsyncSession, user_id: UUID) -> list[models.Asset]
         .limit(MOST_REPORTED)
     )
     return list((await db.scalars(query)).all())
+
+
+async def projects_of(
+    db: AsyncSession, photos: list[models.Asset]
+) -> dict[UUID, list[UUID]]:
+    """The projects that each of the photos is in."""
+    links = await db.execute(
+        select(models.ProjectAsset.asset_id, models.ProjectAsset.project_id).where(
+            models.ProjectAsset.asset_id.in_([photo.id for photo in photos])
+        )
+    )
+    projects: dict[UUID, list[UUID]] = {}
+    for asset_id, project_id in links:
+        projects.setdefault(asset_id, []).append(project_id)
+    return projects

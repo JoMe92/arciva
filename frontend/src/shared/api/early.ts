@@ -10,6 +10,9 @@ const KEPT = 'X-Arciva-Kept'
 /** Sent to `window` with the path if the server knows something newer than what is shown. */
 export const NEWER_ANSWER = 'arciva:newer-answer'
 
+/** Whether the app for phones has kept this answer, so that the server may know something newer. */
+export const isKept = (response: Response) => response.headers.has(KEPT)
+
 const answers = new Map<string, { answer: Promise<Response | null>; at: number }>()
 
 const offer = (path: string, answer: Promise<Response | null>) =>
@@ -29,12 +32,12 @@ export function requestKept(path: string, isAnswer = (response: Response) => res
   const first = ask(path, isAnswer, { headers: { [KEPT]: 'first' } })
   offer(path, first)
   void first.then(async (kept) => {
-    if (!kept?.headers.has(KEPT)) return
+    if (!kept || !isKept(kept)) return
     // Copied now, because the page reads the answer itself.
     const old = kept.clone()
     const fresh = await ask(path, isAnswer)
     // Without a connection, this is the kept answer again.
-    if (!fresh || fresh.headers.has(KEPT)) return
+    if (!fresh || isKept(fresh)) return
     const shown = answers.get(path)?.answer !== first
     if (shown && fresh.ok && (await fresh.clone().text()) === (await old.text())) return
     offer(path, Promise.resolve(fresh))

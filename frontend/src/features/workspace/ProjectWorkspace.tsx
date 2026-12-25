@@ -1034,8 +1034,12 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
 
   const notifyMessage = useCallback((message: string) => setNotice({ message }), [])
   const keepOnPhone = useKeptProject(id, photoOrder, photosComplete, notifyMessage)
-  // Without a connection, the photos came from this phone.
-  useEffect(() => subscribeConnection(() => isConnected() && void refreshAssets()), [refreshAssets])
+  // Without a connection, the photos came from this phone. The edits are sent first: a list from
+  // before them would bring back what they have changed.
+  useEffect(
+    () => subscribeConnection(() => isConnected() && void sendNow().then(() => refreshAssets())),
+    [refreshAssets]
+  )
 
   // The photos are known, so only their order is requested.
   const { rejectOrder } = finder
@@ -2187,7 +2191,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     // Saving the local adjustments updates the details, which leads back here.
     if (!currentAssetId || waitingEdits(id ?? '', currentAssetId)) return
     // Until the details arrive, the adjustments from the list of photos count.
-    if (currentAssetDetail?.id !== currentAssetId) return
+    if (currentAssetDetail?.id !== currentAssetId || currentAssetDetail.kept) return
     const serverPayload = currentAssetDetail.metadata_state?.edits?.quick_fix ?? null
     const hash = JSON.stringify(serverPayload ?? null)
     const previous = quickFixServerHashRef.current
@@ -2203,6 +2207,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   }, [
     id,
     currentAssetDetail?.id,
+    currentAssetDetail?.kept,
     currentAssetDetail?.metadata_state?.edits?.quick_fix,
     currentAssetId,
   ])

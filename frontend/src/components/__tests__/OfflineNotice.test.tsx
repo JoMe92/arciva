@@ -2,7 +2,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { act, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import * as auth from '../../shared/api/auth'
-import { editImages, picturesOf } from '../../shared/offline'
+import { editImages, keepFor, picturesOf } from '../../shared/offline'
+import * as outbox from '../../shared/saving/outbox'
 import type { AssetListItem } from '../../shared/api/assets'
 import OfflineNotice from '../OfflineNotice'
 
@@ -17,16 +18,22 @@ beforeEach(() => {
 afterEach(() => {
   connection(true)
   vi.useRealTimers()
+  vi.restoreAllMocks()
+  delete (window as Window & { Capacitor?: unknown }).Capacitor
 })
 
-it('says that photos come from the phone, and loads everything again afterwards', async () => {
-  const client = new QueryClient()
-  const load = vi.spyOn(client, 'invalidateQueries')
+const show = (client: QueryClient) =>
   render(
     <QueryClientProvider client={client}>
       <OfflineNotice />
     </QueryClientProvider>
   )
+
+it('says that photos come from the phone, and loads everything again afterwards', async () => {
+  const client = new QueryClient()
+  client.setQueryData(['projects'], [])
+  const isOld = () => client.getQueryState(['projects'])!.isInvalidated
+  show(client)
   expect(screen.queryByRole('status')).toBeNull()
   connection(false)
   expect(screen.getByRole('status')).toHaveTextContent(
@@ -34,10 +41,50 @@ it('says that photos come from the phone, and loads everything again afterwards'
   )
   await act(() => vi.advanceTimersByTimeAsync(31_000))
   expect(auth.me).toHaveBeenCalledTimes(2)
-  expect(load).not.toHaveBeenCalledWith()
+  expect(isOld()).toBe(false)
+
+  let sent = (_: boolean) => {}
+  vi.spyOn(outbox, 'sendNow').mockReturnValue(new Promise((resolve) => (sent = resolve)))
   connection(true)
   expect(screen.queryByRole('status')).toBeNull()
-  expect(load).toHaveBeenCalledWith()
+  await act(() => vi.advanceTimersByTimeAsync(1_000))
+  // An answer from before the edits would bring back what they have changed.
+  expect(isOld()).toBe(false)
+  await act(async () => sent(true))
+  expect(isOld()).toBe(true)
+})
+
+it('loads the long lists of the library again only if they come from the phone', async () => {
+  const client = new QueryClient()
+  const server = ['imagehub-assets', 'server']
+  const phone = ['imagehub-assets', 'phone']
+  client.setQueryData(server, [])
+  show(client)
+  await act(() => vi.advanceTimersByTimeAsync(60_000))
+  connection(false)
+  await act(() => vi.advanceTimersByTimeAsync(1_000))
+  client.setQueryData(phone, [])
+  connection(true)
+  await act(() => vi.advanceTimersByTimeAsync(0))
+  expect(client.getQueryState(server)!.isInvalidated).toBe(false)
+  expect(client.getQueryState(phone)!.isInvalidated).toBe(true)
+})
+
+it('has the login kept once the app knows whose it is', async () => {
+  vi.mocked(auth.me).mockClear()
+  await keepFor('me')
+  // A browser keeps nothing.
+  expect(auth.me).not.toHaveBeenCalled()
+
+  let known = () => {}
+  const nativePromise = vi.fn(() => new Promise<void>((resolve) => (known = resolve)))
+  Object.assign(window, { Capacitor: { isNativePlatform: () => true, nativePromise } })
+  const kept = keepFor('me')
+  expect(nativePromise).toHaveBeenCalledWith('ArcivaOffline', 'use', { account: 'me' })
+  expect(auth.me).not.toHaveBeenCalled()
+  known()
+  await kept
+  expect(auth.me).toHaveBeenCalledOnce()
 })
 
 it('keeps all pictures that the edits need', () => {
@@ -58,7 +105,25 @@ it('keeps all pictures that the edits need', () => {
   expect(picturesOf([item])).toEqual([
     '/t',
     '/p',
-    '/v1/assets/a/edit-images/m1',
-    '/v1/assets/a/edit-images/r1',
+    // As the editor asks for them.
+    '/v1/assets/a/edit-images/m1?v=m1',
+    '/v1/assets/a/edit-images/r1?v=r1',
   ])
+})
+
+it('keeps a RAW photo with the camera profile that was chosen for it', () => {
+  const photo = (original_filename: string, profile: string | null) =>
+    ({
+      id: 'a',
+      original_filename,
+      preview_url: '/v1/assets/a/preview?v=1',
+      metadata_state: { edits: { quick_fix: { profile } } },
+    }) as unknown as AssetListItem
+  const plain = '/v1/assets/a/preview?v=1'
+  expect(picturesOf([photo('a.RAF', 'provia')])).toEqual([
+    plain,
+    '/v1/assets/a/developed/provia/preview?v=1',
+  ])
+  expect(picturesOf([photo('a.RAF', null)])).toEqual([plain])
+  expect(picturesOf([photo('a.jpg', 'provia')])).toEqual([plain])
 })

@@ -5,7 +5,11 @@ import {
   type AssetListItem,
   type PhotoOrder,
 } from './api/assets'
+import { me } from './api/auth'
+import { editImagePath } from './api/editImages'
+import { profilePreviewPath } from './api/profiles'
 import { callNative, isNative } from './native'
+import { isRawFile } from './photoFiles'
 
 /**
  * What the app for phones keeps of the server. It answers with the last known state by itself
@@ -30,7 +34,10 @@ export const forgetProject = (project: string) => call<OfflineStatus>('forget', 
 
 /** The answers from now on belong to this account. */
 export async function keepFor(account: string) {
-  if (isNative()) await call('use', { account }).catch(console.error)
+  if (!isNative()) return
+  await call('use', { account }).catch(console.error)
+  // The app keeps this answer. Without it, the next start without a connection shows the login.
+  void me().catch(() => undefined)
 }
 /** After the logout, nothing of the account stays on this phone. */
 export async function forgetAccount() {
@@ -53,15 +60,23 @@ export function editImages(value: unknown, found = new Set<string>()): Set<strin
   return found
 }
 
+/** The preview of a RAW photo with the camera profile that was chosen for it. */
+function profilePreview({ original_filename, preview_url, metadata_state }: AssetListItem) {
+  const edits = metadata_state?.edits?.quick_fix as { profile?: string | null } | null | undefined
+  return isRawFile(original_filename ?? '') ? profilePreviewPath(preview_url, edits?.profile) : null
+}
+
 /** All pictures with which a project can be shown and edited. */
 export const picturesOf = (items: AssetListItem[]) =>
   items.flatMap((item) => [
-    ...[item.thumb_url, item.medium_url, item.grid_url, item.preview_url].filter(
-      (url): url is string => Boolean(url)
-    ),
-    ...[...editImages(item.metadata_state?.edits)].map(
-      (name) => `/v1/assets/${item.id}/edit-images/${name}`
-    ),
+    ...[
+      item.thumb_url,
+      item.medium_url,
+      item.grid_url,
+      item.preview_url,
+      profilePreview(item),
+    ].filter((url): url is string => Boolean(url)),
+    ...[...editImages(item.metadata_state?.edits)].map((name) => editImagePath(item.id, name)),
   ])
 
 /** Loads a project onto the phone, or what is new in it. */
@@ -80,16 +95,22 @@ export async function keepProject(project: string, order: PhotoOrder): Promise<O
 }
 
 const CONNECTION = 'arciva:connection'
+/** The app may answer from the phone a moment before it says that the connection is gone. */
+const NOTICED_MS = 5_000
 let connected = true
+let lostAt = Infinity
 const listeners = new Set<() => void>()
 
 if (typeof window !== 'undefined')
   window.addEventListener(CONNECTION, (event) => {
     connected = (event as Event & { connected?: boolean }).connected !== false
+    if (!connected) lostAt = Date.now()
     listeners.forEach((listener) => listener())
   })
 
 export const isConnected = () => connected
+/** Whether what was loaded at this time may come from the phone. */
+export const mayBeKept = (loadedAt: number) => loadedAt > lostAt - NOTICED_MS
 export const subscribeConnection = (listener: () => void) => {
   listeners.add(listener)
   return () => void listeners.delete(listener)

@@ -26,16 +26,25 @@ export type PhotoProfiles = {
 export const fetchPhotoProfiles = (assetId: string, signal?: AbortSignal) =>
   request<PhotoProfiles>(`/v1/assets/${assetId}/profiles`, { signal })
 
+type Size = 'preview' | 'thumb'
+
+/** Null without a camera profile. */
+export function profilePreviewPath(
+  previewUrl: string | null | undefined,
+  profile: string | null | undefined,
+  size: Size = 'preview'
+): string | null {
+  const match = /^(.*\/v1\/assets\/[^/]+)\/[^?]*(\?.*)?$/.exec(previewUrl ?? '')
+  if (!match || !profile) return null
+  return `${match[1]}/developed/${encodeURIComponent(profile)}/${size}${match[2] ?? ''}`
+}
+
 /**
  * The preview of a RAW photo with a camera profile. `previewUrl` also names the content
  * and the orientation of the photo, so browsers can keep the image.
  */
-export function profilePreviewUrl(
+export const profilePreviewUrl = (
   previewUrl: string | null | undefined,
   profile: string | null | undefined,
-  size: 'preview' | 'thumb' = 'preview'
-): string | null {
-  const match = /^(.*\/v1\/assets\/[^/]+)\/[^?]*(\?.*)?$/.exec(previewUrl ?? '')
-  if (!match || !profile) return previewUrl ?? null
-  return withBase(`${match[1]}/developed/${encodeURIComponent(profile)}/${size}${match[2] ?? ''}`)
-}
+  size?: Size
+): string | null => withBase(profilePreviewPath(previewUrl, profile, size)) ?? previewUrl ?? null

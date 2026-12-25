@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useState } from 'react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import AppMenu from '../components/AppMenu'
 import OfflineNotice from '../components/OfflineNotice'
@@ -15,6 +15,7 @@ import { LibraryUpdates } from '../features/hub/libraryUpdates'
 import CardStatus from '../features/hub/components/CardStatus'
 import ImportStatus from '../features/hub/components/ImportStatus'
 import Splash from '../components/Splash'
+import { createQueryClient } from '../shared/queryClient'
 import { pages, sharedToken } from './pages'
 
 const ProjectIndex = lazy(pages.projects)
@@ -93,7 +94,7 @@ const ProtectedApp: React.FC = () => {
 }
 
 export default function App() {
-  const [client] = useState(() => new QueryClient())
+  const [client] = useState(createQueryClient)
   const [token] = useState(() => sharedToken(window.location.pathname))
 
   return (

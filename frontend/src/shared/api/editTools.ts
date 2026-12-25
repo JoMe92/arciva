@@ -1,3 +1,4 @@
+import type { Repair } from '../../features/workspace/layers/types'
 import { decodePng, encodePng } from '../png'
 import { requireBase } from './base'
 import { errorFrom, request } from './request'
@@ -45,4 +46,15 @@ export async function fillOnServer(
   })
   if (!res.ok) throw await errorFrom(res)
   return (await decodePng(await res.arrayBuffer())).data
+}
+
+/** A spot of dust, with what covers it. */
+export type FoundDust = { confidence: number; repair: Repair }
+
+/** The dust on the sensor that is seen in a photo, the most certain spots first. */
+export async function findDust(assetId: string): Promise<FoundDust[]> {
+  const found = await request<{ spots: FoundDust[] }>(`/v1/assets/${assetId}/dust`, {
+    method: 'POST',
+  })
+  return found.spots
 }

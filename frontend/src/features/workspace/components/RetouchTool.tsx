@@ -1,4 +1,5 @@
 import type { QuickFixState } from '../quickFixState'
+import { DEFAULT_SENSITIVITY, isDust } from '../layers/dust'
 import type { RetouchStep } from '../layers/types'
 import type { LocalEdits, RetouchKind } from '../layers/useLocalEdits'
 import { BrushControls } from './BrushControls'
@@ -23,11 +24,21 @@ const KINDS: { type: RetouchKind; label: string; hint: string }[] = [
     label: 'Clone',
     hint: 'Paint over a place to cover it with an exact copy of another one.',
   },
+  {
+    type: 'dust',
+    label: 'Dust',
+    hint: 'Finds the spots that dust on the sensor leaves, and covers all of them. Tap a spot to change or delete it, and paint over one that was missed.',
+  },
 ]
 const NAMES: Record<RetouchStep['type'], string> = {
   heal: 'Healed place',
   clone: 'Copied place',
   patch: 'Removed object',
+}
+
+const dustText = (count: number, found: number) => {
+  if (!count && !found) return 'No dust was found.'
+  return count === 1 ? '1 spot covered' : `${count} spots covered`
 }
 
 export function RetouchTool({
@@ -47,9 +58,10 @@ export function RetouchTool({
 }) {
   const kind = KINDS.find(({ type }) => type === local.tool?.type)
   const chosen = local.step === null ? null : state.retouch[local.step]
+  const dustCount = state.retouch.filter(isDust).length
   return (
     <div className="space-y-3 text-[var(--text,#1F1E1B)]">
-      <div role="group" aria-label="Retouch tools" className="grid grid-cols-3 gap-2">
+      <div role="group" aria-label="Retouch tools" className="grid grid-cols-4 gap-2">
         {KINDS.map(({ type, label }) => (
           <button
             key={type}
@@ -81,6 +93,55 @@ export function RetouchTool({
               ))}
             </div>
           ) : null}
+          {kind.type === 'dust' ? (
+            <div className="space-y-2">
+              <button
+                type="button"
+                disabled={disabled || local.working}
+                onClick={local.removeDust}
+                className="btn btn--secondary btn--compact w-full"
+              >
+                {dustCount || local.dust ? 'Search again' : 'Remove dust'}
+              </button>
+              {local.dust || dustCount ? (
+                <div className="flex min-h-9 items-center justify-between gap-2 text-xs">
+                  <span role="status">{dustText(dustCount, local.dust?.spots.length ?? 0)}</span>
+                  {dustCount ? (
+                    <button
+                      type="button"
+                      disabled={disabled || local.working}
+                      onClick={local.restoreDust}
+                      className="btn btn--plain btn--compact"
+                    >
+                      Bring back
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
+              {local.dust?.spots.length ? (
+                <SliderControl
+                  label="Sensitivity"
+                  value={local.dust.sensitivity}
+                  min={0}
+                  max={1}
+                  initial={DEFAULT_SENSITIVITY}
+                  disabled={disabled || local.working}
+                  onChange={(value) => onSlide(local.changeSensitivity(value))}
+                  {...sliderEvents}
+                />
+              ) : null}
+              <label className="flex min-h-9 items-center justify-between gap-2 text-xs">
+                Show faint spots
+                <input
+                  type="checkbox"
+                  role="switch"
+                  className="switch"
+                  checked={local.showFaint}
+                  onChange={(event) => local.setShowFaint(event.target.checked)}
+                />
+              </label>
+            </div>
+          ) : null}
           {kind.type === 'remove' && local.removeBy === 'object' ? null : (
             <BrushControls
               brush={local.brush}
@@ -103,7 +164,9 @@ export function RetouchTool({
       {kind && chosen && local.step !== null ? (
         <div className="space-y-2 border-t border-[var(--border,#EDE1C6)] pt-3">
           <div className="flex items-center justify-between gap-2">
-            <h4 className="text-xs font-semibold">{NAMES[chosen.type]}</h4>
+            <h4 className="text-xs font-semibold">
+              {isDust(chosen) ? 'Dust' : NAMES[chosen.type]}
+            </h4>
             <button
               type="button"
               disabled={disabled}

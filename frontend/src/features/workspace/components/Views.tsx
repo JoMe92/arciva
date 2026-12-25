@@ -31,6 +31,7 @@ import { ClippingShade, PhotoTonesPanel, useShownPixels } from './PhotoTonesPane
 import { SplitView } from './SplitView'
 import type { PhotoAids } from '../usePhotoAids'
 import { createPhotoMap } from '../layers/photoMap'
+import { FaintSpotsView } from '../layers/FaintSpotsView'
 import { PhotoToolOverlay } from '../layers/PhotoToolOverlay'
 import type { LocalEdits } from '../layers/useLocalEdits'
 import { PhotoGridLayout, type GridHandle } from './PhotoGridLayout'
@@ -957,7 +958,7 @@ export function DetailView({
     rendered?.image ?? null,
     // Until the first render is there, the pixels would be those of the original.
     quickFixPayload ? null : developedSrc,
-    aidsShown && Boolean(aids?.histogram)
+    (aidsShown && Boolean(aids?.histogram)) || Boolean(local?.showFaint)
   )
 
   const detailImage = useMemo(() => {
@@ -1218,6 +1219,11 @@ export function DetailView({
                     {shownPixels && aids?.clipping && scaledWidth ? (
                       <div className="pointer-events-none absolute" style={photoBox}>
                         <ClippingShade image={shownPixels} />
+                      </div>
+                    ) : null}
+                    {shownPixels && local?.showFaint && scaledWidth ? (
+                      <div className="pointer-events-none absolute" style={photoBox}>
+                        <FaintSpotsView image={shownPixels} />
                       </div>
                     ) : null}
                     {splitShown &&

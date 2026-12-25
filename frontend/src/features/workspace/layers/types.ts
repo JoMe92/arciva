@@ -85,6 +85,8 @@ export type Repair = {
   /** From the place to its source. */
   offset: Position
   opacity: number
+  /** It covers dust that was found, and not a place that the user painted. */
+  dust?: true
 }
 /** A stored image instead of a part of the photo. */
 export type Patch = {

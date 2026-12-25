@@ -58,7 +58,9 @@ If visitors reach your server through a service such as Cloudflare, Caddy sees o
 
 ## Fly.io
 
-[`deploy/fly.toml`](../deploy/fly.toml) runs one machine with one volume, SQLite and no separate queue. We have not tried this template on Fly.io yet, so go through the [check](#check-it) below.
+[`deploy/fly.toml`](../deploy/fly.toml) runs one machine with one volume, SQLite and no separate queue. We have tried these settings in a virtual machine, but not on Fly.io yet, so go through the [check](#check-it) below.
+
+Keep the 4 GB of memory if Arciva should recognise people and things. With 2 GB, there is hardly any left, and the server can be ended in the middle of an import. Without recognition, or with a [helper](helpers.md) that does it, 2 GB are enough for a few photos at once.
 
 1. Install [flyctl](https://fly.io/docs/flyctl/install/) and log in. Copy `deploy/fly.toml` to `fly.local.toml`, and replace `my-arciva` in both places.
 2. Create the application and its secrets. Never write secrets into the file.

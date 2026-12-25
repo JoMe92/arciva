@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Tries a finished image before others get it: reads photos in it, and starts it with the
-# files for a server on the internet. Needs Docker and leaves nothing behind.
+# Tries a finished image before others get it: reads photos in it, starts it with the files
+# for a server on the internet, and imports a photo. Needs Docker and leaves nothing behind.
 #
 #   tools/image/check.sh arciva:ci-check
 set -euo pipefail
@@ -49,6 +49,7 @@ cat > "$work/deploy/.env.arciva" << SETTINGS
 ARCIVA_IMAGE=$image
 ARCIVA_DOMAIN=localhost
 SECRET_KEY=$(openssl rand -hex 32)
+SETUP_CODE=$(openssl rand -hex 16)
 POSTGRES_PASSWORD=$password
 DATABASE_URL=postgresql+asyncpg://arciva:$password@postgres:5432/arciva
 APP_PORT=0
@@ -78,3 +79,4 @@ expect "Photos without a login" 401 "$(ask '%{http_code}' "$https/v1/projects")"
 expect "Another name" 421 "$(ask '%{http_code}' "$app/" -H 'Host: example.com')"
 expect "Worker" running "$(server ps --format '{{.State}}' worker)"
 expect "User of the server" 1000 "$(server exec -T app stat -c %u /proc/1 | tr -d '\r')"
+server exec -T --user 1000:1000 app python - < "$root/tools/image/import_photo.py"

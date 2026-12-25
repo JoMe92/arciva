@@ -1,4 +1,5 @@
 import asyncio
+import os
 import uuid
 from io import BytesIO
 
@@ -9,6 +10,7 @@ from sqlalchemy import select
 
 from backend.app import models
 from backend.app.services import upright
+from backend.app.services.upright import is_available
 from backend.worker import worker
 
 from test_image_pipeline import add_photo  # noqa: F401
@@ -152,6 +154,28 @@ async def test_import_leaves_photo(
     client, add_photo, TestSessionLocal, model, data  # noqa: F811
 ):
     assert not (await _import(add_photo, TestSessionLocal, data)).turn
+
+
+@pytest.mark.skipif(
+    not hasattr(os, "geteuid") or os.geteuid() == 0, reason="needs rights of files"
+)
+@pytest.mark.asyncio
+async def test_import_with_a_model_that_nobody_may_read(
+    client, add_photo, TestSessionLocal, monkeypatch, tmp_path  # noqa: F811
+):
+    folder = tmp_path / "models"
+    folder.mkdir()
+    (folder / "orientation.onnx").write_bytes(b"model")
+    monkeypatch.setenv("ORIENTATION_MODEL_PATH", str(folder / "orientation.onnx"))
+    # Other tests go without a model.
+    monkeypatch.setattr(upright, "is_available", is_available)
+    assert upright.is_available()
+    folder.chmod(0o644)
+    try:
+        asset = await _import(add_photo, TestSessionLocal, _photo((620, 404)))
+    finally:
+        folder.chmod(0o755)
+    assert asset.status == models.AssetStatus.READY
 
 
 @pytest.mark.asyncio

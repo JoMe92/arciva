@@ -546,9 +546,6 @@ function lookOf(state: LayerLook): LayerLook {
 
 export const createLayerLook = (): LayerLook => lookOf(createDefaultQuickFixState())
 
-export const isLayerLookDefault = (look: LayerLook) =>
-  LAYER_GROUPS.every((group) => isQuickFixGroupDefault({ ...DEFAULT_STATE, ...look }, group))
-
 /** The photo as if the adjustments of the layer were its own, for the same controls. */
 export function focusLayer(state: QuickFixState, layerId: string | null): QuickFixState {
   const layer = state.layers.find(({ id }) => id === layerId)

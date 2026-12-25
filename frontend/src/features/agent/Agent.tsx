@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect } from 'react'
 import { isTyping } from '../../shared/keyboard'
+import SettingsDialog from '../../components/modals/SettingsDialog'
 import { SparkIcon } from '../ai/SparkIcon'
 import { useAi } from '../ai/useAi'
 import {
@@ -16,7 +17,6 @@ import Pointer from './Pointer'
 import { useFollowAgent } from './useAgent'
 
 const AgentPanel = lazy(() => import('./AgentPanel'))
-const Settings = lazy(() => import('../../components/modals/GeneralSettingsDialog'))
 
 /** The chat beside every page, as soon as somebody opens it. */
 export default function Agent() {
@@ -24,11 +24,7 @@ export default function Agent() {
   return (
     <>
       {useAi().data?.enabled ? <EnabledAgent /> : null}
-      {settings ? (
-        <Suspense fallback={null}>
-          <Settings open onClose={() => setAgentSettings(false)} />
-        </Suspense>
-      ) : null}
+      {settings ? <SettingsDialog onClose={() => setAgentSettings(false)} /> : null}
     </>
   )
 }

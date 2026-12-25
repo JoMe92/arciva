@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router-dom'
 import { AppHeader, BottomNav } from '../components/AppNav'
 import EmptyState from '../components/EmptyState'
-import GeneralSettingsDialog from '../components/modals/GeneralSettingsDialog'
+import SettingsDialog from '../components/modals/SettingsDialog'
 import ModalShell from '../components/modals/ModalShell'
 import { countLabel } from '../features/hub/utils'
 import { refreshThings, SUBJECTS_KEY } from '../features/things/keys'
@@ -112,7 +112,7 @@ export default function People() {
       </main>
       {compact ? <BottomNav /> : null}
       {open ? <SubjectDialog subject={open} onClose={() => setOpen(null)} /> : null}
-      {settingsOpen ? <GeneralSettingsDialog open onClose={() => setSettingsOpen(false)} /> : null}
+      {settingsOpen ? <SettingsDialog onClose={() => setSettingsOpen(false)} /> : null}
     </div>
   )
 }

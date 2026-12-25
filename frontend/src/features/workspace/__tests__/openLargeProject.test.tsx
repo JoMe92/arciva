@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import ProjectWorkspace from '../ProjectWorkspace'
 import { FIRST_PHOTOS, type AssetListItem } from '../../../shared/api/assets'
+import { openOutbox, outboxState } from '../../../shared/saving/outbox'
 import { ThemeProvider } from '../../../shared/theme'
 
 vi.mock('../../auth/AuthContext', () => ({
@@ -64,7 +65,7 @@ function serve(assetCount: number) {
   fail = () => start.answer(new Response('', { status: 503 }))
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (input: RequestInfo | URL) => {
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(String(input), 'http://localhost')
       if (url.pathname.endsWith('/assets/changes'))
         return json({
@@ -75,6 +76,11 @@ function serve(assetCount: number) {
           total: assetCount,
           items: [],
         })
+      if (url.pathname.endsWith('/interactions:apply')) {
+        const { asset_ids, ...marks } = JSON.parse(String(init?.body))
+        const saved = files(assetCount).filter(({ id }) => asset_ids.includes(id))
+        return json({ items: saved.map((item) => ({ ...item, ...marks })) })
+      }
       if (url.pathname.endsWith('/projects/p/assets'))
         return (url.searchParams.has('limit') ? start : rest).promise.then((r) => r.clone())
       if (url.pathname.endsWith('/projects/p'))
@@ -178,6 +184,24 @@ it('selects all photos only when all are known', async () => {
   await screen.findByText(/of 300/)
   fireEvent.keyDown(window, { key: 'a', ctrlKey: true })
   expect(await screen.findByText('300 of 300 selected')).toBeInTheDocument()
+})
+
+it('keeps a rating that was saved while the complete list was on its way', async () => {
+  openOutbox('user')
+  serve(600)
+  open()
+  await act(async () => first(files(FIRST_PHOTOS)))
+  await screen.findByText(/of 100 so far/)
+  fireEvent.click(screen.getAllByRole('button', { name: /^Select IMG_/ })[0])
+  fireEvent.keyDown(window, { key: '4' })
+  await screen.findAllByLabelText('4 stars')
+  await waitFor(() => expect(outboxState()).toMatchObject({ waiting: 0, sending: false }))
+
+  // The server wrote this list before it got the rating.
+  await act(async () => complete(files(600)))
+  await screen.findByText(/of 300/)
+  expect(screen.getAllByLabelText('4 stars').length).toBeGreaterThan(0)
+  openOutbox(null)
 })
 
 it('keeps the chosen day until its photos have come', async () => {

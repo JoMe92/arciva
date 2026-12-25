@@ -144,13 +144,15 @@ def _generate_file_name(base: str, ext: str, used: set[str]) -> str:
     return candidate
 
 
-def _adjustments_json(edits: dict[str, Any] | None) -> str | None:
+def _adjustments_json(
+    edits: dict[str, Any] | None, table: Path | None = None
+) -> str | None:
     """Saved Quick Fix edits in the form the renderer expects."""
     quick_fix = (edits or {}).get("quick_fix")
     if not quick_fix:
         return None
     adjustments = schemas.QuickFixAdjustments.model_validate(quick_fix)
-    changes = lookup_tables.for_renderer(PosixStorage.from_env(), adjustments)
+    changes = lookup_tables.for_renderer(PosixStorage.from_env(), adjustments, table)
     return None if changes == "{}" else changes
 
 
@@ -203,13 +205,17 @@ def render_image(
     turn: int = 0,
     images: Path | None = None,
     metadata_bytes: int = METADATA_BYTES,
+    table: Path | None = None,
 ) -> bool:
-    """Returns whether the original was copied instead of rendered."""
+    """Returns whether the original was copied instead of rendered.
+
+    A helper has the lookup table of the edits in a `table` of its own.
+    """
     dest_path.parent.mkdir(parents=True, exist_ok=True)
     if videos.supports(source_path):
         shutil.copyfile(source_path, dest_path)
         return True
-    adjustments = _adjustments_json(edits)
+    adjustments = _adjustments_json(edits, table)
     sharpen = SHARPENING[settings.sharpening]
     untouched = _is_untouched(settings, edits)
     source: str | bytes = str(source_path)

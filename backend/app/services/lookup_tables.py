@@ -13,6 +13,7 @@ import logging
 import os
 import time
 from datetime import datetime, timezone
+from pathlib import Path
 from tempfile import NamedTemporaryFile
 from uuid import UUID
 
@@ -74,15 +75,20 @@ async def remove(db: AsyncSession, table: models.LookupTable) -> None:
 
 
 def for_renderer(
-    storage: PosixStorage, adjustments: schemas.QuickFixAdjustments
+    storage: PosixStorage,
+    adjustments: schemas.QuickFixAdjustments,
+    table: Path | None = None,
 ) -> str:
-    """The edits as JSON, as the native module expects them after the development."""
+    """The edits as JSON, as the native module expects them after the development.
+
+    `table` is the file of the lookup table if it is not in the storage.
+    """
     values = adjustments.model_dump(
         mode="json", exclude=set(schemas.Development.model_fields), exclude_none=True
     )
     if adjustments.lut:
         # Not from the client: `LookupTableSettings` has no such field.
-        path = storage.lookup_table(adjustments.lut.externalId)
+        path = table or storage.lookup_table(adjustments.lut.externalId)
         values["lut"]["file"] = str(path)
     return json.dumps(values)
 

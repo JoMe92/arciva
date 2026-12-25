@@ -66,6 +66,7 @@ def render(folder: Path, details: dict[str, Any]) -> Result:
         int(details["turn"]),
         images,
         int(details["metadata_bytes"]),
+        folder / renderings.TABLE if details["table"] else None,
     )
     return Result({}, (renderings.RESULT,))
 

@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import ModalShell from '../../components/modals/ModalShell'
 import { createStorageCode, type StorageAgent } from '../../shared/api/homeStorage'
+import { useNow } from '../../shared/hooks/useNow'
 import { OwnPassword } from '../auth/AccountForm'
 import CompareWords from './CompareWords'
 
+const LOOK_MS = 10_000
 const GUIDE = 'https://github.com/JoMe92/arciva/blob/main/docs/home-storage.md'
 
 /** Shows what to type at home, and asks for the words once the storage is there. */
@@ -19,7 +21,7 @@ export default function ConnectStorageDialog({
   onClose: () => void
 }) {
   const [copied, setCopied] = useState(false)
-  const [, setTick] = useState(0)
+  const now = useNow(LOOK_MS)
   /** What the words were before, as a replaced storage has the same number. */
   const [before] = useState(() => new Set(agents.map(({ words }) => words)))
   const make = useMutation({
@@ -30,12 +32,6 @@ export default function ConnectStorageDialog({
   const arrived = code ? agents.find(({ words }) => words && !before.has(words)) : undefined
   const old = agents.find(({ id }) => id === replaces)
   const title = old ? `Replace ${old.name}` : 'Connect a storage at home'
-
-  useEffect(() => {
-    if (!code) return
-    const timer = setInterval(() => setTick((tick) => tick + 1), 10_000)
-    return () => clearInterval(timer)
-  }, [code])
 
   if (arrived) return <CompareWords agent={arrived} onClose={onClose} />
 
@@ -80,7 +76,7 @@ export default function ConnectStorageDialog({
   const command = `arciva storage connect --server ${address} --code ${code.code} --folder /photos`
   const minutes = Math.max(
     0,
-    Math.ceil((new Date(code.expires_at).getTime() - Date.now()) / 60_000)
+    Math.ceil((new Date(code.expires_at).getTime() - now - LOOK_MS) / 60_000)
   )
   return (
     <ModalShell title={title} onClose={onClose}>

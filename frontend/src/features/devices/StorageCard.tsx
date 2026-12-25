@@ -12,6 +12,7 @@ import {
 } from '../../shared/api/homeStorage'
 import { formatBytes } from '../../shared/formatBytes'
 import { formatTime } from '../auth/formatTime'
+import { useNow } from '../../shared/hooks/useNow'
 import CompareWords from './CompareWords'
 import { DriveIcon } from './icons'
 import StateSign from './StateSign'
@@ -54,6 +55,7 @@ export default function StorageCard({
   onReplace: () => void
 }) {
   const queryClient = useQueryClient()
+  const now = useNow(60_000)
   const [dialog, setDialog] = useState<'rename' | 'remove' | 'words' | null>(null)
   const settled = {
     onSuccess: () => setDialog(null),
@@ -70,7 +72,7 @@ export default function StorageCard({
   const lateBackup =
     !isNew &&
     agent.last_backup_at !== null &&
-    Date.now() - new Date(agent.last_backup_at).getTime() > TWO_DAYS_MS
+    now - new Date(agent.last_backup_at).getTime() > TWO_DAYS_MS
   const names = agent.problems
     .slice(0, SHOWN_NAMES)
     .map(({ name, problem }) => `${name} (${problem})`)

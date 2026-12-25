@@ -862,9 +862,15 @@ class PhotosTurn(BaseModel):
     quarters: int = Field(ge=1, le=3)
 
 
-class BrokenPhoto(BaseModel):
+class NamedPhoto(BaseModel):
     asset_id: UUID
     name: str
+
+
+class BrokenPhoto(NamedPhoto):
+    # Codes that say what is wrong.
+    warnings: list[str]
+    projects: list[UUID]
 
 
 class ProcessingState(BaseModel):
@@ -901,6 +907,15 @@ class UpdateCheck(UpdateCheckIn):
     #: Only if it is newer than this server.
     version: Optional[str] = None
     url: Optional[str] = None
+
+
+class OwnerQuestions(BaseModel):
+    """What the owner of the server should decide or know, once."""
+
+    #: Whether the server may look for new versions.
+    updates: bool
+    #: With photos or the database, and other people of the computer can open them.
+    open_folders: List[str] = Field(default_factory=list)
 
 
 class NetworkAccess(BaseModel):
@@ -3284,7 +3299,7 @@ class WorkOut(BaseModel):
     done_today_here: int
     failed: int
     # The first of those that belong to the owner.
-    failed_photos: list[BrokenPhoto]
+    failed_photos: list[NamedPhoto]
     seconds_left: Optional[int] = None
 
 

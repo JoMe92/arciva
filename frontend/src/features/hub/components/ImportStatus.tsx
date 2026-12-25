@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useQueryClient } from '@tanstack/react-query'
+import { useDamagedPhotos } from '../damagedPhotos'
 import { forgetImport, resumeImport, retryImport, useImport } from '../importPhotos'
 import { haltText, showQueue, useQueueOpen, useServerState } from '../importProgress'
 import { useHomeWaiting } from '../../../shared/hooks/useHomeWaiting'
@@ -19,16 +20,7 @@ const READY_VISIBLE_MS = 8000
 /** Long enough to read that the page has to stay open. */
 const INTRO_MS = 7000
 
-type Phase = 'sending' | 'preparing' | 'failed' | 'broken' | 'done' | 'ready'
-
-const SEEN_KEY = 'arciva:seen-broken-photos'
-const readSeen = (): string[] => {
-  try {
-    return JSON.parse(localStorage.getItem(SEEN_KEY) ?? '[]')
-  } catch {
-    return []
-  }
-}
+type Phase = 'sending' | 'preparing' | 'failed' | 'done' | 'ready'
 
 /** Says when the memory card is not needed any more. */
 function HomeNote() {
@@ -106,16 +98,8 @@ function ImportCard() {
     return () => clearTimeout(timer)
   }, [round, uploading])
 
-  // Stays until it is closed, also after a reload: the only other copy of the photo may
-  // be on a memory card that is erased next.
-  const [seen, setSeen] = useState(readSeen)
-  const broken = (server?.broken ?? []).filter(({ asset_id }) => !seen.includes(asset_id))
-  const closeBroken = () => {
-    const next = (server?.broken ?? []).map(({ asset_id }) => asset_id)
-    localStorage.setItem(SEEN_KEY, JSON.stringify(next))
-    setSeen(next)
-  }
-
+  // They have a message of their own, which must not say the opposite.
+  const { photos: damaged } = useDamagedPhotos()
   const failed = state?.failed ?? []
   const phase: Phase | null = uploading
     ? 'sending'
@@ -123,13 +107,11 @@ function ImportCard() {
       ? 'failed'
       : waiting
         ? 'preparing'
-        : broken.length
-          ? 'broken'
-          : state
-            ? 'done'
-            : ready
-              ? 'ready'
-              : null
+        : state
+          ? 'done'
+          : ready && !damaged.length
+            ? 'ready'
+            : null
   const { total = 0, done = 0, known = 0 } = state ?? {}
   const halt = phase === 'sending' ? (state?.halt ?? null) : null
   const left = total - done - failed.length
@@ -166,7 +148,6 @@ function ImportCard() {
     preparing: stopped
       ? `${countLabel(waiting)} waiting`
       : `Preparing photos, ${waiting.toLocaleString('en')} left`,
-    broken: `${countLabel(broken.length)} damaged`,
     done: `${countLabel(done)} imported`,
     ready: 'All photos are ready',
   }[phase]
@@ -185,7 +166,6 @@ function ImportCard() {
       : elsewhere
         ? 'Another window or device is still uploading. Keep it open there.'
         : 'Everything is uploaded. The photos appear one after another, and you can close this page.',
-    broken: `Keep the original${broken.length === 1 ? '' : 's'} on the memory card or computer, and import ${broken.length === 1 ? 'it' : 'them'} again. All other photos are ready.`,
     done: knownNote,
     ready: analyzing ? 'The AI now describes them and suggests stars.' : null,
   }[phase]
@@ -195,8 +175,7 @@ function ImportCard() {
       : phase === 'preparing' && !stopped
         ? Math.floor((100 * (most - waiting)) / Math.max(most, 1))
         : null
-  const named = phase === 'broken' ? broken : failed
-  const names = named.slice(0, SHOWN_NAMES).map(({ name }) => name)
+  const names = failed.slice(0, SHOWN_NAMES).map(({ name }) => name)
 
   const card = open ? (
     <div
@@ -204,7 +183,7 @@ function ImportCard() {
       aria-label="Import"
       className={`beside-agent fixed inset-x-3 z-[60] mx-auto max-w-sm rounded-2xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] py-1 pl-4 pr-1 text-sm text-[var(--text,#1F1E1B)] shadow-xl lg:inset-x-auto lg:right-3 lg:w-80 ${
         slot
-          ? 'top-[calc(var(--safe-top)+4rem)] lg:top-[4.5rem]'
+          ? 'top-[calc(var(--page-top)+4rem)] lg:top-[calc(var(--page-top)+4.5rem)]'
           : 'bottom-24 short:bottom-16 lg:bottom-6'
       }`}
     >
@@ -227,8 +206,7 @@ function ImportCard() {
           type="button"
           aria-label={phase === 'sending' || phase === 'preparing' ? 'Hide import' : 'Close import'}
           onClick={() => {
-            if (phase === 'broken') closeBroken()
-            else if (phase === 'failed' || phase === 'done') forgetImport()
+            if (phase === 'failed' || phase === 'done') forgetImport()
             else setChosen({ view, open: false })
           }}
           className="h-11 w-11 flex-shrink-0 text-lg"
@@ -252,10 +230,10 @@ function ImportCard() {
           ) : null}
         </div>
       ) : null}
-      {phase === 'failed' || phase === 'broken' ? (
+      {phase === 'failed' ? (
         <p className="break-words pb-1 pr-3 text-xs font-semibold">
           {names.join(', ')}
-          {named.length > SHOWN_NAMES ? ` and ${named.length - SHOWN_NAMES} more` : ''}
+          {failed.length > SHOWN_NAMES ? ` and ${failed.length - SHOWN_NAMES} more` : ''}
         </p>
       ) : null}
       {phase === 'failed' ? (

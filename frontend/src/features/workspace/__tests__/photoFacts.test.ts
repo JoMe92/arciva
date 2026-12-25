@@ -119,6 +119,11 @@ it('knows more about film than the scanner', () => {
 describe('typeLabel', () => {
   it('tells exports and videos from originals', () => {
     expect(typeLabel({ type: 'JPEG' })).toBe('JPEG')
+    expect(typeLabel({ type: 'JPEG', name: 'a.JPG' })).toBe('JPEG')
+    expect(typeLabel({ type: 'JPEG', name: 'a.png' })).toBe('PNG')
+    expect(typeLabel({ type: 'JPEG', name: 'a.tif' })).toBe('TIFF')
+    expect(typeLabel({ type: 'JPEG', name: 'a.webp' })).toBe('WebP')
+    expect(typeLabel({ type: 'RAW', name: 'a.tif' })).toBe('RAW')
     expect(typeLabel({ type: 'JPEG', exported: true })).toBe('Export')
     expect(typeLabel({ type: 'VIDEO' })).toBe('Video')
     expect(typeLabel({ type: 'RAW', displayType: 'JPEG + RAW' })).toBe('JPEG + RAW')

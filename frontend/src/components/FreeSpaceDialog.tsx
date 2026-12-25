@@ -5,6 +5,7 @@ import { formatBytes } from '../shared/formatBytes'
 import { isApple } from '../shared/native'
 import { BACKED_UP_KEY, fetchBackedUp, freeSpace } from '../shared/phone'
 import ModalShell from './modals/ModalShell'
+import { LOCALE } from '../shared/language'
 
 const AGES = [
   { days: 365, label: 'Older than a year' },
@@ -14,7 +15,7 @@ const AGES = [
 ]
 
 const photos = (count: number) =>
-  count === 1 ? '1 photo or video' : `${count.toLocaleString()} photos and videos`
+  count === 1 ? '1 photo or video' : `${count.toLocaleString(LOCALE)} photos and videos`
 
 /** Deletes photos from the phone that are safe on the server. */
 export default function FreeSpaceDialog({ onClose }: { onClose: () => void }) {

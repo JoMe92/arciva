@@ -6,6 +6,7 @@ import { captureTime } from '../../shared/captureTime'
 import { joinTracks, readCoordinates, readGpx, type TrackPoint } from '../../shared/gpsTrack'
 import SegmentedChoice from '../SegmentedChoice'
 import ModalShell from './ModalShell'
+import { LOCALE } from '../../shared/language'
 
 const PlacePicker = lazy(() => import('../../features/hub/components/PlacePicker'))
 // With the map, because both need its towns.
@@ -35,7 +36,7 @@ function offsetLabel(minutes: number) {
 
 const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim()
 const shown = ({ latitude, longitude }: Place) => `${latitude}, ${longitude}`
-const DAY = new Intl.DateTimeFormat(undefined, {
+const DAY = new Intl.DateTimeFormat(LOCALE, {
   dateStyle: 'medium',
   timeStyle: 'short',
   timeZone: 'UTC',

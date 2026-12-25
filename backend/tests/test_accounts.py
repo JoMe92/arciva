@@ -256,6 +256,32 @@ async def test_passwords_during_a_password_change(
     assert (await _login(client, account)).status_code == 200
 
 
+def test_new_password_in_the_terminal(monkeypatch, capsys, tmp_path):
+    from backend.desktop.__main__ import main
+    from backend.tools import set_password
+
+    changed = []
+
+    async def set_it(*values):
+        changed.append(values)
+        return values[0] == "me@example.com"
+
+    monkeypatch.setattr(set_password, "set_password", set_it)
+    monkeypatch.setattr("backend.desktop.__main__.prepare", lambda *_: None)
+    monkeypatch.setattr(set_password.getpass, "getpass", lambda _: NEW)
+    command = ["password", "--data-dir", str(tmp_path), "--account"]
+    assert main([*command, "me@example.com"]) == 0
+    assert main([*command, "other@example.com", "--remove-second-factor"]) == 1
+    assert changed == [("me@example.com", NEW, False), ("other@example.com", NEW, True)]
+    answers = iter((NEW, "another horse battery"))
+    monkeypatch.setattr(set_password.getpass, "getpass", lambda _: next(answers))
+    assert main([*command, "me@example.com"]) == 1
+    assert len(changed) == 2
+    assert NEW not in capsys.readouterr().out
+    with pytest.raises(SystemExit):
+        main(["password", "--data-dir", str(tmp_path)])
+
+
 @pytest.mark.asyncio
 async def test_guessing_does_not_lock_the_owner_out(browser, account, monkeypatch):
     from backend.app.services import attempts
@@ -762,8 +788,13 @@ async def test_updates_are_looked_up_only_if_the_owner_wants_it(
     monkeypatch.setattr(updates, "_found", None)
     monkeypatch.setattr(updates, "_ask_after", 0.0)
     monkeypatch.setattr(updates.httpx, "AsyncClient", GitHub)
-    path = "/v1/settings/updates"
+    path, questions = "/v1/settings/updates", "/v1/settings/questions"
     assert (await owner.get(path)).json()["enabled"] is False
+    # The owner is asked once, and nothing is sent before the answer.
+    assert (await owner.get(questions)).json()["updates"] is True
+    assert not asked
+    assert (await owner.put(path, json={"enabled": False})).json()["enabled"] is False
+    assert (await owner.get(questions)).json()["updates"] is False
     assert not asked
 
     turned_on = (await owner.put(path, json={"enabled": True})).json()
@@ -776,6 +807,7 @@ async def test_updates_are_looked_up_only_if_the_owner_wants_it(
     assert (await _login(other, account)).status_code == 200
     assert (await other.get(path)).status_code == 403
     assert (await other.put(path, json={"enabled": False})).status_code == 403
+    assert (await other.get(questions)).status_code == 403
 
 
 @pytest.mark.asyncio

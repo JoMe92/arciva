@@ -86,7 +86,8 @@ import {
   resetQuickFixGroup,
   type QuickFixGroupKey,
 } from './quickFixState'
-import { buildMetadataRows, buildPhotoFacts, describeWarnings, formatBytes } from './photoFacts'
+import PhotoWarnings from '../../components/PhotoWarnings'
+import { buildMetadataRows, buildPhotoFacts, formatBytes, isInWork } from './photoFacts'
 import { useHistory, type HistoryItem } from '../../shared/hooks/useHistory'
 import { describeMarks, givesMark, groupMarks, LABEL_KEYS, marksBefore } from './marks'
 import { useNextAfterRating } from './useNextAfterRating'
@@ -212,6 +213,7 @@ import { useCompactLayout } from '../../shared/hooks/useCompactLayout'
 import { ProcessingNotice } from './components/ProcessingNotice'
 import NewCreationDialog, { type ChosenPhoto } from '../creations/NewCreationDialog'
 import { SocialMediaExportModal } from './modals/SocialMediaExportModal'
+import { LOCALE } from '../../shared/language'
 
 const LEFT_MIN_WIDTH = 240
 const LEFT_MAX_WIDTH = 560
@@ -244,7 +246,7 @@ function clampDetailZoom(value: number): number {
 }
 const DATE_KEY_DELIM = '__'
 const UNKNOWN_VALUE = 'unknown'
-const MONTH_FORMATTER = new Intl.DateTimeFormat(undefined, { month: 'long' })
+const MONTH_FORMATTER = new Intl.DateTimeFormat(LOCALE, { month: 'long' })
 
 function localizedMonthLabel(monthValue: string) {
   if (monthValue === UNKNOWN_VALUE) return 'Unknown month'
@@ -2177,13 +2179,13 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     () => buildMetadataRows(currentAssetDetail?.metadata),
     [currentAssetDetail?.metadata]
   )
-  const metadataWarnings = useMemo(
-    () =>
-      describeWarnings(
-        currentAssetDetail?.metadata_warnings ?? currentPhoto?.metadataWarnings ?? []
-      ),
-    [currentAssetDetail?.metadata_warnings, currentPhoto?.metadataWarnings]
-  )
+  const photoWarnings = currentPhoto ? (
+    <PhotoWarnings
+      assetId={currentPhoto.id}
+      status={currentAssetDetail?.status ?? currentPhoto.status}
+      codes={currentAssetDetail?.metadata_warnings ?? currentPhoto.metadataWarnings ?? []}
+    />
+  ) : null
   const metadataSummary = useMemo(() => {
     if (!currentPhoto) return null
     const edits = currentAssetDetail?.metadata_state?.edits
@@ -3358,7 +3360,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       about={aboutPhoto}
       metadataSummary={metadataSummary}
       metadataRows={metadataRows}
-      metadataWarnings={metadataWarnings}
+      warnings={photoWarnings}
       metadataLoading={metadataLoading}
       metadataError={metadataErrorMessage}
       mode="mobile"
@@ -3589,7 +3591,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                   : 'Back to photos'
             }
             onLogout={() => {
-              void logout().catch((error) => console.error('Log out failed', error))
+              logout().catch(({ message }: Error) =>
+                setNotice({ message: `Could not log out. ${message}`, failed: true })
+              )
             }}
           />
         )}
@@ -3856,7 +3860,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                 about={aboutPhoto}
                 metadataSummary={metadataSummary}
                 metadataRows={metadataRows}
-                metadataWarnings={metadataWarnings}
+                warnings={photoWarnings}
                 metadataLoading={metadataLoading}
                 metadataError={metadataErrorMessage}
                 quickFixControls={quickFixControls}
@@ -4094,9 +4098,6 @@ const FILM_FACTS = new Set([
   'Lab',
   'Scanner',
 ])
-
-const isInWork = (status?: string | null) =>
-  ['UPLOADING', 'QUEUED', 'PROCESSING'].includes(status ?? '')
 
 const inferTypeFromName = (name: string): ImgType =>
   isRawFile(name) ? 'RAW' : isVideoFile(name) ? 'VIDEO' : 'JPEG'

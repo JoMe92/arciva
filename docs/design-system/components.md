@@ -25,6 +25,7 @@ All of them have a visible focus, a pressed state and a disabled state. Keep the
 | write | [Field](#fields) |
 | go somewhere else | [Navigation](#navigation), or a link. Never a button that looks like an action |
 | answer or fill in before it goes on | [Dialog](#dialog) |
+| know what happened and decide about it later | [News above the page](#news-above-the-page) |
 
 ## Button
 
@@ -186,6 +187,10 @@ Both are a sheet at the bottom on a phone. [When to use a dialog](patterns.md#di
 ## Notice
 
 `NoticeBar.tsx`: one sentence at the bottom about what just happened, usually with "Undo". It leaves after 6 seconds, or 12 with an action, and waits while the pointer or the focus is on it. A failure (`failed`) has a sign in front, stays until it is closed, and offers "Try again" if that can help. Undoing the step with `Ctrl+Z` closes it as well. It never holds the only way to something important.
+
+## News above the page
+
+`PageNotice` in `PageNotices.tsx`: something that waits for an answer, such as a login from a new device or damaged photos. It says what happened, offers one or two actions, and can always be closed, also by those who are not sure yet. It takes its height from the page and never covers anything. On a phone, only the first one is shown, and the next follows when it is closed. `App.tsx` has the only `PageNotices`; put new ones there, and show them only on the pages they are about.
 
 ## State of saving
 

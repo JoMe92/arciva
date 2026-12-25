@@ -55,6 +55,8 @@ gh attestation verify oci://ghcr.io/jome92/arciva:latest --repo JoMe92/arciva
 gh attestation verify arciva-linux-x64.tar.gz --repo JoMe92/arciva
 ```
 
+The page of the desktop application has the [steps for Windows](desktop.md#check-the-package).
+
 ## Backup
 
 Arciva [backs up its database every night](backup.md), and another computer can take over with that. The commands here make a full copy that also has the photos, for a place outside of your home.
@@ -113,7 +115,7 @@ Whoever created the first account is the **owner**. Only the owner sees **Settin
   arciva exec app python -m backend.tools.set_password me@example.com
   ```
 
-  With `--remove-second-factor` after the email address, the account also gets rid of its second factor.
+  In the [desktop application](desktop.md), the command is `arciva password --account me@example.com`, on Windows `arciva-server.exe password --account me@example.com` in the program folder. With `--remove-second-factor` after the email address, the account also gets rid of its second factor.
 
 Passwords need at least 12 characters and must not be common ones. A few words in a row are easy to remember and hard to guess. After 10 wrong passwords within a minute, an account is blocked for a short time, but not on devices on which it was used before.
 

@@ -45,4 +45,21 @@ export function mediaLabel(names: string[]): string {
   return photos ? `${count(photos, 'photo')} and ${count(videos, 'video')}` : count(videos, 'video')
 }
 
+const NAMES: Record<string, string> = {
+  tif: 'TIFF',
+  heif: 'HEIC',
+  hif: 'HEIC',
+  webp: 'WebP',
+}
+
+/**
+ * The format of a picture that is neither a RAW file nor a video. The server counts all of
+ * them as JPEG, as it handles them in the same way.
+ */
+export function pictureFormat(name: string): string {
+  const extension = extensionOf(name)
+  if (!/^(png|gif|bmp|jxl|jp2|webp|avif|psd|tiff?|hei[cf]|hif)$/.test(extension)) return 'JPEG'
+  return NAMES[extension] ?? extension.toUpperCase()
+}
+
 export const isRawFile = (name: string) => RAW.includes(extensionOf(name))

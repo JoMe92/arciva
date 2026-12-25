@@ -45,6 +45,10 @@ _FIBRE = 2.5
 _SIDES = 8
 #: What a spot loses that is not darker than its surroundings.
 _NO_SHADOW = 0.35
+#: A shadow that is so faint, of 255, is dust if the model is that certain.
+_FAINT, _CERTAIN = 3.0, 0.75
+#: From here on, the model is right even where the surroundings cannot be judged.
+_SURE = 0.9
 
 # One photo at a time, as each takes several cores.
 _worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="dust")
@@ -237,6 +241,13 @@ def _check(pixels: np.ndarray, dusty: np.ndarray, noise: float, spot: Spot) -> S
     if len(sides) < 5 or not inside.any():
         # Too close to the border or to other dust to say.
         return spot
+    even = max(2.0, 1.7 * noise)
+    smooth = {
+        key: values for key, values in sides.items() if values.std() <= 1.5 * even
+    }
+    if len(smooth) >= 4:
+        # Trees or a roof on the other sides say nothing about the sky here.
+        sides = smooth
     means = np.array([values.mean() for values in sides.values()])
     angles = (np.array(list(sides)) + 0.5) * 2 * math.pi / _SIDES
     level, unevenness = _surroundings(angles, means)
@@ -244,13 +255,22 @@ def _check(pixels: np.ndarray, dusty: np.ndarray, noise: float, spot: Spot) -> S
     # Something with structure may be next to dust, so the smoother sides count.
     grain = float(np.percentile([values.std() for values in sides.values()], 30))
     structure = max(0.0, grain - 2 * noise)
+    rough = max(0.0, grain - even)
+    if spot.confidence >= _CERTAIN and not rough and 0.4 < contrast < _FAINT:
+        # What is mistaken for dust is darker. So it need not stand alone.
+        return spot
     # Dust is seen in smooth and even places. Elsewhere, only what is very certain counts.
-    doubt = min(0.4, 0.15 * max(0.0, grain - max(2.0, 1.7 * noise)))
+    doubt = min(0.4, 0.15 * rough)
     doubt += min(0.3, 0.1 * max(0.0, unevenness - 1))
     if contrast <= max(0.4, 0.7 * structure, 2.5 * unevenness):
         # Only what the model is very certain of remains.
         doubt += _NO_SHADOW
-    return spot._replace(confidence=spot.confidence - doubt)
+    # What the model takes for dust can always be reached with the sensitivity, and what
+    # it is sure of is covered from the start.
+    least = 0.0
+    if spot.confidence >= 0.5:
+        least = 0.5 if spot.confidence >= _SURE else LEAST_CONFIDENCE
+    return spot._replace(confidence=max(least, spot.confidence - doubt))
 
 
 def _source(

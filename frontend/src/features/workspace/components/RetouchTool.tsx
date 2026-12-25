@@ -37,8 +37,8 @@ const NAMES: Record<RetouchStep['type'], string> = {
   patch: 'Removed object',
 }
 
-const dustText = (count: number) => {
-  if (!count) return 'No dust was found.'
+const dustText = (count: number, found: number) => {
+  if (!count && !found) return 'No dust was found.'
   return count === 1 ? '1 spot covered' : `${count} spots covered`
 }
 
@@ -106,7 +106,7 @@ export function RetouchTool({
               </button>
               {local.dust || dustCount ? (
                 <div className="flex min-h-9 items-center justify-between gap-2 text-xs">
-                  <span role="status">{dustText(dustCount)}</span>
+                  <span role="status">{dustText(dustCount, local.dust?.spots.length ?? 0)}</span>
                   {dustCount ? (
                     <button
                       type="button"

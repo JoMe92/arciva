@@ -41,7 +41,9 @@ beforeEach(() => {
     removeEventListener() {},
   }))
   vi.spyOn(console, 'error').mockImplementation(() => {})
-  Object.assign(window, { innerWidth: 1280, innerHeight: 844 })
+  Object.assign(window, { innerWidth: 1600, innerHeight: 844 })
+  // The test environment does not know it.
+  Element.prototype.scrollTo = () => {}
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: RequestInfo | URL) => {
@@ -85,6 +87,7 @@ it('shows edits of the phone until the server knows them', async () => {
   await screen.findByText(/of 1$/)
   await connection(false)
   fireEvent.keyDown(window, { key: 'd' })
+  fireEvent.keyDown(window, { key: 'q' })
   const exposure = await screen.findByRole('slider', { name: 'Exposure' })
   await waitFor(() =>
     expect(

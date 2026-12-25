@@ -351,6 +351,8 @@ class StorageProgram:
         size, sha256 = photo["size"], photo["sha256"]
         if state not in ("take", "known"):
             raise Refused(str(answer.get("reason") or "The server does not take it."))
+        if state == "take" and not isinstance(key, str):
+            raise Refused("The server does not say where it belongs.")
         async with self._changing:
             await asyncio.to_thread(self._incoming.is_same, path, photo)
             is_there = key is not None and await asyncio.to_thread(

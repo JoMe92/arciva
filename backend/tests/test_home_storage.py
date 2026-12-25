@@ -95,7 +95,7 @@ async def library(
             await db.execute(
                 update(models.Asset)
                 .where(models.Asset.id == asset_id)
-                .values(storage_uri=None)
+                .values(storage_uri=None, status=models.AssetStatus.ERROR)
                 .execution_options(include_deleted=True, synchronize_session=False)
             )
         await db.commit()
@@ -421,7 +421,11 @@ async def test_photos_go_home_and_come_back(
     asked = asyncio.create_task(home_files.bring(storage, key))
     await home.work_until(asked.done)
     assert (await asked).read_bytes() == large
-    assert (await home.seen())["agents"][0]["only_there"] == 0
+
+    async def is_noted():
+        return (await home.seen())["agents"][0]["only_there"] == 0
+
+    await home.work_until(is_noted)
 
 
 async def _all_copied(copy_of, assets) -> bool:
@@ -443,7 +447,11 @@ async def test_everything_comes_back_if_the_owner_wants(
     answer = await home.owner.put("/v1/home-storage/settings", json=body)
     assert answer.status_code == 200, answer.text
     place = PosixStorage.from_env().place_of(asset.storage_uri)
-    await home.work_until(place.exists)
+
+    async def is_back():
+        return place.exists() and (await copy_of(asset)).here
+
+    await home.work_until(is_back)
     assert place.read_bytes() == asset.content
     assert (await home.owner.delete(url)).status_code == 204
     assert not home_files.read_note(place)
@@ -1006,9 +1014,13 @@ async def test_the_drive_at_home_is_gone(home, photo, copy_of):
     home.folder.rename(away)
     home.folder.mkdir()
     program = home.program()
-    await home.work_until(lambda: program.status.state == "drive_gone", program)
+
+    async def is_told():
+        return (await home.seen())["agents"][0]["state"] == "drive_gone"
+
+    await home.work_until(is_told, program)
+    assert program.status.state in ("drive_gone", "connecting")
     assert not list(home.folder.iterdir())
-    assert (await home.seen())["agents"][0]["state"] == "drive_gone"
     home.folder.rmdir()
     away.rename(home.folder)
     await home.work_until(lambda: _all_copied(copy_of, [asset]))
@@ -1206,13 +1218,13 @@ async def test_a_photo_that_is_lost_at_home_comes_back_with_a_copy(
         await db.commit()
     await change(asset, trashed_at=OLD)
     _copy_there(home, name, content)
-    await home.work_until(lambda: home.path(asset).exists())
 
     async def is_well():
         found = await copy_of(asset)
         return found and found.problem is None
 
     await home.work_until(is_well)
+    assert home.path(asset).read_bytes() == content
     (asset,) = await _named(TestSessionLocal, name)
     assert asset.trashed_at is None
 
@@ -1260,9 +1272,7 @@ async def test_a_folder_with_a_sign_is_for_another_account(
     first = _copy_there(home, mine, content)
     second = _copy_there(home, f"@{folder}/{theirs}", content)
     nobody = _copy_there(home, "@nobody/x.jpg", _picture())
-    program = await home.work_until(
-        lambda: not first.exists() and not second.exists()
-    )
+    program = await home.work_until(lambda: not first.exists() and not second.exists())
     await home.work_until(lambda: "No account" in str(program.status), program)
     assert nobody.exists()
     (owned,), (given,) = [

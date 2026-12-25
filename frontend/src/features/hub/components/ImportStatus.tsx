@@ -33,10 +33,17 @@ function HomeNote() {
   const { ids, connected, there, updatedAt, refetch } = useHomeWaiting({ soon: true })
   // An answer from before the import knows nothing about its photos.
   const [since] = useState(Date.now)
+  const [asked, setAsked] = useState(false)
   useEffect(() => {
-    void refetch({ cancelRefetch: true })
+    let left = false
+    void refetch({ cancelRefetch: true }).then(({ isSuccess, isRefetchError }) => {
+      if (!left && isSuccess && !isRefetchError) setAsked(true)
+    })
+    return () => {
+      left = true
+    }
   }, [refetch])
-  if (!connected || updatedAt <= since) return null
+  if (!connected || !(asked || updatedAt > since)) return null
   if (!ids.size)
     return <p className="text-xs font-medium">All photos are at home. You can erase the card.</p>
   return (

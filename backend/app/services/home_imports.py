@@ -198,6 +198,9 @@ async def _take(
     await asyncio.to_thread(
         home_files.write_note, place, asset.id, photo.size, photo.sha256
     )
+    # The note reserves the name from now on, and not the empty file.
+    if await asyncio.to_thread(lambda: place.is_file() and not place.stat().st_size):
+        await asyncio.to_thread(place.unlink)
     asset.status = models.AssetStatus.READY
     asset.completed_at = datetime.now(timezone.utc)
     index_photo(asset)

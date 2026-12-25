@@ -22,11 +22,7 @@ import httpx
 from backend.app.decoding import pool
 from backend.app.services import helpers
 from backend.app.services.model_files import ModelUnavailable
-from backend.app.task_groups import (
-    cancellation_first,
-    end_if_cancelled,
-    problems_of,
-)
+from backend.app.task_groups import cancellation_first, problems_of, together
 from backend.storage_agent.vault import Refused, Vault, checksum
 
 from . import tasks
@@ -160,7 +156,6 @@ class HelperProgram:
                 except httpx.HTTPError as exc:
                     logger.warning("the server does not answer: %s", type(exc).__name__)
                     self._tell(state="unreachable", in_work=0)
-                end_if_cancelled()
                 if time.monotonic() - started > _LONGEST_PAUSE:
                     pause = 1.0
                 # Not all helpers at the same moment, once the server is back.
@@ -206,11 +201,11 @@ class HelperProgram:
             self._look_at_the_clock()
             self._show_state(running)
             try:
-                async with asyncio.TaskGroup() as group:
-                    for kind, work in self._work.items():
-                        group.create_task(self._ask(running, kind, work))
-                    group.create_task(self._rest())
-                    group.create_task(self._keep_hours(running))
+                await together(
+                    *[self._ask(running, *one) for one in self._work.items()],
+                    self._rest(),
+                    self._keep_hours(running),
+                )
             except BaseExceptionGroup as group:
                 raise _most_important(group) from group
             finally:

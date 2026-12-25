@@ -1,10 +1,36 @@
-"""For programs whose loops run in an `asyncio.TaskGroup`."""
+"""For programs that run several loops at the same time until somebody ends them."""
 
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Iterator
+from collections.abc import Coroutine, Iterator
 from contextlib import contextmanager
+from typing import Any
+
+
+async def together(*loops: Coroutine[Any, Any, None]) -> None:
+    """Runs all until one of them fails, and then ends the others. Raises their problems
+    as a group.
+
+    Not `asyncio.TaskGroup`: before Python 3.13, whoever waits for it does not notice being
+    cancelled if a loop fails at the same moment, and tries again instead of ending. It
+    also counts as cancelled for ever once a loop has failed.
+    """
+    tasks = [asyncio.create_task(loop) for loop in loops]
+    try:
+        await asyncio.wait(tasks, return_when=asyncio.FIRST_EXCEPTION)
+    finally:
+        for task in tasks:
+            task.cancel()
+        results = await asyncio.gather(*tasks, return_exceptions=True)
+    problems = [
+        result
+        for result in results
+        if isinstance(result, BaseException)
+        and not isinstance(result, asyncio.CancelledError)
+    ]
+    if problems:
+        raise BaseExceptionGroup("a loop has failed", problems)
 
 
 def problems_of(group: BaseExceptionGroup) -> list[BaseException]:
@@ -23,23 +49,17 @@ def problems_of(group: BaseExceptionGroup) -> list[BaseException]:
     return problems
 
 
-def end_if_cancelled() -> None:
-    """For whoever goes on after an error. Raises ``CancelledError`` if somebody has ended
-    the task meanwhile.
-
-    A request that breaks at that moment only raises its own error. Before Python 3.13,
-    a group with such a request also forgets that it was cancelled.
-    """
-    task = asyncio.current_task()
-    if task and task.cancelling():
-        raise asyncio.CancelledError
-
-
 @contextmanager
 def cancellation_first() -> Iterator[None]:
-    """Around requests of loops that try again after an error, see `end_if_cancelled`."""
+    """Around requests of loops that try again after an error.
+
+    A request that breaks while somebody ends its task may only raise its own error. The
+    loop would take that for a bad line, and go on.
+    """
     try:
         yield
     except Exception:
-        end_if_cancelled()
+        task = asyncio.current_task()
+        if task and task.cancelling():
+            raise asyncio.CancelledError from None
         raise

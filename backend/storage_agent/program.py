@@ -23,11 +23,7 @@ from urllib.parse import urlencode
 import httpx
 
 from backend.app.services import signed_requests
-from backend.app.task_groups import (
-    cancellation_first,
-    end_if_cancelled,
-    problems_of,
-)
+from backend.app.task_groups import cancellation_first, problems_of, together
 
 from . import orders
 from .incoming import Incoming
@@ -205,7 +201,6 @@ class StorageProgram:
             except (ValueError, KeyError, TypeError) as exc:
                 logger.warning("an answer makes no sense: %s", type(exc).__name__)
                 self._tell(state="refused", problem="The server answers nonsense.")
-            end_if_cancelled()
             await asyncio.sleep(self._pause * random.uniform(0.7, 1.3))
             self._pause = min(_LONGEST_PAUSE, self._pause * 2)
 
@@ -267,16 +262,16 @@ class StorageProgram:
                 return
             await self._look_after()
             self._tell(state="full" if self._is_full else "connected")
+            # A backup only once, as its parts have the same names.
+            others = set(orders.KINDS) - {orders.BACKUP}
             try:
-                async with asyncio.TaskGroup() as group:
-                    group.create_task(self._ask(client, {orders.READ}))
-                    group.create_task(self._ask(client, set(orders.KINDS)))
-                    # A backup only once, as its parts have the same names.
-                    others = set(orders.KINDS) - {orders.BACKUP}
-                    for _ in range(AT_ONCE - 2):
-                        group.create_task(self._ask(client, others))
-                    group.create_task(self._look_after_forever())
-                    group.create_task(self._take_incoming(client))
+                await together(
+                    self._ask(client, {orders.READ}),
+                    self._ask(client, set(orders.KINDS)),
+                    *[self._ask(client, others) for _ in range(AT_ONCE - 2)],
+                    self._look_after_forever(),
+                    self._take_incoming(client),
+                )
             except BaseExceptionGroup as found:
                 raise _first(found) from found
 

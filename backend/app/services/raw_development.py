@@ -135,7 +135,10 @@ async def store(held: Held, turn: int, photo: Developed) -> bool:
         if asset is None:
             await db.commit()
             return True
-        if await _merge_into_same(db, asset, photo.pixel_hash, storage):
+        # A merge deletes an original, so the word of a helper does not count for it, now
+        # or for later photos.
+        pixel_hash = None if held.helper_id else photo.pixel_hash
+        if pixel_hash and await _merge_into_same(db, asset, pixel_hash, storage):
             return True
         # First, so that nobody turns the photo while its files are written. If that
         # has happened already, its turn comes again.
@@ -150,7 +153,7 @@ async def store(held: Held, turn: int, photo: Developed) -> bool:
                 developed=None,
                 width=photo.width,
                 height=photo.height,
-                pixel_hash=photo.pixel_hash,
+                pixel_hash=pixel_hash,
             )
             .execution_options(synchronize_session=False)
         )

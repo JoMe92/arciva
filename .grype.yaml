@@ -1,0 +1,8 @@
+# Vulnerabilities that do not concern Arciva. Each entry needs a reason, for example:
+#
+# ignore:
+#   - vulnerability: CVE-2026-0000
+#     package:
+#       name: example
+#     reason: "Arciva does not use the function that is affected."
+ignore: []

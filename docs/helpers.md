@@ -123,7 +123,7 @@ If the [originals are at home](home-storage.md) and this computer can open their
 ## Security
 
 - A helper sees photos of **all accounts** of the server. Only connect computers that belong to you.
-- It has a login of its own that opens only the photos it works on. It cannot see accounts, settings or the database, and the server checks everything it sends.
+- It has a login of its own that opens only the photos it works on. It cannot see accounts, settings or the database, and the server checks everything it sends. No answer of a helper deletes a photo: if the same RAW photo is imported again in a file with other metadata, only the server itself merges the two.
 - It notices when another server answers at the address, and sends nothing there.
 - With an address that begins with `http://`, others in the same network could read the photos on their way. Use [Tailscale](desktop.md#phone-and-other-devices) or [https](installation.md).
 

@@ -22,9 +22,7 @@ def picture(file: BinaryIO, most_pixels: int) -> bytes:
         if stream.width * stream.height > most_pixels:
             raise ValueError("the picture of the video is too large")
         length = (video.duration or 0) / av.time_base
-        # To seek in a prepared WMV file can overwrite memory (CVE-2026-154752), and there
-        # is no fixed FFmpeg for Python 3.11 yet.
-        if length > 2 * _SKIPPED_SECONDS and video.format.name != "asf":
+        if length > 2 * _SKIPPED_SECONDS:
             video.seek(_SKIPPED_SECONDS * av.time_base)
         frame = next(video.decode(stream))
         image = frame.to_image()

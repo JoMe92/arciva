@@ -15,7 +15,7 @@ const CHOICES = [
   {
     key: 'things',
     label: 'Find animals and things',
-    hint: 'For example every photo with a bicycle, or with this bicycle.',
+    hint: 'For example every photo with a bicycle, or with this bicycle. The search by meaning then also finds photos by what they look like.',
     lost: 'All animals and things that were found, and their names, will be deleted.',
   },
   {
@@ -54,7 +54,7 @@ export default function RecognitionSettings() {
       <h3 className="text-[15px] font-semibold">People and things</h3>
       <p className="text-footnote text-text-muted">
         Finds what is in new photos, and where else it is. This happens on your server, and nothing
-        is sent anywhere. The first time, it loads about 450 MB of models from the internet.
+        is sent anywhere. The first time, it loads about 740 MB of models from the internet.
       </p>
       {CHOICES.map(({ key, label, hint, lost }) => (
         <div key={key} className="space-y-1">

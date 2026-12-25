@@ -79,7 +79,7 @@ export function GalleryFields({
             autoComplete="off"
             autoCapitalize="none"
             spellCheck={false}
-            minLength={6}
+            minLength={8}
             maxLength={200}
             value={options.password ?? ''}
             onChange={(event) => onChange({ ...options, password: event.target.value })}

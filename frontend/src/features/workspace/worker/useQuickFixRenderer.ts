@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { renderPhoto } from './client'
+import { loadPhoto, renderPhoto } from './client'
 import type { QuickFixAdjustments } from '@JoMe92/quickfix-renderer/quickfix_renderer.js'
 
 type WorkerAsset = {
@@ -15,6 +15,9 @@ type RenderRequest = {
   draft: boolean
 }
 
+/** Photos that the user only passes by are not loaded ahead. */
+const LOAD_AHEAD_MS = 150
+
 export type RenderedPreview = {
   assetId: string
   image: ImageData
@@ -26,12 +29,14 @@ export type RenderedPreview = {
  *
  * Only the newest request matters: while one render is running, later requests
  * replace each other, so dragging a slider never builds up a queue. Photos
- * without adjustments are not sent to the worker at all.
+ * without adjustments are not sent to the worker, unless `editing` says that
+ * adjustments are likely to follow.
  */
 export function useQuickFixRenderer(
   asset: WorkerAsset | null,
   adjustments: QuickFixAdjustments | null,
-  draft = false
+  draft = false,
+  editing = false
 ) {
   const [rendered, setRendered] = useState<RenderedPreview | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -98,6 +103,28 @@ export function useQuickFixRenderer(
     void run()
     // `asset` is rebuilt whenever photo data changes; its id and url identify the image.
   }, [assetId, url, adjustments, draft])
+
+  const adjustmentsRef = useRef(adjustments)
+  useEffect(() => {
+    adjustmentsRef.current = adjustments
+  }, [adjustments])
+
+  // Goes on when a slider starts to move, as its first render needs the same photo.
+  useEffect(() => {
+    if (!editing || !assetId || !url) return
+    const controller = new AbortController()
+    const timer = setTimeout(() => {
+      // A photo with adjustments is loaded by its render.
+      if (adjustmentsRef.current) return
+      loadPhoto({ url, assetId }, controller.signal).catch(() => {
+        // The first render tries again and reports the error.
+      })
+    }, LOAD_AHEAD_MS)
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
+    }
+  }, [assetId, url, editing])
 
   // Never show a render that belongs to another photo or to removed adjustments.
   const current = rendered && adjustments && rendered.assetId === assetId ? rendered : null

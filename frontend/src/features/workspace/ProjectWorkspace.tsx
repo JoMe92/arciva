@@ -3111,11 +3111,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   ])
 
   const photoOnly = photoOnlyWanted && Boolean(currentPhoto) && !cropping
-  const localShown =
-    !cropping &&
-    !comparing &&
-    !photoOnly &&
-    (isMobileLayout ? activeMobilePanel === 'edit' : activeInspectorTab !== 'details')
+  const editorShown =
+    !photoOnly && (isMobileLayout ? activeMobilePanel === 'edit' : activeInspectorTab !== 'details')
+  const localShown = editorShown && !cropping && !comparing
   const renderDetailView = (showFilmstrip: boolean) => (
     <div className="relative h-full">
       <DetailView
@@ -3140,6 +3138,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             : effectiveQuickFixState
         }
         adjusting={liveQuickFix?.assetId === currentAssetId}
+        editing={editorShown}
         onZoomChange={setDetailZoom}
         enableSwipeNavigation={isMobileLayout}
         compact={isMobileLayout}

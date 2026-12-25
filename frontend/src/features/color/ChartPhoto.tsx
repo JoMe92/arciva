@@ -48,7 +48,7 @@ export function ChartPhoto({
 
   const lens = dragged !== null && corners ? corners[dragged] : null
   return (
-    <div className="flex h-full min-h-0 items-center justify-center rounded-card bg-photo-backdrop p-2">
+    <div className="flex items-center justify-center self-start rounded-card bg-photo-backdrop p-2 lg:sticky lg:top-0">
       {failed ? (
         <p className="p-6 text-center text-body text-on-photo">The photo could not be loaded.</p>
       ) : (
@@ -79,17 +79,21 @@ export function ChartPhoto({
                     strokeWidth={strokeWidth}
                   />
                 ))}
-                {gridPlaces(corners).map((place, patch) => (
-                  <circle
-                    key={patch}
-                    cx={place[0] * width}
-                    cy={place[1] * height}
-                    r={used && !used[patch] ? 2 : 4}
-                    fill={used && !used[patch] ? 'var(--danger)' : 'none'}
-                    stroke={used && !used[patch] ? 'var(--danger)' : 'var(--on-photo)'}
-                    strokeWidth={1.5}
-                  />
-                ))}
+                {gridPlaces(corners).map(([x, y], patch) => {
+                  const left = used && !used[patch]
+                  const place = { cx: x * width, cy: y * height, r: left ? 2 : 4 }
+                  return (
+                    <g key={patch} fill={left ? 'var(--danger)' : 'none'}>
+                      {/* Seen on white patches too. */}
+                      <circle {...place} stroke="var(--photo-control)" strokeWidth={3.5} />
+                      <circle
+                        {...place}
+                        stroke={left ? 'var(--danger)' : 'var(--on-photo)'}
+                        strokeWidth={1.5}
+                      />
+                    </g>
+                  )
+                })}
               </svg>
               {corners.map((corner, index) => (
                 <button

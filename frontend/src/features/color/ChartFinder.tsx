@@ -3,6 +3,7 @@ import type { ChartEdition } from '../../shared/api/colorProfiles'
 import { DEFAULT_CORNERS, turnCorners } from './chartPlaces'
 import { ChartPhoto } from './ChartPhoto'
 import { ChartResult } from './ChartResult'
+import { Extra } from './Extra'
 import type { ColorChartState } from './useColorChart'
 
 const EDITIONS: { value: ChartEdition; label: string }[] = [
@@ -79,34 +80,29 @@ export function ChartFinder({
           </div>
         ) : null}
         {corners ? (
-          <details className="rounded-card border border-border px-3">
-            <summary className="flex min-h-control cursor-pointer items-center font-semibold">
-              Correct the chart
-            </summary>
-            <div className="space-y-3 pb-3">
-              <p className="field-hint">
-                Drag the round corners, if the marks do not lie on the patches.
-              </p>
-              <button
-                type="button"
-                onClick={() => setCorners(turnCorners(corners))}
-                className="btn btn--secondary btn--compact"
-              >
-                Turn the marks by a quarter
-              </button>
-              <div>
-                <p className="field-label">Chart made</p>
-                <SegmentedChoice
-                  label="Chart made"
-                  name="chart-edition"
-                  options={EDITIONS}
-                  value={edition}
-                  onChange={setEdition}
-                />
-                <p className="field-hint">The date is on the back of the chart.</p>
-              </div>
+          <Extra title="Correct the chart">
+            <p className="field-hint">
+              Drag the round corners, if the marks do not lie on the patches.
+            </p>
+            <button
+              type="button"
+              onClick={() => setCorners(turnCorners(corners))}
+              className="btn btn--secondary btn--compact"
+            >
+              Turn the marks by a quarter
+            </button>
+            <div>
+              <p className="field-label">Chart made</p>
+              <SegmentedChoice
+                label="Chart made"
+                name="chart-edition"
+                options={EDITIONS}
+                value={edition}
+                onChange={setEdition}
+              />
+              <p className="field-hint">The date is on the back of the chart.</p>
             </div>
-          </details>
+          </Extra>
         ) : null}
         {children}
       </div>

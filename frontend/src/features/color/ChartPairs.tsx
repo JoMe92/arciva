@@ -13,6 +13,11 @@ export const MAX_PAIRS = 30
 
 export const isComplete = (pair: ChartPair) => Boolean(pair.camera && pair.picture)
 
+const stopsText = (stops: number) => {
+  const rounded = Math.round(stops * 10) / 10
+  return rounded ? `${rounded < 0 ? '−' : '+'}${Math.abs(rounded).toFixed(1)} stops` : 'as measured'
+}
+
 const TITLES: Record<FilmDocument['source'], Record<Side, string>> = {
   raw: { camera: 'RAW photo', picture: 'Film' },
   picture: { camera: 'Start', picture: 'Goal' },
@@ -124,9 +129,7 @@ export function ChartPairs({
                     ? `Exposure ${index + 1}`
                     : 'One more exposure'}
                   {stops !== undefined && isComplete(pair) ? (
-                    <span className="ml-2 font-normal text-text-muted">
-                      {`${stops < 0 ? '−' : '+'}${Math.abs(stops).toFixed(1)} stops`}
-                    </span>
+                    <span className="ml-2 font-normal text-text-muted">{stopsText(stops)}</span>
                   ) : null}
                 </h3>
                 {index < pairs.length ? (

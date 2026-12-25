@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { AppHeader, BottomNav } from '../components/AppNav'
 import { ChartPairs, isComplete } from '../features/color/ChartPairs'
+import { Extra } from '../features/color/Extra'
 import { cssColor, PROFILES_KEY, qualityOf, TABLES_KEY } from '../features/color/colorValues'
 import {
   changeColorProfile,
@@ -181,27 +182,27 @@ function Editor({
             ? 'Take the same ColorChecker in the same light with your digital camera (RAW) and on film. Import both, and choose them here.'
             : 'Choose two finished pictures of the same ColorChecker: how it is, and how it should become.'}
         </p>
-        <details className="mb-4 rounded-card border border-border px-3">
-          <summary className="flex min-h-control cursor-pointer items-center text-body font-semibold">
-            Tips for a good profile
-          </summary>
-          <ul className="list-disc space-y-1 pb-3 pl-5 text-body">
-            <li>Even light, no reflections. The chart fills about a quarter of the picture.</li>
-            <li>
-              Five exposures on film: −3, −1.5, 0, +1 and +2 stops. The RAW photo with a usual
-              exposure can be the same for all of them.
-            </li>
-            <li>Scan all pictures with the same settings, without automatic corrections.</li>
-            <li>
-              Develop a scan of a negative in the film studio first. Other edits of the photos are
-              not used.
-            </li>
-          </ul>
-        </details>
+        <div className="mb-4">
+          <Extra title="Tips for a good profile">
+            <ul className="list-disc space-y-1 pl-5">
+              <li>Even light, no reflections. The chart fills about a quarter of the picture.</li>
+              <li>
+                Five exposures on film: −3, −1.5, 0, +1 and +2 stops. The RAW photo with a usual
+                exposure can be the same for all of them.
+              </li>
+              <li>Scan all pictures with the same settings, without automatic corrections.</li>
+              <li>
+                Develop a scan of a negative in the film studio first. Other edits of the photos are
+                not used.
+              </li>
+            </ul>
+          </Extra>
+        </div>
         <ChartPairs
           pairs={charts}
           source={source}
-          exposures={data?.exposures ?? []}
+          // Compared with the one in the middle, which usually was exposed as measured.
+          exposures={data?.exposures.map((stops) => stops - data.exposure) ?? []}
           onChange={changeCharts}
         />
         {saveError ? (

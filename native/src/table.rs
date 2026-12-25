@@ -142,8 +142,11 @@ mod tests {
             assert!((a - b).abs() < 1e-3);
         }
         // Only what treats all places alike.
-        let place = "{\"vignette\": {\"amount\": -1.0}, \"crop\": {\"rotation\": 20.0}}";
-        assert_eq!(of_edits(place).unwrap(), nothing.bytes());
+        let place = serde_json::json!({
+            "vignette": {"amount": -1.0, "midpoint": 0.5, "roundness": 0.0, "feather": 0.5},
+            "crop": {"rotation": 20.0},
+        });
+        assert_eq!(of_edits(&place.to_string()).unwrap(), nothing.bytes());
         let bright = of_edits("{\"exposure\": {\"exposure\": 0.5}}").unwrap();
         let bright = Table::from_bytes(&bright).unwrap().at([0.4; 3]);
         assert!(bright[1] > 0.45, "{bright:?}");

@@ -37,6 +37,7 @@ import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -273,6 +274,58 @@ class AppTest {
         key = null
         assertEquals("ok:502", await("fetch('/v1/echo').then(r => r.status)"))
         assertTrue(paths.toString(), paths.all { it.startsWith("/health") })
+    }
+
+    @Test
+    fun aSmuggledScriptGetsNothing() {
+        Server.save(context, origin)
+        open()
+        waitFor("login", "!!document.querySelector('input[type=password]')")
+        // Parts of Capacitor that the interface does not use.
+        for (call in listOf("'CapacitorHttp', 'get', {url: '$origin/health'}", "'WebView', 'getServerBasePath', {}", "'CapacitorCookies', 'getCookies', {url: '$origin'}")) {
+            val answer = await("Capacitor.nativePromise($call)")
+            assertTrue(answer, answer.startsWith("error:"))
+        }
+        assertEquals("ok:false", await("Capacitor.nativePromise('ArcivaBackup', 'status', {}).then(x => x.enabled)"))
+
+        val file = File(context.cacheDir, "somewhere.txt").apply { writeText("secret") }
+        assertEquals("ok:404", await("fetch('/_capacitor_file_${file.path}').then(r => r.status)"))
+
+        run("(() => { const s = document.createElement('script'); s.textContent = 'window.smuggled = true'; document.head.append(s) })()")
+        assertEquals("false", run("window.smuggled === true"))
+    }
+
+    @Test
+    fun hidesThePageUntilItIsUnlocked() {
+        Server.save(context, origin)
+        val settings = context.getSharedPreferences("lock", Context.MODE_PRIVATE)
+        settings.edit().putBoolean("on", true).commit()
+        try {
+            // Without a code there is nothing to ask for, and nobody is locked out.
+            open()
+            waitFor("login", "!!document.querySelector('input[type=password]')")
+            assertEquals("ok:false", await("Capacitor.nativePromise('ArcivaLock', 'status', {}).then(x => x.enabled)"))
+            shell("locksettings set-pin 1234")
+            open()
+            val end = System.currentTimeMillis() + 30_000
+            while (isPageShown() && System.currentTimeMillis() < end) Thread.sleep(250)
+            assertFalse("the page can be seen", isPageShown())
+        } finally {
+            settings.edit().clear().commit()
+            shell("locksettings clear --old 1234")
+        }
+    }
+
+    /** The question of Android lies above the app, which is then only paused. */
+    private fun isPageShown(): Boolean {
+        var shown = true
+        instrumentation.runOnMainSync {
+            val stages = listOf(Stage.RESUMED, Stage.PAUSED, Stage.STARTED, Stage.STOPPED)
+            val activity = stages.flatMap(ActivityLifecycleMonitorRegistry.getInstance()::getActivitiesInStage)
+                .filterIsInstance<MainActivity>().firstOrNull { !it.isFinishing }
+            shown = activity?.bridge?.webView?.isShown ?: true
+        }
+        return shown
     }
 
     private fun shell(command: String): String =

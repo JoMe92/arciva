@@ -7,6 +7,7 @@ import ModalShell from './ModalShell'
 import { requireBase } from '../../shared/api/base'
 import { request } from '../../shared/api/request'
 import AppearanceSettings from '../AppearanceSettings'
+import AppLockSettings from '../AppLockSettings'
 import BackupSettings from '../BackupSettings'
 import DevicesSettings from '../../features/devices/DevicesSettings'
 import NetworkSettings from '../NetworkSettings'
@@ -37,6 +38,7 @@ const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({ open, onC
       <div className="space-y-6">
         <AppearanceSettings />
         <BackupSettings />
+        <AppLockSettings />
         <PairSettings />
         <div className="border-t border-[var(--border,#E1D3B9)] pt-5">
           <AccountSettings />

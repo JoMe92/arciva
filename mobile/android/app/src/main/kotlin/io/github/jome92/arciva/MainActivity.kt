@@ -17,12 +17,18 @@ import com.getcapacitor.annotation.CapacitorPlugin
 import io.github.jome92.arciva.backup.BackupPlugin
 import io.github.jome92.arciva.backup.BackupSchedule
 import io.github.jome92.arciva.card.CardPlugin
+import io.github.jome92.arciva.lock.AppLock
+import io.github.jome92.arciva.lock.LockPlugin
 import io.github.jome92.arciva.offline.Offline
 import io.github.jome92.arciva.offline.OfflinePlugin
 import io.github.jome92.arciva.phone.PhonePlugin
 import org.json.JSONObject
 
 class MainActivity : BridgeActivity() {
+    /** Missing until there is a page to lock. */
+    var lock: AppLock? = null
+        private set
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         // A grid asks for more pictures at once than the 5 connections that Android keeps open.
@@ -47,6 +53,7 @@ class MainActivity : BridgeActivity() {
         Offline.open(this, server) { connected ->
             bridge.triggerWindowJSEvent("arciva:connection", "{connected: $connected}")
         }
+        lock = AppLock(this, bridge.webView)
         bridge.webViewClient = ServerRequests(bridge)
         bridge.webView.setDownloadListener { url, _, disposition, type, _ -> download(url, disposition, type) }
         // While the app is open, Android lets a long backup run without a break.
@@ -97,6 +104,7 @@ class MainActivity : BridgeActivity() {
             CardPlugin::class.java,
             PhonePlugin::class.java,
             OfflinePlugin::class.java,
+            LockPlugin::class.java,
         )
     }
 }

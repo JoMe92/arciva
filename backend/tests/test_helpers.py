@@ -8,6 +8,7 @@ import sys
 import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -596,6 +597,34 @@ class _Server(ASGITransport):
         if self.is_down:
             raise httpx.ConnectError("down")
         return await super().handle_async_request(request)
+
+
+@pytest.mark.asyncio
+async def test_connects_under_a_public_name(app, owner, monkeypatch):  # noqa: F811
+    """A server that has just started does not know this name yet."""
+    from backend.app import security
+    from backend.app.middleware import KnownHostMiddleware
+
+    monkeypatch.setattr(
+        security, "has_signed_session", lambda request: bool(request.cookies)
+    )
+
+    def guarded():
+        settings = SimpleNamespace(allowed_hosts="", allowed_origins=[])
+        return ASGITransport(KnownHostMiddleware(app, settings))
+
+    client = httpx.AsyncClient
+    address = "https://photos.example.com"
+    async with client(transport=guarded(), base_url=address) as stranger:
+        assert (await stranger.get("/health")).status_code == 421
+    monkeypatch.setattr(
+        helper_login.httpx,
+        "AsyncClient",
+        lambda **options: client(**{"transport": guarded(), **options}),
+    )
+    login = await helper_login.connect(address, await _code(owner), "Desk")
+    assert login.server == address
+    assert await helper_login.disconnect(login)
 
 
 @pytest.fixture

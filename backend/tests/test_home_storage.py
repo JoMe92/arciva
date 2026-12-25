@@ -398,6 +398,35 @@ async def test_only_the_owner_sees_the_storage(
 
 
 @pytest.mark.asyncio
+async def test_reaches_a_server_that_does_not_know_its_name(
+    home, app, monkeypatch, tmp_path
+):
+    """After a restart, a server without ALLOWED_HOSTS has seen no public name yet."""
+    from types import SimpleNamespace
+
+    from backend.app import security
+    from backend.app.middleware import KnownHostMiddleware
+
+    monkeypatch.setattr(
+        security, "has_signed_session", lambda request: bool(request.cookies)
+    )
+
+    def guarded():
+        settings = SimpleNamespace(allowed_hosts="", allowed_origins=[])
+        return ASGITransport(KnownHostMiddleware(app, settings))
+
+    address = "https://photos.example.com"
+    async with httpx.AsyncClient(transport=guarded(), base_url=address) as stranger:
+        assert (await stranger.get("/health")).status_code == 421
+    monkeypatch.setitem(globals(), "SERVER", address)
+    home.transport = guarded()
+    await home.connect()
+    program = home.program(transport=guarded())
+    async with program._client() as client:
+        assert await program._hello(client, "connected")
+
+
+@pytest.mark.asyncio
 async def test_a_request_counts_once_and_only_as_it_was_sent(home, app):
     await home.connect()
     body = {**login.program(), "folder_mark": home.known.folder_mark}

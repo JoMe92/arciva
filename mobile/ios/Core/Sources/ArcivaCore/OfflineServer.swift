@@ -175,7 +175,8 @@ public final class OfflineServer: @unchecked Sendable {
 
     private func ask(_ path: String, isQuick: Bool) async throws -> Got {
         guard let url = URL(string: origin + path) else { throw URLError(.badURL) }
-        let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: isQuick ? 20 : 60)
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: isQuick ? 20 : 60)
+        request.sayWhoAsks()
         let account = owner.account
         let (content, answer) = try await load(request)
         // The login page of a hotel, for example. It is not the server.

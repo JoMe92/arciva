@@ -253,6 +253,8 @@ class SameOriginMiddleware:
         await response(scope, receive, send)
 
 
+#: With it, the apps for phones, helpers and the storage at home say that no page asks.
+CLIENT_HEADER = "sec-arciva-client"
 #: Endings of names that nobody can have on the internet, or that lead only to devices of
 #: their owner: the usual ones of home networks, and those of Tailscale.
 _PRIVATE_NAMES = (
@@ -310,10 +312,12 @@ class KnownHostMiddleware:
     def _is_shown(scope: Scope) -> bool:
         """Pages cannot do this under a name that does not belong to the server."""
         headers = Headers(scope=scope)
-        # Browsers send it only over HTTPS, for which the server needs a certificate with
-        # this name. A page cannot set it.
+        # Browsers send the first only over HTTPS, for which the server needs a certificate
+        # with this name. The programs of Arciva send the second. Pages can set neither,
+        # as browsers keep names with `Sec-` to themselves.
         return (
             "sec-fetch-site" in headers
+            or CLIENT_HEADER in headers
             or security.has_signed_session(Request(scope))
             or helpers.has_signed_login(headers.get("authorization"))
         )

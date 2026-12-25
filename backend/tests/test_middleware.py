@@ -210,6 +210,8 @@ async def test_learns_its_own_domain(ask):
     assert await server("evil.example", x_forwarded_proto="https") == 421
     assert await server("evil.example", cookie="arciva_session=invented") == 421
     assert await server("evil.example", authorization="Bearer invented") == 421
+    # The programs of Arciva say so themselves, which pages cannot.
+    assert await server("nas.example.com", sec_arciva_client="android") == 200
     # Browsers only send this if the certificate has the name.
     assert await server("photos.example.com", sec_fetch_site="none") == 200
     # From now on also for programs that send nothing.

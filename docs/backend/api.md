@@ -18,7 +18,7 @@ Without a valid session, the answer is 401. After 10 wrong passwords for an acco
 
 Changes with an `Origin` that is neither the server itself nor in `ALLOWED_ORIGINS` get 403. Scripts that send no `Origin` are not affected.
 
-A server without `ALLOWED_HOSTS` answers 421 to a script that uses a public name, until a browser has opened this name over HTTPS or the script sends a session.
+A server without `ALLOWED_HOSTS` answers 421 to a script that uses a public name, until a browser has opened this name over HTTPS or the script sends a session. A program of your own can send the header `Sec-Arciva-Client`, which no page in a browser can.
 
 Values outside of what a list or text can have get 422: a `cursor` or `limit` above 1,000,000,000, a `since` outside of the years 1900 to 9000, or a project title that is empty or longer than 200 characters.
 

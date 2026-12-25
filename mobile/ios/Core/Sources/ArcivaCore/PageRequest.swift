@@ -78,6 +78,7 @@ public enum PageRequest: Equatable {
         if !["GET", "HEAD"].contains(request.httpMethod ?? "GET") {
             sent.setValue(origin, forHTTPHeaderField: "Origin")
         }
+        sent.sayWhoAsks()
         sent.httpBody = request.httpBody
         return sent
     }

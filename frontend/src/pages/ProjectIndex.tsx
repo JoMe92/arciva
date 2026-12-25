@@ -649,11 +649,15 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
 
   /** The dialog shows the message if this fails and stays open. */
   const handleSave = async (updated: Project) => {
+    const known = apiProjects?.find(({ id }) => id === updated.id)
+    // An empty text clears the field, null would leave it unchanged.
+    const client = updated.client === 'Unassigned' ? '' : updated.client
+    const note = updated.note ?? ''
     const saved = await updateProject(updated.id, {
-      title: updated.title,
-      // An empty text clears the field, null would leave it unchanged.
-      client: updated.client === 'Unassigned' ? '' : updated.client,
-      note: updated.note ?? '',
+      // Only what is new: a text from an earlier version may be longer than allowed now.
+      ...(updated.title === known?.title ? {} : { title: updated.title }),
+      ...(client === (known?.client ?? '') ? {} : { client }),
+      ...(note === (known?.note ?? '') ? {} : { note }),
       tags: updated.tags ?? [],
     })
     patchCachedProject(updated.id, {

@@ -287,12 +287,8 @@ describe('ProjectIndex', () => {
     fireEvent.change(dialog.getByDisplayValue('Alps'), { target: { value: 'Dolomites' } })
     fireEvent.click(dialog.getByRole('button', { name: 'Done' }))
     expect(await screen.findByText('Dolomites')).toBeInTheDocument()
-    expect(updateProject).toHaveBeenCalledWith('p1', {
-      title: 'Dolomites',
-      client: 'Client A',
-      note: '',
-      tags: [],
-    })
+    // Without the texts that stay: they may be longer than the server accepts by now.
+    expect(updateProject).toHaveBeenCalledWith('p1', { title: 'Dolomites', tags: [] })
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 

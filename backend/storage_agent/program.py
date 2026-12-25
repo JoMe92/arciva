@@ -27,7 +27,7 @@ from backend.app.services import signed_requests
 from . import orders
 from .incoming import Incoming
 from .limits import Counter, read_json, write_json
-from .login import Login, detail_of, program
+from .login import HEADERS, Login, detail_of, program
 from .orders import Order, Reader, WrongOrder
 from .server_backups import ServerBackups
 from .vault import Missing, NotThere, Other, Refused, Taken, Vault, checksum, put
@@ -209,6 +209,7 @@ class StorageProgram:
             timeout=_TIMEOUT,
             transport=self._transport,
             follow_redirects=False,
+            headers=HEADERS,
         )
 
     async def _say(self, state: str) -> None:

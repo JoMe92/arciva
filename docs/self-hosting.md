@@ -192,7 +192,7 @@ Do not offer Arciva to the public, where anybody can get an account. It is not m
 | Problem | What to do |
 | --- | --- |
 | A container restarts again and again | `arciva logs app`. Often a setting is wrong: `SECRET_KEY` is missing, a path is not absolute, or `ALLOWED_ORIGINS` is no JSON list. |
-| `Unknown host.` | The name in the address is missing in [`ALLOWED_HOSTS`](configuration.md#application). It is also needed for your own domain without HTTPS. |
+| `Unknown host.` | The name in the address is missing in [`ALLOWED_HOSTS`](configuration.md#application). It is also needed for your own domain if it has no HTTPS, or if it is only opened with old browsers, such as Safari before 16.4. |
 | "This request came from another website" | The proxy changes the header `Host`. It must pass it on as it is. |
 | "Too many attempts" for everybody | Behind a proxy, `FORWARDED_ALLOW_IPS` is missing, or the proxy has a public address and needs `CLIENT_ADDRESS_HEADER`, see [Configuration](configuration.md#docker). |
 | "This server requires a second factor" | `REQUIRE_SECOND_FACTOR` is on. Reload the page and set one up. |

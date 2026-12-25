@@ -77,6 +77,15 @@ python -m backend.tools.benchmark_project --folder /tmp/arciva-project
 
 A request goes on after the browser has ended it: the server creates the whole list and only then finds nobody to send it to. In a test with a project of 10,900 files, the browser left after 20 ms, and the server still built the answer of 5.9 MB. So the frontend must not ask for a list again while it waits for one, see `useListRequests` in the workspace.
 
+How much memory a connection to SQLite gets (`_CACHE_KB` in `db.py`) hardly matters, because SQLite reads up to 1 GB of the file as part of the memory that all connections share. Pages of 4 KB that a second look at the lists of a project with 10,900 files read again, and the memory of six connections:
+
+| Cache | With the mapping | Without it |
+| --- | --- | --- |
+| 2 MB | 0 pages | 31,767 pages, 34 MB |
+| 8 MB | 0 pages | 11,800 pages, 32 MB |
+| **16 MB** | 0 pages | 10,847 pages, 42 MB |
+| 32 MB | not measured | 0 pages, 188 MB |
+
 SQLite chooses an index by its statistics, which the worker renews when the library has grown. Every index begins with `user_id`, and most servers have only a few accounts, so an index of `user_id` alone helps nobody. Use `belongs_to()` from `db.py` where SQLite should start with another column.
 
 ## Change a dependency

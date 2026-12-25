@@ -5,7 +5,7 @@ import * as auth from '../../shared/api/auth'
 import { editImages, keepFor, picturesOf } from '../../shared/offline'
 import * as outbox from '../../shared/saving/outbox'
 import type { AssetListItem } from '../../shared/api/assets'
-import { profilePreviewUrl } from '../../shared/api/profiles'
+import { profilePreviewPath } from '../../shared/api/profiles'
 import { developmentOf, quickFixStateFromApi } from '../../features/workspace/quickFixState'
 import OfflineNotice from '../OfflineNotice'
 
@@ -140,7 +140,7 @@ it('keeps own profiles, calibrations and lookup tables as the editor asks for th
     { ownProfile: { name: 'Portra', look }, calibration },
     { neutral: [1, 0.9, 0.8] },
   ]) {
-    const asked = profilePreviewUrl(plain, developmentOf(quickFixStateFromApi(edits)))!
+    const asked = profilePreviewPath(plain, developmentOf(quickFixStateFromApi(edits)))!
     expect(asked).not.toContain("'")
     expect(picturesOf([edited('a.RAF', edits)])).toEqual([plain, asked])
   }

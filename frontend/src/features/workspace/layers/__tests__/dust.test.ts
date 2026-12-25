@@ -74,6 +74,17 @@ describe('avoidDust', () => {
     expect(0.4 + dy).toBeLessThan(0.6)
   })
 
+  it('never copies something thin, such as a mast', () => {
+    // An even sky, with masts that are 2 pixels wide on both sides.
+    const masts = [128, 129, 172, 173]
+    const sky = new Uint8ClampedArray(300 * 200 * 4).map((_, at) =>
+      at % 4 === 3 ? 255 : masts.includes(Math.floor(at / 4) % 300) ? 230 : 120
+    )
+    const image = { data: sky, width: 300, height: 200 } as ImageData
+    const [dx] = avoidDust(stroke, [0.1, 0], [spot(0.6, 0.4, 0.9)], image)
+    for (const mast of masts) expect(Math.abs((0.5 + dx) * 300 - mast)).toBeGreaterThan(9)
+  })
+
   it('keeps the source if there is dust everywhere', () => {
     const everywhere = Array.from({ length: 900 }, (_, at) =>
       spot((at % 30) / 30, Math.floor(at / 30) / 30, 0.9)

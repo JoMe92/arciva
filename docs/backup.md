@@ -1,6 +1,6 @@
 # Backup, and another computer that takes over
 
-Arciva backs up its database by itself every night. If the server breaks, another computer goes on with the last backup.
+Arciva backs up its database by itself every night. While photos are imported, it waits for a pause, for at most three days. If the server breaks, another computer goes on with the last backup.
 
 ## What a backup contains
 

@@ -26,7 +26,8 @@ const DRAFT_SOURCE = 'draft';
 const DRAFT_EDGE = 960;
 let draftImage: { data: Uint8Array; width: number; height: number } | null = null;
 
-// Lookup tables by the name of their content. The renderer only has the last one.
+// Lookup tables by the name of their content. The renderer also keeps a copy of each one it
+// was given, until it is freed itself. Removing a table here does not free that.
 const tables = new Map<string, { data: Float32Array; size: number }>();
 let currentTable: string | null = null;
 

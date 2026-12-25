@@ -214,6 +214,7 @@ const RIGHT_COLLAPSED_WIDTH = 56
 const HANDLE_WIDTH = 12
 const RESIZE_STEP = 16
 const COMPACT_SKELETON_SIZE = 110
+const NOT_ALL_LOADED = 'Not all photos are loaded yet. Please try again when the list is complete.'
 /** Changes come one by one. The whole list only follows if they do not explain it. */
 const FULL_REFRESH_MS = 15_000
 const DETAIL_MIN_ZOOM = 1
@@ -2000,10 +2001,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   )
   /** For everything that means all photos. Otherwise it would leave most of them out. */
   const allLoaded = useCallback(() => {
-    if (!photosComplete)
-      setNotice({
-        message: 'Not all photos are loaded yet. Please try again when the list is complete.',
-      })
+    if (!photosComplete) setNotice({ message: NOT_ALL_LOADED })
     return photosComplete
   }, [photosComplete])
   const selectAll = useCallback(() => {
@@ -2829,6 +2827,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     let ids = [readingChart.id]
     if (scope === 'selection') ids = selectedRawIds
     if (scope === 'camera' && camera) {
+      // The dialog shows it.
+      if (!photosComplete) throw new Error(NOT_ALL_LOADED)
       const matches = await fetchImageHubMatches(projectId, { cameras: [camera] })
       ids = matches.filter((photoId) => photoById.get(photoId)?.type === 'RAW')
     }

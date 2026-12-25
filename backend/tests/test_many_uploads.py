@@ -74,6 +74,17 @@ def put(client):
 
 
 @pytest.mark.asyncio
+async def test_both_files_of_a_shot_in_one_request(client, begin):
+    project = (await client.post("/v1/projects", json={"title": "Pairs"})).json()["id"]
+    files = [_info(_photo(), name) for name in ("A.JPG", "A.RAF", "B.JPG")]
+    ids = [file["upload"]["asset_id"] for file in await begin(files, project)]
+    photos = (await client.get(f"/v1/projects/{project}/assets")).json()
+    pairs = {photo["id"]: photo["pair_id"] for photo in photos if photo.get("pair_id")}
+    assert set(pairs) == set(ids[:2])
+    assert len(set(pairs.values())) == 1
+
+
+@pytest.mark.asyncio
 async def test_many_files_with_one_request_each(
     client, begin, put, queued, TestSessionLocal
 ):

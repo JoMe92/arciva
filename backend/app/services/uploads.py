@@ -14,7 +14,7 @@ from uuid import UUID
 
 from fastapi import HTTPException
 from sqlalchemy import delete, select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.requests import ClientDisconnect
 
@@ -26,6 +26,7 @@ from ..storage import PosixStorage
 from ..utils.assets import detect_asset_format
 from .dedup import adopt_duplicate_asset, find_content_key
 from .folders import remember_folder
+from .pairing import pair_photos
 from .known_files import FileState, check_files
 from .metadata_states import new_state
 from .storage_space import room_for
@@ -156,6 +157,12 @@ async def begin(
         db.add(upload)
         begun.append(Begun(token, upload, asset))
     await db.commit()
+    if project_id:
+        try:
+            await pair_photos(db, [asset.id for asset in assets], project_id)
+        except SQLAlchemyError:
+            # The worker does it again when the files are there.
+            logger.exception("upload begin: project=%s not matched", project_id)
     for _, upload, asset in begun:
         logger.info(
             "upload begin: asset=%s project=%s size=%s mime=%s known=%s",

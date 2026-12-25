@@ -345,7 +345,7 @@ The API and the worker SHALL NOT start with a native image module that was built
 - **THEN** it stops with a message that says how to build the module, and no photo is marked as failed
 
 ### Requirement: Send only what is missing
-A device SHALL be able to ask with the SHA-256 checksums of its files which of them the account already has. The answer SHALL tell new, present, trashed and deleted files apart. A file whose upload broke off, or whose original is lost, SHALL count as new. Nothing SHALL be told about the files of other accounts.
+A device SHALL be able to ask with the SHA-256 checksums of its files which of them the account already has. The answer SHALL tell new, present, trashed and deleted files apart. A file whose upload broke off, or whose original is lost, SHALL count as new. Nothing SHALL be told about the files of other accounts, also not by the checksum of a new photo.
 
 #### Scenario: The same files again
 - **WHEN** a device asks for the files of an event that were imported from another device
@@ -369,6 +369,10 @@ Photos and videos that native libraries have to decode SHALL be read in processe
 #### Scenario: Prepared file
 - **WHEN** a file makes the library that reads it crash or hang
 - **THEN** only the reading of this photo fails, and the import of the others goes on
+
+#### Scenario: Photo without pixels
+- **WHEN** a file says that its photo has a width or height of 0
+- **THEN** the photo cannot be shown, and the import of the others goes on
 
 #### Scenario: Small file with a huge picture
 - **WHEN** a file of a few kilobytes says that it has 400 megapixels

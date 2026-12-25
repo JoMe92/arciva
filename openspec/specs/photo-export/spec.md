@@ -255,6 +255,17 @@ The time of an export SHALL be spent on the photo. The metadata tool SHALL stay 
 - **WHEN** the place cannot be removed from a copied original
 - **THEN** the export fails
 
+### Requirement: Exports leave room for others
+The server SHALL make at most four exports and galleries at the same time, and two of one account. Others SHALL wait. An account with ten that are not finished SHALL get no more until one of them is. Exports SHALL leave 1 GB free on the disk.
+
+#### Scenario: Many exports of one account
+- **WHEN** one account starts five exports and another account starts one
+- **THEN** the one of the other account does not wait for all five
+
+#### Scenario: Full disk
+- **WHEN** the disk has less than 1 GB left
+- **THEN** the export ends with a message that says so
+
 ### Requirement: One unreadable photo does not stop the others
 A photo whose file is damaged or missing SHALL be left out of an export, and the result SHALL name it. The export SHALL only fail if no photo is left or the cause is not a single photo. Messages SHALL NOT contain internal details.
 

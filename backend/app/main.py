@@ -5,7 +5,7 @@ import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
-from fastapi import FastAPI
+from fastapi import FastAPI, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from starlette.datastructures import Headers
@@ -54,7 +54,7 @@ from .routers import (
 from .routers.galleries import PRIVATE_PAGE
 from .logging_utils import setup_logging
 from .originals import OriginalsUnavailable
-from .services import annotations, jobs, setup_code
+from .services import annotations, identity, jobs, setup_code
 from .schema_utils import ensure_base_schema
 
 try:  # Optional OpenTelemetry integration
@@ -299,11 +299,22 @@ def create_app() -> FastAPI:
     app.include_router(things.router)
 
     @app.get("/health")
-    async def health():
+    async def health(
+        nonce: str | None = Query(
+            default=None,
+            pattern=identity.NONCE,
+            description="A random number to sign, so that the answer shows which "
+            "server this is.",
+        )
+    ) -> dict[str, bool | str]:
+        answer: dict[str, bool | str] = {"ok": True}
         # Lets a second start of the desktop application find the first one.
         if s.app_env == "desktop":
-            return {"ok": True, "app": "arciva-desktop"}
-        return {"ok": True}
+            answer["app"] = "arciva-desktop"
+        if nonce is not None:
+            answer["identity"] = identity.public_key(s.secret_key)
+            answer["proof"] = identity.prove(s.secret_key, nonce)
+        return answer
 
     frontend_dist = Path(os.environ.get("FRONTEND_DIST_DIR", "/app/frontend_dist"))
     if frontend_dist.exists():

@@ -17,5 +17,5 @@ Every release comes with a list of all packages in it (SBOM, as CycloneDX and SP
 ## What it does not protect
 
 - **Without HTTPS**, others in the same network can read passwords and photos on their way. The app for phones and the desktop application notice when another device takes the place of the server, but not when somebody listens or passes everything on. Use HTTPS or Tailscale.
-- **On Windows and macOS, and in the desktop application**, ExifTool can open all files of the user who runs Arciva. If others can upload photos to your server, run it on Linux.
+- **On macOS, and in the desktop application for Linux**, ExifTool can open all files of the user who runs Arciva. If others can upload photos to your server, run it on Linux.
 - **Against whoever controls the computer** on which Arciva runs, or the account of the user on it.

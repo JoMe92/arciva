@@ -34,6 +34,7 @@ from backend.app.schema_utils import ensure_asset_metadata_column, ensure_base_s
 from backend.app.services import (
     accounts,
     annotations,
+    backups,
     broken_photos,
     creations,
     edit_images,
@@ -41,6 +42,7 @@ from backend.app.services import (
     helpers,
     jobs,
     leases,
+    lost_previews,
     modern_photos,
     original_places,
     photo_merges,
@@ -870,6 +872,8 @@ async def startup(ctx):
     ctx["places"] = asyncio.create_task(original_places.arrange_forever())
     ctx["development"] = asyncio.create_task(develop_forever(IMPORTS.pause))
     ctx["scan"] = asyncio.create_task(photo_scan.scan_forever(IMPORTS.pause))
+    ctx["backups"] = asyncio.create_task(backups.back_up_forever(IMPORTS.pause))
+    ctx["previews"] = asyncio.create_task(lost_previews.make_all_again(IMPORTS.pause))
     if not os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT"):
         return
     resource = Resource.create(attributes={"service.name": "arciva-worker"})
@@ -904,7 +908,16 @@ async def startup_with_redis(ctx):
     await jobs.enqueue_lost(ctx["redis"], await waiting_photos())
 
 
-_LOOPS = ("analysis", "vectors", "originals", "places", "development", "scan")
+_LOOPS = (
+    "analysis",
+    "vectors",
+    "originals",
+    "places",
+    "development",
+    "scan",
+    "backups",
+    "previews",
+)
 
 
 async def shutdown(ctx):

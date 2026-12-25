@@ -17,6 +17,7 @@ import {
   type Helper,
   type Helping,
 } from '../../shared/api/helpers'
+import { backUpNow, fetchBackup, type Backup } from '../../shared/api/backup'
 import { fetchNetworkAccess } from '../../shared/api/network'
 import { fetchOriginalsPlace } from '../../shared/api/processing'
 import { ThemeProvider } from '../../shared/theme'
@@ -38,6 +39,11 @@ vi.mock('../../shared/api/helpers', async (original) => ({
   startHelping: vi.fn(),
   stopHelping: vi.fn(),
   tryWorkAgain: vi.fn(),
+}))
+vi.mock('../../shared/api/backup', async (original) => ({
+  ...(await original<object>()),
+  backUpNow: vi.fn(),
+  fetchBackup: vi.fn(),
 }))
 vi.mock('../../shared/api/network', () => ({ fetchNetworkAccess: vi.fn() }))
 vi.mock('../../shared/api/processing', () => ({ fetchOriginalsPlace: vi.fn() }))
@@ -114,6 +120,18 @@ const HELPING: Helping = {
   problem: null,
 }
 
+const BACKUP: Backup = {
+  made_at: '2026-12-24T03:00:00Z',
+  size: 48_000_000,
+  photos: 12345,
+  folder: '/data/originals/arciva-backups',
+  same_disk: false,
+  running: false,
+  problem: null,
+  interval_hours: 24,
+  late: false,
+}
+
 const show = (path = '/devices') =>
   render(
     <ThemeProvider>
@@ -131,6 +149,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   user.is_owner = true
   vi.mocked(fetchHelpers).mockResolvedValue(OVERVIEW)
+  vi.mocked(fetchBackup).mockResolvedValue(BACKUP)
   vi.mocked(fetchHelping).mockResolvedValue({ ...HELPING, available: false })
   vi.mocked(fetchOriginalsPlace).mockResolvedValue({
     chosen: false,
@@ -318,4 +337,38 @@ describe('this computer as a helper', () => {
 it('explains a link that was opened in a browser', async () => {
   show('/devices#connect=ABCD-EFGH')
   expect(await screen.findByText(/This link connects a computer/)).toBeInTheDocument()
+})
+
+describe('the backup', () => {
+  it('shows the last one and makes another', async () => {
+    vi.mocked(backUpNow).mockResolvedValue({ ...BACKUP, running: true })
+    show()
+    expect(await screen.findByText('Up to date')).toBeInTheDocument()
+    expect(screen.getByText(/accounts for 12,345 photos/)).toBeInTheDocument()
+    expect(screen.getByText(/every night/)).toBeInTheDocument()
+    vi.mocked(fetchBackup).mockResolvedValue({ ...BACKUP, running: true })
+    fireEvent.click(screen.getByRole('button', { name: 'Back up now' }))
+    expect(await screen.findByText('Running')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Back up now' })).toBeDisabled()
+  })
+
+  it('says what is wrong', async () => {
+    vi.mocked(fetchBackup).mockResolvedValue({
+      ...BACKUP,
+      same_disk: true,
+      late: true,
+      problem: 'There is too little free space on the drive for a backup.',
+    })
+    show()
+    expect(await screen.findByText('Did not work')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent(/too little free space.*still there/)
+    expect(screen.getByText(/on the same disk as Arciva/)).toBeInTheDocument()
+  })
+
+  it('is only for the owner', async () => {
+    user.is_owner = false
+    show()
+    await screen.findByText('Phones and browsers')
+    expect(fetchBackup).not.toHaveBeenCalled()
+  })
 })

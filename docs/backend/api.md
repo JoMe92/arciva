@@ -121,6 +121,7 @@ A photo has one of these states: `UPLOADING`, `QUEUED`, `PROCESSING`, `READY`, `
 | `GET /v1/image-hub/facets`, `projects`, `matches` | Values for the filters, projects, positions of the results |
 | `GET /v1/image-hub/folders` | Folders the photos were imported from, with their number |
 | `GET /v1/image-hub/asset-status` | Progress of the processing |
+| `GET /v1/backup`, `POST /v1/backup` | The last [backup](../backup.md) of the database, and making one now. Only for the owner |
 | `GET /v1/processing` | Whether a worker is running that processes imported photos, and how many photos of the user wait |
 | `GET`, `PUT /v1/settings/pairs` | Whether RAW and JPEG of a shot are one photo, in the library and in all projects |
 | `GET /v1/image-hub/places` | Where photos were taken, with their number. The filter `area` finds the photos |
@@ -220,7 +221,7 @@ All of these are limited to the account that asks. `/docs` on a development serv
 
 `GET`, `PUT /v1/network-access` opens the desktop application to other devices. Only the owner can change it, with the `scope` `tailscale` or `home`.
 
-`GET /v1/processing` tells whether imported photos are being processed, and whether the originals can be reached. `GET /v1/processing/originals` tells the owner of the server the folder of the originals, and everybody whether it is connected, if the server has [a drive for them](../network-storage.md). Requests that need an original answer 503 while that drive is gone.
+`GET /v1/processing` tells whether imported photos are being processed, and whether the originals can be reached. `GET /v1/processing/originals` tells the owner of the server the folder of the originals, and everybody whether it is connected, if the server has [a drive for them](../network-storage.md). Requests that need an original answer 503 while that drive is gone. If another server [has taken over](../backup.md) the drive, all changes below `/v1/` answer 409.
 
 `GET /v1/storage-space` tells how full the disk with the photos is, and about how many more photos fit. The estimate rests on the latest 200 photos of the account with their previews, and leaves 1 GB free.
 

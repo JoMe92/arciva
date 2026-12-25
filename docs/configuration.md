@@ -62,6 +62,8 @@ These are paths inside the container. To change where data is on your disk, chan
 | --- | --- | --- |
 | `APP_MEDIA_ROOT` | template: `/data/media` | Photos, previews and exports. |
 | `ORIGINALS_DIR` | – | Another folder for the originals only, such as a network drive. Needs one command first, see [Originals on a NAS](network-storage.md). |
+| `BACKUP_DIR` | – | Another folder for the [backups](backup.md) of the database. It has to exist. Without it, they are on the drive with the originals, or in the media folder. |
+| `BACKUP_INTERVAL_HOURS` | `24` | How often one is made. With 24, always at night. `0` makes none. |
 | `LOGS_DIR` | `logs` (template: `/data/logs`) | Log files. |
 | `EXIFTOOL_PATH` | found automatically | Another `exiftool` program. |
 

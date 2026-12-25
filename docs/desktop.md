@@ -147,6 +147,8 @@ Keep the data inside the file system of WSL: SQLite is slow and unreliable below
 Arciva is closed. The folder is not encrypted: see how to [encrypt the disk](self-hosting.md#encrypt-the-disk) and
 your [backups](self-hosting.md#backup).
 
+Arciva also makes a [backup of the database](backup.md) every day. `arciva restore` brings it back, on Windows `arciva-server.exe restore`.
+
 ## Update and remove
 
 | System | Update | Remove |

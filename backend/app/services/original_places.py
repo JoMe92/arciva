@@ -30,6 +30,8 @@ from .annotations import sidecar_path
 logger = logging.getLogger("arciva.places")
 
 UNDATED = "undated"
+#: Next to those of the accounts, see `backups`.
+BACKUPS = "arciva-backups"
 INCLUDE_DELETED = {"include_deleted": True}
 WATCH_SECONDS = 15
 # A change can become visible a little after the time it carries.
@@ -86,6 +88,7 @@ async def account_folder(db: AsyncSession, user_id: UUID) -> str:
     if user.originals_folder is None:
         base = safe_name(user.email.partition("@")[0].lower())
         taken = set(await db.scalars(select(models.User.originals_folder)))
+        taken.add(BACKUPS)
         number, folder = 1, base
         while folder in taken:
             number += 1

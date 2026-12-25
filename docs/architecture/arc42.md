@@ -72,6 +72,7 @@ media/
   derivatives/<sha256>/          thumb_256, thumb_512, thumb_1024, preview_2048, preview_raw
   edits/<asset id>/<sha256>.png  masks and repairs that the edits of a photo refer to
   exports/                       finished exports
+  backups/                       copies of the database, unless there is another drive for them
   galleries/<gallery id>/        copies of photos that visitors of a link see
 ```
 

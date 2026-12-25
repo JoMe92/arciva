@@ -21,6 +21,7 @@ import httpx
 import pytest
 
 from backend.app.imaging import _command_from_raw
+from backend.app.originals import OriginalsLocation
 from backend.app.services import identity
 from backend.desktop import autostart, helping, linux, networks
 from backend.desktop.environment import Preferences
@@ -47,7 +48,7 @@ class Program:
         log = self.log.open("ab")
         self.process = subprocess.Popen(
             [
-                *(json.loads(os.environ.get("ARCIVA_PROGRAM", "null")) or self.source),
+                *self.command(),
                 *arguments,
                 "--data-dir",
                 str(data_dir),
@@ -66,6 +67,10 @@ class Program:
         self.url = match[0].replace("localhost", "127.0.0.1")
 
     source = [sys.executable, "-m", "backend.desktop"]
+
+    @classmethod
+    def command(cls) -> list[str]:
+        return json.loads(os.environ.get("ARCIVA_PROGRAM", "null")) or cls.source
 
     def end(self) -> int:
         if sys.platform == "win32":
@@ -241,6 +246,58 @@ def test_one_computer_helps_another(start, tmp_path):
         assert ended == {"server_knows": True}
         assert here.get("/v1/helping").json()["connected"] is False
         assert there.get("/v1/helpers").json()["helpers"] == []
+
+
+def test_another_computer_takes_over(start, tmp_path, monkeypatch):
+    """The first server breaks. The drive with the originals is all that is left."""
+    drive = tmp_path / "nas"
+    drive.mkdir()
+    monkeypatch.setenv("ORIGINALS_DIR", str(drive))
+    # What `move_originals` leaves behind.
+    media = tmp_path / "pi" / "media"
+    media.mkdir(parents=True)
+    OriginalsLocation(drive, media, chosen=True).mark()
+
+    pi = start("serve", "--port", str(_free_port()), folder="pi")
+    with httpx.Client(base_url=pi.url, timeout=30) as client:
+        client.post("/auth/signup", json=ACCOUNT).raise_for_status()
+        photo = _import(client, _jpeg((800, 600)))
+        assert photo["status"] == "READY", photo
+        client.post("/v1/projects", json={"title": "Alps"}).raise_for_status()
+        before = client.post("/v1/backup").raise_for_status().json()["made_at"]
+        state = _wait_for(
+            lambda: client.get("/v1/backup").json(),
+            lambda state: not state["running"] and state["made_at"] != before,
+        )
+        assert state["problem"] is None
+
+        # The same key as before, so that logins and helpers stay valid.
+        (tmp_path / "pc").mkdir()
+        key = tmp_path / "pi" / "secret.key"
+        (tmp_path / "pc" / "secret.key").write_bytes(key.read_bytes())
+        command = [*Program.command(), "restore", "--data-dir", str(tmp_path / "pc")]
+        done = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
+        assert done.returncode == 0, done.stdout + done.stderr
+        assert "You can start Arciva" in done.stdout
+
+        # The first one is still there, and notices it.
+        _wait_for(
+            lambda: client.get("/v1/processing").json()["originals"],
+            lambda state: state == "taken_over",
+        )
+        late = client.post("/v1/projects", json={"title": "Too late"})
+        assert late.status_code == 409
+        cookies = client.cookies
+
+    pc = start("serve", "--port", str(_free_port()), folder="pc")
+    with httpx.Client(base_url=pc.url, cookies=cookies, timeout=30) as client:
+        assert [p["title"] for p in client.get("/v1/projects").json()] == ["Alps"]
+        found = _wait_for(
+            lambda: client.get(f"/v1/assets/{photo['id']}").json(),
+            lambda found: bool(found["preview_url"]),
+        )
+        assert client.get(found["preview_url"]).content[:2] == b"\xff\xd8"
+        assert client.post("/v1/projects", json={"title": "Sea"}).is_success
 
 
 def test_the_helper_in_a_terminal(tmp_path):

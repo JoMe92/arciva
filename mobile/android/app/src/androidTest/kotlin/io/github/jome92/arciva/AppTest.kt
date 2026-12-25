@@ -243,9 +243,10 @@ class AppTest {
         assertEquals("ok:Summer", await(projects))
         assertEquals("ok:503", await("fetch('/v1/looks?never=asked').then(r => r.status)"))
         waitFor("message", "document.body.innerText.includes('No connection.')")
-        // As after a new start of the app.
+        // As after a new start of the app. The page from before may still be there for a moment.
+        run("window.isOld = true")
         open()
-        waitFor("page without a connection", "location.origin", "\"$origin\"")
+        waitFor("page without a connection", "!window.isOld && location.origin === '$origin'")
         assertEquals("ok:me", await("fetch('/auth/me').then(r => r.json()).then(x => x.id)"))
 
         reachable = true

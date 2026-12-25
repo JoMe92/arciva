@@ -72,6 +72,7 @@ ADDED_COLUMNS = {
     "project_assets": ("removed_at", "stack_id", "photo_date"),
     "asset_metadata_states": ("rating_basis", "marked_at", "edited_at"),
     "export_jobs": ("skipped", "home_state"),
+    "photo_scans": ("faces_wait_since",),
 }
 
 

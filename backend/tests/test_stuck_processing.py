@@ -110,10 +110,31 @@ async def test_worker_start_queues_lost_photos(
         stored.queued_at = datetime.now(timezone.utc)
         await db.commit()
     redis = FakeRedis()
-    await worker.WorkerSettings.on_startup({"redis": redis})
+    ctx = {"redis": redis}
+    await worker.WorkerSettings.on_startup(ctx)
+    # Beside the queue, in which it would wait for all other photos.
+    assert not ctx["lost"].done()
+    ctx["lost"].cancel()
     assert ("ingest_asset", str(asset.id)) in redis.added
     assert await worker.ingest_asset({"redis": redis}, str(asset.id))
     assert asset.id not in await worker.waiting_photos()
+
+
+@pytest.mark.asyncio
+async def test_regular_work_goes_on_after_an_error():
+    turns = []
+    again = asyncio.Event()
+
+    async def work(name):
+        turns.append(name)
+        if len(turns) == 1:
+            raise ValueError
+        again.set()
+
+    task = asyncio.create_task(worker._repeat(0, work, "statistics"))
+    await asyncio.wait_for(again.wait(), 10)
+    task.cancel()
+    assert set(turns) == {"statistics"}
 
 
 @pytest.mark.asyncio

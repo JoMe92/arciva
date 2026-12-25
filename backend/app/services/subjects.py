@@ -32,6 +32,7 @@ from ..sql import as_stored
 from . import thing_kinds
 from .photo_index import normalize
 from .recognition_models import FACE_MODEL, LOOK_MODEL
+from .recognition_settings import hold_settings
 from .thing_kinds import PERSON
 
 # All limits are for the cosine of two vectors, and only for the models named above.
@@ -60,6 +61,8 @@ MAX_EXAMPLES = 60
 _CHUNK = 4000
 #: SQLite limits the number of values in one statement.
 _BATCH = 500
+#: Photos of the same person can be stored by the worker and for several helpers at once.
+_ATTEMPTS = 5
 
 Thing = models.PhotoThing
 Subject = models.Subject
@@ -142,9 +145,9 @@ async def _load_faces(
 
 
 def _find_owners(
-    faces: _Faces, refused: dict[UUID, set[UUID]], new: Sequence[UUID] | None
+    faces: _Faces, refused: dict[UUID, set[UUID]], new: Sequence[UUID]
 ) -> dict[UUID, list[UUID]]:
-    """Whose the new faces are, or all those that belong to nobody yet.
+    """Whose the new faces are.
 
     Several faces nobody is known for become somebody with an id that is new as well.
     """
@@ -156,8 +159,7 @@ def _find_owners(
         in_photo[photo].append(index)
         if owner:
             members[owner].append(index)
-    place = {id_: index for index, id_ in enumerate(ids)}
-    names = ids if new is None else [id_.hex for id_ in new]
+    place = {name: index for index, name in enumerate(ids)}
     joined: dict[UUID, list[UUID]] = defaultdict(list)
 
     def join(index: int, owner: str) -> None:
@@ -165,8 +167,8 @@ def _find_owners(
         members[owner].append(index)
         joined[UUID(owner)].append(UUID(ids[index]))
 
-    for name in names:
-        index = place.get(name)
+    for id_ in new:
+        index = place.get(id_.hex)
         if index is None or owners[index]:
             continue
         scores = vectors @ vectors[index]
@@ -203,13 +205,20 @@ def _find_owners(
 async def _join(db: AsyncSession, subject_id: UUID, faces: Sequence[UUID]) -> int:
     """How many joined. Not those for which the user said something meanwhile."""
     count = 0
+    vector, refusal = models.ThingVector, models.ThingRefusal
     for batch in _batches(faces):
         result = await db.execute(
             update(Thing)
             .where(
                 Thing.id.in_(batch),
                 Thing.subject_id.is_(None),
+                Thing.hidden.is_(False),
                 exists().where(Subject.id == subject_id),
+                # Without one, the user has ended the consent.
+                exists().where(vector.thing_id == Thing.id, vector.model == FACE_MODEL),
+                ~exists().where(
+                    refusal.thing_id == Thing.id, refusal.subject_id == subject_id
+                ),
             )
             .values(subject_id=subject_id, confirmed=False)
             .execution_options(synchronize_session=False)
@@ -218,31 +227,51 @@ async def _join(db: AsyncSession, subject_id: UUID, faces: Sequence[UUID]) -> in
     return count
 
 
-async def group_faces(
-    db: AsyncSession, user_id: UUID, new: Sequence[UUID] | None = None
-) -> None:
-    """Finds out whose faces these are, or all those that belong to nobody yet.
+async def group_faces(db: AsyncSession, user_id: UUID, new: Sequence[UUID]) -> bool:
+    """Finds out whose faces these are. False if that has to be tried again later.
 
     Commits. Comparing takes a while in a large library, and nobody else could write to
     SQLite until then.
     """
-    if new is not None and not new:
-        return
-    faces = await _load_faces(db, user_id)
+    for _ in range(_ATTEMPTS):
+        if await _group_once(db, user_id, new):
+            return True
+    return False
+
+
+async def _group_once(db: AsyncSession, user_id: UUID, new: Sequence[UUID]) -> bool:
+    """False if something changed while the faces were compared."""
+    faces = await _load_faces(db, user_id) if new else None
     refused = await _refused(db, user_id) if faces else {}
     await db.commit()
     if faces is None:
-        return
+        return True
     joined = await asyncio.to_thread(_find_owners, faces, refused, new)
-    known = set(faces.owners)
-    for subject_id, ids in joined.items():
-        if subject_id.hex not in known:
-            db.add(Subject(id=subject_id, user_id=user_id, kind=PERSON))
-            await db.flush()
-        if not await _join(db, subject_id, ids) and subject_id.hex not in known:
-            # Somebody else has grouped the same faces.
-            await db.execute(delete(Subject).where(Subject.id == subject_id))
+    if not joined:
+        return True
+    unchanged = True
+    if (await hold_settings(db, user_id)).people:
+        known = set(faces.owners)
+        for subject_id, ids in joined.items():
+            is_new = subject_id.hex not in known
+            if is_new:
+                db.add(Subject(id=subject_id, user_id=user_id, kind=PERSON))
+                await db.flush()
+            if await _join(db, subject_id, ids) == len(ids):
+                continue
+            unchanged = False
+            if is_new:
+                # Somebody else has grouped some of them. The others would stay a second
+                # group of the same person.
+                await db.execute(
+                    update(Thing)
+                    .where(Thing.subject_id == subject_id)
+                    .values(subject_id=None)
+                    .execution_options(synchronize_session=False)
+                )
+                await db.execute(delete(Subject).where(Subject.id == subject_id))
     await db.commit()
+    return unchanged
 
 
 def _find_missing(faces: _Faces, refused: set[UUID]) -> list[UUID]:

@@ -6,6 +6,7 @@ import asyncio
 import logging
 import os
 import time
+from collections.abc import Awaitable, Callable
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Iterable, Iterator, List, Optional, Sequence, Tuple
@@ -132,6 +133,9 @@ INDEX_BATCH = 500
 WATCH_SECONDS = 15
 #: After the time limit of a job, until its photo counts as lost.
 LOST_MARGIN = timedelta(minutes=5)
+LOST_SECONDS = 20 * 60
+STATISTICS_SECONDS = 60 * 60
+GROUPING_SECONDS = 10 * 60
 
 RAW_READER = RawReaderService()
 
@@ -221,6 +225,18 @@ async def continue_waiting(queue: jobs.JobQueue) -> int:
         await queue.enqueue_job("ingest_asset", asset_id)
     logger.info("continue_waiting: photos=%s", len(photos))
     return len(photos)
+
+
+async def _repeat(
+    seconds: float, work: Callable[..., Awaitable[None]], *args: Any
+) -> None:
+    """For what cannot be a job: those wait behind all photos of a long import."""
+    while True:
+        await asyncio.sleep(seconds)
+        try:
+            await work(*args)
+        except Exception:
+            logger.exception("%s: next attempt follows", work.__name__)
 
 
 async def watch_originals(queue: jobs.JobQueue) -> None:
@@ -914,6 +930,13 @@ async def startup(ctx):
     ctx["backups"] = asyncio.create_task(backups.back_up_forever(IMPORTS.pause))
     ctx["waking"] = asyncio.create_task(waking.wake_forever(IMPORTS.pause))
     ctx["previews"] = asyncio.create_task(lost_previews.make_all_again(IMPORTS.pause))
+    ctx["faces"] = asyncio.create_task(
+        _repeat(GROUPING_SECONDS, photo_scan.group_waiting)
+    )
+    # A large import can multiply the library within hours.
+    ctx["statistics"] = asyncio.create_task(
+        _repeat(STATISTICS_SECONDS, refresh_statistics, ctx)
+    )
     if not os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT"):
         return
     resource = Resource.create(attributes={"service.name": "arciva-worker"})
@@ -946,6 +969,7 @@ async def waiting_photos() -> list[UUID]:
 async def startup_with_redis(ctx):
     await startup(ctx)
     await jobs.enqueue_lost(ctx["redis"], await waiting_photos())
+    ctx["lost"] = asyncio.create_task(_repeat(LOST_SECONDS, give_up_lost, ctx))
 
 
 _LOOPS = (
@@ -959,6 +983,9 @@ _LOOPS = (
     "previews",
     "waking",
     "fresh",
+    "faces",
+    "statistics",
+    "lost",
 )
 
 
@@ -996,9 +1023,6 @@ class WorkerSettings:
     poll_delay = 0.1
     cron_jobs = [
         cron(delete_expired_photos, hour=4, minute=0),
-        # A large import can multiply the library within hours.
-        cron(refresh_statistics, minute=30),
-        cron(give_up_lost, minute={5, 25, 45}),
     ]
     # Tells the API that a worker is there.
     health_check_interval = jobs.WORKER_SIGN_SECONDS

@@ -23,21 +23,32 @@ def core_count() -> int:
         count = len(os.sched_getaffinity(0))
     else:
         count = os.cpu_count() or 1
-    try:
-        quota, period = (_CONTROL_GROUP / "cpu.max").read_text().split()
-        return max(1, min(count, int(quota) // int(period)))
-    except (OSError, ValueError):
-        # There is no such file, or it says "max".
+    limits = _limits("cpu.max")
+    # Older systems have the first version of control groups.
+    limits = limits or _limits("cpu/cpu.cfs_quota_us", "cpu/cpu.cfs_period_us")
+    if limits is None:
         return count
+    quota, period = limits
+    return max(1, min(count, quota // period))
 
 
 def memory_bytes() -> int:
     """What this process may use. 0 if the system does not tell."""
     memory = _physical_memory()
+    limits = _limits("memory.max") or _limits("memory/memory.limit_in_bytes")
+    return min(memory, *limits) if limits else memory
+
+
+def _limits(*names: str) -> list[int] | None:
+    """The numbers in these files of the control group. None if nothing is limited."""
     try:
-        return min(memory, int((_CONTROL_GROUP / "memory.max").read_text()))
+        texts = [(_CONTROL_GROUP / name).read_text() for name in names]
+        numbers = [int(number) for text in texts for number in text.split()]
     except (OSError, ValueError):
-        return memory
+        # There is no such file, or it says "max".
+        return None
+    # The first version says -1.
+    return numbers if all(number > 0 for number in numbers) else None
 
 
 def _physical_memory() -> int:

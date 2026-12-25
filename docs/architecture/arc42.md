@@ -129,6 +129,7 @@ Taking a photo out of a project removes a link. Moving it to the trash sets a ti
 
 ## Rules that apply everywhere
 
+- **Regular work:** a job waits behind all photos that were imported before it, and a cron job as well. What must not wait for the end of a long import runs beside the queue, in a loop that `startup` in `backend/worker/worker.py` begins.
 - **Accounts:** every query is limited to the account of the user. Accounts never share files, even if the content is the same.
 - **Originals:** the image data is never changed. Turning, dates and edits are only in the database. Stars, labels and picks are an exception: they are also written as XMP into the file, or into an `.xmp` file for RAW.
 - **Colour:** previews and exports keep the colour profile of the original.

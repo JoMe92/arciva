@@ -7,7 +7,7 @@ import json
 import logging
 from datetime import datetime, timedelta, timezone
 from typing import Any, Protocol
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from arq import create_pool
 from arq.connections import ArqRedis, RedisSettings
@@ -85,11 +85,11 @@ async def _shared_pool() -> ArqRedis:
 
 
 async def close() -> None:
-    """Before the process ends."""
+    """Before the process ends, or if the connection broke."""
     global _pool
-    if _pool is not None and _pool[0] is asyncio.get_running_loop():
-        await _pool[1].close()
-    _pool = None
+    pool, _pool = _pool, None
+    if pool is not None and pool[0] is asyncio.get_running_loop():
+        await pool[1].close()
 
 
 async def enqueue(function: str, *args: str, first: bool = False) -> None:
@@ -98,12 +98,21 @@ async def enqueue(function: str, *args: str, first: bool = False) -> None:
     if _local is not None:
         await _local.enqueue_job(function, *args, first=first)
         return
+    # Without its own limit, arq would count it from the earlier time.
+    options = {"_defer_until": FIRST, "_expires": KEEP_JOB} if first else {}
+    # If only the answer got lost, the second try finds the job.
+    options["_job_id"] = uuid4().hex
     redis = await _shared_pool()
-    if first:
-        # Without its own limit, arq would count it from the earlier time.
-        await redis.enqueue_job(function, *args, _defer_until=FIRST, _expires=KEEP_JOB)
-    else:
-        await redis.enqueue_job(function, *args)
+    try:
+        await redis.enqueue_job(function, *args, **options)
+    except (RedisError, OSError):
+        logger.warning("The connection to Redis broke, trying again")
+        # Unless another request was faster.
+        if _pool is not None and _pool[1] is redis:
+            await close()
+        # Redis may be starting again. Only a new connection waits some seconds for it.
+        redis = await _shared_pool()
+        await redis.enqueue_job(function, *args, **options)
 
 
 async def worker_is_running() -> bool:

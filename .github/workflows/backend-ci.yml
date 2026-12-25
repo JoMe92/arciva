@@ -21,6 +21,15 @@ jobs:
   test:
     name: Install and run pytest
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 2s --health-timeout 5s
+          --health-retries 30
     defaults:
       run:
         working-directory: backend
@@ -82,3 +91,5 @@ jobs:
 
       - name: Run tests
         run: pytest -q
+        env:
+          TEST_POSTGRESQL_URL: postgresql+asyncpg://postgres:test@localhost/postgres

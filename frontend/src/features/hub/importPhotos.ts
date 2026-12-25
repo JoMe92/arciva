@@ -1,13 +1,16 @@
 import { useSyncExternalStore } from 'react'
 import type { QueryClient } from '@tanstack/react-query'
 import {
+  beginUploads,
   completeUpload,
   initDirectUpload,
   initUpload,
   putUpload,
   receivedBytes,
+  type InitUploadPayload,
   type InitUploadResponse,
 } from '../../shared/api/uploads'
+import { fetchProcessingState } from '../../shared/api/processing'
 import { describeUpload, type AboutPhoto } from '../../shared/api/moves'
 import { folderOf } from '../../shared/droppedFiles'
 import { isRawFile, isVideoFile } from '../../shared/photoFiles'
@@ -15,6 +18,16 @@ import { expectChanges } from '../../shared/hooks/useChanges'
 
 const PARALLEL_UPLOADS = 3
 const DONE_VISIBLE_MS = 8000
+/**
+ * How many photos are announced at once. A request for each would cost the server more time
+ * than the photos themselves. The first ones are few, so that something can be seen soon.
+ */
+const FIRST_BATCH = 3
+const LARGEST_BATCH = 24
+/** They are read into memory for their checksums. */
+const BATCH_BYTES = 100 * 1024 * 1024
+/** How long to wait until a server that does not answer is asked again. */
+const PROBE_MS = 5000
 
 /** Uploads that broke off. The next try goes on with the same photo instead of a second one. */
 const begun = new WeakMap<File, { projectId?: string; init: InitUploadResponse }>()
@@ -34,51 +47,60 @@ async function checksumOf(file: File): Promise<string | undefined> {
   }
 }
 
+const infoOf = async (file: File): Promise<InitUploadPayload> => ({
+  filename: file.name,
+  sizeBytes: file.size,
+  mimeType: file.type || 'application/octet-stream',
+  folder: folderOf(file) || undefined,
+  sha256: await checksumOf(file),
+})
+
 /** Resolves to whether the library already had the photo. */
 async function uploadPhoto(
   file: File,
   projectId: string | undefined,
   onSent?: (bytes: number) => void,
-  about?: () => Promise<AboutPhoto>
+  about?: () => Promise<AboutPhoto>,
+  /** The upload has just begun, so the server has nothing of it yet. */
+  fresh = false
 ): Promise<boolean> {
+  /** Resolves to how it ended, if the server finished it at once. */
   const send = async (init: InitUploadResponse, offset = 0) => {
-    if (!init.known) await putUpload(init.assetId, file, init.uploadToken, onSent, offset)
+    if (init.known) return undefined
+    // What another app knows about it is told in between.
+    const sent = await putUpload(init.assetId, file, init.uploadToken, onSent, offset, !about)
+    return sent?.status
   }
   const begin = async () => {
-    const info = {
-      filename: file.name,
-      sizeBytes: file.size,
-      mimeType: file.type || 'application/octet-stream',
-      folder: folderOf(file) || undefined,
-      sha256: await checksumOf(file),
-    }
+    const info = await infoOf(file)
     const init = await (projectId ? initUpload(projectId, info) : initDirectUpload(info))
     begun.set(file, { projectId, init })
-    await send(init)
-    return init
+    return { init, status: await send(init) }
   }
 
   const earlier = begun.get(file)
   let init: InitUploadResponse
+  let status: string | undefined
   if (earlier && earlier.projectId === projectId) {
     init = earlier.init
     try {
       // Only what the server does not have yet is sent again.
-      await send(init, init.known ? 0 : await receivedBytes(init.assetId, init.uploadToken))
+      const offset = fresh || init.known ? 0 : await receivedBytes(init.assetId, init.uploadToken)
+      status = await send(init, offset)
     } catch (error) {
-      // The server was started again and does not know the upload any more.
-      const { status } = error as { status?: number }
-      if (status !== 403 && status !== 404) throw error
-      init = await begin()
+      // The server does not know the upload any more.
+      const { status: code } = error as { status?: number }
+      if (code !== 403 && code !== 404) throw error
+      ;({ init, status } = await begin())
     }
   } else {
-    init = await begin()
+    ;({ init, status } = await begin())
   }
   if (about) await describeUpload(init.assetId, await about())
-  const done = await completeUpload(init.assetId, init.uploadToken)
+  status ??= (await completeUpload(init.assetId, init.uploadToken))?.status
   begun.delete(file)
   expectChanges()
-  return done?.status === 'DUPLICATE'
+  return status === 'DUPLICATE'
 }
 
 /** Imports photos into the library, or also into a project. Resolves to the failed ones. */
@@ -114,32 +136,70 @@ type Item = {
   file: File
   projectId?: string
   about?: () => Promise<AboutPhoto>
+  folder: string
   state: 'waiting' | 'sending' | 'added' | 'known' | 'failed'
+  /** The server knows about it, so it is also sent if the import is stopped. */
+  announced?: boolean
+  /** Announced just now, together with others. */
+  fresh?: boolean
   sent: number
+  reason?: string
+}
+
+/** Why an import stands still although photos wait. */
+export type Halt = {
+  /** The user paused it, the server does not answer, or it takes no more photos. */
+  by: 'user' | 'connection' | 'server'
   reason?: string
 }
 
 export type ImportState = {
   /** Rises whenever photos are added. */
   round: number
+  /** Also true while it stands still. */
   running: boolean
+  halt: Halt | null
   total: number
   /** Photos that arrived. */
   done: number
   /** Those of them that the library already had. */
   known: number
+  bytes: number
+  bytesLeft: number
   percent: number
+  /** Projects that get photos. */
+  projects: string[]
   failed: { name: string; reason: string }[]
 }
 
 // Kept outside of the pages, so that the import goes on while others are open.
-let items: Item[] = []
+// There can be tens of thousands of photos, so nothing here looks at all of them again
+// and again: they are counted when they change.
+let items = new Set<Item>()
+let quick: Item[] = []
+let slow: Item[] = []
+/** Announced photos, the next one first. */
+let ready: Item[] = []
+let batchSize = FIRST_BATCH
+let announcing: Promise<void> | null = null
+const NONE = { waiting: 0, sending: 0, added: 0, known: 0, failed: 0 }
+let counts = { ...NONE }
+let bytes = 0
+let sentBytes = 0
+let halt: Halt | null = null
+/** The account that the photos belong to. */
+let owner: string | null = null
+/** The server had no space for the last photos it was asked about. */
+let noSpace = false
 let client: QueryClient | null = null
 let state: ImportState | null = null
 let workers = 0
+/** Rises when an import is given up, whose workers may still wait for an answer. */
+let team = 0
 let round = 0
 let hideTimer: ReturnType<typeof setTimeout> | undefined
 let screenLock: Promise<WakeLockSentinel | undefined> | undefined
+let awake = false
 const listeners = new Set<() => void>()
 
 const subscribe = (listener: () => void) => {
@@ -149,91 +209,281 @@ const subscribe = (listener: () => void) => {
 
 const stopLeaving = (event: BeforeUnloadEvent) => event.preventDefault()
 
-/** Phones stop the upload when the screen turns off. */
-function keepAwake() {
-  if (document.visibilityState !== 'visible' || !state?.running) return
+function lockScreen() {
+  if (document.visibilityState !== 'visible') return
   screenLock = navigator.wakeLock?.request('screen').catch(() => undefined)
 }
 
-function setRunning(running: boolean) {
-  if (running) {
-    window.addEventListener('beforeunload', stopLeaving)
+/** Phones stop the upload when the screen turns off. */
+function keepAwake(needed: boolean) {
+  if (awake === needed) return
+  awake = needed
+  if (needed) {
     // The system takes the lock back whenever another app is opened.
-    document.addEventListener('visibilitychange', keepAwake)
-    keepAwake()
+    document.addEventListener('visibilitychange', lockScreen)
+    lockScreen()
     return
   }
-  window.removeEventListener('beforeunload', stopLeaving)
-  document.removeEventListener('visibilitychange', keepAwake)
+  document.removeEventListener('visibilitychange', lockScreen)
   void screenLock?.then((lock) => lock?.release())
   screenLock = undefined
 }
 
+function setRunning(running: boolean) {
+  if (running) window.addEventListener('beforeunload', stopLeaving)
+  else window.removeEventListener('beforeunload', stopLeaving)
+}
+
+function count(item: Item, sign: 1 | -1) {
+  counts[item.state] += sign
+  bytes += sign * item.file.size
+  sentBytes += sign * item.sent
+}
+
+function change(item: Item, next: Partial<Item>) {
+  // It may belong to an import that was given up.
+  const counted = items.has(item)
+  if (counted) count(item, -1)
+  Object.assign(item, next)
+  if (counted) count(item, 1)
+}
+
+function setItems(next: Item[]) {
+  items = new Set(next)
+  counts = { ...NONE }
+  bytes = 0
+  sentBytes = 0
+  for (const item of next) count(item, 1)
+}
+
+const PUBLISH_MS = 250
+let publishedAt = 0
+let publishTimer: ReturnType<typeof setTimeout> | undefined
+
+/** Uploads report their progress many times a second. */
+function publishSoon() {
+  const wait = publishedAt + PUBLISH_MS - performance.now()
+  if (wait <= 0) publish()
+  else publishTimer ??= setTimeout(publish, wait)
+}
+
 function publish() {
-  const count = (...states: Item['state'][]) =>
-    items.filter((item) => states.includes(item.state)).length
-  const size = items.reduce((sum, { file }) => sum + file.size, 0)
-  const sent = items.reduce((sum, item) => sum + item.sent, 0)
-  const next: ImportState | null = items.length
+  clearTimeout(publishTimer)
+  publishTimer = undefined
+  publishedAt = performance.now()
+  const wasRunning = state?.running ?? false
+  const failed = [...failures].filter((item) => items.has(item))
+  state = items.size
     ? {
         round,
-        running: count('waiting', 'sending') > 0,
-        total: items.length,
-        done: count('added', 'known'),
-        known: count('known'),
-        percent: size ? Math.floor((100 * sent) / size) : 0,
-        failed: items.flatMap(({ file, state: at, reason = '' }) =>
-          at === 'failed' ? { name: file.name, reason } : []
-        ),
+        running: counts.waiting + counts.sending > 0,
+        halt,
+        total: items.size,
+        done: counts.added + counts.known,
+        known: counts.known,
+        bytes,
+        bytesLeft: bytes - sentBytes,
+        percent: bytes ? Math.floor((100 * sentBytes) / bytes) : 0,
+        projects: [...projects],
+        failed: failed.map(({ file, reason = '' }) => ({ name: file.name, reason })),
       }
     : null
-  const wasRunning = state?.running ?? false
-  // Uploads report their progress many times a second.
-  if (
-    next &&
-    state &&
-    next.round === state.round &&
-    next.running === state.running &&
-    next.total === state.total &&
-    next.done === state.done &&
-    next.percent === state.percent &&
-    next.failed.length === state.failed.length
-  )
-    return
-  state = next
-  if (wasRunning !== (next?.running ?? false)) setRunning(!wasRunning)
-  if (wasRunning && next && !next.running) {
+  const running = state?.running ?? false
+  if (wasRunning !== running) setRunning(running)
+  // Without an answer of the server, it goes on by itself. Otherwise somebody has to come back.
+  keepAwake(running && (!halt || halt.by === 'connection'))
+  if (wasRunning && state && !running) {
     void client?.invalidateQueries({ queryKey: ['projects'] })
-    if (!next.failed.length) hideTimer = setTimeout(forgetImport, DONE_VISIBLE_MS)
+    if (!state.failed.length) hideTimer = setTimeout(forgetImport, DONE_VISIBLE_MS)
   }
   listeners.forEach((listener) => listener())
 }
 
+const failures = new Set<Item>()
+const projects = new Set<string>()
+
 const isSlow = (name: string) => isRawFile(name) || isVideoFile(name)
 
-async function work() {
-  for (;;) {
-    // RAW files take many times longer, and their JPEGs show the same photos. So do videos.
-    const item =
-      items.find(({ state: at, file }) => at === 'waiting' && !isSlow(file.name)) ??
-      items.find(({ state: at }) => at === 'waiting')
-    if (!item || !client) return
-    item.state = 'sending'
-    try {
-      const onSent = (bytes: number) => {
-        item.sent = Math.min(bytes, item.file.size)
-        publish()
-      }
-      const known = await uploadPhoto(item.file, item.projectId, onSent, item.about)
-      item.state = known ? 'known' : 'added'
-      item.sent = item.file.size
-    } catch (error) {
-      console.error(`Failed to upload ${item.file.name}:`, error)
-      item.state = 'failed'
-      item.sent = 0
-      item.reason = error instanceof Error ? error.message : 'The upload failed'
-    }
+/** The first ones come last in a list, from where they are taken without moving the rest. */
+function enqueue(added: Item[]) {
+  // RAW files take many times longer, and their JPEGs show the same photos. So do videos.
+  const isQuick = ({ file }: Item) => !isSlow(file.name)
+  quick = [...added.filter(isQuick).reverse(), ...quick]
+  slow = [...added.filter((item) => !isQuick(item)).reverse(), ...slow]
+}
+
+function putBack(item: Item, last = false) {
+  change(item, { state: 'waiting', sent: 0, announced: false, fresh: false })
+  const queue = isSlow(item.file.name) ? slow : quick
+  if (last) queue.unshift(item)
+  else queue.push(item)
+}
+
+type Failure = { status?: number; message?: string }
+
+/** Whether the server is there at all, or a single photo is the problem. */
+async function serverAnswers(): Promise<boolean> {
+  try {
+    await fetchProcessingState()
+    return true
+  } catch (error) {
+    const { status = 0 } = error as Failure
+    return status > 0 && status < 500
+  }
+}
+
+let probeTimer: ReturnType<typeof setTimeout> | undefined
+
+function goOnOnceItAnswers() {
+  clearTimeout(probeTimer)
+  probeTimer = setTimeout(async () => {
+    if (halt?.by !== 'connection') return
+    if (await serverAnswers()) resumeImport()
+    else goOnOnceItAnswers()
+  }, PROBE_MS)
+}
+
+/**
+ * Without this, thousands of photos would fail within seconds because the server is started
+ * again, the disk is full or the login has ended.
+ */
+async function concernsAll(error: unknown): Promise<Halt | null> {
+  const { status = 0, message } = error as Failure
+  if (status === 401) return { by: 'server', reason: message }
+  if (status && status < 500) return null
+  return (await serverAnswers()) ? null : { by: 'connection' }
+}
+
+/** Smaller ones may still fit, so the import only pauses if the next ones do not fit either. */
+function sendLater(affected: Item[], reason?: string) {
+  for (const item of affected) putBack(item, true)
+  if (noSpace) halt ??= { by: 'server', reason }
+  noSpace = !noSpace
+}
+
+async function handleError(error: unknown, affected: Item[], mine: number) {
+  const { status, message } = error as Failure
+  if (status === 507) {
+    if (mine !== team) return
+    sendLater(affected, message)
     publish()
+    return
+  }
+  const stop = await concernsAll(error)
+  if (mine !== team) return
+  if (stop) {
+    // The last one is taken first again.
+    affected.reverse().forEach((item) => putBack(item))
+    // A pause of the user stays one.
+    halt ??= stop
+    if (halt.by === 'connection') goOnOnceItAnswers()
+  } else {
+    console.error(`Failed to upload ${affected.map(({ file }) => file.name).join(', ')}:`, error)
+    const reason = error instanceof Error ? error.message : 'The upload failed'
+    for (const item of affected) fail(item, reason)
+  }
+  publish()
+}
+
+function fail(item: Item, reason: string) {
+  change(item, { state: 'failed', sent: 0, reason, announced: false, fresh: false })
+  failures.add(item)
+}
+
+/** Those that go on with an earlier upload, or that more is known about, go their own way. */
+const goesAlone = ({ file, about }: Item) => Boolean(about) || begun.has(file)
+
+function takeBatch(): Item[] {
+  const batch: Item[] = []
+  let size = 0
+  while (batch.length < batchSize) {
+    const from = quick.length ? quick : slow
+    const item = from.at(-1)
+    if (!item) break
+    const [first] = batch
+    if (first && (size + item.file.size > BATCH_BYTES || first.projectId !== item.projectId)) break
+    if (first && goesAlone(first) !== goesAlone(item)) break
+    from.pop()
+    item.announced = true
+    size += item.file.size
+    batch.push(item)
+  }
+  batchSize = Math.min(2 * batchSize, LARGEST_BATCH)
+  return batch
+}
+
+/** A single request that got lost must not fail all of its photos. */
+async function beginBatch(infos: InitUploadPayload[], projectId?: string) {
+  try {
+    return await beginUploads(infos, projectId)
+  } catch (error) {
+    const { status = 0 } = error as Failure
+    if (status && (status < 500 || status === 507)) throw error
+    return beginUploads(infos, projectId)
+  }
+}
+
+async function announce(mine: number) {
+  const batch = takeBatch()
+  if (!batch.length) return
+  if (goesAlone(batch[0])) {
+    ready.push(...batch)
+    return
+  }
+  const { projectId } = batch[0]
+  try {
+    const infos = await Promise.all(batch.map(({ file }) => infoOf(file)))
+    const answers = await beginBatch(infos, projectId)
+    if (mine !== team) return
+    const tooMuch = batch.filter((_, index) => answers[index].status === 507)
+    batch.forEach((item, index) => {
+      const { upload, existingId, error, status } = answers[index]
+      if (upload) {
+        begun.set(item.file, { projectId, init: upload })
+        item.fresh = true
+        ready.push(item)
+      } else if (existingId) change(item, { state: 'known', sent: item.file.size })
+      else if (status !== 507) fail(item, error ?? 'The upload failed')
+    })
+    if (answers.some(({ upload }) => upload)) noSpace = false
+    if (tooMuch.length) sendLater(tooMuch, answers.find(({ status }) => status === 507)?.error)
+    if (answers.some(({ existingId }) => existingId)) expectChanges()
+    publishSoon()
+  } catch (error) {
+    await handleError(error, batch, mine)
+  }
+}
+
+/** The next photo to send. Others are announced meanwhile, so that nobody waits for it. */
+async function takeNext(mine: number): Promise<Item | undefined> {
+  while (!halt && mine === team) {
+    const more = quick.length + slow.length > 0
+    if (more && !announcing && ready.length < PARALLEL_UPLOADS)
+      announcing = announce(mine).finally(() => {
+        if (mine === team) announcing = null
+      })
+    const item = ready.shift()
+    if (item || !announcing) return item
+    await announcing
+  }
+}
+
+async function work(mine: number) {
+  for (let item = await takeNext(mine); item; item = await takeNext(mine)) {
+    const current = item
+    change(current, { state: 'sending' })
+    try {
+      const { file, projectId, about, fresh } = current
+      const onSent = (sent: number) => {
+        change(current, { sent: Math.min(sent, file.size) })
+        publishSoon()
+      }
+      const known = await uploadPhoto(file, projectId, onSent, about, fresh)
+      change(current, { state: known ? 'known' : 'added', sent: file.size })
+      publishSoon()
+    } catch (error) {
+      await handleError(error, [current], mine)
+    }
   }
 }
 
@@ -241,7 +491,38 @@ function run(queryClient: QueryClient) {
   client = queryClient
   clearTimeout(hideTimer)
   publish()
-  for (; workers < PARALLEL_UPLOADS; workers += 1) void work().finally(() => (workers -= 1))
+  if (halt) return
+  const mine = team
+  for (; workers < PARALLEL_UPLOADS; workers += 1)
+    void work(mine).finally(() => {
+      if (mine !== team) return
+      workers -= 1
+      // The last ones may have arrived since it was last told.
+      if (!workers) publish()
+    })
+}
+
+/** Photos on their way still arrive. */
+export function pauseImport() {
+  if (!state?.running) return
+  halt = { by: 'user' }
+  publish()
+}
+
+export function resumeImport() {
+  clearTimeout(probeTimer)
+  halt = null
+  if (client) run(client)
+}
+
+/** Leaves out what still waits. What arrived stays, and the few that are announced follow. */
+export function stopImport() {
+  clearTimeout(probeTimer)
+  halt = null
+  quick = []
+  slow = []
+  setItems([...items].filter(({ state: at, announced }) => at !== 'waiting' || announced))
+  if (client) run(client)
 }
 
 type NewItem = Pick<Item, 'file' | 'projectId' | 'about'>
@@ -250,8 +531,22 @@ function add(added: NewItem[], queryClient: QueryClient) {
   if (!added.length) return
   round += 1
   // What is finished is not counted again.
-  const open = state?.running ? items : items.filter(({ state: at }) => at === 'failed')
-  items = [...open, ...added.map((item): Item => ({ ...item, state: 'waiting', sent: 0 }))]
+  const open = state?.running ? [...items] : [...items].filter(({ state: at }) => at === 'failed')
+  if (!state?.running) {
+    projects.clear()
+    batchSize = FIRST_BATCH
+  }
+  const fresh = added.map((item): Item => ({
+    ...item,
+    folder: folderOf(item.file),
+    state: 'waiting',
+    sent: 0,
+  }))
+  for (const { projectId } of fresh) if (projectId) projects.add(projectId)
+  setItems([...open, ...fresh])
+  enqueue(fresh)
+  // Only the user takes back a pause.
+  if (halt?.by === 'server') halt = null
   run(queryClient)
 }
 
@@ -269,17 +564,95 @@ export const startMove = (photos: MovedPhoto[], queryClient: QueryClient) =>
   add(photos, queryClient)
 
 export function retryImport(queryClient: QueryClient) {
-  items = items
-    .filter(({ state: at }) => state?.running || at === 'failed')
-    .map((item) => (item.state === 'failed' ? Object.assign(item, { state: 'waiting' }) : item))
+  const again = [...failures].filter((item) => items.has(item))
+  failures.clear()
+  if (!state?.running) setItems(again)
+  for (const item of again) change(item, { state: 'waiting' })
+  enqueue(again)
+  if (halt?.by === 'server') halt = null
   run(queryClient)
+}
+
+/**
+ * Tells who is logged in. When a login ends by itself, the import waits for the next one of
+ * the same account. Photos must not get into another one.
+ */
+export function setImportOwner(userId: string | null) {
+  if (userId) {
+    if (owner && owner !== userId) forgetImport()
+    owner = userId
+  } else if (state?.running && halt?.by !== 'user') {
+    halt = { by: 'server', reason: 'You were logged out.' }
+    publish()
+  }
 }
 
 /** Stops the import, for example because the account is left. */
 export function forgetImport() {
   clearTimeout(hideTimer)
-  items = []
+  clearTimeout(probeTimer)
+  halt = null
+  noSpace = false
+  quick = []
+  slow = []
+  failures.clear()
+  projects.clear()
+  ready = []
+  announcing = null
+  team += 1
+  workers = 0
+  setItems([])
   publish()
 }
 
 export const useImport = () => useSyncExternalStore(subscribe, () => state)
+
+/** For large pages that only want to know whether photos arrive, not how many. */
+export const useImporting = () => useSyncExternalStore(subscribe, () => state?.running ?? false)
+
+/** Whether photos are on their way to this project. */
+export const useImportingInto = (projectId?: string) =>
+  useSyncExternalStore(
+    subscribe,
+    () => Boolean(projectId && state?.running) && projects.has(projectId!)
+  )
+
+export type QueueFolder = { name: string; total: number; done: number; failed: number }
+export type ImportQueue = {
+  /** Photos that are being sent. */
+  now: { key: string; name: string; percent: number }[]
+  /** What waits next, the first ones only. */
+  next: string[]
+  waiting: number
+  folders: QueueFolder[]
+}
+
+const SHOWN_NEXT = 5
+
+/** Looks at every photo, so only ask while somebody looks at the queue. */
+export function readQueue(): ImportQueue {
+  const now: ImportQueue['now'] = []
+  const folders = new Map<string, QueueFolder>()
+  for (const { file, folder, state: at, sent } of items) {
+    let entry = folders.get(folder)
+    if (!entry) folders.set(folder, (entry = { name: folder, total: 0, done: 0, failed: 0 }))
+    entry.total += 1
+    if (at === 'added' || at === 'known') entry.done += 1
+    else if (at === 'failed') entry.failed += 1
+    else if (at === 'sending') {
+      const percent = file.size ? Math.floor((100 * sent) / file.size) : 0
+      now.push({ key: `${folder}/${file.name}`, name: file.name, percent })
+    }
+  }
+  const next = [
+    ...ready,
+    ...quick.slice(-SHOWN_NEXT).reverse(),
+    ...slow.slice(-SHOWN_NEXT).reverse(),
+  ]
+  return {
+    now,
+    next: next.slice(0, SHOWN_NEXT).map(({ file }) => file.name),
+    waiting: counts.waiting,
+    folders: [...folders.values()],
+  }
+}

@@ -23,7 +23,7 @@ In work, and not published yet. It shows the interface of Arciva, connects with 
 | `Lock/` | The lock of the app |
 
 - The interface has the address `arciva://server`. The app sends its requests to the real address, with the login, which the interface never sees.
-- WebKit loses files that a page sends to an app. So the interface sends their bytes instead, and large files in parts of 8 MB.
+- WebKit loses files that a page sends to an app. So `Bridge.swift` sends their bytes instead, for `XMLHttpRequest` and `fetch`, and the interface sends large files in parts of 8 MB.
 - Without HTTPS, the app asks the server who it is before it sends the login, as the [app for Android](android.md) does (`ServerIdentity.swift`).
 
 ## Backup
@@ -32,7 +32,10 @@ It follows the rules of the [app for Android](android.md): only what the server 
 
 - It runs while the app is open, for a moment after it was closed, and when iOS gives it time. iOS decides when that is, usually at night while the device charges. If the user closes the app by swiping it away, iOS does not start it in the background.
 - Files are sent as they were taken. If a photo has a RAW file as well, both are sent. Photos that are only in iCloud are loaded first.
-- **Live Photos and edited photos:** the server gets the original picture, without the film and without the changes. So **Free up space** never deletes these photos.
+- If a file of a photo could not be sent, the whole photo waits when the user tries it again.
+- **Live Photos, edited photos and bursts:** the server gets the original picture, without the film and without the changes, and only one picture of a burst. So **Free up space** never deletes these photos.
+- **Free up space** deletes a photo only if the server has all its files, also the RAW file. With iCloud Photos, it then disappears from the other devices of the user as well.
+- After each login and logout, a run that has begun ends, and the next one asks the server first who is logged in.
 - `BackupLog` keeps what was sent as lines in a file, because iOS may end the app at any time.
 
 ## Memory cards and drives
@@ -45,7 +48,12 @@ The user chooses a folder of the card in the view of the app Files. The photos a
 
 ## Without a connection
 
-The app keeps what the server answered, and shows it again if the server does not answer. The rules are those of the [app for Android](android.md), and are in `OfflineServer`. iOS does not include these files in the backup of the device. Whoever logs out leaves nothing behind. An export uses the original if the device still has it, with up to 24 megapixels.
+The app keeps what the server answered, and shows it again if the server does not answer. The rules are those of the [app for Android](android.md), and are in `OfflineServer`. iOS does not include these files in the backup of the device. An export uses the original if the device still has it, with up to 24 megapixels.
+
+- Whoever logs out leaves nothing behind. An answer that arrives later is not kept, and neither is one for somebody who is not logged in any more.
+- For a RAW photo with a camera profile, the server is asked first, as an update of Arciva may develop it in another way.
+- With less than 500 MB of free space, no more pictures are kept. They are still shown while there is a connection.
+- If there is an older answer, the app waits at most 20 seconds for the server. An error page of a proxy (502, 503 or 504) counts as no connection, but not an error that Arciva itself reports.
 
 ## Security
 

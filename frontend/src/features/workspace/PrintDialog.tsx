@@ -155,12 +155,7 @@ export function PrintDialog({
           </button>
         }
       >
-        <progress
-          aria-label="Finished photos"
-          value={progress.completed}
-          max={progress.total}
-          className="h-2 w-full accent-primary"
-        />
+        <progress aria-label="Finished photos" value={progress.completed} max={progress.total} />
         <p className="field-hint">
           {progress.completed} of {countPhotos(progress.total)}
         </p>

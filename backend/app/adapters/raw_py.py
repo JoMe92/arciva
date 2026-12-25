@@ -127,6 +127,45 @@ def _knows_colors(raw: Any, camera: raw_colors.Camera) -> bool:
     )
 
 
+def _balance(raw: Any) -> list[float]:
+    balance = raw.camera_whitebalance[:3]
+    if not all(value > 0 for value in balance):
+        balance = raw.daylight_whitebalance[:3]
+    return [float(value) for value in balance]
+
+
+def _from_xyz(raw: Any, camera: raw_colors.Camera) -> Optional[np.ndarray]:
+    """From XYZ to the colors of the camera, if somebody measured it."""
+    # LibRaw takes new cameras for older ones whose name begins alike.
+    from_xyz = np.array(raw_colors.measured(camera) or raw.rgb_xyz_matrix, dtype=float)[
+        :3
+    ]
+    to_srgb = np.array(raw.color_matrix, dtype=float)[:3, :3]
+    if not from_xyz.any() and abs(np.linalg.det(to_srgb)) > 1e-6:
+        # DNG files bring another one, for colors balanced for daylight.
+        daylight = np.array(raw.daylight_whitebalance[:3], dtype=float)
+        balanced = np.linalg.inv(to_srgb) @ np.linalg.inv(_XYZ_FROM_SRGB)
+        from_xyz = balanced / daylight[:, None]
+    if not from_xyz.any() or not np.isfinite(from_xyz).all():
+        return None
+    return from_xyz
+
+
+def _light(raw: Any, camera: raw_colors.Camera) -> Optional[raw_colors.Light]:
+    """None for cameras whose colors nobody knows."""
+    balance = _balance(raw)
+    if raw.num_colors != 3 or min(balance) <= 0:
+        return None
+    from_xyz = _from_xyz(raw, camera)
+    if from_xyz is not None and abs(np.linalg.det(from_xyz)) < 1e-9:
+        from_xyz = None
+    return raw_colors.Light(
+        balance,
+        _color_matrix(raw, camera).tolist(),
+        None if from_xyz is None else from_xyz.tolist(),
+    )
+
+
 def _color_matrix(raw: Any, camera: raw_colors.Camera) -> np.ndarray:
     """From white balanced colors of the camera to linear Rec. 2020."""
     # DNG files bring their own.
@@ -255,9 +294,6 @@ def linear_photo(
         )
     ]
     black, white = _levels(raw)
-    balance = raw.camera_whitebalance[:3]
-    if not all(value > 0 for value in balance):
-        balance = raw.daylight_whitebalance[:3]
     values = np.ascontiguousarray(raw.raw_image)
     return arciva_imaging.LinearPhoto.from_mosaic(
         values,
@@ -266,7 +302,7 @@ def linear_photo(
         colors,
         black,
         white,
-        list(balance),
+        _balance(raw),
         _color_matrix(raw, camera).tolist(),
         raw.sizes.flip,
     )
@@ -291,6 +327,7 @@ class SmallRaw(NamedTuple):
     reference: Optional[bytes]
     #: False if a similar camera had to stand in.
     colors_known: bool
+    light: Optional[raw_colors.Light] = None
 
 
 def _reference(thumbnail: Optional[RawPyThumbnail]) -> Optional[bytes]:
@@ -391,7 +428,8 @@ class RawPyAdapter:
             Whether to return 16 instead of 8 bits per color.
         profile : Optional[str]
             The camera profile, which gives the photo its look. By default, and if it
-            does not exist, the standard one.
+            does not exist, the standard one. JSON for values of the user, see
+            ``raw_colors.for_photo``.
 
         Returns
         -------
@@ -416,7 +454,9 @@ class RawPyAdapter:
                 # Each photo takes all processor cores and up to 1 GB.
                 with developing:
                     photo, reference = self._linear(raw, thumbnail)
-                    return photo.finish(reference, deep, profile)
+                    light = _light(raw, _camera(thumbnail))
+                    wanted = raw_colors.for_photo(profile, light)
+                    return photo.finish(reference, deep, wanted)
         except (rawpy.LibRawError, ValueError) as exc:
             raise RawPyAdapterError(str(exc)) from exc
 
@@ -442,20 +482,10 @@ class RawPyAdapter:
         try:
             with _opened(path) as raw:
                 balance = [float(value) for value in raw.camera_whitebalance[:3]]
-                # LibRaw takes new cameras for older ones whose name begins alike.
-                camera = _camera(self._extract_thumbnail(raw))
-                from_xyz = np.array(
-                    raw_colors.measured(camera) or raw.rgb_xyz_matrix, dtype=float
-                )[:3]
-                to_srgb = np.array(raw.color_matrix, dtype=float)[:3, :3]
-                if not from_xyz.any() and abs(np.linalg.det(to_srgb)) > 1e-6:
-                    # DNG files bring another one, for colors balanced for daylight.
-                    daylight = np.array(raw.daylight_whitebalance[:3], dtype=float)
-                    balanced = np.linalg.inv(to_srgb) @ np.linalg.inv(_XYZ_FROM_SRGB)
-                    from_xyz = balanced / daylight[:, None]
+                from_xyz = _from_xyz(raw, _camera(self._extract_thumbnail(raw)))
         except (rawpy.LibRawError, ValueError) as exc:
             raise RawPyAdapterError(str(exc)) from exc
-        if min(balance) <= 0 or not from_xyz.any() or not np.isfinite(from_xyz).all():
+        if min(balance) <= 0 or from_xyz is None:
             return None
         return balance, from_xyz.tolist()
 
@@ -486,8 +516,46 @@ class RawPyAdapter:
                     raise RawPyAdapterError("the white balance is unknown")
                 with developing:
                     photo, reference = self._linear(raw, thumbnail)
-                    known = _knows_colors(raw, _camera(thumbnail))
-                    return SmallRaw(photo.small(long_edge), reference, known)
+                    camera = _camera(thumbnail)
+                    return SmallRaw(
+                        photo.small(long_edge),
+                        reference,
+                        _knows_colors(raw, camera),
+                        _light(raw, camera),
+                    )
+        except (rawpy.LibRawError, ValueError) as exc:
+            raise RawPyAdapterError(str(exc)) from exc
+
+    def chart(
+        self, path: Source, wanted: str
+    ) -> tuple[str, Optional[raw_colors.Light]]:
+        """
+        Find a color chart in a RAW file and read its patches.
+
+        Parameters
+        ----------
+        path : Source
+            A RAW image.
+        wanted : str
+            JSON, see ``chart::Wanted`` in native/.
+
+        Returns
+        -------
+        tuple[str, Optional[raw_colors.Light]]
+            JSON, see ``chart::Answer`` in native/, and the light in the photo.
+        """
+
+        if rawpy is None:  # pragma: no cover - guarded import path
+            raise RawPyAdapterError("rawpy is not installed")
+        try:
+            with _opened(path) as raw:
+                thumbnail = self._extract_thumbnail(raw)
+                raw.unpack()
+                if self._has_no_balance(raw):
+                    raise RawPyAdapterError("the white balance is unknown")
+                with developing:
+                    photo, _ = self._linear(raw, thumbnail)
+                    return photo.chart(wanted), _light(raw, _camera(thumbnail))
         except (rawpy.LibRawError, ValueError) as exc:
             raise RawPyAdapterError(str(exc)) from exc
 

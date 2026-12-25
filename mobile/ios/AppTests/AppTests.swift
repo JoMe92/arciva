@@ -186,6 +186,12 @@ final class AppTests: XCTestCase {
             })
             """) as? String
         XCTAssertEqual(size, String(8 * 1024 * 1024))
+        // Masks and pictures for the assistant go another way.
+        let mask = try await run("""
+            const body = new Blob([new Uint8Array(3000)], {type: 'image/png'})
+            return await (await fetch('/v1/size', {method: 'POST', body})).text()
+            """) as? String
+        XCTAssertEqual(mask, "3000")
     }
 
     /// What the interface needs of WebKit under an address of its own.

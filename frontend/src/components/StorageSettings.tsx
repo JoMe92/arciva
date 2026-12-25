@@ -17,12 +17,7 @@ export default function StorageSettings() {
       <h3 className="text-[15px] font-semibold">Storage</h3>
       {data ? (
         <>
-          <progress
-            aria-label="Used storage"
-            max={data.total_bytes}
-            value={data.used_bytes}
-            className="ai-progress block h-1.5 w-full"
-          />
+          <progress aria-label="Used storage" max={data.total_bytes} value={data.used_bytes} />
           <p className="flex flex-wrap justify-between gap-x-4 text-[13px]">
             <span>
               {formatBytes(data.used_bytes)} of {formatBytes(data.total_bytes)} used

@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import uuid
 
+import numpy as np
 import pytest
 import pytest_asyncio
 from sqlalchemy import delete, select, update
@@ -16,6 +17,7 @@ from backend.helper import tasks
 
 from test_accounts import account, browser, owner  # noqa: F401
 from test_creations import _draft, _export, _photo
+from test_film_sound import _clip, _film, _heard, _song, _upload, _video
 from test_helpers import _claim, _until, connect, load, run  # noqa: F401
 from test_image_pipeline import _jpeg, add_photo  # noqa: F401
 from test_photo_merges import _scene, _view, _work, ready  # noqa: F401
@@ -102,6 +104,33 @@ async def test_a_helper_makes_a_film(
         await _until(lambda: helper.status.done == 1)
     assert (job["status"], job["artifact_filename"]) == ("completed", "Summer.mp4")
     assert there == here
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("what", ["music", "video"])
+async def test_the_server_makes_films_with_sound(
+    what, client, add_photo, run, TestSessionLocal  # noqa: F811
+):
+    """Helpers only get the photos, so nobody would hear anything."""
+    asked = []
+
+    def combine(folder, details):
+        asked.append(details)
+        return tasks.combine(folder, details)
+
+    music = None
+    if what == "music":
+        asset = await add_photo(_jpeg())
+        music = {"sound_id": (await _upload(client, _song()))["id"]}
+    else:
+        asset = await _video(add_photo, TestSessionLocal, _clip())
+    draft = _film([_photo(asset.id, width=320, height=240)], music=music)
+    async with run(work=_only(combine)):
+        await _until(lambda: _is_there(TestSessionLocal))
+        _, film = await _export(client, draft, "MP4")
+    assert not asked
+    # The music fades out during all of this short film.
+    assert np.abs(_heard(film)).max() > 0.05
 
 
 @pytest.mark.asyncio

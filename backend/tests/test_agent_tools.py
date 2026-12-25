@@ -363,6 +363,9 @@ async def test_leads_the_user_to_pages_and_controls(chat, add_photo):  # noqa: F
     await call("open_page", page="settings", theme="dark")
     place = call.turn.answer.open
     assert (place.page, place.theme) == ("settings", "dark")
+    await call("how_to", topic="storage", show=True)
+    place = call.turn.answer.open
+    assert (place.page, place.section) == ("settings", "photos")
     await call("how_to", topic="settings", show=True)
     await call("open_page", theme="light")
     place = call.turn.answer.open
@@ -424,6 +427,47 @@ async def test_camera_profile_is_set_and_survives_other_looks(
     assert await profile(ids[1]) == "fujifilm-velvia"
     with pytest.raises(Exception, match="There is no profile 'velvia', but: arciva-"):
         await call("adjust_photos", photos=first, advanced={"profile": "velvia"})
+
+
+@pytest.mark.asyncio
+async def test_tables_and_own_profiles_are_removed_and_brought_back(
+    chat, client, add_photo  # noqa: F811
+):
+    asset = await add_photo(_photo((863, 500)))
+    project = str(add_photo.project_id)
+    table = await client.post(
+        "/v1/lookup-tables",
+        params={"name": "Cold"},
+        content="LUT_3D_SIZE 2\n" + "0.2 0.3 0.4\n" * 8,
+    )
+    look = {"curve": [step / 14 for step in range(15)]}
+    light = {"kelvin": 5000, "matrix": [0.1, 0, 0, 0, 0, 0]}
+    edits = {
+        "film": {"kind": "color", "black": [0.8, 0.5, 0.3], "white": [0.1] * 3},
+        "lut": {"externalId": table.json()["content"], "name": "Cold"},
+        "ownProfile": {"name": "Portra", "look": look},
+        "calibration": {"name": "Camera", "lights": [light]},
+        "neutral": [0.5, 1.0, 0.6],
+    }
+    path = f"/v1/projects/{project}/assets/{asset.id}/quick-fix"
+    saved = await client.patch(path, json=edits)
+    assert saved.is_success, saved.text
+    call = await chat(project_id=project, photo_id=asset.id)
+
+    async def groups() -> set[str]:
+        detail = await call.details(asset.id)
+        return set(detail["in_project"].get("adjustments") or {})
+
+    assert await groups() == set(edits)
+    # An own profile counts first, so it cannot stay beside another one.
+    advanced = {"profile": "fujifilm-velvia", "lut": None}
+    await call("adjust_photos", photos="open", advanced=advanced)
+    assert await groups() == {"film", "profile", "calibration", "neutral"}
+    await call("apply_style", photos="open", original=True)
+    # It would be a negative again.
+    assert await groups() == {"film"}
+    assert (await call.undo()).kept == 0
+    assert await groups() == set(edits)
 
 
 @pytest.mark.asyncio

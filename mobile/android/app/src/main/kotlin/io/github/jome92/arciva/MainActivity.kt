@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.os.Environment
 import android.webkit.CookieManager
 import android.webkit.URLUtil
+import android.webkit.WebView
 import android.widget.Toast
 import androidx.activity.addCallback
 import androidx.activity.enableEdgeToEdge
@@ -22,6 +23,7 @@ import io.github.jome92.arciva.lock.LockPlugin
 import io.github.jome92.arciva.offline.Offline
 import io.github.jome92.arciva.offline.OfflinePlugin
 import io.github.jome92.arciva.phone.PhonePlugin
+import io.github.jome92.arciva.share.SharePlugin
 import org.json.JSONObject
 
 class MainActivity : BridgeActivity() {
@@ -62,7 +64,8 @@ class MainActivity : BridgeActivity() {
         BackupSchedule.update(this)
         BackupSchedule.run(this)
         onBackPressedDispatcher.addCallback(this) {
-            if (bridge.webView.canGoBack()) bridge.webView.goBack() else moveTaskToBack(true)
+            // Behind the lock, nobody sees which page comes next.
+            if (lock?.isLocked == true) moveTaskToBack(true) else goBack(bridge.webView)
         }
     }
 
@@ -76,6 +79,12 @@ class MainActivity : BridgeActivity() {
             // Without a name, Capacitor answers that there is no such plugin.
             usual.intercept(if (call.optString("pluginId") in plugins) call else call.put("pluginId", ""))
         }
+    }
+
+    /** The page first closes a dialog or ends a selection, see `back.ts`. */
+    private fun goBack(page: WebView) = page.evaluateJavascript(ASK_FOR_BACK) { mayLeave ->
+        if (mayLeave == "false") return@evaluateJavascript
+        if (page.canGoBack()) page.goBack() else moveTaskToBack(true)
     }
 
     /** Files of the server, such as all originals at once. The system downloads them, also when the app is closed. */
@@ -99,6 +108,9 @@ class MainActivity : BridgeActivity() {
     }
 
     private companion object {
+        /** False if the page has taken the event. */
+        const val ASK_FOR_BACK = "dispatchEvent(new Event('arciva:back', {cancelable: true}))"
+
         val PLUGINS = listOf(
             ServerPlugin::class.java,
             FilesPlugin::class.java,
@@ -107,6 +119,7 @@ class MainActivity : BridgeActivity() {
             PhonePlugin::class.java,
             OfflinePlugin::class.java,
             LockPlugin::class.java,
+            SharePlugin::class.java,
         )
     }
 }

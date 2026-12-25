@@ -47,7 +47,7 @@ export default function FreeSpaceDialog({ onClose }: { onClose: () => void }) {
           Photos that were backed up are deleted from this phone, and stay in Arciva. Right before,
           Arciva checks that the server still has each file.
           {isApple()
-            ? ' Live Photos and photos that you edited in the Photos app stay, because the server has only the original picture of them. iOS keeps deleted photos for 30 days under Recently Deleted, and frees the space afterwards.'
+            ? ' Live Photos, bursts and photos that you edited in the Photos app stay, because the server does not have everything of them. If you use iCloud Photos, the others also disappear from your other devices. iOS keeps deleted photos for 30 days under Recently Deleted, and frees the space afterwards.'
             : null}
         </p>
         <label className="field-label">

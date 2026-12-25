@@ -16,6 +16,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from PIL import Image
 
+from .. import models
 from ..adapters.raw_py import (
     RawPyAdapterError,
     RawPyReadResult,
@@ -23,6 +24,7 @@ from ..adapters.raw_py import (
 )
 from ..constants import RAW_EXTENSIONS
 from ..decoding.raw import RawDecoder
+from ..storage import PosixStorage
 
 logger = logging.getLogger("arciva.raw")
 
@@ -294,3 +296,11 @@ class RawReaderService:
         finally:
             if image is not None:
                 image.close()
+
+
+def raw_file(asset: models.Asset, storage: PosixStorage) -> Path | None:
+    """The RAW file of a photo, if it is one."""
+    if not RawReaderService().supports(Path(asset.original_filename or "")):
+        return None
+    path = storage.path_from_key(asset.storage_uri) if asset.storage_uri else None
+    return path if path and path.exists() else None

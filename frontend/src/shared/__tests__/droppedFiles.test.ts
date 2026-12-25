@@ -28,5 +28,5 @@ test('reads all folders and goes on after a file that cannot be read', async () 
     ['2026/05', 'a.jpg'],
     ['2026/06', 'c.jpg'],
   ])
-  expect(unreadable).toHaveBeenCalledExactlyOnceWith('/2026/05/b.jpg')
+  expect(unreadable).toHaveBeenCalledExactlyOnceWith('2026/05/b.jpg')
 })

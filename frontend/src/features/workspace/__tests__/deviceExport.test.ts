@@ -80,8 +80,14 @@ it('uses the originals of the phone for a large export', async () => {
     vi.mocked(fetch).mockClear()
     await run('resize').files
     expect(asked()).toEqual(['/p0', '/p1', '/p2'])
+    // The file on the phone is not turned.
+    vi.mocked(fetch).mockClear()
+    photos[0].turn = 1
+    await run('original').files
+    expect(asked()).toEqual(['/p0', '/p1', missing, '/p2'])
   } finally {
     delete (window as Window & { Capacitor?: unknown }).Capacitor
     delete (photos[1] as Partial<Photo>).type
+    delete photos[0].turn
   }
 })

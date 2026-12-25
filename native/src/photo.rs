@@ -1,5 +1,6 @@
 use crate::film;
 use crate::jpeg;
+use crate::table;
 use fast_image_resize::{images::Image, images::ImageRef, PixelType, ResizeOptions, Resizer};
 use image::{
     imageops, DynamicImage, ImageDecoder, ImageFormat, ImageReader, Limits, RgbImage, RgbaImage,
@@ -44,13 +45,21 @@ pub fn limit_pixels(pixels: u64) {
     MAX_PIXELS.store(pixels, Ordering::Relaxed);
 }
 
+/// Without decoding the pixels.
+pub fn dimensions(bytes: &[u8]) -> Result<(u32, u32), String> {
+    ImageReader::new(Cursor::new(bytes))
+        .with_guessed_format()
+        .map_err(|e| e.to_string())?
+        .into_dimensions()
+        .map_err(|e| e.to_string())
+}
+
 /// Waits until no other large photo is read. Hold the result while the photo is in memory.
 ///
 /// Not on a thread of `rayon`: while it waits for its own work, it may take on the next
 /// photo, which would then wait for itself.
 pub fn wait_for_memory(bytes: &[u8]) -> Option<MutexGuard<'static, ()>> {
-    let reader = ImageReader::new(Cursor::new(bytes)).with_guessed_format();
-    let (width, height) = reader.ok()?.into_dimensions().ok()?;
+    let (width, height) = dimensions(bytes).ok()?;
     let is_large = width as u64 * height as u64 > LARGE_PIXELS;
     // There is nothing behind the lock that a panic could have left unfinished.
     is_large.then(|| LARGE_PHOTO.lock().unwrap_or_else(|e| e.into_inner()))
@@ -405,11 +414,7 @@ fn named_images(
             .join(format!("{name}.png"));
         let bytes = std::fs::read(path).map_err(|e| format!("image {name}: {e}"))?;
         // Known from the start of the file, before the image needs memory.
-        let (width, height) = ImageReader::new(Cursor::new(&bytes))
-            .with_guessed_format()
-            .map_err(|e| e.to_string())?
-            .into_dimensions()
-            .map_err(|e| e.to_string())?;
+        let (width, height) = dimensions(&bytes)?;
         pixels += width as u64 * height as u64;
         if pixels > MAX_NAMED_PIXELS {
             return Err("the edits have too many images".into());
@@ -435,6 +440,7 @@ pub fn render(
         icc = icc.filter(|_| film.keeps_profile());
     }
     let has_alpha = image.color().has_alpha();
+    let table = table::in_edits(adjustments)?;
     let adjustments = adjustments.map(parse).transpose()?;
 
     let (mut width, mut height) = (image.width(), image.height());
@@ -475,7 +481,9 @@ pub fn render(
             width,
             height,
             &adjustments,
-            None,
+            table
+                .as_ref()
+                .map(|t| (t.colors().as_flattened(), t.size() as u32)),
             &images,
         )?;
         if !has_alpha {

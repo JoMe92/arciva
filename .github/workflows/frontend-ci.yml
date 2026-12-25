@@ -5,16 +5,27 @@ on:
     branches: [ main, develop ]
     paths:
       - 'frontend/**'
+      # The rules of the design system read these.
+      - 'docs/design-system/**'
+      - 'backend/tests/*.py'
       - '.github/workflows/frontend-ci.yml'
   push:
     branches: [ main, develop ]
     paths:
       - 'frontend/**'
+      # The rules of the design system read these.
+      - 'docs/design-system/**'
+      - 'backend/tests/*.py'
       - '.github/workflows/frontend-ci.yml'
 
 permissions:
   contents: read
   packages: read
+
+concurrency:
+  # A new push to a pull request ends the checks of the commit before.
+  group: frontend-ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   build:

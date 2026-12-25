@@ -79,7 +79,19 @@ final class PhonePlugin: NSObject, Plugin, QLPreviewControllerDataSource {
     private struct BackedUp {
         let photo: PhonePhoto
         let bytes: Int64
-        let checksums: [String]
+        /// The checksums of the files that were sent, by their key.
+        let sent: [String: String]
+
+        /// Nil if one of its files was never sent. iOS takes a moment to tell which files there
+        /// are, so this is only for photos that are about to go.
+        var checksums: [String]? {
+            var found: [String] = []
+            for file in photo.files {
+                guard file.resource != nil, let checksum = sent[file.key] else { return nil }
+                found.append(checksum)
+            }
+            return found
+        }
     }
 
     @MainActor
@@ -91,9 +103,13 @@ final class PhonePlugin: NSObject, Plugin, QLPreviewControllerDataSource {
         // Also those of albums that are not chosen any more.
         return await Backup.photos(in: nil, log, where: \.isDone).compactMap { photo in
             guard photo.taken <= limit, photo.isWholeOnServer else { return nil }
-            let files = [photo.key, photo.rawKey].compactMap { entries[$0] }.filter { $0.version == photo.version }
-            let bytes = files.compactMap(\.size).reduce(0, +)
-            return BackedUp(photo: photo, bytes: bytes, checksums: files.compactMap(\.sha256))
+            var bytes: Int64 = 0, sent: [String: String] = [:]
+            for key in [photo.key, photo.rawKey] {
+                guard let entry = entries[key], entry.version == photo.version, entry.state == .done else { continue }
+                bytes += entry.size ?? 0
+                sent[key] = entry.sha256
+            }
+            return BackedUp(photo: photo, bytes: bytes, sent: sent)
         }
     }
 

@@ -10,12 +10,14 @@ import io
 import os
 import socket
 import sys
+from collections.abc import Iterator
 from typing import Any, BinaryIO, Callable
 
 from . import protocol, sandbox
 
 Answer = tuple[dict[str, Any], bytes]
-Operation = Callable[[BinaryIO, dict[str, Any]], Answer]
+#: Long answers come in parts.
+Operation = Callable[[BinaryIO, dict[str, Any]], "Answer | Iterator[Answer]"]
 
 _turns: "_Turns | None" = None
 
@@ -78,14 +80,20 @@ def _raw(most_pixels: int) -> dict[str, Operation]:
             "size": photo.linear.size,
             "colors_known": photo.colors_known,
             "pixels": len(pixels),
+            "light": photo.light,
         }
         return info, pixels + (photo.reference or b"")
+
+    def chart(file: BinaryIO, options: dict[str, Any]) -> Answer:
+        found, light = adapter.chart(file, options["wanted"])
+        return {"light": light}, found.encode()
 
     return {
         "read": read,
         "develop": develop,
         "white_balance": white_balance,
         "small": small,
+        "chart": chart,
     }
 
 
@@ -117,10 +125,32 @@ def _films(most_pixels: int) -> dict[str, Operation]:
     for module in pkgutil.walk_packages(av.__path__, "av."):
         if module.name != "av.__main__":
             importlib.import_module(module.name)
-    return {"picture": lambda file, _: ({}, films.picture(file, most_pixels))}
+    return {
+        "picture": lambda file, _: ({}, films.picture(file, most_pixels)),
+        "clip": lambda file, options: films.clip(
+            file,
+            start=options["start"],
+            seconds=options["seconds"],
+            rate=options["rate"],
+            place=options["place"],
+            fill=options["fill"],
+            most_pixels=most_pixels,
+        ),
+        "sound": lambda file, options: films.sound(
+            file, start=options["start"], seconds=options["seconds"]
+        ),
+        "about_sound": lambda file, _: (films.about_sound(file), b""),
+    }
 
 
-_KINDS = {"raw": _raw, "pictures": _pictures, "films": _films}
+_KINDS = {
+    "raw": _raw,
+    "pictures": _pictures,
+    "films": _films,
+    # Of their own, because a film takes minutes and new videos must not wait for it.
+    "clips": _films,
+    "sounds": _films,
+}
 
 
 def _load_the_rest() -> None:
@@ -198,12 +228,23 @@ def _silence(*numbers: int) -> None:
 
 
 def _answer(
-    operations: dict[str, Operation], request: dict[str, Any], file: BinaryIO
+    operations: dict[str, Operation],
+    request: dict[str, Any],
+    file: BinaryIO,
+    target: BinaryIO,
 ) -> Answer:
     try:
-        return operations[request["operation"]](file, request)
+        answer = operations[request["operation"]](file, request)
+        if isinstance(answer, tuple):
+            return answer
+        for info, data in answer:
+            protocol.send(target, {**info, "more": True}, data)
+        return {}, b""
     except protocol.BrokenMessage:
         raise
+    # Nobody listens any more, or else the next message fails as well.
+    except BrokenPipeError:
+        return {}, b""
     # Damaged files raise nearly anything.
     except Exception as exc:
         return {"error": type(exc).__name__, "text": str(exc)[:500]}, b""
@@ -239,7 +280,7 @@ def main(arguments: list[str]) -> int:
         if opened is None:
             opened = _handed_over(request) or io.BytesIO(data)
         with opened as file:
-            info, result = _answer(operations, request, file)
+            info, result = _answer(operations, request, file, target)
         try:
             protocol.send(target, info, result)
         except OSError:

@@ -285,7 +285,7 @@ describe('ProjectIndex', () => {
     renderPage()
     const dialog = await openSettings('p1')
     fireEvent.change(dialog.getByDisplayValue('Alps'), { target: { value: 'Dolomites' } })
-    fireEvent.click(dialog.getByRole('button', { name: /save/i }))
+    fireEvent.click(dialog.getByRole('button', { name: 'Done' }))
     expect(await screen.findByText('Dolomites')).toBeInTheDocument()
     expect(updateProject).toHaveBeenCalledWith('p1', {
       title: 'Dolomites',
@@ -301,7 +301,7 @@ describe('ProjectIndex', () => {
     renderPage()
     const dialog = await openSettings('p1')
     fireEvent.change(dialog.getByDisplayValue('Alps'), { target: { value: 'Dolomites' } })
-    fireEvent.click(dialog.getByRole('button', { name: /save/i }))
+    fireEvent.click(dialog.getByRole('button', { name: 'Done' }))
     expect(await dialog.findByText(/Server is busy/)).toBeInTheDocument()
     expect(screen.queryByText('Dolomites')).not.toBeInTheDocument()
     expect(screen.getByText('Alps')).toBeInTheDocument()

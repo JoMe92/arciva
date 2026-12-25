@@ -26,6 +26,8 @@ export type Photo = {
   aspectRatio?: number | null
   /** Width of the original in pixels, if known. */
   pixelWidth?: number | null
+  /** Quarters by which it was turned here. The original stays as it is. */
+  turn?: number
   isPreview: boolean
   previewOrder: number | null
   metadataWarnings: string[]

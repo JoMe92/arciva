@@ -108,12 +108,7 @@ export default function RecognitionSettings() {
                 : 'New photos are looked at after the import.'}
           </p>
           {state.waiting ? (
-            <progress
-              aria-label="Photos that were looked at"
-              max={total}
-              value={state.done}
-              className="ai-progress block h-1.5 w-full"
-            />
+            <progress aria-label="Photos that were looked at" max={total} value={state.done} />
           ) : null}
           {state.problem ? (
             <p className="text-footnote text-warning-text">

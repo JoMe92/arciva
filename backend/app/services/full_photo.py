@@ -55,6 +55,13 @@ class FullPhotos:
         photo = await self._photo(key)
         return await asyncio.to_thread(photo.region, part, photo_width)
 
+    async def whole(self, key: PhotoKey, long_edge: int) -> bytes:
+        """The whole photo as a JPEG that is not larger than `long_edge`."""
+        photo = await self._photo(key)
+        width, height = photo.size
+        photo_width = max(1, round(width * min(1, long_edge / max(width, height))))
+        return await asyncio.to_thread(photo.region, (0, 0, 1, 1), photo_width)
+
     async def _photo(self, key: PhotoKey) -> arciva_imaging.FinishedPhoto:
         task = self._photos.get(key)
         if task is None:

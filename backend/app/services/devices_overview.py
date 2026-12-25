@@ -7,7 +7,7 @@ import socket
 from collections import defaultdict
 from uuid import UUID
 
-from sqlalchemy import Select, func, select
+from sqlalchemy import Select, false, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
@@ -109,6 +109,9 @@ def _failed(kind: str) -> Select[tuple[models.Asset]]:
             (models.PhotoScan.asset_id == asset.id)
             & (models.PhotoScan.status == models.AnalysisStatus.FAILED),
         )
+    if kind == helpers.RENDER:
+        # The export itself says what is missing in it.
+        return select(asset).where(false())
     trouble = models.WorkTrouble
     return select(asset).join(
         trouble,

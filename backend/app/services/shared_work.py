@@ -21,14 +21,16 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import ColumnElement
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .. import models
+from .. import models, schemas
 from ..storage import PosixStorage
 from . import helpers, leases, photo_scan, raw_development, recognition_models
+from . import renderings
 from . import thing_kinds
 from .derivatives import DERIVATIVE_SIZES, RAW_PREVIEW_VARIANT
 from .leases import Held
 from .photo_scan import Look, ScanSettings, Seen
 from .raw_development import Developed
+from .storage_space import RESERVED_BYTES
 
 #: A JPEG with all pixels of the largest cameras.
 MAX_FILE_BYTES = 400 * 1024 * 1024
@@ -237,6 +239,37 @@ async def _store_look(held: Held, answer: dict[str, Any]) -> bool:
     return await photo_scan.store(held, Look(None, settings, known["quarters"]), seen)
 
 
+# --- rendering for an export ---
+
+
+async def _can_render() -> bool:
+    folder = PosixStorage.from_env().uploads
+    free = await asyncio.to_thread(lambda: shutil.disk_usage(folder).free)
+    return free > RESERVED_BYTES and await raw_development.originals_are_there()
+
+
+async def _render_task(db: AsyncSession, held: Held) -> Task | None:
+    files = await renderings.input_files(db, held)
+    if files is None:
+        await leases.give_back(db, held)
+        return None
+    if not all([await asyncio.to_thread(path.is_file) for path in files.values()]):
+        await leases.leave_to_server(db, held, "A file is missing.")
+        return None
+    return Task(await renderings.details_of(db, held), files)
+
+
+async def _store_rendered(held: Held, answer: dict[str, Any]) -> bool:
+    _Strict.model_validate(answer)
+    result = folder_of(held.id) / renderings.RESULT
+    output = schemas.ExportOutputFormat(held.details["settings"]["output_format"])
+    if not result.is_file():
+        raise WrongResult("The photo is missing.")
+    if not await asyncio.to_thread(renderings.is_picture, result, output):
+        raise WrongResult("The photo cannot be read.")
+    return await renderings.store(held, result)
+
+
 # --- all kinds ---
 
 
@@ -270,6 +303,14 @@ KINDS = {
         _always,
         _look_task,
         _store_look,
+    ),
+    helpers.RENDER: Kind(
+        renderings.waiting,
+        models.Rendering.id,
+        _can_render,
+        _render_task,
+        _store_rendered,
+        (renderings.RESULT,),
     ),
 }
 
@@ -306,6 +347,8 @@ async def input_file(db: AsyncSession, held: Held, name: str) -> Path | None:
         if source is None:
             return None
         return {"original": source.original, "picture": source.picture}.get(name)
+    if held.kind == helpers.RENDER:
+        return (await renderings.input_files(db, held) or {}).get(name)
     asset = await db.get(models.Asset, held.subject_id)
     if asset is None or name != "picture":
         return None

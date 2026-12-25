@@ -30,7 +30,8 @@ logger = logging.getLogger("arciva.helpers")
 
 DEVELOP = "develop"
 RECOGNIZE = "recognize"
-KINDS = (DEVELOP, RECOGNIZE)
+RENDER = "render"
+KINDS = (DEVELOP, RECOGNIZE, RENDER)
 
 #: Changes when server and helper would no longer understand each other.
 PROTOCOL = 1
@@ -108,6 +109,20 @@ async def connect(
     await db.flush()
     signed = _signer().sign(f"{helper.id}:{token}").decode("utf-8")
     return helper, signed
+
+
+async def add_missing_kinds(db: AsyncSession, helper: models.Helper) -> None:
+    """For helpers that were connected before this server knew all kinds."""
+    known = set(
+        await db.scalars(
+            select(models.HelperWork.kind).where(
+                models.HelperWork.helper_id == helper.id
+            )
+        )
+    )
+    for kind in KINDS:
+        if kind not in known:
+            db.add(models.HelperWork(helper_id=helper.id, kind=kind))
 
 
 async def _free_name(db: AsyncSession, name: str) -> str:

@@ -2760,7 +2760,7 @@ class MergedPhoto(BaseModel):
 
 # --- other computers that help this server ---
 
-HelperKind = Literal["develop", "recognize"]
+HelperKind = Literal["develop", "recognize", "render"]
 
 
 class HelperProgram(BaseModel):

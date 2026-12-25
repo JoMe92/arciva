@@ -4,7 +4,7 @@ Runs the API, the worker and the web app directly on your machine. Use it on arm
 
 ## What you need
 
-- Python 3.11
+- Python 3.12
 - [Rust](https://rustup.rs/), to build `native/`
 - exiftool (Debian, Ubuntu, Raspberry Pi OS: `sudo apt install libimage-exiftool-perl`). The version of Debian 13 is not safe, and exports get no metadata with it: take [13.68 or newer](https://exiftool.org/) and set `EXIFTOOL_PATH`.
 - Redis on port 6379
@@ -15,13 +15,15 @@ PostgreSQL is optional. Without it, Arciva uses SQLite.
 ## Set up
 
 ```bash
-python3.11 -m venv .venv
+python3.12 -m venv .venv
 . .venv/bin/activate
 pip install -r backend/requirements.txt
 pip install ./native
 cp backend/.env.example .env
 mkdir -p ~/arciva-data/db ~/arciva-data/media
 ```
+
+If your `.venv` still has Python 3.11, delete it and create it again: some packages need 3.12.
 
 The database is created at the first start. For PostgreSQL, set `DATABASE_URL` in `.env`.
 

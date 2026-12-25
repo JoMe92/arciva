@@ -45,6 +45,11 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
               () => this.dispatchEvent(new ProgressEvent('error'))
             )
           }
+          const ask = window.fetch
+          window.fetch = async (address, options) => {
+            const body = options?.body
+            return ask(address, body instanceof Blob ? { ...options, body: await body.arrayBuffer() } : options)
+          }
         })()
         """
         return WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: true)

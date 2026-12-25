@@ -48,6 +48,9 @@ val copyInterface = tasks.register<CopyInterface>("copyInterface") {
 }
 
 android {
+    // Java on a computer drops headers with `Sec-`, Android sends them.
+    testOptions { unitTests.all { it.systemProperty("sun.net.http.allowRestrictedHeaders", "true") } }
+
     namespace = "io.github.jome92.arciva"
     compileSdk = 37
 

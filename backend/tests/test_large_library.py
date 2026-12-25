@@ -8,10 +8,10 @@ from datetime import datetime, timedelta
 import numpy as np
 import pytest
 import pytest_asyncio
-from sqlalchemy import delete, select, text
+from sqlalchemy import delete, insert, select, text
 
 from backend.app import models
-from backend.app.services import pairing, statistics
+from backend.app.services import pairing, photo_analysis, statistics
 
 USER = uuid.UUID("12345678-1234-5678-1234-567812345678")
 OTHER = uuid.UUID("99999999-1234-5678-1234-567812345678")
@@ -123,6 +123,34 @@ async def test_pages_of_the_whole_library_are_in_one_order(client, library):
     assert [p["asset_id"] for p in await _all(client, filters=types)] == [
         p["asset_id"] for p in everything
     ]
+
+
+@pytest.mark.asyncio
+async def test_the_assistant_gets_all_photos(library, TestSessionLocal):
+    # More than both databases take as single values.
+    many = 33_000
+    analysis = models.PhotoAnalysis
+    async with TestSessionLocal() as db:
+        photo = {
+            "user_id": USER,
+            "original_filename": "a.jpg",
+            "mime": "image/jpeg",
+            "size_bytes": 1,
+            "format": "JPEG",
+            "status": models.AssetStatus.READY,
+        }
+        ids = [uuid.uuid4() for _ in range(many)]
+        await db.execute(insert(models.Asset), [{**photo, "id": id_} for id_ in ids])
+        db.add(
+            analysis(asset_id=ids[0], user_id=USER, status=models.AnalysisStatus.FAILED)
+        )
+        await db.flush()
+        assert await photo_analysis.queue_photos(db, USER) > many
+        states = select(analysis.status).where(analysis.asset_id == ids[0])
+        assert await db.scalar(states) == models.AnalysisStatus.WAITING
+        foreign = select(analysis).where(analysis.asset_id == library["foreign"].id)
+        assert await db.scalar(foreign) is None
+        await db.rollback()
 
 
 @pytest.mark.asyncio
@@ -240,8 +268,9 @@ async def test_photos_of_a_period(client, library, period):
 async def test_statistics_are_gathered_once_the_library_has_grown(
     client, library, TestSessionLocal, monkeypatch
 ):
-    async with TestSessionLocal() as db:
-        engine = db.bind
+    engine = TestSessionLocal.kw["bind"]
+    if engine.dialect.name != "sqlite":
+        pytest.skip("PostgreSQL gathers its own")
     monkeypatch.setattr(statistics, "SessionLocal", TestSessionLocal)
     monkeypatch.setattr(statistics, "engine", engine)
     assert not await statistics.refresh()

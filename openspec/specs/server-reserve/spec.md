@@ -12,6 +12,10 @@ The server SHALL copy its database, the masks of edits and the lookup tables to 
 - **WHEN** no good backup was made for two days
 - **THEN** the page "Devices" warns the owner and says why
 
+#### Scenario: An import takes days
+- **WHEN** a backup is due while photos are imported
+- **THEN** it waits for a pause, but not once two backups are missing
+
 #### Scenario: Copy is damaged
 - **WHEN** a copy does not pass the check
 - **THEN** the earlier good ones stay, and it does not count

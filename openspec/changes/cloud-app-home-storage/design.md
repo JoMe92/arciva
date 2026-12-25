@@ -88,7 +88,7 @@ The agent asks for work with a request that stays open for up to 20 seconds, lik
 | `store` | Fetches a file, writes it beside its place, compares SHA-256, renames it, reads it again and confirms | A name that exists, also with other upper and lower case. A type that Arciva does not know. Less free space than its reserve |
 | `read` | Sends an original | More than its limit for a day |
 | `move` | Renames within the folder, after a corrected date | A target that exists |
-| `note` | Writes the `.xmp` file beside a photo, keeps the last ten versions | More than 1 MB, any other kind of file |
+| `note` | Writes the `.xmp` file beside a photo, keeps earlier versions for 30 days, and always the last ten | More than 1 MB, any other kind of file |
 | `put_aside` | Moves a photo to `removed/`. **It is deleted by the agent itself, 30 days later** | More than its limit for a day, until somebody at home agrees |
 | `check` | Reads files again and reports missing or changed ones | – |
 | `backup` | Fetches the backup of the night and reads it again | Replacing or deleting an older one |

@@ -1,36 +1,7 @@
-import sys
-import types
 import uuid
 
 import pytest
 from sqlalchemy import select
-
-
-class _FakeRedis:
-    async def enqueue_job(self, *_args, **_kwargs):
-        return None
-
-    async def close(self):
-        return None
-
-
-async def _fake_create_pool(*_args, **_kwargs):
-    return _FakeRedis()
-
-
-class _FakeRedisSettings:
-    @classmethod
-    def from_dsn(cls, _dsn):
-        return cls()
-
-
-sys.modules.setdefault(
-    "arq",
-    types.SimpleNamespace(create_pool=_fake_create_pool, cron=lambda *a, **k: None),
-)
-sys.modules.setdefault(
-    "arq.connections", types.SimpleNamespace(RedisSettings=_FakeRedisSettings)
-)
 
 
 @pytest.mark.asyncio
@@ -157,7 +128,8 @@ async def test_projects_list_includes_picked_previews(client, TestSessionLocal):
     listing = r.json()
     entry = next(item for item in listing if item["id"] == proj_id)
     assert entry["preview_images"]
-    assert entry["preview_images"][0]["asset_id"] == asset_id
+    # Cards show one photo, and only the settings of a project the others.
+    assert [image["asset_id"] for image in entry["preview_images"]] == [asset_id]
 
     r = await client.get(f"/v1/projects/{proj_id}")
     assert r.status_code == 200

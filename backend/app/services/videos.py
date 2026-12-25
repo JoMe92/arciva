@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .. import models
 from ..constants import VIDEO_EXTENSIONS, VIDEO_FORMATS
 from ..decoding import pool
+from ..sql import one_of
 
 #: What browsers are told. They play QuickTime files only as MP4, which are alike.
 _MEDIA_TYPES = {
@@ -31,7 +32,7 @@ def supports(name: str | Path) -> bool:
 
 async def are_among(db: AsyncSession, asset_ids: list[UUID]) -> bool:
     found = select(models.Asset.id).where(
-        models.Asset.id.in_(asset_ids), models.Asset.format.in_(VIDEO_FORMATS)
+        one_of(models.Asset.id, asset_ids), models.Asset.format.in_(VIDEO_FORMATS)
     )
     return await db.scalar(found.limit(1)) is not None
 

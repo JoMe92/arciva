@@ -23,6 +23,8 @@ A project with 10,900 files took between 3 and 80 seconds to open on a computer 
 ## Consequences
 
 - The two indexes need about 15 MB for 54,000 photos, and every import writes them.
+- SQLite also considers these indexes for other queries, and takes the wrong one where several look equally good. The covers of projects, the photos in the trash and the hub with one project therefore have small indexes of their own.
+- An index that is added to a library with statistics gets its own at once. SQLite believes otherwise that it finds ten photos, and read four times as much for the hub.
 - A new column of the list has to be added to the index as well, or SQLite reads the table again.
 - PostgreSQL stores large values apart from the rows, so it only has the index for the date.
 - Photos without a capture date are sorted by the clock of the server at the time of the import. If its time zone changes, those already there keep their date.

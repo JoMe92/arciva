@@ -6,13 +6,13 @@ from typing import Any, Literal, Sequence
 from uuid import UUID
 
 import arciva_imaging
-from pydantic import TypeAdapter
-from sqlalchemy import Integer, Select, String, func, select, type_coerce
+from sqlalchemy import Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Bundle
 
 from .. import models, photo_owner, schemas
 from ..originals import OriginalsUnavailable
+from ..sql import as_stored, by_bytes
 from ..storage import PosixStorage
 from ..imaging import capture_date, read_exif
 from .photo_index import (
@@ -176,11 +176,14 @@ _ORDERS = {
     # Photos of a burst have the same second, so their names decide.
     "newest": (
         models.ProjectAsset.photo_date.desc(),
-        models.Asset.original_filename.desc(),
+        by_bytes(models.Asset.original_filename).desc(),
     ),
-    "oldest": (models.ProjectAsset.photo_date, models.Asset.original_filename),
+    "oldest": (
+        models.ProjectAsset.photo_date,
+        by_bytes(models.Asset.original_filename),
+    ),
     "added": (models.ProjectAsset.added_at.desc(),),
-    "name": (func.lower(models.Asset.original_filename), models.Asset.id),
+    "name": (by_bytes(func.lower(models.Asset.original_filename)), models.Asset.id),
 }
 
 
@@ -216,14 +219,11 @@ def _from_indexes(query: Select, *, whole: bool = True) -> Select:
 
 
 def raw_columns(model: type, columns: str) -> list:
-    """Columns as SQLite stores them, without a Python object for every value."""
-    raw = []
-    for name in columns.split():
-        column = getattr(model, name)
-        number = column.type.python_type in (int, bool)
-        stored = type_coerce(column, Integer if number else String)
-        raw.append(stored.label(f"{model.__tablename__}_{name}"))
-    return raw
+    """Columns without a Python object for every value."""
+    return [
+        as_stored(getattr(model, name)).label(f"{model.__tablename__}_{name}")
+        for name in columns.split()
+    ]
 
 
 # The fields of `Row` in native/src/list.rs, in the same order.
@@ -244,9 +244,6 @@ _RAW_COLUMNS = (
 )
 
 
-_ITEMS = TypeAdapter(list[schemas.AssetListItem])
-
-
 async def photo_list_json(
     db: AsyncSession,
     project_id: UUID,
@@ -257,12 +254,6 @@ async def photo_list_json(
     asset_ids: Sequence[UUID] | None = None,
 ) -> bytes:
     """What `load_asset_items` returns, as JSON and fast enough for thousands."""
-    if db.get_bind().dialect.name != "sqlite":
-        # The native list reads ids and times as SQLite stores them.
-        items = await load_asset_items(
-            db, project_id, asset_ids, user_id=user_id, sort=sort, limit=limit
-        )
-        return _ITEMS.dump_json(items, exclude_none=True)
     query = _photos_query(
         _RAW_COLUMNS, project_id, user_id, sort, whole=limit is None
     ).limit(limit)
@@ -309,11 +300,8 @@ async def load_asset_items(
     *,
     user_id: UUID,
     sort: PhotoOrder = "added",
-    limit: int | None = None,
 ) -> list[schemas.AssetListItem]:
-    query = _photos_query(
-        _LIST_COLUMNS, project_id, user_id, sort, whole=limit is None
-    ).limit(limit)
+    query = _photos_query(_LIST_COLUMNS, project_id, user_id, sort)
     if asset_ids:
         query = query.where(models.ProjectAsset.asset_id.in_(asset_ids))
     rows = (await db.execute(query)).all()

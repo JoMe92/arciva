@@ -205,3 +205,14 @@ The owner SHALL be able to wake a helper that is not there, if its network card 
 #### Scenario: Network card not known
 - **WHEN** the helper has never told the address of its network card
 - **THEN** the page does not offer to wake it
+
+### Requirement: As much as the computer can do
+The server and its helpers SHALL decide from the processor cores and the memory how many photos they develop, import and export at the same time. A server SHALL leave half of the memory to everything else. The limits of a container SHALL count instead of those of the computer. The owner SHALL be able to set the number of imports.
+
+#### Scenario: Raspberry Pi
+- **WHEN** the server has 4 cores
+- **THEN** it develops one RAW photo at a time, and imports or renders two photos
+
+#### Scenario: Larger server
+- **WHEN** the server has 16 cores and may use 24 GB of memory
+- **THEN** it develops four RAW photos at a time, and imports or renders eight photos

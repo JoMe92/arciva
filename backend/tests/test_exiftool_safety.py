@@ -74,6 +74,8 @@ for line in sys.stdin:
         asked.append(line)
         continue
     for code in asked:
+        if code in ("-charset", "filename=utf8"):
+            continue
         try:
             print("13.70" if code == "-ver" else repr(eval(code)))
         except Exception as exc:

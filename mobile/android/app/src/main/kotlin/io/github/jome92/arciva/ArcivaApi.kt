@@ -105,6 +105,7 @@ class ArcivaApi(
     private fun open(method: String, path: String, token: String?): HttpURLConnection {
         checkServer()
         val connection = URL(origin + path).openConnection() as HttpURLConnection
+        connection.sayWhoAsks()
         connection.requestMethod = method
         connection.connectTimeout = 15_000
         // The server reads a large file again before it answers.

@@ -22,7 +22,7 @@ import pytest_asyncio
 from httpx import ASGITransport
 from sqlalchemy import delete, select, update
 
-from backend.app import models
+from backend.app import files, models
 from backend.app.originals import OriginalAtHome
 from backend.app.routers import storage_work
 from backend.app.services import (
@@ -395,6 +395,61 @@ async def test_only_the_owner_sees_the_storage(
         own = await home_storage.waiting_of(db, asset.user_id)
     assert theirs.connected and not theirs.asset_ids
     assert own.asset_ids == [asset.id]
+
+
+@pytest.mark.asyncio
+async def test_reaches_a_server_that_does_not_know_its_name(
+    home, app, monkeypatch, tmp_path
+):
+    """After a restart, a server without ALLOWED_HOSTS has seen no public name yet."""
+    from types import SimpleNamespace
+
+    from backend.app import security
+    from backend.app.middleware import KnownHostMiddleware
+
+    monkeypatch.setattr(
+        security, "has_signed_session", lambda request: bool(request.cookies)
+    )
+
+    def guarded():
+        settings = SimpleNamespace(allowed_hosts="", allowed_origins=[])
+        return ASGITransport(KnownHostMiddleware(app, settings))
+
+    address = "https://photos.example.com"
+    async with httpx.AsyncClient(transport=guarded(), base_url=address) as stranger:
+        assert (await stranger.get("/health")).status_code == 421
+    monkeypatch.setitem(globals(), "SERVER", address)
+    home.transport = guarded()
+    await home.connect()
+    program = home.program(transport=guarded())
+    async with program._client() as client:
+        assert await program._hello(client, "connected")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("request_of", ["/hello", "/next"])
+async def test_ends_even_if_the_line_breaks_at_that_moment(home, request_of):
+    asks = asyncio.Event()
+
+    class Breaks(httpx.AsyncBaseTransport):
+        async def handle_async_request(self, request):
+            if request.url.path.endswith(request_of):
+                asks.set()
+                try:
+                    await asyncio.sleep(60)
+                except asyncio.CancelledError:
+                    raise httpx.ReadError("cut") from None
+            return await home.transport.handle_async_request(request)
+
+    await home.connect()
+    program = asyncio.create_task(home.program(Breaks()).run())
+    async with asyncio.timeout(30):
+        await asks.wait()
+    program.cancel()
+    await asyncio.wait({program}, timeout=10)
+    ended = program.cancelled()
+    program.cancel()
+    assert ended
 
 
 @pytest.mark.asyncio
@@ -1251,7 +1306,13 @@ def test_what_was_put_aside_stays_for_30_days(vault):
     assert not day.exists()
 
 
-def test_earlier_notes_are_kept(vault):
+def test_earlier_notes_are_kept(vault, monkeypatch):
+    class Slow(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls(2026, 7, 1, 12, 0, 0, 5, tzinfo=tz)
+
+    monkeypatch.setattr("backend.storage_agent.vault.datetime", Slow)
     vault.store(_part(vault, b"one"), "originals/u/a.jpg")
     with pytest.raises(Refused, match=".xmp"):
         vault.write_note("originals/u/a.jpg", _part(vault, b"#!/bin/sh"))
@@ -1259,8 +1320,14 @@ def test_earlier_notes_are_kept(vault):
         content = b"<x:xmpmeta>%d</x:xmpmeta>" % number
         vault.write_note("originals/u/a.jpg", _part(vault, content))
     earlier = vault.folder / "arciva-removed/xmp/u/a.jpg"
+    # A bad server cannot push out the first one with many others.
+    assert len(list(earlier.iterdir())) == 13
+    for path in earlier.iterdir():
+        os.utime(path, (OLD.timestamp() - 28 * 86400,) * 2)
+    content = b"<x:xmpmeta>14</x:xmpmeta>"
+    vault.write_note("originals/u/a.jpg", _part(vault, content))
     kept = sorted(earlier.iterdir())
-    assert len(kept) == 10 and kept[-1].read_bytes().endswith(b"12</x:xmpmeta>")
+    assert len(kept) == 10 and kept[-1].read_bytes().endswith(b"13</x:xmpmeta>")
     assert (vault.folder / "u/a.jpg").read_bytes() == b"one"
 
 
@@ -1327,6 +1394,23 @@ def test_only_orders_of_the_right_server_count_and_only_once():
     ):
         with pytest.raises(orders.WrongOrder):
             reader.read(*wrong)
+
+
+def test_counting_waits_for_whoever_looks_at_the_file(tmp_path, monkeypatch):
+    """Windows does not replace a file that somebody reads at that moment."""
+    looks = [PermissionError("Access is denied")] * 2
+    replace = os.replace
+
+    def like_windows(source, target):
+        if looks:
+            raise looks.pop()
+        replace(source, target)
+
+    monkeypatch.setattr(files, "REPLACE_ATTEMPTS", 3)
+    monkeypatch.setattr(os, "replace", like_windows)
+    limits.change_limits(tmp_path, read_gb_a_day=0.000001)
+    limits.Counter(tmp_path).note_read(10**9)
+    assert not limits.Counter(tmp_path).may_read(1)
 
 
 def test_limits_are_kept_over_a_restart(tmp_path):
@@ -1647,6 +1731,28 @@ async def test_a_photo_from_home_finds_its_raw_file(
             select(pair.raw_asset_id).where(pair.project_id == project.id)
         )
         assert found.all() == [raw.id]
+
+
+@pytest.mark.asyncio
+async def test_others_can_write_while_an_import_waits_for_its_place(
+    home, at_once, TestSessionLocal
+):
+    """SQLite has a single writer, for whom the others wait only 15 seconds."""
+    await home.connect()
+    name = f"{uuid.uuid4().hex}.jpg"
+    path = _copy_there(home, name, _picture())
+    lock = original_places._choosing
+    async with lock:
+        work = asyncio.create_task(home.work_until(lambda: not path.exists()))
+        async with asyncio.timeout(20):
+            while not lock._waiters:
+                await asyncio.sleep(0.05)
+        async with asyncio.timeout(5), TestSessionLocal() as db:
+            user_id = await db.scalar(select(models.User.id).limit(1))
+            db.add(models.Project(user_id=user_id, title="Meanwhile"))
+            await db.commit()
+    await work
+    assert len(await _named(TestSessionLocal, name)) == 1
 
 
 @pytest.mark.asyncio

@@ -224,17 +224,18 @@ async def _take(
     asset.metadata_json = reading.metadata
     asset.metadata_warnings = "\n".join(reading.warnings) or None
     asset.reference_count = 1
-    db.add(asset)
-    await db.flush()
-    if known := remember_folder(asset, photo.folder or None):
-        db.add(known)
-    # From here on, it is found again after an interruption.
-    asset.sha256 = sha256
-    for name, data, size in pictures:
-        await store_derivative(
-            db, asset, storage, sha256=sha256, variant=name, data=data, size=size
-        )
-    key = await original_places.choose_place(db, storage, asset, reading.taken_at)
+    async with original_places.choosing():
+        db.add(asset)
+        await db.flush()
+        if known := remember_folder(asset, photo.folder or None):
+            db.add(known)
+        # From here on, it is found again after an interruption.
+        asset.sha256 = sha256
+        for name, data, size in pictures:
+            await store_derivative(
+                db, asset, storage, sha256=sha256, variant=name, data=data, size=size
+            )
+        key = await original_places.choose_place(db, storage, asset, reading.taken_at)
     place = storage.place_of(key)
     await asyncio.to_thread(
         home_files.write_note, place, asset.id, photo.size, photo.sha256

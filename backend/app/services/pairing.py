@@ -16,7 +16,6 @@ from sqlalchemy import (
     literal_column,
     or_,
     select,
-    type_coerce,
     update,
 )
 from sqlalchemy.exc import IntegrityError, OperationalError
@@ -24,6 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
 from ..constants import JPEG_EXTENSIONS, RAW_EXTENSIONS
+from ..sql import as_stored
 from .app_settings import get_app_setting, set_app_setting
 from .folders import origin_condition, shot_folders
 from .metadata_states import has_rating
@@ -98,19 +98,13 @@ class _Photo(NamedTuple):
     original_filename: str
 
 
-# A project can have thousands of photos, so ids stay the text that SQLite has until
-# they are needed.
+# A project can have thousands of photos, so ids stay text until they are needed.
 _COLUMNS = (
-    type_coerce(models.ProjectAsset.id, String).label("link_id"),
-    type_coerce(models.ProjectAsset.pair_id, String).label("pair_id"),
-    type_coerce(models.Asset.id, String).label("photo_id"),
+    as_stored(models.ProjectAsset.id).label("link_id"),
+    as_stored(models.ProjectAsset.pair_id).label("pair_id"),
+    as_stored(models.Asset.id).label("photo_id"),
     models.Asset.original_filename,
 )
-
-
-def _uuid(value: str | UUID) -> UUID:
-    # asyncpg has its own class for them, whatever the column claims to be.
-    return UUID(str(value))
 
 
 def _key(user_id: UUID) -> str:
@@ -417,8 +411,8 @@ async def _update_pairs(
     has_raw = any(kind == "raw" for _, kind in files)
     rows = [
         (
-            _Link(_uuid(row.link_id), _uuid(row.pair_id) if row.pair_id else None),
-            _Photo(_uuid(row.photo_id), row.original_filename),
+            _Link(UUID(row.link_id), UUID(row.pair_id) if row.pair_id else None),
+            _Photo(UUID(row.photo_id), row.original_filename),
             *file,
         )
         for row, file in zip(raw_rows, files)

@@ -13,18 +13,12 @@ from uuid import UUID
 from sqlalchemy import ColumnElement, and_, func, or_, select
 
 from .. import models
-from ..db import engine
+from ..sql import on_server_clock
 
 # Capture date, or the import date for photos without one. The first is the time on the
 # clock of the camera, so the second must be the time on the clock here, not UTC.
 PHOTO_DATE = func.coalesce(
-    models.Asset.taken_at,
-    (
-        # Text in the form of the other column, so that both compare correctly.
-        func.strftime("%Y-%m-%d %H:%M:%f000", models.Asset.created_at, "localtime")
-        if engine.dialect.name == "sqlite"
-        else models.Asset.created_at
-    ),
+    models.Asset.taken_at, on_server_clock(models.Asset.created_at)
 )
 
 _LENS_TAGS = ("EXIF:LensModel", "XMP:Lens", "Composite:LensID", "MakerNotes:LensType")

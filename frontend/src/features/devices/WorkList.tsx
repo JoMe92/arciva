@@ -28,9 +28,7 @@ function WorkRow({ work, helped }: { work: Work; helped: boolean }) {
             : 'Nothing to do'}
         </p>
       </div>
-      {left ? (
-        <progress aria-label={name} max={all} value={work.done_today} />
-      ) : null}
+      {left ? <progress aria-label={name} max={all} value={work.done_today} /> : null}
       {work.done_today ? (
         <p className="field-hint tabular-nums">
           {pieces(work.done_today, work.kind)} done today

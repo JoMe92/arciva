@@ -4,7 +4,10 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import { fetchProcessingState } from '../../../shared/api/processing'
 import { ProcessingNotice } from '../components/ProcessingNotice'
 
-vi.mock('../../../shared/api/processing', () => ({ fetchProcessingState: vi.fn() }))
+vi.mock('../../../shared/api/processing', async (original) => ({
+  ...(await original<object>()),
+  fetchProcessingState: vi.fn(),
+}))
 
 const show = () =>
   render(

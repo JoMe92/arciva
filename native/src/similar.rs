@@ -12,8 +12,9 @@ use std::path::PathBuf;
 const GRID: usize = 16;
 const COLORS: usize = 4;
 const STRUCTURE_BYTES: usize = 2 * GRID * GRID / 8;
+const COLOR_BYTES: usize = COLORS * COLORS * 3;
 /// Bytes of a description.
-pub const LOOK_BYTES: usize = STRUCTURE_BYTES + COLORS * COLORS * 3;
+pub const LOOK_BYTES: usize = STRUCTURE_BYTES + COLOR_BYTES;
 
 /// Seconds between the shots of a series.
 const SERIES_SECONDS: f64 = 60.0;
@@ -101,37 +102,68 @@ fn averages(image: &RgbImage, columns: usize, rows: usize) -> Vec<[f32; 3]> {
         .collect()
 }
 
-fn alike(a: &[u8], b: &[u8], limits: &Limits) -> bool {
-    let (structure_a, colors_a) = a.split_at(STRUCTURE_BYTES);
-    let (structure_b, colors_b) = b.split_at(STRUCTURE_BYTES);
-    let words = |bytes: &'_ [u8]| -> [u64; STRUCTURE_BYTES / 8] {
-        std::array::from_fn(|i| u64::from_ne_bytes(bytes[8 * i..8 * i + 8].try_into().unwrap()))
-    };
-    let pairs = words(structure_a).into_iter().zip(words(structure_b));
-    if pairs.map(|(a, b)| (a ^ b).count_ones()).sum::<u32>() > limits.structure {
-        return false;
+/// A description in a form that is compared fast.
+struct Look {
+    structure: [u64; STRUCTURE_BYTES / 8],
+    colors: [u8; COLOR_BYTES],
+    /// The sum of the colors.
+    light: u32,
+    time: Option<f64>,
+    /// The position among all photos.
+    place: usize,
+}
+
+impl Look {
+    fn new(place: usize, (bytes, time): &(Vec<u8>, Option<f64>)) -> Option<Self> {
+        let (structure, colors) = bytes.split_at_checked(STRUCTURE_BYTES)?;
+        let words = structure.as_chunks::<8>().0;
+        Some(Self {
+            structure: std::array::from_fn(|i| u64::from_ne_bytes(words[i])),
+            colors: colors.try_into().ok()?,
+            light: colors.iter().map(|value| *value as u32).sum(),
+            time: *time,
+            place,
+        })
     }
-    let pairs = colors_a.iter().zip(colors_b);
-    let difference: u32 = pairs.map(|(a, b)| a.abs_diff(*b) as u32).sum();
-    difference <= limits.color * colors_a.len() as u32
+
+    fn is_like(&self, other: &Self) -> bool {
+        let series = matches!(
+            (self.time, other.time),
+            (Some(a), Some(b)) if (a - b).abs() <= SERIES_SECONDS
+        );
+        let limits = if series { &SERIES } else { &OTHERS };
+        let words = self.structure.iter().zip(&other.structure);
+        if words.map(|(a, b)| (a ^ b).count_ones()).sum::<u32>() > limits.structure {
+            return false;
+        }
+        let colors = self.colors.iter().zip(&other.colors);
+        let difference: u32 = colors.map(|(a, b)| a.abs_diff(*b) as u32).sum();
+        difference <= limits.color * COLOR_BYTES as u32
+    }
 }
 
 /// Groups of at least two photos, as positions in `photos`, in the given order.
 ///
 /// A photo is a description and the time it was taken in seconds, if known.
 pub fn groups(photos: &[(Vec<u8>, Option<f64>)]) -> Result<Vec<Vec<usize>>, String> {
-    if photos.iter().any(|(look, _)| look.len() != LOOK_BYTES) {
-        return Err("not a description of a photo".into());
-    }
-    let pairs: Vec<(usize, usize)> = (0..photos.len())
+    let looks = photos.iter().enumerate();
+    let mut looks: Vec<Look> = looks
+        .map(|(place, photo)| Look::new(place, photo))
+        .collect::<Option<_>>()
+        .ok_or("not a description of a photo")?;
+    // The sums of two photos differ by no more than their colors do. So each photo is only
+    // compared with those of nearly the same sum, and not with all of a large library.
+    looks.sort_unstable_by_key(|look| look.light);
+    let most = SERIES.color.max(OTHERS.color) * COLOR_BYTES as u32;
+    let pairs: Vec<(usize, usize)> = (0..looks.len())
         .into_par_iter()
         .flat_map_iter(|i| {
-            let (look, time) = &photos[i];
-            (i + 1..photos.len()).filter_map(move |j| {
-                let (other, other_time) = &photos[j];
-                let series = matches!((time, other_time), (Some(a), Some(b)) if (a - b).abs() <= SERIES_SECONDS);
-                alike(look, other, if series { &SERIES } else { &OTHERS }).then_some((i, j))
-            })
+            let look = &looks[i];
+            looks[i + 1..]
+                .iter()
+                .take_while(move |other| other.light - look.light <= most)
+                .filter(move |other| look.is_like(other))
+                .map(move |other| (look.place, other.place))
         })
         .collect();
 
@@ -207,6 +239,55 @@ mod tests {
         let shots = |seconds| [(a.clone(), Some(0.0)), (b.clone(), Some(seconds))];
         assert_eq!(found(&shots(3.0)), [vec![0, 1]]);
         assert!(found(&shots(86400.0)).is_empty());
+    }
+
+    #[test]
+    fn no_pair_is_missed_among_many() {
+        let mut state = 1u32;
+        let mut random = move |most: u32| {
+            state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (state >> 8) % most
+        };
+        let scenes: Vec<Vec<u8>> = (0..40)
+            .map(|_| (0..LOOK_BYTES).map(|_| random(256) as u8).collect())
+            .collect();
+        // Around the limits, so that some belong together and others do not.
+        let photos: Vec<(Vec<u8>, Option<f64>)> = (0..400)
+            .map(|i| {
+                let mut look = scenes[i % scenes.len()].clone();
+                for _ in 0..random(130) {
+                    look[random(STRUCTURE_BYTES as u32) as usize] ^= 1 << random(8);
+                }
+                let step = random(16) as i32 - 8;
+                for color in &mut look[STRUCTURE_BYTES..] {
+                    *color = (*color as i32 + step).clamp(0, 255) as u8;
+                }
+                (look, (i % 3 > 0).then(|| random(400) as f64))
+            })
+            .collect();
+
+        let looks: Vec<Look> = (0..photos.len())
+            .map(|i| Look::new(i, &photos[i]).unwrap())
+            .collect();
+        let mut names: Vec<usize> = (0..photos.len()).collect();
+        for i in 0..photos.len() {
+            for j in i + 1..photos.len() {
+                if looks[i].is_like(&looks[j]) && names[i] != names[j] {
+                    let (keep, drop) = (names[i].min(names[j]), names[i].max(names[j]));
+                    names.iter_mut().for_each(|name| {
+                        if *name == drop {
+                            *name = keep
+                        }
+                    });
+                }
+            }
+        }
+        let expected: Vec<Vec<usize>> = (0..photos.len())
+            .map(|name| (0..photos.len()).filter(|i| names[*i] == name).collect())
+            .filter(|group: &Vec<usize>| group.len() > 1)
+            .collect();
+        assert!(expected.len() > 10);
+        assert_eq!(groups(&photos).unwrap(), expected);
     }
 
     #[test]

@@ -13,6 +13,7 @@ import os
 import re
 import shutil
 import stat
+import time
 import unicodedata
 import uuid
 import zipfile
@@ -436,8 +437,11 @@ class Vault:
         earlier.mkdir(parents=True, exist_ok=True)
         moment = datetime.now().strftime("%Y-%m-%dT%H%M%S.%f")
         shutil.copyfile(note, earlier / f"{moment}.xmp")
+        # Not only by their number, or a bad server could push out the good one.
+        last = time.time() - KEEP_REMOVED.total_seconds()
         for old in sorted(earlier.glob("*.xmp"))[:-KEEP_NOTES]:
-            old.unlink()
+            if old.stat().st_mtime < last:
+                old.unlink()
 
     def _free_place(self, parts: list[str]) -> Path:
         target = self.inside(parts)

@@ -1288,8 +1288,14 @@ def test_earlier_notes_are_kept(vault):
         content = b"<x:xmpmeta>%d</x:xmpmeta>" % number
         vault.write_note("originals/u/a.jpg", _part(vault, content))
     earlier = vault.folder / "arciva-removed/xmp/u/a.jpg"
+    # A bad server cannot push out the first one with many others.
+    assert len(list(earlier.iterdir())) == 13
+    for path in earlier.iterdir():
+        os.utime(path, (OLD.timestamp() - 28 * 86400,) * 2)
+    content = b"<x:xmpmeta>14</x:xmpmeta>"
+    vault.write_note("originals/u/a.jpg", _part(vault, content))
     kept = sorted(earlier.iterdir())
-    assert len(kept) == 10 and kept[-1].read_bytes().endswith(b"12</x:xmpmeta>")
+    assert len(kept) == 10 and kept[-1].read_bytes().endswith(b"13</x:xmpmeta>")
     assert (vault.folder / "u/a.jpg").read_bytes() == b"one"
 
 

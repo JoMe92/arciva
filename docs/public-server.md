@@ -108,6 +108,13 @@ curl -s https://photos.example.com/auth/login -H 'Content-Type: application/json
 - **Originals:** they can live on a NAS at home, see [Originals at home, Arciva somewhere else](home-storage.md).
 - **Backups outside of this server:** a volume or a snapshot at the same provider is not enough. See [Backup](self-hosting.md#backup), encrypt them, and try a restore once.
 - **Updates:** turn on **Settings → Updates** to hear of new versions. They also bring fixes for the libraries that read photos, so install them soon.
+- **Fixed packages:** if a package in the image of the newest version gets a serious hole, this version is built again. Set `ARCIVA_IMAGE` in `deploy/.env.arciva` to `ghcr.io/jome92/arciva:` with the number of your version, and add this line with `crontab -e`:
+
+  ```text
+  30 5 * * * cd /home/YOU/arciva && docker compose -f deploy/docker-compose.arciva.yml -f deploy/docker-compose.public.yml --env-file deploy/.env.arciva up -d --no-build --pull always --quiet-pull
+  ```
+
+  Every night, it gets such builds and fixed versions of Caddy, PostgreSQL and Redis, and restarts what is new. A new version of Arciva only comes when you change the number. If you build the image yourself, build it again with `--no-cache` from time to time.
 - **People who do not know each other:** set `MAX_STORAGE_GB_PER_ACCOUNT` and `MAX_REQUESTS_PER_MINUTE`.
 - **Activity of all accounts:** look at it from time to time.
 - **The provider** can read the disk and the memory of the server. If that is not acceptable, run Arciva at home.

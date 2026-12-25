@@ -407,6 +407,13 @@ body {
   background-color: var(--surface, #ffffff);
 }
 
+/* Several would leave no room for the page of a phone. The next one follows. */
+@media (max-width: 639px), (max-height: 499px) {
+  .page-notices > :not(:first-child) {
+    display: none;
+  }
+}
+
 body[data-notices] .app-screen > .safe-top {
   padding-top: 0;
 }

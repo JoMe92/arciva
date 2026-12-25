@@ -42,6 +42,7 @@ Only for the owner, and changes need `own_password`:
 | `GET`, `POST /auth/accounts` | List, add |
 | `POST /auth/accounts/{id}/lock`, `/password`, `/delete` | Lock or unlock, set a new password, delete with all photos |
 | `GET`, `PUT /v1/settings/updates` | Whether there is a newer version, if the owner wants to be told |
+| `GET /v1/settings/questions` | What the owner has not decided yet, and folders that other accounts of a Windows computer can open. Only for the owner |
 
 ## Projects
 

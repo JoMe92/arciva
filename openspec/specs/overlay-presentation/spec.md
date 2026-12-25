@@ -40,6 +40,10 @@ A dialog SHALL take the focus when it opens, keep it inside, close with Escape u
 ### Requirement: Messages can be read in peace
 A message about what just happened SHALL stay long enough to use its action, SHALL wait while the pointer or the focus is on it, and SHALL have a button to close it. A failure SHALL stay until it is closed.
 
+#### Scenario: Several messages on a phone
+- **WHEN** more than one message above the page waits for an answer on a phone
+- **THEN** only one is shown, and the next follows when it is closed
+
 #### Scenario: Slow reader
 - **WHEN** photos were removed and the user moves the pointer onto the message
 - **THEN** it stays with "Undo" until the pointer has left it

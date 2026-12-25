@@ -164,6 +164,18 @@ Keep the data inside the file system of WSL: SQLite is slow and unreliable below
 Arciva is closed. The folder is not encrypted: see how to [encrypt the disk](self-hosting.md#encrypt-the-disk) and
 your [backups](self-hosting.md#backup).
 
+### Folders that others can open
+
+A computer can have several accounts. Arciva closes the folders that it creates, so that only you, the system and administrators can open them. On Windows, a folder that was there before may let all accounts in, above all on a second drive. Arciva then says **Other people of this computer can open your photos**, but does not change it, as you may share the folder on purpose.
+
+To close it, open PowerShell, and put your folder in place of `D:\Arciva`:
+
+```powershell
+icacls "D:\Arciva" /inheritance:r /grant:r "${env:USERNAME}:(OI)(CI)F" "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F"
+```
+
+The two numbers are the system and the administrators. `icacls "D:\Arciva"` shows the result.
+
 ### Database on a faster disk
 
 If the photos are on a hard disk, large projects open slowly, because SQLite reads thousands of small

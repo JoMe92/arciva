@@ -35,6 +35,8 @@ export type UpdateCheck = {
   url: string | null
 }
 
+export const UPDATE_CHECK_KEY = ['update-check']
+
 export const fetchUpdateCheck = () => request<UpdateCheck>('/v1/settings/updates')
 
 export const changeUpdateCheck = (enabled: boolean) =>
@@ -42,3 +44,15 @@ export const changeUpdateCheck = (enabled: boolean) =>
     method: 'PUT',
     body: JSON.stringify({ enabled }),
   })
+
+/** What the owner of the server should decide or know, once. */
+export type OwnerQuestions = {
+  /** Nobody has said yet whether the server may look for new versions. */
+  updates: boolean
+  /** With photos or the database, and other people of the computer can open them. */
+  open_folders: string[]
+}
+
+export const OWNER_QUESTIONS_KEY = ['owner-questions']
+
+export const fetchOwnerQuestions = () => request<OwnerQuestions>('/v1/settings/questions')

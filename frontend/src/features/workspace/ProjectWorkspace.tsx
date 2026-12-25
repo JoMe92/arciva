@@ -2893,10 +2893,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     isMobileLayout && view === 'grid' && activeMobilePanel === 'photos' && selectionEmpty
       ? 0
       : selectedPhotoIds.size
-  // A video has no edited picture that could be drawn.
-  const socialPhotos = (
-    actionCount > 1 ? selectedPhotos : visible.slice(current, current + 1)
-  ).filter(({ type }) => type !== 'VIDEO')
+  // A video has no edited picture that could be drawn, but can be in a film.
+  const composedPhotos = actionCount > 1 ? selectedPhotos : visible.slice(current, current + 1)
+  const socialPhotos = composedPhotos.filter(({ type }) => type !== 'VIDEO')
   const spokenOf = actionCount > 1 || view === 'grid' ? selectedPhotos.slice(0, actionCount) : []
   useTellAgent({
     project_id: id,
@@ -3296,11 +3295,12 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     selectedCount: actionCount,
     onOpenSocialExport: socialPhotos.length ? () => setSocialExportOpen(true) : undefined,
     onCompose:
-      socialPhotos.length && !cropping
+      composedPhotos.length && !cropping
         ? () =>
             setComposing(
-              socialPhotos.map(({ id, aspectRatio }) => ({
+              composedPhotos.map(({ id, aspectRatio, type }) => ({
                 id,
+                video: type === 'VIDEO',
                 ratio: aspectRatio ?? undefined,
               }))
             )

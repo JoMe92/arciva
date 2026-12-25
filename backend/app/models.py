@@ -745,6 +745,28 @@ class Look(Base):
     )
 
 
+class Sound(Base):
+    """Music for films. The file is in `sounds/<account>/`."""
+
+    __tablename__ = "sounds"
+    __table_args__ = (
+        UniqueConstraint("user_id", "sha256", name="uq_sounds_user_file"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    artist: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)
+    seconds: Mapped[float] = mapped_column(Float, nullable=False)
+    #: Like ".mp3".
+    suffix: Mapped[str] = mapped_column(String(8), nullable=False)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    size_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
 class Creation(Base):
     """A draft that a user makes of photos, such as a collage."""
 

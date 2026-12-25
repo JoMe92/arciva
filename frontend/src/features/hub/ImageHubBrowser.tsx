@@ -743,26 +743,21 @@ export default function ImageHubBrowser({
       icon: <TurnIcon className="h-5 w-5" />,
       onSelect: () => turnTiles(list, 1),
     },
-    // A page cannot play a video.
-    ...(list.some(({ primary }) => primary.type !== 'VIDEO')
-      ? [
-          {
-            key: 'compose',
-            more: true,
-            label: 'New collage, book or film…',
-            shortLabel: 'Collage',
-            icon: <CollageIcon className="h-5 w-5" />,
-            onSelect: () =>
-              setComposing(
-                list.flatMap(({ primary: { type, asset_id, width, height } }) =>
-                  type === 'VIDEO'
-                    ? []
-                    : { id: asset_id, ratio: width && height ? width / height : undefined }
-                )
-              ),
-          },
-        ]
-      : []),
+    {
+      key: 'compose',
+      more: true,
+      label: 'New collage, book or film…',
+      shortLabel: 'Collage',
+      icon: <CollageIcon className="h-5 w-5" />,
+      onSelect: () =>
+        setComposing(
+          list.map(({ primary: { type, asset_id, width, height } }) => ({
+            id: asset_id,
+            ratio: width && height ? width / height : undefined,
+            video: type === 'VIDEO',
+          }))
+        ),
+    },
     {
       key: 'share-gallery',
       more: true,

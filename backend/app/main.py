@@ -41,6 +41,7 @@ from .routers import (
     smart_albums,
     looks,
     creations,
+    sounds,
     device_changes,
     moves,
     trash,
@@ -295,6 +296,7 @@ def create_app() -> FastAPI:
     app.include_router(hub.router)
     app.include_router(looks.router)
     app.include_router(creations.router)
+    app.include_router(sounds.router)
     app.include_router(device_changes.router)
     app.include_router(edit_versions.router)
     app.include_router(smart_albums.router)

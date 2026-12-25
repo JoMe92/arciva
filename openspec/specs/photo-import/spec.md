@@ -402,6 +402,10 @@ An upload SHALL be refused when the disk is almost full, or when the account has
 - **WHEN** an account has reached its limit and imports another photo
 - **THEN** the photo is refused with a message that says so, and other accounts can go on
 
+#### Scenario: Several files at the same time
+- **WHEN** several uploads run at the same time and send more than they announced
+- **THEN** together they do not take more space than the account has
+
 #### Scenario: Not logged in
 - **WHEN** somebody without a login sends a large request
 - **THEN** it is refused before it is read

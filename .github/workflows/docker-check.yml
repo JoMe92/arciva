@@ -8,8 +8,17 @@ on:
       - 'Dockerfile'
       - 'native/build-requirements.txt'
       - '.github/workflows/docker-*.yml'
+      - 'deploy/**'
+      - 'docker/**'
+      - 'tools/image/**'
+      # What the processes that read photos may do depends on the packages of the image.
+      - 'backend/requirements.txt'
+      - 'backend/app/decoding/**'
+      - 'backend/app/exiftool*'
   push:
     branches: [ main, develop ]
+  # Before a release publishes the image.
+  workflow_call:
 
 permissions:
   contents: read
@@ -78,3 +87,16 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: false
           tags: arciva:ci-check
+
+      # The layers are there already.
+      - name: Load the image for this machine
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: Dockerfile
+          build-contexts: frontend-builder=./frontend-image
+          load: true
+          tags: arciva:ci-check
+
+      - name: Read photos in it, and start it like on a server
+        run: tools/image/check.sh arciva:ci-check

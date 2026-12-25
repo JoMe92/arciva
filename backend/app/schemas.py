@@ -2886,6 +2886,37 @@ class MapArea(BaseModel):
     east: float = Field(..., ge=-180, le=180)
 
 
+def _is_storable(text: str) -> str:
+    # PostgreSQL refuses this character, with an error of the server.
+    if "\0" in text:
+        raise ValueError("Text must not contain a null character")
+    return text
+
+
+_FilterText = Annotated[str, AfterValidator(_is_storable)]
+
+
+class LibraryFilters(BaseModel):
+    """The kinds of values in ``filters`` of the library.
+
+    What else is wrong with a value is told where it becomes a condition.
+    """
+
+    search: Optional[_FilterText] = None
+    types: Optional[List[str]] = None
+    ratings: Optional[List[Annotated[int, Field(ge=0, le=5)]]] = None
+    labels: Optional[List[ColorLabel]] = None
+    cameras: Optional[List[_FilterText]] = None
+    lenses: Optional[List[_FilterText]] = None
+    things: Optional[List[_FilterText]] = None
+    subjects: Optional[List[str]] = None
+    ids: Optional[List[str]] = None
+    dateFrom: Optional[str] = None
+    dateTo: Optional[str] = None
+    only: Optional[str] = None
+    origin: Optional[str] = None
+
+
 class AlbumFilters(BaseModel):
     """The filters of `GET /v1/image-hub/assets` that make sense for later photos."""
 

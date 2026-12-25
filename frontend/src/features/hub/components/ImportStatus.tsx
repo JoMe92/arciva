@@ -202,7 +202,7 @@ export default function ImportStatus() {
       aria-label="Import"
       className={`beside-agent fixed inset-x-3 z-[60] mx-auto max-w-sm rounded-2xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] py-1 pl-4 pr-1 text-sm text-[var(--text,#1F1E1B)] shadow-xl lg:inset-x-auto lg:right-3 lg:w-80 ${
         slot
-          ? 'top-[calc(env(safe-area-inset-top)+4rem)] lg:top-[4.5rem]'
+          ? 'top-[calc(var(--safe-top)+4rem)] lg:top-[4.5rem]'
           : 'bottom-24 short:bottom-16 lg:bottom-6'
       }`}
     >

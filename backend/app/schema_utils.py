@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, AsyncEngine
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.schema import CreateIndex
 
+from . import photo_date_triggers
 from .db import engine as async_engine, Base
 
 logger = logging.getLogger("arciva.schema")
@@ -67,7 +68,7 @@ ADDED_COLUMNS = {
         "developed",
         "changed_at",
     ),
-    "project_assets": ("removed_at", "stack_id"),
+    "project_assets": ("removed_at", "stack_id", "photo_date"),
     "asset_metadata_states": ("rating_basis", "marked_at", "edited_at"),
     "export_jobs": ("skipped", "home_state"),
 }
@@ -215,6 +216,9 @@ async def _create_base_schema(engine: AsyncEngine) -> None:
         await conn.run_sync(_add_missing_columns)
         await conn.run_sync(_allow_exports_without_project)
         await conn.run_sync(_add_missing_indexes)
+        # After the indexes, which make this fast.
+        if await conn.run_sync(photo_date_triggers.create_missing):
+            await conn.run_sync(photo_date_triggers.fill)
         await conn.run_sync(_repair_references)
     logger.info("ensure_base_schema: base schema ready on %s", engine.url)
 

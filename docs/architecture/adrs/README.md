@@ -17,4 +17,5 @@ ADRs capture the key technical decisions that shape the system. Each record cont
 | [ADR-0011](ADR-0011-isolated-decoding.md) | Decode Photos in Isolated Processes | Accepted |
 | [ADR-0012](ADR-0012-mobile-app.md) | The App for Phones Shows the Web Interface under the Address of the Server | Accepted |
 | [ADR-0013](ADR-0013-one-server-with-helpers.md) | One Server, and Other Computers That Help | Accepted |
-| [ADR-0014](ADR-0014-storage-at-home.md) | The Storage at Home Does Not Trust the Server | Accepted |
+| [ADR-0014](ADR-0014-lean-photo-list.md) | The List of a Project Is Read from Indexes | Accepted |
+| [ADR-0015](ADR-0015-storage-at-home.md) | The Storage at Home Does Not Trust the Server | Accepted |

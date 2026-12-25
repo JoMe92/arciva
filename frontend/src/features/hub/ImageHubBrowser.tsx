@@ -15,6 +15,7 @@ import {
 } from '@tanstack/react-query'
 import { useLocation, useNavigate } from 'react-router-dom'
 import {
+  FIRST_LIBRARY_PHOTOS,
   fetchImageHubProjects,
   fetchImageHubAssets,
   fetchCompactPhotos,
@@ -117,7 +118,6 @@ import ActiveFilters, {
 } from '../../components/ActiveFilters'
 import { useThumbSize } from '../../shared/thumbSize'
 
-const PAGE_SIZE = 100
 /** The rest follows in larger steps once the first photos are shown. For each of them,
  * the server sorts the whole library. */
 const NEXT_PAGE_SIZE = 5000
@@ -369,7 +369,7 @@ export default function ImageHubBrowser({
       if (!pageParam?.startsWith(COMPACT))
         return fetchImageHubAssets({
           ...source,
-          limit: pageParam ? NEXT_PAGE_SIZE : PAGE_SIZE,
+          limit: pageParam ? NEXT_PAGE_SIZE : FIRST_LIBRARY_PHOTOS,
           cursor: pageParam,
           filters: filtersPayload,
         })
@@ -1561,9 +1561,9 @@ export default function ImageHubBrowser({
                   listKey={listKey}
                   openIndex={shownTile ? timeline.indexOf(shownTile) : -1}
                   gap={viewMode === 'list' ? 8 : compact ? 4 : 12}
-                  renderItem={(tile, passing, width) => (
+                  itemKey={(tile) => tile.id}
+                  renderItem={(tile, _, passing, width) => (
                     <LoadedTile
-                      key={tile.id}
                       projectId={source.projectId}
                       tile={tile}
                       passing={passing}

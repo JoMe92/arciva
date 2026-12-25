@@ -208,6 +208,11 @@ class ColorLabel(str, enum.Enum):
     PURPLE = "Purple"
 
 
+#: SQLite is told to read these, see `_photos_query` in services/assets.py.
+LISTED_ASSETS = "ix_assets_row"
+LISTED_LINKS = "ix_project_assets_listed"
+
+
 class Asset(Base):
     __tablename__ = "assets"
     __table_args__ = (
@@ -234,6 +239,24 @@ class Asset(Base):
             "id",
             "search_terms",
             "original_filename",
+            info={"dialect": "sqlite"},
+        ).ddl_if(dialect="sqlite"),
+        # A row of the list of a project, see `_LIST_COLUMNS` in services/assets.py. The
+        # table keeps the metadata between the rows, which spreads them over the disk.
+        Index(
+            LISTED_ASSETS,
+            "id",
+            "status",
+            "trashed_at",
+            "sha256",
+            "taken_at",
+            "original_filename",
+            "metadata_warnings",
+            "created_at",
+            "width",
+            "height",
+            "turn",
+            "developed",
             info={"dialect": "sqlite"},
         ).ddl_if(dialect="sqlite"),
         # For lists of projects, which ask whether each of their photos is shown.
@@ -490,6 +513,12 @@ class ProjectAsset(Base):
     )
     # The photo on top of the stack this one is in, see `services/photo_stacks.py`.
     stack_id: Mapped[Optional[uuid.UUID]] = mapped_column(GUID, nullable=True)
+    # When the photo was taken, or else imported: `PHOTO_DATE` in photo_index.py. It is
+    # kept here so that the newest photos are found without reading all others. Only the
+    # database writes it, see photo_date_triggers.py.
+    photo_date: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
     __table_args__ = (
         UniqueConstraint(
@@ -500,6 +529,29 @@ class ProjectAsset(Base):
         Index(
             "ix_project_assets_shown", "project_id", "user_id", "removed_at", "added_at"
         ),
+        Index(
+            "ix_project_assets_dated",
+            "project_id",
+            "user_id",
+            "removed_at",
+            "photo_date",
+        ),
+        # All photos of a project in the order in which `ix_assets_row` has them, so that
+        # a hard disk reads both from the start to the end.
+        Index(
+            LISTED_LINKS,
+            "project_id",
+            "asset_id",
+            "user_id",
+            "removed_at",
+            "link_id",
+            "is_preview",
+            "preview_order",
+            "pair_id",
+            "added_at",
+            "photo_date",
+            info={"dialect": "sqlite"},
+        ).ddl_if(dialect="sqlite"),
     )
 
 

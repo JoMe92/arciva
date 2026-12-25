@@ -147,15 +147,15 @@ async def test_a_name_is_a_condition_and_goes_nowhere(
     client, scan, words, TestSessionLocal  # noqa: F811
 ):
     await _switch(client)
-    with_anna = await _shown_as(scan, 0.16, "beach.jpg")
-    named = await _shown_as(scan, 0.2, "named.jpg", search_terms="x\nannabella 1")
-    await _shown_as(scan, 0.2, "nobody.jpg", search_terms="x\nannabellas 1")
+    with_her = await _shown_as(scan, 0.16, "beach.jpg")
+    named = await _shown_as(scan, 0.2, "named.jpg", search_terms="x\nmirabella 1")
+    await _shown_as(scan, 0.2, "nobody.jpg", search_terms="x\nmirabellas 1")
     async with TestSessionLocal() as db:
-        subject = models.Subject(user_id=USER_ID, kind="person", name="Annabella")
+        subject = models.Subject(user_id=USER_ID, kind="person", name="Mirabella")
         db.add(subject)
         await db.flush()
         thing = models.PhotoThing(
-            asset_id=with_anna.id,
+            asset_id=with_her.id,
             user_id=USER_ID,
             kind="person",
             box=[0, 0, 1, 1],
@@ -164,10 +164,10 @@ async def test_a_name_is_a_condition_and_goes_nowhere(
         db.add(thing)
         await db.commit()
 
-    answer = await _search(client, "Annabella am Strand")
+    answer = await _search(client, "Mirabella am Strand")
 
-    assert answer["photos"] == [str(named.id), str(with_anna.id)]
-    assert answer["conditions"] == [{"id": "who:annabella", "label": "Annabella"}]
+    assert answer["photos"] == [str(named.id), str(with_her.id)]
+    assert answer["conditions"] == [{"id": "who:mirabella", "label": "Mirabella"}]
     assert words == ["am Strand"]
 
 

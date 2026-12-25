@@ -1,5 +1,6 @@
 import { requireBase } from './base'
 import { errorFrom, request } from './request'
+import { send } from './send'
 
 export type GalleryOptions = {
   title: string
@@ -29,6 +30,8 @@ export type Gallery = Omit<GalleryOptions, 'password'> & {
   last_viewed_at: string | null
   /** When visitors have finished their selection. */
   selection_sent_at: string | null
+  /** It was sent, and the owner has not looked at it. */
+  selection_new: boolean
   chosen: number
 }
 
@@ -88,7 +91,7 @@ const sharedPath = (token: string) => `/v1/shared/${encodeURIComponent(token)}`
 /** For visitors. Fails with status 403 if the gallery asks for a password. */
 export async function fetchSharedGallery(token: string): Promise<SharedGallery> {
   // The cookie says that this visitor knows the password.
-  const res = await fetch(requireBase(sharedPath(token)), { credentials: 'include' })
+  const res = await send(requireBase(sharedPath(token)), { credentials: 'include' })
   if (!res.ok) throw await errorFrom(res)
   return res.json()
 }

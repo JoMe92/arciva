@@ -64,6 +64,7 @@ import VirtualizedAssetGrid from './components/VirtualizedAssetGrid'
 import AssetTile from './components/AssetTile'
 import type { ProjectApiResponse } from '../../shared/api/projects'
 import ActionBar, { type BarAction } from '../../components/ActionBar'
+import { MoreIcon, OverflowMenu } from '../../components/OverflowMenu'
 import NoticeBar from '../../components/NoticeBar'
 import EmptyState from '../../components/EmptyState'
 import SwitchHint from '../moving/SwitchHint'
@@ -241,6 +242,11 @@ function LoadedTile({
 
 /** What another page wants to see here. */
 type AskedPhotos = { area?: MapArea; subjects?: string[]; alike?: string[] } | null
+
+/** What most people want with selected photos. The rest is in the menu, as on a phone. */
+const WIDE_ACTIONS = new Set(['ai', 'add', 'export', 'share-gallery', 'trash'])
+const BAR_BUTTON =
+  'inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-semibold hover:bg-surface-hover'
 
 export default function ImageHubBrowser({
   mode,
@@ -463,6 +469,7 @@ export default function ImageHubBrowser({
     /** Shown as "Undo" unless it has another label. */
     action?: () => void
     actionLabel?: string
+    failed?: boolean
   } | null>(null)
   const [adding, setAdding] = useState<HubTile[] | null>(null)
   const closeNotice = useCallback(() => setNotice(null), [])
@@ -537,6 +544,7 @@ export default function ImageHubBrowser({
 
   const trashTiles = async (removed: HubTile[]) => {
     const ids = removed.flatMap((tile) => tile.assetIds)
+    const before = picked
     // They disappear at once. A list that is still loading would bring them back.
     await queryClient.cancelQueries({ queryKey: ['imagehub-assets'] })
     queryClient.setQueriesData<InfiniteData<ImageHubAssetsPage>>(
@@ -552,7 +560,14 @@ export default function ImageHubBrowser({
       })
     } catch (error) {
       const reason = error instanceof Error ? error.message : ''
-      setNotice({ message: `Could not move the photos to the trash. ${reason}`.trim() })
+      // They come back, and so does what was selected, for another try.
+      setPicked(before)
+      setNotice({
+        message: `Could not move the photos to the trash. ${reason}`.trim(),
+        failed: true,
+        action: () => void trashTiles(removed),
+        actionLabel: 'Try again',
+      })
     }
     refreshAll(ids)
   }
@@ -562,7 +577,7 @@ export default function ImageHubBrowser({
       await restoreFromTrash(ids)
     } catch (error) {
       const reason = error instanceof Error ? error.message : ''
-      setNotice({ message: `Could not restore the photos. ${reason}`.trim() })
+      setNotice({ message: `Could not restore the photos. ${reason}`.trim(), failed: true })
     }
     refreshAll(ids)
   }
@@ -618,8 +633,15 @@ export default function ImageHubBrowser({
     })
   }, [queryClient])
   const notifyStep = useCallback(
-    ({ message, step }: { message: string; step?: { undo: () => void } }) =>
-      setNotice({ message, action: step?.undo }),
+    ({
+      message,
+      failed,
+      step,
+    }: {
+      message: string
+      failed?: boolean
+      step?: { undo: () => void }
+    }) => setNotice({ message, failed, action: step?.undo }),
     []
   )
   const { turn, turnUpright } = useTurnPhotos({
@@ -700,6 +722,7 @@ export default function ImageHubBrowser({
   const failRatings = (error: unknown) =>
     setNotice({
       message: `The ratings could not be changed. ${error instanceof Error ? error.message : ''}`,
+      failed: true,
     })
 
   const allActionsFor = (list: HubTile[]): BarAction[] => [
@@ -732,16 +755,22 @@ export default function ImageHubBrowser({
     {
       key: 'left',
       label: 'Turn left',
-      shortLabel: 'Left',
       icon: <TurnIcon left className="h-5 w-5" />,
       onSelect: () => turnTiles(list, 3),
     },
     {
       key: 'right',
       label: 'Turn right',
-      shortLabel: 'Right',
       icon: <TurnIcon className="h-5 w-5" />,
       onSelect: () => turnTiles(list, 1),
+    },
+    {
+      key: 'upright',
+      more: true,
+      label: 'Turn upright',
+      shortLabel: 'Upright',
+      icon: <UprightIcon className="h-5 w-5" />,
+      onSelect: () => turnUpright(list.map((tile) => tile.assetIds)),
     },
     {
       key: 'compose',
@@ -765,14 +794,6 @@ export default function ImageHubBrowser({
       shortLabel: 'Share',
       icon: <LinkIcon className="h-5 w-5" />,
       onSelect: () => setSharing(list.map(({ primary }) => primary.asset_id)),
-    },
-    {
-      key: 'upright',
-      more: true,
-      label: 'Turn upright',
-      shortLabel: 'Upright',
-      icon: <UprightIcon className="h-5 w-5" />,
-      onSelect: () => turnUpright(list.map((tile) => tile.assetIds)),
     },
     {
       key: 'date',
@@ -829,6 +850,17 @@ export default function ImageHubBrowser({
       onSelect: ifNotTooMany(list, action.onSelect),
     }))
   const pickedActions = actionsFor(pickedTiles)
+  const barButton = ({ key, label, icon, onSelect, danger }: BarAction) => (
+    <button
+      key={key}
+      type="button"
+      onClick={onSelect}
+      className={`${BAR_BUTTON} ${danger ? 'text-danger' : ''}`}
+    >
+      {icon}
+      {label}
+    </button>
+  )
   const startPicking = (tile?: HubTile) => {
     lastPickedRef.current = tile?.id ?? null
     setPicked(new Set(tile ? [tile.id] : []))
@@ -1084,23 +1116,27 @@ export default function ImageHubBrowser({
           {allSelected ? 'Select none' : 'Select all'}
         </button>
       ) : null}
-      {pickedTiles.length && !compact
-        ? pickedActions.map(({ key, label, shortLabel, icon, onSelect, danger }) => (
-            <button
-              key={key}
-              type="button"
-              onClick={onSelect}
-              aria-label={label}
-              className={`inline-flex h-9 items-center gap-1.5 rounded-full px-2 text-[13px] font-semibold hover:bg-[var(--surface-hover,#F4EBDD)] min-[1440px]:px-3 ${
-                danger ? 'text-[var(--danger,#C73A37)]' : ''
-              }`}
-            >
-              {icon}
-              <span className="2xl:hidden">{shortLabel ?? label}</span>
-              <span className="hidden 2xl:inline">{label}</span>
-            </button>
-          ))
-        : null}
+      {pickedTiles.length && !compact ? (
+        <>
+          {pickedActions
+            .filter(({ key, danger }) => WIDE_ACTIONS.has(key) && !danger)
+            .map(barButton)}
+          <OverflowMenu
+            label="More actions for the selected photos"
+            items={pickedActions.filter(({ key }) => !WIDE_ACTIONS.has(key))}
+            trigger={{
+              className: BAR_BUTTON,
+              content: (
+                <>
+                  <MoreIcon className="h-5 w-5" aria-hidden="true" />
+                  More
+                </>
+              ),
+            }}
+          />
+          {pickedActions.filter(({ danger }) => danger).map(barButton)}
+        </>
+      ) : null}
       {mode === 'page' && tiles.length ? (
         <button
           type="button"
@@ -1289,7 +1325,7 @@ export default function ImageHubBrowser({
               </select>
             </label>
             <label className="flex min-w-0 flex-col gap-1 lg:flex-row lg:items-center lg:gap-2">
-              <span className="font-medium">Label</span>
+              <span className="font-medium">Color</span>
               <select
                 value={filters.label}
                 onChange={(event) =>
@@ -1300,7 +1336,7 @@ export default function ImageHubBrowser({
                 }
                 className={fieldClass}
               >
-                <option value="Any">All labels</option>
+                <option value="Any">All colors</option>
                 {LABEL_OPTIONS.map((label) => (
                   <option key={label} value={label}>
                     {label}

@@ -1,9 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { request } from '../../../shared/api/request'
 import { exportSelectedPhotos } from '../../../shared/api/exports'
 import { initDirectUpload } from '../../../shared/api/uploads'
+import { putUnsent, setDraft, useDraft, useUnsent } from '../../agent/agentStore'
 import { AuthProvider, useAuth } from '../AuthContext'
 
 const alert = vi.fn()
@@ -75,5 +76,16 @@ describe('a session that ended on the server', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Log out' }))
     expect(await screen.findByText('Log in')).toBeTruthy()
     expect(forget).toHaveBeenCalledWith('arciva-shared')
+  })
+
+  it('leaves no requests to the assistant behind after "Log out"', async () => {
+    const problem = 'No connection'
+    putUnsent({ id: 'r1', text: 'My wedding', context: {}, pictures: [], problem })
+    setDraft('Another secret')
+    await show()
+    fireEvent.click(screen.getByRole('button', { name: 'Log out' }))
+    expect(await screen.findByText('Log in')).toBeTruthy()
+    const left = renderHook(() => [useDraft(), useUnsent()]).result
+    await waitFor(() => expect(left.current).toEqual(['', []]))
   })
 })

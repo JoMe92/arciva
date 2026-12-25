@@ -14,7 +14,7 @@ Edits belong to the project. In another project, the same photo can look differe
 - **Histogram:** press the button at the edge of the photo or `H`. It shows how much of the photo is dark (left) or bright (right), and what part is pure black or white. **Mark in photo** (`J`) shows these places: red where highlights have lost their detail, blue where shadows have.
 - **Enter a value:** click or tap the number next to a slider, type, and press `Enter`. `Esc` keeps the old value.
 - **Reset one value:** press the arrow next to the number. It is there as soon as the value is changed.
-- **Several photos:** select them and switch on **Batch**. Your next changes then apply to all of them. In the grid, you see the result on all thumbnails while you move a slider.
+- **Several photos:** select them and switch on **Edit all**. Your next changes then apply to all of them. In the grid, you see the result on all thumbnails while you move a slider.
 - **Copy edits:** press `C` on the finished photo, select others, and press `V`. Both are also under **Actions** below the photos, on a phone in the menu **⋮**. Crop, geometry and repairs of the other photos stay.
 - **Copy only some edits:** press `Shift`+`V` instead, or choose **Paste some edits…** in the same place, and tick what you want to transfer, for example only the colours, or the crop as well. All other edits of the photos stay as they are.
 
@@ -50,7 +50,7 @@ The tools you need most are open, the others are closed. Arciva remembers on thi
 
 A good order is profile (for RAW photos), crop, exposure, colour, and details last.
 
-For a ratio that is not in the list, choose **Own** and enter two numbers, for example 7 and 5, or 2.39 and 1. **Mirror** swaps left and right, **Flip** swaps top and bottom. Both keep the crop, the masks and the repairs in place, also for several selected photos.
+For a post or a story, turn the frame with the button at the end of the list: the formats are then upright, such as 4:5 and 9:16. For a ratio that is not in the list, choose **Own** and enter two numbers, for example 7 and 5, or 2.39 and 1. **Mirror** swaps left and right, **Flip** swaps top and bottom. Both keep the crop, the masks and the repairs in place, also for several selected photos.
 
 ![Cropping with a frame, aspect ratios and an angle](images/edit-crop.webp "Crop: drag the frame, or choose a ratio and an angle.")
 

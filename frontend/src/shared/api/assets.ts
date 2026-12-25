@@ -3,6 +3,7 @@ import { requireBase, withBase } from './base'
 import { read } from './early'
 import { errorFrom, request } from './request'
 import type { PhotoChanges } from '../hooks/useChanges'
+import { send } from './send'
 
 export type AssetStatus =
   'UPLOADING' | 'QUEUED' | 'PROCESSING' | 'READY' | 'DUPLICATE' | 'MISSING_SOURCE' | 'ERROR'
@@ -173,7 +174,7 @@ export const fetchProjectChanges = (projectId: string, sort: PhotoOrder, since?:
   )
 
 export async function fetchPhotoOrder(projectId: string, sort: PhotoOrder): Promise<string[]> {
-  const res = await fetch(withBase(`/v1/projects/${projectId}/assets/order?sort=${sort}`)!, {
+  const res = await send(withBase(`/v1/projects/${projectId}/assets/order?sort=${sort}`)!, {
     credentials: 'include',
   })
   if (!res.ok) throw await errorFrom(res)
@@ -199,7 +200,7 @@ export async function linkAssetsToProject(
       body.inheritance = Object.fromEntries(entries)
     }
   }
-  const res = await fetch(withBase(`/v1/projects/${projectId}/assets:link`)!, {
+  const res = await send(withBase(`/v1/projects/${projectId}/assets:link`)!, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     credentials: 'include',
@@ -216,7 +217,7 @@ export async function getAsset(
   options: { projectId?: string } = {}
 ): Promise<AssetDetail> {
   const query = options.projectId ? `?project_id=${encodeURIComponent(options.projectId)}` : ''
-  const res = await fetch(withBase(`/v1/assets/${assetId}${query}`)!, {
+  const res = await send(withBase(`/v1/assets/${assetId}${query}`)!, {
     credentials: 'include',
   })
   if (!res.ok) {
@@ -231,7 +232,7 @@ export async function updateAssetPreview(
   isPreview: boolean,
   options: { makePrimary?: boolean } = {}
 ): Promise<AssetListItem> {
-  const res = await fetch(withBase(`/v1/projects/${projectId}/assets/${assetId}/preview`)!, {
+  const res = await send(withBase(`/v1/projects/${projectId}/assets/${assetId}/preview`)!, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     credentials: 'include',
@@ -249,7 +250,7 @@ export async function turnPhotos(
   assetIds: string[],
   quarters: 1 | 2 | 3
 ): Promise<AssetListItem[]> {
-  const res = await fetch(withBase(`/v1/projects/${projectId}/assets:turn`)!, {
+  const res = await send(withBase(`/v1/projects/${projectId}/assets:turn`)!, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     credentials: 'include',
@@ -281,7 +282,7 @@ export async function updateAssetInteractions(
   if (typeof payload.picked === 'boolean') body.picked = payload.picked
   if (typeof payload.rejected === 'boolean') body.rejected = payload.rejected
 
-  const res = await fetch(withBase(`/v1/projects/${projectId}/assets/interactions:apply`)!, {
+  const res = await send(withBase(`/v1/projects/${projectId}/assets/interactions:apply`)!, {
     ...init,
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -295,7 +296,7 @@ export async function updateAssetInteractions(
 }
 
 export async function listAssetProjects(assetId: string): Promise<AssetProjectUsage[]> {
-  const res = await fetch(withBase(`/v1/assets/${assetId}/projects`)!, {
+  const res = await send(withBase(`/v1/assets/${assetId}/projects`)!, {
     credentials: 'include',
   })
   if (!res.ok) {
@@ -402,7 +403,7 @@ export async function suggestAdjustments(
   projectId: string,
   assetIds: string[]
 ): Promise<Record<string, SuggestedAdjustments>> {
-  const res = await fetch(withBase(`/v1/projects/${projectId}/assets/suggested-adjustments`)!, {
+  const res = await send(withBase(`/v1/projects/${projectId}/assets/suggested-adjustments`)!, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     credentials: 'include',
@@ -433,7 +434,7 @@ export async function analyzeFilm(
   assetIds: string[],
   kind: FilmStart['kind'] | null
 ): Promise<Record<string, FilmAnalysis>> {
-  const res = await fetch(withBase(`/v1/projects/${projectId}/assets/film-analysis`)!, {
+  const res = await send(withBase(`/v1/projects/${projectId}/assets/film-analysis`)!, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     credentials: 'include',
@@ -456,7 +457,7 @@ export async function fetchPhotoPart(
   },
   signal: AbortSignal
 ): Promise<Blob> {
-  const res = await fetch(requireBase(`/v1/assets/${assetId}/region`), {
+  const res = await send(requireBase(`/v1/assets/${assetId}/region`), {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },

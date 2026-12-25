@@ -1,9 +1,10 @@
 import { requireBase } from './base'
 import { errorFrom } from './request'
+import { send } from './send'
 
 /** Keeps an image that the edits of a photo refer to by the returned name. */
 export async function storeEditImage(assetId: string, png: Blob): Promise<string> {
-  const res = await fetch(requireBase(`/v1/assets/${assetId}/edit-images`), {
+  const res = await send(requireBase(`/v1/assets/${assetId}/edit-images`), {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'image/png' },
@@ -19,7 +20,7 @@ export async function fetchEditImage(
   signal?: AbortSignal
 ): Promise<ArrayBuffer> {
   const url = requireBase(`/v1/assets/${assetId}/edit-images/${name}?v=${name}`)
-  const res = await fetch(url, { credentials: 'include', signal })
+  const res = await send(url, { credentials: 'include', signal })
   if (!res.ok) throw await errorFrom(res)
   return res.arrayBuffer()
 }

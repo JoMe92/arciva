@@ -1795,7 +1795,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
                 if not project_id:
                     place = {"page": "projects"}
             else:
-                place["page"] = guide.place
+                place |= {"page": guide.place, "section": guide.section}
             turn.open(**place)
             step.label = f"Shows you: {topic}"
         then = "opens and highlights what to press" if guide.press else "opens"

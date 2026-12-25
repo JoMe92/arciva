@@ -218,7 +218,7 @@ All of these are limited to the account that asks. `/docs` on a development serv
 | `POST /v1/ai/search` | Search by meaning. The answer names the `conditions` read from the question, and `without` takes some of them back. |
 | `GET /v1/ai/suggestions`, `POST /v1/ai/notes` | Suggested ratings, descriptions |
 | `POST /v1/ai/ratings:accept`, `:take-back` | Use suggested ratings, undo it |
-| `GET`, `POST`, `DELETE /v1/agent/turns` | The chat of the assistant |
+| `GET`, `POST`, `DELETE /v1/agent/turns` | The chat of the assistant. A request with the `id` of an earlier one is not started again, but answered with that one. |
 | `GET /v1/agent/turns/{id}/events` | Progress of an answer, as a stream |
 | `POST /v1/agent/turns/{id}:stop`, `:decide`, `:undo` | Stop, answer a question, undo an answer |
 | `POST /v1/assets:find-turns` | Find photos that are not upright |

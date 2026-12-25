@@ -1,5 +1,6 @@
 import { withBase } from './base'
 import { errorFrom } from './request'
+import { send } from './send'
 
 export type Look = {
   id: string
@@ -9,7 +10,7 @@ export type Look = {
 }
 
 async function request(path: string, init?: RequestInit): Promise<Response> {
-  const res = await fetch(withBase(`/v1/looks${path}`)!, { credentials: 'include', ...init })
+  const res = await send(withBase(`/v1/looks${path}`)!, { credentials: 'include', ...init })
   if (!res.ok) throw await errorFrom(res)
   return res
 }

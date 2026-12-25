@@ -1,11 +1,12 @@
 import { withBase } from './base'
 import type { ImageHubAssetFilters } from './hub'
 import { errorFrom } from './request'
+import { send } from './send'
 
 export type SmartAlbum = { id: string; name: string; filters: ImageHubAssetFilters }
 
 async function request(path: string, init?: RequestInit): Promise<Response> {
-  const res = await fetch(withBase(`/v1/smart-albums${path}`)!, {
+  const res = await send(withBase(`/v1/smart-albums${path}`)!, {
     credentials: 'include',
     ...init,
   })

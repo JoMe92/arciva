@@ -1,9 +1,8 @@
 import React from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { fetchImageHubFacets } from '../../../shared/api/hub'
-import type { PhotoOrder } from '../../../shared/api/assets'
 import MeaningSearchBar from '../../ai/MeaningSearchBar'
-import { PHOTO_ORDERS, type PhotoFinder } from '../photoFinder'
+import type { PhotoFinder } from '../photoFinder'
 
 const fieldClass =
   'h-11 w-full min-w-0 rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-4 text-base lg:h-9 lg:text-[13px]'
@@ -19,7 +18,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   )
 }
 
-/** Search, order, camera and lens for the photos of a project. */
+/** Search, camera and lens for the photos of a project. */
 export default function PhotoFinderFields({ finder }: { finder: PhotoFinder }) {
   const { projectId } = finder
   const { data: facets } = useQuery({
@@ -66,26 +65,6 @@ export default function PhotoFinderFields({ finder }: { finder: PhotoFinder }) {
         {finder.failed ? (
           <p role="alert" className="mt-2 text-[13px] text-[var(--danger,#C73A37)]">
             The search is not available right now, so it is not applied.
-          </p>
-        ) : null}
-      </div>
-      <div>
-        <Field label="Order">
-          <select
-            value={finder.order}
-            onChange={(event) => finder.setOrder(event.target.value as PhotoOrder)}
-            className={fieldClass}
-          >
-            {PHOTO_ORDERS.map((order) => (
-              <option key={order.value} value={order.value}>
-                {order.label}
-              </option>
-            ))}
-          </select>
-        </Field>
-        {finder.orderFailed ? (
-          <p role="alert" className="mt-2 text-[13px] text-[var(--danger,#C73A37)]">
-            The order could not be changed. Please try again.
           </p>
         ) : null}
       </div>

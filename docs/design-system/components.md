@@ -23,7 +23,7 @@ All of them have a visible focus, a pressed state and a disabled state. Keep the
 | turn on something that works at once | [Switch](#checkbox-and-switch) |
 | set a value on a scale | [Slider](#slider) |
 | write | [Field](#fields) |
-| go somewhere else | [Navigation](#navigation), or a link |
+| go somewhere else | [Navigation](#navigation), or a link. Never a button that looks like an action |
 | answer or fill in before it goes on | [Dialog](#dialog) |
 
 ## Button
@@ -53,8 +53,12 @@ All of them have a visible focus, a pressed state and a disabled state. Keep the
 - While it works, the button is disabled and says so: "Creating…".
 - A button that cannot be used says why in its `title`, or in a line beside it.
 - Always set `type="button"`, or it submits the form.
+- Never put a button together from single classes. A button of a group that is chosen has `aria-pressed` and `border-text bg-surface-muted`.
+- Labels keep their verb, also when there is little room: "Turn left", not "Left".
 
-**Icon button:** `.icon-button`, 44 px and round, with a 20 px icon, an `aria-label` and a `title`.
+**Icon button:** `.icon-button`, 44 px and round, with a 20 px icon, an `aria-label` and a `title`. In a header for the mouse, `.wide-bar` makes all of them 36 px, as high as the other buttons there.
+
+**Filters:** the button always has `FilterIcon` and, where there is room, the word "Filters".
 
 **Link:** what opens a page is an `<a>` or `Link`, also if it looks like a button.
 
@@ -148,16 +152,18 @@ For one choice that needs a second line, for example the purpose in `ExportDialo
 `AppHeader` and `BottomNav` in `AppNav.tsx`; inside a project `MobileNav` in `MobileComponents.tsx`.
 
 - 3 to 5 places, always the same, each with icon and word. They change the place and never do anything else.
-- The current one has `aria-current="page"`, the ground `--surface-muted` and `--text`.
+- The current one has `aria-current="page"`, the ground `--surface-muted` and `--text`: `.nav-link`.
+- Pages below a place are a second row under the header on a desktop, always all of them and in the same order (`libraryPages.ts`). On a phone they are in the menu.
+- Parts of a long dialog: `SectionNav.tsx`, above the content that scrolls.
 - Desktop: in the header. Phone: at the bottom. Phone on its side: on the left.
 
 ## Header
 
-One line: back or logo on the left, then the title, actions on the right. On a phone at most two or three round buttons, everything else is in the menu, which is always last. The title names the page or the project, not the app.
+One line, on a desktop with the pages of the library as a second one: back or logo on the left, then the title, actions on the right. On a phone at most two or three round buttons, everything else is in the menu, which is always last. The title names the page or the project, not the app, and is never cut to a few letters: if there is little room, buttons lose their words first (`useNarrowPage`).
 
 ## Action bar
 
-`ActionBar.tsx` takes the place of the navigation while photos are chosen on a phone. 3 to 5 actions with icon and short name, deleting is last. The full name is the `aria-label`. Everything else gets `more` and is in the menu **More**, before deleting.
+`ActionBar.tsx` takes the place of the navigation while photos are chosen on a phone. 3 to 5 actions with icon and short name, deleting is last. The full name is the `aria-label`. Everything else gets `more` and is in the menu **More**, before deleting. On a desktop, the actions of the library are above the photos by the same rule, with icon and full name: at most five and **More**.
 
 ## Selection
 
@@ -179,7 +185,7 @@ Both are a sheet at the bottom on a phone. [When to use a dialog](patterns.md#di
 
 ## Notice
 
-`NoticeBar.tsx`: one sentence at the bottom about what just happened, usually with "Undo". It leaves after 6 seconds, or 12 with an action, and waits while the pointer or the focus is on it. A failure (`failed`) stays until it is closed. Undoing the step with `Ctrl+Z` closes it as well. It never holds the only way to something important.
+`NoticeBar.tsx`: one sentence at the bottom about what just happened, usually with "Undo". It leaves after 6 seconds, or 12 with an action, and waits while the pointer or the focus is on it. A failure (`failed`) has a sign in front, stays until it is closed, and offers "Try again" if that can help. Undoing the step with `Ctrl+Z` closes it as well. It never holds the only way to something important.
 
 ## State of saving
 
@@ -193,7 +199,7 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 
 ## Progress
 
-- **Known length:** a bar, 6 px high, with the numbers in words: "12 of 40 photos". Either `progress` with `.ai-progress`, or a `div` with `role="progressbar"` and its values.
+- **Known length:** a bar, 6 px high, with the numbers in words: "12 of 40 photos". `progress` without any class, or a `div` with `role="progressbar"` and its values.
 - **Unknown length:** a word with `role="status"`: "Loading photos…". The assistant uses `.agent-thinking`.
 - **Content that arrives:** grey shapes of the same size, such as `ProjectTileSkeleton` in `ProjectTile.tsx` and `PhotoGridSkeleton` in `LoadingPhotos.tsx`.
 - **Part of a list:** `LoadingNotice` in `LoadingPhotos.tsx` says how much is there, and numbers that can still grow end with "so far".
@@ -207,7 +213,7 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 
 ## Badge
 
-`.badge` for a number or a short fact, `.badge--photo` on a photo (RAW), `.badge--ai` for a suggestion. A badge cannot be clicked. A dot without a number only says that there is news, and the button says it in its `aria-label`.
+`.badge` for a number or a short fact, `.badge--photo` on a photo (RAW), `.badge--ai` for a suggestion. `.badge--news` for what has arrived and nobody has looked at. A badge cannot be clicked. A dot without a number only says that there is news, and the button says it in its `aria-label`.
 
 ## Sign of a state
 
@@ -237,7 +243,7 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 
 ## Panel
 
-`PanelSection.tsx`: a section that opens and closes, separated by a line, for the panels beside a photo. The button has `aria-expanded`. In dialogs, `details` with `rounded-card` does the same. Use it for what is needed rarely.
+`PanelSection.tsx`: a section that opens and closes, separated by a line, for the panels beside a photo. The button has `aria-expanded`. In dialogs, `details` with `rounded-card` does the same; `summary` gets its arrow by itself. Use it for what is needed rarely.
 
 ## Assistant
 

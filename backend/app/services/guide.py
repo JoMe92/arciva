@@ -17,6 +17,8 @@ class Topic(NamedTuple):
     place: Page | Literal["project", "photo"]
     #: What to press there, one after the other. Large and small screens may skip some.
     press: tuple[str, ...] = ()
+    #: The part of the settings.
+    section: Literal["ai", "photos"] | None = None
 
 
 _MORE = "More actions"
@@ -57,7 +59,7 @@ TOPICS: dict[str, Topic] = {
         "“Find animals and things” in the settings are on. “Photos that look like this” "
         "is in the info of a photo. "
         "“Filters” has stars, color, camera, lens and file type. “Dates” groups by day. "
-        "Each project has its own “Filters” with search and order.",
+        "Each project has its own “Filters” with search, and “Sort” above the photos.",
         "library",
         ("Search photos",),
     ),
@@ -195,12 +197,14 @@ TOPICS: dict[str, Topic] = {
         "imported, a folder for each day, without edits.",
         "settings",
         ("Download",),
+        section="photos",
     ),
     "storage": Topic(
         "Settings, “Storage”: how much of the disk is used and free, and about how many "
         "more photos fit. To make space, delete photos in the trash with “Delete for "
         "good”; removing them from a project frees nothing.",
         "settings",
+        section="photos",
     ),
     "ai": Topic(
         "Settings, AI. When on, each imported photo is described, turned upright and "
@@ -210,6 +214,7 @@ TOPICS: dict[str, Topic] = {
         "meaning” there: who chooses the photos (Claude Code, Codex or TensorX), and an "
         "own TensorX key, which is billed there.",
         "settings",
+        section="ai",
     ),
     "settings": Topic(
         "The gear on the start page, or “More actions”, “Settings”: light or dark, "

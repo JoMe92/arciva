@@ -345,6 +345,8 @@ class AgentPlace(BaseModel):
     page: Optional[
         Literal["projects", "library", "archive", "trash", "similar", "settings"]
     ] = None
+    # The part of the settings, if it is about one.
+    section: Optional[Literal["general", "account", "ai", "photos", "server"]] = None
     project_id: Optional[UUID] = None
     photo_id: Optional[UUID] = None
     # What to press there, one after the other. Each entry has the names a control has
@@ -409,6 +411,9 @@ class AgentContext(BaseModel):
 
 
 class AgentRequest(BaseModel):
+    # Chosen by the page. If the answer to a request got lost, the page sends it again
+    # with the same id, and nothing is done twice.
+    id: Optional[UUID] = None
     text: str = Field(min_length=1, max_length=4000)
     context: AgentContext = Field(default_factory=AgentContext)
     pictures: List[UUID] = Field(default_factory=list, max_length=4)
@@ -2646,6 +2651,8 @@ class GalleryOut(BaseModel):
     selection: bool
     selection_limit: Optional[int]
     selection_sent_at: Optional[UtcDatetime]
+    #: It was sent, and the owner has not looked at it.
+    selection_new: bool
     #: How many photos visitors have chosen.
     chosen: int
 

@@ -1,5 +1,6 @@
 import { requireBase } from './base'
 import { errorFrom } from './request'
+import { send } from './send'
 
 export type InitUploadPayload = {
   filename: string
@@ -40,7 +41,7 @@ export async function initUpload(
   projectId: string,
   payload: InitUploadPayload
 ): Promise<InitUploadResponse> {
-  const res = await fetch(requireBase(`/v1/projects/${projectId}/uploads/init`), {
+  const res = await send(requireBase(`/v1/projects/${projectId}/uploads/init`), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     credentials: 'include',
@@ -65,7 +66,7 @@ export async function initUpload(
 }
 
 export async function initDirectUpload(payload: InitUploadPayload): Promise<InitUploadResponse> {
-  const res = await fetch(requireBase(`/v1/uploads/init`), {
+  const res = await send(requireBase(`/v1/uploads/init`), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     credentials: 'include',
@@ -91,7 +92,7 @@ export async function initDirectUpload(payload: InitUploadPayload): Promise<Init
 
 /** How many bytes the server has of a file whose upload broke off. */
 export async function receivedBytes(assetId: string, token: string): Promise<number> {
-  const res = await fetch(requireBase(`/v1/uploads/${assetId}`), {
+  const res = await send(requireBase(`/v1/uploads/${assetId}`), {
     headers: { 'X-Upload-Token': token },
     credentials: 'include',
     cache: 'no-store',
@@ -144,7 +145,7 @@ export async function completeUpload(
   assetId: string,
   token: string
 ): Promise<CompleteUploadResponse> {
-  const res = await fetch(requireBase('/v1/uploads/complete'), {
+  const res = await send(requireBase('/v1/uploads/complete'), {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',

@@ -24,7 +24,7 @@ export default function SegmentedChoice<T extends string>({
       {options.map(({ value, label: text }) => (
         <label
           key={value}
-          className="flex h-11 cursor-pointer items-center justify-center rounded-full text-[14px] text-[var(--text-muted,#6B645B)] has-checked:bg-[var(--primary,#A56A4A)] has-checked:font-semibold has-checked:text-[var(--primary-contrast,#FFFFFF)] has-focus-visible:outline has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-[var(--focus-ring,#C78772)]"
+          className="flex h-11 cursor-pointer items-center justify-center rounded-full text-[14px] text-[var(--text-muted,#6B645B)] has-checked:bg-[var(--primary,#A56A4A)] has-checked:font-semibold has-checked:text-[var(--primary-contrast,#FFFFFF)] has-focus-visible:outline has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus"
         >
           <input
             type="radio"

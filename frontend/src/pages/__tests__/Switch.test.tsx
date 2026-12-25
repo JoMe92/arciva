@@ -142,7 +142,7 @@ describe('Welcome', () => {
     )
     expect(screen.getByRole('heading', { name: 'Welcome to Arciva' })).toBeInTheDocument()
     expect(localStorage.getItem('arciva-welcomed-test-user')).not.toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Skip' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }))
     expect(screen.getByText('Start page')).toBeInTheDocument()
   })
 })

@@ -181,7 +181,7 @@ export const AuthGate: React.FC = () => {
           data-testid="login-submit"
           type="submit"
           disabled={submitting}
-          className="inline-flex w-full items-center justify-center rounded-2xl border border-transparent bg-[var(--text,#1F1E1B)] px-4 py-3 text-sm font-semibold text-[var(--surface,#FFFFFF)] transition hover:bg-[var(--text,#1F1E1B)]/90 disabled:cursor-wait disabled:opacity-70"
+          className="btn btn--primary w-full"
         >
           {submitting ? (mode === 'login' ? 'Logging in…' : 'Creating account…') : actionLabel}
         </button>

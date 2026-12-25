@@ -4,9 +4,8 @@ import type { LocalEdits, RetouchKind } from '../layers/useLocalEdits'
 import { BrushControls } from './BrushControls'
 import { SliderControl, type SliderEvents } from './QuickFixSlider'
 
-const BUTTON =
-  'min-h-9 rounded border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-2 py-1.5 text-xs font-medium text-[var(--text,#1F1E1B)] transition hover:bg-[var(--surface-muted,#F3EBDD)] disabled:opacity-60'
-const CHOSEN = 'border-[var(--text,#1F1E1B)] bg-[var(--sand-100,#F3EBDD)]'
+const BUTTON = 'btn btn--secondary btn--compact min-w-0 shrink px-3'
+const CHOSEN = 'border-text bg-surface-muted'
 
 const KINDS: { type: RetouchKind; label: string; hint: string }[] = [
   {

@@ -36,7 +36,7 @@ As long as filters of a project are active, the project SHALL name them above it
 - **THEN** nothing is shown above the photos
 
 ### Requirement: Order of photos
-A project SHALL show its photos in one of these orders: newest first, oldest first, last added first, by name. Without a capture date, the import date counts.
+A project SHALL show its photos in one of these orders: newest first, oldest first, last added first, by name. Without a capture date, the import date counts. The order SHALL be shown and changed above the photos, not among the filters, as it hides none of them.
 
 #### Scenario: First visit
 - **WHEN** a user opens a project
@@ -56,7 +56,7 @@ A project SHALL show its photos in one of these orders: newest first, oldest fir
 
 #### Scenario: Order not available
 - **WHEN** the server cannot be reached
-- **THEN** the photos keep their order and the filters say so
+- **THEN** the photos keep their order and a text above them says so
 
 ### Requirement: Jump to a date in a project
 A long list of photos sorted by date SHALL have the same handle as the library.

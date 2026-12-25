@@ -363,6 +363,9 @@ async def test_leads_the_user_to_pages_and_controls(chat, add_photo):  # noqa: F
     await call("open_page", page="settings", theme="dark")
     place = call.turn.answer.open
     assert (place.page, place.theme) == ("settings", "dark")
+    await call("how_to", topic="storage", show=True)
+    place = call.turn.answer.open
+    assert (place.page, place.section) == ("settings", "photos")
     await call("how_to", topic="settings", show=True)
     await call("open_page", theme="light")
     place = call.turn.answer.open

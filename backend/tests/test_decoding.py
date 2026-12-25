@@ -24,7 +24,7 @@ HEIC = Path(__file__).parent / "fixtures" / "heic"
 
 #: Runs in the process that reads photos, after it has locked itself in.
 PROBE = """
-import ctypes, json, os, socket, subprocess, sys, threading
+import ctypes, fcntl, json, os, socket, subprocess, sys, threading
 from backend.app.decoding import sandbox
 
 import resource
@@ -46,6 +46,9 @@ attempt("start a program", lambda: os.posix_spawn("/bin/true", ["true"], {}))
 attempt("fork", os.fork)
 attempt("end others", lambda: os.kill(os.getppid(), 0))
 attempt("list files", lambda: os.listdir("/"))
+# A signal to whoever is behind the number, as soon as there is something to read.
+attempt("signals", lambda: fcntl.fcntl(1, fcntl.F_SETOWN, os.getppid()))
+fcntl.fcntl(1, fcntl.F_GETFD)
 
 thread = threading.Thread(target=lambda: found.update(thread="works"))
 thread.start()

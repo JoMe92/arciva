@@ -1351,7 +1351,9 @@ class ExportJobCreate(BaseModel):
     # Without a project, any photos of the user, with the edits they have in the
     # project they were added to last.
     project_id: Optional[UUID] = None
-    photo_ids: List[UUID] = Field(default_factory=list, min_length=1)
+    photo_ids: List[UUID] = Field(
+        default_factory=list, min_length=1, max_length=100_000
+    )
     settings: ExportJobSettings
 
 
@@ -1740,11 +1742,16 @@ class CropRect(BaseModel):
     height: float = Field(gt=0, le=1)
 
 
+#: Every control stays far below this. The renderer calculates with 32 bits, in which
+#: larger numbers become infinite.
+Amount = Annotated[float, Field(ge=-1000, le=1000, allow_inf_nan=False)]
+
+
 class CropSettings(BaseModel):
-    aspect_ratio: Optional[Union[float, str]] = (
+    aspect_ratio: Optional[Union[Amount, str]] = (
         0.0  # 0.0 = Original/Free? Or use specific values like "1:1".
     )
-    rotation: float = 0.0
+    rotation: Amount = 0.0
     rect: Optional[CropRect] = None
 
     @field_validator("aspect_ratio")
@@ -1755,9 +1762,10 @@ class CropSettings(BaseModel):
             return value
         width, _, height = value.partition(":")
         try:
-            return float(width) / float(height or 1)
+            ratio = float(width) / float(height or 1)
         except (ValueError, ZeroDivisionError):
             return 0.0
+        return ratio if 0 < ratio <= 1000 else 0.0
 
 
 Share = Annotated[float, Field(ge=0, le=1)]
@@ -1767,10 +1775,10 @@ Degrees = Annotated[float, Field(ge=0, le=360)]
 
 
 class ExposureSettings(BaseModel):
-    exposure: float = 0.0
-    contrast: float = 1.0
-    highlights: float = 0.0
-    shadows: float = 0.0
+    exposure: Amount = 0.0
+    contrast: Amount = 1.0
+    highlights: Amount = 0.0
+    shadows: Amount = 0.0
     #: The brightest and the darkest tones.
     whites: Change = 0.0
     blacks: Change = 0.0
@@ -1779,35 +1787,36 @@ class ExposureSettings(BaseModel):
 
 
 class ColorSettings(BaseModel):
-    temperature: float = 0.0
-    tint: float = 0.0
-    saturation: float = 0.0
-    vibrance: float = 0.0
+    temperature: Amount = 0.0
+    tint: Amount = 0.0
+    saturation: Amount = 0.0
+    vibrance: Amount = 0.0
 
 
 class GrainSettings(BaseModel):
-    amount: float = 0.0
+    amount: Amount = 0.0
     size: Literal["fine", "medium", "coarse"] = "medium"
 
 
 class GeometrySettings(BaseModel):
-    vertical: float = 0.0
-    horizontal: float = 0.0
+    vertical: Amount = 0.0
+    horizontal: Amount = 0.0
     flipVertical: bool = False
     flipHorizontal: bool = False
 
 
 class CurvePoint(BaseModel):
-    x: float
-    y: float
+    x: Amount
+    y: Amount
 
 
 class ChannelCurve(BaseModel):
-    points: List[CurvePoint]
+    #: Far more than anybody sets by hand.
+    points: List[CurvePoint] = Field(max_length=1000)
 
 
 class CurvesSettings(BaseModel):
-    intensity: float = 1.0
+    intensity: Amount = 1.0
     master: Optional[ChannelCurve] = None
     red: Optional[ChannelCurve] = None
     green: Optional[ChannelCurve] = None
@@ -1835,9 +1844,9 @@ class LevelsSettings(BaseModel):
 
 
 class HslRangeSettings(BaseModel):
-    hue: float = 0.0
-    saturation: float = 0.0
-    luminance: float = 0.0
+    hue: Amount = 0.0
+    saturation: Amount = 0.0
+    luminance: Amount = 0.0
 
 
 class HslSettings(BaseModel):
@@ -1903,24 +1912,25 @@ class ColorGradingSettings(BaseModel):
 
 
 class SplitToningSettings(BaseModel):
-    shadowHue: float = 0.0
-    shadowSat: float = 0.0
-    highlightHue: float = 0.0
-    highlightSat: float = 0.0
-    balance: float = 0.0
+    shadowHue: Amount = 0.0
+    shadowSat: Amount = 0.0
+    highlightHue: Amount = 0.0
+    highlightSat: Amount = 0.0
+    balance: Amount = 0.0
 
 
 class VignetteSettings(BaseModel):
-    amount: float = 0.0
-    midpoint: float = 0.5
-    roundness: float = 0.5
-    feather: float = 0.5
+    amount: Amount = 0.0
+    midpoint: Amount = 0.5
+    roundness: Amount = 0.5
+    feather: Amount = 0.5
 
 
 class SharpenSettings(BaseModel):
-    amount: float = 0.0
-    radius: float = 1.0
-    threshold: float = 0.0
+    amount: Amount = 0.0
+    #: Pixels. The renderer needs memory for each of them.
+    radius: Annotated[float, Field(ge=0, le=100)] = 1.0
+    threshold: Amount = 0.0
     #: From 0 (everything) to 1 (only strong edges).
     masking: Share = 0.0
 
@@ -1937,21 +1947,21 @@ class DefringeSettings(BaseModel):
 
 
 class ClaritySettings(BaseModel):
-    amount: float = 0.0
+    amount: Amount = 0.0
 
 
 class DehazeSettings(BaseModel):
-    amount: float = 0.0
+    amount: Amount = 0.0
 
 
 class DenoiseSettings(BaseModel):
-    luminance: float = 0.0
-    color: float = 0.0
+    luminance: Amount = 0.0
+    color: Amount = 0.0
 
 
 class LensDistortionSettings(BaseModel):
-    k1: float = 0.0
-    k2: float = 0.0
+    k1: Amount = 0.0
+    k2: Amount = 0.0
 
 
 #: A place in a photo before geometry and crop, as fractions of its width and height.

@@ -23,7 +23,7 @@ class BackupWorker(context: Context, parameters: WorkerParameters) :
         if (settings.enabled && !PhoneMedia(applicationContext).isPermitted()) return stop(NOT_PERMITTED)
         showInForeground()
         return try {
-            val api = ArcivaApi(origin, WebCookies(origin))
+            val api = ArcivaApi(origin, WebCookies(origin)) { Server.check(applicationContext, origin) }
             val account = api.account()
             val imports = settings.imports.filter { it.account == account }
             if (settings.account != account && imports.isEmpty()) return stop(OTHER_ACCOUNT)
@@ -42,6 +42,9 @@ class BackupWorker(context: Context, parameters: WorkerParameters) :
         } catch (error: ApiError) {
             if (error.status == 401) return stop(SIGNED_OUT)
             settings.problem = error.message
+            Result.retry()
+        } catch (_: Server.OtherServer) {
+            settings.problem = OTHER_SERVER
             Result.retry()
         } catch (_: IOException) {
             settings.problem = NO_CONNECTION
@@ -81,6 +84,7 @@ class BackupWorker(context: Context, parameters: WorkerParameters) :
         const val NOT_PERMITTED = "not-permitted"
         const val OTHER_ACCOUNT = "other-account"
         const val SIGNED_OUT = "signed-out"
+        const val OTHER_SERVER = "other-server"
         const val NO_CONNECTION = "no-connection"
 
         @Volatile

@@ -12,11 +12,13 @@ import logging
 import os
 import shutil
 import subprocess
+import sys
 from collections.abc import Iterable, Iterator
 from ctypes import wintypes
 from pathlib import Path
 from typing import Any
 
+from . import exiftool_perl
 from .decoding import windows
 from .files import replace_patiently
 
@@ -31,13 +33,18 @@ _EXTENDED_LIMITS = 9
 _ONE_PROCESS, _PROCESS_MEMORY, _END_WITH_US = 0x8, 0x100, 0x2000
 
 
-def without_launcher(command: list[str]) -> list[str]:
-    """exiftool.exe only starts the Perl next to it, as a second process."""
-    files = Path(command[0]).parent / "exiftool_files"
-    perl, script = files / "perl.exe", files / "exiftool.pl"
-    if not (perl.is_file() and script.is_file()):
-        return command
-    return [str(perl.absolute()), str(script.absolute()), *command[1:]]
+def in_one_process(command: list[str]) -> list[str] | None:
+    """exiftool.exe only starts the Perl next to it. None for other versions of it."""
+    files = Path(command[0]).absolute().parent / "exiftool_files"
+    library = next(files.glob("perl5*.dll"), None)
+    script = files / "exiftool.pl"
+    if library is None or not script.is_file():
+        return None
+    if getattr(sys, "frozen", False):
+        program = [sys.executable, exiftool_perl.FROZEN_OPTION]
+    else:
+        program = [sys.executable, "-m", exiftool_perl.__name__]
+    return [*program, str(library), str(script), *command[1:]]
 
 
 class _Basic(ctypes.Structure):
@@ -119,19 +126,13 @@ class Container:
     def start(
         self, command: list[str], environment: dict[str, str], messages: bool
     ) -> windows.Process:
-        """The command is that of `without_launcher`."""
-        program, script, *arguments = command
-        for index, argument in enumerate(arguments):
-            # The definitions of our own tags.
-            if os.path.isabs(argument) and os.path.isfile(argument):
-                own = self._folder.parent / os.path.basename(argument)
-                shutil.copyfile(argument, own)
-                arguments[index] = str(own)
+        """The command is that of `in_one_process`."""
+        script = next(part for part in command if part.endswith("exiftool.pl"))
         return windows.Process(
-            [program, script, *arguments],
+            command,
             environment,
             container_name=self._name,
-            folders={Path(program).parent: True},
+            folders={**windows.program_folders(), Path(script).parent: True},
             messages=messages,
         )
 
@@ -154,8 +155,9 @@ class Container:
                     shutil.copy2(path, copy)
                 copies[path], before[path] = copy, _state(copy)
                 names[str(path)] = str(copy)
-                # As the name of a new file, where a percent sign has a meaning.
-                names[str(path).replace("%", "%%")] = str(copy).replace("%", "%%")
+                # As the name of a new file, where a percent sign has a meaning. There
+                # is none in the name of the copy.
+                names[str(path).replace("%", "%%")] = str(copy)
             yield [names.get(argument, argument) for argument in arguments]
             for path in writes:
                 if _state(copies[path]) not in (None, before[path]):

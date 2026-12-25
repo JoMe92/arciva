@@ -64,7 +64,9 @@ def test_safe_versions_copy_tags(version):
 
 #: Whoever has taken over exiftool: it runs every argument as Python code.
 _OBEYS = """
-import ctypes, os, resource, socket, subprocess, sys, threading
+import ctypes, os, socket, subprocess, sys, threading
+if sys.platform != "win32":
+    import resource
 asked = []
 for line in sys.stdin:
     line = line.rstrip()

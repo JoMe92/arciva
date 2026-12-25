@@ -256,7 +256,7 @@ def _let_in(folder: Path) -> Iterator[str]:
         _kernel().LocalFree(memory)
 
 
-def _folders() -> dict[Path, bool]:
+def program_folders() -> dict[Path, bool]:
     """What the process has to load, and whether that is everything in the folder."""
     if getattr(sys, "frozen", False):
         return {Path(sys.executable).parent: True}
@@ -310,7 +310,7 @@ class Process:
     ) -> None:
         self._kernel = _kernel()
         container = _container(container_name)
-        _open_folders(_as_text(container), folders or _folders())
+        _open_folders(_as_text(container), folders or program_folders())
         # Windows wants this one, and replaces it by a folder of the container.
         usual = str(Path.home() / "AppData" / "Local")
         environment = {

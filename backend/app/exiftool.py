@@ -217,8 +217,8 @@ class ExifTool:
     def _start_on_windows(self, command: list[str], options: dict[str, Any]) -> None:
         from . import exiftool_windows
 
-        alone = exiftool_windows.without_launcher(command)
-        if alone != command:
+        alone = exiftool_windows.in_one_process(command)
+        if alone:
             try:
                 self._container = exiftool_windows.Container()
                 self._process = self._container.start(
@@ -228,7 +228,7 @@ class ExifTool:
             except OSError as exc:
                 logger.warning("this system cannot limit exiftool: %s", exc)
                 self._leave_container()
-        self._process = subprocess.Popen(alone, **options)
+        self._process = subprocess.Popen(command, **options)
 
     def _leave_container(self) -> None:
         container, self._container = self._container, None

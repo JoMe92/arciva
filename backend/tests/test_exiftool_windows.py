@@ -39,7 +39,7 @@ while (my $line = <STDIN>) {
 @pytest.fixture
 def program() -> Path:
     command = imaging._get_exiftool_cmd()
-    if exiftool_windows.without_launcher(command) == command:
+    if exiftool_windows.in_one_process(command) is None:
         pytest.skip("needs the exiftool of the desktop application")
     return Path(command[0])
 

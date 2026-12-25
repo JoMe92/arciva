@@ -30,6 +30,7 @@ analysis = Analysis(
         "backend.app.main",
         "aiosqlite",
         "onnxruntime_ep_webgpu",
+        "backend.app.exiftool_perl",
         "backend.app.decoding.child",
         "backend.app.decoding.films",
         "backend.app.decoding.pictures",

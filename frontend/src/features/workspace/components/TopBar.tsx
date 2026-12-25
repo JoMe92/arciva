@@ -397,12 +397,13 @@ export function TopBar({
         type="button"
         onClick={startEditing}
         title="Rename project"
-        className={`min-w-0 truncate rounded-lg px-2 text-left font-semibold text-[var(--text,#1F1E1B)] hover:bg-[var(--surface-hover,#F4EBDD)] ${compact ? 'h-11 flex-1 text-[15px]' : 'h-9 text-sm'}`}
+        className={`min-w-0 truncate rounded-lg px-2 text-left font-semibold text-[var(--text,#1F1E1B)] hover:bg-[var(--surface-hover,#F4EBDD)] ${compact ? 'min-h-11 flex-1 text-[15px]' : 'h-9 text-sm'}`}
       >
         {compact && photoPosition ? (
           <>
-            <span className="block truncate leading-5">{projectName}</span>
-            <span className="block text-xs font-normal leading-4 text-[var(--text-muted,#6B645B)]">
+            {/* Phones enlarge the text, and lines with a fixed height would cut it off. */}
+            <span className="block truncate leading-tight">{projectName}</span>
+            <span className="block text-xs font-normal leading-tight text-[var(--text-muted,#6B645B)]">
               {photoPosition}
             </span>
           </>

@@ -1,6 +1,5 @@
 import type { FoundDust } from '../../../shared/api/editTools'
 import type { QuickFixState } from '../quickFixState'
-import { colorAt } from './photoPixels'
 import type { Position, Repair, RetouchStep, Stroke } from './types'
 
 /** The server takes no more. */
@@ -94,38 +93,67 @@ export function avoidDust(
     )
   if (isClean(offset)) return offset
 
-  const inside = (to: Position) =>
+  const isInside = (to: Position) =>
     moved(to).every(
       ([x, y]) =>
         Math.min(x * width, y * height, (1 - x) * width, (1 - y) * height) > 1.3 * stroke.radius
     )
-  const around = Array.from({ length: 12 }, (_, at): Position => {
-    const angle = (at / 12) * 2 * Math.PI
-    const reach = 1.2 * stroke.radius
-    return [(reach * Math.cos(angle)) / width, (reach * Math.sin(angle)) / height]
-  })
-  /** How much the edges of both places differ. */
-  const difference = (to: Position) =>
-    points
-      .flatMap(([x, y]) => around.map(([dx, dy]): Position => [x + dx, y + dy]))
-      .filter((place) => place.every((share) => share >= 0 && share < 1))
-      .reduce((sum, [x, y]) => {
-        const there = colorAt(photo, [x + to[0], y + to[1]])
-        return sum + colorAt(photo, [x, y]).reduce((all, c, at) => all + (c - there[at]) ** 2, 0)
-      }, 0)
+  const rate = compareWith(photo, points, stroke.radius * long)
   const xs = points.map(([x]) => x * width)
   const ys = points.map(([, y]) => y * height)
   const size = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys))
-  const places = [2.2, 3, 4, 5.5, 7.5].flatMap((reach) =>
-    Array.from({ length: 16 }, (_, at): Position => {
+  let best: { to: Position; by: number } | null = null
+  for (const reach of [2.2, 3, 4, 5.5, 7.5])
+    for (let at = 0; at < 16; at++) {
       const angle = (at / 16) * 2 * Math.PI
       const far = size + reach * stroke.radius
-      return [(far * Math.cos(angle)) / width, (far * Math.sin(angle)) / height]
-    })
-  )
-  const rated = places
-    .filter((to) => inside(to) && isClean(to))
-    .map((to) => ({ to, by: difference(to) }))
-    .sort((a, b) => a.by - b.by)
-  return rated[0]?.to ?? offset
+      const to: Position = [(far * Math.cos(angle)) / width, (far * Math.sin(angle)) / height]
+      if (!isInside(to) || !isClean(to)) continue
+      // Of two that look alike, the one nearby.
+      const by = rate(to) * (1 + 0.05 * reach)
+      if (!best || by < best.by) best = { to, by }
+    }
+  return best?.to ?? offset
+}
+
+/** Rates how badly what is elsewhere would fit to `points`, with `radius` in pixels. */
+function compareWith({ data, width, height }: ImageData, points: Position[], radius: number) {
+  const reach = 1.3 * radius
+  // Close enough together that nothing thin, such as a mast, is between them.
+  const gap = Math.max(1, Math.floor(radius / 8))
+  const some = points.filter((_, at) => at % Math.ceil(points.length / 8) === 0)
+  const rim: Position[] = []
+  const inside: Position[] = []
+  for (const [u, v] of some)
+    for (let dy = -reach; dy <= reach; dy += gap)
+      for (let dx = -reach; dx <= reach; dx += gap) {
+        const [x, y] = [u * width + dx, v * height + dy]
+        const away = Math.min(...points.map(([a, b]) => Math.hypot(a * width - x, b * height - y)))
+        if (away <= radius) inside.push([x, y])
+        else if (away <= reach && x >= 0 && y >= 0 && x < width && y < height) rim.push([x, y])
+      }
+  const colorOf = (x: number, y: number) => {
+    const [column, row] = [Math.floor(x), Math.floor(y)]
+    const at =
+      4 *
+      (Math.min(height - 1, Math.max(0, row)) * width + Math.min(width - 1, Math.max(0, column)))
+    return [data[at], data[at + 1], data[at + 2]]
+  }
+  const variance = (values: number[]) => {
+    const mean = values.reduce((sum, value) => sum + value, 0) / values.length
+    return values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / values.length
+  }
+  const light = ([r, g, b]: number[]) => (r + g + b) / 3
+  const here = rim.map(([x, y]) => colorOf(x, y))
+  const roughness = here.length ? variance(here.map(light)) : 0
+  return ([dx, dy]: Position) => {
+    const [right, down] = [dx * width, dy * height]
+    const edge = here.reduce((sum, color, at) => {
+      const there = colorOf(rim[at][0] + right, rim[at][1] + down)
+      return sum + color.reduce((all, value, c) => all + (value - there[c]) ** 2, 0)
+    }, 0)
+    // What stands out in there would be copied as well.
+    const extra = variance(inside.map(([x, y]) => light(colorOf(x + right, y + down))))
+    return edge / Math.max(1, here.length) + Math.max(0, extra - roughness) + 4
+  }
 }

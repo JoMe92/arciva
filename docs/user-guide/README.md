@@ -29,7 +29,7 @@ Taking a photo out of a project therefore never deletes it. Only the [trash](lib
 | **Projects** (start page) | All projects. From here you reach the archive. |
 | **Library** | All photos, similar photos, shared galleries and the trash. |
 | **A project** | Viewing, choosing, editing and exporting its photos. |
-| **Settings** | Five parts: General (appearance, RAW and JPEG), Account, AI, Photos (storage, switching, download of all originals), and Server for whoever set it up. |
+| **Settings** | Five parts: General (appearance, analog photography, RAW and JPEG), Account, AI, Photos (storage, switching, download of all originals), and Server for whoever set it up. |
 
 Inside a project on a computer, the date filter, **Import** and **Overview** are on the left, the photos in the middle, and the **Info** and **Edit** tabs on the right. On a phone, the same areas are at the bottom of the screen, see [Arciva on the phone](phone.md).
 
@@ -43,7 +43,7 @@ Inside a project on a computer, the date filter, **Import** and **Overview** are
 - [Viewing and choosing](choosing.md)
 - [Editing](editing.md)
 - [RAW photos](raw.md)
-- [Film studio](film.md)
+- [Analog photography](film.md)
 - [Color charts and lookup tables](color-profiles.md)
 - [Suggestions and AI](suggestions.md)
 - [Exporting](exporting.md)
@@ -60,6 +60,7 @@ The menu **⋮** at the top right leads to this guide and to **Log out**. **Sett
 
 - **Appearance:** light, dark, or as your system is set.
 - **Language:** English or German, on this device. “Automatic” follows your browser. The page is loaded again after your changes are saved.
+- **Analog photography:** shows or hides the tools for scans of film, see [Analog photography](film.md#show-the-tools-for-film). It is also in the menu **⋮** of a project.
 - **Thumbnails:** small, medium or large, on phones. You can also pinch the grid.
 - **Around an open photo:** light gray, gray or dark gray, or one that fits the theme. It has no colour, so that you see the colours of the photo as they are.
 - **Account:** change your password, turn on a [second factor](../self-hosting.md#second-factor), and see the devices that are logged in and what happened to your account.

@@ -28,7 +28,8 @@ Values outside of what a list or text can have get 422: a `cursor` or `limit` ab
 | `POST /auth/signup` | Create the first account |
 | `POST /auth/login`, `POST /auth/logout` | Start and end a session |
 | `POST /auth/password` | Change the password |
-| `GET /auth/me` | The current account, and how many new devices it has |
+| `GET /auth/me` | The current account, how many new devices it has, and whether it shows the tools for film |
+| `PATCH /auth/me` | Show or hide the tools for film, with `analog_tools` |
 | `GET /auth/devices`, `DELETE /auth/devices/{id}` | Where the account is logged in, and log out one of them |
 | `POST /auth/devices:seen`, `/auth/devices:log-out-others` | New devices were looked at, log out all others |
 | `POST /auth/second-factor`, `PUT /auth/second-factor` | A secret for the authenticator app, then turn it on with the first code |

@@ -49,7 +49,7 @@ A right-click shows what you can do, with the shortcut beside it:
 | `P` / `X` | Pick / reject. The same key again takes it back |
 | `U` | Remove pick and reject |
 | `6` `7` `8` `9` | Red, yellow, green, blue label. The same key again removes it. Purple has no key |
-| `N` | Open or leave the [film studio](film.md) |
+| `N` | [Film development](film.md), if **Analog photography** is switched on |
 | `Q` | Edit the photo |
 | `Shift`+`Q` | Automatic corrections for all photos (grid) |
 | `B` (hold) | Show the photo without edits |

@@ -361,19 +361,19 @@ def photo(
     size: str,
     gallery: Gallery = Depends(_open_gallery),
 ) -> Response:
-    if size not in ("thumb", "preview", "download"):
+    kind = {"thumb": "thumb", "preview": "preview", "download": "download"}.get(size)
+    if kind is None:
         raise HTTPException(404, "This photo is not in the gallery.")
     with _store(request).open() as db:
         row = _photo(db, gallery, number)
     # Asked again each time, so that a gallery that was closed is gone at once.
     headers = {"Cache-Control": "private, no-cache"}
-    kind = size
-    if size == "download":
+    if kind == "download":
         kind = _download_size(gallery)
         headers["Content-Disposition"] = _as_download(
             _file_name(gallery, f"-{number:03d}.jpg")
         )
-    path = _store(request).file(gallery.id, number, row["version"], kind)
+    path = _store(request).file(gallery.id, row["number"], row["version"], kind)
     if not path.is_file():
         raise HTTPException(404, "This photo is not in the gallery.")
     etag = f'"{number}-{row["version"]}-{kind}"'

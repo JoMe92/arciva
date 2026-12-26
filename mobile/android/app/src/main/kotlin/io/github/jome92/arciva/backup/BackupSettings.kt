@@ -72,7 +72,10 @@ class BackupSettings(private val stored: SharedPreferences, private val server: 
             stored.getString(OWNER, null), stored.getString(RULES, null), stored.getString(OTHERS, null), account != null,
         )
 
-    private fun change(action: (RuleOwners) -> RuleOwners) = synchronized(LOCK) {
+    private fun change(
+        also: SharedPreferences.Editor.() -> Unit = {},
+        action: (RuleOwners) -> RuleOwners,
+    ) = synchronized(LOCK) {
         val before = owners
         val after = action(before)
         stored.edit(commit = true) {
@@ -85,6 +88,7 @@ class BackupSettings(private val stored: SharedPreferences, private val server: 
                 remove(PROBLEM)
                 remove(COMPLETED)
             }
+            also()
         }
     }
 
@@ -126,14 +130,17 @@ class BackupSettings(private val stored: SharedPreferences, private val server: 
     val account: String?
         get() = stored.getString(ACCOUNT, null)?.takeIf { stored.getString(SERVER, null) == server() }
 
-    /** The rules of this account now count, on the server that is chosen. Those of anybody else wait. */
+    /**
+     * The rules of this account now count, on the server that is chosen. Those of anybody else wait.
+     * All of it is one step, so that the phone is never without a backup in between.
+     */
     fun connect(account: String, rules: List<Rule> = rulesFor(account)) {
-        change { it.connect(nameOf(account), rules) }
-        stored.edit(commit = true) {
+        val also: SharedPreferences.Editor.() -> Unit = {
             putString(ACCOUNT, account)
             putString(SERVER, server())
             remove(PROBLEM)
         }
+        change(also) { it.connect(nameOf(account), rules) }
     }
 
     /** The backup of this account is off, and its rules stay. */

@@ -59,7 +59,7 @@ If the user switched it on, giving one photo stars, a label, a pick or a rejecti
 - **THEN** the photo that was the fourth is shown, and none is skipped
 
 ### Requirement: One history
-Undo SHALL take back edits, stars, labels, picks, rejections and stacks of a project in the reverse order, and SHALL say what it took back. Photos that a filter had hidden SHALL be shown again. Rejecting SHALL offer undo in a message, also on phones.
+Undo SHALL take back edits, stars, labels, picks, rejections and stacks of a project in the reverse order, and SHALL say what it took back. Photos that a filter had hidden SHALL be shown again. Rejecting SHALL offer undo in a message, also on phones. While a dialog or a menu is open, the keys for it SHALL do nothing.
 
 #### Scenario: Rejected by mistake
 - **WHEN** a user presses `X` instead of `C` and then Ctrl + Z

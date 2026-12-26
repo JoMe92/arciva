@@ -13,7 +13,17 @@ import {
   withFraming,
   withoutLook,
 } from '../../quickFixState'
-import { createMaskPart, freeName, MAX_LAYERS, moveLayer } from '../layerState'
+import {
+  createMaskPart,
+  emptyMask,
+  freeName,
+  invertMask,
+  isBlank,
+  isReversed,
+  MAX_LAYERS,
+  moveLayer,
+  withNewPart,
+} from '../layerState'
 import type { Layer, MaskType, RetouchStep } from '../types'
 
 const layer = (id: string, type: Exclude<MaskType, 'image'> = 'linear'): Layer => ({
@@ -99,5 +109,39 @@ describe('the list of layers', () => {
     const pasted = withFraming(withLayers(...many), withLayers(layer('own', 'brush')))
     expect(pasted.layers).toHaveLength(MAX_LAYERS)
     expect(pasted.layers.at(-1)?.id).toBe('own')
+  })
+})
+
+describe('a mask', () => {
+  const [linear, radial] = [createMaskPart('linear'), createMaskPart('radial')]
+
+  it('is inverted as a whole', () => {
+    expect(invertMask([linear])).toEqual([{ ...linear, op: 'add', invert: true }])
+    // Not (a or b), and not (a without b).
+    const added = invertMask([linear, { ...radial, op: 'add' }])
+    expect(added).toMatchObject([{ invert: true }, { op: 'intersect', invert: true }])
+    expect(invertMask(added)).toMatchObject([{ invert: false }, { op: 'add', invert: false }])
+    const without = invertMask([linear, { ...radial, op: 'subtract' }])
+    expect(without).toMatchObject([{ invert: true }, { op: 'add' }])
+    expect(without[1].invert).toBeFalsy()
+  })
+
+  it('that covers everything is inverted to one that covers nothing', () => {
+    expect(isBlank(invertMask([]))).toBe(true)
+    const hole = { ...createMaskPart('brush'), op: 'subtract' as const }
+    expect(invertMask([hole])).toEqual([{ ...hole, op: 'add', invert: undefined }])
+  })
+
+  it('gets a new part in the place of an empty brush', () => {
+    expect(withNewPart(emptyMask(), linear)).toEqual([linear])
+    expect(withNewPart([linear], radial)).toEqual([linear, radial])
+    expect(withNewPart(emptyMask(), { ...linear, op: 'subtract' })).toHaveLength(2)
+  })
+
+  it('is painted the other way round in a part that takes away', () => {
+    expect(isReversed(linear)).toBe(false)
+    expect(isReversed({ ...linear, invert: true })).toBe(true)
+    expect(isReversed({ ...linear, op: 'subtract' })).toBe(true)
+    expect(isReversed({ ...linear, op: 'subtract', invert: true })).toBe(false)
   })
 })

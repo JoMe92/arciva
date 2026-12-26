@@ -6,7 +6,11 @@ import { describe, expect, it, vi } from 'vitest'
 import { QuickFixPanel } from '../components/QuickFixPanel'
 import { createDefaultQuickFixState } from '../quickFixState'
 
-function renderPanel(compact: boolean, onAuto?: (action: string) => void) {
+function renderPanel(
+  compact: boolean,
+  onAuto?: (action: string) => void,
+  props: Partial<React.ComponentProps<typeof QuickFixPanel>> = {}
+) {
   const state = createDefaultQuickFixState()
   state.vignette.amount = -0.4
   return render(
@@ -26,6 +30,7 @@ function renderPanel(compact: boolean, onAuto?: (action: string) => void) {
           previewBusy
           onUndo={vi.fn()}
           onRedo={vi.fn()}
+          {...props}
         />
       </MemoryRouter>
     </QueryClientProvider>
@@ -88,5 +93,19 @@ describe('QuickFixPanel', () => {
     expect(screen.queryByRole('group', { name: 'Tools' })).not.toBeInTheDocument()
     expect(screen.getByText('Crop photo')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Vignette changed' })).toBeInTheDocument()
+  })
+
+  it.each([true, false])('says how many photos a change applies to (compact: %s)', (compact) => {
+    const several = { selectionCount: 3, onApplyToSelectionChange: vi.fn() }
+    const { unmount } = renderPanel(compact, undefined, several)
+    expect(screen.getByRole('switch', { name: 'Edit all 3 selected photos' })).not.toBeChecked()
+    expect(screen.getByText('Changes apply only to the open photo.')).toBeInTheDocument()
+    if (!compact) expect(screen.getByRole('button', { name: 'Reset all' })).toBeEnabled()
+    unmount()
+
+    renderPanel(compact, undefined, { ...several, applyToSelection: true, editedCount: 3 })
+    expect(screen.getByText('Changes apply to 3 photos.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Reset all' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Reset 3 photos' })).toBeInTheDocument()
   })
 })

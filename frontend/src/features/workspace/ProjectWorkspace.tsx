@@ -96,12 +96,6 @@ import type { GridHandle } from './components/PhotoGridLayout'
 
 const SAVE_PATIENCE_MS = 15_000
 
-const isTextInputTarget = (target: EventTarget | null): boolean => {
-  if (!(target instanceof HTMLElement)) return false
-  const tagName = target.tagName
-  if (tagName === 'INPUT' || tagName === 'TEXTAREA' || tagName === 'SELECT') return true
-  return target.isContentEditable
-}
 import ImportDialog from './components/ImportDialog'
 import ModalShell from '../../components/modals/ModalShell'
 import { startImport, useImporting, useImportingInto } from '../hub/importPhotos'
@@ -112,7 +106,7 @@ import ErrorBoundary from '../../components/ErrorBoundary'
 import { menuPlace, type MenuPlace } from '../../components/menuPlace'
 import { usePageMenu } from '../../components/pageMenu'
 import { useBack } from '../../shared/back'
-import { isTyping } from '../../shared/keyboard'
+import { coversPhotos, isTyping, movesSlider } from '../../shared/keyboard'
 import PhotoMenu from './PhotoMenu'
 import { photoMonth, usePhotoFinder } from './photoFinder'
 import { usePhotoDates } from '../../shared/hooks/usePhotoDates'
@@ -134,6 +128,7 @@ import { FilmEditsContext } from './film/filmThumb'
 import { useFilmDeveloper, type FilmPart } from './film/useFilmDeveloper'
 import type { FilmKind } from './film/types'
 import { useAutoAdjust } from './useAutoAdjust'
+import { useLayerKeys } from './layers/useLayerKeys'
 import { useLocalEdits } from './layers/useLocalEdits'
 import { useTurnPhotos } from './useTurnPhotos'
 import { useRoomBesideAgent } from '../agent/agentSize'
@@ -1296,7 +1291,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (!event.altKey) return
+      if (!event.altKey || coversPhotos()) return
       if (event.key === '[') {
         event.preventDefault()
         setLeftPanelCollapsed(true)
@@ -1879,6 +1874,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         // The field takes back what was written in it.
         if (isTyping(event.target)) return
         event.preventDefault()
+        // A dialog hides what would be taken back.
+        if (coversPhotos()) return
         if (event.shiftKey) {
           history.redo()
         } else {
@@ -1886,12 +1883,14 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         }
         return
       }
-      if (isTextInputTarget(event.target)) return
+      if (isTyping(event.target)) return
+      // A slider that was reached with the Tab key keeps the keys that move it.
+      if (movesSlider(event)) return
       if (event.metaKey || event.ctrlKey || event.altKey) return
       // Goes to the projects, on every page.
       if (event.shiftKey && normalizedKey === 'p') return
       // It has keys of its own, and hides the photos these would change.
-      if (document.querySelector('[role="dialog"], [role="menu"]')) return
+      if (coversPhotos()) return
       if (event.key === 'Escape') {
         setPhotoOnly(false)
         return
@@ -2486,12 +2485,14 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       )
       if (!changed) return
 
-      pushStep({
+      const step = {
         description,
         undo: () => restoreQuickFixStates(undoStates),
         redo: () => restoreQuickFixStates(redoStates),
-      })
+      }
+      pushStep(step)
       setQuickFixStates(redoStates)
+      return step
     },
     [
       currentAssetId,
@@ -2509,16 +2510,29 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       applyQuickFixChange((prev) => resetQuickFixGroup(prev, group), t('Reset a tool')),
     [applyQuickFixChange]
   )
-  const handleQuickFixGlobalReset = useCallback(
+  /** How many photos the tools change. */
+  const editedCount = editedTogether.size + 1
+  const editedHaveEdits = useMemo(
     () =>
-      applyQuickFixChange(
-        // Otherwise a negative would be all that is left.
-        (prev) => ({ ...createDefaultQuickFixState(), film: prev.film }),
-        t('Reset Quick Fix'),
-        'everything'
-      ),
-    [applyQuickFixChange]
+      [...editedTogether, currentAssetId].some((photoId) => {
+        const state = photoId && quickFixStateByPhoto[photoId]
+        return state && hasQuickFixAdjustments(state)
+      }),
+    [currentAssetId, editedTogether, quickFixStateByPhoto]
   )
+  const handleQuickFixGlobalReset = useCallback(() => {
+    const step = applyQuickFixChange(
+      // Otherwise a negative would be all that is left.
+      (prev) => ({ ...createDefaultQuickFixState(), film: prev.film }),
+      t('Reset all edits'),
+      'everything'
+    )
+    if (step)
+      setNotice({
+        message: count(editedCount, 'Edits of {n} photo removed.', 'Edits of {n} photos removed.'),
+        step,
+      })
+  }, [applyQuickFixChange, editedCount])
   /** Changes the edits of photos as one step of the history. */
   const transferEdits = useCallback(
     (
@@ -2874,11 +2888,26 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         : null,
     [currentAssetId, currentFilm, localUrl]
   )
+  const noticeOfDeleted = useCallback(
+    (message: string, step: unknown) =>
+      setNotice({ message, step: step as HistoryItem<void> | undefined }),
+    []
+  )
+  const noticeOfMask = useCallback((message: string) => setNotice({ message }), [])
   const local = useLocalEdits({
     source: localSource,
     state: currentQuickFixState,
     onChange: applyQuickFixChange,
     onLive: handleLiveQuickFixChange,
+    onDeleted: noticeOfDeleted,
+  })
+  const editing = isMobileLayout ? activeMobilePanel === 'edit' : activeInspectorTab !== 'details'
+  /** B, E and M belong to the mask of the chosen layer. */
+  const layerKeys = photoInWork && editing && Boolean(local.layer)
+  useLayerKeys({
+    local,
+    active: photoInWork && editing,
+    onNotice: noticeOfMask,
   })
   const localTool = local.tool
   const selectLocalTool = local.selectTool
@@ -2965,6 +2994,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       onQuickFixChange: applyQuickFixChange,
       onQuickFixGroupReset: handleQuickFixGroupReset,
       onQuickFixGlobalReset: handleQuickFixGlobalReset,
+      editedCount,
+      canReset: editedHaveEdits,
       onApplyLook: handleApplyLook,
       onUseChart: readChart,
       versions,
@@ -2983,6 +3014,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       cropping,
       currentPhoto,
       currentQuickFixState,
+      editedCount,
+      editedHaveEdits,
       handleApplyLook,
       handleQuickFixGlobalReset,
       handleQuickFixGroupReset,
@@ -3314,7 +3347,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         <SplitButton active={split} onChange={setSplit} />
       ) : null}
       {comparable && !photoOnly ? (
-        <CompareButton active={comparing} onChange={setComparing} />
+        <CompareButton active={comparing} onChange={setComparing} hasKey={!layerKeys} />
       ) : null}
     </div>
   )

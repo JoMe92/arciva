@@ -449,6 +449,33 @@
     outline-offset: -2px;
   }
 
+  .icon-button {
+    display: inline-flex;
+    height: 2.75rem;
+    width: 2.75rem;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9999px;
+    border: 1px solid var(--border, #e3dbcf);
+    background-color: var(--surface, #ffffff);
+    color: var(--text, #1f1e1b);
+    transition: border-color 120ms ease;
+  }
+
+  .icon-button:hover {
+    border-color: var(--text-muted, #6b645b);
+  }
+
+  .icon-button:focus-visible {
+    outline: 2px solid var(--focus, #a56a4a);
+    outline-offset: 2px;
+  }
+
+  .icon-button:disabled {
+    opacity: 0.45;
+  }
+
   /* All controls of a bar for the mouse are equally high, also the round ones. */
   .wide-bar .icon-button {
     width: var(--spacing-control-compact);

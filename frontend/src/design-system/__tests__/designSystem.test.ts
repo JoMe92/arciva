@@ -28,6 +28,13 @@ describe('design system', () => {
   const light = { ...colors(':root'), '--on-photo': '#ffffff', '--photo-backdrop': '#161513' }
   const dark = { ...light, ...colors(":root[data-theme='dark']") }
 
+  it('has no class for components in a place where it overrules the design system', () => {
+    // Styles outside of a layer win, however exact those inside of it are.
+    const outside = CSS['/src/index.css']
+    for (const name of ['btn', 'icon-button', 'field', 'card', 'badge', 'switch'])
+      expect(outside).not.toMatch(new RegExp(`^\\.${name}\\b`, 'm'))
+  })
+
   it('knows the contrast of black and white', () => {
     expect(contrast('#000000', '#ffffff')).toBeCloseTo(21)
   })

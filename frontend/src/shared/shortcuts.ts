@@ -96,6 +96,16 @@ const PROJECT: ShortcutSection[] = [
       [t('Delete', undefined, 'key'), t('Remove the selection from the project')],
     ],
   },
+  {
+    title: t('With a layer chosen'),
+    keys: [
+      ['B', t('Brush for the mask')],
+      ['E', t('Eraser for the mask')],
+      [t('Hold Alt'), t('Change between brush and eraser')],
+      ['M', t('Show the mask always, while painting, or never')],
+      ['[ / ]', t('Smaller or larger brush, also for repairs')],
+    ],
+  },
 ]
 
 const CREATION: ShortcutSection = {

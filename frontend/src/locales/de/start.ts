@@ -698,6 +698,13 @@ const texts: Texts = {
   'The photo is no longer in this project.': 'Das Foto ist nicht mehr in diesem Projekt.',
   'A file of these edits is missing.': 'Eine Datei dieser Bearbeitungen fehlt.',
   // shared/shortcuts.ts
+  'With a layer chosen': 'Mit gewählter Ebene',
+  'Brush for the mask': 'Pinsel für die Maske',
+  'Eraser for the mask': 'Radierer für die Maske',
+  'Hold Alt': 'Alt halten',
+  'Change between brush and eraser': 'Zwischen Pinsel und Radierer wechseln',
+  'Show the mask always, while painting, or never': 'Maske immer, beim Malen oder nie anzeigen',
+  'Smaller or larger brush, also for repairs': 'Pinsel kleiner oder größer, auch beim Retuschieren',
   'Enter ¦ key': 'Eingabe',
   'Delete ¦ key': 'Entf',
   Edit: 'Bearbeiten',

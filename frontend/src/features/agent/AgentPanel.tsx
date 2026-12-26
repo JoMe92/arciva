@@ -308,7 +308,7 @@ export default function AgentPanel() {
       >
         <div className="agent-column">
           {failure ? (
-            <p role="alert" className="px-1 pb-1 text-[13px] text-[var(--danger,#C73A37)]">
+            <p role="alert" className="field-error px-1 pb-1">
               {failure}
             </p>
           ) : null}
@@ -546,7 +546,7 @@ function UnsentTurn({
         </p>
       ) : (
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <p role="alert" className="basis-full text-right text-footnote text-danger">
+          <p role="alert" className="field-error basis-full text-right">
             {t('Not sent. {problem}', { problem })}
           </p>
           <button type="button" onClick={onEdit} className="btn btn--plain btn--compact">
@@ -610,7 +610,7 @@ function Turn({
         <p className={muted}>{turn.problem ? fromServer(turn.problem) : t('Stopped.')}</p>
       ) : null}
       {turn.state === 'failed' ? (
-        <p role="alert" className="text-[13px] text-[var(--danger,#C73A37)]">
+        <p role="alert" className="field-error">
           {withReset(turn.problem, turn.resets_at)}
         </p>
       ) : null}

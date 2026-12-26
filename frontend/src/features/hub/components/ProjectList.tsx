@@ -1,3 +1,4 @@
+import Loading from '../../../components/Loading'
 import React from 'react'
 import { withBase } from '../../../shared/api/base'
 import type { ImageHubProject } from '../../../shared/api/hub'
@@ -27,15 +28,13 @@ export default function ProjectList({
   isFetchingMore,
 }: ProjectListProps) {
   if (isLoading) {
-    return (
-      <div className="p-4 text-xs text-[var(--text-muted,#6B645B)]">{t('Loading projects…')}</div>
-    )
+    return <Loading>{t('Loading the projects…')}</Loading>
   }
   if (error) {
     return (
-      <div className="p-4 text-xs text-[var(--danger,#C73A37)]">
+      <p role="alert" className="field-error p-4">
         {t('Failed to load projects. {message}', { message: error.message })}
-      </div>
+      </p>
     )
   }
   if (!projects.length) {

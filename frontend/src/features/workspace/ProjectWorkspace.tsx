@@ -3685,7 +3685,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             <span className="flex-1 py-2 pl-4">{t('Older photos could not be loaded.')}</span>
             <button
               type="button"
-              className="h-11 px-4 font-semibold underline"
+              className="btn btn--secondary btn--compact"
               onClick={() => refreshAssets()}
             >
               {t('Try again')}

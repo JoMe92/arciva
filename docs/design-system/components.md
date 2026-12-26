@@ -119,7 +119,7 @@ All of them have a visible focus, a pressed state and a disabled state. Keep the
 - With `onPhoto`, it has the colours of `.btn--photo`, for the controls of a slideshow.
 - The same choice has the same names in the same order: whether a photo is cut is always "Whole photo", "Fill".
 
-To switch a view in a bar ("Grid", "List"), segments are quieter: `Segmented` in `ImageHubBrowser.tsx`, where the chosen one has the ground `--surface-muted`.
+To switch a view in a bar ("Grid", "List"), segments are quieter: `ViewSegments.tsx`, where the chosen one has the ground `--surface-muted`. They are 36 px high, and 44 px on a touch screen.
 
 ## Tabs
 
@@ -142,6 +142,7 @@ Tabs change what a panel shows ("Info", "Edit"), segments change how it is shown
 
 - **Checkbox** (`accent-primary`, in its one size) in forms: it counts when the form is sent, also if a preview already shows what it does.
 - **Switch** in settings, cards and panels: it works at once and without another step. `SwitchRow.tsx` is the only way to build one: the label on the left, `.switch` at the right end of the section, and what it means as a second line below the label. An error stands below the row as `.field-error`.
+- **Switch in a menu:** the entry is what turns on, and `.switch` with `.switch--on` only shows it.
 - **Button instead of a switch:** if turning on takes steps, such as a password or a sign-in, it is a button with verb and object, "Turn on second factor…", and `StateSign.tsx` beside it says "On" or "Off".
 
 The whole row is the `label` and at least 44 px high, so a tap on the second line counts as well. The label names what is on, not the state: "Reachable in this network", not "Network is off". The second line is the description of the switch for screen readers, not a part of its name.
@@ -216,7 +217,7 @@ One line, on a desktop with the pages of the library as a second one: back or lo
 | Component | For |
 | --- | --- |
 | `ModalShell.tsx` | A task with buttons at the end: create, export, confirm |
-| `OverlayDialog` in `Common.tsx` | Something to look up or change without "Save": filters, shortcuts. Can be a popover at its button |
+| `OverlayDialog` in `Common.tsx` | Something to look up or change without "Save": filters, shortcuts. Can be a popover at its button. A click beside it closes it, because nothing in it can be lost |
 
 Both are a sheet at the bottom on a phone. [When to use a dialog](patterns.md#dialogs) is a pattern.
 

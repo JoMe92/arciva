@@ -1,3 +1,4 @@
+import ViewSegments from '../../components/ViewSegments'
 import { useTellAgent } from '../agent/agentStore'
 import AnalysisPaused from '../ai/AnalysisPaused'
 import MeaningSearchBar from '../ai/MeaningSearchBar'
@@ -178,42 +179,6 @@ function dateLabel({ year, month, day }: DateSelection): string {
   if (!month) return String(year)
   const date = new Date(year, month - 1, day ?? 1)
   return day ? formatDate(date) : formatMonthYear(date)
-}
-
-function Segmented<T extends string>({
-  label,
-  options,
-  value,
-  onChange,
-}: {
-  label: string
-  options: { value: T; label: string }[]
-  value: T
-  onChange: (value: T) => void
-}) {
-  return (
-    <div
-      role="group"
-      aria-label={label}
-      className="inline-flex rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] p-1 text-[13px] font-semibold"
-    >
-      {options.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          aria-pressed={value === option.value}
-          onClick={() => onChange(option.value)}
-          className={`h-9 rounded-full px-3.5 max-sm:px-2.5 lg:h-8 ${
-            value === option.value
-              ? 'bg-[var(--sand-100,#F3EBDD)] text-[var(--text,#1F1E1B)]'
-              : 'text-[var(--text-muted,#6B645B)]'
-          }`}
-        >
-          {option.label}
-        </button>
-      ))}
-    </div>
-  )
 }
 
 /** The bar begins with what is used most. The menu has room to keep related actions together. */
@@ -432,7 +397,11 @@ export default function ImageHubBrowser({
     onTilesLoaded?.(tiles)
   }, [onTilesLoaded, tiles])
   const total = assetQuery.data?.pages[0]?.total ?? 0
-  const totalLabel = !unanswered ? countLabel(total) : meaning.pending ? t('Searching…') : t('No answer')
+  const totalLabel = !unanswered
+    ? countLabel(total)
+    : meaning.pending
+      ? t('Searching…')
+      : t('No answer')
   const words = debouncedSearch.trim()
   const none =
     Boolean(words && !meaning.active && assetQuery.data) &&
@@ -1098,7 +1067,7 @@ export default function ImageHubBrowser({
           : (activeProject?.name ?? t('Projects'))
 
   const viewSwitch = (
-    <Segmented
+    <ViewSegments
       label={t('View')}
       options={[
         { value: 'grid', label: t('Grid') },
@@ -1230,7 +1199,7 @@ export default function ImageHubBrowser({
             </p>
           ) : null}
           <div className={summaryOnTop && picking ? 'max-md:hidden' : undefined}>
-            <Segmented
+            <ViewSegments
               label={t('Source')}
               options={SOURCES}
               value={tab}
@@ -1628,7 +1597,7 @@ export default function ImageHubBrowser({
                     <button
                       type="button"
                       onClick={() => assetQuery.refetch()}
-                      className="h-11 px-3 font-semibold underline"
+                      className="btn btn--secondary btn--compact"
                     >
                       {t('Try again')}
                     </button>
@@ -1735,7 +1704,7 @@ export default function ImageHubBrowser({
                   type="button"
                   disabled={isFetching}
                   onClick={fetchOlder}
-                  className="h-11 flex-shrink-0 px-3 font-semibold underline disabled:opacity-50"
+                  className="btn btn--secondary btn--compact"
                 >
                   {isFetching ? t('Loading…') : t('Try again')}
                 </button>

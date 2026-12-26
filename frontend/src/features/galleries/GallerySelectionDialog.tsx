@@ -52,7 +52,7 @@ export function GallerySelectionDialog({
       return project
     },
     onSuccess: ({ title }) => {
-      setDone(t('The project “{title}” has the chosen photos.', { title }))
+      setDone(t('The project “{title}” has the selected photos.', { title }))
       void queryClient.invalidateQueries({ queryKey: ['projects'] })
     },
   })
@@ -84,19 +84,19 @@ export function GallerySelectionDialog({
             {gallery.selection_limit
               ? selection.sent_at
                 ? t(
-                    '{value} chosen of {selection_limit} expected. The visitors have sent their selection.',
+                    '{value} selected of {selection_limit} expected. The visitors have sent their selection.',
                     { value: countLabel(chosen.length), selection_limit: gallery.selection_limit }
                   )
                 : t(
-                    '{value} chosen of {selection_limit} expected. The visitors have not sent their selection yet, so it can still change.',
+                    '{value} selected of {selection_limit} expected. The visitors have not sent their selection yet, so it can still change.',
                     { value: countLabel(chosen.length), selection_limit: gallery.selection_limit }
                   )
               : selection.sent_at
-                ? t('{value} chosen. The visitors have sent their selection.', {
+                ? t('{value} selected. The visitors have sent their selection.', {
                     value: countLabel(chosen.length),
                   })
                 : t(
-                    '{value} chosen. The visitors have not sent their selection yet, so it can still change.',
+                    '{value} selected. The visitors have not sent their selection yet, so it can still change.',
                     { value: countLabel(chosen.length) }
                   )}
           </p>
@@ -138,7 +138,7 @@ export function GallerySelectionDialog({
             </button>
           ) : null}
           {selection.photos.length ? (
-            <ul aria-label={t('Chosen photos and notes')} className="space-y-2">
+            <ul aria-label={t('Selected photos and notes')} className="space-y-2">
               {selection.photos.map((photo) => (
                 <li key={photo.number} className="flex items-start gap-3">
                   <img
@@ -148,7 +148,9 @@ export function GallerySelectionDialog({
                     className="h-20 w-20 flex-shrink-0 rounded-lg bg-sand-100 object-cover"
                   />
                   <div className="min-w-0 text-body">
-                    <p className="font-semibold">{photo.chosen ? t('Chosen') : t('Not chosen')}</p>
+                    <p className="font-semibold">
+                      {photo.chosen ? t('Selected') : t('Not selected')}
+                    </p>
                     {photo.note ? (
                       <p className="whitespace-pre-line break-words">{photo.note}</p>
                     ) : null}

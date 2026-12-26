@@ -136,7 +136,11 @@ export default function ColorProfiles() {
           {error ? (
             <div role="alert" className="message message--danger">
               <p>{t('Could not load the color profiles. {message}', { message: error.message })}</p>
-              <button type="button" onClick={() => void refresh()} className="btn btn--plain">
+              <button
+                type="button"
+                onClick={() => void refresh()}
+                className="btn btn--secondary mt-2"
+              >
                 {t('Try again')}
               </button>
             </div>

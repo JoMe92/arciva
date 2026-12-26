@@ -214,7 +214,7 @@ it('goes on after the upload until the server has prepared all photos', async ()
   })
   await act(async () => void (await client.refetchQueries()))
   expect(await screen.findByText('Preparing photos, 1 left')).toBeInTheDocument()
-  expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '75')
+  expect(screen.getByRole('progressbar')).toHaveValue(75)
 
   await act(async () => forgetImport())
   vi.mocked(fetchProcessingState).mockResolvedValue({

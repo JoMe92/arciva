@@ -1,3 +1,4 @@
+import Section from '../components/Section'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router-dom'
@@ -58,8 +59,7 @@ export default function People() {
             <Loading>{t('Loading people and things…')}</Loading>
           ) : sections.length ? (
             sections.map(({ title, subjects }) => (
-              <section key={title} aria-label={title} className="space-y-3">
-                <h2 className="text-title2">{title}</h2>
+              <Section page key={title} title={title}>
                 <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8">
                   {subjects.map((subject) => (
                     <li key={subject.id}>
@@ -81,7 +81,7 @@ export default function People() {
                     </li>
                   ))}
                 </ul>
-              </section>
+              </Section>
             ))
           ) : (
             <div className="m-auto">

@@ -1,3 +1,4 @@
+import Loading from '../../../components/Loading'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
@@ -28,7 +29,7 @@ export default function FolderTree({ filtersPayload, selected, onSelect }: Folde
   const [toggled, setToggled] = useState<Record<string, boolean>>({})
   const note = 'p-4 text-caption text-text-muted'
 
-  if (isLoading) return <p className={note}>{t('Loading folders…')}</p>
+  if (isLoading) return <Loading>{t('Loading the folders…')}</Loading>
   if (error)
     return (
       <p className={note}>

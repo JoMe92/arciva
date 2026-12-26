@@ -19,7 +19,7 @@ function State({ state }: { state: ColorChartState }) {
     return (
       <div role="alert" className="message message--danger">
         <p>{t('Could not read the chart. {error}', { error })}</p>
-        <button type="button" onClick={() => search(false)} className="btn btn--plain">
+        <button type="button" onClick={() => search(false)} className="btn btn--secondary mt-2">
           {t('Try again')}
         </button>
       </div>

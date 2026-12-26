@@ -1,5 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useRef } from 'react'
 import DialogHeader from '../DialogHeader'
+import { useDialogFocus } from '../../shared/hooks/useDialogFocus'
 import { trapTab } from '../../shared/trapTab'
 import { t } from '../../shared/i18n'
 
@@ -55,17 +56,7 @@ const ModalShell: React.FC<ModalShellProps> = ({
 }) => {
   const panelRef = useRef<HTMLDivElement>(null)
 
-  // Read before a field of the dialog takes the focus on its own.
-  const [opener] = useState(() => document.activeElement as HTMLElement | null)
-  // Focus moves into the dialog and back to where it was afterwards.
-  useEffect(() => {
-    if (!panelRef.current?.contains(document.activeElement)) panelRef.current?.focus()
-    return () => opener?.focus({ preventScroll: true })
-  }, [opener])
-  // A focused button that gets disabled while saving drops the focus, and with it Escape.
-  useEffect(() => {
-    if (document.activeElement === document.body) panelRef.current?.focus({ preventScroll: true })
-  })
+  useDialogFocus(panelRef)
 
   const renderFooterRight = () => {
     if (done) {

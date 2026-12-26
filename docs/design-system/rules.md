@@ -168,7 +168,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | DLG-4 | If closing would lose something that took effort, it is kept or the dialog asks | [Dialogs](patterns.md#dialogs) | Eye |
 | DLG-5 | A dialog is `ModalShell.tsx` for a task with buttons at the end, or `OverlayDialog` for what is looked up or changed without "Save". Both are a sheet at the bottom on a phone | [Dialog](components.md#dialog) | Eye |
 | DLG-6 | The header has the title and "×", which `DialogHeader.tsx` brings for every dialog. The footer has "Cancel" on the left and the action on its right. The word for not doing it is "Cancel" | [Dialog](components.md#dialog) | Eye, `buttonsAndDialogs.test.ts` |
-| DLG-7 | Escape and "×" close a dialog unless it is busy. The focus goes in, and back to the button that opened it | [Dialog](components.md#dialog) | Eye |
+| DLG-7 | Escape and "×" close a dialog unless it is busy. The focus goes in, and back to the button that opened it | [Dialog](components.md#dialog) | `together.test.tsx` |
 | DLG-8 | Enter sends the form of a dialog | [Dialog](components.md#dialog) | Eye |
 | DLG-9 | Many settings are parts with a row that leads to them. What is for the whole server is a part of its own, which only its owner sees | [Dialogs](patterns.md#dialogs) | `GeneralSettingsDialog.test.tsx` |
 | DLG-10 | A dialog that saves itself ends with "Done" alone. "Done" is outlined and never filled, there is no "Cancel" beside it, and no two buttons do the same | [Dialog](components.md#dialog) | `ModalShell.test.tsx`, `buttonsAndDialogs.test.ts` |
@@ -328,7 +328,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | FORM-3 | A field sets `type`, `autocomplete` and `enterkeyhint`, so that a phone shows the right keyboard | [Fields](components.md#fields) | Eye |
 | FORM-4 | One of five or more short values is chosen with the `select` of the browser, which has `.field`, in a bar or a panel for the mouse with `.field--compact` | [Fields](components.md#fields) | `choices.test.ts` |
 | FORM-5 | 2 to 4 choices with short names are segments, `SegmentedChoice.tsx`, never a selection list. One is always chosen, and the same choice has the same names in the same order everywhere | [Segments](components.md#segments) | `choices.test.ts`, `SegmentedChoice.test.tsx` |
-| FORM-6 | Tabs change what a panel shows, segments change how it is shown | [Tabs](components.md#tabs) | Eye |
+| FORM-6 | Tabs change what a panel shows, segments change how it is shown: `ViewSegments.tsx` | [Tabs](components.md#tabs) | `together.test.tsx`, Eye |
 | FORM-7 | A chip turns a tag or a filter on and off, and has `aria-pressed`. It never starts an action | [Chip](components.md#chip) | `choices.test.ts` |
 | FORM-8 | A checkbox counts when its form is sent. A switch works at once and is `SwitchRow.tsx`: the label on the left, the switch at the right end of the section, what it means as a second line of the same label | [Checkbox and switch](components.md#checkbox-and-switch) | `settingsForms.test.ts`, `formBlocks.test.tsx`, `choices.test.ts` |
 | FORM-9 | A choice that needs a second line, or names too long for segments, is `OptionCards.tsx`, a group of option cards around radio buttons. Radio buttons with a second line never stand without a card | [Option cards](components.md#option-cards) | `formBlocks.test.tsx`, `choices.test.ts` |

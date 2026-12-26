@@ -37,7 +37,7 @@ export default function AnalysisStatus({ waiting }: { waiting: number }) {
         <div
           role="status"
           aria-label={t('AI analysis')}
-          className="beside-agent fixed inset-x-3 top-[calc(var(--page-top)+4rem)] z-[60] mx-auto flex max-w-sm items-start gap-3 rounded-2xl border border-border bg-surface py-1 pl-4 pr-1 text-sm text-text shadow-xl lg:inset-x-auto lg:right-3 lg:top-[calc(var(--page-top)+4.5rem)] lg:w-80"
+          className="beside-agent fixed inset-x-3 top-[calc(var(--page-top)+4rem)] z-[60] mx-auto flex max-w-sm items-start gap-3 rounded-card border border-border bg-surface py-1 pl-4 pr-1 text-sm text-text shadow-xl lg:inset-x-auto lg:right-3 lg:top-[calc(var(--page-top)+4.5rem)] lg:w-80"
         >
           <div className="min-w-0 flex-1 py-2">
             <p className="font-semibold">{title}</p>

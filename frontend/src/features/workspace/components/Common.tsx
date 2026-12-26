@@ -1,9 +1,10 @@
-import React, { useState, useEffect, useLayoutEffect, useRef } from 'react'
+import React, { useState, useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { ColorTag } from '../types'
 import { COLOR_MAP } from '../utils'
 import { RawPlaceholderFrame } from '../../../components/RawPlaceholder'
 import DialogHeader from '../../../components/DialogHeader'
+import { useDialogFocus } from '../../../shared/hooks/useDialogFocus'
 import { trapTab } from '../../../shared/trapTab'
 import { useCompactLayout } from '../../../shared/hooks/useCompactLayout'
 import { colorName } from '../../../shared/colorName'
@@ -36,18 +37,9 @@ export function OverlayDialog({
   maxWidthClass = 'max-w-md',
   anchorRect,
 }: OverlayDialogProps) {
-  useEffect(() => {
-    const handleKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        onClose()
-      }
-    }
-    document.addEventListener('keydown', handleKey)
-    return () => document.removeEventListener('keydown', handleKey)
-  }, [onClose])
-
   const { compact } = useCompactLayout()
   const panelRef = useRef<HTMLDivElement | null>(null)
+  useDialogFocus(panelRef)
   const anchored = Boolean(anchorRect) && !compact
 
   // Keep the popover inside the viewport whatever its anchor and size are.
@@ -87,9 +79,15 @@ export function OverlayDialog({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`flex flex-col overflow-hidden border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)] shadow-xl ${panelClass}`}
+        tabIndex={-1}
+        className={`flex flex-col overflow-hidden border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)] shadow-xl outline-none ${panelClass}`}
         onMouseDown={(event) => event.stopPropagation()}
-        onKeyDown={(event) => trapTab(event, panelRef.current)}
+        onKeyDown={(event) => {
+          trapTab(event, panelRef.current)
+          if (event.key !== 'Escape') return
+          event.stopPropagation()
+          onClose()
+        }}
       >
         <DialogHeader
           title={title}

@@ -237,7 +237,7 @@ function Editor({ profile, film }: { profile: ColorProfile; film: FilmDocument }
         {saveError ? (
           <div role="alert" className="message message--danger mt-4">
             <p>{t('Could not save the profile. {saveError}', { saveError })}</p>
-            <button type="button" onClick={() => save({})} className="btn btn--plain">
+            <button type="button" onClick={() => save({})} className="btn btn--secondary mt-2">
               {t('Try again')}
             </button>
           </div>

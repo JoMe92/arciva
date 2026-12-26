@@ -1,3 +1,4 @@
+import Section from '../../components/Section'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import List, { ListItem } from '../../components/List'
@@ -275,8 +276,7 @@ export default function HelpAnother() {
   })
   if (!data?.available) return null
   return (
-    <section className="space-y-3">
-      <h2 className="text-title2">{t('Help another Arciva')}</h2>
+    <Section page title={t('Help another Arciva')}>
       <div className="space-y-4 rounded-card border border-border bg-surface p-4">
         {data.removed ? (
           <p role="status" className="message">
@@ -294,6 +294,6 @@ export default function HelpAnother() {
           <ConnectForm data={data} />
         )}
       </div>
-    </section>
+    </Section>
   )
 }

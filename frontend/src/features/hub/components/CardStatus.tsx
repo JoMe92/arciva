@@ -126,7 +126,7 @@ export default function CardStatus() {
         {canRetry ? (
           <button
             type="button"
-            className="btn btn--primary"
+            className="btn btn--secondary btn--compact"
             disabled={retry.isPending}
             onClick={() => retry.mutate()}
           >

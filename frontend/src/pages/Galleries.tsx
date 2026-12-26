@@ -43,7 +43,7 @@ function describe(gallery: Gallery): string {
     gallery.downloads ? t('with downloads') : null,
     views,
     gallery.selection && !gallery.selection_sent_at
-      ? t('{chosen} chosen so far', { chosen: gallery.chosen })
+      ? t('{chosen} selected so far', { chosen: gallery.chosen })
       : null,
   ]
     .filter(Boolean)
@@ -119,7 +119,11 @@ export default function Galleries() {
               <p role="alert">
                 {t('Could not load the galleries. {message}', { message: query.error.message })}
               </p>
-              <button type="button" onClick={() => query.refetch()} className="btn btn--plain">
+              <button
+                type="button"
+                onClick={() => query.refetch()}
+                className="btn btn--secondary mt-2"
+              >
                 {t('Try again')}
               </button>
             </div>
@@ -176,8 +180,8 @@ export default function Galleries() {
                       <p className="message message--success">
                         {count(
                           gallery.chosen,
-                          '{n} photo chosen. The selection was sent on {value}.',
-                          '{n} photos chosen. The selection was sent on {value}.',
+                          '{n} photo selected. The selection was sent on {value}.',
+                          '{n} photos selected. The selection was sent on {value}.',
                           { value: formatDay(gallery.selection_sent_at) }
                         )}
                       </p>

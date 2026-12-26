@@ -74,10 +74,7 @@ const OWN: Record<string, [count: number, why: string]> = {
     'send and stop, which are filled circles in the field; the cross on an attached picture of 64 px; the examples, which are sentences of several lines',
   ],
   'features/creations/PageOverview.tsx': [1, 'the picture of a page'],
-  'features/hub/components/SimilarViewer.tsx': [
-    2,
-    'the mark for the trash, which is the way of choosing of this page, and the small pictures of the group',
-  ],
+  'features/hub/components/SimilarViewer.tsx': [1, 'the small pictures of the group'],
   'features/workspace/components/CompareDialog.tsx': [
     3,
     'stars, pick and reject, which carry their colour as in the bar for ratings',

@@ -155,7 +155,7 @@ const texts: Texts = {
   'No dates found': 'Kein Datum gefunden',
   'No items': 'Keine Einträge',
   // features/hub/components/FolderTree.tsx
-  'Loading folders…': 'Ordner werden geladen…',
+  'Loading the folders…': 'Ordner werden geladen…',
   'The folders could not be loaded. {message}':
     'Die Ordner konnten nicht geladen werden. {message}',
   'No folders yet. Import a folder, and its photos are listed here the way you sorted them.':
@@ -261,7 +261,7 @@ const texts: Texts = {
   'Could not load the map. The numbers still show where photos are.':
     'Die Karte konnte nicht geladen werden. Die Zahlen zeigen trotzdem, wo Fotos sind.',
   // features/hub/components/ProjectList.tsx
-  'Loading projects…': 'Projekte werden geladen…',
+  'Loading the projects…': 'Projekte werden geladen…',
   'Failed to load projects. {message}': 'Die Projekte konnten nicht geladen werden. {message}',
   'No projects found.': 'Keine Projekte gefunden.',
   '{value} • Updated {word}': '{value} • Geändert: {word}',
@@ -276,8 +276,10 @@ const texts: Texts = {
   'Back to the gallery': 'Zurück zur Galerie',
   '{value} of {length} · Suggested': '{value} von {length} · Vorschlag',
   '{value} of {length}': '{value} von {length}',
-  'Move to the trash (X)': 'In den Papierkorb legen (X)',
-  Marked: 'Markiert',
+  'Select, to move it to the trash later (X)':
+    'Auswählen, um es später in den Papierkorb zu verschieben (X)',
+  'Loading the activity…': 'Aktivität wird geladen…',
+  'Loading the storage at home…': 'Speicher zu Hause wird geladen…',
   Shots: 'Aufnahmen',
   'Show {original_filename}': '{original_filename} anzeigen',
   // features/hub/components/SmartAlbums.tsx
@@ -489,7 +491,7 @@ const texts: Texts = {
   'opened {n} times': '{n}-mal geöffnet',
   'with password': 'mit Passwort',
   'with downloads': 'mit Downloads',
-  '{chosen} chosen so far': 'bisher {chosen} ausgewählt',
+  '{chosen} selected so far': 'bisher {chosen} ausgewählt',
   'Gallery deleted. Its link does not work any more.':
     'Galerie gelöscht. Ihr Link funktioniert nicht mehr.',
   'Selection of {title}': 'Auswahl in {title}',
@@ -504,9 +506,9 @@ const texts: Texts = {
   '{finished} of {total} photos are ready.': '{finished} von {total} Fotos sind fertig.',
   'Only {finished} of {total} photos could be prepared. Delete the gallery, and create it again.':
     'Nur {finished} von {total} Fotos konnten vorbereitet werden. Lösche die Galerie und erstelle sie neu.',
-  '{n} photo chosen. The selection was sent on {value}.':
+  '{n} photo selected. The selection was sent on {value}.':
     '{n} Foto ausgewählt. Die Auswahl wurde am {value} gesendet.',
-  '{n} photos chosen. The selection was sent on {value}.':
+  '{n} photos selected. The selection was sent on {value}.':
     '{n} Fotos ausgewählt. Die Auswahl wurde am {value} gesendet.',
   'The link does not work any more. Choose <0>Change</0> to open it again.':
     'Der Link funktioniert nicht mehr. Mit <0>Ändern</0> kannst du ihn wieder freigeben.',

@@ -1,3 +1,5 @@
+import Loading from '../../components/Loading'
+import Section from '../../components/Section'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { BACKUP_KEY, backUpNow, fetchBackup, type Backup } from '../../shared/api/backup'
 import { fetchHomeStorage, HOME_KEY, type StorageAgent } from '../../shared/api/homeStorage'
@@ -52,8 +54,7 @@ export default function BackupCard() {
     onSuccess: (backup) => queryClient.setQueryData(BACKUP_KEY, backup),
   })
   return (
-    <section className="space-y-3">
-      <h2 className="text-title2">{t('Backup')}</h2>
+    <Section page title={t('Backup')}>
       {data ? (
         <div className="space-y-3 rounded-card border border-border bg-surface p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -123,18 +124,18 @@ export default function BackupCard() {
             <p className="break-all font-mono text-[13px] text-text-muted">{data.folder}</p>
           ) : null}
         </div>
-      ) : (
-        <p role={error ? 'alert' : 'status'} className={error ? 'field-error' : 'field-hint'}>
-          {error
-            ? t('Could not load the backup. {message}', { message: error.message })
-            : t('Loading…')}
+      ) : error ? (
+        <p role="alert" className="field-error">
+          {t('Could not load the backup. {message}', { message: error.message })}
         </p>
+      ) : (
+        <Loading>{t('Loading the backup…')}</Loading>
       )}
       {now.error ? (
         <p role="alert" className="field-error">
           {now.error.message}
         </p>
       ) : null}
-    </section>
+    </Section>
   )
 }

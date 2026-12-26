@@ -16,6 +16,7 @@ import ProjectTile, { ProjectTileSkeleton } from '../components/ProjectTile'
 import Section from '../components/Section'
 import SectionNav from '../components/SectionNav'
 import SegmentedChoice from '../components/SegmentedChoice'
+import ViewSegments from '../components/ViewSegments'
 import StateSign from '../components/StateSign'
 import { SelectMark } from '../components/SelectMark'
 import StoneTrailLogo from '../components/StoneTrailLogo'
@@ -383,10 +384,9 @@ function OneOfSeveral() {
   const [format, setFormat] = useState('4:5')
   return (
     <div className="grid gap-6 lg:grid-cols-3">
-      <Case when="2 to 4 with short names: segments">
-        <SegmentedChoice
+      <Case when="Another view of the same, in a bar">
+        <ViewSegments
           label="View"
-          name="gallery-view"
           options={[
             { value: 'grid', label: 'Grid' },
             { value: 'list', label: 'List' },
@@ -394,6 +394,13 @@ function OneOfSeveral() {
           value={view}
           onChange={setView}
         />
+        <div className="flex gap-6">
+          <span aria-hidden="true" className="switch" />
+          <span aria-hidden="true" className="switch switch--on" />
+        </div>
+        <p className="text-meta">Off and on in a menu, where the whole entry is pressed.</p>
+      </Case>
+      <Case when="2 to 4 with short names: segments">
         <SegmentedChoice
           label="With a label above, and one that is not possible now"
           labelled

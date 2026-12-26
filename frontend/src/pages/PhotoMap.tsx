@@ -47,7 +47,11 @@ export default function PhotoMap() {
         {error && !places.data ? (
           <div className="m-auto text-center text-sm">
             <p role="alert">{t('Could not load the map. {message}', { message: error.message })}</p>
-            <button type="button" onClick={() => places.refetch()} className="btn btn--plain">
+            <button
+              type="button"
+              onClick={() => places.refetch()}
+              className="btn btn--secondary mt-2"
+            >
               {t('Try again')}
             </button>
           </div>

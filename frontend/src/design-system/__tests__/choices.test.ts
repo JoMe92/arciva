@@ -87,8 +87,7 @@ describe('one of several', () => {
         'components/SegmentedChoice.tsx': 1,
         // The rows of a list: a piece of music has its own data.
         'features/creations/MusicDialog.tsx': 1,
-        // Left over, until the dialog for exports is rebuilt.
-        'features/workspace/ExportDialog.tsx': 1,
+        'design-system/Gallery.tsx': 1,
       })
     ).toEqual([])
   })
@@ -174,7 +173,6 @@ describe('a value on a scale', () => {
         'features/workspace/components/QuickFixSlider.tsx': 1,
         // Left over: the size of the tiles, and the watermark of an export.
         'features/workspace/components/TopBar.tsx': 1,
-        'features/workspace/ExportSettingsForm.tsx': 2,
       })
     ).toEqual([])
   })

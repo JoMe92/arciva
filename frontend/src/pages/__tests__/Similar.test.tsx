@@ -49,13 +49,13 @@ describe('Similar', () => {
     await waitFor(() => expect(restoreFromTrash).toHaveBeenCalledWith(['two', 'two-raw', 'three']))
   })
 
-  it('marks photos in the large view', async () => {
+  it('selects photos in the large view', async () => {
     show()
     fireEvent.click(await screen.findByRole('button', { name: 'Open two.jpg' }))
     const dialog = screen.getByRole('dialog', { name: 'Similar photos' })
     expect(within(dialog).getByText('2 of 3')).toBeInTheDocument()
     fireEvent.keyDown(dialog, { key: 'x' })
-    expect(within(dialog).getByRole('button', { name: 'Trash' })).toHaveAttribute(
+    expect(within(dialog).getByRole('button', { name: 'Select two.jpg' })).toHaveAttribute(
       'aria-pressed',
       'true'
     )

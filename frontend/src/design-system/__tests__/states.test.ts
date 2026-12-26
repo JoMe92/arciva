@@ -67,20 +67,14 @@ describe('badges', () => {
 describe('waiting', () => {
   it('shows a known length with <progress>, not with a div that grows (FB-3)', () => {
     const grown = places((text) => (text.match(/style=\{\{\s*width: `\$\{[^`]*%`/g) ?? []).length)
-    expectNoMoreThan(grown, {
-      'features/workspace/ExportDialog.tsx': 1,
-      'features/hub/components/ImportBar.tsx': 1,
-    })
+    expectNoMoreThan(grown, {})
     const bars = places(
       (text) =>
         (text.match(/<div\b[^>]*role="progressbar"[^>]*>/g) ?? []).filter(
           (tag) => !tag.includes('progress-unknown')
         ).length
     )
-    expectNoMoreThan(bars, {
-      'features/workspace/ExportDialog.tsx': 1,
-      'features/hub/components/ImportBar.tsx': 1,
-    })
+    expectNoMoreThan(bars, {})
   })
 
   it('never leaves <progress> without a value: it would look empty (FB-3)', () => {
@@ -125,20 +119,16 @@ describe('waiting', () => {
     })
     expectNoMoreThan(own, {
       'components/Splash.tsx': 1,
-      'features/auth/SecurityEvents.tsx': 1,
-      'features/devices/BackupCard.tsx': 1,
       // The word of a sign.
       'features/devices/DeviceMap.tsx': 1,
-      'features/devices/HomeStorage.tsx': 1,
       'features/hub/ImageHubBrowser.tsx': 3,
       'features/hub/components/DateTree.tsx': 2,
-      'features/hub/components/FolderTree.tsx': 1,
-      'features/hub/components/ProjectList.tsx': 2,
+      // The button for more of them.
+      'features/hub/components/ProjectList.tsx': 1,
       'features/workspace/components/InspectorPanel.tsx': 1,
       // How much of a long list is there.
       'features/workspace/components/LoadingPhotos.tsx': 1,
       'features/workspace/components/MobileComponents.tsx': 1,
-      'features/workspace/components/ProfileTool.tsx': 1,
       'features/workspace/components/Sidebar.tsx': 2,
       'pages/Trash.tsx': 1,
     })
@@ -183,12 +173,15 @@ describe('selected photos', () => {
     const old = places(
       (text) => texts(text).filter((words) => /\b(chosen|marked)\b/i.test(words)).length
     )
-    for (const path of [...PAGES, 'features/galleries/Choosing.tsx'])
+    for (const path of [
+      ...PAGES,
+      'features/galleries/Choosing.tsx',
+      'features/hub/components/SimilarViewer.tsx',
+      'pages/Galleries.tsx',
+    ])
       expect(old[path], path).toBeUndefined()
-    // What the owner of a gallery sees, and the large view of similar photos.
-    expect(old['pages/Galleries.tsx']).toBeLessThanOrEqual(3)
-    expect(old['features/galleries/GallerySelectionDialog.tsx']).toBeLessThanOrEqual(9)
-    expect(old['features/hub/components/SimilarViewer.tsx']).toBeLessThanOrEqual(1)
+    // Photos that are marked as picks: that is a rating, not a selection.
+    expect(old['features/galleries/GallerySelectionDialog.tsx']).toBeLessThanOrEqual(1)
   })
 
   it('have what is done with them in one part (SEL-7, SEL-8)', () => {

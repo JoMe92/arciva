@@ -1,3 +1,4 @@
+import Loading from '../../components/Loading'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import type { SecurityEvent } from '../../shared/api/auth'
@@ -54,9 +55,7 @@ export default function SecurityEvents({
           {error.message}
         </p>
       ) : !data ? (
-        <p role="status" className="text-footnote text-text-muted">
-          {t('Loading…')}
-        </p>
+        <Loading>{t('Loading the activity…')}</Loading>
       ) : (
         <List label={title} bare scrolls empty={t('Nothing in the last 180 days.')}>
           {data.map((event, index) => (

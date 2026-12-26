@@ -252,7 +252,7 @@ const texts: Texts = {
   approximated: 'angenähert',
   'Arciva Standard': 'Arciva Standard',
   'The profiles could not be loaded.': 'Die Profile konnten nicht geladen werden.',
-  'Loading profiles…': 'Profile werden geladen…',
+  'Loading the profiles…': 'Profile werden geladen…',
   'This RAW file cannot be developed. You see and edit the picture the camera made.':
     'Diese RAW-Datei kann nicht entwickelt werden. Du siehst und bearbeitest das Bild, das die Kamera erzeugt hat.',
   'set in the camera': 'in der Kamera eingestellt',

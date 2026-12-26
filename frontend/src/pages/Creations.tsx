@@ -88,7 +88,11 @@ export default function Creations() {
               <p role="alert">
                 {t('Could not load the drafts. {message}', { message: query.error.message })}
               </p>
-              <button type="button" onClick={() => query.refetch()} className="btn btn--plain">
+              <button
+                type="button"
+                onClick={() => query.refetch()}
+                className="btn btn--secondary mt-2"
+              >
                 {t('Try again')}
               </button>
             </div>

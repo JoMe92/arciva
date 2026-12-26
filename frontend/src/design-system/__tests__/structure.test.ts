@@ -52,9 +52,7 @@ describe('fields (FORM-15)', () => {
     expectNoMoreThan(counted(ownFields), {
       // Others change these files. The value of a slider and the name in the header
       // are written in place, the rest becomes a field afterwards.
-      'components/modals/PhotoDateDialog.tsx': 3,
       'features/hub/ImageHubBrowser.tsx': 2,
-      'features/workspace/ExportDialog.tsx': 1,
       'features/workspace/components/PhotoFinderFields.tsx': 1,
       'features/workspace/components/QuickFixSlider.tsx': 1,
       'features/workspace/components/Sidebar.tsx': 4,
@@ -101,8 +99,6 @@ describe('what opens and closes (LAY-16)', () => {
     expectNoMoreThan(found(/<details\b/g), {
       'components/Disclosure.tsx': 1,
       // Others change these files.
-      'features/hub/components/PhotoDetailsDialog.tsx': 1,
-      'features/workspace/ExportDialog.tsx': 1,
     })
   })
 })
@@ -128,8 +124,14 @@ describe('sections (LAY-15)', () => {
     ['components/modals/ProjectSettingsDialog.tsx', false],
     ['features/creations/Panel.tsx', false],
     ['features/hub/components/ImportQueueDialog.tsx', false],
+    ['features/devices/BackupCard.tsx', true],
+    ['features/devices/HelpAnother.tsx', true],
+    ['features/devices/HomeStorage.tsx', true],
+    ['features/devices/WorkList.tsx', true],
     ['pages/ColorProfiles.tsx', true],
     ['pages/Devices.tsx', true],
+    ['pages/People.tsx', true],
+    ['pages/WhereElse.tsx', true],
   ])('are built with Section in %s', (path, page) => {
     expect(source(path)).toContain('<Section')
     expect(source(path)).not.toMatch(/<(h[2-4]|section)\b/)
@@ -155,11 +157,7 @@ describe('the radius of a card (SHAPE-1)', () => {
   it('is called rounded-card, not rounded-2xl', () => {
     expectNoMoreThan(found(/\brounded-2xl\b/g), {
       // Others change these files. Replace the word there afterwards.
-      'components/OverflowMenu.tsx': 1,
-      'features/ai/AnalysisStatus.tsx': 1,
       'features/hub/components/ImportStatus.tsx': 1,
-      'features/hub/components/PhotoDetailsDialog.tsx': 1,
-      'features/workspace/ExportDialog.tsx': 3,
       'features/workspace/components/ImportDialog.tsx': 3,
       'pages/ProjectIndex.tsx': 7,
     })

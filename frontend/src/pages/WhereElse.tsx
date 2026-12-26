@@ -1,3 +1,4 @@
+import Section from '../components/Section'
 import { useCallback, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router-dom'
@@ -128,7 +129,11 @@ function Matches({ thingId }: { thingId: string }) {
               <p role="alert">
                 {t('Could not compare the photos. {message}', { message: query.error.message })}
               </p>
-              <button type="button" onClick={() => query.refetch()} className="btn btn--plain">
+              <button
+                type="button"
+                onClick={() => query.refetch()}
+                className="btn btn--secondary mt-2"
+              >
                 {t('Try again')}
               </button>
             </div>
@@ -159,14 +164,12 @@ function Matches({ thingId }: { thingId: string }) {
                 const ids = section.matches.map((match) => match.thing_id)
                 const all = ids.every((id) => selected.has(id))
                 return (
-                  <section key={section.title} aria-label={section.title} className="space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <h2 className="text-title2">
-                        {section.title}{' '}
-                        <span className="text-footnote font-normal text-text-muted">
-                          {countLabel(ids.length)}
-                        </span>
-                      </h2>
+                  <Section
+                    page
+                    key={section.title}
+                    title={section.title}
+                    hint={countLabel(ids.length)}
+                    side={
                       <button
                         type="button"
                         onClick={() => toggle(ids, !all)}
@@ -174,7 +177,8 @@ function Matches({ thingId }: { thingId: string }) {
                       >
                         {all ? t('Select none') : t('Select all')}
                       </button>
-                    </div>
+                    }
+                  >
                     <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8">
                       {section.matches.map((match) => (
                         <Tile
@@ -186,7 +190,7 @@ function Matches({ thingId }: { thingId: string }) {
                         />
                       ))}
                     </ul>
-                  </section>
+                  </Section>
                 )
               })}
               <button

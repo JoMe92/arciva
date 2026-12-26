@@ -612,7 +612,7 @@ function ProjectOverviewDetails({
           <p>{say('Not saved yet. Your text is still here. {updateError}', { updateError })}</p>
           <button
             type="button"
-            className="mt-1 font-semibold underline"
+            className="btn btn--secondary btn--compact"
             disabled={updatePending}
             onClick={() => void onUpdate({})}
           >

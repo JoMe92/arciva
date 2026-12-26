@@ -1,3 +1,5 @@
+import Loading from '../../components/Loading'
+import Section from '../../components/Section'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import ModalShell from '../../components/modals/ModalShell'
@@ -27,21 +29,25 @@ export default function HomeStorage() {
   const main = agents.find(({ is_main, state }) => is_main && state !== 'unconfirmed')
   const onlyHome = change.isPending ? change.variables : (data?.only_at_home ?? false)
   return (
-    <section className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-title2">{t('Storage at home')}</h2>
-        {data ? (
+    <Section
+      page
+      title={t('Storage at home')}
+      side={
+        data ? (
           <button type="button" className="btn btn--secondary" onClick={() => setConnecting({})}>
             {agents.length ? t('Connect another') : t('Connect a storage')}
           </button>
-        ) : null}
-      </div>
+        ) : null
+      }
+    >
       {!data ? (
-        <p role={error ? 'alert' : 'status'} className={error ? 'field-error' : 'field-hint'}>
-          {error
-            ? t('Could not load the storage at home. {message}', { message: error.message })
-            : t('Loading…')}
-        </p>
+        error ? (
+          <p role="alert" className="field-error">
+            {t('Could not load the storage at home. {message}', { message: error.message })}
+          </p>
+        ) : (
+          <Loading>{t('Loading the storage at home…')}</Loading>
+        )
       ) : agents.length ? (
         <ul className="grid items-start gap-3 lg:grid-cols-2">
           {agents.map((agent) => (
@@ -124,6 +130,6 @@ export default function HomeStorage() {
           onClose={() => setConnecting(null)}
         />
       ) : null}
-    </section>
+    </Section>
   )
 }

@@ -255,7 +255,6 @@ const texts: Texts = {
   'Message (optional)': 'Nachricht (optional)',
   'Note about this photo': 'Notiz zu diesem Foto',
   Selected: 'Ausgewählt',
-  Chosen: 'Ausgewählt',
   'Change note': 'Notiz ändern',
   'Add note': 'Notiz hinzufügen',
   // features/galleries/GalleryFields.tsx
@@ -288,25 +287,26 @@ const texts: Texts = {
   // features/galleries/GallerySelectionDialog.tsx
   '{value} marked as picks in the project.': 'Im Projekt als „Behalten“ markiert: {value}.',
   '{title}: selection': '{title}: Auswahl',
-  'The project “{title}” has the chosen photos.':
+  'The project “{title}” has the selected photos.':
     'Die ausgewählten Fotos sind im Projekt „{title}“.',
   'Visitors can change their selection again.': 'Besucher können ihre Auswahl wieder ändern.',
   'Selection of the visitors': 'Auswahl der Besucher',
+  'Loading the backup…': 'Sicherung wird geladen…',
   'Loading the selection…': 'Auswahl wird geladen…',
-  '{value} chosen of {selection_limit} expected. The visitors have sent their selection.':
+  '{value} selected of {selection_limit} expected. The visitors have sent their selection.':
     '{value} ausgewählt, {selection_limit} erwartet. Die Besucher haben ihre Auswahl gesendet.',
-  '{value} chosen of {selection_limit} expected. The visitors have not sent their selection yet, so it can still change.':
+  '{value} selected of {selection_limit} expected. The visitors have not sent their selection yet, so it can still change.':
     '{value} ausgewählt, {selection_limit} erwartet. Die Besucher haben ihre Auswahl noch nicht gesendet, sie kann sich also noch ändern.',
-  '{value} chosen. The visitors have sent their selection.':
+  '{value} selected. The visitors have sent their selection.':
     '{value} ausgewählt. Die Besucher haben ihre Auswahl gesendet.',
-  '{value} chosen. The visitors have not sent their selection yet, so it can still change.':
+  '{value} selected. The visitors have not sent their selection yet, so it can still change.':
     '{value} ausgewählt. Die Besucher haben ihre Auswahl noch nicht gesendet, sie kann sich also noch ändern.',
   'Mark as picks in the project': 'Im Projekt als „Behalten“ markieren',
   'Make a new project': 'Neues Projekt erstellen',
   'Let visitors change it again': 'Änderungen wieder erlauben',
-  'Chosen photos and notes': 'Ausgewählte Fotos und Notizen',
+  'Selected photos and notes': 'Ausgewählte Fotos und Notizen',
   'Photo {number}': 'Foto {number}',
-  'Not chosen': 'Nicht ausgewählt',
+  'Not selected': 'Nicht ausgewählt',
   // features/galleries/ShareGalleryDialog.tsx
   'Gallery shared': 'Galerie geteilt',
   '{finished} of {total} photos are ready. You can close this window.':

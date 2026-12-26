@@ -1,3 +1,4 @@
+import Loading from '../../../components/Loading'
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
@@ -66,12 +67,12 @@ export function ProfileTool({
 
   if (isError) {
     return (
-      <p role="alert" className="text-xs text-[var(--danger,#C73A37)]">
+      <p role="alert" className="field-error">
         {t('The profiles could not be loaded.')}
       </p>
     )
   }
-  if (!data) return <p className={noteClasses}>{t('Loading profiles…')}</p>
+  if (!data) return <Loading>{t('Loading the profiles…')}</Loading>
   if (!data.available) {
     return (
       <p className={noteClasses}>

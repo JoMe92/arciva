@@ -52,7 +52,7 @@ export default function CatalogCard({
   if (!catalog) return null
   if (catalog.state === 'failed' || !catalog.summary)
     return (
-      <p role="alert" className="text-sm text-[var(--danger,#C73A37)]">
+      <p role="alert" className="message message--danger">
         {catalog.name}: {fromServer(catalog.problem ?? 'The catalog could not be read.')}
       </p>
     )

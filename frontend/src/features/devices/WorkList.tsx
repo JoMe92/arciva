@@ -1,3 +1,4 @@
+import Section from '../../components/Section'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import List, { ListItem, ListRow } from '../../components/List'
 import {
@@ -103,8 +104,7 @@ export default function WorkList({ data }: { data: DevicesOverview }) {
     onSettled: () => queryClient.invalidateQueries({ queryKey: HELPERS_KEY }),
   })
   return (
-    <section className="space-y-3">
-      <h2 className="text-title2">{t('Work')}</h2>
+    <Section page title={t('Work')}>
       <List>
         {data.work.map((work) => (
           <WorkRow key={work.kind} work={work} helped={data.helpers.length > 0} />
@@ -124,6 +124,6 @@ export default function WorkList({ data }: { data: DevicesOverview }) {
           </ListItem>
         ) : null}
       </List>
-    </section>
+    </Section>
   )
 }

@@ -68,7 +68,7 @@ This does not replace a [backup of the whole server](../self-hosting.md#backup),
 
 ## Archive
 
-**Archive**, in the menu on a project tile, hides a finished project from the start page. Its photos stay in the library, and nothing is deleted. To bring the project back, open the archive and choose **Move back to the projects** in the same menu.
+**Archive**, in the menu on a project tile, hides a finished project from the start page. Its photos stay in the library, and nothing is deleted. To bring the project back, open the archive and choose **Unarchive** in the same menu.
 
 ## Delete
 

@@ -261,9 +261,9 @@ describe('TopBar layout', () => {
       </ThemeProvider>
     )
     const { rerender } = render(bar(false))
-    expect(screen.queryByRole('button', { name: 'Clear all filters' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Clear all' })).toBeNull()
     rerender(bar(true))
-    fireEvent.click(screen.getByRole('button', { name: 'Clear all filters' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Clear all' }))
     expect(onResetFilters).toHaveBeenCalledOnce()
   })
 

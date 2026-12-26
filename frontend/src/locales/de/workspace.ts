@@ -606,8 +606,6 @@ const texts: Texts = {
   'Has adjustments': 'Bearbeitet',
   'Without edits': 'Ohne Bearbeitung',
   'Image paginator': 'Vor und zurück',
-  'Previous image': 'Vorheriges Bild',
-  'Next image': 'Nächstes Bild',
   'View {name}': '{name} ansehen',
   'stack of {count} photos': 'Stapel mit {count} Fotos',
   Incomplete: 'Unvollständig',

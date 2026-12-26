@@ -8,7 +8,6 @@ const texts: Texts = {
   'Active filters': 'Aktive Filter',
   'Remove filter: {label}': 'Filter entfernen: {label}',
   'Clear all': 'Alle zurücksetzen',
-  'Clear all filters': 'Alle Filter zurücksetzen',
   // components/AppLockSettings.tsx
   'App lock': 'App-Sperre',
   'Lock Arciva on this phone': 'Arciva auf diesem Handy sperren',
@@ -663,7 +662,6 @@ const texts: Texts = {
   'Previous film data of {count} restored.': 'Vorherige Filmdaten von {count} wiederhergestellt.',
   'Film data of {count} changed.': 'Filmdaten von {count} geändert.',
   // shared/hooks/usePhotoDates.ts
-  'Change date': 'Datum ändern',
   '{undated} without a date stayed the same.': '{undated} ohne Datum unverändert.',
   'Nothing to move.{missed}': 'Nichts zu verschieben.{missed}',
   'The dates were right already.': 'Das Datum stimmte schon.',

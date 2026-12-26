@@ -597,7 +597,6 @@ const texts: Texts = {
   'Could not restore the project: {reason}':
     'Das Projekt konnte nicht wiederhergestellt werden: {reason}',
   'Failed to delete project': 'Das Projekt konnte nicht gelöscht werden',
-  'Move back to the projects': 'Zurück zu den Projekten',
   'Delete project…': 'Projekt löschen…',
   'Archived projects are hidden from the start page. Their photos stay in the library.':
     'Archivierte Projekte erscheinen nicht auf der Startseite. Ihre Fotos bleiben in der Mediathek.',

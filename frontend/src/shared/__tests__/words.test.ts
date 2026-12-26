@@ -7,7 +7,19 @@ const files = import.meta.glob<string>(['/src/**/*.tsx', '!/src/**/__tests__/**'
 })
 
 /** Words of the list in docs/design-system/patterns.md, which came back several times. */
-const OLD = ['Auto enhance', 'Total images', 'Key Data', 'K1 (Main)', 'K2 (Fine)', 'Sharpen Amount']
+const OLD = [
+  'Auto enhance',
+  'Total images',
+  'Key Data',
+  'K1 (Main)',
+  'K2 (Fine)',
+  'Sharpen Amount',
+  'Previous image',
+  'Next image',
+  'Change date',
+  'Move back to the projects',
+  'Clear all filters',
+]
 
 it('names things as the list of words does', () => {
   expect(Object.keys(files).length).toBeGreaterThan(50)

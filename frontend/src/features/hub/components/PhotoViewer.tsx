@@ -207,7 +207,7 @@ export default function PhotoViewer({
       key: 'date',
       more: true,
       separated: true,
-      label: t('Change date'),
+      label: t('Change capture date'),
       icon: <CalendarIcon className="h-5 w-5" />,
       onSelect: onChangeDate,
     })

@@ -1,5 +1,7 @@
 import { useState } from 'react'
+import { useMutation } from '@tanstack/react-query'
 import { requireBase } from '../api/base'
+import { openPhotoInGallery } from '../phone'
 import { ChevronLeftIcon, ChevronRightIcon } from '../../features/workspace/components/icons'
 import { t } from '../i18n'
 
@@ -7,6 +9,8 @@ type VideoPlayerProps = {
   assetId: string
   name: string
   poster?: string | null
+  /** No server has it, so the gallery of the phone plays it. */
+  onPhone?: boolean
   /** On phones, where a swipe would move the position in the video. */
   onPrevious?: () => void
   onNext?: () => void
@@ -15,11 +19,32 @@ type VideoPlayerProps = {
 const step =
   'absolute top-1/2 flex h-control w-control -translate-y-1/2 items-center justify-center rounded-full bg-(--photo-control) text-(--on-photo)'
 
+/** The app only gives a picture of a film of the phone. */
+function PhoneFilm({ id, name, poster }: { id: string; name: string; poster?: string | null }) {
+  const open = useMutation({ mutationFn: () => openPhotoInGallery(id) })
+  return (
+    <div className="relative h-full w-full">
+      {poster ? <img src={poster} alt={name} className="h-full w-full object-contain" /> : null}
+      <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-16 text-center text-body">
+        <button type="button" onClick={() => open.mutate()} className="btn btn--photo">
+          {t('Play in the gallery')}
+        </button>
+        {open.error ? (
+          <p role="alert" className="rounded-tile bg-(--photo-control) px-3 py-2">
+            {open.error.message}
+          </p>
+        ) : null}
+      </div>
+    </div>
+  )
+}
+
 /** Plays the original of a video, or offers it if the browser does not know its format. */
 export default function VideoPlayer({
   assetId,
   name,
   poster,
+  onPhone = false,
   onPrevious,
   onNext,
 }: VideoPlayerProps) {
@@ -27,7 +52,9 @@ export default function VideoPlayer({
   const src = requireBase(`/v1/assets/${assetId}/video`)
   return (
     <div className="absolute inset-0 bg-(--photo-backdrop) text-(--on-photo)">
-      {failed ? (
+      {onPhone ? (
+        <PhoneFilm id={assetId} name={name} poster={poster} />
+      ) : failed ? (
         <div
           role="alert"
           className="flex h-full flex-col items-center justify-center gap-2 px-16 text-center text-body"

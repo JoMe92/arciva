@@ -244,6 +244,8 @@ class BackupPlugin : Plugin() {
         val rules = settings.rules
         val answer = JSObject()
             .put("enabled", settings.enabled)
+            // Whose rules these are. The library of anybody else must not learn their projects.
+            .put("account", settings.account ?: JSONObject.NULL)
             .put("mobileData", rules.any(Rule::mobileData))
             .put("problem", settings.problem)
             .put("completedAt", settings.completedAt)

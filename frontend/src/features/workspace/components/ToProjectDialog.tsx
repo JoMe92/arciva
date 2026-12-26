@@ -33,6 +33,8 @@ type ToProjectDialogProps = {
   sourceName: string
   /** Starts with the fields of a new project instead of the list of projects. */
   create: boolean
+  /** Whether the photos can leave this project. Only a server does that. */
+  canMove?: boolean
   /** Answers how many files are new in the project, and whether the photos left this one. */
   onSend: (
     project: ProjectApiResponse,
@@ -49,6 +51,7 @@ export default function ToProjectDialog({
   sourceId,
   sourceName,
   create,
+  canMove = true,
   onSend,
   onOpenProject,
   onClose,
@@ -177,16 +180,18 @@ export default function ToProjectDialog({
             />
             {t('Keep ratings and edits')}
           </label>
-          <label className={CHECK}>
-            <input
-              type="checkbox"
-              checked={move}
-              disabled={busy}
-              onChange={(event) => setMove(event.target.checked)}
-              className="accent-primary"
-            />
-            {t('Remove from “{sourceName}”', { sourceName })}
-          </label>
+          {canMove ? (
+            <label className={CHECK}>
+              <input
+                type="checkbox"
+                checked={move}
+                disabled={busy}
+                onChange={(event) => setMove(event.target.checked)}
+                className="accent-primary"
+              />
+              {t('Remove from “{sourceName}”', { sourceName })}
+            </label>
+          ) : null}
         </div>
       }
       footerRight={

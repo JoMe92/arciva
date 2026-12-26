@@ -167,6 +167,16 @@ it('starts rules of another server only when the user confirms them', async () =
   expect(calls.map(([method]) => method)).not.toContain('change')
 })
 
+it('does not show the projects of another account', async () => {
+  status.account = 'somebody-else'
+  show()
+  expect(await screen.findByText(/^Another account has set up the backup/)).toBeInTheDocument()
+  expect(screen.queryByRole('region', { name: 'Everyday' })).toBeNull()
+  expect(screen.getByRole('switch')).not.toBeChecked()
+  fireEvent.click(screen.getByRole('switch'))
+  await waitFor(() => expect(calls.map(([method]) => method)).toContain('confirmRules'))
+})
+
 it('shows the simple backup of an app without rules', async () => {
   delete status.rules
   show()

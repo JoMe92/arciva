@@ -140,6 +140,22 @@ describe('an app that starts with the account of last time', () => {
     expect(await screen.findByText('new@example.com')).toBeTruthy()
   })
 
+  it('gives what it keeps to the new account if it ended in the middle of a login', async () => {
+    const calls: [string, unknown][] = []
+    vi.stubGlobal('Capacitor', {
+      isNativePlatform: () => true,
+      plugins: ['ArcivaOffline'],
+      addListener: () => undefined,
+      nativePromise: async (_: string, method: string, options: unknown) => {
+        calls.push([method, options])
+        return {}
+      },
+    })
+    await startWith(Response.json({ id: '2', email: 'other@example.com' }))
+    expect(await screen.findByText('other@example.com')).toBeTruthy()
+    expect(calls).toContainEqual(['use', { account: '2' }])
+  })
+
   it('forgets the photos of another account', async () => {
     const clear = vi.spyOn(QueryClient.prototype, 'clear')
     await startWith(Response.json({ id: '2', email: 'other@example.com' }))

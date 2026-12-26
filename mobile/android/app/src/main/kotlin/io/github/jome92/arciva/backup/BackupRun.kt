@@ -39,8 +39,10 @@ class BackupRun(
         val rounds = mutableMapOf<String, Int>()
         while (true) {
             val entries = memory.entries()
+            // Asked again in each round, as an upload takes its photo out of it.
+            val missing = library?.checksums(all = false)?.values?.toSet().orEmpty()
             val waiting = queue().filter { file ->
-                (file.mobileData || !mobile) && BackupQueue.isWaiting(file, entries[file.key], memory) &&
+                (file.mobileData || !mobile) && BackupQueue.isWaiting(file, entries[file.key], memory, missing) &&
                     // Nobody pays for a file that is sent again and again because of an error.
                     (rounds["${file.key} ${file.version}"] ?: 0) < ROUNDS
             }

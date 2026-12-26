@@ -42,12 +42,15 @@ export type PhotoSeed = {
   width?: number
   height?: number
   rule?: string | null
+  replacedBy?: string | null
   onServer?: boolean
 }
 
 export class FakePhone {
   readonly db = new DatabaseSync(':memory:')
   rules: Partial<BackupRule>[] = []
+  /** Whose rules they are. Undefined for the account of the library. */
+  rulesOf: string | null | undefined
   /** What the plugin answers next instead of writing. */
   failure: Error | null = null
   private readonly listeners = new Map<string, Set<(data: never) => void>>()
@@ -122,7 +125,10 @@ export class FakePhone {
   }
 
   private call(plugin: string, method: string, options: { steps: Step[]; ids: string[] }) {
-    if (plugin === 'ArcivaBackup') return { rules: this.rules }
+    if (plugin === 'ArcivaBackup') {
+      const account = this.rulesOf === undefined ? this.scope?.split(' ').at(-1) : this.rulesOf
+      return { rules: this.rules, account: account || null }
+    }
     if (method === 'run') return { results: this.run(options.steps) }
     if (method === 'refresh') return { added: 0, gone: 0, back: 0, replaced: 0, left: 0 }
     if (method === 'checksum') {
@@ -143,7 +149,7 @@ export class FakePhone {
         if (values.length > 999) throw new Error('too many SQL variables')
         const plain = values.map((value) => (typeof value === 'boolean' ? Number(value) : value))
         const statement = this.db.prepare(sql)
-        if (/^\s*SELECT/i.test(sql))
+        if (/^\s*(SELECT|WITH)/i.test(sql))
           return { rows: statement.all(...plain).map((row) => ({ ...row })), changed: 0 }
         return { rows: [], changed: Number(statement.run(...plain).changes) }
       })

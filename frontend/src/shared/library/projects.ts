@@ -20,7 +20,7 @@ import {
 } from './photos'
 import { isOld, refusal, reply } from './reply'
 import { NEW_ID, type Step } from './rows'
-import { waitingMarks, type Waiting } from './waiting'
+import { dataOf as contentOf, waitingMarks, type Waiting } from './waiting'
 
 /** Projects of the phone, and photos of the phone in projects of the server. */
 
@@ -37,6 +37,14 @@ export type ProjectRow = {
 type ProjectData = Pick<ProjectApiResponse, 'client' | 'note' | 'tags' | 'archived'>
 type Fetch = () => Promise<Response>
 
+/**
+ * In a statement about `projects`: only the phone has it, until its change is sent. The project of
+ * a rule does not count, as the backup may have made it already.
+ */
+export const MADE_HERE = `(projects.confirmed = 0 AND projects.gone = 0 AND EXISTS
+  (SELECT 1 FROM changes c WHERE c.scope = projects.scope AND c.kind = 'project'
+   AND c.project = projects.id AND c.dataJson IS NULL))`
+
 export const projectOf = (lib: Library, id: string) =>
   lib.one<ProjectRow>('SELECT * FROM projects WHERE scope = ? AND id = ?', lib.scope, id)
 
@@ -46,6 +54,31 @@ const dataOf = (row: ProjectRow): Partial<ProjectData> => {
   } catch {
     return {}
   }
+}
+
+type Field = 'title' | keyof ProjectData
+export const FIELDS: Field[] = ['title', 'client', 'note', 'tags', 'archived']
+
+/**
+ * What the user has changed in projects that the server has to hear of, by project. All fields of
+ * a project that was made here. The project of a rule can be on the server already, and then
+ * everything else counts as it is there.
+ */
+export async function waitingFields(lib: Library): Promise<Map<string, Field[]>> {
+  const rows = await lib.allRows<{ project: string; dataJson: string | null }>(
+    "SELECT project, dataJson FROM changes WHERE scope = ? AND kind = 'project' ORDER BY at, id",
+    lib.scope
+  )
+  return new Map(rows.map(({ project, dataJson }) => [project, fieldsOf(dataJson)]))
+}
+export const fieldsOf = (dataJson: string | null) =>
+  contentOf<{ changed: Field[] }>(dataJson).changed ?? FIELDS
+
+/** The values of these fields in the row of the phone. */
+export function valuesOf(row: ProjectRow, fields: readonly Field[]) {
+  const { client = null, note = null, tags = [], archived = false } = dataOf(row)
+  const all = { title: row.title ?? '', client, note, tags, archived: Boolean(archived) }
+  return Object.fromEntries(fields.map((name) => [name, all[name]])) as Partial<typeof all>
 }
 
 /** The newest photo that nobody has rejected. A pick comes first, as on the server. */
@@ -63,6 +96,7 @@ async function coversOf(lib: Library, project: string, limit: number) {
     thumb_url: picture(id, 256),
     medium_url: picture(id, 512),
     grid_url: picture(id, 1024),
+    on_phone: true,
     order,
     width,
     height,
@@ -88,12 +122,19 @@ async function projectAlone(lib: Library, row: ProjectRow, covers: number) {
   } satisfies ProjectApiResponse
 }
 
-/** With the photos that only the phone has. */
-async function withPhones(lib: Library, project: ProjectApiResponse, covers: number) {
+/** With the photos that only the phone has, and with what the user has changed here. */
+async function withPhones(
+  lib: Library,
+  project: ProjectApiResponse,
+  covers: number,
+  row: ProjectRow,
+  fields: readonly Field[] = []
+) {
+  const known = { ...project, ...valuesOf(row, fields) }
   const here = await countLinked(lib, project.id)
-  if (!here) return project
+  if (!here) return known
   return {
-    ...project,
+    ...known,
     asset_count: project.asset_count + here,
     preview_images: project.preview_images.length
       ? project.preview_images
@@ -110,8 +151,12 @@ export const pairsStacked = async (lib: Library) =>
     )
   )?.value === 'true'
 
+/** The server has it. A title that waits here is newer than that of the server. */
 const confirm = (lib: Library, { id, title }: Pick<ProjectApiResponse, 'id' | 'title'>): Step => ({
-  sql: 'UPDATE projects SET confirmed = 1, gone = 0, title = ? WHERE scope = ? AND id = ?',
+  sql: `UPDATE projects SET confirmed = 1, gone = 0, title = CASE WHEN EXISTS
+          (SELECT 1 FROM changes c WHERE c.scope = projects.scope AND c.kind = 'project'
+           AND c.project = projects.id) THEN title ELSE ? END
+        WHERE scope = ? AND id = ?`,
   values: [title, lib.scope, id],
 })
 
@@ -125,14 +170,14 @@ export async function listProjects(lib: Library, ask: Fetch): Promise<Response> 
   if (answer && (!answer.ok || !rows.length)) return answer
   const server = answer ? ((await answer.json()) as ProjectApiResponse[]) : []
   const known = new Map(rows.map((row) => [row.id, row]))
+  const waiting = await waitingFields(lib)
   if (answer && !isOld(answer)) {
     // Whoever has deleted a project of the server has not deleted the changes of its photos.
     const there = new Set(server.map(({ id }) => id))
     const steps = server.flatMap((project) => {
       const row = known.get(project.id)
-      return row && (!row.confirmed || row.gone || row.title !== project.title)
-        ? [confirm(lib, project)]
-        : []
+      const isOther = row && row.title !== project.title && !waiting.has(row.id)
+      return row && (!row.confirmed || row.gone || isOther) ? [confirm(lib, project)] : []
     })
     for (const row of rows)
       if (row.confirmed && !row.gone && !there.has(row.id)) {
@@ -141,9 +186,10 @@ export async function listProjects(lib: Library, ask: Fetch): Promise<Response> 
       }
     await lib.write(steps)
   }
-  const here = server.map((project) =>
-    known.has(project.id) ? withPhones(lib, project, 1) : project
-  )
+  const here = server.map((project) => {
+    const row = known.get(project.id)
+    return row ? withPhones(lib, project, 1, row, waiting.get(row.id)) : project
+  })
   const others = rows.filter(
     (row) => !row.gone && !row.confirmed && !server.some(({ id }) => id === row.id)
   )
@@ -191,7 +237,8 @@ export async function getProject(lib: Library, id: string, ask: Fetch): Promise<
     if (!answer.ok || !row) return answer
     const project = (await answer.json()) as ProjectApiResponse
     if (!isOld(answer) && (!row.confirmed || row.gone)) await lib.write([confirm(lib, project)])
-    return reply(await withPhones(lib, project, MAX_COVERS), 200, answer)
+    const fields = (await waitingFields(lib)).get(id)
+    return reply(await withPhones(lib, project, MAX_COVERS, row, fields), 200, answer)
   }
   const row = await projectOf(lib, id)
   if (!row || row.gone) return missing()
@@ -240,14 +287,35 @@ export async function createProject(
     : refusal(409, 'Choose another id for the project.')
 }
 
-/** The project as it is in its row has to go to the server. */
-const projectChange = (lib: Library, project: string, now: number): Step => ({
-  sql: `INSERT INTO changes (id, scope, kind, project, at)
-        SELECT ${NEW_ID}, scope, 'project', id, ? FROM projects WHERE scope = ? AND id = ?
+/** The project has to go to the server. With `changed`, only these fields of it. */
+const projectChange = (
+  lib: Library,
+  project: string,
+  now: number,
+  changed?: readonly Field[]
+): Step => ({
+  sql: `INSERT INTO changes (id, scope, kind, project, dataJson, at)
+        SELECT ${NEW_ID}, scope, 'project', id, ?, ? FROM projects WHERE scope = ? AND id = ?
         AND NOT EXISTS (SELECT 1 FROM changes c WHERE c.scope = projects.scope
                         AND c.kind = 'project' AND c.project = projects.id)`,
-  values: [now, lib.scope, project],
+  values: [changed ? JSON.stringify({ changed }) : null, now, lib.scope, project],
 })
+
+/** Puts what the user has just said into the row of the project. */
+function valueStep(lib: Library, row: ProjectRow, body: ProjectUpdatePayload, now: number): Step {
+  const { title, stack_pairs_enabled: _, ...rest } = body
+  const data = { ...dataOf(row), ...rest }
+  return {
+    sql: 'UPDATE projects SET title = ?, dataJson = ?, updatedAt = ? WHERE scope = ? AND id = ?',
+    values: [
+      title ?? row.title,
+      JSON.stringify({ ...data, client: data.client || null, note: data.note || null }),
+      now,
+      lib.scope,
+      row.id,
+    ],
+  }
+}
 
 /** `PATCH /v1/projects/{id}` */
 export async function updateProject(
@@ -260,25 +328,31 @@ export async function updateProject(
   if (answer) {
     if (!answer.ok) return answer
     const project = (await answer.json()) as ProjectApiResponse
-    await lib.write([confirm(lib, project)])
-    return reply(await withPhones(lib, project, MAX_COVERS), 200, answer)
+    const known = await projectOf(lib, id)
+    if (!known) return reply(project, 200, answer)
+    const fields = (await waitingFields(lib)).get(id)
+    await lib.write([
+      confirm(lib, project),
+      // What still waits here must not bring back what was there before.
+      ...(fields ? [valueStep(lib, known, body, Date.now())] : []),
+    ])
+    const row = (await projectOf(lib, id)) ?? known
+    return reply(await withPhones(lib, project, MAX_COVERS, row, fields), 200, answer)
   }
   const row = await projectOf(lib, id)
   if (!row || row.gone) return missing()
-  const { title, stack_pairs_enabled, ...rest } = body
-  const data = { ...dataOf(row), ...rest }
+  const { stack_pairs_enabled } = body
   const now = Date.now()
+  const change = await lib.one<{ dataJson: string | null }>(
+    "SELECT dataJson FROM changes WHERE scope = ? AND kind = 'project' AND project = ?",
+    lib.scope,
+    id
+  )
+  const changed = FIELDS.filter(
+    (name) => name in body || (change && fieldsOf(change.dataJson).includes(name))
+  )
   await lib.write([
-    {
-      sql: 'UPDATE projects SET title = ?, dataJson = ?, updatedAt = ? WHERE scope = ? AND id = ?',
-      values: [
-        title ?? row.title,
-        JSON.stringify({ ...data, client: data.client || null, note: data.note || null }),
-        now,
-        lib.scope,
-        id,
-      ],
-    },
+    valueStep(lib, row, body, now),
     ...(lib.alone && stack_pairs_enabled !== undefined
       ? [
           {
@@ -288,11 +362,14 @@ export async function updateProject(
         ]
       : []),
     {
-      sql: 'UPDATE changes SET at = ? WHERE scope = ? AND kind = ? AND project = ?',
-      values: [now, lib.scope, 'project', id],
+      sql: `UPDATE changes SET at = ?, dataJson = CASE WHEN dataJson IS NULL THEN NULL ELSE ? END
+            WHERE scope = ? AND kind = 'project' AND project = ?`,
+      values: [now, JSON.stringify({ changed }), lib.scope, id],
     },
-    projectChange(lib, id, now),
+    ...(changed.length ? [projectChange(lib, id, now, changed)] : []),
   ])
+  // It may have been refused before.
+  lib.held.delete(id)
   return reply(await projectAlone(lib, (await projectOf(lib, id))!, MAX_COVERS))
 }
 
@@ -309,7 +386,8 @@ export async function hubProjects(
     last: number
     confirmed: number
   }>(
-    `SELECT projects.id, projects.title, projects.confirmed, count(*) AS n, max(link.addedAt) AS last
+    `SELECT projects.id, projects.title, (projects.confirmed = 1 OR NOT ${MADE_HERE}) AS confirmed,
+       count(*) AS n, max(link.addedAt) AS last
      ${FROM_LINKS} JOIN projects ON projects.id = link.project
      WHERE projects.scope = ? AND projects.gone = 0 AND ${IN_PROJECT.replace('link.project = ?', '1')}
      GROUP BY projects.id ORDER BY last DESC, projects.id`,
@@ -322,6 +400,7 @@ export async function hubProjects(
     ? ((await answer.json()) as ImageHubProjectListResponse)
     : { projects: [], next_cursor: null }
   const here = new Map(rows.map((row) => [row.id, row]))
+  const waiting = await waitingFields(lib)
   const cover = async (id: string) => (await coversOf(lib, id, 1))[0]?.thumb_url ?? null
   const projects: ImageHubProject[] = await Promise.all(
     page.projects.map(async (project) => {
@@ -330,16 +409,25 @@ export async function hubProjects(
       if (!row) return project
       return {
         ...project,
+        ...(waiting.get(row.id)?.includes('title') && { name: row.title }),
         cover_thumb: project.cover_thumb ?? (await cover(row.id)),
         asset_count: project.asset_count + row.n,
       }
     })
   )
   const words = query.get('query')?.toLowerCase()
-  if (!Number(query.get('cursor')))
+  const isFirst = !Number(query.get('cursor'))
+  const list = new URLSearchParams(query)
+  for (const name of ['cursor', 'limit']) list.delete(name)
+  list.sort()
+  // A project of the server may be on any page. If none has it, only the phone has photos for it,
+  // and it comes with the last page.
+  const listed = isFirst ? new Set<string>() : lib.listed.get(list.toString())
+  page.projects.forEach(({ project_id }) => listed?.add(project_id))
+  if (listed) lib.listed.set(list.toString(), listed)
+  if (listed)
     for (const row of here.values()) {
-      // A project of the server that is not on this page may be on the next one.
-      if (row.confirmed && page.next_cursor) continue
+      if (listed.has(row.id) || (row.confirmed ? page.next_cursor : !isFirst)) continue
       if (words && !row.title.toLowerCase().includes(words)) continue
       projects.push({
         project_id: row.id,

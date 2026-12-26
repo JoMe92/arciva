@@ -90,7 +90,7 @@ class BackupLog(private val database: BackupDatabase, private val account: Strin
     /** All files that were looked at, by their key. */
     override fun entries(): Map<String, Entry> = database.readableDatabase
         .query(
-            "files", arrayOf("file", "version", "state", "reason", "project", "done_at", "too_large"),
+            "files", arrayOf("file", "version", "state", "reason", "project", "done_at", "too_large", "sha256"),
             "account = ?", arrayOf(account), null, null, null,
         )
         .use { row ->
@@ -98,7 +98,7 @@ class BackupLog(private val database: BackupDatabase, private val account: Strin
                 while (row.moveToNext()) {
                     val entry = Entry(
                         row.getString(1), row.getString(2), row.getString(3), row.getString(4), row.getLong(5),
-                        row.getInt(6) != 0,
+                        row.getInt(6) != 0, row.getString(7),
                     )
                     put(row.getString(0), entry)
                 }

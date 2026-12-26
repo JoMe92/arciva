@@ -93,6 +93,19 @@ function keepPlace(lib: Library, key: string, offset: number, phones: number) {
   lib.places.set(key, known.set(offset, phones))
 }
 
+/**
+ * Whether the server has more or fewer photos than when the places of this list were found. Then
+ * they are found again. Without a question for changes, nobody else would say it.
+ */
+function isOutdated(lib: Library, query: URLSearchParams, total: number): boolean {
+  const key = keyOf(query)
+  const before = lib.totals.get(key)
+  lib.totals.set(key, total)
+  if (before === undefined || before === total) return false
+  lib.places.delete(key)
+  return true
+}
+
 /** How many of the first `offset` photos of the merged list are of the phone. */
 async function phonesBefore(
   lib: Library,
@@ -226,16 +239,21 @@ export async function assetsPage(
 
   // The best results of a search come first, so nothing but the whole list has an order.
   const { ids } = choice
-  const start = ids || lib.alone ? 0 : await phonesBefore(lib, query, choice, total, offset, ask)
+  const findStart = () => phonesBefore(lib, query, choice, total, offset, ask)
+  let start = ids || lib.alone ? 0 : await findStart()
   let answer: Response | undefined
   let server = NO_PAGE
-  if (!lib.alone) {
+  for (let again = false; !lib.alone; again = true) {
     const rest = new URLSearchParams(query)
     rest.set('cursor', String(ids ? 0 : offset - start))
     if (ids) rest.set('limit', String(ids.length))
     answer = await ask(rest)
     if (!answer.ok) return answer
     server = (await answer.json()) as ImageHubAssetsPage
+    if (ids || !isOutdated(lib, query, server.total) || again) break
+    const before = start
+    start = await findStart()
+    if (start === before) break
   }
   const listed = new Set(server.assets.map(({ asset_id }) => asset_id))
   const rows = ids
@@ -307,6 +325,8 @@ function textOf(values: Uint8Array | Uint32Array | Float64Array): string {
 
 const KINDS = { JPEG: 0, RAW: 1, VIDEO: 2 }
 const IMPORT_DATE = 4
+/** Only the phone has it. The list of a server never says this. */
+const ON_PHONE = 8
 export const NO_PHOTOS: CompactPhotoList = {
   total: 0,
   count: 0,
@@ -331,17 +351,20 @@ export async function compactPhotos(
   if (!choice || !total) return lib.alone ? reply(NO_PHOTOS) : ask(query)
 
   const offset = Number(query.get('cursor')) || 0
-  const start = lib.alone
-    ? Math.min(offset, total)
-    : await phonesBefore(lib, query, choice, total, offset, askForPhotos)
+  const findStart = () => phonesBefore(lib, query, choice, total, offset, askForPhotos)
+  let start = lib.alone ? Math.min(offset, total) : await findStart()
   let answer: Response | undefined
   let server = NO_PHOTOS
-  if (!lib.alone) {
+  for (let again = false; !lib.alone; again = true) {
     const rest = new URLSearchParams(query)
     rest.set('cursor', String(offset - start))
     answer = await ask(rest)
     if (!answer.ok) return answer
     server = (await answer.json()) as CompactPhotoList
+    if (!isOutdated(lib, query, server.total) || again) break
+    const before = start
+    start = await findStart()
+    if (start === before) break
   }
   const { order, more } = orderOf(query)
   // Only what the list needs, as there can be tens of thousands.
@@ -400,7 +423,7 @@ export async function compactPhotos(
     for (let index = 0; index < 16; index += 1)
       nextIds[place * 16 + index] = parseInt(hex.slice(index * 2, index * 2 + 2), 16)
     nextTimes[place] = Date.parse(wallTime(item.taken ?? 0))
-    nextKinds[place] = KINDS[typeOf(item)]
+    nextKinds[place] = KINDS[typeOf(item)] | ON_PHONE
     if (members.has(item.id)) nextMembers.push(place)
   })
   const moved = (text: string) =>

@@ -4,8 +4,9 @@ import { useCompactLayout } from '../../../shared/hooks/useCompactLayout'
 import { trapTab } from '../../../shared/trapTab'
 import { AgentButton } from '../../agent/Agent'
 import { useAgentOpen, useTellAgent } from '../../agent/agentStore'
-import ZoomablePhoto, { WHOLE, type ZoomHandle } from '../../hub/components/ZoomablePhoto'
-import { quickFixStateToPayload, type QuickFixState } from '../quickFixState'
+import { WHOLE, type ZoomHandle } from '../../hub/components/ZoomablePhoto'
+import type { QuickFixState } from '../quickFixState'
+import ProjectPhoto from './ProjectPhoto'
 import type { Photo } from '../types'
 import { StarIcon } from './Common'
 import { ChevronLeftIcon, MinusIcon, PlusIcon } from './icons'
@@ -42,7 +43,8 @@ export function CompareDialog({
   const asking = useAgentOpen()
   useTellAgent(
     {
-      selected: photos.map(({ id }) => id),
+      // The assistant works on the server, which does not know photos of the phone.
+      selected: photos.flatMap(({ id, onPhone }) => (onPhone ? [] : id)),
       label: t('{length} compared photos', { length: photos.length }),
     },
     'over'
@@ -131,8 +133,6 @@ export function CompareDialog({
 
       <div className={`grid min-h-0 flex-1 gap-1 ${layout}`}>
         {photos.map((photo, index) => {
-          const state = adjustments[photo.id]
-          const payload = state && photo.hasEdits ? quickFixStateToPayload(state) : null
           return (
             <section
               key={photo.id}
@@ -141,21 +141,10 @@ export function CompareDialog({
             >
               <div className="relative min-h-0 flex-1 overflow-hidden">
                 <div className={`absolute inset-0 ${photo.rejected ? 'opacity-35' : ''}`}>
-                  <ZoomablePhoto
+                  <ProjectPhoto
                     ref={index ? undefined : zoomRef}
-                    assetId={photo.id}
-                    name={photo.name}
-                    placeholder={photo.thumbSrc}
-                    // Only the small picture has the adjustments. The real pixels follow.
-                    preview={payload ? photo.thumbSrc : photo.previewSrc}
-                    previewComplete={!payload}
-                    adjustments={payload}
-                    width={photo.pixelWidth}
-                    height={
-                      photo.pixelWidth && photo.aspectRatio
-                        ? photo.pixelWidth / photo.aspectRatio
-                        : null
-                    }
+                    photo={photo}
+                    state={adjustments[photo.id]}
                     view={view}
                     onViewChange={setView}
                     controls={false}

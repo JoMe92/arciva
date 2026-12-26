@@ -4,6 +4,8 @@ import { SimpleBackup } from '../components/BackupSettings'
 import EmptyState from '../components/EmptyState'
 import FreeSpaceDialog from '../components/FreeSpaceDialog'
 import PageTitle from '../components/PageTitle'
+import { useAuth } from '../features/auth/AuthContext'
+import PhoneLeftovers from '../features/phone/PhoneLeftovers'
 import RuleCard from '../features/phone/RuleCard'
 import RuleDialog from '../features/phone/RuleDialog'
 import { problems } from '../features/phone/problems'
@@ -23,12 +25,16 @@ function Rules({ status }: { status: BackupStatus }) {
   const [adding, setAdding] = useState(false)
   const [freeing, setFreeing] = useState(false)
   const change = useBackupChange()
+  const { user } = useAuth()
   const rules = status.rules ?? []
   const albums = status.albums ?? []
   const tooLarge = status.tooLarge ?? []
   const problem =
     status.enabled && status.problem ? (problems()[status.problem] ?? status.problem) : null
   const { sending } = status
+  // Until this account has confirmed them, it does not see whose projects they fill.
+  const others = Boolean(status.account && user && status.account !== user.id)
+  const enabled = status.enabled && !others
   if (!rules.length)
     return (
       <div className="m-auto">
@@ -52,7 +58,7 @@ function Rules({ status }: { status: BackupStatus }) {
           type="checkbox"
           role="switch"
           className="switch"
-          checked={status.enabled}
+          checked={enabled}
           disabled={change.isPending}
           onChange={({ target }) =>
             change.mutate(
@@ -63,9 +69,13 @@ function Rules({ status }: { status: BackupStatus }) {
           }
         />
       </label>
-      {status.enabled ? null : (
+      {enabled ? null : (
         <p className="message">
-          {t('The rules wait. Turn the backup on to use them with this server and this account.')}
+          {others
+            ? t(
+                'Another account has set up the backup of this phone. Turn it on to use its albums with your account.'
+              )
+            : t('The rules wait. Turn the backup on to use them with this server and this account.')}
         </p>
       )}
       {problem ? <p className="message message--warning">{problem}</p> : null}
@@ -81,7 +91,7 @@ function Rules({ status }: { status: BackupStatus }) {
         </p>
       ) : null}
       <div className="grid gap-3 lg:grid-cols-2">
-        {rules.map((rule) => (
+        {(others ? [] : rules).map((rule) => (
           <RuleCard key={rule.id} rule={rule} albums={albums} status={status} />
         ))}
       </div>
@@ -149,11 +159,10 @@ export default function ThisPhone() {
               </EmptyState>
             </div>
           ) : data ? (
-            data.rules ? (
-              <Rules status={data} />
-            ) : (
-              <SimpleBackup data={data} />
-            )
+            <>
+              {data.rules ? <Rules status={data} /> : <SimpleBackup data={data} />}
+              <PhoneLeftovers />
+            </>
           ) : error ? (
             <div className="m-auto text-center text-body">
               <p role="alert">{error.message}</p>

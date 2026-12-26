@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest'
 
-/* Keeps D169 of docs/design-system/findings.md from coming back. */
+/* Keeps D169 to D171 of docs/design-system/findings.md from coming back. */
 
-const SOURCES = import.meta.glob<string>('/src/features/workspace/components/*.tsx', {
+const SOURCES = import.meta.glob<string>('/src/features/{workspace,hub}/**/*.tsx', {
   query: '?raw',
   import: 'default',
   eager: true,
@@ -34,4 +34,27 @@ it('opens and closes with the arrow on the left (LAY-16)', () => {
       button.search(/\{(label|title)\}/)
     )
   }
+})
+
+it('filters with chips, in a project as in the library (FORM-7)', () => {
+  const dialog = source('TopBar').slice(source('TopBar').indexOf('function FiltersDialog'))
+  expect(dialog).not.toContain('type="checkbox"')
+  expect(dialog.match(/<FilterChip/g)?.length).toBeGreaterThan(5)
+  const library = SOURCES['/src/features/hub/ImageHubBrowser.tsx']
+  expect(library).toMatch(/aria-pressed=\{active\}[\s\S]{0,400}className="chip"/)
+})
+
+it('has fields, buttons and badges of the design system around the photos (BTN-2, FB-15)', () => {
+  const files = [
+    source('TopBar'),
+    source('Sidebar'),
+    source('InspectorPanel'),
+    SOURCES['/src/features/hub/ImageHubBrowser.tsx'],
+    SOURCES['/src/features/hub/components/AssetTile.tsx'],
+  ]
+  for (const text of files) {
+    expect(text).not.toMatch(/rounded-full (border|bg-black)[^"`]*\btext-(\[1\dpx\]|sm|xs)/)
+    expect(text).not.toMatch(/font-semibold underline"/)
+  }
+  expect(source('Sidebar').match(/<Field\b/g)).toHaveLength(3)
 })

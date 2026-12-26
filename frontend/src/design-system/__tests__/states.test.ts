@@ -122,7 +122,7 @@ describe('waiting', () => {
       'components/Splash.tsx': 1,
       // The word of a sign.
       'features/devices/DeviceMap.tsx': 1,
-      'features/hub/ImageHubBrowser.tsx': 3,
+      'features/hub/ImageHubBrowser.tsx': 2,
       'features/hub/components/DateTree.tsx': 2,
       // The button for more of them.
       'features/hub/components/ProjectList.tsx': 1,

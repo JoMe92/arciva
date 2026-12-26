@@ -358,9 +358,7 @@ function StackButton({
 
 function StackBadge({ stack }: { stack: NonNullable<Photo['stack']> }) {
   return (
-    <span
-      className={`inline-flex items-center gap-1 rounded-full bg-photo-control px-2 py-0.5 text-[11px] font-semibold text-on-photo ${stack.open && !stack.top ? 'opacity-70' : ''}`}
-    >
+    <span className={`badge badge--photo ${stack.open && !stack.top ? 'opacity-70' : ''}`}>
       <StackIcon className="h-4 w-4" aria-hidden="true" />
       {stack.top ? stack.count : null}
     </span>
@@ -1407,7 +1405,7 @@ export function DetailView({
                 aria-label={t('Previous image')}
                 onClick={() => canPrev && setIndex(Math.max(0, index - 1))}
                 disabled={!canPrev}
-                className="pointer-events-auto inline-flex h-control w-control items-center justify-center rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)] shadow-[0_10px_30px_rgba(31,30,27,0.18)] transition hover:bg-[var(--surface-hover,#F4EBDD)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-40 disabled:shadow-none"
+                className="icon-button pointer-events-auto shadow-lg"
               >
                 <ChevronLeftIcon className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -1416,7 +1414,7 @@ export function DetailView({
                 aria-label={t('Next image')}
                 onClick={() => canNext && setIndex(Math.min(items.length - 1, index + 1))}
                 disabled={!canNext}
-                className="pointer-events-auto inline-flex h-control w-control items-center justify-center rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)] shadow-[0_10px_30px_rgba(31,30,27,0.18)] transition hover:bg-[var(--surface-hover,#F4EBDD)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-40 disabled:shadow-none"
+                className="icon-button pointer-events-auto shadow-lg"
               >
                 <ChevronRightIcon className="h-4 w-4" aria-hidden="true" />
               </button>

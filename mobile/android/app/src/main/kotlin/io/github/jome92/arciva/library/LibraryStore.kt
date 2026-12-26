@@ -1,0 +1,388 @@
+package io.github.jome92.arciva.library
+
+import android.content.ContentValues
+import android.database.Cursor
+import android.database.sqlite.SQLiteCursor
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteProgram
+import java.util.UUID
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Photos with waiting changes: their IDs, places and checksums. */
+class WaitingChanges(val photos: Set<String>, val spots: Set<Spot>, val checksums: Set<String>)
+
+/** The ID of a photo is another one now, in all tables. */
+data class Renamed(val from: String, val to: String)
+
+/** What the server has of the photo `id`. `state` is the one that its row gets. */
+class Said(val id: String, val assetId: String?, val state: String, val onServer: Boolean)
+
+/**
+ * The rows of the library. `scope` says whose they are: empty without a server, otherwise the
+ * key of the server and the account. It knows nothing of the gallery and of the network.
+ */
+class LibraryStore(private val database: LibraryDatabase) {
+    private val reading get() = database.readableDatabase
+    private val writing get() = database.writableDatabase
+
+    // What the interface asks for.
+
+    /** All steps, or none. The answer has the rows and the number of changed rows of each step. */
+    fun run(steps: List<Pair<Statement, List<Any?>>>): JSONArray {
+        val results = JSONArray()
+        val work = { db: SQLiteDatabase ->
+            for ((statement, values) in steps) {
+                val rows = if (statement.isQuestion) ask(db, statement.sql, values) else JSONArray()
+                val changed = if (statement.isQuestion) 0 else change(db, statement.sql, values)
+                results.put(JSONObject().put("rows", rows).put("changed", changed))
+            }
+        }
+        // One question alone need not wait for somebody who writes.
+        if (steps.size == 1 && steps[0].first.isQuestion) work(reading) else writing.run { inTransaction { work(this) } }
+        return results
+    }
+
+    private fun ask(db: SQLiteDatabase, sql: String, values: List<Any?>): JSONArray {
+        // `rawQuery` would turn all values into texts, and `1 = '1'` is false.
+        val cursor = db.rawQueryWithFactory({ _, driver, table, query ->
+            bind(query, values)
+            SQLiteCursor(driver, table, query)
+        }, sql, null, "")
+        return cursor.use { row ->
+            val rows = JSONArray()
+            while (row.moveToNext()) {
+                val one = JSONObject()
+                for (column in 0 until row.columnCount) one.put(row.getColumnName(column), valueOf(row, column))
+                rows.put(one)
+            }
+            rows
+        }
+    }
+
+    private fun valueOf(row: Cursor, column: Int): Any = when (row.getType(column)) {
+        Cursor.FIELD_TYPE_NULL -> JSONObject.NULL
+        Cursor.FIELD_TYPE_INTEGER -> row.getLong(column)
+        Cursor.FIELD_TYPE_FLOAT -> row.getDouble(column).let { if (it.isFinite()) it else JSONObject.NULL }
+        Cursor.FIELD_TYPE_BLOB -> throw Refused("Bytes cannot be read, only texts and numbers.")
+        else -> row.getString(column)
+    }
+
+    private fun change(db: SQLiteDatabase, sql: String, values: List<Any?>): Int =
+        db.compileStatement(sql).use { statement ->
+            bind(statement, values)
+            statement.executeUpdateDelete()
+        }
+
+    private fun bind(program: SQLiteProgram, values: List<Any?>) = values.forEachIndexed { index, value ->
+        when (value) {
+            null, JSONObject.NULL -> program.bindNull(index + 1)
+            is Boolean -> program.bindLong(index + 1, if (value) 1 else 0)
+            is Int -> program.bindLong(index + 1, value.toLong())
+            is Long -> program.bindLong(index + 1, value)
+            is Number -> program.bindDouble(index + 1, value.toDouble())
+            is String -> program.bindString(index + 1, value)
+            else -> throw Refused("Only texts, numbers, true, false and null can be values.")
+        }
+    }
+
+    class Counts(val photos: Int, val waiting: Int, val gone: Int)
+
+    fun counts(scope: String) = Counts(
+        count("SELECT count(*) FROM photos WHERE scope = ? AND state = '${PhotoRow.HERE}'", scope),
+        count("SELECT count(*) FROM changes WHERE scope = ?", scope),
+        // Whoever frees up space knows that these are gone.
+        count("SELECT count(*) FROM photos WHERE scope = ? AND state = '${PhotoRow.GONE}' AND onServer = 0", scope),
+    )
+
+    fun hasPhotos(scope: String) = count("SELECT EXISTS (SELECT 1 FROM photos WHERE scope = ?)", scope) > 0
+
+    fun hasChanges(scope: String) = count("SELECT EXISTS (SELECT 1 FROM changes WHERE scope = ?)", scope) > 0
+
+    private fun count(sql: String, vararg values: String): Int =
+        reading.rawQuery(sql, values).use { if (it.moveToFirst()) it.getInt(0) else 0 }
+
+    fun fact(scope: String, name: String): String? =
+        first("SELECT value FROM facts WHERE scope = ? AND name = ?", scope, name) { it.getString(0) }
+
+    fun keepFact(scope: String, name: String, value: String) {
+        writing.execSQL("INSERT OR REPLACE INTO facts (scope, name, value) VALUES (?, ?, ?)", arrayOf(scope, name, value))
+    }
+
+    /** The server can say its key only since its last update. Its library is still the same. */
+    fun moveScope(from: String, to: String) {
+        if (listOf("photos", "projects", "changes", "facts").none { count("SELECT EXISTS (SELECT 1 FROM $it WHERE scope = ?)", from) > 0 }) return
+        writing.run {
+            inTransaction {
+                for (table in listOf("photos", "projects", "changes")) execSQL("UPDATE $table SET scope = ? WHERE scope = ?", arrayOf(to, from))
+                execSQL("UPDATE OR IGNORE facts SET scope = ? WHERE scope = ?", arrayOf(to, from))
+            }
+        }
+    }
+
+    // What the gallery says.
+
+    fun photos(scope: String): List<PhotoRow> = all("SELECT $COLUMNS FROM photos WHERE scope = ?", scope, make = ::photoOf)
+
+    fun places(scope: String): List<PlaceRow> =
+        all("SELECT $PLACE FROM places JOIN photos ON photos.id = places.photo WHERE photos.scope = ?", scope, make = ::placeOf)
+
+    fun placesOf(scope: String, photo: String): List<PlaceRow> = all(
+        "SELECT $PLACE FROM places JOIN photos ON photos.id = places.photo WHERE photos.scope = ? AND photos.id = ?",
+        scope, photo, make = ::placeOf,
+    )
+
+    fun otherIds(scope: String): Set<String> =
+        all("SELECT id FROM photos WHERE scope <> ?", scope) { it.getString(0) }.toHashSet()
+
+    /**
+     * Compares and writes in one transaction, as the interface or an upload may have changed rows
+     * since they were read. Returns what was written, and the IDs that have changed with it.
+     */
+    fun update(scope: String, compare: (List<PhotoRow>, List<PlaceRow>, Set<String>) -> GalleryPlan): Pair<GalleryPlan, List<Renamed>> =
+        writing.run {
+            inTransaction {
+                val plan = compare(photos(scope), places(scope), otherIds(scope))
+                write(scope, plan)
+                plan to if (plan.isEmpty) emptyList() else mergeSameContent(scope)
+            }
+        }
+
+    private fun SQLiteDatabase.write(scope: String, plan: GalleryPlan) {
+        compileStatement(
+            "INSERT INTO photos ($COLUMNS, scope) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        ).use { insert ->
+            for (photo in plan.newPhotos) {
+                bind(insert, valuesOf(photo) + scope)
+                insert.executeInsert()
+            }
+        }
+        for (photo in plan.changedPhotos) save(photo)
+        compileStatement("DELETE FROM places WHERE volume = ? AND mediaId = ?").use { delete ->
+            for (spot in plan.deadPlaces) {
+                bind(delete, listOf(spot.volume, spot.mediaId))
+                delete.executeUpdateDelete()
+            }
+        }
+        compileStatement(
+            "INSERT OR REPLACE INTO places (photo, volume, mediaId, folder, name, size, taken, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        ).use { insert ->
+            for (place in plan.newPlaces) {
+                bind(
+                    insert,
+                    listOf(
+                        place.photo, place.spot.volume, place.spot.mediaId, place.folder, place.name, place.size,
+                        place.taken, place.version,
+                    ),
+                )
+                insert.executeInsert()
+            }
+        }
+    }
+
+    private fun valuesOf(photo: PhotoRow): List<Any?> = photo.run {
+        listOf(id, state, sha256, name, type, size, width, height, taken, added, album, kind, rule, replacedBy, onServer)
+    }
+
+    private fun SQLiteDatabase.save(photo: PhotoRow) {
+        val names = COLUMNS.split(", ").drop(1).joinToString { "$it = ?" }
+        compileStatement("UPDATE photos SET $names WHERE id = ?").use { update ->
+            bind(update, valuesOf(photo).drop(1) + photo.id)
+            update.executeUpdateDelete()
+        }
+    }
+
+    // One photo.
+
+    fun photo(scope: String, id: String): PhotoRow? =
+        first("SELECT $COLUMNS FROM photos WHERE scope = ? AND id = ?", scope, id, make = ::photoOf)
+
+    /** By its place, if the file was not changed since then, and otherwise by its content. */
+    fun find(scope: String, spot: Spot?, version: String, sha256: String?): PhotoRow? {
+        val here = spot?.let {
+            first(
+                "SELECT $COLUMNS FROM photos WHERE scope = ? AND id = " +
+                    "(SELECT photo FROM places WHERE volume = ? AND mediaId = ? AND version = ?)",
+                scope, it.volume, it.mediaId.toString(), version, make = ::photoOf,
+            )
+        }
+        if (here != null && (here.sha256 == null || sha256 == null || here.sha256 == sha256)) return here
+        return sha256?.let {
+            first(
+                "SELECT $COLUMNS FROM photos WHERE scope = ? AND sha256 = ? ORDER BY state = '${PhotoRow.OLD}', added LIMIT 1",
+                scope, it, make = ::photoOf,
+            )
+        }
+    }
+
+    fun marks(photo: String, project: String): MarkRow? =
+        first("SELECT $MARKS FROM inProjects WHERE photo = ? AND project = ?", photo, project, make = ::markOf)
+
+    /** Whether the photo has edits in any project. */
+    fun hasEdits(photo: String) = count(
+        "SELECT EXISTS (SELECT 1 FROM inProjects WHERE photo = ? AND editsJson IS NOT NULL AND trim(editsJson) NOT IN ('', 'null', '{}'))",
+        photo,
+    ) > 0
+
+    /** Rows with the same content become one. */
+    fun keepChecksum(scope: String, id: String, sha256: String): List<Renamed> = writing.run {
+        inTransaction {
+            val changed = compileStatement("UPDATE photos SET sha256 = ? WHERE scope = ? AND id = ? AND sha256 IS NOT ?").use {
+                bind(it, listOf(sha256, scope, id, sha256))
+                it.executeUpdateDelete()
+            }
+            if (changed == 0) emptyList() else mergeSameContent(scope, sha256)
+        }
+    }
+
+    private fun SQLiteDatabase.mergeSameContent(scope: String, only: String? = null): List<Renamed> {
+        val several = if (only != null) {
+            listOf(only)
+        } else {
+            all("SELECT sha256 FROM photos WHERE scope = ? AND sha256 IS NOT NULL GROUP BY sha256 HAVING count(*) > 1", scope) { it.getString(0) }
+        }
+        return several.flatMap { sha256 ->
+            val same = all(
+                "SELECT $COLUMNS FROM photos WHERE scope = ? AND sha256 = ? " +
+                    // What the server or a project knows keeps its ID.
+                    "ORDER BY onServer DESC, EXISTS (SELECT 1 FROM inProjects WHERE photo = photos.id) DESC, state = '${PhotoRow.OLD}', added, id",
+                scope, sha256, make = ::photoOf,
+            )
+            same.drop(1).mapNotNull { rename(scope, it.id, same[0].id) }
+        }
+    }
+
+    /**
+     * What the server says about photos: whether it has them, and under which ID. An ID changes
+     * in all tables in one step. Null if every row said so already.
+     */
+    fun follow(scope: String, photos: List<Said>): List<Renamed>? = writing.run {
+        inTransaction {
+            var changed = false
+            val renamed = photos.mapNotNull { said ->
+                val renamed = said.assetId?.let { rename(scope, said.id, it) }
+                val now = photo(scope, renamed?.to ?: said.id)
+                // Only the gallery knows whether a file is gone, and which ones are old.
+                val state = if (now?.state == PhotoRow.GONE || now?.state == PhotoRow.OLD) now.state else said.state
+                val next = now?.copy(onServer = said.onServer, state = state)
+                if (next != null && next != now) {
+                    save(next)
+                    changed = true
+                }
+                renamed
+            }
+            if (changed || renamed.isNotEmpty()) renamed else null
+        }
+    }
+
+    /** Null if nothing has changed. */
+    private fun SQLiteDatabase.rename(scope: String, from: String, to: String): Renamed? {
+        if (from == to) return null
+        val old = photo(scope, from) ?: return null
+        val there = first("SELECT scope FROM photos WHERE id = ?", to) { it.getString(0) }
+        // Of another server or account, whose rows nobody touches here.
+        if (there != null && there != scope) return null
+        if (there == null) {
+            execSQL("UPDATE photos SET id = ? WHERE id = ?", arrayOf(to, from))
+        } else {
+            save(PhotoRow.merge(photo(scope, to)!!, old))
+            execSQL("DELETE FROM photos WHERE id = ?", arrayOf(from))
+        }
+        execSQL("UPDATE photos SET replacedBy = ? WHERE replacedBy = ? AND id <> ?", arrayOf(to, from, to))
+        execSQL("UPDATE places SET photo = ? WHERE photo = ?", arrayOf(to, from))
+        for ((project, marks) in all("SELECT project, $MARKS FROM inProjects WHERE photo = ?", from) { it.getString(0) to markOf(it, 1) }) {
+            val other = marks(to, project)
+            val row = ContentValues().apply {
+                val merged = if (other == null) marks else MarkRow.merge(other, marks)
+                put("project", project)
+                put("photo", to)
+                put("rating", merged.rating)
+                put("label", merged.label)
+                put("flag", merged.flag)
+                put("editsJson", merged.edits)
+                put("addedAt", merged.addedAt)
+                put("updatedAt", merged.updatedAt)
+            }
+            insertWithOnConflict("inProjects", null, row, SQLiteDatabase.CONFLICT_REPLACE).let { check(it >= 0) }
+        }
+        execSQL("DELETE FROM inProjects WHERE photo = ?", arrayOf(from))
+        // No change is ever dropped here. Both photos may have some.
+        execSQL("UPDATE changes SET photo = ? WHERE photo = ?", arrayOf(to, from))
+        // An order of photos, for example, names them inside. IDs are long enough to be found as text.
+        if (UUID_FORM.matches(from)) {
+            for (table in listOf("changes", "projects")) {
+                execSQL("UPDATE $table SET dataJson = replace(dataJson, ?, ?) WHERE scope = ? AND instr(dataJson, ?) > 0", arrayOf(from, to, scope, from))
+            }
+        }
+        return Renamed(from, to)
+    }
+
+    // What the backup and "Free up space" ask for.
+
+    /** Checksums of photos, to ask the server what it has of them. Not only of those that it does not have. */
+    fun checksums(scope: String, all: Boolean): Map<String, String> = all(
+        "SELECT id, sha256 FROM photos WHERE scope = ? AND sha256 IS NOT NULL AND state <> '${PhotoRow.OLD}'" +
+            if (all) "" else " AND onServer = 0 AND state = '${PhotoRow.HERE}'",
+        scope,
+    ) { it.getString(0) to it.getString(1) }.toMap()
+
+    /** Which files may not leave the phone, because changes wait for them. Of all accounts, as a file is the same for all. */
+    fun waiting(): WaitingChanges {
+        val changed = "(SELECT photo FROM changes WHERE photo IS NOT NULL)"
+        return WaitingChanges(
+            all("SELECT DISTINCT photo FROM changes WHERE photo IS NOT NULL") { it.getString(0) }.toSet(),
+            all("SELECT volume, mediaId FROM places WHERE photo IN $changed") { Spot(it.getString(0), it.getLong(1)) }.toSet(),
+            all("SELECT sha256 FROM photos WHERE sha256 IS NOT NULL AND id IN $changed") { it.getString(0) }.toSet(),
+        )
+    }
+
+    private inline fun <T> all(sql: String, vararg values: String, make: (Cursor) -> T): List<T> =
+        reading.rawQuery(sql, values).use { row -> buildList { while (row.moveToNext()) add(make(row)) } }
+
+    private inline fun <T> first(sql: String, vararg values: String, make: (Cursor) -> T): T? =
+        reading.rawQuery(sql, values).use { row -> if (row.moveToFirst()) make(row) else null }
+
+    private fun photoOf(row: Cursor) = PhotoRow(
+        id = row.getString(0),
+        state = row.getString(1),
+        sha256 = row.getString(2),
+        // The interface can leave out what it does not know, such as on a new phone.
+        name = row.getString(3).orEmpty(),
+        type = row.getString(4).orEmpty(),
+        size = row.getLong(5),
+        width = row.getInt(6),
+        height = row.getInt(7),
+        taken = row.getLong(8),
+        added = row.getLong(9),
+        album = row.getString(10),
+        kind = row.getString(11),
+        rule = row.getString(12),
+        replacedBy = row.getString(13),
+        onServer = row.getInt(14) != 0,
+    )
+
+    private fun placeOf(row: Cursor) = PlaceRow(
+        row.getString(0), Spot(row.getString(1), row.getLong(2)), row.getString(3), row.getString(4).orEmpty(),
+        row.getLong(5), row.getLong(6), row.getString(7).orEmpty(),
+    )
+
+    private fun markOf(row: Cursor, start: Int = 0): MarkRow {
+        fun number(column: Int) = if (row.isNull(start + column)) null else row.getLong(start + column)
+        return MarkRow(
+            number(0)?.toInt(), row.getString(start + 1), row.getString(start + 2), row.getString(start + 3), number(4), number(5),
+        )
+    }
+
+    companion object {
+        private const val COLUMNS =
+            "id, state, sha256, name, type, size, width, height, taken, added, album, kind, rule, replacedBy, onServer"
+        private const val PLACE =
+            "places.photo, places.volume, places.mediaId, places.folder, places.name, places.size, places.taken, places.version"
+        private const val MARKS = "rating, label, flag, editsJson, addedAt, updatedAt"
+        private val UUID_FORM = Regex("[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
+
+        fun isId(id: String) = UUID_FORM.matches(id)
+
+        fun newId() = UUID.randomUUID().toString()
+    }
+}

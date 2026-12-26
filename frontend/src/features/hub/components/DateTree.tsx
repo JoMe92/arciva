@@ -41,6 +41,8 @@ const fullLabel = ({ year, month, day }: DateSelection) => {
   })
 }
 
+/** Years, months, days. */
+const DAYS = 2
 const ROW = 'flex items-center pr-3 text-body hover:bg-surface-hover'
 const CHOSEN = 'bg-surface-muted font-semibold'
 
@@ -111,15 +113,16 @@ function DateList({
     <ul>
       {buckets.map((bucket) => {
         const date = dateOf(bucket)
+        const leaf = depth === DAYS
         const inside =
           selection.year === date.year && (!date.month || selection.month === date.month)
         const chosen = inside && selection.month === date.month && selection.day === date.day
         // The way to the chosen date is open.
-        const open = toggled[bucket.key] ?? (inside && !date.day)
+        const open = toggled[bucket.key] ?? inside
         return (
           <li key={bucket.key}>
             <div className={`${ROW} ${chosen ? CHOSEN : ''}`} style={{ paddingLeft: depth * 16 }}>
-              {date.day ? (
+              {leaf ? (
                 <span className="w-9 flex-shrink-0" />
               ) : (
                 <button
@@ -148,7 +151,7 @@ function DateList({
                 </span>
               </button>
             </div>
-            {open ? <DateList {...props} within={date} depth={depth + 1} /> : null}
+            {open && !leaf ? <DateList {...props} within={date} depth={depth + 1} /> : null}
           </li>
         )
       })}

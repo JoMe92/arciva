@@ -1,0 +1,38 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import german from '../../../locales/de'
+import { fromServer, setTexts } from '../../../shared/i18n'
+import { readTheGuide, withNames } from '../controlNames'
+import { findControl } from '../Pointer'
+
+beforeEach(() => setTexts(german.texts, german.fromServer))
+afterEach(() => {
+  setTexts({})
+  document.body.innerHTML = ''
+  vi.restoreAllMocks()
+})
+
+it('explains with the names that the controls have on a German page', () => {
+  expect(withNames('Klick auf “New project”, dann auf „Library“ oder "Trash".')).toBe(
+    'Klick auf “Neues Projekt”, dann auf „Mediathek“ oder "Papierkorb".'
+  )
+  expect(withNames('Dein Projekt “Rom 2024” liegt im Archiv.')).toBe(
+    'Dein Projekt “Rom 2024” liegt im Archiv.'
+  )
+})
+
+it('changes names only after the guide was read', () => {
+  expect(readTheGuide([{ label: 'Looked at the guide: import' }])).toBe(true)
+  expect(readTheGuide([{ label: 'Shows you: import' }])).toBe(true)
+  expect(readTheGuide([{ label: 'Looked at your library' }])).toBe(false)
+  expect(fromServer('Looked at the guide: import')).toBe('In der Anleitung nachgesehen')
+})
+
+it('finds what to press on a German page, also if it has another word there', () => {
+  vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList)
+  document.body.innerHTML =
+    '<button>Neues Projekt</button><button>Importieren</button><button>Filter (2)</button>'
+  const [create, add, filters] = document.body.children
+  expect(findControl(['New project'])).toBe(create)
+  expect(findControl(['Import'])).toBe(add)
+  expect(findControl(['Filters'])).toBe(filters)
+})

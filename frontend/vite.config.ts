@@ -1,4 +1,4 @@
-import { defineConfig, loadEnv } from 'vite'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import { readFileSync } from 'node:fs'
@@ -12,6 +12,33 @@ const resolveKeyPath = (value?: string) => {
   if (!value) return undefined
   return path.isAbsolute(value) ? value : path.resolve(process.cwd(), value)
 }
+
+/**
+ * `main.tsx` loads the application only after the language. Without this, the browser would
+ * learn of its files one round trip later.
+ */
+const preloadStart = (): Plugin => ({
+  name: 'arciva-preload-start',
+  transformIndexHtml: {
+    order: 'post',
+    handler(_html, { bundle }) {
+      const chunks = Object.values(bundle ?? {}).filter((file) => file.type === 'chunk')
+      const start = chunks.find((chunk) =>
+        chunk.moduleIds.some((id) => id.endsWith('/src/start.tsx'))
+      )
+      const main = chunks.find((chunk) => chunk.isEntry)
+      if (!start || !main) return []
+      const known = [main.fileName, ...main.imports]
+      return [start.fileName, ...start.imports]
+        .filter((file) => !known.includes(file))
+        .map((file) => ({
+          tag: 'link',
+          attrs: { rel: 'modulepreload', crossorigin: true, href: `/${file}` },
+          injectTo: 'head',
+        }))
+    },
+  },
+})
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
@@ -33,6 +60,7 @@ export default defineConfig(({ mode }) => {
 
   const plugins = [
     react(),
+    preloadStart(),
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: 'auto',

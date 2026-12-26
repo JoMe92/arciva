@@ -23,6 +23,17 @@ Interactive controls MUST NOT overlap each other or extend beyond the viewport a
 - **WHEN** the workspace is opened at 360, 820, 1024, 1280 or 1440 px width
 - **THEN** every header control is fully visible and can be clicked
 
+### Requirement: Words on buttons
+On wide screens, the buttons in the header of a page and above an open photo of the library SHALL have a visible word, except for what everybody knows: back, menu, turn and zoom. If the room is not enough for that and the title, they SHALL show their icon alone, with the same name for screen readers and as a tooltip.
+
+#### Scenario: Settings on a desktop
+- **WHEN** a user opens the library or the projects at 1024 px width or more
+- **THEN** the button for the settings says "Settings", and logging out is an entry with a word in the menu
+
+#### Scenario: A project beside the chat
+- **WHEN** the header of a project has less than 1180 px
+- **THEN** its buttons show their icons, and the name of the project stays readable
+
 ### Requirement: Library on compact screens
 The library SHALL show photos in the full width of a compact screen.
 

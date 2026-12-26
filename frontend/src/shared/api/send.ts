@@ -1,5 +1,6 @@
+import { t } from '../i18n'
 /** What the user reads when nothing arrives. Browsers say "Failed to fetch" or "Load failed". */
-export const NO_CONNECTION = 'No connection to Arciva. Check your network, and try again.'
+export const NO_CONNECTION = t('No connection to Arciva. Check your network, and try again.')
 
 /**
  * `fetch` for the API. If the server cannot be reached, the error is a sentence that can be

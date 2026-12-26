@@ -6,6 +6,7 @@ import {
   removeStorage,
   type StorageAgent,
 } from '../../shared/api/homeStorage'
+import { t } from '../../shared/i18n'
 
 /** The last step: nobody may be between the server and the storage. */
 export default function CompareWords({
@@ -26,20 +27,22 @@ export default function CompareWords({
   const busy = confirm.isPending || refuse.isPending
   return (
     <ModalShell
-      title={`Compare the words of ${agent.name}`}
+      title={t('Compare the words of {name}', { name: agent.name })}
       onClose={onClose}
       onPrimary={() => confirm.mutate()}
-      primaryLabel="They are the same"
+      primaryLabel={t('They are the same')}
       primaryDisabled={busy}
     >
       <p className="text-body">
-        {agent.name} shows six words as well. Are they exactly these, in this order?
+        {t('{name} shows six words as well. Are they exactly these, in this order?', {
+          name: agent.name,
+        })}
       </p>
       <p className="mt-3 select-all rounded-card border border-border bg-surface-subtle p-4 font-mono text-subhead">
         {agent.words}
       </p>
       <p className="field-hint mt-3">
-        Other words mean that somebody is between both and could read or change your photos.
+        {t('Other words mean that somebody is between both and could read or change your photos.')}
       </p>
       <button
         type="button"
@@ -47,7 +50,7 @@ export default function CompareWords({
         disabled={busy}
         onClick={() => refuse.mutate()}
       >
-        They are different: end the connection
+        {t('They are different: end the connection')}
       </button>
       {error ? (
         <p role="alert" className="field-error mt-2">

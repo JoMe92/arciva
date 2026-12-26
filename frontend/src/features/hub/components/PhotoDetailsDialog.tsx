@@ -10,6 +10,7 @@ import KeyDataGrid from '../../workspace/components/KeyDataGrid'
 import { ChevronRightIcon } from '../../workspace/components/icons'
 import PhotoWarnings from '../../../components/PhotoWarnings'
 import { buildMetadataRows, buildPhotoFacts, isInWork } from '../../workspace/photoFacts'
+import { t } from '../../../shared/i18n'
 
 type PhotoDetailsDialogProps = {
   photo: ImageHubAsset
@@ -43,7 +44,7 @@ export default function PhotoDetailsDialog({
   const rows = buildMetadataRows(data?.metadata)
 
   return (
-    <ModalShell title="Info" onClose={onClose}>
+    <ModalShell title={t('Info')} onClose={onClose}>
       <div className="space-y-4">
         <PhotoWarnings
           assetId={photo.asset_id}
@@ -52,21 +53,24 @@ export default function PhotoDetailsDialog({
         />
         {data?.description ? <p className="text-[13px]">{data.description}</p> : null}
         <KeyDataGrid
-          rows={withChanges(facts, { 'Capture date': onChangeDate, Place: onChangePlace })}
+          rows={withChanges(facts, {
+            [t('Capture date')]: onChangeDate,
+            [t('Place')]: onChangePlace,
+          })}
         />
         {photo.type === 'VIDEO' ? null : <InThisPhoto assetId={photo.asset_id} />}
         {photo.ai_rating ? <RatingReasons assetId={photo.asset_id} /> : null}
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={onChangeTexts} className="btn btn--secondary">
-            Title and keywords
+            {t('Title and keywords')}
           </button>
           <button type="button" onClick={onChangeFilmData} className="btn btn--secondary">
-            Film data
+            {t('Film data')}
           </button>
         </div>
         {error ? (
           <p role="alert" className="text-[13px] text-[var(--danger,#C73A37)]">
-            The data of the file could not be loaded.
+            {t('The data of the file could not be loaded.')}
           </p>
         ) : null}
         {rows.length ? (
@@ -76,7 +80,7 @@ export default function PhotoDetailsDialog({
                 className="h-4 w-4 transition-transform group-open:rotate-90"
                 aria-hidden="true"
               />
-              All data of the file
+              {t('All data of the file')}
             </summary>
             <div className="px-3 pb-3">
               <KeyDataGrid rows={rows} />

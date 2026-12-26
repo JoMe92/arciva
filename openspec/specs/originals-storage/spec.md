@@ -51,6 +51,10 @@ Originals SHALL be stored as `<account>/<year>/<month>/<name of the file>`, by t
 - **WHEN** Arciva is updated
 - **THEN** existing files keep their names until the command to sort them is run
 
+#### Scenario: File that is lost
+- **WHEN** the worker finds no file for a photo that belongs into another folder
+- **THEN** it leaves the photo alone for a week, also after a restart, unless the user changes the date again
+
 ### Requirement: New RAW photos stay near
 While the originals are on another disk, the server SHALL keep a copy of each new RAW photo on its own disk until the photo is developed, if at least 10 GB are free. The copies SHALL be removed after a week at the latest, and as soon as less is free. The original on the drive SHALL be complete before the photo counts as imported, with or without a copy.
 

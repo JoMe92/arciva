@@ -80,7 +80,7 @@ The AI SHALL say what a photo seems to aim for, and judge it by that: grain, blu
 - **THEN** the first suggestion stays
 
 ### Requirement: Filter by stars
-The star filters of library, smart albums and projects SHALL count the suggested stars of a photo as long as its suggestion is shown, and otherwise only the stars of the user.
+The star filters of library, smart albums and projects SHALL count the suggested stars of a photo as long as its suggestion is shown, and otherwise only the stars of the user. The assistant SHALL be able to count only the stars of the user.
 
 #### Scenario: Suggested and own stars
 - **WHEN** a user filters by four stars and up
@@ -94,7 +94,7 @@ A pick SHALL only be suggested for photos fit for a portfolio: with a high score
 - **THEN** photos that no longer belong to the best lose the suggestion, while picks of the user stay
 
 ### Requirement: Search by meaning
-Library and projects SHALL find photos for a question in any language, by what the descriptions mean, with the best matches first. Other filters SHALL still count. It SHALL start when the user asks for it, and by itself when no photo has the typed words and either only the look of the photos counts, or a text service chooses the photos and the user allows it. The user SHALL be able to return to the search for words.
+Library and projects SHALL find photos for a question in any language, by what the descriptions mean, with the best matches first. Other filters SHALL still count. It SHALL start when the user asks for it, and by itself when no photo has the typed words and either only the look of the photos counts, or a text service chooses the photos and the user allows it. The user SHALL be able to return to the search for words. While there is no answer, library and projects MUST NOT show photos or a number of photos, and MUST NOT load the list of all photos.
 
 #### Scenario: Other language, other words
 - **WHEN** a user searches by meaning for "Schmiererei an der Wand"
@@ -115,6 +115,55 @@ Library and projects SHALL find photos for a question in any language, by what t
 #### Scenario: No photo has the words
 - **WHEN** a search for words finds nothing
 - **THEN** the empty page offers the search by meaning
+
+#### Scenario: The search runs
+- **WHEN** a search by meaning has no answer yet, in the library or in a project
+- **THEN** the middle of the page says so in place of the photos, and offers to cancel it
+
+#### Scenario: The search fails
+- **WHEN** a search by meaning ends with an error
+- **THEN** the middle of the page names the reason, and offers to try again and to search for words, instead of showing all photos
+
+### Requirement: A search outlasts the connection
+A search by meaning SHALL go on when the connection of whoever asked ends. The server SHALL remember an answer that a model chose for ten minutes, for the same account, question, project, conditions taken back, settings of the search and day. The same question at the same time SHALL only be searched once. Failures, and answers that say why no model chose, MUST NOT be remembered. The apps SHALL ask again by themselves when the connection ended, once they are in front again and have a network.
+
+#### Scenario: Another app in between
+- **WHEN** a user leaves the app on a phone during a search, and returns
+- **THEN** the search goes on, and its answer is shown without asking the AI again
+
+#### Scenario: Twice at once
+- **WHEN** the same question of an account arrives a second time while the search runs
+- **THEN** both get the answer of the one search
+
+#### Scenario: Another account
+- **WHEN** another account asks the same question
+- **THEN** it gets an answer from its own photos
+
+#### Scenario: Failed search
+- **WHEN** a search failed and the user tries again
+- **THEN** it is searched again
+
+### Requirement: Where the time of a search goes
+The log SHALL name the duration of each step of a search by meaning: comparing the look, the preselection, and each answer of an AI on its own, with the program or service that gave it. It MUST NOT contain the question or what is in the descriptions. If more descriptions are there than the AI reads and no embeddings are used, the AI SHALL turn the question into words while the photos are read and compared.
+
+#### Scenario: Slow search
+- **WHEN** a search by meaning was slow
+- **THEN** the log tells whether the preselection or an AI took the time
+
+#### Scenario: Failed answer
+- **WHEN** an AI gives no answer
+- **THEN** the log names the step and how long it took until then
+
+### Requirement: Fast preselection
+Finding and ordering the descriptions that a model reads SHALL take less than a second on the reference machine with 54,000 photos, without the time of an AI. The server SHALL prepare the words of each description once for this, in small steps beside the other work. A new or changed description, caption or metadata, a photo in the trash and a deleted photo SHALL count at once, also before the words are prepared. The order SHALL NOT depend on whether the words are prepared.
+
+#### Scenario: Update with a large library
+- **WHEN** a new version starts with descriptions that are not prepared
+- **THEN** a search finds the same photos as later, only slower, until all are prepared
+
+#### Scenario: Changed caption
+- **WHEN** a user changes the caption of a photo and searches for a word of it
+- **THEN** the photo is found, and no longer by the caption before
 
 ### Requirement: Search by the look
 While things are recognised, the search by meaning SHALL also compare the question with what the photos look like, on the server itself. This SHALL work without the AI functions, and SHALL find photos without a description. Photos that are not close enough SHALL be left out. With descriptions, the look SHALL help to choose the candidates, and photos without a description SHALL follow those that were chosen, unless the question says what must not be there. A search SHALL NOT wait for a model to be downloaded.

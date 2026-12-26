@@ -1,4 +1,5 @@
 import React from 'react'
+import { t } from '../shared/i18n'
 
 type DialogHeaderProps = {
   title?: React.ReactNode
@@ -19,7 +20,7 @@ export function DialogHeader({
   subtitle,
   onClose,
   actions,
-  closeLabel = 'Close dialog',
+  closeLabel = t('Close dialog'),
   closeDisabled = false,
   className = '',
 }: DialogHeaderProps) {

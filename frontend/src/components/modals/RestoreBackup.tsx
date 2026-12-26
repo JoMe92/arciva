@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { restoreBackup } from '../../shared/api/backups'
 import type { ProjectApiResponse } from '../../shared/api/projects'
+import { t } from '../../shared/i18n'
 
 /** Makes a new project of a backup. */
 export default function RestoreBackup({
@@ -23,14 +24,14 @@ export default function RestoreBackup({
       onRestored(await restoreBackup(file, { signal: controller.signal, onProgress: setSent }))
     } catch (reason) {
       if (controller.signal.aborted) return
-      setError(reason instanceof Error ? reason.message : 'Try it again.')
+      setError(reason instanceof Error ? reason.message : t('Try it again.'))
     } finally {
       setSent(null)
     }
   }
 
   return (
-    <section className="border-t border-border pt-4" aria-label="From a backup">
+    <section className="border-t border-border pt-4" aria-label={t('From a backup')}>
       {sent === null ? (
         <>
           <button
@@ -38,18 +39,24 @@ export default function RestoreBackup({
             onClick={() => inputRef.current?.click()}
             className="btn btn--secondary"
           >
-            Restore a backup…
+            {t('Restore a backup…')}
           </button>
           <p className="field-hint">
-            Makes a new project of a backup file. Your other projects stay as they are.
+            {t('Makes a new project of a backup file. Your other projects stay as they are.')}
           </p>
         </>
       ) : (
         <>
-          <progress aria-label="Restoring the backup" value={sent < 1 ? sent : undefined} max={1} />
+          <progress
+            aria-label={t('Restoring the backup')}
+            value={sent < 1 ? sent : undefined}
+            max={1}
+          />
           <div className="flex items-center justify-between gap-3">
             <p className="field-hint">
-              {sent < 1 ? `Sending the backup: ${Math.floor(sent * 100)} %` : 'Unpacking…'}
+              {sent < 1
+                ? t('Sending the backup: {value} %', { value: Math.floor(sent * 100) })
+                : t('Unpacking…')}
             </p>
             {sent < 1 ? (
               <button
@@ -57,7 +64,7 @@ export default function RestoreBackup({
                 onClick={() => abortRef.current?.abort()}
                 className="btn btn--secondary"
               >
-                Stop
+                {t('Stop', undefined, 'give up')}
               </button>
             ) : null}
           </div>
@@ -67,7 +74,7 @@ export default function RestoreBackup({
         ref={inputRef}
         type="file"
         accept=".zip,application/zip"
-        aria-label="Backup file"
+        aria-label={t('Backup file')}
         className="hidden"
         onChange={(event) => {
           const file = event.target.files?.[0]
@@ -78,7 +85,7 @@ export default function RestoreBackup({
       />
       {error ? (
         <p role="alert" className="field-error">
-          The backup could not be restored. {error}
+          {t('The backup could not be restored. {error}', { error })}
         </p>
       ) : null}
     </section>

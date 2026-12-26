@@ -9,6 +9,7 @@ import type {
   CreationText,
 } from '../../shared/api/creations'
 import { collagePlaces } from '../workspace/socialCanvas'
+import { t } from '../../shared/i18n'
 
 export type Format = CreationSize & {
   id: string
@@ -19,16 +20,16 @@ export type Format = CreationSize & {
 
 export const FORMAT_GROUPS: { label: string; formats: Format[] }[] = [
   {
-    label: 'Social media',
+    label: t('Social media'),
     formats: [
-      { id: 'portrait', label: 'Portrait 4:5', width: 2160, height: 2700, unit: 'px' },
-      { id: 'tall', label: 'Portrait 3:4', width: 2160, height: 2880, unit: 'px' },
-      { id: 'square', label: 'Square 1:1', width: 2160, height: 2160, unit: 'px' },
-      { id: 'landscape', label: 'Landscape 1.91:1', width: 2160, height: 1131, unit: 'px' },
-      { id: 'wide', label: 'Television, YouTube 16:9', width: 3840, height: 2160, unit: 'px' },
+      { id: 'portrait', label: t('Portrait 4:5'), width: 2160, height: 2700, unit: 'px' },
+      { id: 'tall', label: t('Portrait 3:4'), width: 2160, height: 2880, unit: 'px' },
+      { id: 'square', label: t('Square 1:1'), width: 2160, height: 2160, unit: 'px' },
+      { id: 'landscape', label: t('Landscape 1.91:1'), width: 2160, height: 1131, unit: 'px' },
+      { id: 'wide', label: t('Television, YouTube 16:9'), width: 3840, height: 2160, unit: 'px' },
       {
         id: 'story',
-        label: 'Story, Reel, TikTok 9:16',
+        label: t('Story, Reel, TikTok 9:16'),
         width: 2160,
         height: 3840,
         unit: 'px',
@@ -37,17 +38,17 @@ export const FORMAT_GROUPS: { label: string; formats: Format[] }[] = [
     ],
   },
   {
-    label: 'Print',
+    label: t('Print', undefined, 'printed on paper'),
     formats: [
-      { id: '10x15', label: '10 × 15 cm', width: 100, height: 150, unit: 'mm' },
-      { id: '13x18', label: '13 × 18 cm', width: 130, height: 180, unit: 'mm' },
-      { id: '20x20', label: '20 × 20 cm', width: 200, height: 200, unit: 'mm' },
-      { id: '30x30', label: '30 × 30 cm', width: 300, height: 300, unit: 'mm' },
+      { id: '10x15', label: t('10 × 15 cm'), width: 100, height: 150, unit: 'mm' },
+      { id: '13x18', label: t('13 × 18 cm'), width: 130, height: 180, unit: 'mm' },
+      { id: '20x20', label: t('20 × 20 cm'), width: 200, height: 200, unit: 'mm' },
+      { id: '30x30', label: t('30 × 30 cm'), width: 300, height: 300, unit: 'mm' },
       { id: 'a5', label: 'A5', width: 148, height: 210, unit: 'mm' },
       { id: 'a4', label: 'A4', width: 210, height: 297, unit: 'mm' },
-      { id: 'a4-landscape', label: 'A4 landscape', width: 297, height: 210, unit: 'mm' },
+      { id: 'a4-landscape', label: t('A4 landscape'), width: 297, height: 210, unit: 'mm' },
       { id: 'a3', label: 'A3', width: 297, height: 420, unit: 'mm' },
-      { id: 'a3-landscape', label: 'A3 landscape', width: 420, height: 297, unit: 'mm' },
+      { id: 'a3-landscape', label: t('A3 landscape'), width: 420, height: 297, unit: 'mm' },
     ],
   },
 ]
@@ -283,7 +284,7 @@ export function newText(
 ): CreationText {
   const color = isDark(background) ? '#ffffff' : '#1f1e1b'
   const size = Math.max(1, roundTo(Math.min(width, height) * 0.06, unit))
-  const text = 'Your text'
+  const text = t('Your text')
   const place = {
     x: width * 0.1,
     y: (height - size * LINE_HEIGHT) / 2,

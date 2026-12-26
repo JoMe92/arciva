@@ -2,10 +2,12 @@ import type { Catalog } from '../../shared/api/moves'
 import { countLabel } from '../hub/utils'
 import { ChevronRightIcon } from '../workspace/components/icons'
 import { leftLabel } from './apps'
+import { fromServer, t } from '../../shared/i18n'
+import { LOCALE } from '../../shared/language'
 
 const SHOWN_FOLDERS = 5
 
-const number = (value: number) => value.toLocaleString('en')
+const number = (value: number) => value.toLocaleString(LOCALE)
 
 /** How far the catalog is read, and what is in it. */
 export default function CatalogCard({
@@ -27,8 +29,8 @@ export default function CatalogCard({
       <section role="status" className={box}>
         <p className="font-semibold">
           {sent !== null && percent < 100
-            ? `Sending the catalog, ${percent}%`
-            : 'Reading the catalog…'}
+            ? t('Sending the catalog, {percent}%', { percent })
+            : t('Reading the catalog…')}
         </p>
         <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--sand-100,#F3EBDD)]">
           <div
@@ -37,7 +39,9 @@ export default function CatalogCard({
           />
         </div>
         <p className="mt-2 text-[var(--text-muted,#6B645B)]">
-          A large catalog takes a few minutes. You can choose the folder with your photos already.
+          {t(
+            'A large catalog takes a few minutes. You can choose the folder with your photos already.'
+          )}
         </p>
       </section>
     )
@@ -46,23 +50,23 @@ export default function CatalogCard({
   if (catalog.state === 'failed' || !catalog.summary)
     return (
       <p role="alert" className="text-sm text-[var(--danger,#C73A37)]">
-        {catalog.name}: {catalog.problem ?? 'The catalog could not be read.'}
+        {catalog.name}: {fromServer(catalog.problem ?? 'The catalog could not be read.')}
       </p>
     )
 
   const { summary } = catalog
   const facts: [string, number][] = [
-    ['Albums', summary.albums],
-    ['Rated', summary.rated],
-    ['Flagged', summary.flagged],
-    ['Color labels', summary.labelled],
-    ['With keywords', summary.with_keywords],
-    ['Edited', summary.edited],
-    ['Virtual copies', summary.copies],
+    [t('Albums'), summary.albums],
+    [t('Rated'), summary.rated],
+    [t('Flagged'), summary.flagged],
+    [t('Color labels'), summary.labelled],
+    [t('With keywords'), summary.with_keywords],
+    [t('Edited'), summary.edited],
+    [t('Virtual copies'), summary.copies],
   ]
   const left = Object.entries(summary.left)
   return (
-    <section className={box} aria-label="Catalog">
+    <section className={box} aria-label={t('Catalog')}>
       <h2 className="break-words text-base font-semibold">
         {catalog.name}: {countLabel(summary.photos)}
       </h2>
@@ -81,7 +85,7 @@ export default function CatalogCard({
               className="h-4 w-4 transition-transform group-open:rotate-90"
               aria-hidden="true"
             />
-            What stays behind
+            {t('What stays behind')}
           </summary>
           <ul className="space-y-0.5 text-[var(--text-muted,#6B645B)]">
             {left.map(([key, count]) => (
@@ -94,10 +98,10 @@ export default function CatalogCard({
       ) : null}
       {wantsPhotos ? (
         <div className="mt-3 rounded-xl bg-[var(--sand-100,#F3EBDD)] p-3">
-          <p className="font-semibold">Now choose the folder with the photos.</p>
+          <p className="font-semibold">{t('Now choose the folder with the photos.')}</p>
           {summary.folders.length ? (
             <>
-              <p>The catalog has them here:</p>
+              <p>{t('The catalog has them here:')}</p>
               <ul>
                 {summary.folders.slice(0, SHOWN_FOLDERS).map(({ path, photos }) => (
                   <li key={path} className="break-all">

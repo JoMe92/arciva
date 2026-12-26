@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { HELP_URL } from '../../shared/help'
+import { rich, t } from '../../shared/i18n'
 
 /** The command with which the user signs in, on the server. */
 export default function SignIn({ program, command }: { program: string; command: string }) {
@@ -13,15 +14,19 @@ export default function SignIn({ program, command }: { program: string; command:
   return (
     <div className="space-y-3">
       <p className="text-footnote">
-        This uses your own subscription for {program}. Arciva itself costs nothing extra.
+        {t('This uses your own subscription for {program}. Arciva itself costs nothing extra.', {
+          program,
+        })}
       </p>
       <ol className="list-decimal space-y-1 pl-5 text-footnote">
-        <li>Copy this command.</li>
+        <li>{t('Copy this command.')}</li>
         <li>
-          On the computer that runs Arciva, open <strong>Terminal</strong>, or{' '}
-          <strong>PowerShell</strong> on Windows. Paste the command and press Enter.
+          {rich(
+            'On the computer that runs Arciva, open <0>Terminal</0>, or <1>PowerShell</1> on Windows. Paste the command and press Enter.',
+            [<strong />, <strong />]
+          )}
         </li>
-        <li>Open the link it shows, sign in, and come back here.</li>
+        <li>{t('Open the link it shows, sign in, and come back here.')}</li>
       </ol>
       <code className="block select-all rounded-card border border-border bg-surface-subtle px-3 py-2.5 text-caption [overflow-wrap:anywhere]">
         {command}
@@ -39,24 +44,26 @@ export default function SignIn({ program, command }: { program: string; command:
               )
             }
           >
-            {copied ? 'Copied' : 'Copy command'}
+            {copied ? t('Copied') : t('Copy command')}
           </button>
         ) : null}
         <span role="status" className="text-footnote text-text-muted">
-          Waiting for your sign-in…
+          {t('Waiting for your sign-in…')}
         </span>
       </div>
       <p className="text-footnote text-text-muted">
-        Is somebody else running this server? Send them the command, and sign in together. Your
-        login stays with {program}. Arciva never sees it.{' '}
-        <a
-          href={`${HELP_URL}ai-setup/`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="underline"
-        >
-          All steps with explanations
-        </a>
+        {rich(
+          'Is somebody else running this server? Send them the command, and sign in together. Your login stays with {program}. Arciva never sees it. <0>All steps with explanations</0>',
+          [
+            <a
+              href={`${HELP_URL}ai-setup/`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline"
+            />,
+          ],
+          { program }
+        )}
       </p>
     </div>
   )

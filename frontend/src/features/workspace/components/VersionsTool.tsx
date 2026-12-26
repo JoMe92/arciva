@@ -8,6 +8,7 @@ import {
   quickFixStateToPayload,
   type QuickFixState,
 } from '../quickFixState'
+import { t } from '../../../shared/i18n'
 
 export type VersionsOf = {
   projectId: string
@@ -49,20 +50,19 @@ export function VersionsTool({
   const trimmed = name.trim()
   const replaces = versions.some((version) => version.name === trimmed)
   const failed = save.isError
-    ? `The version could not be saved. ${save.error.message}`
+    ? t('The version could not be saved. {message}', { message: save.error.message })
     : remove.isError
-      ? 'The version could not be deleted.'
+      ? t('The version could not be deleted.')
       : isError
-        ? 'The versions could not be loaded.'
+        ? t('The versions could not be loaded.')
         : null
 
   return (
     <div className="space-y-4 text-[var(--text,#1F1E1B)]">
       {versions.length ? (
-        <ul aria-label="Versions of this photo" className="space-y-2">
+        <ul aria-label={t('Versions of this photo')} className="space-y-2">
           {versions.map((version) => {
-            const edits =
-              quickFixStateFromApi(version.adjustments) ?? createDefaultQuickFixState()
+            const edits = quickFixStateFromApi(version.adjustments) ?? createDefaultQuickFixState()
             const active = state !== null && areQuickFixStatesEqual(state, edits)
             return (
               <li key={version.id} className="flex gap-2">
@@ -73,17 +73,17 @@ export function VersionsTool({
                       autoFocus
                       disabled={remove.isPending}
                       onClick={() => remove.mutate(version.id)}
-                      aria-label={`Delete ${version.name} for good`}
+                      aria-label={t('Delete {name} for good', { name: version.name })}
                       className="btn btn--danger min-w-0 flex-1"
                     >
-                      Delete
+                      {t('Delete')}
                     </button>
                     <button
                       type="button"
                       onClick={() => setDeleting(null)}
                       className="btn btn--plain"
                     >
-                      Keep
+                      {t('Keep')}
                     </button>
                   </>
                 ) : (
@@ -100,10 +100,10 @@ export function VersionsTool({
                     <button
                       type="button"
                       onClick={() => setDeleting(version.id)}
-                      aria-label={`Delete ${version.name}`}
+                      aria-label={t('Delete {name}', { name: version.name })}
                       className="btn btn--plain"
                     >
-                      Delete
+                      {t('Delete')}
                     </button>
                   </>
                 )}
@@ -121,12 +121,12 @@ export function VersionsTool({
         }}
       >
         <label className="field-label">
-          Save the edits as a version
+          {t('Save the edits as a version')}
           <input
             value={name}
             onChange={(event) => setName(event.target.value)}
             maxLength={60}
-            placeholder="Name"
+            placeholder={t('Name')}
             enterKeyHint="done"
             autoComplete="off"
             className="field"
@@ -137,9 +137,9 @@ export function VersionsTool({
           disabled={disabled || !trimmed || save.isPending}
           className="btn btn--primary mt-2 w-full"
         >
-          {replaces ? 'Replace' : 'Save'}
+          {replaces ? t('Replace') : t('Save')}
         </button>
-        <p className="field-hint">With the crop, for this photo in this project.</p>
+        <p className="field-hint">{t('With the crop, for this photo in this project.')}</p>
       </form>
       {failed ? (
         <p role="alert" className="field-error">

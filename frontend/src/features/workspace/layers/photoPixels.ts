@@ -1,5 +1,6 @@
 import { developFilm, needsPlainValues } from '../film/develop'
 import type { FilmState } from '../film/types'
+import { t } from '../../../shared/i18n'
 
 type Loaded = { key: string; image: Promise<ImageData> }
 let last: Loaded | null = null
@@ -30,9 +31,13 @@ export function photoPixels(
 /** With `plain`, the values are those in the file, whatever its color profile says. */
 export async function loadPixels(url: string, edge: number, plain = false): Promise<ImageData> {
   const response = await fetch(url, { credentials: 'include' })
-  if (!response.ok) throw new Error(`Failed to fetch image (${response.status})`)
+  if (!response.ok)
+    throw new Error(t('Failed to fetch image ({status})', { status: response.status }))
   const colorSpaceConversion = plain ? 'none' : 'default'
-  return bitmapPixels(await createImageBitmap(await response.blob(), { colorSpaceConversion }), edge)
+  return bitmapPixels(
+    await createImageBitmap(await response.blob(), { colorSpaceConversion }),
+    edge
+  )
 }
 
 export function bitmapPixels(bitmap: ImageBitmap, edge = Infinity): ImageData {
@@ -41,7 +46,7 @@ export function bitmapPixels(bitmap: ImageBitmap, edge = Infinity): ImageData {
   canvas.width = Math.max(1, Math.round(bitmap.width * scale))
   canvas.height = Math.max(1, Math.round(bitmap.height * scale))
   const context = canvas.getContext('2d', { willReadFrequently: true })
-  if (!context) throw new Error('The browser has no canvas')
+  if (!context) throw new Error(t('The browser has no canvas'))
   context.imageSmoothingQuality = 'high'
   context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
   bitmap.close()

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { addPicture, pictureUrl } from '../../shared/api/agent'
+import { t } from '../../shared/i18n'
 
 export const MAX_PICTURES = 4
 
@@ -34,7 +35,9 @@ export function usePictures() {
     )
     const chosen = wanted.slice(0, MAX_PICTURES - pictures.length)
     setProblem(
-      chosen.length < wanted.length ? `Up to ${MAX_PICTURES} pictures fit into a request.` : null
+      chosen.length < wanted.length
+        ? t('Up to {MAX_PICTURES} pictures fit into a request.', { MAX_PICTURES })
+        : null
     )
     for (const file of chosen) {
       const key = nextKey.current++

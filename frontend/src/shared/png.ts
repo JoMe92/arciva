@@ -1,3 +1,4 @@
+import { t } from './i18n'
 /**
  * PNG files without a canvas, which would lose the colors of transparent pixels. Those are
  * needed at the soft edges of patches.
@@ -67,7 +68,7 @@ export async function encodePng(
   profile: Uint8Array | null = null
 ): Promise<Blob> {
   const channels = pixels.length / (width * height)
-  if (channels !== 1 && channels !== 4) throw new Error('Unexpected number of pixels')
+  if (channels !== 1 && channels !== 4) throw new Error(t('Unexpected number of pixels'))
   const stride = width * channels
   const rows = new Uint8Array((stride + 1) * height)
   for (let y = 0; y < height; y++) {
@@ -116,7 +117,7 @@ export type Pixels = { data: Uint8Array; width: number; height: number }
 export async function decodePng(file: ArrayBuffer): Promise<Pixels> {
   const bytes = new Uint8Array(file)
   const view = new DataView(file)
-  if (SIGNATURE.some((byte, index) => bytes[index] !== byte)) throw new Error('This is no PNG')
+  if (SIGNATURE.some((byte, index) => bytes[index] !== byte)) throw new Error(t('This is no PNG'))
   let [width, height, channels] = [0, 0, 0]
   const packed: Uint8Array[] = []
   for (let at = 8; at + 8 <= bytes.length;) {
@@ -127,14 +128,14 @@ export async function decodePng(file: ArrayBuffer): Promise<Pixels> {
       width = view.getUint32(at + 8)
       height = view.getUint32(at + 12)
       channels = CHANNELS[data[9]] ?? 0
-      if (data[8] !== 8 || !channels || data[12]) throw new Error('This kind of PNG is unknown')
+      if (data[8] !== 8 || !channels || data[12]) throw new Error(t('This kind of PNG is unknown'))
     } else if (type === 'IDAT') packed.push(data)
     at += 12 + length
   }
   const joined = new Uint8Array(await new Blob(packed as BlobPart[]).arrayBuffer())
   const rows = await through(joined, new DecompressionStream('deflate'))
   const stride = width * channels
-  if (!width || rows.length < (stride + 1) * height) throw new Error('This PNG is damaged')
+  if (!width || rows.length < (stride + 1) * height) throw new Error(t('This PNG is damaged'))
 
   const lines = new Uint8Array(stride * height)
   for (let y = 0; y < height; y++) {

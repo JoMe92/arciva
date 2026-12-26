@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import PurePosixPath
 
 import pytest
@@ -198,6 +198,30 @@ async def test_photo_moves_with_its_date(store, place, change, account):
     assert not old.exists() and not sidecar_path(old).exists()
     assert not list((storage.root / "moving").iterdir())
     assert await arrange(storage) == 0
+
+
+@pytest.mark.asyncio
+async def test_lost_files_are_not_looked_for_at_each_start(
+    store, change, place, account, TestSessionLocal, monkeypatch
+):
+    asset = await store(await account("lost"), "gone.jpg")
+    storage = PosixStorage.from_env()
+    path = storage.path_from_key(asset.storage_uri)
+    data = path.read_bytes()
+    path.unlink()
+    await change(asset, taken_at=datetime(2022, 1, 2, tzinfo=timezone.utc))
+    await arrange(storage)
+
+    async with TestSessionLocal() as db:
+        look = original_places._misplaced
+        assert asset.id not in await look(db, since=None, earlier_too=False)
+        # What a user changes is always looked at.
+        assert asset.id in await look(db, since=JULY, earlier_too=False)
+    long_ago = datetime.now(timezone.utc) - timedelta(days=8)
+    await change(asset, given_up_at=long_ago)
+    path.write_bytes(data)
+    await arrange(storage)
+    assert (await place(asset)).endswith("/2022/01/gone.jpg")
 
 
 @pytest.fixture

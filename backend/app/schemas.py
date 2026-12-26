@@ -369,13 +369,24 @@ class AgentPhoto(BaseModel):
     project_id: Optional[UUID] = None
 
 
+class AgentChoice(BaseModel):
+    id: str
+    label: str
+
+
 class AgentQuestion(BaseModel):
     """Something only the user decides."""
 
     id: str
     text: str
+    # The same, one by one, so that the page can translate them.
+    sentences: List[str] = Field(default_factory=list)
     button: str
+    # Other ways to say yes, such as only a part of the photos.
+    choices: List[AgentChoice] = Field(default_factory=list)
+    # The first ones, and how many there are.
     photos: List[AgentPhoto]
+    photo_count: int = 0
 
 
 class AgentPlace(BaseModel):
@@ -422,6 +433,14 @@ class AgentAnswer(BaseModel):
     sources: List[AgentSource] = Field(default_factory=list)
     # Example pictures the user attached to the request.
     pictures: List[UUID] = Field(default_factory=list)
+    # Photos that were changed, and those of orders that are not finished. "Continue"
+    # goes on with them.
+    changed: int = 0
+    left: int = 0
+    # Of those that are left: the server ended before it heard whether they are done.
+    unsure: int = 0
+    # What became of the photos, written by the application and not by the assistant.
+    outcome: list[str] = Field(default_factory=list)
     # The page has to load its photos again when this number changes.
     changes: int = 0
     undo: Literal["none", "possible", "done"] = "none"
@@ -446,7 +465,7 @@ class AgentContext(BaseModel):
 
     project_id: Optional[UUID] = None
     photo_id: Optional[UUID] = None
-    selected: List[UUID] = Field(default_factory=list, max_length=20_000)
+    selected: List[UUID] = Field(default_factory=list, max_length=200_000)
 
 
 class AgentRequest(BaseModel):
@@ -470,6 +489,8 @@ class AgentPicture(BaseModel):
 class AgentDecision(BaseModel):
     question_id: str
     agreed: bool
+    # One of the choices of the question, instead of its button.
+    choice: Optional[str] = None
 
 
 class AssetStatus(str, Enum):
@@ -973,6 +994,21 @@ class NetworkAccessChange(BaseModel):
     enabled: bool
     # Only the encrypted network of Tailscale, or the network of this moment as well.
     scope: Literal["tailscale", "home"] = "tailscale"
+
+
+class DatabasePlace(BaseModel):
+    # False if whoever set up the server decides about it.
+    available: bool
+    folder: Optional[str] = None
+    # Where the next start moves it.
+    next_folder: Optional[str] = None
+    # Why the last start could not move it.
+    problem: Optional[str] = None
+
+
+class DatabasePlaceChange(BaseModel):
+    # None leaves the database where it is.
+    folder: Optional[str] = Field(default=None, min_length=1, max_length=1000)
 
 
 class PhotosToCheck(BaseModel):
@@ -2963,6 +2999,8 @@ class LibraryFilters(BaseModel):
     search: Optional[_FilterText] = None
     types: Optional[List[str]] = None
     ratings: Optional[List[Annotated[int, Field(ge=0, le=5)]]] = None
+    # "user": only stars the user has given, and not those the AI suggests.
+    ratedBy: Optional[Literal["user"]] = None
     labels: Optional[List[ColorLabel]] = None
     cameras: Optional[List[_FilterText]] = None
     lenses: Optional[List[_FilterText]] = None

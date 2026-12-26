@@ -5,6 +5,7 @@ import { createStorageCode, type StorageAgent } from '../../shared/api/homeStora
 import { useNow } from '../../shared/hooks/useNow'
 import { OwnPassword } from '../auth/AccountForm'
 import CompareWords from './CompareWords'
+import { rich, count, t } from '../../shared/i18n'
 
 const LOOK_MS = 10_000
 const GUIDE = 'https://github.com/JoMe92/arciva/blob/main/docs/home-storage.md'
@@ -31,7 +32,7 @@ export default function ConnectStorageDialog({
   const code = make.data
   const arrived = code ? agents.find(({ words }) => words && !before.has(words)) : undefined
   const old = agents.find(({ id }) => id === replaces)
-  const title = old ? `Replace ${old.name}` : 'Connect a storage at home'
+  const title = old ? t('Replace {name}', { name: old.name }) : t('Connect a storage at home')
 
   if (arrived) return <CompareWords agent={arrived} onClose={onClose} />
 
@@ -41,7 +42,7 @@ export default function ConnectStorageDialog({
         title={title}
         onClose={onClose}
         formId="storage-password"
-        primaryLabel="Show the code"
+        primaryLabel={t('Show the code')}
         primaryDisabled={make.isPending}
       >
         <form
@@ -54,12 +55,17 @@ export default function ConnectStorageDialog({
         >
           <p className="text-body">
             {old
-              ? 'For a new computer or a new key. Use the same folder as before, or a complete copy of it: photos that are only at home are not on this server.'
-              : 'It gets all originals and the backups of this server. Deleted photos stay there for 30 more days, and this server can never erase anything there at once.'}
+              ? t(
+                  'For a new computer or a new key. Use the same folder as before, or a complete copy of it: photos that are only at home are not on this server.'
+                )
+              : t(
+                  'It gets all originals and the backups of this server. Deleted photos stay there for 30 more days, and this server can never erase anything there at once.'
+                )}
           </p>
           <p className="message message--warning">
-            It gets the photos of all accounts of this server. Only connect a computer that belongs
-            to you.
+            {t(
+              'It gets the photos of all accounts of this server. Only connect a computer that belongs to you.'
+            )}
           </p>
           <OwnPassword autoFocus />
           {make.error ? (
@@ -82,13 +88,15 @@ export default function ConnectStorageDialog({
     <ModalShell title={title} onClose={onClose}>
       <ol className="list-decimal space-y-4 pl-5 text-body">
         <li>
-          Install Arciva on the NAS, or on a computer that reaches its folder.{' '}
-          <a href={GUIDE} target="_blank" rel="noreferrer" className="underline">
-            Read how
-          </a>
+          {rich(
+            'Install Arciva on the NAS, or on a computer that reaches its folder. <0>Read how</0>',
+            [<a href={GUIDE} target="_blank" rel="noreferrer" className="underline" />]
+          )}
         </li>
         <li>
-          Run this there, with the folder for the originals instead of <code>/photos</code>:
+          {rich('Run this there, with the folder for the originals instead of <0>/photos</0>:', [
+            <code />,
+          ])}
           <p className="mt-2 select-all break-words rounded-card border border-border bg-surface-subtle p-4 font-mono text-[13px]">
             {command}
           </p>
@@ -103,31 +111,35 @@ export default function ConnectStorageDialog({
                 )
               }
             >
-              {copied ? 'Copied' : 'Copy'}
+              {copied ? t('Copied') : t('Copy')}
             </button>
           ) : null}
         </li>
-        <li>Both sides then show six words. Compare them.</li>
+        <li>{t('Both sides then show six words. Compare them.')}</li>
       </ol>
       <div className="mt-4 space-y-3">
         {address.startsWith('http:') ? (
           <p className="message message--warning">
-            This address is not encrypted, and the storage does not accept it from another network.
-            Open Arciva with its https address, and connect from there.
+            {t(
+              'This address is not encrypted, and the storage does not accept it from another network. Open Arciva with its https address, and connect from there.'
+            )}
           </p>
         ) : null}
         {minutes ? (
           <p role="status" className="field-hint">
-            Waiting for the storage… The code works once, for {minutes}{' '}
-            {minutes === 1 ? 'more minute' : 'more minutes'}.
+            {count(
+              minutes,
+              'Waiting for the storage… The code works once, for {n} more minute.',
+              'Waiting for the storage… The code works once, for {n} more minutes.'
+            )}
           </p>
         ) : (
           <div className="space-y-2">
             <p role="status" className="message">
-              The code has expired.
+              {t('The code has expired.')}
             </p>
             <button type="button" className="btn btn--secondary" onClick={() => make.reset()}>
-              Get a new code
+              {t('Get a new code')}
             </button>
           </div>
         )}

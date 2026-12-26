@@ -1,6 +1,7 @@
 import type { ImageHubFacets } from '../../shared/api/hub'
 import type { Subject } from '../../shared/api/things'
 import type { HubFilterState } from '../hub/types'
+import { t } from '../../shared/i18n'
 
 type ChosenFilter = { label: string; without: Partial<HubFilterState> }
 
@@ -13,8 +14,8 @@ export function shownFilters(
   const lists = [
     {
       key: 'things' as const,
-      label: 'In the photo',
-      all: 'Anything',
+      label: t('In the photo'),
+      all: t('Anything'),
       entries: kinds.map(({ key, name, asset_count }) => ({
         value: key,
         name,
@@ -25,12 +26,12 @@ export function shownFilters(
     },
     {
       key: 'subjects' as const,
-      label: 'Who or which',
-      all: 'Anyone and anything',
+      label: t('Who or which'),
+      all: t('Anyone and anything'),
       entries: subjects.flatMap(({ id, name, asset_count, hidden }) =>
         name && !hidden ? [{ value: id, name, label: `${name} (${asset_count})` }] : []
       ),
-      unknown: () => 'Somebody or something',
+      unknown: () => t('Somebody or something'),
     },
   ]
   const selects = lists.map(({ key, label, all, entries, unknown }) => {

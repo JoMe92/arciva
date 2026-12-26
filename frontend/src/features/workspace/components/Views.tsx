@@ -52,6 +52,8 @@ import {
   SuggestionBadge,
   SuggestionsContext,
 } from '../../ai/suggestions'
+import { t, count as countOf } from '../../../shared/i18n'
+import { colorName } from '../../../shared/colorName'
 
 export function GridView({
   items,
@@ -114,7 +116,14 @@ export function GridView({
               type="button"
               onClick={() => (selecting ? onSelect?.(idx, { ctrlKey: true }) : onOpen(idx))}
               onContextMenu={(event) => onMenu?.(idx, event)}
-              aria-label={`${selecting ? 'Select' : 'Open'} ${p.name || 'photo'}${problemOf(p) ? `, ${problemOf(p)}` : ''}`}
+              aria-label={[
+                selecting
+                  ? t('Select {name}', { name: p.name || t('photo') })
+                  : t('Open {title}', { title: p.name || t('photo') }),
+                problemOf(p),
+              ]
+                .filter(Boolean)
+                .join(', ')}
               aria-pressed={selecting ? selected : undefined}
               className={`relative aspect-square overflow-hidden rounded-md bg-[var(--placeholder-bg-beige,#F3EBDD)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus ${p.rejected ? 'opacity-45' : ''}`}
             >
@@ -200,7 +209,7 @@ export function GridView({
                 })
               }
               onDoubleClick={() => onOpen(idx)}
-              aria-label={`Open ${p.name || 'photo'}`}
+              aria-label={t('Open {value}', { value: p.name || t('photo') })}
             >
               {passing ? null : (
                 <GridImage
@@ -220,7 +229,7 @@ export function GridView({
             />
             {onSelect ? (
               <SelectButton
-                name={p.name || 'photo'}
+                name={p.name || t('photo')}
                 selected={Boolean(selectedIds?.has(p.id))}
                 onClick={(event) =>
                   onSelect(idx, { shiftKey: event.shiftKey, ctrlKey: !event.shiftKey })
@@ -253,10 +262,10 @@ function BrokenBadge({ photo }: { photo: Photo }) {
   return (
     <span className="pointer-events-none absolute left-1 top-1 flex">
       <Badge
-        label="Error"
+        label={t('Error')}
         tone="danger"
         icon="!"
-        ariaLabel={isBroken(photo) ? 'Could not be processed' : 'File is incomplete'}
+        ariaLabel={isBroken(photo) ? t('Could not be processed') : t('File is incomplete')}
       />
     </span>
   )
@@ -282,7 +291,7 @@ function Thumb({
   if (isBroken(photo)) return <BrokenPhoto />
   // The scan would only flash until the photo is there.
   if (developed === undefined) return null
-  if (!src || failed === src) return <PendingPhoto name={photo.name || 'Photo'} />
+  if (!src || failed === src) return <PendingPhoto name={photo.name || t('Photo')} />
   return (
     <img
       {...image}
@@ -315,8 +324,8 @@ function StackButton({
       type="button"
       onClick={() => onToggle?.(photo)}
       aria-expanded={stack.open}
-      aria-label={`Stack of ${stack.count} photos`}
-      title={stack.open ? 'Close the stack (Shift + S)' : 'Open the stack (Shift + S)'}
+      aria-label={t('Stack of {count} photos', { count: stack.count })}
+      title={stack.open ? t('Close the stack (Shift + S)') : t('Open the stack (Shift + S)')}
       className={`absolute flex h-control min-w-control p-1 ${className}`}
     >
       <StackBadge stack={stack} />
@@ -427,8 +436,8 @@ function CompactThumbBadges({ photo }: { photo: Photo }) {
         </span>
       ) : null}
       <SuggestionBadge suggestion={suggestion} onPhoto />
-      {photo.picked ? <CheckIcon className="h-3.5 w-3.5" aria-label="Picked" /> : null}
-      {photo.hasEdits ? <span title="Has adjustments">±</span> : null}
+      {photo.picked ? <CheckIcon className="h-3.5 w-3.5" aria-label={t('Picked')} /> : null}
+      {photo.hasEdits ? <span title={t('Has adjustments')}>±</span> : null}
       {photo.tag !== 'None' ? (
         <span
           className="ml-auto h-2.5 w-2.5 rounded-full border border-white"
@@ -1007,7 +1016,7 @@ export function DetailView({
 
     return (
       <div className="pointer-events-none">
-        <PendingPhoto name={cur.name || 'Photo'} large />
+        <PendingPhoto name={cur.name || t('Photo')} large />
       </div>
     )
   }, [cur, developedSrc, quickFixState, renderError, rendered])
@@ -1236,11 +1245,11 @@ export function DetailView({
                         viewerWidth={containerSize.width}
                       >
                         {original ? (
-                          <RenderedImage image={original.image} alt="Without edits" />
+                          <RenderedImage image={original.image} alt={t('Without edits')} />
                         ) : (
                           <img
                             src={originalSrc!}
-                            alt="Without edits"
+                            alt={t('Without edits')}
                             draggable={false}
                             className="h-full w-full select-none"
                           />
@@ -1312,7 +1321,7 @@ export function DetailView({
             <RawPlaceholderFrame
               ratio="16x9"
               className="w-[380px] h-[240px] rounded-xl border border-[var(--border,#E1D3B9)]"
-              title="Placeholder image"
+              title={t('Placeholder image')}
             />
           </div>
         )}
@@ -1325,12 +1334,12 @@ export function DetailView({
               ref={paginatorRef}
               tabIndex={-1}
               role="group"
-              aria-label="Image paginator"
+              aria-label={t('Image paginator')}
               className="pointer-events-none absolute inset-y-0 left-0 right-0 z-10 flex items-center justify-between px-4 opacity-0 transition-opacity duration-150 focus:opacity-100 focus-visible:opacity-100 focus-within:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100"
             >
               <button
                 type="button"
-                aria-label="Previous image"
+                aria-label={t('Previous image')}
                 onClick={() => canPrev && setIndex(Math.max(0, index - 1))}
                 disabled={!canPrev}
                 className="pointer-events-auto inline-flex h-control w-control items-center justify-center rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)] shadow-[0_10px_30px_rgba(31,30,27,0.18)] transition hover:bg-[var(--surface-hover,#F4EBDD)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-40 disabled:shadow-none"
@@ -1339,7 +1348,7 @@ export function DetailView({
               </button>
               <button
                 type="button"
-                aria-label="Next image"
+                aria-label={t('Next image')}
                 onClick={() => canNext && setIndex(Math.min(items.length - 1, index + 1))}
                 disabled={!canNext}
                 className="pointer-events-auto inline-flex h-control w-control items-center justify-center rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)] shadow-[0_10px_30px_rgba(31,30,27,0.18)] transition hover:bg-[var(--surface-hover,#F4EBDD)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-40 disabled:shadow-none"
@@ -1357,7 +1366,7 @@ export function DetailView({
                 <RawPlaceholderFrame
                   ratio="3x2"
                   className="w-[220px] h-[132px] rounded-lg border border-[var(--border,#E1D3B9)]"
-                  title="Placeholder image"
+                  title={t('Placeholder image')}
                 />
               </div>
             ) : (
@@ -1399,8 +1408,8 @@ export function DetailView({
                         }`}
                         style={{ width: THUMB, height: THUMB }}
                         aria-label={[
-                          `View ${p.name}`,
-                          p.stack && `stack of ${p.stack.count} photos`,
+                          t('View {name}', { name: p.name }),
+                          p.stack && t('stack of {count} photos', { count: p.stack.count }),
                           problemOf(p),
                         ]
                           .filter(Boolean)
@@ -1435,12 +1444,12 @@ export function DetailView({
                             <span
                               className="h-2 w-2 rounded-full"
                               style={{ backgroundColor: COLOR_MAP[p.tag] }}
-                              title={p.tag}
+                              title={colorName(p.tag)}
                             />
                           ) : null}
-                          {p.picked ? <span className="text-success-text">Pick</span> : null}
+                          {p.picked ? <span className="text-success-text">{t('Pick')}</span> : null}
                           {p.rejected ? (
-                            <span className="text-[var(--danger,#C73A37)]">Reject</span>
+                            <span className="text-[var(--danger,#C73A37)]">{t('Reject')}</span>
                           ) : null}
                         </div>
                       )}
@@ -1468,7 +1477,7 @@ export function ThumbContent({ p }: { p: Photo }) {
       {p.hasEdits ? (
         <span
           className="px-1 py-0.5 rounded border border-[var(--border,#E1D3B9)] bg-[var(--surface-frosted,#F8F0E4)]"
-          title="Has adjustments"
+          title={t('Has adjustments')}
         >
           ±
         </span>
@@ -1483,10 +1492,10 @@ export function ThumbCaption({ p }: { p: Photo }) {
     const problem = problemOf(p)
     if (p.status === 'READY' && problem)
       return {
-        label: isBroken(p) ? 'Error' : 'Incomplete',
+        label: isBroken(p) ? t('Error') : t('Incomplete'),
         tone: 'danger',
         icon: '!',
-        ariaLabel: `Photo ${problem}`,
+        ariaLabel: t('Photo {problem}', { problem }),
       }
     switch (p.status) {
       case 'READY':
@@ -1494,19 +1503,24 @@ export function ThumbCaption({ p }: { p: Photo }) {
       case 'PROCESSING':
       case 'QUEUED':
       case 'UPLOADING':
-        return { label: 'Processing', tone: 'warning', icon: null, ariaLabel: 'Asset processing' }
-      case 'ERROR':
-        return { label: 'Error', tone: 'danger', icon: '!', ariaLabel: 'Processing error' }
-      case 'MISSING_SOURCE':
-        return { label: 'Missing', tone: 'danger', icon: '!', ariaLabel: 'Missing source' }
-      case 'DUPLICATE':
-        return { label: 'Duplicate', tone: 'muted', icon: null, ariaLabel: 'Duplicate asset' }
-      default:
         return {
-          label: 'Processing',
+          label: t('Processing'),
           tone: 'warning',
           icon: null,
-          ariaLabel: `Status: ${p.status}`,
+          ariaLabel: t('Asset processing'),
+        }
+      case 'ERROR':
+        return { label: t('Error'), tone: 'danger', icon: '!', ariaLabel: t('Processing error') }
+      case 'MISSING_SOURCE':
+        return { label: t('Missing'), tone: 'danger', icon: '!', ariaLabel: t('Missing source') }
+      case 'DUPLICATE':
+        return { label: t('Duplicate'), tone: 'muted', icon: null, ariaLabel: t('Duplicate asset') }
+      default:
+        return {
+          label: t('Processing'),
+          tone: 'warning',
+          icon: null,
+          ariaLabel: t('Status: {status}', { status: p.status }),
         }
     }
   })()
@@ -1519,7 +1533,7 @@ export function ThumbCaption({ p }: { p: Photo }) {
         {p.rating ? (
           <span
             role="img"
-            aria-label={`${p.rating} star${p.rating === 1 ? '' : 's'}`}
+            aria-label={countOf(p.rating, '{n} star', '{n} stars')}
             className="inline-flex items-center gap-0.5 font-semibold text-[var(--primary,#A56A4A)]"
           >
             <StarIcon filled className="h-3.5 w-3.5" />
@@ -1530,19 +1544,19 @@ export function ThumbCaption({ p }: { p: Photo }) {
         {p.tag !== 'None' ? (
           <span
             role="img"
-            aria-label={p.tag}
-            title={p.tag}
+            aria-label={colorName(p.tag)}
+            title={colorName(p.tag)}
             className="h-3 w-3 rounded-full"
             style={{ backgroundColor: COLOR_MAP[p.tag] }}
           />
         ) : null}
         {p.picked ? (
-          <CheckIcon role="img" aria-label="Picked" className="h-4 w-4 text-success-text" />
+          <CheckIcon role="img" aria-label={t('Picked')} className="h-4 w-4 text-success-text" />
         ) : null}
         {p.rejected ? (
           <span
             role="img"
-            aria-label="Rejected"
+            aria-label={t('Rejected')}
             className="text-base leading-none text-[var(--danger,#C73A37)]"
           >
             ×

@@ -1,3 +1,4 @@
+import { t } from './i18n'
 /** What the app for phones adds to the interface. In a browser, none of this is there. */
 
 type Bridge = {
@@ -35,7 +36,7 @@ export const callNative = <T>(plugin: string, method: string, options: object = 
   const app = bridge()
   return app
     ? app.nativePromise<T>(plugin, method, options)
-    : Promise.reject<T>(new Error('This works only in the app for phones.'))
+    : Promise.reject<T>(new Error(t('This works only in the app for phones.')))
 }
 
 /** The address of the interface until a server is chosen, see `Server.kt` and `PageRequest.swift`. */

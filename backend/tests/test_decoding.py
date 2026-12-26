@@ -396,12 +396,12 @@ def test_container_for_windows_is_prepared_once(monkeypatch):
             busy.release()
             return 0x8000FFFF if len(calls) == 1 else 0
 
-    monkeypatch.setattr(windows, "_library", lambda *_: Library())
+    monkeypatch.setattr(windows, "library", lambda *_: Library())
     monkeypatch.setattr(windows, "_known", {})
     monkeypatch.setattr(windows, "_PAUSE_SECONDS", 0)
     results = []
     threads = [
-        threading.Thread(target=lambda: results.append(windows._container()))
+        threading.Thread(target=lambda: results.append(windows._container("Test")))
         for _ in range(4)
     ]
     for thread in threads:

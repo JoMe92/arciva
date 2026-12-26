@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { fetchPhotoPart } from '../api/assets'
+import { t } from '../i18n'
 
 /** A part of a photo, as fractions of its width and height. */
 export type PhotoPart = { x: number; y: number; width: number; height: number }
@@ -90,7 +91,8 @@ export function useSharpPart({
         const image = new Image()
         image.src = url
         await image.decode()
-        if (controller.signal.aborted) throw new DOMException('Not needed any more', 'AbortError')
+        if (controller.signal.aborted)
+          throw new DOMException(t('Not needed any more'), 'AbortError')
         const ratio =
           (image.naturalWidth * wanted.height) / (image.naturalHeight * wanted.width) || 1
         setPart({ ...wanted, key, url, photoWidth, ratio })

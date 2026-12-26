@@ -242,6 +242,56 @@ async def test_a_photo_reads_only_files_with_its_name(database):  # noqa: F811
 
 
 @pytest.mark.asyncio
+async def test_many_names_are_looked_up_in_the_index(database):  # noqa: F811
+    if database.dialect.name != "sqlite":
+        pytest.skip("the plan of SQLite")
+    async with async_sessionmaker(database, expire_on_commit=False)() as db:
+        user, _ = await _account(db, "one@example.com", photos=20)
+        names = {f"IMG_{number}.CR3" for number in range(50)}
+        condition = pairing._name_condition(user, names, "sqlite")
+        query = select(models.Asset.id).where(condition).compile(database.sync_engine)
+        connection = await db.connection()
+        plan = [
+            row[3]
+            for row in await connection.exec_driver_sql(
+                f"EXPLAIN QUERY PLAN {query}",
+                tuple(str(query.params[name]) for name in query.positiontup),
+            )
+        ]
+        # The user and both ends of the name, and not only the user.
+        searches = [step for step in plan if step.startswith("SEARCH")]
+        assert len(searches) == len(names)
+        assert all("ix_assets_name (user_id=? AND" in step for step in searches), plan
+
+
+@pytest.mark.asyncio
+async def test_large_projects_are_saved_in_steps(database, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(pairing, "_MOST_NAMES", 2)
+    async with async_sessionmaker(database, expire_on_commit=False)() as db:
+        user, project = await _account(db, "one@example.com", photos=0)
+        names = [f"IMG_{number}" for number in range(5)] + ["Été"]
+        expected = {
+            tuple(
+                [await _add(db, user, project, name + end) for end in (".JPG", ".CR3")]
+            )
+            for name in names
+        }
+        saved, update_pairs = [], pairing._update_pairs
+
+        async def count(own, *arguments):
+            changed = await update_pairs(own, *arguments)
+            await own.flush()
+            pairs = await own.scalars(select(models.ProjectAssetPair))
+            saved.append(len(pairs.all()))
+            return changed
+
+        monkeypatch.setattr(pairing, "_update_pairs", count)
+        await pairing.sync_project_pairs(db, project)
+        assert saved == [2, 4, 5, 6]
+        assert await _pairs(db, project) == expected
+
+
+@pytest.mark.asyncio
 async def test_libraries_of_earlier_versions(database, monkeypatch):  # noqa: F811
     async with async_sessionmaker(database, expire_on_commit=False)() as db:
         user, project = await _account(db, "one@example.com", photos=0)

@@ -1,0 +1,38 @@
+## ADDED Requirements
+
+### Requirement: Choose the language
+The settings SHALL let the user choose between the language of the device, English and German. The choice SHALL be kept on that device, and SHALL also count on the pages before the login.
+
+#### Scenario: Choose German
+- **WHEN** a user chooses German in the settings
+- **THEN** the page is loaded again after all changes are saved, and its texts, dates and numbers are in German
+
+#### Scenario: Language of the device
+- **WHEN** nobody has chosen a language and the browser prefers German
+- **THEN** the interface is in German
+
+#### Scenario: Other language
+- **WHEN** nobody has chosen a language and the browser prefers one that Arciva does not have
+- **THEN** the interface is in English
+
+### Requirement: Whole translation
+Every text of the interface SHALL have a translation, also names for screen readers, titles of windows and messages of the server that are shown. Texts that users wrote MUST NOT be changed.
+
+#### Scenario: New text
+- **WHEN** a developer adds a text without a German translation
+- **THEN** the automated tests fail and name it
+
+#### Scenario: Unknown message
+- **WHEN** a server sends a message that the interface does not know
+- **THEN** it is shown as it is
+
+#### Scenario: Screen reader
+- **WHEN** the interface is in German
+- **THEN** the language of the page is announced as German, so that it is read with the right voice
+
+### Requirement: One and many
+Numbers in sentences SHALL be written like the language does it, with the right form for one and for many.
+
+#### Scenario: One photo
+- **WHEN** 1 photo and then 1,200 photos are chosen in German
+- **THEN** the page says "1 Foto" and "1.200 Fotos"

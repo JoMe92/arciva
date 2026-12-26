@@ -5,8 +5,11 @@ import { fetchPhotoPart, getAsset } from '../../shared/api/assets'
 import { withBase } from '../../shared/api/base'
 import { useCompactLayout } from '../../shared/hooks/useCompactLayout'
 import { uncoverPage } from './agentSize'
+import { t } from '../../shared/i18n'
+import { LOCALE } from '../../shared/language'
 
 const SHOWN = 6
+const IN_A_ROW = 3
 const WHOLE = { x: 0, y: 0, width: 1, height: 1, photo_width: 480 }
 
 const asUrl = (blob: Blob) =>
@@ -34,7 +37,7 @@ const useFinishedPhoto = ({ id, project_id }: AgentPhoto) =>
   }).data
 
 function Thumb({ photo, more }: { photo: AgentPhoto; more: number }) {
-  const { name = 'photo', url } = useFinishedPhoto(photo) ?? {}
+  const { name = t('photo'), url } = useFinishedPhoto(photo) ?? {}
   const navigate = useNavigate()
   const { compact } = useCompactLayout()
   const show = () => {
@@ -52,22 +55,32 @@ function Thumb({ photo, more }: { photo: AgentPhoto; more: number }) {
     <button
       type="button"
       onClick={show}
-      aria-label={more ? `Show ${more} more photos` : `Open ${name}`}
+      aria-label={more ? t('Show {more} more photos', { more }) : t('Open {name}', { name })}
       className="relative aspect-square overflow-hidden rounded-xl bg-[var(--surface-placeholder,#F3EBDD)]"
     >
       {url ? <img src={url} alt="" className="h-full w-full object-cover" /> : null}
       {more ? (
         <span className="absolute inset-0 flex items-center justify-center bg-black/55 text-[15px] font-semibold text-white">
-          +{more.toLocaleString('en')}
+          +{more.toLocaleString(LOCALE)}
         </span>
       ) : null}
     </button>
   )
 }
 
-export default function AgentPhotos({ photos, count }: { photos: AgentPhoto[]; count: number }) {
+/** short: a single row on a phone, so that a question and its buttons are in sight at once. */
+export default function AgentPhotos({
+  photos,
+  count,
+  short,
+}: {
+  photos: AgentPhoto[]
+  count: number
+  short?: boolean
+}) {
+  const { compact } = useCompactLayout()
   if (!photos.length) return null
-  const shown = photos.slice(0, SHOWN)
+  const shown = photos.slice(0, short && compact ? IN_A_ROW : SHOWN)
   const hidden = count - shown.length
   return (
     <div className={`grid gap-1.5 ${shown.length === 1 ? 'max-w-[220px]' : 'grid-cols-3'}`}>

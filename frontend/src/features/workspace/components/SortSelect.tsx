@@ -1,5 +1,6 @@
 import type { PhotoOrder } from '../../../shared/api/assets'
 import { PHOTO_ORDERS, type PhotoFinder } from '../photoFinder'
+import { t } from '../../../shared/i18n'
 
 function SortIcon({ className }: { className?: string }) {
   return (
@@ -30,7 +31,7 @@ export default function SortSelect({
   const label = PHOTO_ORDERS.find(({ value }) => value === order)?.label
   return (
     <label
-      title={`Sort: ${label}`}
+      title={t('Sort: {label}', { label })}
       className={`relative inline-flex flex-shrink-0 items-center justify-center gap-1.5 rounded-full text-[13px] font-semibold text-text focus-within:outline focus-within:outline-2 focus-within:outline-focus hover:bg-surface-hover ${
         compact ? 'h-11 w-11' : 'h-control px-3 lg:h-8'
       }`}
@@ -39,7 +40,7 @@ export default function SortSelect({
       {compact ? null : <span aria-hidden="true">{label}</span>}
       {/* The list of the system lies over it, which phones show in their own way. */}
       <select
-        aria-label="Sort"
+        aria-label={t('Sort')}
         value={order}
         onChange={(event) => setOrder(event.target.value as PhotoOrder)}
         className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
@@ -58,7 +59,7 @@ export default function SortSelect({
 export function SortProblem({ finder }: { finder: Pick<PhotoFinder, 'orderFailed'> }) {
   return finder.orderFailed ? (
     <p role="alert" className="px-3 pb-1 text-footnote text-danger">
-      The order could not be changed. Please try again.
+      {t('The order could not be changed. Please try again.')}
     </p>
   ) : null
 }

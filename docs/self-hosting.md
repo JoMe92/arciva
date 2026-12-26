@@ -155,6 +155,7 @@ Arciva keeps photos and the database as normal files. The login does not protect
 
 - `arciva logs app` shows requests and exports, `arciva logs worker` the processing of photos.
 - `/data/logs/backend.log` holds the same for longer: up to five older files of 5 MB each.
+- A slow [search by meaning](user-guide/suggestions.md#search-by-meaning) has one line for each step, beginning with `search` and four characters that belong to this search. Lines with `AI` are the time of Claude, Codex or TensorX, the others are that of your server. Your question is not in the log.
 - `http://localhost:8000/health` answers while the app is running.
 - [Tracing](learning/jaeger.md) shows how long each step takes. It is off, and has no login if you turn it on.
 - The logs name photos and accounts by their ID, not by their names.

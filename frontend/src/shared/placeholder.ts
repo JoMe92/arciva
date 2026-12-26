@@ -1,13 +1,5 @@
 export type PlaceholderRatio =
-  | '1x1'
-  | '3x2'
-  | '4x3'
-  | '16x9'
-  | '2x1'
-  | '2x3'
-  | '3x4'
-  | '9x16'
-  | '1x2'
+  '1x1' | '3x2' | '4x3' | '16x9' | '2x1' | '2x3' | '3x4' | '9x16' | '1x2'
 
 export type RatioSpec = { width: number; height: number }
 

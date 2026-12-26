@@ -4,6 +4,7 @@ import type { CropRect } from '../types'
 import { developFilm, needsPlainValues } from './develop'
 import { profilesFor, withProfile } from './profiles'
 import type { FilmState } from './types'
+import { t } from '../../../shared/i18n'
 
 const EDGE = 220
 
@@ -77,7 +78,11 @@ export function ProfileChoice({
 
   return (
     <div>
-      <div role="radiogroup" aria-label="Development profile" className="grid grid-cols-3 gap-2">
+      <div
+        role="radiogroup"
+        aria-label={t('Development profile')}
+        className="grid grid-cols-3 gap-2"
+      >
         {profiles.map(({ id, name, description, film: printed }) => (
           <button
             key={id}
@@ -108,7 +113,7 @@ export function ProfileChoice({
             <span className="font-semibold">{chosen.name}:</span> {chosen.description}.{' '}
           </>
         ) : null}
-        The profiles are approximations by Arciva, not measurements of films or papers.
+        {t('The profiles are approximations by Arciva, not measurements of films or papers.')}
       </p>
     </div>
   )

@@ -160,7 +160,7 @@ For one choice that needs a second line, for example the purpose in `ExportDialo
 
 ## Header
 
-One line, on a desktop with the pages of the library as a second one: back or logo on the left, then the title, actions on the right. On a phone at most two or three round buttons, everything else is in the menu, which is always last. The title names the page or the project, not the app, and is never cut to a few letters: if there is little room, buttons lose their words first (`useNarrowPage`).
+One line, on a desktop with the pages of the library as a second one: back or logo on the left, then the title, actions on the right. On a phone at most two or three round buttons, everything else is in the menu, which is always last. The title names the page or the project, not the app, and is never cut to a few letters: if there is little room, buttons lose their words first (`useNarrowPage`, `usePageFrom`). Where there is room, each has its word, except the menu.
 
 ## Action bar
 
@@ -214,7 +214,7 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 
 ## Empty page
 
-`EmptyState.tsx`: icon, title, one sentence what the page is for, and the first step. No search and no filters. When filters hide everything, `NoResults` in `Common.tsx` offers to reset them.
+`EmptyState.tsx`: icon, title, one sentence what the page is for, and the first step. No search and no filters. When filters hide everything, `NoResults` in `Common.tsx` offers to reset them. While a [search by meaning](../user-guide/suggestions.md#search-by-meaning) runs or after it failed, `MeaningSearchState.tsx` takes the place of the photos.
 
 ## Badge
 

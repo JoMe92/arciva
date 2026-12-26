@@ -42,6 +42,7 @@ from .routers import (
     looks,
     color_profiles,
     creations,
+    database_place,
     sounds,
     device_changes,
     moves,
@@ -325,6 +326,7 @@ def create_app() -> FastAPI:
     app.include_router(ai.router)
     app.include_router(agent.router)
     app.include_router(network.router)
+    app.include_router(database_place.router)
     app.include_router(helpers.router)
     app.include_router(backups.router)
     app.include_router(helper_work.router)

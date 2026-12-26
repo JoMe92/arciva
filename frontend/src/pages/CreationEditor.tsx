@@ -40,15 +40,16 @@ import type { ImageHubAsset } from '../shared/api/hub'
 import { fetchSounds } from '../shared/api/sounds'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import { isTyping } from '../shared/keyboard'
+import { t } from '../shared/i18n'
 
 /** Leaves room for the sound of the videos. */
 const USUAL_VOLUME = 0.8
 
 const SAVE_LABELS: Record<SaveState, string> = {
-  saved: 'Saved',
-  saving: 'Saving…',
-  conflict: 'Not saved',
-  failed: 'Not saved',
+  saved: t('Saved'),
+  saving: t('Saving…'),
+  conflict: t('Not saved'),
+  failed: t('Not saved'),
 }
 
 /** Opens the draft of the address. */
@@ -75,16 +76,18 @@ export default function CreationEditor() {
     <div className="app-screen flex flex-col items-center justify-center gap-3 bg-surface-subtle p-6 text-center text-sm text-text">
       {query.error ? (
         <>
-          <p role="alert">Could not open the draft. {query.error.message}</p>
+          <p role="alert">
+            {t('Could not open the draft. {message}', { message: query.error.message })}
+          </p>
           <button type="button" onClick={() => query.refetch()} className="btn btn--secondary">
-            Try again
+            {t('Try again')}
           </button>
           <Link to="/creations" className="btn btn--plain">
-            To all drafts
+            {t('To all drafts')}
           </Link>
         </>
       ) : (
-        <p role="status">Opening the draft…</p>
+        <p role="status">{t('Opening the draft…')}</p>
       )}
     </div>
   )
@@ -234,7 +237,7 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
     mutationFn: () =>
       createCreation({
         kind: creation.kind,
-        title: `${draft.title.trim() || 'Untitled'} (copy)`.slice(0, 120),
+        title: t('{title} (copy)', { title: draft.title.trim() || t('Untitled') }).slice(0, 120),
         project_id: creation.project_id,
         document: doc,
       }),
@@ -261,31 +264,31 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
   const room = MAX_PAGES - pages.length + (page.items.length ? 0 : 1)
   const pageItems = [
     ...(pages.length > 1
-      ? [{ key: 'all', label: 'All pages', onSelect: () => setAllShown(true) }]
+      ? [{ key: 'all', label: t('All pages'), onSelect: () => setAllShown(true) }]
       : []),
     {
       key: 'new-page',
-      label: 'New page',
+      label: t('New page'),
       onSelect: () => addPage({ background: page.background, items: [] }),
       disabled: pages.length >= MAX_PAGES,
     },
     {
       key: 'copy-page',
-      label: 'Duplicate page',
+      label: t('Duplicate page'),
       onSelect: () => addPage(page),
       disabled: pages.length >= MAX_PAGES,
     },
     ...(current > 0
-      ? [{ key: 'earlier', label: 'Move page forward', onSelect: () => movePage(current - 1) }]
+      ? [{ key: 'earlier', label: t('Move page forward'), onSelect: () => movePage(current - 1) }]
       : []),
     ...(current < pages.length - 1
-      ? [{ key: 'later', label: 'Move page back', onSelect: () => movePage(current + 1) }]
+      ? [{ key: 'later', label: t('Move page back'), onSelect: () => movePage(current + 1) }]
       : []),
     ...(pages.length > 1
       ? [
           {
             key: 'remove-page',
-            label: 'Remove page',
+            label: t('Remove page'),
             onSelect: () => {
               setPages(pages.filter((_, index) => index !== current))
               showPage(Math.max(0, current - 1))
@@ -296,7 +299,7 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
     {
       key: 'copy',
       separated: true,
-      label: 'Save as a copy',
+      label: t('Save as a copy'),
       onSelect: () => copy.mutate(),
       disabled: copy.isPending,
     },
@@ -306,21 +309,21 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
   return (
     <div className="app-screen flex flex-col bg-surface-subtle text-text">
       <header className="safe-top safe-x flex-shrink-0 border-b border-border bg-surface">
-        <h1 className="sr-only">Edit {draft.title}</h1>
+        <h1 className="sr-only">{t('Edit {title}', { title: draft.title })}</h1>
         <div className="flex h-14 items-center gap-1 px-2 lg:gap-2 lg:px-4">
           <Link
             to="/creations"
-            aria-label="To all drafts"
-            title="To all drafts"
+            aria-label={t('To all drafts')}
+            title={t('To all drafts')}
             className="icon-button"
           >
             <ChevronLeftIcon className="h-5 w-5" aria-hidden="true" />
           </Link>
           <input
-            aria-label="Title"
+            aria-label={t('Title')}
             value={draft.title}
             maxLength={120}
-            placeholder="Untitled"
+            placeholder={t('Untitled')}
             enterKeyHint="done"
             onChange={({ target }) => change({ title: target.value }, 'title')}
             onKeyDown={(event) => {
@@ -336,10 +339,10 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
             type="button"
             onClick={() => setExporting(true)}
             disabled={!photoIdsOf(pages).length}
-            title={photoIdsOf(pages).length ? undefined : 'Add a photo first'}
+            title={photoIdsOf(pages).length ? undefined : t('Add a photo first')}
             className="btn btn--primary btn--compact"
           >
-            Export
+            {t('Export')}
           </button>
           <OverflowMenu items={pageItems} />
         </div>
@@ -351,7 +354,7 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
           className="message message--warning m-2 flex flex-wrap items-center gap-2"
         >
           <span className="min-w-48 flex-1">
-            This draft was changed on another device. Your changes here are not saved.
+            {t('This draft was changed on another device. Your changes here are not saved.')}
           </span>
           <button
             type="button"
@@ -359,27 +362,29 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
             disabled={copy.isPending}
             className="btn btn--secondary btn--compact"
           >
-            Save mine as a copy
+            {t('Save mine as a copy')}
           </button>
           <button type="button" onClick={onReload} className="btn btn--plain btn--compact">
-            Open the other version
+            {t('Open the other version')}
           </button>
         </div>
       ) : draft.saveState === 'failed' ? (
         <div role="alert" className="message message--danger m-2 flex flex-wrap items-center gap-2">
-          <span className="min-w-48 flex-1">Could not save the draft. {draft.problem}</span>
+          <span className="min-w-48 flex-1">
+            {t('Could not save the draft.')} {draft.problem}
+          </span>
           <button
             type="button"
             onClick={() => void draft.save()}
             className="btn btn--secondary btn--compact"
           >
-            Try again
+            {t('Try again')}
           </button>
         </div>
       ) : null}
       {copy.error ? (
         <p role="alert" className="message message--danger m-2">
-          Could not save the copy. {copy.error.message}
+          {t('Could not save the copy. {message}', { message: copy.error.message })}
         </p>
       ) : null}
 
@@ -406,26 +411,26 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
                 onClick={undo}
                 disabled={!undo}
                 className="btn btn--plain btn--compact"
-                title="Undo (Ctrl + Z)"
+                title={t('Undo (Ctrl + Z)')}
               >
-                Undo
+                {t('Undo')}
               </button>
               <button
                 type="button"
                 onClick={redo}
                 disabled={!redo}
                 className="btn btn--plain btn--compact"
-                title="Redo (Ctrl + Shift + Z)"
+                title={t('Redo (Ctrl + Shift + Z)')}
               >
-                Redo
+                {t('Redo')}
               </button>
             </div>
             {pages.length > 1 ? (
               <div className="flex items-center">
                 <button
                   type="button"
-                  aria-label="Previous page"
-                  title="Previous page"
+                  aria-label={t('Previous page')}
+                  title={t('Previous page')}
                   disabled={current === 0}
                   onClick={() => showPage(current - 1)}
                   className="icon-button disabled:opacity-40"
@@ -434,18 +439,18 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
                 </button>
                 <button
                   type="button"
-                  title="All pages"
+                  title={t('All pages')}
                   onClick={() => setAllShown(true)}
                   className="btn btn--plain btn--compact px-2"
                 >
                   <span aria-live="polite" className="text-footnote tabular-nums">
-                    {current + 1} of {pages.length}
+                    {t('{value} of {length}', { value: current + 1, length: pages.length })}
                   </span>
                 </button>
                 <button
                   type="button"
-                  aria-label="Next page"
-                  title="Next page"
+                  aria-label={t('Next page')}
+                  title={t('Next page')}
                   disabled={current === pages.length - 1}
                   onClick={() => showPage(current + 1)}
                   className="icon-button disabled:opacity-40"
@@ -458,7 +463,7 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
         </div>
 
         <aside
-          aria-label="Settings"
+          aria-label={t('Settings')}
           className={`flex-none space-y-4 overflow-y-auto border-border bg-surface p-4 ${
             beside ? 'w-72 border-l lg:w-80' : 'safe-bottom h-[38dvh] border-t'
           }`}
@@ -466,8 +471,9 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
           {missingHere ? (
             <div className="message message--warning space-y-2">
               <p>
-                Some photos are no longer in the library. Restore them from the trash, or remove
-                their places.
+                {t(
+                  'Some photos are no longer in the library. Restore them from the trash, or remove their places.'
+                )}
               </p>
               <button
                 type="button"
@@ -481,7 +487,7 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
                 }}
                 className="btn btn--secondary btn--compact"
               >
-                Remove empty places
+                {t('Remove empty places')}
               </button>
             </div>
           ) : null}
@@ -510,7 +516,7 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
                     onClick={() => setPlaying(true)}
                     className="btn btn--secondary btn--compact"
                   >
-                    Play
+                    {t('Play')}
                   </button>
                 ) : null}
                 <button
@@ -518,11 +524,13 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
                   onClick={() => setAdding(true)}
                   disabled={film ? !room : full}
                   title={
-                    full && !film ? `A page has up to ${MAX_ITEMS} photos and texts` : undefined
+                    full && !film
+                      ? t('A page has up to {MAX_ITEMS} photos and texts', { MAX_ITEMS })
+                      : undefined
                   }
                   className="btn btn--secondary btn--compact"
                 >
-                  {film ? 'Add photos or videos' : 'Add photos'}
+                  {film ? t('Add photos or videos') : t('Add photos')}
                 </button>
                 <button
                   type="button"
@@ -530,7 +538,7 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
                   disabled={full}
                   className="btn btn--secondary btn--compact"
                 >
-                  Add text
+                  {t('Add text')}
                 </button>
               </div>
               {film ? (

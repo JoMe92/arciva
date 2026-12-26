@@ -27,6 +27,8 @@ import ImportFromCard from './ImportFromCard'
 import ImportFromLibrary from './ImportFromLibrary'
 import ReadingFiles, { type Reading } from './ReadingFiles'
 import { CheckIcon, ChevronRightIcon } from './icons'
+import { count, t } from '../../../shared/i18n'
+import { LOCALE } from '../../../shared/language'
 
 type ChosenPhoto = { key: string; file: File; selected: boolean }
 
@@ -138,7 +140,7 @@ function PhotoTiles({
           onClick={() => setShown(shown + 2 * SHOWN_AT_ONCE)}
           className="btn btn--plain mt-2 w-full"
         >
-          Show more ({hidden.toLocaleString('en')} left)
+          {t('Show more ({hidden} left)', { hidden: hidden.toLocaleString(LOCALE) })}
         </button>
       ) : null}
     </>
@@ -158,7 +160,8 @@ function FolderRow({
   const [open, setOpen] = useState(false)
   const { path, photos } = folder
   const chosen = photos.filter((photo) => photo.selected).length
-  const name = path || 'Without a folder'
+  const name = path || t('Without a folder')
+  const label = mediaLabel(photos.map(({ file }) => file.name))
   return (
     <li className="border-b border-border last:border-0">
       <div className="flex items-center gap-1">
@@ -176,15 +179,16 @@ function FolderRow({
           <span className="min-w-0">
             <span className="block break-words font-semibold">{name}</span>
             <span className="block text-caption text-text-muted">
-              {chosen && chosen < photos.length ? `${chosen} of ` : ''}
-              {mediaLabel(photos.map(({ file }) => file.name))}
+              {chosen && chosen < photos.length
+                ? t('{value} of {value2}', { value: chosen, value2: label })
+                : label}
             </span>
           </span>
         </label>
         <button
           type="button"
           aria-expanded={open}
-          aria-label={`Photos in ${name}`}
+          aria-label={t('Photos in {name}', { name })}
           onClick={() => setOpen(!open)}
           className="flex h-control w-control flex-shrink-0 items-center justify-center"
         >
@@ -280,11 +284,11 @@ export default function ImportDialog({
         if (control.signal.aborted) return
         add(files, failed)
         if (!files.some(isMediaFile))
-          setFolderHint('There are no photos or videos in what you chose.')
+          setFolderHint(t('There are no photos or videos in what you chose.'))
       } catch (error) {
         if (control.signal.aborted) return
         console.error(error)
-        setFolderHint('The folder could not be read. Drop it here instead.')
+        setFolderHint(t('The folder could not be read. Drop it here instead.'))
       }
       setReading(null)
     },
@@ -374,14 +378,14 @@ export default function ImportDialog({
       const folder = await pickFolder()
       if (!folder) {
         // Some browsers also say so when they do not hand over a chosen folder.
-        setFolderHint('No folder was opened. If you chose one, drop it here instead.')
+        setFolderHint(t('No folder was opened. If you chose one, drop it here instead.'))
         return
       }
       setReading({ by: 'page', found: 0, folder: folder.name })
       await read((options) => readFolder(folder, options))
     } catch (error) {
       console.error(error)
-      setFolderHint('The browser cannot open this folder. Drop it here instead.')
+      setFolderHint(t('The browser cannot open this folder. Drop it here instead.'))
     }
   }
   const source =
@@ -407,19 +411,19 @@ export default function ImportDialog({
       }}
     >
       <ModalShell
-        title="Import photos"
+        title={t('Import photos')}
         onClose={onClose}
         footerLeft={
           reading ? null : photos.length ? (
             <button type="button" onClick={clear} className="btn btn--secondary">
-              Back
+              {t('Back')}
             </button>
           ) : null
         }
         footerRight={
           reading ? (
             <button type="button" onClick={stopReading} className="btn btn--secondary">
-              Cancel
+              {t('Cancel')}
             </button>
           ) : photos.length ? (
             <button
@@ -428,11 +432,11 @@ export default function ImportDialog({
               onClick={() => onFiles(chosen.map(({ file }) => file))}
               className="btn btn--primary"
             >
-              Import {mediaLabel(chosen.map(({ file }) => file.name))}
+              {t('Import {value}', { value: mediaLabel(chosen.map(({ file }) => file.name)) })}
             </button>
           ) : (
             <button type="button" onClick={onClose} className="btn btn--secondary">
-              Cancel
+              {t('Cancel')}
             </button>
           )
         }
@@ -445,7 +449,10 @@ export default function ImportDialog({
               <p className="flex-1 whitespace-nowrap text-[var(--text-muted,#6B645B)]">
                 {photos.length === chosen.length
                   ? mediaLabel(photos.map(({ file }) => file.name))
-                  : `${chosen.length.toLocaleString('en')} of ${photos.length.toLocaleString('en')}`}{' '}
+                  : t('{value} of {value2}', {
+                      value: chosen.length.toLocaleString(LOCALE),
+                      value2: photos.length.toLocaleString(LOCALE),
+                    })}{' '}
                 · {formatBytes(size)}
               </p>
               <button
@@ -455,23 +462,23 @@ export default function ImportDialog({
                 }
                 className="h-control px-1 font-semibold"
               >
-                Add more
+                {t('Add more')}
               </button>
               {photos.length > 1 ? (
                 <button
                   type="button"
-                  aria-label={chosen.length ? 'Select none' : 'Select all'}
+                  aria-label={chosen.length ? t('Select none') : t('Select all')}
                   onClick={() =>
                     setPhotos(photos.map((photo) => ({ ...photo, selected: !chosen.length })))
                   }
                   className="h-11 px-1 font-semibold"
                 >
-                  {chosen.length ? 'None' : 'All'}
+                  {chosen.length ? t('None') : t('All')}
                 </button>
               ) : null}
             </div>
             {folders.length > 1 ? (
-              <ul aria-label="Folders" className="rounded-card border border-border">
+              <ul aria-label={t('Folders')} className="rounded-card border border-border">
                 {folders.map((folder) => (
                   <FolderRow
                     key={folder.path}
@@ -493,38 +500,40 @@ export default function ImportDialog({
         ) : (
           <div className="grid gap-3 short:grid-cols-2 sm:grid-cols-2">
             <button type="button" onClick={chooseFiles} className={source}>
-              <span className="text-[15px] font-semibold">From this device</span>
+              <span className="text-[15px] font-semibold">{t('From this device')}</span>
               <span className="text-[13px] text-[var(--text-muted,#6B645B)]">
-                Choose photos and videos to upload
+                {t('Choose photos and videos to upload')}
               </span>
             </button>
             {touch ? null : (
               <button type="button" onClick={() => void chooseFolder()} className={source}>
-                <span className="text-subhead">A whole folder</span>
+                <span className="text-subhead">{t('A whole folder')}</span>
                 <span className="text-footnote text-text-muted">
-                  With all folders in it, such as a year with its months
+                  {t('With all folders in it, such as a year with its months')}
                 </span>
               </button>
             )}
             {hasPlugin('ArcivaCard') ? (
               <button type="button" onClick={readCard} disabled={readingCard} className={source}>
-                <span className="text-subhead">Memory card or drive</span>
+                <span className="text-subhead">{t('Memory card or drive')}</span>
                 <span className="text-footnote text-text-muted">
-                  {readingCard ? 'Looking for photos…' : 'Connect it, and choose its folder DCIM'}
+                  {readingCard
+                    ? t('Looking for photos…')
+                    : t('Connect it, and choose its folder DCIM')}
                 </span>
               </button>
             ) : null}
             {projectId ? (
               <button type="button" onClick={() => setFromLibrary(true)} className={source}>
-                <span className="text-subhead">From the library</span>
+                <span className="text-subhead">{t('From the library')}</span>
                 <span className="text-footnote text-text-muted">
-                  Photos that are already in Arciva
+                  {t('Photos that are already in Arciva')}
                 </span>
               </button>
             ) : null}
             {touch ? null : (
               <div className="col-span-full flex min-h-32 flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-[var(--border,#E1D3B9)] text-[13px] text-[var(--text-muted,#6B645B)]">
-                Drop photos, videos or folders here
+                {t('Drop photos, videos or folders here')}
               </div>
             )}
           </div>
@@ -541,22 +550,27 @@ export default function ImportDialog({
         ) : null}
         {leftOut && !reading ? (
           <p role="status" className="mt-3 text-[13px] text-[var(--text-muted,#6B645B)]">
-            {leftOut === 1
-              ? '1 file is no photo or video and was'
-              : `${leftOut.toLocaleString('en')} files are no photos or videos and were`}{' '}
-            left out.
+            {count(
+              leftOut,
+              '1 file is no photo or video and was left out.',
+              '{n} files are no photos or videos and were left out.'
+            )}
           </p>
         ) : null}
         {unreadable.length && !reading ? (
           <p role="alert" className="mt-3 break-words text-footnote text-danger">
-            Could not be read: {unreadable.slice(0, 3).join(', ')}
-            {unreadable.length > 3 ? ` and ${unreadable.length - 3} more` : ''}
+            {unreadable.length > 3
+              ? t('Could not be read: {value} and {value2} more', {
+                  value: unreadable.slice(0, 3).join(', '),
+                  value2: unreadable.length - 3,
+                })
+              : t('Could not be read: {value}', { value: unreadable.slice(0, 3).join(', ') })}
           </p>
         ) : null}
       </ModalShell>
       {dragging ? (
         <div className="pointer-events-none fixed inset-4 z-[73] flex items-center justify-center rounded-2xl border-2 border-dashed border-[var(--primary,#A56A4A)] bg-[var(--surface-subtle,#FBF7EF)] text-lg font-semibold text-[var(--text,#1F1E1B)]">
-          Drop to add the photos
+          {t('Drop to add the photos')}
         </div>
       ) : null}
       <input
@@ -565,7 +579,7 @@ export default function ImportDialog({
         multiple
         hidden
         accept={photoFiles()}
-        aria-label="Photos to import"
+        aria-label={t('Photos to import')}
         onChange={pick}
       />
       <input
@@ -573,7 +587,7 @@ export default function ImportDialog({
         type="file"
         multiple
         hidden
-        aria-label="Folder to import"
+        aria-label={t('Folder to import')}
         onChange={pick}
       />
     </div>,

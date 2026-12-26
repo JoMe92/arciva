@@ -8,6 +8,7 @@ import {
 } from '../api/deviceChanges'
 import { expectChanges } from '../hooks/useChanges'
 import { isNative } from '../native'
+import { t } from '../i18n'
 
 /**
  * Edits, stars, labels and picks on their way to the server.
@@ -337,7 +338,7 @@ async function sendLate(list: Entry[]) {
     }
   }
   const signal = AbortSignal.timeout(TIMEOUT_MS)
-  const device = isNative() ? 'Phone' : 'Browser'
+  const device = isNative() ? t('Phone') : t('Browser')
   const answer = await sendDeviceChanges(device, [...photos.values()], { signal })
   settle(list)
   const results = new Map<string, { merged: string[]; gone: string[]; incomplete: string[] }>()
@@ -351,8 +352,8 @@ async function sendLate(list: Entry[]) {
   for (const [projectId, { merged, gone, incomplete }] of results) {
     const refused = (assetIds: string[], reason: string) =>
       assetIds.length && tell({ type: 'refused', projectId, assetIds, reason })
-    refused(gone, 'The photo is no longer in this project.')
-    refused(incomplete, 'A file of these edits is missing.')
+    refused(gone, t('The photo is no longer in this project.'))
+    refused(incomplete, t('A file of these edits is missing.'))
     if (merged.length) tell({ type: 'merged', projectId, assetIds: merged })
     // Its photos come with the next question for changes.
     tell({ type: 'saved', projectId, items: [] })

@@ -326,6 +326,12 @@ class Asset(Base):
             postgresql_where=text("developed IS false"),
         ),
         Index(
+            "ix_assets_turn_due",
+            "id",
+            sqlite_where=text("turn_due IS 1"),
+            postgresql_where=text("turn_due IS true"),
+        ),
+        Index(
             "ix_assets_not_indexed",
             "status",
             sqlite_where=text("search_terms IS NULL"),
@@ -432,6 +438,12 @@ class Asset(Base):
     )
     # False while a new RAW photo is shown with the picture of the camera.
     developed: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True)
+    # True until the worker has looked whether a new photo lies on its side.
+    turn_due: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True)
+    # Last time a maintenance job found nothing to work with, see `given_up`.
+    given_up_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     # Lets open pages ask for what is new. NULL for photos of earlier versions.
     changed_at: Mapped[Optional[datetime]] = mapped_column(
         DateTime(timezone=True), nullable=True, default=_now, onupdate=_now
@@ -1033,6 +1045,65 @@ class AgentTurn(Base):
     answer: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
     # How each change is taken back, the first change first.
     undo: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False)
+    # What the assistant needs to go on after an interruption: the lists it has found.
+    memory: Mapped[Optional[dict[str, Any]]] = mapped_column(
+        JSON(none_as_null=True), nullable=True, deferred=True
+    )
+
+
+class AgentOrder(Base):
+    """A change of many photos that the assistant has begun, see services/agent_orders."""
+
+    __tablename__ = "agent_orders"
+    __table_args__ = (
+        Index("ix_agent_orders_turn", "turn_id", "number"),
+        Index("ix_agent_orders_user", "user_id", "worked_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    turn_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("agent_turns.id", ondelete="CASCADE"), nullable=False
+    )
+    #: The place among the orders of the answer.
+    number: Mapped[int] = mapped_column(Integer, nullable=False)
+    #: What to do with each photo.
+    action: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    #: What the chat says about it.
+    words: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    #: The user has answered the question, or there was none.
+    agreed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    worked_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+    )
+
+
+class AgentOrderPhoto(Base):
+    """One photo of an order, whether it is done, and how it was before."""
+
+    __tablename__ = "agent_order_photos"
+    __table_args__ = (
+        Index("ix_agent_order_photos_state", "order_id", "state", "number"),
+    )
+
+    order_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("agent_orders.id", ondelete="CASCADE"), primary_key=True
+    )
+    number: Mapped[int] = mapped_column(Integer, primary_key=True)
+    #: Without a reference. The photo may be deleted for good before the chat is.
+    asset_id: Mapped[uuid.UUID] = mapped_column(GUID, nullable=False)
+    project_id: Mapped[Optional[uuid.UUID]] = mapped_column(GUID, nullable=True)
+    #: See services/agent_orders.State.
+    state: Mapped[str] = mapped_column(String(10), nullable=False, default="waiting")
+    #: The adjustments, for orders that develop photos.
+    before: Mapped[Optional[dict[str, Any]]] = mapped_column(
+        JSON(none_as_null=True), nullable=True
+    )
+    after: Mapped[Optional[dict[str, Any]]] = mapped_column(
+        JSON(none_as_null=True), nullable=True
+    )
 
 
 class PhotoAnalysis(Base):
@@ -1050,6 +1121,13 @@ class PhotoAnalysis(Base):
             "asset_id",
             sqlite_where=text(UNEXPLAINED),
             postgresql_where=text(UNEXPLAINED),
+        ),
+        # Together with the one of PhotoWords, finds descriptions without words.
+        Index(
+            "ix_photo_analyses_described",
+            "asset_id",
+            sqlite_where=text("description IS NOT NULL"),
+            postgresql_where=text("description IS NOT NULL"),
         ),
     )
 
@@ -1099,10 +1177,28 @@ class PhotoVector(Base):
         ForeignKey("assets.id", ondelete="CASCADE"), primary_key=True
     )
     model: Mapped[str] = mapped_column(String(200), nullable=False)
-    # Tells whether the description has changed since.
+    # Tells whether the description has changed since, see word_preparation.py.
     text_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     # 16-bit floats, of length 1 together.
     vector: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+
+
+class PhotoWords(Base):
+    """The words of a description in a form that the search counts quickly.
+
+    The database deletes the row when a text changes, see photo_word_triggers.py.
+    """
+
+    __tablename__ = "photo_words"
+    __table_args__ = (Index("ix_photo_words_version", "version", "asset_id"),)
+
+    asset_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("assets.id", ondelete="CASCADE"), primary_key=True
+    )
+    #: Rows of an earlier way to prepare them do not count, see services/photo_words.py.
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    sizes: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    words: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
 
 
 class PhotoScan(Base):

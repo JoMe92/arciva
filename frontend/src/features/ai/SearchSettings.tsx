@@ -10,6 +10,8 @@ import {
 } from '../../shared/api/ai'
 import SignIn from './SignIn'
 import { AI_KEY } from './useAi'
+import { fromServer, rich, t } from '../../shared/i18n'
+import { LOCALE } from '../../shared/language'
 
 export const SEARCH_KEY = ['ai-search-settings']
 
@@ -49,28 +51,28 @@ export default function SearchSettings() {
       ready: signed_in,
       canSignIn: installed && !signed_in,
       hint: installed
-        ? 'Uses your plan, which photos and the assistant need as well.'
-        : 'Not installed on the server.',
+        ? t('Uses your plan, which photos and the assistant need as well.')
+        : t('Not installed on the server.'),
     })),
     {
       id: 'service' as Chooser,
       name: state.service,
       ready: Boolean(state.key),
       canSignIn: false,
-      hint: state.key ? 'Each search is billed there.' : 'Needs a key.',
+      hint: state.key ? t('Each search is billed there.') : t('Needs a key.'),
     },
   ]
 
   return (
     <section className="mt-6 space-y-4 border-t border-border pt-5">
       <div className="space-y-1">
-        <h3 className="text-subhead">Search by meaning</h3>
+        <h3 className="text-subhead">{t('Search by meaning')}</h3>
         <p className="text-footnote text-text-muted">
-          Finds photos by their descriptions. No photo is sent for a search.
+          {t('Finds photos by their descriptions. No photo is sent for a search.')}
         </p>
       </div>
       <fieldset disabled={busy} className="space-y-1">
-        <legend className="field-label mb-1">Who chooses the photos</legend>
+        <legend className="field-label mb-1">{t('Who chooses the photos')}</legend>
         {choices.map(({ id, name, ready, canSignIn, hint }) => (
           <div key={id} className="flex flex-wrap items-center gap-x-3">
             <label className="flex min-h-control min-w-0 flex-1 items-start gap-3 py-1.5 text-body">
@@ -91,10 +93,10 @@ export default function SearchSettings() {
               <button
                 type="button"
                 className="btn btn--secondary btn--compact"
-                aria-label={`Sign in to ${name}`}
+                aria-label={t('Sign in to {name}', { name })}
                 onClick={() => setSigningIn(id)}
               >
-                Sign in
+                {t('Sign in')}
               </button>
             ) : null}
           </div>
@@ -104,10 +106,14 @@ export default function SearchSettings() {
         <SignIn program={waitingFor.name} command={waitingFor.sign_in_command ?? ''} />
       ) : null}
       <div className="space-y-3">
-        <h4 className="field-label">Faster search with {state.service}</h4>
+        <h4 className="field-label">
+          {t('Faster search with {service}', { service: state.service })}
+        </h4>
         {state.problem ? (
           <p role="status" className="message message--warning">
-            {state.problem} Until then, searches work without it.
+            {t('{problem} Until then, searches work without it.', {
+              problem: fromServer(state.problem),
+            })}
           </p>
         ) : null}
         {editing ? (
@@ -118,10 +124,11 @@ export default function SearchSettings() {
             {state.key ? (
               <label className="flex min-h-control items-center justify-between gap-3 text-body">
                 <span>
-                  Prepare searches with {state.service}
-                  <span className="field-hint block">
-                    Descriptions and questions are sent there, never photos.
-                  </span>
+                  {rich(
+                    'Prepare searches with {service}<0>Descriptions and questions are sent there, never photos.</0>',
+                    [<span className="field-hint block" />],
+                    { service: state.service }
+                  )}
                 </span>
                 <input
                   type="checkbox"
@@ -136,10 +143,10 @@ export default function SearchSettings() {
             {state.key && state.chooser === 'service' ? (
               <label className="flex min-h-control items-center justify-between gap-3 text-body">
                 <span>
-                  Search by itself
-                  <span className="field-hint block">
-                    When no photo has the words you typed. Each time is billed.
-                  </span>
+                  {rich(
+                    'Search by itself<0>When no photo has the words you typed. Each time is billed.</0>',
+                    [<span className="field-hint block" />]
+                  )}
                 </span>
                 <input
                   type="checkbox"
@@ -158,7 +165,9 @@ export default function SearchSettings() {
                 disabled={busy}
                 onClick={() => setEditing(true)}
               >
-                {state.key === 'own' ? 'Replace key' : `Add ${state.service} key`}
+                {state.key === 'own'
+                  ? t('Replace key')
+                  : t('Add {service} key', { service: state.service })}
               </button>
               {state.key === 'own' ? (
                 <button
@@ -167,7 +176,7 @@ export default function SearchSettings() {
                   disabled={busy}
                   onClick={() => remove.mutate()}
                 >
-                  Remove key
+                  {t('Remove key')}
                 </button>
               ) : null}
             </div>
@@ -189,8 +198,10 @@ function KeyStatus({ state }: { state: SearchState }) {
   if (!state.key)
     return (
       <p className="text-footnote text-text-muted">
-        Optional. With your own key, {state.service} finds the candidates, so the program above has
-        less to do. {state.service} bills you for it.
+        {t(
+          'Optional. With your own key, {service} finds the candidates, so the program above has less to do. {service} bills you for it.',
+          { service: state.service }
+        )}
       </p>
     )
   return (
@@ -198,20 +209,24 @@ function KeyStatus({ state }: { state: SearchState }) {
       <p>
         {state.key === 'own' ? (
           <>
-            Your key ends in <span className="font-mono">{state.key_end}</span>.
+            {rich('Your key ends in <0>{end}</0>.', [<span className="font-mono" />], {
+              end: state.key_end,
+            })}
           </>
         ) : (
-          'The key is provided by this server.'
+          t('The key is provided by this server.')
         )}
       </p>
       {preparing(state) ? (
         <>
           <p role="status">
-            {state.prepared.toLocaleString('en')} of {state.described.toLocaleString('en')}{' '}
-            descriptions prepared
+            {t('{prepared} of {described} descriptions prepared', {
+              prepared: state.prepared.toLocaleString(LOCALE),
+              described: state.described.toLocaleString(LOCALE),
+            })}
           </p>
           <progress
-            aria-label="Prepared descriptions"
+            aria-label={t('Prepared descriptions')}
             max={state.described}
             value={state.prepared}
           />
@@ -247,13 +262,14 @@ function KeyForm({
     <form onSubmit={submit} className="space-y-3">
       {window.isSecureContext === false ? (
         <p className="message message--warning">
-          This connection is not encrypted. Others in the network could read the key. Open Arciva
-          with HTTPS or on the computer it runs on.
+          {t(
+            'This connection is not encrypted. Others in the network could read the key. Open Arciva with HTTPS or on the computer it runs on.'
+          )}
         </p>
       ) : null}
       <div>
         <label className="field-label">
-          {state.service} key
+          {t('{service} key', { service: state.service })}
           <input
             className="field font-mono"
             type="password"
@@ -276,27 +292,30 @@ function KeyForm({
         <p id="service-key-hint" className="field-hint">
           {state.service === 'TensorX' ? (
             <>
-              Best create{' '}
-              <a href={TENSORX_KEYS} target="_blank" rel="noreferrer" className="underline">
-                a key only for Arciva
-              </a>
-              , with a spend limit.{' '}
+              {rich('Best create <0>a key only for Arciva</0>, with a spend limit.', [
+                <a href={TENSORX_KEYS} target="_blank" rel="noreferrer" className="underline" />,
+              ])}{' '}
             </>
           ) : null}
-          It is stored encrypted and never shown again.
+          {t('It is stored encrypted and never shown again.')}
         </p>
       </div>
       <p className="text-footnote text-text-muted">
         {state.described
-          ? `After saving, ${state.described.toLocaleString('en')} descriptions are sent to ${state.service} once, and later those of new photos.`
-          : `After saving, the descriptions of your photos are sent to ${state.service}.`}
+          ? t(
+              'After saving, {described} descriptions are sent to {service} once, and later those of new photos.',
+              { described: state.described.toLocaleString(LOCALE), service: state.service }
+            )
+          : t('After saving, the descriptions of your photos are sent to {service}.', {
+              service: state.service,
+            })}
       </p>
       <div className="flex flex-wrap gap-2">
         <button type="submit" className="btn btn--primary" disabled={!key.trim() || save.isPending}>
-          {save.isPending ? 'Checking…' : 'Check and save'}
+          {save.isPending ? t('Checking…') : t('Check and save')}
         </button>
         <button type="button" className="btn btn--secondary" onClick={onDone}>
-          Cancel
+          {t('Cancel')}
         </button>
       </div>
     </form>

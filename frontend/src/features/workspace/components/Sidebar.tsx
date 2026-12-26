@@ -11,6 +11,7 @@ import { DateTreeYearNode, DateTreeDayNode, ProjectOverviewData } from '../types
 import { PROJECT_DATE_FORMAT } from '../utils'
 import { PanelSection } from './PanelSection'
 import { LOCALE } from '../../../shared/language'
+import { t as say } from '../../../shared/i18n'
 const LEFT_PANEL_ID = 'workspace-sidebar'
 const LEFT_PANEL_CONTENT_ID = `${LEFT_PANEL_ID}-content`
 const LEFT_OVERVIEW_SECTION_ID = `${LEFT_PANEL_ID}-overview`
@@ -148,7 +149,7 @@ export function Sidebar({
     <aside
       id={LEFT_PANEL_ID}
       role="complementary"
-      aria-label="Sidebar"
+      aria-label={say('Sidebar')}
       className={`relative h-full min-h-0 ${isMobilePanel ? 'touch-panel' : ''}`}
       data-state={collapsedState ? 'collapsed' : 'expanded'}
     >
@@ -162,7 +163,7 @@ export function Sidebar({
             <header className="flex flex-none items-center gap-3 border-b border-[var(--border,#EDE1C6)] px-3 py-2">
               <button
                 type="button"
-                aria-label="Collapse sidebar"
+                aria-label={say('Collapse sidebar')}
                 aria-controls={LEFT_PANEL_CONTENT_ID}
                 onClick={onCollapse}
                 className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border,#EDE1C6)] text-[var(--text,#1F1E1B)] transition hover:border-[var(--text,#1F1E1B)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
@@ -170,7 +171,9 @@ export function Sidebar({
                 <ChevronLeftIcon className="h-4 w-4" aria-hidden="true" />
               </button>
               <LayoutListIcon className="h-4 w-4 text-[var(--text,#1F1E1B)]" aria-hidden="true" />
-              <span className="text-sm font-semibold text-[var(--text,#1F1E1B)]">Project</span>
+              <span className="text-sm font-semibold text-[var(--text,#1F1E1B)]">
+                {say('Project')}
+              </span>
             </header>
           ) : null}
 
@@ -179,13 +182,13 @@ export function Sidebar({
               id={LEFT_DATE_SECTION_ID}
               ref={dateSectionRef}
               icon={<CalendarIcon className="h-4 w-4" aria-hidden="true" />}
-              label="Date"
+              label={say('Date')}
               open={dateSectionOpen}
               onToggle={() => setDateSectionOpen((open) => !open)}
             >
               {photosLoading ? (
                 <p className="mb-1 text-xs text-text-muted">
-                  {dateTree.length ? 'Only the photos loaded so far' : 'Loading dates…'}
+                  {dateTree.length ? say('Only the photos loaded so far') : say('Loading dates…')}
                 </p>
               ) : null}
               {dateTree.length ? (
@@ -266,7 +269,9 @@ export function Sidebar({
                   })}
                 </ul>
               ) : photosLoading ? null : (
-                <p className="text-xs text-[var(--text-muted,#6B645B)]">No dates available.</p>
+                <p className="text-xs text-[var(--text-muted,#6B645B)]">
+                  {say('No dates available.')}
+                </p>
               )}
             </PanelSection>
 
@@ -274,7 +279,7 @@ export function Sidebar({
               id={LEFT_OVERVIEW_SECTION_ID}
               ref={overviewSectionRef}
               icon={<LayoutListIcon className="h-4 w-4" aria-hidden="true" />}
-              label="Overview"
+              label={say('Overview')}
               open={overviewSectionOpen}
               onToggle={() => setOverviewSectionOpen((open) => !open)}
             >
@@ -290,17 +295,19 @@ export function Sidebar({
                 />
               ) : onReloadProject ? (
                 <div role="alert" className="space-y-2 text-footnote">
-                  <p>The project details could not be loaded.</p>
+                  <p>{say('The project details could not be loaded.')}</p>
                   <button
                     type="button"
                     onClick={onReloadProject}
                     className="btn btn--secondary btn--compact"
                   >
-                    Try again
+                    {say('Try again')}
                   </button>
                 </div>
               ) : (
-                <p className="text-sm text-[var(--text-muted,#6B645B)]">Loading project details…</p>
+                <p className="text-sm text-[var(--text-muted,#6B645B)]">
+                  {say('Loading project details…')}
+                </p>
               )}
             </PanelSection>
 
@@ -309,13 +316,13 @@ export function Sidebar({
                 id={LEFT_IMPORT_SECTION_ID}
                 ref={importSectionRef}
                 icon={<ImportIcon className="h-4 w-4" aria-hidden="true" />}
-                label="Import"
+                label={say('Import')}
                 open={importSectionOpen}
                 onToggle={() => setImportSectionOpen((open) => !open)}
               >
                 <div className="space-y-3">
                   <p className="text-xs text-[var(--text-muted,#6B645B)]">
-                    Add photos to this project.
+                    {say('Add photos to this project.')}
                   </p>
                   <button
                     type="button"
@@ -324,7 +331,7 @@ export function Sidebar({
                     className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-contrast shadow-sm transition hover:bg-(--primary-strong) focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                   >
                     <ImportIcon className="h-4 w-4" aria-hidden="true" />
-                    Import photos
+                    {say('Import photos')}
                   </button>
                 </div>
               </PanelSection>
@@ -342,13 +349,13 @@ export function Sidebar({
           {collapsed ? (
             <div
               role="toolbar"
-              aria-label="Sidebar rail"
+              aria-label={say('Sidebar rail')}
               className="pointer-events-auto flex h-full w-full flex-col items-center bg-[var(--surface,#FFFFFF)] px-1 py-3"
             >
               <div className="flex flex-col items-center gap-2">
                 <InspectorRailButton
                   icon={<ChevronRightIcon className="h-4 w-4" aria-hidden="true" />}
-                  label="Expand Project Overview panel"
+                  label={say('Expand Project Overview panel')}
                   onClick={onExpand}
                 />
                 <RailDivider />
@@ -356,21 +363,21 @@ export function Sidebar({
               <div className="mt-3 flex flex-1 flex-col items-center gap-2">
                 <InspectorRailButton
                   icon={<LayoutListIcon className="h-4 w-4" aria-hidden="true" />}
-                  label="Overview"
+                  label={say('Overview')}
                   onClick={() => handleRailSelect('overview')}
                   ariaControls={LEFT_OVERVIEW_SECTION_ID}
                   ariaExpanded={overviewSectionOpen}
                 />
                 <InspectorRailButton
                   icon={<ImportIcon className="h-4 w-4" aria-hidden="true" />}
-                  label="Import"
+                  label={say('Import')}
                   onClick={() => handleRailSelect('import')}
                   ariaControls={LEFT_IMPORT_SECTION_ID}
                   ariaExpanded={importSectionOpen}
                 />
                 <InspectorRailButton
                   icon={<CalendarIcon className="h-4 w-4" aria-hidden="true" />}
-                  label="Date"
+                  label={say('Date')}
                   onClick={() => handleRailSelect('date')}
                   ariaControls={LEFT_DATE_SECTION_ID}
                   ariaExpanded={dateSectionOpen}
@@ -509,7 +516,7 @@ function ProjectOverviewDetails({
   return (
     <div className="space-y-4 text-sm">
       <label className="block text-xs text-[var(--text-muted,#6B645B)]">
-        Project name
+        {say('Project name')}
         <input
           value={name}
           onChange={(event) => setName(event.target.value)}
@@ -523,7 +530,7 @@ function ProjectOverviewDetails({
         ) : null}
       </label>
       <label className="block text-xs text-[var(--text-muted,#6B645B)]">
-        Description
+        {say('Description')}
         <textarea
           value={description}
           onChange={(event) => setDescription(event.target.value)}
@@ -534,7 +541,7 @@ function ProjectOverviewDetails({
         />
       </label>
       <label className="block text-xs text-[var(--text-muted,#6B645B)]">
-        Client
+        {say('Client')}
         <input
           value={client}
           onChange={(event) => setClient(event.target.value)}
@@ -544,7 +551,7 @@ function ProjectOverviewDetails({
         />
       </label>
       <div>
-        <p className="text-xs text-[var(--text-muted,#6B645B)]">Tags</p>
+        <p className="text-xs text-[var(--text-muted,#6B645B)]">{say('Tags')}</p>
         <div className="mt-2 flex flex-wrap gap-2">
           {tags.length ? (
             tags.map((tag) => (
@@ -553,7 +560,7 @@ function ProjectOverviewDetails({
                 type="button"
                 onClick={() => handleRemoveTag(tag)}
                 disabled={updatePending}
-                aria-label={`Remove tag ${tag}`}
+                aria-label={say('Remove tag {tag}', { tag })}
                 className="inline-flex items-center gap-1 rounded-full border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-3 py-0.5 text-[11px] text-[var(--text,#1F1E1B)] transition hover:border-[var(--text,#1F1E1B)]"
               >
                 <span>{tag}</span>
@@ -561,7 +568,7 @@ function ProjectOverviewDetails({
               </button>
             ))
           ) : (
-            <span className="text-[12px] text-[var(--text-muted,#6B645B)]">No tags</span>
+            <span className="text-[12px] text-[var(--text-muted,#6B645B)]">{say('No tags')}</span>
           )}
         </div>
         <div className="mt-2 flex items-center gap-2">
@@ -575,7 +582,7 @@ function ProjectOverviewDetails({
               }
             }}
             disabled={updatePending}
-            placeholder="Add tag"
+            placeholder={say('Add tag')}
             className="h-9 min-w-0 flex-1 rounded-full border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-3 text-[12px] text-[var(--text,#1F1E1B)] focus:outline-none focus:ring-2 focus:ring-focus"
           />
           <button
@@ -584,32 +591,32 @@ function ProjectOverviewDetails({
             disabled={updatePending}
             className="inline-flex h-9 flex-none items-center rounded-full border border-[var(--border,#EDE1C6)] px-4 text-[12px] font-semibold text-[var(--text,#1F1E1B)]"
           >
-            Add
+            {say('Add')}
           </button>
         </div>
       </div>
       <div className="grid gap-2 rounded-[18px] border border-[var(--border,#EDE1C6)] bg-[var(--surface-subtle,#FBF7EF)] p-3 text-[12px] text-[var(--text-muted,#6B645B)] grid-cols-2">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-wide">Files</p>
+          <p className="text-[11px] font-semibold uppercase tracking-wide">{say('Files')}</p>
           <p className="mt-1 text-base font-semibold text-[var(--text,#1F1E1B)]">
             {data.assetCount.toLocaleString(LOCALE)}
           </p>
         </div>
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-wide">Created</p>
+          <p className="text-[11px] font-semibold uppercase tracking-wide">{say('Created')}</p>
           <p className="mt-1 text-sm text-[var(--text,#1F1E1B)]">{createdLabel}</p>
         </div>
       </div>
       {updateError ? (
         <div role="alert" className="message message--danger">
-          <p>Not saved yet. Your text is still here. {updateError}</p>
+          <p>{say('Not saved yet. Your text is still here. {updateError}', { updateError })}</p>
           <button
             type="button"
             className="mt-1 font-semibold underline"
             disabled={updatePending}
             onClick={() => void onUpdate({})}
           >
-            Try again
+            {say('Try again')}
           </button>
         </div>
       ) : null}

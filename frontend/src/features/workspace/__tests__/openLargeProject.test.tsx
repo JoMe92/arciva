@@ -276,6 +276,59 @@ it('keeps the chosen day until its photos have come', async () => {
   expect(await within(active).findByText('1 of 300 photos')).toBeInTheDocument()
 })
 
+it('counts photos and not files in the dates', async () => {
+  serve(TOTAL)
+  open()
+  await act(async () => first(files(FIRST_PHOTOS)))
+  const year = () => screen.getByText('2024').closest('button')!.parentElement!
+  await waitFor(() => expect(year()).toHaveTextContent(/^2024100$/))
+  await act(async () => complete(files(600)))
+  await waitFor(() => expect(year()).toHaveTextContent(/^2024300$/))
+})
+
+for (const phone of [false, true]) {
+  it(`says that a filter only knows a part of the photos, ${phone ? 'phone' : 'desktop'}`, async () => {
+    setPhone(phone)
+    serve(TOTAL)
+    open()
+    await act(async () => first(files(FIRST_PHOTOS)))
+    await screen.findByText('200 of 10,900 files loaded…')
+    fireEvent.click(screen.getByRole('button', { name: /^Filters/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'At least 4 stars' }))
+    expect(await screen.findByText('No matches so far')).toBeInTheDocument()
+    expect(screen.getByText(/^Not all photos are loaded yet/)).toBeInTheDocument()
+    expect(screen.getByText('0 of 100 photos so far')).toBeInTheDocument()
+
+    // Three of the photos that come later have stars, each with its RAW file.
+    const all = files(600).map((item, index) => (index < 594 ? item : { ...item, rating: 5 }))
+    await act(async () => complete(all))
+    expect(await screen.findByText('3 of 300 photos')).toBeInTheDocument()
+    expect(screen.queryByText(/so far|Not all photos/)).toBeNull()
+  })
+}
+
+for (const phone of [false, true]) {
+  it(`offers the dates along the grid only when all are known, ${phone ? 'phone' : 'desktop'}`, async () => {
+    setPhone(phone)
+    // The test browser has no layout, and a grid that fits on the screen needs no handle.
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(768)
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(51_200)
+    const handle = () => screen.queryByRole('slider', { name: 'Go to date' })
+    serve(TOTAL)
+    open()
+    await act(async () => first(files(FIRST_PHOTOS)))
+    await screen.findByText('200 of 10,900 files loaded…')
+    const grid = () => screen.getAllByRole('button', { name: /IMG_/ })[0].closest('.grid')!
+    act(() => void fireEvent.scroll(grid().parentElement!))
+    expect(handle()).toBeNull()
+
+    await act(async () => complete(files(600)))
+    await waitFor(() => expect(screen.queryByText(/files loaded/)).toBeNull())
+    act(() => void fireEvent.scroll(grid().parentElement!))
+    await waitFor(() => expect(handle()).not.toBeNull())
+  })
+}
+
 it('ends its requests when it is left, however often it is opened', async () => {
   const running = new Set<string>()
   let most = 0

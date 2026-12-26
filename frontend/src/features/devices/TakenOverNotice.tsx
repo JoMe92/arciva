@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { PageNotice } from '../../components/PageNotices'
 import { fetchOriginalsPlace } from '../../shared/api/processing'
+import { t } from '../../shared/i18n'
 
 /** Says why nothing can be changed: another computer is the server now. */
 export default function TakenOverNotice() {
@@ -15,7 +16,7 @@ export default function TakenOverNotice() {
   return (
     <PageNotice
       urgent
-      title="Another computer has taken over"
+      title={t('Another computer has taken over')}
       onClose={() => setHidden(true)}
       actions={
         <button
@@ -23,12 +24,13 @@ export default function TakenOverNotice() {
           onClick={() => setHidden(true)}
           className="btn btn--secondary btn--compact"
         >
-          Only look
+          {t('Only look')}
         </button>
       }
     >
-      This is the earlier server. You can still look at photos here, but it accepts no changes. Open
-      Arciva at its new address.
+      {t(
+        'This is the earlier server. You can still look at photos here, but it accepts no changes. Open Arciva at its new address.'
+      )}
     </PageNotice>
   )
 }

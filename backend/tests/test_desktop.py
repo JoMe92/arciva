@@ -179,6 +179,31 @@ def test_database_on_another_disk(start, tmp_path):
     assert not (program.data_dir / "db" / "arciva.db").exists()
 
 
+def test_the_window_moves_the_database(start, tmp_path):
+    port = str(_free_port())
+    program = start("--browser", "--port", port)
+    fast = tmp_path / "fast disk"
+    with httpx.Client(base_url=program.url, timeout=30) as client:
+        client.post(
+            "/auth/signup", json={**ACCOUNT, "setup_code": ""}
+        ).raise_for_status()
+        client.post("/v1/projects", json={"title": "Moved"}).raise_for_status()
+        url = "/v1/database-place"
+        place = client.put(url, json={"folder": str(fast)}).raise_for_status().json()
+        assert place["next_folder"] == str(fast)
+        assert not fast.exists()
+    program.end()
+
+    again = start("--browser", "--port", port)
+    with httpx.Client(base_url=again.url, timeout=30) as client:
+        client.post("/auth/login", json=ACCOUNT).raise_for_status()
+        titles = [found["title"] for found in client.get("/v1/projects").json()]
+        assert titles == ["Moved"]
+        place = client.get("/v1/database-place").json()
+        assert (place["folder"], place["next_folder"]) == (str(fast), None)
+    assert (fast / "arciva.db").is_file()
+
+
 def test_network_access(start):
     port = _free_port()
     program = start("--browser", "--port", str(port))

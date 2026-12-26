@@ -6,6 +6,8 @@ import { RawPlaceholderFrame } from '../../../components/RawPlaceholder'
 import DialogHeader from '../../../components/DialogHeader'
 import { trapTab } from '../../../shared/trapTab'
 import { useCompactLayout } from '../../../shared/hooks/useCompactLayout'
+import { colorName } from '../../../shared/colorName'
+import { t as say } from '../../../shared/i18n'
 
 export function CountBadge({ count, className = '' }: { count: number; className?: string }) {
   return (
@@ -100,7 +102,7 @@ export function OverlayDialog({
           title={title}
           onClose={onClose}
           actions={headerAction}
-          closeLabel={`Close ${title}`}
+          closeLabel={say('Close {title}', { title })}
         />
         <div className="min-h-0 overflow-y-auto px-4 py-4 sm:px-6">
           {children}
@@ -150,8 +152,8 @@ export function ColorSwatch({
   return (
     <div className="relative inline-block">
       <button
-        aria-label={`Color ${value}`}
-        title={`Color ${value}`}
+        aria-label={say('Color {value}', { value: colorName(value) })}
+        title={say('Color {value}', { value: colorName(value) })}
         aria-expanded={open}
         type="button"
         className={`inline-flex items-center justify-center rounded-full ${large ? 'h-11 w-11 border border-[var(--border,#E1D3B9)]' : 'h-6 w-6'}`}
@@ -171,8 +173,8 @@ export function ColorSwatch({
               <button
                 key={k}
                 type="button"
-                aria-label={k}
-                title={k}
+                aria-label={colorName(k)}
+                title={colorName(k)}
                 className={`rounded-full border border-[var(--border,#E1D3B9)] ${large ? 'h-11 w-11' : 'h-6 w-6'} ${k === value ? 'ring-2 ring-[var(--text,#1F1E1B)] ring-offset-2 ring-offset-[var(--surface,#FFFFFF)]' : ''}`}
                 style={{ backgroundColor: map[k] }}
                 onClick={() => {
@@ -241,25 +243,29 @@ export function NoResults({
     <div className="grid place-items-center h-[60vh] text-center">
       <div className="inline-flex flex-col items-center gap-3 p-6 rounded-xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]">
         <div className="text-base font-semibold">
-          {incomplete ? 'No matches so far' : 'No matches'}
+          {incomplete ? say('No matches so far') : say('No matches')}
         </div>
         <div className="text-xs text-[var(--text-muted,#6B645B)] max-w-[420px]">
           {incomplete
-            ? 'Not all photos are loaded yet. Matching photos appear here as soon as they are.'
+            ? say('Not all photos are loaded yet. Matching photos appear here as soon as they are.')
             : onSearchMeaning
-              ? 'No photo has these words. The search by meaning looks at what the photos show.'
-              : 'Your filters hide all photos. Try lowering the minimum rating or clearing the color/type filters.'}
+              ? say(
+                  'No photo has these words. The search by meaning looks at what the photos show.'
+                )
+              : say(
+                  'Your filters hide all photos. Try lowering the minimum rating or clearing the color/type filters.'
+                )}
         </div>
         {onSearchMeaning && !incomplete ? (
           <button type="button" onClick={onSearchMeaning} className="btn btn--primary">
-            Search by meaning
+            {say('Search by meaning')}
           </button>
         ) : null}
         <button
           onClick={onReset}
           className="mt-1 px-3 py-2 rounded-md border border-[var(--border,#E1D3B9)] text-xs"
         >
-          Reset filters
+          {say('Reset filters')}
         </button>
       </div>
     </div>

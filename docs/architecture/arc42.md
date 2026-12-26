@@ -29,7 +29,7 @@ flowchart LR
 | **app** | API, login, uploads, exports, and delivery of the built web app | `backend/app/` |
 | **worker** | Import, previews, search index, trash cleanup | `backend/worker/` |
 | **Image pipeline** | Decoding, scaling, edits, encoding, merging photos (`align.rs`, `blend.rs`, `merge.rs`), comparison of similar photos. Rust, called from Python in both processes. | `native/` |
-| **Readers** | LibRaw, libheif, FFmpeg and exiftool in processes without rights, each for one account, see [ADR-0011](adrs/ADR-0011-isolated-decoding.md) | `backend/app/decoding/`, `exiftool_guard.py` |
+| **Readers** | LibRaw, libheif, FFmpeg and exiftool in processes without rights, each for one account, see [ADR-0011](adrs/ADR-0011-isolated-decoding.md) | `backend/app/decoding/`, `exiftool_guard.py`, `exiftool_windows.py` |
 | **Web app** | User interface and live preview of edits | `frontend/` |
 | **PostgreSQL** | All metadata. SQLite is the alternative for small or development setups. | `backend/app/models.py` |
 | **Redis** | Queue between app and worker | |
@@ -113,7 +113,7 @@ The export runs in the API process, see [Export service](../backend/export-servi
 
 ### AI
 
-Optional, for each account. The worker starts Claude Code or Codex, which looks at a reduced version of each new photo and returns a description, a score and the direction. The assistant runs the same program in the API process and can only use the tools of Arciva (`backend/app/services/agent_tools.py`). See the specifications [ai-photos](../../openspec/specs/ai-photos/spec.md) and [chat-assistant](../../openspec/specs/chat-assistant/spec.md).
+Optional, for each account. The worker starts Claude Code or Codex, which looks at a reduced version of each new photo and returns a description, a score and the direction. The assistant runs the same program in the API process and can only use the tools of Arciva (`backend/app/services/agent_tools.py`). Changes of many photos are orders in the database (`backend/app/services/agent_orders.py`), with the state and the earlier edits of each photo. So they are finished after a restart, never done twice, and can be undone. See the specifications [ai-photos](../../openspec/specs/ai-photos/spec.md) and [chat-assistant](../../openspec/specs/chat-assistant/spec.md).
 
 ### People and things
 

@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import type { ExportSharpening, WatermarkPlace } from '../../shared/api/exports'
 import { hasQuality, type ExportSettingsSnapshot } from './exportPresets'
+import { t } from '../../shared/i18n'
 
 const MIN_LONG_EDGE = 256
 const MAX_LONG_EDGE = 12_000
@@ -10,7 +11,10 @@ export function longEdgeError({ sizeMode, longEdge }: ExportSettingsSnapshot) {
   if (sizeMode === 'original' || (longEdge >= MIN_LONG_EDGE && longEdge <= MAX_LONG_EDGE)) {
     return null
   }
-  return `Choose between ${MIN_LONG_EDGE} and ${MAX_LONG_EDGE} px.`
+  return t('Choose between {MIN_LONG_EDGE} and {MAX_LONG_EDGE} px.', {
+    MIN_LONG_EDGE,
+    MAX_LONG_EDGE,
+  })
 }
 
 const MIN_FILE_KB = 50
@@ -19,23 +23,23 @@ const MAX_FILE_KB = 100_000
 export function fileLimitError({ outputFormat, maxFileKb }: ExportSettingsSnapshot) {
   if (outputFormat !== 'JPEG' || maxFileKb === null) return null
   if (maxFileKb >= MIN_FILE_KB && maxFileKb <= MAX_FILE_KB) return null
-  return `Choose between ${MIN_FILE_KB} and ${MAX_FILE_KB} KB.`
+  return t('Choose between {MIN_FILE_KB} and {MAX_FILE_KB} KB.', { MIN_FILE_KB, MAX_FILE_KB })
 }
 
 /** The parts the server knows. */
 const NAME_PARTS = ['name', 'number', 'date', 'time', 'project', 'camera']
 const NAME_CHOICES = [
-  { pattern: '', label: 'As the original' },
-  { pattern: '{name}-{number}', label: 'Original and number' },
-  { pattern: '{date}-{number}', label: 'Date and number' },
-  { pattern: '{project}-{number}', label: 'Project and number' },
+  { pattern: '', label: t('As the original') },
+  { pattern: '{name}-{number}', label: t('Original and number') },
+  { pattern: '{date}-{number}', label: t('Date and number') },
+  { pattern: '{project}-{number}', label: t('Project and number') },
 ]
 
 export function namePatternError({ namePattern }: ExportSettingsSnapshot) {
   const unknown = [...namePattern.matchAll(/\{([^{}]*)\}/g)].find(
     ([, part]) => !NAME_PARTS.includes(part)
   )
-  return unknown ? `${unknown[0]} is unknown.` : null
+  return unknown ? t('{value} is unknown.', { value: unknown[0] }) : null
 }
 
 export const exportSettingsError = (settings: ExportSettingsSnapshot) =>
@@ -81,7 +85,7 @@ export function ExportSettingsForm({
   const sheet = settings.contactSheetEnabled ? settings.contactSheetFormat : ''
   return (
     <div className="grid gap-3 sm:grid-cols-2">
-      <Field label="Format">
+      <Field label={t('Format')}>
         <select
           value={settings.outputFormat}
           onChange={(event) =>
@@ -89,14 +93,14 @@ export function ExportSettingsForm({
           }
           className="field"
         >
-          <option value="JPEG">JPEG</option>
-          <option value="PNG">PNG</option>
-          <option value="TIFF">TIFF</option>
-          <option value="AVIF">AVIF, smaller than JPEG</option>
+          <option value="JPEG">{'JPEG'}</option>
+          <option value="PNG">{'PNG'}</option>
+          <option value="TIFF">{'TIFF'}</option>
+          <option value="AVIF">{t('AVIF, smaller than JPEG')}</option>
         </select>
       </Field>
       {hasQuality(settings) ? (
-        <Field label={settings.outputFormat === 'AVIF' ? 'Quality' : 'JPEG quality'}>
+        <Field label={settings.outputFormat === 'AVIF' ? t('Quality') : t('JPEG quality')}>
           <select
             value={settings.jpegQuality}
             onChange={(event) => onChange({ jpegQuality: Number(event.target.value) })}
@@ -111,13 +115,13 @@ export function ExportSettingsForm({
         </Field>
       ) : null}
       <div>
-        <Field label="Longest side in pixels">
+        <Field label={t('Longest side in pixels')}>
           <input
             type="number"
             inputMode="numeric"
             min={MIN_LONG_EDGE}
             max={MAX_LONG_EDGE}
-            placeholder="Original size"
+            placeholder={t('Original size')}
             value={settings.sizeMode === 'resize' ? settings.longEdge || '' : ''}
             onChange={(event) =>
               onChange(
@@ -132,7 +136,7 @@ export function ExportSettingsForm({
         </Field>
         <Problem>{error}</Problem>
       </div>
-      <Field label="Contact sheet">
+      <Field label={t('Contact sheet')}>
         <select
           value={sheet}
           onChange={(event) => {
@@ -145,14 +149,14 @@ export function ExportSettingsForm({
           }}
           className="field"
         >
-          <option value="">None</option>
-          <option value="PDF">PDF</option>
-          <option value="JPEG">JPEG</option>
-          <option value="TIFF">TIFF</option>
+          <option value="">{t('None', undefined, 'contact sheet')}</option>
+          <option value="PDF">{t('PDF')}</option>
+          <option value="JPEG">{'JPEG'}</option>
+          <option value="TIFF">{'TIFF'}</option>
         </select>
       </Field>
       {hasPairs ? (
-        <Field label="Pairs of RAW and JPEG">
+        <Field label={t('Pairs of RAW and JPEG')}>
           <select
             value={settings.rawHandling}
             onChange={(event) =>
@@ -160,20 +164,20 @@ export function ExportSettingsForm({
             }
             className="field"
           >
-            <option value="developed">Use the JPEG of the camera</option>
-            <option value="raw">Develop the RAW file</option>
+            <option value="developed">{t('Use the JPEG of the camera')}</option>
+            <option value="raw">{t('Develop the RAW file')}</option>
           </select>
         </Field>
       ) : null}
       {settings.outputFormat === 'JPEG' ? (
         <div>
-          <Field label="Largest file in KB">
+          <Field label={t('Largest file in KB')}>
             <input
               type="number"
               inputMode="numeric"
               min={MIN_FILE_KB}
               max={MAX_FILE_KB}
-              placeholder="No limit"
+              placeholder={t('No limit')}
               value={settings.maxFileKb ?? ''}
               onChange={(event) =>
                 onChange({ maxFileKb: event.target.value ? Number(event.target.value) : null })
@@ -185,19 +189,19 @@ export function ExportSettingsForm({
           <Problem>{limitError}</Problem>
         </div>
       ) : null}
-      <Field label="Sharpen for the output">
+      <Field label={t('Sharpen for the output')}>
         <select
           value={settings.sharpening}
           onChange={(event) => onChange({ sharpening: event.target.value as ExportSharpening })}
           className="field"
         >
-          <option value="none">Off</option>
-          <option value="low">Low</option>
-          <option value="standard">Standard</option>
-          <option value="high">High, for matte paper</option>
+          <option value="none">{t('Off')}</option>
+          <option value="low">{t('Low')}</option>
+          <option value="standard">{t('Standard')}</option>
+          <option value="high">{t('High, for matte paper')}</option>
         </select>
       </Field>
-      <Field label="File names">
+      <Field label={t('File names')}>
         <select
           value={ownName ? 'own' : settings.namePattern}
           onChange={(event) => {
@@ -212,12 +216,12 @@ export function ExportSettingsForm({
               {label}
             </option>
           ))}
-          <option value="own">Own pattern</option>
+          <option value="own">{t('Own pattern')}</option>
         </select>
       </Field>
       {ownName ? (
         <div className="sm:col-span-2">
-          <Field label="Pattern of the names">
+          <Field label={t('Pattern of the names')}>
             <input
               value={settings.namePattern}
               maxLength={120}
@@ -229,15 +233,17 @@ export function ExportSettingsForm({
             />
           </Field>
           <Problem>{nameError}</Problem>
-          <p className="field-hint">Possible: {NAME_PARTS.map((part) => `{${part}}`).join(' ')}</p>
+          <p className="field-hint">
+            {t('Possible: {value}', { value: NAME_PARTS.map((part) => `{${part}}`).join(' ') })}
+          </p>
         </div>
       ) : null}
       <div className="sm:col-span-2">
-        <Field label="Watermark">
+        <Field label={t('Watermark')}>
           <input
             value={watermark.text}
             maxLength={100}
-            placeholder="None"
+            placeholder={t('None', undefined, 'text')}
             onChange={(event) => changeMark({ text: event.target.value })}
             className="field"
           />
@@ -245,20 +251,20 @@ export function ExportSettingsForm({
       </div>
       {watermark.text.trim() ? (
         <>
-          <Field label="Place of the watermark">
+          <Field label={t('Place of the watermark')}>
             <select
               value={watermark.place}
               onChange={(event) => changeMark({ place: event.target.value as WatermarkPlace })}
               className="field"
             >
-              <option value="bottom-right">Bottom right</option>
-              <option value="bottom-left">Bottom left</option>
-              <option value="top-right">Top right</option>
-              <option value="top-left">Top left</option>
-              <option value="center">Centre</option>
+              <option value="bottom-right">{t('Bottom right')}</option>
+              <option value="bottom-left">{t('Bottom left')}</option>
+              <option value="top-right">{t('Top right')}</option>
+              <option value="top-left">{t('Top left')}</option>
+              <option value="center">{t('Centre')}</option>
             </select>
           </Field>
-          <Field label="Colour of the watermark">
+          <Field label={t('Colour of the watermark')}>
             <select
               value={watermark.tone}
               onChange={(event) =>
@@ -266,11 +272,15 @@ export function ExportSettingsForm({
               }
               className="field"
             >
-              <option value="light">White</option>
-              <option value="dark">Black</option>
+              <option value="light">{t('White')}</option>
+              <option value="dark">{t('Black')}</option>
             </select>
           </Field>
-          <Field label={`Width of the watermark: ${Math.round(watermark.size * 100)} %`}>
+          <Field
+            label={t('Width of the watermark: {value} %', {
+              value: Math.round(watermark.size * 100),
+            })}
+          >
             <input
               type="range"
               min={5}
@@ -281,7 +291,11 @@ export function ExportSettingsForm({
               className="h-control w-full accent-primary"
             />
           </Field>
-          <Field label={`Opacity of the watermark: ${Math.round(watermark.opacity * 100)} %`}>
+          <Field
+            label={t('Opacity of the watermark: {value} %', {
+              value: Math.round(watermark.opacity * 100),
+            })}
+          >
             <input
               type="range"
               min={10}

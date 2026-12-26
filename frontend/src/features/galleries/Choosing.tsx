@@ -8,6 +8,7 @@ import {
   type SharedGallery,
   type SharedPhoto,
 } from '../../shared/api/galleries'
+import { rich, count, t } from '../../shared/i18n'
 
 /** Marks photos at once, and takes it back if the server does not accept it. */
 export function useChoosing(token: string) {
@@ -63,11 +64,23 @@ export function SelectionBar({
         <div className="min-w-0 flex-1 text-body">
           <p role="status">
             {gallery.selection_sent ? (
-              'Your selection was sent. Thank you.'
+              t('Your selection was sent. Thank you.')
             ) : (
               <>
-                <strong>{limit ? `${chosen} of ${limit}` : chosen}</strong> chosen
-                {limit && chosen > limit ? `, ${chosen - limit} more than agreed` : ''}
+                {limit
+                  ? limit && chosen > limit
+                    ? rich(
+                        '<0>{chosen} of {limit}</0> chosen, {value} more than agreed',
+                        [<strong />],
+                        { chosen, limit, value: chosen - limit }
+                      )
+                    : rich('<0>{chosen} of {limit}</0> chosen', [<strong />], { chosen, limit })
+                  : limit && chosen > limit
+                    ? rich('<0>{chosen}</0> chosen, {value} more than agreed', [<strong />], {
+                        chosen,
+                        value: chosen - limit,
+                      })
+                    : rich('<0>{chosen}</0> chosen', [<strong />], { chosen })}
               </>
             )}
           </p>
@@ -84,7 +97,7 @@ export function SelectionBar({
             onClick={() => setSending(true)}
             className="btn btn--primary"
           >
-            Send selection
+            {t('Send selection')}
           </button>
         )}
       </div>
@@ -130,20 +143,21 @@ function SendDialog({
   }
   return createPortal(
     <ModalShell
-      title={`Send ${chosen} chosen photo${chosen === 1 ? '' : 's'}`}
+      title={count(chosen, 'Send {n} chosen photo', 'Send {n} chosen photos')}
       onClose={onClose}
       closeDisabled={pending}
       onPrimary={() => void send()}
-      primaryLabel={pending ? 'Sending…' : 'Send'}
+      primaryLabel={pending ? t('Sending…') : t('Send')}
       primaryDisabled={pending}
     >
       <div className="space-y-3">
         <p className="text-body">
-          Afterwards, the selection cannot be changed, unless the person who shared the photos
-          allows it again.
+          {t(
+            'Afterwards, the selection cannot be changed, unless the person who shared the photos allows it again.'
+          )}
         </p>
         <label className="field-label">
-          Message (optional)
+          {t('Message (optional)')}
           <textarea
             rows={4}
             maxLength={2000}
@@ -196,7 +210,7 @@ export function PhotoChoice({
           autoFocus
           rows={2}
           maxLength={500}
-          aria-label="Note about this photo"
+          aria-label={t('Note about this photo')}
           value={note}
           onChange={(event) => setNote(event.target.value)}
           // Also when the next photo is opened with a swipe.
@@ -204,7 +218,7 @@ export function PhotoChoice({
           className="field min-w-0 flex-1"
         />
         <button type="submit" className="btn btn--primary">
-          Save
+          {t('Save')}
         </button>
       </form>
     )
@@ -218,7 +232,7 @@ export function PhotoChoice({
       ) : null}
       {locked ? (
         photo.chosen ? (
-          <span className="rounded-full bg-photo-control px-3 py-1 text-xs">Chosen</span>
+          <span className="rounded-full bg-photo-control px-3 py-1 text-xs">{t('Chosen')}</span>
         ) : null
       ) : (
         <div className="flex gap-2">
@@ -228,10 +242,10 @@ export function PhotoChoice({
             onClick={() => onChange({ chosen: !photo.chosen })}
             className={photo.chosen ? 'btn btn--primary' : 'btn btn--photo'}
           >
-            {photo.chosen ? 'Chosen' : 'Choose'}
+            {photo.chosen ? t('Chosen') : t('Choose')}
           </button>
           <button type="button" onClick={() => setNote(photo.note)} className="btn btn--photo">
-            {photo.note ? 'Change note' : 'Add note'}
+            {photo.note ? t('Change note') : t('Add note')}
           </button>
         </div>
       )}

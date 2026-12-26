@@ -3,12 +3,14 @@ import { createPortal } from 'react-dom'
 import { withBase } from '../../../shared/api/base'
 import type { SimilarShot } from '../../../shared/api/similar'
 import { AgentButton } from '../../agent/Agent'
+import { useNarrowPage } from '../../agent/agentSize'
 import { useAgentOpen, useTellAgent } from '../../agent/agentStore'
 import { useCompactLayout } from '../../../shared/hooks/useCompactLayout'
 import TrashIcon from '../../../shared/icons/TrashIcon'
 import { trapTab } from '../../../shared/trapTab'
 import { CheckIcon, ChevronLeftIcon } from '../../workspace/components/icons'
 import ZoomablePhoto, { WHOLE, type ZoomHandle } from './ZoomablePhoto'
+import { t } from '../../../shared/i18n'
 
 /** The shots of a scene one after the other, all magnified at the same place. */
 export default function SimilarViewer({
@@ -32,6 +34,7 @@ export default function SimilarViewer({
   const dialogRef = useRef<HTMLDivElement>(null)
   const zoomRef = useRef<ZoomHandle>(null)
   const { compact } = useCompactLayout()
+  const narrow = useNarrowPage()
   const [view, setView] = useState(WHOLE)
   const photo = shots[index].asset
   const leaves = leaving.has(photo.asset_id)
@@ -81,7 +84,7 @@ export default function SimilarViewer({
       ref={dialogRef}
       role="dialog"
       aria-modal={!asking}
-      aria-label="Similar photos"
+      aria-label={t('Similar photos')}
       tabIndex={-1}
       onKeyDown={handleKeyDown}
       className="beside-assistant safe-top safe-bottom safe-x fixed inset-0 z-[70] flex flex-col bg-[#161513] text-white outline-none"
@@ -90,7 +93,7 @@ export default function SimilarViewer({
         <button
           type="button"
           onClick={onClose}
-          aria-label="Back to the groups"
+          aria-label={t('Back to the groups')}
           className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full hover:bg-white/10"
         >
           <ChevronLeftIcon className="h-5 w-5" aria-hidden="true" />
@@ -98,23 +101,24 @@ export default function SimilarViewer({
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold">{photo.original_filename}</p>
           <p className="text-xs text-white/70">
-            {index + 1} of {shots.length}
-            {photo.asset_id === bestId ? ' · Suggested' : ''}
+            {photo.asset_id === bestId
+              ? t('{value} of {length} · Suggested', { value: index + 1, length: shots.length })
+              : t('{value} of {length}', { value: index + 1, length: shots.length })}
           </p>
         </div>
-        <AgentButton onPhoto />
+        <AgentButton onPhoto compact={compact || narrow} />
         <button
           type="button"
           onClick={() => onToggle(photo.asset_id)}
           aria-pressed={leaves}
-          aria-label="Trash"
-          title="Move to the trash (X)"
+          aria-label={t('Trash')}
+          title={t('Move to the trash (X)')}
           className={`flex h-11 flex-shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-semibold ${
             leaves ? 'border-transparent bg-[#B42318]' : 'border-white/40 hover:bg-white/10'
           }`}
         >
           <TrashIcon className="h-4 w-4" />
-          {leaves ? 'Marked' : 'Trash'}
+          {leaves ? t('Marked') : t('Trash')}
         </button>
       </div>
       <div className="relative min-h-0 flex-1 overflow-hidden">
@@ -136,7 +140,7 @@ export default function SimilarViewer({
       </div>
       <div
         role="group"
-        aria-label="Shots"
+        aria-label={t('Shots')}
         className="viewer-actions flex flex-shrink-0 gap-2 overflow-x-auto p-2 short:p-1"
       >
         {shots.map(({ asset }, position) => (
@@ -145,7 +149,9 @@ export default function SimilarViewer({
             type="button"
             onClick={() => onIndexChange(position)}
             aria-current={position === index}
-            aria-label={`Show ${asset.original_filename}`}
+            aria-label={t('Show {original_filename}', {
+              original_filename: asset.original_filename,
+            })}
             className={`relative h-16 w-16 flex-shrink-0 overflow-hidden rounded-lg border-2 short:h-11 short:w-11 ${
               position === index ? 'border-white' : 'border-transparent'
             }`}

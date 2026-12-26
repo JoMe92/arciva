@@ -10,6 +10,7 @@ import {
   OFFLINE_KEY,
   type OfflineStatus,
 } from '../../shared/offline'
+import { t } from '../../shared/i18n'
 
 /** Keeps a project on the phone, and loads what is new whenever it is opened. */
 export function useKeptProject(
@@ -31,7 +32,8 @@ export function useKeptProject(
     mutationFn: async (keep: boolean) =>
       keep ? keepProject(projectId!, order) : forgetProject(projectId!),
     onSuccess: (status: OfflineStatus) => queryClient.setQueryData(OFFLINE_KEY, status),
-    onError: (error) => notify(`The project could not be loaded. ${error.message}`),
+    onError: (error) =>
+      notify(t('The project could not be loaded. {message}', { message: error.message })),
   })
 
   const updated = useRef<string | null>(null)
@@ -48,8 +50,8 @@ export function useKeptProject(
     mutate(!isKept)
     notify(
       isKept
-        ? 'The project is removed from this phone. Nothing changes on the server.'
-        : 'The project is loaded onto this phone. Keep Arciva open until it is done.'
+        ? t('The project is removed from this phone. Nothing changes on the server.')
+        : t('The project is loaded onto this phone. Keep Arciva open until it is done.')
     )
   }, [isKept, mutate, notify, projectId])
 
@@ -57,10 +59,12 @@ export function useKeptProject(
   const missing = kept && kept.here < kept.pictures
   return {
     label: !kept
-      ? 'Keep on this phone'
+      ? t('Keep on this phone')
       : missing
-        ? `Remove from this phone (${Math.floor((100 * kept.here) / kept.pictures)} % loaded)`
-        : 'Remove from this phone',
+        ? t('Remove from this phone ({value} % loaded)', {
+            value: Math.floor((100 * kept.here) / kept.pictures),
+          })
+        : t('Remove from this phone'),
     disabled: isPending || (!kept && !data.connected),
     onSelect: toggle,
   }

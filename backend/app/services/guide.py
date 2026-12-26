@@ -235,11 +235,11 @@ TOPICS: dict[str, Topic] = {
         section="ai",
     ),
     "settings": Topic(
-        "The gear on the start page, or “More actions”, “Settings”: light or dark, "
+        "“Settings” on the start page, or “More actions”, “Settings”: light or dark, "
         "thumbnail size on phones, “Change password”, “Add account”, AI, “Storage”, "
         "“Download all originals”.",
         "projects",
-        (_MORE, "Open application settings|Settings"),
+        (_MORE, "Settings"),
     ),
     "keyboard": Topic(
         "G grid, D detail, P pick, X reject, 1 to 5 stars, 6 to 0 colors, C and V copy "
@@ -257,8 +257,10 @@ TOPICS: dict[str, Topic] = {
     "assistant": Topic(
         "The assistant finds, sorts, rates, develops, turns, dates and exports photos "
         "and manages projects. Whole tasks can be handed over, such as sorting all "
-        "photos by subject; they go on when the page is closed. “Undo” below an answer "
-        "takes everything back. It changes only a part of a photo, such as the sky "
+        "photos by subject or editing thousands of photos; they go on when the page is "
+        "closed. “Continue” goes on after an interruption, without doing anything "
+        "twice. “Undo” below an answer takes everything back. "
+        "It changes only a part of a photo, such as the sky "
         "or an animal, with a layer, and compares the edited photos of a project "
         "with measured values. It is also there while a photo fills the screen, and "
         "A opens it. It brings photos to the look of an attached picture or of a "

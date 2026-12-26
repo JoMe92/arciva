@@ -1,20 +1,23 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../features/auth/AuthContext'
 import { changeNetworkAccess, fetchNetworkAccess, type NetworkScope } from '../shared/api/network'
+import { t } from '../shared/i18n'
 
 const KEY = ['network-access']
 
 const CHOICES: { scope: NetworkScope | null; name: string; hint: string }[] = [
-  { scope: null, name: 'Only this computer', hint: 'Other devices cannot open Arciva.' },
+  { scope: null, name: t('Only this computer'), hint: t('Other devices cannot open Arciva.') },
   {
     scope: 'tailscale',
-    name: 'My devices with Tailscale',
-    hint: 'Encrypted, also on the way. Needs the free app Tailscale on both devices.',
+    name: t('My devices with Tailscale'),
+    hint: t('Encrypted, also on the way. Needs the free app Tailscale on both devices.'),
   },
   {
     scope: 'home',
-    name: 'This home network',
-    hint: 'Not encrypted: others in this network can read your password and your photos. Arciva closes as soon as this computer is in another network.',
+    name: t('This home network'),
+    hint: t(
+      'Not encrypted: others in this network can read your password and your photos. Arciva closes as soon as this computer is in another network.'
+    ),
   },
 ]
 
@@ -31,9 +34,9 @@ export default function NetworkSettings() {
   const chosen = data.enabled ? data.scope : null
   return (
     <section className="space-y-3 border-t border-border pt-5">
-      <h3 className="text-[15px] font-semibold">Phone and other devices</h3>
+      <h3 className="text-[15px] font-semibold">{t('Phone and other devices')}</h3>
       <fieldset disabled={change.isPending} className="space-y-1">
-        <legend className="field-hint mb-2">Who can open Arciva while it runs here</legend>
+        <legend className="field-hint mb-2">{t('Who can open Arciva while it runs here')}</legend>
         {CHOICES.map(({ scope, name, hint }) => (
           <label key={name} className="flex min-h-control items-start gap-3 py-1.5 text-body">
             <input
@@ -54,7 +57,7 @@ export default function NetworkSettings() {
         data.urls.length ? (
           <div className="space-y-1">
             <p className="field-hint">
-              Open this address in the browser of the other device, and log in:
+              {t('Open this address in the browser of the other device, and log in:')}
             </p>
             {data.urls.map((url) => (
               <p key={url} className="select-all break-all font-mono text-body">
@@ -65,8 +68,10 @@ export default function NetworkSettings() {
         ) : (
           <p className="message message--warning">
             {data.scope === 'tailscale'
-              ? 'Tailscale does not run on this computer at the moment.'
-              : 'This computer is not in the home network that you chose. To use another one, choose it again there.'}
+              ? t('Tailscale does not run on this computer at the moment.')
+              : t(
+                  'This computer is not in the home network that you chose. To use another one, choose it again there.'
+                )}
           </p>
         )
       ) : null}

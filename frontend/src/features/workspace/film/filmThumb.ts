@@ -3,6 +3,7 @@ import { createCropDraft } from '../cropUtils'
 import { loadPixels } from '../layers/photoPixels'
 import type { QuickFixState } from '../quickFixState'
 import { developFilm, needsPlainValues } from './develop'
+import { t } from '../../../shared/i18n'
 
 /** The edits of a photo, for pictures that show a scan of film as a photo. */
 export const FilmEditsContext = createContext<
@@ -47,7 +48,7 @@ async function drawThumb(src: string, state: QuickFixState): Promise<string> {
   context.scale(flipHorizontal ? -1 : 1, flipVertical ? -1 : 1)
   context.drawImage(whole, -scan.width / 2, -scan.height / 2)
   const file = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/jpeg', 0.88))
-  if (!file) throw new Error('The browser could not store the picture')
+  if (!file) throw new Error(t('The browser could not store the picture'))
   return URL.createObjectURL(file)
 }
 

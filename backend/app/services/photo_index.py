@@ -5,7 +5,7 @@ from __future__ import annotations
 import calendar
 import re
 import unicodedata
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from types import MappingProxyType
 from typing import Any, NamedTuple
 from uuid import UUID
@@ -13,7 +13,8 @@ from uuid import UUID
 from sqlalchemy import ColumnElement, and_, func, or_, select
 
 from .. import models
-from ..sql import on_server_clock
+from ..sql import has_word, on_server_clock
+from .word_forms import is_in, is_short, other_forms, without_fillers
 
 # Capture date, or the import date for photos without one. The first is the time on the
 # clock of the camera, so the second must be the time on the clock here, not UTC.
@@ -257,6 +258,23 @@ def index_photo(asset: models.Asset) -> None:
         setattr(asset, name, value)
 
 
+def _wanted(text: str) -> list[str]:
+    typed = {word: search_form(word) for word in normalize(text).split()}
+    left = set(without_fillers(list(typed.values())))
+    return [word for word, form in typed.items() if form in left][:_MAX_WORDS]
+
+
+def _has_form(form: str) -> ColumnElement[bool]:
+    terms = models.Asset.search_terms
+    if is_short(form):
+        return has_word(terms, form)
+    return terms.contains(form, autoescape=True)
+
+
+def _names(word: str, others: Collection[str], name: str) -> bool:
+    return word in name or any(is_in(other, name) for other in others)
+
+
 def search_condition(
     text: str,
     photo_date: ColumnElement[Any],
@@ -266,6 +284,8 @@ def search_condition(
 ) -> list[ColumnElement[bool]]:
     """Every word must match something: a name, a word of the metadata or the date.
 
+    Articles and the like do not count, and "women" also finds "woman".
+
     The projects are those of the user, with title and tags, and the folders those the
     photos came from. Words may match different projects of a photo. `shown` has the
     photos that show what a word means.
@@ -274,18 +294,21 @@ def search_condition(
         (id_, search_form("\n".join([title, *(tags or [])])))
         for id_, title, tags in projects
     ]
+    paths = [(path, search_form(path)) for path in folders]
     conditions = []
-    for typed in normalize(text).split()[:_MAX_WORDS]:
+    for typed in _wanted(text):
         word = search_form(typed)
+        others = other_forms(word)
         matches: list[ColumnElement[bool]] = [
             models.Asset.search_terms.contains(word, autoescape=True),
+            *(_has_form(other) for other in sorted(others)),
             # A photo that is not indexed yet can at least be found by its name.
             and_(
                 models.Asset.search_terms.is_(None),
                 models.Asset.original_filename.icontains(typed, autoescape=True),
             ),
         ]
-        if found := [id_ for id_, name in names if word in name]:
+        if found := [id_ for id_, name in names if _names(word, others, name)]:
             matches.append(
                 models.Asset.id.in_(
                     select(models.ProjectAsset.asset_id).where(
@@ -296,7 +319,7 @@ def search_condition(
             )
         if typed in shown:
             matches.append(shown[typed])
-        if within := [path for path in folders if word in search_form(path)]:
+        if within := [path for path, name in paths if _names(word, others, name)]:
             matches.append(
                 models.Asset.id.in_(
                     select(models.AssetFolder.asset_id).where(

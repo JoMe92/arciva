@@ -7,6 +7,8 @@ import { suggestionLabel } from '../../ai/suggestions'
 import type { AiSuggestion } from '../../../shared/api/ai'
 import { photoItems, type PhotoActions } from './photoActions'
 import { InteractionPatch, MobileWorkspacePanel, Photo } from '../types'
+import { rich, count as countOf, t } from '../../../shared/i18n'
+import { countPhotos } from '../../../shared/countPhotos'
 
 export function SlidersIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
@@ -52,14 +54,14 @@ export function MobileNav({
   }> = [
     {
       key: 'photos',
-      label: 'Photos',
+      label: t('Photos'),
       icon: <FrameIcon className={iconClass} aria-hidden="true" />,
       onClick: () => onSelectPanel('photos'),
       active: activePanel === 'photos',
     },
     {
       key: 'edit',
-      label: 'Edit',
+      label: t('Edit'),
       icon: <SlidersIcon className={iconClass} aria-hidden="true" />,
       onClick: () => onSelectPanel('edit'),
       active: activePanel === 'edit',
@@ -67,7 +69,7 @@ export function MobileNav({
     },
     {
       key: 'details',
-      label: 'Info',
+      label: t('Info'),
       icon: <InfoIcon className={iconClass} aria-hidden="true" />,
       onClick: () => onSelectPanel('details'),
       active: activePanel === 'details',
@@ -75,14 +77,14 @@ export function MobileNav({
     },
     {
       key: 'project',
-      label: 'Project',
+      label: t('Project'),
       icon: <LayoutListIcon className={iconClass} aria-hidden="true" />,
       onClick: () => onSelectPanel('project'),
       active: activePanel === 'project',
     },
     {
       key: 'export',
-      label: 'Export',
+      label: t('Export', undefined, 'short'),
       icon: <ExportIcon className={iconClass} aria-hidden="true" />,
       onClick: onOpenExport,
       disabled: !canExport,
@@ -90,7 +92,7 @@ export function MobileNav({
   ]
   return (
     <nav
-      aria-label="Workspace"
+      aria-label={t('Workspace')}
       className={`flex-shrink-0 border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] ${
         rail ? 'h-full overflow-y-auto border-r' : 'safe-bottom border-t'
       }`}
@@ -135,14 +137,18 @@ export function HiddenRejects({
     <button
       type="button"
       onClick={onShow}
-      aria-label={`${count} rejected hidden. Show`}
+      aria-label={t('{count} rejected hidden. Show', { count })}
       className="min-h-11 whitespace-nowrap lg:min-h-0"
     >
       {short ? (
-        <span className="underline">{count} hidden</span>
+        <span className="underline">{t('{count} hidden', { count })}</span>
       ) : (
         <>
-          {count} rejected hidden · <span className="font-semibold underline">Show</span>
+          {rich(
+            '{count} rejected hidden · <0>Show</0>',
+            [<span className="font-semibold underline" />],
+            { count }
+          )}
         </>
       )}
     </button>
@@ -163,7 +169,8 @@ export function MobileGridToolbar({
   onImport,
   sort,
 }: {
-  count: number
+  /** Null while a search has no answer. */
+  count: number | null
   /** False while more photos may come. */
   complete?: boolean
   /** Shown while nothing is being selected. */
@@ -180,11 +187,13 @@ export function MobileGridToolbar({
 }) {
   const label = selecting
     ? selectedCount
-      ? `${selectedCount} selected`
-      : 'Tap photos to select'
-    : !count && !complete
-      ? 'Loading…'
-      : `${count} photo${count === 1 ? '' : 's'}${complete ? '' : ' so far'}`
+      ? t('{value} selected', { value: selectedCount })
+      : t('Tap photos to select')
+    : count === null
+      ? null
+      : !count && !complete
+        ? t('Loading…')
+        : `${countPhotos(count)}${complete ? '' : ` ${t('so far')}`}`
   return (
     <div className="flex h-12 flex-shrink-0 items-center justify-between px-3 text-[13px]">
       <span
@@ -206,17 +215,17 @@ export function MobileGridToolbar({
             onClick={onCompare}
             className="h-11 rounded-full px-3 font-semibold text-[var(--primary-strong,#8A5237)] max-[380px]:px-2"
           >
-            Compare
+            {t('Compare')}
           </button>
         ) : null}
         {selecting ? (
           <button
             type="button"
             onClick={onSelectAll}
-            disabled={complete && selectedCount >= count}
+            disabled={complete && selectedCount >= (count ?? 0)}
             className="h-11 rounded-full px-3 font-semibold text-[var(--text,#1F1E1B)] disabled:opacity-40"
           >
-            Select all
+            {t('Select all')}
           </button>
         ) : (
           <>
@@ -224,11 +233,11 @@ export function MobileGridToolbar({
             <button
               type="button"
               onClick={onImport}
-              aria-label="Import"
+              aria-label={t('Import', undefined, 'do it')}
               className="inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-3 font-semibold text-[var(--text,#1F1E1B)] max-[400px]:px-0"
             >
               <ImportIcon className="h-4 w-4" aria-hidden="true" />
-              <span className="max-[400px]:hidden">Import</span>
+              <span className="max-[400px]:hidden">{t('Import', undefined, 'do it')}</span>
             </button>
           </>
         )}
@@ -239,7 +248,7 @@ export function MobileGridToolbar({
           disabled={!count}
           className="inline-flex h-11 min-w-[72px] items-center justify-center rounded-full px-3 font-semibold text-[var(--text,#1F1E1B)] disabled:opacity-40"
         >
-          {selecting ? 'Done' : 'Select'}
+          {selecting ? t('Done') : t('Select')}
         </button>
       </div>
     </div>
@@ -291,41 +300,46 @@ export function CullingBar({
         ? `${tone} border-transparent`
         : 'border-[var(--border,#E1D3B9)] text-[var(--text,#1F1E1B)]'
     }`
-  const photos = `${suggested} photo${suggested === 1 ? '' : 's'}`
+  const photos = countPhotos(suggested)
   const useButton = (className: string) => (
     <button
       type="button"
       onClick={onUseSuggestion}
       aria-label={
-        suggestion ? `${suggestionLabel(suggestion)}. Use it` : `Use AI ratings for ${photos}`
+        suggestion
+          ? t('{suggestion}. Use it', { suggestion: suggestionLabel(suggestion) })
+          : t('Use AI ratings for {photos}', { photos })
       }
-      title={suggestion ? suggestionLabel(suggestion) : 'Your own ratings stay'}
+      title={suggestion ? suggestionLabel(suggestion) : t('Your own ratings stay')}
       className={`inline-flex h-9 items-center justify-center gap-1 whitespace-nowrap rounded-full border border-dashed border-[var(--ai,#2C5B58)] px-2.5 text-[13px] font-semibold text-[var(--ai,#2C5B58)] hover:bg-[var(--surface-hover,#F4EBDD)] pointer-coarse:h-11 ${className}`}
     >
       <SparkIcon className="h-3.5 w-3.5" />
       {suggestion ? (
-        <>Use{suggestion.pick ? <span className="max-sm:hidden">, with pick</span> : null}</>
+        <>
+          {t('Use')}
+          {suggestion.pick ? <span className="max-sm:hidden">{t(', with pick')}</span> : null}
+        </>
       ) : (
-        `Use AI ratings for ${photos}`
+        t('Use AI ratings for {photos}', { photos })
       )}
     </button>
   )
   return (
     <fieldset
       disabled={disabled}
-      aria-label="Cull"
+      aria-label={t('Cull')}
       className="flex min-w-0 flex-shrink-0 flex-wrap items-center justify-between gap-1 border-0 border-t border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-2 py-1 disabled:[&>*]:opacity-40"
     >
       {/* Beside the stars, a phone only has room for one word. */}
       {suggested && !suggestion ? useButton('w-full sm:hidden') : null}
-      <div className="flex min-w-0 items-center" role="group" aria-label="Rating">
+      <div className="flex min-w-0 items-center" role="group" aria-label={t('Rating')}>
         {([1, 2, 3, 4, 5] as const).map((value) => (
           <button
             key={value}
             type="button"
             // The current rating again removes it.
             onClick={() => onChange({ rating: photo.rating === value ? 0 : value })}
-            aria-label={`Rate ${value} star${value === 1 ? '' : 's'}`}
+            aria-label={countOf(value, 'Rate {n} star', 'Rate {n} stars')}
             aria-pressed={photo.rating >= value}
             className={`inline-flex h-11 min-w-0 items-center justify-center ${suggestion ? 'w-8 sm:w-11' : 'w-11'} ${
               photo.rating >= value
@@ -345,11 +359,11 @@ export function CullingBar({
           <p className="truncate text-footnote tabular-nums text-text-muted">{position}</p>
           {actions.length ? (
             <OverflowMenu
-              label="Actions for these photos"
+              label={t('Actions for these photos')}
               items={actions}
               disabled={disabled}
               trigger={{
-                content: 'Actions',
+                content: t('Actions'),
                 className:
                   'inline-flex h-9 flex-shrink-0 items-center rounded-full border border-border bg-surface px-3 text-[13px] font-semibold hover:border-text-muted pointer-coarse:h-11',
               }}
@@ -360,7 +374,7 @@ export function CullingBar({
       <div className="flex items-center gap-1.5">
         <button
           type="button"
-          aria-label="Pick"
+          aria-label={t('Pick')}
           aria-pressed={photo.picked}
           onClick={() => onChange({ picked: !photo.picked })}
           className={flagClass(photo.picked, 'bg-success text-on-state')}
@@ -380,7 +394,7 @@ export function CullingBar({
         </button>
         <button
           type="button"
-          aria-label="Reject"
+          aria-label={t('Reject')}
           aria-pressed={photo.rejected}
           onClick={() => onChange({ rejected: !photo.rejected })}
           className={flagClass(photo.rejected, 'bg-danger-fill text-white')}

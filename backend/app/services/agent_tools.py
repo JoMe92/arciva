@@ -16,19 +16,20 @@ one call does the work for all of them.
 from __future__ import annotations
 
 import asyncio
+import base64
 import copy
-import inspect
 import io
+import itertools
 import json
 import re
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterable
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Any, Literal, Protocol, get_args
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import httpx
-from mcp.server.mcpserver import Image, MCPServer
+from mcp.server.mcpserver import Context, Image, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from PIL import Image as PILImage
 from pydantic import (
@@ -41,7 +42,15 @@ from pydantic import (
 
 from .. import schemas
 from ..imaging import common_jpeg
-from . import camera_profiles, knowledge, look_match, quick_fixes, series
+from . import (
+    agent_orders,
+    camera_profiles,
+    knowledge,
+    look_match,
+    quick_fixes,
+    series,
+)
+from .agent_orders import BASIS, SLIDERS, Order, Place, State, put_advanced
 from .contact_sheet import contact_sheet
 from .guide import TOPICS
 from .selections import with_grid
@@ -51,34 +60,15 @@ LOOK_WIDTH = 768
 MANY = 50
 #: As many as can still be recognized in one picture.
 SHEET_PHOTOS = 30
+#: How often a tool says that it is still at work. Claude Code gives up a call after five
+#: minutes without a sign, also while the user has not answered a question yet.
+SIGN_SECONDS = 20
 _PAGE = 500
-_SLIDERS = {
-    "exposure": ("exposure", "exposure", -2, 2),
-    "contrast": ("exposure", "contrast", 0.2, 2),
-    "highlights": ("exposure", "highlights", -1, 1),
-    "shadows": ("exposure", "shadows", -1, 1),
-    "temperature": ("color", "temperature", -1, 1),
-    "tint": ("color", "tint", -1, 1),
-    "vibrance": ("color", "vibrance", -1, 1),
-    "saturation": ("color", "saturation", -1, 1),
-    "clarity": ("clarity", "amount", 0, 1),
-    "dehaze": ("dehaze", "amount", 0, 1),
-    "sharpen": ("sharpen", "amount", 0, 1),
-    "vignette": ("vignette", "amount", -1, 1),
-}
 #: Sliders that a layer has as well.
-_PART_SLIDERS = {name: x for name, x in _SLIDERS.items() if name != "vignette"}
+_PART_SLIDERS = {name: x for name, x in SLIDERS.items() if name != "vignette"}
 _AREA: TypeAdapter[Any] = TypeAdapter(schemas.MaskPart)
 #: They move the content, and places are those before that.
 _PLACED = ("crop", "geometry", "distortion")
-#: These depend on the single photo.
-_LIGHT = ("calibration", "neutral")
-_FRAMING = ("film", *_LIGHT, "crop", "geometry", "distortion", "retouch")
-_PROFILES = ("profile", "ownProfile")
-#: What the edits of the look build on. The profile develops a RAW photo.
-_BASIS = (*_FRAMING, *_PROFILES, "layers")
-#: They only make sense as a whole.
-_WHOLE = ("crop", "pointColors", "calibration", "neutral", "lut", *_PROFILES)
 #: Pictures to compare, side by side.
 _COMPARED = (512, 512)
 #: Some results are enough to judge many photos by.
@@ -132,6 +122,30 @@ class Numbers:
         return ",".join("-".join(map(str, part)) for part in parts)
 
 
+class Found:
+    """All results of a search, which are only read when something needs them."""
+
+    def __init__(
+        self, filters: dict[str, Any], place: dict[str, Any], stars: int | None = None
+    ) -> None:
+        self.filters, self.place = filters, place
+        #: The user has not said whether stars that the AI suggested count as well.
+        self.stars = stars
+        self.ids: list[str] | None = None
+
+    def pack(self) -> dict[str, Any]:
+        return {"filters": self.filters, "place": self.place, "stars": self.stars}
+
+    @classmethod
+    def unpack(cls, packed: dict[str, Any]) -> Found:
+        return cls(packed["filters"], packed["place"], packed["stars"])
+
+    async def read(self, api: Api) -> list[str]:
+        if self.ids is None:
+            self.ids = await api.all_ids(self.filters, self.place)
+        return self.ids
+
+
 class Step(Protocol):
     label: str
 
@@ -142,11 +156,27 @@ class Turn(Protocol):
     #: The project the user has open.
     project_id: str | None
     #: Photos behind the names of lists, or how to find them.
-    lists: dict[str, list[str] | Callable[[], Awaitable[list[str]]]]
+    lists: dict[str, list[str] | Found]
     photos: Numbers
     projects: Numbers
     #: Files of example pictures by their names, such as example-1.
     pictures: dict[str, str]
+    #: One change after the other.
+    changing: asyncio.Lock
+    id: UUID
+    user_id: UUID
+    orders: list[Order]
+    undo: list[dict[str, Any]]
+
+    async def carry_out(
+        self,
+        action: dict[str, Any],
+        words: dict[str, Any],
+        places: list[Place],
+        work: Callable[[Order, Callable[[], None]], Awaitable[None]],
+        refused: list[str] | None = None,
+        suggested: set[str] | None = None,
+    ) -> Order: ...
 
     def step(self, label: str) -> Any: ...
     def check(self) -> None: ...
@@ -155,7 +185,8 @@ class Turn(Protocol):
     def open(self, **place: Any) -> None: ...
     def cite(self, title: str, urls: list[str]) -> None: ...
     def offer_file(self, url: str, name: str) -> None: ...
-    async def confirm(self, question: str, button: str, photos: list[str]) -> None: ...
+    async def confirm(self, question: str, button: str, photos: list[str]) -> str: ...
+    async def supersede(self, action: dict[str, Any]) -> None: ...
 
 
 class Api:
@@ -182,6 +213,22 @@ class Api:
         params = {"mode": "all", "filters": json.dumps(filters), **params}
         return await self.json("GET", "/v1/image-hub/assets", params=params)
 
+    async def all_ids(
+        self, filters: dict[str, Any], place: dict[str, Any]
+    ) -> list[str]:
+        """Every photo of a list in its order, with as few requests as possible."""
+        if place.get("best_first"):
+            ids: list[str] = []
+            while True:
+                part = await self.page(filters, limit=_PAGE, cursor=len(ids), **place)
+                ids += [photo["asset_id"] for photo in part["assets"]]
+                if not part["next_cursor"]:
+                    return ids
+        params = {"mode": "all", "filters": json.dumps(filters), **place}
+        path = "/v1/image-hub/assets/compact"
+        packed = base64.b64decode((await self.json("GET", path, params=params))["ids"])
+        return [str(UUID(bytes=packed[n : n + 16])) for n in range(0, len(packed), 16)]
+
     async def photos(self, ids: list[str]) -> list[dict[str, Any]]:
         found = []
         for batch in batches(ids, _PAGE):
@@ -205,6 +252,42 @@ class Api:
 
 def batches(items: list[str], size: int) -> list[list[str]]:
     return [items[start : start + size] for start in range(0, len(items), size)]
+
+
+def done_label(order: Order) -> str:
+    """What became of the photos of an order, for its step."""
+    changed, same = order.numbers[State.CHANGED], order.numbers[State.SAME]
+    done = order.words["done"].replace("{all}", count(changed + same))
+    return done.replace("{}", count(changed))
+
+
+def _searched(
+    said: str, project: dict[str, Any] | None, trash: bool, photos: str
+) -> str:
+    """Whole sentences, as the page translates them."""
+    if trash:
+        if said:
+            return f"Searched for {said} in the trash: {photos}"
+        return f"Searched in the trash: {photos}"
+    if project:
+        title = _quoted(project["title"])
+        if said:
+            return f"Searched for {said} in {title}: {photos}"
+        return f"Searched in {title}: {photos}"
+    return f"Searched for {said}: {photos}" if said else f"Searched: {photos}"
+
+
+def summary_of(order: Order) -> str:
+    """The same for the assistant, with the photos that stay as they were."""
+    parts = [f"{done_label(order)}."]
+    if same := order.numbers[State.SAME]:
+        parts.append(f"{count(same)} had these values already.")
+    if refused := order.numbers[State.REFUSED]:
+        parts.append(
+            f"{count(refused)} could not be changed: they are in no project, or have no "
+            "preview."
+        )
+    return " ".join(parts)
 
 
 def count(photos: int | list[Any], thing: str = "photo") -> str:
@@ -259,7 +342,30 @@ def _short_schema(schema: Any, shared: dict[str, Any]) -> Any:
     return short
 
 
+async def _show_life(context: Context[Any, Any]) -> None:
+    for number in itertools.count(1):
+        await asyncio.sleep(SIGN_SECONDS)
+        try:
+            await context.report_progress(number)
+        except Exception:
+            # The program has ended. Whoever waits for the tool notices that, too.
+            return
+
+
 class _Server(MCPServer):
+    async def call_tool(
+        self,
+        name: str,
+        arguments: dict[str, Any],
+        context: Context[Any, Any] | None = None,
+    ) -> Any:
+        signs = asyncio.create_task(_show_life(context)) if context else None
+        try:
+            return await super().call_tool(name, arguments, context)
+        finally:
+            if signs:
+                signs.cancel()
+
     async def list_tools(self) -> list[Any]:
         tools = await super().list_tools()
         for tool in tools:
@@ -272,13 +378,10 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
     api = Api(client)
     server = _Server("arciva", log_level="WARNING")
     tool = server.tool(structured_output=False)
-    # The assistant may call several tools at once. Two changes of one photo at the same
-    # time would lose one of them.
-    changing = asyncio.Lock()
 
     @asynccontextmanager
     async def change(label: str) -> AsyncIterator[Step]:
-        async with changing, turn.step(label) as step:
+        async with turn.changing, turn.step(label) as step:
             yield step
 
     def remember(name: str, photos: Any) -> str:
@@ -292,8 +395,8 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         for entry in filter(None, (part.strip() for part in photos.split(","))):
             if entry in turn.lists:
                 known = turn.lists[entry]
-                if callable(known):
-                    known = turn.lists[entry] = await known()
+                if isinstance(known, Found):
+                    known = await known.read(api)
                 ids.update(dict.fromkeys(known))
             elif span := re.fullmatch(r"(\d{1,6})(?:-(\d{1,6}))?", entry):
                 first, last = int(span[1]), int(span[2] or span[1])
@@ -336,39 +439,56 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         photos: str | list[str], project: str | None
     ) -> list[tuple[str, str]]:
         """Each photo with the project whose edits are meant."""
+        places, left_out = await assign(photos, project)
+        if left_out:
+            raise ToolError(f"{count(left_out)} can be edited in no project.")
+        return places
+
+    async def assign(
+        photos: str | list[str], project: str | None
+    ) -> tuple[list[tuple[str, str]], list[str]]:
+        """Also names the photos without a project, which cannot be edited."""
         wanted = (await project_of(project))["id"] if project else None
-        places, unclear = [], []
+        places, unclear, homeless = [], [], []
         ids = await resolve(photos) if isinstance(photos, str) else photos
-        for photo in await api.photos(ids):
-            projects = [p["project_id"] for p in photo["projects"]]
+        known = await agent_orders.projects_of(turn.user_id, ids)
+        many = len(known) > MANY
+        for photo in (id_ for id_ in ids if id_ in known):
+            projects = list(known[photo])
             if wanted:
                 chosen = wanted if wanted in projects else None
             elif turn.project_id in projects:
                 chosen = turn.project_id
+            elif len(projects) == 1 or projects and many:
+                # The library shows the state in the project a photo was added to last.
+                chosen = projects[-1]
             else:
-                chosen = projects[0] if len(projects) == 1 else None
+                chosen = None
             if chosen:
-                places.append((photo["asset_id"], chosen))
+                places.append((photo, chosen))
             else:
                 unclear.append(photo)
+        if many and not wanted:
+            homeless = [id_ for id_ in ids if id_ in known and not known[id_]]
+            unclear = []
         if unclear:
-            number = turn.photos.of(unclear[0]["asset_id"])
-            known = [
-                f"P{turn.projects.of(p['project_id'])} {_quoted(p['title'])}"
-                for p in unclear[0]["projects"]
+            number = turn.photos.of(unclear[0])
+            titles = [
+                f"P{turn.projects.of(id_)} {_quoted(title)}"
+                for id_, title in known[unclear[0]].items()
             ]
             raise ToolError(
                 f"Edits and stars belong to a project. Give one that has all photos; "
                 f"{count(unclear)} cannot be assigned. Photo {number} is in: "
-                f"{', '.join(known) or 'no project, so add it to one first'}"
+                f"{', '.join(titles) or 'no project, so add it to one first'}"
             )
         if not places:
-            raise ToolError("There are no such photos.")
-        return places
-
-    async def agree_to_many(ids: list[str], action: str) -> None:
-        if len(ids) > MANY:
-            await turn.confirm(f"{action} {count(ids)}?", "Continue", ids)
+            raise ToolError(
+                f"{count(homeless)} are in no project, so add them to one first."
+                if homeless
+                else "There are no such photos."
+            )
+        return places, homeless
 
     async def lines_of(photos: list[dict[str, Any]]) -> str:
         """What the assistant has to know about many photos, in one line for each."""
@@ -436,43 +556,81 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
 
         return await asyncio.to_thread(draw)
 
-    async def adjust_each(
-        step: Step,
-        places: list[tuple[str, str]],
-        edit: Callable[[str, _Adjustments], Any],
-        done: str,
-    ) -> list[Any] | str:
-        """Edit photo by photo. What was done until an error can be taken back."""
-        changed, after = [], {}
-        label = step.label
-        for number, (photo_id, project_id) in enumerate(places, start=1):
-            turn.check()
-            if len(places) > 3:
-                step.label = f"{label} ({number} of {len(places)})"
-            before = await api.adjustments(photo_id, project_id)
-            wanted = edit(photo_id, copy.deepcopy(before))
-            if inspect.isawaitable(wanted):
-                wanted = await wanted
-            if wanted is None:
-                continue
-            after = await api.save_adjustments(photo_id, project_id, wanted)
-            if after == before:
-                continue
-            turn.can_undo(
-                kind="adjustments",
-                photo_id=photo_id,
-                project_id=project_id,
-                before=before,
-                after=after,
-            )
-            turn.show([photo_id], project_id)
-            changed.append(photo_id)
-        step.label = done.replace("{}", count(changed))
+    async def develop(
+        photos: str,
+        project: str | None,
+        action: dict[str, Any],
+        words: dict[str, str],
+        without: tuple[str, str] | None = None,
+    ) -> tuple[Order, list[tuple[str, str]]]:
+        """Edits photos as an order, which goes on whatever becomes of this call."""
+        places, homeless = await assign(photos, project)
+        places = [place for place in places if place != without]
+        if not places:
+            raise ToolError("There are no other photos.")
+        # The question names photos that only have the stars the AI suggested.
+        stars, suggested = 0, set()
         if len(places) > 1:
-            return step.label
+            stars, suggested = await only_suggested({photo for photo, _ in places})
+
+        async def work(order: Order, progress: Callable[[], None]) -> None:
+            await agent_orders.work_off(turn, api, order, progress)
+
+        order = await turn.carry_out(
+            action, {**words, "stars": stars}, places, work, homeless, suggested
+        )
+        return order, places
+
+    async def only_suggested(ids: set[str]) -> tuple[int, set[str]]:
+        """Photos that were found by their stars although the user gave them none, if it
+        is not clear yet that these count too."""
+        for found in list(turn.lists.values()):
+            if isinstance(found, Found) and found.stars:
+                everything = ids.intersection(await found.read(api))
+                own = await api.all_ids(
+                    {**found.filters, "ratedBy": "user"}, found.place
+                )
+                if suggested := everything.difference(own):
+                    return found.stars, suggested
+        return 0, set()
+
+    async def developed(order: Order, places: list[tuple[str, str]]) -> Any:
+        """For the assistant: what came of it, and the picture of a single photo."""
+        if len(places) > 1:
+            return summary_of(order)
         # Spares the assistant another look.
-        now = f"{step.label}. All adjustments now: {_compact(after)}. The result:"
+        after = await api.adjustments(*places[0])
+        now = f"{summary_of(order)} All adjustments now: {_compact(after)}. The result:"
         return [now, await picture(places[0][0], after or None)]
+
+    async def bulk(
+        action: dict[str, Any],
+        words: dict[str, str],
+        places: list[tuple[str, str | None]],
+        size: int,
+        work: Callable[[list[tuple[str, str | None]]], Awaitable[Iterable[str] | int]],
+        homeless: list[str] | None = None,
+    ) -> Order:
+        """Changes many photos with the API. work gets some of them at a time, and says
+        which ones it has changed."""
+
+        async def in_batches(order: Order, progress: Callable[[], None]) -> None:
+            while order.left:
+                turn.check()
+                batch = await agent_orders.begin(turn, order, size)
+                if not batch:
+                    break
+                try:
+                    changed = await work(batch)
+                except ToolError:
+                    # The API said no, so nothing has happened to these.
+                    await agent_orders.begin_again(order, nothing_done=True)
+                    raise
+                if not isinstance(changed, int):
+                    changed = set(changed)
+                await agent_orders.note(turn, order, batch, changed, progress)
+
+        return await turn.carry_out(action, words, places, in_batches, homeless)
 
     # Finding and looking
 
@@ -527,7 +685,8 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
             ]
             | None
         ) = None,
-        minimum_stars: int | None = None,
+        minimum_stars: Annotated[int | None, Field(ge=1, le=5)] = None,
+        own_stars: bool | None = None,
         color_labels: list[_Color] | None = None,
         date_from: str | None = None,
         date_to: str | None = None,
@@ -539,19 +698,20 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         """Photos of the library, the newest first. Without a condition: all.
 
         The answer names a list that stands for ALL results, and has a line for each of
-        the first ones. show=0 is enough if you only need the list. The lines tell what
-        the photos show, so sort and choose with them instead of looking at each photo.
+        the first ones. show=0 if you only need the list. The lines tell what photos
+        show, so sort and choose with them instead of looking at each.
 
         meaning: what photos show, in any language, such as "children by the water". Not
-        for what is missing in photos; read the lines of all photos for that.
+        for what is missing; read the lines of all photos for that.
         words: each must occur in file name, camera, date, project or description.
         Dates look like 2026-05-31. best_first: by the AI score instead of the date.
-        minimum_stars: counts the stars the AI suggests for photos the user has not
-        rated as well. The lines show only the stars of the user.
+        minimum_stars: also counts stars the AI suggests for unrated photos. Lines show
+        those of the user. own_stars: true only these, false both, if the user said it.
         """
         filters: dict[str, Any] = {
             "search": words,
             "ratings": minimum_stars and [minimum_stars],
+            "ratedBy": minimum_stars and own_stars and "user",
             "labels": color_labels,
             "dateFrom": date_from,
             "dateTo": date_to,
@@ -564,12 +724,18 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         place: dict[str, Any] = {"project_id": found["id"]} if found else {}
         if best_first:
             place["best_first"] = True
-        said = _quoted(meaning or words or "") if meaning or words else "your photos"
-        async with turn.step(f"Searching {said}") as step:
+        said = _quoted(meaning or words or "") if meaning or words else ""
+        doing = f"Searching {said}" if said else "Searching your photos"
+        async with turn.step(doing) as step:
             if only == "trash":
-                params = {"limit": _PAGE}
-                page = await api.json("GET", "/v1/trash", params=params)
-                photos = page["assets"][start : start + show]
+                trashed: list[dict[str, Any]] = []
+                while True:
+                    params = {"limit": _PAGE, "cursor": len(trashed)}
+                    page = await api.json("GET", "/v1/trash", params=params)
+                    trashed += page["assets"]
+                    if not page["next_cursor"]:
+                        break
+                photos = trashed[start : start + show]
             else:
                 if meaning:
                     body = {
@@ -581,30 +747,28 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
                 page = await api.page(filters, limit=show, cursor=start, **place)
                 photos = page["assets"]
             total = page["total"]
-            where = f" in {_quoted(found['title'])}" if found else ""
-            where = " in the trash" if only == "trash" else where
-            about = f" for {said}" if meaning or words else ""
-            step.label = f"Searched{about}{where}: {count(total)}"
+            step.label = _searched(said, found, only == "trash", count(total))
             end = start + len(photos)
             if photos and (start or end < total):
-                step.label += f", read {start + 1} to {end}"
+                step.label = f"{step.label}, read {start + 1} to {end}"
             lines = await lines_of(photos)
-
-        async def all_results() -> list[str]:
-            ids: list[str] = []
-            while True:
-                part = await api.page(filters, limit=_PAGE, cursor=len(ids), **place)
-                ids += [photo["asset_id"] for photo in part["assets"]]
-                if not part["next_cursor"]:
-                    return ids
-
+            both = minimum_stars and not own_stars and total
+            if both:
+                rated = {**filters, "ratedBy": "user"}
+                own = (await api.page(rated, limit=0, **place))["total"]
         if not total:
             return "No photos."
         if only == "trash":
-            name = remember("trash", [photo["asset_id"] for photo in page["assets"]])
+            name = remember("trash", [photo["asset_id"] for photo in trashed])
         else:
-            name = remember("found", all_results)
+            open_question = minimum_stars if both and own_stars is None else None
+            name = remember("found", Found(filters, place, open_question))
         summary = f"{count(total)}, all in the list {name}."
+        if both:
+            summary += (
+                f" The user gave {own:,} of them these stars, and {total - own:,} only have "
+                "them as a suggestion of the AI. Say so if you name the number."
+            )
         if photos and end < total:
             summary += f" Lines {start + 1} to {end}, more with start={end}."
         return f"{summary}\n{lines}".strip()
@@ -616,7 +780,12 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         async with turn.step("Looked for similar photos") as step:
             path = "/v1/image-hub/similar"
             found = await api.json("GET", path, params={"limit": 100})
-            step.label += f": {count(found['total'], 'group')}"
+            number = found["total"]
+            step.label = (
+                "Looked for similar photos: 1 group"
+                if number == 1
+                else f"Looked for similar photos: {number:,} groups"
+            )
         others, lines = [], []
         for group in found["groups"]:
             rest = [
@@ -749,7 +918,8 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
                 step.label = f"Looked at {count(found)} together"
                 jpeg = await asyncio.to_thread(contact_sheet, sheet)
                 return Image(data=jpeg, format="jpeg")
-            step.label = f"Looked at {found[0].get('original_filename') or 'a photo'}"
+            name = found[0].get("original_filename")
+            step.label = f"Looked at {name}" if name else "Looked at a photo"
             adjustments = None
             places = [p["project_id"] for p in found[0]["projects"]]
             clear = project or turn.project_id in places or len(places) == 1
@@ -815,35 +985,31 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         fujifilm-classic-chrome or sony-neutral; a wrong name lists all.
         """
         given = locals()
-        values = {name: given[name] for name in _SLIDERS if given[name] is not None}
+        values = {name: given[name] for name in SLIDERS if given[name] is not None}
         if not values and not advanced:
             raise ToolError("Give at least one value.")
         for name, value in values.items():
-            low, high = _SLIDERS[name][2:]
+            low, high = SLIDERS[name][2:]
             if not relative and not low <= value <= high:
                 raise ToolError(f"{name} must be from {low} to {high}.")
 
         check_advanced(advanced or {})
 
-        def edit(_: str, adjustments: _Adjustments) -> _Adjustments:
-            for name, value in values.items():
-                group, field, low, high = _SLIDERS[name]
-                own = adjustments.setdefault(group, {})
-                if relative:
-                    value += own.get(field, 1 if name == "contrast" else 0)
-                own[field] = round(min(high, max(low, value)), 3)
-            put_advanced(adjustments, advanced or {})
-            return adjustments
-
         sign = "+" if relative else ""
         parts = [f"{name} {value:{sign}g}" for name, value in values.items()]
-        parts += list(advanced or {})
-        places = await in_projects(photos, project)
-        async with change(f"Adjusting {count(places)}") as step:
-            await agree_to_many([photo for photo, _ in places], "Adjust")
-            return await adjust_each(
-                step, places, edit, f"Adjusted {{}}: {', '.join(parts)}"
-            )
+        parts += [_TOOLS.get(name, name) for name in advanced or {}]
+        action = {
+            "kind": "values",
+            "values": values,
+            "relative": relative,
+            "advanced": advanced or {},
+        }
+        words = {
+            "doing": "Adjusting {}",
+            "asking": "Adjust {}?",
+            "done": f"Adjusted {{}}: {', '.join(parts)}",
+        }
+        return await developed(*await develop(photos, project, action, words))
 
     async def mask_of(photo_id: str, area: list[dict[str, Any]]) -> list[Any]:
         """The parts of a mask. What has no exact form yet gets one from the photo."""
@@ -942,7 +1108,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
                 return await mask_view(photo_id, mask, show_mask)
         made: list[Any] = []
 
-        async def edit(_: str, adjustments: _Adjustments) -> _Adjustments:
+        async def edit(adjustments: _Adjustments) -> _Adjustments:
             layers = adjustments.setdefault("layers", [])
             known = next((x for x in layers if x.get("name") == layer), None)
             if remove:
@@ -978,8 +1144,15 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
             else f"Adjusted {what} in {{}}"
         )
         async with change(f"Working on {what}") as step:
-            answer = await adjust_each(step, places, edit, done)
-            if made and isinstance(answer, list):
+            before = await api.adjustments(*places[0])
+            wanted = await edit(copy.deepcopy(before))
+            after = await api.save_adjustments(*places[0], wanted)
+            if after != before:
+                await agent_orders.record(turn, places[0], before, after)
+            step.label = done.replace("{}", count(int(after != before)))
+            now = f"{step.label}. All adjustments now: {_compact(after)}. The result:"
+            answer: list[Any] = [now, await picture(photo_id, after or None)]
+            if made:
                 try:
                     answer += await mask_view(photo_id, made, None)
                 except ToolError as exc:
@@ -1035,34 +1208,18 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
     ) -> Any:
         """Measure each photo and correct exposure, white balance and horizon with values
         that suit it. The best way to make many photos look good, without looking."""
-        places = await in_projects(photos, project)
-        async with change(f"Correcting {count(places)}") as step:
-            await agree_to_many([photo for photo, _ in places], "Correct")
-            suggested: dict[str, dict[str, Any]] = {}
-            for project in {project for _, project in places}:
-                own = [photo for photo, place in places if place == project]
-                path = f"/v1/projects/{project}/assets/suggested-adjustments"
-                for batch in batches(own, 24):
-                    turn.check()
-                    suggested |= await api.json("POST", path, json={"asset_ids": batch})
-
-            def edit(photo_id: str, adjustments: _Adjustments) -> _Adjustments | None:
-                found = suggested.get(photo_id)
-                if found is None:
-                    return None
-                if exposure and found.get("exposure"):
-                    adjustments["exposure"] = found["exposure"]
-                if white_balance and found.get("color"):
-                    adjustments["color"] = {
-                        **adjustments.get("color", {}),
-                        **found["color"],
-                    }
-                # A crop that somebody chose is not replaced.
-                if straighten and found.get("crop") and not adjustments.get("crop"):
-                    adjustments["crop"] = found["crop"]
-                return adjustments
-
-            return await adjust_each(step, places, edit, "Corrected {}")
+        action = {
+            "kind": "correct",
+            "exposure": exposure,
+            "white_balance": white_balance,
+            "straighten": straighten,
+        }
+        words = {
+            "doing": "Correcting {}",
+            "asking": "Correct {}?",
+            "done": "Corrected {}",
+        }
+        return await developed(*await develop(photos, project, action, words))
 
     @tool
     async def apply_style(
@@ -1076,25 +1233,22 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         Their crop stays. Or original: remove all adjustments."""
         if sum(map(bool, (from_photo, look, original))) != 1:
             raise ToolError("Give either from_photo, look or original.")
-        places = await in_projects(photos, project)
+        source, style = None, None
         if original:
-            doing, asking, done = "Resetting", "Reset", "Reset {}"
-            edit: Any = _without_edits
+            doing, asking, done = "Resetting {}", "Reset {}?", "Reset {}"
         elif from_photo:
             [source] = await in_projects([await one(from_photo)], project)
-            places = [place for place in places if place != source]
-            edit = _with_style(await api.adjustments(*source))
-            doing, asking = "Copying adjustments to", "Copy adjustments to"
+            style = await api.adjustments(*source)
+            doing, asking = "Copying adjustments to {}", "Copy adjustments to {}?"
             done = "Copied adjustments to {}"
         else:
             found = await find_look(look or "")
-            edit = _with_style(found["adjustments"])
-            doing = f"Applying {_quoted(found['name'])} to"
-            asking = "Apply the look to"
-            done = f"Applied {_quoted(found['name'])} to {{}}"
-        async with change(f"{doing} {count(places)}") as step:
-            await agree_to_many([photo for photo, _ in places], asking)
-            return await adjust_each(step, places, edit, done)
+            style, title = found["adjustments"], _quoted(found["name"])
+            doing, asking = f"Applying {title} to {{}}", "Apply the look to {}?"
+            done = f"Applied {title} to {{}}"
+        action = {"kind": "style", "style": style}
+        words = {"doing": doing, "asking": asking, "done": done}
+        return await developed(*await develop(photos, project, action, words, source))
 
     @tool
     async def match_look(
@@ -1118,19 +1272,22 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         """
         if bool(example) == bool(photographer):
             raise ToolError("Give either example or photographer.")
-        places = await in_projects(photos, project)
         shown: list[tuple[int | str, bytes | None]] = []
         if photographer:
             name = knowledge.find_photographer(photographer)
             if not name:
                 return await unknown_photographer(photographer)
             look, strength = knowledge.look_of(name)
-            said = f"the style of {name}"
+            comparing = f"Compared with the style of {name}"
+            doing = f"Matching {{}} to the style of {name}"
+            done = f"Matched {{}} to the style of {name}"
         else:
             files = await example_files(example or "", project)
             measured = [await asyncio.to_thread(look_match.measure, f) for f in files]
             look, strength = look_match.average(measured), 1.0
-            said = "the look of the example"
+            comparing = "Compared with the look of the example"
+            doing = "Matching {} to the look of the example"
+            done = "Matched {} to the look of the example"
             shown = [("example", file) for file in files[:2]]
         tone = strength if tone is None else tone
         color = strength if color is None else color
@@ -1144,7 +1301,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
             )
 
         async def compared(place: tuple[str, str], after: _Adjustments) -> Image:
-            framing = {k: v for k, v in after.items() if k in _BASIS}
+            framing = {k: v for k, v in after.items() if k in BASIS}
             before = await render(place[0], framing, _COMPARED[0])
             now = await render(place[0], after, _COMPARED[0])
             cells = [*shown, ("before", before), ("now", now)]
@@ -1152,48 +1309,45 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
             return Image(data=jpeg, format="jpeg")
 
         if compare_only:
+            places = await in_projects(photos, project)
             if len(places) > 1:
                 raise ToolError("Compare a single photo.")
-            async with turn.step(f"Compared with {said}"):
+            async with turn.step(comparing):
                 after = await api.adjustments(*places[0])
                 file = await render(places[0][0], after)
                 now = await asyncio.to_thread(look_match.measure, file)
                 sheet = await compared(places[0], after)
                 return [f"{about}\n{report('Photo now', now)}", sheet]
 
-        found: dict[str, look_match.Match] = {}
-
-        async def edit(photo_id: str, adjustments: _Adjustments) -> _Adjustments:
-            framing = {k: v for k, v in adjustments.items() if k in _BASIS}
-            source = await render(photo_id, framing)
-            [photo] = await api.photos([photo_id])
-            result = await asyncio.to_thread(
-                look_match.match, source, look, tone, color, photo.get("width") or 0
-            )
-            found[photo_id] = result
-            kept = (
-                {"denoise": adjustments["denoise"]} if "denoise" in adjustments else {}
-            )
-            return {**result.adjustments, **kept, **framing}
-
-        async with change(f"Matching {count(places)} to {said}") as step:
-            await agree_to_many([photo for photo, _ in places], "Change the look of")
-            answer = await adjust_each(step, places, edit, f"Matched {{}} to {said}")
-            if len(places) == 1:
-                photo_id = places[0][0]
-                after = await api.adjustments(*places[0])
-                parts = [step.label, f"All adjustments now: {_compact(after)}", about]
-                if photo_id in found:
-                    parts.append(report("Photo now", found[photo_id].look))
-                return ["\n".join(parts), await compared(places[0], after)]
-            cells = list(shown[:1])
-            for photo_id, place in places[:_SHOWN_RESULTS]:
-                after = await api.adjustments(photo_id, place)
-                now = await render(photo_id, after, 256)
-                cells.append((turn.photos.of(photo_id), now))
-            jpeg = await asyncio.to_thread(contact_sheet, cells)
-            more = " The first results:" if len(places) > _SHOWN_RESULTS else ""
-            return [f"{answer}\n{about}{more}", Image(data=jpeg, format="jpeg")]
+        action = {
+            "kind": "match",
+            "look": agent_orders.pack_look(look),
+            "tone": tone,
+            "color": color,
+        }
+        words = {
+            "doing": doing,
+            "asking": "Change the look of {}?",
+            "done": done,
+        }
+        order, places = await develop(photos, project, action, words)
+        if len(places) == 1:
+            photo_id = places[0][0]
+            after = await api.adjustments(*places[0])
+            file = await render(photo_id, after)
+            now = await asyncio.to_thread(look_match.measure, file)
+            parts = [summary_of(order), f"All adjustments now: {_compact(after)}"]
+            parts += [about, report("Photo now", now)]
+            return ["\n".join(parts), await compared(places[0], after)]
+        cells = list(shown[:1])
+        for photo_id, place in places[:_SHOWN_RESULTS]:
+            after = await api.adjustments(photo_id, place)
+            small = await render(photo_id, after, 256)
+            cells.append((turn.photos.of(photo_id), small))
+        jpeg = await asyncio.to_thread(contact_sheet, cells)
+        more = " The first results:" if len(places) > _SHOWN_RESULTS else ""
+        answer = f"{summary_of(order)}\n{about}{more}"
+        return [answer, Image(data=jpeg, format="jpeg")]
 
     async def example_files(example: str, project: str | None) -> list[bytes]:
         """Example pictures, and photos of the library as their adjustments show them."""
@@ -1271,36 +1425,38 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
     ) -> str:
         """Turn photos, in all projects. Without an angle, each photo is measured and
         turned upright if it is not."""
-        ids = await resolve(photos)
-        async with change(f"Turning {count(ids)}") as step:
-            await agree_to_many(ids, "Turn")
-            turns = {quarters: [] for quarters in (1, 2, 3)}
+        path = "/v1/image-hub/assets"
+
+        async def work(batch: list[Place]) -> list[str]:
+            ids, turns = [photo for photo, _ in batch], {}
             if clockwise:
                 turns[clockwise // 90] = ids
-            else:
-                for batch in batches(ids, 8):
-                    turn.check()
-                    path = "/v1/image-hub/assets:find-turns"
-                    for found in await api.json(
-                        "POST", path, json={"asset_ids": batch}
-                    ):
-                        turns[found["quarters"]].append(found["asset_id"])
+            for part in [] if clockwise else batches(ids, 8):
+                body = {"asset_ids": part}
+                for found in await api.json("POST", f"{path}:find-turns", json=body):
+                    turns.setdefault(found["quarters"], []).append(found["asset_id"])
             done: list[str] = []
-            path = "/v1/image-hub/assets:turn"
             for quarters, wanted in turns.items():
-                for batch in batches(wanted, 50):
-                    turn.check()
-                    body = {"asset_ids": batch, "quarters": quarters}
-                    turned = await api.json("POST", path, json=body)
-                    if not turned:
-                        continue
-                    back = [photo["asset_id"] for photo in turned]
+                body = {"asset_ids": wanted, "quarters": quarters}
+                turned = await api.json("POST", f"{path}:turn", json=body)
+                if back := [photo["asset_id"] for photo in turned]:
                     done += back
                     body = {"asset_ids": back, "quarters": 4 - quarters}
-                    _call(turn, "POST", path, body)
-                    turn.show(back)
-            step.label = f"Turned {count(done)}"
-        return f"{step.label}, {len(ids) - len(done)} stay as they were."
+                    _call(turn, "POST", f"{path}:turn", body)
+            return done
+
+        words = {
+            "doing": "Turning {}",
+            "asking": "Turn {}?",
+            "done": "Turned {}",
+        }
+        # To turn a photo twice would be wrong, unless it is measured again.
+        action = {"kind": "turn", "clockwise": clockwise, "once": bool(clockwise)}
+        ids = await resolve(photos)
+        size = 40 if clockwise else 24
+        return summary_of(
+            await bulk(action, words, [(id_, None) for id_ in ids], size, work)
+        )
 
     # Sorting
 
@@ -1330,56 +1486,82 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         wanted = {name: value for name, value in wanted.items() if value is not None}
         if not wanted:
             raise ToolError("Give at least one value.")
-        places = await in_projects(photos, project)
+        places, homeless = await assign(photos, project)
         names = {
             "rating": f"{stars} stars" if stars != 1 else "1 star",
             "picked": "picked" if picked else "not picked",
             "rejected": "rejected" if rejected else "not rejected",
-            "color_label": f"{color_label} label".replace("None", "no"),
+            "color_label": _LABELS.get(color_label or ""),
         }
-        changed = 0
-        async with change(f"Rating {count(places)}") as step:
-            await agree_to_many([photo for photo, _ in places], "Rate")
-            for place in {place for _, place in places}:
-                own = [photo for photo, other in places if other == place]
+        earlier: dict[str, dict[str, Any]] = {}
+
+        async def before(place: str) -> dict[str, Any]:
+            if place not in earlier:
                 listed = await api.json("GET", f"/v1/projects/{place}/assets")
-                before = {photo["id"]: photo for photo in listed}
+                earlier[place] = {
+                    photo["id"]: {
+                        "rating": photo.get("rating") or 0,
+                        "picked": bool(photo.get("picked")),
+                        "rejected": bool(photo.get("rejected")),
+                        "color_label": photo.get("color_label") or "None",
+                    }
+                    for photo in listed
+                }
+            return earlier[place]
+
+        async def work(batch: list[Place]) -> list[str]:
+            changed: list[str] = []
+            for place, own in agent_orders.groups(batch).items():
+                known = await before(place or "")
                 path = f"/v1/projects/{place}/assets/interactions:apply"
                 body = {"asset_ids": own, **wanted, "rating_reason": reason}
-                done = (await api.json("POST", path, json=body))["items"]
                 # Photos that had the same values get them back together.
-                groups: dict[str, list[str]] = {}
-                for photo in done:
-                    old = before.get(photo["id"]) or {}
-                    values = {
-                        "rating": old.get("rating") or 0,
-                        "picked": bool(old.get("picked")),
-                        "rejected": bool(old.get("rejected")),
-                        "color_label": old.get("color_label") or "None",
-                    }
-                    groups.setdefault(json.dumps(values), []).append(photo["id"])
-                for values, ids in groups.items():
+                same: dict[str, list[str]] = {}
+                for photo in (await api.json("POST", path, json=body))["items"]:
+                    old = known.get(photo["id"]) or {}
+                    same.setdefault(json.dumps(old), []).append(photo["id"])
+                    if any(old.get(name) != value for name, value in wanted.items()):
+                        changed.append(photo["id"])
+                for values, ids in same.items():
                     _call(turn, "POST", path, {"asset_ids": ids, **json.loads(values)})
-                changed += len(own)
-                turn.show(own, place)
-            said = ", ".join(names[name] for name in wanted)
-            step.label = f"Marked {count(changed)}: {said}"
-        return step.label
+            return changed
+
+        said = ", ".join(names[name] for name in wanted)
+        words = {
+            "doing": "Rating {}",
+            "asking": "Rate {}?",
+            "done": f"Marked {{all}}: {said}",
+        }
+        action = {"kind": "rate", "values": wanted}
+        return summary_of(
+            await bulk(action, words, places, _PAGE, work, homeless=homeless)
+        )
 
     async def take_suggested(photos: str, project: str | None) -> str:
         ids = await resolve(photos)
         place = (await project_of(project))["id"] if project else None
-        async with change("Taking over suggested stars") as step:
-            await agree_to_many(ids, "Take over the suggested stars of")
-            body = {"asset_ids": ids, "project_id": place}
+        kept = {"kept": 0, "without_project": 0}
+
+        async def work(batch: list[Place]) -> int:
+            body = {"asset_ids": [photo for photo, _ in batch], "project_id": place}
             done = await api.json("POST", "/v1/ai/ratings:accept", json=body)
+            for name in kept:
+                kept[name] += done[name]
             if done["links"]:
                 path = "/v1/ai/ratings:take-back"
                 _call(turn, "POST", path, {"links": done["links"]})
-            step.label = f"Took over the stars of {count(done['photos'])}"
+            return done["photos"]
+
+        words = {
+            "doing": "Taking over the suggested stars of {}",
+            "asking": "Take over the suggested stars of {}?",
+            "done": "Took over the stars of {}",
+        }
+        action = {"kind": "take suggested", "project": place}
+        order = await bulk(action, words, [(id_, None) for id_ in ids], _PAGE, work)
         return (
-            f"{step.label}. {done['kept']} have stars of the user, "
-            f"{done['without_project']} are in no project."
+            f"{done_label(order)}. {kept['kept']} have stars of the user, "
+            f"{kept['without_project']} are in no project."
         )
 
     @tool
@@ -1393,11 +1575,12 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         all (2026-05-31T14:30:00), a shift for a camera with a wrong clock, or back to
         the date in the file."""
         ids = await resolve(photos)
-        async with change(f"Changing the date of {count(ids)}") as step:
-            await agree_to_many(ids, "Change the date of")
-            body: dict[str, Any] = {"asset_ids": ids, "from_file": from_file}
-            body |= {"taken_at": taken_at, "shift_seconds": shift_seconds}
-            path = "/v1/image-hub/assets:date"
+        values = {"from_file": from_file}
+        values |= {"taken_at": taken_at, "shift_seconds": shift_seconds}
+        path = "/v1/image-hub/assets:date"
+
+        async def work(batch: list[Place]) -> list[str]:
+            body = {"asset_ids": [photo for photo, _ in batch], **values}
             done = await api.json("POST", path, json=body)
             if done:
                 dates = [
@@ -1409,9 +1592,18 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
                     for photo in done
                 ]
                 _call(turn, "POST", path, {"dates": dates})
-                turn.show([photo["asset_id"] for photo in done])
-            step.label = f"Changed the date of {count(done)}"
-        return step.label
+            return [photo["asset_id"] for photo in done]
+
+        words = {
+            "doing": "Changing the date of {}",
+            "asking": "Change the date of {}?",
+            "done": "Changed the date of {}",
+        }
+        # A clock must not be corrected twice.
+        action = {"kind": "date", **values, "once": bool(shift_seconds)}
+        return summary_of(
+            await bulk(action, words, [(id_, None) for id_ in ids], _PAGE, work)
+        )
 
     @tool
     async def change_photo_places(
@@ -1424,12 +1616,13 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         (south and west below 0), or back to the place in the file. Without values the
         photos have no place."""
         ids = await resolve(photos)
-        async with change(f"Changing the place of {count(ids)}") as step:
-            await agree_to_many(ids, "Change the place of")
-            body: dict[str, Any] = {"asset_ids": ids, "from_file": from_file}
-            if not from_file:
-                body["place"] = {"latitude": latitude, "longitude": longitude}
-            path = "/v1/image-hub/assets:place"
+        values: dict[str, Any] = {"from_file": from_file}
+        if not from_file:
+            values["place"] = {"latitude": latitude, "longitude": longitude}
+        path = "/v1/image-hub/assets:place"
+
+        async def work(batch: list[Place]) -> list[str]:
+            body = {"asset_ids": [photo for photo, _ in batch], **values}
             done = await api.json("POST", path, json=body)
             if done:
                 before = [
@@ -1437,9 +1630,17 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
                     for photo in done
                 ]
                 _call(turn, "POST", path, {"photos": before})
-                turn.show([photo["asset_id"] for photo in done])
-            step.label = f"Changed the place of {count(done)}"
-        return step.label
+            return [photo["asset_id"] for photo in done]
+
+        words = {
+            "doing": "Changing the place of {}",
+            "asking": "Change the place of {}?",
+            "done": "Changed the place of {}",
+        }
+        action = {"kind": "place", **values}
+        return summary_of(
+            await bulk(action, words, [(id_, None) for id_ in ids], _PAGE, work)
+        )
 
     # Projects
 
@@ -1465,8 +1666,12 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
             label = step.label
             # A single project is what the user asked for. More are a plan to agree to.
             if len(plan) > 1 and len(everything) > MANY:
-                parts = ", ".join(f"{_quoted(t)} ({len(ids):,})" for t, _, ids in plan)
-                question = f"Sort {count(everything)} into {where}? {parts}"
+                *parts, last = [(_quoted(t), f"{len(ids):,}") for t, _, ids in plan]
+                question = [
+                    f"Sort {count(everything)} into {where}?",
+                    *(f"{title} ({number})," for title, number in parts),
+                    f"{last[0]} ({last[1]})",
+                ]
                 await turn.confirm(question, "Sort", everything)
             for done, (title, project, ids) in enumerate(plan, start=1):
                 turn.check()
@@ -1489,8 +1694,12 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
             if len(plan) > 1:
                 step.label = f"Sorted {count(everything)} into {where}"
             elif new:
-                step.label = f"Created the project {_quoted(project['title'])}"
-                step.label += f" with {count(added)}" if ids else ""
+                title = _quoted(project["title"])
+                step.label = (
+                    f"Created the project {title} with {count(added)}"
+                    if ids
+                    else f"Created the project {title}"
+                )
             else:
                 step.label = f"Added {count(added)} to {_quoted(project['title'])}"
             if len(new) == 1 and len(plan) == 1:
@@ -1502,13 +1711,21 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
     async def _add(ids: list[str], project_id: str, keep_edits: bool) -> int:
         place = f"/v1/projects/{project_id}"
         present = set(await api.json("GET", f"{place}/assets/order?sort=added"))
-        new = [photo for photo in ids if photo not in present]
-        for batch in batches(new, _PAGE):
+        new = [(photo, project_id) for photo in ids if photo not in present]
+        if not new:
+            return 0
+        action = {"kind": "add", "project": project_id}
+        await turn.supersede(action)
+        words = {"doing": "Adding {}"}
+        order = await agent_orders.create(turn, action, words, new, agreed=True)
+        while order.left:
             turn.check()
-            body = {"asset_ids": batch, "inherit_latest": keep_edits}
-            await api.json("POST", f"{place}/assets:link", json=body)
-            _call(turn, "POST", f"{place}/assets:remove", {"asset_ids": batch})
-        turn.show(new, project_id)
+            batch = await agent_orders.begin(turn, order, _PAGE)
+            body = {"asset_ids": [photo for photo, _ in batch]}
+            linked = {**body, "inherit_latest": keep_edits}
+            await api.json("POST", f"{place}/assets:link", json=linked)
+            _call(turn, "POST", f"{place}/assets:remove", body)
+            await agent_orders.note(turn, order, batch, len(batch))
         return len(new)
 
     @tool
@@ -1521,13 +1738,23 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         ids = [photo for photo in ids if photo in present]
         if not ids:
             raise ToolError("None of these photos are in the project.")
-        async with change(f"Removing {count(ids)} from {title}") as step:
-            await turn.confirm(f"Remove {count(ids)} from {title}?", "Remove", ids)
-            body = {"asset_ids": ids}
-            await api.json("POST", f"{place}/assets:remove", json=body)
+
+        async def work(batch: list[Place]) -> int:
+            body = {"asset_ids": [photo for photo, _ in batch]}
+            done = await api.json("POST", f"{place}/assets:remove", json=body)
             _call(turn, "POST", f"{place}/assets:restore", body)
-            step.label = f"Removed {count(ids)} from {title}"
-        return step.label
+            return done["changed"]
+
+        words = {
+            "doing": f"Removing {{}} from {title}",
+            "asking": f"Remove {{}} from {title}?",
+            "done": f"Removed {{}} from {title}",
+            "button": "Remove",
+        }
+        action = {"kind": "remove", "project": found["id"]}
+        return summary_of(
+            await bulk(action, words, [(id_, None) for id_ in ids], _PAGE, work)
+        )
 
     @tool
     async def change_project(
@@ -1595,26 +1822,42 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         """Move photos to the trash, out of all projects. Asks the user. Only the user can
         delete them for good."""
         ids = await resolve(photos)
-        async with change(f"Moving {count(ids)} to the trash") as step:
-            await turn.confirm(f"Move {count(ids)} to the trash?", "Move to trash", ids)
-            body = {"asset_ids": ids}
+
+        async def work(batch: list[Place]) -> int:
+            body = {"asset_ids": [photo for photo, _ in batch]}
             done = await api.json("POST", "/v1/trash", json=body)
             _call(turn, "POST", "/v1/trash/restore", body)
-            step.label = f"Moved {count(done['changed'])} to the trash"
-        return step.label
+            return done["changed"]
+
+        words = {
+            "doing": "Moving {} to the trash",
+            "asking": "Move {} to the trash?",
+            "done": "Moved {} to the trash",
+            "button": "Move to trash",
+        }
+        places = [(id_, None) for id_ in ids]
+        return summary_of(await bulk({"kind": "trash"}, words, places, _PAGE, work))
 
     @tool
     async def restore_from_trash(photos: _Photos) -> str:
         """Bring photos back from the trash, into their projects too. Find them with
         find_photos, only trash."""
         ids = await resolve(photos)
-        async with change(f"Restoring {count(ids)}") as step:
-            body = {"asset_ids": ids}
+
+        async def work(batch: list[Place]) -> int:
+            body = {"asset_ids": [photo for photo, _ in batch]}
             done = await api.json("POST", "/v1/trash/restore", json=body)
             if done["changed"]:
                 _call(turn, "POST", "/v1/trash", body)
-            step.label = f"Restored {count(done['changed'])}"
-        return step.label
+            return done["changed"]
+
+        words = {
+            "doing": "Restoring {}",
+            "asking": "Restore {}?",
+            "done": "Restored {}",
+        }
+        places = [(id_, None) for id_ in ids]
+        return summary_of(await bulk({"kind": "restore"}, words, places, _PAGE, work))
 
     @tool
     async def export_photos(
@@ -1641,7 +1884,8 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         place = (await project_of(project))["id"] if project else None
         body = {"project_id": place, "photo_ids": ids, "settings": settings}
         async with turn.step(f"Exporting {count(ids)}") as step:
-            await agree_to_many(ids, "Export")
+            if len(ids) > MANY:
+                await turn.confirm([f"Export {count(ids)}?"], "Continue", ids)
             job = await api.json("POST", "/v1/export-jobs", json=body)
             path = f"/v1/export-jobs/{job['id']}"
             try:
@@ -1748,7 +1992,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         """Lead the user to a page, a project or a photo, or switch the colors of the
         application."""
         place: dict[str, Any] = {"theme": theme} if theme else {}
-        label = f"Switched to the {theme} theme" if theme else ""
+        label = _THEMES[theme] if theme else ""
         if project or photo:
             if photo:
                 place["photo_id"] = await one(photo)
@@ -1765,7 +2009,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
             label = "Opened a photo" if photo else label
         elif page:
             place["page"] = page
-            label = "Opened the settings" if page == "settings" else f"Opened: {page}"
+            label = _PAGES[page]
         if not place:
             raise ToolError("Say what to open.")
         async with turn.step(label):
@@ -1778,7 +2022,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         explain anything about it. show: also lead the user there and highlight what to
         press, for questions such as "where is" and "show me"."""
         guide = TOPICS[topic]
-        async with turn.step(f"Looked up: {topic}") as step:
+        async with turn.step(f"Looked at the guide: {topic}") as step:
             if not show:
                 return guide.text
             place: dict[str, Any] = {"point_at": [n.split("|") for n in guide.press]}
@@ -1844,8 +2088,10 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
             if not missing:
                 return "All photos have a description."
             await turn.confirm(
-                f"Have {count(missing)} described by {state['company']}? This counts "
-                "towards your plan.",
+                [
+                    f"Have {count(missing)} described by {state['company']}?",
+                    "This counts towards your plan.",
+                ],
                 "Describe",
                 [],
             )
@@ -1862,8 +2108,11 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
             if not number:
                 return "All judged photos have reasons."
             await turn.confirm(
-                f"Have {count(number)} judged again by {state['company']}? This counts "
-                "towards your plan. Your own stars stay.",
+                [
+                    f"Have {count(number)} judged again by {state['company']}?",
+                    "This counts towards your plan.",
+                    "Your own stars stay.",
+                ],
                 "Judge again",
                 ids or [],
             )
@@ -1881,19 +2130,6 @@ def example_jpeg(path: str) -> bytes:
         target = io.BytesIO()
         image.save(target, "JPEG", quality=90)
     return target.getvalue()
-
-
-def put_advanced(adjustments: _Adjustments, advanced: _Adjustments) -> None:
-    for group, settings in advanced.items():
-        if settings is None:
-            adjustments.pop(group, None)
-        elif group in _WHOLE:
-            adjustments[group] = settings
-            if group == "profile":
-                # An own one counts first.
-                adjustments.pop("ownProfile", None)
-        else:
-            adjustments[group] = {**(adjustments.get(group) or {}), **settings}
 
 
 def check_advanced(
@@ -1933,33 +2169,39 @@ _EMPTY: dict[str, Any] = {
     "archived": False,
     "stack_pairs_enabled": False,
 }
+#: What the tools of an adjustment are called, if it is not their name in the API. The
+#: page translates them, so all it should know have to be written here or in SLIDERS.
+_TOOLS = {
+    "hsl": "HSL",
+    "levels": "levels",
+    "splitToning": "split toning",
+    "colorGrading": "color grading",
+    "blackWhite": "black and white",
+    "pointColors": "point color",
+}
+_LABELS = {
+    "None": "no color label",
+    "Red": "red label",
+    "Green": "green label",
+    "Blue": "blue label",
+    "Yellow": "yellow label",
+    "Purple": "purple label",
+}
+_THEMES = {
+    "light": "Switched to light colors",
+    "dark": "Switched to dark colors",
+    "system": "Switched to the colors of the device",
+}
+_PAGES = {
+    "projects": "Opened the projects",
+    "library": "Opened the library",
+    "archive": "Opened the archive",
+    "trash": "Opened the trash",
+    "similar": "Opened the similar photos",
+    "settings": "Opened the settings",
+}
 _SAID = {"title": "title", "stack_pairs_enabled": "stacked pairs"}
 
 
 def _call(turn: Turn, method: str, path: str, body: Any = None) -> None:
     turn.can_undo(kind="call", method=method, path=path, json=body)
-
-
-def _without_edits(_: str, adjustments: _Adjustments) -> _Adjustments:
-    """Without its film, a negative would be all that is left."""
-    return {k: v for k, v in adjustments.items() if k == "film"}
-
-
-def _with_style(
-    style: _Adjustments,
-) -> Callable[[str, _Adjustments], _Adjustments]:
-    """Replaces everything that does not depend on the single photo."""
-
-    def edit(_: str, adjustments: _Adjustments) -> _Adjustments:
-        framing = {k: v for k, v in adjustments.items() if k in _FRAMING}
-        copied = {k: v for k, v in style.items() if k not in _FRAMING}
-        # Layers that were painted or found belong to their photo.
-        layers = [x for x in copied.pop("layers", []) if not schemas.is_drawn(x)]
-        layers += filter(schemas.is_drawn, adjustments.get("layers", []))
-        if layers:
-            copied["layers"] = layers[-schemas.MAX_LAYERS :]
-        if not any(name in copied for name in _PROFILES):
-            copied |= {k: v for k, v in adjustments.items() if k in _PROFILES}
-        return {**copied, **framing}
-
-    return edit

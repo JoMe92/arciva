@@ -44,20 +44,23 @@ import { updateAssetPreview } from '../shared/api/assets'
 import DeleteModal from '../components/modals/DeleteModal'
 import { FilterIcon, FolderIcon, PlusIcon } from '../features/workspace/components/icons'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
+import { count as countOf, t as say } from '../shared/i18n'
+
+const countProjects = (number: number) => countOf(number, '{n} project', '{n} projects')
 
 const MONTHS = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
+  say('January'),
+  say('February'),
+  say('March'),
+  say('April'),
+  say('May'),
+  say('June'),
+  say('July'),
+  say('August'),
+  say('September'),
+  say('October'),
+  say('November'),
+  say('December'),
 ]
 
 const FILTER_PANEL_ID = 'project-filters-panel'
@@ -159,22 +162,26 @@ const FilterBar: React.FC<{
   const monthLabel = month ? (MONTHS[Number(month) - 1] ?? null) : null
   const hasFilterSelections = Boolean(q || client || year || month || tags.length)
   const activePills: Array<{ label: string; onClear: () => void }> = []
-  if (client) activePills.push({ label: `Client: ${client}`, onClear: () => setClient('') })
-  if (year) activePills.push({ label: `Year: ${year}`, onClear: () => setYear('') })
+  if (client)
+    activePills.push({ label: say('Client: {client}', { client }), onClear: () => setClient('') })
+  if (year) activePills.push({ label: say('Year: {year}', { year }), onClear: () => setYear('') })
   if (month && monthLabel)
-    activePills.push({ label: `Month: ${monthLabel}`, onClear: () => setMonth('') })
+    activePills.push({
+      label: say('Month: {monthLabel}', { monthLabel }),
+      onClear: () => setMonth(''),
+    })
 
   return (
     <div
       id={id}
       role="region"
-      aria-label="Project filters"
+      aria-label={say('Project filters')}
       className="mb-8 rounded-3xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-4 py-4 shadow-[0_8px_26px_rgba(31,30,27,0.05)]"
     >
       <div className="flex flex-wrap gap-4">
         <div className="flex-1 min-w-[220px]">
           <label className="block text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted,#6B645B)]">
-            <span className="mb-1 block">Search</span>
+            <span className="mb-1 block">{say('Search')}</span>
             <input
               value={q}
               onChange={(e) => setQ(e.target.value)}
@@ -183,7 +190,7 @@ const FilterBar: React.FC<{
                   onEnter?.()
                 }
               }}
-              placeholder="Search projects…"
+              placeholder={say('Search projects…')}
               className="w-full rounded-2xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-3 py-2.5 text-[13px] font-normal normal-case outline-none placeholder:text-[var(--text-muted,#6B645B)]"
               data-testid="project-filter-search"
             />
@@ -192,13 +199,13 @@ const FilterBar: React.FC<{
 
         <div className="w-[160px]">
           <label className="block text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted,#6B645B)]">
-            <span className="mb-1 block">Client</span>
+            <span className="mb-1 block">{say('Client')}</span>
             <select
               value={client}
               onChange={(e) => setClient(e.target.value)}
               className="w-full rounded-2xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-3 py-2.5 text-[13px] font-normal normal-case outline-none"
             >
-              <option value="">All clients</option>
+              <option value="">{say('All clients')}</option>
               {clients.map((c) => (
                 <option key={c} value={c}>
                   {c}
@@ -210,13 +217,13 @@ const FilterBar: React.FC<{
 
         <div className="w-[140px]">
           <label className="block text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted,#6B645B)]">
-            <span className="mb-1 block">Year</span>
+            <span className="mb-1 block">{say('Year')}</span>
             <select
               value={year}
               onChange={(e) => setYear(e.target.value)}
               className="w-full rounded-2xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-3 py-2.5 text-[13px] font-normal normal-case outline-none"
             >
-              <option value="">All years</option>
+              <option value="">{say('All years')}</option>
               {years.map((optionYear) => (
                 <option key={optionYear} value={optionYear}>
                   {optionYear}
@@ -228,13 +235,13 @@ const FilterBar: React.FC<{
 
         <div className="w-[150px]">
           <label className="block text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted,#6B645B)]">
-            <span className="mb-1 block">Month</span>
+            <span className="mb-1 block">{say('Month')}</span>
             <select
               value={month}
               onChange={(e) => setMonth(e.target.value)}
               className="w-full rounded-2xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-3 py-2.5 text-[13px] font-normal normal-case outline-none"
             >
-              <option value="">All months</option>
+              <option value="">{say('All months')}</option>
               {MONTHS.map((label, idx) => {
                 const value = String(idx + 1)
                 return (
@@ -249,7 +256,7 @@ const FilterBar: React.FC<{
 
         <div className="relative w-[160px]">
           <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted,#6B645B)]">
-            Tags
+            {say('Tags')}
           </span>
           <button
             type="button"
@@ -276,7 +283,9 @@ const FilterBar: React.FC<{
                   strokeLinejoin="round"
                 />
               </svg>
-              <span>{tags.length ? `${tags.length} selected` : 'Choose tags'}</span>
+              <span>
+                {tags.length ? say('{value} selected', { value: tags.length }) : say('Choose tags')}
+              </span>
             </span>
             <span className="text-[var(--text-muted,#6B645B)]">{tagPickerOpen ? '−' : '+'}</span>
           </button>
@@ -289,7 +298,7 @@ const FilterBar: React.FC<{
                 <input
                   value={tagSearch}
                   onChange={(e) => setTagSearch(e.target.value)}
-                  placeholder="Find tag…"
+                  placeholder={say('Find tag…')}
                   className="w-full rounded-xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-2 py-1.5 text-[12px] outline-none placeholder:text-[var(--text-muted,#6B645B)]"
                   autoFocus
                 />
@@ -312,7 +321,7 @@ const FilterBar: React.FC<{
                   ))
                 ) : (
                   <div className="px-1.5 py-2 text-[12px] text-[var(--text-muted,#6B645B)]">
-                    No tags found
+                    {say('No tags found')}
                   </div>
                 )}
               </div>
@@ -324,7 +333,7 @@ const FilterBar: React.FC<{
       <div className="mt-4 flex flex-wrap items-start gap-4">
         <div className="flex-1 min-w-[240px] rounded-2xl border border-[var(--border,#E1D3B9)] bg-[var(--surface-subtle,#FBF7EF)] px-3 py-2">
           <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted,#6B645B)]">
-            Selected tags
+            {say('Selected tags')}
           </div>
           <div className="tag-strip flex w-full flex-nowrap gap-1.5">
             {tags.length ? (
@@ -341,7 +350,7 @@ const FilterBar: React.FC<{
               ))
             ) : (
               <span className="inline-flex items-center text-[12px] text-[var(--text-muted,#6B645B)]">
-                No tags selected
+                {say('No tags selected')}
               </span>
             )}
           </div>
@@ -363,7 +372,7 @@ const FilterBar: React.FC<{
               ))
             ) : (
               <span className="text-[12px] text-[var(--text-muted,#6B645B)]">
-                No additional filters
+                {say('No additional filters')}
               </span>
             )}
           </div>
@@ -374,7 +383,7 @@ const FilterBar: React.FC<{
               disabled={!hasFilterSelections}
               className="inline-flex items-center gap-2 rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-3 py-1.5 text-[12px] text-[var(--text,#1F1E1B)] disabled:opacity-60"
             >
-              Clear filters
+              {say('Clear filters')}
             </button>
           </div>
         </div>
@@ -464,16 +473,20 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
       await queryClient.cancelQueries({ queryKey: ['projects'] })
       patchCachedProject(projectId, { archived })
       setNotice({
-        message: archived ? 'Project moved to the archive.' : 'Project moved back to the projects.',
+        message: archived
+          ? say('Project moved to the archive.')
+          : say('Project moved back to the projects.'),
         undo: { projectId, archived: !archived },
       })
       try {
         await updateProject(projectId, { archived })
       } catch (err) {
         patchCachedProject(projectId, { archived: !archived })
-        const reason = err instanceof Error ? err.message : 'Unknown error'
+        const reason = err instanceof Error ? err.message : say('Unknown error')
         setNotice({
-          message: `Could not ${archived ? 'archive' : 'restore'} the project: ${reason}`,
+          message: archived
+            ? say('Could not archive the project: {reason}', { reason })
+            : say('Could not restore the project: {reason}', { reason }),
         })
       }
     },
@@ -503,7 +516,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
       queryClient.invalidateQueries({ queryKey: ['projects'] })
     },
     onError: (err: unknown) => {
-      setDeleteError(err instanceof Error ? err.message : 'Failed to delete project')
+      setDeleteError(err instanceof Error ? err.message : say('Failed to delete project'))
     },
   })
 
@@ -589,7 +602,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
 
   function createProjectHandler(title: string, desc: string, clientName: string, tgs: string[]) {
     const payload = {
-      title: title || 'Untitled project',
+      title: title || say('Untitled project'),
       client: clientName === 'Unassigned' ? undefined : clientName,
       note: desc || undefined,
       tags: tgs,
@@ -654,32 +667,32 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
   const menuItems = (project: Project): MenuItem[] => [
     {
       key: 'open',
-      label: 'Open',
+      label: say('Open'),
       icon: <FolderIcon className="h-5 w-5" />,
       onSelect: () => onOpen(project.id),
     },
     {
       key: 'tab',
-      label: 'Open in new tab',
+      label: say('Open in new tab'),
       onSelect: () => window.open(`/projects/${project.id}`, '_blank', 'noopener'),
     },
     {
       key: 'settings',
       separated: true,
-      label: 'Project settings',
+      label: say('Project settings'),
       icon: <SettingsIcon className="h-5 w-5" />,
       onSelect: () => openEditor(project),
     },
     {
       key: 'archive',
-      label: archiveMode ? 'Move back to the projects' : 'Archive',
+      label: archiveMode ? say('Move back to the projects') : say('Archive', undefined, 'put away'),
       icon: <ArchiveIcon className="h-5 w-5" />,
       onSelect: () => (archiveMode ? onUnarchive(project.id) : onArchive(project.id)),
     },
     {
       key: 'delete',
       separated: true,
-      label: 'Delete project…',
+      label: say('Delete project…'),
       icon: <TrashIcon className="h-5 w-5" />,
       onSelect: () => handleRequestDelete(project),
     },
@@ -695,7 +708,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
       : [
           {
             key: 'new',
-            label: 'New project',
+            label: say('New project'),
             icon: <PlusIcon className="h-5 w-5" />,
             shortcut: 'N',
             onSelect: openCreateModal,
@@ -703,7 +716,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
         ]),
     {
       key: 'search',
-      label: 'Search',
+      label: say('Search'),
       icon: <FilterIcon className="h-5 w-5" />,
       shortcut: '/',
       onSelect: searchProjects,
@@ -753,51 +766,58 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
   )
 
   const showLoadingSkeleton = loadingProjects && !apiProjects
-  const title = archiveMode ? 'Archive' : 'Projects'
+  const title = archiveMode ? say('Archive') : say('Projects')
   const headerCopy = archiveMode
-    ? 'Archived projects are hidden from the start page. Their photos stay in the library.'
-    : `${filtered.length} ${filtered.length === 1 ? 'project' : 'projects'}`
+    ? say('Archived projects are hidden from the start page. Their photos stay in the library.')
+    : countProjects(filtered.length)
   const stateBlocks = (
     <>
       {projectsError && (
         <StateHint
-          message={`Could not load projects from server: ${projectsErrorObj?.message ?? 'Unknown error'}`}
+          message={say('Could not load projects from server: {value}', {
+            value: projectsErrorObj?.message ?? say('Unknown error'),
+          })}
         />
       )}
       {apiProjects && !filtered.length && !checking ? (
         hasAnyFilters ? (
           <StateHint
-            message="No projects match your current filters."
-            actionLabel="Clear filters"
+            message={say('No projects match your current filters.')}
+            actionLabel={say('Clear filters')}
             onAction={clearFilters}
           />
         ) : archiveMode ? (
-          <EmptyState icon={<ArchiveIcon />} title="The archive is empty">
-            Archive projects that are done. They leave the start page and keep their photos. Open
-            the settings of a project on the start page and choose Archive.
+          <EmptyState icon={<ArchiveIcon />} title={say('The archive is empty')}>
+            {say(
+              'Archive projects that are done. They leave the start page and keep their photos. Open the settings of a project on the start page and choose Archive.'
+            )}
           </EmptyState>
         ) : (
           <EmptyState
             icon={<FolderIcon />}
-            title={baseProjects.length ? 'All projects are in the archive' : 'No projects yet'}
-            action={{ label: 'Create project', onSelect: openCreateModal }}
+            title={
+              baseProjects.length ? say('All projects are in the archive') : say('No projects yet')
+            }
+            action={{ label: say('Create project'), onSelect: openCreateModal }}
             secondAction={
               baseProjects.length
                 ? undefined
-                : { label: 'Import photos', onSelect: () => fileInputRef.current?.click() }
+                : { label: say('Import photos'), onSelect: () => fileInputRef.current?.click() }
             }
             extra={baseProjects.length ? undefined : <SwitchHint />}
           >
             {baseProjects.length
               ? null
-              : 'A project holds the photos of a trip, a client or a day, with their edits. You can also import photos first and sort them into projects later.'}
+              : say(
+                  'A project holds the photos of a trip, a client or a day, with their edits. You can also import photos first and sort them into projects later.'
+                )}
           </EmptyState>
         )
       ) : null}
     </>
   )
 
-  const filterLabel = filterCount ? `Filters (${filterCount})` : 'Filters'
+  const filterLabel = filterCount ? say('Filters ({filterCount})', { filterCount }) : say('Filters')
   const narrow = useNarrowPage()
   const nothingToFilter = Boolean(apiProjects) && !filtered.length && !hasAnyFilters
   const header = (
@@ -839,8 +859,8 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
         <button
           type="button"
           onClick={openCreateModal}
-          aria-label="New project"
-          title="New project (N)"
+          aria-label={say('New project')}
+          title={say('New project (N)')}
           data-testid="new-project-button"
           className={isMobileLayout || narrow ? 'icon-button' : 'btn btn--primary btn--compact'}
         >
@@ -848,7 +868,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
             className={isMobileLayout || narrow ? 'h-5 w-5' : 'h-4 w-4'}
             aria-hidden="true"
           />
-          {isMobileLayout || narrow ? null : 'New project'}
+          {isMobileLayout || narrow ? null : say('New project')}
         </button>
       )}
     </AppHeader>
@@ -886,7 +906,10 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
         ) : (
           <ActiveFilters
             filters={activeFilters}
-            summary={`${filtered.length} of ${visible.length} ${visible.length === 1 ? 'project' : 'projects'}`}
+            summary={say('{value} of {value2}', {
+              value: filtered.length,
+              value2: countProjects(visible.length),
+            })}
             onClear={clearFilters}
             className="mb-4"
           />
@@ -902,7 +925,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
           type="file"
           multiple
           accept={photoFiles()}
-          aria-label="Photos to import"
+          aria-label={say('Photos to import')}
           className="hidden"
           onChange={(event) => {
             const files = Array.from(event.target.files ?? []).filter(isMediaFile)
@@ -939,7 +962,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
       {menu ? (
         <ContextMenu
           place={menu.place}
-          label="Project"
+          label={say('Project')}
           title={menu.project.title}
           items={menuItems(menu.project)}
           onClose={closeMenu}

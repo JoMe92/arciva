@@ -9,7 +9,8 @@ import pytest
 
 from backend.desktop import __main__ as program
 from backend.desktop import database
-from backend.desktop.database import PlaceError
+from backend.desktop.database import DatabasePlace, PlaceError
+from backend.desktop.environment import Preferences
 
 
 @pytest.fixture
@@ -116,6 +117,94 @@ def test_no_network_drives(data_dir, tmp_path, monkeypatch, capsys):
     capsys.readouterr()
     assert database.folder_to_start(share / "old") == share / "old" / "db"
     assert "Warning" in capsys.readouterr().err
+
+
+def _place(data_dir: Path) -> DatabasePlace:
+    return DatabasePlace(data_dir, Preferences(data_dir / "preferences.json"))
+
+
+def test_chosen_in_the_window(data_dir, tmp_path):
+    fast = tmp_path / "SSD" / "Arciva"
+    _place(data_dir).choose(f" {fast} ")
+    # Only noted: nothing moves while Arciva runs.
+    assert not fast.exists()
+    assert _place(data_dir).state() == {
+        "folder": str(data_dir / "db"),
+        "next_folder": str(fast),
+        "problem": None,
+    }
+    with closing(sqlite3.connect(data_dir / "db" / "arciva.db")) as running:
+        running.execute("SELECT * FROM photos LIMIT 1").fetchone()
+        # A second window, which must not take the choice away.
+        database.move_if_wanted(data_dir)
+        assert _place(data_dir).state()["next_folder"] == str(fast)
+        assert _place(data_dir).state()["problem"] is None
+
+    database.move_if_wanted(data_dir)
+    assert database.folder_to_start(data_dir) == fast
+    assert _photos(fast) == 500
+    assert (data_dir / "db" / "arciva-before-move.db").is_file()
+    moved = {"folder": str(fast), "next_folder": None, "problem": None}
+    assert _place(data_dir).state() == moved
+    database.move_if_wanted(data_dir)
+    assert _place(data_dir).state() == moved
+    choices = json.loads((data_dir / "preferences.json").read_text())
+    assert choices["network_scope"] == "home"
+
+
+def test_a_choice_can_be_cancelled(data_dir, tmp_path):
+    place = _place(data_dir)
+    place.choose(str(tmp_path / "fast"))
+    place.choose(None)
+    database.move_if_wanted(data_dir)
+    assert database.current_folder(data_dir) == data_dir / "db"
+
+
+def test_a_failed_move_starts_with_the_old_place(data_dir, tmp_path):
+    fast = tmp_path / "fast"
+    _place(data_dir).choose(str(fast))
+    # Taken since then.
+    fast.mkdir()
+    (fast / "arciva.db").write_bytes(b"of somebody else")
+    database.move_if_wanted(data_dir)
+    state = _place(data_dir).state()
+    assert state["next_folder"] is None
+    assert "has a database already" in state["problem"]
+    assert database.folder_to_start(data_dir) == data_dir / "db"
+    assert _photos(data_dir / "db") == 500
+    assert (fast / "arciva.db").read_bytes() == b"of somebody else"
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "fast",
+        "",
+        "~nobody-has-this-name/db",
+        "/a\0b",
+        "{data_dir}/media/db",
+        "{data_dir}/db",
+    ],
+)
+def test_the_window_refuses_folders_at_once(data_dir, name):
+    place = _place(data_dir)
+    with pytest.raises(PlaceError):
+        place.choose(name.format(data_dir=data_dir))
+    assert place.state()["next_folder"] is None
+
+
+def test_the_window_knows_the_own_home(data_dir, tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    place = _place(data_dir)
+    place.choose("~/fast")
+    assert place.state()["next_folder"] == str(tmp_path / "fast")
+
+
+def test_the_window_refuses_network_drives(data_dir, tmp_path, monkeypatch):
+    monkeypatch.setattr(database, "is_on_network", lambda _folder: True)
+    with pytest.raises(PlaceError, match="network drive"):
+        _place(data_dir).choose(str(tmp_path / "nas"))
 
 
 def test_a_disk_that_is_gone_is_no_empty_library(data_dir, tmp_path, capsys):

@@ -1,4 +1,4 @@
-"""Starts the process that reads photos on Windows, in a container for applications.
+"""Starts the processes that read photos on Windows, in a container for applications.
 
 Windows keeps such a process away from the files of the user, from the network and from
 all other processes. Browsers use the same for their pages. It may only read folders
@@ -18,7 +18,8 @@ from ctypes import wintypes
 from pathlib import Path
 from typing import Any, BinaryIO, Iterator, TypeVar
 
-_NAME = "Arciva.Photos"
+#: The container of the process that reads photos.
+PHOTOS = "Arciva.Photos"
 _EXISTS_ALREADY = 0x800700B7
 #: Containers of all applications, which folders such as "Program Files" let in.
 _ALL_CONTAINERS = "S-1-15-2-1"
@@ -76,7 +77,7 @@ class _Container(ctypes.Structure):
     ]
 
 
-def _library(name: str, functions: dict[str, tuple[Any, list[Any]]]) -> Any:
+def library(name: str, functions: dict[str, tuple[Any, list[Any]]]) -> Any:
     library = ctypes.WinDLL(name, use_last_error=True)  # type: ignore[attr-defined]
     for function, (result, arguments) in functions.items():
         getattr(library, function).restype = result
@@ -87,7 +88,7 @@ def _library(name: str, functions: dict[str, tuple[Any, list[Any]]]) -> Any:
 def _kernel() -> Any:
     yes, number, text = wintypes.BOOL, wintypes.DWORD, wintypes.LPCWSTR
     size = ctypes.c_size_t
-    return _library(
+    return library(
         "kernel32",
         {
             "GetCurrentProcess": (_HANDLE, []),
@@ -119,7 +120,7 @@ def _kernel() -> Any:
 
 def _security() -> Any:
     yes, number, text = wintypes.BOOL, wintypes.DWORD, wintypes.LPCWSTR
-    return _library(
+    return library(
         "advapi32",
         {
             "ConvertSidToStringSidW": (yes, [_POINTER, _POINTER]),
@@ -132,7 +133,7 @@ def _security() -> Any:
     )
 
 
-def _check(result: int, what: str) -> None:
+def check(result: int, what: str) -> None:
     if not result:
         code = ctypes.get_last_error()  # type: ignore[attr-defined]
         raise OSError(f"{what}: error {code}")
@@ -155,22 +156,39 @@ _preparing = threading.Lock()
 _known: dict[str, Any] = {}
 
 
-def _container() -> Any:
+def _container(name: str) -> Any:
     """The number under which Windows knows the container.
 
     Only asked for once: Windows fails if two threads do that at the same time, and
     then does not start processes in the container either.
     """
     with _preparing:
-        if _NAME not in _known:
-            _known[_NAME] = _patiently(_make_container)
-        return _known[_NAME]
+        if name not in _known:
+            _known[name] = _patiently(lambda: _make_container(name))
+        return _known[name]
 
 
-def _make_container() -> Any:
+def own_folder(name: str) -> Path:
+    """The only folder in which processes of this container can write."""
+    functions = library(
+        "userenv", {"GetAppContainerFolderPath": (ctypes.c_uint32, [_POINTER] * 2)}
+    )
+    path = wintypes.LPWSTR()
+    sid = ctypes.create_unicode_buffer(_as_text(_container(name)))
+    problem = functions.GetAppContainerFolderPath(sid, ctypes.byref(path))
+    if problem or not path.value:
+        raise OSError(f"folder of the container: error {problem:#x}")
+    try:
+        return Path(path.value)
+    finally:
+        memory = library("ole32", {"CoTaskMemFree": (None, [_POINTER])})
+        memory.CoTaskMemFree(path)
+
+
+def _make_container(name: str) -> Any:
     """Made at the first start, and found again at later ones."""
     text = wintypes.LPCWSTR
-    library = _library(
+    functions = library(
         "userenv",
         {
             "CreateAppContainerProfile": (
@@ -184,12 +202,12 @@ def _make_container() -> Any:
         },
     )
     sid = _POINTER()
-    problem = library.CreateAppContainerProfile(
-        _NAME, "Arciva", "Reads photos", None, 0, ctypes.byref(sid)
+    problem = functions.CreateAppContainerProfile(
+        name, "Arciva", "Reads photos", None, 0, ctypes.byref(sid)
     )
     if problem == _EXISTS_ALREADY:
-        problem = library.DeriveAppContainerSidFromAppContainerName(
-            _NAME, ctypes.byref(sid)
+        problem = functions.DeriveAppContainerSidFromAppContainerName(
+            name, ctypes.byref(sid)
         )
     if problem:
         raise OSError(f"container: error {problem:#x}")
@@ -198,7 +216,7 @@ def _make_container() -> Any:
 
 def _as_text(sid: Any) -> str:
     text = wintypes.LPWSTR()
-    _check(_security().ConvertSidToStringSidW(sid, ctypes.byref(text)), "sid")
+    check(_security().ConvertSidToStringSidW(sid, ctypes.byref(text)), "sid")
     try:
         return text.value or ""
     finally:
@@ -228,7 +246,7 @@ def _let_in(folder: Path) -> Iterator[str]:
         count = ctypes.c_uint16.from_address((rules.value or 0) + 4).value
         for index in range(count):
             rule = _POINTER()
-            _check(security.GetAce(rules, index, ctypes.byref(rule)), "rule")
+            check(security.GetAce(rules, index, ctypes.byref(rule)), "rule")
             start = rule.value or 0
             is_allowed = ctypes.c_uint8.from_address(start).value == 0
             rights = ctypes.c_uint32.from_address(start + 4).value
@@ -238,7 +256,7 @@ def _let_in(folder: Path) -> Iterator[str]:
         _kernel().LocalFree(memory)
 
 
-def _folders() -> dict[Path, bool]:
+def program_folders() -> dict[Path, bool]:
     """What the process has to load, and whether that is everything in the folder."""
     if getattr(sys, "frozen", False):
         return {Path(sys.executable).parent: True}
@@ -252,13 +270,13 @@ def _folders() -> dict[Path, bool]:
     }
 
 
-#: Folders that were looked at since the start.
-_open: set[Path] = set()
+#: Containers and folders that were looked at since the start.
+_open: set[tuple[str, Path]] = set()
 
 
-def _open_folders(container: str) -> None:
-    for folder, with_content in _folders().items():
-        if folder in _open:
+def _open_folders(container: str, folders: dict[Path, bool]) -> None:
+    for folder, with_content in folders.items():
+        if (container, folder) in _open:
             continue
         if not {container, _ALL_CONTAINERS} & set(_let_in(folder)):
             rights = f"*{container}:{'(OI)(CI)' if with_content else ''}(RX)"
@@ -272,16 +290,27 @@ def _open_folders(container: str) -> None:
             )
             if done.returncode:
                 raise OSError(f"cannot let the container read {folder}")
-        _open.add(folder)
+        _open.add((container, folder))
 
 
 class Process:
-    """Like `subprocess.Popen`, as far as it is needed here."""
+    """Like `subprocess.Popen`, as far as it is needed here.
 
-    def __init__(self, command: list[str], environment: dict[str, str]) -> None:
+    ``folders`` are those the process may read, and whether with their content. With
+    ``messages``, what it says about problems is a part of its output.
+    """
+
+    def __init__(
+        self,
+        command: list[str],
+        environment: dict[str, str],
+        container_name: str = PHOTOS,
+        folders: dict[Path, bool] | None = None,
+        messages: bool = False,
+    ) -> None:
         self._kernel = _kernel()
-        container = _container()
-        _open_folders(_as_text(container))
+        container = _container(container_name)
+        _open_folders(_as_text(container), folders or program_folders())
         # Windows wants this one, and replaces it by a folder of the container.
         usual = str(Path.home() / "AppData" / "Local")
         environment = {
@@ -297,17 +326,22 @@ class Process:
         nothing = os.open(os.devnull, os.O_RDWR)
         self.stdin: BinaryIO = os.fdopen(our_output, "wb")
         self.stdout: BinaryIO = os.fdopen(our_input, "rb")
-        theirs = (their_input, their_output, nothing)
+        problems = their_output if messages else nothing
         try:
             started = _patiently(
-                lambda: self._start(container, command, environment, theirs)
+                lambda: self._start(
+                    container,
+                    command,
+                    environment,
+                    (their_input, their_output, problems),
+                )
             )
         except BaseException:
             self.stdin.close()
             self.stdout.close()
             raise
         finally:
-            for number in theirs:
+            for number in (their_input, their_output, nothing):
                 os.close(number)
         self._kernel.CloseHandle(started.thread)
         self.pid = started.process_id
@@ -327,12 +361,14 @@ class Process:
         opened = [msvcrt.get_osfhandle(n) for n in numbers]  # type: ignore
         for handle in opened:
             os.set_handle_inheritable(handle, True)  # type: ignore[attr-defined]
-        handles = (_HANDLE * len(opened))(*opened)
+        # Windows refuses a list that names one twice.
+        different = list(dict.fromkeys(opened))
+        handles = (_HANDLE * len(different))(*different)
         rules = _Container(sid=container)
         size = ctypes.c_size_t()
         kernel.InitializeProcThreadAttributeList(None, 2, 0, ctypes.byref(size))
         options = ctypes.create_string_buffer(size.value)
-        _check(
+        check(
             kernel.InitializeProcThreadAttributeList(options, 2, 0, ctypes.byref(size)),
             "options",
         )
@@ -343,7 +379,7 @@ class Process:
                 # Nothing else that this process has open.
                 (_HANDLES_OPTION, handles),
             ):
-                _check(
+                check(
                     kernel.UpdateProcThreadAttribute(
                         options,
                         0,
@@ -360,7 +396,7 @@ class Process:
             startup.stdin, startup.stdout, startup.stderr = opened
             startup.options = ctypes.addressof(options)
             variables = "".join(f"{name}={environment[name]}\0" for name in environment)
-            _check(
+            check(
                 kernel.CreateProcessW(
                     None,
                     ctypes.create_unicode_buffer(subprocess.list2cmdline(command)),
@@ -384,7 +420,7 @@ class Process:
         import msvcrt
 
         theirs = _HANDLE()
-        _check(
+        check(
             self._kernel.DuplicateHandle(
                 self._kernel.GetCurrentProcess(),
                 msvcrt.get_osfhandle(file.fileno()),  # type: ignore[attr-defined]
@@ -397,6 +433,10 @@ class Process:
             "hand over",
         )
         return int(theirs.value or 0)
+
+    @property
+    def handle(self) -> int:
+        return int(self._handle)
 
     def poll(self) -> int | None:
         state = self._kernel.WaitForSingleObject(int(self._handle), 0)

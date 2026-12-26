@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { fetchProcessingState, PROCESSING_KEY } from '../../shared/api/processing'
 import type { Halt } from './importPhotos'
+import { t } from '../../shared/i18n'
 
 /**
  * What the server still has to do. All places that show it share the same answer.
@@ -32,7 +33,9 @@ export const useQueueOpen = () => useSyncExternalStore(subscribe, () => queueOpe
 
 export const haltText = ({ by, reason }: Halt) =>
   by === 'user'
-    ? 'Paused. The photos wait until you go on.'
+    ? t('Paused. The photos wait until you go on.')
     : by === 'connection'
-      ? 'The server does not answer. The import goes on by itself once it does.'
-      : `${reason ?? 'The server takes no more photos.'} The other photos wait until you go on.`
+      ? t('The server does not answer. The import goes on by itself once it does.')
+      : t('{value} The other photos wait until you go on.', {
+          value: reason ?? t('The server takes no more photos.'),
+        })

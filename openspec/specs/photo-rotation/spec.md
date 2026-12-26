@@ -73,7 +73,7 @@ A user SHALL be able to turn photos in the library, including those that belong 
 - **THEN** that photo does not change
 
 ### Requirement: Upright after the import
-A new photo that lies on its side SHALL be turned upright during the import when its file does not note an orientation and its content clearly shows where the top is. No photo SHALL leave the server for this.
+A new photo that lies on its side SHALL be turned upright soon after the import when its file does not note an orientation and its content clearly shows where the top is. No photo SHALL leave the server for this.
 
 #### Scenario: Orientation was lost
 - **WHEN** a wide photo without a note about its orientation is imported and its content lies on its side
@@ -81,14 +81,18 @@ A new photo that lies on its side SHALL be turned upright during the import when
 
 #### Scenario: Orientation is known
 - **WHEN** the file notes an orientation, or the photo is tall
-- **THEN** the import does not turn it any further
+- **THEN** Arciva does not turn it any further
 
 #### Scenario: No clear top
 - **WHEN** the content does not clearly show where the top is
 - **THEN** the photo stays as it is
 
+#### Scenario: Large import
+- **WHEN** a user imports thousands of photos without a note about their orientation
+- **THEN** they arrive as fast as photos with one, and are looked at when the import has a pause
+
 #### Scenario: Turned by the user
-- **WHEN** a user turns a photo and it is processed again
+- **WHEN** a user turns a photo, also while it waits for this, and it is processed again
 - **THEN** it stays the way the user turned it
 
 ### Requirement: Turn upright on request

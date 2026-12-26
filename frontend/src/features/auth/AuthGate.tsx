@@ -4,6 +4,7 @@ import { MIN_PASSWORD_LENGTH } from './AccountForm'
 import { disconnectServer, isNative, serverOrigin } from '../../shared/native'
 import { useAuth } from './AuthContext'
 import AuthPage from './AuthPage'
+import { rich, t } from '../../shared/i18n'
 
 type AuthMode = 'login' | 'signup'
 
@@ -71,7 +72,7 @@ export const AuthGate: React.FC = () => {
         setCodeAsked(true)
         return
       }
-      setError((err instanceof Error && err.message) || 'Authentication failed')
+      setError((err instanceof Error && err.message) || t('Authentication failed'))
       // Ready for the next attempt, in the field that was wrong.
       const wrongCode = setupCodeNeeded && (err as { status?: number }).status === REFUSED
       const field =
@@ -85,8 +86,8 @@ export const AuthGate: React.FC = () => {
     }
   }
 
-  const heading = mode === 'login' ? 'Log in' : 'Create the first account'
-  const actionLabel = mode === 'login' ? 'Log in' : 'Create account'
+  const heading = mode === 'login' ? t('Log in') : t('Create the first account')
+  const actionLabel = mode === 'login' ? t('Log in') : t('Create account')
 
   return (
     <AuthPage>
@@ -99,13 +100,15 @@ export const AuthGate: React.FC = () => {
           <h1 className="text-xl font-semibold tracking-tight">{heading}</h1>
           <p className="text-sm text-[var(--text-muted,#6B645B)] short:hidden">
             {mode === 'login'
-              ? 'Access your Arciva library.'
-              : 'Next, you can bring your photos from Lightroom, Capture One or another app. More accounts can be added in the settings later.'}
+              ? t('Access your Arciva library.')
+              : t(
+                  'Next, you can bring your photos from Lightroom, Capture One or another app. More accounts can be added in the settings later.'
+                )}
           </p>
         </div>
         <div className="short:grid short:grid-cols-2 short:gap-4">
           <label className="mb-4 block text-sm font-medium text-[var(--text-muted,#6B645B)]">
-            Email
+            {t('Email')}
             <input
               data-testid="login-email"
               type="email"
@@ -120,8 +123,8 @@ export const AuthGate: React.FC = () => {
           </label>
           <label className="mb-4 block text-sm font-medium text-[var(--text-muted,#6B645B)]">
             {mode === 'signup'
-              ? `Password (at least ${MIN_PASSWORD_LENGTH} characters)`
-              : 'Password'}
+              ? t('Password (at least {MIN_PASSWORD_LENGTH} characters)', { MIN_PASSWORD_LENGTH })
+              : t('Password')}
             <span className="relative mt-1 block">
               <input
                 ref={passwordRef}
@@ -138,18 +141,18 @@ export const AuthGate: React.FC = () => {
               />
               <button
                 type="button"
-                aria-label={passwordShown ? 'Hide password' : 'Show password'}
+                aria-label={passwordShown ? t('Hide password') : t('Show password')}
                 onClick={() => setPasswordShown((shown) => !shown)}
                 className="absolute inset-y-0 right-0 rounded-2xl px-3.5 text-[13px] hover:text-[var(--text,#1F1E1B)]"
               >
-                {passwordShown ? 'Hide' : 'Show'}
+                {passwordShown ? t('Hide') : t('Show')}
               </button>
             </span>
           </label>
         </div>
         {codeAsked || setupCodeNeeded ? (
           <label className="field-label mb-4">
-            {codeAsked ? 'Code of your authenticator app' : 'Setup code'}
+            {codeAsked ? t('Code of your authenticator app') : t('Setup code')}
             <input
               // Asked for only now, so it is what the user does next.
               autoFocus={codeAsked}
@@ -164,15 +167,16 @@ export const AuthGate: React.FC = () => {
             />
             <span className="field-hint">
               {codeAsked
-                ? 'Without your phone, use one of your recovery codes.'
-                : 'It is in the log of the server, so that nobody else can set it up.'}
+                ? t('Without your phone, use one of your recovery codes.')
+                : t('It is in the log of the server, so that nobody else can set it up.')}
             </span>
           </label>
         ) : null}
         {isReadable(window.location) ? (
           <p className="message message--warning mb-4">
-            This connection is not encrypted. Others in this network can read your password and see
-            your photos.
+            {t(
+              'This connection is not encrypted. Others in this network can read your password and see your photos.'
+            )}
           </p>
         ) : null}
         {error ? (
@@ -189,25 +193,29 @@ export const AuthGate: React.FC = () => {
           disabled={submitting}
           className="btn btn--primary w-full"
         >
-          {submitting ? (mode === 'login' ? 'Logging in…' : 'Creating account…') : actionLabel}
+          {submitting
+            ? mode === 'login'
+              ? t('Logging in…')
+              : t('Creating account…')
+            : actionLabel}
         </button>
         {mode === 'login' ? (
           <details className="mt-3 text-[13px]">
             <summary className="flex min-h-11 cursor-pointer items-center justify-center">
-              Forgot your password?
+              {t('Forgot your password?')}
             </summary>
             <p className="field-hint">
-              Arciva sends no emails. Ask the owner of this server: under Settings, Accounts of this
-              server, the owner can set a new password for you. If you are the owner,{' '}
-              <a
-                href={FORGOTTEN_HELP}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="underline"
-              >
-                set it on the server
-              </a>
-              .
+              {rich(
+                'Arciva sends no emails. Ask the owner of this server: under Settings, Accounts of this server, the owner can set a new password for you. If you are the owner, <0>set it on the server</0>.',
+                [
+                  <a
+                    href={FORGOTTEN_HELP}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="underline"
+                  />,
+                ]
+              )}
             </p>
           </details>
         ) : null}
@@ -217,7 +225,7 @@ export const AuthGate: React.FC = () => {
             onClick={() => void disconnectServer()}
             className="mt-2 inline-flex min-h-11 w-full items-center justify-center break-all text-[13px] text-[var(--text-muted,#6B645B)] hover:text-[var(--text,#1F1E1B)]"
           >
-            {new URL(serverOrigin()).host} · Change server
+            {t('{host} · Change server', { host: new URL(serverOrigin()).host })}
           </button>
         ) : null}
       </form>

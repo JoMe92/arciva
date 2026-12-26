@@ -7,20 +7,24 @@ import { useMeaningSearch } from '../ai/useMeaningSearch'
 import { useDebouncedValue } from '../hub/hooks'
 import type { Photo } from './types'
 import { LOCALE } from '../../shared/language'
+import { t } from '../../shared/i18n'
 
 export const PHOTO_ORDERS: { value: PhotoOrder; label: string }[] = [
-  { value: 'newest', label: 'Newest first' },
-  { value: 'oldest', label: 'Oldest first' },
-  { value: 'added', label: 'Last added first' },
-  { value: 'name', label: 'File name' },
+  { value: 'newest', label: t('Newest first') },
+  { value: 'oldest', label: t('Oldest first') },
+  { value: 'added', label: t('Last added first') },
+  { value: 'name', label: t('File name') },
 ]
 
 const MONTH = new Intl.DateTimeFormat(LOCALE, { year: 'numeric', month: 'long' })
 
 export function photoMonth(photo: Photo) {
   const date = photo.capturedAt ?? photo.uploadedAt ?? photo.date
-  return date ? MONTH.format(new Date(date)) : 'Unknown date'
+  return date ? MONTH.format(new Date(date)) : t('Unknown date')
 }
+
+/** While the search by meaning has no answer. Without matches, all photos would be shown. */
+const NOTHING: ReadonlySet<string> = new Set()
 
 /** Order, search, camera and lens of the photos in a project. The server knows them best. */
 export function usePhotoFinder(projectId: string | undefined, photos: Photo[]) {
@@ -56,12 +60,13 @@ export function usePhotoFinder(projectId: string | undefined, photos: Photo[]) {
   })
   const none = Boolean(words && !meaning.active && data && !data.length && !isPlaceholderData)
   if (none && noneFor !== words) setNoneFor(words)
-  const found = meaning.photos
-  const matches = useMemo(() => {
+  const { photos: found, unanswered } = meaning
+  const matches = useMemo<ReadonlySet<string> | null>(() => {
+    if (unanswered) return NOTHING
     const matching = active && data ? new Set(data) : null
     if (!found) return matching
     return new Set(matching ? found.filter((id) => matching.has(id)) : found)
-  }, [active, data, found])
+  }, [active, data, found, unanswered])
   /** Places of the photos, the best first. */
   const ranks = useMemo(
     () => (found ? new Map(found.map((id, place) => [id, place])) : null),

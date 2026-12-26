@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { isDeleteKey, isTyping } from '../../../shared/keyboard'
+import { t } from '../../../shared/i18n'
 
 /** Shows the original for as long as it is held. */
 export function CompareButton({
@@ -12,9 +13,9 @@ export function CompareButton({
   return (
     <button
       type="button"
-      aria-label="Hold to show the original"
+      aria-label={t('Hold to show the original')}
       aria-pressed={active}
-      title="Hold to show the original (B)"
+      title={t('Hold to show the original (B)')}
       onPointerDown={(event) => {
         event.currentTarget.setPointerCapture?.(event.pointerId)
         onChange(true)
@@ -42,7 +43,7 @@ export function CompareButton({
         <path d="M12 3v18" />
         <path d="M12 5h6.5a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H12z" fill="currentColor" />
       </svg>
-      {active ? <span>Original</span> : null}
+      {active ? <span>{t('Original')}</span> : null}
     </button>
   )
 }
@@ -58,9 +59,9 @@ export function SplitButton({
   return (
     <button
       type="button"
-      aria-label="Before and after side by side"
+      aria-label={t('Before and after side by side')}
       aria-pressed={active}
-      title="Before and after side by side (Y)"
+      title={t('Before and after side by side (Y)')}
       onClick={() => onChange(!active)}
       className={`btn btn--photo absolute right-16 top-3 z-20 w-control px-0 ${active ? 'ring-2 ring-on-photo' : ''}`}
     >

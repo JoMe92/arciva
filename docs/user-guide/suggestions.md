@@ -42,7 +42,7 @@ Open a photo to look closely. **Mark the others** marks all photos of a group bu
 
 ## Photos that lie on their side
 
-Some files lost the note about how the camera was held. During the import, a small model on your server finds the top of such a photo and turns it upright. If it is not sure, the photo stays as it is, and the file never changes.
+Some files lost the note about how the camera was held. Soon after the import, a small model on your server finds the top of such a photo and turns it upright. If it is not sure, the photo stays as it is, and the file never changes.
 
 For photos you already have, select them and choose **Turn upright**. Only those that need it are turned, and **Undo** takes it back.
 
@@ -87,7 +87,7 @@ The following functions use your own subscription to Claude or ChatGPT, through 
 
 **What is sent:** a small version of each analyzed photo, your requests, and small versions of the photos the assistant looks at. They go to Anthropic (Claude) or OpenAI (Codex) and count towards your plan. Leave the functions off for photos that must not leave your server. Each account decides for itself, and **Turn off** stops it.
 
-If the 5-hour or weekly limit of your plan is reached, a message says so and when it ends, if that is known. Photos wait and are then analyzed by themselves. The import does not wait for it. The assistant does not go on by itself: choose **Continue** in the chat.
+If the 5-hour or weekly limit of your plan is reached, a message says so and when it ends, if that is known. Photos wait and are then analyzed by themselves. The import does not wait for it. The assistant finishes the photos it is changing, but does not go on by itself with the rest of a request: choose **Continue** in the chat.
 
 The pictures below show example values.
 
@@ -113,7 +113,9 @@ Photos judged by earlier versions have no reasons. **Judge again** there, or **J
 
 ### Search by meaning
 
-The normal search finds words while you type. **Search by meaning** finds photos by what they show, in your own words and language: "Schmiererei an der Wand" also finds a photo described as graffiti. **Search for words** takes you back.
+The normal search finds words while you type. **Search by meaning** finds photos by what they show, in your own words and language: "Schmiererei an der Wand" also finds a photo described as graffiti. **Search for words** takes you back. The search can take a minute or two. Until it has an answer, no photos are shown, and if it fails, **Try again** is in the middle of the page.
+
+You can look at another app while Arciva searches: the server goes on, and the photos are there when you return. For ten minutes, the same question is answered at once and costs nothing again. Photos added in this time are missing in that answer.
 
 There are two ways to find a photo, and Arciva joins them:
 
@@ -170,13 +172,17 @@ To compare a series, it measures the finished photos: brightness, contrast, lost
 
 You can close the chat during a long task. A dot on its button shows when it is done.
 
+**Many photos:** you can ask for thousands at once, for example "Edit all photos with 4 stars or more." The step shows how many are done, and you can use Arciva meanwhile. If the work is interrupted, the chat says how many photos were changed and how many are left. **Continue** goes on with exactly these, even after a restart of the server.
+
+**Whose stars?** If some of these photos only have stars that the AI suggested, the assistant asks first. It tells you how many photos you rated yourself, and you choose between all photos and only yours.
+
 In the **Looks** tool, **By the assistant** has two shortcuts for this: **Match a picture** and **Photographer…**.
 
 ![The tool Looks with the shortcuts to the assistant](images/ai-looks.webp "Looks by the assistant")
 
 **You stay in control:**
 
-![The assistant asks before it moves two photos to the trash](images/ai-task.webp "The question shows the photos. No answer counts as no.")
+![The assistant asks before it moves two photos to the trash](images/ai-task.webp "The question shows the photos. Without an answer, nothing changes.")
 
 - You see each step, can stop at any time, and undo everything an answer changed at once.
 - It asks before it moves photos to the trash, removes them from a project, or changes more than 50.

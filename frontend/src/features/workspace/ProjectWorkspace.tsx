@@ -177,6 +177,7 @@ import {
 import { useOutboxEvents } from '../../shared/saving/useOutbox'
 import { captureTime } from '../../shared/captureTime'
 import { countLabel } from '../hub/utils'
+import MeaningSearchState from '../ai/MeaningSearchState'
 import {
   moveToTrash,
   removeFromProject,
@@ -214,6 +215,7 @@ import { ProcessingNotice } from './components/ProcessingNotice'
 import NewCreationDialog, { type ChosenPhoto } from '../creations/NewCreationDialog'
 import { SocialMediaExportModal } from './modals/SocialMediaExportModal'
 import { LOCALE } from '../../shared/language'
+import { count, t } from '../../shared/i18n'
 
 const LEFT_MIN_WIDTH = 240
 const LEFT_MAX_WIDTH = 560
@@ -226,7 +228,9 @@ const RIGHT_COLLAPSED_WIDTH = 56
 const HANDLE_WIDTH = 12
 const RESIZE_STEP = 16
 const COMPACT_SKELETON_SIZE = 110
-const NOT_ALL_LOADED = 'Not all photos are loaded yet. Please try again when the list is complete.'
+const NOT_ALL_LOADED = t(
+  'Not all photos are loaded yet. Please try again when the list is complete.'
+)
 /** Changes come one by one. The whole list only follows if they do not explain it. */
 const FULL_REFRESH_MS = 15_000
 const DETAIL_MIN_ZOOM = 1
@@ -249,9 +253,10 @@ const UNKNOWN_VALUE = 'unknown'
 const MONTH_FORMATTER = new Intl.DateTimeFormat(LOCALE, { month: 'long' })
 
 function localizedMonthLabel(monthValue: string) {
-  if (monthValue === UNKNOWN_VALUE) return 'Unknown month'
+  if (monthValue === UNKNOWN_VALUE) return t('Unknown month')
   const monthNumber = Number(monthValue)
-  if (!Number.isFinite(monthNumber) || monthNumber < 1 || monthNumber > 12) return 'Unknown month'
+  if (!Number.isFinite(monthNumber) || monthNumber < 1 || monthNumber > 12)
+    return t('Unknown month')
   return MONTH_FORMATTER.format(new Date(2000, monthNumber - 1, 1))
 }
 
@@ -339,11 +344,11 @@ function datePartsOf(candidate: string): DateParts {
   const daySort =
     dayValue === UNKNOWN_VALUE ? Number.NEGATIVE_INFINITY : (parsed ?? new Date(0)).getTime()
 
-  const yearLabel = yearValue === UNKNOWN_VALUE ? 'Unknown date' : yearValue
+  const yearLabel = yearValue === UNKNOWN_VALUE ? t('Unknown date') : yearValue
   const monthLabel = localizedMonthLabel(monthValue)
   const dayLabel =
     yearValue === UNKNOWN_VALUE || monthValue === UNKNOWN_VALUE || dayValue === UNKNOWN_VALUE
-      ? 'Unknown day'
+      ? t('Unknown day')
       : `${yearValue}-${monthValue}-${dayValue}`
 
   return {
@@ -507,7 +512,7 @@ function detectAspect(
 }
 
 export function mapAssetToPhoto(item: AssetListItem, existing?: Photo): Photo {
-  const name = item.original_filename ?? existing?.name ?? 'Untitled asset'
+  const name = item.original_filename ?? existing?.name ?? t('Untitled asset')
   const type = inferTypeFromName(name)
   const capturedAt = captureTime(item.taken_at)
   const uploadedAt = item.created_at ?? existing?.uploadedAt ?? null
@@ -687,7 +692,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   // Also after it was deleted on another device.
   const projectGone = isGone(projectError)
   // Its ID says nothing to anybody.
-  const projectName = projectDetail?.title?.trim() || 'Project'
+  const projectName = projectDetail?.title?.trim() || t('Project')
   const [stackPairsEnabled, setStackPairsEnabled] = useState(
     projectDetail?.stack_pairs_enabled ?? false
   )
@@ -724,7 +729,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
 
   const renameMutation = useMutation({
     mutationFn: ({ title }: { title: string }) => {
-      if (!id) throw new Error('Project id missing')
+      if (!id) throw new Error(t('Project id missing'))
       return updateProject(id, { title })
     },
     onSuccess: (updated) => {
@@ -733,7 +738,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   })
   const stackToggleMutation = useMutation({
     mutationFn: (nextEnabled: boolean) => {
-      if (!id) throw new Error('Project id missing')
+      if (!id) throw new Error(t('Project id missing'))
       return updateProject(id, { stack_pairs_enabled: nextEnabled })
     },
     onSuccess: (updated) => {
@@ -747,7 +752,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   })
   const projectInfoMutation = useMutation({
     mutationFn: (patch: ProjectUpdatePayload) => {
-      if (!id) throw new Error('Project id missing')
+      if (!id) throw new Error(t('Project id missing'))
       return updateProject(id, patch)
     },
     onSuccess: (updated) => {
@@ -760,7 +765,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       ? renameErrorValue.message
       : typeof renameErrorValue === 'string'
         ? renameErrorValue
-        : 'Unable to rename project'
+        : t('Unable to rename project')
     : null
   const projectInfoErrorValue = (projectInfoMutation as { error?: unknown }).error
   const projectInfoErrorMessage = projectInfoMutation.isError
@@ -768,7 +773,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       ? projectInfoErrorValue.message
       : typeof projectInfoErrorValue === 'string'
         ? projectInfoErrorValue
-        : 'Unable to update project details'
+        : t('Unable to update project details')
     : null
   const [searchParams, setSearchParams] = useSearchParams()
 
@@ -879,11 +884,23 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     // Without a message, nobody knows what a key press has just taken back. It goes with the
     // next mark, like all messages about a step.
     undo: useCallback(
-      () => undoStep((step) => setNotice({ message: `Undone: ${step.description}`, step })),
+      () =>
+        undoStep((step) =>
+          setNotice({
+            message: t('Undone: {description}', { description: step.description }),
+            step,
+          })
+        ),
       [undoStep]
     ),
     redo: useCallback(
-      () => redoStep((step) => setNotice({ message: `Done again: ${step.description}`, step })),
+      () =>
+        redoStep((step) =>
+          setNotice({
+            message: t('Done again: {description}', { description: step.description }),
+            step,
+          })
+        ),
       [redoStep]
     ),
   }
@@ -932,7 +949,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const handleRename = useCallback(
     async (nextTitle: string) => {
       if (!id) return
-      const trimmed = nextTitle.trim() || 'Untitled project'
+      const trimmed = nextTitle.trim() || t('Untitled project')
       if (trimmed === projectName.trim()) return
       await renameMutation.mutateAsync({ title: trimmed })
     },
@@ -1418,11 +1435,16 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const effectiveLeftWidth = leftPanelCollapsed ? LEFT_COLLAPSED_WIDTH : leftPanelWidth
   const effectiveRightWidth = rightPanelCollapsed ? RIGHT_COLLAPSED_WIDTH : rightPanelWidth
 
+  const displayPhotos: Photo[] = useMemo(() => {
+    return waitingLast(stackPairsEnabled ? stackPairs(photos) : photos)
+  }, [photos, stackPairsEnabled])
+
+  // Of what the grid shows, where a RAW file and its JPEG can be one photo.
   const {
     years: dateTree,
     dayNodeMap,
     photoKeyMap,
-  } = useMemo(() => buildDateTree(photos), [photos])
+  } = useMemo(() => buildDateTree(displayPhotos), [displayPhotos])
 
   const rawYear = searchParams.get('year')
   const rawMonth = searchParams.get('month')
@@ -1494,15 +1516,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     clearDateFilter()
   }, [clearDateFilter, resetFinder])
 
-  const displayPhotos: Photo[] = useMemo(() => {
-    return waitingLast(stackPairsEnabled ? stackPairs(photos) : photos)
-  }, [photos, stackPairsEnabled])
-
   const stacks = usePhotoStacks(id, {
     photoCount: photos.length,
     onError: (error) =>
       setNotice({
-        message: `The stack could not be changed. ${error.message}`.trim(),
+        message: t('The stack could not be changed. {message}', { message: error.message }).trim(),
         failed: true,
       }),
     pushStep,
@@ -1760,7 +1778,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   }, [current, visible, view, selectedPhotoIds])
 
   /** Follows every number of photos until all of them are known. */
-  const soFar = photosComplete ? '' : ' so far'
+  const soFar = photosComplete ? '' : ` ${t('so far')}`
   const filterControls: WorkspaceFilterControls = {
     minStars,
     setMinStars,
@@ -1782,7 +1800,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     dateFilterActive: Boolean(selectedDayKey),
     clearDateFilter,
     finder,
-    resultCount: visible.length,
+    resultCount: finder.meaning.unanswered ? null : visible.length,
     resultsSoFar: soFar,
   }
   const currentFilters = activeFilters(filterControls)
@@ -1792,6 +1810,15 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     () => (filtersActive ? arrangeStacks(displayPhotos, stacks.byPhoto, stacks.open).length : 0),
     [filtersActive, displayPhotos, stacks.byPhoto, stacks.open]
   )
+
+  const filterSummary = !finder.meaning.unanswered
+    ? t('{value} of {value2}', {
+        value: visible.length,
+        value2: countLabel(unfilteredCount),
+      }) + soFar
+    : finder.meaning.pending
+      ? t('Searching…')
+      : t('No answer')
 
   // Back to the photo that was open the last time.
   const lastPhotoRef = useRef(wantedPhotoId ? null : (visit?.photoId ?? null))
@@ -1819,7 +1846,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
 
   const applyChanges = useCallback(async () => {
     // Without a connection, the header says so and offers to try again.
-    if (await sendNow()) setNotice({ message: 'Everything is saved.' })
+    if (await sendNow()) setNotice({ message: t('Everything is saved.') })
   }, [])
 
   /** Selects everything from the photo where the selection began. */
@@ -2109,18 +2136,22 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       (event: OutboxEvent) => {
         if (!id || event.projectId !== id) return
         if (event.type === 'refused') {
-          const which = event.assetIds.length === 1 ? 'A photo' : countLabel(event.assetIds.length)
-          setNotice({ message: `${which} could not be saved. ${event.reason}`, failed: true })
+          const which =
+            event.assetIds.length === 1 ? t('A photo') : countLabel(event.assetIds.length)
+          setNotice({
+            message: t('{which} could not be saved. {reason}', { which, reason: event.reason }),
+            failed: true,
+          })
           void refreshAssets()
           return
         }
         if (event.type === 'merged') {
-          const [which, whose] =
-            event.assetIds.length === 1
-              ? ['A photo was', 'its']
-              : [`${countLabel(event.assetIds.length)} were`, 'their']
           setNotice({
-            message: `${which} also edited on another device. The later edits are shown, and the others are among ${whose} versions.`,
+            message: count(
+              event.assetIds.length,
+              'A photo was also edited on another device. The later edits are shown, and the others are among its versions.',
+              '{n} photos were also edited on another device. The later edits are shown, and the others are among their versions.'
+            ),
           })
           return
         }
@@ -2195,7 +2226,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     return {
       rating: currentPhoto.rating,
       colorLabel: currentPhoto.tag,
-      pickRejectLabel: currentPhoto.picked ? 'Picked' : currentPhoto.rejected ? 'Rejected' : null,
+      pickRejectLabel: currentPhoto.picked
+        ? t('Picked')
+        : currentPhoto.rejected
+          ? t('Rejected')
+          : null,
       picked: currentPhoto.picked,
       rejected: currentPhoto.rejected,
       hasEdits,
@@ -2428,7 +2463,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const applyQuickFixChange = useCallback(
     (
       updater: (prev: QuickFixState) => QuickFixState,
-      description = 'Quick Fix Adjustment',
+      description = t('Quick Fix Adjustment'),
       scope: 'changed' | 'everything' = 'changed'
     ) => {
       if (!currentAssetId || turningRef.current.has(currentAssetId)) return
@@ -2471,7 +2506,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   )
   const handleQuickFixGroupReset = useCallback(
     (group: QuickFixGroupKey) =>
-      applyQuickFixChange((prev) => resetQuickFixGroup(prev, group), `Reset ${group}`),
+      applyQuickFixChange((prev) => resetQuickFixGroup(prev, group), t('Reset a tool')),
     [applyQuickFixChange]
   )
   const handleQuickFixGlobalReset = useCallback(
@@ -2479,7 +2514,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       applyQuickFixChange(
         // Otherwise a negative would be all that is left.
         (prev) => ({ ...createDefaultQuickFixState(), film: prev.film }),
-        'Reset Quick Fix',
+        t('Reset Quick Fix'),
         'everything'
       ),
     [applyQuickFixChange]
@@ -2518,7 +2553,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       const all = applyToSelection && selectedPhotoIds.has(currentAssetId)
       transferEdits(
         all ? selectedPhotoIds : [currentAssetId],
-        axis === 'horizontal' ? 'Mirror' : 'Flip',
+        axis === 'horizontal' ? t('Mirror') : t('Flip'),
         (own) => mirrorEdits(own, axis)
       )
     },
@@ -2591,20 +2626,22 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       // The photo may have been changed while the other adjustments were loading.
       const before = latestQuickFixRef.current[assetId] ?? createDefaultQuickFixState()
       if (areQuickFixStatesEqual(before, next)) {
-        setNotice({ message: `The adjustments in “${source.name}” are the same.` })
+        setNotice({
+          message: t('The adjustments in “{name}” are the same.', { name: source.name }),
+        })
         return
       }
       const step = {
-        description: 'Use adjustments',
+        description: t('Use adjustments'),
         undo: () => restoreQuickFixStates({ [assetId]: before }),
         redo: () => restoreQuickFixStates({ [assetId]: next }),
       }
       pushStep(step)
       step.redo()
-      setNotice({ message: `Adjustments of “${source.name}” applied.`, step })
+      setNotice({ message: t('Adjustments of “{name}” applied.', { name: source.name }), step })
     } catch {
       setNotice({
-        message: `The adjustments of “${source.name}” could not be loaded.`,
+        message: t('The adjustments of “{name}” could not be loaded.', { name: source.name }),
         failed: true,
       })
     }
@@ -2613,7 +2650,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     (look: QuickFixState) => {
       if (!currentAssetId) return
       const ids = applyToSelection ? [currentAssetId, ...selectedPhotoIds] : [currentAssetId]
-      transferLook(look, new Set(ids), 'Apply look')
+      transferLook(look, new Set(ids), t('Apply look'))
     },
     [applyToSelection, currentAssetId, selectedPhotoIds, transferLook]
   )
@@ -2624,7 +2661,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       const own = quickFixStateByPhoto[currentAssetId] ?? createDefaultQuickFixState()
       if (areQuickFixStatesEqual(own, next)) return
       pushStep({
-        description: 'Apply version',
+        description: t('Apply version'),
         undo: () => restoreQuickFixStates({ [currentAssetId]: own }),
         redo: () => restoreQuickFixStates({ [currentAssetId]: next }),
       })
@@ -2676,7 +2713,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     if (!ids.length) return
     const fail = async (error: unknown) => {
       const reason = error instanceof Error ? error.message : ''
-      setNotice({ message: `The photos could not be changed. ${reason}`.trim(), failed: true })
+      setNotice({
+        message: t('The photos could not be changed. {reason}', { reason }).trim(),
+        failed: true,
+      })
       await refreshAssets()
     }
     const refreshOthers = () => {
@@ -2707,10 +2747,16 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         await fail(error)
       }
     }
-    const step = { description: 'Remove photos', undo: restore, redo: remove }
+    const step = { description: t('Remove photos'), undo: restore, redo: remove }
     pushStep(step)
     setNotice({
-      message: `${countLabel(ids.length)} ${target === 'trash' ? 'moved to the trash.' : `removed from “${projectName}”. Still in the library.`}`,
+      message:
+        target === 'trash'
+          ? t('{value} moved to the trash.', { value: countLabel(ids.length) })
+          : t('{value} removed from “{projectName}”. Still in the library.', {
+              value: countLabel(ids.length),
+              projectName,
+            }),
       step,
     })
     void remove()
@@ -2729,8 +2775,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     }
     const fail = (error: unknown) =>
       setNotice({
-        message:
-          `The ratings could not be changed. ${error instanceof Error ? error.message : ''}`.trim(),
+        message: t('The ratings could not be changed. {word}', {
+          word: error instanceof Error ? error.message : '',
+        }).trim(),
         failed: true,
       })
     const accept = async () => {
@@ -2740,7 +2787,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       return accepted
     }
     const step = {
-      description: 'Use AI ratings',
+      description: t('Use AI ratings'),
       undo: () => void takeBackRatings(links).then(refresh).catch(fail),
       redo: () => void accept().catch(fail),
     }
@@ -2855,7 +2902,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const cancelCrop = useCallback(() => setCropDraft(null), [])
   const confirmCrop = useCallback(() => {
     if (cropDraft)
-      applyQuickFixChange((prev) => ({ ...prev, crop: cropFromDraft(cropDraft) }), 'Crop')
+      applyQuickFixChange((prev) => ({ ...prev, crop: cropFromDraft(cropDraft) }), t('Crop'))
     setCropDraft(null)
   }, [applyQuickFixChange, cropDraft])
 
@@ -2896,14 +2943,14 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       const matches = await fetchImageHubMatches(projectId, { cameras: [camera] })
       ids = matches.filter((photoId) => photoById.get(photoId)?.type === 'RAW')
     }
-    transferEdits(ids, 'Calibrate', (own) => ({
+    transferEdits(ids, t('Calibrate'), (own) => ({
       ...own,
       calibration: {
         camera: change.calibration ?? own.calibration.camera,
         neutral: change.neutral ?? own.calibration.neutral,
       },
     }))
-    setNotice({ message: `${countLabel(ids.length)} calibrated.` })
+    setNotice({ message: t('{value} calibrated.', { value: countLabel(ids.length) }) })
   }
   const quickFixControls = useMemo(
     () => ({
@@ -2977,7 +3024,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     if (!assetDetailError) return null
     if (assetDetailError instanceof Error) return assetDetailError.message
     if (typeof assetDetailError === 'string') return assetDetailError
-    return 'Unable to load metadata'
+    return t('Unable to load metadata')
   }, [assetDetailError])
 
   const hasAny = photos.length > 0
@@ -2996,7 +3043,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     selected: spokenOf.map((photo) => photo.id),
     label:
       spokenOf.length > 1
-        ? `${spokenOf.length} selected photos`
+        ? t('{length} selected photos', { length: spokenOf.length })
         : (spokenOf[0]?.name ?? (photoInWork ? currentPhoto?.name : undefined) ?? projectName),
   })
   const comparable =
@@ -3090,7 +3137,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const canPasteEdits = actionCount > 0 && hasPortableLook(copiedEdits?.state)
   const pasteEdits = () => {
     if (canPasteEdits && copiedEdits)
-      transferLook(copiedEdits.state, selectedPhotoIds, 'Paste edits')
+      transferLook(copiedEdits.state, selectedPhotoIds, t('Paste edits'))
   }
   const [pasting, setPasting] = useState<string[] | null>(null)
   const choosePaste =
@@ -3103,7 +3150,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const pasteChosen = (groups: ReadonlySet<QuickFixGroupKey>) => {
     if (!copiedEdits || !pasting) return
     const { state, ratio } = copiedEdits
-    transferEdits(pasting, 'Paste edits', (own, id) => {
+    transferEdits(pasting, t('Paste edits'), (own, id) => {
       const next = copyGroups(state, own, groups)
       if (groups.has('crop')) {
         next.crop = cropForPhoto(state.crop, ratio, photoById.get(id)?.aspectRatio)
@@ -3176,14 +3223,14 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           view === 'grid'
             ? {
                 key: 'detail',
-                label: 'Detail view',
+                label: t('Detail view'),
                 icon: <PreviewIcon className="h-5 w-5" />,
                 shortcut: 'D',
                 onSelect: () => setView('detail'),
               }
             : {
                 key: 'grid',
-                label: 'All photos',
+                label: t('All photos'),
                 icon: <LayoutListIcon className="h-5 w-5" />,
                 shortcut: 'G',
                 onSelect: () => setView('grid'),
@@ -3191,13 +3238,13 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         ]
       : []),
     ...(view === 'grid' && !isMobileLayout && visible.length
-      ? [{ key: 'all', label: 'Select all', shortcut: 'Ctrl + A', onSelect: selectAll }]
+      ? [{ key: 'all', label: t('Select all'), shortcut: t('Ctrl + A'), onSelect: selectAll }]
       : []),
     ...(startSlideshow
       ? [
           {
             key: 'slideshow',
-            label: 'Slideshow',
+            label: t('Slideshow'),
             icon: <PlayIcon className="h-5 w-5" />,
             shortcut: 'S',
             onSelect: startSlideshow,
@@ -3205,11 +3252,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         ]
       : []),
     ...(history.canUndo
-      ? [{ key: 'undo', label: 'Undo', shortcut: 'Ctrl + Z', onSelect: history.undo }]
+      ? [{ key: 'undo', label: t('Undo'), shortcut: t('Ctrl + Z'), onSelect: history.undo }]
       : []),
     {
       key: 'import',
-      label: 'Import photos',
+      label: t('Import photos'),
       icon: <ImportIcon className="h-5 w-5" />,
       onSelect: () => setImportOpen(true),
     },
@@ -3260,7 +3307,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       />
       {photoOnly ? (
         <div className="safe-top absolute right-2 top-2 z-20">
-          <AgentButton onPhoto />
+          <AgentButton onPhoto compact />
         </div>
       ) : null}
       {comparable && !photoOnly && !comparing ? (
@@ -3333,7 +3380,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       others={currentFilm ? rollIds.length : 0}
       onUseForOthers={() =>
         (rollOfSelection || allLoaded()) &&
-        transferEdits(rollIds, 'Use development', (own) => ({ ...own, film: currentFilm! }))
+        transferEdits(rollIds, t('Use development'), (own) => ({ ...own, film: currentFilm! }))
       }
       facts={photoFacts.filter(({ label }) => FILM_FACTS.has(label))}
       onEditData={() =>
@@ -3373,14 +3420,20 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   )
   const selectionBarShown = selecting && view === 'grid' && activeMobilePanel === 'photos'
   const picked = visible.filter((photo) => photo.picked).length
-  const photoPosition = [
-    view === 'grid' && actionCount !== 1
-      ? `${actionCount} of ${visible.length}${soFar} selected`
-      : `${current + 1} of ${visible.length}${soFar}`,
-    picked ? `${picked} picked${soFar}` : null,
-  ]
-    .filter(Boolean)
-    .join(' · ')
+  const photoPosition = finder.meaning.unanswered
+    ? ''
+    : [
+        view === 'grid' && actionCount !== 1
+          ? t('{actionCount} of {length}{soFar} selected', {
+              actionCount,
+              length: visible.length,
+              soFar,
+            })
+          : t('{value} of {value2}', { value: current + 1, value2: visible.length }) + soFar,
+        picked ? t('{picked} picked', { picked }) + soFar : null,
+      ]
+        .filter(Boolean)
+        .join(' · ')
   const photoActions: PhotoActions = {
     selectedCount: actionCount,
     onOpenSocialExport: socialPhotos.length ? () => setSocialExportOpen(true) : undefined,
@@ -3463,10 +3516,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         <div role="alert" className="flex h-full items-center justify-center overflow-auto p-6">
           <EmptyState
             icon={<WarningIcon />}
-            title="The photos could not be loaded."
-            action={{ label: 'Try again', onSelect: () => void refreshAssets() }}
+            title={t('The photos could not be loaded.')}
+            action={{ label: t('Try again'), onSelect: () => void refreshAssets() }}
           >
-            The server did not answer as expected. Nothing was changed or deleted.
+            {t('The server did not answer as expected. Nothing was changed or deleted.')}
           </EmptyState>
         </div>
       ) : (
@@ -3482,13 +3535,15 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         ) : (
           <EmptyState
             icon={<ImportIcon />}
-            title="No photos in this project yet"
-            action={{ label: 'Import photos', onSelect: () => setImportOpen(true) }}
+            title={t('No photos in this project yet')}
+            action={{ label: t('Import photos'), onSelect: () => setImportOpen(true) }}
           >
-            Import photos from this device, or add some from your library.
+            {t('Import photos from this device, or add some from your library.')}
           </EmptyState>
         )}
       </div>
+    ) : finder.meaning.unanswered ? (
+      <MeaningSearchState meaning={finder.meaning} />
     ) : visible.length === 0 ? (
       <div className="flex h-full items-center justify-center overflow-auto p-6">
         <NoResults
@@ -3585,14 +3640,14 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             layout={isMobileLayout ? 'mobile' : 'desktop'}
             backLabel={
               !isMobileLayout || compactAtRoot
-                ? 'Back to projects'
+                ? t('Back to projects')
                 : compactNav.panel === 'photos'
-                  ? 'Back to all photos'
-                  : 'Back to photos'
+                  ? t('Back to all photos')
+                  : t('Back to photos')
             }
             onLogout={() => {
               logout().catch(({ message }: Error) =>
-                setNotice({ message: `Could not log out. ${message}`, failed: true })
+                setNotice({ message: t('Could not log out. {message}', { message }), failed: true })
               )
             }}
           />
@@ -3626,13 +3681,13 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             role="alert"
             className="safe-x flex shrink-0 items-center gap-3 border-b border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-sm text-[var(--text,#1F1E1B)]"
           >
-            <span className="flex-1 py-2 pl-4">Older photos could not be loaded.</span>
+            <span className="flex-1 py-2 pl-4">{t('Older photos could not be loaded.')}</span>
             <button
               type="button"
               className="h-11 px-4 font-semibold underline"
               onClick={() => refreshAssets()}
             >
-              Try again
+              {t('Try again')}
             </button>
           </div>
         ) : null}
@@ -3695,7 +3750,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                   {view === 'grid' && !isShortLayout ? (
                     <ActiveFilters
                       filters={currentFilters}
-                      summary={`${visible.length} of ${countLabel(unfilteredCount)}${soFar}`}
+                      summary={filterSummary}
                       onClear={resetFilters}
                       className="mx-2 mt-2"
                     />
@@ -3704,7 +3759,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                     <>
                       <MobileGridToolbar
                         sort={<SortSelect finder={finder} compact />}
-                        count={visible.length}
+                        count={finder.meaning.unanswered ? null : visible.length}
                         complete={photosComplete}
                         hiddenRejects={hiddenRejects}
                         onShowRejects={showRejects}
@@ -3768,9 +3823,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                 aria-valuemax={LEFT_MAX_WIDTH}
                 aria-valuenow={leftPanelCollapsed ? LEFT_COLLAPSED_WIDTH : leftPanelWidth}
                 aria-valuetext={
-                  leftPanelCollapsed ? 'Collapsed' : `${Math.round(leftPanelWidth)} pixels`
+                  leftPanelCollapsed
+                    ? t('Collapsed')
+                    : t('{width} pixels', { width: Math.round(leftPanelWidth) })
                 }
-                aria-label="Resize Project Overview panel"
+                aria-label={t('Resize Project Overview panel')}
                 tabIndex={0}
                 className="group flex h-full w-full cursor-col-resize items-center justify-center border-x border-[var(--border,#EDE1C6)] bg-[var(--sand-50,#FBF7EF)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                 onPointerDown={handleLeftHandlePointerDown}
@@ -3791,7 +3848,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
               {photoOnly || cropping ? null : (
                 <ActiveFilters
                   filters={currentFilters}
-                  summary={`${visible.length} of ${countLabel(unfilteredCount)}${soFar}`}
+                  summary={filterSummary}
                   onClear={resetFilters}
                   className="m-3"
                 />
@@ -3800,9 +3857,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                 <>
                   <div className="flex items-center justify-between gap-2 px-3 pt-1 text-footnote text-text-muted">
                     <p className="flex items-center gap-1.5">
-                      {countLabel(visible.length)}
-                      {soFar}
-                      {hiddenRejects ? (
+                      {finder.meaning.unanswered ? null : countLabel(visible.length) + soFar}
+                      {hiddenRejects && !finder.meaning.unanswered ? (
                         <>
                           {' · '}
                           <HiddenRejects count={hiddenRejects} onShow={showRejects} />
@@ -3827,9 +3883,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                 aria-valuemax={RIGHT_MAX_WIDTH}
                 aria-valuenow={rightPanelCollapsed ? RIGHT_COLLAPSED_WIDTH : rightPanelWidth}
                 aria-valuetext={
-                  rightPanelCollapsed ? 'Collapsed' : `${Math.round(rightPanelWidth)} pixels`
+                  rightPanelCollapsed
+                    ? t('Collapsed')
+                    : t('{width} pixels', { width: Math.round(rightPanelWidth) })
                 }
-                aria-label="Resize photo panel"
+                aria-label={t('Resize photo panel')}
                 tabIndex={0}
                 className="group flex h-full w-full cursor-col-resize items-center justify-center border-x border-[var(--border,#EDE1C6)] bg-[var(--sand-50,#FBF7EF)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                 onPointerDown={handleRightHandlePointerDown}
@@ -3903,8 +3961,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         {importOpen && id ? (
           <ErrorBoundary
             fallback={
-              <ModalShell title="Import photos" onClose={() => setImportOpen(false)}>
-                <p className="text-sm">Something went wrong. Please close this and try again.</p>
+              <ModalShell title={t('Import photos')} onClose={() => setImportOpen(false)}>
+                <p className="text-sm">
+                  {t('Something went wrong. Please close this and try again.')}
+                </p>
               </ModalShell>
             }
           >
@@ -4042,7 +4102,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
               setMerging(null)
               void queryClient.invalidateQueries({ queryKey: ['photo-stacks', projectId] })
               void refreshAssets().then(() => stayWith(photoId))
-              setNotice({ message: 'The new photo is being made. It takes a moment.' })
+              setNotice({ message: t('The new photo is being made. It takes a moment.') })
             }}
             onClose={() => setMerging(null)}
           />
@@ -4087,16 +4147,16 @@ const NO_SUGGESTIONS: Suggestions = {}
 
 /** What the film studio shows of the photo. */
 const FILM_FACTS = new Set([
-  'Capture date',
-  'Place',
-  'Camera',
-  'Lens',
-  'Exposure',
-  'Film',
-  'Roll',
-  'Development',
-  'Lab',
-  'Scanner',
+  t('Capture date'),
+  t('Place'),
+  t('Camera'),
+  t('Lens'),
+  t('Exposure'),
+  t('Film'),
+  t('Roll'),
+  t('Development'),
+  t('Lab'),
+  t('Scanner'),
 ])
 
 const inferTypeFromName = (name: string): ImgType =>

@@ -18,6 +18,11 @@ if sys.argv[1:2] == ["--read-photos"]:
 
     os._exit(read_photos(sys.argv[2:]))
 
+if sys.argv[1:2] == ["--run-exiftool"]:
+    from backend.app.exiftool_perl import main as run_exiftool
+
+    os._exit(run_exiftool(sys.argv[2:]))
+
 # Not relative: PyInstaller runs this file as a script.
 from backend.desktop import database
 from backend.desktop.environment import (
@@ -321,6 +326,8 @@ def main(arguments: list[str] | None = None) -> int:
     if options.mode == "database":
         return database.run(data_dir, options.move_to, options.forget)
     try:
+        if options.mode == "window":
+            database.move_if_wanted(data_dir)
         folder = database.folder_to_start(data_dir)
     except database.PlaceError as exc:
         _tell(str(exc), in_window=options.mode == "window")

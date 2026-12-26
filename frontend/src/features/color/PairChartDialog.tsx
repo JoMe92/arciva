@@ -5,6 +5,7 @@ import type { ColorChart } from '../../shared/api/colorProfiles'
 import type { ImageHubAsset } from '../../shared/api/hub'
 import { ChartFinder } from './ChartFinder'
 import { useColorChart } from './useColorChart'
+import { t } from '../../shared/i18n'
 
 type Edits = { quick_fix?: { film?: object | null } } | null | undefined
 
@@ -34,16 +35,16 @@ export function PairChartDialog({
   const notRaw = role === 'camera' && chart?.reading && !chart.raw
   return createPortal(
     <ModalShell
-      title="Check the chart"
+      title={t('Check the chart')}
       subtitle={photo.original_filename}
       wide
       onClose={onClose}
       onPrimary={() => chart && onUse(chart)}
-      primaryLabel="Use this chart"
+      primaryLabel={t('Use this chart')}
       primaryDisabled={busy || !chart?.reading || Boolean(notRaw)}
       footerLeft={
         <button type="button" onClick={onBack} className="btn btn--plain">
-          Another photo
+          {t('Another photo')}
         </button>
       }
     >
@@ -54,11 +55,11 @@ export function PairChartDialog({
       >
         {notRaw ? (
           <p className="message message--warning">
-            Arciva cannot develop this file. Take a RAW photo of a camera that it knows.
+            {t('Arciva cannot develop this file. Take a RAW photo of a camera that it knows.')}
           </p>
         ) : null}
         {film ? (
-          <p className="field-hint">The negative is developed as in the film studio.</p>
+          <p className="field-hint">{t('The negative is developed as in the film studio.')}</p>
         ) : null}
       </ChartFinder>
     </ModalShell>,

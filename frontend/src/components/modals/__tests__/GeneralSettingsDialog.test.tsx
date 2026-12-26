@@ -15,6 +15,7 @@ vi.mock('../../../features/auth/ServerAccounts', () => ({
 vi.mock('../../AppearanceSettings', () => ({ default: () => null }))
 vi.mock('../../AppLockSettings', () => ({ default: () => null }))
 vi.mock('../../BackupSettings', () => ({ default: () => null }))
+vi.mock('../../DatabaseSettings', () => ({ default: () => null }))
 vi.mock('../../NetworkSettings', () => ({ default: () => null }))
 vi.mock('../../OriginalsSettings', () => ({ default: () => null }))
 vi.mock('../../PairSettings', () => ({ default: () => null }))

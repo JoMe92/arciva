@@ -3,6 +3,7 @@ import { countLabel } from '../hub/utils'
 import type { SuggestedAdjustments } from '../../shared/api/assets'
 import { correctedParts, withSuggestion, type QuickFixAction } from './autoActions'
 import { createDefaultQuickFixState, type QuickFixState } from './quickFixState'
+import { t } from '../../shared/i18n'
 
 /** Few enough for a quick answer, so a long selection shows progress. */
 const BATCH = 24
@@ -41,7 +42,9 @@ export function useAutoAdjust({
       try {
         for (let start = 0; start < ids.length; start += BATCH) {
           if (ids.length > BATCH) {
-            notify({ message: `Correcting photos: ${start} of ${ids.length}…` })
+            notify({
+              message: t('Correcting photos: {start} of {length}…', { start, length: ids.length }),
+            })
           }
           Object.assign(found, await suggest(ids.slice(start, start + BATCH)))
         }
@@ -64,7 +67,7 @@ export function useAutoAdjust({
       }
       const count = Object.keys(after).length
       const step = {
-        description: 'Automatic correction',
+        description: t('Automatic correction'),
         undo: () => inOrder(() => apply(before)),
         redo: () => inOrder(() => apply(after)),
       }
@@ -77,22 +80,29 @@ export function useAutoAdjust({
       const one = ids.length === 1
       // Only what has arrived is reported as done.
       const saved = !count || one || (await save(Object.keys(after)))
-      const unsaved = saved ? '' : ' They are not saved yet, Arciva tries again.'
-      const reason = failed ? ' Please check your connection and try again.' : ''
+      const unsaved = saved ? '' : ` ${t('They are not saved yet, Arciva tries again.')}`
+      const reason = failed ? ` ${t('Please check your connection and try again.')}` : ''
       if (missed && !count) {
-        const which = one ? 'The photo' : countLabel(missed)
-        notify({ message: `${which} could not be analysed.${reason}` })
+        const which = one ? t('The photo') : countLabel(missed)
+        notify({ message: t('{which} could not be analysed.{reason}', { which, reason }) })
       } else if (!count) {
         notify({
-          message: `There is nothing to correct in ${one ? 'this photo' : 'these photos'}.`,
+          message: one
+            ? t('There is nothing to correct in this photo.')
+            : t('There is nothing to correct in these photos.'),
         })
       } else if (!one) {
         const rest = ids.length - count - missed
-        const others = rest ? ` ${rest} did not need it.` : ''
-        const left = missed ? ` ${missed} could not be analysed.${reason}` : ''
-        notify({ message: `${countLabel(count)} corrected.${others}${left}${unsaved}`, step })
+        const others = rest ? ` ${t('{rest} did not need it.', { rest })}` : ''
+        const left = missed
+          ? ` ${t('{missed} could not be analysed.{reason}', { missed, reason })}`
+          : ''
+        notify({
+          message: t('{value} corrected.', { value: countLabel(count) }) + others + left + unsaved,
+          step,
+        })
       } else if (!quiet) {
-        notify({ message: `Corrected: ${parts.join(', ')}.`, step })
+        notify({ message: t('Corrected: {parts}.', { parts: parts.join(', ') }), step })
       }
     },
     [apply, inOrder, notify, pushStep, save, statesRef, suggest]

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { LOCALE } from '../../../shared/language'
+import { t } from '../../../shared/i18n'
 
 /** Most lists are complete before anybody could read a message about it. */
 const PATIENCE_MS = 400
@@ -21,10 +22,12 @@ export function LoadingNotice({ loaded, total }: { loaded: number; total?: numbe
     >
       <p className="px-4 py-2">
         {!loaded
-          ? 'Loading photos…'
+          ? t('Loading photos…')
           : all
-            ? `${loaded.toLocaleString(LOCALE)} of ${all} files loaded…`
-            : `${loaded.toLocaleString(LOCALE)} files loaded, more are coming…`}
+            ? t('{loaded} of {all} files loaded…', { loaded: loaded.toLocaleString(LOCALE), all })
+            : t('{loaded} files loaded, more are coming…', {
+                loaded: loaded.toLocaleString(LOCALE),
+              })}
       </p>
     </div>
   )

@@ -1,16 +1,17 @@
 import type { Layer, MaskPart, MaskType } from './types'
+import { t } from '../../../shared/i18n'
 
 /** The renderer and the server have the same limit. */
 export const MAX_LAYERS = 16
 export const MAX_MASK_PARTS = 20
 
 export const MASK_NAMES: Record<MaskType, string> = {
-  linear: 'Linear gradient',
-  radial: 'Radial gradient',
-  brush: 'Brush',
-  image: 'Object',
-  luma: 'Brightness',
-  color: 'Color',
+  linear: t('Linear gradient'),
+  radial: t('Radial gradient'),
+  brush: t('Brush'),
+  image: t('Object'),
+  luma: t('Brightness'),
+  color: t('Color'),
 }
 
 /** A new part, placed so that all of its handles are on the photo. */

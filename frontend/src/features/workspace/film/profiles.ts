@@ -1,5 +1,6 @@
 import type { FilmStart } from '../../../shared/api/assets'
 import type { FilmKind, FilmPaper, FilmState, Rgb } from './types'
+import { t } from '../../../shared/i18n'
 
 export type FilmProfile = {
   id: string
@@ -35,72 +36,82 @@ const BW: FilmKind[] = ['bw']
 export const FILM_PROFILES: FilmProfile[] = [
   profile(
     'flat',
-    'Flat',
-    'All tones, little contrast. A start for own edits',
+    t('Flat'),
+    t('All tones, little contrast. A start for own edits'),
     ['color', 'bw', 'slide'],
     {}
   ),
-  profile('lab', 'Lab print', 'Clear contrast and clean colors, as from a photo lab', COLOR, {
+  profile('lab', t('Lab print'), t('Clear contrast and clean colors, as from a photo lab'), COLOR, {
     contrast: 0.3,
     saturation: 1.1,
     curve: [0.98, 1, 1.02],
   }),
-  profile('portrait', 'Portrait', 'Soft, with calm colors and warm skin', COLOR, {
-    contrast: 0.2,
-    saturation: 0.95,
-    curve: [0.94, 1, 1.03],
-    low: [0.025, 0.022, 0.025],
-    high: [1, 0.992, 0.97],
-  }),
-  profile('vivid', 'Vivid', 'Strong colors and deep blacks, for landscapes', COLOR, {
+  profile(
+    'portrait',
+    t('Portrait', undefined, 'photo of a person'),
+    t('Soft, with calm colors and warm skin'),
+    COLOR,
+    {
+      contrast: 0.2,
+      saturation: 0.95,
+      curve: [0.94, 1, 1.03],
+      low: [0.025, 0.022, 0.025],
+      high: [1, 0.992, 0.97],
+    }
+  ),
+  profile('vivid', t('Vivid'), t('Strong colors and deep blacks, for landscapes'), COLOR, {
     contrast: 0.6,
     saturation: 1.35,
   }),
-  profile('golden', 'Golden', 'Warm and yellow, like holiday photos of the nineties', COLOR, {
+  profile('golden', t('Golden'), t('Warm and yellow, like holiday photos of the nineties'), COLOR, {
     contrast: 0.35,
     saturation: 1.12,
     curve: [0.9, 0.99, 1.12],
     high: [1, 0.985, 0.93],
   }),
-  profile('green', 'Cool green', 'Cool shadows and fresh greens', COLOR, {
+  profile('green', t('Cool green'), t('Cool shadows and fresh greens'), COLOR, {
     contrast: 0.35,
     saturation: 1.06,
     curve: [1.05, 0.96, 0.99],
     low: [0.008, 0.024, 0.024],
   }),
-  profile('cinema', 'Cinema', 'Muted, blue shadows and warm light, like a film copy', COLOR, {
+  profile('cinema', t('Cinema'), t('Muted, blue shadows and warm light, like a film copy'), COLOR, {
     contrast: 0.3,
     saturation: 0.86,
     curve: [1, 0.99, 0.98],
     low: [0.015, 0.03, 0.045],
     high: [1, 0.985, 0.94],
   }),
-  profile('faded', 'Faded print', 'Pale, with gray blacks, like an old print', COLOR, {
+  profile('faded', t('Faded print'), t('Pale, with gray blacks, like an old print'), COLOR, {
     saturation: 0.78,
     curve: [0.94, 1, 1],
     low: [0.1, 0.085, 0.1],
     high: [0.97, 0.95, 0.89],
   }),
-  profile('bw-normal', 'Normal paper', 'Balanced contrast, neutral tone', BW, { contrast: 0.35 }),
-  profile('bw-hard', 'Hard paper', 'High contrast, for thin negatives', BW, { contrast: 0.9 }),
-  profile('bw-warm', 'Warm paper', 'Cream whites and brown blacks', BW, {
+  profile('bw-normal', t('Normal paper'), t('Balanced contrast, neutral tone'), BW, {
+    contrast: 0.35,
+  }),
+  profile('bw-hard', t('Hard paper'), t('High contrast, for thin negatives'), BW, {
+    contrast: 0.9,
+  }),
+  profile('bw-warm', t('Warm paper'), t('Cream whites and brown blacks'), BW, {
     contrast: 0.3,
     curve: [0.94, 1, 1.08],
     low: [0.035, 0.027, 0.02],
     high: [1, 0.985, 0.945],
   }),
-  profile('bw-selenium', 'Selenium', 'Deep blacks with a touch of violet', BW, {
+  profile('bw-selenium', t('Selenium'), t('Deep blacks with a touch of violet'), BW, {
     contrast: 0.5,
     curve: [0.99, 1.03, 0.97],
     low: [0.014, 0.006, 0.02],
   }),
-  profile('bw-sepia', 'Sepia', 'Brown tones of an old print', BW, {
+  profile('bw-sepia', t('Sepia'), t('Brown tones of an old print'), BW, {
     contrast: 0.25,
     curve: [0.78, 1, 1.3],
     low: [0.06, 0.035, 0.015],
     high: [1, 0.97, 0.88],
   }),
-  profile('bw-blue', 'Cyanotype', 'Prussian blue on white paper', BW, {
+  profile('bw-blue', t('Cyanotype'), t('Prussian blue on white paper'), BW, {
     contrast: 0.3,
     curve: [1.6, 1.05, 0.7],
     low: [0, 0.06, 0.16],

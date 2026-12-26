@@ -300,7 +300,8 @@ class AppTest {
     fun closesWhatIsOpenBeforeItGoesBack() {
         Server.save(context, origin)
         open()
-        waitFor("page", "document.readyState", "\"complete\"")
+        // The page is complete before the interface is there, which waits for its texts.
+        waitFor("interface", "document.getElementById('root')?.hasChildNodes() === true")
         run(
             """(() => {
                 const dialog = document.createElement('div')

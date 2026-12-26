@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   askAgent,
+  continueTurn,
   followTurn,
   forgetTurns,
   getTurns,
@@ -157,6 +158,12 @@ export function useAgent() {
       refreshPages()
     },
   })
+  const goOn = useMutation({
+    mutationFn: continueTurn,
+    onSuccess: (turn) => put(turn.id, turn),
+    // Another device may have done it already.
+    onError: () => void client.invalidateQueries({ queryKey: KEY }),
+  })
   const forget = useMutation({
     mutationFn: forgetTurns,
     onSuccess: () => {
@@ -166,5 +173,5 @@ export function useAgent() {
   })
   const unsent = useUnsent().filter(({ id }) => !turns?.some((turn) => turn.id === id))
   const sending = unsent.some(({ problem }) => problem === null)
-  return { turns, loadError, working, ask: ask.mutate, unsent, sending, undo, forget }
+  return { turns, loadError, working, ask: ask.mutate, unsent, sending, undo, goOn, forget }
 }

@@ -2,7 +2,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import de from '../../../locales/de'
 import type { AgentAnswer, AgentPlace, AgentTurn } from '../../../shared/api/agent'
+import { setTexts } from '../../../shared/i18n'
 import { ThemeProvider } from '../../../shared/theme'
 import { AI_KEY } from '../../ai/useAi'
 import Agent, { AgentButton } from '../Agent'
@@ -36,6 +38,9 @@ const ANSWER: AgentAnswer = {
   files: [],
   sources: [],
   pictures: [],
+  changed: 0,
+  left: 0,
+  outcome: [],
   changes: 0,
   undo: 'none',
   new_projects: [],
@@ -128,6 +133,7 @@ function show(turns: AgentTurn[] = [], answers: Record<string, unknown> = {}, ov
 describe('Assistant', () => {
   afterEach(() => {
     cleanup()
+    setTexts({})
     act(() => setPointAt(null))
     act(() => forgetRequests())
     act(() => setAgentSettings(false))
@@ -139,19 +145,62 @@ describe('Assistant', () => {
 
   it('continues after a limit only when asked to, and keeps the draft', async () => {
     const problem = 'The weekly limit is reached.'
-    const failed = { state: 'failed', problem, resets_at: '2099-01-02T12:00:00Z' } as const
+    const outcome = ['2,400 photos were changed.', '3,600 photos are left.']
+    const limit = { problem, resets_at: '2099-01-02T12:00:00Z' }
+    const failed = { ...limit, state: 'failed', left: 3600, outcome } as const
     const calls = show([turn({ ...failed, id: 't0' }), turn(failed)])
     act(() => setDraft('Something else'))
     expect(await screen.findAllByText(/^The weekly limit is reached\. It ends on /)).toHaveLength(2)
     expect(calls).toEqual([])
-    // Only the last request can go on.
+    expect(screen.getAllByText(outcome.join(' '))).toHaveLength(2)
+    // Only the last request can go on, and it does so in the same answer.
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(await screen.findByRole('button', { name: 'Stop' })).toBeInTheDocument()
+    expect(calls).toEqual([['POST /v1/agent/turns/t1:continue', {}]])
+    expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull()
+    expect(screen.getByRole('textbox')).toHaveProperty('value', 'Something else')
+  })
+
+  it.each([
+    ['stopped', 0],
+    // The question was not answered in time.
+    ['done', 6000],
+  ] as const)('offers to go on after it was %s with %i photos left', async (state, left) => {
+    const outcome = ['No photos were changed.']
+    const calls = show([turn({ state, left, outcome })], {
+      '/v1/agent/turns/t1:continue': turn({ state, left }),
+    })
+    expect(await screen.findByText(outcome[0])).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
     await waitFor(() => expect(calls).toHaveLength(1))
-    expect(calls[0][1]).toMatchObject({
-      text: 'Continue with my last request where you stopped',
-      pictures: [],
+  })
+
+  it('does not offer to go on once everything is done or taken back', async () => {
+    show([turn({ state: 'done', text: 'Done.' })])
+    expect(await screen.findByText('Done.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull()
+    cleanup()
+    show([turn({ state: 'stopped', undo: 'done' })])
+    expect(await screen.findByText('Stopped.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull()
+  })
+
+  it('lets the user choose which stars count', async () => {
+    const calls = show([turn()])
+    await screen.findByText('Thinking…')
+    const sentences = ['Adjust 6,000 photos?', 'You gave 4 stars or more to 300 of them yourself.']
+    const text = sentences.join(' ')
+    const button = 'All 6,000'
+    const choices = [{ id: 'own', label: 'Only my 300' }]
+    await Events.last.say({
+      question: { id: 'q1', sentences, button, choices, photos: [], photo_count: 6000 },
     })
-    expect(screen.getByRole('textbox')).toHaveProperty('value', 'Something else')
+    const names = within(screen.getByRole('group', { name: text })).getAllByRole('button')
+    expect(names.map(({ textContent }) => textContent)).toEqual(['All 6,000', 'Only my 300', 'No'])
+    fireEvent.click(screen.getByRole('button', { name: 'Only my 300' }))
+    expect(calls).toEqual([
+      ['POST /v1/agent/turns/t1:decide', { question_id: 'q1', agreed: true, choice: 'own' }],
+    ])
   })
 
   it('says who receives the photos and sends what the user sees', async () => {
@@ -315,17 +364,87 @@ describe('Assistant', () => {
     await waitFor(() => expect(screen.getByTestId('path').textContent).toBe('/projects/p9'))
   })
 
+  it('keeps the words of a question in sight on a phone', async () => {
+    const width = window.innerWidth
+    const photos = [...'abcdefgh'].map((id) => ({ id, project_id: null }))
+    const question = {
+      ...{ id: 'q1', sentences: ['Adjust 60 photos?'], button: 'Continue', choices: [] },
+      ...{ photos, photo_count: 60 },
+    }
+    for (const [size, more] of [
+      [1440, 55],
+      [390, 58],
+    ]) {
+      window.innerWidth = size
+      show([turn()])
+      await screen.findByText('Thinking…')
+      await Events.last.say({ question })
+      expect(screen.getByRole('button', { name: `Show ${more} more photos` })).toBeTruthy()
+      cleanup()
+    }
+    window.innerWidth = width
+  })
+
+  it('asks in the language of the user', async () => {
+    setTexts(de.texts, de.fromServer)
+    show([turn()])
+    await screen.findByText('Denkt nach…')
+    await Events.last.say({
+      steps: [{ label: 'Adjusting 60 photos', state: 'working' }],
+      question: {
+        id: 'q1',
+        sentences: [
+          'Adjust 60 photos?',
+          'You gave 4 stars or more to 20 of them yourself.',
+          'The other 40 only have stars that the AI suggested.',
+        ],
+        button: 'All 60',
+        choices: [{ id: 'own', label: 'Only my 20' }],
+        photos: [],
+        photo_count: 60,
+      },
+    })
+    const card = screen.getByRole('group', {
+      name: '60 Fotos bearbeiten? Davon hast du 20 selbst mit mindestens 4 Sternen bewertet. Bei den anderen 40 sind die Sterne nur ein Vorschlag der KI.',
+    })
+    const names = within(card).getAllByRole('button')
+    expect(names.map(({ textContent }) => textContent)).toEqual(['Alle 60', 'Nur meine 20', 'Nein'])
+    expect(screen.getByText('Bearbeitet 60 Fotos')).toBeInTheDocument()
+  })
+
+  it('understands a server that is older than the app of the phone', async () => {
+    const old = (changes: Partial<AgentTurn>) => {
+      const { outcome, left, changed: number, ...known } = turn(changes)
+      void [outcome, left, number]
+      return known as AgentTurn
+    }
+    const calls = show([
+      old({ id: 't0', state: 'done', text: 'It is brighter.' }),
+      old({ steps: [{ label: 'Looked at a photo', state: 'done' }] }),
+    ])
+    expect(await screen.findByText('It is brighter.')).toBeInTheDocument()
+    const text = 'Move 2 photos to the trash?'
+    const photos = [...'ab'].map((id) => ({ id, project_id: null }))
+    const question = { id: 'q1', text, button: 'Move to trash', photos }
+    await Events.last.say({ question } as unknown as Partial<AgentAnswer>)
+    const card = within(screen.getByRole('group', { name: text }))
+    fireEvent.click(card.getByRole('button', { name: 'Move to trash' }))
+    expect(calls).toEqual([['POST /v1/agent/turns/t1:decide', { question_id: 'q1', agreed: true }]])
+  })
+
   it('asks before the trash', async () => {
     const calls = show([turn()])
     await screen.findByText('Thinking…')
     const question = {
       id: 'q1',
-      text: 'Move 2 photos to the trash?',
+      sentences: ['Move 2 photos to the trash?'],
       button: 'Move to trash',
+      choices: [],
       photos: [],
+      photo_count: 2,
     }
     await Events.last.say({ question })
-    expect(screen.getByRole('group', { name: question.text })).toBeTruthy()
+    expect(screen.getByRole('group', { name: question.sentences[0] })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'No' }))
     expect(calls).toEqual([
       ['POST /v1/agent/turns/t1:decide', { question_id: 'q1', agreed: false }],

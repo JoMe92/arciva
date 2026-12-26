@@ -84,8 +84,7 @@ export const reopenSelection = (id: string) =>
   request<void>(`${PATH}/${id}/selection/reopen`, { method: 'POST' })
 
 /** The address that is passed on. */
-export const galleryLink = ({ token }: Pick<Gallery, 'token'>) =>
-  `${serverOrigin()}/g/${token}`
+export const galleryLink = ({ token }: Pick<Gallery, 'token'>) => `${serverOrigin()}/g/${token}`
 
 const sharedPath = (token: string) => `/v1/shared/${encodeURIComponent(token)}`
 

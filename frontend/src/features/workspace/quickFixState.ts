@@ -4,6 +4,7 @@ import { mirrorCrop, type MirrorAxis } from './cropUtils'
 import type { FilmKind, FilmPaper, FilmState, Rgb } from './film/types'
 import { combineLayers } from './layers/layerState'
 import type { Layer, LayerLook, RetouchStep } from './layers/types'
+import { t } from '../../shared/i18n'
 
 // --- State Definitions ---
 
@@ -235,8 +236,7 @@ function sanitizeCropSettings(payload: unknown): QuickFixCropState {
   }
 
   // Treat non-positive or non-finite values as null (Original/Free)
-  const validAspectRatio =
-    typeof ar === 'number' && Number.isFinite(ar) && ar > 0 ? ar : null
+  const validAspectRatio = typeof ar === 'number' && Number.isFinite(ar) && ar > 0 ? ar : null
 
   return {
     rotation: sanitizeNumber(data.rotation, defaults.rotation),
@@ -448,12 +448,14 @@ function sanitizeFilm(payload: any): FilmState | null {
       saturation: 1,
     }),
     profile: typeof payload.profile === 'string' ? payload.profile : null,
-    paper: paper && {
-      ...withNumbers(paper, plain),
-      curve: isRgb(paper.curve) ? paper.curve : [1, 1, 1],
-      low: isRgb(paper.low) ? paper.low : [0, 0, 0],
-      high: isRgb(paper.high) ? paper.high : [1, 1, 1],
-    } satisfies FilmPaper | null,
+    paper:
+      paper &&
+      ({
+        ...withNumbers(paper, plain),
+        curve: isRgb(paper.curve) ? paper.curve : [1, 1, 1],
+        low: isRgb(paper.low) ? paper.low : [0, 0, 0],
+        high: isRgb(paper.high) ? paper.high : [1, 1, 1],
+      } satisfies FilmPaper | null),
   }
 }
 
@@ -462,7 +464,15 @@ const DEFAULT_STATE: QuickFixState = {
   profile: { id: null },
   calibration: { camera: null, neutral: null },
   crop: { rotation: 0, aspectRatio: null, rect: null },
-  exposure: { exposure: 0, contrast: 1, highlights: 0, shadows: 0, whites: 0, blacks: 0, brightness: 0 },
+  exposure: {
+    exposure: 0,
+    contrast: 1,
+    highlights: 0,
+    shadows: 0,
+    whites: 0,
+    blacks: 0,
+    brightness: 0,
+  },
   color: { temperature: 0, tint: 0, saturation: 0, vibrance: 0 },
   curves: {
     intensity: 1,
@@ -659,11 +669,14 @@ export const geometryEqual = (a: QuickFixGeometryState, b: QuickFixGeometryState
   Math.abs(a.distortionK2 - b.distortionK2) < 1e-3
 
 // Simplified deep equals for complex objects
-export const curvesEqual = (a: QuickFixCurvesState, b: QuickFixCurvesState) => JSON.stringify(a) === JSON.stringify(b)
-export const hslEqual = (a: QuickFixHslState, b: QuickFixHslState) => JSON.stringify(a) === JSON.stringify(b)
-export const splitToningEqual = (a: QuickFixSplitToningState, b: QuickFixSplitToningState) => JSON.stringify(a) === JSON.stringify(b)
-export const vignetteEqual = (a: QuickFixVignetteState, b: QuickFixVignetteState) => JSON.stringify(a) === JSON.stringify(b)
-
+export const curvesEqual = (a: QuickFixCurvesState, b: QuickFixCurvesState) =>
+  JSON.stringify(a) === JSON.stringify(b)
+export const hslEqual = (a: QuickFixHslState, b: QuickFixHslState) =>
+  JSON.stringify(a) === JSON.stringify(b)
+export const splitToningEqual = (a: QuickFixSplitToningState, b: QuickFixSplitToningState) =>
+  JSON.stringify(a) === JSON.stringify(b)
+export const vignetteEqual = (a: QuickFixVignetteState, b: QuickFixVignetteState) =>
+  JSON.stringify(a) === JSON.stringify(b)
 
 export function areQuickFixStatesEqual(
   a: QuickFixState | null | undefined,
@@ -834,25 +847,25 @@ export function withFraming(look: QuickFixState, framing: QuickFixState): QuickF
 
 /** Edits that can go to other photos one by one, as they are named in the edit panel. */
 const COPIED_GROUPS: { group: QuickFixGroupKey; title: string }[] = [
-  { group: 'film', title: 'Film development' },
-  { group: 'profile', title: 'Profile' },
-  { group: 'calibration', title: 'Calibration' },
-  { group: 'exposure', title: 'Exposure' },
-  { group: 'color', title: 'Color' },
-  { group: 'levels', title: 'Levels' },
-  { group: 'curves', title: 'Curves' },
+  { group: 'film', title: t('Film development') },
+  { group: 'profile', title: t('Profile') },
+  { group: 'calibration', title: t('Calibration') },
+  { group: 'exposure', title: t('Exposure') },
+  { group: 'color', title: t('Color') },
+  { group: 'levels', title: t('Levels') },
+  { group: 'curves', title: t('Curves') },
   { group: 'hsl', title: 'HSL' },
-  { group: 'pointColors', title: 'Point Color' },
-  { group: 'blackWhite', title: 'Black & White' },
-  { group: 'colorGrading', title: 'Color Grading' },
-  { group: 'detail', title: 'Detail & Denoise' },
-  { group: 'splitToning', title: 'Split Toning' },
-  { group: 'lut', title: 'Lookup Table' },
-  { group: 'grain', title: 'Grain' },
-  { group: 'vignette', title: 'Vignette' },
-  { group: 'layers', title: 'Layers' },
-  { group: 'crop', title: 'Crop & Align' },
-  { group: 'geometry', title: 'Geometry' },
+  { group: 'pointColors', title: t('Point Color') },
+  { group: 'blackWhite', title: t('Black & White') },
+  { group: 'colorGrading', title: t('Color Grading') },
+  { group: 'detail', title: t('Detail & Denoise') },
+  { group: 'splitToning', title: t('Split Toning') },
+  { group: 'lut', title: t('Lookup Table') },
+  { group: 'grain', title: t('Grain') },
+  { group: 'vignette', title: t('Vignette') },
+  { group: 'layers', title: t('Layers') },
+  { group: 'crop', title: t('Crop & Align') },
+  { group: 'geometry', title: t('Geometry') },
 ]
 
 /** Those that were changed in a photo. Repairs only fit the photo they were made for. */
@@ -913,7 +926,8 @@ export function developmentOf(state: QuickFixState | null | undefined): Developm
   return Object.keys(development).length ? development : null
 }
 
-export function quickFixStateToPayload(state: QuickFixState): any | null { // Returning 'any' to match adjustments expected structure
+export function quickFixStateToPayload(state: QuickFixState): any | null {
+  // Returning 'any' to match adjustments expected structure
   if (!hasQuickFixAdjustments(state)) return null
 
   const payload: any = {}
@@ -986,7 +1000,12 @@ export function quickFixStateToPayload(state: QuickFixState): any | null { // Re
 
   // Detail (Split into Sharpen, Clarity, Dehaze, Denoise)
   const d = state.detail
-  if (d.sharpenAmount !== 0 || d.sharpenRadius !== 1.0 || d.sharpenThreshold !== 0 || d.sharpenMasking !== 0) {
+  if (
+    d.sharpenAmount !== 0 ||
+    d.sharpenRadius !== 1.0 ||
+    d.sharpenThreshold !== 0 ||
+    d.sharpenMasking !== 0
+  ) {
     payload.sharpen = {
       amount: d.sharpenAmount,
       radius: d.sharpenRadius,
@@ -1006,7 +1025,7 @@ export function quickFixStateToPayload(state: QuickFixState): any | null { // Re
   if (d.denoiseLuminance !== 0 || d.denoiseColor !== 0) {
     payload.denoise = {
       luminance: d.denoiseLuminance,
-      color: d.denoiseColor
+      color: d.denoiseColor,
     }
   }
 
@@ -1032,7 +1051,7 @@ export function quickFixStateToPayload(state: QuickFixState): any | null { // Re
     if (state.geometry.distortionK1 !== 0 || state.geometry.distortionK2 !== 0) {
       payload.distortion = {
         k1: state.geometry.distortionK1,
-        k2: state.geometry.distortionK2
+        k2: state.geometry.distortionK2,
       }
     }
   }
@@ -1064,7 +1083,6 @@ export function renderedPayload(state: QuickFixState): any | null {
 // Since we are primarily 'pushing' state to renderer, incoming from API is for loading presets?
 // Assuming yes.
 
-
 export function quickFixStateFromApi(payload: unknown): QuickFixState | null {
   if (!payload || typeof payload !== 'object') return null
   const p = payload as any
@@ -1078,7 +1096,7 @@ export function quickFixStateFromApi(payload: unknown): QuickFixState | null {
   if (typeof p.lut?.externalId === 'string')
     next.lut = {
       content: p.lut.externalId,
-      name: typeof p.lut.name === 'string' ? p.lut.name : 'Lookup table',
+      name: typeof p.lut.name === 'string' ? p.lut.name : t('Lookup table'),
       intensity: sanitizeNumber(p.lut.intensity, 1),
     }
 
@@ -1110,11 +1128,16 @@ export function quickFixStateFromApi(payload: unknown): QuickFixState | null {
       return null
     }
 
-    const m = extractPoints(c.master); if (m) next.curves.master = m
-    const r = extractPoints(c.red); if (r) next.curves.red = r
-    const g = extractPoints(c.green); if (g) next.curves.green = g
-    const b = extractPoints(c.blue); if (b) next.curves.blue = b
-    const l = extractPoints(c.luminance); if (l) next.curves.luminance = l
+    const m = extractPoints(c.master)
+    if (m) next.curves.master = m
+    const r = extractPoints(c.red)
+    if (r) next.curves.red = r
+    const g = extractPoints(c.green)
+    if (g) next.curves.green = g
+    const b = extractPoints(c.blue)
+    if (b) next.curves.blue = b
+    const l = extractPoints(c.luminance)
+    if (l) next.curves.luminance = l
   }
 
   if (p.levels)
@@ -1201,6 +1224,4 @@ export function quickFixStateFromApi(payload: unknown): QuickFixState | null {
   return next
 }
 
-
 // ... (imports remain)
-

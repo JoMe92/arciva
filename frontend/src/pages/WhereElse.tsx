@@ -12,6 +12,7 @@ import { withBase } from '../shared/api/base'
 import { answerMatches, fetchMatches, thingPicture, type ThingMatch } from '../shared/api/things'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import PeopleIcon from '../shared/icons/PeopleIcon'
+import { t } from '../shared/i18n'
 
 /** Other photos of a person or thing. The user says which of them are right. */
 export default function WhereElse() {
@@ -44,18 +45,28 @@ function Matches({ thingId }: { thingId: string }) {
       const count = countLabel(chosen.size)
       setChosen(new Set())
       await refreshThings(queryClient)
-      setNotice({ message: same ? `${count} confirmed.` : `${count} will not be suggested again.` })
+      setNotice({
+        message: same
+          ? t('{count} confirmed.', { count })
+          : t('{count} will not be suggested again.', { count }),
+      })
     },
     onError: (error) =>
-      setNotice({ message: `Could not save this. ${error.message}`, failed: true }),
+      setNotice({
+        message: t('Could not save this. {message}', { message: error.message }),
+        failed: true,
+      }),
   })
   const sections = [
-    { title: 'Confirmed', matches: matches.filter((match) => match.confirmed) },
+    { title: t('Confirmed'), matches: matches.filter((match) => match.confirmed) },
     {
-      title: 'Probably the same',
+      title: t('Probably the same'),
       matches: matches.filter((match) => !match.confirmed && match.probable),
     },
-    { title: 'Similar', matches: matches.filter((match) => !match.confirmed && !match.probable) },
+    {
+      title: t('Similar'),
+      matches: matches.filter((match) => !match.confirmed && !match.probable),
+    },
   ].filter((section) => section.matches.length)
   const toggle = (ids: string[], on: boolean) =>
     setChosen((previous) => {
@@ -66,56 +77,60 @@ function Matches({ thingId }: { thingId: string }) {
 
   return (
     <div className="app-screen flex flex-col bg-surface-subtle text-text">
-      <AppHeader title="Where else?" />
+      <AppHeader title={t('Where else?')} />
       <main className="safe-x min-h-0 flex-1 overflow-y-auto">
         <div className="page flex min-h-full flex-col gap-5">
           <div className="flex items-center gap-3">
             <img
               src={thingPicture(thingId)}
-              alt="What you are looking for"
+              alt={t('What you are looking for')}
               className="h-20 w-20 shrink-0 rounded-card border border-border object-cover"
             />
             <div className="min-w-0 flex-1">
-              {compact ? null : <h1 className="text-title">Where else?</h1>}
-              <p className="truncate text-body font-semibold">{name ?? 'Without a name'}</p>
+              {compact ? null : <h1 className="text-title">{t('Where else?')}</h1>}
+              <p className="truncate text-body font-semibold">{name ?? t('Without a name')}</p>
               {subject ? (
                 <Link
                   to="/library"
                   state={{ subjects: [subject.id] }}
                   className="btn btn--plain btn--compact -ml-3"
                 >
-                  Show in the library
+                  {t('Show in the library')}
                 </Link>
               ) : null}
             </div>
           </div>
           {query.error ? (
             <div className="m-auto text-center text-body">
-              <p role="alert">Could not compare the photos. {query.error.message}</p>
+              <p role="alert">
+                {t('Could not compare the photos. {message}', { message: query.error.message })}
+              </p>
               <button type="button" onClick={() => query.refetch()} className="btn btn--plain">
-                Try again
+                {t('Try again')}
               </button>
             </div>
           ) : query.isLoading ? (
             <p role="status" className="m-auto text-body text-text-muted">
-              Comparing your photos…
+              {t('Comparing your photos…')}
             </p>
           ) : (
             <>
               {sections.length ? (
                 <p className="text-footnote text-text-muted">
-                  These are suggestions. Choose photos and say whether it is the same. Every answer
-                  makes the next ones better.
+                  {t(
+                    'These are suggestions. Choose photos and say whether it is the same. Every answer makes the next ones better.'
+                  )}
                 </p>
               ) : (
                 <div className="m-auto">
                   <EmptyState
                     icon={<PeopleIcon />}
-                    title="Not found anywhere else"
-                    action={{ label: 'Back', onSelect: () => navigate(-1) }}
+                    title={t('Not found anywhere else')}
+                    action={{ label: t('Back'), onSelect: () => navigate(-1) }}
                   >
-                    No other photo comes close enough. Only photos that Arciva has looked at can be
-                    found.
+                    {t(
+                      'No other photo comes close enough. Only photos that Arciva has looked at can be found.'
+                    )}
                   </EmptyState>
                 </div>
               )}
@@ -136,7 +151,7 @@ function Matches({ thingId }: { thingId: string }) {
                         onClick={() => toggle(ids, !all)}
                         className="btn btn--plain btn--compact"
                       >
-                        {all ? 'Select none' : 'Select all'}
+                        {all ? t('Select none') : t('Select all')}
                       </button>
                     </div>
                     <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8">
@@ -156,11 +171,11 @@ function Matches({ thingId }: { thingId: string }) {
               <button
                 type="button"
                 aria-pressed={everything}
-                title="If the kind was not recognised in another photo"
+                title={t('If the kind was not recognised in another photo')}
                 onClick={() => setEverything(!everything)}
                 className="chip self-start"
               >
-                Compare with everything
+                {t('Compare with everything')}
               </button>
             </>
           )}
@@ -169,12 +184,12 @@ function Matches({ thingId }: { thingId: string }) {
       {chosen.size ? (
         <div
           role="group"
-          aria-label="Chosen photos"
+          aria-label={t('Chosen photos')}
           className="safe-x safe-bottom flex-shrink-0 border-t border-border bg-surface"
         >
           <div className="mx-auto flex max-w-[1800px] flex-wrap items-center gap-2 px-3 py-2 lg:px-6">
             <p className="min-w-20 flex-1 text-body font-semibold" aria-live="polite">
-              {chosen.size} selected
+              {t('{size} selected', { size: chosen.size })}
             </p>
             <button
               type="button"
@@ -182,7 +197,7 @@ function Matches({ thingId }: { thingId: string }) {
               onClick={() => answer.mutate(false)}
               className="btn btn--secondary"
             >
-              Not {name ?? 'the same'}
+              {t('Not {value}', { value: name ?? t('the same') })}
             </button>
             <button
               type="button"
@@ -190,7 +205,7 @@ function Matches({ thingId }: { thingId: string }) {
               onClick={() => answer.mutate(true)}
               className="btn btn--primary"
             >
-              {name ? `This is ${name}` : 'The same'}
+              {name ? t('This is {name}', { name }) : t('The same')}
             </button>
           </div>
         </div>
@@ -232,7 +247,7 @@ function Tile({
       <button
         type="button"
         aria-pressed={chosen}
-        aria-label={`Select ${filename}`}
+        aria-label={t('Select {filename}', { filename })}
         onClick={() => onToggle(!chosen)}
         className={`relative block aspect-square w-full overflow-hidden rounded-tile bg-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${chosen ? 'ring-2 ring-primary' : ''}`}
       >
@@ -253,8 +268,8 @@ function Tile({
       <button
         type="button"
         onClick={onOpen}
-        title={`Show ${filename}`}
-        aria-label={`Show ${filename}`}
+        title={t('Show {filename}', { filename })}
+        aria-label={t('Show {filename}', { filename })}
         className="btn btn--plain btn--compact w-full px-0"
       >
         <span className="truncate">{photoDateLabel(match.asset)}</span>

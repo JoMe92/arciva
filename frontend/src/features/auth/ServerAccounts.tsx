@@ -15,12 +15,13 @@ import AccountForm, { Field, MIN_PASSWORD_LENGTH, OwnPassword } from './AccountF
 import { useAuth } from './AuthContext'
 import { formatTime } from './formatTime'
 import SecurityEvents from './SecurityEvents'
+import { t } from '../../shared/i18n'
 
 type Change = { kind: 'add' } | { kind: 'password' | 'lock' | 'delete'; account: Account }
 
 const NewPassword = ({ label }: { label: string }) => (
   <Field
-    label={`${label} (at least ${MIN_PASSWORD_LENGTH} characters)`}
+    label={t('{label} (at least {MIN_PASSWORD_LENGTH} characters)', { label, MIN_PASSWORD_LENGTH })}
     name="password"
     type="password"
     autoComplete="new-password"
@@ -56,7 +57,7 @@ function Accounts() {
     if (change.kind === 'password')
       return (
         <AccountForm
-          action="Set password"
+          action={t('Set password')}
           onCancel={cancel}
           onSubmit={async (data) => {
             await resetPassword(account.id, {
@@ -64,14 +65,18 @@ function Accounts() {
               new_password: String(data.get('password')),
               remove_second_factor: data.has('factor'),
             })
-            finish(`${account.email} has a new password and is logged out everywhere.`)
+            finish(
+              t('{email} has a new password and is logged out everywhere.', {
+                email: account.email,
+              })
+            )
           }}
         >
-          <NewPassword label="New password" />
+          <NewPassword label={t('New password')} />
           {account.second_factor ? (
             <label className="flex min-h-control items-center gap-2.5 text-body">
               <input type="checkbox" name="factor" className="accent-primary" />
-              Turn off the second factor, because the phone is lost
+              {t('Turn off the second factor, because the phone is lost')}
             </label>
           ) : null}
           <OwnPassword />
@@ -80,39 +85,40 @@ function Accounts() {
     if (change.kind === 'lock')
       return (
         <AccountForm
-          action={account.locked ? 'Unlock account' : 'Lock account'}
+          action={account.locked ? t('Unlock account') : t('Lock account')}
           onCancel={cancel}
           onSubmit={async (data) => {
             const locked = !account.locked
             await lockAccount(account.id, { own_password: String(data.get('own')), locked })
             finish(
               locked
-                ? `${account.email} is logged out and cannot log in.`
-                : `${account.email} can log in again.`
+                ? t('{email} is logged out and cannot log in.', { email: account.email })
+                : t('{email} can log in again.', { email: account.email })
             )
           }}
         >
           <p className="text-body">
             {account.locked
-              ? 'The account works again, with all of its photos.'
-              : 'The account is logged out everywhere. Its photos and shared galleries stay.'}
+              ? t('The account works again, with all of its photos.')
+              : t('The account is logged out everywhere. Its photos and shared galleries stay.')}
           </p>
           <OwnPassword autoFocus />
         </AccountForm>
       )
     return (
       <AccountForm
-        action="Delete account"
+        action={t('Delete account')}
         danger
         onCancel={cancel}
         onSubmit={async (data) => {
           await deleteAccount(account.id, { own_password: String(data.get('own')) })
-          finish(`${account.email} and all of its photos are being deleted.`)
+          finish(t('{email} and all of its photos are being deleted.', { email: account.email }))
         }}
       >
         <p className="message message--danger">
-          This deletes the account with all of its photos, {formatBytes(account.used_bytes)}. It
-          cannot be undone.
+          {t('This deletes the account with all of its photos, {value}. It cannot be undone.', {
+            value: formatBytes(account.used_bytes),
+          })}
         </p>
         <OwnPassword autoFocus />
       </AccountForm>
@@ -121,10 +127,11 @@ function Accounts() {
 
   return (
     <section className="space-y-3 border-t border-border pt-5">
-      <h3 className="text-[15px] font-semibold">Accounts of this server</h3>
+      <h3 className="text-[15px] font-semibold">{t('Accounts of this server')}</h3>
       <p className="field-hint">
-        Only you can see this, because you set up the server. Every account has a library of its
-        own, which nobody else sees.
+        {t(
+          'Only you can see this, because you set up the server. Every account has a library of its own, which nobody else sees.'
+        )}
       </p>
       {error ? (
         <p role="alert" className="field-error">
@@ -136,16 +143,17 @@ function Accounts() {
           <li key={account.id} className="space-y-2 px-4 py-3">
             <div>
               <p className="break-words text-body">
-                {account.email} {account.is_owner ? <span className="badge">You</span> : null}
-                {account.locked ? <span className="badge">Locked</span> : null}
+                {account.email}{' '}
+                {account.is_owner ? <span className="badge">{t('You')}</span> : null}
+                {account.locked ? <span className="badge">{t('Locked')}</span> : null}
               </p>
               <p className="field-hint">
                 {[
                   formatBytes(account.used_bytes),
-                  account.second_factor ? 'second factor on' : 'no second factor',
+                  account.second_factor ? t('second factor on') : t('no second factor'),
                   account.last_seen_at
-                    ? `last used ${formatTime(account.last_seen_at)}`
-                    : 'not logged in',
+                    ? t('last used {value}', { value: formatTime(account.last_seen_at) })
+                    : t('not logged in'),
                 ].join(' · ')}
               </p>
             </div>
@@ -156,27 +164,31 @@ function Accounts() {
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
-                  aria-label={`Set password of ${account.email}`}
+                  aria-label={t('Set password of {email}', { email: account.email })}
                   onClick={() => start({ kind: 'password', account })}
                   className="btn btn--secondary"
                 >
-                  Set password
+                  {t('Set password')}
                 </button>
                 <button
                   type="button"
-                  aria-label={`${account.locked ? 'Unlock' : 'Lock'} ${account.email}`}
+                  aria-label={
+                    account.locked
+                      ? t('Unlock {email}', { email: account.email })
+                      : t('Lock {email}', { email: account.email })
+                  }
                   onClick={() => start({ kind: 'lock', account })}
                   className="btn btn--secondary"
                 >
-                  {account.locked ? 'Unlock' : 'Lock'}
+                  {account.locked ? t('Unlock') : t('Lock')}
                 </button>
                 <button
                   type="button"
-                  aria-label={`Delete ${account.email}`}
+                  aria-label={t('Delete {email}', { email: account.email })}
                   onClick={() => start({ kind: 'delete', account })}
                   className="btn btn--danger-plain"
                 >
-                  Delete
+                  {t('Delete')}
                 </button>
               </div>
             )}
@@ -185,7 +197,7 @@ function Accounts() {
       </ul>
       {change?.kind === 'add' ? (
         <AccountForm
-          action="Add account"
+          action={t('Add account')}
           onCancel={cancel}
           onSubmit={async (data) => {
             const { email } = await addAccount({
@@ -193,16 +205,16 @@ function Accounts() {
               password: String(data.get('password')),
               own_password: String(data.get('own')),
             })
-            finish(`${email} can log in now and has a library of its own.`)
+            finish(t('{email} can log in now and has a library of its own.', { email }))
           }}
         >
-          <Field label="Email" name="email" type="email" autoComplete="off" autoFocus />
-          <NewPassword label="Password" />
+          <Field label={t('Email')} name="email" type="email" autoComplete="off" autoFocus />
+          <NewPassword label={t('Password')} />
           <OwnPassword />
         </AccountForm>
       ) : (
         <button type="button" onClick={() => start({ kind: 'add' })} className="btn btn--secondary">
-          Add account
+          {t('Add account')}
         </button>
       )}
       {done ? (
@@ -210,7 +222,11 @@ function Accounts() {
           {done}
         </p>
       ) : null}
-      <SecurityEvents title="Activity of all accounts" everybody load={() => fetchEvents(true)} />
+      <SecurityEvents
+        title={t('Activity of all accounts')}
+        everybody
+        load={() => fetchEvents(true)}
+      />
     </section>
   )
 }

@@ -5,6 +5,7 @@ import type { Layer, MaskPart, MaskType } from '../layers/types'
 import type { LocalEdits } from '../layers/useLocalEdits'
 import { BrushControls } from './BrushControls'
 import { SliderControl, type SliderEvents } from './QuickFixSlider'
+import { t } from '../../../shared/i18n'
 
 const BUTTON = 'btn btn--secondary btn--compact min-w-0 shrink px-3'
 const CHOSEN = 'border-text bg-surface-muted'
@@ -13,7 +14,11 @@ const ICON_BUTTON =
 const HEADING = 'text-xs font-medium text-[var(--text-muted,#6B645B)]'
 
 const PARTS: MaskType[] = ['image', 'brush', 'linear', 'radial', 'luma', 'color']
-const OPERATIONS = { add: 'Add area', subtract: 'Subtract', intersect: 'Intersect' } as const
+const OPERATIONS = {
+  add: t('Add area'),
+  subtract: t('Subtract'),
+  intersect: t('Intersect'),
+} as const
 
 function Icon({ path }: { path: string }) {
   return (
@@ -64,10 +69,10 @@ export function LayersTool({ state, local, disabled, onSlide, sliderEvents }: La
         onClick={() => setAdding(!adding)}
         className={`${BUTTON} w-full font-semibold`}
       >
-        {full ? `No more than ${MAX_LAYERS} layers` : 'Add layer'}
+        {full ? t('No more than {MAX_LAYERS} layers', { MAX_LAYERS }) : t('Add layer')}
       </button>
       {adding && !full ? (
-        <div role="group" aria-label="New layer" className="grid grid-cols-2 gap-2">
+        <div role="group" aria-label={t('New layer')} className="grid grid-cols-2 gap-2">
           {[...PARTS, null].map((type) => (
             <button
               key={type ?? 'whole'}
@@ -79,14 +84,14 @@ export function LayersTool({ state, local, disabled, onSlide, sliderEvents }: La
               }}
               className={BUTTON}
             >
-              {type ? MASK_NAMES[type] : 'Whole photo'}
+              {type ? MASK_NAMES[type] : t('Whole photo')}
             </button>
           ))}
         </div>
       ) : null}
 
       {state.layers.length ? (
-        <ul aria-label="Layers" className="space-y-1">
+        <ul aria-label={t('Layers')} className="space-y-1">
           {[...state.layers].reverse().map((entry) => {
             const chosen = entry.id === layer?.id
             return (
@@ -98,13 +103,13 @@ export function LayersTool({ state, local, disabled, onSlide, sliderEvents }: La
                   type="button"
                   disabled={disabled}
                   aria-pressed={entry.enabled}
-                  aria-label={`Show ${entry.name}`}
-                  title={entry.enabled ? 'Hide' : 'Show'}
+                  aria-label={t('Show {name}', { name: entry.name })}
+                  title={entry.enabled ? t('Hide') : t('Show')}
                   onClick={() =>
                     local.changeLayer(
                       entry.id,
                       (prev) => ({ ...prev, enabled: !prev.enabled }),
-                      'Show or hide layer'
+                      t('Show or hide layer')
                     )
                   }
                   className={ICON_BUTTON}
@@ -117,7 +122,7 @@ export function LayersTool({ state, local, disabled, onSlide, sliderEvents }: La
                   onClick={() => local.selectLayer(chosen ? null : entry.id)}
                   className={`min-h-11 min-w-0 flex-1 truncate px-1 text-left text-[13px] font-semibold ${entry.enabled ? '' : 'opacity-50'}`}
                 >
-                  {entry.name || 'Layer'}
+                  {entry.name || t('Layer')}
                 </button>
                 <span className="px-2 text-[11px] tabular-nums text-[var(--text-muted,#6B645B)]">
                   {Math.round(entry.opacity * 100)}%
@@ -132,21 +137,21 @@ export function LayersTool({ state, local, disabled, onSlide, sliderEvents }: La
               onClick={() => local.selectLayer(null)}
               className="min-h-11 flex-1 px-3 text-left text-[13px] font-semibold"
             >
-              Photo
+              {t('Photo')}
             </button>
           </li>
         </ul>
       ) : (
         <p className="text-xs text-[var(--text-muted,#6B645B)]">
-          A layer changes only a part of the photo, for example the sky.
+          {t('A layer changes only a part of the photo, for example the sky.')}
         </p>
       )}
 
       {local.tool?.type === 'object' ? (
         <div className={`flex items-center gap-2 rounded-lg border p-3 ${CHOSEN}`}>
-          <p className="flex-1 text-xs">Tap an object in the photo to choose it.</p>
+          <p className="flex-1 text-xs">{t('Tap an object in the photo to choose it.')}</p>
           <button type="button" onClick={() => local.selectTool(null)} className={BUTTON}>
-            Cancel
+            {t('Cancel')}
           </button>
         </div>
       ) : null}
@@ -155,7 +160,7 @@ export function LayersTool({ state, local, disabled, onSlide, sliderEvents }: La
       ) : null}
       {local.working ? (
         <p role="status" className="text-xs">
-          {local.progress ?? 'Working…'}
+          {local.progress ?? t('Working…')}
         </p>
       ) : null}
       {local.error ? (
@@ -192,18 +197,18 @@ function ChosenLayer({
     const next = name.trim().slice(0, 60)
     if (!next) setName(layer.name)
     else if (next !== layer.name)
-      local.changeLayer(layer.id, (prev) => ({ ...prev, name: next }), 'Rename layer')
+      local.changeLayer(layer.id, (prev) => ({ ...prev, name: next }), t('Rename layer'))
   }
   const actions: [string, string, boolean, () => void][] = [
-    ['Move up', UP, index === state.layers.length - 1, () => local.moveLayer(layer.id, 1)],
-    ['Move down', DOWN, index === 0, () => local.moveLayer(layer.id, -1)],
+    [t('Move up'), UP, index === state.layers.length - 1, () => local.moveLayer(layer.id, 1)],
+    [t('Move down'), DOWN, index === 0, () => local.moveLayer(layer.id, -1)],
     [
-      'Duplicate layer',
+      t('Duplicate layer'),
       COPY,
       state.layers.length >= MAX_LAYERS,
       () => local.duplicateLayer(layer.id),
     ],
-    ['Delete layer', BIN, false, () => local.removeLayer(layer.id)],
+    [t('Delete layer'), BIN, false, () => local.removeLayer(layer.id)],
   ]
 
   return (
@@ -214,7 +219,7 @@ function ChosenLayer({
           value={name}
           maxLength={60}
           disabled={disabled}
-          aria-label="Name of the layer"
+          aria-label={t('Name of the layer')}
           onChange={(event) => setName(event.target.value)}
           onBlur={saveName}
           onKeyDown={(event) => {
@@ -237,7 +242,7 @@ function ChosenLayer({
         ))}
       </div>
       <SliderControl
-        label="Opacity"
+        label={t('Opacity')}
         value={layer.opacity}
         min={0}
         max={1}
@@ -248,7 +253,7 @@ function ChosenLayer({
       />
 
       <div className="flex items-center justify-between">
-        <h4 className={HEADING}>Mask</h4>
+        <h4 className={HEADING}>{t('Mask')}</h4>
         {layer.mask.length ? (
           <label className="flex min-h-8 items-center gap-2 text-xs font-medium">
             <input
@@ -257,10 +262,10 @@ function ChosenLayer({
               onChange={(event) => local.setShowMask(event.target.checked)}
               className="h-4 w-4"
             />
-            Show in red
+            {t('Show in red')}
           </label>
         ) : (
-          <span className="text-xs">Whole photo</span>
+          <span className="text-xs">{t('Whole photo')}</span>
         )}
       </div>
       {layer.mask.map((part, at) => (
@@ -275,12 +280,12 @@ function ChosenLayer({
         <>
           {layer.mask.length ? (
             <p className="text-[11px] text-[var(--text-muted,#6B645B)]">
-              Combine with another area
+              {t('Combine with another area')}
             </p>
           ) : null}
           <div
             role="group"
-            aria-label="Change the mask"
+            aria-label={t('Change the mask')}
             className={`grid gap-2 ${layer.mask.length ? 'grid-cols-3' : ''}`}
           >
             {(Object.keys(OPERATIONS) as (keyof typeof OPERATIONS)[])
@@ -294,12 +299,16 @@ function ChosenLayer({
                   onClick={() => setAdding(adding === op ? null : op)}
                   className={`${BUTTON} ${adding === op ? CHOSEN : ''}`}
                 >
-                  {layer.mask.length ? OPERATIONS[op] : 'Add mask'}
+                  {layer.mask.length ? OPERATIONS[op] : t('Add mask')}
                 </button>
               ))}
           </div>
           {adding ? (
-            <div role="group" aria-label="New part of the mask" className="grid grid-cols-2 gap-2">
+            <div
+              role="group"
+              aria-label={t('New part of the mask')}
+              className="grid grid-cols-2 gap-2"
+            >
               {PARTS.map((type) => (
                 <button
                   key={type}
@@ -323,12 +332,12 @@ function ChosenLayer({
 }
 
 const HINTS: Record<MaskType, string> = {
-  linear: 'Drag the handles on the photo. The first one marks full strength.',
-  radial: 'Drag the handles on the photo to move, resize and turn the ellipse.',
-  brush: 'Paint on the photo. Two fingers zoom.',
-  image: 'Tap the photo to add places to the object, or to take them away.',
-  luma: 'Covers all places of this brightness.',
-  color: 'Tap a place in the photo to choose its color.',
+  linear: t('Drag the handles on the photo. The first one marks full strength.'),
+  radial: t('Drag the handles on the photo to move, resize and turn the ellipse.'),
+  brush: t('Paint on the photo. Two fingers zoom.'),
+  image: t('Tap the photo to add places to the object, or to take them away.'),
+  luma: t('Covers all places of this brightness.'),
+  color: t('Tap a place in the photo to choose its color.'),
 }
 
 function Part({
@@ -374,12 +383,12 @@ function Part({
         >
           {at && op !== 'add' ? (op === 'subtract' ? '− ' : '∩ ') : ''}
           {name}
-          {part.invert ? ' (inverted)' : ''}
+          {part.invert ? ` ${t('(inverted)')}` : ''}
         </button>
         <button
           type="button"
-          aria-label={`Delete ${name}`}
-          title="Delete"
+          aria-label={t('Delete {name}', { name })}
+          title={t('Delete')}
           disabled={disabled}
           onClick={() => local.removePart(at)}
           className={ICON_BUTTON}
@@ -392,7 +401,7 @@ function Part({
           <p className="text-[11px] text-[var(--text-muted,#6B645B)]">{HINTS[part.type]}</p>
           {part.type === 'brush' ? (
             <>
-              <div role="group" aria-label="Brush" className="grid grid-cols-2 gap-2">
+              <div role="group" aria-label={t('Brush')} className="grid grid-cols-2 gap-2">
                 {[false, true].map((erase) => (
                   <button
                     key={String(erase)}
@@ -401,7 +410,7 @@ function Part({
                     onClick={() => local.setErase(erase)}
                     className={`${BUTTON} ${local.erase === erase ? CHOSEN : ''}`}
                   >
-                    {erase ? 'Erase' : 'Paint'}
+                    {erase ? t('Erase') : t('Paint')}
                   </button>
                 ))}
               </div>
@@ -410,7 +419,7 @@ function Part({
           ) : null}
           {part.type === 'image' ? (
             <>
-              <div role="group" aria-label="Tapping" className="grid grid-cols-2 gap-2">
+              <div role="group" aria-label={t('Tapping')} className="grid grid-cols-2 gap-2">
                 {[false, true].map((erase) => (
                   <button
                     key={String(erase)}
@@ -419,11 +428,15 @@ function Part({
                     onClick={() => local.setErase(erase)}
                     className={`${BUTTON} ${local.erase === erase ? CHOSEN : ''}`}
                   >
-                    {erase ? 'Take away' : 'Add to object'}
+                    {erase ? t('Take away') : t('Add to object')}
                   </button>
                 ))}
               </div>
-              <div role="group" aria-label="Size of the object" className="grid grid-cols-2 gap-2">
+              <div
+                role="group"
+                aria-label={t('Size of the object')}
+                className="grid grid-cols-2 gap-2"
+              >
                 {([-1, 1] as const).map((by) => (
                   <button
                     key={by}
@@ -432,7 +445,7 @@ function Part({
                     onClick={() => local.resizeObject(by)}
                     className={BUTTON}
                   >
-                    {by < 0 ? 'Smaller' : 'Larger'}
+                    {by < 0 ? t('Smaller') : t('Larger')}
                   </button>
                 ))}
               </div>
@@ -440,7 +453,7 @@ function Part({
           ) : null}
           {part.type === 'radial' || part.type === 'image'
             ? slider(
-                'Soft edge',
+                t('Soft edge'),
                 part.feather,
                 (feather) => ({ feather }),
                 part.type === 'radial' ? 0.5 : 0
@@ -448,9 +461,9 @@ function Part({
             : null}
           {part.type === 'luma' ? (
             <>
-              {slider('From', part.min, (min) => ({ min, max: Math.max(min, part.max) }), 0)}
-              {slider('To', part.max, (max) => ({ max, min: Math.min(max, part.min) }), 1)}
-              {slider('Soft edge', part.feather, (feather) => ({ feather }), 0.2)}
+              {slider(t('From'), part.min, (min) => ({ min, max: Math.max(min, part.max) }), 0)}
+              {slider(t('To'), part.max, (max) => ({ max, min: Math.min(max, part.min) }), 1)}
+              {slider(t('Soft edge'), part.feather, (feather) => ({ feather }), 0.2)}
             </>
           ) : null}
           {part.type === 'color' ? (
@@ -462,10 +475,10 @@ function Part({
                     background: `rgb(${part.color.map((value) => Math.round(value * 255)).join(' ')})`,
                   }}
                 />
-                Chosen color
+                {t('Chosen color')}
               </div>
               {slider('Range', part.tolerance, (tolerance) => ({ tolerance }), 0.07)}
-              {slider('Soft edge', part.feather, (feather) => ({ feather }), 0.06)}
+              {slider(t('Soft edge'), part.feather, (feather) => ({ feather }), 0.06)}
             </>
           ) : null}
           <label className="flex min-h-8 items-center gap-2 text-xs font-medium">
@@ -476,7 +489,7 @@ function Part({
               onChange={(event) => local.changePart(at, { ...part, invert: event.target.checked })}
               className="h-4 w-4"
             />
-            Invert
+            {t('Invert')}
           </label>
         </div>
       ) : null}

@@ -23,7 +23,7 @@ The pages for users are also a website with search: <https://jome92.github.io/ar
 
 ## Running a server
 
-- [Desktop application](desktop.md): Windows, macOS, Linux and WSL, without Docker
+- [Desktop application](desktop.md): Windows, Linux and WSL, without Docker
 - [Several computers in detail](helpers.md): how a faster computer helps a small server
 - [Installation](installation.md): Linux, Raspberry Pi and Windows
 - [Set up the AI](ai-setup.md): Claude Code or Codex on Windows, macOS and Linux
@@ -39,6 +39,7 @@ The pages for users are also a website with search: <https://jome92.github.io/ar
 - [Development setup](backend/dev-guide.md)
 - [Running without containers](operations/local-infra.md)
 - [Frontend](frontend/setup.md) and [HTTPS on your development machine](frontend/dev-https.md)
+- [Languages of the interface](frontend/languages.md): write texts, translate them, add a language
 - [HTTP API](backend/api.md)
 - [Export service](backend/export-service.md)
 - [App for Android](mobile/android.md)

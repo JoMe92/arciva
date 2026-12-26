@@ -1,4 +1,5 @@
 import { createDefaultQuickFixState, type QuickFixState } from './quickFixState'
+import { t } from '../../shared/i18n'
 
 function look(edit: (state: QuickFixState) => void): QuickFixState {
   const state = createDefaultQuickFixState()
@@ -8,7 +9,7 @@ function look(edit: (state: QuickFixState) => void): QuickFixState {
 
 export const BUILT_IN_LOOKS: { name: string; state: QuickFixState }[] = [
   {
-    name: 'Vivid',
+    name: t('Vivid'),
     state: look((state) => {
       state.exposure.contrast = 1.15
       state.detail.clarity = 0.15
@@ -17,14 +18,14 @@ export const BUILT_IN_LOOKS: { name: string; state: QuickFixState }[] = [
     }),
   },
   {
-    name: 'Warm',
+    name: t('Warm'),
     state: look((state) => {
       state.color.temperature = 0.25
       state.exposure.shadows = 0.1
     }),
   },
   {
-    name: 'Faded',
+    name: t('Faded'),
     state: look((state) => {
       state.exposure.contrast = 0.85
       state.exposure.shadows = 0.2
@@ -33,7 +34,7 @@ export const BUILT_IN_LOOKS: { name: string; state: QuickFixState }[] = [
     }),
   },
   {
-    name: 'Mono',
+    name: t('Mono'),
     state: look((state) => {
       state.exposure.contrast = 1.1
       state.color.saturation = -1

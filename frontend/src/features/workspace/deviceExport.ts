@@ -6,6 +6,7 @@ import { renderedPayload, type QuickFixState } from './quickFixState'
 import type { Photo } from './types'
 import { developedPreview } from './utils'
 import { renderPhoto } from './worker/client'
+import { t } from '../../shared/i18n'
 
 /** The previews have no more. */
 export const DEVICE_EDGE = 2048
@@ -27,7 +28,8 @@ export async function loadPhoto(
   if (payload)
     return createImageBitmap(await renderPhoto({ url, assetId: photo.id }, payload, signal))
   const response = await send(url, { credentials: 'include', signal })
-  if (!response.ok) throw new Error(`Failed to fetch image (${response.status})`)
+  if (!response.ok)
+    throw new Error(t('Failed to fetch image ({status})', { status: response.status }))
   return createImageBitmap(await response.blob())
 }
 
@@ -37,7 +39,7 @@ export async function toFile(canvas: HTMLCanvasElement, name: string, quality = 
   const blob = await new Promise<Blob | null>((resolve) =>
     canvas.toBlob(resolve, 'image/jpeg', quality)
   )
-  if (!blob) throw new Error('The canvas could not be saved')
+  if (!blob) throw new Error(t('The canvas could not be saved'))
   return new File([blob], `${name}.jpg`, { type: blob.type })
 }
 
@@ -80,7 +82,7 @@ export async function exportOnDevice(
       canvas.width = Math.max(1, Math.round(picture.width * scale))
       canvas.height = Math.max(1, Math.round(picture.height * scale))
       const context = canvas.getContext('2d')
-      if (!context) throw new Error('Could not get a canvas')
+      if (!context) throw new Error(t('Could not get a canvas'))
       context.imageSmoothingQuality = 'high'
       context.drawImage(picture, 0, 0, canvas.width, canvas.height)
       picture.close()
@@ -95,7 +97,7 @@ export async function exportOnDevice(
     }
     options.onProgress({ completed: index + 1, total: photos.length })
   }
-  if (!files.length) throw new Error('These photos are not on this phone.')
+  if (!files.length) throw new Error(t('These photos are not on this phone.'))
   options.onSkipped(skipped)
   return files
 }

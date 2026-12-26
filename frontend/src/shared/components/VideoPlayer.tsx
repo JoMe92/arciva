@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { requireBase } from '../api/base'
 import { ChevronLeftIcon, ChevronRightIcon } from '../../features/workspace/components/icons'
+import { t } from '../i18n'
 
 type VideoPlayerProps = {
   assetId: string
@@ -31,9 +32,9 @@ export default function VideoPlayer({
           role="alert"
           className="flex h-full flex-col items-center justify-center gap-2 px-16 text-center text-body"
         >
-          <p>This browser cannot play the format of this video.</p>
+          <p>{t('This browser cannot play the format of this video.')}</p>
           <a href={src} download={name} className="btn btn--photo">
-            Download the video
+            {t('Download the video')}
           </a>
         </div>
       ) : (
@@ -51,8 +52,8 @@ export default function VideoPlayer({
       {onPrevious ? (
         <button
           type="button"
-          aria-label="Previous photo"
-          title="Previous photo"
+          aria-label={t('Previous photo')}
+          title={t('Previous photo')}
           onClick={onPrevious}
           className={`${step} left-2`}
         >
@@ -62,8 +63,8 @@ export default function VideoPlayer({
       {onNext ? (
         <button
           type="button"
-          aria-label="Next photo"
-          title="Next photo"
+          aria-label={t('Next photo')}
+          title={t('Next photo')}
           onClick={onNext}
           className={`${step} right-2`}
         >

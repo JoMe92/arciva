@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { namesOf, t } from '../../shared/i18n'
 
 const CONTROLS =
   'button, a, summary, label, input, [role=tab], [role=menuitem], [role=menuitemcheckbox]'
@@ -17,8 +18,12 @@ const nameOf = (element: Element) =>
     .replace(/\s+/g, ' ')
     .trim()
 
-/** The control with one of these names, as a whole or followed by a number and the like. */
-export function findControl(names: string[]): Element | undefined {
+/**
+ * The control with one of these names, as a whole or followed by a number and the like. The
+ * server says them in English, and the page may be in another language.
+ */
+export function findControl(english: string[]): Element | undefined {
+  const names = english.flatMap(namesOf)
   const seen = [...document.querySelectorAll(CONTROLS)].filter(
     (element) => !element.closest('.agent-panel') && element.getClientRects().length > 0
   )
@@ -76,7 +81,7 @@ export default function Pointer({ steps, onEnd }: { steps: string[][]; onEnd: ()
   return (
     <>
       <p role="status" className="sr-only">
-        {box ? `Press ${box.name}` : ''}
+        {box ? t('Press {name}', { name: box.name }) : ''}
       </p>
       {box ? (
         <div

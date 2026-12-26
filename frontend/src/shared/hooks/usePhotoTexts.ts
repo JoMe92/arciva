@@ -1,9 +1,9 @@
 import { useCallback } from 'react'
 import { changePhotoTexts, restorePhotoTexts, type PhotoTextsChange } from '../api/hub'
+import { t } from '../i18n'
+import { countPhotos as photos } from '../countPhotos'
 
 type Step = { description: string; undo: () => Promise<void>; redo: () => Promise<void> }
-
-const photos = (count: number) => `${count} photo${count === 1 ? '' : 's'}`
 
 /** Changes title, caption, keywords and copyright, and offers to undo it. */
 export function usePhotoTexts({
@@ -20,7 +20,7 @@ export function usePhotoTexts({
     async (ids: string[], change: PhotoTextsChange) => {
       const changed = await changePhotoTexts(ids, change)
       if (!changed.length) {
-        notify({ message: 'The photos had these texts already.' })
+        notify({ message: t('The photos had these texts already.') })
         return
       }
       const changedIds = new Set(changed.map((photo) => photo.asset_id))
@@ -38,17 +38,20 @@ export function usePhotoTexts({
           notify({ message })
         } catch (error) {
           const reason = error instanceof Error ? error.message : ''
-          notify({ message: `The texts could not be changed. ${reason}`.trim(), failed: true })
+          notify({
+            message: t('The texts could not be changed. {reason}', { reason }).trim(),
+            failed: true,
+          })
         }
       }
       const step = {
-        description: 'Change texts',
-        undo: put(true, `Previous texts of ${photos(count)} restored.`),
-        redo: put(false, `Texts of ${photos(count)} changed.`),
+        description: t('Change texts'),
+        undo: put(true, t('Previous texts of {count} restored.', { count: photos(count) })),
+        redo: put(false, t('Texts of {count} changed.', { count: photos(count) })),
       }
       pushStep?.(step)
       await refresh([...changedIds])
-      notify({ message: `Texts of ${photos(count)} changed.`, step })
+      notify({ message: t('Texts of {count} changed.', { count: photos(count) }), step })
     },
     [notify, pushStep, refresh]
   )

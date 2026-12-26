@@ -372,12 +372,21 @@ A phone screen is 1,080 to 1,344 px wide. So:
 | `photo` | A photograph | The rest |
 | `screenshot` | Picture of the screen, also a screen recording | Album or name "Screenshots", `Screenshot_…`, PNG with the size of a screen and no camera in the metadata |
 | `document` | Paper, letter, receipt, slide, whiteboard | Model of the look |
-| `note` | Shot to remember something for a short time: price tag, parking place, label, serial number | Model of the look, uncertain |
+| `note` | Shot to remember something for a short time: price tag, parking place, label, serial number | Model of the look |
 | `received` | Picture from a messenger, a download, a meme | Album such as "WhatsApp Images", "Telegram", "Download", no camera in the metadata |
 
 `assets.kind_by` says who found it: `rule`, `model`, `ai` or `user`. A later source replaces an earlier one in this order, and nothing replaces the user.
 
-**Model of the look.** The recognition keeps a vector for each photo. The same model turns sentences into vectors. So "a photo of a printed document" and a few more sentences can be compared with each photo, on the server, for nothing. Whether this tells documents and notes apart well enough has to be measured first (task 7.1) with photos made for the test. If not, both stay with the AI.
+**Model of the look.** The recognition keeps a vector for each photo. The same model turns sentences into vectors. So "a photo of a printed document" and a few more sentences can be compared with each photo, on the server, for nothing. It tells them apart well enough (task 7.1). It was measured with 80 generated documents (letters, receipts, slides, whiteboards) and 80 generated notes (price tags, parking signs, labels, slips of paper), laid at an angle on parts of photos, with uneven light, blur and noise, and with 300 free photos. For each kind, the best of 5 to 10 sentences counts:
+
+| Best kind must win by | Documents and notes found | Photos taken for one of them |
+| --- | --- | --- |
+| 0 | 99 % | 8 of 300 |
+| 0.01 | 99 % | 2 of 300 |
+| 0.02 | 97 % | 2 of 300 |
+| 0.03 | 93 % | 0 of 300 |
+
+Documents and notes were mixed up in 3 of 160 cases. So a photo gets the kind `document` or `note` if it wins against "photo" by 0.02, and the better one of the two counts. Generated pictures are easier than real ones, and the sentences name what was generated. So this is a kind that the user can change, and nothing is deleted because of it.
 
 **Without the AI, kinds need the recognition of things** for documents and notes. It is off at first. Without it and without the AI there are only screenshots and received pictures, by rule, and the app says what would add the rest.
 
@@ -529,6 +538,6 @@ The concept was read against the code of the app, the server and the interface, 
 
 - **Mobile data was only tried as a metered Wi-Fi**, and no backup of more than 6 hours (task 2.8). The other checks on the Redmi A3 are tasks 4.12, 6.10 and 9.3.
 - **The sizes of the pictures** were measured with free photos of the web, not with those of a phone. The megabytes that "Load" names stay an estimate.
-- **Whether the model of the look** tells document, note and photo apart is not measured (task 7.1).
+- **The model of the look** was measured with generated documents and notes only (task 7.1), not with real ones.
 - **The limit for a suggested X** is not measured (task 8.2).
 - **What Android shows of the RAW files of phones**, and from which version, is not tried (task 5.2).

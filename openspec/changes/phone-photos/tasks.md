@@ -99,7 +99,7 @@ Each part can be released on its own. Parts 1 to 7 need no AI. Parts 4 and 5 nee
 - [ ] 6.10 Checked on the Redmi A3 with a SIM card: a day on mobile data, megabytes compared with the counter of Android
 
 ## 7. Kinds
-- [ ] 7.1 Measure with test photos whether the model of the look tells document, note and photo apart. Write the result into design.md
+- [x] 7.1 Measure with test photos whether the model of the look tells document, note and photo apart. Write the result into design.md
 - [ ] 7.3 Rules at the import: screenshot, received
 - [ ] 7.4 Model of the look after the recognition, if 7.1 allows it. Photos from before by request
 - [ ] 7.5 Filter and search words for kinds, change by hand

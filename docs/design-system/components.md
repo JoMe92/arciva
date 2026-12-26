@@ -25,6 +25,7 @@ All of them have a visible focus, a pressed state and a disabled state. Keep the
 | write | [Field](#fields) |
 | go somewhere else | [Navigation](#navigation), or a link. Never a button that looks like an action |
 | answer or fill in before it goes on | [Dialog](#dialog) |
+| go to a date in a long list | [Date handle](#date-handle) |
 | know what happened and decide about it later | [News above the page](#news-above-the-page) |
 
 ## Button
@@ -245,6 +246,16 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 - **Tree:** `FolderTree.tsx` for folders in folders. The arrow opens a folder, its name shows the photos. Each level is 16 px further in.
 - **Name and value:** `KeyDataGrid.tsx`.
 - **Table:** a real `table` with `th`, only on wide screens. On a phone the rows become a list.
+
+## Date handle
+
+`TimelineHandle.tsx` is a pill at the edge of a list that is sorted by date and longer than three screens. It names the date of the photos on the screen, and can be dragged to any other date. `ScrollTimeline.tsx` connects it to the element that scrolls.
+
+- **Look:** `rounded-full border border-border bg-surface shadow-raised`, 36 px high in a touch area of 44 px. The date is `text-footnote font-semibold tabular-nums`, followed by `UpDownIcon.tsx` in `--text-muted`. It has the ground `--surface-hover` under the pointer and while it is dragged.
+- **Place:** 8 px beside the scrollbar, never on it, because the scrollbar is dragged as well. On a phone that is 8 px from the edge.
+- **Date:** as short as the title above the list allows. `dateScale.ts` chooses the unit below what all photos of the list share: month and year, the month, weekday and day, or the time. Nothing else stands in the pill.
+- **Behaviour:** it appears while the list scrolls and stays for 1.5 seconds. It follows the finger without delay.
+- **Keyboard and screen readers:** a `role="slider"` with the arrow keys, Page Up, Page Down, Home and End. The focus shows it, with the ring around the pill. Its `aria-valuetext` is the complete date, because a screen reader does not see the title beside it.
 
 ## Panel
 

@@ -59,11 +59,19 @@ A project SHALL show its photos in one of these orders: newest first, oldest fir
 - **THEN** the photos keep their order and a text above them says so
 
 ### Requirement: Jump to a date in a project
-A long list of photos sorted by date SHALL have the same handle as the library.
+A long list of photos sorted by date SHALL have the same handle as the library. It SHALL name the date by the same rule, from the dates of the photos in the list.
 
 #### Scenario: Old photo on a phone
-- **WHEN** a user drags the handle to the end of a project with 5,000 photos
-- **THEN** the oldest photos and their month are shown, and photos passed are not loaded
+- **WHEN** a user drags the handle to the end of a project with 5,000 photos of several years
+- **THEN** the oldest photos and their month and year are shown, and photos passed are not loaded
+
+#### Scenario: Project of one day
+- **WHEN** all photos of a project were taken on one day
+- **THEN** the handle names the time, such as "14:10"
+
+#### Scenario: Day chosen in a project
+- **WHEN** a user has chosen a day of a project with photos of several months
+- **THEN** the handle names the time
 
 ### Requirement: The open photo stays
 The open photo SHALL stay open when the list changes and still contains it.

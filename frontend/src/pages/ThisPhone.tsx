@@ -8,6 +8,7 @@ import { useAuth } from '../features/auth/AuthContext'
 import PhoneLeftovers from '../features/phone/PhoneLeftovers'
 import RuleCard from '../features/phone/RuleCard'
 import RuleDialog from '../features/phone/RuleDialog'
+import SortOutLink from '../features/phone/SortOutLink'
 import { problems } from '../features/phone/problems'
 import { useBackup, useBackupChange, withPermission } from '../features/phone/useBackup'
 import { changeBackup, confirmRules, type BackupStatus } from '../shared/backup'
@@ -162,6 +163,7 @@ export default function ThisPhone() {
             <>
               {data.rules ? <Rules status={data} /> : <SimpleBackup data={data} />}
               <PhoneLeftovers />
+              <SortOutLink />
             </>
           ) : error ? (
             <div className="m-auto text-center text-body">

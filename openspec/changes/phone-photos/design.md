@@ -55,7 +55,7 @@ The filters of the library get **Origin**: all, without phone photos, only phone
 
 A filter that hides photos has to stay visible. The existing row above the photos names it ("Without phone photos") and removes it with one tap.
 
-Open: whether "without phone photos" should be the start of the library on a computer. Recommendation: no. A hidden default makes photos seem lost. Instead, the filter is one tap, and a smart album "Without phone photos" keeps it.
+The library does not start without phone photos: a hidden default makes photos seem lost. The filter is one tap, each device remembers it, and a smart album "Without phone photos" keeps it.
 
 ## Kinds
 
@@ -175,7 +175,7 @@ The backup moves out of the settings to a page "This phone", reachable from the 
 
 Today "Free up space" keeps a photo on the phone if it is in the trash or deleted on the server. That is right as a protection, and wrong for a user who has just sorted out 600 photos: they stay on the phone and in the backup of Google.
 
-New, as a choice of its own in the same dialog: **"Also what I deleted in Arciva"**. The server answers for each checksum `trashed` or `deleted`, which it can already do. The dialog says how many these are, Android asks once more. Photos in the trash are only offered once the trash was emptied, so that "Restore" never leaves a photo that exists nowhere. Open: or after 30 days in the trash.
+New, as a choice of its own in the same dialog: **"Also what I deleted in Arciva"**. The server answers for each checksum `trashed` or `deleted`, which it can already do. The dialog says how many these are, Android asks once more. Photos in the trash are only offered once the trash was emptied, so that "Restore" never leaves a photo that exists nowhere.
 
 ## The local library
 
@@ -195,9 +195,8 @@ With a server, a photo of the phone is in the local library until the server has
 
 - It can be rated, flagged, edited and put into projects at once. The changes are written to the phone at once and survive a restart.
 - The upload brings the ID and the checksum, so the server creates the photo with this ID, and the changes follow.
-- **When they are sent.** In two steps, the first is simpler:
-  1. *After the original.* Changes for a photo wait until its upload is complete.
-  2. *Announced.* On mobile data the app sends what is small: checksum, name, date, a picture of 512 px and the changes, about 50 KB a photo. The server shows the photo as "Original still on the phone", on every device. Edits are safe before the original has moved. The original follows on Wi-Fi. `home-storage` knows such a state for originals that have not arrived at home.
+- **When they are sent.** After the original: changes for a photo wait until its upload is complete, and the interface sends them when the app is open. Not in this change, but possible later:
+  - *Announced.* On mobile data the app sends what is small: checksum, name, date, a picture of 512 px and the changes, about 50 KB a photo. The server shows the photo as "Original still on the phone", on every device. Edits are safe before the original has moved. The original follows on Wi-Fi. `home-storage` knows such a state for originals that have not arrived at home.
 - If the server has the same file already, from a computer, there is one photo, and the changes are merged as for two devices.
 
 ### Without a server
@@ -230,7 +229,7 @@ The first page offers two ways: **"Use Arciva on this phone"** and "Connect with
 
 Photos that no rule covers stay on the phone only, with their changes. The page "This phone" counts them.
 
-**Logging out** asks what happens with the library of the phone: it stays on the phone without an account, or it is removed from Arciva. What was kept of the server is removed in both cases, as today. Open question 7.
+**Logging out** asks what happens with the library of the phone: it stays on the phone without an account, or it is removed from Arciva. What was kept of the server is removed in both cases, as today. Staying is the first choice.
 
 ## On the way
 
@@ -312,9 +311,9 @@ A phone screen is 1,080 to 1,344 px wide. So:
 | Danger | Protection |
 | --- | --- |
 | An original is deleted from the phone before the server has it | Exists: the server confirms each checksum right before. New: not while changes for it wait |
-| Changes stay on the phone and the phone is lost | Changes are sent in every state but "Nothing". "This phone" says how many wait. Step 2 above sends them before the original |
+| Changes stay on the phone and the phone is lost | Changes for photos of the server are sent in every state but "Nothing". Those for a photo of the phone follow its original, so they are as safe as the photo. "This phone" says how many wait |
 | Two devices change the same photo | Exists: merged, the later one wins, the other one is kept as a version |
-| The app is closed while changes wait | They are on the disk, and the background run of the backup sends them too |
+| The app is closed while changes wait | They are on the disk, and are sent when the app is opened the next time. "This phone" and the notification of the backup say that changes wait |
 | The app is removed while changes wait | Cannot be prevented. The page and the row above the photos say that something waits |
 | A photo is deleted in the gallery before its backup | Its changes are dropped, and the page names the photo |
 | Pictures fill the phone | Exists: 2 GB for pictures that were shown, the oldest go first, 500 MB stay free. Kept projects are not removed |

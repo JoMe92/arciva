@@ -59,7 +59,7 @@ type Props = {
 export default function PhotoPlaceDialog(props: Props) {
   const single = props.photoIds.length === 1
   const [first] = props.photoIds
-  const places = useQuery({ queryKey: ['imagehub-places'], queryFn: fetchPhotoPlaces })
+  const places = useQuery({ queryKey: ['imagehub-places'], queryFn: () => fetchPhotoPlaces() })
   const detail = useQuery({
     queryKey: ['photo-place', first],
     queryFn: () => getAsset(first),

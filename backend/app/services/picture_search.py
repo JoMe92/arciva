@@ -131,13 +131,20 @@ async def find_by_words(
 
 
 async def find_alike(
-    db: AsyncSession, user_id: UUID, asset_id: UUID, limit: int
+    db: AsyncSession,
+    user_id: UUID,
+    asset_id: UUID,
+    limit: int,
+    conditions: Sequence[ColumnElement[bool]] = (),
 ) -> list[UUID] | None:
-    """Photos that look like this one, or ``None`` if nobody looked at it yet."""
+    """Photos that look like this one, or ``None`` if nobody looked at it yet.
+
+    The conditions are for the others. The photo itself always comes first.
+    """
     own = await db.execute(_looks(user_id).where(models.Asset.id == asset_id))
     row = own.first()
     if row is None:
         return None
-    found = await _compare(db, user_id, as_rows([row.vector])[0], ())
+    found = await _compare(db, user_id, as_rows([row.vector])[0], conditions)
     ids = [picture.asset_id for picture in found if picture.closeness >= MIN_ALIKE]
     return [asset_id, *(id_ for id_ in ids if id_ != asset_id)][:limit]

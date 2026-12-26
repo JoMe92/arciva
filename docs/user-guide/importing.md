@@ -9,7 +9,9 @@
 
 ![The import window with the choice between device and library](images/import.webp "Choose files, drop them, or take photos from the library.")
 
-The import continues in the background while you look at other pages, and photos appear as soon as they are ready. **Keep Arciva open**, as a tab of the browser or as a program, until all photos are uploaded. After that, the server prepares them alone. In the [desktop application](../desktop.md), this pauses when you close the window, and goes on at the next start.
+The import continues in the background while you look at other pages, and photos appear as soon as they are ready. **Keep Arciva open**, as a tab of the browser or as a program, until all photos are uploaded. If you close it earlier, the photos that are not uploaded yet are left out. A browser asks before that, **the window of the [desktop application](../desktop.md) does not**. To go on, import the folder again: what arrived is not stored twice.
+
+Once all photos are uploaded, nothing is lost any more. The server prepares them alone, also when the browser is closed. In the desktop application, the server ends with the window, and prepares the rest at the next start.
 
 The ring in the header of every page shows how many photos are left. Press it for more, for example how long it will take, and for the [queue](#the-import-queue). Press beside it to close it: the import goes on. A check mark in the ring says when all photos are ready. If photos could not be imported, or the import waits for you, a message above the page says so. You can close it, the ring still shows it.
 

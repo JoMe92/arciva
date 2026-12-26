@@ -159,8 +159,8 @@ describe('own account', () => {
         tries++ ? undefined : failure(400, 'The current password is wrong.')(),
     })
     show(<AccountSettings />)
-    expect(screen.getByText('me@example.com')).toBeTruthy()
-    press('Change password')
+    expect(screen.getByText('You are logged in as me@example.com.')).toBeTruthy()
+    press('Change password…')
     type(/Current password/, 'wrong')
     type(/New password/, 'a-new-password')
     press('Change password')
@@ -177,13 +177,15 @@ describe('own account', () => {
       'PUT /auth/second-factor': { codes: ['aaaa-bbbb', 'cccc-dddd'] },
     })
     show(<AccountSettings />)
-    press('Turn on second factor')
+    // A button, because it takes steps, with the state beside it.
+    expect(screen.getByText('Off')).toHaveClass('state-sign')
+    press('Turn on second factor…')
     type(/Your own password/, 'mine')
     press('Continue')
     expect(await screen.findByAltText(/QR code/)).toBeTruthy()
     expect(screen.getByText('SECRETKEY')).toBeTruthy()
     type(/Code that the app shows/, '123456')
-    press('Turn on')
+    press('Turn on second factor')
     const codes = await screen.findByRole('list', { name: 'Recovery codes' })
     expect(within(codes).getAllByRole('listitem')).toHaveLength(2)
     expect(sent.map(({ body }) => body)).toEqual([{ own_password: 'mine' }, { code: '123456' }])
@@ -196,10 +198,11 @@ describe('own account', () => {
     auth.user.second_factor = true
     const sent = serve({})
     show(<AccountSettings />)
-    press('Turn off second factor')
+    expect(screen.getByText('On')).toHaveClass('state-sign')
+    press('Turn off second factor…')
     type(/Your own password/, 'mine')
     type(/Code of the app/, '654321')
-    press('Turn off')
+    press('Turn off second factor')
     await waitFor(() => expect(auth.noteChange).toHaveBeenCalledWith({ second_factor: false }))
     expect(sent[0]).toMatchObject({
       path: '/auth/second-factor:remove',
@@ -295,7 +298,7 @@ describe('accounts of the server', () => {
   it('adds an account', async () => {
     const sent = serve({ 'POST /auth/accounts': { id: '2', email: 'you@example.com' } })
     show(<ServerAccounts />)
-    press('Add account')
+    press('Add account…')
     type(/Email/, 'you@example.com')
     type(/^Password/, 'a-long-password')
     type(/Your own password/, 'mine')
@@ -309,10 +312,10 @@ describe('accounts of the server', () => {
   })
 
   it.each([
-    ['Lock you@example.com', 'Lock account', 'lock', { locked: true }],
-    ['Delete you@example.com', 'Delete account', 'delete', {}],
+    ['Lock account…', 'Lock account', 'lock', { locked: true }],
+    ['Delete account…', 'Delete account', 'delete', {}],
     [
-      'Set password of you@example.com',
+      'Set password…',
       'Set password',
       'password',
       { new_password: 'a-long-password', remove_second_factor: true },
@@ -320,7 +323,14 @@ describe('accounts of the server', () => {
   ])('%s asks for the own password', async (open, action, path, body) => {
     const sent = serve({ 'GET /auth/accounts': [mine, account] })
     show(<ServerAccounts />)
-    fireEvent.click(await screen.findByRole('button', { name: open }))
+    // More than one action for a row: they are in its menu, deleting last.
+    fireEvent.click(await screen.findByRole('button', { name: 'Actions for you@example.com' }))
+    expect(screen.getAllByRole('menuitem').map((entry) => entry.textContent)).toEqual([
+      'Set password…',
+      'Lock account…',
+      'Delete account…',
+    ])
+    fireEvent.click(screen.getByRole('menuitem', { name: open }))
     if (path === 'password') {
       type(/New password/, 'a-long-password')
       fireEvent.click(screen.getByLabelText(/Turn off the second factor/))
@@ -332,7 +342,7 @@ describe('accounts of the server', () => {
       { method: 'POST', path: `/auth/accounts/2/${path}`, body: { own_password: 'mine', ...body } },
     ])
     // Nobody locks the owner out.
-    expect(screen.queryByRole('button', { name: 'Lock me@example.com' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Actions for me@example.com' })).toBeNull()
   })
 })
 
@@ -343,11 +353,15 @@ describe('a server that requires a second factor', () => {
       'PUT /auth/second-factor': { codes: ['aaaa-bbbb-cccc'] },
     })
     show(<SecondFactorGate />)
-    press('Turn on second factor')
+    press('Turn on second factor…')
     type(/password/i, 'my password')
     press('Continue')
     type((await screen.findByLabelText(/Code that the app shows/)) && /Code that/, '123456')
-    press('Turn on')
+    // On this page it is the one thing to do, so its button is the filled one.
+    expect(screen.getByRole('button', { name: 'Turn on second factor' })).toHaveClass(
+      'btn--primary'
+    )
+    press('Turn on second factor')
     await screen.findByText('aaaa-bbbb-cccc')
     expect(auth.noteChange).not.toHaveBeenCalledWith({ second_factor_missing: false })
     press('I have kept them')

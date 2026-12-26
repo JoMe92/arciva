@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { AppHeader, BottomNav } from '../components/AppNav'
 import EmptyState from '../components/EmptyState'
+import Loading from '../components/Loading'
 import PageTitle from '../components/PageTitle'
 import { ChangeGalleryDialog } from '../features/galleries/ChangeGalleryDialog'
 import { DeleteGalleryDialog } from '../features/galleries/DeleteGalleryDialog'
@@ -60,14 +61,16 @@ export default function GalleryPage() {
           ) : query.error ? (
             <div className="p-6 text-center text-body">
               <p role="alert">{query.error.message}</p>
-              <button type="button" onClick={() => query.refetch()} className="btn btn--plain">
+              <button
+                type="button"
+                onClick={() => query.refetch()}
+                className="btn btn--secondary mt-2"
+              >
                 {t('Try again')}
               </button>
             </div>
           ) : (
-            <p role="status" className="p-6 text-center text-body">
-              {t('Loading the gallery…')}
-            </p>
+            <Loading>{t('Loading the gallery…')}</Loading>
           )}
         </div>
       </main>
@@ -102,7 +105,7 @@ function Open({ gallery }: { gallery: GalleryDetail }) {
   }
   const names: Record<Filter, string> = {
     all: t('All'),
-    chosen: t('Chosen'),
+    chosen: t('Selected'),
     comments: t('With comments'),
   }
   const shown = gallery.photos.filter(fits[filter])
@@ -162,7 +165,7 @@ function Open({ gallery }: { gallery: GalleryDetail }) {
         </button>
       </div>
       {work.error ? (
-        <p role="alert" className="field-error">
+        <p role="alert" className="message message--danger">
           {work.error}
         </p>
       ) : null}
@@ -177,7 +180,7 @@ function Open({ gallery }: { gallery: GalleryDetail }) {
       >
         {gallery.visitors.length ? (
           <section aria-labelledby="gallery-visitors" className="space-y-2 lg:col-start-2">
-            <h2 id="gallery-visitors" className="text-headline">
+            <h2 id="gallery-visitors" className="text-title2">
               {t('Visitors')}
             </h2>
             <ul className="space-y-2">
@@ -189,7 +192,7 @@ function Open({ gallery }: { gallery: GalleryDetail }) {
                   <div className="min-w-0 text-body">
                     <p className="break-words font-semibold">{visitor.name}</p>
                     <p className="field-hint">
-                      {count(visitor.chosen, '{n} photo chosen', '{n} photos chosen')}
+                      {count(visitor.chosen, '{n} photo selected', '{n} photos selected')}
                       {' · '}
                       {visitor.sent_at
                         ? t('selection sent on {value}', { value: formatDay(visitor.sent_at) })
@@ -219,7 +222,7 @@ function Open({ gallery }: { gallery: GalleryDetail }) {
           aria-labelledby="gallery-photos"
           className="space-y-3 lg:col-start-1 lg:row-span-2 lg:row-start-1"
         >
-          <h2 id="gallery-photos" className="text-headline">
+          <h2 id="gallery-photos" className="text-title2">
             {t('Shared photos')}
           </h2>
           {gallery.photos.some(fits.chosen) || gallery.photos.some(fits.comments) ? (
@@ -271,7 +274,7 @@ function Open({ gallery }: { gallery: GalleryDetail }) {
 
         {talks ? (
           <section aria-labelledby="gallery-talk" className="space-y-3 lg:col-start-2">
-            <h2 id="gallery-talk" className="text-headline">
+            <h2 id="gallery-talk" className="text-title2">
               {t('About the whole gallery')}
             </h2>
             <Comments comments={general} actions={work.commentActions} />
@@ -341,7 +344,7 @@ function Tile({
   const chosen = photo.chosen_by.length
   const best = Math.max(0, ...photo.stars.map(([, stars]) => stars))
   const said = [
-    chosen ? t('chosen by {chosen}', { chosen }) : null,
+    chosen ? t('selected by {chosen}', { chosen }) : null,
     best ? t('{best} stars', { best }) : null,
     comments ? count(comments, '{n} comment', '{n} comments') : null,
   ].filter(Boolean)

@@ -191,7 +191,7 @@ const texts: Texts = {
   'Full HD, for phones, televisions and social media. A minute of film can take several minutes.':
     'Full HD, für Handys, Fernseher und soziale Medien. Eine Minute Film zu erstellen kann mehrere Minuten dauern.',
   'The draft is not saved yet.': 'Der Entwurf ist noch nicht gespeichert.',
-  'Making the film, {percent} %': 'Film wird erstellt, {percent} %',
+  'Making the film, {percent}': 'Film wird erstellt, {percent}',
   '{completed} of {total} photos…': '{completed} von {total} Fotos…',
   'Creating the file…': 'Datei wird erstellt…',
   '{value} of {pages} images…': 'Bild {value} von {pages}…',
@@ -214,7 +214,7 @@ const texts: Texts = {
   'Use only music that you may use for your film.':
     'Nimm nur Musik, die du für deinen Film verwenden darfst.',
   'Music file': 'Musikdatei',
-  'Uploading, {value} %': 'Wird hochgeladen, {value} %',
+  'Uploading, {value}': 'Wird hochgeladen, {value}',
   'Upload music': 'Musik hochladen',
   'Loading the music…': 'Musik wird geladen…',
   'No music yet. MP3, M4A, AAC, FLAC, OGG, Opus and WAV files up to 100 MB are possible.':
@@ -238,7 +238,7 @@ const texts: Texts = {
   'All on one page': 'Alle auf einer Seite',
   '{pages} are too many. Up to {MAX_PAGES} are possible.':
     '{pages} sind zu viele. Möglich sind bis zu {MAX_PAGES}.',
-  'Fill the places, and cut the edges off': 'Rahmen ganz ausfüllen, Ränder abschneiden',
+  '“Fill” cuts the edges off.': '„Füllen“ schneidet die Ränder ab.',
   'Could not create the draft. {message}': 'Der Entwurf konnte nicht erstellt werden. {message}',
   // features/creations/PageOverview.tsx
   'Cover ¦ of a book': 'Umschlag',

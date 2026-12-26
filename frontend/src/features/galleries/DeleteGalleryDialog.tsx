@@ -21,6 +21,7 @@ export function DeleteGalleryDialog({
       onClose={onClose}
       closeDisabled={remove.isPending}
       onPrimary={() => remove.mutate()}
+      danger
       primaryLabel={remove.isPending ? t('Deleting…') : t('Delete gallery')}
       primaryDisabled={remove.isPending}
     >
@@ -34,7 +35,7 @@ export function DeleteGalleryDialog({
             )}
       </p>
       {remove.error ? (
-        <p role="alert" className="field-error">
+        <p role="alert" className="message message--danger">
           {remove.error.message}
         </p>
       ) : null}

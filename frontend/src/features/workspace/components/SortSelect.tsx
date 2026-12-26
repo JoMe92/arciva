@@ -58,7 +58,7 @@ export default function SortSelect({
 /** Says that the photos kept their order. */
 export function SortProblem({ finder }: { finder: Pick<PhotoFinder, 'orderFailed'> }) {
   return finder.orderFailed ? (
-    <p role="alert" className="px-3 pb-1 text-footnote text-danger">
+    <p role="alert" className="field-error px-3 pb-1">
       {t('The order could not be changed. Please try again.')}
     </p>
   ) : null

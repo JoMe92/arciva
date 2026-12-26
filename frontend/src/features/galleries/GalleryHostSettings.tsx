@@ -2,6 +2,9 @@ import { useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import ModalShell from '../../components/modals/ModalShell'
+import Field from '../../components/Field'
+import HelpLink from '../../components/HelpLink'
+import Section from '../../components/Section'
 import SegmentedChoice from '../../components/SegmentedChoice'
 import {
   connectGalleryHost,
@@ -41,15 +44,14 @@ export default function GalleryHostSettings() {
   const keep = (state: GalleryHost) => queryClient.setQueryData(GALLERY_HOST_KEY, state)
 
   return (
-    <section className="space-y-3 border-t border-border pt-5">
-      <h3 className="text-headline">{t('Galleries on the internet')}</h3>
-      <p className="field-hint">
-        {t(
-          'For clients who only have a browser. Arciva sends copies of the shared photos to a small server on the internet. Your own server stays closed, and nobody reaches it from there.'
-        )}
-      </p>
+    <Section
+      title={t('Galleries on the internet')}
+      hint={t(
+        'For clients who only have a browser. Arciva sends copies of the shared photos to a small server on the internet. Your own server stays closed, and nobody reaches it from there.'
+      )}
+    >
       {error ? (
-        <p role="alert" className="field-error">
+        <p role="alert" className="message message--danger">
           {error.message}
         </p>
       ) : !data ? null : data.setting_up ? (
@@ -63,7 +65,7 @@ export default function GalleryHostSettings() {
             <p className="select-all break-all font-mono text-body">{data.address}</p>
           </div>
           {data.setup_error ? (
-            <p role="alert" className="field-error">
+            <p role="alert" className="message message--danger">
               {fromServer(data.setup_error)}
             </p>
           ) : null}
@@ -105,6 +107,7 @@ export default function GalleryHostSettings() {
             <FlyForm
               known={data.address}
               problem={data.setup_error}
+              onCancel={renewing ? () => setRenewing(false) : undefined}
               onStarted={(state) => {
                 keep(state)
                 setRenewing(false)
@@ -113,31 +116,29 @@ export default function GalleryHostSettings() {
           ) : (
             <OwnForm
               known={data.address}
+              onCancel={renewing ? () => setRenewing(false) : undefined}
               onConnected={(state) => {
                 keep(state)
                 setRenewing(false)
               }}
             />
           )}
-          {renewing ? (
-            <button type="button" onClick={() => setRenewing(false)} className="btn btn--plain">
-              {t('Cancel')}
-            </button>
-          ) : null}
         </>
       )}
       {leaving ? <Disconnect onClose={() => setLeaving(false)} /> : null}
-    </section>
+    </Section>
   )
 }
 
 function FlyForm({
   known,
   problem,
+  onCancel,
   onStarted,
 }: {
   known: string | null
   problem: string | null
+  onCancel?: () => void
   onStarted: (state: GalleryHost) => void
 }) {
   const [token, setToken] = useState('')
@@ -179,62 +180,73 @@ function FlyForm({
         </li>
         <li>{t('Paste it here. Arciva then sets up everything in your account.')}</li>
       </ol>
-      <label className="field-label">
-        {t('Token of Fly.io')}
-        <input
-          type="password"
-          required
-          autoComplete="off"
-          minLength={20}
-          value={token}
-          onChange={(event) => setToken(event.target.value)}
-          className="field"
-        />
-        <span className="field-hint">
-          {t(
-            'Arciva uses it only for the setup, and does not keep it. You can delete it at Fly.io afterwards.'
-          )}
-        </span>
-      </label>
-      <label className="field-label">
-        {t('Name of the address')}
-        <input
-          type="text"
-          required
-          autoComplete="off"
-          autoCapitalize="none"
-          spellCheck={false}
-          minLength={3}
-          maxLength={30}
-          pattern="[a-z][a-z0-9\-]+[a-z0-9]"
-          value={name}
-          onChange={(event) => setName(event.target.value.toLowerCase())}
-          className="field"
-        />
-        <span className="field-hint">
-          {t(
-            'Clients see it in the link: https://{name}.fly.dev. If you have a gallery host already, enter its name.',
-            { name: name || '…' }
-          )}
-        </span>
-      </label>
+      <Field
+        label={t('Token of Fly.io')}
+        hint={t(
+          'Arciva uses it only for the setup, and does not keep it. You can delete it at Fly.io afterwards.'
+        )}
+      >
+        {(field) => (
+          <input
+            type="password"
+            required
+            autoComplete="off"
+            minLength={20}
+            value={token}
+            onChange={(event) => setToken(event.target.value)}
+            {...field}
+          />
+        )}
+      </Field>
+      <Field
+        label={t('Name of the address')}
+        hint={t(
+          'Clients see it in the link: https://{name}.fly.dev. If you have a gallery host already, enter its name.',
+          { name: name || '…' }
+        )}
+      >
+        {(field) => (
+          <input
+            type="text"
+            required
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            minLength={3}
+            maxLength={30}
+            pattern="[a-z][a-z0-9\-]+[a-z0-9]"
+            value={name}
+            onChange={(event) => setName(event.target.value.toLowerCase())}
+            {...field}
+          />
+        )}
+      </Field>
       {failure ? (
-        <p role="alert" className="field-error">
+        <p role="alert" className="message message--danger">
           {failure}
         </p>
       ) : null}
-      <button type="submit" disabled={start.isPending} className="btn btn--primary">
-        {t('Connect with Fly.io')}
-      </button>
+      <div className="flex flex-wrap justify-end gap-2">
+        {onCancel ? (
+          <button type="button" onClick={onCancel} className="btn btn--plain">
+            {t('Cancel')}
+          </button>
+        ) : null}
+        <button type="submit" disabled={start.isPending} className="btn btn--secondary">
+          {t('Connect with Fly.io')}
+        </button>
+      </div>
     </form>
   )
 }
 
 function OwnForm({
   known,
+  onCancel,
   onConnected,
 }: {
   known: string | null
+  onCancel?: () => void
   onConnected: (state: GalleryHost) => void
 }) {
   const [address, setAddress] = useState(known ?? '')
@@ -252,43 +264,54 @@ function OwnForm({
       className="space-y-3"
     >
       <p className="field-hint">
-        {t('For a gallery host that you run yourself, see the documentation.')}
+        {rich('For a gallery host that you run yourself, see <0>the documentation</0>.', [
+          <HelpLink to="galleryHost" />,
+        ])}
       </p>
-      <label className="field-label">
-        {t('Address of the gallery host')}
-        <input
-          type="text"
-          required
-          inputMode="url"
-          autoComplete="off"
-          autoCapitalize="none"
-          spellCheck={false}
-          placeholder={"https://"}
-          value={address}
-          onChange={(event) => setAddress(event.target.value)}
-          className="field"
-        />
-      </label>
-      <label className="field-label">
-        {t('Key of the gallery host')}
-        <input
-          type="password"
-          required
-          minLength={20}
-          autoComplete="off"
-          value={key}
-          onChange={(event) => setKey(event.target.value)}
-          className="field"
-        />
-      </label>
+      <Field label={t('Address of the gallery host')}>
+        {(field) => (
+          <input
+            type="text"
+            required
+            inputMode="url"
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            placeholder={'https://'}
+            value={address}
+            onChange={(event) => setAddress(event.target.value)}
+            {...field}
+          />
+        )}
+      </Field>
+      <Field label={t('Key of the gallery host')}>
+        {(field) => (
+          <input
+            type="password"
+            required
+            minLength={20}
+            autoComplete="off"
+            value={key}
+            onChange={(event) => setKey(event.target.value)}
+            {...field}
+          />
+        )}
+      </Field>
       {connect.error ? (
-        <p role="alert" className="field-error">
+        <p role="alert" className="message message--danger">
           {connect.error.message}
         </p>
       ) : null}
-      <button type="submit" disabled={connect.isPending} className="btn btn--primary">
-        {connect.isPending ? t('Connecting…') : t('Connect')}
-      </button>
+      <div className="flex flex-wrap justify-end gap-2">
+        {onCancel ? (
+          <button type="button" onClick={onCancel} className="btn btn--plain">
+            {t('Cancel')}
+          </button>
+        ) : null}
+        <button type="submit" disabled={connect.isPending} className="btn btn--secondary">
+          {connect.isPending ? t('Connecting…') : t('Connect')}
+        </button>
+      </div>
     </form>
   )
 }
@@ -308,6 +331,7 @@ function Disconnect({ onClose }: { onClose: () => void }) {
       title={t('Disconnect the gallery host')}
       onClose={onClose}
       closeDisabled={leave.isPending}
+      danger
       onPrimary={() => leave.mutate(false)}
       primaryLabel={leave.isPending ? t('Disconnecting…') : t('Take all offline')}
       primaryDisabled={leave.isPending}
@@ -323,7 +347,7 @@ function Disconnect({ onClose }: { onClose: () => void }) {
         </p>
         {leave.error ? (
           <>
-            <p role="alert" className="field-error">
+            <p role="alert" className="message message--danger">
               {leave.error.message}
             </p>
             <p>
@@ -331,7 +355,11 @@ function Disconnect({ onClose }: { onClose: () => void }) {
                 'You can also forget the connection without an answer. Then delete the server at your provider, because the galleries stay public until then.'
               )}
             </p>
-            <button type="button" onClick={() => leave.mutate(true)} className="btn btn--danger">
+            <button
+              type="button"
+              onClick={() => leave.mutate(true)}
+              className="btn btn--danger-plain"
+            >
               {t('Forget the connection anyway')}
             </button>
           </>

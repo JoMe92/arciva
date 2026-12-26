@@ -1,4 +1,5 @@
 import { useId, useState } from 'react'
+import Field from '../../components/Field'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -82,16 +83,7 @@ export function ShareGalleryDialog({
 
   if (gallery) {
     return createPortal(
-      <ModalShell
-        title={t('Gallery shared')}
-        subtitle={gallery.title}
-        onClose={onClose}
-        footerRight={
-          <button type="button" onClick={onClose} className="btn btn--secondary">
-            {t('Done')}
-          </button>
-        }
-      >
+      <ModalShell title={t('Gallery shared')} subtitle={gallery.title} onClose={onClose} done>
         <div className="space-y-4">
           <GalleryLink gallery={gallery} main />
           <LinkReach onHost={gallery.on_host} />
@@ -164,21 +156,22 @@ export function ShareGalleryDialog({
           )}
         </p>
         {list.data?.length ? (
-          <label className="field-label">
-            {t('Gallery')}
-            <select
-              value={existing}
-              onChange={({ target }) => setExisting(target.value)}
-              className="field"
-            >
-              <option value="">{t('New gallery')}</option>
-              {list.data.map(({ id, title: name }) => (
-                <option key={id} value={id}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <Field label={t('Gallery')}>
+            {(field) => (
+              <select
+                value={existing}
+                onChange={({ target }) => setExisting(target.value)}
+                {...field}
+              >
+                <option value="">{t('New gallery')}</option>
+                {list.data.map(({ id, title: name }) => (
+                  <option key={id} value={id}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
         ) : null}
         {existing ? (
           <p className="field-hint">
@@ -189,6 +182,7 @@ export function ShareGalleryDialog({
             {connected ? (
               <SegmentedChoice
                 label={t('Where visitors find it')}
+                labelled
                 name="gallery-place"
                 value={onHost ? 'host' : 'here'}
                 onChange={setPlace}
@@ -208,12 +202,12 @@ export function ShareGalleryDialog({
           </>
         )}
         {tooMany ? (
-          <p role="alert" className="field-error">
+          <p role="alert" className="message message--danger">
             {t('A gallery can have up to {MAX_PHOTOS} photos. Select fewer.', { MAX_PHOTOS })}
           </p>
         ) : null}
         {create.error ? (
-          <p role="alert" className="field-error">
+          <p role="alert" className="message message--danger">
             {create.error.message}
           </p>
         ) : null}

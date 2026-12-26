@@ -24,8 +24,8 @@ export default {
   'Clients see it in the link: https://{name}.fly.dev. If you have a gallery host already, enter its name.':
     'Kunden sehen ihn im Link: https://{name}.fly.dev. Wenn du schon einen Galerie-Server hast, gib seinen Namen ein.',
   'Connect with Fly.io': 'Mit Fly.io verbinden',
-  'For a gallery host that you run yourself, see the documentation.':
-    'Für einen Galerie-Server, den du selbst betreibst. Mehr steht in der Dokumentation.',
+  'For a gallery host that you run yourself, see <0>the documentation</0>.':
+    'Für einen Galerie-Server, den du selbst betreibst, siehe <0>die Dokumentation</0>.',
   'Address of the gallery host': 'Adresse des Galerie-Servers',
   'Key of the gallery host': 'Schlüssel des Galerie-Servers',
   'Setting up…': 'Wird eingerichtet…',
@@ -64,8 +64,8 @@ export default {
   'Your name for the visitors (optional)': 'Dein Name für die Besucher (optional)',
   'Text for the visitors (optional)': 'Text für die Besucher (optional)',
   'Size of the downloads': 'Größe der Downloads',
-  'For screens, 2048 pixels': 'Für Bildschirme, 2048 Pixel',
-  'Full size, for printing': 'Volle Größe, zum Drucken',
+  'For screens': 'Für Bildschirme',
+  '2048 pixels wide or high.': '2048 Pixel breit oder hoch.',
   'Large photos take longer to upload, and need more space on the gallery host. About 60 fit into 1 GB.':
     'Große Fotos laden länger hoch und brauchen mehr Platz auf dem Galerie-Server. Etwa 60 passen in 1 GB.',
   'Visitors see it, but can choose more.': 'Besucher sehen sie, können aber mehr auswählen.',
@@ -102,8 +102,8 @@ export default {
   'Use the selection': 'Auswahl verwenden',
   'selection sent on {value}': 'Auswahl geschickt am {value}',
   'selection not sent yet': 'Auswahl noch nicht geschickt',
-  '{n} photo chosen': '{n} Foto ausgewählt',
-  '{n} photos chosen': '{n} Fotos ausgewählt',
+  '{n} photo selected': '{n} Foto ausgewählt',
+  '{n} photos selected': '{n} Fotos ausgewählt',
   'Let them change it again': 'Änderungen wieder erlauben',
   'Shared photos': 'Geteilte Fotos',
   'This gallery has no photos': 'Diese Galerie hat keine Fotos',
@@ -112,13 +112,13 @@ export default {
   'To add more, select photos in the library or in a project, choose “Share gallery”, and then this gallery.':
     'Für weitere Fotos markiere sie in der Mediathek oder in einem Projekt, wähle „Galerie teilen“ und dann diese Galerie.',
   'Write to all visitors': 'An alle Besucher schreiben',
-  'chosen by {chosen}': 'ausgewählt von {chosen}',
+  'selected by {chosen}': 'ausgewählt von {chosen}',
   '{best} stars': '{best} Sterne',
   'Not done yet': 'Noch nicht erledigt',
   'Mark as done': 'Als erledigt markieren',
 
   // One photo
-  'Chosen by {names}': 'Ausgewählt von {names}',
+  'Selected by {names}': 'Ausgewählt von {names}',
   '{name}: {stars} of 5 stars': '{name}: {stars} von 5 Sternen',
   'Open the project': 'Projekt öffnen',
   'Use as cover': 'Als Titelbild verwenden',

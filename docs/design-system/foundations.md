@@ -1,5 +1,7 @@
 # Foundations
 
+The values everything is built from. Every rule here has a number in [Rules](rules.md).
+
 Every value has a name, a *token*. Most work as Tailwind classes: `--surface` is `bg-surface`, `--text-muted` is `text-text-muted`, `--border` is `border-border`. All others are used with `var()`.
 
 Older code writes `bg-[var(--surface,#FFFFFF)]`. The value after the comma is never used and often wrong. Write `bg-surface` in new code.
@@ -44,7 +46,7 @@ The font is that of the device. One style is size, line height and weight togeth
 | Class | Size / line | Weight | For | Apple |
 | --- | --- | --- | --- | --- |
 | `text-title` | 24 / 30 | 600 | Title of a page on a desktop | Title 2 |
-| `text-title2` | 18 / 24 | 600 | Title of a page on a phone | Title 3 |
+| `text-title2` | 18 / 24 | 600 | Title of a page on a phone, section of a page | Title 3 |
 | `text-headline` | 16 / 20 | 600 | Title of a dialog or an empty page | Headline |
 | `text-subhead` | 15 / 20 | 600 | Section in a dialog | Subheadline |
 | `text-body` | 14 / 20 | 400 | Text, buttons, fields, menus | Body |
@@ -97,6 +99,8 @@ A control may look smaller than 44 px if its touch area is large enough, for exa
 | `--radius-card` | `rounded-card` | 16 px | Cards, menus, fields, messages |
 | `--radius-item` | `rounded-item` | 12 px | Items inside a card, menu or bar |
 | `--radius-tile` | `rounded-tile` | 8 px | Photos in a grid, small pictures |
+
+`rounded-card` is the only name of its radius. Tailwind's `rounded-2xl` looks the same today, but does not follow the token.
 
 What is inside has a smaller radius than what is around it. Open photos have square corners: rounding would hide a part of them.
 

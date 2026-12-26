@@ -59,7 +59,7 @@ export function ChangeGalleryDialog({
           onChange={setOptions}
         />
         {change.error ? (
-          <p role="alert" className="field-error">
+          <p role="alert" className="message message--danger">
             {change.error.message}
           </p>
         ) : null}

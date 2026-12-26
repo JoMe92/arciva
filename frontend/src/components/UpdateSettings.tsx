@@ -7,6 +7,8 @@ import {
   UPDATE_CHECK_KEY,
 } from '../shared/api/settings'
 import { rich, t } from '../shared/i18n'
+import Section from './Section'
+import SwitchRow from './SwitchRow'
 
 /** Tells the owner of the server about new versions, which often close security holes. */
 export default function UpdateSettings() {
@@ -29,26 +31,22 @@ export default function UpdateSettings() {
   if (!isOwner) return null
   const enabled = change.isPending ? change.variables : (data?.enabled ?? false)
   return (
-    <section className="space-y-3 border-t border-border pt-5">
-      <h3 className="text-[15px] font-semibold">{t('Updates')}</h3>
-      <label className="flex min-h-control max-w-sm items-center justify-between gap-3 text-body">
-        {t('Look for new versions')}
-        <input
-          type="checkbox"
-          role="switch"
-          className="switch"
-          checked={enabled}
-          disabled={!data || change.isPending}
-          onChange={(event) => change.mutate(event.target.checked)}
-        />
-      </label>
-      <p className="field-hint">
-        {t(
-          'Asks GitHub once a day. GitHub then sees the internet address of this server, and nothing else.'
-        )}
-      </p>
+    <Section
+      title={t('Updates')}
+      hint={t(
+        'Asks GitHub once a day. GitHub then sees the internet address of this server, and nothing else.'
+      )}
+    >
+      <SwitchRow
+        label={t('Look for new versions')}
+        error={change.error?.message}
+        checked={enabled ?? false}
+        disabled={!data || change.isPending}
+        onChange={(wanted) => change.mutate(wanted)}
+      />
       {enabled && data?.version && data.url ? (
-        <p className="message message--warning">
+        // News, not a warning: nothing is wrong with the version that runs.
+        <p role="status" className="message">
           {rich(
             'Version {version} is available. <0>What is new</0>',
             [<a href={data.url} target="_blank" rel="noopener noreferrer" className="underline" />],
@@ -56,11 +54,6 @@ export default function UpdateSettings() {
           )}
         </p>
       ) : null}
-      {change.error ? (
-        <p role="alert" className="field-error">
-          {change.error.message}
-        </p>
-      ) : null}
-    </section>
+    </Section>
   )
 }

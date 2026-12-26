@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import ModalShell from '../../components/modals/ModalShell'
+import SwitchRow from '../../components/SwitchRow'
 import { OverflowMenu } from '../../components/OverflowMenu'
 import {
   changeHelper,
@@ -13,7 +14,8 @@ import {
 import { ComputerIcon } from './icons'
 import StateSign from './StateSign'
 import { explain, KINDS, photos, stateOf, systemName } from './words'
-import { fromServer, rich, t } from '../../shared/i18n'
+import TrashIcon from '../../shared/icons/TrashIcon'
+import { fromServer, t } from '../../shared/i18n'
 
 /** One computer that helps, with everything that can be changed about it. */
 export default function HelperCard({
@@ -57,13 +59,14 @@ export default function HelperCard({
           </p>
         </div>
         <OverflowMenu
-          label={t('More for {name}', { name: helper.name })}
+          label={t('Actions for {name}', { name: helper.name })}
           items={[
             { key: 'rename', label: t('Rename…'), onSelect: () => setDialog('rename') },
             {
               key: 'remove',
               label: t('Remove…'),
               separated: true,
+              icon: <TrashIcon className="h-5 w-5" />,
               onSelect: () => setDialog('remove'),
             },
           ]}
@@ -106,58 +109,32 @@ export default function HelperCard({
       ) : null}
       <div className="mt-3 divide-y divide-border border-t border-border">
         {helper.work.map((work) => (
-          <label
+          <SwitchRow
             key={work.kind}
-            className="flex min-h-control cursor-pointer items-center justify-between gap-4 py-2 text-body"
-          >
-            <span>{KINDS[work.kind].name}</span>
-            <input
-              type="checkbox"
-              role="switch"
-              className="switch"
-              disabled={change.isPending}
-              checked={wanted.kinds?.[work.kind] ?? work.enabled}
-              onChange={(event) =>
-                change.mutate({
-                  kinds: { [work.kind]: event.target.checked } as Record<WorkKind, boolean>,
-                })
-              }
-            />
-          </label>
+            label={KINDS[work.kind].name}
+            checked={wanted.kinds?.[work.kind] ?? work.enabled}
+            disabled={change.isPending}
+            onChange={(enabled) =>
+              change.mutate({ kinds: { [work.kind]: enabled } as Record<WorkKind, boolean> })
+            }
+          />
         ))}
         {helper.can_be_woken ? (
-          <label className="flex min-h-control cursor-pointer items-center justify-between gap-4 py-2 text-body">
-            <span>
-              {rich(
-                'Wake it when there is much to do<0>From 20 photos on, if it sleeps. Its network card has to allow it.</0>',
-                [<span className="field-hint block" />]
-              )}
-            </span>
-            <input
-              type="checkbox"
-              role="switch"
-              className="switch"
-              disabled={change.isPending}
-              checked={wanted.wakes ?? helper.wakes}
-              onChange={(event) => change.mutate({ wakes: event.target.checked })}
-            />
-          </label>
-        ) : null}
-        <label className="flex min-h-control cursor-pointer items-center justify-between gap-4 py-2 text-body">
-          <span>
-            {rich('Pause<0>It finishes what it has begun, and gets nothing new.</0>', [
-              <span className="field-hint block" />,
-            ])}
-          </span>
-          <input
-            type="checkbox"
-            role="switch"
-            className="switch"
+          <SwitchRow
+            label={t('Wake it when there is much to do')}
+            hint={t('From 20 photos on, if it sleeps. Its network card has to allow it.')}
+            checked={wanted.wakes ?? helper.wakes}
             disabled={change.isPending}
-            checked={paused}
-            onChange={(event) => change.mutate({ paused: event.target.checked })}
+            onChange={(wakes) => change.mutate({ wakes })}
           />
-        </label>
+        ) : null}
+        <SwitchRow
+          label={t('Pause')}
+          hint={t('It finishes what it has begun, and gets nothing new.')}
+          checked={paused}
+          disabled={change.isPending}
+          onChange={(next) => change.mutate({ paused: next })}
+        />
       </div>
       {change.error && dialog !== 'rename' ? (
         <p role="alert" className="field-error mt-2">

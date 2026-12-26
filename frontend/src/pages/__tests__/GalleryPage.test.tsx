@@ -94,7 +94,7 @@ beforeEach(() => vi.clearAllMocks())
 it('shows which photos are shared, and what visitors said', async () => {
   show()
   expect(
-    await screen.findByRole('button', { name: 'Photo 1, chosen by 1, 5 stars' })
+    await screen.findByRole('button', { name: 'Photo 1, selected by 1, 5 stars' })
   ).toBeInTheDocument()
   expect(screen.getByLabelText('Link')).toHaveValue('https://my.fly.dev/g/secret')
   const photos = section('Shared photos')

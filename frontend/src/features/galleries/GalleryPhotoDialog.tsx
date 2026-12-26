@@ -151,9 +151,9 @@ export function GalleryPhotoDialog({
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
           <div className="space-y-1 text-body">
             {chosenBy.length ? (
-              <p>{t('Chosen by {names}', { names: chosenBy.join(', ') })}</p>
+              <p>{t('Selected by {names}', { names: chosenBy.join(', ') })}</p>
             ) : (
-              <p className="text-text-muted">{t('Not chosen')}</p>
+              <p className="text-text-muted">{t('Not selected')}</p>
             )}
             {photo.stars.map(([name, stars]) => (
               <p key={name}>{t('{name}: {stars} of 5 stars', { name, stars })}</p>
@@ -204,7 +204,7 @@ export function GalleryPhotoDialog({
             </button>
           </div>
           {work.error ? (
-            <p role="alert" className="field-error">
+            <p role="alert" className="message message--danger">
               {work.error}
             </p>
           ) : null}

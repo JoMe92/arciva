@@ -54,8 +54,8 @@ In a project, choose **Share** at the top and then **Print**. On a phone, it is 
 - **Paper:** A3, A4, A5, US Letter, 10 × 15 cm or 13 × 18 cm, portrait or landscape.
 - **Photos per page:** 1 to 20, with the margin and the space between them that you choose. Many printers cannot print closer to the edge than 3 to 5 mm.
 - **Below each photo:** nothing, its file name or its title.
+- **Photo in its place:** **Whole photo** shows all of it, with white around it. **Fill** leaves no white, but cuts the edges off.
 - **Turn photos to use the paper better:** an upright photo on wide paper is turned, and the other way round.
-- **Fill the space:** no white around the photos, but their edges are cut off.
 
 In the print window of your device, choose **Actual size** or 100 %. The PDF has 300 dpi, contains your edits, and is sharpened for paper. The small preview shows the photos without edits.
 
@@ -92,7 +92,7 @@ Only galleries on the internet have a text and your name for visitors, stars, co
 
 **Library → Shared galleries** lists all your galleries, and says how often each was opened. Open one to see:
 
-- **which photos you share**, and which of them visitors have chosen, rated or commented
+- **which photos you share**, and which of them visitors have selected, rated or commented
 - the link, to copy or open it
 - **Change** for the title, the end, the password and what visitors may do
 - **Update photos**, which shows the photos with the edits they have now. Link and comments stay
@@ -112,7 +112,7 @@ Turn on what you want when you share the gallery, or later with **Change**.
 
 On the internet, visitors enter a name first, and **each has a selection of their own**. On your own server, all visitors of a link share one selection, and write notes instead of comments.
 
-When something new arrives, a number appears at **Library**, until you have looked at it. **Use the selection** marks the chosen photos as picks in the project you shared them from, or collects them in a new project. Stars and comments of visitors never change your own.
+When something new arrives, a number appears at **Library**, until you have looked at it. **Use the selection** marks the selected photos as picks in the project you shared them from, or collects them in a new project. Stars and comments of visitors never change your own.
 
 ### Good to know
 
@@ -125,8 +125,8 @@ In a project, choose **Share** at the top and then **Social media image**, or fi
 
 If several photos are selected, choose between:
 
-- **An image for each photo**, all in the same format, for example for a post with several pages. The files are numbered in the order of the photos.
-- **One collage** of up to 9 photos. Arciva arranges them in rows so that they are as large as possible. **Fill the space, and cut the edges off** makes them all fill their places.
+- **One image each**, all in the same format, for example for a post with several pages. The files are numbered in the order of the photos.
+- **Collage** of up to 9 photos. Arciva arranges them in rows so that they are as large as possible. **Fill** makes them all fill their places, and cuts their edges off.
 
 ![The window Social media image](images/social.webp "The photo stays complete.")
 

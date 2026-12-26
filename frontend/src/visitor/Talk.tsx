@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { CheckIcon, CloseIcon } from '../features/workspace/components/icons'
 import { AreaIcon, ArrowIcon, DrawIcon, PointIcon } from '../shared/icons/FeedbackIcons'
+import { formatDateTime } from '../shared/format'
 import { t } from '../shared/i18n'
-import { LOCALE } from '../shared/language'
 import type { Comment, Shape, ShapeKind } from './api'
 
 const TOOLS = [
@@ -11,8 +11,6 @@ const TOOLS = [
   { kind: 'arrow', name: t('Arrow'), Icon: ArrowIcon },
   { kind: 'line', name: t('Draw'), Icon: DrawIcon },
 ] as const
-
-const when = new Intl.DateTimeFormat(LOCALE, { dateStyle: 'medium', timeStyle: 'short' })
 
 /** What was written, oldest first. `labels` are the numbers of the marked places. */
 export function Comments({
@@ -67,7 +65,7 @@ export function Comments({
                     {comment.mine ? t('You') : (comment.name ?? t('Photographer'))}
                   </p>
                   <p className="text-caption text-text-muted">
-                    {when.format(new Date(comment.created_at))}
+                    {formatDateTime(comment.created_at)}
                   </p>
                 </div>
                 {comment.done ? (

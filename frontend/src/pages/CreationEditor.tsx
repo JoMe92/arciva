@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import Loading from '../components/Loading'
 import { OverflowMenu } from '../components/OverflowMenu'
 import { AgentButton } from '../features/agent/Agent'
 import { useNarrowPage } from '../features/agent/agentSize'
@@ -18,6 +19,7 @@ import {
   spacingOf,
   type Ratios,
   type Spacing,
+  USUAL_VOLUME,
 } from '../features/creations/document'
 import ExportCreationDialog from '../features/creations/ExportCreationDialog'
 import FilmPreview from '../features/creations/FilmPreview'
@@ -41,9 +43,6 @@ import { fetchSounds } from '../shared/api/sounds'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import { isTyping } from '../shared/keyboard'
 import { t } from '../shared/i18n'
-
-/** Leaves room for the sound of the videos. */
-const USUAL_VOLUME = 0.8
 
 const SAVE_LABELS: Record<SaveState, string> = {
   saved: t('Saved'),
@@ -87,7 +86,7 @@ export default function CreationEditor() {
           </Link>
         </>
       ) : (
-        <p role="status">{t('Opening the draft…')}</p>
+        <Loading>{t('Loading the draft…')}</Loading>
       )}
     </div>
   )

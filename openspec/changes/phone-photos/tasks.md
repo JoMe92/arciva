@@ -40,8 +40,8 @@ Each part can be released on its own. Parts 1 to 7 need no AI. Parts 4 and 5 nee
 - [ ] 3.4 The settings lead to the page instead of showing the backup
 
 ## 4. The local library
-- [ ] 4.1 Decision record for the local library, and what changes in ADR-0012
-- [ ] 4.2 Move the calls of `fetch` outside `shared/api/` into it
+- [x] 4.1 Decision record for the local library, and what changes in ADR-0012
+- [x] 4.2 Move the calls of `fetch` outside `shared/api/` into it
 - [ ] 4.4 Plugin that keeps rows in a SQLite file of the app, for Android. Survives a full phone and a restart in the middle of a write
 - [ ] 4.5 Local library: photos of the chosen albums with an ID from the phone, their stars, flags, labels and edits
 - [ ] 4.6 Photos of the phone open in the large view and in the editor, with pictures from the app. Editing needs Android 10 or later, and older phones say so
@@ -66,7 +66,7 @@ Each part can be released on its own. Parts 1 to 7 need no AI. Parts 4 and 5 nee
 - [ ] 4.12 Checked on the Redmi A3 with 50,000 photos in the gallery
 
 ## 5. Without a server
-- [ ] 5.1 First page with "Use Arciva on this phone". The interface gets an address of its own
+- [ ] 5.1 First page with "Use Arciva on this phone". Without a server, the interface has the address `arciva.invalid`. When one is connected, the address changes, and settings of the interface are carried over
 - [ ] 5.2 Try the RAW files of phones: what Android shows of them. Write the result into design.md
 - [ ] 5.3 Timeline, filters by stars, flags, labels and date, saved looks, export and share, all from the local library
 - [ ] 5.15 Screenshots by their album, without a server

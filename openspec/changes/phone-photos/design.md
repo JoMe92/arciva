@@ -213,7 +213,7 @@ With a server, a photo of the phone is in the local library until the server has
 
 ### Without a server
 
-The first page offers two ways: **"Use Arciva on this phone"** and "Connect with a server". The app starts with the camera album, and others can be added, as the backup does. The interface gets an address of its own, which stays the same when a server is connected later, because the storage of a WebView belongs to one address ([research.md](research.md#10-storage-of-a-webview-on-android)).
+The first page offers two ways: **"Use Arciva on this phone"** and "Connect with a server". The app starts with the camera album, and others can be added, as the backup does. Without a server, the interface has the address `https://arciva.invalid`, as before the choice of a server today. When a server is connected, it gets the address of the server: Android does not give an app the content of requests that change something, so the page has to send them itself ([ADR-0018](../../../docs/architecture/adrs/ADR-0018-local-library.md)). The storage of the WebView starts empty then. So nothing of the library may be in it, and settings of the interface such as light or dark are carried over.
 
 | Works on the phone alone | Needs a server |
 | --- | --- |
@@ -509,6 +509,7 @@ Each can be changed until its part is built.
 | 9 | AI for phone photos | Asked once, off at first, and screenshots and documents are left out unless the user includes them | They show accounts, chats and codes |
 | 10 | Who sends changes while the app is closed | Nobody. The background run sends files. Changes are sent by the interface when the app is open | Otherwise the protocol of changes would exist twice, in TypeScript and in Kotlin |
 | 11 | Tiny pictures | ThumbHash: about 25 bytes, MIT, with Rust and JavaScript code of its author | Keeps the shape and colours of the photo |
+| 12 | Address of the interface | `arciva.invalid` without a server, that of the server with one. Changed while building: at first it should stay the same | Android does not pass on the content of requests that change something, and a foreign address would need CORS on every server |
 
 ## What is still open
 

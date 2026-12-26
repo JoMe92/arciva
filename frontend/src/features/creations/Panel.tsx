@@ -186,16 +186,18 @@ function PhotoFields({
             step={0.5}
             onChange={(start) => onChange({ ...item, start }, 'video start')}
           />
-          <SliderControl
-            label={t('Volume')}
-            value={item.volume ?? 1}
-            min={0}
-            max={1}
-            initial={1}
-            format={volumeLabel}
-            disabled={false}
-            onChange={(volume) => onChange({ ...item, volume }, 'video volume')}
-          />
+          <div className="touch-panel">
+            <SliderControl
+              label={t('Volume')}
+              value={item.volume ?? 1}
+              min={0}
+              max={1}
+              initial={1}
+              format={volumeLabel}
+              disabled={false}
+              onChange={(volume) => onChange({ ...item, volume }, 'video volume')}
+            />
+          </div>
         </>
       ) : null}
       <SegmentedChoice
@@ -206,7 +208,7 @@ function PhotoFields({
         onChange={(value) => onChange({ ...item, fill: value === 'fill' })}
       />
       {item.fill ? (
-        <div>
+        <div className="touch-panel space-y-2">
           <SliderControl
             label={t('Zoom')}
             value={item.zoom}
@@ -473,18 +475,20 @@ export function FilmPanel({
                   onFilm({ ...film, music: { ...film.music!, start } }, 'music start')
                 }
               />
-              <SliderControl
-                label={t('Volume of the music')}
-                value={film.music.volume}
-                min={0}
-                max={1}
-                initial={USUAL_VOLUME}
-                format={volumeLabel}
-                disabled={false}
-                onChange={(volume) =>
-                  onFilm({ ...film, music: { ...film.music!, volume } }, 'music volume')
-                }
-              />
+              <div className="touch-panel">
+                <SliderControl
+                  label={t('Volume of the music')}
+                  value={film.music.volume}
+                  min={0}
+                  max={1}
+                  initial={USUAL_VOLUME}
+                  format={volumeLabel}
+                  disabled={false}
+                  onChange={(volume) =>
+                    onFilm({ ...film, music: { ...film.music!, volume } }, 'music volume')
+                  }
+                />
+              </div>
             </>
           ) : null}
         </div>
@@ -529,7 +533,7 @@ export function PagePanel({
     <div className="space-y-4">
       <h2 className="text-body font-semibold">{t('Page')}</h2>
       {photos ? (
-        <div>
+        <div className="touch-panel space-y-2">
           <SliderControl
             label={t('White space around the photos')}
             value={spacing.border}
@@ -561,7 +565,7 @@ export function PagePanel({
           >
             {t('Arrange in rows')}
           </button>
-          <p className="field-hint mt-1.5">
+          <p className="field-hint">
             {t('This puts all photos of the page in rows. Drag a photo to place it freely.')}
           </p>
         </div>

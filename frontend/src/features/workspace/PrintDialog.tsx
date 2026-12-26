@@ -190,7 +190,8 @@ export function PrintDialog({
       primaryLabel={t('Create PDF')}
       primaryDisabled={!photos.length || !page.hasRoom}
     >
-      <form id={formId} onSubmit={start} className="grid gap-4 sm:grid-cols-2">
+      {/* The steps of a slider are fractions, which a browser could take for a wrong value. */}
+      <form id={formId} noValidate onSubmit={start} className="grid gap-4 sm:grid-cols-2">
         <div className="flex flex-col items-center justify-center gap-2">
           <PagePreview layout={layout} photos={photos} />
           {photos.slice(0, layout.perPage).some((photo) => photo.hasEdits) ? (

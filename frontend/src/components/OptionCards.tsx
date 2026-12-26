@@ -53,7 +53,7 @@ export default function OptionCards<T extends string>({
                 onChange={() => onChange(value)}
                 className="mt-0.5 h-5 w-5 shrink-0 accent-primary"
               />
-              <span className="min-w-0 text-body">
+              <span className="min-w-0 wrap-break-word text-body">
                 <span className="block font-semibold">{title}</span>
                 {text ? <span className="block text-text-muted">{text}</span> : null}
               </span>

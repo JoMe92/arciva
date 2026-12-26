@@ -257,6 +257,14 @@ def change(TestSessionLocal):
     return _change
 
 
+def _in_work(assets) -> bool:
+    """The server keeps a photo until its order has ended, which is later than its file
+    or its row in the database say. On a busy computer, a test can be faster."""
+    ids = {asset.id for asset in assets}
+    waiting = set(home_files.wishes(PosixStorage.from_env()))
+    return bool(ids & (waiting | {o.subject for o in home_orders.book.alive()}))
+
+
 async def _free(TestSessionLocal, home, *assets) -> int:
     """As if a day had passed."""
     async with TestSessionLocal() as db:
@@ -546,7 +554,8 @@ async def test_photos_go_home_and_come_back(
 
 
 async def _all_copied(copy_of, assets) -> bool:
-    return all([await copy_of(asset) for asset in assets])
+    copied = all([await copy_of(asset) for asset in assets])
+    return copied and not _in_work(assets)
 
 
 @pytest.mark.asyncio
@@ -1549,7 +1558,7 @@ async def test_all_that_needs_originals_fetches_them(
         for photo in photos:
             place = storage.place_of(photo.storage_uri)
             end = time.monotonic() + 20
-            while home_files.read_note(place) is None:
+            while home_files.read_note(place) is None or _in_work(photos):
                 assert time.monotonic() < end, program.status
                 await asyncio.sleep(0.05)
         await _free(TestSessionLocal, home, *photos)

@@ -82,4 +82,4 @@ For an iPhone, choose your team under **Signing & Capabilities**. A free Apple a
 cd mobile/ios/Core && swift test      # also on Linux
 ```
 
-The workflow `ios.yml` does this too, and tests the app in a simulator. Its pictures and results are in `iphone-reports`.
+The workflow `ios.yml` does this too, and tests the app in a simulator. It does not run by itself at the moment, so start it by hand after a change: `gh workflow run ios.yml --ref <branch>`. Its pictures and results are in `iphone-reports`.

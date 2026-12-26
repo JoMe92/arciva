@@ -61,7 +61,6 @@ jobs:
           - { name: linux-x64, runner: ubuntu-24.04 }
           - { name: linux-arm64, runner: ubuntu-24.04-arm }
           - { name: windows-x64, runner: windows-latest }
-          - { name: macos-arm64, runner: macos-latest }
     defaults:
       run:
         shell: bash
@@ -134,7 +133,6 @@ jobs:
               sudo apt-get install -y desktop-file-utils
               desktop-file-validate ~/.local/share/applications/arciva.desktop ;;
             Windows) dist/arciva/arciva-server.exe --check-window --data-dir "$RUNNER_TEMP/window" ;;
-            macOS) dist/arciva/arciva --check-window --data-dir "$RUNNER_TEMP/window" ;;
           esac
 
       - name: Pack
@@ -142,7 +140,6 @@ jobs:
           case "$RUNNER_OS" in
             Linux) tar -C dist -czf "arciva-${{ matrix.name }}.tar.gz" arciva ;;
             Windows) (cd dist && 7z a -bso0 "../arciva-${{ matrix.name }}.zip" arciva) ;;
-            macOS) ditto -c -k --keepParent dist/Arciva.app "arciva-${{ matrix.name }}.zip" ;;
           esac
       - name: Build and try the installer
         if: runner.os == 'Windows'
@@ -171,8 +168,8 @@ jobs:
 
   release:
     name: Attach to the release
-    # GitHub sometimes has no free Mac. The other packages are attached anyway, and running
-    # the failed jobs again adds the missing one.
+    # If one package fails, the others are attached anyway, and running the failed jobs
+    # again adds the missing one.
     if: always() && github.event_name == 'release'
     needs: package
     runs-on: ubuntu-latest

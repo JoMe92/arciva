@@ -21,6 +21,7 @@ function WorkRow({ work, helped }: { work: Work; helped: boolean }) {
   const all = left + work.done_today
   const { name } = KINDS[work.kind]
   const others = work.failed - work.failed_photos.length
+  const more = left || work.done_today || work.failed || again.error
   return (
     <ListRow
       title={name}
@@ -37,56 +38,58 @@ function WorkRow({ work, helped }: { work: Work; helped: boolean }) {
         </span>
       }
     >
-      <div className="space-y-2">
-        {left ? <progress aria-label={name} max={all} value={work.done_today} /> : null}
-        {work.done_today ? (
-          <p className="field-hint tabular-nums">
-            {helped
-              ? t('{value} done today, {value2} by helpers and {done_today_here} by the server', {
-                  value: pieces(work.done_today, work.kind),
-                  value2: formatNumber(work.done_today - work.done_today_here),
-                  done_today_here: formatNumber(work.done_today_here),
-                })
-              : t('{value} done today', { value: pieces(work.done_today, work.kind) })}
-          </p>
-        ) : null}
-        {work.failed ? (
-          <div className="message message--warning flex flex-wrap items-center justify-between gap-3">
-            <p className="min-w-0 flex-1 basis-52 break-words">
-              {work.failed_photos.length
-                ? others
-                  ? t(
-                      '{value} could not be done: {value2} and {others} more. The photos themselves are safe.',
-                      {
+      {more ? (
+        <div className="space-y-2">
+          {left ? <progress aria-label={name} max={all} value={work.done_today} /> : null}
+          {work.done_today ? (
+            <p className="field-hint tabular-nums">
+              {helped
+                ? t('{value} done today, {value2} by helpers and {done_today_here} by the server', {
+                    value: pieces(work.done_today, work.kind),
+                    value2: formatNumber(work.done_today - work.done_today_here),
+                    done_today_here: formatNumber(work.done_today_here),
+                  })
+                : t('{value} done today', { value: pieces(work.done_today, work.kind) })}
+            </p>
+          ) : null}
+          {work.failed ? (
+            <div className="message message--warning flex flex-wrap items-center justify-between gap-3">
+              <p className="min-w-0 flex-1 basis-52 break-words">
+                {work.failed_photos.length
+                  ? others
+                    ? t(
+                        '{value} could not be done: {value2} and {others} more. The photos themselves are safe.',
+                        {
+                          value: pieces(work.failed, work.kind),
+                          value2: work.failed_photos.map((photo) => photo.name).join(', '),
+                          others: formatNumber(others),
+                        }
+                      )
+                    : t('{value} could not be done: {value2}. The photos themselves are safe.', {
                         value: pieces(work.failed, work.kind),
                         value2: work.failed_photos.map((photo) => photo.name).join(', '),
-                        others: formatNumber(others),
-                      }
-                    )
-                  : t('{value} could not be done: {value2}. The photos themselves are safe.', {
+                      })
+                  : t('{value} could not be done. The photos themselves are safe.', {
                       value: pieces(work.failed, work.kind),
-                      value2: work.failed_photos.map((photo) => photo.name).join(', '),
-                    })
-                : t('{value} could not be done. The photos themselves are safe.', {
-                    value: pieces(work.failed, work.kind),
-                  })}
+                    })}
+              </p>
+              <button
+                type="button"
+                className="btn btn--secondary btn--compact"
+                disabled={again.isPending}
+                onClick={() => again.mutate()}
+              >
+                {t('Try again')}
+              </button>
+            </div>
+          ) : null}
+          {again.error ? (
+            <p role="alert" className="field-error">
+              {again.error.message}
             </p>
-            <button
-              type="button"
-              className="btn btn--secondary btn--compact"
-              disabled={again.isPending}
-              onClick={() => again.mutate()}
-            >
-              {t('Try again')}
-            </button>
-          </div>
-        ) : null}
-        {again.error ? (
-          <p role="alert" className="field-error">
-            {again.error.message}
-          </p>
-        ) : null}
-      </div>
+          ) : null}
+        </div>
+      ) : null}
     </ListRow>
   )
 }

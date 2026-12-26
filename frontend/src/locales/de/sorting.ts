@@ -83,6 +83,9 @@ const texts: Texts = {
   'Show all': 'Alle zeigen',
   'Show all: {title}': 'Alle zeigen: {title}',
   'One by one': 'Einzeln',
+  'Unknown origin': 'Unbekannte Herkunft',
+  'A restored backup did not know these photos. Select those from your phone and all others, and say so under “More”. Until then, the AI does not look at them.':
+    'Eine wiederhergestellte Sicherung kannte diese Fotos nicht. Wähle die von deinem Handy und die übrigen aus, und gib das unter „Mehr“ an. Bis dahin sieht die KI sie sich nicht an.',
   'Several shots of a scene': 'Mehrere Aufnahmen einer Szene',
   'Arciva suggests the best one of each group. This needs no AI.':
     'Arciva schlägt das beste jeder Gruppe vor. Das braucht keine KI.',

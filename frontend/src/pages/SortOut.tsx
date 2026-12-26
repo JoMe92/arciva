@@ -25,6 +25,7 @@ const FILTERS: Record<GroupKey, ImageHubAssetFilters> = {
   note: { source: 'phone:note' },
   received: { source: 'phone:received' },
 }
+const UNKNOWN: ImageHubAssetFilters = { source: 'unknown' }
 const TITLES: Record<GroupKey, string> = {
   suggested: t('Suggested to delete'),
   screenshot: t('Screenshots'),
@@ -121,6 +122,24 @@ function Cards({ data, onOpen }: { data: Groups; onOpen: (key: GroupKey) => void
           </Card>
         ) : null
       )}
+      {data.unknown.photos ? (
+        <Card
+          title={t('Unknown origin')}
+          size={sizeOf(data.unknown)}
+          hint={t(
+            'A restored backup did not know these photos. Select those from your phone and all others, and say so under “More”. Until then, the AI does not look at them.'
+          )}
+        >
+          <Link
+            to="/library"
+            state={UNKNOWN}
+            aria-label={t('Show all: {title}', { title: t('Unknown origin') })}
+            className="btn btn--secondary"
+          >
+            {t('Show all')}
+          </Link>
+        </Card>
+      ) : null}
       <Card
         title={t('Several shots of a scene')}
         hint={t('Arciva suggests the best one of each group. This needs no AI.')}
@@ -162,13 +181,18 @@ export default function SortOut() {
               </EmptyState>
             </div>
           ) : data ? (
-            data.everything.photos ? (
+            data.everything.photos || data.unknown.photos ? (
               <>
-                <p className="text-body text-text-muted">
-                  {t('{size} from your phone. Nothing is deleted until you move it to the trash.', {
-                    size: sizeOf(data.everything),
-                  })}
-                </p>
+                {data.everything.photos ? (
+                  <p className="text-body text-text-muted">
+                    {t(
+                      '{size} from your phone. Nothing is deleted until you move it to the trash.',
+                      {
+                        size: sizeOf(data.everything),
+                      }
+                    )}
+                  </p>
+                ) : null}
                 <Cards
                   data={data}
                   onOpen={(oneByOne) => navigate(location.pathname, { state: { oneByOne } })}

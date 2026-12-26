@@ -21,7 +21,7 @@ In the app for Android, a photo with **On phone** is not on the server yet. You 
 
 If a photo is marked wrongly, or not marked at all, select it and choose **From the phone** or **Not from the phone** under **More**. **Undo** takes it back.
 
-After a backup of the server was restored, Arciva may find photos that are newer than the backup. If you back up a phone, it cannot tell whether they come from there. Their details then say **It is not known whether this is from your phone**, and the AI does not look at them, unless you have allowed all photos of the phone. Find them under **Sort out phone photos**, select them, and choose **From the phone** or **Not from the phone** under **More**.
+After a backup of the server was restored, Arciva may find photos that are newer than the backup. If you back up a phone, it cannot tell whether they come from there. Their details then say **It is not known whether this is from your phone**, and the AI does not look at them, unless you have allowed all photos of the phone. Find them under **Sort out phone photos**, **Unknown origin**, select them, and choose **From the phone** or **Not from the phone** under **More**.
 
 Arciva also sorts these photos into five kinds: photos, screenshots, documents, notes such as a price tag or a parking sign, and pictures you have received. The filter **Phone photos** can show only one of them, for example **Only screenshots**. The search knows the words as well.
 

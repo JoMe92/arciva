@@ -9,6 +9,8 @@ export type SortOut = {
   /** What the AI suggests to delete. */
   suggested: SortOutGroup
   kinds: Partial<Record<PhotoKind, SortOutGroup>>
+  /** Nobody knows whether these are from the phone. They are not in `everything`. */
+  unknown: SortOutGroup
 }
 
 const NONE: SortOutGroup = { photos: 0, bytes: 0 }
@@ -19,6 +21,7 @@ export async function fetchSortOut(): Promise<SortOut> {
     everything: found.everything ?? NONE,
     suggested: found.suggested ?? NONE,
     kinds: found.kinds ?? {},
+    unknown: found.unknown ?? NONE,
   }
 }
 

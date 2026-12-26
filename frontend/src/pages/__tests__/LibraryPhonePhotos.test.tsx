@@ -150,7 +150,7 @@ it('asks about photos of unknown origin, for many at once', async () => {
   expect(await tile('first')).not.toHaveAccessibleName(/from the phone/)
   expect(rememberedSource()).toBeUndefined()
   fireEvent.keyDown(window, { key: 'a', ctrlKey: true })
-  fireEvent.click(await screen.findByRole('button', { name: 'More' }))
+  fireEvent.click(await screen.findByRole('button', { name: /^More actions for/ }))
   expect(await screen.findByRole('menuitem', { name: 'From the phone' })).toBeVisible()
   fireEvent.click(screen.getByRole('menuitem', { name: 'Not from the phone' }))
   await waitFor(() =>

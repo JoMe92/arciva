@@ -118,6 +118,16 @@ const shown = (name: string) => screen.findByAltText(`${name}.jpg`)
 const press = (key: string, more = {}) =>
   fireEvent.keyDown(screen.getByRole('dialog'), { key, ...more })
 
+it('leads to photos of unknown origin, also without any other photo of a phone', async () => {
+  groups = { everything: group(0), suggested: group(0), kinds: {}, unknown: group(7) }
+  show()
+  const card = await screen.findByRole('region', { name: 'Unknown origin' })
+  expect(card).toHaveTextContent('7 photos')
+  expect(screen.queryByText(/from your phone\. Nothing/)).toBeNull()
+  fireEvent.click(within(card).getByRole('link', { name: 'Show all: Unknown origin' }))
+  expect(screen.getByTestId('library')).toHaveTextContent('{"source":"unknown"}')
+})
+
 it('shows the groups that have photos, with number and size', async () => {
   show()
   expect(await screen.findByText(/^1,240 photos · 1.21 GB from your phone/)).toBeInTheDocument()

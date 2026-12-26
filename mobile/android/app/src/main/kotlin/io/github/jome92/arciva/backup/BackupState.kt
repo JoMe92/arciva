@@ -11,12 +11,15 @@ class BackupCount(
     val failed: List<Pair<SourceFile, String>>,
     val tooLarge: List<SourceFile>,
     val lastAt: Long,
+    /** The size of the smallest file that waits to be sent. */
+    val smallest: Long = 0,
 ) {
     companion object {
         fun of(files: List<Queued>, entries: Map<String, Entry>, projects: Projects): BackupCount {
             var waiting = 0
             var bytes = 0L
             var lastAt = 0L
+            var smallest = Long.MAX_VALUE
             val failed = mutableListOf<Pair<SourceFile, String>>()
             val tooLarge = mutableListOf<SourceFile>()
             for (file in files) {
@@ -26,12 +29,13 @@ class BackupCount(
                     waiting++
                     // What the server has is only put into the project.
                     if (entry?.state != Entry.DONE) bytes += file.size
+                    smallest = minOf(smallest, if (entry?.state == Entry.DONE) 0 else file.size)
                 } else if (entry?.state == Entry.FAILED) {
                     if (entry.tooLarge) tooLarge += file else failed += file to entry.reason.orEmpty()
                 }
             }
             val done = files.size - waiting - failed.size - tooLarge.size
-            return BackupCount(files.size, done, waiting, bytes, failed, tooLarge, lastAt)
+            return BackupCount(files.size, done, waiting, bytes, failed, tooLarge, lastAt, if (waiting == 0) 0 else smallest)
         }
     }
 }
@@ -44,14 +48,19 @@ class Conditions(
     /** How the last run ended. */
     val problem: String?,
     val network: Network,
+    /** Bytes that may still be sent with mobile data. Null without a limit. */
+    val left: Long? = null,
+    /** The user wants nothing to be sent with mobile data. */
+    private val isForbidden: Boolean = false,
 ) {
     /** Why photos wait, as the interface knows it, or null. */
-    fun waitsFor(mobileData: Boolean, waiting: Int): String? = when {
+    fun waitsFor(mobileData: Boolean, waiting: Int, smallest: Long = 0): String? = when {
         !connected -> "not-connected"
         !permitted -> "permission"
         problem in FOR_THE_USER -> problem
         waiting == 0 -> null
-        !mobileData && network != Network.FREE -> "wifi"
+        (!mobileData || isForbidden) && network != Network.FREE -> "wifi"
+        network == Network.METERED && left != null && smallest >= left -> "month"
         network == Network.NONE || problem != null -> "server"
         else -> null
     }

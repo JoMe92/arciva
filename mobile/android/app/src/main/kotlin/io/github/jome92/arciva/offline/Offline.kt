@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.core.content.edit
 import io.github.jome92.arciva.Server
 import io.github.jome92.arciva.WebCookies
+import io.github.jome92.arciva.data.PhoneData
 import java.io.File
 
 /** What the server answered, for the server that the app is connected with. */
@@ -19,6 +20,10 @@ object Offline {
     var owner: Owner? = null
         private set
 
+    /** Told about pictures that are on this phone now. */
+    @Volatile
+    var onPicture: (path: String) -> Unit = {}
+
     private fun folder(context: Context) = File(context.filesDir, "answers")
 
     fun open(context: Context, origin: String?, onChange: (Boolean) -> Unit) {
@@ -31,7 +36,17 @@ object Offline {
         // Reading the size of all pictures takes a moment, and nobody waits for it.
         val known = PhoneOwner(app, origin)
         owner = known
-        server = OfflineServer(origin, WebCookies(origin), known, checkServer = { Server.check(app, origin) }, onChange = onChange)
+        val data = PhoneData.of(app)
+        server = OfflineServer(
+            origin, WebCookies(origin), known,
+            checkServer = { Server.check(app, origin) },
+            mayCross = { data.status().state },
+            onPicture = { path, bytes, isKept ->
+                data.addPicture(bytes.toLong())
+                if (isKept) onPicture(path)
+            },
+            onChange = onChange,
+        )
         Thread { known.account?.let(known::store)?.trim(PICTURES) }.start()
     }
 

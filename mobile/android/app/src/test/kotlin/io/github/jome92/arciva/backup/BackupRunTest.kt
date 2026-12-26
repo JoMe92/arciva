@@ -21,6 +21,7 @@ class BackupRunTest {
     private val photos = mutableListOf<GalleryPhoto>()
     private var rules = listOf(Rule("r", null, "7", "Phone photos", mobileData = false, from = null))
     private var metered = false
+    private var left: Long? = null
 
     @Before
     fun start() {
@@ -43,7 +44,7 @@ class BackupRunTest {
         mobile: Boolean = false,
         imports: List<ImportFolder> = emptyList(),
         onProgress: (String, Long) -> Unit = { _, _ -> },
-    ) = BackupRun(api, log, { BackupQueue.of(photos, rules, imports).files }, mobile, { metered }) { file, sent, _, _ ->
+    ) = BackupRun(api, log, { BackupQueue.of(photos, rules, imports).files }, mobile, { metered }, { left }) { file, sent, _, _ ->
         onProgress(file.name, sent)
     }.run()
 
@@ -322,5 +323,39 @@ class BackupRunTest {
         BackupRun.mark(api, log, photos)
         assertTrue(log.marked)
         assertEquals(listOf("id-a.jpg"), arciva.marked)
+    }
+
+    @Test
+    fun `sends with mobile data only what fits into the month`() {
+        rules = listOf(Rule("r", null, "7", "Phone photos", mobileData = true, from = null))
+        metered = true
+        photos += listOf(
+            GalleryPhoto("first.jpg", bytes = ByteArray(600) { 1 }),
+            GalleryPhoto("second.jpg", bytes = ByteArray(600) { 2 }),
+            GalleryPhoto("film.mp4", bytes = ByteArray(5_000) { 3 }),
+        )
+        left = 1_000
+        assertTrue(run(mobile = true) { _, sent -> if (sent == 600L) left = left!! - 600 })
+        // The second one would have fitted alone, and the film never.
+        assertEquals(1, arciva.announced.size)
+        left = 0
+        assertTrue(run(mobile = true))
+        assertEquals(1, arciva.announced.size)
+
+        metered = false
+        left = null
+        assertTrue(run())
+        assertEquals(3, arciva.announced.size)
+    }
+
+    @Test
+    fun `stops in the middle of a file when the month is used up`() {
+        rules = listOf(Rule("r", null, "7", "Phone photos", mobileData = true, from = null))
+        photos += GalleryPhoto("film.mp4", bytes = ByteArray(3_000_000) { (it % 251).toByte() })
+        left = 4_000_000
+        assertFalse(run(mobile = true) { _, sent -> if (sent > 500_000) left = 0 })
+        left = null
+        assertTrue(run())
+        assertEquals(1, arciva.announced.size)
     }
 }

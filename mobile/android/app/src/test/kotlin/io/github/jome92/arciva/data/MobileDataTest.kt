@@ -1,0 +1,160 @@
+package io.github.jome92.arciva.data
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+private const val MB = 1_000_000L
+
+class MobileDataTest {
+    private class Memory : DataMemory {
+        override var choice = Choice.LISTS
+        override var limit = MobileData.USUAL_LIMIT
+        override var month = ""
+        override var total = 0L
+        override var pictures = 0L
+        override var uploads = 0L
+        override var counted = 0L
+        override var wasMetered = false
+    }
+
+    private val memory = Memory()
+    private var network = NetworkNow(connected = true, metered = true, saver = false)
+    private var counted = 40 * MB
+    private var now = 1_000L
+    private var month = "2026-12"
+    private var changes = 0
+    private val data = MobileData(memory, { network }, { counted }, { now }, { month }) { changes++ }
+
+    private val wifi = NetworkNow(connected = true, metered = false, saver = false)
+    private val mobile = NetworkNow(connected = true, metered = true, saver = false)
+    private fun state() = data.status().let { it.state to it.reason }
+
+    @Test
+    fun `the choice and the network decide together`() {
+        assertEquals(State.SAVING to "metered", state())
+        data.choose(Choice.NOTHING, null)
+        assertEquals(State.NONE to "choice", state())
+        data.choose(Choice.EVERYTHING, null)
+        assertEquals(State.FULL to null, state())
+        data.choose(Choice.PICTURES, null)
+        assertEquals(State.FULL to null, state())
+        for (choice in Choice.entries) {
+            data.choose(choice, null)
+            network = wifi
+            assertEquals(State.FULL to null, state())
+            network = NetworkNow(connected = false, metered = false, saver = false)
+            assertEquals(State.NONE to "no-connection", state())
+            network = NetworkNow(connected = true, metered = true, saver = true)
+            assertEquals(if (choice == Choice.NOTHING) State.NONE to "choice" else State.SAVING to "saver", state())
+        }
+    }
+
+    @Test
+    fun `only what crosses a metered network counts for the month`() {
+        data.choose(Choice.PICTURES, 100 * MB)
+        // From before the first look.
+        assertEquals(0, data.status().total)
+        counted += 30 * MB
+        assertEquals(30 * MB, data.status().total)
+        network = wifi
+        counted += 10 * MB
+        // It was still mobile data until now.
+        data.look()
+        counted += 900 * MB
+        network = mobile
+        assertEquals(40 * MB, data.status().total)
+        counted += 60 * MB
+        assertEquals(State.SAVING to "month", state())
+        month = "2027-01"
+        assertEquals(State.FULL to null, state())
+    }
+
+    @Test
+    fun `goes on after the phone was started again`() {
+        data.look()
+        counted += 5 * MB
+        data.look()
+        counted = 2 * MB
+        assertEquals(7 * MB, data.status().total)
+    }
+
+    @Test
+    fun `counts itself if Android does not`() {
+        counted = -1
+        data.addPicture(2 * MB)
+        data.addUpload(3 * MB)
+        network = wifi
+        data.addPicture(9 * MB)
+        val status = data.status()
+        assertEquals(listOf(5 * MB, 2 * MB, 3 * MB), listOf(status.total, status.pictures, status.uploads))
+    }
+
+    @Test
+    fun `believes Android if it knows of more`() {
+        data.correct(80 * MB)
+        assertEquals(80 * MB, data.status().total)
+        data.correct(10 * MB)
+        assertEquals(80 * MB, data.status().total)
+    }
+
+    @Test
+    fun `mobile data can be allowed for a while`() {
+        data.allow(15, null)
+        assertEquals(State.FULL to null, state())
+        now += 15 * 60_000
+        assertEquals(State.SAVING to "metered", state())
+
+        data.allow(null, "trip")
+        assertEquals("trip", data.status().allowed?.project)
+        network = wifi
+        data.look()
+        network = mobile
+        // Another network, for example that of a hotel, has to be allowed again.
+        assertEquals(State.SAVING to "metered", state())
+
+        data.choose(Choice.NOTHING, null)
+        data.allow(15, null)
+        assertEquals(State.NONE to "choice", state())
+    }
+
+    @Test
+    fun `the backup follows its rules until the month is used up`() {
+        assertNull(data.left())
+        data.choose(Choice.PICTURES, 100 * MB)
+        data.look()
+        counted += 70 * MB
+        assertEquals(30 * MB, data.left())
+        counted += 70 * MB
+        assertEquals(0L, data.left())
+        network = wifi
+        assertNull(data.left())
+        network = mobile
+        data.choose(Choice.NOTHING, null)
+        assertEquals(0L, data.left())
+    }
+
+    @Test
+    fun `something large needs room`() {
+        assertEquals(false to "metered", data.may(1))
+        data.choose(Choice.PICTURES, 100 * MB)
+        assertEquals(true to null, data.may(99 * MB))
+        assertEquals(false to "month", data.may(101 * MB))
+        data.allow(15, null)
+        assertEquals(true to null, data.may(101 * MB))
+        network = wifi
+        assertEquals(true to null, data.may(9_000 * MB))
+    }
+
+    @Test
+    fun `tells only what is new`() {
+        data.look()
+        val before = changes
+        counted += MB
+        data.look()
+        assertEquals(before, changes)
+        network = wifi
+        data.look()
+        assertEquals(before + 1, changes)
+    }
+}

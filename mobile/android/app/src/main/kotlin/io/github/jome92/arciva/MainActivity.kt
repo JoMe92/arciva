@@ -19,6 +19,8 @@ import io.github.jome92.arciva.backup.BackupPlugin
 import io.github.jome92.arciva.backup.BackupSchedule
 import io.github.jome92.arciva.backup.LongWorker
 import io.github.jome92.arciva.card.CardPlugin
+import io.github.jome92.arciva.data.Choice
+import io.github.jome92.arciva.data.PhoneData
 import io.github.jome92.arciva.library.LibraryPlugin
 import io.github.jome92.arciva.lock.AppLock
 import io.github.jome92.arciva.lock.LockPlugin
@@ -56,9 +58,8 @@ class MainActivity : BridgeActivity() {
         // Only missing if no WebView is installed.
         val bridge = bridge ?: return
         allowOnly(bridge, PLUGINS.mapNotNull { it.getAnnotation(CapacitorPlugin::class.java)?.name } + "SystemBars")
-        Offline.open(this, server) { connected ->
-            bridge.triggerWindowJSEvent("arciva:connection", "{connected: $connected}")
-        }
+        // The plugin tells the page, together with what mobile data allows.
+        Offline.open(this, server) { PhoneData.listener() }
         lock = AppLock(this, bridge.webView)
         bridge.webViewClient = ServerRequests(bridge)
         bridge.webView.setDownloadListener { url, _, disposition, type, _ -> download(url, disposition, type) }
@@ -101,6 +102,7 @@ class MainActivity : BridgeActivity() {
         val request = DownloadManager.Request(Uri.parse(url))
             .setTitle(name)
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+            .setAllowedOverMetered(PhoneData.of(this).status().choice != Choice.NOTHING)
         if (ServerAddress.origin(url) == Server.saved(this)) {
             CookieManager.getInstance().getCookie(url)?.let { request.addRequestHeader("Cookie", it) }
         }

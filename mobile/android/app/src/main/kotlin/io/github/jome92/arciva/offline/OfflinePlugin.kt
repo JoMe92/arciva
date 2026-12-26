@@ -10,9 +10,17 @@ import com.getcapacitor.annotation.CapacitorPlugin
 import io.github.jome92.arciva.backup.BackupSchedule
 import io.github.jome92.arciva.card.CardSettings
 import io.github.jome92.arciva.card.CardWorker
+import io.github.jome92.arciva.data.Choice
+import io.github.jome92.arciva.data.PhoneData
+import io.github.jome92.arciva.data.State
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import org.json.JSONObject
 
 /** Lets the interface say whose photos are kept on this phone, and which projects. */
 @CapacitorPlugin(name = "ArcivaOffline")
@@ -22,6 +30,53 @@ class OfflinePlugin : Plugin() {
 
     /** Pictures of each project that are still to be loaded. */
     private val waiting = ConcurrentHashMap<String, Set<String>>()
+
+    /** Of `waiting`: pictures that wait until the network costs nothing. */
+    private val held = ConcurrentLinkedQueue<Pair<String, String>>()
+
+    /** For what the user waits for, and for questions about many files. */
+    private val asked = Executors.newFixedThreadPool(4)
+    private val events = Executors.newSingleThreadScheduledExecutor()
+    private val arrived = ConcurrentHashMap.newKeySet<String>()
+    private val isPlanned = AtomicBoolean(false)
+    private val told = AtomicBoolean(true)
+
+    override fun load() {
+        PhoneData.listener = ::tell
+        Offline.onPicture = { path ->
+            arrived += path
+            if (isPlanned.compareAndSet(false, true)) events.schedule(::tellPictures, 1, TimeUnit.SECONDS)
+        }
+        asked.execute { PhoneData.correct(context) }
+    }
+
+    override fun handleOnDestroy() {
+        PhoneData.listener = {}
+        Offline.onPicture = {}
+        listOf(loading, refreshing, asked, events).forEach { it.shutdownNow() }
+    }
+
+    /** The connection, a setting or the network has changed. */
+    private fun tell() {
+        val status = status()
+        val connected = status.getBoolean("connected")
+        if (told.getAndSet(connected) != connected) {
+            bridge.triggerWindowJSEvent("arciva:connection", "{connected: $connected}")
+        }
+        bridge.triggerWindowJSEvent("arciva:data", JSONObject().put("data", status.get("data")).toString())
+        if (PhoneData.of(context).status().state != State.FULL) return
+        while (true) {
+            val (project, path) = held.poll() ?: return
+            loading.execute { load(project, path) }
+        }
+    }
+
+    private fun tellPictures() {
+        isPlanned.set(false)
+        val paths = arrived.toList()
+        arrived.removeAll(paths.toSet())
+        bridge.triggerWindowJSEvent("arciva:pictures", JSONObject().put("paths", JSArray(paths)).toString())
+    }
 
     private fun store() = Offline.owner?.let { owner -> owner.account?.let(owner::store) }
 
@@ -34,8 +89,83 @@ class OfflinePlugin : Plugin() {
             val (wanted, here) = store!!.keptPictures(project)
             JSObject().put("id", project).put("pictures", wanted).put("here", here)
                 .put("running", waiting[project]?.isNotEmpty() == true)
+                .put("waits", held.any { it.first == project })
         }
-        return JSObject().put("connected", Offline.server?.connected ?: true).put("projects", JSArray(projects))
+        val data = PhoneData.of(context).status()
+        val answers = Offline.server?.connected ?: true
+        val isForbidden = data.reason == "choice"
+        val (state, reason) = if (answers || isForbidden) data.state to data.reason else State.NONE to "no-connection"
+        return JSObject().put("connected", answers && !isForbidden).put("projects", JSArray(projects)).put(
+            "data",
+            JSObject()
+                .put("network", if (!data.network.connected) "none" else if (data.network.metered) "metered" else "free")
+                .put("saver", data.network.saver)
+                .put("choice", data.choice.name.lowercase()).put("limitBytes", data.limit)
+                .put("state", state.name.lowercase()).put("reason", reason ?: JSONObject.NULL)
+                .put(
+                    "used",
+                    JSObject().put("total", data.total).put("pictures", data.pictures).put("uploads", data.uploads),
+                )
+                .put(
+                    "allowed",
+                    data.allowed?.let {
+                        JSObject().put("until", it.until ?: JSONObject.NULL).put("project", it.project ?: JSONObject.NULL)
+                    } ?: JSONObject.NULL,
+                ),
+        )
+    }
+
+    /** What the user allows with mobile data. */
+    @PluginMethod
+    fun setData(call: PluginCall) {
+        val choice = Choice.entries.find { it.name.equals(call.getString("choice"), ignoreCase = true) }
+            ?: return call.reject("There is no such choice.")
+        PhoneData.of(context).choose(choice, call.getLong("limitBytes"))
+        // Rules that may use mobile data may have waited for it.
+        BackupSchedule.run(context)
+        call.resolve(status())
+    }
+
+    /** Mobile data for a while. */
+    @PluginMethod
+    fun allow(call: PluginCall) {
+        PhoneData.allow(context, call.getInt("minutes")?.toLong(), call.getString("project"))
+        call.resolve(status())
+    }
+
+    /** Before something large that the interface loads or sends itself. */
+    @PluginMethod
+    fun may(call: PluginCall) {
+        val (allowed, reason) = PhoneData.of(context).may(call.getLong("bytes") ?: 0)
+        call.resolve(JSObject().put("allowed", allowed).put("reason", reason ?: JSONObject.NULL))
+    }
+
+    /** Which of these pictures are on this phone. */
+    @PluginMethod
+    fun here(call: PluginCall) {
+        val paths = call.getArray("paths")?.toList<String>().orEmpty().take(MOST_PATHS)
+        asked.execute { call.resolve(JSObject().put("here", JSArray(paths.map { Offline.server?.has(it) == true }))) }
+    }
+
+    /** Pictures that the user asks for, also if they cost mobile data. */
+    @PluginMethod
+    fun load(call: PluginCall) {
+        val paths = call.getArray("paths")?.toList<String>().orEmpty().distinct().take(MOST_PATHS)
+        val loaded = AtomicInteger()
+        val left = AtomicInteger(paths.size)
+        fun answer() = call.resolve(JSObject().put("loaded", loaded.get()).put("failed", paths.size - loaded.get()))
+        if (paths.isEmpty()) return answer()
+        for (path in paths) {
+            asked.execute {
+                try {
+                    if (Offline.server?.load(path, asked = true) == true) loaded.incrementAndGet()
+                } catch (_: IOException) {
+                    // It counts as failed.
+                } finally {
+                    if (left.decrementAndGet() == 0) answer()
+                }
+            }
+        }
     }
 
     /** Somebody has logged in. */
@@ -50,6 +180,7 @@ class OfflinePlugin : Plugin() {
     @PluginMethod
     fun clear(call: PluginCall) {
         waiting.clear()
+        held.clear()
         Offline.server?.clear()
         lookWhoIsThere()
         call.resolve()
@@ -73,6 +204,7 @@ class OfflinePlugin : Plugin() {
         val lists = call.getArray("lists")?.toList<String>().orEmpty()
         val pictures = call.getArray("pictures")?.toList<String>().orEmpty().distinct()
         store.setKept(project, pictures)
+        held.removeAll { it.first == project }
         val missing = pictures.filter { store.find(AnswerStore.Kind.PICTURE, it) == null }
         waiting[project] = ConcurrentHashMap.newKeySet<String>().apply { addAll(missing) }
         for (path in lists + missing) loading.execute { load(project, path) }
@@ -81,6 +213,10 @@ class OfflinePlugin : Plugin() {
 
     private fun load(project: String, path: String) {
         val open = waiting[project] ?: return
+        if (AnswerStore.Kind.PICTURE == OfflineServer.kindOf(path) && PhoneData.of(context).status().state != State.FULL) {
+            held += project to path
+            return
+        }
         try {
             if (context.filesDir.usableSpace > AnswerStore.LEAST_SPACE) Offline.server?.load(path)
         } catch (_: IOException) {
@@ -94,6 +230,7 @@ class OfflinePlugin : Plugin() {
     fun forget(call: PluginCall) {
         val project = call.getString("project") ?: return call.reject("Which project?")
         waiting.remove(project)
+        held.removeAll { it.first == project }
         store()?.setKept(project, null)
         call.resolve(status())
     }
@@ -110,5 +247,10 @@ class OfflinePlugin : Plugin() {
             }
         }
         call.resolve()
+    }
+
+    private companion object {
+        /** One question of the interface is about one screen or one project. */
+        const val MOST_PATHS = 1_000
     }
 }

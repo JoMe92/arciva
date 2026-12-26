@@ -1,6 +1,7 @@
 package io.github.jome92.arciva.offline
 
 import io.github.jome92.arciva.Cookies
+import io.github.jome92.arciva.data.State
 import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
 import okhttp3.mockwebserver.Dispatcher
@@ -46,6 +47,8 @@ class OfflineServerTest {
         override fun store(account: String) = AnswerStore(folder.root.resolve(account))
     }
     private var isOther = false
+    private var crosses = State.FULL
+    private val pictures = mutableListOf<Triple<String, Int, Boolean>>()
     private lateinit var offline: OfflineServer
 
     @Before
@@ -83,7 +86,7 @@ class OfflineServerTest {
             override fun read() = "session=1"
             override fun write(header: String) = Unit
         }
-        offline = OfflineServer(server.url("").toString().trimEnd('/'), cookies, owner, { now }, { if (isOther) throw IOException() }) { changes += it }
+        offline = OfflineServer(server.url("").toString().trimEnd('/'), cookies, owner, { now }, { if (isOther) throw IOException() }, { crosses }, { path, bytes, isKept -> pictures += Triple(path, bytes, isKept) }) { changes += it }
     }
 
     @After
@@ -368,5 +371,53 @@ class OfflineServerTest {
         assertTrue(store.keptProjects().isEmpty())
         store.trim(0)
         assertEquals(0, paths.count { store.find(AnswerStore.Kind.PICTURE, it) != null })
+    }
+
+    @Test
+    fun `saving lets lists through and holds pictures back`() {
+        get("/auth/me")
+        type = "image/jpeg"
+        assertEquals(200, get(PICTURE).first)
+        get(DEVELOPED)
+        crosses = State.SAVING
+        text = "second"
+        asked.clear()
+        assertEquals(200 to "first", get(PICTURE))
+        // There may be a newer one, and that is no reason to spend data.
+        assertEquals(200 to "first", get(DEVELOPED))
+        val other = PICTURE.replace("256", "512")
+        assertEquals(503, get(other).first)
+        assertEquals(emptyList<String>(), asked)
+        assertEquals("""["second"]""", get(PROJECT).second)
+        assertTrue(offline.connected)
+
+        assertFalse(offline.load(other))
+        assertFalse(offline.has(other))
+        assertTrue(offline.load(other, asked = true))
+        assertTrue(offline.has(other))
+        assertEquals(200 to "second", get(other))
+    }
+
+    @Test
+    fun `without permission for mobile data nothing leaves the phone`() {
+        get("/auth/me")
+        get(PROJECT)
+        crosses = State.NONE
+        asked.clear()
+        assertEquals("""["first"]""", get(PROJECT).second)
+        assertEquals(503, get(PICTURE).first)
+        assertFalse(offline.load(PICTURE, asked = true))
+        offline.refresh(PROJECT)
+        assertEquals(emptyList<String>(), asked)
+    }
+
+    @Test
+    fun `says which pictures came and what they cost`() {
+        get("/auth/me")
+        get(PICTURE)
+        get(PICTURE)
+        // The address names a newer version than what came, so it is not kept, but it was paid for.
+        get("/v1/assets/$PHOTO/thumbs/old?v=abc-1")
+        assertEquals(listOf(Triple(PICTURE, 5, true), Triple("/v1/assets/$PHOTO/thumbs/old?v=abc-1", 5, false)), pictures)
     }
 }

@@ -1,0 +1,185 @@
+package io.github.jome92.arciva.data
+
+/** What the network of the phone is like at the moment. */
+data class NetworkNow(val connected: Boolean, val metered: Boolean, val saver: Boolean)
+
+/** What the user allows on a network that costs money. */
+enum class Choice { NOTHING, LISTS, PICTURES, EVERYTHING }
+
+/** What may cross the network. */
+enum class State { FULL, SAVING, NONE }
+
+/** Numbers and settings that outlive the app. */
+interface DataMemory {
+    var choice: Choice
+    var limit: Long
+
+    /** The month that the numbers are about, such as `2026-12`. */
+    var month: String
+    var total: Long
+    var pictures: Long
+    var uploads: Long
+
+    /** What Android had counted for this app at the last look, and whether that network was metered. */
+    var counted: Long
+    var wasMetered: Boolean
+}
+
+/**
+ * Decides what may cross the network, and counts what did. Knows nothing of Android.
+ *
+ * Android counts the bytes of an app without saying on which network. So this looks at the
+ * number whenever the network changes, and in between.
+ */
+class MobileData(
+    private val memory: DataMemory,
+    private val network: () -> NetworkNow,
+    /** All bytes of this app since the phone was started. Negative if Android does not say it. */
+    private val counted: () -> Long,
+    private val clock: () -> Long,
+    private val month: () -> String,
+    private val onChange: () -> Unit = {},
+) {
+    class Allowed(val until: Long?, val project: String?)
+
+    /** Everything that the interface shows about it. */
+    class Status(
+        val network: NetworkNow,
+        val state: State,
+        val reason: String?,
+        val choice: Choice,
+        val limit: Long,
+        val total: Long,
+        val pictures: Long,
+        val uploads: Long,
+        val allowed: Allowed?,
+    )
+
+    private var allowed: Allowed? = null
+    private var last: List<Any?>? = null
+
+    @Synchronized
+    fun status(): Status {
+        val now = network()
+        count(now)
+        val still = allowed?.takeIf { now.metered && (it.until == null || clock() < it.until) }
+        allowed = still
+        val (state, reason) = decide(now, still != null)
+        return Status(
+            now, state, reason, memory.choice, memory.limit, memory.total, memory.pictures, memory.uploads, still,
+        )
+    }
+
+    private fun decide(now: NetworkNow, isAllowed: Boolean): Pair<State, String?> = when {
+        !now.connected -> State.NONE to "no-connection"
+        !now.metered -> State.FULL to null
+        memory.choice == Choice.NOTHING -> State.NONE to "choice"
+        isAllowed -> State.FULL to null
+        now.saver -> State.SAVING to "saver"
+        memory.choice == Choice.EVERYTHING -> State.FULL to null
+        memory.choice == Choice.LISTS -> State.SAVING to "metered"
+        memory.total < memory.limit -> State.FULL to null
+        else -> State.SAVING to "month"
+    }
+
+    /** The network, a setting or the time has changed. Tells the interface if it makes a difference. */
+    fun look() {
+        val status = status()
+        val seen = listOf(status.network, status.state, status.reason, status.allowed?.until, status.allowed?.project)
+        val isNew = synchronized(this) { (seen != last).also { last = seen } }
+        if (isNew) onChange()
+    }
+
+    fun choose(choice: Choice, limit: Long?) {
+        synchronized(this) {
+            memory.choice = choice
+            if (limit != null) memory.limit = limit.coerceAtLeast(0)
+            if (choice == Choice.NOTHING) allowed = null
+        }
+        look()
+    }
+
+    /** For a while, pictures are loaded as on Wi-Fi. Without both, no longer. */
+    fun allow(minutes: Long?, project: String?) {
+        synchronized(this) {
+            allowed = if (minutes == null && project == null || memory.choice == Choice.NOTHING) {
+                null
+            } else {
+                Allowed(minutes?.let { clock() + it * MINUTE }, project)
+            }
+        }
+        look()
+    }
+
+    /**
+     * How many bytes the backup may still send on the present network. Null without a limit. Its
+     * rules ask for mobile data themselves, so only "nothing" and the amount of the month count.
+     */
+    fun left(): Long? {
+        val status = status()
+        return when {
+            !status.network.metered -> null
+            status.choice == Choice.NOTHING -> 0
+            status.choice == Choice.PICTURES -> (status.limit - status.total).coerceAtLeast(0)
+            else -> null
+        }
+    }
+
+    /** The user wants nothing at all to cross a network that costs money. */
+    val isForbidden get() = memory.choice == Choice.NOTHING
+
+    /** Whether something of this size may be loaded or sent without a question. */
+    fun may(bytes: Long): Pair<Boolean, String?> {
+        val status = status()
+        val left = if (status.allowed == null) left() else null
+        return when {
+            status.state != State.FULL -> false to status.reason
+            left != null && bytes > left -> false to "month"
+            else -> true to null
+        }
+    }
+
+    @Synchronized
+    fun addPicture(bytes: Long) = add(network()) { memory.pictures += bytes }
+
+    @Synchronized
+    fun addUpload(bytes: Long) = add(network()) { memory.uploads += bytes }
+
+    private fun add(now: NetworkNow, action: () -> Unit) {
+        count(now)
+        if (!now.metered) return
+        action()
+        // If Android does not count.
+        memory.total = maxOf(memory.total, memory.pictures + memory.uploads)
+    }
+
+    /** Android knows the bytes on mobile data for sure, but only hours later. */
+    @Synchronized
+    fun correct(mobile: Long) {
+        count(network())
+        memory.total = maxOf(memory.total, mobile)
+    }
+
+    private fun count(now: NetworkNow) {
+        val present = counted()
+        val month = month()
+        // Less than before: the phone was started again.
+        val new = if (present < memory.counted) present else present - memory.counted
+        if (month != memory.month) {
+            memory.month = month
+            memory.total = 0
+            memory.pictures = 0
+            memory.uploads = 0
+        }
+        if (present >= 0) {
+            if (memory.wasMetered) memory.total += new
+            memory.counted = present
+        }
+        memory.wasMetered = now.connected && now.metered
+    }
+
+    companion object {
+        const val USUAL_LIMIT = 500L * 1000 * 1000
+        private const val MINUTE = 60_000L
+    }
+}

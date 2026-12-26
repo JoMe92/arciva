@@ -26,13 +26,15 @@ class BackupRun(
     /** Only files that may be sent on a metered network. The others need one that is not. */
     private val mobile: Boolean,
     private val metered: () -> Boolean,
+    /** Bytes that may still be sent on the present network. Null without a limit. */
+    private val left: () -> Long? = { null },
     private val stopped: () -> Boolean = { false },
     private val library: PhoneLibrary? = null,
     private val onFinished: (file: Queued, reason: String?) -> Unit = { _, _ -> },
     private val onProgress: (file: SourceFile, sent: Long, number: Int, of: Int) -> Unit = { _, _, _, _ -> },
 ) {
     /** Android ends the work as well, but a moment later. */
-    private fun mustStop() = stopped() || (!mobile && metered())
+    private fun mustStop() = stopped() || (!mobile && metered()) || left() == 0L
 
     /** Returns whether nothing is left that this run may send. */
     fun run(): Boolean {
@@ -41,8 +43,10 @@ class BackupRun(
             val entries = memory.entries()
             // Asked again in each round, as an upload takes its photo out of it.
             val missing = library?.checksums(all = false)?.values?.toSet().orEmpty()
+            val room = left()
             val waiting = queue().filter { file ->
-                (file.mobileData || !mobile) && BackupQueue.isWaiting(file, entries[file.key], memory, missing) &&
+                // A file that does not fit into the month waits for a network that costs nothing.
+                (room == null || file.size < room) && (file.mobileData || !mobile) && BackupQueue.isWaiting(file, entries[file.key], memory, missing) &&
                     // Nobody pays for a file that is sent again and again because of an error.
                     (rounds["${file.key} ${file.version}"] ?: 0) < ROUNDS
             }
@@ -56,6 +60,8 @@ class BackupRun(
             val sender = Sender(
                 api, memory, ::mustStop, memory, library,
                 onFinished = { file, reason -> queued[file.key]?.let { onFinished(it, reason) } },
+                // The files before it may have used up the month.
+                fits = { file -> left()?.let { file.size < it } ?: true },
             ) { file, sent ->
                 if (file.key != last) {
                     last = file.key

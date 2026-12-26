@@ -55,6 +55,8 @@ class AnswerStore(private val folder: File, private val leastSpace: Long = LEAST
         return answer
     }
 
+    fun has(kind: Kind, path: String) = fileOf(kind, path).isFile
+
     private fun read(file: File): StoredAnswer? {
         if (!file.isFile) return null
         return try {

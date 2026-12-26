@@ -5,6 +5,8 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import com.getcapacitor.Bridge
 import com.getcapacitor.BridgeWebViewClient
+import io.github.jome92.arciva.data.Choice
+import io.github.jome92.arciva.data.PhoneData
 import io.github.jome92.arciva.library.LibraryPictures
 import io.github.jome92.arciva.offline.Offline
 import io.github.jome92.arciva.offline.OfflineServer
@@ -62,8 +64,13 @@ class ServerRequests(bridge: Bridge) : BridgeWebViewClient(bridge) {
 
     /** Null if the request may leave the device, with the login. */
     private fun refuse(origin: String): WebResourceResponse? = try {
-        Server.check(context, origin)
-        null
+        val data = PhoneData.of(context).status()
+        if (data.network.metered && data.choice == Choice.NOTHING) {
+            answer(504, "Gateway Timeout", "Arciva may not use mobile data.")
+        } else {
+            Server.check(context, origin)
+            null
+        }
     } catch (_: Server.OtherServer) {
         answer(502, "Bad Gateway", "Another server answers at this address. If yours was set up anew, choose it again.")
     } catch (_: IOException) {

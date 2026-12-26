@@ -20,6 +20,7 @@ import io.github.jome92.arciva.ApiError
 import io.github.jome92.arciva.ArcivaApi
 import io.github.jome92.arciva.Server
 import io.github.jome92.arciva.WebCookies
+import io.github.jome92.arciva.data.PhoneData
 import io.github.jome92.arciva.offline.Offline
 import io.github.jome92.arciva.text
 import java.io.IOException
@@ -259,7 +260,8 @@ class BackupPlugin : Plugin() {
         val entries = if (account == null) emptyMap() else log.entries()
         val photos = files.photos()
         val queue = files.queue(photos, if (permitted) rules else emptyList(), origin, account)
-        val conditions = Conditions(settings.enabled, permitted, settings.problem, networkOf(context))
+        val data = PhoneData.of(context)
+        val conditions = Conditions(settings.enabled, permitted, settings.problem, networkOf(context), data.left(), data.isForbidden)
         val ofRule = queue.files.groupBy(Queued::rule)
         val camera = albumsOfCamera(photos)
         answer.put(
@@ -275,7 +277,7 @@ class BackupPlugin : Plugin() {
                         .put("waiting", count.waiting).put("waitingBytes", count.waitingBytes)
                         .put("failed", failures(count.failed)).put("leftOut", queue.leftOut[rule.id] ?: 0)
                         .put("lastAt", count.lastAt)
-                        .put("waitsFor", conditions.waitsFor(rule.mobileData, count.waiting) ?: JSONObject.NULL)
+                        .put("waitsFor", conditions.waitsFor(rule.mobileData, count.waiting, count.smallest) ?: JSONObject.NULL)
                         .put("projectGone", rule.project?.let(log::isGone) ?: false)
                 },
             ),

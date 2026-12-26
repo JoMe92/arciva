@@ -140,6 +140,8 @@ async def test_the_settings_say_whether_the_look_is_compared(
     # The photos of the first account do not count for the second.
     await _switch(client)
     assert await look() == "waiting"
+    # The fixture only clears the first account, and later tests look at all of them.
+    await _switch(client, things=False)
 
 
 @pytest.mark.asyncio

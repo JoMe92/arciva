@@ -14,7 +14,7 @@ Edits belong to the project. In another project, the same photo can look differe
 - **Histogram:** press the button at the edge of the photo or `H`. It shows how much of the photo is dark (left) or bright (right), and what part is pure black or white. **Mark in photo** (`J`) shows these places: red where highlights have lost their detail, blue where shadows have.
 - **Enter a value:** click or tap the number next to a slider, type, and press `Enter`. `Esc` keeps the old value.
 - **Reset one value:** press the arrow next to the number. It is there as soon as the value is changed.
-- **Several photos:** select them and switch on **Edit all**. Your next changes then apply to all of them. In the grid, you see the result on all thumbnails while you move a slider.
+- **Several photos:** select them and switch on **Edit all … selected photos** in the **Edit** tab. Your next changes then apply to all of them, and the line below says to how many. **Reset** at the end of the tab then removes the edits of all these photos, and a message offers **Undo**. In the grid, you see the result on all thumbnails while you move a slider.
 - **Copy edits:** press `C` on the finished photo, select others, and press `V`. Both are also under **Actions** below the photos, on a phone in the menu **⋮**. Crop, geometry and repairs of the other photos stay.
 - **Copy only some edits:** press `Shift`+`V` instead, or choose **Paste some edits…** in the same place, and tick what you want to transfer, for example only the colours, or the crop as well. All other edits of the photos stay as they are.
 

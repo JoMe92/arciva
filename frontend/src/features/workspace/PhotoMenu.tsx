@@ -14,15 +14,18 @@ import {
   CopyIcon,
   ExportIcon,
   FolderMinusIcon,
+  FolderPlusIcon,
   InfoIcon,
   LabelIcon,
   LayoutListIcon,
   PasteIcon,
+  PlusIcon,
   PreviewIcon,
   StackIcon,
 } from './components/icons'
 import { t } from '../../shared/i18n'
 import { countPhotos } from '../../shared/countPhotos'
+import { newProjectLabel } from './components/photoActions'
 
 const ICON = 'h-5 w-5'
 
@@ -48,11 +51,13 @@ type PhotoActions = {
   onChangeTexts?: () => void
   onChangeFilmData?: () => void
   onExport?: () => void
+  /** Puts the photos into another project, or with `create` into a new one. */
+  onToProject?: (create: boolean) => void
   onRemove?: (target: 'project' | 'trash') => void
 }
 
-export function buildPhotoMenu(actions: PhotoActions): MenuItem[] {
-  const { stack, onTurn, onRemove } = actions
+export function buildPhotoMenu(actions: PhotoActions, photos = 1): MenuItem[] {
+  const { stack, onTurn, onToProject, onRemove } = actions
   type Entry = Omit<MenuItem, 'onSelect'> & { onSelect?: () => void }
   const groups: Entry[][] = [
     [
@@ -195,6 +200,20 @@ export function buildPhotoMenu(actions: PhotoActions): MenuItem[] {
     ],
     [
       {
+        key: 'to-project',
+        label: t('Add to project…'),
+        icon: <FolderPlusIcon className={ICON} />,
+        onSelect: onToProject && (() => onToProject(false)),
+      },
+      {
+        key: 'new-project',
+        label: newProjectLabel(photos),
+        icon: <PlusIcon className={ICON} />,
+        onSelect: onToProject && (() => onToProject(true)),
+      },
+    ],
+    [
+      {
         key: 'remove',
         label: t('Remove from project'),
         icon: <FolderMinusIcon className={ICON} />,
@@ -244,7 +263,7 @@ export default function PhotoMenu({
           }}
         />
       }
-      items={buildPhotoMenu(actions)}
+      items={buildPhotoMenu(actions, photos.length)}
       onClose={onClose}
     />
   )

@@ -269,6 +269,7 @@ const texts: Texts = {
   'Name of a new project': 'Name eines neuen Projekts',
   'Could not load the projects. {message}': 'Die Projekte konnten nicht geladen werden. {message}',
   Destination: 'Ziel',
+  'New project…': 'Neues Projekt…',
   // features/hub/components/SimilarViewer.tsx
   'Back to the groups': 'Zurück zu den Gruppen',
   '{value} of {length} · Suggested': '{value} von {length} · Vorschlag',
@@ -794,7 +795,6 @@ const texts: Texts = {
   'Moves here from “{name}”': 'Wechselt von „{name}“ hierher',
   'Now in “{name}”': 'Jetzt in „{name}“',
   'No project, only back up': 'Kein Projekt, nur sichern',
-  'New project…': 'Neues Projekt …',
   'Name of the project': 'Name des Projekts',
   'The photos go to the library. To rate and edit them, choose a project.':
     'Die Fotos kommen in die Mediathek. Wähle ein Projekt, um sie zu bewerten und zu bearbeiten.',

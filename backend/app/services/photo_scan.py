@@ -64,6 +64,9 @@ from .shown_records import count_records
 logger = logging.getLogger("arciva.scan")
 
 MAX_ATTEMPTS = 3
+#: Raised when people are found in a better way. The user is then offered to have older
+#: photos looked at again.
+PEOPLE_LOOK = 2
 POLL_SECONDS = 5
 #: How long to wait after the models could not be loaded.
 PAUSE_SECONDS = 300
@@ -77,6 +80,8 @@ CLEAR_FACE_SIDE = 60
 CLEAR_FACE_SCORE = 0.8
 #: A new scan finds the same thing if its place overlaps by this much.
 _SAME_PLACE = 0.5
+#: Two looks at a photo found the same face.
+_SAME_FACE = 0.3
 #: What the user marks is one that was found already.
 _SAME_THING = 0.75
 #: Whoever stored the faces of a photo is no longer busy with them after this.
@@ -124,6 +129,8 @@ def _done(settings: ScanSettings) -> ColumnElement[bool]:
         done.append(scan.with_things.is_(True))
     if settings.people:
         done.append(scan.with_people.is_(True))
+        # Without a value, a comparison would be neither true nor false.
+        done.append(func.coalesce(scan.people_look, 0) == PEOPLE_LOOK)
     return and_(*done)
 
 
@@ -206,16 +213,21 @@ async def count_photos(
 ) -> Counts:
     scan = models.PhotoScan
     found = await count_records(
-        db, user_id, scan, (scan.status, scan.with_things, scan.with_people)
+        db,
+        user_id,
+        scan,
+        (scan.status, scan.with_things, scan.with_people, scan.people_look),
     )
     waiting = done = failed = 0
-    for (status, things, people), count in found.items():
+    for (status, things, people, look), count in found.items():
         if status == models.AnalysisStatus.WAITING:
             waiting += count
         elif status == models.AnalysisStatus.FAILED:
             failed += count
-        # Otherwise something was turned on since then.
-        elif things >= settings.things and people >= settings.people:
+        # Otherwise something was turned on since then, or is found better now.
+        elif things >= settings.things and (
+            not settings.people or (people and look == PEOPLE_LOOK)
+        ):
             done += count
     photos = await shown_records.count_photos(db, user_id, *_can_be_scanned())
     new = max(0, photos - waiting - done - failed)
@@ -296,36 +308,63 @@ def _center_in(face: Face, box: Box) -> bool:
     return left <= x <= left + width and top <= y <= top + height
 
 
-def _inside(face: Face, person: Box) -> bool:
-    """A face belongs to the upper part of a person."""
+def _fit(face: Face, person: Box) -> float:
+    """How well a face is where the head of this person should be. 0 if not at all.
+
+    In a group, the box of one person often holds the faces of others too. The own one
+    is near the top, in the middle, and has the right size.
+    """
     left, top, width, height = person
-    return _center_in(face, (left, top, width, height * 0.7))
+    if not _center_in(face, (left, top, width, height * 0.7)):
+        return 0.0
+    aside = abs(face.box[0] + face.box[2] / 2 - left - width / 2) / width
+    below = max(0.0, face.box[1] - top) / height
+    wide = min(1.0, face.box[2] / width / 0.3)
+    return (1 - aside) * (1 - below) * wide
 
 
 def _find_people(
     image: Image.Image, found: list[Found], animals: Sequence[Found] = ()
 ) -> list[tuple[Found, Face | None]]:
-    """The people with their faces. In a large photo, small faces need a second look."""
-    people: list[tuple[Found, Face | None]] = []
+    """The people with their faces. Each face belongs to one of them only."""
     faces = [
         face
-        for face in recognition_models.find_faces(image)
+        for face in recognition_models.find_all_faces(image)
         if _side(face.box, image) >= MIN_FACE_SIDE
     ]
-    for person in found:
-        # The largest face in the box is the one of this person.
-        own = max(
-            (face for face in faces if _inside(face, person.box)),
-            key=lambda face: face.box[2] * face.box[3],
-            default=None,
-        )
-        if own:
-            faces = [face for face in faces if face is not own]
-        elif person.box[3] < 0.7:
-            own = _look_closer(image, person.box)
-        people.append((person, own))
+    pairs = sorted(
+        (
+            (fit, person, face)
+            for person, one in enumerate(found)
+            for face, other in enumerate(faces)
+            if (fit := _fit(other, one.box))
+        ),
+        reverse=True,
+    )
+    own: dict[int, int] = {}
+    for _, person, face in pairs:
+        if person not in own and face not in own.values():
+            own[person] = face
+    people: list[tuple[Found, Face | None]] = []
+    known = list(faces)
+    for index, person in enumerate(found):
+        face = faces[own[index]] if index in own else None
+        if face is None and person.box[3] < 0.7:
+            face = _look_closer(image, person.box)
+            # The face of whoever stands in front would otherwise count twice, and the
+            # second one would start a second group of the same person.
+            if face and any(
+                recognition_models.overlap(face.box, other.box) >= _SAME_FACE
+                for other in known
+            ):
+                face = None
+            if face:
+                known.append(face)
+        people.append((person, face))
     # A portrait can be so close that no person is found around the face.
-    for face in faces:
+    for index, face in enumerate(faces):
+        if index in own.values():
+            continue
         # The model also takes the faces of dogs for those of people.
         if any(_center_in(face, animal.box) for animal in animals):
             continue
@@ -424,6 +463,12 @@ def _add_vectors(db: AsyncSession, row: models.PhotoThing, seen: Seen) -> None:
             db.add(models.ThingVector(thing_id=row.id, model=model, vector=data))
 
 
+def _is_same_face(before: Sequence[float] | None, now: Box | None) -> bool:
+    if not before or not now:
+        return False
+    return recognition_models.overlap(tuple(before), now) >= _SAME_FACE
+
+
 async def _store(
     db: AsyncSession, asset: models.Asset, quarters: int, seen: list[Seen]
 ) -> list[UUID]:
@@ -434,6 +479,7 @@ async def _store(
     thing = models.PhotoThing
     known = list(await db.scalars(select(thing).where(thing.asset_id == asset.id)))
     faces: list[UUID] = []
+    left_behind: set[UUID] = set()
     left = {row.id: row for row in known if not row.marked}
     for one in seen:
         box = turned(one.box, -quarters)
@@ -447,8 +493,14 @@ async def _store(
         else:
             row = thing(asset_id=asset.id, user_id=asset.user_id, kind=one.kind)
             db.add(row)
+        face_box = turned(one.face_box, -quarters) if one.face_box else None
+        if row.subject_id and not row.confirmed and one.kind == thing_kinds.PERSON:
+            # Nobody but the models said who it is, and they looked at another face.
+            if not _is_same_face(row.face_box, face_box):
+                left_behind.add(row.subject_id)
+                row.subject_id = None
         row.label, row.score, row.box = one.label, one.score, list(box)
-        row.face_box = list(turned(one.face_box, -quarters)) if one.face_box else None
+        row.face_box = list(face_box) if face_box else None
         row.face_clear = one.face_clear
         await db.flush()
         await db.execute(
@@ -459,8 +511,12 @@ async def _store(
             faces.append(row.id)
     for row in left.values():
         if not (row.confirmed or row.hidden):
+            if row.subject_id:
+                left_behind.add(row.subject_id)
             await db.delete(row)
     await db.flush()
+    for subject_id in left_behind:
+        await subjects.forget_if_empty(db, subject_id)
     return faces
 
 
@@ -473,6 +529,8 @@ async def _take_from_partner(
     if not known or known.same_as or known.status != models.AnalysisStatus.DONE:
         return False
     if settings.people > known.with_people or settings.things > known.with_things:
+        return False
+    if settings.people and known.people_look != PEOPLE_LOOK:
         return False
     scan = await db.get_one(models.PhotoScan, asset.id)
     scan.same_as = partner.id
@@ -505,6 +563,7 @@ async def prepare(db: AsyncSession, held: Held) -> Look | None:
     if not own_things and await _take_from_partner(db, asset, settings):
         scan.status = models.AnalysisStatus.DONE
         scan.with_people, scan.with_things = settings.people, settings.things
+        scan.people_look = PEOPLE_LOOK if settings.people else None
         await leases.give_back(db, held)
         return None
     # Its other file is not ready any more.
@@ -552,6 +611,7 @@ async def store(held: Held, look: Look, seen: list[Seen] | None) -> bool:
         faces = await _store(db, asset, look.quarters, seen)
         scan.status = models.AnalysisStatus.DONE
         scan.with_people = settings.people and now.people
+        scan.people_look = PEOPLE_LOOK if scan.with_people else None
         scan.with_things = settings.things and now.things
         scan.faces_wait_since = datetime.now(timezone.utc) if faces else None
         user_id = asset.user_id

@@ -322,6 +322,7 @@ async def test_one_password_for_many_accounts(browser, account):
     assert (await _login(browser(address="2001:db8:1::1"), account)).status_code == 200
 
 
+@pytest.mark.alone
 @pytest.mark.asyncio
 async def test_many_logins_do_not_block_the_server(
     browser, account, monkeypatch, test_engine

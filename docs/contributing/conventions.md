@@ -51,7 +51,8 @@ CI uses `black` 24.3.0.
 | `release-drafter.yml` | Draft of the release notes |
 | `docker-release.yml` | Publishes the image |
 | `ios.yml` | Builds and tests the app for iPhone. Runs only when it is started by hand |
-| `desktop.yml` | Builds and tests the desktop application for Windows and Linux, and attaches it to a release |
+| `desktop.yml` | Builds and tests the desktop application for Windows and Linux, and attaches it to a release. If a pull request changes only `frontend/`, it uses one system, and of the backend tests only those that read the interface |
+| `ci-cache.yml` | Builds the native module for `desktop.yml` and downloads its packages, so that pull requests do not have to. Releases do not use this |
 | `website.yml` | Checks the website of the user guide, and publishes it from `main` |
 
 A new commit ends the checks of the one before it, in a pull request and on `develop`. On `main`, every commit is checked to the end.

@@ -602,6 +602,29 @@ class ProjectUpdate(BaseModel):
 Sha256 = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 
 
+PhotoFlag = Literal["none", "picked", "rejected"]
+
+
+class PhotoMarks(BaseModel):
+    rating: Optional[int] = Field(default=None, ge=0, le=5)
+    color_label: Optional[ColorLabel] = None
+    flag: Optional[PhotoFlag] = None
+
+
+def _in_utc(time: datetime) -> datetime:
+    try:
+        # SQLite forgets the zone.
+        return time.astimezone(timezone.utc)
+    except OverflowError as exc:
+        raise ValueError("There is no such time.") from exc
+
+
+class UploadMarks(PhotoMarks):
+    """What the user gave a photo on the phone, before the server knew it."""
+
+    at: Annotated[AwareDatetime, AfterValidator(_in_utc)]
+
+
 class UploadInitIn(BaseModel):
     filename: str = Field(min_length=1, max_length=1024)
     size_bytes: int = Field(ge=0)
@@ -612,6 +635,12 @@ class UploadInitIn(BaseModel):
     sha256: Optional[Sha256] = None
     # Only from the backup of a phone, for files of its gallery.
     source: Optional[Literal["phone"]] = None
+    # The ID that the phone gave the photo. A wish: the answer has the one that counts.
+    asset_id: Optional[UUID] = None
+    # For the project of the upload. Without one, they are ignored.
+    marks: Optional[UploadMarks] = None
+    # The phone has edits for the photo, which it sends when the upload is complete.
+    edits_follow: bool = False
 
 
 class PhonePhoto(BaseModel):
@@ -3236,15 +3265,6 @@ class EditVersionOut(BaseModel):
 
 class SuggestedAdjustmentsRequest(BaseModel):
     asset_ids: List[UUID] = Field(..., min_length=1, max_length=100)
-
-
-PhotoFlag = Literal["none", "picked", "rejected"]
-
-
-class PhotoMarks(BaseModel):
-    rating: Optional[int] = Field(default=None, ge=0, le=5)
-    color_label: Optional[ColorLabel] = None
-    flag: Optional[PhotoFlag] = None
 
 
 class MarksChange(BaseModel):

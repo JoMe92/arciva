@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .. import models, schemas
 from ..db import get_db
 from ..security import get_current_user
-from ..services import edit_images
+from ..services import edit_images, quick_fixes
 from ..storage import PosixStorage
 
 router = APIRouter(
@@ -88,6 +88,7 @@ async def save_version(
     version.edits = {
         "quick_fix": body.adjustments.model_dump(mode="json", exclude_none=True)
     }
+    await quick_fixes.edits_arrived(db, [asset_id])
     await db.commit()
     return _out(version)
 

@@ -1047,6 +1047,7 @@ async def save_quick_fix(
 
     try:
         metadata.edits = quick_fixes.merged_edits(metadata.edits, body)
+        await quick_fixes.edits_arrived(db, [asset_id])
         await db.commit()
         await db.refresh(metadata)
     except HTTPException:

@@ -77,6 +77,14 @@ Only for the owner, and changes need `own_password`:
 | `POST /v1/uploads/complete` | Start the processing |
 | `POST /v1/uploads/from-phone` | Mark up to 1000 `files`, each with `asset_id` and `sha256`, as photos of a phone, for those that an earlier version of the app backed up. Answers with the number that was `marked` now. Leaves out photos of others, wrong checksums and photos that a user unmarked |
 
+All three ways to announce a file also take what a phone knows about its photo:
+
+| Field | Meaning |
+| --- | --- |
+| `asset_id` | The ID that the phone gave the photo. It is a wish: use the `asset_id` or `existing_id` of the answer. With the same ID, `sha256` and size again, the upload goes on, and only the new token is valid. If the ID is taken otherwise, the photo gets a new one, and the answer does not say why. If the answer says `known`, its `asset_id` is only for this upload, and `complete` answers with the ID of the photo. |
+| `marks` | `rating`, `color_label`, `flag` (`picked`, `rejected` or `none`) and `at`, the time of the change with its time zone. For the project of the upload, and ignored without one. If the photo has marks there already, both are merged as with `/v1/device-changes`. |
+| `edits_follow` | `true` if the phone sends edits when the upload is complete. The server remembers it until the first edits for the photo are saved, in any project, also empty ones. |
+
 Open uploads survive a restart of the API. They are deleted a day after the last bytes arrived. The API must still run as a single process.
 
 `PUT` answers with 409 if the offset is not where the file ends, 413 if the file is too large, 422 if it does not have the announced checksum, and 507 if the disk or the account is full.
@@ -278,7 +286,7 @@ Requests that need an original that is only at home wait for it for up to 90 sec
 
 `GET /v1/storage-space` tells how full the disk with the photos is, and about how many more photos fit. The estimate rests on the latest 200 photos of the account with their previews, and leaves 1 GB free.
 
-`GET /v1/features` names what the server can do, for apps that are newer than it. `photo-source` stands for everything about the `source` of photos.
+`GET /v1/features` names what the server can do, for apps that are newer than it. `photo-source` stands for everything about the `source` of photos, and `phone-ids` for `asset_id`, `marks` and `edits_follow` of an upload.
 
 `GET /health` answers without login. With a random number as `nonce`, the answer has the public key of the server as `identity` and a signature of the number as `proof`. The app for phones and the desktop application use this to recognise their server without HTTPS. The key follows from `SECRET_KEY`.
 

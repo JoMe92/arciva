@@ -8,6 +8,7 @@ use jpeg_encoder::SamplingFactor;
 use quickfix_renderer::masks::{self, named_image, Images, MaskShape, Stroke};
 use quickfix_renderer::retouch::Retouch;
 use quickfix_renderer::{operations, QuickFixAdjustments};
+use rayon::prelude::*;
 use std::collections::BTreeSet;
 use std::io::Cursor;
 use std::path::Path;
@@ -236,29 +237,52 @@ pub fn process(
     // From large to small, so each size is made from the previous one.
     let mut order: Vec<usize> = (0..sizes.len()).collect();
     order.sort_by_key(|&index| std::cmp::Reverse(sizes[index]));
-    let mut derivatives: Vec<Option<Derivative>> = sizes.iter().map(|_| None).collect();
-    let mut current = image;
+    // A small photo looks the same in several sizes, so each picture has all of its places.
+    let mut pictures: Vec<(RgbImage, Vec<usize>)> = Vec::with_capacity(sizes.len());
+    let mut original = Some(image);
     let mut quarters_left = quarters % 4;
     for index in order {
-        let (w, h) = fit(width, height, sizes[index]);
-        if (w, h) != current.dimensions() {
-            current = resize(&current, w, h)?;
+        let target = fit(width, height, sizes[index]);
+        if let Some((_, places)) = pictures
+            .last_mut()
+            .filter(|(picture, _)| picture.dimensions() == target)
+        {
+            places.push(index);
+            continue;
         }
+        let mut picture = match pictures.last() {
+            Some((larger, _)) => resize(larger, target.0, target.1)?,
+            // Its memory is free again before anything is encoded.
+            None => match original.take() {
+                Some(image) if image.dimensions() == target => image,
+                Some(image) => resize(&image, target.0, target.1)?,
+                None => return Err("the photo is missing".into()),
+            },
+        };
         // Once, and only after the first resize, as there are far fewer pixels then.
-        let (mut w, mut h) = (w, h);
         if quarters_left != 0 {
-            current = turn::turned(current, quarters_left);
+            picture = turn::turned(picture, quarters_left);
             quarters_left = 0;
             if quarters % 2 == 1 {
                 (width, height) = (height, width);
-                (w, h) = (h, w);
             }
         }
-        derivatives[index] = Some(Derivative {
-            jpeg: encode(&current, icc.as_deref())?,
-            width: w,
-            height: h,
-        });
+        pictures.push((picture, vec![index]));
+    }
+    // Small pictures are encoded in one piece each, so they share the cores.
+    let files = pictures
+        .par_iter()
+        .map(|(picture, _)| encode(picture, icc.as_deref()))
+        .collect::<Result<Vec<_>, String>>()?;
+    let mut derivatives: Vec<Option<Derivative>> = sizes.iter().map(|_| None).collect();
+    for ((picture, places), jpeg) in pictures.iter().zip(files) {
+        for &index in places {
+            derivatives[index] = Some(Derivative {
+                jpeg: jpeg.clone(),
+                width: picture.width(),
+                height: picture.height(),
+            });
+        }
     }
 
     Ok(Processed {
@@ -595,6 +619,24 @@ mod tests {
             image::Rgb([(x % 256) as u8, (y % 256) as u8, 90])
         });
         encode(&image, Some(b"profile")).unwrap()
+    }
+
+    #[test]
+    fn each_size_is_there_even_if_the_photo_is_smaller() {
+        let sizes = |quarters, wanted: &[u32]| -> Vec<(u32, u32)> {
+            let photo = process(&jpeg(60, 40), wanted, quarters, None).unwrap();
+            let check = |d: &Derivative| {
+                assert_eq!(dimensions(&d.jpeg).unwrap(), (d.width, d.height));
+                (d.width, d.height)
+            };
+            photo.derivatives.iter().map(check).collect()
+        };
+        assert_eq!(
+            sizes(0, &[30, 100, 60, 200]),
+            [(30, 20), (60, 40), (60, 40), (60, 40)]
+        );
+        assert_eq!(sizes(1, &[30, 100, 200]), [(20, 30), (40, 60), (40, 60)]);
+        assert_eq!(sizes(2, &[]), []);
     }
 
     #[test]

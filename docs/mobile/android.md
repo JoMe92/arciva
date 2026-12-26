@@ -1,6 +1,8 @@
 # App for Android
 
-In work, and not published yet. It shows the interface of Arciva, connects with a server, and shares and saves exported files. It backs up the photos of the phone, shows them in the library, frees up space, and imports memory cards and drives. Without a connection, it shows and edits what it has kept. More is planned, see the [plan](../../openspec/changes/mobile-app/tasks.md).
+How to install and use it is in the [user guide](../user-guide/phone.md#app-for-android). This page is for those who work on it.
+
+The file is attached to each [GitHub release](https://github.com/JoMe92/arciva/releases/latest), and the app is not in a store yet. It shows the interface of Arciva, connects with a server, and shares and saves exported files. It backs up the photos of the phone, shows them in the library, frees up space, and imports memory cards and drives. Without a connection, it shows and edits what it has kept. More is planned, see the [plan](../../openspec/changes/mobile-app/tasks.md).
 
 [ADR-0012](../architecture/adrs/ADR-0012-mobile-app.md) explains how it is built.
 
@@ -12,20 +14,42 @@ In work, and not published yet. It shows the interface of Arciva, connects with 
 
 ## Backup of the phone
 
-Turn it on in the settings of Arciva. The code is in `mobile/android/…/backup/`:
+Turn it on in the settings of Arciva. **Rules** say which albums go into which project and whether mobile data may be used. The settings of versions without rules become the first rule. The code is in `mobile/android/…/backup/`:
 
 | File | Task |
 | --- | --- |
 | `Sender.kt` | Computes checksums, asks the server what is new, sends only that, and goes on after a break. Knows nothing of Android, so that other sources can use it. |
+| `BackupRules.kt` | The rules. An album belongs to one of them. |
+| `BackupQueue.kt` | Which rule a file belongs to, and whether something is left to do for it |
+| `BackupRun.kt` | One run: creates projects, sends, and looks again until nothing is left. Knows nothing of Android either. |
+| `BackupState.kt` | Counts for the interface, and why photos wait |
+| `BackupSettings.kt` | The rules, and the server and account they count for |
+| `BackupLog.kt` | What the server has of each file and said about projects, for each server and account |
 | `PhoneMedia.kt` | Photos and albums of the phone. Reads the original files with their place. |
-| `BackupLog.kt` | What the server has of each file, for each server and account |
-| `BackupWorker.kt` | One run |
+| `PickedFiles.kt` | Files that the user has picked, until the server has them |
+| `BackupWork.kt` | One run with the settings of this phone |
+| `BackupWorker.kt`, `BackupTransfer.kt` | How Android starts it |
+| `Turn.kt` | Lets only one run send at a time |
 | `BackupSchedule.kt` | Runs after new photos, every six hours, and when the app opens |
 
+What a rule does with a file depends on what the server has of it:
+
+| The server says | A rule | Copy of a card, or a picked file |
+| --- | --- | --- |
+| new | sends it into the project | sends it into the project |
+| present | puts the photo into the project, without its bytes | the same, as an import |
+| in the trash, or deleted | leaves it alone | brings it back, if the import has a project or the file was picked |
+
+- **Projects:** the backup creates a project once for each server and account. If the server does not know it later, the user has deleted it. The photos then go into the library, and the status says `projectGone`. A file whose rule names another project waits again and is only put there.
+- **Networks:** a run of `WorkManager` keeps the network that it was planned with. So `backup` sends everything on networks that are not metered, and `backup-mobile` sends only files of rules with mobile data, on any network. If the network becomes metered, `backup` stops after the next part of the file and goes on later. Copies of cards follow the first rule.
+- **Long backups:** since Android 14, `run({rule})` starts a transfer of the user (`BackupTransfer.kt`), which goes first. Other work may take 6 hours a day while the app is closed (Android 15). Then it goes on in parts of ten minutes until somebody opens the app.
+- **Photos from the phone:** only files of the gallery are sent with `source: "phone"`. Once for each server, the app also names the photos it sent before, if the server knows `photo-source`.
+- **Another server or account:** the rules stay and wait until the user confirms them.
+- **Picked files** wait in the log. Android lets the app read a limited number of them after a restart. The others are copied into the app until they are sent. Those that fail are dropped after a week.
 - The login is that of the interface. If it ends, the backup waits for the next login. After each login and logout, a run starts again, also that of a memory card, so that no photo gets into another account.
 - If the app is closed, Android gives a run about ten minutes. A long backup goes on in the next one. While the app is open, it runs without a break.
 - Without HTTPS, the app asks the server who it is before it sends the login, and again in each other network or after ten minutes (`ServerIdentity.kt`). The key comes from the first answer. If another device has the address, the backup waits and the interface shows a message. After a change of `SECRET_KEY`, choose the server again on the login page.
-- Photos that were deleted on the server are not sent again, and the backup deletes nothing on the phone.
+- The backup deletes nothing on the phone.
 
 ## Photos of the phone in the library
 
@@ -110,6 +134,12 @@ keytool -genkeypair -keystore arciva.keystore -storetype PKCS12 -alias arciva \
   -keyalg RSA -keysize 4096 -validity 10000 -dname CN=Arciva
 base64 -w0 arciva.keystore | gh secret set ANDROID_KEYSTORE
 gh secret set ANDROID_KEYSTORE_PASSWORD
+```
+
+Releases from v0.52.0 on are signed with the key that has this SHA-256 fingerprint. `apksigner verify --print-certs arciva-android.apk` shows it without colons:
+
+```text
+6F:2A:D5:5B:2F:FA:2F:29:9E:DC:8E:91:75:1C:8A:CA:5D:E7:3C:78:52:21:A1:38:E0:F6:E5:BA:7E:07:B3:AE
 ```
 
 Keep the file and its password in a safe place outside of the repository. Without them, nobody can update the installed app: users would have to remove it first.

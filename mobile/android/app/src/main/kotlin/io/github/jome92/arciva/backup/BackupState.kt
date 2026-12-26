@@ -1,0 +1,67 @@
+package io.github.jome92.arciva.backup
+
+enum class Network { NONE, METERED, FREE }
+
+/** How far the backup is with some files. */
+class BackupCount(
+    val photos: Int,
+    val done: Int,
+    val waiting: Int,
+    val waitingBytes: Long,
+    val failed: List<Pair<SourceFile, String>>,
+    val tooLarge: List<SourceFile>,
+    val lastAt: Long,
+) {
+    companion object {
+        fun of(files: List<Queued>, entries: Map<String, Entry>, projects: Projects): BackupCount {
+            var waiting = 0
+            var bytes = 0L
+            var lastAt = 0L
+            val failed = mutableListOf<Pair<SourceFile, String>>()
+            val tooLarge = mutableListOf<SourceFile>()
+            for (file in files) {
+                val entry = entries[file.key]?.takeIf { it.version == file.version }
+                if (entry?.state == Entry.DONE) lastAt = maxOf(lastAt, entry.doneAt)
+                if (BackupQueue.isWaiting(file, entry, projects)) {
+                    waiting++
+                    // What the server has is only put into the project.
+                    if (entry?.state != Entry.DONE) bytes += file.size
+                } else if (entry?.state == Entry.FAILED) {
+                    if (entry.tooLarge) tooLarge += file else failed += file to entry.reason.orEmpty()
+                }
+            }
+            val done = files.size - waiting - failed.size - tooLarge.size
+            return BackupCount(files.size, done, waiting, bytes, failed, tooLarge, lastAt)
+        }
+    }
+}
+
+/** What decides whether photos can be sent now. */
+class Conditions(
+    /** The user wants the backup for this server. */
+    val connected: Boolean,
+    val permitted: Boolean,
+    /** How the last run ended. */
+    val problem: String?,
+    val network: Network,
+) {
+    /** Why photos wait, as the interface knows it, or null. */
+    fun waitsFor(mobileData: Boolean, waiting: Int): String? = when {
+        !connected -> "not-connected"
+        !permitted -> "permission"
+        problem in FOR_THE_USER -> problem
+        waiting == 0 -> null
+        !mobileData && network != Network.FREE -> "wifi"
+        network == Network.NONE || problem != null -> "server"
+        else -> null
+    }
+
+    companion object {
+        const val NOT_PERMITTED = "not-permitted"
+        const val OTHER_ACCOUNT = "other-account"
+        const val SIGNED_OUT = "signed-out"
+        const val OTHER_SERVER = "other-server"
+        const val NO_CONNECTION = "no-connection"
+        private val FOR_THE_USER = setOf(OTHER_ACCOUNT, SIGNED_OUT, OTHER_SERVER)
+    }
+}

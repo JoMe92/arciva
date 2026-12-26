@@ -57,7 +57,8 @@ describe('rules of the design system', () => {
     [
       'requests without the words for a missing connection',
       /(?<![\w.`])fetch\(/g,
-      (path: string) => /shared\/api\/(?!send)/.test(path),
+      // Files are loaded by the editor and its workers, which say themselves what failed.
+      (path: string) => /shared\/api\/(?!send|files)/.test(path),
     ],
     [
       'alerts of the browser',
@@ -79,9 +80,9 @@ describe('rules of the design system', () => {
 
   // What older code still does. Lower the number when you repair some, never raise it.
   it.each([
-    ['colors with a value behind the comma', 876, () => total(found(/\[var\(--[\w-]+,\s*#/g))],
+    ['colors with a value behind the comma', 564, () => total(found(/\[var\(--[\w-]+,\s*#/g))],
     ['levels as numbers', 17, () => total(found(/\bz-\[\d+\]/g))],
-    ['buttons from single classes', 53, ownButtons],
+    ['buttons from single classes', 39, ownButtons],
   ])('has not more %s than before', (_, limit, count) => {
     expect(count()).toBeLessThanOrEqual(limit)
   })

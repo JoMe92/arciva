@@ -6,26 +6,14 @@ import {
   type WindowFolder,
 } from './api/windowFolders'
 import { extensionOf } from './photoFiles'
+import { windowKey } from './windowKey'
 
 // In the desktop application, the server is on the same computer. It opens the dialog of
 // the system and reads the folder, because the browser in the window would first ask
 // whether an address that nobody knows may see the files.
 
-const KEY = 'arciva:window'
-const HASH = '#window='
-
-/** The window hands over its key in the address, from where it goes before anyone copies it. */
-export function takeWindowKey() {
-  if (!window.location.hash.startsWith(HASH)) return
-  sessionStorage.setItem(KEY, window.location.hash.slice(HASH.length))
-  history.replaceState(history.state, '', window.location.pathname + window.location.search)
-}
-
-/** Whether this page is in the window of the desktop application, which has a dialog. */
-export const isInWindow = () => Boolean(sessionStorage.getItem(KEY))
-
 /** Null if it was closed without a folder. */
-export const chooseWindowFolder = () => chooseFolderInWindow(sessionStorage.getItem(KEY) ?? '')
+export const chooseWindowFolder = () => chooseFolderInWindow(windowKey())
 
 type Place = { folder: string; path: string }
 

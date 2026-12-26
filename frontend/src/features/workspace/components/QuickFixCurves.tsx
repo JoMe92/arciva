@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import { useRemembered } from '../../../shared/hooks/useRemembered'
 import { QuickFixCurvesState, CurvePoint } from '../quickFixState'
 import { QuickFixGroup } from './QuickFixGroup'
 import { SliderControl, SliderControlProps } from './QuickFixSlider'
@@ -9,7 +9,6 @@ type QuickFixCurvesProps = {
   state: QuickFixCurvesState
   onChange: (updater: (prev: QuickFixCurvesState) => QuickFixCurvesState) => void
   disabled: boolean
-  onReset: () => void
   sliderEvents: Pick<
     SliderControlProps,
     'onPointerDown' | 'onPointerUp' | 'onPointerCancel' | 'onBlur'
@@ -26,14 +25,12 @@ const CHANNELS: { id: Channel; label: string; color: string }[] = [
   { id: 'blue', label: t('Blue'), color: '#3B82F6' }, // blue-500
 ]
 
-export function QuickFixCurves({
-  state,
-  onChange,
-  disabled,
-  onReset,
-  sliderEvents,
-}: QuickFixCurvesProps) {
-  const [activeChannel, setActiveChannel] = useState<Channel>('master')
+export function QuickFixCurves({ state, onChange, disabled, sliderEvents }: QuickFixCurvesProps) {
+  const [activeChannel, setActiveChannel] = useRemembered(
+    'workspace-curve-channel',
+    CHANNELS.map(({ id }) => id),
+    'master'
+  )
 
   const points = state[activeChannel]
   const activeColor = CHANNELS.find((c) => c.id === activeChannel)?.color || 'currentColor'
@@ -104,7 +101,7 @@ export function QuickFixCurves({
           {...sliderEvents}
         />
 
-        <div className="flex justify-between">
+        <div className="flex justify-end">
           <button
             type="button"
             className="text-xs font-medium text-[var(--text-muted,#6B645B)] hover:text-[var(--text,#1F1E1B)] disabled:opacity-60"
@@ -112,15 +109,6 @@ export function QuickFixCurves({
             disabled={disabled}
           >
             {t('Reset channel')}
-          </button>
-
-          <button
-            type="button"
-            className="text-xs font-medium text-[var(--text,#1F1E1B)] underline-offset-2 hover:underline disabled:opacity-60"
-            onClick={onReset}
-            disabled={disabled}
-          >
-            {t('Reset all curves')}
           </button>
         </div>
       </div>

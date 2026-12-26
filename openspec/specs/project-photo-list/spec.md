@@ -58,12 +58,39 @@ A project SHALL show its photos in one of these orders: newest first, oldest fir
 - **WHEN** the server cannot be reached
 - **THEN** the photos keep their order and a text above them says so
 
+### Requirement: Choose a year, a month or a day
+The dates of a project SHALL be offered as years, their months and their days. Choosing one of them SHALL show only its photos and SHALL combine with the other filters, and choosing it again SHALL show all photos. Opening a year or a month to see what it consists of SHALL NOT change which photos are shown.
+
+#### Scenario: Month
+- **WHEN** a user chooses August in a project with the photos of a whole year
+- **THEN** all photos of August are shown, without choosing its days
+
+#### Scenario: Year
+- **WHEN** a user chooses a year
+- **THEN** all photos of that year are shown
+
+#### Scenario: Select a month
+- **WHEN** a month is chosen and a user presses Ctrl + A
+- **THEN** the photos of this month are selected, and no others
+
+#### Scenario: Load the page again
+- **WHEN** a user loads the project again while a month is chosen
+- **THEN** the month is still chosen, and the list of dates shows it
+
 ### Requirement: Jump to a date in a project
-A long list of photos sorted by date SHALL have the same handle as the library.
+A long list of photos sorted by date SHALL have the same handle as the library. It SHALL name the date by the same rule, from the dates of the photos in the list.
 
 #### Scenario: Old photo on a phone
-- **WHEN** a user drags the handle to the end of a project with 5,000 photos
-- **THEN** the oldest photos and their month are shown, and photos passed are not loaded
+- **WHEN** a user drags the handle to the end of a project with 5,000 photos of several years
+- **THEN** the oldest photos and their month and year are shown, and photos passed are not loaded
+
+#### Scenario: Project of one day
+- **WHEN** all photos of a project were taken on one day
+- **THEN** the handle names the time, such as "14:10"
+
+#### Scenario: Day chosen in a project
+- **WHEN** a user has chosen a day of a project with photos of several months
+- **THEN** the handle names the time
 
 ### Requirement: The open photo stays
 The open photo SHALL stay open when the list changes and still contains it.
@@ -165,7 +192,7 @@ What applies to all photos of a project SHALL wait until all are known, or say t
 
 #### Scenario: Dates
 - **WHEN** the list is not complete
-- **THEN** the dates in the sidebar are marked as those of the photos loaded so far, a chosen day stays chosen, and the handle for dates is not shown
+- **THEN** the dates in the sidebar are marked as those of the photos loaded so far, a chosen year, month or day stays chosen, and the handle for dates is not shown
 
 #### Scenario: Numbers of the dates
 - **WHEN** RAW and JPEG files are shown as one photo

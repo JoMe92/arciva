@@ -2,7 +2,7 @@ import './index.css'
 import { loadTexts } from './shared/i18n'
 import { LANGUAGE } from './shared/language'
 import { primeTheme } from './shared/theme'
-import { takeWindowKey } from './shared/windowFolder'
+import { takeWindowKey } from './shared/windowKey'
 
 primeTheme()
 takeWindowKey()

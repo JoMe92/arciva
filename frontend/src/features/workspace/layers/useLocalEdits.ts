@@ -25,13 +25,18 @@ import type { BrushSettings } from './brush'
 import { avoidDust, coverDust, DEFAULT_SENSITIVITY, isDust } from './dust'
 import {
   createMaskPart,
+  emptyMask,
   freeName,
+  invertMask,
   MASK_NAMES,
   MAX_LAYERS,
   MAX_MASK_PARTS,
   moveLayer,
   newId,
+  placeLayer,
+  withNewPart,
 } from './layerState'
+import { useMaskDisplay } from './maskDisplay'
 import { hslOf, stepsBeforePointColors } from './pointColor'
 import { colorAt, loadPixels, photoPixels } from './photoPixels'
 import type { ImageMask, Layer, MaskPart, MaskType, Position, RetouchStep, Stroke } from './types'
@@ -67,11 +72,12 @@ type Session = {
   tool: PhotoTool | null
   /** The chosen repair. */
   step: number | null
-  /** Shows in red where the layer applies. */
+  /** The mask is being changed, so the photo shows where the layer applies. */
   showMask: boolean
 }
 
-type Change = (updater: (prev: QuickFixState) => QuickFixState, description?: string) => void
+/** Gives back the step of the history, for a notice with "Undo". */
+type Change = (updater: (prev: QuickFixState) => QuickFixState, description?: string) => unknown
 type NewPart = Exclude<MaskType, 'image'>
 const PREVIEW_EDGE = 1024
 
@@ -91,17 +97,23 @@ export function useLocalEdits({
   state,
   onChange,
   onLive,
+  onDeleted,
 }: {
   source: PhotoSource | null
   state: QuickFixState | null
   onChange: Change
   /** Shows a state that is not saved yet, or the saved one again. */
   onLive: (state: QuickFixState | null) => void
+  /** Something is gone, and `step` brings it back. */
+  onDeleted?: (message: string, step: unknown) => void
 }) {
   const assetId = source?.assetId ?? null
   const [stored, setSession] = useState<Session | null>(null)
   const [brush, setBrush] = useState<BrushSettings>({ size: 0.55, softness: 0.5, opacity: 1 })
   const [erase, setErase] = useState(false)
+  /** The other one of brush and eraser, as long as a key is held. */
+  const [swapped, setSwapped] = useState(false)
+  const [display, setDisplay] = useMaskDisplay()
   const [working, setWorking] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const [progress, setProgress] = useState<string | null>(null)
@@ -133,6 +145,13 @@ export function useLocalEdits({
   const chosenPart = tool?.type === 'mask' ? layer?.mask[tool.part] : undefined
   const currentFinding =
     chosenPart?.type === 'image' && chosenPart.image === finding?.image ? finding : null
+
+  /** Whether a finger on the photo paints. */
+  const paints =
+    chosenPart?.type === 'brush' ||
+    (tool !== null &&
+      ['heal', 'clone', 'remove', 'dust'].includes(tool.type) &&
+      !(tool.type === 'remove' && removeBy === 'object'))
 
   const update = useCallback(
     (change: Partial<Session>) => {
@@ -188,7 +207,8 @@ export function useLocalEdits({
   )
 
   return useMemo(() => {
-    const addLayer = (type: MaskType | null) => {
+    /** `null` covers the whole photo, and `empty` nothing until something is painted. */
+    const addLayer = (type: MaskType | 'empty' | null) => {
       if (!state || state.layers.length >= MAX_LAYERS) return
       if (type === 'image') {
         setErase(false)
@@ -197,11 +217,11 @@ export function useLocalEdits({
       }
       const created: Layer = {
         id: newId(),
-        name: freeName(type ? MASK_NAMES[type] : t('Layer'), state.layers),
+        name: freeName(type && type !== 'empty' ? MASK_NAMES[type] : t('Layer'), state.layers),
         enabled: true,
         opacity: 1,
         look: createLayerLook(),
-        mask: type ? [createMaskPart(type)] : [],
+        mask: type === 'empty' ? emptyMask() : type ? [createMaskPart(type)] : [],
       }
       onChange((prev) => ({ ...prev, layers: [...prev.layers, created] }), t('Add layer'))
       setErase(false)
@@ -220,10 +240,26 @@ export function useLocalEdits({
         return update({ tool: { type: 'object', op } })
       }
       const part = { ...createMaskPart(type), op }
-      changeLayer(layer.id, (prev) => ({ ...prev, mask: [...prev.mask, part] }), t('Change mask'))
-      setErase(false)
-      update({ tool: { type: 'mask', part: layer.mask.length }, showMask: true })
+      const mask = withNewPart(layer.mask, part)
+      changeLayer(layer.id, (prev) => ({ ...prev, mask }), t('Change mask'))
+      setErase(op === 'subtract')
+      update({ tool: { type: 'mask', part: mask.length - 1 }, showMask: true })
     }
+
+    /** Goes on with a part of this kind, or makes one. The eraser is a brush as well. */
+    const startMask = (kind: MaskType | 'eraser') => {
+      if (!layer) return
+      const type = kind === 'eraser' ? 'brush' : kind
+      const own = layer.mask.flatMap((part, at) => (part.type === type ? at : []))
+      const open = tool?.type === 'mask' ? tool.part : -1
+      const adding = own.filter((at) => layer.mask[at].op !== 'subtract')
+      const at = own.includes(open) ? open : (kind === 'brush' ? adding : own).at(-1)
+      if (at === undefined) return addPart(type, kind === 'eraser' ? 'subtract' : 'add')
+      update({ tool: { type: 'mask', part: at }, step: null, showMask: true })
+      setErase(kind === 'eraser')
+    }
+    const setMask = (id: string, change: (mask: MaskPart[]) => MaskPart[], description: string) =>
+      changeLayer(id, (prev) => ({ ...prev, mask: change(prev.mask) }), description)
 
     const withPart = (index: number, part: MaskPart) => (prev: QuickFixState) => ({
       ...prev,
@@ -259,9 +295,19 @@ export function useLocalEdits({
       layer,
       tool,
       step: state && session.step !== null && state.retouch[session.step] ? session.step : null,
-      showMask: session.showMask && Boolean(layer),
+      /** Whether the photo shows where the layer applies. */
+      showMask:
+        Boolean(layer?.mask.length) &&
+        (display.view === 'always' || (display.view === 'painting' && session.showMask)),
+      display,
+      setDisplay,
+      /** The photo and its saved edits, for the small pictures of the masks. */
+      source,
+      saved: state,
+      paints,
       brush,
-      erase,
+      erase: erase !== swapped,
+      setSwapped,
       working: working > 0,
       /** What is being waited for, if that takes long. */
       progress,
@@ -272,7 +318,9 @@ export function useLocalEdits({
       points: currentFinding?.points ?? [],
       setBrush,
       setErase,
-      setShowMask: (showMask: boolean) => update({ showMask }),
+      setShowMask: (showMask: boolean) => {
+        if (showMask !== session.showMask) update({ showMask })
+      },
       selectLayer: (layerId: string | null) => {
         if (layerId !== session.layerId) update({ layerId, tool: null, showMask: false })
       },
@@ -280,16 +328,17 @@ export function useLocalEdits({
         update({
           tool: next,
           step: next && ['mask', 'object', 'point'].includes(next.type) ? null : session.step,
-          showMask: next?.type === 'mask' || (next?.type !== 'point' && session.showMask),
+          showMask: next?.type === 'mask' || (next?.type === 'object' && session.showMask),
         }),
       selectStep: (step: number | null) => update({ step }),
       addLayer,
       changeLayer,
       removeLayer: (id: string) => {
-        onChange(
+        const step = onChange(
           (prev) => ({ ...prev, layers: prev.layers.filter((entry) => entry.id !== id) }),
           t('Delete layer')
         )
+        onDeleted?.(t('Layer deleted.'), step)
         if (id === session.layerId) update({ layerId: null, tool: null, showMask: false })
       },
       duplicateLayer: (id: string) => {
@@ -300,23 +349,44 @@ export function useLocalEdits({
           const at = prev.layers.findIndex((entry) => entry.id === id) + 1
           return { ...prev, layers: [...prev.layers.slice(0, at), copy, ...prev.layers.slice(at)] }
         }, t('Duplicate layer'))
-        update({ layerId: copy.id, tool: null })
+        update({ layerId: copy.id, tool: null, showMask: false })
       },
       moveLayer: (id: string, by: 1 | -1) =>
         onChange((prev) => ({ ...prev, layers: moveLayer(prev.layers, id, by) }), t('Move layer')),
+      /** `to` counts from the bottom of the stack. */
+      placeLayer: (id: string, to: number) =>
+        onChange((prev) => ({ ...prev, layers: placeLayer(prev.layers, id, to) }), t('Move layer')),
+      invertMask: (id: string) => setMask(id, invertMask, t('Invert mask')),
+      /** Leaves a layer that applies nowhere, ready to be painted. */
+      clearMask: (id: string) => {
+        setMask(id, emptyMask, t('Clear mask'))
+        setErase(false)
+        update({ layerId: id, tool: { type: 'mask', part: 0 }, step: null, showMask: true })
+      },
+      copyMask: (id: string, from: string) => {
+        const original = state?.layers.find((entry) => entry.id === from)
+        if (!original) return
+        setMask(id, () => original.mask, t('Copy mask'))
+        update({ layerId: id, tool: null, showMask: false })
+      },
       addPart,
+      startMask,
       /** Forgets a change that was only shown. */
       cancel: () => onLive(null),
-      changePart: (index: number, part: MaskPart, done = true) =>
-        change(withPart(index, part), done, t('Change mask')),
+      changePart: (index: number, part: MaskPart, done = true) => {
+        // A slider has hidden it.
+        if (!session.showMask) update({ showMask: true })
+        change(withPart(index, part), done, t('Change mask'))
+      },
       removePart: (index: number) => {
         if (!layer) return
-        changeLayer(
+        const step = changeLayer(
           layer.id,
           (prev) => ({ ...prev, mask: prev.mask.filter((_, at) => at !== index) }),
           t('Change mask')
         )
-        update({ tool: null })
+        onDeleted?.(t('Part of the mask deleted.'), step)
+        update({ tool: null, showMask: false })
       },
       /** Takes the color at a place for a part of the mask. */
       pickColor: (index: number, place: Position) => {
@@ -388,12 +458,12 @@ export function useLocalEdits({
               ...change,
             }))
           if (op && layer) {
-            show({ tool: { type: 'mask', part: layer.mask.length } })
             const added = { ...part, op }
+            show({ tool: { type: 'mask', part: withNewPart(layer.mask, added).length - 1 } })
             return (prev) => ({
               ...prev,
               layers: prev.layers.map((entry) =>
-                entry.id === layer.id ? { ...entry, mask: [...entry.mask, added] } : entry
+                entry.id === layer.id ? { ...entry, mask: withNewPart(entry.mask, added) } : entry
               ),
             })
           }
@@ -536,18 +606,23 @@ export function useLocalEdits({
     changeLayer,
     chosenPart,
     currentFinding,
+    display,
     dust,
     erase,
     error,
     faintShown,
     layer,
     onChange,
+    onDeleted,
     onLive,
+    paints,
     progress,
     removeBy,
     session,
+    setDisplay,
     source,
     state,
+    swapped,
     tool,
     update,
     work,

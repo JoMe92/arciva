@@ -1,4 +1,5 @@
 import React, { useLayoutEffect, useRef } from 'react'
+import { CloseIcon } from '../features/workspace/components/icons'
 import { t } from '../shared/i18n'
 
 /**
@@ -75,9 +76,9 @@ export function PageNotice({
           aria-label={closeLabel}
           title={closeLabel}
           onClick={onClose}
-          className="h-11 w-11 flex-none text-lg"
+          className="icon-button icon-button--plain"
         >
-          <span aria-hidden="true">×</span>
+          <CloseIcon className="h-5 w-5" aria-hidden="true" />
         </button>
       </div>
     </section>

@@ -1,6 +1,11 @@
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
+import Field from '../../components/Field'
+import OptionCards from '../../components/OptionCards'
+import SegmentedChoice from '../../components/SegmentedChoice'
+import { SliderControl } from './components/QuickFixSlider'
 import type { ExportSharpening, WatermarkPlace } from '../../shared/api/exports'
-import { hasQuality, type ExportSettingsSnapshot } from './exportPresets'
+import { FULL_SIZE, hasQuality, type ExportSettingsSnapshot } from './exportPresets'
+import { formatPercent } from '../../shared/format'
 import { t } from '../../shared/i18n'
 
 const MIN_LONG_EDGE = 256
@@ -45,22 +50,31 @@ export function namePatternError({ namePattern }: ExportSettingsSnapshot) {
 export const exportSettingsError = (settings: ExportSettingsSnapshot) =>
   longEdgeError(settings) ?? fileLimitError(settings) ?? namePatternError(settings)
 
-function Problem({ children }: { children: ReactNode }) {
-  return children ? (
-    <p role="alert" className="field-error">
-      {children}
-    </p>
-  ) : null
-}
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <label className="field-label">
-      {label}
-      {children}
-    </label>
-  )
-}
+const own = (value: string) => ({ value, label: value })
+const FORMATS = ['JPEG', 'PNG', 'TIFF', 'AVIF'].map(own) as {
+  value: ExportSettingsSnapshot['outputFormat']
+  label: string
+}[]
+const SHEETS: { value: '' | ExportSettingsSnapshot['contactSheetFormat']; label: string }[] = [
+  { value: '', label: t('None', undefined, 'contact sheet') },
+  { value: 'PDF', label: t('PDF') },
+  { value: 'JPEG', label: 'JPEG' },
+  { value: 'TIFF', label: 'TIFF' },
+]
+const PAIRS: { value: ExportSettingsSnapshot['rawHandling']; title: string }[] = [
+  { value: 'developed', title: t('Use the JPEG of the camera') },
+  { value: 'raw', title: t('Develop the RAW file') },
+]
+const SHARPENING: { value: ExportSharpening; label: string }[] = [
+  { value: 'none', label: t('Off') },
+  { value: 'low', label: t('Low') },
+  { value: 'standard', label: t('Standard') },
+  { value: 'high', label: t('High') },
+]
+const TONES: { value: ExportSettingsSnapshot['watermark']['tone']; label: string }[] = [
+  { value: 'light', label: t('White') },
+  { value: 'dark', label: t('Black') },
+]
 
 /** Every setting of an export. */
 export function ExportSettingsForm({
@@ -73,239 +87,213 @@ export function ExportSettingsForm({
   /** Some photos exist as RAW and JPEG. */
   hasPairs: boolean
 }) {
-  const error = longEdgeError(settings)
-  const nameError = namePatternError(settings)
-  const limitError = fileLimitError(settings)
   const [ownName, setOwnName] = useState(
     () => !NAME_CHOICES.some(({ pattern }) => pattern === settings.namePattern)
   )
   const { watermark } = settings
   const changeMark = (patch: Partial<typeof watermark>) =>
     onChange({ watermark: { ...watermark, ...patch } })
-  const sheet = settings.contactSheetEnabled ? settings.contactSheetFormat : ''
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      <Field label={t('Format')}>
-        <select
-          value={settings.outputFormat}
-          onChange={(event) =>
-            onChange({ outputFormat: event.target.value as typeof settings.outputFormat })
-          }
-          className="field"
-        >
-          <option value="JPEG">{'JPEG'}</option>
-          <option value="PNG">{'PNG'}</option>
-          <option value="TIFF">{'TIFF'}</option>
-          <option value="AVIF">{t('AVIF, smaller than JPEG')}</option>
-        </select>
-      </Field>
-      {hasQuality(settings) ? (
-        <Field label={settings.outputFormat === 'AVIF' ? t('Quality') : t('JPEG quality')}>
-          <select
-            value={settings.jpegQuality}
-            onChange={(event) => onChange({ jpegQuality: Number(event.target.value) })}
-            className="field"
-          >
-            {QUALITIES.map((value) => (
-              <option key={value} value={value}>
-                {value}
-              </option>
-            ))}
-          </select>
-        </Field>
-      ) : null}
+    <div className="space-y-4">
       <div>
-        <Field label={t('Longest side in pixels')}>
-          <input
-            type="number"
-            inputMode="numeric"
-            min={MIN_LONG_EDGE}
-            max={MAX_LONG_EDGE}
-            placeholder={t('Original size')}
-            value={settings.sizeMode === 'resize' ? settings.longEdge || '' : ''}
-            onChange={(event) =>
-              onChange(
-                event.target.value
-                  ? { sizeMode: 'resize', longEdge: Number(event.target.value) }
-                  : { sizeMode: 'original' }
-              )
-            }
-            aria-invalid={Boolean(error)}
-            className="field"
-          />
-        </Field>
-        <Problem>{error}</Problem>
+        <SegmentedChoice
+          label={t('Format')}
+          labelled
+          name="export-format"
+          options={FORMATS}
+          value={settings.outputFormat}
+          onChange={(outputFormat) => onChange({ outputFormat })}
+        />
+        {settings.outputFormat === 'AVIF' ? (
+          <p className="field-hint">{t('AVIF files are smaller than JPEG.')}</p>
+        ) : null}
       </div>
-      <Field label={t('Contact sheet')}>
-        <select
-          value={sheet}
-          onChange={(event) => {
-            const format = event.target.value as typeof settings.contactSheetFormat | ''
-            onChange(
-              format
-                ? { contactSheetEnabled: true, contactSheetFormat: format }
-                : { contactSheetEnabled: false }
-            )
-          }}
-          className="field"
-        >
-          <option value="">{t('None', undefined, 'contact sheet')}</option>
-          <option value="PDF">{t('PDF')}</option>
-          <option value="JPEG">{'JPEG'}</option>
-          <option value="TIFF">{'TIFF'}</option>
-        </select>
-      </Field>
-      {hasPairs ? (
-        <Field label={t('Pairs of RAW and JPEG')}>
-          <select
-            value={settings.rawHandling}
-            onChange={(event) =>
-              onChange({ rawHandling: event.target.value as typeof settings.rawHandling })
-            }
-            className="field"
-          >
-            <option value="developed">{t('Use the JPEG of the camera')}</option>
-            <option value="raw">{t('Develop the RAW file')}</option>
-          </select>
-        </Field>
+      {hasQuality(settings) ? (
+        <SegmentedChoice
+          label={settings.outputFormat === 'AVIF' ? t('Quality') : t('JPEG quality')}
+          labelled
+          name="export-quality"
+          options={QUALITIES.map((value) => own(String(value)))}
+          value={String(settings.jpegQuality)}
+          onChange={(value) => onChange({ jpegQuality: Number(value) })}
+        />
       ) : null}
-      {settings.outputFormat === 'JPEG' ? (
-        <div>
-          <Field label={t('Largest file in KB')}>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label={t('Longest side in pixels')} error={longEdgeError(settings)}>
+          {(field) => (
             <input
+              {...field}
               type="number"
               inputMode="numeric"
-              min={MIN_FILE_KB}
-              max={MAX_FILE_KB}
-              placeholder={t('No limit')}
-              value={settings.maxFileKb ?? ''}
+              min={MIN_LONG_EDGE}
+              max={MAX_LONG_EDGE}
+              placeholder={t('Original size')}
+              value={settings.sizeMode === 'resize' ? settings.longEdge || '' : ''}
               onChange={(event) =>
-                onChange({ maxFileKb: event.target.value ? Number(event.target.value) : null })
+                onChange(
+                  event.target.value
+                    ? { sizeMode: 'resize', longEdge: Number(event.target.value) }
+                    : { sizeMode: 'original' }
+                )
               }
-              aria-invalid={Boolean(limitError)}
-              className="field"
             />
+          )}
+        </Field>
+        {settings.outputFormat === 'JPEG' ? (
+          <Field label={t('Largest file in KB')} error={fileLimitError(settings)}>
+            {(field) => (
+              <input
+                {...field}
+                type="number"
+                inputMode="numeric"
+                min={MIN_FILE_KB}
+                max={MAX_FILE_KB}
+                placeholder={t('No limit')}
+                value={settings.maxFileKb ?? ''}
+                onChange={(event) =>
+                  onChange({ maxFileKb: event.target.value ? Number(event.target.value) : null })
+                }
+              />
+            )}
           </Field>
-          <Problem>{limitError}</Problem>
-        </div>
+        ) : null}
+      </div>
+      {hasPairs ? (
+        <OptionCards
+          legend={t('Pairs of RAW and JPEG')}
+          name="export-pairs"
+          options={PAIRS}
+          value={settings.rawHandling}
+          onChange={(rawHandling) => onChange({ rawHandling })}
+        />
       ) : null}
-      <Field label={t('Sharpen for the output')}>
-        <select
+      <div>
+        <SegmentedChoice
+          label={t('Sharpen for the output')}
+          labelled
+          name="export-sharpening"
+          options={SHARPENING}
           value={settings.sharpening}
-          onChange={(event) => onChange({ sharpening: event.target.value as ExportSharpening })}
-          className="field"
-        >
-          <option value="none">{t('Off')}</option>
-          <option value="low">{t('Low')}</option>
-          <option value="standard">{t('Standard')}</option>
-          <option value="high">{t('High, for matte paper')}</option>
-        </select>
-      </Field>
+          onChange={(sharpening) => onChange({ sharpening })}
+        />
+        <p className="field-hint">{t('“High” is for matte paper.')}</p>
+      </div>
+      <SegmentedChoice
+        label={t('Contact sheet')}
+        labelled
+        name="export-sheet"
+        options={SHEETS}
+        value={settings.contactSheetEnabled ? settings.contactSheetFormat : ''}
+        onChange={(format) =>
+          onChange(
+            format
+              ? { contactSheetEnabled: true, contactSheetFormat: format }
+              : { contactSheetEnabled: false }
+          )
+        }
+      />
       <Field label={t('File names')}>
-        <select
-          value={ownName ? 'own' : settings.namePattern}
-          onChange={(event) => {
-            const own = event.target.value === 'own'
-            setOwnName(own)
-            onChange({ namePattern: own ? settings.namePattern || '{name}' : event.target.value })
-          }}
-          className="field"
-        >
-          {NAME_CHOICES.map(({ pattern, label }) => (
-            <option key={pattern} value={pattern}>
-              {label}
-            </option>
-          ))}
-          <option value="own">{t('Own pattern')}</option>
-        </select>
+        {(field) => (
+          <select
+            {...field}
+            value={ownName ? 'own' : settings.namePattern}
+            onChange={(event) => {
+              const chosen = event.target.value === 'own'
+              setOwnName(chosen)
+              onChange({
+                namePattern: chosen ? settings.namePattern || '{name}' : event.target.value,
+              })
+            }}
+          >
+            {NAME_CHOICES.map(({ pattern, label }) => (
+              <option key={pattern} value={pattern}>
+                {label}
+              </option>
+            ))}
+            <option value="own">{t('Own pattern')}</option>
+          </select>
+        )}
       </Field>
       {ownName ? (
-        <div className="sm:col-span-2">
-          <Field label={t('Pattern of the names')}>
+        <Field
+          label={t('Pattern of the names')}
+          error={namePatternError(settings)}
+          hint={t('Possible: {value}', {
+            value: NAME_PARTS.map((part) => `{${part}}`).join(' '),
+          })}
+        >
+          {(field) => (
             <input
+              {...field}
               value={settings.namePattern}
               maxLength={120}
               autoCapitalize="off"
               spellCheck={false}
               onChange={(event) => onChange({ namePattern: event.target.value })}
-              aria-invalid={Boolean(nameError)}
-              className="field"
             />
-          </Field>
-          <Problem>{nameError}</Problem>
-          <p className="field-hint">
-            {t('Possible: {value}', { value: NAME_PARTS.map((part) => `{${part}}`).join(' ') })}
-          </p>
-        </div>
+          )}
+        </Field>
       ) : null}
-      <div className="sm:col-span-2">
-        <Field label={t('Watermark')}>
+      <Field label={t('Watermark')}>
+        {(field) => (
           <input
+            {...field}
             value={watermark.text}
             maxLength={100}
             placeholder={t('None', undefined, 'text')}
             onChange={(event) => changeMark({ text: event.target.value })}
-            className="field"
           />
-        </Field>
-      </div>
+        )}
+      </Field>
       {watermark.text.trim() ? (
         <>
           <Field label={t('Place of the watermark')}>
-            <select
-              value={watermark.place}
-              onChange={(event) => changeMark({ place: event.target.value as WatermarkPlace })}
-              className="field"
-            >
-              <option value="bottom-right">{t('Bottom right')}</option>
-              <option value="bottom-left">{t('Bottom left')}</option>
-              <option value="top-right">{t('Top right')}</option>
-              <option value="top-left">{t('Top left')}</option>
-              <option value="center">{t('Centre')}</option>
-            </select>
+            {(field) => (
+              <select
+                {...field}
+                value={watermark.place}
+                onChange={(event) => changeMark({ place: event.target.value as WatermarkPlace })}
+              >
+                <option value="bottom-right">{t('Bottom right')}</option>
+                <option value="bottom-left">{t('Bottom left')}</option>
+                <option value="top-right">{t('Top right')}</option>
+                <option value="top-left">{t('Top left')}</option>
+                <option value="center">{t('Centre')}</option>
+              </select>
+            )}
           </Field>
-          <Field label={t('Colour of the watermark')}>
-            <select
-              value={watermark.tone}
-              onChange={(event) =>
-                changeMark({ tone: event.target.value as typeof watermark.tone })
-              }
-              className="field"
-            >
-              <option value="light">{t('White')}</option>
-              <option value="dark">{t('Black')}</option>
-            </select>
-          </Field>
-          <Field
-            label={t('Width of the watermark: {value} %', {
-              value: Math.round(watermark.size * 100),
-            })}
-          >
-            <input
-              type="range"
-              min={5}
-              max={100}
-              step={5}
-              value={Math.round(watermark.size * 100)}
-              onChange={(event) => changeMark({ size: Number(event.target.value) / 100 })}
-              className="h-control w-full accent-primary"
+          <SegmentedChoice
+            label={t('Colour of the watermark')}
+            labelled
+            name="export-tone"
+            options={TONES}
+            value={watermark.tone}
+            onChange={(tone) => changeMark({ tone })}
+          />
+          <div className="touch-panel space-y-2">
+            <SliderControl
+              label={t('Width of the watermark')}
+              value={watermark.size}
+              min={0.05}
+              max={1}
+              steps={19}
+              initial={FULL_SIZE.watermark.size}
+              format={formatPercent}
+              disabled={false}
+              onChange={(size) => changeMark({ size: Math.round(size * 100) / 100 })}
             />
-          </Field>
-          <Field
-            label={t('Opacity of the watermark: {value} %', {
-              value: Math.round(watermark.opacity * 100),
-            })}
-          >
-            <input
-              type="range"
-              min={10}
-              max={100}
-              step={5}
-              value={Math.round(watermark.opacity * 100)}
-              onChange={(event) => changeMark({ opacity: Number(event.target.value) / 100 })}
-              className="h-control w-full accent-primary"
+            <SliderControl
+              label={t('Opacity of the watermark')}
+              value={watermark.opacity}
+              min={0.1}
+              max={1}
+              steps={18}
+              initial={FULL_SIZE.watermark.opacity}
+              format={formatPercent}
+              disabled={false}
+              onChange={(opacity) => changeMark({ opacity: Math.round(opacity * 100) / 100 })}
             />
-          </Field>
+          </div>
         </>
       ) : null}
     </div>

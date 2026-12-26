@@ -1,5 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useRef } from 'react'
 import DialogHeader from '../DialogHeader'
+import { useDialogFocus } from '../../shared/hooks/useDialogFocus'
 import { trapTab } from '../../shared/trapTab'
 import { t } from '../../shared/i18n'
 
@@ -15,6 +16,11 @@ export interface ModalShellProps {
   primaryDisabled?: boolean
   /** The primary button deletes something that cannot be brought back. */
   danger?: boolean
+  /**
+   * The dialog saves itself, or its answer is given already: it ends with "Done"
+   * alone, after what `footerRight` has. Nothing is left that "Cancel" could take back.
+   */
+  done?: boolean
   headerRight?: React.ReactNode
   /** Stays above the content while it scrolls, such as `SectionNav`. */
   nav?: React.ReactNode
@@ -42,6 +48,7 @@ const ModalShell: React.FC<ModalShellProps> = ({
   primaryLabel,
   primaryDisabled,
   danger = false,
+  done = false,
   headerRight,
   nav,
   footerLeft,
@@ -52,19 +59,25 @@ const ModalShell: React.FC<ModalShellProps> = ({
 }) => {
   const panelRef = useRef<HTMLDivElement>(null)
 
-  // Read before a field of the dialog takes the focus on its own.
-  const [opener] = useState(() => document.activeElement as HTMLElement | null)
-  // Focus moves into the dialog and back to where it was afterwards.
-  useEffect(() => {
-    if (!panelRef.current?.contains(document.activeElement)) panelRef.current?.focus()
-    return () => opener?.focus({ preventScroll: true })
-  }, [opener])
-  // A focused button that gets disabled while saving drops the focus, and with it Escape.
-  useEffect(() => {
-    if (document.activeElement === document.body) panelRef.current?.focus({ preventScroll: true })
-  })
+  useDialogFocus(panelRef)
 
   const renderFooterRight = () => {
+    if (done) {
+      return (
+        <>
+          {footerRight}
+          {/* Outlined: it starts nothing, the changes are saved already. */}
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={closeDisabled}
+            className="btn btn--secondary"
+          >
+            {t('Done')}
+          </button>
+        </>
+      )
+    }
     if (footerRight) return footerRight
     if (!primaryLabel || !(onPrimary || formId)) {
       return (

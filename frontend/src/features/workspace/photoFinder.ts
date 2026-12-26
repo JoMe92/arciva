@@ -6,7 +6,6 @@ import { storedPhotoOrder, storePhotoOrder } from '../../shared/photoOrder'
 import { useMeaningSearch } from '../ai/useMeaningSearch'
 import { useDebouncedValue } from '../hub/hooks'
 import type { Photo } from './types'
-import { LOCALE } from '../../shared/language'
 import { t } from '../../shared/i18n'
 
 export const PHOTO_ORDERS: { value: PhotoOrder; label: string }[] = [
@@ -16,12 +15,8 @@ export const PHOTO_ORDERS: { value: PhotoOrder; label: string }[] = [
   { value: 'name', label: t('File name') },
 ]
 
-const MONTH = new Intl.DateTimeFormat(LOCALE, { year: 'numeric', month: 'long' })
-
-export function photoMonth(photo: Photo) {
-  const date = photo.capturedAt ?? photo.uploadedAt ?? photo.date
-  return date ? MONTH.format(new Date(date)) : t('Unknown date')
-}
+/** Capture date, or the import date for photos without one. */
+export const photoDate = (photo: Photo) => photo.capturedAt ?? photo.uploadedAt ?? photo.date
 
 /** While the search by meaning has no answer. Without matches, all photos would be shown. */
 const NOTHING: ReadonlySet<string> = new Set()

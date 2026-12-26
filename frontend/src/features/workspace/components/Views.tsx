@@ -1,3 +1,4 @@
+import { PhoneIcon } from '../../../shared/icons/PhoneIcon'
 import React, {
   useContext,
   useState,
@@ -36,6 +37,7 @@ import { FaintSpotsView } from '../layers/FaintSpotsView'
 import { PhotoToolOverlay } from '../layers/PhotoToolOverlay'
 import type { LocalEdits } from '../layers/useLocalEdits'
 import { PhotoGridLayout, type GridHandle } from './PhotoGridLayout'
+import type { DateName } from '../../../shared/dateScale'
 import type { GridPlace } from '../../../shared/gridPlace'
 import { MIN_COLUMNS, useThumbSize } from '../../../shared/thumbSize'
 import { PREVIEW_LONG_EDGE, useSharpPart } from '../../../shared/hooks/useSharpPart'
@@ -85,7 +87,7 @@ export function GridView({
   compact?: boolean
   selecting?: boolean
   /** Only for photos sorted by date. */
-  dateLabel?: (photo: Photo) => string
+  dateLabel?: (photo: Photo) => DateName
   place?: React.RefObject<GridPlace>
   listKey?: string
   /** The edits to show, with those of a slider that is being moved. */
@@ -425,7 +427,15 @@ const sizeForCrop = (sizes: string, state: QuickFixState | null | undefined) =>
 
 function CompactThumbBadges({ photo }: { photo: Photo }) {
   const suggestion = openSuggestion(photo, useContext(SuggestionsContext))
-  if (!photo.rating && !photo.picked && photo.tag === 'None' && !photo.hasEdits && !suggestion)
+  const fromPhone = photo.source === 'phone'
+  if (
+    !photo.rating &&
+    !photo.picked &&
+    photo.tag === 'None' &&
+    !photo.hasEdits &&
+    !suggestion &&
+    !fromPhone
+  )
     return null
   return (
     <span className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center gap-1.5 bg-gradient-to-t from-black/60 to-transparent px-1.5 pb-1 pt-4 text-[11px] font-semibold text-white">
@@ -438,6 +448,7 @@ function CompactThumbBadges({ photo }: { photo: Photo }) {
       <SuggestionBadge suggestion={suggestion} onPhoto />
       {photo.picked ? <CheckIcon className="h-3.5 w-3.5" aria-label={t('Picked')} /> : null}
       {photo.hasEdits ? <span title={t('Has adjustments')}>±</span> : null}
+      {fromPhone ? <PhoneIcon className="h-3.5 w-3.5" aria-label={t('From the phone')} /> : null}
       {photo.tag !== 'None' ? (
         <span
           className="ml-auto h-2.5 w-2.5 rounded-full border border-white"

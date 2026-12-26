@@ -40,7 +40,7 @@ describe('Similar', () => {
     const keep = await screen.findByRole('button', { name: 'Mark the others' })
     fireEvent.click(keep)
     expect(keep).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByText('2 marked')).toBeInTheDocument()
+    expect(screen.getByText('2 selected')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Move to trash' }))
     // The RAW file goes with its JPEG.
     await waitFor(() => expect(moveToTrash).toHaveBeenCalledWith(['two', 'two-raw', 'three']))
@@ -49,13 +49,13 @@ describe('Similar', () => {
     await waitFor(() => expect(restoreFromTrash).toHaveBeenCalledWith(['two', 'two-raw', 'three']))
   })
 
-  it('marks photos in the large view', async () => {
+  it('selects photos in the large view', async () => {
     show()
     fireEvent.click(await screen.findByRole('button', { name: 'Open two.jpg' }))
     const dialog = screen.getByRole('dialog', { name: 'Similar photos' })
     expect(within(dialog).getByText('2 of 3')).toBeInTheDocument()
     fireEvent.keyDown(dialog, { key: 'x' })
-    expect(within(dialog).getByRole('button', { name: 'Trash' })).toHaveAttribute(
+    expect(within(dialog).getByRole('button', { name: 'Select two.jpg' })).toHaveAttribute(
       'aria-pressed',
       'true'
     )
@@ -63,7 +63,7 @@ describe('Similar', () => {
     expect(within(dialog).getByText('1 of 3 · Suggested')).toBeInTheDocument()
     fireEvent.keyDown(dialog, { key: 'Escape' })
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(screen.getByText('1 marked')).toBeInTheDocument()
+    expect(screen.getByText('1 selected')).toBeInTheDocument()
   })
 
   it('says when there is nothing similar', async () => {

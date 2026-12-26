@@ -1,11 +1,7 @@
 name: iPhone
 
+# Only by hand, as long as nobody has a Mac to try the app on.
 on:
-  pull_request:
-    paths:
-      - 'mobile/ios/**'
-      - 'frontend/src/shared/native.ts'
-      - '.github/workflows/ios.yml'
   workflow_dispatch:
 
 permissions:

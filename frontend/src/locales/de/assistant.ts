@@ -46,7 +46,6 @@ const texts: Texts = {
   'Your request': 'Deine Anfrage',
   'Drop the example picture here': 'Beispielbild hier ablegen',
   'Ask or hand over a task': 'Frage oder Aufgabe eingeben',
-  Send: 'Senden',
   'Hand me a task: find, sort, develop or export photos. Attach a picture whose look you like, or name a photographer, and I bring your photo there. Ask me anything about photography or about how this works.':
     'Gib mir eine Aufgabe: Fotos suchen, sortieren, entwickeln oder exportieren. Häng ein Bild an, dessen Look dir gefällt, oder nenne einen Fotografen oder eine Fotografin, und ich bringe dein Foto in diese Richtung. Frag mich alles rund um Fotografie oder wie das hier funktioniert.',
   'You can undo every change, and your original files stay as they are.':
@@ -55,7 +54,6 @@ const texts: Texts = {
     'Bevor ich etwas in den Papierkorb lege, frage ich dich. Endgültig löschen kann ich nichts.',
   'Your requests, and small versions of photos and pictures I look at, go to {company} and count towards your plan.':
     'Deine Anfragen und kleine Versionen der Fotos und Bilder, die ich ansehe, gehen an {company} und werden auf deinen Tarif angerechnet.',
-  'Sending…': 'Wird gesendet…',
   'Not sent. {problem}': 'Nicht gesendet. {problem}',
   'Download {name}': '{name} herunterladen',
   'Stopped.': 'Angehalten.',
@@ -104,15 +102,17 @@ const texts: Texts = {
     'Eine frühere Version hat keine Begründungen gespeichert. Deine eigenen Sterne bleiben.',
   'Judge {value} again, with reasons': '{value} neu beurteilen, mit Begründung',
   '{done} of {total} analyzed': '{done} von {total} analysiert',
-  'On. {value} analyzed.': 'Eingeschaltet. {value} analysiert.',
-  'On. New photos are analyzed on import.':
-    'Eingeschaltet. Neue Fotos werden beim Import analysiert.',
+  'Turn off AI': 'KI ausschalten',
+  'Turn on AI': 'KI einschalten',
+  On: 'An',
+  '{value} analyzed.': '{value} analysiert.',
+  'New photos are analyzed on import.': 'Neue Fotos werden beim Import analysiert.',
   'Analyzed photos': 'Analysierte Fotos',
   'Photos wait and continue by themselves.': 'Die Fotos warten, danach geht es von selbst weiter.',
   '{value} could not be analyzed.': 'Analyse fehlgeschlagen: {value}.',
   // features/ai/AnalysisPaused.tsx
-  '{waiting} photo waits for the AI. {value}': '{waiting} Foto wartet auf die KI. {value}',
-  '{waiting} photos wait for the AI. {value}': '{waiting} Fotos warten auf die KI. {value}',
+  '{n} photo waits for the AI. {value}': '{n} Foto wartet auf die KI. {value}',
+  '{n} photos wait for the AI. {value}': '{n} Fotos warten auf die KI. {value}',
   'AI settings': 'KI-Einstellungen',
   // features/ai/AnalysisStatus.tsx
   'The AI looks at {waiting}': 'Die KI sieht sich {waiting} an',
@@ -152,7 +152,7 @@ const texts: Texts = {
   'Why {n} star?': 'Warum {n} Stern?',
   'Why {n} stars?': 'Warum {n} Sterne?',
   '{score} of 100': '{score} von 100',
-  'Counts {value} % of the score': 'Macht {value} % der Punktzahl aus',
+  'Counts {value} of the score': 'Macht {value} der Punktzahl aus',
   'Could make it better': 'Das könnte es verbessern',
   'An earlier version judged this photo and kept no reasons.':
     'Eine frühere Version hat dieses Foto beurteilt und keine Begründung gespeichert.',
@@ -182,12 +182,17 @@ const texts: Texts = {
   'Faster search with {service}': 'Schneller suchen mit {service}',
   '{problem} Until then, searches work without it.':
     '{problem} Bis dahin geht die Suche auch ohne.',
-  'Prepare searches with {service}<0>Descriptions and questions are sent there, never photos.</0>':
-    'Suche mit {service} vorbereiten<0>Beschreibungen und Fragen werden dorthin geschickt, aber nie Fotos.</0>',
-  'Search by itself<0>When no photo has the words you typed. Each time is billed.</0>':
-    'Automatisch suchen<0>Wenn zu keinem Foto die eingegebenen Wörter passen. Jedes Mal wird berechnet.</0>',
-  'Replace key': 'Schlüssel ersetzen',
-  'Add {service} key': '{service}-Schlüssel hinzufügen',
+  'Prepare searches with {service}': 'Suche mit {service} vorbereiten',
+  'Descriptions and questions are sent there, never photos.':
+    'Beschreibungen und Fragen werden dorthin geschickt, aber nie Fotos.',
+  'Search by itself': 'Automatisch suchen',
+  'When no photo has the words you typed. Each time is billed.':
+    'Wenn zu keinem Foto die eingegebenen Wörter passen. Jedes Mal wird berechnet.',
+  'Remove the key? Searches then work without {service}, and it cannot be shown again.':
+    'Schlüssel entfernen? Die Suche läuft dann ohne {service}, und er lässt sich nicht wieder anzeigen.',
+  'Replace key…': 'Schlüssel ersetzen…',
+  'Add {service} key…': '{service}-Schlüssel hinzufügen…',
+  'Remove key…': 'Schlüssel entfernen…',
   'Remove key': 'Schlüssel entfernen',
   'Optional. With your own key, {service} finds the candidates, so the program above has less to do. {service} bills you for it.':
     'Optional. Mit deinem eigenen Schlüssel trifft {service} die Vorauswahl, und das Programm oben hat weniger zu tun. {service} stellt dir das in Rechnung.',
@@ -235,22 +240,13 @@ const texts: Texts = {
   '{without_project} must be added to a project before a rating.':
     'Noch in keinem Projekt und deshalb nicht bewertet: {without_project}.',
   // features/galleries/Choosing.tsx
-  'Your selection was sent. Thank you.': 'Deine Auswahl wurde gesendet. Vielen Dank.',
-  '<0>{chosen} of {limit}</0> chosen, {value} more than agreed':
-    '<0>{chosen} von {limit}</0> ausgewählt, {value} mehr als vereinbart',
-  '<0>{chosen} of {limit}</0> chosen': '<0>{chosen} von {limit}</0> ausgewählt',
-  '<0>{chosen}</0> chosen, {value} more than agreed':
-    '<0>{chosen}</0> ausgewählt, {value} mehr als vereinbart',
-  '<0>{chosen}</0> chosen': '<0>{chosen}</0> ausgewählt',
-  'Send selection': 'Auswahl senden',
-  'Send {n} chosen photo': '{n} ausgewähltes Foto senden',
-  'Send {n} chosen photos': '{n} ausgewählte Fotos senden',
+  '<0>{value} of {limit}</0> selected, {more} more than agreed':
+    '<0>{value} von {limit}</0> ausgewählt, {more} mehr als vereinbart',
+  '<0>{value} of {limit}</0> selected': '<0>{value} von {limit}</0> ausgewählt',
+  '<0>{value}</0> selected': '<0>{value}</0> ausgewählt',
   'Afterwards, the selection cannot be changed, unless the person who shared the photos allows it again.':
     'Danach lässt sich die Auswahl nur noch ändern, wenn die Person, die die Fotos geteilt hat, es wieder erlaubt.',
-  'Message (optional)': 'Nachricht (optional)',
   'Note about this photo': 'Notiz zu diesem Foto',
-  Chosen: 'Ausgewählt',
-  Choose: 'Auswählen',
   'Change note': 'Notiz ändern',
   'Add note': 'Notiz hinzufügen',
   // features/galleries/GalleryFields.tsx
@@ -283,25 +279,26 @@ const texts: Texts = {
   // features/galleries/GallerySelectionDialog.tsx
   '{value} marked as picks in the project.': 'Im Projekt als „Behalten“ markiert: {value}.',
   '{title}: selection': '{title}: Auswahl',
-  'The project “{title}” has the chosen photos.':
+  'The project “{title}” has the selected photos.':
     'Die ausgewählten Fotos sind im Projekt „{title}“.',
   'Visitors can change their selection again.': 'Besucher können ihre Auswahl wieder ändern.',
   'Selection of the visitors': 'Auswahl der Besucher',
+  'Loading the backup…': 'Sicherung wird geladen…',
   'Loading the selection…': 'Auswahl wird geladen…',
-  '{value} chosen of {selection_limit} expected. The visitors have sent their selection.':
+  '{value} selected of {selection_limit} expected. The visitors have sent their selection.':
     '{value} ausgewählt, {selection_limit} erwartet. Die Besucher haben ihre Auswahl gesendet.',
-  '{value} chosen of {selection_limit} expected. The visitors have not sent their selection yet, so it can still change.':
+  '{value} selected of {selection_limit} expected. The visitors have not sent their selection yet, so it can still change.':
     '{value} ausgewählt, {selection_limit} erwartet. Die Besucher haben ihre Auswahl noch nicht gesendet, sie kann sich also noch ändern.',
-  '{value} chosen. The visitors have sent their selection.':
+  '{value} selected. The visitors have sent their selection.':
     '{value} ausgewählt. Die Besucher haben ihre Auswahl gesendet.',
-  '{value} chosen. The visitors have not sent their selection yet, so it can still change.':
+  '{value} selected. The visitors have not sent their selection yet, so it can still change.':
     '{value} ausgewählt. Die Besucher haben ihre Auswahl noch nicht gesendet, sie kann sich also noch ändern.',
   'Mark as picks in the project': 'Im Projekt als „Behalten“ markieren',
   'Make a new project': 'Neues Projekt erstellen',
   'Let visitors change it again': 'Änderungen wieder erlauben',
-  'Chosen photos and notes': 'Ausgewählte Fotos und Notizen',
+  'Selected photos and notes': 'Ausgewählte Fotos und Notizen',
   'Photo {number}': 'Foto {number}',
-  'Not chosen': 'Nicht ausgewählt',
+  'Not selected': 'Nicht ausgewählt',
   // features/galleries/ShareGalleryDialog.tsx
   'Gallery shared': 'Galerie geteilt',
   '{finished} of {total} photos are ready. You can close this window.':
@@ -317,7 +314,8 @@ const texts: Texts = {
   'A gallery can have up to {MAX_PHOTOS} photos. Select fewer.':
     'Eine Galerie kann bis zu {MAX_PHOTOS} Fotos enthalten. Wähle weniger aus.',
   // features/moving/CatalogCard.tsx
-  'Sending the catalog, {percent}%': 'Katalog wird gesendet, {percent} %',
+  'Sending the catalog…': 'Katalog wird gesendet…',
+  'Sent of the catalog': 'Vom Katalog gesendet',
   'Reading the catalog…': 'Katalog wird gelesen…',
   'A large catalog takes a few minutes. You can choose the folder with your photos already.':
     'Ein großer Katalog dauert ein paar Minuten. Du kannst schon den Ordner mit deinen Fotos auswählen.',

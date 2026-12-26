@@ -1,0 +1,5 @@
+# Only what the gallery host needs. The versions are those of the server.
+-c ../requirements.txt
+argon2-cffi
+fastapi
+uvicorn

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { putUpload } from '../api/uploads'
-import { contentOf, fileInFolder, isInWindow, takeWindowKey } from '../windowFolder'
+import { contentOf, fileInFolder } from '../windowFolder'
+import { isInWindow, takeWindowKey } from '../windowKey'
 
 const asked: { url: string; body: Record<string, unknown>; headers: Headers }[] = []
 
@@ -32,6 +33,17 @@ it('takes the key of the window out of the address', () => {
   takeWindowKey()
   expect(isInWindow()).toBe(true)
   expect(window.location.href).toMatch(/\/library\?q=sea$/)
+})
+
+it('takes the key without loading a module whose texts would then stay English', () => {
+  const sources = import.meta.glob<string>(['/src/main.tsx', '/src/shared/windowKey.ts'], {
+    query: '?raw',
+    import: 'default',
+    eager: true,
+  })
+  expect(sources['/src/main.tsx']).toContain("from './shared/windowKey'")
+  expect(sources['/src/main.tsx']).not.toContain('windowFolder')
+  expect(sources['/src/shared/windowKey.ts']).not.toMatch(/^import /m)
 })
 
 it('lets the server copy a file in parts, so that a long video shows how far it is', async () => {

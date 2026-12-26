@@ -357,7 +357,7 @@ describe('ProjectIndex', () => {
     fireEvent.click(dialog.getByRole('button', { name: 'Done' }))
     expect(await dialog.findByText(/Server is busy/)).toBeInTheDocument()
     expect(screen.queryByText('Dolomites')).not.toBeInTheDocument()
-    expect(screen.getByText('Alps')).toBeInTheDocument()
+    expect(screen.getByTestId('project-card-open-p1')).toHaveTextContent('Alps')
   })
 
   it('moves the archive of an earlier version to the server once', async () => {

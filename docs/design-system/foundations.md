@@ -1,5 +1,7 @@
 # Foundations
 
+The values everything is built from. Every rule here has a number in [Rules](rules.md).
+
 Every value has a name, a *token*. Most work as Tailwind classes: `--surface` is `bg-surface`, `--text-muted` is `text-text-muted`, `--border` is `border-border`. All others are used with `var()`.
 
 Older code writes `bg-[var(--surface,#FFFFFF)]`. The value after the comma is never used and often wrong. Write `bg-surface` in new code.

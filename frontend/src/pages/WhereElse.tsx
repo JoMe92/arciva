@@ -13,6 +13,7 @@ import { answerMatches, fetchMatches, thingPicture, type ThingMatch } from '../s
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import PeopleIcon from '../shared/icons/PeopleIcon'
 import { t } from '../shared/i18n'
+import { formatNumber } from '../shared/format'
 
 /** Other photos of a person or thing. The user says which of them are right. */
 export default function WhereElse() {
@@ -189,7 +190,7 @@ function Matches({ thingId }: { thingId: string }) {
         >
           <div className="mx-auto flex max-w-[1800px] flex-wrap items-center gap-2 px-3 py-2 lg:px-6">
             <p className="min-w-20 flex-1 text-body font-semibold" aria-live="polite">
-              {t('{size} selected', { size: chosen.size })}
+              {t('{size} selected', { size: formatNumber(chosen.size) })}
             </p>
             <button
               type="button"

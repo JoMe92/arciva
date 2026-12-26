@@ -26,6 +26,20 @@ import {
 } from '../features/workspace/components/icons'
 import type { ColorTag } from '../features/workspace/types'
 import type { Project } from '../features/projects/types'
+import { countPhotos } from '../shared/countPhotos'
+import {
+  formatBytes,
+  formatCount,
+  formatDate,
+  formatDateTime,
+  formatDecimal,
+  formatDuration,
+  formatMonthYear,
+  formatNumber,
+  formatPercent,
+  formatSize,
+  timeLeft,
+} from '../shared/format'
 import SettingsIcon from '../shared/icons/SettingsIcon'
 import TrashIcon from '../shared/icons/TrashIcon'
 import { useTheme, type ThemePreference } from '../shared/theme'
@@ -46,6 +60,25 @@ const THEMES: { value: ThemePreference; label: string }[] = [
   { value: 'system', label: 'System' },
   { value: 'light', label: 'Light' },
   { value: 'dark', label: 'Dark' },
+]
+
+/** In the language of whoever looks at the gallery, as in the application. */
+const FORMATS: [string, string][] = [
+  ['formatNumber', formatNumber(1234)],
+  ['countPhotos', countPhotos(1234)],
+  ['formatCount', formatCount(1234)],
+  ['formatDecimal', formatDecimal(2.5, 1)],
+  [
+    'formatBytes',
+    [5.25 * 1024 ** 2, 271 * 1024 ** 3, 1.5 * 1024 ** 4].map(formatBytes).join(' · '),
+  ],
+  ['formatDate', formatDate('2026-12-26T11:33:00')],
+  ['formatDateTime', formatDateTime('2026-12-26T11:33:00')],
+  ['formatMonthYear', formatMonthYear('2026-12-26T11:33:00')],
+  ['formatPercent', formatPercent(0.429)],
+  ['timeLeft', timeLeft(300)],
+  ['formatDuration', formatDuration(65)],
+  ['formatSize', formatSize(6000, 4000)],
 ]
 
 const nothing = () => {}
@@ -492,6 +525,16 @@ export default function Gallery() {
               </li>
             ))}
           </ul>
+        </Part>
+        <Part title="Dates and numbers" rules="WORD-6, WORD-9, WORD-11">
+          <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-3">
+            {FORMATS.map(([name, value]) => (
+              <div key={name} className="flex items-baseline justify-between gap-3">
+                <dt className="text-caption text-text-muted">{name}</dt>
+                <dd className="text-body tabular-nums">{value}</dd>
+              </div>
+            ))}
+          </dl>
         </Part>
         <Part title="Buttons" rules="BTN-1 to BTN-10, MENU-1 to MENU-10">
           <Buttons />

@@ -10,6 +10,7 @@ import {
 import { hasPlugin, isApple } from '../../../shared/native'
 import { countLabel } from '../utils'
 import { t } from '../../../shared/i18n'
+import { formatNumber } from '../../../shared/format'
 
 const PROBLEMS: Record<string, string> = {
   'other-server': t(
@@ -28,7 +29,7 @@ function titleOf({ copy, photos = 0, done = 0, finished, problem }: Status) {
     return copy
       ? t('{value} copied to this phone', { value: countLabel(done) })
       : t('{value} imported', { value: countLabel(done) })
-  const step = { value: Math.min(done + 1, photos), photos }
+  const step = { value: formatNumber(Math.min(done + 1, photos)), photos: formatNumber(photos) }
   return copy ? t('Copying {value} of {photos}', step) : t('Importing {value} of {photos}', step)
 }
 

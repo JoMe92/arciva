@@ -436,7 +436,7 @@ const texts: Texts = {
   'Makes a new project of a backup file. Your other projects stay as they are.':
     'Macht aus einer Sicherungsdatei ein neues Projekt. Deine anderen Projekte bleiben, wie sie sind.',
   'Restoring the backup': 'Sicherung wird wiederhergestellt',
-  'Sending the backup: {value} %': 'Sicherung wird gesendet: {value} %',
+  'Sending the backup: {value}': 'Sicherung wird gesendet: {value}',
   'Unpacking…': 'Wird entpackt…',
   Stop: 'Stoppen',
   'Backup file': 'Sicherungsdatei',

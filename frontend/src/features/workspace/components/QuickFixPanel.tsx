@@ -89,6 +89,10 @@ type QuickFixPanelProps = {
   onQuickFixChange: (updater: (prev: QuickFixState) => QuickFixState) => void
   onQuickFixGroupReset: (group: QuickFixGroupKey) => void
   onQuickFixGlobalReset: () => void
+  /** How many photos get the changes, with the open one. */
+  editedCount?: number
+  /** Whether any of them has edits. Without it, only the open photo counts. */
+  canReset?: boolean
   /** Replaces all edits but crop and geometry. Without it, looks are not offered. */
   onApplyLook?: (look: QuickFixState) => void
   /** Reads a color chart in the open photo. Without it, this is not offered. */
@@ -137,6 +141,8 @@ function QuickFixPanelComponent({
   onQuickFixChange,
   onQuickFixGroupReset: onPhotoGroupReset,
   onQuickFixGlobalReset,
+  editedCount = 1,
+  canReset,
   onApplyLook,
   onUseChart,
   versions,
@@ -191,7 +197,7 @@ function QuickFixPanelComponent({
   }, [liveState])
   const controlsDisabled = !hasSelection || !quickFixState
   const disableMessage = !hasSelection ? t('Select a photo to start adjusting it.') : null
-  const hasAdjustments = quickFixState ? hasQuickFixAdjustments(quickFixState) : false
+  const hasAdjustments = canReset ?? (quickFixState ? hasQuickFixAdjustments(quickFixState) : false)
   const cropped = quickFixState ? !isQuickFixGroupDefault(quickFixState, 'crop') : false
   const wholeState = liveState ?? quickFix
   const displayedState = useMemo(() => focusLayer(wholeState, layerId), [layerId, wholeState])
@@ -410,28 +416,23 @@ function QuickFixPanelComponent({
         <div className={compact ? 'px-1' : 'px-4 py-1'}>
           <div className="flex items-center justify-between gap-2">
             {selectionCount > 1 ? (
-              <div className="flex-1">
-                <div className="flex items-center justify-between">
-                  <p className="text-xs font-medium text-[var(--text,#1F1E1B)]">
-                    {t('{selectionCount} photos selected', { selectionCount })}
-                  </p>
-                  {onApplyToSelectionChange ? (
-                    <label className="flex items-center gap-2">
-                      <input
-                        type="checkbox"
-                        checked={applyToSelection}
-                        onChange={(e) => onApplyToSelectionChange(e.target.checked)}
-                      />
-                      <span className="text-xs font-medium text-[var(--text,#1F1E1B)]">
-                        {t('Edit all')}
-                      </span>
-                    </label>
-                  ) : null}
-                </div>
-                <p className="text-[11px] text-[var(--text-muted,#6B645B)]">
-                  {t('Changes will be applied to {selectionCount} selected photos.', {
-                    selectionCount,
-                  })}
+              <div className="min-w-0 flex-1">
+                {onApplyToSelectionChange ? (
+                  <label className="flex min-h-9 items-center justify-between gap-2 text-xs font-medium text-text pointer-coarse:min-h-11">
+                    {t('Edit all {selectionCount} selected photos', { selectionCount })}
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      className="switch"
+                      checked={applyToSelection}
+                      onChange={(e) => onApplyToSelectionChange(e.target.checked)}
+                    />
+                  </label>
+                ) : null}
+                <p role="status" className="text-caption text-text-muted">
+                  {editedCount > 1
+                    ? t('Changes apply to {editedCount} photos.', { editedCount })
+                    : t('Changes apply only to the open photo.')}
                 </p>
               </div>
             ) : (
@@ -1296,9 +1297,15 @@ function QuickFixPanelComponent({
           <div className="px-4 py-3 text-xs text-[var(--text-muted,#6B645B)]">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span>
-                {hasAdjustments
-                  ? t('Reset removes all edits of this photo.')
-                  : t('This photo has no edits.')}
+                {editedCount > 1
+                  ? hasAdjustments
+                    ? t('Removes all edits of {editedCount} photos, with their crops.', {
+                        editedCount,
+                      })
+                    : t('These photos have no edits.')
+                  : hasAdjustments
+                    ? t('Reset removes all edits of this photo.')
+                    : t('This photo has no edits.')}
               </span>
               <button
                 type="button"
@@ -1306,7 +1313,9 @@ function QuickFixPanelComponent({
                 disabled={controlsDisabled || !hasAdjustments}
                 className="btn btn--secondary btn--compact"
               >
-                {t('Reset all')}
+                {editedCount > 1
+                  ? t('Reset {editedCount} photos', { editedCount })
+                  : t('Reset all')}
               </button>
             </div>
           </div>

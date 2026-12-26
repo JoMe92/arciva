@@ -50,6 +50,8 @@ type QuickFixControlsProps = {
   onQuickFixChange: (updater: (prev: QuickFixState) => QuickFixState) => void
   onQuickFixGroupReset: (group: QuickFixGroupKey) => void
   onQuickFixGlobalReset: () => void
+  editedCount?: number
+  canReset?: boolean
   onApplyLook?: (look: QuickFixState) => void
   onUseChart?: () => void
   versions?: VersionsOf
@@ -509,6 +511,8 @@ export function InspectorPanel({
                 previewBusy={quickFixControls?.previewBusy ?? false}
                 onLiveStateChange={handleLiveQuickFixState}
                 onAdjustingChange={quickFixControls?.onAdjustingChange}
+                editedCount={quickFixControls?.editedCount}
+                canReset={quickFixControls?.canReset}
                 applyToSelection={quickFixControls?.applyToSelection}
                 onApplyToSelectionChange={quickFixControls?.onApplyToSelectionChange}
                 canUndo={quickFixControls?.canUndo}

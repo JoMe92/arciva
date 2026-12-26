@@ -151,6 +151,7 @@ What did not fit in the interface, which rule it breaks, and what keeps it from 
 | D136 | Low | Zoom counted from the size of the window, so nobody could see a photo at 100 % on purpose | INPUT-4 · [Controls on photos](components.md#controls-on-photos) | `ZoomControls.test.tsx` |
 | D140 | High | The settings of the search by meaning named the text service twice, as who chooses the photos and with its key, and did not say what works without it. The owner concluded that no search works without a key | AI-8 · [Suggestions of the AI](patterns.md#suggestions-of-the-ai) | `searchSettings.test.tsx` |
 | D165 | High | The card of a running import opened by itself over tabs and buttons, and its "×" did not say whether it hides the card or stops the import. It spoke of a "page" in the desktop application as well | FB-5, FB-13 · [Progress](components.md#progress) | `ImportStatus.test.tsx` |
+| D167 | High | In the desktop application, the browser asked whether an address with numbers may view the files, without a word before or after it | FB-11 · [Progress](components.md#progress) | `ImportDialog.test.tsx`, `test_window_folders.py` |
 
 ## Limits
 

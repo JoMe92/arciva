@@ -113,11 +113,19 @@ On devices with a mouse, the library and projects SHALL import all photos, RAW f
 - **THEN** its files are not imported, and all others are
 
 ### Requirement: Reading a folder is visible
-From the moment a folder is chosen or dropped, the import SHALL say that it is being read. Where the browser lets the page read folders, it SHALL do so itself, show how many files were found so far and in which folder it is, and offer to cancel. Otherwise it SHALL explain that the browser reads the folder and then asks a question of its own. Large folders SHALL be listed without loading their photos; photos are loaded for the tiles that are shown.
+From the moment a folder is chosen or dropped, the import SHALL say that it is being read. Where the browser lets the page read folders, it SHALL do so itself, show how many files were found so far and in which folder it is, and offer to cancel. If the browser asks whether the page may view the files, the import SHALL say so and why before the folder is chosen, and show that it waits until the question is answered. Otherwise it SHALL explain that the browser reads the folder and then asks a question of its own. Large folders SHALL be listed without loading their photos; photos are loaded for the tiles that are shown.
 
 #### Scenario: Folder with 15,000 photos
 - **WHEN** a user chooses a folder with 15,000 photos over HTTPS
 - **THEN** the dialog shows a rising number of files until the folders are listed, and the browser does not ask whether to upload them
+
+#### Scenario: Question of the browser
+- **WHEN** a user presses "A whole folder" in Chrome over HTTPS
+- **THEN** the dialog has said that the browser will ask whether the page may view the files, says what for while it waits, and can be cancelled
+
+#### Scenario: Desktop application
+- **WHEN** a user presses "A whole folder" in the window of the desktop application
+- **THEN** the dialog of the system opens, and afterwards the import reads the folder without any question of the browser
 
 #### Scenario: Browser without access to folders
 - **WHEN** a user presses "A whole folder" over HTTP or in a browser that does not let pages read folders

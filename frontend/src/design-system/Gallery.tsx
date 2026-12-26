@@ -297,7 +297,7 @@ function Fields() {
       <input
         type="search"
         aria-label="Search photos"
-        className="field field--search"
+        className="field field--search self-start"
         placeholder="Search name, camera, May 2024…"
       />
       <p className="text-body">

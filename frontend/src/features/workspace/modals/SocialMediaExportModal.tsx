@@ -297,7 +297,7 @@ export function SocialMediaExportModal({ onClose, ...props }: Props) {
           ) : null}
         </div>
 
-        <div className="flex flex-none flex-col gap-3 short:w-80 short:gap-2 sm:w-56 sm:gap-4">
+        <div className="flex flex-none flex-col gap-3 short:w-80 short:gap-2 sm:w-68 sm:gap-4">
           {several ? (
             <div>
               <SegmentedChoice

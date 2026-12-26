@@ -486,6 +486,30 @@ describe('whose library it is', () => {
     expect((await ask('/v1/image-hub/assets?mode=all')).body.total).toBe(0)
   })
 
+  it('sends nothing more after a logout, as somebody else may be logged in', async () => {
+    phone.photo({ id: ONE, rule: 'camera' })
+    ruled()
+    server.project(Q)
+    const { ask, closeLibrary, sendLibrary } = await start()
+    await ask(`/v1/projects/${Q}/assets:link`, 'POST', { asset_ids: [ONE] })
+    await ask(...rate(Q, [ONE], 5))
+    server.photo(ONE, JUNE)
+    phone.uploaded(ONE)
+    const real = fetch
+    let goOn: (() => void) | undefined
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      if (/assets:link/.test(url)) await new Promise<void>((done) => (goOn = done))
+      return real(url, init)
+    })
+    const sending = sendLibrary()
+    await vi.waitFor(() => expect(goOn).toBeTruthy())
+    await closeLibrary()
+    goOn!()
+    await sending
+    expect(server.asked('POST', /device-changes/)).toEqual([])
+    expect(changes('phone-marks')).toHaveLength(1)
+  })
+
   it('is taken over from another server with new IDs, and the old one stays', async () => {
     phone.photo({ id: ONE, rule: 'camera' })
     ruled()

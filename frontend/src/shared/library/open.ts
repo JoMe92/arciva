@@ -29,7 +29,10 @@ export const currentLibrary = () => current
 export const answer: Answer = (url, init) => (answerNow ?? askServer)(url, init)
 
 function use(lib: Library | null) {
-  if (current) stopSync()
+  if (current) {
+    current.closed = true
+    stopSync()
+  }
   current = lib
   answerNow = lib && answerOf(lib)
 }

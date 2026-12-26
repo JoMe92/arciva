@@ -23,6 +23,9 @@ export class Library {
   /** Photos and projects that cannot get their changes at the moment. */
   readonly held = new Map<string, string>()
 
+  /** From now on, the login of the page can be that of another account. */
+  closed = false
+
   private readonly renamed = new Map<string, string>()
   private notes: { id: string; number: number }[] = []
   private number = 0

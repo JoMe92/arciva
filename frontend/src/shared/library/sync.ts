@@ -120,6 +120,12 @@ class Sending {
 
   constructor(private readonly lib: Library) {}
 
+  /** With the login of the page, which may be that of another account after a logout. */
+  private ask = (...request: Parameters<typeof ask>) => {
+    if (this.lib.closed) throw new NotNow('The library is closed')
+    return ask(...request)
+  }
+
   private idOf = (photo: string) => this.ids.get(photo) ?? photo
 
   private waiting = async (kinds: string) =>
@@ -150,7 +156,7 @@ class Sending {
       if (!row || row.gone || lib.held.has(change.project)) continue
       const { client = null, note = null, tags = [], archived } = JSON.parse(row.dataJson ?? '{}')
       const wanted = { title: row.title ?? '', client, note, tags }
-      const made = await ask('/v1/projects', 'POST', { id: row.id, ...wanted })
+      const made = await this.ask('/v1/projects', 'POST', { id: row.id, ...wanted })
       if (!accepted(made)) {
         lib.held.set(row.id, 'refused')
         continue
@@ -165,7 +171,7 @@ class Sending {
       // The server had it already, and answers with what it was.
       if (differs)
         accepted(
-          await ask(`/v1/projects/${row.id}`, 'PATCH', { ...wanted, archived: Boolean(archived) })
+          await this.ask(`/v1/projects/${row.id}`, 'PATCH', { ...wanted, archived: Boolean(archived) })
         )
       await lib.write([
         {
@@ -186,7 +192,7 @@ class Sending {
   }
 
   private async link(project: string, changes: Change[], again = true): Promise<void> {
-    const answer = await ask(`/v1/projects/${project}/assets:link`, 'POST', {
+    const answer = await this.ask(`/v1/projects/${project}/assets:link`, 'POST', {
       asset_ids: changes.map(({ photo }) => this.idOf(photo)),
     })
     if (accepted(answer)) {
@@ -204,7 +210,7 @@ class Sending {
   }
 
   private async isProjectGone(project: string): Promise<boolean> {
-    const answer = await ask(`/v1/projects/${project}`)
+    const answer = await this.ask(`/v1/projects/${project}`)
     if (accepted(answer)) return false
     if (answer.status !== 404) return false
     // The backup may not have made it yet.
@@ -229,7 +235,7 @@ class Sending {
       hold('not-in-project')
       return false
     }
-    const answer = await ask('/v1/uploads/check', 'POST', { checksums: [row.sha256] })
+    const answer = await this.ask('/v1/uploads/check', 'POST', { checksums: [row.sha256] })
     if (!accepted(answer)) {
       hold('refused')
       return false
@@ -281,7 +287,7 @@ class Sending {
       if (change) ready.push({ changes, change })
     }
     if (!ready.length) return
-    const answer = await ask('/v1/device-changes', 'POST', {
+    const answer = await this.ask('/v1/device-changes', 'POST', {
       device: t('Phone'),
       sent_at: new Date().toISOString(),
       photos: ready.map(({ change }) => change),
@@ -361,12 +367,12 @@ class Sending {
   private async clearNote(change: Change): Promise<void> {
     const { lib } = this
     const photo = this.idOf(change.photo)
-    const answer = await ask(`/v1/assets/${photo}?project_id=${change.project}`)
+    const answer = await this.ask(`/v1/assets/${photo}?project_id=${change.project}`)
     if (accepted(answer)) {
       const { metadata_state } = (await answer.json()) as AssetDetail
       const adjustments = metadata_state?.edits?.quick_fix ?? {}
       const path = `/v1/projects/${change.project}/assets/quick-fix:batch`
-      accepted(await ask(path, 'POST', { items: [{ asset_id: photo, adjustments }] }))
+      accepted(await this.ask(path, 'POST', { items: [{ asset_id: photo, adjustments }] }))
     } else if (!keptOf(change).drop) {
       if (await this.lookFor(change)) await this.clearNote(change)
       return
@@ -379,7 +385,7 @@ class Sending {
     const open = new Set((await this.waiting("'link', 'phone-marks', 'phone-edits'")).map(heldKey))
     for (const change of await this.waiting("'version'")) {
       if (open.has(heldKey(change))) continue
-      const answer = await ask(
+      const answer = await this.ask(
         `/v1/projects/${change.project}/assets/${this.idOf(change.photo)}/versions`,
         'PUT',
         JSON.parse(change.dataJson ?? '{}')
@@ -387,7 +393,7 @@ class Sending {
       if (accepted(answer)) await lib.write(settled(lib, change))
       else if (answer.status !== 404) lib.held.set(change.id, 'refused')
       else if (await this.lookFor(change)) {
-        const next = await ask(
+        const next = await this.ask(
           `/v1/projects/${change.project}/assets/${this.idOf(change.photo)}/versions`,
           'PUT',
           JSON.parse(change.dataJson ?? '{}')
@@ -405,7 +411,7 @@ class Sending {
     )
     for (const change of changes) {
       if (lib.held.has(change.id)) continue
-      const answer = await ask('/v1/looks', 'PUT', JSON.parse(change.dataJson ?? '{}'))
+      const answer = await this.ask('/v1/looks', 'PUT', JSON.parse(change.dataJson ?? '{}'))
       if (accepted(answer)) await lib.write(settled(lib, change))
       else lib.held.set(change.id, 'refused')
     }
@@ -429,7 +435,7 @@ let timer: ReturnType<typeof setTimeout> | undefined
 
 /** Sends what can be sent now. Returns false if the server could not be reached. */
 export function sync(lib: Library): Promise<boolean> {
-  if (lib.alone) return Promise.resolve(true)
+  if (lib.alone || lib.closed) return Promise.resolve(true)
   const now = running.get(lib)
   if (now) {
     again.add(lib)
@@ -445,7 +451,7 @@ export function sync(lib: Library): Promise<boolean> {
       return true
     } catch (error) {
       if (!(error instanceof NotNow)) console.warn('Changes of the phone could not be sent', error)
-      timer = setTimeout(() => void sync(lib), RETRY_MS)
+      if (!lib.closed) timer = setTimeout(() => void sync(lib), RETRY_MS)
       return false
     } finally {
       running.delete(lib)
@@ -457,7 +463,7 @@ export function sync(lib: Library): Promise<boolean> {
 
 /** Something may have changed that can be sent. */
 export function syncSoon(lib: Library) {
-  if (lib.alone) return
+  if (lib.alone || lib.closed) return
   clearTimeout(timer)
   timer = setTimeout(() => void sync(lib), SOON_MS)
 }

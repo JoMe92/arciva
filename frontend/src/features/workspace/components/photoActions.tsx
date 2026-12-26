@@ -11,11 +11,13 @@ import {
   CalendarIcon,
   CopyIcon,
   FolderMinusIcon,
+  FolderPlusIcon,
   FrameIcon,
   LabelIcon,
   MergeIcon,
   PanoramaIcon,
   PasteIcon,
+  PlusIcon,
   PrintIcon,
   StackIcon,
 } from './icons'
@@ -55,8 +57,17 @@ export type PhotoActions = {
     onPutOnTop?: () => void
     open: boolean
   }
+  /** Puts the photos into another project, or with `create` into a new one. */
+  onToProject?: (create: boolean) => void
   onRemove?: (target: 'project' | 'trash') => void
 }
+
+/** Both say how many photos go to the other project, like the other actions for several. */
+export const addToProjectLabel = (photos: number) =>
+  count(photos, 'Add this photo to project…', 'Add {n} photos to project…')
+
+export const newProjectLabel = (photos: number) =>
+  count(photos, 'New project from this photo…', 'New project from {n} photos…')
 
 /** What cannot be done at the moment would only hide the rest. */
 export const usable = (items: MenuItem[]) =>
@@ -146,6 +157,7 @@ export function photoItems({
   onChangeFilmData,
   onMerge,
   stack,
+  onToProject,
   onRemove,
 }: PhotoActions): MenuItem[] {
   return usable([
@@ -267,6 +279,21 @@ export function photoItems({
       icon: <StackIcon className="h-5 w-5" />,
       onSelect: () => stack?.onUnstack?.(),
       disabled: !stack?.onUnstack,
+    },
+    {
+      key: 'to-project',
+      separated: true,
+      label: addToProjectLabel(selectedCount),
+      icon: <FolderPlusIcon className="h-5 w-5" />,
+      onSelect: () => onToProject?.(false),
+      disabled: !onToProject,
+    },
+    {
+      key: 'new-project',
+      label: newProjectLabel(selectedCount),
+      icon: <PlusIcon className="h-5 w-5" />,
+      onSelect: () => onToProject?.(true),
+      disabled: !onToProject,
     },
     {
       key: 'remove',

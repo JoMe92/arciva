@@ -387,7 +387,7 @@ it('crops a photo on a phone that was not opened in the grid before', async () =
   open()
   await act(async () => first(files(2)))
   fireEvent.click(await screen.findByRole('button', { name: 'Edit' }))
-  fireEvent.click(await screen.findByRole('button', { name: 'Crop' }))
+  fireEvent.click(await screen.findByRole('tab', { name: 'Crop' }))
   fireEvent.click(await screen.findByRole('button', { name: 'Crop photo' }))
   expect(await screen.findByLabelText('Aspect ratio')).toBeInTheDocument()
 

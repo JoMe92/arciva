@@ -1,0 +1,198 @@
+import { useEffect, useRef, useState } from 'react'
+import { CheckIcon, CloseIcon } from '../features/workspace/components/icons'
+import { AreaIcon, ArrowIcon, DrawIcon, PointIcon } from '../shared/icons/FeedbackIcons'
+import { t } from '../shared/i18n'
+import { LOCALE } from '../shared/language'
+import type { Comment, Shape, ShapeKind } from './api'
+
+const TOOLS = [
+  { kind: 'point', name: t('Point'), Icon: PointIcon },
+  { kind: 'area', name: t('Area'), Icon: AreaIcon },
+  { kind: 'arrow', name: t('Arrow'), Icon: ArrowIcon },
+  { kind: 'line', name: t('Draw'), Icon: DrawIcon },
+] as const
+
+const when = new Intl.DateTimeFormat(LOCALE, { dateStyle: 'medium', timeStyle: 'short' })
+
+/** What was written, oldest first. `labels` are the numbers of the marked places. */
+export function Comments({
+  comments,
+  labels,
+  active,
+  onActivate,
+  onTakeBack,
+}: {
+  comments: Comment[]
+  labels?: Map<number, string>
+  active?: number | null
+  onActivate?: (id: number) => void
+  onTakeBack: (comment: Comment) => Promise<void>
+}) {
+  const [failed, setFailed] = useState<string | null>(null)
+  const activeRef = useRef<HTMLLIElement>(null)
+  useEffect(() => {
+    if (active != null) activeRef.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [active])
+  return (
+    <>
+      <ul className="space-y-3">
+        {comments.map((comment) => {
+          const label = labels?.get(comment.id)
+          return (
+            <li
+              key={comment.id}
+              ref={active === comment.id ? activeRef : undefined}
+              className={`rounded-card border p-3 ${
+                active === comment.id ? 'border-primary' : 'border-border'
+              } ${comment.by_owner ? 'bg-surface-muted' : 'bg-surface'}`}
+            >
+              <div className="flex items-start gap-2">
+                {label ? (
+                  <button
+                    type="button"
+                    onClick={() => onActivate?.(comment.id)}
+                    aria-label={t('Show place {value}', { value: label })}
+                    className="-m-2 flex h-control w-control flex-shrink-0 items-center justify-center"
+                  >
+                    <span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-primary px-1 text-caption2 tabular-nums text-primary-contrast">
+                      {label}
+                    </span>
+                  </button>
+                ) : null}
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-footnote font-semibold">
+                    {comment.mine ? t('You') : (comment.name ?? t('Photographer'))}
+                  </p>
+                  <p className="text-caption text-text-muted">
+                    {when.format(new Date(comment.created_at))}
+                  </p>
+                </div>
+                {comment.done ? (
+                  <span className="badge">
+                    <CheckIcon className="h-3 w-3" aria-hidden="true" />{' '}
+                    {t('Done', undefined, 'comment')}
+                  </span>
+                ) : null}
+              </div>
+              <p className="mt-2 whitespace-pre-wrap break-words text-body">{comment.text}</p>
+              {comment.mine && !comment.done ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onTakeBack(comment).then(
+                      () => setFailed(null),
+                      (reason: Error) => setFailed(reason.message)
+                    )
+                  }
+                  className="btn btn--plain btn--compact -mb-1 -ml-3"
+                >
+                  {t('Take back')}
+                </button>
+              ) : null}
+            </li>
+          )
+        })}
+      </ul>
+      {failed ? (
+        <p role="alert" className="field-error">
+          {failed}
+        </p>
+      ) : null}
+    </>
+  )
+}
+
+/** Write a comment, and mark the place it is about. */
+export function Composer({
+  label,
+  tool,
+  shape,
+  onTool,
+  onShape,
+  onSend,
+}: {
+  label: string
+  tool?: ShapeKind | null
+  shape?: Shape | null
+  /** Missing where nothing can be marked. */
+  onTool?: (tool: ShapeKind | null) => void
+  onShape?: (shape: null) => void
+  onSend: (text: string) => Promise<boolean>
+}) {
+  const [text, setText] = useState('')
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const field = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => {
+    if (shape) field.current?.focus()
+  }, [shape])
+  const send = async (event: React.FormEvent) => {
+    event.preventDefault()
+    if (!text.trim() || pending) return
+    setPending(true)
+    setError(null)
+    try {
+      if (await onSend(text.trim())) setText('')
+    } catch (reason) {
+      setError((reason as Error).message)
+    } finally {
+      setPending(false)
+    }
+  }
+  return (
+    <form onSubmit={send} className="space-y-2">
+      {onTool ? (
+        <div className="flex items-center gap-1" role="group" aria-label={t('Mark a place')}>
+          {shape ? (
+            <span className="chip flex-1 justify-between">
+              {t('Place marked')}
+              <button
+                type="button"
+                onClick={() => onShape?.(null)}
+                aria-label={t('Remove the mark')}
+                className="-mr-2 flex h-control-compact w-control-compact items-center justify-center"
+              >
+                <CloseIcon className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </span>
+          ) : (
+            TOOLS.map(({ kind, name, Icon }) => (
+              <button
+                key={kind}
+                type="button"
+                aria-pressed={tool === kind}
+                onClick={() => onTool(tool === kind ? null : kind)}
+                className={`flex min-h-control flex-1 flex-col items-center justify-center gap-0.5 rounded-item text-caption focus-visible:outline-2 focus-visible:outline-focus ${
+                  tool === kind
+                    ? 'bg-primary text-primary-contrast'
+                    : 'text-text-muted hover:bg-surface-hover'
+                }`}
+              >
+                <Icon className="h-5 w-5" />
+                {name}
+              </button>
+            ))
+          )}
+        </div>
+      ) : null}
+      <textarea
+        ref={field}
+        rows={2}
+        maxLength={2000}
+        aria-label={label}
+        placeholder={label}
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+        className="field w-full"
+      />
+      {error ? (
+        <p role="alert" className="field-error">
+          {error}
+        </p>
+      ) : null}
+      <button type="submit" disabled={!text.trim() || pending} className="btn btn--primary w-full">
+        {pending ? t('Sending…') : t('Send comment')}
+      </button>
+    </form>
+  )
+}

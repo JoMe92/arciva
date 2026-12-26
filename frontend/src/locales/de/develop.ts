@@ -169,7 +169,9 @@ const texts: Texts = {
   '{n} photos were also edited on another device. The later edits are shown, and the others are among their versions.':
     '{n} Fotos wurden auch auf einem anderen Gerät bearbeitet. Du siehst die späteren Bearbeitungen, die anderen findest du unter ihren Versionen.',
   'Quick Fix Adjustment': 'Bearbeitung',
-  'Reset Quick Fix': 'Bearbeitung zurücksetzen',
+  'Reset all edits': 'Alle Bearbeitungen zurücksetzen',
+  'Edits of {n} photo removed.': 'Bearbeitungen von {n} Foto entfernt.',
+  'Edits of {n} photos removed.': 'Bearbeitungen von {n} Fotos entfernt.',
   'The adjustments in “{name}” are the same.': 'Die Bearbeitung in „{name}“ ist identisch.',
   'Adjustments of “{name}” applied.': 'Bearbeitung aus „{name}“ übernommen.',
   'The adjustments of “{name}” could not be loaded.':
@@ -376,6 +378,13 @@ const texts: Texts = {
   'Linear gradient': 'Linearer Verlauf',
   'Radial gradient': 'Radialer Verlauf',
   Object: 'Objekt',
+  // features/workspace/layers/maskDisplay.ts
+  Always: 'Immer',
+  'The mask is always shown.': 'Die Maske ist immer zu sehen.',
+  'While painting': 'Beim Malen',
+  'The mask is shown while you change it.': 'Die Maske ist zu sehen, während du sie änderst.',
+  Never: 'Nie',
+  'The mask is not shown.': 'Die Maske ist nicht zu sehen.',
   // features/workspace/layers/photoPixels.ts
   'The browser has no canvas': 'Der Browser hat keine Zeichenfläche',
   // features/workspace/layers/useLocalEdits.ts
@@ -384,6 +393,9 @@ const texts: Texts = {
     '„{description}“ hat nicht geklappt. Bitte versuche es erneut.',
   'Change mask': 'Maske ändern',
   'Move layer': 'Ebene verschieben',
+  'Copy mask': 'Maske kopieren',
+  'Layer deleted.': 'Ebene gelöscht.',
+  'Part of the mask deleted.': 'Teil der Maske gelöscht.',
   'Choosing a color': 'Farbe wählen',
   'Choosing a value': 'Wert wählen',
   'Nothing was found here. Please tap another place.':

@@ -25,6 +25,7 @@ All of them have a visible focus, a pressed state and a disabled state. Keep the
 | write | [Field](#fields) |
 | go somewhere else | [Navigation](#navigation), or a link. Never a button that looks like an action |
 | answer or fill in before it goes on | [Dialog](#dialog) |
+| go to a date in a long list | [Date handle](#date-handle) |
 | know what happened and decide about it later | [News above the page](#news-above-the-page) |
 
 ## Button
@@ -88,7 +89,7 @@ To switch a view in a bar ("Grid", "List"), segments are quieter: `Segmented` in
 
 ## Tabs
 
-Tabs change what a panel shows ("Info", "Edit"), segments change how it is shown. Recipe in `InspectorPanel.tsx`: `role="tablist"` on `--surface-muted`, the chosen tab on `--surface`. The arrow keys move between tabs.
+Tabs change what a panel shows ("Info", "Edit"), segments change how it is shown. `Tabs.tsx` takes at most six with one word each, brings the arrow keys, and marks a tab with changes by a dot (`changed`).
 
 ## Chip
 
@@ -248,9 +249,27 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 - **Name and value:** `KeyDataGrid.tsx`.
 - **Table:** a real `table` with `th`, only on wide screens. On a phone the rows become a list.
 
+## Date handle
+
+`TimelineHandle.tsx` is a pill at the edge of a list that is sorted by date and longer than three screens. It names the date of the photos on the screen, and can be dragged to any other date. `ScrollTimeline.tsx` connects it to the element that scrolls.
+
+- **Look:** `rounded-full border border-border bg-surface shadow-raised`, 36 px high in a touch area of 44 px. The date is `text-footnote font-semibold tabular-nums`, followed by `UpDownIcon.tsx` in `--text-muted`. It has the ground `--surface-hover` under the pointer and while it is dragged.
+- **Place:** 8 px beside the scrollbar, never on it, because the scrollbar is dragged as well. On a phone that is 8 px from the edge.
+- **Date:** as short as the title above the list allows. `dateScale.ts` chooses the unit below what all photos of the list share: month and year, the month, weekday and day, or the time. Nothing else stands in the pill.
+- **Behaviour:** it appears while the list scrolls and stays for 1.5 seconds. It follows the finger without delay.
+- **Keyboard and screen readers:** a `role="slider"` with the arrow keys, Page Up, Page Down, Home and End. The focus shows it, with the ring around the pill. Its `aria-valuetext` is the complete date, because a screen reader does not see the title beside it.
+
 ## Panel
 
 `PanelSection.tsx`: a section that opens and closes, separated by a line, for the panels beside a photo. The button has `aria-expanded`. In dialogs, `details` with `rounded-card` does the same; `summary` gets its arrow by itself. Use it for what is needed rarely.
+
+## Stack of layers
+
+`LayersTool.tsx`, pinned above the tools of the edit panel. A header with the actions that always work, the opacity of the chosen layer, the list, and below it the tools for its mask (`MaskTools.tsx`).
+
+- A click only chooses. What brings the user back to the whole photo is a row of its own.
+- A row is sorted by its handle, with the arrow keys on it, or in its menu. Its name is changed with a double click or in the menu.
+- What cannot change a layer stays in its place in gray and says why (`wholePhotoOnly` of `QuickFixGroup`). What can has an edge in `--primary`.
 
 ## Assistant
 

@@ -8,7 +8,13 @@ import { t } from '../../shared/i18n'
 const onlyHere = () => /^(localhost|127\.|\[::1\])/.test(new URL(serverOrigin()).hostname)
 
 /** Who can open the links. */
-export function LinkReach() {
+export function LinkReach({ onHost = false }: { onHost?: boolean }) {
+  if (onHost)
+    return (
+      <p className="field-hint">
+        {t('Everybody with the link can see the photos, unless you set a password.')}
+      </p>
+    )
   return onlyHere() ? (
     <p className="message message--warning">
       {t(

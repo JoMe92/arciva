@@ -339,8 +339,6 @@ const texts: Texts = {
   'Gallery shared': 'Galerie geteilt',
   '{finished} of {total} photos are ready. You can close this window.':
     '{finished} von {total} Fotos sind fertig. Du kannst dieses Fenster schließen.',
-  'Not all photos could be prepared. Delete the gallery, and create it again.':
-    'Nicht alle Fotos konnten vorbereitet werden. Lösche die Galerie und erstelle sie noch einmal.',
   'You find all galleries in the library, under <0>Shared galleries</0>.':
     'Alle Galerien findest du in der Mediathek unter <0>Geteilte Galerien</0>.',
   'Share {count}': '{count} teilen',

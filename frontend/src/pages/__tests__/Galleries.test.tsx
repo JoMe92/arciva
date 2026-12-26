@@ -8,7 +8,7 @@ import * as api from '../../shared/api/galleries'
 
 vi.mock('../../shared/api/galleries', async (original) => ({
   ...(await original<typeof api>()),
-  fetchGalleries: vi.fn(),
+  fetchFreshGalleries: vi.fn(),
   changeGallery: vi.fn(),
   deleteGallery: vi.fn(),
 }))
@@ -35,6 +35,10 @@ const gallery = (patch: Partial<api.Gallery> = {}): api.Gallery => ({
   selection_sent_at: null,
   selection_new: false,
   chosen: 0,
+  first_photos: [
+    { number: 1, version: 1 },
+    { number: 3, version: 2 },
+  ],
   ...patch,
 })
 
@@ -45,7 +49,7 @@ const choose = async (title: string, entry: string) => {
 }
 
 function show(galleries: api.Gallery[]) {
-  vi.mocked(api.fetchGalleries).mockResolvedValue(galleries)
+  vi.mocked(api.fetchFreshGalleries).mockResolvedValue(galleries)
   render(
     <ThemeProvider>
       <QueryClientProvider client={new QueryClient()}>
@@ -71,7 +75,7 @@ describe('Galleries', () => {
     expect(screen.getByRole('button', { name: 'Change Old' })).toBeInTheDocument()
     const pictures = [...document.querySelectorAll('li img')].map((img) => img.getAttribute('src'))
     expect(pictures).toHaveLength(4)
-    expect(pictures[1]).toContain('/v1/galleries/one/photos/2/thumb')
+    expect(pictures[1]).toContain('/v1/galleries/one/photos/3/thumb?v=2')
   })
 
   it('keeps the password until it is removed', async () => {
@@ -98,13 +102,16 @@ describe('Galleries', () => {
     fireEvent.click(within(dialog).getByLabelText('Offer a download button'))
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
     await waitFor(() =>
-      expect(api.changeGallery).toHaveBeenCalledWith('one', {
-        title: 'Norway',
-        downloads: true,
-        expires_at: '2999-01-02T12:00:00Z',
-        selection: false,
-        selection_limit: null,
-      })
+      expect(api.changeGallery).toHaveBeenCalledWith(
+        'one',
+        expect.objectContaining({
+          title: 'Norway',
+          downloads: true,
+          expires_at: '2999-01-02T12:00:00Z',
+          selection: false,
+          selection_limit: null,
+        })
+      )
     )
   })
 
@@ -113,6 +120,32 @@ describe('Galleries', () => {
     show([gallery(), gallery({ id: 'two', title: 'Alps', ...sent })])
     expect(await screen.findByRole('button', { name: 'Selection of Alps' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Selection of Norway' })).toBeNull()
+  })
+
+  it('leads to the photos, and tells of news from the internet', async () => {
+    const onHost = {
+      on_host: true,
+      link: 'https://my.fly.dev/#/g/secret',
+      published: true,
+      selection_new: true,
+    }
+    show([gallery(onHost)])
+    expect(await screen.findByRole('link', { name: 'Norway' })).toHaveAttribute(
+      'href',
+      '/galleries/one'
+    )
+    expect(screen.getByText('New feedback')).toBeInTheDocument()
+    expect(screen.getByText(/on the internet/)).toBeInTheDocument()
+    expect(screen.getByLabelText('Link')).toHaveValue(onHost.link)
+  })
+
+  it('says when visitors do not see the gallery', async () => {
+    show([
+      gallery({ on_host: true, link: null }),
+      gallery({ id: 'two', on_host: true, link: 'x', publish_problem: 'It is full.' }),
+    ])
+    expect(await screen.findByText(/No gallery host is connected/)).toBeInTheDocument()
+    expect(screen.getByText(/It is full. Visitors do not see the latest state/)).toBeInTheDocument()
   })
 
   it('asks before it deletes', async () => {

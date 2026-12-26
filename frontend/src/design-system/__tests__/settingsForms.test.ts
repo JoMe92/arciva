@@ -26,6 +26,7 @@ const SECTIONS: [string, string][] = [
   ['components/OriginalsSettings.tsx', 'Storage of the originals'],
   ['components/modals/GeneralSettingsDialog.tsx', 'Switch from another app'],
   ['components/modals/GeneralSettingsDialog.tsx', 'Download all originals'],
+  ['features/galleries/GalleryHostSettings.tsx', 'Galleries on the internet'],
   ['features/auth/ServerAccounts.tsx', 'Accounts of this server'],
   ['features/devices/DevicesSettings.tsx', 'Devices'],
   ['components/NetworkSettings.tsx', 'Phone and other devices'],
@@ -52,8 +53,8 @@ const source = (path: string) => {
 const found = (pattern: RegExp, files = FILES) => files.filter((path) => pattern.test(source(path)))
 
 describe('the settings', () => {
-  it('has 20 sections', () => {
-    expect(SECTIONS).toHaveLength(20)
+  it('has 21 sections', () => {
+    expect(SECTIONS).toHaveLength(21)
   })
 
   it.each(SECTIONS)(

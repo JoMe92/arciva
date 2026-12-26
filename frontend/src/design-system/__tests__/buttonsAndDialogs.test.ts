@@ -193,7 +193,10 @@ describe('buttons', () => {
     const filled = FILES.filter((path) => /btn--danger\b(?!-)/.test(source(path)))
     // The footer of `ModalShell`, which a dialog asks for with `danger`.
     expect(filled).toEqual(['components/modals/ModalShell.tsx'])
-    for (const path of ['pages/Galleries.tsx', 'components/FreeSpaceDialog.tsx'])
+    for (const path of [
+      'features/galleries/DeleteGalleryDialog.tsx',
+      'components/FreeSpaceDialog.tsx',
+    ])
       expect(source(path)).toMatch(/\n +danger\n/)
     // `SelectedPhotos.tsx` draws what is `danger` without filling it.
     expect(source('pages/Similar.tsx')).toMatch(/Move to trash'\),[^}]*\bdanger: true/)

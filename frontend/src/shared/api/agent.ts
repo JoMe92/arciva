@@ -4,7 +4,7 @@ import { send } from './send'
 
 export type AgentPhoto = { id: string; project_id: string | null }
 
-export type SettingsSection = 'general' | 'account' | 'ai' | 'photos' | 'server'
+export type SettingsSection = 'general' | 'account' | 'ai' | 'photos' | 'sharing' | 'server'
 
 /** Where to lead the user. A project or a photo has a page of its own. */
 export type AgentPlace = {

@@ -276,6 +276,44 @@ const texts: Texts = {
   'The selection was already sent.': 'Die Auswahl wurde schon geschickt.',
   'The owner does not offer downloads.': 'Diese Galerie bietet keine Downloads an.',
   'Not all photos could be prepared.': 'Nicht alle Fotos konnten vorbereitet werden.',
+  'Enter an address such as https://my-gallery.fly.dev.':
+    'Gib eine Adresse wie https://my-gallery.fly.dev ein.',
+  'There is no gallery host at this address.':
+    'Unter dieser Adresse gibt es keinen Galerie-Server.',
+  'The gallery host answers too much.': 'Der Galerie-Server antwortet mit zu vielen Daten.',
+  'The gallery host cannot be reached.': 'Der Galerie-Server ist nicht erreichbar.',
+  'The gallery host does not accept the key.': 'Der Galerie-Server nimmt den Schlüssel nicht an.',
+  'The gallery host is full. Delete galleries, or enlarge it.':
+    'Der Galerie-Server ist voll. Lösche Galerien, oder vergrößere ihn.',
+  'The gallery host did not accept it (status {status}).':
+    'Der Galerie-Server hat es nicht angenommen (Status {status}).',
+  'The gallery host answers in another way.': 'Der Galerie-Server antwortet anders als erwartet.',
+  'A copy is missing. Update the photos.': 'Eine Kopie fehlt. Aktualisiere die Fotos.',
+  'The gallery host lost some of the photos. Trying again.':
+    'Dem Galerie-Server fehlen einige Fotos. Es wird noch einmal versucht.',
+  'Arciva is not connected to a gallery host.': 'Arciva ist mit keinem Galerie-Server verbunden.',
+  'This gallery is not on the gallery host.': 'Diese Galerie ist nicht auf dem Galerie-Server.',
+  'The photos of this gallery are still prepared.':
+    'Die Fotos dieser Galerie werden noch vorbereitet.',
+  'A gallery can have up to 500 photos.': 'Eine Galerie kann bis zu 500 Fotos haben.',
+  'The setup has failed. Please try again.':
+    'Die Einrichtung ist fehlgeschlagen. Bitte versuch es noch einmal.',
+  'The setup is running already.': 'Die Einrichtung läuft schon.',
+  'Use 3 to 30 small letters, digits and hyphens for the name, beginning with a letter.':
+    'Nimm für den Namen 3 bis 30 kleine Buchstaben, Ziffern und Bindestriche, zuerst einen Buchstaben.',
+  'Fly.io cannot be reached.': 'Fly.io ist nicht erreichbar.',
+  'Fly.io does not accept this token.': 'Fly.io nimmt dieses Token nicht an.',
+  'Fly.io asks for a way to pay. Add it at fly.io/dashboard, and try again.':
+    'Fly.io verlangt ein Zahlungsmittel. Hinterlege es unter fly.io/dashboard, und versuch es noch einmal.',
+  'Fly.io did not accept it: {reason}': 'Fly.io hat es nicht angenommen: {reason}',
+  'Fly.io does not accept this token, or the name is taken. Try another name or a new token.':
+    'Fly.io nimmt dieses Token nicht an, oder der Name ist vergeben. Versuch einen anderen Namen oder ein neues Token.',
+  'There is another application with this name.':
+    'Es gibt schon eine andere Anwendung mit diesem Namen.',
+  'The gallery host of this version of Arciva is not published yet.':
+    'Der Galerie-Server dieser Version von Arciva ist noch nicht veröffentlicht.',
+  'The gallery host does not answer yet. Try again. {reason}':
+    'Der Galerie-Server antwortet noch nicht. Versuch es noch einmal. {reason}',
   'Draft not found': 'Diesen Entwurf gibt es nicht mehr.',
   'The draft was changed on another device.': 'Der Entwurf wurde auf einem anderen Gerät geändert.',
   'Add a photo first.': 'Füge zuerst ein Foto hinzu.',

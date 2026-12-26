@@ -12,7 +12,7 @@ import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 from pydantic import ValidationError
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from backend.app import models
 from backend.app.security import require_owner
@@ -38,6 +38,17 @@ def host(app, tmp_path, monkeypatch):
     monkeypatch.setattr(gallery_host, "transport", ASGITransport(app=server))
     monkeypatch.setattr(gallery_host, "state", gallery_host._State())
     return server
+
+
+@pytest_asyncio.fixture(autouse=True)
+async def nothing_of_other_tests(client, TestSessionLocal):
+    yield
+    async with TestSessionLocal() as db:
+        await db.execute(delete(models.Gallery))
+        await db.execute(
+            delete(models.AppSetting).where(models.AppSetting.key == "gallery_host")
+        )
+        await db.commit()
 
 
 @pytest_asyncio.fixture
@@ -185,7 +196,7 @@ async def test_photo_in_the_trash_leaves_the_host(
     first, second = [await add_photo(_jpeg(), name) for name in ("a.jpg", "b.jpg")]
     gallery = await _published(client, first, second)
     async with TestSessionLocal() as db:
-        (await db.get(models.Asset, first.id)).deleted_at = datetime.now(timezone.utc)
+        (await db.get(models.Asset, first.id)).trashed_at = datetime.now(timezone.utc)
         await db.commit()
     await gallery_host.synchronize()
     seen = (await visitor.get(_path(gallery))).json()
@@ -212,6 +223,10 @@ async def test_gallery_goes_offline(
     await gallery_host.synchronize(fetch=True)
     assert (await visitor.get(_path(gallery))).status_code == 404
     assert not list((connected.state.store.folder / "files").rglob("*.jpg"))
+    if why == "locked":  # The other tests use the same account.
+        async with TestSessionLocal() as db:
+            (await db.get(models.User, row.user_id)).locked_at = None
+            await db.commit()
 
 
 @pytest.mark.asyncio

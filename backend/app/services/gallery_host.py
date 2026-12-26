@@ -270,10 +270,14 @@ async def _description(
     db: AsyncSession, gallery: models.Gallery
 ) -> dict[str, Any] | None:
     """What visitors should see. None if they should not see the gallery at all."""
-    locked = await db.scalar(
-        select(models.User.locked_at).where(models.User.id == gallery.user_id)
+    owner_is_there = await db.scalar(
+        select(models.User.id).where(
+            models.User.id == gallery.user_id,
+            models.User.locked_at.is_(None),
+            models.User.deleted_at.is_(None),
+        )
     )
-    if locked or has_ended(gallery):
+    if not owner_is_there or has_ended(gallery):
         return None
     photos = await galleries.visible_photos(db, gallery)
     end = _utc(gallery.expires_at)
@@ -372,27 +376,24 @@ async def _keep_feedback(
         gallery = await db.get(models.Gallery, gallery_id)
         if gallery is None:
             return
-        if _of_visitors(fresh) != _of_visitors(gallery.feedback or {}):
+        if _of_visitors(fresh) - _of_visitors(gallery.feedback or {}):
             gallery.feedback_new = True
         gallery.feedback = fresh
         gallery.feedback_number = feedback.feedback
         await db.commit()
 
 
-def _of_visitors(feedback: dict[str, Any]) -> tuple:
-    """What the owner has not done themselves."""
-    return (
-        [
-            (visitor["id"], visitor["message"])
-            for visitor in feedback.get("visitors", [])
-            if visitor["sent_at"]
-        ],
-        [
-            comment["id"]
-            for comment in feedback.get("comments", [])
-            if comment["visitor_id"] is not None
-        ],
-    )
+def _of_visitors(feedback: dict[str, Any]) -> set[tuple[str, int, str]]:
+    """Selections that were sent, and comments, without those of the owner."""
+    return {
+        ("sent", visitor["id"], visitor["sent_at"])
+        for visitor in feedback.get("visitors", [])
+        if visitor["sent_at"]
+    } | {
+        ("comment", comment["id"], comment["created_at"])
+        for comment in feedback.get("comments", [])
+        if comment["visitor_id"] is not None
+    }
 
 
 async def synchronize(fetch: bool = False) -> None:

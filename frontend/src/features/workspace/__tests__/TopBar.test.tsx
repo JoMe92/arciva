@@ -33,7 +33,7 @@ const createFilterControls = (): WorkspaceFilterControls => ({
   hideRejected: false,
   setHideRejected: vi.fn(),
   dateFilterActive: false,
-  selectedDayLabel: null,
+  selectedDateLabel: null,
   clearDateFilter: vi.fn(),
   finder: {} as WorkspaceFilterControls['finder'],
   resultCount: 0,
@@ -140,6 +140,7 @@ describe('TopBar layout', () => {
           onUpright={vi.fn()}
           onChangeDate={vi.fn()}
           onChangeTexts={vi.fn()}
+          onToProject={vi.fn()}
           onRemove={vi.fn()}
         />
       </ThemeProvider>
@@ -158,6 +159,8 @@ describe('TopBar layout', () => {
       'Turn upright',
       'Change capture date',
       'Title and keywords',
+      'Add to project…',
+      'New project from 3 photos…',
       'Remove from project',
       'Move to trash',
       'Stack RAW pairs',

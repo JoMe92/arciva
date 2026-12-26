@@ -7,6 +7,8 @@ import android.database.sqlite.SQLiteException
 import android.database.sqlite.SQLiteOpenHelper
 import androidx.annotation.VisibleForTesting
 import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * The file of the local library. For edits that no server has, it is the only copy.
@@ -151,18 +153,40 @@ class LibraryDatabase @VisibleForTesting constructor(
     }
 }
 
+/** Tells whether somebody has written since a moment, without holding others up until then. */
+object Writers {
+    @PublishedApi internal val writing = AtomicInteger()
+    @PublishedApi internal val done = AtomicLong()
+
+    /** Null if somebody writes at the moment: nobody knows whether a question saw it. */
+    fun now(): Long? = done.get().takeIf { writing.get() == 0 }
+
+    /** Inside of an own transaction, and so after all others. */
+    fun nobodySince(moment: Long?) = moment != null && writing.get() == 1 && done.get() == moment
+
+    inline fun <T> busy(action: () -> T): T {
+        writing.incrementAndGet()
+        try {
+            return action()
+        } finally {
+            done.incrementAndGet()
+            writing.decrementAndGet()
+        }
+    }
+}
+
 /**
  * All of it, or nothing. If the phone is full, SQLite may have taken it back already. The second
  * error, that there is no transaction any more, must not hide the first one.
  */
-inline fun <T> SQLiteDatabase.inTransaction(action: () -> T): T {
+inline fun <T> SQLiteDatabase.inTransaction(action: () -> T): T = Writers.busy {
     beginTransaction()
     var complete = false
     try {
         val result = action()
         setTransactionSuccessful()
         complete = true
-        return result
+        result
     } finally {
         try {
             endTransaction()

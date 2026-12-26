@@ -4,11 +4,13 @@ import android.Manifest
 import android.content.ContentUris
 import android.content.Context
 import android.content.pm.PackageManager
+import android.database.Cursor
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
 import android.provider.MediaStore.Files.FileColumns
 import android.provider.MediaStore.MediaColumns
+import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import io.github.jome92.arciva.library.Spot
 import java.io.FileNotFoundException
@@ -64,6 +66,15 @@ class PhoneMedia(private val context: Context) {
         return query("")
     }
 
+    /** What is new or was changed after this state of the list, see [GalleryState.generation]. */
+    @RequiresApi(Build.VERSION_CODES.R)
+    fun readChanged(since: Long): List<PhonePhoto>? = query(" AND ${MediaColumns.GENERATION_MODIFIED} > $since")
+
+    /** The IDs of all photos and films. Much faster than to read what is known about them. */
+    fun ids(): Set<Long>? = files(arrayOf(FileColumns._ID), "", null)?.use { row ->
+        buildSet { while (row.moveToNext()) add(row.getLong(0)) }
+    }
+
     private fun query(only: String): List<PhonePhoto>? {
         val withPath = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
         val columns = listOfNotNull(
@@ -85,16 +96,7 @@ class PhoneMedia(private val context: Context) {
             MediaColumns.RELATIVE_PATH.takeIf { withPath },
         )
         val photos = mutableListOf<PhonePhoto>()
-        val answer = context.contentResolver.query(
-            MediaStore.Files.getContentUri("external"),
-            columns.toTypedArray(),
-            // Android does not know every RAW format as an image.
-            "(${FileColumns.MEDIA_TYPE} IN (?, ?)" +
-                (if (withPath) " OR ${MediaColumns.RELATIVE_PATH} LIKE '${BackupQueue.IMPORTS}/%'" else "") +
-                ") AND ${MediaColumns.SIZE} > 0$only",
-            arrayOf("${FileColumns.MEDIA_TYPE_IMAGE}", "${FileColumns.MEDIA_TYPE_VIDEO}"),
-            "${MediaColumns.DATE_ADDED} DESC",
-        ) ?: return null
+        val answer = files(columns.toTypedArray(), only, "${MediaColumns.DATE_ADDED} DESC") ?: return null
         answer.use { row ->
             while (row.moveToNext()) {
                 val film = row.getInt(1) == FileColumns.MEDIA_TYPE_VIDEO
@@ -130,6 +132,17 @@ class PhoneMedia(private val context: Context) {
         }
         return photos
     }
+
+    private fun files(columns: Array<String>, only: String, order: String?): Cursor? = context.contentResolver.query(
+        MediaStore.Files.getContentUri("external"),
+        columns,
+        // Android does not know every RAW format as an image.
+        "(${FileColumns.MEDIA_TYPE} IN (?, ?)" +
+            (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) " OR ${MediaColumns.RELATIVE_PATH} LIKE '${BackupQueue.IMPORTS}/%'" else "") +
+            ") AND ${MediaColumns.SIZE} > 0$only",
+        arrayOf("${FileColumns.MEDIA_TYPE_IMAGE}", "${FileColumns.MEDIA_TYPE_VIDEO}"),
+        order,
+    )
 
     companion object {
         // Older versions of Android have these columns as well, only without a name for them.

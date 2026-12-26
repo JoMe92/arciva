@@ -14,12 +14,23 @@ class GalleryState(
     val scanning: Boolean,
     /** Another one after Android has made its list anew, with other IDs. */
     val version: String,
+    /** Grows with every change of the list. Null before Android 11. */
+    val generation: Long?,
 ) {
     companion object {
         /** As Android calls the storage of the phone itself since version 10. */
         private const val PRIMARY = "external_primary"
 
-        fun of(context: Context) = GalleryState(volumes(context), isScanning(context), MediaStore.getVersion(context))
+        fun of(context: Context) = GalleryState(
+            volumes(context), isScanning(context), MediaStore.getVersion(context), generation(context),
+        )
+
+        private fun generation(context: Context): Long? = try {
+            // Android has one list for all drives.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) MediaStore.getGeneration(context, PRIMARY) else null
+        } catch (_: RuntimeException) {
+            null
+        }
 
         private fun volumes(context: Context): Set<String> {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) return MediaStore.getExternalVolumeNames(context)

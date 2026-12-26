@@ -1,18 +1,26 @@
 package io.github.jome92.arciva
 
+import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
 import android.database.sqlite.SQLiteFullException
+import android.net.Uri
+import android.os.Build
+import android.provider.MediaStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.jome92.arciva.backup.BackupSettings
+import io.github.jome92.arciva.backup.GalleryState
 import io.github.jome92.arciva.backup.PhoneLibrary
+import io.github.jome92.arciva.backup.PhoneMedia
 import io.github.jome92.arciva.backup.SourceFile
 import io.github.jome92.arciva.backup.FileOrigin
 import io.github.jome92.arciva.library.BackupLibrary
 import io.github.jome92.arciva.library.GalleryCompare
 import io.github.jome92.arciva.library.GalleryItem
 import io.github.jome92.arciva.library.GalleryView
+import io.github.jome92.arciva.library.Library
 import io.github.jome92.arciva.library.LibraryDatabase
 import io.github.jome92.arciva.library.LibraryStore
 import io.github.jome92.arciva.library.PhotoRow
@@ -31,6 +39,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -318,7 +327,7 @@ class LibraryTest {
         val view = GalleryView(complete = true, stable = true, setOf("external_primary"))
         fun refresh(items: List<GalleryItem>): Long {
             val start = System.currentTimeMillis()
-            store.update("") { photos, places, others -> GalleryCompare(items, photos, places, view, emptyMap(), others, LibraryStore::newId).plan() }
+            store.update("") { GalleryCompare(items, it.photos, it.places, view, emptyMap(), it.others, LibraryStore::newId).plan() }
             return System.currentTimeMillis() - start
         }
         val first = refresh(items)
@@ -327,6 +336,109 @@ class LibraryTest {
         assertEquals(listOf(25_000L, 25_000L), listOf("here", "gone").map { one("SELECT count(*) FROM photos WHERE state = ?", it) })
         println("50,000 photos: $first ms, $nothingNew ms, $halfGone ms")
         assertTrue("$first, $nothingNew, $halfGone ms", first < 60_000 && nothingNew < 20_000 && halfGone < 40_000)
+    }
+
+    private fun place(photo: String, id: Long) = run(
+        "INSERT INTO places (photo, volume, mediaId, name, version) VALUES (?, ?, ?, ?, ?)", photo, "external_primary", id, "$photo.jpg", "1",
+    )
+
+    @Test
+    fun aComparisonIsNotWrittenOverAStar() {
+        val items = listOf(GalleryItem("1", Spot("external_primary", 1), "DCIM/Camera", "1.jpg", "image/jpeg", 1, "1", 1, 1, 4, 3, "7", null, "r"))
+        val view = GalleryView(complete = true, stable = true, setOf("external_primary"))
+        fun plan(rows: LibraryStore.Rows) =
+            GalleryCompare(items, rows.photos, rows.places, view, emptyMap(), rows.others, LibraryStore::newId).plan()
+        val before = store.rows("")
+        photo("a")
+        assertNull(store.write("", before, plan(before)))
+        assertEquals(1L, count("photos"))
+        val now = store.rows("")
+        assertEquals(emptyList<Renamed>(), store.write("", now, plan(now)))
+        assertEquals(2L, count("photos"))
+    }
+
+    @Test
+    fun rowsAboutSomeFilesAreAllThatTheseCanChange() {
+        for ((number, id) in listOf("there", "other", "content").withIndex()) {
+            photo(id, sha256 = "sum-$id")
+            place(id, number + 1L)
+        }
+        // A copy of the first one, in another album.
+        place("there", 9)
+        photo("gone", state = "gone")
+        place("gone", 4)
+        photo("nowhere")
+        photo("old", state = "old")
+        photo("foreign", scope = "server me")
+        place("foreign", 5)
+        val rows = store.rowsAbout("", setOf(Spot("external_primary", 1), Spot("external_primary", 5)), setOf("sum-content"))
+        assertEquals(setOf("there", "content", "gone", "nowhere"), rows.photos.map { it.id }.toSet())
+        assertEquals(setOf(1L, 3L, 4L, 9L), rows.places.map { it.spot.mediaId }.toSet())
+        assertEquals(setOf("foreign"), rows.others)
+        assertEquals(1, store.countWithoutPlace(""))
+        assertEquals(setOf(1L, 2L, 3L, 9L), store.mediaIds("", setOf("external_primary")).toSet())
+        assertTrue(store.mediaIds("", setOf("1a2b-3c4d")).isEmpty())
+    }
+
+    private fun picture(name: String, bytes: ByteArray): Uri {
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+            put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
+            put(MediaStore.MediaColumns.RELATIVE_PATH, "DCIM/Camera/")
+        }
+        return context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)!!.also { fill(it, bytes) }
+    }
+
+    /** Android reads the size of the file some time after it was written. */
+    private fun fill(picture: Uri, bytes: ByteArray) {
+        context.contentResolver.openOutputStream(picture, "wt")!!.use { it.write(bytes) }
+        val end = System.currentTimeMillis() + 10_000
+        fun size() = context.contentResolver.query(picture, arrayOf(MediaStore.MediaColumns.SIZE), null, null, null)!!
+            .use { if (it.moveToFirst()) it.getLong(0) else -1 }
+        while (size() != bytes.size.toLong() && System.currentTimeMillis() < end) Thread.sleep(50)
+        assertEquals(bytes.size.toLong(), size())
+    }
+
+    /** After the first time, only what is new or was changed is read. */
+    @Test
+    fun followsTheGalleryWithoutReadingAllOfIt() {
+        assumeTrue(Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
+        val rules = BackupSettings(context).rules
+        BackupSettings(context).rules = emptyList()
+        for (permission in PhoneMedia.permissions()) {
+            InstrumentationRegistry.getInstrumentation().uiAutomation.grantRuntimePermission(context.packageName, permission)
+        }
+        val library = Library(context, store)
+        val run = "library-${System.currentTimeMillis()}"
+        val pictures = mutableListOf<Uri>()
+        fun refresh(): Library.Refreshed {
+            // Android may still look at what other tests have left.
+            repeat(20) {
+                if (!GalleryState.of(context).scanning) return library.refresh("", null)
+                Thread.sleep(250)
+            }
+            return library.refresh("", null)
+        }
+        fun counts(done: Library.Refreshed) = listOf(done.added, done.gone, done.back, done.replaced)
+        try {
+            pictures += picture("$run-1.jpg", ByteArray(1_000) { 1 })
+            assertTrue(refresh().whole)
+            refresh().let { assertEquals(listOf(0, 0, 0, 0) to false, counts(it) to it.whole) }
+            pictures += picture("$run-2.jpg", ByteArray(2_000) { 2 })
+            refresh().let { assertEquals(listOf(1, 0, 0, 0) to false, counts(it) to it.whole) }
+            // Its content is another one now.
+            fill(pictures[1], ByteArray(3_000) { 3 })
+            refresh().let { assertEquals(listOf(0, 0, 0, 1) to false, counts(it) to it.whole) }
+            context.contentResolver.delete(pictures[0], null, null)
+            refresh().let { assertEquals(listOf(0, 1, 0, 0) to true, counts(it) to it.whole) }
+            // A row that nobody has compared yet can be any file.
+            photo("restored")
+            assertTrue(refresh().whole)
+            assertFalse(refresh().whole)
+        } finally {
+            pictures.forEach { context.contentResolver.delete(it, null, null) }
+            BackupSettings(context).rules = rules
+        }
     }
 
     private companion object {

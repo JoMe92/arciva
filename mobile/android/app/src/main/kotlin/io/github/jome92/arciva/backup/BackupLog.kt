@@ -105,9 +105,19 @@ class BackupLog(private val database: BackupDatabase, private val account: Strin
             }
         }
 
-    /** What is known of the present version of each file, by its key. */
-    fun known(): Map<String, Known> = database.readableDatabase
-        .query("files", arrayOf("file", "version", "sha256", "asset_id", "state"), "account = ?", arrayOf(account), null, null, null)
+    /** What is known of the present version of each file, by its key. With `files`, only of these. */
+    fun known(files: Collection<String>): Map<String, Known> =
+        files.chunked(500).flatMap { some ->
+            known(" AND file IN (${some.joinToString { "?" }})", some).entries
+        }.associate { it.toPair() }
+
+    fun known(): Map<String, Known> = known("", emptyList())
+
+    private fun known(only: String, values: List<String>): Map<String, Known> = database.readableDatabase
+        .query(
+            "files", arrayOf("file", "version", "sha256", "asset_id", "state"), "account = ?$only", arrayOf(account, *values.toTypedArray()),
+            null, null, null,
+        )
         .use { row ->
             buildMap {
                 while (row.moveToNext()) {

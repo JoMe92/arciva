@@ -113,6 +113,13 @@ export function SimpleBackup({ data }: { data: BackupStatus }) {
         disabled={change.isPending}
         onChange={(wanted) => change.mutate({ enabled: wanted })}
       />
+      {data.othersBackup ? (
+        <p className="message">
+          {t(
+            'Another account backs up this phone at the moment. If you turn on the backup for your account, theirs waits until they turn it on again.'
+          )}
+        </p>
+      ) : null}
       {enabled ? (
         <>
           <SwitchRow

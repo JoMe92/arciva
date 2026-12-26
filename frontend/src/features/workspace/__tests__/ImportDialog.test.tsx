@@ -14,6 +14,7 @@ vi.mock('../ImageHubImportPane', () => ({
     return null
   },
 }))
+vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ user: { id: 'me' } }) }))
 vi.mock('../../../shared/api/settings', () => ({
   getImageHubSettings: vi.fn(async () => ({ metadata_inheritance: 'ask' })),
 }))

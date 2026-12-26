@@ -13,18 +13,19 @@ class BackupFiles(private val context: Context, private val settings: BackupSett
         if (media.isPermitted() || settings.imports.isNotEmpty()) media.photos() else emptyList()
 
     /** `rules` only if they count for this account, and if all photos can be seen. */
-    fun queue(photos: List<PhonePhoto>, rules: List<Rule>, origin: String?, account: String?) = BackupQueue.of(
-        photos,
-        rules,
-        settings.imports.filter { it.account == account },
-        settings.importsMobile,
-        picked.waiting("$origin $account"),
+    fun queue(photos: List<PhonePhoto>, rules: List<Rule>, origin: String?, account: String?) =
+        AccountBackup.queueOf(settings, photos, rules, account, picked.waiting("$origin $account"))
+
+    /** The backup as this account sees it. Null if nobody is logged in. */
+    fun of(account: String?, origin: String?) = AccountBackup(
+        settings, account, photos(), media.isPermitted(),
+        { picked.waiting("$origin $it") }, { BackupLog.of(context, origin, it) },
     )
 
     /** Which networks are needed: true stands for one that may be metered. Empty if there is nothing to do. */
     fun networks(origin: String?): Set<Boolean> = buildSet {
         if (settings.enabled) settings.rules.mapTo(this, Rule::mobileData)
-        if (settings.imports.isNotEmpty()) add(settings.importsMobile)
+        settings.imports.mapTo(this) { settings.importsMobile(it.account) }
         addAll(picked.networks(origin))
     }
 }

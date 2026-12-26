@@ -33,9 +33,24 @@ function Rules({ status }: { status: BackupStatus }) {
   const problem =
     status.enabled && status.problem ? (problems()[status.problem] ?? status.problem) : null
   const { sending } = status
+  // An app from before does not say whose rules these are.
+  if (status.account === undefined && status.enabled && !rules.length)
+    return (
+      <p className="message">
+        {t('Update the app to see and change the rules of the backup here.')}
+      </p>
+    )
+  const others = status.othersBackup ? (
+    <p className="message">
+      {t(
+        'Another account backs up this phone at the moment. If you turn on the backup for your account, theirs waits until they turn it on again.'
+      )}
+    </p>
+  ) : null
   if (!rules.length)
     return (
-      <div className="m-auto">
+      <div className="m-auto space-y-4">
+        {others}
         <EmptyState
           icon={<PhoneIcon />}
           title={t('No backup yet')}
@@ -64,11 +79,15 @@ function Rules({ status }: { status: BackupStatus }) {
           }
         />
       </div>
-      {status.enabled ? null : (
-        <p className="message">
-          {t('The rules wait. Turn the backup on to use them with this server and this account.')}
-        </p>
-      )}
+      {status.enabled
+        ? null
+        : (others ?? (
+            <p className="message">
+              {t(
+                'The rules wait. Turn the backup on to use them with this server and this account.'
+              )}
+            </p>
+          ))}
       {problem ? <p className="message message--warning">{problem}</p> : null}
       {change.error ? (
         <p role="alert" className="field-error">

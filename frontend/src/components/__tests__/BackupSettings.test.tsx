@@ -1,16 +1,22 @@
-import { afterEach, beforeEach, expect, it } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import BackupSettings from '../BackupSettings'
 import type { BackupStatus } from '../../shared/backup'
 
+vi.mock('../../features/auth/AuthContext', () => ({
+  useAuth: () => ({ user: { id: 'user' }, logout: vi.fn() }),
+}))
+
 const app = window as Window & { Capacitor?: unknown }
 let status: BackupStatus
+let owner: string | undefined
 let calls: [method: string, options: object][]
 
 beforeEach(() => {
   calls = []
+  owner = 'user'
   status = {
     enabled: false,
     mobileData: false,
@@ -26,7 +32,9 @@ beforeEach(() => {
   }
   app.Capacitor = {
     isNativePlatform: () => true,
-    nativePromise: async (_plugin: string, method: string, options: object) => {
+    nativePromise: async (plugin: string, method: string, options: object) => {
+      // An app from before names its account only here.
+      if (plugin === 'ArcivaPhone') return { account: owner, photos: [] }
       calls.push([method, options])
       if (method === 'change') status = { ...status, ...options, albums: status.albums }
       return status
@@ -108,3 +116,22 @@ it('only leads to the page if the app knows rules', async () => {
   )
   expect(screen.queryByRole('switch')).toBeNull()
 })
+
+it.each(['somebody-else', undefined])(
+  'keeps what an older app sent for %s to itself',
+  async (other) => {
+    owner = other
+    Object.assign(status, {
+      enabled: true,
+      done: 7,
+      failed: [{ name: 'private.mp4', reason: 'Not a film.' }],
+      sending: { name: 'secret.jpg', sent: 1, size: 2 },
+    })
+    show()
+    const backup = await screen.findByRole('switch', { name: 'Back up new photos and videos' })
+    if (other) expect(backup).not.toBeChecked()
+    expect(Boolean(screen.queryByText(/^Another account backs up this phone/))).toBe(Boolean(other))
+    expect(screen.queryByText(/private|secret|backed up\./)).toBeNull()
+    expect(screen.queryByText(/could not be backed up/)).toBeNull()
+  }
+)

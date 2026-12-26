@@ -1,0 +1,103 @@
+## ADDED Requirements
+
+### Requirement: Rules for the backup
+The app SHALL let a user choose, for groups of albums, the project the photos go into and whether mobile data may be used. An album SHALL belong to one rule. A rule SHALL be reachable from its project.
+
+#### Scenario: Two rules
+- **WHEN** the camera goes into "Phone photos" with Wi-Fi only, an album goes into another project with mobile data, and the phone has only mobile data
+- **THEN** the photos of the album are sent, and those of the camera wait
+
+#### Scenario: Wi-Fi is back
+- **WHEN** the phone reaches a network that is not metered
+- **THEN** the waiting photos are sent, also while the app is closed
+
+#### Scenario: Project made without a connection
+- **WHEN** a rule names a project that the server does not have yet
+- **THEN** the backup creates it once, and the photos arrive in it
+
+#### Scenario: Project was deleted
+- **WHEN** the project of a rule was deleted on the server
+- **THEN** the photos go into the library, the rule is paused, and the app says so
+
+#### Scenario: Update of the app
+- **WHEN** a user had the backup on before rules existed
+- **THEN** it goes on as one rule into the library, with the same albums and network
+
+### Requirement: State of the backup
+The app SHALL show for each rule how many photos are backed up, wait and failed, why photos wait, and when the last one arrived.
+
+#### Scenario: On the way
+- **WHEN** a user took photos without Wi-Fi, and the rule does not allow mobile data
+- **THEN** the page and the tiles of these photos say that they wait for Wi-Fi
+
+#### Scenario: One file failed
+- **WHEN** a file cannot be sent
+- **THEN** the page names it with the reason, and offers to try again
+
+### Requirement: Delete from the phone what was deleted in Arciva
+If the user asks for it, the app SHALL delete photos from the phone that the user has deleted for good in Arciva. The server SHALL confirm this for each file right before.
+
+#### Scenario: After sorting out
+- **WHEN** a user has deleted 200 phone photos in Arciva and chooses to delete them from the phone as well
+- **THEN** the app says how many there are and how much space they take, and Android asks once more
+
+#### Scenario: Restored
+- **WHEN** a photo was taken out of the trash before
+- **THEN** it stays on the phone
+
+### Requirement: Saving mobile data
+On a metered network, the app SHALL send changes and ask for lists, and SHALL load pictures and send originals only as far as the user has allowed it: not at all, up to an amount per month, or without a limit. It SHALL count what it uses on metered networks and show it. The user SHALL be able to forbid mobile data altogether.
+
+#### Scenario: Stars on the train
+- **WHEN** a user rates photos on mobile data, and only changes and lists are allowed
+- **THEN** the stars reach the server, and no picture is loaded
+
+#### Scenario: Limit of the month
+- **WHEN** the amount for the month is used up
+- **THEN** the app loads no more pictures on mobile data, sends no originals, and says so
+
+#### Scenario: Data Saver of Android
+- **WHEN** the phone restricts data for apps in the background
+- **THEN** the app behaves as if only changes and lists were allowed
+
+#### Scenario: Wi-Fi
+- **WHEN** the phone reaches a network that is not metered
+- **THEN** the missing pictures of what is shown are loaded without a new start
+
+### Requirement: Photos without a picture on the phone
+A photo that is on the server and has no picture on the phone SHALL stay at its place, shown as a blurred tile with a sign, and SHALL NOT look like a photo that failed. The app SHALL say above the photos how many these are and how much data loading them needs, and SHALL offer to load them and to show only what is on the phone.
+
+#### Scenario: Library on mobile data
+- **WHEN** a user opens a month that was never shown on this phone, and pictures are not allowed on mobile data
+- **THEN** the month has all its photos as blurred tiles, and a row offers to load them with the megabytes it takes
+
+#### Scenario: One photo
+- **WHEN** a user taps a blurred tile and chooses to load it
+- **THEN** this photo is loaded and opened, and the amount counts for the month
+
+#### Scenario: Only on this phone
+- **WHEN** a user chooses to see only what is on this phone
+- **THEN** only photos that can be opened without data are shown, and the filter is named above them
+
+#### Scenario: Rate without a picture
+- **WHEN** a user selects blurred tiles and moves them to a project
+- **THEN** it works, as it needs no picture
+
+### Requirement: Work before the backup
+A photo that is only on the phone SHALL be rated, flagged, edited and put into projects like any other. These changes SHALL be kept on the phone at once, SHALL reach the server with the photo, and SHALL NOT be lost by a restart. The app SHALL NOT delete a photo from the phone while changes for it wait.
+
+#### Scenario: Edited on the way
+- **WHEN** a user takes a photo without Wi-Fi, edits it and gives it five stars, and the backup sends it at home
+- **THEN** the photo is on the server with the edits and the stars
+
+#### Scenario: Restart
+- **WHEN** the phone restarts before the backup
+- **THEN** the edits are still there
+
+#### Scenario: Deleted in the gallery
+- **WHEN** a user deletes an edited photo in the gallery before its backup
+- **THEN** its changes are dropped, and the app names the photo
+
+#### Scenario: Same file from a computer
+- **WHEN** the same file was imported from a computer before the backup of the phone
+- **THEN** there is one photo, with the changes of the phone merged as for two devices

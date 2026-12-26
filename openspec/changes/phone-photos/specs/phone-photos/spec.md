@@ -1,0 +1,50 @@
+## ADDED Requirements
+
+### Requirement: Origin of a photo
+Each photo that the backup of the app sends from the gallery of a phone SHALL be marked as a phone photo. Photos from memory cards, drives, other apps and files picked by hand SHALL NOT be marked. The mark SHALL be shown on the photo, SHALL be found by the search, and SHALL NOT be written into files or exports. A user SHALL be able to set and remove it.
+
+#### Scenario: Backup
+- **WHEN** the backup sends a photo of the camera album
+- **THEN** the photo is shown with the sign of a phone, in the library and in its project
+
+#### Scenario: Card copied to the phone
+- **WHEN** photos of a memory card were copied to the phone and are sent later
+- **THEN** they are not marked
+
+#### Scenario: File from a computer
+- **WHEN** a file that was imported from a computer is also in the gallery of the phone
+- **THEN** its origin stays as it was
+
+#### Scenario: Backed up by an earlier version
+- **WHEN** the app is updated after it has backed up photos
+- **THEN** these photos are marked without being sent again
+
+#### Scenario: Two accounts
+- **WHEN** two accounts have the same file, and one of them got it from a phone
+- **THEN** only the photo of that account is marked
+
+### Requirement: Kinds of phone photos
+Phone photos SHALL be sorted into photo, screenshot, document, note and received picture, on the server and without sending them anywhere. A user SHALL be able to change the kind, and nothing SHALL change it back.
+
+#### Scenario: Screenshot
+- **WHEN** the backup sends a file of the album "Screenshots"
+- **THEN** it is a screenshot at once
+
+#### Scenario: Corrected
+- **WHEN** a user changes a document into a photo, and the photo is analysed again
+- **THEN** it stays a photo
+
+### Requirement: Sort out
+The library SHALL offer a view that lists the suggested deletions and the kinds of phone photos with their number and size. From there, a user SHALL be able to move a whole group or parts of it to the trash, and to keep photos. Kept photos SHALL NOT be suggested again.
+
+#### Scenario: Old screenshots
+- **WHEN** a user opens the screenshots older than a year, selects all and moves them to the trash
+- **THEN** they are in the trash, a message offers "Undo", and the view shows the space that was gained
+
+#### Scenario: Kept
+- **WHEN** a user keeps a photo that was suggested for deletion
+- **THEN** it has no suggestion, also after it is analysed again
+
+#### Scenario: Next backup
+- **WHEN** photos were deleted for good and are still on the phone
+- **THEN** the backup does not send them again

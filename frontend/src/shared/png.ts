@@ -20,7 +20,8 @@ function crc(data: Uint8Array): number {
     return value
   })
   let value = 0xffffffff
-  for (const byte of data) value = crcTable[(value ^ byte) & 255] ^ (value >>> 8)
+  const table = crcTable
+  for (let at = 0; at < data.length; at++) value = table[(value ^ data[at]) & 255] ^ (value >>> 8)
   return (value ^ 0xffffffff) >>> 0
 }
 
@@ -75,10 +76,10 @@ export async function encodePng(
     const row = y * (stride + 1)
     // The difference to the pixel on the left takes less space.
     rows[row] = 1
-    for (let x = 0; x < stride; x++) {
-      const at = y * stride + x
-      rows[row + 1 + x] = pixels[at] - (x < channels ? 0 : pixels[at - channels])
-    }
+    const from = y * stride
+    for (let x = 0; x < channels; x++) rows[row + 1 + x] = pixels[from + x]
+    for (let x = channels; x < stride; x++)
+      rows[row + 1 + x] = pixels[from + x] - pixels[from + x - channels]
   }
   const header = new Uint8Array(13)
   const view = new DataView(header.buffer)
@@ -106,9 +107,28 @@ async function packedProfile(profile: Uint8Array): Promise<Uint8Array> {
   return data
 }
 
-function paeth(a: number, b: number, c: number): number {
-  const [pa, pb, pc] = [Math.abs(b - c), Math.abs(a - c), Math.abs(a + b - 2 * c)]
-  return pa <= pb && pa <= pc ? a : pb <= pc ? b : c
+/** The one of the three neighbours that is closest to `left + up - corner`. */
+function paeth(left: number, up: number, corner: number): number {
+  const toLeft = Math.abs(up - corner)
+  const toUp = Math.abs(left - corner)
+  const toCorner = Math.abs(left + up - 2 * corner)
+  return toLeft <= toUp && toLeft <= toCorner ? left : toUp <= toCorner ? up : corner
+}
+
+/** Turns differences to the pixels on the left and above, `before`, into the pixels. */
+function unfilter(filter: number, line: Uint8Array, before: Uint8Array, channels: number) {
+  if (filter === 1) {
+    for (let x = channels; x < line.length; x++) line[x] += line[x - channels]
+  } else if (filter === 2) {
+    for (let x = 0; x < line.length; x++) line[x] += before[x]
+  } else if (filter === 3) {
+    for (let x = 0; x < channels; x++) line[x] += before[x] >> 1
+    for (let x = channels; x < line.length; x++) line[x] += (line[x - channels] + before[x]) >> 1
+  } else if (filter !== 0) {
+    for (let x = 0; x < channels; x++) line[x] += before[x]
+    for (let x = channels; x < line.length; x++)
+      line[x] += paeth(line[x - channels], before[x], before[x - channels])
+  }
 }
 
 export type Pixels = { data: Uint8Array; width: number; height: number }
@@ -138,26 +158,13 @@ export async function decodePng(file: ArrayBuffer): Promise<Pixels> {
   if (!width || rows.length < (stride + 1) * height) throw new Error(t('This PNG is damaged'))
 
   const lines = new Uint8Array(stride * height)
+  let before = new Uint8Array(stride)
   for (let y = 0; y < height; y++) {
-    const filter = rows[y * (stride + 1)]
     const from = y * (stride + 1) + 1
-    const to = y * stride
-    for (let x = 0; x < stride; x++) {
-      const left = x < channels ? 0 : lines[to + x - channels]
-      const up = y ? lines[to + x - stride] : 0
-      const corner = y && x >= channels ? lines[to + x - stride - channels] : 0
-      const guess =
-        filter === 0
-          ? 0
-          : filter === 1
-            ? left
-            : filter === 2
-              ? up
-              : filter === 3
-                ? (left + up) >> 1
-                : paeth(left, up, corner)
-      lines[to + x] = rows[from + x] + guess
-    }
+    const line = lines.subarray(y * stride, (y + 1) * stride)
+    line.set(rows.subarray(from, from + stride))
+    unfilter(rows[from - 1], line, before, channels)
+    before = line
   }
   if (channels === 4) return { data: lines, width, height }
   const data = new Uint8Array(width * height * 4)

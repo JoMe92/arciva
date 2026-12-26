@@ -49,7 +49,7 @@ import {
   countLabel,
   createDefaultFilters,
   groupAssetsByPair,
-  photoMonthLabel,
+  photoDate,
   hasLatestEdits,
   photosNotInProject,
   withoutAssets,
@@ -125,6 +125,7 @@ import ActiveFilters, {
   type ActiveFilter,
 } from '../../components/ActiveFilters'
 import { useThumbSize } from '../../shared/thumbSize'
+import { nameDate, scaleBelow, scaleOf } from '../../shared/dateScale'
 import { LOCALE } from '../../shared/language'
 import { t } from '../../shared/i18n'
 import { colorName } from '../../shared/colorName'
@@ -446,6 +447,13 @@ export default function ImageHubBrowser({
   const loading = assetQuery.isLoading || (tab === 'project' && projectQuery.isLoading)
 
   const { hasNextPage, isFetching, isFetchingNextPage, isError, fetchNextPage } = assetQuery
+  // What is chosen stands in the title, and is known at once. Otherwise the photos decide,
+  // but only when all of them are there: the oldest one comes last.
+  const dateScale = useMemo(() => {
+    if (tab === 'date' && dateSelection.year) return scaleBelow(dateSelection)
+    if (hasNextPage) return 'monthAndYear'
+    return scaleOf(timeline.map((tile) => photoDate(tile.primary)))
+  }, [tab, dateSelection, hasNextPage, timeline])
   // The grid and the background both ask: the second one joins the running request.
   const fetchOlder = useCallback(
     () => void fetchNextPage({ cancelRefetch: false }),
@@ -1691,7 +1699,9 @@ export default function ImageHubBrowser({
                   )}
                   onScrollMetrics={handleScrollMetrics}
                   dateLabel={
-                    tab === 'project' ? undefined : (tile) => photoMonthLabel(tile.primary)
+                    tab === 'project'
+                      ? undefined
+                      : (tile) => nameDate(photoDate(tile.primary), dateScale)
                   }
                 />
               ) : filtersPayload ? (

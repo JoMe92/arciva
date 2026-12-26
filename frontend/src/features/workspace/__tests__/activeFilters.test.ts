@@ -21,7 +21,7 @@ const controls = (changes: Partial<WorkspaceFilterControls> = {}, finder = {}) =
     hideRejected: true,
     setHideRejected: vi.fn(),
     dateFilterActive: false,
-    selectedDayLabel: null,
+    selectedDateLabel: null,
     clearDateFilter: vi.fn(),
     resultCount: 0,
     finder: {
@@ -53,7 +53,7 @@ describe('activeFilters', () => {
         onlyPicked: true,
         hideRejected: false,
         dateFilterActive: true,
-        selectedDayLabel: '1 May 2024',
+        selectedDateLabel: '1 May 2024',
       },
       { search: 'alps', camera: 'X-T5', lens: '35mm' }
     )

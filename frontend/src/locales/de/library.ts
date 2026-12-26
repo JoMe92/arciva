@@ -710,7 +710,6 @@ const texts: Texts = {
   'The photos could not be compared with the catalog: {message}':
     'Die Fotos konnten nicht mit dem Katalog verglichen werden: {message}',
   'Looking for {value} in the catalog…': 'Suche nach {value} im Katalog…',
-  'Photos to bring along': 'Fotos zum Übernehmen',
   '{value} found': '{value} gefunden',
   '{known} in the catalog': '{known} im Katalog',
   '{arrived} of them are in Arciva already': '{arrived} davon schon in Arciva',

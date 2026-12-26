@@ -1,5 +1,6 @@
-import { useCallback, useRef, type ImgHTMLAttributes } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ImgHTMLAttributes } from 'react'
 import { useMayLoad } from '../hooks/useFastScroll'
+import { loadNext, queueImage } from '../imageQueue'
 
 /** An image that takes less than this was in the cache. Fading it in would only flicker. */
 const AT_ONCE_MS = 100
@@ -32,54 +33,52 @@ type GridPictureProps = ImgHTMLAttributes<HTMLImageElement> & {
 
 /**
  * The picture of a tile in a grid that only creates the tiles near the screen. It keeps the
- * place of the photo until the photo can be painted, and no longer loads it when the tile
- * is gone.
+ * place of the photo until the photo can be painted, and does not load it if the tile is
+ * gone before its turn.
  */
 export function GridPicture({ ratio, covered, ...image }: GridPictureProps) {
-  const { src, onLoad } = image
-  const mayLoad = useMayLoad(shown.has(src))
+  const { src, srcSet, onLoad } = image
+  const known = shown.has(src)
+  const mayLoad = useMayLoad(known)
+  const [begun, setBegun] = useState(known)
+  const imageRef = useRef<HTMLImageElement>(null)
   const createdRef = useRef(0)
-  const attach = useCallback((img: HTMLImageElement | null) => {
-    if (!img) return
+  useLayoutEffect(() => {
     createdRef.current = performance.now()
-    // After a jump, dozens of images begin at once. The browser asks for them only after
-    // this, so what is on the screen comes before what is prepared around it.
-    const { top, bottom } = img.getBoundingClientRect()
-    if (bottom > 0 && top < window.innerHeight) img.fetchPriority = 'high'
-    return () =>
-      // Later, because React also calls this for an image that stays.
-      queueMicrotask(() => {
-        if (img.isConnected || img.complete) return
-        // The browser goes on loading images that left the page. Hundreds of them would
-        // delay those on the screen.
-        img.removeAttribute('srcset')
-        img.removeAttribute('src')
-      })
   }, [])
+
+  const waits = mayLoad && !begun
+  useLayoutEffect(() => {
+    if (waits && imageRef.current) return queueImage(imageRef.current, () => setBegun(true))
+  }, [waits])
+  // By now all tiles of this step are in the queue, so the nearest one can be chosen.
+  useEffect(() => {
+    if (waits) loadNext()
+  }, [waits])
 
   return (
     <>
-      {mayLoad ? (
-        <img
-          alt=""
-          decoding="async"
-          {...image}
-          ref={attach}
-          onLoad={(event) => {
-            const img = event.currentTarget
-            shown.add(src)
-            onLoad?.(event)
-            const show = () => {
-              // Not a state of React: hundreds of tiles would be rendered once more.
-              img.dataset.there ??=
-                performance.now() - createdRef.current > AT_ONCE_MS ? 'late' : 'at-once'
-            }
-            // A loaded image is only painted some frames later, when it is decoded.
-            if (img.decode) img.decode().then(show, show)
-            else show()
-          }}
-        />
-      ) : null}
+      <img
+        alt=""
+        decoding="async"
+        {...image}
+        ref={imageRef}
+        src={begun ? src : undefined}
+        srcSet={begun ? srcSet : undefined}
+        onLoad={(event) => {
+          const img = event.currentTarget
+          shown.add(src)
+          onLoad?.(event)
+          const show = () => {
+            // Not a state of React: hundreds of tiles would be rendered once more.
+            img.dataset.there ??=
+              performance.now() - createdRef.current > AT_ONCE_MS ? 'late' : 'at-once'
+          }
+          // A loaded image is only painted some frames later, when it is decoded.
+          if (img.decode) img.decode().then(show, show)
+          else show()
+        }}
+      />
       {covered ? null : <PhotoPlace ratio={ratio} />}
     </>
   )

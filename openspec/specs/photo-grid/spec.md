@@ -122,11 +122,15 @@ While its image loads, a photo in the grid of a project, in the library and in t
 - **THEN** they are there without fading in
 
 ### Requirement: Only images that are still needed
-The system SHALL stop loading the image of a tile that has left the grid. While a grid moves too fast to look at photos, it SHALL NOT request images of new tiles, and images that are on the screen SHALL stay.
+The system SHALL load the images nearest to the screen first, wherever the user is by then, and SHALL NOT request the image of a tile that has left the grid before its turn. While a grid moves too fast to look at photos, it SHALL NOT request images of new tiles, and images that are on the screen SHALL stay.
 
 #### Scenario: Pull the handle
 - **WHEN** a user pulls the handle for dates across thousands of photos and lets go
 - **THEN** the photos on the screen are the next to load, then those around them, and none of those on the way
+
+#### Scenario: Busy server
+- **WHEN** a user scrolls on while the server is busy with an import and needs longer for each image than usual
+- **THEN** the images on the screen come next, and not those that were passed
 
 #### Scenario: Slower again
 - **WHEN** a fast movement slows down

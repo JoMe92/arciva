@@ -1,5 +1,4 @@
 import { act, fireEvent, render } from '@testing-library/react'
-import { StrictMode } from 'react'
 import { PassingContext } from '../../hooks/useFastScroll'
 import { GridPicture } from '../GridPicture'
 
@@ -44,12 +43,13 @@ it('waits while the grid passes, and does not take away what is there', async ()
       </PassingContext>
     ).container
   const container = show('/passed.jpg')
-  expect(image(container)).toBeNull()
+  expect(image(container)).not.toHaveAttribute('src')
   expect(place(container)).toBeInTheDocument()
 
   passing.now = false
   act(() => passing.waiting.forEach((begin) => begin()))
   const img = image(container)!
+  expect(img).toHaveAttribute('src', '/passed.jpg')
   // The tile only exists near the screen, so waiting for the screen would be too late.
   expect(img).not.toHaveAttribute('loading')
   expect(passing.waiting.size).toBe(0)
@@ -57,37 +57,41 @@ it('waits while the grid passes, and does not take away what is there', async ()
 
   // Coming back, the browser has the file.
   passing.now = true
-  expect(image(show('/passed.jpg'))).toBeInTheDocument()
-  expect(image(show('/other.jpg'))).toBeNull()
+  expect(image(show('/passed.jpg'))).toHaveAttribute('src', '/passed.jpg')
+  expect(image(show('/other.jpg'))).not.toHaveAttribute('src')
 })
 
-it('asks for the photos on the screen first', () => {
-  const at = (top: number) => {
-    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
-      top,
-      bottom: top + 200,
-    } as DOMRect)
-    const { container } = render(<GridPicture src={`/at${top}.jpg`} />)
-    vi.restoreAllMocks()
-    return image(container)!.fetchPriority
+it('loads what is nearest to the screen next, and nothing for tiles that are gone', async () => {
+  // As many as may load at once.
+  const first = render(
+    <>
+      {Array.from({ length: 24 }, (_, index) => (
+        <GridPicture key={index} src={`/first${index}.jpg`} />
+      ))}
+    </>
+  ).container
+  const show = (src: string, top: number) => {
+    const tile = render(<GridPicture src={src} />)
+    const img = image(tile.container)!
+    img.getBoundingClientRect = () => ({ top, bottom: top + 200, left: 0, right: 200 }) as DOMRect
+    expect(img).not.toHaveAttribute('src')
+    return { ...tile, img }
   }
-  expect(at(100)).toBe('high')
-  expect(at(-300)).not.toBe('high')
-  expect(at(window.innerHeight + 10)).not.toBe('high')
-})
+  const gone = show('/gone.jpg', 0)
+  const behind = show('/behind.jpg', -500)
+  const ahead = show('/ahead.jpg', window.innerHeight + 100)
+  const seen = show('/seen.jpg', 300)
+  gone.unmount()
 
-it('stops loading when the tile is gone', async () => {
-  const { container, unmount } = render(
-    <StrictMode>
-      <GridPicture src="/gone.jpg" srcSet="/gone.jpg 256w" />
-    </StrictMode>
-  )
-  const img = image(container)!
-  Object.defineProperty(img, 'complete', { value: false })
-  await act(async () => {})
-  expect(img).toHaveAttribute('src', '/gone.jpg')
-  unmount()
-  await act(async () => {})
-  expect(img).not.toHaveAttribute('src')
-  expect(img).not.toHaveAttribute('srcset')
+  const [one, two, three] = first.querySelectorAll('img')
+  await arrive(one)
+  expect(seen.img).toHaveAttribute('src', '/seen.jpg')
+  expect(ahead.img).not.toHaveAttribute('src')
+  // A photo that does not come makes room as well.
+  await act(async () => void fireEvent.error(two))
+  expect(ahead.img).toHaveAttribute('src', '/ahead.jpg')
+  expect(behind.img).not.toHaveAttribute('src')
+  await arrive(three)
+  expect(behind.img).toHaveAttribute('src', '/behind.jpg')
+  expect(gone.img).not.toHaveAttribute('src')
 })

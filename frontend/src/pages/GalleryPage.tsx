@@ -12,7 +12,7 @@ import { GalleryPhotoDialog } from '../features/galleries/GalleryPhotoDialog'
 import { GallerySelectionDialog } from '../features/galleries/GallerySelectionDialog'
 import { GalleryState, hasEnded } from '../features/galleries/GalleryState'
 import { galleryKey, useGalleryWork } from '../features/galleries/useGalleryWork'
-import { CheckIcon } from '../features/workspace/components/icons'
+import { CheckIcon, ChevronLeftIcon } from '../features/workspace/components/icons'
 import {
   fetchGallery,
   galleryPhotoUrl,
@@ -40,7 +40,7 @@ export default function GalleryPage() {
       data?.status === 'rendering' || (data?.link && !data.published && !hasEnded(data))
         ? 2_000
         : data?.on_host
-          ? 15_000
+          ? 5_000
           : false,
   })
   const gallery = query.data
@@ -49,9 +49,12 @@ export default function GalleryPage() {
       <AppHeader title={gallery?.title ?? t('Gallery')} />
       <main className="safe-x min-h-0 flex-1 overflow-y-auto">
         <div className="page flex min-h-full flex-col gap-4">
-          <Link to="/galleries" className="btn btn--plain -ml-3 self-start">
-            {t('All shared galleries')}
-          </Link>
+          {compact ? null : (
+            <Link to="/galleries" className="btn btn--plain -ml-3 self-start">
+              <ChevronLeftIcon className="h-4 w-4" aria-hidden="true" />
+              {t('All shared galleries')}
+            </Link>
+          )}
           {gallery ? (
             <Open gallery={gallery} />
           ) : query.error ? (
@@ -106,6 +109,7 @@ function Open({ gallery }: { gallery: GalleryDetail }) {
   const general = gallery.comments
     .filter(({ number }) => number === null)
     .map((comment) => ({ ...comment, mine: comment.by_owner }))
+  const talks = Boolean(gallery.on_host && (gallery.comments_allowed || general.length))
   const facts = [
     countPhotos(gallery.photos.length),
     gallery.on_host ? t('on the internet') : t('at the address of this server'),
@@ -163,111 +167,123 @@ function Open({ gallery }: { gallery: GalleryDetail }) {
         </p>
       ) : null}
 
-      {gallery.visitors.length ? (
-        <section aria-labelledby="gallery-visitors" className="max-w-2xl space-y-2">
-          <h2 id="gallery-visitors" className="text-headline">
-            {t('Visitors')}
-          </h2>
-          <ul className="space-y-2">
-            {gallery.visitors.map((visitor) => (
-              <li
-                key={visitor.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-border bg-surface p-3"
-              >
-                <div className="min-w-0 text-body">
-                  <p className="break-words font-semibold">{visitor.name}</p>
-                  <p className="field-hint">
-                    {count(visitor.chosen, '{n} photo chosen', '{n} photos chosen')}
-                    {' · '}
-                    {visitor.sent_at
-                      ? t('selection sent on {value}', { value: formatDay(visitor.sent_at) })
-                      : t('selection not sent yet')}
-                  </p>
-                  {visitor.message ? (
-                    <p className="mt-1 whitespace-pre-line break-words">{visitor.message}</p>
+      {/* The photos come first where there is room beside them. */}
+      <div
+        className={
+          gallery.visitors.length || talks
+            ? 'grid items-start gap-x-6 gap-y-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-[auto_1fr]'
+            : ''
+        }
+      >
+        {gallery.visitors.length ? (
+          <section aria-labelledby="gallery-visitors" className="space-y-2 lg:col-start-2">
+            <h2 id="gallery-visitors" className="text-headline">
+              {t('Visitors')}
+            </h2>
+            <ul className="space-y-2">
+              {gallery.visitors.map((visitor) => (
+                <li
+                  key={visitor.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-border bg-surface p-3"
+                >
+                  <div className="min-w-0 text-body">
+                    <p className="break-words font-semibold">{visitor.name}</p>
+                    <p className="field-hint">
+                      {count(visitor.chosen, '{n} photo chosen', '{n} photos chosen')}
+                      {' · '}
+                      {visitor.sent_at
+                        ? t('selection sent on {value}', { value: formatDay(visitor.sent_at) })
+                        : t('selection not sent yet')}
+                    </p>
+                    {visitor.message ? (
+                      <p className="mt-1 whitespace-pre-line break-words">{visitor.message}</p>
+                    ) : null}
+                  </div>
+                  {visitor.sent_at ? (
+                    <button
+                      type="button"
+                      disabled={work.busy}
+                      onClick={() => work.reopen(visitor.id)}
+                      className="btn btn--secondary"
+                    >
+                      {t('Let them change it again')}
+                    </button>
                   ) : null}
-                </div>
-                {visitor.sent_at ? (
-                  <button
-                    type="button"
-                    disabled={work.busy}
-                    onClick={() => work.reopen(visitor.id)}
-                    className="btn btn--secondary"
-                  >
-                    {t('Let them change it again')}
-                  </button>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-
-      <section aria-labelledby="gallery-photos" className="space-y-3">
-        <h2 id="gallery-photos" className="text-headline">
-          {t('Shared photos')}
-        </h2>
-        {gallery.photos.some(fits.chosen) || gallery.photos.some(fits.comments) ? (
-          <div className="flex flex-wrap gap-2" role="group" aria-label={t('Which photos')}>
-            {(['all', 'chosen', 'comments'] as const).map((key) => (
-              <button
-                key={key}
-                type="button"
-                aria-pressed={filter === key}
-                onClick={() => setFilter(key)}
-                className="chip"
-              >
-                {names[key]}{' '}
-                <span className="tabular-nums">{gallery.photos.filter(fits[key]).length}</span>
-              </button>
-            ))}
-          </div>
+                </li>
+              ))}
+            </ul>
+          </section>
         ) : null}
-        {shown.length ? (
-          <ul className="grid grid-cols-3 gap-1.5 sm:grid-cols-4 lg:grid-cols-6">
-            {shown.map((photo) => (
-              <li key={photo.number}>
-                <Tile
-                  gallery={gallery}
-                  photo={photo}
-                  comments={commentsOf(photo).length}
-                  onOpen={() => setOpened(photo.number)}
-                />
-              </li>
-            ))}
-          </ul>
-        ) : gallery.photos.length ? (
-          <p className="field-hint">{t('No photo fits.')}</p>
-        ) : gallery.status === 'rendering' ? null : (
-          <EmptyState icon={<LinkIcon />} title={t('This gallery has no photos')}>
-            {t(
-              'Select photos in the library or in a project, choose “Share gallery”, and then this gallery.'
-            )}
-          </EmptyState>
-        )}
-        {gallery.photos.length ? (
-          <p className="field-hint">
-            {t(
-              'To add more, select photos in the library or in a project, choose “Share gallery”, and then this gallery.'
-            )}
-          </p>
-        ) : null}
-      </section>
 
-      {gallery.on_host && (gallery.comments_allowed || general.length) ? (
-        <section aria-labelledby="gallery-talk" className="max-w-2xl space-y-3">
-          <h2 id="gallery-talk" className="text-headline">
-            {t('About the whole gallery')}
+        <section
+          aria-labelledby="gallery-photos"
+          className="space-y-3 lg:col-start-1 lg:row-span-2 lg:row-start-1"
+        >
+          <h2 id="gallery-photos" className="text-headline">
+            {t('Shared photos')}
           </h2>
-          <Comments comments={general} actions={work.commentActions} />
-          {gallery.published ? (
-            <Composer
-              label={t('Write to all visitors')}
-              onSend={(text) => work.answer(null, text)}
-            />
+          {gallery.photos.some(fits.chosen) || gallery.photos.some(fits.comments) ? (
+            <div className="flex flex-wrap gap-2" role="group" aria-label={t('Which photos')}>
+              {(['all', 'chosen', 'comments'] as const).map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={filter === key}
+                  onClick={() => setFilter(key)}
+                  className="chip"
+                >
+                  {names[key]}{' '}
+                  <span className="tabular-nums">{gallery.photos.filter(fits[key]).length}</span>
+                </button>
+              ))}
+            </div>
+          ) : null}
+          {shown.length ? (
+            <ul className="grid grid-cols-3 gap-1.5 sm:grid-cols-4 lg:grid-cols-6">
+              {shown.map((photo) => (
+                <li key={photo.number}>
+                  <Tile
+                    gallery={gallery}
+                    photo={photo}
+                    comments={commentsOf(photo).length}
+                    onOpen={() => setOpened(photo.number)}
+                  />
+                </li>
+              ))}
+            </ul>
+          ) : gallery.photos.length ? (
+            <p className="field-hint">{t('No photo fits.')}</p>
+          ) : gallery.status === 'rendering' ? null : (
+            <EmptyState icon={<LinkIcon />} title={t('This gallery has no photos')}>
+              {t(
+                'Select photos in the library or in a project, choose “Share gallery”, and then this gallery.'
+              )}
+            </EmptyState>
+          )}
+          {gallery.photos.length ? (
+            <p className="field-hint">
+              {t(
+                'To add more, select photos in the library or in a project, choose “Share gallery”, and then this gallery.'
+              )}
+            </p>
           ) : null}
         </section>
-      ) : null}
+
+        {talks ? (
+          <section aria-labelledby="gallery-talk" className="space-y-3 lg:col-start-2">
+            <h2 id="gallery-talk" className="text-headline">
+              {t('About the whole gallery')}
+            </h2>
+            <Comments comments={general} actions={work.commentActions} />
+            {gallery.published ? (
+              <Composer
+                label={t('Write to all visitors')}
+                onSend={(text) => work.answer(null, text)}
+              />
+            ) : null}
+          </section>
+        ) : null}
+      </div>
 
       {opened !== null ? (
         <GalleryPhotoDialog

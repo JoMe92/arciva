@@ -37,6 +37,8 @@ logger = logging.getLogger("arciva.gallery_host")
 
 _SETTING = "gallery_host"
 KIND = "arciva-gallery-host"
+#: For all galleries, when the gallery host is another one: it has its own count.
+_ELSEWHERE = {"published": None, "feedback_number": 0}
 #: What was changed at home is on its way after this at the latest.
 _LOOK_EVERY = 30.0
 _LONGEST_PAUSE = 10 * 60.0
@@ -171,7 +173,7 @@ async def connect(db: AsyncSession, address: str, key: str) -> None:
     )
     if before and before["address"] != address:
         # They are not on the new one yet.
-        await db.execute(update(models.Gallery).values(published=None))
+        await db.execute(update(models.Gallery).values(**_ELSEWHERE))
     await db.commit()
     _reached()
     wake(fetch=True)
@@ -194,7 +196,7 @@ async def disconnect(db: AsyncSession, force: bool = False) -> None:
         if not force:
             raise
     await db.execute(delete(models.AppSetting).where(models.AppSetting.key == _SETTING))
-    await db.execute(update(models.Gallery).values(published=None))
+    await db.execute(update(models.Gallery).values(**_ELSEWHERE))
     await db.commit()
     state.problem = state.reached_at = None
 

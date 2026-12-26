@@ -108,19 +108,21 @@ export function GalleryPhotoDialog({
             />
           )}
         />
-        <div className="safe-top safe-x pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-between p-3 *:pointer-events-auto">
-          <span className="rounded-full bg-photo-control px-3 py-1 text-caption tabular-nums">
-            {t('{value} of {length}', { value: index + 1, length: gallery.photos.length })}
-          </span>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={t('Close')}
-            title={t('Close')}
-            className="btn btn--photo w-control px-0"
-          >
-            <CloseIcon className="h-5 w-5" aria-hidden="true" />
-          </button>
+        <div className="safe-top safe-x pointer-events-none absolute inset-x-0 top-0 z-10">
+          <div className="flex items-center justify-between p-3 *:pointer-events-auto">
+            <span className="rounded-full bg-photo-control px-3 py-1 text-caption tabular-nums">
+              {t('{value} of {length}', { value: index + 1, length: gallery.photos.length })}
+            </span>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={t('Close')}
+              title={t('Close')}
+              className="btn btn--photo w-control px-0"
+            >
+              <CloseIcon className="h-5 w-5" aria-hidden="true" />
+            </button>
+          </div>
         </div>
         {index > 0 ? (
           <button
@@ -208,12 +210,14 @@ export function GalleryPhotoDialog({
           ) : null}
         </div>
         {gallery.on_host && gallery.published ? (
-          <div className="safe-bottom border-t border-border p-4 max-lg:py-3">
-            <Composer
-              key={number}
-              label={t('Answer about this photo')}
-              onSend={(text) => work.answer(number, text)}
-            />
+          <div className="safe-bottom border-t border-border">
+            <div className="p-4 max-lg:py-3">
+              <Composer
+                key={number}
+                label={t('Answer about this photo')}
+                onSend={(text) => work.answer(number, text)}
+              />
+            </div>
           </div>
         ) : null}
       </aside>

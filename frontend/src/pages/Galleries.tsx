@@ -63,7 +63,7 @@ export default function Galleries() {
       )
         ? 1500
         : state.data?.some(({ on_host }) => on_host)
-          ? 15_000
+          ? 5_000
           : false,
   })
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['galleries'] })

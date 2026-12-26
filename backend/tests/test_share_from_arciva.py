@@ -331,6 +331,23 @@ async def test_disconnect_takes_everything_offline(
 
 
 @pytest.mark.asyncio
+async def test_feedback_of_another_host(
+    client, connected, add_photo, host, TestSessionLocal  # noqa: F811
+):
+    """Its count can be the same by chance."""
+    gallery = await _published(client, await add_photo(_jpeg(), "a.jpg"))
+    async with TestSessionLocal() as db:
+        row = await db.get(models.Gallery, uuid.UUID(gallery["id"]))
+        row.feedback_number = 3
+        await db.commit()
+    moved = {"address": "https://other.example", "key": KEY}
+    assert (await client.put("/v1/gallery-host", json=moved)).is_success
+    async with TestSessionLocal() as db:
+        row = await db.get(models.Gallery, uuid.UUID(gallery["id"]))
+        assert (row.published, row.feedback_number) == (None, 0)
+
+
+@pytest.mark.asyncio
 async def test_the_key_is_kept_sealed(client, connected):
     async with gallery_host.SessionLocal() as db:
         row = await db.scalar(

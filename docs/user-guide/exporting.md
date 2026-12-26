@@ -33,7 +33,7 @@ Open the settings below the purposes to change:
 - **Watermark:** a text such as `© Your name`, in a corner or in the centre, white or black, with the width and opacity you choose.
 - **Contact sheet:** an extra overview of all photos as PDF, JPEG or TIFF.
 - **Pairs of RAW and JPEG:** develop the RAW file, or use the JPEG of the camera.
-- **Include where they were taken:** the location is left out unless you choose this. Consider this before you publish photos taken at home.
+- **Include where they were taken** (for one photo **Include where it was taken**): the location is left out unless you choose this. Consider this before you publish photos taken at home.
 
 **Videos** are copied as they are, whatever the format and size, and without a watermark. Without **Include where they were taken**, the place noted in the file is removed. A track that action cameras record during the video stays in it.
 
@@ -63,9 +63,9 @@ In the print window of your device, choose **Actual size** or 100 %. The PDF has
 
 Show photos to others by passing on a link. They need no account and no app, only a browser.
 
-1. Select photos in a project, or in the library. In a project, all shown photos are shared unless you select several.
+1. Select photos in a project, or in the library. In a project, all shown photos are shared unless you select several. A gallery can have up to 500 photos.
 2. Choose **Share gallery**: in a project under **Share** at the top, in the library above the photos, on a phone under **More**.
-3. Check the title, which visitors see. Choose how long the link works, whether it needs a password, and what visitors may do.
+3. Check the title, which visitors see. Choose how long the link works (30 days, if you change nothing), whether it needs a password, and what visitors may do.
 4. Choose **Create link**, and send it. You need not wait until all photos are ready.
 
 **Everybody with the link can see the photos,** also people it was passed on to. They see nothing else:
@@ -75,7 +75,7 @@ Show photos to others by passing on a link. They need no account and no app, onl
 - Photos that you move to the trash disappear from the gallery too.
 - With a password, visitors see nothing before they enter it. It needs at least 8 characters and must not be easy to guess. Send it in another way than the link, for example by phone.
 
-![A shared gallery with chosen photos](images/gallery.webp "What a visitor sees")
+![A shared gallery with a title, a text and three selected photos](images/gallery.webp "What a visitor sees") ![An open photo with five stars and a comment](images/gallery-photo.webp "Stars and comments of a visitor, on the internet")
 
 ### Where visitors find it
 
@@ -84,21 +84,27 @@ Show photos to others by passing on a link. They need no account and no app, onl
 | **On this server** | Whoever can reach your Arciva. In your home network or with Tailscale, that is only you and your own people. |
 | **On the internet** | Everybody with a browser, also while your server is off. Arciva sends copies to a small server on the internet, the [gallery host](../gallery-host.md). |
 
-For **On the internet**, the owner of the server connects a gallery host once under **Settings → Sharing**. With an account at Fly.io, Arciva sets it up itself: paste a token, choose a name, done. Without visitors it costs about 15 cents a month. **Nobody reaches your Arciva from there.**
+For **On the internet**, the owner of the server connects a gallery host once under **Settings → Sharing**. With an account at Fly.io, Arciva sets it up itself: paste a token and choose a name. [Gallery host](../gallery-host.md) has all steps, and says what must be done before while the images of Arciva are private. Without visitors it costs about 15 cents a month. **Nobody reaches your Arciva from there.**
+
+**If the settings say "The gallery host does not accept the key",** connect it again with **Update or connect again**, a new token and the same name. This is needed after each `fly deploy` by hand, which takes the key away. Until then, visitors still see the galleries, but Arciva cannot publish, change or delete any, and gets no feedback. Galleries and feedback stay.
 
 Only galleries on the internet have a text and your name for visitors, stars, comments, marked places and downloads in full size.
 
 ### Manage your galleries
 
-**Library → Shared galleries** lists all your galleries with their first photos, and says how often each was opened. **Copy link** is beside each. The menu opens the gallery as visitors see it, sends the link to another app, changes the gallery or deletes it. Tap the title or the photos to see:
+**Library → Shared galleries** lists all your galleries with their first photos, and says how often each was opened. **Copy link** is beside each. The menu opens the gallery as visitors see it, sends the link to another app, changes the gallery or deletes it. If a gallery has ended, **Change** gives it a new end, and the same link works again. **New feedback** or **New selection** marks what you have not looked at. Tap the title or the photos to see:
 
-- **which photos you share**, and which of them visitors have selected, rated or commented
+- **which photos you share**, and which of them visitors have selected, rated or commented. **All**, **Selected** and **With comments** choose what is shown
+- **Visitors**, on the internet: who has sent a selection. **Let them change it again** opens it once more
+- **About the whole gallery**, on the internet: comments that belong to no single photo, and a field to write to all visitors
 - the link, with the same menu as in the list
 - **Change gallery** for the title, the end, the password and what visitors may do
 - **Update photos**, which shows the photos with the edits they have now. Link and comments stay
 - **Delete gallery**. The link stops working at once, on the internet within a minute if the gallery host can be reached
 
-Tap a photo to see it as visitors do, with everything they said. There you can answer, mark a comment as done, make it the cover, or remove it from the gallery. It stays in your library.
+![The shared photos with numbers of selections, stars and comments, and the visitor beside them](images/gallery-feedback.webp "What visitors have said")
+
+Tap a photo to see it as visitors do, with everything they said. There you can remove it from the gallery, and on the internet also answer, mark a comment as done, or choose **Use as cover**. It stays in your library.
 
 To add photos, select them in the project or the library, choose **Share gallery**, and then this gallery instead of a new one.
 
@@ -106,13 +112,13 @@ To add photos, select them in the project or the library, choose **Share gallery
 
 Turn on what you want when you share the gallery, or later with **Change gallery** in its menu.
 
-- **Choose photos:** for example for prints or a photo book. You can enter how many photos you expect. Visitors see the number, but can choose more. With **Send selection**, they tell you that they are done, and then nothing changes until you let them change it again.
-- **Stars:** one to five for each photo.
-- **Comments:** on a photo or on the whole gallery. Visitors can mark the place they mean.
+- **Let visitors choose photos:** for example for prints or a photo book. You can enter how many photos you expect. Visitors see the number, but can choose more. With **Send selection**, they tell you that they are done, and then nothing changes until you let them change it again.
+- **Let visitors give stars:** one to five for each photo. Only on the internet.
+- **Let visitors write comments and mark places:** on a photo or on the whole gallery. Visitors can mark the place they mean. Only on the internet.
 
 On the internet, visitors enter a name first, and **each has a selection of their own**. On your own server, all visitors of a link share one selection, and write notes instead of comments.
 
-When something new arrives, a number appears at **Library**, until you have looked at it. **Use the selection** marks the selected photos as picks in the project you shared them from, or collects them in a new project. Stars and comments of visitors never change your own.
+When something new arrives, a number appears at **Library**, until you have looked at it. **Use the selection** in the gallery marks the selected photos as picks in the project you shared them from, or collects them in a new project. For a gallery on your own server, it is under **Selection** in the list. Stars and comments of visitors never change your own.
 
 ### Good to know
 
@@ -194,4 +200,4 @@ The film has Full HD and 30 pictures a second. The server needs some time for it
 
 ## Download all originals
 
-**Settings → Download all originals** gives you one ZIP file with all originals of your library, sorted into a folder for each day. Edits and photos in the trash are not included. If the download is interrupted, your browser can continue it.
+**Settings → Photos → Download originals** gives you one ZIP file with all originals of your library, sorted into a folder for each day. Edits and photos in the trash are not included. If the download is interrupted, your browser can continue it.

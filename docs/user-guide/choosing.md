@@ -2,11 +2,11 @@
 
 ## Grid and detail
 
-A project opens as a **grid**. When you come back to it on the same device, it shows the photo and the view you left. Change the size of the photos with the slider. Click a photo to select it. A double click opens it in the **detail** view, and so does `D`. `G` brings you back.
+A project opens as a **grid**. When you come back to it on the same device, it shows the photo and the view you left. Change the size of the photos with the slider **Size**, on a phone with two fingers. Click a photo to select it. A double click opens it in the **detail** view, and so does `D`. `G` brings you back.
 
 ![An open photo with its details](images/photo-info.webp "The detail view with the Info tab")
 
-- Zoom with the mouse wheel, a double click, or the zoom buttons. **Fit the photo** shows all of it again.
+- Zoom with the mouse wheel or the zoom buttons. A double click, or `Z`, shows every pixel of the photo (100 %), and once more shows all of it again.
 - `F` hides everything except the photo.
 - Hold `B`, or the compare button, to see the photo without edits.
 
@@ -34,7 +34,7 @@ A way that works well: go through all photos once and only press `P` or `X`. The
 
 ![The filters of a project](images/filters.webp "The button at the bottom shows how many photos remain.")
 
-**Filters** narrows the project by search, camera, lens, stars, colour, file type, and picked or rejected photos. **Sort** above the photos orders them by newest, oldest, last added or name. In **Date** on the left, click a year, a month or a day to see only its photos, and click it again to see all. The arrow beside a year or a month opens it without changing the photos.
+**Filters** narrows the project by search, camera, lens, stars, colour, file type, [exports](importing.md#originals-and-exports), and picked or rejected photos. **Sort** above the photos orders them by newest, oldest, last added or name. In **Date** on the left, click a year, a month or a day to see only its photos, and click it again to see all. The arrow beside a year or a month opens it without changing the photos.
 
 As long as a search or a filter is active, a bar above the photos says so. It names every filter and how many photos are left. Tap a filter to remove only that one, or **Clear all** to see everything again. On a phone on its side, tap **×** next to the filter button instead.
 
@@ -46,7 +46,7 @@ The filter by stars also counts the stars [the AI suggests](suggestions.md#descr
 
 ## Compare
 
-Select two to four photos and choose **Compare**, or press `Shift`+`C`. All photos zoom and move together, so you can check the sharpness of the same spot. Rate, pick or reject each photo right there, or take it out of the comparison.
+Select two to four photos and choose **Compare** above them, or press `Shift`+`C`. All photos zoom and move together, so you can check the sharpness of the same spot. Rate, pick or reject each photo right there, or take it out of the comparison.
 
 ![Two photos side by side on a black background](images/compare.webp "Rate and zoom while comparing.")
 
@@ -58,7 +58,7 @@ Move the mouse or tap the photo to see the controls: pause, the photo before and
 
 ## Stacks
 
-Put similar photos of a project, such as a series, on a stack, and the grid shows only the best one. Select the photos and choose **Stack photos** under **Actions** (on a phone under **More**), or press `Ctrl`+`G`. The number on the photo says how many are in the stack. Click or tap it to open and close the stack, or press `Shift`+`S`.
+Put similar photos of a project, such as a series, on a stack, and the grid shows only the best one. Select the photos and choose **Stack … photos** under **Actions** (on a phone under **More**), or press `Ctrl`+`G`. The number on the photo says how many are in the stack. Click or tap it to open and close the stack, or press `Shift`+`S`.
 
 In an open stack, **Put on top of the stack** under **Actions** chooses the photo that stands for the others. **Dissolve stack** shows all of them again. Filters come first: a stack shows only the photos that match.
 

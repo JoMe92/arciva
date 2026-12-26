@@ -301,8 +301,6 @@ const texts: Texts = {
     'Mehrere Fotos nacheinander sind fehlgeschlagen. Bald gibt es einen neuen Versuch.',
   Windows: 'Windows',
   Linux: 'Linux',
-  'about a minute left': 'noch etwa eine Minute',
-  'about {minutes} minutes left': 'noch etwa {minutes} Minuten',
   'There is nothing to do at the moment.': 'Gerade gibt es nichts zu tun.',
   'Somebody has paused this computer there.': 'Dort hat jemand diesen Computer pausiert.',
   'Several photos failed one after the other. It goes on soon.':

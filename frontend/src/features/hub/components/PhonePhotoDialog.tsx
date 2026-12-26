@@ -1,11 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import ModalShell from '../../../components/modals/ModalShell'
 import { BACKUP_KEY, runBackup } from '../../../shared/backup'
-import { formatBytes } from '../../../shared/formatBytes'
 import { isApple } from '../../../shared/native'
 import { openInGallery, phonePicture, type PhonePhoto } from '../../../shared/phone'
-import { LOCALE } from '../../../shared/language'
 import { t } from '../../../shared/i18n'
+import { formatBytes, formatDateTime } from '../../../shared/format'
 
 /** A photo that is only on this phone until the next backup. */
 export default function PhonePhotoDialog({
@@ -29,10 +28,7 @@ export default function PhonePhotoDialog({
   return (
     <ModalShell
       title={photo.name}
-      subtitle={`${new Date(photo.taken).toLocaleString(LOCALE, {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-      })}${photo.size ? ` · ${formatBytes(photo.size)}` : ''}`}
+      subtitle={`${formatDateTime(photo.taken)}${photo.size ? ` · ${formatBytes(photo.size)}` : ''}`}
       wide
       onClose={onClose}
       footerRight={

@@ -6,7 +6,7 @@ import { askInAgent } from '../agent/agentStore'
 import { SparkIcon } from './SparkIcon'
 import { AI_KEY, useAi } from './useAi'
 import { count, t } from '../../shared/i18n'
-import { LOCALE } from '../../shared/language'
+import { formatDate, formatPercent } from '../../shared/format'
 
 const muted = 'text-[var(--text-muted,#6B645B)]'
 const NAMES = { technique: t('Technique'), composition: t('Composition'), subject: t('Subject') }
@@ -76,7 +76,7 @@ export default function RatingReasons({
                 {NAMES[name]}
                 <span
                   className={`font-normal tabular-nums ${muted}`}
-                  title={t('Counts {value} % of the score', { value: Math.round(weight * 100) })}
+                  title={t('Counts {value} of the score', { value: formatPercent(weight) })}
                 >
                   {score}
                 </span>
@@ -138,9 +138,7 @@ export default function RatingReasons({
             {opinion.judged_at
               ? t('Judged by {judge} on {value}. Only a suggestion: your own rating counts.', {
                   judge: opinion.judge,
-                  value: new Date(opinion.judged_at).toLocaleDateString(LOCALE, {
-                    dateStyle: 'medium',
-                  }),
+                  value: formatDate(opinion.judged_at),
                 })
               : t('Judged by {judge}. Only a suggestion: your own rating counts.', {
                   judge: opinion.judge,

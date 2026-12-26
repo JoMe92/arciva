@@ -305,11 +305,12 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | WORD-3 | Capitals only at the beginning: "Move to trash" | [Wording](patterns.md#wording) | Eye |
 | WORD-4 | Buttons are verbs. Titles are nouns, or the same words as the button that opened them | [Wording](patterns.md#wording) | Eye |
 | WORD-5 | "…" at the end means: something is still asked, or it is still working | [Wording](patterns.md#wording) | Eye |
-| WORD-6 | Numbers have the right form: "1 photo", "2 photos" | [Wording](patterns.md#wording) | Eye |
+| WORD-6 | Numbers have the right form: "1 photo", "2 photos". `count` chooses it, never a comparison with 1 | [Wording](patterns.md#wording) | Eye |
 | WORD-7 | One word for one thing, as the list of words says: photo, project, library, edit, info, pick | [Wording](patterns.md#wording) | `words.test.ts`, `rules.test.ts` |
 | WORD-8 | Names are cut, with the full name in the `title`. Messages and buttons are never cut | [Text](foundations.md#text) | Eye |
-| WORD-9 | Dates and numbers are in the language of the interface, not of the browser | [Wording](patterns.md#wording) | `rules.test.ts` |
+| WORD-9 | Dates and numbers are in the language of the interface, not of the browser: decimal comma, sign for thousands and the space before "%" as that language writes them | [Dates and numbers](patterns.md#dates-and-numbers) | `rules.test.ts`, `format.test.ts` |
 | WORD-10 | The label of a switch names what is on, not the state: "Reachable in this network" | [Checkbox and switch](components.md#checkbox-and-switch) | Eye |
+| WORD-11 | A date, a number, a size, a share and a duration have one form each, and only `shared/format.ts` writes them: "26 Dec 2026", "1,234", "5.25 MB", "42%", "about 5 minutes left", "6000 × 4000" | [Dates and numbers](patterns.md#dates-and-numbers) | `formats.test.ts`, `format.test.ts` |
 
 ## Fields and choices
 

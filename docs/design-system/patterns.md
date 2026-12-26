@@ -118,7 +118,8 @@ Who sends a message trusts that it arrives, and goes on. Arciva works the same w
 - Capitals only at the beginning: "Move to trash".
 - Buttons are verbs, titles are nouns or the same words as the button that opened them.
 - "…" at the end means: something is still asked, or it is still working.
-- Numbers with the right form: "1 photo", "2 photos".
+- Numbers with the right form: "1 photo", "2 photos". `count` chooses it, never a comparison with 1.
+- Dates, numbers, sizes and durations have one form each, see [Dates and numbers](#dates-and-numbers).
 - One word for one thing:
 
 | Write | Not |
@@ -138,3 +139,32 @@ Who sends a message trusts that it arrives, and goes on. Arciva works the same w
 | Selection (what a client has chosen) | Choices, feedback |
 | Clear filters, and "Clear all" in the bar of the active filters | Reset filters |
 | Keep (in a question before deleting) | Keep it, No |
+
+## Dates and numbers
+
+Every kind of value has one form, and one function in `shared/format.ts` that writes it. Only this file calls `Intl` and `toLocale…`. A date or a number is never put together by hand, and never written with `toFixed` or `String`, also where it is small today. All of them are in the language of the interface, not of the browser.
+
+| What | Function | English | German |
+| --- | --- | --- | --- |
+| Number | `formatNumber` | 1,234 | 1.234 |
+| Number with its word | `count`, `countPhotos` | 1,234 photos | 1.234 Fotos |
+| Count in a tree or on the map, where a whole number has no room | `formatCount` | 1.2k | 1,2k |
+| Number with decimals | `formatDecimal(value, digits)` | 2.5 | 2,5 |
+| Size of a file | `formatBytes` | 5.25 MB · 271 GB · 1.5 TB | 5,25 MB · 271 GB · 1,5 TB |
+| Date | `formatDate` | 26 Dec 2026 | 26. Dez. 2026 |
+| Date with time | `formatDateTime` | 26 Dec 2026, 11:33 | 26. Dez. 2026, 11:33 |
+| Time of today | `formatClock` | 11:33 | 11:33 |
+| Day of the next weeks, in a sentence | `formatWeekday` | Saturday 26 December | Samstag, 26. Dezember |
+| Month and year, as a heading | `formatMonthYear` | December 2026 | Dezember 2026 |
+| Month below its year | `formatMonth` | December | Dezember |
+| Share | `formatPercent` | 42% | 42 % |
+| Time that is left | `timeLeft` | about 5 minutes left | noch etwa 5 Minuten |
+| Length of a film or of music | `formatDuration` | 1:05 | 1:05 |
+| Measures | `formatSize` | 6000 × 4000 | 6000 × 4000 |
+
+- **Numbers** always have the sign for thousands. Only `formatCount` shortens, and only in trees and on the map.
+- **Sizes** have up to three digits and go up to TB, so "used", "total" and "free" in one line look the same. 1 KB is 1024 B. What is not known is "—".
+- **Dates** have the short month, so that day and month cannot be mixed up. The time follows only where it helps to tell two things apart: when a photo was taken, when a device was last seen.
+- **Percent** is rounded down, so 100 % means that it is done. The sign and the space before it come from the language: pass the whole value into the text, `t('Uploading, {value}', { value: formatPercent(share) })`, and never write "%" into a text.
+- Which photo of how many is open is a text, "4 of 23", see [Where things live](screens.md#where-things-live).
+- A value that changes while somebody watches has `tabular-nums`.

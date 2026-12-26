@@ -58,7 +58,7 @@ describe('findObject', () => {
     const report = vi.fn()
     const { findObject } = await import('../objectModels')
     expect(await findObject(source, points, report)).toBe(found)
-    expect(report.mock.calls).toEqual([['Loading the model, 42 %'], [null]])
+    expect(report.mock.calls).toEqual([['Loading the model, 42%'], [null]])
     expect(server.findObjectOnServer).not.toHaveBeenCalled()
     expect(sessionStorage.length).toBe(0)
   })

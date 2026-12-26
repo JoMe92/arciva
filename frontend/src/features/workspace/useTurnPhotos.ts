@@ -2,6 +2,7 @@ import { useCallback, useRef } from 'react'
 import { countLabel } from '../hub/utils'
 import { findTurns, type Quarters } from '../../shared/api/hub'
 import { t } from '../../shared/i18n'
+import { formatNumber } from '../../shared/format'
 
 /** Few enough for a quick answer, so a long selection shows progress. */
 const BATCH = 8
@@ -146,7 +147,10 @@ export function useTurnPhotos({
         try {
           for (let start = 0; start < ids.length; start += CHECK_BATCH) {
             notify({
-              message: t('Checking photos: {start} of {length}…', { start, length: ids.length }),
+              message: t('Checking photos: {start} of {length}…', {
+                start: formatNumber(start),
+                length: formatNumber(ids.length),
+              }),
             })
             const found = await findTurns(ids.slice(start, start + CHECK_BATCH))
             found.forEach((item) => quartersOf.set(item.asset_id, item.quarters))

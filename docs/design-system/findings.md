@@ -83,6 +83,11 @@ What did not fit in the interface, which rule it breaks, and what keeps it from 
 | D39 | Medium | White on `--success` had a contrast of 2.7, on badges and the button for picks | KEY-8 · [Colours](foundations.md#colours) | `designSystem.test.ts` |
 | D44 | Low | On touch screens, the track of a slider ended in points | FORM-11 · [Fields](components.md#fields) | Eye |
 | D45 | High | Without a connection, "Sending…" and "Saving…" stayed, and nobody heard that nothing was sent | SAVE-5 · [Sending and saving](patterns.md#sending-and-saving) | `queryClient.test.tsx` |
+| D92 | Medium | Two rules for sizes: the same file was "5.25 MB" in one dialog and "5.3 MB" in the info, and "used", "total" and "free" in one line had 0, 1 and 2 decimals | WORD-11 · [Dates and numbers](patterns.md#dates-and-numbers) | `format.test.ts` |
+| D93 | Medium | Dates in four styles and with the time in two, from ten places that each built their own: "05.12.2026, 10:22" in a dialog, "05. Dez. 2026, 10:22" in the info | WORD-11 · [Dates and numbers](patterns.md#dates-and-numbers) | `formats.test.ts` |
+| D94 | Medium | Numbers without the sign for thousands, a decimal point in German, percent with and without a space and rounded up or down, "one or many" chosen by hand | WORD-6, WORD-9, WORD-11 · [Dates and numbers](patterns.md#dates-and-numbers) | `formats.test.ts` |
+| D95 | Low | The time that is left in two wordings ("about a minute left" and "less than a minute left"), measures as "6000×4000" and "6000 × 4000" | WORD-11 · [Dates and numbers](patterns.md#dates-and-numbers) | `format.test.ts` |
+| D96 | Low | The walk of `tools/ux-audit` looked for a tab, a button, a menu entry and a page that no longer exist, and waited too short for a slow machine: four steps failed, so the rules with "Audit" were not checked there | LAY-14 · [Checklist](README.md#checklist) | Eye |
 | D97 | High | Main and second buttons were put together by hand in 14 files, each with its own height and size of text: the assistant, switching from another app, similar photos, cropping, looks, the settings of a project | BTN-2 · [Button](components.md#button) | `buttonsAndDialogs.test.ts` |
 | D98 | High | News above the page had a filled button beside the main action of the page: "That was me", "Yes, once a day", "Load it" | BTN-12, BTN-1 · [News above the page](components.md#news-above-the-page) | `buttonsAndDialogs.test.ts` |
 | D99 | High | Deleting a gallery and freeing space on the phone were filled main buttons, "Move to trash" was filled, and versions, looks, music and people were deleted with a filled red button outside of a footer | BTN-3, BTN-13 · [Deleting and undoing](patterns.md#deleting-and-undoing) | `buttonsAndDialogs.test.ts`, `DeleteQuestion.test.tsx` |
@@ -96,3 +101,5 @@ What did not fit in the interface, which rule it breaks, and what keeps it from 
 ## Limits
 
 `rules.test.ts` counts what older code still does and new code must not. A number may only become smaller: whoever repairs some of them lowers it in the test, in the same pull request. What has the number 0 is done, and stays that way.
+
+`formats.test.ts` does the same for dates and numbers that are written outside of `shared/format.ts`.

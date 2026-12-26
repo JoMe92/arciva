@@ -2,6 +2,7 @@ import type { ImageHubFacets } from '../../shared/api/hub'
 import type { Subject } from '../../shared/api/things'
 import type { HubFilterState } from '../hub/types'
 import { t } from '../../shared/i18n'
+import { formatNumber } from '../../shared/format'
 
 type ChosenFilter = { label: string; without: Partial<HubFilterState> }
 
@@ -19,7 +20,7 @@ export function shownFilters(
       entries: kinds.map(({ key, name, asset_count }) => ({
         value: key,
         name,
-        label: `${name} (${asset_count})`,
+        label: `${name} (${formatNumber(asset_count)})`,
       })),
       // The name of a kind is close to its key.
       unknown: (value: string) => value.replace(/-/g, ' '),
@@ -29,7 +30,9 @@ export function shownFilters(
       label: t('Who or which'),
       all: t('Anyone and anything'),
       entries: subjects.flatMap(({ id, name, asset_count, hidden }) =>
-        name && !hidden ? [{ value: id, name, label: `${name} (${asset_count})` }] : []
+        name && !hidden
+          ? [{ value: id, name, label: `${name} (${formatNumber(asset_count)})` }]
+          : []
       ),
       unknown: () => t('Somebody or something'),
     },

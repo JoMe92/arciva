@@ -2,6 +2,10 @@ import type { Texts } from '../../shared/i18n'
 
 const texts: Texts = {
   // features/hub/ImageHubBrowser.tsx
+  'The photos are no longer in {title}.': 'Die Fotos sind nicht mehr in {title}.',
+  'Could not take the photos out again. {reason}':
+    'Die Fotos konnten nicht wieder herausgenommen werden. {reason}',
+  'Photos of {day}': 'Fotos vom {day}',
   'Search by meaning': 'Nach Bedeutung suchen',
   Video: 'Video',
   Photo: 'Foto',
@@ -262,7 +266,6 @@ const texts: Texts = {
     'Die Karte konnte nicht geladen werden. Die Zahlen zeigen trotzdem, wo Fotos sind.',
   // features/hub/components/ProjectList.tsx
   'Loading projects…': 'Projekte werden geladen…',
-  'Failed to load projects. {message}': 'Die Projekte konnten nicht geladen werden. {message}',
   'No projects found.': 'Keine Projekte gefunden.',
   '{value} • Updated {word}': '{value} • Geändert: {word}',
   'Load more projects': 'Weitere Projekte laden',
@@ -508,6 +511,7 @@ const texts: Texts = {
   'The link does not work any more. Choose <0>Change</0> to open it again.':
     'Der Link funktioniert nicht mehr. Mit <0>Ändern</0> kannst du ihn wieder freigeben.',
   'Delete gallery': 'Galerie löschen',
+  'Delete gallery…': 'Galerie löschen…',
   'The link stops working at once and cannot be brought back. Your photos stay in the library.':
     'Der Link funktioniert dann sofort nicht mehr und lässt sich nicht zurückholen. Deine Fotos bleiben in der Mediathek.',
   'Change gallery': 'Galerie ändern',
@@ -576,22 +580,14 @@ const texts: Texts = {
   October: 'Oktober',
   November: 'November',
   December: 'Dezember',
-  'Client: {client}': 'Kunde: {client}',
-  'Year: {year}': 'Jahr: {year}',
-  'Month: {monthLabel}': 'Monat: {monthLabel}',
-  'Project filters': 'Projektfilter',
   'Search projects…': 'Projekte suchen…',
   'All clients': 'Alle Kunden',
   Year: 'Jahr',
   'All years': 'Alle Jahre',
   Month: 'Monat',
   'All months': 'Alle Monate',
-  'Choose tags': 'Tags auswählen',
   'Find tag…': 'Tag suchen…',
   'No tags found': 'Keine Tags gefunden',
-  'Selected tags': 'Ausgewählte Tags',
-  'No tags selected': 'Keine Tags ausgewählt',
-  'No additional filters': 'Keine weiteren Filter',
   'Project moved to the archive.': 'Projekt ins Archiv verschoben.',
   'Project moved back to the projects.': 'Projekt zurück zu den Projekten verschoben.',
   'Unknown error': 'Unbekannter Fehler',
@@ -607,13 +603,17 @@ const texts: Texts = {
     'Die Projekte konnten nicht vom Server geladen werden: {value}',
   'No projects match your current filters.': 'Keine Projekte passen zu deinen Filtern.',
   'The archive is empty': 'Das Archiv ist leer',
-  'Archive projects that are done. They leave the start page and keep their photos. Open the settings of a project on the start page and choose Archive.':
-    'Archiviere Projekte, die abgeschlossen sind. Sie verschwinden von der Startseite und behalten ihre Fotos. Öffne dazu auf der Startseite die Einstellungen eines Projekts und wähle „Archivieren“.',
+  'Archive projects that are done. They leave the start page and keep their photos. Open the menu of a project on the start page and choose Archive.':
+    'Archiviere Projekte, die abgeschlossen sind. Sie verschwinden von der Startseite und behalten ihre Fotos. Öffne dazu auf der Startseite das Menü eines Projekts und wähle „Archivieren“.',
   'All projects are in the archive': 'Alle Projekte sind im Archiv',
   'No projects yet': 'Noch keine Projekte',
   'A project holds the photos of a trip, a client or a day, with their edits. You can also import photos first and sort them into projects later.':
     'Ein Projekt enthält die Fotos einer Reise, eines Kunden oder eines Tages, mit ihren Bearbeitungen. Du kannst Fotos auch zuerst importieren und später in Projekte einsortieren.',
   'New project (N)': 'Neues Projekt (N)',
+  'Search projects (/)': 'Projekte suchen (/)',
+  'More ways to begin': 'Weitere Wege zu beginnen',
+  'Show {n} project': '{n} Projekt anzeigen',
+  'Show {n} projects': '{n} Projekte anzeigen',
   // pages/Share.tsx
   'Import {value}': '{value} importieren',
   '{n} photo could not be read. Please share it again.':
@@ -660,8 +660,13 @@ const texts: Texts = {
   'Open {original_filename}': '{original_filename} öffnen',
   Suggested: 'Vorschlag',
   'Move {original_filename} to the trash': '{original_filename} in den Papierkorb legen',
-  '{value} more groups appear when these are done.':
-    'Weitere Gruppen ({value}) erscheinen, wenn du mit diesen fertig bist.',
+  'Keep all': 'Alle behalten',
+  'Keep all photos, and do not show this group again':
+    'Alle Fotos behalten und diese Gruppe nicht mehr anzeigen',
+  'This group is done. All of its photos stay.': 'Diese Gruppe ist erledigt. Alle Fotos bleiben.',
+  'Could not save it. {reason}': 'Das konnte nicht gespeichert werden. {reason}',
+  'Show {n} more group': '{n} weitere Gruppe anzeigen',
+  'Show more groups ({n})': 'Weitere Gruppen anzeigen ({n})',
   'No similar photos': 'Keine ähnlichen Fotos',
   'Several shots of one scene appear here, so that you can keep the best of them.':
     'Hier erscheinen mehrere Aufnahmen derselben Szene, damit du die besten davon behalten kannst.',

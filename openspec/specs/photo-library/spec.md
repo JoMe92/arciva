@@ -337,7 +337,7 @@ The library SHALL add selected photos, and an open photo, to an existing or a ne
 
 #### Scenario: Selected photos
 - **WHEN** a user selects photos, chooses "Add to project" and picks a project
-- **THEN** the photos are in the project, and a message names it and leads to it
+- **THEN** the photos are in the project, and a message names it, leads to it and offers to undo it
 
 #### Scenario: New project
 - **WHEN** a user enters the name of a new project instead
@@ -461,6 +461,14 @@ The library SHALL lead to a page that shows groups of photos that show nearly th
 #### Scenario: Keep the best
 - **WHEN** a user chooses "Mark the others" and moves the marked photos to the trash
 - **THEN** only the suggested photo stays, and one step brings the others back
+
+#### Scenario: All of them stay
+- **WHEN** a user chooses "Keep all" for a group
+- **THEN** the group does not appear again until another photo joins it, on every device, and one step brings it back
+
+#### Scenario: Many groups
+- **WHEN** there are more groups than are shown
+- **THEN** a button shows more of them, without finishing the first ones
 
 #### Scenario: Nothing similar
 - **WHEN** no photos are similar

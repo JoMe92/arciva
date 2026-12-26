@@ -5,15 +5,17 @@ import { useNavigate } from 'react-router-dom'
 import { AppHeader, BottomNav } from '../components/AppNav'
 import EmptyState from '../components/EmptyState'
 import ModalShell from '../components/modals/ModalShell'
+import type { MenuItem } from '../components/MenuEntries'
 import NoticeBar from '../components/NoticeBar'
 import PageTitle from '../components/PageTitle'
 import { formatDay, GalleryFields } from '../features/galleries/GalleryFields'
 import { GallerySelectionDialog } from '../features/galleries/GallerySelectionDialog'
-import { GalleryLink, LinkReach } from '../features/galleries/GalleryLink'
+import { GalleryLink, GalleryMenu, LinkReach } from '../features/galleries/GalleryLink'
 import {
   changeGallery,
   deleteGallery,
   fetchGalleries,
+  galleryThumbUrl,
   type Gallery,
   type GalleryOptions,
 } from '../shared/api/galleries'
@@ -49,6 +51,27 @@ function describe(gallery: Gallery): string {
     .join(' · ')
 }
 
+/** The first photos, so that a gallery is found by looking. */
+const STRIP = 8
+
+const Strip = ({ gallery }: { gallery: Gallery }) =>
+  gallery.finished ? (
+    <div className="flex h-16 gap-1 overflow-hidden rounded-item" aria-hidden="true">
+      {Array.from({ length: Math.min(gallery.finished, STRIP) }, (_, index) => (
+        <img
+          key={index}
+          src={galleryThumbUrl(gallery.id, index + 1)}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          // A photo that went to the trash is no longer in the gallery.
+          onError={({ currentTarget }) => currentTarget.classList.add('hidden')}
+          className="h-full w-auto"
+        />
+      ))}
+    </div>
+  ) : null
+
 /** All galleries that the user has shared by link. */
 export default function Galleries() {
   const { compact } = useCompactLayout()
@@ -75,37 +98,24 @@ export default function Galleries() {
     onSettled: refresh,
   })
 
-  const actions = (gallery: Gallery) => (
-    <>
-      {/* Also a selection without photos is news, and can have a message. */}
-      {gallery.selection || gallery.chosen || gallery.selection_sent_at ? (
-        <button
-          type="button"
-          onClick={() => setSelection(gallery)}
-          aria-label={t('Selection of {title}', { title: gallery.title })}
-          className="btn btn--secondary"
-        >
-          {t('Selection')}
-        </button>
-      ) : null}
+  /** Also a selection without photos is news, and can have a message. */
+  const selectionButton = (gallery: Gallery) =>
+    gallery.selection || gallery.chosen || gallery.selection_sent_at ? (
       <button
         type="button"
-        onClick={() => setChanging(gallery)}
-        aria-label={t('Change {title}', { title: gallery.title })}
+        onClick={() => setSelection(gallery)}
+        aria-label={t('Selection of {title}', { title: gallery.title })}
         className="btn btn--secondary"
       >
-        {t('Change')}
+        {t('Selection')}
       </button>
-      <button
-        type="button"
-        onClick={() => setDeleting(gallery)}
-        aria-label={t('Delete {title}', { title: gallery.title })}
-        className="btn btn--danger-plain"
-      >
-        {t('Delete')}
-      </button>
-    </>
-  )
+    ) : null
+  const deleteItem = (gallery: Gallery): MenuItem => ({
+    key: 'delete',
+    separated: true,
+    label: t('Delete gallery…'),
+    onSelect: () => setDeleting(gallery),
+  })
 
   return (
     <div className="app-screen flex flex-col bg-surface-subtle text-text">
@@ -158,6 +168,7 @@ export default function Galleries() {
                       </h2>
                       <p className="field-hint">{describe(gallery)}</p>
                     </div>
+                    <Strip gallery={gallery} />
                     {gallery.status === 'rendering' ? (
                       <p role="status" className="field-hint">
                         {t('{finished} of {total} photos are ready.', {
@@ -191,10 +202,34 @@ export default function Galleries() {
                             [<strong />]
                           )}
                         </p>
-                        <div className="flex flex-wrap gap-2">{actions(gallery)}</div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setChanging(gallery)}
+                            aria-label={t('Change {title}', { title: gallery.title })}
+                            className="btn btn--primary"
+                          >
+                            {t('Change')}
+                          </button>
+                          {selectionButton(gallery)}
+                          <GalleryMenu gallery={gallery} items={[deleteItem(gallery)]} />
+                        </div>
                       </>
                     ) : (
-                      <GalleryLink gallery={gallery}>{actions(gallery)}</GalleryLink>
+                      <GalleryLink
+                        gallery={gallery}
+                        menu={[
+                          {
+                            key: 'change',
+                            separated: true,
+                            label: t('Change gallery'),
+                            onSelect: () => setChanging(gallery),
+                          },
+                          deleteItem(gallery),
+                        ]}
+                      >
+                        {selectionButton(gallery)}
+                      </GalleryLink>
                     )}
                   </li>
                 ))}

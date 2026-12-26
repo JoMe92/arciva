@@ -65,7 +65,7 @@ Show photos to others by passing on a link. They need no account and no app, onl
 
 1. Select photos in a project, or in the library. In a project, all shown photos are shared unless you select several.
 2. Choose **Share gallery**: in a project under **Share** at the top, in the library above the photos, on a phone under **More**.
-3. Give the gallery a title. Choose how long the link works, whether it needs a password, and whether visitors get a download button.
+3. Check the title, which visitors see. Choose how long the link works, whether it needs a password, and whether visitors get a download button.
 4. Choose **Create link**, and send it. You need not wait until all photos are ready.
 
 **Everybody with the link can see the photos,** also people it was passed on to. They see nothing else:
@@ -77,13 +77,13 @@ Show photos to others by passing on a link. They need no account and no app, onl
 
 ![A shared gallery with chosen photos](images/gallery.webp "What a visitor sees")
 
-**Library → Shared galleries** lists all your galleries. There you copy a link again, change the title, the end or the password, or delete a gallery. You also see how often each was opened and when last. A deleted link stops working at once.
+**Library → Shared galleries** lists all your galleries. The first photos show which one it is. There you copy a link again. The menu beside it opens the gallery, sends the link to another app, changes the title, the end or the password, or deletes the gallery. You also see how often each was opened and when last. A deleted link stops working at once.
 
 ### Let visitors choose photos
 
 A client or friend can mark the photos they want, for example for prints or a photo book.
 
-1. Turn on **Let visitors choose photos** when you share the gallery, or later with **Change**. If you want, enter how many photos they should choose. They see the number, but can choose more.
+1. Turn on **Let visitors choose photos** when you share the gallery, or later with **Change gallery** in its menu. If you want, enter how many photos they should choose. They see the number, but can choose more.
 2. Visitors tap the circle on a photo, or **Choose** in the large view. With **Add note**, they write a wish for a photo.
 3. With **Send selection**, they tell you that they are done. Afterwards, nothing changes any more.
 

@@ -3,11 +3,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import Similar from '../Similar'
-import { fetchSimilarPhotos } from '../../shared/api/similar'
+import { fetchSimilarPhotos, keepSimilarPhotos } from '../../shared/api/similar'
 import { moveToTrash, restoreFromTrash } from '../../shared/api/trash'
 import { ThemeProvider } from '../../shared/theme'
 
-vi.mock('../../shared/api/similar', () => ({ fetchSimilarPhotos: vi.fn() }))
+vi.mock('../../shared/api/similar', () => ({
+  SIMILAR_GROUPS: 30,
+  fetchSimilarPhotos: vi.fn(),
+  keepSimilarPhotos: vi.fn(),
+}))
 vi.mock('../../shared/api/trash', () => ({ moveToTrash: vi.fn(), restoreFromTrash: vi.fn() }))
 vi.mock('../../features/auth/AuthContext', () => ({
   useAuth: () => ({ user: { id: 'test-user' }, logout: vi.fn() }),
@@ -19,8 +23,8 @@ const shot = (id: string, raw?: string) => ({
 })
 const GROUP = { shots: [shot('one'), shot('two', 'two-raw'), shot('three')], best_asset_id: 'one' }
 
-function show(groups = [GROUP]) {
-  vi.mocked(fetchSimilarPhotos).mockResolvedValue({ groups, total: groups.length })
+function show(groups = [GROUP], total = groups.length) {
+  vi.mocked(fetchSimilarPhotos).mockResolvedValue({ groups, total })
   render(
     <ThemeProvider>
       <QueryClientProvider client={new QueryClient()}>
@@ -64,6 +68,27 @@ describe('Similar', () => {
     fireEvent.keyDown(dialog, { key: 'Escape' })
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.getByText('1 marked')).toBeInTheDocument()
+  })
+
+  it('is done with a group whose photos all stay, and can bring it back', async () => {
+    show()
+    const files = ['one', 'two', 'two-raw', 'three']
+    const keep = await screen.findByRole('button', { name: 'Keep all' })
+    vi.mocked(fetchSimilarPhotos).mockResolvedValue({ groups: [], total: 0 })
+    fireEvent.click(keep)
+    expect(await screen.findByText('No similar photos')).toBeInTheDocument()
+    expect(keepSimilarPhotos).toHaveBeenCalledWith(files, true)
+    expect(moveToTrash).not.toHaveBeenCalled()
+    vi.mocked(fetchSimilarPhotos).mockResolvedValue({ groups: [GROUP], total: 1 })
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(keepSimilarPhotos).toHaveBeenLastCalledWith(files, false))
+    expect(await screen.findByRole('button', { name: 'Keep all' })).toBeInTheDocument()
+  })
+
+  it('shows more groups on request', async () => {
+    show([GROUP], 40)
+    fireEvent.click(await screen.findByRole('button', { name: 'Show more groups (39)' }))
+    await waitFor(() => expect(fetchSimilarPhotos).toHaveBeenLastCalledWith(60))
   })
 
   it('says when there is nothing similar', async () => {

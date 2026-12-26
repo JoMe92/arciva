@@ -1,6 +1,7 @@
 import { FIRST_PHOTOS, projectAssetsPath } from '../shared/api/assets'
 import { requestEarly, requestKept } from '../shared/api/early'
 import { libraryStartPath } from '../shared/api/hub'
+import { SIMILAR_GROUPS } from '../shared/api/similar'
 import { storedPhotoOrder } from '../shared/photoOrder'
 
 /** The code of each page, loaded when it is needed. */
@@ -52,7 +53,7 @@ export function startPage(pathname: string) {
   } else if (pathname === '/trash') {
     code = pages.trash
   } else if (pathname === '/similar') {
-    requestEarly('/v1/image-hub/similar')
+    requestEarly(`/v1/image-hub/similar?limit=${SIMILAR_GROUPS}`)
     code = pages.similar
   } else if (pathname === '/people') {
     requestEarly('/v1/subjects')

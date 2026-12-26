@@ -1,4 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react'
+import type { MenuItem } from '../../components/MenuEntries'
+import { OverflowMenu } from '../../components/OverflowMenu'
 import { galleryLink, type Gallery } from '../../shared/api/galleries'
 import { serverOrigin } from '../../shared/native'
 import { t } from '../../shared/i18n'
@@ -23,15 +25,20 @@ export function LinkReach() {
   )
 }
 
+/** What is not needed every day. */
+export const GalleryMenu = ({ gallery, items }: { gallery: Gallery; items: MenuItem[] }) => (
+  <OverflowMenu label={t('Actions for {title}', { title: gallery.title })} items={items} />
+)
+
 /** The link of a gallery, to copy or to pass on. */
 export function GalleryLink({
   gallery,
-  main = false,
+  menu,
   children,
 }: {
   gallery: Gallery
-  /** Copying is what the view is for. */
-  main?: boolean
+  /** Opening and sending go into this menu, before its other entries. */
+  menu?: MenuItem[]
   /** More buttons. */
   children?: ReactNode
 }) {
@@ -62,9 +69,13 @@ export function GalleryLink({
             'The secret key of the server has changed. The link still works, but cannot be shown any more. For a new one, delete this gallery and share the photos again.'
           )}
         </p>
-        <div className="flex flex-wrap gap-2">{children}</div>
+        <div className="flex flex-wrap items-center gap-2">
+          {children}
+          {menu ? <GalleryMenu gallery={gallery} items={menu} /> : null}
+        </div>
       </div>
     )
+  const canSend = typeof navigator.share === 'function'
   return (
     <div className="space-y-2">
       <label className="field-label">
@@ -79,22 +90,36 @@ export function GalleryLink({
         />
       </label>
       <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={() => void copy()}
-          className={`btn ${main ? 'btn--primary' : 'btn--secondary'}`}
-        >
+        <button type="button" onClick={() => void copy()} className="btn btn--primary">
           {t('Copy link')}
         </button>
-        {typeof navigator.share === 'function' ? (
-          <button type="button" onClick={share} className="btn btn--secondary">
-            {t('Share')}
-          </button>
-        ) : null}
-        <a href={link} target="_blank" rel="noreferrer" className="btn btn--secondary">
-          {t('Open')}
-        </a>
+        {menu ? null : (
+          <>
+            {canSend ? (
+              <button type="button" onClick={share} className="btn btn--secondary">
+                {t('Send to…')}
+              </button>
+            ) : null}
+            <a href={link} target="_blank" rel="noreferrer" className="btn btn--secondary">
+              {t('Open')}
+            </a>
+          </>
+        )}
         {children}
+        {menu ? (
+          <GalleryMenu
+            gallery={gallery}
+            items={[
+              {
+                key: 'open',
+                label: t('Open'),
+                onSelect: () => window.open(link, '_blank', 'noopener'),
+              },
+              ...(canSend ? [{ key: 'send', label: t('Send to…'), onSelect: share }] : []),
+              ...menu,
+            ]}
+          />
+        ) : null}
         <span role="status" className="field-hint">
           {message}
         </span>

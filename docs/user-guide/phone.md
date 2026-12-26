@@ -66,7 +66,7 @@ Connect the card or drive to the phone, open **Import** in a project, and choose
 
 Installing requires an `https://` address. If yours starts with `http://`, ask whoever runs the server to set up [an encrypted connection](../installation.md#use-it-from-a-phone-or-another-computer).
 
-- **Android (Chrome):** open Arciva and accept the offer to install it, or choose **Install app** in the browser menu.
+- **Android (Chrome):** open Arciva and accept the offer to install it, or choose **Install app** in the browser menu. After **Not now**, the offer waits in the settings of Arciva under **General**.
 - **iPhone and iPad (Safari):** tap **Share**, then **Add to Home Screen**.
 
 Arciva needs a connection to the server then. Without one, it opens, but does not show new photos.

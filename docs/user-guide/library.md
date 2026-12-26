@@ -27,7 +27,7 @@ If you come back within a few minutes, the library is as you left it.
 
 Click the circle at the top right of a photo, which appears below the mouse, and then more photos. Or choose **Select** first, on a phone as well, and then tap the photos or **Select all**. `Ctrl` with a click also selects. The most common actions are above the photos, on a phone at the bottom, and all others under **More**. You can then:
 
-- **Add to project**, an existing or a new one
+- **Add to project**, an existing or a new one. **Undo** in the message takes them out again
 - **Export**
 - **Turn left**, **Turn right** or **Turn upright**, which finds the right direction itself
 - **Use AI ratings**, if the [AI functions](suggestions.md#descriptions-and-suggested-ratings) are on
@@ -96,6 +96,8 @@ Exported photos contain the place only [if you want it](exporting.md).
 ![Three groups of similar photos](images/similar.webp "Each group has a suggestion.")
 
 **Similar photos** groups shots that look alike, such as a burst. Open a group to compare them. Arciva marks one as **Suggested**. Mark what can go, or press **Mark the others** to mark all but the suggested one. **Move to trash** at the bottom then moves all marked photos. Check the suggestion first, you know best which one matters.
+
+If all photos of a group should stay, press **Keep all**. The group is done and only comes back when another similar photo joins it. **Show more groups** at the end loads the next ones.
 
 ## Trash
 

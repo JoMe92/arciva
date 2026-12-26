@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { AppHeader, BottomNav } from '../components/AppNav'
 import PageTitle from '../components/PageTitle'
@@ -9,15 +9,20 @@ import SimilarViewer from '../features/hub/components/SimilarViewer'
 import { countLabel, photoDateLabel } from '../features/hub/utils'
 import { withBase } from '../shared/api/base'
 import { gridSrcSet } from '../shared/api/gridImages'
-import { fetchSimilarPhotos, type SimilarGroup } from '../shared/api/similar'
+import {
+  fetchSimilarPhotos,
+  keepSimilarPhotos,
+  SIMILAR_GROUPS,
+  type SimilarGroup,
+} from '../shared/api/similar'
 import { moveToTrash, restoreFromTrash } from '../shared/api/trash'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import SimilarIcon from '../shared/icons/SimilarIcon'
 import TrashIcon from '../shared/icons/TrashIcon'
 import { count, t } from '../shared/i18n'
 
-const buttonClass =
-  'inline-flex h-11 items-center justify-center whitespace-nowrap rounded-full border px-4 text-[13px] font-semibold disabled:opacity-45 lg:h-10'
+/** As many as the server gives. */
+const MOST_GROUPS = 1000
 
 const idsOf = (group: SimilarGroup) => group.shots.map((shot) => shot.asset.asset_id)
 
@@ -33,11 +38,13 @@ export default function Similar() {
   const [notice, setNotice] = useState<{
     message: string
     failed?: boolean
-    undoIds?: string[]
+    undo?: () => void
   } | null>(null)
+  const [limit, setLimit] = useState(SIMILAR_GROUPS)
   const query = useQuery({
-    queryKey: ['imagehub-similar'],
-    queryFn: fetchSimilarPhotos,
+    queryKey: ['imagehub-similar', limit],
+    queryFn: () => fetchSimilarPhotos(limit),
+    placeholderData: keepPreviousData,
     refetchOnWindowFocus: false,
   })
   const groups = useMemo(() => query.data?.groups ?? [], [query.data])
@@ -94,13 +101,40 @@ export default function Similar() {
       () => moveToTrash(ids),
       {
         message: t('{value} moved to the trash.', { value: countLabel(chosen.length) }),
-        undoIds: ids,
+        undo: () =>
+          void run(
+            () => restoreFromTrash(ids),
+            { message: t('The photos are back.') },
+            t('Could not restore the photos.')
+          ),
       },
       t('Could not move the photos.')
     )
   }
+  /** The group is done, and does not come back until another photo joins it. */
+  const keepAll = async (group: SimilarGroup, kept = true) => {
+    setBusy(true)
+    try {
+      const ids = group.shots.flatMap((shot) => shot.asset_ids)
+      await keepSimilarPhotos(ids, kept)
+      setMarked((previous) => new Set([...previous].filter((id) => !ids.includes(id))))
+      await queryClient.invalidateQueries({ queryKey: ['imagehub-similar'] })
+      setNotice(
+        kept
+          ? {
+              message: t('This group is done. All of its photos stay.'),
+              undo: () => void keepAll(group, false),
+            }
+          : null
+      )
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : ''
+      setNotice({ message: t('Could not save it. {reason}', { reason }).trim(), failed: true })
+    } finally {
+      setBusy(false)
+    }
+  }
   const closeNotice = useCallback(() => setNotice(null), [])
-  const undoIds = notice?.undoIds
 
   return (
     <div className="app-screen flex flex-col bg-[var(--surface-subtle,#FBF7EF)] text-[var(--text,#1F1E1B)]">
@@ -145,7 +179,7 @@ export default function Similar() {
                     aria-label={`${countLabel(ids.length)}, ${photoDateLabel(group.shots[0].asset)}`}
                     className="rounded-2xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] p-3"
                   >
-                    <div className="mb-2 flex items-center gap-2">
+                    <div className="mb-2 flex flex-wrap items-center gap-2">
                       <h2 className="min-w-0 flex-1 text-sm font-semibold">
                         {countLabel(ids.length)}
                         <span className="block text-xs font-normal text-[var(--text-muted,#6B645B)]">
@@ -156,13 +190,18 @@ export default function Similar() {
                         type="button"
                         aria-pressed={bestOnly}
                         onClick={() => keepBest(group)}
-                        className={`${buttonClass} ${
-                          bestOnly
-                            ? 'border-[var(--primary,#A56A4A)] bg-[var(--sand-100,#F3EBDD)]'
-                            : 'border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]'
-                        }`}
+                        className="btn btn--secondary aria-pressed:border-primary aria-pressed:bg-surface-muted"
                       >
                         {t('Mark the others')}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void keepAll(group)}
+                        title={t('Keep all photos, and do not show this group again')}
+                        className="btn btn--secondary"
+                      >
+                        {t('Keep all')}
                       </button>
                     </div>
                     <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-4 lg:grid-cols-6 lg:gap-2">
@@ -219,11 +258,16 @@ export default function Similar() {
                 )
               })}
               {total > groups.length ? (
-                <p className="pb-2 text-center text-sm text-[var(--text-muted,#6B645B)]">
-                  {t('{value} more groups appear when these are done.', {
-                    value: total - groups.length,
-                  })}
-                </p>
+                <button
+                  type="button"
+                  disabled={query.isPlaceholderData || limit >= MOST_GROUPS}
+                  onClick={() => setLimit(Math.min(limit + SIMILAR_GROUPS, MOST_GROUPS))}
+                  className="btn btn--secondary mb-2 self-center"
+                >
+                  {query.isPlaceholderData
+                    ? t('Loading…')
+                    : count(total - groups.length, 'Show {n} more group', 'Show more groups ({n})')}
+                </button>
               ) : null}
             </>
           ) : (
@@ -255,16 +299,11 @@ export default function Similar() {
               type="button"
               disabled={busy}
               onClick={() => setMarked(new Set())}
-              className={`${buttonClass} border-[var(--border,#E1D3B9)]`}
+              className="btn btn--secondary"
             >
               {t('Clear')}
             </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={moveMarked}
-              className={`${buttonClass} border-transparent bg-[var(--primary,#A56A4A)] text-[var(--primary-contrast,#FFFFFF)]`}
-            >
+            <button type="button" disabled={busy} onClick={moveMarked} className="btn btn--primary">
               {busy ? t('Moving…') : t('Move to trash')}
             </button>
           </div>
@@ -282,22 +321,7 @@ export default function Similar() {
           onClose={() => navigate(-1)}
         />
       ) : null}
-      {notice ? (
-        <NoticeBar
-          notice={notice}
-          onClose={closeNotice}
-          onUndo={
-            undoIds
-              ? () =>
-                  void run(
-                    () => restoreFromTrash(undoIds),
-                    { message: t('The photos are back.') },
-                    t('Could not restore the photos.')
-                  )
-              : undefined
-          }
-        />
-      ) : null}
+      {notice ? <NoticeBar notice={notice} onClose={closeNotice} onUndo={notice.undo} /> : null}
     </div>
   )
 }

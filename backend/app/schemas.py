@@ -1732,6 +1732,14 @@ class SimilarPhotos(BaseModel):
     total: int
 
 
+class KeepSimilar(BaseModel):
+    """All files of a group, also the RAW files."""
+
+    asset_ids: List[UUID] = Field(..., min_length=2, max_length=1000)
+    #: False shows the group again.
+    kept: bool = True
+
+
 class ImageHubFacet(BaseModel):
     name: str
     asset_count: int

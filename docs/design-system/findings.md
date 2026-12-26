@@ -60,6 +60,11 @@ What did not fit in the interface, which rule it breaks, and what keeps it from 
 | D39 | Medium | White on `--success` had a contrast of 2.7, on badges and the button for picks | [Colours](foundations.md#colours) | `designSystem.test.ts` |
 | D44 | Low | On touch screens, the track of a slider ended in points | [Fields](components.md#fields) | Eye |
 | D45 | High | Without a connection, "Sending…" and "Saving…" stayed, and nobody heard that nothing was sent | [Sending and saving](patterns.md#sending-and-saving) | `queryClient.test.tsx` |
+| D54 | High | The search for projects was hidden behind "Filters", and the only field in sight led to the assistant | [Layout](patterns.md#layout) | `ProjectIndex.test.tsx` |
+| D55 | Medium | The three dots of a project opened a dialog with three names, not a menu | [Menus](components.md#menu) | `ProjectTile.test.tsx` |
+| D56 | High | A mistake in one page left an empty window | [Feedback](patterns.md#feedback) | `PageBoundary.test.tsx` |
+| D57 | High | A group of similar photos could not be finished without moving one to the trash, and hid the later ones | [Feedback](patterns.md#feedback) | `Similar.test.tsx` |
+| D58 | Medium | A shared gallery had five buttons of the same weight, and no pictures | [Layout](patterns.md#layout) | `Galleries.test.tsx` |
 
 ## Limits
 

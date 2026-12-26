@@ -1,4 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import ModalShell from '../../components/modals/ModalShell'
 import {
   decide,
   pictureUrl,
@@ -168,6 +170,8 @@ export default function AgentPanel() {
     dropUnsent(({ id }) => id === request.id)
     inputRef.current?.focus()
   }
+  const [asking, setAsking] = useState(false)
+  const canUndo = turns?.some(({ undo }) => undo === 'possible')
   const failure =
     undo.error?.message ??
     goOn.error?.message ??
@@ -176,282 +180,305 @@ export default function AgentPanel() {
     (turns ? null : loadError?.message)
 
   return (
-    <aside
-      ref={panelRef}
-      aria-label={t('Assistant')}
-      role={full ? 'dialog' : undefined}
-      aria-modal={full || undefined}
-      tabIndex={full ? -1 : undefined}
-      data-full={full || undefined}
-      onKeyDown={(event) => {
-        // The page has shortcuts for single keys.
-        event.stopPropagation()
-        if (full) trapTab(event, panelRef.current)
-        if (event.key !== 'Escape') return
-        if (full && !compact) setAgentFull(false)
-        else setAgentOpen(false)
-      }}
-      onDragOver={(event) => {
-        if (!event.dataTransfer.types.includes('Files')) return
-        // The page behind would import them into the library.
-        event.preventDefault()
-        event.stopPropagation()
-        setDragging(true)
-      }}
-      onDragLeave={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false)
-      }}
-      onDrop={(event) => {
-        event.preventDefault()
-        event.stopPropagation()
-        setDragging(false)
-        add(event.dataTransfer.files)
-      }}
-      style={{ bottom }}
-      className="agent-panel fixed z-[65] flex flex-col overflow-hidden border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)] shadow-2xl outline-none"
-    >
-      {compact || full ? null : <ResizeHandle />}
-      <header className="flex h-14 flex-shrink-0 items-center gap-2 border-b border-[var(--border,#E1D3B9)] pl-4 pr-2 lg:h-16">
-        <SparkIcon className="h-4 w-4 text-[var(--ai,#2C5B58)]" />
-        <h2 className="flex-1 text-[15px] font-semibold">{t('Assistant')}</h2>
-        {turns?.length ? (
-          <button
-            type="button"
-            className="h-11 rounded-full px-3 text-[13px] text-[var(--text-muted,#6B645B)] hover:text-[var(--text,#1F1E1B)] disabled:opacity-50"
-            disabled={Boolean(working) || forget.isPending}
-            onClick={() => forget.mutate()}
-          >
-            {t('New chat')}
-          </button>
-        ) : null}
-        <button
-          type="button"
-          aria-label={full ? t('Leave full screen') : t('Full screen')}
-          title={full ? t('Leave full screen') : t('Full screen')}
-          className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-[var(--surface-hover,#F4EBDD)]"
-          onClick={() => setAgentFull(!full)}
-        >
-          <svg
-            viewBox="0 0 24 24"
-            className="h-5 w-5"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <path
-              d={
-                full
-                  ? 'M20 10h-6V4M4 14h6v6M14 10l6.5-6.5M10 14l-6.5 6.5'
-                  : 'M14 4h6v6M10 20H4v-6M20 4l-6.5 6.5M4 20l6.5-6.5'
-              }
-            />
-          </svg>
-        </button>
-        <button
-          type="button"
-          aria-label={t('Close assistant')}
-          className="h-11 w-11 rounded-full text-xl hover:bg-[var(--surface-hover,#F4EBDD)]"
-          onClick={() => setAgentOpen(false)}
-        >
-          ×
-        </button>
-      </header>
-      <div
-        ref={listRef}
-        onScroll={({ currentTarget: list }) => {
-          atEndRef.current = list.scrollHeight - list.scrollTop - list.clientHeight < 40
+    <>
+      <aside
+        ref={panelRef}
+        aria-label={t('Assistant')}
+        role={full ? 'dialog' : undefined}
+        aria-modal={full || undefined}
+        tabIndex={full ? -1 : undefined}
+        data-full={full || undefined}
+        onKeyDown={(event) => {
+          // The page has shortcuts for single keys.
+          event.stopPropagation()
+          if (full) trapTab(event, panelRef.current)
+          if (event.key !== 'Escape') return
+          if (full && !compact) setAgentFull(false)
+          else setAgentOpen(false)
         }}
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4"
-      >
-        <div className="agent-column space-y-5">
-          {turns && !turns.length && !unsent.length ? (
-            <Welcome
-              company={ai?.company ?? ''}
-              examples={examples(context)}
-              disabled={sending}
-              onPick={send}
-            />
-          ) : null}
-          {turns?.map((turn, index) => (
-            <Turn
-              key={turn.id}
-              turn={turn}
-              newest={index === turns.length - 1}
-              explains={guideAt >= 0 && index >= guideAt}
-              undoing={undo.isPending && undo.variables === turn.id}
-              onContinue={
-                working || sending || goOn.isPending ? undefined : () => goOn.mutate(turn.id)
-              }
-              onUndo={working || undo.isPending ? undefined : () => undo.mutate(turn.id)}
-            />
-          ))}
-          {unsent.map((request) => (
-            <UnsentTurn
-              key={request.id}
-              request={request}
-              onRetry={working || sending ? undefined : () => ask(request)}
-              onEdit={() => editAgain(request)}
-            />
-          ))}
-        </div>
-      </div>
-      <form
-        className="safe-bottom flex-shrink-0 border-t border-[var(--border,#E1D3B9)] px-3 pt-2"
-        onSubmit={(event) => {
+        onDragOver={(event) => {
+          if (!event.dataTransfer.types.includes('Files')) return
+          // The page behind would import them into the library.
           event.preventDefault()
-          send(text)
+          event.stopPropagation()
+          setDragging(true)
         }}
+        onDragLeave={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false)
+        }}
+        onDrop={(event) => {
+          event.preventDefault()
+          event.stopPropagation()
+          setDragging(false)
+          add(event.dataTransfer.files)
+        }}
+        style={{ bottom }}
+        className="agent-panel fixed z-[65] flex flex-col overflow-hidden border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)] shadow-2xl outline-none"
       >
-        <div className="agent-column">
-          {failure ? (
-            <p role="alert" className="px-1 pb-1 text-[13px] text-[var(--danger,#C73A37)]">
-              {failure}
-            </p>
-          ) : null}
-          {context.label ? (
-            <p className="truncate px-1 pb-1 text-[12px] text-[var(--text-muted,#6B645B)]">
-              {t('About: {label}', { label: context.label })}
-            </p>
-          ) : null}
-          {turns?.length && !working && !text && context.photo_id ? (
-            <div
-              role="group"
-              aria-label={t('Questions about this photo')}
-              className="agent-questions"
-            >
-              {examples(context).map((request) => (
-                <button
-                  key={request}
-                  type="button"
-                  disabled={sending}
-                  onClick={() => send(request)}
-                  className="btn btn--secondary btn--compact flex-shrink-0"
-                >
-                  {request}
-                </button>
-              ))}
-            </div>
-          ) : null}
-          {pictures.length ? (
-            <ul aria-label={t('Attached pictures')} className="flex gap-2 px-1 pb-2">
-              {pictures.map(({ key, preview, id }, index) => (
-                <li key={key} className="relative">
-                  <img
-                    src={preview}
-                    alt={t('Example {value}', { value: index + 1 })}
-                    className={`h-16 w-16 rounded-xl object-cover ${id ? '' : 'agent-thinking'}`}
-                  />
-                  <button
-                    type="button"
-                    aria-label={t('Remove example {value}', { value: index + 1 })}
-                    onClick={() => drop(key)}
-                    className="absolute -right-2 -top-2 flex h-7 w-7 items-center justify-center rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-base leading-none"
-                  >
-                    ×
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/*,.heic,.heif,.avif"
-            multiple
-            hidden
-            data-testid="agent-files"
-            onChange={(event) => {
-              add(event.target.files ?? [])
-              event.target.value = ''
-            }}
-          />
-          <div
-            className={`mb-3 flex items-end gap-1 rounded-3xl border bg-[var(--surface,#FFFFFF)] p-1 ${
-              dragging ? 'border-[var(--ai,#2C5B58)]' : 'border-[var(--border-strong,#C8BFAF)]'
-            } focus-within:border-[var(--focus,#A56A4A)]`}
-          >
+        {compact || full ? null : <ResizeHandle />}
+        <header className="flex h-14 flex-shrink-0 items-center gap-2 border-b border-[var(--border,#E1D3B9)] pl-4 pr-2 lg:h-16">
+          <SparkIcon className="h-4 w-4 text-[var(--ai,#2C5B58)]" />
+          <h2 className="flex-1 text-[15px] font-semibold">{t('Assistant')}</h2>
+          {turns?.length ? (
             <button
               type="button"
-              aria-label={t('Attach an example picture')}
-              title={t('Attach an example picture')}
-              disabled={pictures.length >= MAX_PICTURES}
-              onClick={() => fileRef.current?.click()}
-              className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full text-[var(--text-muted,#6B645B)] hover:bg-[var(--surface-hover,#F4EBDD)] disabled:opacity-40"
+              className="h-11 rounded-full px-3 text-[13px] text-[var(--text-muted,#6B645B)] hover:text-[var(--text,#1F1E1B)] disabled:opacity-50"
+              disabled={Boolean(working) || forget.isPending}
+              onClick={() => (canUndo ? setAsking(true) : forget.mutate())}
             >
-              <svg
-                viewBox="0 0 24 24"
-                className="h-5 w-5"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="m20 11.5-8.2 8.2a5.3 5.3 0 0 1-7.5-7.5l8.6-8.6a3.5 3.5 0 0 1 5 5l-8.6 8.5a1.8 1.8 0 0 1-2.5-2.5l7.9-7.8" />
-              </svg>
+              {t('New chat')}
             </button>
-            <textarea
-              ref={inputRef}
-              aria-label={t('Your request')}
-              placeholder={
-                dragging ? t('Drop the example picture here') : t('Ask or hand over a task')
-              }
-              rows={1}
-              maxLength={4000}
-              value={text}
-              onChange={(event) => setDraft(event.target.value)}
-              onPaste={(event) => {
-                if (!event.clipboardData.files.length) return
-                event.preventDefault()
-                add(event.clipboardData.files)
+          ) : null}
+          <button
+            type="button"
+            aria-label={full ? t('Leave full screen') : t('Full screen')}
+            title={full ? t('Leave full screen') : t('Full screen')}
+            className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-[var(--surface-hover,#F4EBDD)]"
+            onClick={() => setAgentFull(!full)}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              className="h-5 w-5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path
+                d={
+                  full
+                    ? 'M20 10h-6V4M4 14h6v6M14 10l6.5-6.5M10 14l-6.5 6.5'
+                    : 'M14 4h6v6M10 20H4v-6M20 4l-6.5 6.5M4 20l6.5-6.5'
+                }
+              />
+            </svg>
+          </button>
+          <button
+            type="button"
+            aria-label={t('Close assistant')}
+            className="h-11 w-11 rounded-full text-xl hover:bg-[var(--surface-hover,#F4EBDD)]"
+            onClick={() => setAgentOpen(false)}
+          >
+            ×
+          </button>
+        </header>
+        <div
+          ref={listRef}
+          onScroll={({ currentTarget: list }) => {
+            atEndRef.current = list.scrollHeight - list.scrollTop - list.clientHeight < 40
+          }}
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4"
+        >
+          <div className="agent-column space-y-5">
+            {turns && !turns.length && !unsent.length ? (
+              <Welcome
+                company={ai?.company ?? ''}
+                examples={examples(context)}
+                disabled={sending}
+                onPick={send}
+              />
+            ) : null}
+            {turns?.map((turn, index) => (
+              <Turn
+                key={turn.id}
+                turn={turn}
+                newest={index === turns.length - 1}
+                explains={guideAt >= 0 && index >= guideAt}
+                undoing={undo.isPending && undo.variables === turn.id}
+                onContinue={
+                  working || sending || goOn.isPending ? undefined : () => goOn.mutate(turn.id)
+                }
+                onUndo={working || undo.isPending ? undefined : () => undo.mutate(turn.id)}
+              />
+            ))}
+            {unsent.map((request) => (
+              <UnsentTurn
+                key={request.id}
+                request={request}
+                onRetry={working || sending ? undefined : () => ask(request)}
+                onEdit={() => editAgain(request)}
+              />
+            ))}
+          </div>
+        </div>
+        <form
+          className="safe-bottom flex-shrink-0 border-t border-[var(--border,#E1D3B9)] px-3 pt-2"
+          onSubmit={(event) => {
+            event.preventDefault()
+            send(text)
+          }}
+        >
+          <div className="agent-column">
+            {failure ? (
+              <p role="alert" className="px-1 pb-1 text-[13px] text-[var(--danger,#C73A37)]">
+                {failure}
+              </p>
+            ) : null}
+            {context.label ? (
+              <p className="truncate px-1 pb-1 text-[12px] text-[var(--text-muted,#6B645B)]">
+                {t('About: {label}', { label: context.label })}
+              </p>
+            ) : null}
+            {turns?.length && !working && !text && context.photo_id ? (
+              <div
+                role="group"
+                aria-label={t('Questions about this photo')}
+                className="agent-questions"
+              >
+                {examples(context).map((request) => (
+                  <button
+                    key={request}
+                    type="button"
+                    disabled={sending}
+                    onClick={() => send(request)}
+                    className="btn btn--secondary btn--compact flex-shrink-0"
+                  >
+                    {request}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+            {pictures.length ? (
+              <ul aria-label={t('Attached pictures')} className="flex gap-2 px-1 pb-2">
+                {pictures.map(({ key, preview, id }, index) => (
+                  <li key={key} className="relative">
+                    <img
+                      src={preview}
+                      alt={t('Example {value}', { value: index + 1 })}
+                      className={`h-16 w-16 rounded-xl object-cover ${id ? '' : 'agent-thinking'}`}
+                    />
+                    <button
+                      type="button"
+                      aria-label={t('Remove example {value}', { value: index + 1 })}
+                      onClick={() => drop(key)}
+                      className="absolute -right-2 -top-2 flex h-7 w-7 items-center justify-center rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-base leading-none"
+                    >
+                      ×
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*,.heic,.heif,.avif"
+              multiple
+              hidden
+              data-testid="agent-files"
+              onChange={(event) => {
+                add(event.target.files ?? [])
+                event.target.value = ''
               }}
-              onKeyDown={(event) => {
-                if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
-                event.preventDefault()
-                send(text)
-              }}
-              className="max-h-32 min-h-11 flex-1 resize-none bg-transparent py-3 text-[14px] leading-5 outline-none [field-sizing:content] placeholder:text-[var(--text-muted,#6B645B)]"
             />
-            {working ? (
+            <div
+              className={`mb-3 flex items-end gap-1 rounded-3xl border bg-[var(--surface,#FFFFFF)] p-1 ${
+                dragging ? 'border-[var(--ai,#2C5B58)]' : 'border-[var(--border-strong,#C8BFAF)]'
+              } focus-within:border-[var(--focus,#A56A4A)]`}
+            >
               <button
                 type="button"
-                aria-label={t('Stop')}
-                title={t('Stop')}
-                className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-[var(--text,#1F1E1B)]"
-                onClick={() => void stopTurn(working).catch(() => undefined)}
-              >
-                <span className="h-3.5 w-3.5 rounded-[3px] bg-[var(--surface,#FFFFFF)]" />
-              </button>
-            ) : (
-              <button
-                type="submit"
-                aria-label={t('Send')}
-                title={t('Send')}
-                disabled={!ready || sending}
-                className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-[var(--primary,#A56A4A)] text-[var(--primary-contrast,#FFFFFF)] disabled:opacity-40"
+                aria-label={t('Attach an example picture')}
+                title={t('Attach an example picture')}
+                disabled={pictures.length >= MAX_PICTURES}
+                onClick={() => fileRef.current?.click()}
+                className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full text-[var(--text-muted,#6B645B)] hover:bg-[var(--surface-hover,#F4EBDD)] disabled:opacity-40"
               >
                 <svg
                   viewBox="0 0 24 24"
                   className="h-5 w-5"
                   fill="none"
                   stroke="currentColor"
-                  strokeWidth="2"
+                  strokeWidth="1.8"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   aria-hidden="true"
                 >
-                  <path d="M12 19V5M6 11l6-6 6 6" />
+                  <path d="m20 11.5-8.2 8.2a5.3 5.3 0 0 1-7.5-7.5l8.6-8.6a3.5 3.5 0 0 1 5 5l-8.6 8.5a1.8 1.8 0 0 1-2.5-2.5l7.9-7.8" />
                 </svg>
               </button>
-            )}
+              <textarea
+                ref={inputRef}
+                aria-label={t('Your request')}
+                placeholder={
+                  dragging ? t('Drop the example picture here') : t('Ask or hand over a task')
+                }
+                rows={1}
+                maxLength={4000}
+                value={text}
+                onChange={(event) => setDraft(event.target.value)}
+                onPaste={(event) => {
+                  if (!event.clipboardData.files.length) return
+                  event.preventDefault()
+                  add(event.clipboardData.files)
+                }}
+                onKeyDown={(event) => {
+                  if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing)
+                    return
+                  event.preventDefault()
+                  send(text)
+                }}
+                className="max-h-32 min-h-11 flex-1 resize-none bg-transparent py-3 text-[14px] leading-5 outline-none [field-sizing:content] placeholder:text-[var(--text-muted,#6B645B)]"
+              />
+              {working ? (
+                <button
+                  type="button"
+                  aria-label={t('Stop')}
+                  title={t('Stop')}
+                  className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-[var(--text,#1F1E1B)]"
+                  onClick={() => void stopTurn(working).catch(() => undefined)}
+                >
+                  <span className="h-3.5 w-3.5 rounded-[3px] bg-[var(--surface,#FFFFFF)]" />
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  aria-label={t('Send')}
+                  title={t('Send')}
+                  disabled={!ready || sending}
+                  className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-[var(--primary,#A56A4A)] text-[var(--primary-contrast,#FFFFFF)] disabled:opacity-40"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    className="h-5 w-5"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M12 19V5M6 11l6-6 6 6" />
+                  </svg>
+                </button>
+              )}
+            </div>
           </div>
-        </div>
-      </form>
-    </aside>
+        </form>
+      </aside>
+      {asking
+        ? createPortal(
+            <ModalShell
+              title={t('Start a new chat?')}
+              onClose={() => setAsking(false)}
+              onPrimary={() => {
+                setAsking(false)
+                forget.mutate()
+              }}
+              primaryLabel={t('New chat')}
+            >
+              <p className="text-body">
+                {t(
+                  'This conversation is deleted, and with it the buttons that undo what the assistant changed. The changes stay.'
+                )}
+              </p>
+            </ModalShell>,
+            document.body
+          )
+        : null}
+    </>
   )
 }
 

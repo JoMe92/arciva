@@ -95,6 +95,7 @@ Who sends a message trusts that it arrives, and goes on. Arciva works the same w
 - A suggestion says why. The reasons are closed at first and open with one press (`RatingReasons.tsx`).
 - The assistant is in reach on every page. A view that fills the screen shows `<AgentButton onPhoto />` among its controls, tells what it shows with `useTellAgent(…, 'over')`, and has the class `beside-assistant`, which leaves room for the chat, so that the photo stays visible.
 - Without AI, nothing of it is visible, and nothing is missing. If the program is installed on the server, the place of the assistant leads to the settings.
+- Settings first show what works already, and with what: each part has its state (`StateSign.tsx`), as in `SearchSettings.tsx`. What costs extra comes after that and says that it is optional, what it changes, who bills it, and what is sent. Steps that follow each other have a number, and something that does two jobs is named at each of them with that job.
 
 ## Keyboard and screen readers
 

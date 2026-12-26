@@ -14,7 +14,7 @@ import { formatTime } from '../auth/formatTime'
 import { useNow } from '../../shared/hooks/useNow'
 import CompareWords from './CompareWords'
 import { DriveIcon } from './icons'
-import StateSign from './StateSign'
+import StateSign from '../../components/StateSign'
 import { photos, STORAGE_STATES, systemName } from './words'
 import { rich, t } from '../../shared/i18n'
 

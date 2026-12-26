@@ -112,7 +112,7 @@ The whole row is the `label` and at least 44 px high. The label names what is on
 
 ## Option cards
 
-For one choice that needs a second line, for example the purpose in `ExportDialog.tsx`. A `fieldset` with a `legend`; every card is a `label` around a radio button, `rounded-card border border-border`, chosen with `has-checked:border-primary has-checked:bg-surface-subtle`.
+For one choice that needs a second line, for example the purpose in `ExportDialog.tsx`. A `fieldset` with a `legend`; every card is a `label` around a radio button, `rounded-card border border-border`, chosen with `has-checked:border-primary has-checked:bg-surface-subtle`. A card that needs a button of its own, such as "Sign in", is a `div` with these classes around the `label` and the button: `SearchSettings.tsx`.
 
 ## Slider
 
@@ -222,7 +222,7 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 
 ## Sign of a state
 
-`StateSign.tsx` for something that is watched, such as a computer that helps: a word with a small mark in front of it. The tone says how much it asks for: `good` is a green circle, `quiet` a hollow one, and `warning` a yellow diamond. The marks differ in shape, and the word alone is enough. Next to a warning stands a sentence that says what helps.
+`StateSign.tsx` for something that is watched, such as a computer that helps or a way in which photos are found: a word with a small mark in front of it. The tone says how much it asks for: `good` is a green circle, `quiet` a hollow one, and `warning` a yellow diamond. The marks differ in shape, and the word alone is enough. Next to a warning stands a sentence that says what helps.
 
 ## Map of devices
 

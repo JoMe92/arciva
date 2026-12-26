@@ -94,7 +94,7 @@ Optional, with your own Claude or ChatGPT subscription. [Set up the AI](../ai-se
 
 ![A project with suggested ratings and the button Use AI ratings](images/ai-ratings.webp "Suggestions have a dashed border.")
 
-- **Search by meaning**, in your own words and language. [Search by meaning](suggestions.md#search-by-meaning)
+- **Search by meaning**, in your own words and language. It needs no key: the settings show in which ways your photos are found. [Search by meaning](suggestions.md#search-by-meaning)
 
 ![Four photos of waterfalls found by meaning](images/ai-search.webp "\"Tosendes Wasser\" is German for roaring water.")
 

@@ -220,6 +220,8 @@ async def _search_state(db: AsyncSession, user: models.User) -> schemas.AiSearch
             for program, here, ready in zip(assistants.PROGRAMS, installed, signed_in)
         ],
         by_itself=settings.starts_by_itself,
+        look=await picture_search.state(db, user.id),
+        candidates=photo_search.CANDIDATES,
     )
 
 

@@ -237,6 +237,10 @@ class AiSearchState(BaseModel):
     chooser: Literal["claude", "codex", "service"]
     programs: List[AiProgram]
     by_itself: bool
+    # Whether the look of the photos is compared as well, on the server itself.
+    look: Literal["on", "waiting", "off"]
+    # How many descriptions are read for one question at most.
+    candidates: int
 
 
 class AiSearchChange(BaseModel):

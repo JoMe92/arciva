@@ -11,7 +11,7 @@ import {
 } from '../../shared/api/helpers'
 import { readConnectLink } from './connectLink'
 import HelpingHours from './HelpingHours'
-import StateSign from './StateSign'
+import StateSign from '../../components/StateSign'
 import { HELPING_STATES, photos } from './words'
 import { fromServer, rich, t } from '../../shared/i18n'
 

@@ -326,25 +326,25 @@ A photo is in one of these places, and its tile says which:
 
 ### Which size for what
 
-The server has these pictures of every photo. The sizes in kilobytes are estimates and have to be measured (task 6.1).
+The server has these pictures of every photo. The sizes are the average of 243 free photos of many kinds (landscapes, people, buildings, things) with 3,000 px, made by the import of Arciva. Single photos differ much: 80 % are between half and 1.7 times the average. Photos of a phone in bad light have more noise, and are at the upper end.
 
 | Picture | Long edge | About | Used for | 1,000 photos |
 | --- | --- | --- | --- | --- |
 | Placeholder | 32 px, blurred | 0.03 KB | Tile without a picture | 0.03 MB |
-| Grid, small | 256 px | 12 KB | Grid in Saving, 4 and more columns | 12 MB |
-| Grid | 512 px | 40 KB | Grid with 3 columns on a phone | 40 MB |
-| Grid, large | 1024 px | 150 KB | Open photo in Saving, 1 or 2 columns | 150 MB |
-| Preview | 2048 px | 600 KB | Open photo, zoom, editing | 600 MB |
+| Grid, small | 256 px | 11 KB | Grid in Saving, 4 and more columns | 11 MB |
+| Grid | 512 px | 36 KB | Grid with 3 columns on a phone | 36 MB |
+| Grid, large | 1024 px | 130 KB | Open photo in Saving, 1 or 2 columns | 130 MB |
+| Preview | 2048 px | 460 KB | Open photo, zoom, editing | 460 MB |
 | Original | all | 5 to 30 MB | Zoom beyond the preview, export in full size | 5 to 30 GB |
 
 A phone screen is 1,080 to 1,344 px wide. So:
 
-- **To browse, 512 px is enough**, 256 px with many columns. A month of 300 photos is 4 to 12 MB.
+- **To browse, 512 px is enough**, 256 px with many columns. A month of 300 photos is 3 to 11 MB.
 - **To judge and edit, 2048 px is right**, and is what the app edits with today. In Saving, an opened photo starts with 1024 px, which fills the screen, and loads 2048 px when the user zooms or edits and allows it.
 - **Originals go over mobile data** only for a rule of the backup that allows it, or if the user asks. Edits are stored as values, not as pixels. The server applies them to the original, so a preview is enough to edit and nothing is lost in quality.
 - **Photos of the phone need no data at all.** The app makes its own pictures from the file in the gallery.
 
-"Keep on this phone" for a project stays the way to prepare a trip: 2048 px of everything, loaded on Wi-Fi. New beside it: **"Keep small"**, with 512 px only, for projects that are just looked at. It is about a fifteenth of the size.
+"Keep on this phone" for a project stays the way to prepare a trip: 2048 px of everything, loaded on Wi-Fi. New beside it: **"Keep small"**, with 512 px only, for projects that are just looked at. It is about a thirteenth of the size.
 
 ### Nothing gets lost
 

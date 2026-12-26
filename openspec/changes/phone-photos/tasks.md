@@ -44,7 +44,7 @@ Each part can be released on its own. Parts 1 to 7 need no AI. Parts 4 and 5 nee
 ## 4. The local library
 - [x] 4.1 Decision record for the local library, and what changes in ADR-0012
 - [x] 4.2 Move the calls of `fetch` outside `shared/api/` into it
-- [ ] 4.4 Plugin that keeps rows in a SQLite file of the app, for Android. Survives a full phone and a restart in the middle of a write
+- [x] 4.4 Plugin that keeps rows in a SQLite file of the app, for Android. Survives a full phone and a restart in the middle of a write
 - [ ] 4.5 Local library: photos of the chosen albums with an ID from the phone, their stars, flags, labels and edits
 - [ ] 4.6 Photos of the phone open in the large view and in the editor, with pictures from the app. Editing needs Android 10 or later, and older phones say so
 - [ ] 4.7 Projects on the phone, and photos of the phone in projects of the server
@@ -52,7 +52,7 @@ Each part can be released on its own. Parts 1 to 7 need no AI. Parts 4 and 5 nee
 - [ ] 4.9 "Free up space" leaves photos whose changes wait. "This phone" says how many changes wait, and the notification of the backup says that changes wait
 - [ ] 4.10 The same tests ask the local library and the real server, and compare the answers
 - [ ] 4.13 A row finds its file again after a move, a rebuilt list of media and on a new phone. It gets its checksum at the latest with its first change
-- [ ] 4.14 Address for the decoded photo of the gallery, up to the limit of pixels, also for HEIC
+- [x] 4.14 Address for the decoded photo of the gallery, up to the limit of pixels, also for HEIC
 - [ ] 4.15 Films in the local library: rated and flagged, opened in the gallery
 - [ ] 4.16 The ID of the phone as a wish: the answer names the ID that counts, the local library follows in one step and tells the interface. Same ID again, ID of another account, two rows with the same content
 - [ ] 4.17 A file whose content changed gets a new row and ID, and the app asks about its edits

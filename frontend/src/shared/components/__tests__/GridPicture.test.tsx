@@ -44,12 +44,15 @@ it('waits while the grid passes, and does not take away what is there', async ()
     ).container
   const container = show('/passed.jpg')
   expect(image(container)).not.toHaveAttribute('src')
+  // Hidden, or the browser draws the name of the photo and a broken image in the tile.
+  expect(image(container)).toHaveAttribute('data-waits')
   expect(place(container)).toBeInTheDocument()
 
   passing.now = false
   act(() => passing.waiting.forEach((begin) => begin()))
   const img = image(container)!
   expect(img).toHaveAttribute('src', '/passed.jpg')
+  expect(img).not.toHaveAttribute('data-waits')
   // The tile only exists near the screen, so waiting for the screen would be too late.
   expect(img).not.toHaveAttribute('loading')
   expect(passing.waiting.size).toBe(0)

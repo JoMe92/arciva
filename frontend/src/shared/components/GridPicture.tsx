@@ -65,6 +65,7 @@ export function GridPicture({ ratio, covered, ...image }: GridPictureProps) {
         ref={imageRef}
         src={begun ? src : undefined}
         srcSet={begun ? srcSet : undefined}
+        data-waits={begun ? undefined : ''}
         onLoad={(event) => {
           const img = event.currentTarget
           shown.add(src)

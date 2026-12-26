@@ -761,6 +761,11 @@
     pointer-events: none;
   }
 
+  /* Without a file, the browser would draw the name of the photo and a broken image. */
+  img[data-waits] {
+    opacity: 0;
+  }
+
   img[data-there]:not(.invisible) + .photo-place {
     opacity: 0;
   }

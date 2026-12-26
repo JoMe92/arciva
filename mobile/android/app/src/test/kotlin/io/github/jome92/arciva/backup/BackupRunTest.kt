@@ -105,6 +105,28 @@ class BackupRunTest {
         assertEquals(listOf("a.jpg"), log.finished)
     }
 
+    @Test
+    fun aPhotoThatIsDeletedForGoodWhileItIsSentIsNoFailure() {
+        photos += GalleryPhoto("a.jpg")
+        var sent = false
+        arciva.before = { path ->
+            if (path.startsWith("/v1/uploads/1")) state(photos[0], "present").also { sent = true }
+            if (path == "/v1/uploads/check" && sent) state(photos[0], "deleted")
+        }
+        assertTrue(run())
+        assertTrue("not completed", arciva.stored.isEmpty())
+        assertEquals(listOf("a.jpg"), log.finished)
+    }
+
+    @Test
+    fun aCopyOfACardThatIsTrashedWhileItIsSentStaysThere() {
+        photos += GalleryPhoto("a.jpg", "card", folder = "DCIM/Arciva/Card")
+        arciva.before = { path -> if (path.startsWith("/v1/uploads/1")) state(photos[0], "trashed") }
+        assertTrue(run(imports = listOf(ImportFolder("DCIM/Arciva/Card", "me", null, null))))
+        assertTrue("not completed", arciva.stored.isEmpty())
+        assertEquals("trashed", arciva.states[sha(photos[0].bytes)])
+    }
+
     /** Whoever chose a project that was there sees it as made, see `saveRule`. */
     @Test
     fun aProjectThatWasThereIsNotCreatedAgain() {

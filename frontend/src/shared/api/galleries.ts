@@ -52,6 +52,8 @@ export type Gallery = Omit<GalleryOptions, 'password'> & {
   published?: boolean
   publish_problem?: string | null
   open_comments?: number
+  /** How many visitors have chosen photos but not sent them. */
+  still_choosing?: number
   /** Those at the beginning, to find the gallery by looking. */
   first_photos?: Pick<GalleryPhoto, 'number' | 'version'>[]
 }

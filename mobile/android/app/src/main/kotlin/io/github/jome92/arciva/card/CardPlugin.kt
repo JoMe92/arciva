@@ -64,6 +64,9 @@ class CardPlugin : Plugin() {
     fun start(call: PluginCall) {
         val tree = call.getString("tree") ?: return call.reject("No folder is chosen.")
         val account = call.getString("account") ?: return call.reject("Nobody is logged in.")
+        // The answer would be empty, as for everybody who has not started the import.
+        val viewer = Offline.owner?.account ?: return call.reject("Nobody is logged in.")
+        if (viewer != account) return call.reject("Somebody else is logged in now.")
         if (isRunning()) return call.reject("Another import is still running.")
         val title = call.getString("title")
         val name = call.getString("name") ?: "Card"

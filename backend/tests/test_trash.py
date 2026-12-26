@@ -328,3 +328,39 @@ async def test_earlier_database(tmp_path):
         assert "ix_assets_user_id" not in known
         assert (await conn.execute(text("PRAGMA foreign_key_check"))).all() == []
     await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_pictures_of_a_photo(client, make, TestSessionLocal):
+    asset, _, _ = await make("Trip")
+    storage = PosixStorage.from_env()
+    for name in ("thumb_256.camera.r90", "preview_2048.r90", "preview_2048.camera.r90"):
+        storage.derivative_path(asset.sha256, name, "jpg").write_bytes(name.encode())
+
+    async def picture(path, photo=asset):
+        response = await client.get(f"/v1/assets/{photo.id}/{path}")
+        return response.content if response.status_code == 200 else response.status_code
+
+    assert await picture("thumbs/256") == b"thumb"
+    async with TestSessionLocal() as db:
+        saved = await db.get_one(models.Asset, asset.id)
+        saved.turn = 90
+        await db.commit()
+    assert await picture("thumbs/256") == 404
+    assert await picture("derivatives/preview_2048") == b"preview_2048.r90"
+    async with TestSessionLocal() as db:
+        saved = await db.get_one(models.Asset, asset.id)
+        saved.developed = False
+        await db.commit()
+    assert await picture("thumbs/256") == b"thumb_256.camera.r90"
+    assert await picture("preview") == b"preview_2048.camera.r90"
+
+    async with TestSessionLocal() as db:
+        stranger = models.User(
+            email=f"{uuid.uuid4().hex}@example.com", password_hash="x"
+        )
+        db.add(stranger)
+        await db.commit()
+    other, _, _ = await make(user_id=stranger.id)
+    for path in ("thumbs/256", "derivatives/thumb_256", "preview"):
+        assert await picture(path, other) == 404

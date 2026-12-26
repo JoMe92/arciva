@@ -44,7 +44,7 @@ const total = (places: string[]) =>
  */
 it('writes no more dates and numbers by itself than before', () => {
   const places = found(/toLocale(Date|Time)?String\(|\bIntl\.\w+\(/)
-  expect(total(places), places.join('\n')).toBeLessThanOrEqual(15)
+  expect(total(places), places.join('\n')).toBeLessThanOrEqual(10)
 })
 
 /*

@@ -83,6 +83,27 @@ async def test_headers(client):
     assert "strict-transport-security" not in response.headers
 
 
+@pytest.mark.asyncio
+async def test_a_route_keeps_its_own_headers():
+    async def inner(_scope, _receive, send):
+        own = [(b"X-Frame-Options", b"SAMEORIGIN"), (b"set-cookie", b"a=1")]
+        own.append((b"set-cookie", b"b=2"))
+        await send({"type": "http.response.start", "status": 200, "headers": own})
+        await send({"type": "http.response.body", "body": b""})
+
+    settings = SimpleNamespace(app_env="prod", map_tiles_url="")
+    app = middleware.SecurityHeadersMiddleware(inner, settings)
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="https://photos.example.com"
+    ) as page:
+        headers = (await page.get("/")).headers
+    assert headers.get_list("x-frame-options") == ["SAMEORIGIN"]
+    assert headers.get_list("set-cookie") == ["a=1", "b=2"]
+    assert headers["x-content-type-options"] == "nosniff"
+    assert headers["cross-origin-opener-policy"] == "same-origin"
+    assert "strict-transport-security" in headers
+
+
 def test_maps_are_allowed():
     url = "https://{s}.tile.example.com/{z}/{x}/{y}.png"
     assert "https://*.tile.example.com" in content_security_policy(url)

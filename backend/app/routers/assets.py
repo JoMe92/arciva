@@ -6,8 +6,10 @@ from typing import Any, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func
+from sqlalchemy import Select, bindparam, func, select
+from sqlalchemy.orm import load_only
 from sqlalchemy.orm.exc import StaleDataError
+from sqlalchemy.sql.base import ExecutableOption
 from uuid import UUID
 from fastapi.responses import FileResponse
 from ..constants import VIDEO_FORMATS
@@ -259,17 +261,36 @@ async def reprocess_asset(
     return await assets_service.asset_detail(asset, db, storage)
 
 
-async def _ready_asset(db: AsyncSession, asset_id: UUID, user: models.User):
-    asset = (
-        await db.execute(
-            select(models.Asset).where(
-                models.Asset.id == asset_id,
-                models.Asset.user_id == user.id,
-            ),
-            # The trash shows its photos too.
-            execution_options={"include_deleted": True},
+def _photo_query(*options: ExecutableOption) -> Select[tuple[models.Asset]]:
+    return (
+        select(models.Asset)
+        .where(
+            models.Asset.id == bindparam("asset_id"),
+            models.Asset.user_id == bindparam("user_id"),
         )
-    ).scalar_one_or_none()
+        .options(*options)
+        # The trash shows its photos too.
+        .execution_options(include_deleted=True)
+    )
+
+
+_WHOLE_PHOTO = _photo_query()
+#: All that is needed to find the images of a photo. The other columns have kilobytes of
+#: metadata, which would be read again for each thumbnail.
+_PHOTO_FOR_IMAGES = _photo_query(
+    load_only(
+        models.Asset.sha256, models.Asset.turn, models.Asset.developed, raiseload=True
+    )
+)
+
+
+async def _ready_asset(
+    db: AsyncSession,
+    asset_id: UUID,
+    user: models.User,
+    query: Select[tuple[models.Asset]] = _WHOLE_PHOTO,
+) -> models.Asset:
+    asset = await db.scalar(query, {"asset_id": asset_id, "user_id": user.id})
     if not asset or not asset.sha256:
         raise HTTPException(404, "asset not ready")
     return asset
@@ -325,7 +346,7 @@ async def get_preview(
     db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ):
-    asset = await _ready_asset(db, asset_id, current_user)
+    asset = await _ready_asset(db, asset_id, current_user, _PHOTO_FOR_IMAGES)
     preview = derivatives.find_preview(asset, PosixStorage.from_env())
     if not preview:
         raise HTTPException(404, "derivative not found")
@@ -342,7 +363,7 @@ async def get_derivative(
 ):
     if variant not in {*derivatives.DERIVATIVE_SIZES, *derivatives.PREVIEW_VARIANTS}:
         raise HTTPException(404, "derivative not found")
-    asset = await _ready_asset(db, asset_id, current_user)
+    asset = await _ready_asset(db, asset_id, current_user, _PHOTO_FOR_IMAGES)
     file = derivatives.find_file(asset, variant, PosixStorage.from_env())
     if not file:
         raise HTTPException(404, "derivative not found")

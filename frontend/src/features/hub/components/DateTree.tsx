@@ -88,7 +88,12 @@ function DateList({
   const [toggled, setToggled] = useState<Record<string, boolean>>({})
   const note = 'px-9 py-2 text-caption text-text-muted'
 
-  if (isLoading) return <p className={note}>{t('Loading dates…')}</p>
+  if (isLoading)
+    return (
+      <p role="status" className={note}>
+        {t('Loading dates…')}
+      </p>
+    )
   if (error)
     return (
       <div role="alert" className={note}>

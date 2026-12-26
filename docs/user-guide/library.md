@@ -24,7 +24,7 @@ If a photo is marked wrongly, or not marked at all, select it and choose **From 
 
 ### Smart albums
 
-A search with filters that you need again can be kept: search or set the **Filters**, choose **Save as album** and enter a name. Your albums stand in a row above the photos, on all devices of your account. A tap opens one, a second tap shows all photos again.
+A search with filters that you need again can be kept: search or set the **Filters**, choose **Save as album…** and enter a name. Your albums are on all devices of your account, in a row above the photos. On a phone, open the **Filters** to see them; the row stays while something is searched or filtered. A tap opens one, a second tap shows all photos again.
 
 An album is not a copy. It always shows the photos that match now, so new ones appear by themselves, for example all RAW photos of one camera with four stars and up. To change it, open it, change the filters and save them under the same name. **Delete album** removes only the album, never photos.
 

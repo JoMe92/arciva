@@ -86,7 +86,7 @@ function TileRating({ asset, className }: { asset: ImageHubAsset; className: str
           ? t('Rated in {value}', { value: asset.projects.map(({ title }) => title).join(', ') })
           : undefined
       }
-      className={`absolute left-1.5 inline-flex rounded-full bg-black/60 px-1 py-0.5 text-[11px] font-semibold text-white ${className}`}
+      className={`badge badge--photo absolute left-1.5 px-1 ${className}`}
     >
       {asset.rating ? (
         <span
@@ -139,24 +139,24 @@ export default function AssetTile({
   const onlyHere = Boolean(tile.phone ?? primary.on_phone)
   const fromPhone = primary.source === 'phone' && !onlyHere
 
-  const badge = 'rounded-full bg-black/70 px-2 py-0.5 text-[11px] font-semibold text-white'
+  const badge = 'badge badge--photo'
   const typeBadge =
     type === 'JPEG' && !goesHome && !fromPhone && !place ? null : (
       <span className="absolute left-1.5 top-1.5 flex gap-1">
         {type === 'JPEG' ? null : <span className={badge}>{type}</span>}
         {place ? (
-          <span className={`${badge} flex items-center`}>
+          <span className={badge}>
             <PlaceSign place={place} />
           </span>
         ) : null}
         {/* Two phones on one photo would only confuse. */}
         {fromPhone && !place ? (
-          <span className={`${badge} flex items-center`} title={t('From the phone')}>
+          <span className={badge} title={t('From the phone')}>
             <PhoneIcon className="h-3.5 w-3.5" />
           </span>
         ) : null}
         {goesHome ? (
-          <span className={`${badge} flex items-center`} title={t('On its way home')}>
+          <span className={badge} title={t('On its way home')}>
             <GoesHomeIcon className="h-3.5 w-3.5" />
           </span>
         ) : null}
@@ -164,7 +164,9 @@ export default function AssetTile({
     )
 
   const phoneBadge = onlyHere ? (
-    <span className={`${badge} absolute left-1.5 ${compact ? 'bottom-1' : 'bottom-[3.75rem]'}`}>
+    <span
+      className={`${badge} absolute left-1.5 ${compact ? 'bottom-1' : 'bottom-[3.75rem]'}`}
+    >
       {tile.phone?.problem
         ? t('Not backed up')
         : tile.phone?.waitsFor === 'wifi'
@@ -173,11 +175,7 @@ export default function AssetTile({
     </span>
   ) : null
 
-  const addedBadge = (
-    <span className="rounded-full bg-black/70 px-2 py-0.5 text-[11px] font-semibold text-white">
-      {t('In project')}
-    </span>
-  )
+  const addedBadge = <span className="badge badge--photo">{t('In project')}</span>
 
   const button = (
     <button
@@ -193,7 +191,8 @@ export default function AssetTile({
           : `flex-col ${compact ? 'rounded' : 'rounded-lg border bg-[var(--surface,#FFFFFF)]'}`
       } ${
         selected
-          ? 'border-[var(--primary,#A56A4A)] ring-2 ring-inset ring-[var(--primary,#A56A4A)]'
+          ? // Above the photo, which would hide a ring of the button itself.
+            'border-primary after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:ring-[3px] after:ring-inset after:ring-primary'
           : 'border-[var(--border,#E1D3B9)] hover:border-[var(--text-muted,#6B645B)]'
       }`}
     >

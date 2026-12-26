@@ -36,7 +36,7 @@ function describe(gallery: Gallery): string {
     gallery.has_password ? t('with password') : null,
     gallery.downloads ? t('with downloads') : null,
     views,
-    gallery.selection && !gallery.selection_sent_at
+    gallery.selection && (!gallery.selection_sent_at || gallery.still_choosing)
       ? t('{chosen} selected so far', { chosen: gallery.chosen })
       : null,
   ]
@@ -151,7 +151,16 @@ export default function Galleries() {
                     </div>
                     <Strip gallery={gallery} />
                     <GalleryState gallery={gallery} />
-                    {gallery.selection_sent_at ? (
+                    {gallery.selection_sent_at && gallery.still_choosing ? (
+                      <p className="message">
+                        {count(
+                          gallery.still_choosing,
+                          'A selection was sent on {value}. {n} visitor is still choosing.',
+                          'A selection was sent on {value}. {n} visitors are still choosing.',
+                          { value: formatDay(gallery.selection_sent_at) }
+                        )}
+                      </p>
+                    ) : gallery.selection_sent_at ? (
                       <p className="message message--success">
                         {count(
                           gallery.chosen,

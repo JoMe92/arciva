@@ -5,6 +5,7 @@ import type { ImageHubProject } from '../../../shared/api/hub'
 import { countLabel } from '../utils'
 import { t } from '../../../shared/i18n'
 import { formatDate } from '../../../shared/format'
+import LoadFailed from '../../../components/LoadFailed'
 
 type ProjectListProps = {
   projects: ImageHubProject[]
@@ -34,12 +35,9 @@ export default function ProjectList({
   }
   if (error) {
     return (
-      <div role="alert" className="message message--danger m-4">
-        <p>{t('Could not load the projects. {message}', { message: error.message })}</p>
-        <button type="button" onClick={onRetry} className="btn btn--secondary mt-2">
-          {t('Try again')}
-        </button>
-      </div>
+      <LoadFailed onRetry={onRetry} className="m-4">
+        {t('Could not load the projects. {message}', { message: error.message })}
+      </LoadFailed>
     )
   }
   if (!projects.length) {

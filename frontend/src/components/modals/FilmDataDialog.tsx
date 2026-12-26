@@ -8,6 +8,7 @@ import Section from '../Section'
 import ModalShell from './ModalShell'
 import { t } from '../../shared/i18n'
 import { countPhotos } from '../../shared/countPhotos'
+import LoadFailed from '../LoadFailed'
 
 const FORM_ID = 'film-data-form'
 
@@ -125,7 +126,7 @@ type Props = {
 export default function FilmDataDialog(props: Props) {
   const [first] = props.photoIds
   const single = props.photoIds.length === 1
-  const { data, error } = useQuery({
+  const { data, error, refetch } = useQuery({
     queryKey: ['film-data-of', first],
     queryFn: () => getAsset(first),
     enabled: single,
@@ -138,9 +139,9 @@ export default function FilmDataDialog(props: Props) {
   return (
     <ModalShell title={t('Film data')} onClose={props.onClose}>
       {error ? (
-        <p role="alert" className="field-error">
+        <LoadFailed onRetry={refetch}>
           {t('The film data of the photo could not be loaded.')}
-        </p>
+        </LoadFailed>
       ) : (
         <Loading>{t('Loading the film data…')}</Loading>
       )}

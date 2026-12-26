@@ -46,6 +46,7 @@ All of them have a visible focus, a pressed state and a disabled state. Keep the
 | wait for work of known length | `<progress>` with the numbers below it: [Progress](#progress) |
 | wait for work of unknown length | A word with "…", or `.progress-unknown`: [Progress](#progress) |
 | wait for a page or a list | Grey shapes of the content, or `Loading.tsx`: [Progress](#progress) |
+| know that content could not be loaded | `LoadFailed.tsx`: [Message](#message) |
 | know what an empty page is for | `EmptyState.tsx`: [Empty page](#empty-page) |
 | get photos back that the filters hide | `NoResults.tsx`: [Empty page](#empty-page) |
 
@@ -298,6 +299,8 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 ## Message
 
 `.message` stays where it belongs: in a form, dialog or panel. `.message--danger`, `.message--warning` and `.message--success` change the colours. An error has `role="alert"`, news has `role="status"`. The text itself says what kind it is, not only the colour.
+
+**Content that could not be loaded:** `LoadFailed.tsx`, in the place of the content, whether it is a page, a list or a part of a panel. One sentence says what is missing, and "Try again" is always beside it, or below it where there is no room. `.field-error` is only for what the user has just done or written.
 
 ## Progress
 

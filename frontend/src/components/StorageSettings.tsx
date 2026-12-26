@@ -3,12 +3,13 @@ import { fetchStorageSpace } from '../shared/api/storageSpace'
 import { formatBytes } from '../shared/formatBytes'
 import { count, t } from '../shared/i18n'
 import Section from './Section'
+import LoadFailed from './LoadFailed'
 
 const ALMOST_FULL = 10 * 1024 ** 3
 
 /** How full the disk is, and how many more photos fit on it. */
 export default function StorageSettings() {
-  const { data, error } = useQuery({
+  const { data, error, refetch } = useQuery({
     queryKey: ['storage-space'],
     queryFn: fetchStorageSpace,
     // An import may be running.
@@ -50,9 +51,7 @@ export default function StorageSettings() {
           ) : null}
         </>
       ) : error ? (
-        <p role="alert" className="field-error">
-          {error.message}
-        </p>
+        <LoadFailed onRetry={refetch}>{error.message}</LoadFailed>
       ) : (
         <p role="status" className="text-footnote text-text-muted">
           {t('Checking the storage…')}

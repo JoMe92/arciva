@@ -12,6 +12,7 @@ import { formatTime } from './formatTime'
 import { fromServer, t } from '../../shared/i18n'
 import List, { ListRow } from '../../components/List'
 import Section from '../../components/Section'
+import LoadFailed from '../../components/LoadFailed'
 
 /** The server writes "Firefox on Windows", or what it knows of it. */
 function nameOf(device: string) {
@@ -23,11 +24,11 @@ function nameOf(device: string) {
 export default function Devices({ titled = true }: { titled?: boolean }) {
   const queryClient = useQueryClient()
   const { user, noteChange } = useAuth()
-  const { data, error } = useQuery({ queryKey: DEVICES_KEY, queryFn: fetchDevices })
+  const { data, error, refetch } = useQuery({ queryKey: DEVICES_KEY, queryFn: fetchDevices })
   const refresh = () => queryClient.invalidateQueries({ queryKey: DEVICES_KEY })
   const one = useMutation({ mutationFn: logOutDevice, onSettled: refresh })
   const others = useMutation({ mutationFn: logOutOthers, onSettled: refresh })
-  const problem = one.error ?? others.error ?? error
+  const problem = one.error ?? others.error
 
   // Changes of the login are not in this list, so the notice stays for them.
   const unseen = Boolean(data && user?.new_devices && !user.login_changes?.length)
@@ -84,6 +85,7 @@ export default function Devices({ titled = true }: { titled?: boolean }) {
           {t('Log out all other devices')}
         </button>
       ) : null}
+      {error ? <LoadFailed onRetry={refetch}>{error.message}</LoadFailed> : null}
       {problem ? (
         <p role="alert" className="field-error">
           {problem.message}

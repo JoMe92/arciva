@@ -144,6 +144,7 @@ import { useServerCan } from '../../shared/hooks/useServerCan'
 import { usePhotoSource } from '../../shared/hooks/usePhotoSource'
 import { PhoneIcon } from '../../shared/icons/PhoneIcon'
 import SourceSelect, { sourceLabelOf } from '../../components/SourceSelect'
+import LoadFailed from '../../components/LoadFailed'
 
 /** A function, as the choice can change while the app is open. */
 const startPath = () => libraryStartPath(rememberedFilters())
@@ -1757,20 +1758,11 @@ export default function ImageHubBrowser({
                 <MeaningSearchState meaning={meaning} />
               ) : assetQuery.error && !tiles.length ? (
                 message(
-                  <>
-                    <p role="alert">
-                      {t('Could not load the photos. {message}', {
-                        message: assetQuery.error.message,
-                      })}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => assetQuery.refetch()}
-                      className="btn btn--secondary btn--compact"
-                    >
-                      {t('Try again')}
-                    </button>
-                  </>
+                  <LoadFailed onRetry={() => assetQuery.refetch()}>
+                    {t('Could not load the photos. {message}', {
+                      message: assetQuery.error.message,
+                    })}
+                  </LoadFailed>
                 )
               ) : loading ? (
                 <div className="flex h-full">
@@ -1874,17 +1866,9 @@ export default function ImageHubBrowser({
               )}
             </div>
             {loadingStopped && tiles.length ? (
-              <div role="alert" className="flex items-center justify-between gap-3 px-3 text-sm">
-                <span>{t('Older photos could not be loaded.')}</span>
-                <button
-                  type="button"
-                  disabled={isFetching}
-                  onClick={fetchOlder}
-                  className="btn btn--secondary btn--compact"
-                >
-                  {isFetching ? t('Loading…') : t('Try again')}
-                </button>
-              </div>
+              <LoadFailed onRetry={fetchOlder} busy={isFetching} className="mx-3">
+                {t('Older photos could not be loaded.')}
+              </LoadFailed>
             ) : null}
           </section>
         </div>

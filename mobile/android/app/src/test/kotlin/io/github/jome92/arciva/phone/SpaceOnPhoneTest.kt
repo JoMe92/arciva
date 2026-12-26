@@ -30,7 +30,7 @@ class SpaceOnPhoneTest {
                 if (states.isEmpty()) return MockResponse().setResponseCode(401).setBody("{}")
                 val sums = JSONObject(request.body.readUtf8()).getJSONArray("checksums")
                 val files = (0 until sums.length()).map(sums::getString)
-                    .map { JSONObject().put("sha256", it).put("state", states[it] ?: "present") }
+                    .map { JSONObject().put("sha256", it).put("state", states[it] ?: "present").put("asset_id", it) }
                 return MockResponse().setBody(JSONObject().put("files", JSONArray(files)).toString())
             }
         }
@@ -45,7 +45,8 @@ class SpaceOnPhoneTest {
             override fun read(): String? = null
             override fun write(header: String) = Unit
         }
-        return SpaceOnPhone(ArcivaApi(server.url("").toString().trimEnd('/'), cookies)) { it.takeIf { it != "changed" } }
+        val api = ArcivaApi(server.url("").toString().trimEnd('/'), cookies)
+        return SpaceOnPhone(api, { it.takeIf { it != "changed" } }) { photo, _, assetId -> photo == "edited" || assetId == "rated" }
     }
 
     @Test
@@ -55,6 +56,16 @@ class SpaceOnPhoneTest {
         assertEquals(listOf("a", "b"), found.safe)
         assertEquals(4, found.kept)
         assertFalse(found.more)
+    }
+
+    @Test
+    fun `a photo stays while its changes wait`() {
+        states += mapOf("edited" to "present", "trash" to "trashed")
+        // The second one was linked on the server, and only the server knows its ID.
+        val found = space().find(listOf("a", "edited", "rated", "trash"), 10)
+        assertEquals(listOf("a"), found.safe)
+        assertEquals(2, found.withChanges)
+        assertEquals(1, found.kept)
     }
 
     @Test

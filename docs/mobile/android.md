@@ -30,6 +30,8 @@ Turn it on in the settings of Arciva. **Rules** say which albums go into which p
 | `BackupWork.kt` | One run with the settings of this phone |
 | `BackupWorker.kt`, `BackupTransfer.kt` | How Android starts it |
 | `Turn.kt` | Lets only one run send at a time |
+| `PhoneLibrary.kt` | What the backup needs of the [local library](#local-library) |
+| `GalleryState.kt` | Whether the list of photos of Android can be trusted at the moment |
 | `BackupSchedule.kt` | Runs after new photos, every six hours, and when the app opens |
 
 What a rule does with a file depends on what the server has of it:
@@ -49,6 +51,8 @@ What a rule does with a file depends on what the server has of it:
 - The login is that of the interface. If it ends, the backup waits for the next login. After each login and logout, a run starts again, also that of a memory card, so that no photo gets into another account.
 - If the app is closed, Android gives a run about ten minutes. A long backup goes on in the next one. While the app is open, it runs without a break.
 - Without HTTPS, the app asks the server who it is before it sends the login, and again in each other network or after ten minutes (`ServerIdentity.kt`). The key comes from the first answer. If another device has the address, the backup waits and the interface shows a message. After a change of `SECRET_KEY`, choose the server again on the login page.
+- **ID and marks of the phone:** if the server knows `phone-ids`, an upload brings the ID that the photo has in the local library, its stars, label and flag in the project of the upload, and whether edits follow. The answer names the ID that counts, and the library follows. An older server gives the ID as before.
+- Only the interface sends changes. While some wait, the notification says that the app has to be opened.
 - The backup deletes nothing on the phone.
 
 ## Photos of the phone in the library
@@ -61,7 +65,33 @@ While the backup is on, the library shows photos that wait for it with **On phon
 | `PhonePlugin.kt` | Which photos wait, which are on the server, and the question of Android before photos are deleted |
 | `SpaceOnPhone.kt` | Asks the server whether it still has each file |
 
-**Free up space** in the settings of the backup deletes photos from the phone that are on the server. It needs Android 11 or later. Photos stay if they were changed after the backup, or if they are in the trash of the server.
+**Free up space** in the settings of the backup deletes photos from the phone that are on the server. It needs Android 11 or later. Photos stay if they were changed after the backup, if they are in the trash of the server, or if changes for them wait in the local library. The answer of `free` counts the last ones as `withChanges`.
+
+## Local library
+
+The phone keeps photos, projects and changes itself, so that they can be rated and edited before the backup or without a server ([ADR-0018](../architecture/adrs/ADR-0018-local-library.md)). The interface gives the rows their meaning. The app keeps them, and knows the gallery. The code is in `mobile/android/…/library/`:
+
+| File | Task |
+| --- | --- |
+| `LibraryDatabase.kt` | The file `library.db`, its tables and their upgrades |
+| `LibraryStore.kt` | Reads and writes rows, changes the ID of a photo in all tables |
+| `Statement.kt` | Which statements of the interface are allowed |
+| `GalleryCompare.kt` | Finds the files of the rows in the gallery again. Knows nothing of Android. |
+| `LibraryRows.kt` | The rows, and how two of them become one |
+| `Library.kt` | Whose library it is, compares it with the gallery, computes checksums |
+| `BackupLibrary.kt` | The library for a run of the backup |
+| `LibraryPictures.kt` | Answers `/_phone/library/<id>` |
+| `LibraryPlugin.kt` | The plugin `ArcivaLibrary` |
+
+- **New columns and tables:** add a step to `UPGRADES`, and never change an older one. Android 8 brings SQLite 3.18, so `ON CONFLICT … DO UPDATE`, `RETURNING` and window functions are missing there.
+- **Nothing half written:** every write is a transaction, and is on the disk before it is confirmed (WAL with `synchronous=FULL`). If the phone is full, the call fails with the code `full`, and the rows stay as they were. A file that SQLite cannot read is put aside as `library.db.broken-…` and not deleted. `status` counts such files in `broken`.
+- **Whose library:** `scope` is empty without a server, otherwise it is the public key of the server and the account. A server without a key is known by its address, until it has one.
+- **Statements** come from the interface, and so from a server. They reach only the rows of this file. `ATTACH`, `PRAGMA` and several statements at once are refused with the code `refused`.
+- **`refresh`** finds a file by its drive and ID, then by name, size and time, then by its checksum. It reads files only if a photo without a file has the same size, and for 20 seconds at most. `left` says how many are still to be read: call it again. Without a server and without rules, it takes the camera.
+- **Nothing is gone** while a permission is missing, a drive is absent, or Android looks for photos. After Android has made its list anew, only the second `refresh` can say that a photo is gone. A photo that left the phone to free up space is `gone` with `onServer = 1`, and `status` does not count it.
+- **The same content is one photo.** As soon as the checksums show it, the rows become one: the newer marks win, and all changes stay. The event `photoId` names both IDs.
+- **What the server has:** the backup asks in each run about photos that the server does not seem to have, and once a day about all. So photos get the states `trashed` and `deleted`, or are `here` again.
+- **Pictures** are kept in the cache of the app, up to 256 MB. 400 stands for a size that does not exist, 404 for a photo without its file, and 415 for a file that Android cannot decode.
 
 ## Photos that other apps share
 

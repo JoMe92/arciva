@@ -9,8 +9,8 @@ import android.os.Build
 import android.provider.MediaStore
 import android.provider.MediaStore.Files.FileColumns
 import android.provider.MediaStore.MediaColumns
-import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
+import io.github.jome92.arciva.library.Spot
 import java.io.FileNotFoundException
 import java.io.InputStream
 
@@ -28,6 +28,10 @@ class PhonePhoto(
     override val added: Long,
     override val albumId: String,
     val albumName: String,
+    val spot: Spot,
+    /** As it is seen, so after it was turned. 0 if Android does not know it. */
+    val width: Int,
+    val height: Int,
 ) : GalleryFile {
     override val isCamera = BackupQueue.isCamera(folder, albumName)
     override val origin = BackupQueue.originOf(folder)
@@ -36,20 +40,13 @@ class PhonePhoto(
 
     override fun open(): InputStream {
         // Android removes the place from what apps read, unless they ask for the original.
-        val original = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && mayReadPlaces()) {
+        val original = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && PhoneMedia.mayReadPlaces(context)) {
             MediaStore.setRequireOriginal(uri)
         } else {
             uri
         }
         return context.contentResolver.openInputStream(original) ?: throw FileNotFoundException(key)
     }
-
-    // Copies that the app has made itself are complete also without it.
-    @RequiresApi(Build.VERSION_CODES.Q)
-    private fun mayReadPlaces() = ContextCompat.checkSelfPermission(
-        context,
-        Manifest.permission.ACCESS_MEDIA_LOCATION,
-    ) == PackageManager.PERMISSION_GRANTED
 }
 
 /** The gallery of the phone. */
@@ -59,7 +56,15 @@ class PhoneMedia(private val context: Context) {
     }
 
     /** The newest first. Without files that other apps are still writing. */
-    fun photos(): List<PhonePhoto> {
+    fun photos(): List<PhonePhoto> = read().orEmpty()
+
+    /** Null if Android does not answer. With `ids`, only these. */
+    fun read(ids: Collection<Long>? = null): List<PhonePhoto>? {
+        if (ids != null) return ids.chunked(IDS_AT_ONCE).flatMap { query(" AND ${FileColumns._ID} IN (${it.joinToString()})") ?: return null }
+        return query("")
+    }
+
+    private fun query(only: String): List<PhonePhoto>? {
         val withPath = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
         val columns = listOfNotNull(
             FileColumns._ID,
@@ -72,19 +77,25 @@ class PhoneMedia(private val context: Context) {
             BUCKET_NAME,
             DATE_TAKEN,
             MediaColumns.DATE_ADDED,
+            MediaColumns.WIDTH,
+            MediaColumns.HEIGHT,
+            ORIENTATION,
+            // Before Android 10, only the path says on which drive a file is.
+            if (withPath) MediaColumns.VOLUME_NAME else PATH,
             MediaColumns.RELATIVE_PATH.takeIf { withPath },
         )
         val photos = mutableListOf<PhonePhoto>()
-        context.contentResolver.query(
+        val answer = context.contentResolver.query(
             MediaStore.Files.getContentUri("external"),
             columns.toTypedArray(),
             // Android does not know every RAW format as an image.
             "(${FileColumns.MEDIA_TYPE} IN (?, ?)" +
                 (if (withPath) " OR ${MediaColumns.RELATIVE_PATH} LIKE '${BackupQueue.IMPORTS}/%'" else "") +
-                ") AND ${MediaColumns.SIZE} > 0",
+                ") AND ${MediaColumns.SIZE} > 0$only",
             arrayOf("${FileColumns.MEDIA_TYPE_IMAGE}", "${FileColumns.MEDIA_TYPE_VIDEO}"),
             "${MediaColumns.DATE_ADDED} DESC",
-        )?.use { row ->
+        ) ?: return null
+        answer.use { row ->
             while (row.moveToNext()) {
                 val film = row.getInt(1) == FileColumns.MEDIA_TYPE_VIDEO
                 val collection = when (row.getInt(1)) {
@@ -92,8 +103,9 @@ class PhoneMedia(private val context: Context) {
                     FileColumns.MEDIA_TYPE_IMAGE -> MediaStore.Images.Media.EXTERNAL_CONTENT_URI
                     else -> MediaStore.Files.getContentUri("external")
                 }
+                val turned = row.getInt(12) % 180 != 0
                 val album = row.getString(7) ?: "Phone"
-                val folder = if (withPath) row.getString(10)?.trim('/')?.ifEmpty { null } else album
+                val folder = if (withPath) row.getString(14)?.trim('/')?.ifEmpty { null } else album
                 photos += PhonePhoto(
                     context,
                     ContentUris.withAppendedId(collection, row.getLong(0)),
@@ -107,6 +119,12 @@ class PhoneMedia(private val context: Context) {
                     added = row.getLong(9) * 1_000,
                     albumId = row.getString(6) ?: "",
                     albumName = album,
+                    spot = Spot(
+                        if (withPath) row.getString(13) ?: MediaStore.VOLUME_EXTERNAL_PRIMARY else GalleryState.volumeOf(row.getString(13)),
+                        row.getLong(0),
+                    ),
+                    width = row.getInt(if (turned) 11 else 10),
+                    height = row.getInt(if (turned) 10 else 11),
                 )
             }
         }
@@ -115,9 +133,17 @@ class PhoneMedia(private val context: Context) {
 
     companion object {
         // Older versions of Android have these columns as well, only without a name for them.
+        private const val PATH = "_data"
+        private const val ORIENTATION = "orientation"
         private const val DATE_TAKEN = "datetaken"
         private const val BUCKET_ID = "bucket_id"
         private const val BUCKET_NAME = "bucket_display_name"
+
+        private const val IDS_AT_ONCE = 500
+
+        /** Without it, Android leaves the place out of a photo, and its checksum is another one. */
+        fun mayReadPlaces(context: Context) = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_MEDIA_LOCATION) == PackageManager.PERMISSION_GRANTED
 
         /** What is needed to read photos as they were taken. */
         fun permissions(): List<String> = when {

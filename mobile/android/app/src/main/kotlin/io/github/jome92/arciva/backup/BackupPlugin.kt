@@ -113,7 +113,8 @@ class BackupPlugin : Plugin() {
             (given.opt("from") as? Number)?.toLong(),
         )
         // Rules that wait for a confirmation do not start because of another one.
-        if (rules.isEmpty()) connect()
+        // Without a server, the rules say which albums are in the library of the phone.
+        if (rules.isEmpty() && Server.saved(context) != null) connect()
         if (project != null && project != old?.project) {
             // Rules that wait for a confirmation go to whoever is logged in.
             for (account in setOfNotNull(settings.account, Offline.owner?.account)) {

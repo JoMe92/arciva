@@ -28,6 +28,9 @@ object Server {
 
     fun saved(context: Context): String? = settings(context).getString(KEY, null)
 
+    /** The public key of the server. Null if it has not shown one, such as an older version. */
+    fun key(context: Context): String? = settings(context).getString(IDENTITY, null)
+
     /** `identity` is the public key of the server. Without one, the first answer brings it. */
     fun save(context: Context, origin: String?, identity: String? = null) {
         settings(context).edit(commit = true) {

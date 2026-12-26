@@ -106,8 +106,8 @@ export type WorkspaceFilterControls = {
   selectedDayLabel: string | null
   clearDateFilter: () => void
   finder: PhotoFinder
-  /** Photos that match all filters. */
-  resultCount: number
+  /** Photos that match all filters. Null while the search by meaning has no answer. */
+  resultCount: number | null
   /** Follows the number while more photos may come. */
   resultsSoFar?: string
 }

@@ -113,7 +113,9 @@ Photos judged by earlier versions have no reasons. **Judge again** there, or **J
 
 ### Search by meaning
 
-The normal search finds words while you type. **Search by meaning** finds photos by what they show, in your own words and language: "Schmiererei an der Wand" also finds a photo described as graffiti. **Search for words** takes you back.
+The normal search finds words while you type. **Search by meaning** finds photos by what they show, in your own words and language: "Schmiererei an der Wand" also finds a photo described as graffiti. **Search for words** takes you back. The search can take a minute or two. Until it has an answer, no photos are shown, and if it fails, **Try again** is in the middle of the page.
+
+You can look at another app while Arciva searches: the server goes on, and the photos are there when you return. For ten minutes, the same question is answered at once and costs nothing again. Photos added in this time are missing in that answer.
 
 There are two ways to find a photo, and Arciva joins them:
 

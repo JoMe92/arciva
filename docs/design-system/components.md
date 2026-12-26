@@ -214,7 +214,7 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 
 ## Empty page
 
-`EmptyState.tsx`: icon, title, one sentence what the page is for, and the first step. No search and no filters. When filters hide everything, `NoResults` in `Common.tsx` offers to reset them.
+`EmptyState.tsx`: icon, title, one sentence what the page is for, and the first step. No search and no filters. When filters hide everything, `NoResults` in `Common.tsx` offers to reset them. While a [search by meaning](../user-guide/suggestions.md#search-by-meaning) runs or after it failed, `MeaningSearchState.tsx` takes the place of the photos.
 
 ## Badge
 

@@ -139,6 +139,10 @@ const texts: Texts = {
   '{n} photos are not analyzed yet and cannot be found this way. Analyze them in Settings.':
     '{n} Fotos sind noch nicht analysiert und lassen sich so nicht finden. In den Einstellungen kannst du sie analysieren.',
   'Search for words': 'Nach Wörtern suchen',
+  // features/ai/MeaningSearchState.tsx
+  'The search did not work': 'Die Suche hat nicht geklappt',
+  'This can take a minute or two.': 'Das kann ein, zwei Minuten dauern.',
+  'Searching…': 'Suche läuft…',
   // features/ai/RatingReasons.tsx
   Technique: 'Technik',
   Composition: 'Bildaufbau',

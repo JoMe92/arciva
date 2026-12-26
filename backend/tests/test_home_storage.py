@@ -265,6 +265,8 @@ async def _free(TestSessionLocal, home, *assets) -> int:
         seen = datetime.now(timezone.utc)
         await db.execute(update(models.StorageAgent).values(last_seen_at=seen))
         await home_storage.set_only_at_home(db, True)
+    # An order that the program did not finish keeps its photo here, but not for a day.
+    home_orders.book.orders.clear()
     for asset in assets:
         path = PosixStorage.from_env().place_of(asset.storage_uri)
         if path.exists():
@@ -1479,7 +1481,7 @@ async def test_a_server_that_reads_everything(
     assets = [await photo(f"{n}.jpg") for n in range(2)]
     await home.connect()
     await home.work_until(lambda: _all_copied(copy_of, assets))
-    await _free(TestSessionLocal, home, *assets)
+    assert await _free(TestSessionLocal, home, *assets) == 2
     limits.change_limits(home.data, read_gb_a_day=0.0000001)
     first = asyncio.create_task(
         home_files.bring(library.storage, assets[0].storage_uri)

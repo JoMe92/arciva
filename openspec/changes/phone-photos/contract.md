@@ -109,3 +109,38 @@ One SQLite file, whose tables the app makes and upgrades, as the backup reads so
 Events: `photoId` with `{from, to}` after the ID of a photo has changed in all tables, and `changed` after the app itself has changed rows.
 
 Pictures: `/_phone/library/<id>?size=256|512|1024|2048`, and `/_phone/library/<id>?pixels=<limit>` for the decoded photo, as JPEG and turned upright.
+
+### Rows that the interface writes
+
+The app never reads the content of `changes`. It only counts the rows, renames photos in them, and spares photos that have one. Of `inProjects` it reads the marks for the upload, and whether edits follow.
+
+| Table | What the interface puts there |
+| --- | --- |
+| `projects` | A project made on the phone: `confirmed` 0, and a change `project`. The project of a rule: `confirmed` 0, and no change, because the backup makes it. A project of the server that a photo of the phone is in: `confirmed` 1. `gone` 1 when the server does not list it any more, or when the rule says `projectGone`. `dataJson`: `{client, note, tags, archived}` |
+| `inProjects` | **The app makes no rows here.** After each look at the gallery, the interface puts the photos of a rule into its project. `rating`, `label` and `flag` are empty until the user sets them, and `none` or 0 after they are taken away. `editsJson`: `{"quick_fix": {…}}`, or `{}` if the user has taken away all edits |
+
+| `kind` in `changes` | What waits | `dataJson` |
+| --- | --- | --- |
+| `project` | A project of the phone. Its values are in its row | |
+| `link` | The photo in the project. Not for the project of its rule, into which the backup puts it | |
+| `phone-marks`, `phone-edits` | Marks and edits of the photo in the project. The values are in `inProjects` | `{base}` with what the server has got, if the user has changed them again meanwhile. `{"drop": true}` if edits were announced and are not to be sent |
+| `version` | A version of the edits | `{name, adjustments}` |
+| `look` | A saved look, only without a server | `{name, adjustments}` |
+| `marks`, `edits` | The outbox: changes that no library has taken over yet, also for photos of the server | As in `shared/saving/outbox.ts` |
+
+- A photo, a project and a kind have one row, apart from `version`. After two photos have become one, there can be two: the later one counts.
+- Without a server, `changes` is filled as well. So connecting one later sends everything.
+- Dropped edits: the server clears its note when it gets edits, also if they are the same as before. So the interface sends the edits back that the server has. Empty ones would replace those of another device.
+- If the photo is in no project on the server any more, no request clears the note `edits_pending`. The photo then gets no suggested X until it is edited again.
+
+### Answers of the local library
+
+`send()` asks the library first. Photos that only the phone has carry `on_phone: true` in lists and details, `source: "phone"`, and pictures below `/_phone/library/`.
+
+- **Lists of both:** `cursor` stays the number of photos before the page. A list by date is merged by date. In a project sorted by "added", photos of the phone come first.
+- **`phone_left_out: true`** in a page of the library: one of the filters is only for photos of the server.
+- **Status 501** for what only a server can do with a photo of the phone. Suggestions and turning leave these photos out instead, as the server does with photos it cannot turn.
+- **Status 503** if the ID of a photo is changing at this moment. The outbox tries again.
+- An old ID in a request is replaced by the present one.
+
+**The same questions for both.** `backend/tests/fixtures/phone_library.json` has questions and the answers of the real server. `backend/tests/test_phone_library.py` asks the server, `frontend/src/shared/library/__tests__/answers.test.ts` the library. Both compare with this file. So no workflow needs Python and Node together, and a change on one side fails until the other follows. After a change of the server that is meant: `ARCIVA_RECORD=1 pytest tests/test_phone_library.py`. New questions are added to the file by hand, without an answer.

@@ -17,7 +17,7 @@ The phone already makes pictures, edits and exports itself. What it lacks is the
 - **The phone makes the IDs** of its photos and projects. For a photo, this is a wish: the server names the ID that counts, and the library follows in one transaction.
 - **Only the interface sends changes,** while the app is open. The background sends files, with stars, flag and label.
 - **The library belongs to nobody, or to one account on one server.** It remembers the key of the server and the account. Another account or server never sees it without being asked.
-- **The same tests ask the local library and the real server,** and compare the answers.
+- **The same tests ask the local library and the real server,** and compare the answers. The questions and the answers of the server are in a file, so that the tests of the interface need no server.
 
 ## What changes in ADR-0012
 

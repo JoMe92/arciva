@@ -17,6 +17,7 @@ import { useNewerAnswer } from '../../shared/hooks/useNewerAnswer'
 import { openOutbox, sendNow } from '../../shared/saving/outbox'
 import { forgetVisits } from '../workspace/lastVisit'
 import { forgetAccount, keepFor } from '../../shared/offline'
+import { closeLibrary, openLibrary, sendLibrary } from '../../shared/library'
 import { t } from '../../shared/i18n'
 
 export type AuthContextValue = {
@@ -44,7 +45,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     let active = true
     authApi
       .me()
-      .then((current) => {
+      .then(async (current) => {
+        await openLibrary(current.id)
         if (active) {
           setUser(current)
         }
@@ -68,7 +70,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // `SESSION_ENDED` shows the login.
   useNewerAnswer('/auth/me', () => {
     authApi.me().then(
-      (current) => {
+      async (current) => {
+        await openLibrary(current.id)
         if (user && user.id !== current.id) queryClient.clear()
         setUser(current)
       },
@@ -77,7 +80,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   })
 
   useEffect(() => {
-    if (!initializing) openOutbox(user?.id ?? null)
+    if (initializing) return
+    // In the app for phones, `openLibrary` has done it.
+    void openOutbox(user?.id ?? null)
+    if (!user) void closeLibrary()
   }, [initializing, user])
 
   // Earlier than the paint, so that nobody sees the names of photos of another account.
@@ -99,6 +105,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     async (email: string, password: string, code?: string) => {
       const nextUser = await authApi.login({ email: normalizeEmail(email), password, code })
       await keepFor(nextUser.id)
+      await openLibrary(nextUser.id)
       queryClient.clear()
       setUser(nextUser)
     },
@@ -113,6 +120,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setup_code: setupCode,
       })
       await keepFor(nextUser.id)
+      await openLibrary(nextUser.id)
       queryClient.clear()
       setUser(nextUser)
     },
@@ -121,11 +129,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const handleLogout = useCallback(async () => {
     // What cannot be sent now stays on this device for the next login.
-    await Promise.race([sendNow(), new Promise((done) => setTimeout(done, 3000))])
+    await Promise.race([sendNow().then(sendLibrary), new Promise((done) => setTimeout(done, 3000))])
     await authApi.logout().catch((error: { status?: number }) => {
       // Without a session, this device is logged out already.
       if (error.status !== 401) throw error
     })
+    await closeLibrary()
     await forgetAccount()
     // Photos that were shared with Arciva, but not imported yet.
     await forgetSharedPhotos().catch(() => undefined)

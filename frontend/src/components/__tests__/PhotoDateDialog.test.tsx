@@ -56,7 +56,7 @@ describe('capture date', () => {
     answer(() => Response.json([{ asset_id: 'a', taken_at: 'x', previous: 'y' }]))
     render(<Dates ids={['a', 'b']} takenAt="2024-03-31T01:30:00Z" />)
     fireEvent.click(screen.getByLabelText('Move'))
-    type('Direction', 'earlier')
+    fireEvent.click(screen.getByRole('radio', { name: 'Earlier' }))
     type('Hours', '1')
     type('Minutes', '5')
     expect(screen.getByText(/becomes/).textContent).toMatch(/12:25|00:25/)

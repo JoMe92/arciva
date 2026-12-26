@@ -133,7 +133,7 @@ export function Viewer({
         className={`btn ${photo.chosen ? 'btn--primary' : dark ? 'btn--photo' : 'btn--secondary'}`}
       >
         {photo.chosen ? <CheckIcon className="h-4 w-4" aria-hidden="true" /> : null}
-        {photo.chosen ? t('Chosen') : t('Choose')}
+        {photo.chosen ? t('Selected') : t('Select')}
       </button>
     ) : null
   const stars = gallery.stars ? (
@@ -194,7 +194,7 @@ export function Viewer({
         />
         <div className={`safe-top safe-x pointer-events-none absolute inset-x-0 top-0 z-10 ${bar}`}>
           <div className="flex items-center gap-2 p-3 *:pointer-events-auto">
-            <span className="rounded-full bg-photo-control px-3 py-1 text-caption tabular-nums">
+            <span className="badge badge--photo tabular-nums">
               {t('{value} of {length}', { value: index + 1, length: photos.length })}
             </span>
             <span className="pointer-events-none! flex-1" />

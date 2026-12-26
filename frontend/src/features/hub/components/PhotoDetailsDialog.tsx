@@ -1,3 +1,4 @@
+import Disclosure from '../../../components/Disclosure'
 import { useQuery } from '@tanstack/react-query'
 import ModalShell from '../../../components/modals/ModalShell'
 import { getAsset } from '../../../shared/api/assets'
@@ -7,7 +8,6 @@ import InThisPhoto from '../../things/InThisPhoto'
 import { captureTime } from '../../../shared/captureTime'
 import { withChanges } from '../../workspace/components/ChangeableFacts'
 import KeyDataGrid from '../../workspace/components/KeyDataGrid'
-import { ChevronRightIcon } from '../../workspace/components/icons'
 import PhotoWarnings from '../../../components/PhotoWarnings'
 import { buildMetadataRows, buildPhotoFacts, isInWork } from '../../workspace/photoFacts'
 import { canDo } from '../../../shared/library'
@@ -85,23 +85,14 @@ export default function PhotoDetailsDialog({
           </p>
         )}
         {error ? (
-          <p role="alert" className="text-[13px] text-[var(--danger,#C73A37)]">
+          <p role="alert" className="field-error">
             {t('The data of the file could not be loaded.')}
           </p>
         ) : null}
         {rows.length ? (
-          <details className="group rounded-2xl border border-[var(--border,#E1D3B9)]">
-            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-[14px] font-semibold">
-              <ChevronRightIcon
-                className="h-4 w-4 transition-transform group-open:rotate-90"
-                aria-hidden="true"
-              />
-              {t('All data of the file')}
-            </summary>
-            <div className="px-3 pb-3">
-              <KeyDataGrid rows={rows} />
-            </div>
-          </details>
+          <Disclosure title={t('All data of the file')}>
+            <KeyDataGrid rows={rows} />
+          </Disclosure>
         ) : null}
       </div>
     </ModalShell>

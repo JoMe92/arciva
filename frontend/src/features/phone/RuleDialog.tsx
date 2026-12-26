@@ -11,7 +11,7 @@ import {
   type BackupStatus,
 } from '../../shared/backup'
 import { newId } from '../../shared/newId'
-import { LOCALE } from '../../shared/language'
+import { formatDate } from '../../shared/format'
 import { t } from '../../shared/i18n'
 import { problems } from './problems'
 import { useBackupChange, withPermission } from './useBackup'
@@ -207,7 +207,7 @@ export default function RuleDialog({
             />
             {rule?.from != null
               ? t('Only photos that came to the phone since {day}', {
-                  day: new Date(rule.from).toLocaleDateString(LOCALE, { dateStyle: 'medium' }),
+                  day: formatDate(rule.from),
                 })
               : t('Only new photos from today')}
           </label>

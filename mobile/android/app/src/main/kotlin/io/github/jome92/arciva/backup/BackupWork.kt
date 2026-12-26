@@ -25,7 +25,7 @@ class BackupWork(
     private val first: String? = null,
 ) {
     /** What is sent at the moment, for the interface. */
-    class Progress(val name: String, val sent: Long, val size: Long)
+    class Progress(val account: String, val name: String, val sent: Long, val size: Long)
 
     enum class End {
         DONE,
@@ -93,7 +93,7 @@ class BackupWork(
                 if (reason == null) (file.file as? PickedFile)?.let { files.picked.forget(it, log) }
             },
         ) { file, sent, number, of ->
-            progress = Progress(file.name, sent, file.size)
+            progress = Progress(account, file.name, sent, file.size)
             // Only the interface sends them, so somebody has to open the app.
             show(if (waits) context.getString(R.string.backup_changes_wait, number, of) else "$number / $of")
         }
@@ -101,7 +101,7 @@ class BackupWork(
         if (mine && !permitted) return waits(Conditions.NOT_PERMITTED)
         val entries = log.entries()
         // This run may have left files that wait for another network.
-        if (queue().none { BackupQueue.isWaiting(it, entries[it.key], log) }) {
+        if (mine && queue().none { BackupQueue.isWaiting(it, entries[it.key], log) }) {
             settings.completedAt = System.currentTimeMillis()
         }
         return End.DONE

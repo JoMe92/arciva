@@ -64,11 +64,7 @@ export function ShareGalleryDialog({
         title={t('Gallery shared')}
         subtitle={gallery.title}
         onClose={onClose}
-        footerRight={
-          <button type="button" onClick={onClose} className="btn btn--secondary">
-            {t('Done')}
-          </button>
-        }
+        done
       >
         <div className="space-y-4">
           <GalleryLink gallery={gallery} main />

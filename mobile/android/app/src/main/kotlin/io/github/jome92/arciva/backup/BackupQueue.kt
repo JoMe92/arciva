@@ -82,7 +82,7 @@ class BackupQueue(
         fun originOf(folder: String?) = when {
             folder == null -> FileOrigin.GALLERY
             folder.isIn(IMPORTS) -> FileOrigin.CARD
-            SAVED.any(folder::isIn) -> FileOrigin.SAVED
+            SAVED.any { folder.isIn(it) } -> FileOrigin.SAVED
             else -> FileOrigin.GALLERY
         }
 

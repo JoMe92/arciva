@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
+import io.github.jome92.arciva.backup.FileOrigin
 import io.github.jome92.arciva.backup.SourceFile
 import java.io.FileNotFoundException
 import java.io.IOException
@@ -20,6 +21,8 @@ class CardFile(
     val modified: Long,
     override val project: String?,
 ) : SourceFile {
+    override val origin = FileOrigin.CARD
+
     // Not the address: it can be another one when the card is put in again.
     override val key = listOfNotNull(folder, name).joinToString("/")
     override val version = "$size-$modified-${project.orEmpty()}"

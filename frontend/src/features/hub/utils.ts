@@ -50,6 +50,7 @@ export function buildFilters(
   if (filters.dateTo) payload.dateTo = filters.dateTo
   if (filters.aiPicks) payload.aiPicks = true
   if (filters.origin) payload.origin = filters.origin
+  if (filters.source) payload.source = filters.source
   if (filters.area) payload.area = filters.area
   if (searchTerm.trim()) payload.search = searchTerm.trim()
   return Object.keys(payload).length ? payload : undefined
@@ -72,6 +73,7 @@ export function filtersOfAlbum(album: ImageHubAssetFilters): HubFilterState {
     dateTo: album.dateTo,
     aiPicks: album.aiPicks,
     origin: album.origin,
+    source: album.source,
     area: album.area,
   }
 }

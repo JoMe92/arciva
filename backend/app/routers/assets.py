@@ -34,6 +34,7 @@ from ..services import (
     jobs,
     library,
     lookup_tables,
+    photo_source,
     quick_fixes,
     suggestions,
     videos,
@@ -111,6 +112,19 @@ async def photo_order(
     return await assets_service.photo_ids_in_order(
         db, project_id, user_id=current_user.id, sort=sort
     )
+
+
+@router.put("/assets/source", response_model=schemas.SourceChanged)
+async def change_source(
+    body: schemas.SourceChange,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    current_user: models.User = Depends(get_current_user),
+) -> schemas.SourceChanged:
+    """Say by hand whether photos come from a phone. Photos of others are left out."""
+    before = await photo_source.set_source(
+        db, current_user.id, body.asset_ids, body.source
+    )
+    return schemas.SourceChanged(before=before)
 
 
 @router.get("/assets/{asset_id}", response_model=schemas.AssetDetail)

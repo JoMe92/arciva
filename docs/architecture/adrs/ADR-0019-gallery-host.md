@@ -1,4 +1,4 @@
-# ADR-0018: Galleries for Clients Are on a Server of Their Own
+# ADR-0019: Galleries for Clients Are on a Server of Their Own
 
 **Status:** Accepted
 

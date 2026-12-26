@@ -11,6 +11,9 @@ import { useRecognition } from './useRecognition'
 import { fromServer, t } from '../../shared/i18n'
 import { LOCALE } from '../../shared/language'
 import { countPhotos as photos } from '../../shared/countPhotos'
+import Section from '../../components/Section'
+import StateSign, { type Tone } from '../../components/StateSign'
+import SwitchRow from '../../components/SwitchRow'
 
 const CHOICES = [
   {
@@ -31,6 +34,14 @@ const CHOICES = [
   },
 ] as const
 type Key = (typeof CHOICES)[number]['key']
+
+/** What it does at this moment, in one word. */
+const sign = ({ problem, waiting }: RecognitionState): { word: string; tone: Tone } =>
+  problem
+    ? { word: t('Waiting'), tone: 'warning' }
+    : waiting
+      ? { word: t('Working'), tone: 'good' }
+      : { word: t('Ready'), tone: 'good' }
 
 /** Turns on what the server finds in photos on its own, without sending them anywhere. */
 export default function RecognitionSettings() {
@@ -55,30 +66,21 @@ export default function RecognitionSettings() {
   const older = state ? state.new + state.failed : 0
 
   return (
-    <section className="space-y-3 border-t border-border pt-5">
-      <h3 className="text-[15px] font-semibold">{t('People and things')}</h3>
-      <p className="text-footnote text-text-muted">
-        {t(
-          'Finds what is in new photos, and where else it is. This happens on your server, or on computers that its owner has connected as helpers. Nothing is sent to anybody else. The first time, it loads about 740 MB of models from the internet.'
-        )}
-      </p>
+    <Section
+      title={t('People and things')}
+      hint={t(
+        'Finds what is in new photos, and where else it is. This happens on your server, or on computers that its owner has connected as helpers. Nothing is sent to anybody else. The first time, it loads about 740 MB of models from the internet.'
+      )}
+    >
       {CHOICES.map(({ key, label, hint, lost }) => (
         <div key={key} className="space-y-1">
-          <label className="flex min-h-control max-w-sm items-center justify-between gap-3 text-body">
-            {label}
-            <input
-              type="checkbox"
-              role="switch"
-              className="switch"
-              aria-describedby={`recognition-${key}`}
-              checked={state?.[key] ?? false}
-              disabled={!state || act.isPending}
-              onChange={(event) => (event.target.checked ? change(key, true) : setLeaving(key))}
-            />
-          </label>
-          <p id={`recognition-${key}`} className="text-caption text-text-muted">
-            {hint}
-          </p>
+          <SwitchRow
+            label={label}
+            hint={hint}
+            checked={state?.[key] ?? false}
+            disabled={!state || act.isPending}
+            onChange={(on) => (on ? change(key, true) : setLeaving(key))}
+          />
           {leaving === key ? (
             <div role="alert" className="message message--warning space-y-2">
               <p>{t('{lost} This cannot be undone.', { lost })}</p>
@@ -88,11 +90,11 @@ export default function RecognitionSettings() {
                   className="btn btn--secondary btn--compact"
                   onClick={() => setLeaving(null)}
                 >
-                  {t('Cancel')}
+                  {t('Keep')}
                 </button>
                 <button
                   type="button"
-                  className="btn btn--danger btn--compact"
+                  className="btn btn--danger-plain btn--compact"
                   disabled={act.isPending}
                   onClick={() => change(key, false)}
                 >
@@ -105,7 +107,8 @@ export default function RecognitionSettings() {
       ))}
       {state?.things || state?.people ? (
         <div className="space-y-2">
-          <p role="status" className="text-footnote">
+          <p role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-footnote">
+            <StateSign {...sign(state)} />
             {state.waiting
               ? t('{done} of {total} done', {
                   done: state.done.toLocaleString(LOCALE),
@@ -119,7 +122,7 @@ export default function RecognitionSettings() {
             <progress aria-label={t('Photos that were looked at')} max={total} value={state.done} />
           ) : null}
           {state.problem ? (
-            <p className="text-footnote text-warning-text">
+            <p role="status" className="message message--warning">
               {t('{problem} Photos wait and continue by themselves.', {
                 problem: fromServer(state.problem),
               })}
@@ -130,31 +133,31 @@ export default function RecognitionSettings() {
               {t('{value} could not be looked at.', { value: photos(state.failed) })}
             </p>
           ) : null}
-          <div className="flex flex-wrap gap-2">
-            {older ? (
+          {older ? (
+            <div className="space-y-1">
               <button
                 type="button"
                 className="btn btn--secondary"
                 disabled={act.isPending}
-                title={t(
-                  'Runs in the background. On a small computer, a large library takes days.'
-                )}
                 onClick={() => act.mutate(scanLibrary)}
               >
                 {t('Look at {older} from before', { older: photos(older) })}
               </button>
-            ) : null}
-            {state.waiting ? (
-              <button
-                type="button"
-                className="btn btn--plain"
-                disabled={act.isPending}
-                onClick={() => act.mutate(stopScanning)}
-              >
-                {t('Stop')}
-              </button>
-            ) : null}
-          </div>
+              <p className="text-footnote text-text-muted">
+                {t('Runs in the background. On a small computer, a large library takes days.')}
+              </p>
+            </div>
+          ) : null}
+          {state.waiting ? (
+            <button
+              type="button"
+              className="btn btn--plain"
+              disabled={act.isPending}
+              onClick={() => act.mutate(stopScanning)}
+            >
+              {t('Stop')}
+            </button>
+          ) : null}
         </div>
       ) : null}
       {failure ? (
@@ -162,6 +165,6 @@ export default function RecognitionSettings() {
           {failure.message}
         </p>
       ) : null}
-    </section>
+    </Section>
   )
 }

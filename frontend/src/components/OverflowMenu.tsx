@@ -103,8 +103,8 @@ export function OverflowMenu({
                 onKeyDown={(event) => handleMenuKey(event, menuRef.current, close)}
                 className={`overflow-y-auto border border-border bg-surface p-1.5 text-text shadow-xl ${
                   compact
-                    ? 'sheet-in safe-x max-h-[85dvh] w-full max-w-xl rounded-t-3xl'
-                    : 'absolute rounded-2xl'
+                    ? 'sheet-in safe-x max-h-[85dvh] w-full max-w-xl rounded-t-dialog'
+                    : 'absolute rounded-card'
                 }`}
                 style={
                   compact

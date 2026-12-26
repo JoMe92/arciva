@@ -1,3 +1,6 @@
+import ViewSegments from '../../../components/ViewSegments'
+import { PhoneIcon } from '../../../shared/icons/PhoneIcon'
+import SourceSelect from '../../../components/SourceSelect'
 import React, { useState, useRef, useEffect, useCallback, useLayoutEffect } from 'react'
 import { ProgressSlot } from '../../hub/progressSlot'
 import TurnIcon from '../../../components/TurnIcon'
@@ -84,6 +87,7 @@ export function TopBar({
   backLabel = t('Back to projects'),
   onQuickFix,
   keepOnPhone,
+  onPhonePhotos,
   onUndo,
   filmStudio = false,
   onToggleFilmStudio,
@@ -121,6 +125,8 @@ export function TopBar({
   onQuickFix?: (action: QuickFixAction) => void
   /** Only in the app for phones. */
   keepOnPhone?: { label: string; disabled: boolean; onSelect: () => void }
+  /** Makes or changes the rule of the backup for this project. Only in the app. */
+  onPhonePhotos?: () => void
   /** Phones have no undo key; the Edit panel has its own buttons. */
   onUndo?: () => void
   /** Whether the tools for scans of film are open. */
@@ -295,6 +301,16 @@ export function TopBar({
             key: 'keep',
             icon: <ImportIcon className="h-5 w-5" aria-hidden="true" />,
             ...keepOnPhone,
+          },
+        ]
+      : []),
+    ...(onPhonePhotos
+      ? [
+          {
+            key: 'phone-photos',
+            label: t('Photos of this phone'),
+            icon: <PhoneIcon className="h-5 w-5" />,
+            onSelect: onPhonePhotos,
           },
         ]
       : []),
@@ -498,12 +514,6 @@ export function TopBar({
     )
   }
 
-  const viewButtonClasses = (target: 'grid' | 'detail') =>
-    `inline-flex h-9 ${narrow ? 'w-14' : 'w-[72px]'} items-center justify-center text-[13px] font-medium transition-colors ${
-      view === target
-        ? 'bg-[var(--sand-100,#F3EBDD)] text-[var(--text,#1F1E1B)]'
-        : 'text-[var(--text-muted,#6B645B)] hover:text-[var(--text,#1F1E1B)]'
-    }`
   const pillLabel = narrow ? 'sr-only' : undefined
   const pillClasses = `${narrow ? 'min-w-9 px-2' : 'px-4'} inline-flex h-9 flex-shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-[13px] font-medium text-[var(--text,#1F1E1B)] transition-colors hover:border-[var(--text-muted,#6B645B)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50`
 
@@ -547,30 +557,15 @@ export function TopBar({
             />
           </label>
         ) : null}
-        <div
-          role="group"
-          aria-label={t('View')}
-          className="inline-flex flex-shrink-0 items-center overflow-hidden rounded-full border border-[var(--border,#E1D3B9)]"
-        >
-          <button
-            type="button"
-            className={`${viewButtonClasses('grid')} border-r border-[var(--border,#E1D3B9)]`}
-            onClick={() => onChangeView('grid')}
-            aria-pressed={view === 'grid'}
-            data-testid="topbar-view-grid"
-          >
-            {t('Grid')}
-          </button>
-          <button
-            type="button"
-            className={viewButtonClasses('detail')}
-            onClick={() => onChangeView('detail')}
-            aria-pressed={view === 'detail'}
-            data-testid="topbar-view-detail"
-          >
-            {t('Detail')}
-          </button>
-        </div>
+        <ViewSegments
+          label={t('View')}
+          options={[
+            { value: 'grid', label: t('Grid'), testId: 'topbar-view-grid' },
+            { value: 'detail', label: t('Detail'), testId: 'topbar-view-detail' },
+          ]}
+          value={view}
+          onChange={onChangeView}
+        />
         {onToggleFilmStudio ? (
           <button
             type="button"
@@ -837,6 +832,14 @@ export function FiltersDialog({
             />
             {t('Exports')}
           </label>
+          {controls.hasPhonePhotos || controls.source ? (
+            <SourceSelect
+              label={t('Phone photos')}
+              value={controls.source}
+              onChange={controls.setSource}
+              className="min-h-11 rounded-full border border-border bg-surface px-4 lg:min-h-9"
+            />
+          ) : null}
           <label className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--border,#E1D3B9)] px-4 lg:min-h-9">
             <input
               type="checkbox"

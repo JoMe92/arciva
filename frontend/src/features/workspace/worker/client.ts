@@ -7,6 +7,7 @@ import { needsPlainValues } from '../film/develop'
 import type { FilmState } from '../film/types'
 import type { Position, Stroke } from '../layers/types'
 import QuickFixWorker from './worker?worker'
+import { loadFile } from '../../../shared/api/files'
 
 /** What the renderer takes, and what is done to a scan of film before. */
 export type QuickFixAdjustments = RendererAdjustments & { film?: FilmState }
@@ -130,7 +131,7 @@ function withPhoto<T>(
       const wanted = plain ? `${url}#plain` : url
       const otherPhoto = loadedUrl !== wanted
       if (otherPhoto) {
-        const response = await fetch(url, { credentials: 'include', signal })
+        const response = await loadFile(url, { signal })
         if (!response.ok) throw new Error(`Failed to fetch image (${response.status})`)
         const bitmap = await createImageBitmap(await response.blob(), {
           colorSpaceConversion: plain ? 'none' : 'default',

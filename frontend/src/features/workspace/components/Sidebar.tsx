@@ -418,7 +418,7 @@ function DateRow({
               ? say('Months of {label}', { label })
               : say('Days of {label}', { label })
           }
-          className="flex w-7 flex-none items-center justify-center rounded-md pointer-coarse:w-11"
+          className="flex w-7 flex-none items-center justify-center pointer-coarse:w-11"
         >
           <ChevronRightIcon
             className={`h-3 w-3 text-[var(--text-muted,#6B645B)] transition-transform ${expanded ? 'rotate-90' : ''}`}
@@ -659,7 +659,7 @@ function ProjectOverviewDetails({
           <p>{say('Not saved yet. Your text is still here. {updateError}', { updateError })}</p>
           <button
             type="button"
-            className="mt-1 font-semibold underline"
+            className="btn btn--secondary btn--compact"
             disabled={updatePending}
             onClick={() => void onUpdate({})}
           >

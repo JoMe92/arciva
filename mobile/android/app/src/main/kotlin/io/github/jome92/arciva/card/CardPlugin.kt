@@ -16,6 +16,7 @@ import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.ActivityCallback
 import com.getcapacitor.annotation.CapacitorPlugin
 import io.github.jome92.arciva.backup.BackupSettings
+import io.github.jome92.arciva.offline.Offline
 import java.io.IOException
 
 /** Imports photos from memory cards and drives that are connected with the phone. */
@@ -124,7 +125,8 @@ class CardPlugin : Plugin() {
         .any { it.state == WorkInfo.State.RUNNING }
 
     private fun status(): JSObject {
-        val card = settings.current ?: return JSObject()
+        // Whoever else logs in on this phone does not hear about it.
+        val card = settings.current?.takeIf { it.account == Offline.owner?.account } ?: return JSObject()
         val answer = JSObject()
             .put("name", card.name)
             .put("copy", card.copy)

@@ -28,6 +28,7 @@ import io.github.jome92.arciva.backup.Entry
 import io.github.jome92.arciva.backup.PhoneMedia
 import io.github.jome92.arciva.backup.PhonePhoto
 import io.github.jome92.arciva.backup.networkOf
+import io.github.jome92.arciva.offline.Offline
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
@@ -53,12 +54,15 @@ class PhonePlugin : Plugin() {
 
     private fun log(account: String) = BackupLog.of(context, Server.saved(context), account)
 
+    /** Whose backup it is. Null if somebody else uses the app, who hears nothing about it. */
+    private val account get() = settings.account?.takeIf { it == Offline.owner?.account }
+
     /** What the server does not have yet. Only while the backup is on, which knows what is there. */
     @PluginMethod
     fun photos(call: PluginCall) {
         val answer = JSObject()
         val files = BackupFiles(context, settings)
-        val account = settings.account
+        val account = account
         if (account == null || !files.media.isPermitted()) return call.resolve(answer.put("photos", JSArray()))
         val entries = log(account).entries()
         val conditions = Conditions(connected = true, permitted = true, settings.problem, networkOf(context))
@@ -94,7 +98,7 @@ class PhonePlugin : Plugin() {
     /** How much space the photos take that were backed up and are older than `days`. */
     @PluginMethod
     fun backedUp(call: PluginCall) {
-        val photos = settings.account?.let { backedUp(it, call.getInt("days") ?: 0) }.orEmpty()
+        val photos = account?.let { backedUp(it, call.getInt("days") ?: 0) }.orEmpty()
         call.resolve(
             JSObject()
                 .put("possible", Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
@@ -121,7 +125,7 @@ class PhonePlugin : Plugin() {
     @PluginMethod
     fun free(call: PluginCall) {
         val origin = Server.saved(context)
-        val account = settings.account
+        val account = account
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || origin == null || account == null) {
             return call.reject("This does not work on this phone.")
         }

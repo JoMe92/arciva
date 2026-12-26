@@ -503,7 +503,7 @@ class AppTest {
             assertTrue(shell("ls $target").contains("backup-test"))
         } finally {
             BackupSettings(context).disconnect()
-            BackupSettings(context).rules = emptyList()
+            BackupSettings(context).save("me", emptyList())
             BackupSchedule.update(context)
             shell("rm $target")
         }
@@ -523,7 +523,7 @@ class AppTest {
         try {
             signedIn = true
             Server.save(context, origin)
-            BackupSettings(context).rules = listOf(Rule("first", null, null, null, mobileData = true, from = null))
+            BackupSettings(context).save("me", listOf(Rule("first", null, null, null, mobileData = true, from = null)))
             open()
             waitFor("page of the server", "location.origin", "\"$origin\"")
             for ((project, copy) in listOf("7" to true, "8" to false)) {
@@ -546,7 +546,7 @@ class AppTest {
         } finally {
             TestCard.root(context).deleteRecursively()
             BackupSettings(context).forgetImports()
-            BackupSettings(context).rules = emptyList()
+            BackupSettings(context).save("me", emptyList())
             BackupSchedule.update(context)
             context.contentResolver.delete(
                 MediaStore.Files.getContentUri("external"),

@@ -117,12 +117,43 @@ class BackupUpgradeTest {
         // Another server gets nothing until the user confirms it.
         Server.save(context, "https://other.example")
         assertFalse(BackupSettings(context).enabled)
-        assertEquals(listOf(rule), BackupSettings(context).rules)
+        assertTrue(BackupSettings(context).rules.isEmpty())
+        assertEquals(listOf(rule), BackupSettings(context).rulesFor("you"))
         settings.connect("you")
         assertEquals("you", BackupSettings(context).account)
+        assertEquals(listOf(rule), BackupSettings(context).rules)
 
         old.edit().clear().commit()
         assertTrue(BackupSettings(context).rules.isEmpty())
+    }
+
+    @Test
+    fun twoAccountsTakeTurnsOnOnePhone() {
+        Server.save(context, "https://arciva.example")
+        val settings = BackupSettings(context)
+        val first = Rule("a", setOf("1"), "7", "Party", mobileData = true, from = null)
+        settings.connect("me")
+        settings.save("me", listOf(first))
+        assertTrue(settings.enabled)
+        settings.problem = "Something about my photos"
+
+        // Somebody else sees the albums, and turns the backup on.
+        assertEquals(listOf(first.copy(project = null, title = null)), settings.rulesFor("you"))
+        assertFalse(settings.isOwner("you"))
+        settings.connect("you")
+        assertEquals(listOf(first.copy(project = null, title = null)), settings.rules)
+        assertNull(settings.problem)
+        settings.save("you", listOf(Rule("b", setOf("2"), "8", "Alps", mobileData = false, from = null)))
+
+        // The first account finds its rule again, but sends nothing before it turns the backup on.
+        assertEquals(listOf(first), settings.rulesFor("me"))
+        assertEquals("you", settings.account)
+        // What somebody has imported from a card follows their own rules, whoever has the backup.
+        assertFalse(settings.importsMobile("you"))
+        assertTrue(settings.importsMobile("me"))
+        settings.connect("me")
+        assertEquals(listOf(first), BackupSettings(context).rules)
+        assertEquals("Alps", settings.rulesFor("you").single().title)
     }
 
     /** Android does not let the app read these later, so they are copied. */

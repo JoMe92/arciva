@@ -8,7 +8,6 @@ type QuickFixSplitToningProps = {
   state: QuickFixSplitToningState
   onChange: (updater: (prev: QuickFixSplitToningState) => QuickFixSplitToningState) => void
   disabled: boolean
-  onReset: () => void
   sliderEvents: Pick<
     SliderControlProps,
     'onPointerDown' | 'onPointerUp' | 'onPointerCancel' | 'onBlur'
@@ -19,7 +18,6 @@ export function QuickFixSplitToning({
   state,
   onChange,
   disabled,
-  onReset,
   sliderEvents,
 }: QuickFixSplitToningProps) {
   return (
@@ -84,17 +82,6 @@ export function QuickFixSplitToning({
           onChange={(v) => onChange((prev) => ({ ...prev, balance: v }))}
           {...sliderEvents}
         />
-
-        <div className="flex justify-end">
-          <button
-            type="button"
-            className="text-xs font-medium text-[var(--text,#1F1E1B)] underline-offset-2 hover:underline disabled:opacity-60"
-            onClick={onReset}
-            disabled={disabled}
-          >
-            {t('Reset split toning')}
-          </button>
-        </div>
       </div>
     </QuickFixGroup>
   )

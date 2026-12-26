@@ -88,7 +88,7 @@ To switch a view in a bar ("Grid", "List"), segments are quieter: `Segmented` in
 
 ## Tabs
 
-Tabs change what a panel shows ("Info", "Edit"), segments change how it is shown. Recipe in `InspectorPanel.tsx`: `role="tablist"` on `--surface-muted`, the chosen tab on `--surface`. The arrow keys move between tabs.
+Tabs change what a panel shows ("Info", "Edit"), segments change how it is shown. `Tabs.tsx` takes at most six with one word each, brings the arrow keys, and marks a tab with changes by a dot (`changed`).
 
 ## Chip
 
@@ -249,6 +249,14 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 ## Panel
 
 `PanelSection.tsx`: a section that opens and closes, separated by a line, for the panels beside a photo. The button has `aria-expanded`. In dialogs, `details` with `rounded-card` does the same; `summary` gets its arrow by itself. Use it for what is needed rarely.
+
+## Stack of layers
+
+`LayersTool.tsx`, pinned above the tools of the edit panel. A header with the actions that always work, the opacity of the chosen layer, the list, and below it the tools for its mask (`MaskTools.tsx`).
+
+- A click only chooses. What brings the user back to the whole photo is a row of its own.
+- A row is sorted by its handle, with the arrow keys on it, or in its menu. Its name is changed with a double click or in the menu.
+- What cannot change a layer stays in its place in gray and says why (`wholePhotoOnly` of `QuickFixGroup`). What can has an edge in `--primary`.
 
 ## Assistant
 

@@ -68,7 +68,7 @@ All ways to begin an upload take these optional fields. An older server ignores 
 | `edits_follow` | `true` sets `assets.edits_pending`. The first edits that are saved for the photo, in any project, clear it. Also if they are empty |
 
 - Same `asset_id` and same checksum again: the same photo and a new token.
-- A new ID, and nothing in the answer says why: the ID is taken by another account or by a photo with another checksum, the photo was deleted for good, or `sha256` is missing. So the app always sends the checksum.
+- A new ID, and nothing in the answer says why: the ID is taken by another account or by a photo with another checksum, a photo with this ID was deleted for good or merged into another one, or `sha256` is missing. The server never gives an ID of such a photo again, because files of it may still be removed. So the app always sends the checksum.
 - **When the ID counts:** not at the begin of an upload. If the account has the file already (`known`), the ID in that answer only stands for the upload. What counts is `existing_id` in the answer of `POST /v1/uploads/begin`, or `asset_id` in the answer of `POST /v1/uploads/complete`. Before that, the app does not change its own.
 - **The ID can still change later:** the server merges a photo with another one that shows the same picture in a different file. Changes for the old ID are then answered with `gone`. The app asks `POST /v1/uploads/check` with the checksum before it believes that. The answer names the photo that counts.
 - A photo in the trash behaves as today. The wish changes nothing about it.

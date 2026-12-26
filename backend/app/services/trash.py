@@ -16,7 +16,7 @@ from .. import models
 from ..storage import PosixStorage
 from . import photo_scan
 from .annotations import sidecar_path
-from .known_files import remember_files
+from .known_files import remember_files, retire_ids
 from .pairing import match_again, pair_photos, places_of
 
 logger = logging.getLogger("arciva.trash")
@@ -176,6 +176,7 @@ async def delete_for_good(
         asset.id for asset in assets if asset.status == models.AssetStatus.UPLOADING
     }
     await asyncio.to_thread(_remove_unfinished, storage, unfinished)
+    await retire_ids(db, [a.id for a in assets if a.id not in unfinished])
     # Other files go last: a leftover file is harmless, a photo without its file is not.
     await db.commit()
     files = [

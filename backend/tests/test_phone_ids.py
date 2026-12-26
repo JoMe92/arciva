@@ -14,7 +14,7 @@ from PIL import Image
 from sqlalchemy import select, update
 
 from backend.app import models
-from backend.app.services import jobs, trash, turning, uploads
+from backend.app.services import dedup, jobs, trash, turning, uploads
 from backend.app.storage import PosixStorage
 
 from test_agent_orders import EDIT, FOUR_STARS, chat, library  # noqa: F401
@@ -483,6 +483,41 @@ async def test_a_deletion_does_not_take_the_next_file(
     again = await phone.send(data, wish)
     slow_drive()
     assert storage.temp_path_for(again).read_bytes() == data
+
+
+@pytest.mark.asyncio
+async def test_a_deletion_does_not_take_another_file_with_its_id(
+    phone, TestSessionLocal, slow_drive
+):
+    """A phone should not do this. But no original may depend on that."""
+    wish, other = _id(), _photo()
+    storage = PosixStorage.from_env()
+    await phone.send(_photo(), wish)
+    async with TestSessionLocal() as db:
+        await trash.move_to_trash(db, [uuid.UUID(wish)], USER)
+        await trash.empty_trash(db, storage, user_id=USER)
+    new = await phone.send(other, wish)
+    assert new != wish
+    slow_drive()
+    assert storage.temp_path_for(new).read_bytes() == other
+    without = {**_info(_photo(), wish), "sha256": None}
+    assert (await phone.init(without))["asset_id"] != wish
+
+
+@pytest.mark.asyncio
+async def test_the_id_of_a_merged_photo_is_not_free(phone, TestSessionLocal):
+    wish = _id()
+    first = await phone.send(_photo())
+    await phone.send(_photo(), wish)
+    async with TestSessionLocal() as db:
+        photos = [await db.get(models.Asset, uuid.UUID(id_)) for id_ in (first, wish)]
+        await dedup.adopt_duplicate_asset(
+            db,
+            existing_asset=photos[0],
+            duplicate_asset=photos[1],
+            storage=PosixStorage.from_env(),
+        )
+    assert await phone.send(_photo(), wish) != wish
 
 
 @pytest.mark.asyncio

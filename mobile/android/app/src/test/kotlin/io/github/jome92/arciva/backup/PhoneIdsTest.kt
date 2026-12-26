@@ -166,11 +166,17 @@ class PhoneIdsTest {
         assertEquals("trashed", row.state)
     }
 
+    /** The server has it with another ID than that of the upload. */
+    private fun fromAComputer(state: String) {
+        arciva.ids -= sum
+        arciva.states[sum] = state
+    }
+
     /** The ID of its upload counts for nothing. */
     @Test
     fun `somebody else brings it while it is sent`() {
         val row = row()
-        arciva.before = { if (it.startsWith("/v1/uploads/$PHONE_ID")) arciva.states[sum] = "present" }
+        arciva.before = { if (it.startsWith("/v1/uploads/$PHONE_ID")) fromAComputer("present") }
         run()
         assertEquals("photo-${sum.take(8)}" to "present", row.id to row.state)
     }
@@ -178,7 +184,7 @@ class PhoneIdsTest {
     @Test
     fun `somebody trashes it while it is sent`() {
         val row = row()
-        arciva.before = { if (it.startsWith("/v1/uploads/$PHONE_ID")) arciva.states[sum] = "trashed" }
+        arciva.before = { if (it.startsWith("/v1/uploads/$PHONE_ID")) fromAComputer("trashed") }
         run()
         assertEquals("photo-${sum.take(8)}" to "trashed", row.id to row.state)
     }

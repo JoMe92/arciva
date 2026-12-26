@@ -130,6 +130,11 @@ async def _look_at_wishes(
             execution_options=INCLUDE_DELETED,
         )
     )
+    taken |= set(
+        await db.scalars(
+            select(models.DeletedPhoto.id).where(models.DeletedPhoto.id.in_(places))
+        )
+    )
     going_on = {}
     if taken:
         rows = await db.execute(
@@ -202,9 +207,8 @@ async def _begin(
         if at in refused or at in wishes.going_on:
             continue
         # If the account has the file, this photo only stands in for it until the
-        # upload is complete, and must not take the ID. A photo that was deleted for
-        # good may still lose its files, which are found by the ID, so it gets another
-        # one. Without a checksum, nobody can tell.
+        # upload is complete, and must not take the ID. Without a checksum, nobody can
+        # tell. IDs of deleted photos are not free either, see `DeletedPhoto`.
         wish = wishes.free.get(at) if info.sha256 in new else None
         fresh[at] = models.Asset(
             id=wish or uuid4(),

@@ -11,7 +11,7 @@ from .. import models, schemas
 from ..storage import PosixStorage
 from . import annotations, device_changes, photo_stacks
 from .folders import take_over_folders
-from .known_files import content_keys, hand_over_files
+from .known_files import content_keys, hand_over_files, retire_ids
 from .links import link_asset_to_project
 from .moving.arrival import bring_over
 from .pairing import match_again, pair_photos, places_of
@@ -131,6 +131,7 @@ async def adopt_duplicate_asset(
         .where(models.ArrivingRecord.asset_id == duplicate_asset.id)
         .values(asset_id=existing_asset.id)
     )
+    await retire_ids(db, [duplicate_asset.id])
     await db.execute(delete(models.Asset).where(models.Asset.id == duplicate_asset.id))
 
     count = (

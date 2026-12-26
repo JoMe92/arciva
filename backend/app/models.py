@@ -550,6 +550,18 @@ class KnownFile(Base):
     )
 
 
+class DeletedPhoto(Base):
+    """The ID of a photo that was deleted for good or merged into another one.
+
+    A phone chooses the IDs of its photos. The files of a deleted photo are found by its
+    ID and may be removed later, so no other photo may ever get that ID.
+    """
+
+    __tablename__ = "deleted_photos"
+
+    id: Mapped[uuid.UUID] = mapped_column(GUID, primary_key=True)
+
+
 class ProjectAssetPair(Base):
     __tablename__ = "project_asset_pairs"
 

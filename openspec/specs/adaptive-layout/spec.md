@@ -30,6 +30,10 @@ On wide screens, the buttons in the header of a page and above an open photo of 
 - **WHEN** a user opens the library or the projects at 1024 px width or more
 - **THEN** the button for the settings says "Settings", and logging out is an entry with a word in the menu
 
+#### Scenario: Settings inside a project
+- **WHEN** the header of a project has 1180 px or more
+- **THEN** the settings are a button in it, and below that an entry of its menu
+
 #### Scenario: A project beside the chat
 - **WHEN** the header of a project has less than 1180 px
 - **THEN** its buttons show their icons, and the name of the project stays readable
@@ -160,6 +164,13 @@ The menu of a project SHALL only have entries that can be used at the moment, in
 #### Scenario: Automatic corrections
 - **WHEN** a user chooses "Auto" in the header on a wide screen
 - **THEN** exposure, white balance and horizon can be corrected one by one or together
+
+### Requirement: Entries say how many photos they take
+Printing, sharing a gallery and the slideshow SHALL name the number of photos they take. Printing takes the selected photos. A gallery and a slideshow take the selected ones if there are several, and otherwise all that are shown, as one photo is always selected on a wide screen. While not all photos are loaded, the number SHALL be left out.
+
+#### Scenario: One photo selected
+- **WHEN** one of 23 shown photos is selected and the user opens "Share"
+- **THEN** it offers "Print 1 photo" and "Share gallery of 23 photos"
 
 ### Requirement: Same names on every device
 Changing a photo SHALL be called "Edit" and its data "Info" on every device.

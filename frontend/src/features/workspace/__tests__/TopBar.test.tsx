@@ -206,6 +206,40 @@ describe('TopBar layout', () => {
     expect(onPrint).toHaveBeenCalledOnce()
   })
 
+  it('says how many photos it takes, also while only one of them is selected', () => {
+    const props = { onSlideshow: vi.fn(), onPrint: vi.fn(), onShareGallery: vi.fn() }
+    render(
+      <ThemeProvider>
+        <TopBar {...baseProps} {...props} view="grid" selectedCount={1} shownCount={23} />
+      </ThemeProvider>
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Share and print' }))
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      'Print 1 photo',
+      'Share gallery of 23 photos',
+    ])
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+    expect(screen.getByRole('menuitem', { name: 'Slideshow of 23 photos' })).toBeInTheDocument()
+  })
+
+  it.each([
+    [1440, true],
+    [1100, false],
+  ])('has the settings in the header where there is room (%s px)', (width, inHeader) => {
+    vi.stubGlobal('innerWidth', width)
+    const onOpenSettings = vi.fn()
+    render(
+      <ThemeProvider>
+        <TopBar {...baseProps} view="grid" onOpenSettings={onOpenSettings} />
+      </ThemeProvider>
+    )
+    if (!inHeader) fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+    fireEvent.click(screen.getByRole(inHeader ? 'button' : 'menuitem', { name: 'Settings' }))
+    expect(onOpenSettings).toHaveBeenCalledOnce()
+    vi.unstubAllGlobals()
+  })
+
   it('resets the filters from the header where there is no row for them', () => {
     const onResetFilters = vi.fn()
     const bar = (resetInHeader: boolean) => (

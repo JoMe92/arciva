@@ -36,12 +36,18 @@ import LogoutIcon from '../../../shared/icons/LogoutIcon'
 import ShortcutsDialog from '../../../components/ShortcutsDialog'
 import { OverflowMenu, type OverflowMenuItem } from '../../../components/OverflowMenu'
 import StoneTrailLogo from '../../../components/StoneTrailLogo'
-import { useTheme } from '../../../shared/theme'
 import { countLabel } from '../../hub/utils'
 import { ClearFiltersButton } from '../../../components/ActiveFilters'
 import SaveStatus from '../../../components/SaveStatus'
 import { WorkspaceFilterControls, ColorTag } from '../types'
-import { apart, photoItems, shareItems, usable, type PhotoActions } from './photoActions'
+import {
+  apart,
+  photoItems,
+  shareItems,
+  slideshowLabel,
+  usable,
+  type PhotoActions,
+} from './photoActions'
 import PhotoFinderFields from './PhotoFinderFields'
 import { OverlayDialog, CountBadge, StarIcon } from './Common'
 import { COLOR_MAP } from '../utils'
@@ -138,7 +144,6 @@ export function TopBar({
   const filtersButtonRef = useRef<HTMLButtonElement | null>(null)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
   const [filtersAnchorRect, setFiltersAnchorRect] = useState<DOMRect | null>(null)
-  const { mode, setPreference } = useTheme()
 
   const syncFiltersAnchor = useCallback(() => {
     if (!filtersButtonRef.current) return
@@ -233,9 +238,12 @@ export function TopBar({
   const room = useRoomBesideAgent()
   // Before the name of the project is cut to a few letters.
   const roomy = usePageFrom(1400)
+  const wide = usePageFrom(1680)
   const canExport = selectedCount > 0
 
   const shares = shareItems(actions)
+  /** As on the start page, where there is room for it. */
+  const settingsInHeader = !compact && !narrow
   /** A phone shows what belongs to the open photo, and the rest over all photos. */
   const photoOpen = compact && photoPosition !== undefined
 
@@ -293,10 +301,7 @@ export function TopBar({
     {
       key: 'slideshow',
       shortcut: 'S',
-      label:
-        selectedCount > 1
-          ? t('Slideshow of {selectedCount} photos', { selectedCount })
-          : t('Slideshow'),
+      label: slideshowLabel(actions),
       icon: <PlayIcon className="h-5 w-5" aria-hidden="true" />,
       onSelect: () => onSlideshow?.(),
       disabled: !onSlideshow,
@@ -337,13 +342,17 @@ export function TopBar({
             onSelect: () => setShortcutsOpen(true),
           },
         ]),
-    {
-      key: 'settings',
-      separated: compact,
-      label: t('Settings'),
-      icon: <SettingsIcon className="h-5 w-5" />,
-      onSelect: onOpenSettings,
-    },
+    ...(settingsInHeader
+      ? []
+      : [
+          {
+            key: 'settings',
+            separated: compact,
+            label: t('Settings'),
+            icon: <SettingsIcon className="h-5 w-5" />,
+            onSelect: onOpenSettings,
+          },
+        ]),
     ...(photoOpen
       ? []
       : [
@@ -660,6 +669,18 @@ export function TopBar({
           />
         ) : null}
         <AgentButton compact={!roomy} />
+        {settingsInHeader ? (
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            className={`${pillClasses} ${wide ? '' : 'w-9 px-0!'}`}
+            aria-label={t('Settings')}
+            title={t('Settings')}
+          >
+            <SettingsIcon className="h-4 w-4" aria-hidden="true" />
+            {wide ? t('Settings') : null}
+          </button>
+        ) : null}
         <OverflowMenu items={menuItems} />
       </div>
       {dialogs}
@@ -695,21 +716,6 @@ function WandIcon(props: React.SVGProps<SVGSVGElement>) {
       {...props}
     >
       <path d="m4 20 11-11M13 7l4 4M18 3v4M16 5h4M7 4v3M5.5 5.5h3M19 14v3M17.5 15.5h3" />
-    </svg>
-  )
-}
-
-function MoonIcon(props: React.SVGProps<SVGSVGElement>) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      strokeLinejoin="round"
-      {...props}
-    >
-      <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z" />
     </svg>
   )
 }

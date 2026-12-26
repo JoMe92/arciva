@@ -19,11 +19,16 @@ import {
   PrintIcon,
   StackIcon,
 } from './icons'
-import { t } from '../../../shared/i18n'
+import { count, t } from '../../../shared/i18n'
 
 /** What can be done with the open or the selected photos. Undefined: not at the moment. */
 export type PhotoActions = {
   selectedCount: number
+  /**
+   * How many photos are shown. Undefined while they are not all known. What is made out of
+   * several photos takes all of them unless some are selected.
+   */
+  shownCount?: number
   onOpenSocialExport?: () => void
   /** Starts a collage, book or film. */
   onCompose?: () => void
@@ -61,14 +66,31 @@ export const usable = (items: MenuItem[]) =>
 export const apart = (items: MenuItem[]) =>
   items.map((item, index) => (index ? item : { ...item, separated: true }))
 
+/** How many photos a gallery or a slideshow takes: one selected photo is not a choice. */
+const severalCount = ({
+  selectedCount,
+  shownCount,
+}: Pick<PhotoActions, 'selectedCount' | 'shownCount'>) =>
+  selectedCount > 1 ? selectedCount : shownCount
+
+export function slideshowLabel(of: Pick<PhotoActions, 'selectedCount' | 'shownCount'>) {
+  const photos = severalCount(of)
+  return photos
+    ? count(photos, 'Slideshow of {n} photo', 'Slideshow of {n} photos')
+    : t('Slideshow')
+}
+
 /** Makes something out of the photos for others. */
 export function shareItems({
   selectedCount,
+  shownCount,
   onOpenSocialExport,
   onCompose,
   onPrint,
   onShareGallery,
 }: PhotoActions): MenuItem[] {
+  const printed = selectedCount || shownCount
+  const shared = severalCount({ selectedCount, shownCount })
   return usable([
     ...(onOpenSocialExport
       ? [
@@ -93,17 +115,16 @@ export function shareItems({
       : []),
     {
       key: 'print',
-      label: selectedCount > 1 ? t('Print {selectedCount} photos', { selectedCount }) : t('Print'),
+      label: printed ? count(printed, 'Print {n} photo', 'Print {n} photos') : t('Print'),
       icon: <PrintIcon className="h-5 w-5" aria-hidden="true" />,
       onSelect: () => onPrint?.(),
       disabled: !onPrint,
     },
     {
       key: 'share-gallery',
-      label:
-        selectedCount > 1
-          ? t('Share gallery of {selectedCount} photos', { selectedCount })
-          : t('Share gallery'),
+      label: shared
+        ? count(shared, 'Share gallery of {n} photo', 'Share gallery of {n} photos')
+        : t('Share gallery'),
       icon: <LinkIcon className="h-5 w-5" />,
       onSelect: () => onShareGallery?.(),
       disabled: !onShareGallery,

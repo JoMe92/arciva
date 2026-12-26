@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import MenuEntries, { handleMenuKey, menuEntries, type MenuItem } from './MenuEntries'
+import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import { t } from '../shared/i18n'
 
 export type OverflowMenuItem = MenuItem
@@ -18,7 +19,10 @@ export function MoreIcon(props: React.SVGProps<SVGSVGElement>) {
   )
 }
 
-/** One menu for header actions that do not fit into the bar. */
+/**
+ * One menu for header actions that do not fit into the bar. On a phone it is a sheet at the
+ * bottom, like everything else that opens there, and in reach of the thumb.
+ */
 export function OverflowMenu({
   items,
   label = t('More actions'),
@@ -39,6 +43,7 @@ export function OverflowMenu({
   const buttonRef = useRef<HTMLButtonElement | null>(null)
   const menuRef = useRef<HTMLDivElement | null>(null)
   const open = position !== null
+  const { compact } = useCompactLayout()
 
   const close = useCallback((restoreFocus = true) => {
     setPosition(null)
@@ -86,21 +91,36 @@ export function OverflowMenu({
       </button>
       {position
         ? createPortal(
-            <div className="fixed inset-0 z-[80]" onClick={() => close()}>
+            <div
+              className={`fixed inset-0 z-[80] ${compact ? 'flex items-end justify-center bg-black/40' : ''}`}
+              onClick={() => close()}
+            >
               <div
                 ref={menuRef}
                 role="menu"
                 aria-label={label}
                 onClick={(event) => event.stopPropagation()}
                 onKeyDown={(event) => handleMenuKey(event, menuRef.current, close)}
-                className="absolute overflow-y-auto rounded-2xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] p-1.5 text-[var(--text,#1F1E1B)] shadow-xl"
-                style={{
-                  ...position,
-                  width: MENU_WIDTH,
-                  maxHeight: `calc(100dvh - ${(position.top ?? position.bottom ?? 0) + MARGIN}px)`,
-                }}
+                className={`overflow-y-auto border border-border bg-surface p-1.5 text-text shadow-xl ${
+                  compact
+                    ? 'sheet-in safe-x max-h-[85dvh] w-full max-w-xl rounded-t-3xl'
+                    : 'absolute rounded-2xl'
+                }`}
+                style={
+                  compact
+                    ? undefined
+                    : {
+                        ...position,
+                        width: MENU_WIDTH,
+                        maxHeight: `calc(100dvh - ${(position.top ?? position.bottom ?? 0) + MARGIN}px)`,
+                      }
+                }
               >
+                {compact ? (
+                  <p className="px-3 pb-1 pt-2 text-xs font-semibold text-text-muted">{label}</p>
+                ) : null}
                 <MenuEntries items={items} onChosen={close} />
+                {compact ? <div className="safe-bottom" /> : null}
               </div>
             </div>,
             document.body

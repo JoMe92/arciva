@@ -824,3 +824,36 @@ async def test_no_update_without_a_newer_version(tag, monkeypatch):
     monkeypatch.setattr(updates, "_ask_after", 0.0)
     monkeypatch.setattr(updates.httpx.AsyncClient, "get", get)
     assert await updates.newer_than("0.49.0") is None
+
+
+@pytest.mark.asyncio
+async def test_only_the_owner_moves_the_database(
+    app, owner, browser, account, tmp_path
+):
+    # Not above: it needs the settings of the tests.
+    from backend.desktop.database import DatabasePlace
+    from backend.desktop.environment import Preferences
+
+    url = "/v1/database-place"
+    body = {"folder": str(tmp_path / "fast")}
+    # A server that is no desktop application.
+    assert (await owner.get(url)).json()["available"] is False
+    assert (await owner.put(url, json=body)).status_code == 409
+
+    place = DatabasePlace(tmp_path, Preferences(tmp_path / "preferences.json"))
+    app.state.database_place = place
+    try:
+        answer = await owner.put(url, json=body)
+        assert answer.status_code == 200, answer.text
+        assert answer.json()["next_folder"] == body["folder"]
+        refused = await owner.put(url, json={"folder": "fast"})
+        assert refused.status_code == 422
+        assert refused.json()["detail"] == "Enter the whole path of the folder."
+
+        member = browser()
+        assert (await _login(member, account)).status_code == 200
+        for request in (member.get(url), member.put(url, json={"folder": None})):
+            assert (await request).status_code == 403
+        assert place.state()["next_folder"] == body["folder"]
+    finally:
+        app.state.database_place = None

@@ -71,6 +71,7 @@ export function AgentButton({
   compact = false,
   onPhoto = false,
 }: {
+  /** Only the icon, where there is no room for the word. */
   compact?: boolean
   /** On top of a photo instead of the page. */
   onPhoto?: boolean
@@ -87,9 +88,10 @@ export function AgentButton({
         onClick={() => setAgentSettings(true, 'ai')}
         aria-label={t('Set up the assistant')}
         title={t('Set up the assistant')}
-        className="icon-button text-[var(--text-muted,#6B645B)]"
+        className={compact ? 'icon-button text-text-muted' : 'btn btn--secondary btn--compact'}
       >
-        <SparkIcon className="h-5 w-5" />
+        <SparkIcon className={compact ? 'h-5 w-5' : 'h-4 w-4'} />
+        {compact ? null : t('Assistant')}
       </button>
     )
   }
@@ -102,7 +104,7 @@ export function AgentButton({
       title={`${label} (A)`}
       className={
         onPhoto
-          ? 'btn btn--photo relative w-control flex-shrink-0 px-0'
+          ? `btn btn--photo relative ${compact ? 'w-control px-0' : ''}`
           : compact
             ? 'icon-button relative text-[var(--ai,#2C5B58)]'
             : `relative inline-flex h-9 flex-shrink-0 items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium text-[var(--ai,#2C5B58)] hover:border-[var(--ai,#2C5B58)] ${
@@ -110,8 +112,8 @@ export function AgentButton({
               }`
       }
     >
-      <SparkIcon className={compact || onPhoto ? 'h-5 w-5' : 'h-4 w-4'} />
-      {compact || onPhoto ? null : t('Assistant')}
+      <SparkIcon className={compact ? 'h-5 w-5' : 'h-4 w-4'} />
+      {compact ? null : t('Assistant')}
       {!open && news ? (
         <span
           aria-hidden="true"

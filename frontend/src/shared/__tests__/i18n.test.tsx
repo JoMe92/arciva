@@ -1,5 +1,5 @@
 import { render } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { count, fromServer, rich, setTexts, t } from '../i18n'
 import { languageOfDevice } from '../language'
 
@@ -59,6 +59,43 @@ describe('fromServer', () => {
     setTexts({}, server)
     expect(fromServer('Wrong email or password.')).toBe('E-Mail oder Passwort ist falsch.')
     expect(fromServer('You can have 50 albums (of 7).')).toBe('Es gibt 7, möglich sind 50.')
+  })
+
+  it('also translates numbers of photos, quotes and values in a sentence', async () => {
+    localStorage.setItem('arciva-language', 'de')
+    vi.resetModules()
+    const german = await import('../i18n')
+    localStorage.removeItem('arciva-language')
+    const { default: de } = await import('../../locales/de')
+    german.setTexts(de.texts, de.fromServer)
+    const said = {
+      'Move 1 photo to the trash?': '1 Foto in den Papierkorb legen?',
+      'Remove 1,200 photos from “60 photos”?': '1.200 Fotos aus „60 photos“ entfernen?',
+      'You gave 4 stars or more to 1,213 of them yourself.':
+        'Davon hast du 1.213 selbst mit mindestens 4 Sternen bewertet.',
+      'Only my 1,213': 'Nur meine 1.213',
+      'Adjusting 6,128 photos (1,600 of 6,128)': 'Bearbeitet 6.128 Fotos (1.600 von 6.128)',
+      'Adjusted 60 photos: exposure +0.3, contrast -1, split toning':
+        '60 Fotos bearbeitet: Belichtung +0,3, Kontrast -1, Teiltonung',
+      'Marked 2 photos: 1 star, red label': '2 Fotos markiert: 1 Stern, Farbmarkierung Rot',
+      'Searched for “sea (1 of 2)” in “Trip”: 3 photos, read 1 to 2':
+        '„sea (1 of 2)“ in „Trip“ gesucht: 3 Fotos, gelesen 1 bis 2',
+      'Sort 60 photos into 2 projects?': '60 Fotos auf 2 Projekte verteilen?',
+      '“Sea, sun” (1,200),': '„Sea, sun“ (1.200),',
+      'Looked up: white balance, light': 'Nachgelesen: Weißabgleich, Licht',
+      Continue: 'Weiter',
+    }
+    expect(Object.keys(said).map(german.fromServer)).toEqual(Object.values(said))
+  })
+
+  it('writes large numbers as the language does', async () => {
+    localStorage.setItem('arciva-language', 'de')
+    vi.resetModules()
+    const german = await import('../i18n')
+    localStorage.removeItem('arciva-language')
+    german.setTexts({}, { '{n} photos are left.': '{n} Fotos sind noch offen.' })
+    expect(german.fromServer('6,128 photos are left.')).toBe('6.128 Fotos sind noch offen.')
+    expect(german.fromServer('1,5 photos are left.')).toBe('1,5 Fotos sind noch offen.')
   })
 
   it('shows an unknown sentence as it is', () => {

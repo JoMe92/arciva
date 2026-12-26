@@ -9,8 +9,6 @@ const texts: Texts = {
   // features/agent/AgentPanel.tsx
   '{n} steps': '{n} Schritte',
   '{n} step': '{n} Schritt',
-  'Continue with my last request where you stopped':
-    'Mach bei meiner letzten Anfrage da weiter, wo du aufgehört hast',
   'Make these photos a bit brighter': 'Mach diese Fotos etwas heller',
   'Develop them in the style of Saul Leiter': 'Entwickle sie im Stil von Saul Leiter',
   'Create a new project with these photos': 'Erstelle ein neues Projekt mit diesen Fotos',

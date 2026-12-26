@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { withBase } from '../../../shared/api/base'
 import type { SimilarShot } from '../../../shared/api/similar'
 import { AgentButton } from '../../agent/Agent'
+import { useNarrowPage } from '../../agent/agentSize'
 import { useAgentOpen, useTellAgent } from '../../agent/agentStore'
 import { useCompactLayout } from '../../../shared/hooks/useCompactLayout'
 import TrashIcon from '../../../shared/icons/TrashIcon'
@@ -33,6 +34,7 @@ export default function SimilarViewer({
   const dialogRef = useRef<HTMLDivElement>(null)
   const zoomRef = useRef<ZoomHandle>(null)
   const { compact } = useCompactLayout()
+  const narrow = useNarrowPage()
   const [view, setView] = useState(WHOLE)
   const photo = shots[index].asset
   const leaves = leaving.has(photo.asset_id)
@@ -104,7 +106,7 @@ export default function SimilarViewer({
               : t('{value} of {length}', { value: index + 1, length: shots.length })}
           </p>
         </div>
-        <AgentButton onPhoto />
+        <AgentButton onPhoto compact={compact || narrow} />
         <button
           type="button"
           onClick={() => onToggle(photo.asset_id)}

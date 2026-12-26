@@ -30,10 +30,9 @@ import {
 import ResizeHandle from './ResizeHandle'
 import { isGuide, useAgent, useOpenPlace } from './useAgent'
 import { MAX_PICTURES, usePictures } from './usePictures'
+import { readTheGuide, withNames } from './controlNames'
 import { fromServer, count, t } from '../../shared/i18n'
 
-/** The assistant knows the earlier requests and what it has changed for them. */
-const CONTINUE = t('Continue with my last request where you stopped')
 const muted = 'text-[13px] text-[var(--text-muted,#6B645B)]'
 const pill =
   'inline-flex h-11 items-center justify-center rounded-full border border-[var(--border,#E1D3B9)] px-4 text-[14px] hover:border-[var(--text-muted,#6B645B)] disabled:opacity-50 lg:h-9 lg:text-[13px]'
@@ -90,13 +89,14 @@ function useRoomAboveKeyboard() {
 }
 
 export default function AgentPanel() {
-  const { turns, loadError, working, ask, unsent, sending, undo, forget } = useAgent()
+  const { turns, loadError, working, ask, unsent, sending, undo, goOn, forget } = useAgent()
   const ai = useAi().data
   const context = usePageContext()
   const text = useDraft()
   const bottom = useRoomAboveKeyboard()
   const { pictures, problem, add, drop, clear, restore } = usePictures()
   const [dragging, setDragging] = useState(false)
+  const guideAt = turns?.findIndex(({ steps }) => readTheGuide(steps)) ?? -1
   const fileRef = useRef<HTMLInputElement>(null)
   const panelRef = useRef<HTMLElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
@@ -157,11 +157,8 @@ export default function AgentPanel() {
     if (!request || arriving || working || sending) return
     atEndRef.current = true
     const { label: _, ...seen } = context
-    // What somebody has begun to write is for another request.
-    const draftStays = wanted === CONTINUE
-    const sent = draftStays ? [] : pictures.flatMap(({ id }) => id ?? [])
+    const sent = pictures.flatMap(({ id }) => id ?? [])
     ask({ id: newId(), text: request, context: seen, pictures: sent, problem: null })
-    if (draftStays) return
     setDraft('')
     clear()
   }
@@ -172,7 +169,11 @@ export default function AgentPanel() {
     inputRef.current?.focus()
   }
   const failure =
-    undo.error?.message ?? forget.error?.message ?? problem ?? (turns ? null : loadError?.message)
+    undo.error?.message ??
+    goOn.error?.message ??
+    forget.error?.message ??
+    problem ??
+    (turns ? null : loadError?.message)
 
   return (
     <aside
@@ -279,8 +280,11 @@ export default function AgentPanel() {
               key={turn.id}
               turn={turn}
               newest={index === turns.length - 1}
+              explains={guideAt >= 0 && index >= guideAt}
               undoing={undo.isPending && undo.variables === turn.id}
-              onContinue={working || sending ? undefined : () => send(CONTINUE)}
+              onContinue={
+                working || sending || goOn.isPending ? undefined : () => goOn.mutate(turn.id)
+              }
               onUndo={working || undo.isPending ? undefined : () => undo.mutate(turn.id)}
             />
           ))}
@@ -564,12 +568,15 @@ function UnsentTurn({
 function Turn({
   turn,
   newest,
+  explains,
   undoing,
   onContinue,
   onUndo,
 }: {
   turn: AgentTurn
   newest: boolean
+  /** The guide was read, so names in quotes are those of controls. */
+  explains: boolean
   undoing: boolean
   onContinue?: () => void
   onUndo?: () => void
@@ -586,7 +593,7 @@ function Turn({
           aria-busy={working}
           className="whitespace-pre-wrap text-[14px] leading-relaxed [overflow-wrap:anywhere]"
         >
-          {turn.text}
+          {explains ? withNames(turn.text) : turn.text}
         </p>
       ) : null}
       {!working && turn.sources.length ? <Sources sources={turn.sources} /> : null}
@@ -606,8 +613,11 @@ function Turn({
           {withReset(turn.problem, turn.resets_at)}
         </p>
       ) : null}
+      {!working && turn.outcome.length > 0 ? (
+        <p className="text-[14px] leading-relaxed">{turn.outcome.map(fromServer).join(' ')}</p>
+      ) : null}
       {/* Never by itself: hours later, nobody would watch what it changes. */}
-      {newest && turn.state === 'failed' && turn.undo !== 'done' ? (
+      {newest && !working && turn.undo !== 'done' && (turn.state !== 'done' || turn.left > 0) ? (
         <button
           type="button"
           disabled={!onContinue}
@@ -691,7 +701,7 @@ function Steps({ turn }: { turn: AgentTurn }) {
             <path d={MARKS[step.state]} />
           </svg>
           <span className="min-w-0 [overflow-wrap:anywhere]">
-            {step.label}
+            {fromServer(step.label)}
             {step.state === 'declined' ? ` ${t('(you said no)')}` : ''}
             {step.state === 'failed' ? ` ${t('(did not work)')}` : ''}
           </span>
@@ -730,17 +740,28 @@ function Question({
   question: NonNullable<AgentAnswer['question']>
 }) {
   const [sent, setSent] = useState(false)
-  const answer = (agreed: boolean) => {
+  const answer = (agreed: boolean, choice?: string) => {
     setSent(true)
-    decide(turnId, question.id, agreed).catch(() => setSent(false))
+    decide(turnId, question.id, agreed, choice).catch(() => setSent(false))
   }
   return (
-    <Card label={question.text}>
-      <AgentPhotos photos={question.photos} count={question.photos.length} />
+    <Card label={question.sentences.map(fromServer).join(' ')}>
+      <AgentPhotos photos={question.photos} count={question.photo_count} short />
       <div className="flex flex-wrap gap-2">
         <button type="button" className={primary} disabled={sent} onClick={() => answer(true)}>
-          {question.button}
+          {fromServer(question.button)}
         </button>
+        {question.choices.map(({ id, label }) => (
+          <button
+            key={id}
+            type="button"
+            className={pill}
+            disabled={sent}
+            onClick={() => answer(true, id)}
+          >
+            {fromServer(label)}
+          </button>
+        ))}
         <button type="button" className={pill} disabled={sent} onClick={() => answer(false)}>
           {t('No')}
         </button>

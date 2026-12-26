@@ -14,6 +14,7 @@ import AppLockSettings from '../AppLockSettings'
 import BackupSettings from '../BackupSettings'
 import DevicesSettings from '../../features/devices/DevicesSettings'
 import LanguageSettings from '../LanguageSettings'
+import DatabaseSettings from '../DatabaseSettings'
 import NetworkSettings from '../NetworkSettings'
 import OriginalsSettings from '../OriginalsSettings'
 import PairSettings from '../PairSettings'
@@ -138,6 +139,7 @@ const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({
           <ServerAccounts />
           <DevicesSettings onLeave={onClose} />
           <NetworkSettings />
+          <DatabaseSettings />
           <UpdateSettings />
         </Part>
       ) : null}

@@ -126,7 +126,7 @@ it('makes a rule with a new project, only for photos from today', async () => {
   fireEvent.click(dialog.getByLabelText('Only new photos from today'))
   fireEvent.click(dialog.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-  expect(saved()).toMatchObject({ albums: ['2'], title: 'Notes', mobileData: false })
+  expect(saved()).toMatchObject({ albums: ['2'], title: 'Notes', projectExists: false })
   expect(saved()?.project).toMatch(/^[0-9a-f-]{36}$/)
   expect(saved()?.from).toBe(new Date().setHours(0, 0, 0, 0))
 })
@@ -151,6 +151,7 @@ it('keeps what the user did not change, and says that an album moves', async () 
       albums: ['1', '2'],
       project: 'p1',
       title: 'Everyday',
+      projectExists: true,
       mobileData: true,
       from: 1_700_000_000_000,
     })

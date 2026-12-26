@@ -94,6 +94,29 @@ class BackupRunTest {
         assertEquals(listOf("a.jpg"), log.finished)
     }
 
+    /** A large film takes long, and a computer can be faster. */
+    @Test
+    fun aPhotoThatIsTrashedWhileItIsSentStaysThere() {
+        photos += GalleryPhoto("a.jpg")
+        arciva.before = { path -> if (path.startsWith("/v1/uploads/1")) state(photos[0], "trashed") }
+        assertTrue(run())
+        assertTrue("not completed", arciva.stored.isEmpty())
+        assertEquals("trashed", arciva.states[sha(photos[0].bytes)])
+        assertEquals(listOf("a.jpg"), log.finished)
+    }
+
+    /** Whoever chose a project that was there sees it as made, see `saveRule`. */
+    @Test
+    fun aProjectThatWasThereIsNotCreatedAgain() {
+        rules = listOf(rules[0].copy(project = "deleted"))
+        log.keepMade("deleted")
+        photos += GalleryPhoto("a.jpg")
+        assertTrue(run())
+        assertTrue(arciva.created.isEmpty())
+        assertEquals(setOf("deleted"), log.gone)
+        assertEquals("the photo is in the library", 1, arciva.stored.size)
+    }
+
     @Test
     fun theSamePhotoInTwoAlbumsGoesIntoBothProjects() {
         arciva.projects += "8"

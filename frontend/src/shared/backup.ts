@@ -34,6 +34,7 @@ export type RuleChoice = {
   albums: string[]
   /** Without one, the rule only backs up. */
   project: string | null
+  /** The app creates the project with it if the server does not have it. */
   title: string | null
   mobileData: boolean
   /** Photos that came to the phone before are left out. In milliseconds. */
@@ -88,12 +89,13 @@ export const allowBackup = () => call('allow')
 export const changeBackup = (change: BackupChange) => call('change', change)
 export const runBackup = (rule?: string) => call('run', rule ? { rule } : {})
 /** Without an ID, it is a new rule. */
-export const saveRule = (rule: RuleChoice & { id?: string }) => call('saveRule', rule)
+export const saveRule = (rule: RuleChoice & { id?: string; projectExists?: boolean }) =>
+  call('saveRule', rule)
 /**
  * Makes a rule. Its first backup starts at once as a transfer that the user watches, for which
  * Android gives more time than for the usual runs.
  */
-export async function addRule(rule: RuleChoice, before: BackupRule[]) {
+export async function addRule(rule: Parameters<typeof saveRule>[0], before: BackupRule[]) {
   const saved = await saveRule(rule)
   const added = saved.rules?.find(({ id }) => !before.some((one) => one.id === id))
   // Without the transfer, the usual runs send the photos.

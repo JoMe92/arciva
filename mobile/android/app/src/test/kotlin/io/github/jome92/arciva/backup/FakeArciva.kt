@@ -183,7 +183,8 @@ class FakeArciva : Dispatcher() {
                     breaksAfterPart = false
                     MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST)
                 } else {
-                    json(JSONObject().put("complete", true))
+                    val known = states[sha(parts[id]!!)] in setOf("present", "trashed")
+                    json(JSONObject().put("complete", true).put("duplicate", known))
                 }
             }
         }

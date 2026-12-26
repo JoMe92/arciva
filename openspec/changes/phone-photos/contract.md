@@ -46,7 +46,7 @@ An unknown value of `waitsFor` is shown as "Waits".
 
 | Call of `ArcivaBackup` | Effect |
 | --- | --- |
-| `saveRule({id?, albums, project, title, mobileData, from})` | Makes a rule without `id`, changes it with one. Its albums leave the other rules. `project` can be an ID that the interface has just made |
+| `saveRule({id?, albums, project, title, mobileData, from})` | Makes a rule without `id`, changes it with one. Its albums leave the other rules. `project` can be an ID that the interface has just made. `projectExists: true` says that the server has it, so that the app does not create it again if the user deletes it before the first photo arrives |
 | `removeRule({id})` | Nothing is deleted on the phone or on the server |
 | `confirmRules()` | Starts the rules on another server or account. Until then they wait with `not-connected` |
 | `run({rule?})` | As today: tries failed files again. With `rule`, the first backup of it runs as a transfer that the user has started |

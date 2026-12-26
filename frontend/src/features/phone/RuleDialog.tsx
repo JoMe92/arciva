@@ -88,6 +88,8 @@ export default function RuleDialog({
       albums: [...chosen],
       project,
       title: target === NEW ? title.trim() : project && nameOf(project),
+      // Only a new one may be created. Others may be deleted before the first photo arrives.
+      projectExists: target !== NEW,
       mobileData,
       from: onlyNew ? (rule?.from ?? startOfToday()) : null,
     }

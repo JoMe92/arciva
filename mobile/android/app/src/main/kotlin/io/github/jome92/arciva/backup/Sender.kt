@@ -182,9 +182,11 @@ class Sender(
             log.keepUpload(file, upload)
             received = ArcivaApi.Received(0, upload.known)
         }
+        // After a break, the answer that would say so is lost.
+        var known = received.complete
         if (!received.complete) {
             try {
-                sendRest(file, upload, received.bytes, checksum.size)
+                known = sendRest(file, upload, received.bytes, checksum.size)
             } catch (error: ApiError) {
                 if (error.status != 409) throw error
                 // The server was still busy with what arrived before a break. The next run asks it
@@ -192,9 +194,14 @@ class Sender(
                 throw IOException(error)
             }
         }
+        // To complete it would take the photo out of the trash.
+        if (known && file.rule != null && isTrashed(checksum)) return finish(file, target(file))
         api.complete(upload)
         finish(file, upload.project)
     }
+
+    private fun isTrashed(checksum: Checksum) =
+        api.check(listOf(checksum.sha256))[checksum.sha256]?.state == ArcivaApi.TRASHED
 
     /** The project for a file. Null as well if the one of its rule was deleted. */
     private fun target(file: SourceFile) =
@@ -262,7 +269,7 @@ class Sender(
         photos.forEach { finish(it.first, put) }
     }
 
-    private fun sendRest(file: SourceFile, upload: OpenUpload, offset: Long, size: Long) {
+    private fun sendRest(file: SourceFile, upload: OpenUpload, offset: Long, size: Long): Boolean =
         readFile { file.open() }.use { stream ->
             readFile { skip(stream, offset) }
             var sent = offset
@@ -273,7 +280,6 @@ class Sender(
                 onProgress(file, sent)
             }
         }
-    }
 
     private fun skip(stream: InputStream, bytes: Long) {
         var left = bytes

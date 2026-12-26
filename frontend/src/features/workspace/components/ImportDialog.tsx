@@ -230,7 +230,8 @@ export default function ImportDialog({
     false
   const pickInApp = useMutation({
     mutationFn: () =>
-      pickForBackup({ project: projectId!, title: projectName ?? null, mobileData }),
+      // Without a title, the app does not create the project again if somebody has deleted it.
+      pickForBackup({ project: projectId!, title: null, mobileData }),
   })
   const [card, setCard] = useState<Card | null>(null)
   const [cardError, setCardError] = useState<string | null>(null)

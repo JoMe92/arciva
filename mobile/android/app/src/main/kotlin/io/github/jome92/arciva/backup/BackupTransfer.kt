@@ -37,8 +37,9 @@ class BackupTransfer : JobService() {
             if (!turn.takeFirst(stopped::get)) return@Thread
             val end = try {
                 BackupWork(applicationContext, mobile, stopped::get, notification::show, rule).run()
-            } catch (_: RuntimeException) {
-                // Here nobody else catches it, and the app would end.
+            } catch (_: Exception) {
+                // Here nobody else catches it, and the app would end. Also an answer without the
+                // expected fields, for example from a proxy.
                 BackupWork.End.LATER
             } finally {
                 BackupSchedule.runMissed(applicationContext, turn.leave())

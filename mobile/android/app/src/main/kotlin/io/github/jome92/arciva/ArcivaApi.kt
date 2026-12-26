@@ -122,8 +122,11 @@ class ArcivaApi(
         return Received(answer.getLong("received"), answer.getBoolean("complete"))
     }
 
-    /** Sends the rest of a file. The stream begins with the byte at `offset`. */
-    fun send(upload: OpenUpload, rest: InputStream, offset: Long, size: Long, onSent: (Int) -> Unit) {
+    /**
+     * Sends the rest of a file. The stream begins with the byte at `offset`. Returns whether the
+     * account got the same file from somebody else meanwhile.
+     */
+    fun send(upload: OpenUpload, rest: InputStream, offset: Long, size: Long, onSent: (Int) -> Unit): Boolean {
         val connection = open("PUT", "/v1/uploads/${upload.assetId}", upload.token)
         connection.setRequestProperty("Content-Type", "application/octet-stream")
         connection.setRequestProperty("Upload-Offset", offset.toString())
@@ -140,7 +143,7 @@ class ArcivaApi(
                     onSent(length)
                 }
             }
-            answer(connection)
+            return answer(connection).optBoolean("duplicate")
         } finally {
             connection.disconnect()
         }

@@ -1,4 +1,4 @@
-import { LOCALE } from '../../shared/language'
+import { formatDateTime } from '../../shared/format'
 
-export const formatTime = (iso: string) =>
-  new Date(iso).toLocaleString(LOCALE, { dateStyle: 'medium', timeStyle: 'short' })
+/** Moved: `formatDateTime` in `shared/format.ts`. Import it from there in new code. */
+export const formatTime = (iso: string) => formatDateTime(iso)

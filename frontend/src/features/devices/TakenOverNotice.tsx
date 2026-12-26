@@ -18,15 +18,6 @@ export default function TakenOverNotice() {
       urgent
       title={t('Another computer has taken over')}
       onClose={() => setHidden(true)}
-      actions={
-        <button
-          type="button"
-          onClick={() => setHidden(true)}
-          className="btn btn--secondary btn--compact"
-        >
-          {t('Only look')}
-        </button>
-      }
     >
       {t(
         'This is the earlier server. You can still look at photos here, but it accepts no changes. Open Arciva at its new address.'

@@ -1,4 +1,5 @@
 import SegmentedChoice from '../../components/SegmentedChoice'
+import Loading from '../../components/Loading'
 import type { ChartEdition } from '../../shared/api/colorProfiles'
 import { DEFAULT_CORNERS, turnCorners } from './chartPlaces'
 import { ChartPhoto } from './ChartPhoto'
@@ -18,12 +19,12 @@ function State({ state }: { state: ColorChartState }) {
     return (
       <div role="alert" className="message message--danger">
         <p>{t('Could not read the chart. {error}', { error })}</p>
-        <button type="button" onClick={() => search(false)} className="btn btn--plain">
+        <button type="button" onClick={() => search(false)} className="btn btn--secondary mt-2">
           {t('Try again')}
         </button>
       </div>
     )
-  if (busy && !chart?.reading) return <p role="status">{t('Looking for the color chart…')}</p>
+  if (busy && !chart?.reading) return <Loading>{t('Looking for the color chart…')}</Loading>
   if (chart?.reading) return null
   if (corners)
     return (

@@ -62,7 +62,7 @@ describe('Settings of the search by meaning', () => {
     expect(
       ((await screen.findByRole('radio', { name: /TensorX/ })) as HTMLInputElement).disabled
     ).toBe(true)
-    fireEvent.click(screen.getByRole('button', { name: 'Add TensorX key' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add TensorX key…' }))
     expect(screen.getByText(/1,171 descriptions are sent to TensorX once/)).toBeTruthy()
     const field = screen.getByLabelText('TensorX key') as HTMLInputElement
     expect(field.type).toBe('password')
@@ -76,7 +76,7 @@ describe('Settings of the search by meaning', () => {
 
   it('keeps the form open if the key does not work', async () => {
     show(STATE, () => Response.json({ detail: 'TensorX does not accept it.' }, { status: 409 }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Add TensorX key' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Add TensorX key…' }))
     fireEvent.change(screen.getByLabelText('TensorX key'), { target: { value: 'wrong' } })
     fireEvent.click(screen.getByRole('button', { name: 'Check and save' }))
     expect((await screen.findByRole('alert')).textContent).toBe('TensorX does not accept it.')
@@ -85,7 +85,7 @@ describe('Settings of the search by meaning', () => {
   it('warns where the key could be read on the way', async () => {
     vi.stubGlobal('isSecureContext', false)
     show(STATE)
-    fireEvent.click(await screen.findByRole('button', { name: 'Add TensorX key' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Add TensorX key…' }))
     expect(screen.getByText(/This connection is not encrypted/)).toBeTruthy()
   })
 
@@ -115,13 +115,29 @@ describe('Settings of the search by meaning', () => {
   it('tells why the service refuses the key', async () => {
     show({ ...WITH_KEY, problem: 'TensorX does not accept the key.' })
     expect((await screen.findByRole('status')).textContent).toMatch(/does not accept the key/)
-    expect(screen.getByRole('button', { name: 'Replace key' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Remove key' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Replace key…' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Remove key…' })).toBeTruthy()
+  })
+
+  it('asks before it removes a key, which cannot be shown again', async () => {
+    const calls = show(WITH_KEY, () => Response.json(STATE))
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove key…' }))
+    expect(screen.getByRole('alert').textContent).toMatch(/Remove the key\?/)
+    expect(calls).toEqual([])
+    fireEvent.click(screen.getByRole('button', { name: 'Keep' }))
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(calls).toEqual([])
+    fireEvent.click(screen.getByRole('button', { name: 'Remove key…' }))
+    const remove = screen.getByRole('button', { name: 'Remove key' })
+    expect(remove.className).toContain('btn--danger-plain')
+    fireEvent.click(remove)
+    expect(await screen.findByRole('button', { name: 'Add TensorX key…' })).toBeTruthy()
+    expect(calls).toEqual([['DELETE /ai/search/key', undefined]])
   })
 
   it('does not offer to remove the key of the server', async () => {
     show({ ...WITH_KEY, key: 'server', key_end: null })
     expect(await screen.findByText('The key is provided by this server.')).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Remove key' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Remove key…' })).toBeNull()
   })
 })

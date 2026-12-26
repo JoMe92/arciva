@@ -4,6 +4,7 @@ import type { SuggestedAdjustments } from '../../shared/api/assets'
 import { correctedParts, withSuggestion, type QuickFixAction } from './autoActions'
 import { createDefaultQuickFixState, type QuickFixState } from './quickFixState'
 import { t } from '../../shared/i18n'
+import { formatNumber } from '../../shared/format'
 
 /** Few enough for a quick answer, so a long selection shows progress. */
 const BATCH = 24
@@ -43,7 +44,10 @@ export function useAutoAdjust({
         for (let start = 0; start < ids.length; start += BATCH) {
           if (ids.length > BATCH) {
             notify({
-              message: t('Correcting photos: {start} of {length}…', { start, length: ids.length }),
+              message: t('Correcting photos: {start} of {length}…', {
+                start: formatNumber(start),
+                length: formatNumber(ids.length),
+              }),
             })
           }
           Object.assign(found, await suggest(ids.slice(start, start + BATCH)))

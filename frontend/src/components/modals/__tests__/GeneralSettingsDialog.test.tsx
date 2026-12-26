@@ -12,6 +12,7 @@ vi.mock('../../../features/auth/AccountSettings', () => ({ default: () => null }
 vi.mock('../../../features/auth/ServerAccounts', () => ({
   default: () => <h3>Accounts of this server</h3>,
 }))
+vi.mock('../../AnalogSettings', () => ({ default: () => null }))
 vi.mock('../../AppearanceSettings', () => ({ default: () => null }))
 vi.mock('../../AppLockSettings', () => ({ default: () => null }))
 vi.mock('../../BackupSettings', () => ({ default: () => null }))

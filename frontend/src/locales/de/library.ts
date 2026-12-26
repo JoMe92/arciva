@@ -462,8 +462,8 @@ const texts: Texts = {
     'Fünf Belichtungen auf Film: −3, −1,5, 0, +1 und +2 Blenden. Das normal belichtete RAW-Foto kann für alle dasselbe sein.',
   'Scan all pictures with the same settings, without automatic corrections.':
     'Scanne alle Bilder mit denselben Einstellungen, ohne automatische Korrekturen.',
-  'Develop a scan of a negative in the film studio first. Other edits of the photos are not used.':
-    'Entwickle den Scan eines Negativs zuerst im Filmstudio. Andere Bearbeitungen der Fotos werden nicht berücksichtigt.',
+  'Develop a scan of a negative first: in a project, under Edit, Film development. Other edits of the photos are not used.':
+    'Entwickle den Scan eines Negativs zuerst: in einem Projekt unter Bearbeiten, Filmentwicklung. Andere Bearbeitungen der Fotos werden nicht berücksichtigt.',
   'Could not save the profile. {saveError}':
     'Das Profil konnte nicht gespeichert werden. {saveError}',
   '2. Result': '2. Ergebnis',

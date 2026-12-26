@@ -518,7 +518,6 @@ export function DetailView({
   photoOnly = false,
   onPhotoOnlyChange,
   split = false,
-  compareScan = false,
   aids,
   onToggleAid,
 }: {
@@ -556,8 +555,6 @@ export function DetailView({
   onPhotoOnlyChange?: (photoOnly: boolean) => void
   /** Shows the photo without edits beside the edited one. */
   split?: boolean
-  /** The photo without edits is the scan of the film, not the developed photo. */
-  compareScan?: boolean
   aids?: PhotoAids
   onToggleAid?: (aid: keyof PhotoAids) => void
 }) {
@@ -961,10 +958,7 @@ export function DetailView({
 
   // Sliders make a new state all the time, but rarely change what the original needs.
   const splitShown = split && !cropModeActive && !working && Boolean(quickFixState)
-  const originalState =
-    splitShown && quickFixState
-      ? { ...withoutLook(quickFixState), ...(compareScan && { film: null }) }
-      : null
+  const originalState = splitShown && quickFixState ? withoutLook(quickFixState) : null
   const originalPayloadText = JSON.stringify(originalState && renderedPayload(originalState))
   const originalPayload = useMemo(() => JSON.parse(originalPayloadText), [originalPayloadText])
   const originalSrc = cur && originalState ? developedPreview(cur, originalState) : null

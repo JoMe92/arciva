@@ -13,6 +13,7 @@ const SOURCES = import.meta.glob<string>('/src/**/*.tsx', {
 const SECTIONS: [string, string][] = [
   ['components/AppearanceSettings.tsx', 'Appearance'],
   ['components/LanguageSettings.tsx', 'Language'],
+  ['components/AnalogSettings.tsx', 'Analog photography'],
   ['components/AppLockSettings.tsx', 'App lock'],
   ['components/PairSettings.tsx', 'RAW and JPEG'],
   ['features/auth/AccountSettings.tsx', 'Account'],
@@ -50,8 +51,8 @@ const source = (path: string) => {
 const found = (pattern: RegExp, files = FILES) => files.filter((path) => pattern.test(source(path)))
 
 describe('the settings', () => {
-  it('has 18 sections', () => {
-    expect(SECTIONS).toHaveLength(18)
+  it('has 19 sections', () => {
+    expect(SECTIONS).toHaveLength(19)
   })
 
   it.each(SECTIONS)(

@@ -109,7 +109,7 @@ While a user holds the compare button on an edited photo or the key B, the photo
 
 #### Scenario: No edits
 - **WHEN** a photo has no edits other than crop and geometry
-- **THEN** the button is not shown, except for developed scans in the film studio (see `film-studio`)
+- **THEN** the button is not shown, except for developed scans (see `film-studio`)
 
 ### Requirement: Before and after side by side
 Users SHALL be able to show an edited photo without and with its edits on both sides of a line. The line SHALL be movable with mouse, finger and keyboard, and SHALL stay visible while the photo is zoomed. Both sides SHALL have the same crop and geometry. Nothing is saved.
@@ -245,7 +245,7 @@ The value of a slider SHALL be editable as a number. A number outside the range 
 - **THEN** the value stays as it was
 
 ### Requirement: Order of the tools
-The tools SHALL be in at most six parts, in the same order on every device: light, color, crop, detail, looks, and what changes a part of the photo. So the parts that most photos need, light, color and crop, come first, and in each part the most frequent tool. On a wide screen, only the first tool of a part SHALL be open at first. The device SHALL remember the part, which tools are open, and the chosen channel or color of a tool. A part and a tool with changes SHALL be marked, also while they are closed.
+The tools SHALL be in at most six parts, in the same order on every device: light, color, crop, detail, looks, and what changes a part of the photo. So the parts that most photos need, light, color and crop, come first, and in each part the most frequent tool. Only the development of film, if it is offered, comes before them (see `film-studio`). On a wide screen, only the first tool of a part SHALL be open at first. The device SHALL remember the part, which tools are open, and the chosen channel or color of a tool. A part and a tool with changes SHALL be marked, also while they are closed.
 
 #### Scenario: Closed tool with changes
 - **WHEN** a photo has a vignette and its tool is closed

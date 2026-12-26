@@ -79,6 +79,12 @@ class UserOut(BaseModel):
     second_factor: bool = False
     # The server requires one, so nothing else works before it is set up.
     second_factor_missing: bool = False
+    # Whether the interface offers the tools for scans of film.
+    analog_tools: bool = False
+
+
+class MeChange(BaseModel):
+    analog_tools: bool
 
 
 class MeOut(UserOut):

@@ -62,6 +62,18 @@ describe('QuickFixPanel', () => {
     expect(screen.getByRole('tab', { name: 'Detail changed' })).toBeInTheDocument()
   })
 
+  it('has the tool for film first, but does not begin with it on phones', () => {
+    renderPanel(true, undefined, { film: true })
+    const tools = screen.getByRole('group', { name: 'Tools' }).querySelectorAll('button')
+    expect([...tools].map((tool) => tool.textContent?.trim())).toEqual([
+      'Film',
+      'Exposure',
+      'Levels',
+      'Curves',
+    ])
+    expect(tools[1]).toHaveAttribute('aria-pressed', 'true')
+  })
+
   it('shows one tool at a time on phones and marks the changed ones', () => {
     renderPanel(true)
     expect(screen.getByRole('region', { name: 'Exposure' })).toBeInTheDocument()

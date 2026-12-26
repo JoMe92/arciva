@@ -1,8 +1,7 @@
 import type { Helper, HelperState, Helping, WorkKind } from '../../shared/api/helpers'
 import type { StorageState } from '../../shared/api/homeStorage'
-import { formatTime } from '../auth/formatTime'
 import { t } from '../../shared/i18n'
-import { LOCALE } from '../../shared/language'
+import { formatDateTime, formatNumber } from '../../shared/format'
 import { countPhotos } from '../../shared/countPhotos'
 
 export const KINDS: Record<WorkKind, { name: string; hint: string }> = {
@@ -72,7 +71,7 @@ export function explain(helper: Helper, serverVersion: string): string | null {
     case 'away':
       return helper.last_seen_at
         ? t('Last seen {value}. It goes on as soon as it is there again.', {
-            value: formatTime(helper.last_seen_at),
+            value: formatDateTime(helper.last_seen_at),
           })
         : t('It is off, or Arciva does not run there. It goes on as soon as it is there again.')
     case 'outdated':
@@ -86,7 +85,7 @@ export function explain(helper: Helper, serverVersion: string): string | null {
       const next = helper.work.flatMap(({ rests_until }) => rests_until ?? []).sort()[0]
       return next
         ? t('Several photos failed one after the other. It gets a new chance at {next}.', {
-            next: formatTime(next),
+            next: formatDateTime(next),
           })
         : t('Several photos failed one after the other. It gets a new chance soon.')
     }
@@ -102,14 +101,7 @@ export const photos = (count: number) => countPhotos(count)
 
 /** A film is not a photo. */
 export const pieces = (count: number, kind: WorkKind) =>
-  kind === 'combine' ? count.toLocaleString(LOCALE) : photos(count)
-
-export function timeLeft(seconds: number): string {
-  if (seconds < 90) return t('about a minute left')
-  const minutes = Math.round(seconds / 60)
-  if (minutes < 90) return t('about {minutes} minutes left', { minutes })
-  return t('about {value} hours left', { value: Math.round(minutes / 60) })
-}
+  kind === 'combine' ? formatNumber(count) : photos(count)
 
 export const HELPING_STATES: Record<
   NonNullable<Helping['state']>,

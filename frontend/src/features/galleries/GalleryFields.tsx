@@ -1,6 +1,6 @@
 import type { GalleryOptions } from '../../shared/api/galleries'
-import { LOCALE } from '../../shared/language'
 import { t } from '../../shared/i18n'
+import { formatDate } from '../../shared/format'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const PERIODS = [7, 30, 90, 365]
@@ -9,8 +9,8 @@ export const USUAL_DAYS = 30
 
 export const inDays = (days: number) => new Date(Date.now() + days * DAY_MS).toISOString()
 
-export const formatDay = (iso: string) =>
-  new Date(iso).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric' })
+/** Moved: `formatDate` in `shared/format.ts`. Import it from there in new code. */
+export const formatDay = (iso: string) => formatDate(iso)
 
 /** What the owner of a gallery decides, now and later. */
 export function GalleryFields({

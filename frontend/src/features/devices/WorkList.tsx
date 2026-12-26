@@ -6,9 +6,9 @@ import {
   type DevicesOverview,
   type Work,
 } from '../../shared/api/helpers'
-import { KINDS, pieces, timeLeft } from './words'
+import { KINDS, pieces } from './words'
 import { rich, t } from '../../shared/i18n'
-import { LOCALE } from '../../shared/language'
+import { formatNumber, timeLeft } from '../../shared/format'
 
 function WorkRow({ work, helped }: { work: Work; helped: boolean }) {
   const queryClient = useQueryClient()
@@ -41,8 +41,8 @@ function WorkRow({ work, helped }: { work: Work; helped: boolean }) {
           {helped
             ? t('{value} done today, {value2} by helpers and {done_today_here} by the server', {
                 value: pieces(work.done_today, work.kind),
-                value2: (work.done_today - work.done_today_here).toLocaleString(LOCALE),
-                done_today_here: work.done_today_here.toLocaleString(LOCALE),
+                value2: formatNumber(work.done_today - work.done_today_here),
+                done_today_here: formatNumber(work.done_today_here),
               })
             : t('{value} done today', { value: pieces(work.done_today, work.kind) })}
         </p>
@@ -57,7 +57,7 @@ function WorkRow({ work, helped }: { work: Work; helped: boolean }) {
                     {
                       value: pieces(work.failed, work.kind),
                       value2: work.failed_photos.map((photo) => photo.name).join(', '),
-                      others,
+                      others: formatNumber(others),
                     }
                   )
                 : t('{value} could not be done: {value2}. The photos themselves are safe.', {

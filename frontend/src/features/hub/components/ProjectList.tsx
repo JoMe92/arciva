@@ -2,14 +2,8 @@ import React from 'react'
 import { withBase } from '../../../shared/api/base'
 import type { ImageHubProject } from '../../../shared/api/hub'
 import { countLabel } from '../utils'
-import { LOCALE } from '../../../shared/language'
 import { t } from '../../../shared/i18n'
-
-const DATE_FULL_FORMAT = new Intl.DateTimeFormat(LOCALE, {
-  year: 'numeric',
-  month: 'short',
-  day: 'numeric',
-})
+import { formatDate } from '../../../shared/format'
 
 type ProjectListProps = {
   projects: ImageHubProject[]
@@ -76,9 +70,7 @@ export default function ProjectList({
                   <div className="text-xs text-[var(--text-muted,#6B645B)]">
                     {t('{value} • Updated {word}', {
                       value: countLabel(project.asset_count),
-                      word: project.updated_at
-                        ? DATE_FULL_FORMAT.format(new Date(project.updated_at))
-                        : '—',
+                      word: formatDate(project.updated_at),
                     })}
                   </div>
                 </div>

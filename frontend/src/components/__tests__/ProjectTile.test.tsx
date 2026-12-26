@@ -23,7 +23,10 @@ it('opens the project, and a menu with three dots', () => {
   )
   expect(screen.getByText('1 photo')).toBeInTheDocument()
 
-  fireEvent.click(screen.getByRole('button', { name: 'Actions for Alps' }))
+  const dots = screen.getByRole('button', { name: 'Actions for Alps' })
+  // Its border would touch the one of the tile.
+  expect(dots).toHaveClass('icon-button', 'border-transparent')
+  fireEvent.click(dots)
   fireEvent.click(screen.getByRole('menuitem', { name: 'Project settings' }))
   expect(onSelect).toHaveBeenCalledOnce()
   expect(onOpen).not.toHaveBeenCalled()

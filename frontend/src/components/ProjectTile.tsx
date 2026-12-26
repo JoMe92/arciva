@@ -2,7 +2,7 @@ import type React from 'react'
 import type { Project } from '../features/projects/types'
 import { placeholderRatioForAspect } from '../features/projects/utils'
 import type { MenuItem } from './MenuEntries'
-import { OverflowMenu } from './OverflowMenu'
+import { MoreIcon, OverflowMenu } from './OverflowMenu'
 import { RawPlaceholder } from './RawPlaceholder'
 import { count as countOf, t } from '../shared/i18n'
 import { countPhotos } from '../shared/countPhotos'
@@ -65,6 +65,12 @@ export default function ProjectTile({
         <OverflowMenu
           label={t('Actions for {title}', { title: project.title })}
           items={menuItems}
+          // Without a border: it would touch the one of the tile.
+          trigger={{
+            className:
+              'icon-button border-transparent bg-transparent text-text-muted hover:text-text',
+            content: <MoreIcon className="h-5 w-5" aria-hidden="true" />,
+          }}
         />
       </div>
     </article>

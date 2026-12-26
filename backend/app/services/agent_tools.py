@@ -261,6 +261,22 @@ def done_label(order: Order) -> str:
     return done.replace("{}", count(changed))
 
 
+def _searched(
+    said: str, project: dict[str, Any] | None, trash: bool, photos: str
+) -> str:
+    """Whole sentences, as the page translates them."""
+    if trash:
+        if said:
+            return f"Searched for {said} in the trash: {photos}"
+        return f"Searched in the trash: {photos}"
+    if project:
+        title = _quoted(project["title"])
+        if said:
+            return f"Searched for {said} in {title}: {photos}"
+        return f"Searched in {title}: {photos}"
+    return f"Searched for {said}: {photos}" if said else f"Searched: {photos}"
+
+
 def summary_of(order: Order) -> str:
     """The same for the assistant, with the photos that stay as they were."""
     parts = [f"{done_label(order)}."]
@@ -473,10 +489,6 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
                 else "There are no such photos."
             )
         return places, homeless
-
-    async def agree_to_many(ids: list[str], action: str) -> None:
-        if len(ids) > MANY:
-            await turn.confirm(f"{action} {count(ids)}?", "Continue", ids)
 
     async def lines_of(photos: list[dict[str, Any]]) -> str:
         """What the assistant has to know about many photos, in one line for each."""
@@ -712,8 +724,9 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         place: dict[str, Any] = {"project_id": found["id"]} if found else {}
         if best_first:
             place["best_first"] = True
-        said = _quoted(meaning or words or "") if meaning or words else "your photos"
-        async with turn.step(f"Searching {said}") as step:
+        said = _quoted(meaning or words or "") if meaning or words else ""
+        doing = f"Searching {said}" if said else "Searching your photos"
+        async with turn.step(doing) as step:
             if only == "trash":
                 trashed: list[dict[str, Any]] = []
                 while True:
@@ -734,13 +747,10 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
                 page = await api.page(filters, limit=show, cursor=start, **place)
                 photos = page["assets"]
             total = page["total"]
-            where = f" in {_quoted(found['title'])}" if found else ""
-            where = " in the trash" if only == "trash" else where
-            about = f" for {said}" if meaning or words else ""
-            step.label = f"Searched{about}{where}: {count(total)}"
+            step.label = _searched(said, found, only == "trash", count(total))
             end = start + len(photos)
             if photos and (start or end < total):
-                step.label += f", read {start + 1} to {end}"
+                step.label = f"{step.label}, read {start + 1} to {end}"
             lines = await lines_of(photos)
             both = minimum_stars and not own_stars and total
             if both:
@@ -770,7 +780,12 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         async with turn.step("Looked for similar photos") as step:
             path = "/v1/image-hub/similar"
             found = await api.json("GET", path, params={"limit": 100})
-            step.label += f": {count(found['total'], 'group')}"
+            number = found["total"]
+            step.label = (
+                "Looked for similar photos: 1 group"
+                if number == 1
+                else f"Looked for similar photos: {number:,} groups"
+            )
         others, lines = [], []
         for group in found["groups"]:
             rest = [
@@ -903,7 +918,8 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
                 step.label = f"Looked at {count(found)} together"
                 jpeg = await asyncio.to_thread(contact_sheet, sheet)
                 return Image(data=jpeg, format="jpeg")
-            step.label = f"Looked at {found[0].get('original_filename') or 'a photo'}"
+            name = found[0].get("original_filename")
+            step.label = f"Looked at {name}" if name else "Looked at a photo"
             adjustments = None
             places = [p["project_id"] for p in found[0]["projects"]]
             clear = project or turn.project_id in places or len(places) == 1
@@ -981,7 +997,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
 
         sign = "+" if relative else ""
         parts = [f"{name} {value:{sign}g}" for name, value in values.items()]
-        parts += list(advanced or {})
+        parts += [_TOOLS.get(name, name) for name in advanced or {}]
         action = {
             "kind": "values",
             "values": values,
@@ -990,7 +1006,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         }
         words = {
             "doing": "Adjusting {}",
-            "asking": "Adjust {}",
+            "asking": "Adjust {}?",
             "done": f"Adjusted {{}}: {', '.join(parts)}",
         }
         return await developed(*await develop(photos, project, action, words))
@@ -1200,7 +1216,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         }
         words = {
             "doing": "Correcting {}",
-            "asking": "Correct {}",
+            "asking": "Correct {}?",
             "done": "Corrected {}",
         }
         return await developed(*await develop(photos, project, action, words))
@@ -1219,16 +1235,16 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
             raise ToolError("Give either from_photo, look or original.")
         source, style = None, None
         if original:
-            doing, asking, done = "Resetting {}", "Reset {}", "Reset {}"
+            doing, asking, done = "Resetting {}", "Reset {}?", "Reset {}"
         elif from_photo:
             [source] = await in_projects([await one(from_photo)], project)
             style = await api.adjustments(*source)
-            doing, asking = "Copying adjustments to {}", "Copy adjustments to {}"
+            doing, asking = "Copying adjustments to {}", "Copy adjustments to {}?"
             done = "Copied adjustments to {}"
         else:
             found = await find_look(look or "")
             style, title = found["adjustments"], _quoted(found["name"])
-            doing, asking = f"Applying {title} to {{}}", "Apply the look to {}"
+            doing, asking = f"Applying {title} to {{}}", "Apply the look to {}?"
             done = f"Applied {title} to {{}}"
         action = {"kind": "style", "style": style}
         words = {"doing": doing, "asking": asking, "done": done}
@@ -1262,12 +1278,16 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
             if not name:
                 return await unknown_photographer(photographer)
             look, strength = knowledge.look_of(name)
-            said = f"the style of {name}"
+            comparing = f"Compared with the style of {name}"
+            doing = f"Matching {{}} to the style of {name}"
+            done = f"Matched {{}} to the style of {name}"
         else:
             files = await example_files(example or "", project)
             measured = [await asyncio.to_thread(look_match.measure, f) for f in files]
             look, strength = look_match.average(measured), 1.0
-            said = "the look of the example"
+            comparing = "Compared with the look of the example"
+            doing = "Matching {} to the look of the example"
+            done = "Matched {} to the look of the example"
             shown = [("example", file) for file in files[:2]]
         tone = strength if tone is None else tone
         color = strength if color is None else color
@@ -1292,7 +1312,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
             places = await in_projects(photos, project)
             if len(places) > 1:
                 raise ToolError("Compare a single photo.")
-            async with turn.step(f"Compared with {said}"):
+            async with turn.step(comparing):
                 after = await api.adjustments(*places[0])
                 file = await render(places[0][0], after)
                 now = await asyncio.to_thread(look_match.measure, file)
@@ -1306,9 +1326,9 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
             "color": color,
         }
         words = {
-            "doing": f"Matching {{}} to {said}",
-            "asking": "Change the look of {}",
-            "done": f"Matched {{}} to {said}",
+            "doing": doing,
+            "asking": "Change the look of {}?",
+            "done": done,
         }
         order, places = await develop(photos, project, action, words)
         if len(places) == 1:
@@ -1427,7 +1447,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
 
         words = {
             "doing": "Turning {}",
-            "asking": "Turn {}",
+            "asking": "Turn {}?",
             "done": "Turned {}",
         }
         # To turn a photo twice would be wrong, unless it is measured again.
@@ -1471,7 +1491,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
             "rating": f"{stars} stars" if stars != 1 else "1 star",
             "picked": "picked" if picked else "not picked",
             "rejected": "rejected" if rejected else "not rejected",
-            "color_label": f"{color_label} label".replace("None", "no"),
+            "color_label": _LABELS.get(color_label or ""),
         }
         earlier: dict[str, dict[str, Any]] = {}
 
@@ -1509,7 +1529,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         said = ", ".join(names[name] for name in wanted)
         words = {
             "doing": "Rating {}",
-            "asking": "Rate {}",
+            "asking": "Rate {}?",
             "done": f"Marked {{all}}: {said}",
         }
         action = {"kind": "rate", "values": wanted}
@@ -1534,7 +1554,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
 
         words = {
             "doing": "Taking over the suggested stars of {}",
-            "asking": "Take over the suggested stars of {}",
+            "asking": "Take over the suggested stars of {}?",
             "done": "Took over the stars of {}",
         }
         action = {"kind": "take suggested", "project": place}
@@ -1576,7 +1596,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
 
         words = {
             "doing": "Changing the date of {}",
-            "asking": "Change the date of {}",
+            "asking": "Change the date of {}?",
             "done": "Changed the date of {}",
         }
         # A clock must not be corrected twice.
@@ -1614,7 +1634,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
 
         words = {
             "doing": "Changing the place of {}",
-            "asking": "Change the place of {}",
+            "asking": "Change the place of {}?",
             "done": "Changed the place of {}",
         }
         action = {"kind": "place", **values}
@@ -1646,8 +1666,12 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
             label = step.label
             # A single project is what the user asked for. More are a plan to agree to.
             if len(plan) > 1 and len(everything) > MANY:
-                parts = ", ".join(f"{_quoted(t)} ({len(ids):,})" for t, _, ids in plan)
-                question = f"Sort {count(everything)} into {where}? {parts}"
+                *parts, last = [(_quoted(t), f"{len(ids):,}") for t, _, ids in plan]
+                question = [
+                    f"Sort {count(everything)} into {where}?",
+                    *(f"{title} ({number})," for title, number in parts),
+                    f"{last[0]} ({last[1]})",
+                ]
                 await turn.confirm(question, "Sort", everything)
             for done, (title, project, ids) in enumerate(plan, start=1):
                 turn.check()
@@ -1670,8 +1694,12 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
             if len(plan) > 1:
                 step.label = f"Sorted {count(everything)} into {where}"
             elif new:
-                step.label = f"Created the project {_quoted(project['title'])}"
-                step.label += f" with {count(added)}" if ids else ""
+                title = _quoted(project["title"])
+                step.label = (
+                    f"Created the project {title} with {count(added)}"
+                    if ids
+                    else f"Created the project {title}"
+                )
             else:
                 step.label = f"Added {count(added)} to {_quoted(project['title'])}"
             if len(new) == 1 and len(plan) == 1:
@@ -1719,7 +1747,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
 
         words = {
             "doing": f"Removing {{}} from {title}",
-            "asking": f"Remove {{}} from {title}",
+            "asking": f"Remove {{}} from {title}?",
             "done": f"Removed {{}} from {title}",
             "button": "Remove",
         }
@@ -1803,7 +1831,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
 
         words = {
             "doing": "Moving {} to the trash",
-            "asking": "Move {} to the trash",
+            "asking": "Move {} to the trash?",
             "done": "Moved {} to the trash",
             "button": "Move to trash",
         }
@@ -1823,7 +1851,11 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
                 _call(turn, "POST", "/v1/trash", body)
             return done["changed"]
 
-        words = {"doing": "Restoring {}", "asking": "Restore {}", "done": "Restored {}"}
+        words = {
+            "doing": "Restoring {}",
+            "asking": "Restore {}?",
+            "done": "Restored {}",
+        }
         places = [(id_, None) for id_ in ids]
         return summary_of(await bulk({"kind": "restore"}, words, places, _PAGE, work))
 
@@ -1852,7 +1884,8 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         place = (await project_of(project))["id"] if project else None
         body = {"project_id": place, "photo_ids": ids, "settings": settings}
         async with turn.step(f"Exporting {count(ids)}") as step:
-            await agree_to_many(ids, "Export")
+            if len(ids) > MANY:
+                await turn.confirm([f"Export {count(ids)}?"], "Continue", ids)
             job = await api.json("POST", "/v1/export-jobs", json=body)
             path = f"/v1/export-jobs/{job['id']}"
             try:
@@ -1959,7 +1992,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         """Lead the user to a page, a project or a photo, or switch the colors of the
         application."""
         place: dict[str, Any] = {"theme": theme} if theme else {}
-        label = f"Switched to the {theme} theme" if theme else ""
+        label = _THEMES[theme] if theme else ""
         if project or photo:
             if photo:
                 place["photo_id"] = await one(photo)
@@ -1976,7 +2009,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
             label = "Opened a photo" if photo else label
         elif page:
             place["page"] = page
-            label = "Opened the settings" if page == "settings" else f"Opened: {page}"
+            label = _PAGES[page]
         if not place:
             raise ToolError("Say what to open.")
         async with turn.step(label):
@@ -2055,8 +2088,10 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
             if not missing:
                 return "All photos have a description."
             await turn.confirm(
-                f"Have {count(missing)} described by {state['company']}? This counts "
-                "towards your plan.",
+                [
+                    f"Have {count(missing)} described by {state['company']}?",
+                    "This counts towards your plan.",
+                ],
                 "Describe",
                 [],
             )
@@ -2073,8 +2108,11 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
             if not number:
                 return "All judged photos have reasons."
             await turn.confirm(
-                f"Have {count(number)} judged again by {state['company']}? This counts "
-                "towards your plan. Your own stars stay.",
+                [
+                    f"Have {count(number)} judged again by {state['company']}?",
+                    "This counts towards your plan.",
+                    "Your own stars stay.",
+                ],
                 "Judge again",
                 ids or [],
             )
@@ -2130,6 +2168,37 @@ _EMPTY: dict[str, Any] = {
     "tags": [],
     "archived": False,
     "stack_pairs_enabled": False,
+}
+#: What the tools of an adjustment are called, if it is not their name in the API. The
+#: page translates them, so all it should know have to be written here or in SLIDERS.
+_TOOLS = {
+    "hsl": "HSL",
+    "levels": "levels",
+    "splitToning": "split toning",
+    "colorGrading": "color grading",
+    "blackWhite": "black and white",
+    "pointColors": "point color",
+}
+_LABELS = {
+    "None": "no color label",
+    "Red": "red label",
+    "Green": "green label",
+    "Blue": "blue label",
+    "Yellow": "yellow label",
+    "Purple": "purple label",
+}
+_THEMES = {
+    "light": "Switched to light colors",
+    "dark": "Switched to dark colors",
+    "system": "Switched to the colors of the device",
+}
+_PAGES = {
+    "projects": "Opened the projects",
+    "library": "Opened the library",
+    "archive": "Opened the archive",
+    "trash": "Opened the trash",
+    "similar": "Opened the similar photos",
+    "settings": "Opened the settings",
 }
 _SAID = {"title": "title", "stack_pairs_enabled": "stacked pairs"}
 

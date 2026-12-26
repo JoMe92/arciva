@@ -24,7 +24,9 @@ export function setTexts(next: Texts, server: Texts = {}) {
 /** `Page {number} is empty.` finds this sentence with any number in it. */
 const patternOf = (sentence: string) =>
   new RegExp(
-    `^${sentence.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{(\w+)\}/g, '(?<$1>.+?)')}$`,
+    `^${sentence
+      .replace(/[.*+?^$()|[\]\\]/g, '\\$&')
+      .replace(/\{(\w+)\}/g, (_, name) => `(?<${name}>${WORDS[name]?.pattern ?? '.+?'})`)}$`,
     's'
   )
 
@@ -54,13 +56,44 @@ export function t(text: string, values?: Values, context?: string): string {
 }
 
 /** The server writes 6,128, which is another number in German. */
-const inOwnDigits = (values: Values = {}): Values =>
+const inOwnDigits = (value: string) =>
+  /^\d{1,3}(,\d{3})+$/.test(value) ? numberOf(value).toLocaleString(LOCALE) : value
+
+const numberOf = (words: string) => parseInt(words.replaceAll(',', ''), 10)
+
+/** One of several values, such as `exposure +0.3`. */
+function listed(entry: string): string {
+  const [, name, sign, value] = /^(.+) ([+-]?)(\d+(?:\.\d+)?)$/.exec(entry) ?? []
+  if (!name) return fromServer(entry)
+  const digits = Number(value).toLocaleString(LOCALE, { maximumFractionDigits: 6 })
+  return `${fromServer(name)} ${sign}${digits}`
+}
+
+/**
+ * What the server puts into a sentence is mostly a number or what a user wrote. Under these
+ * names it is English as well, such as `60 photos` in `Adjusting {photos}`.
+ */
+const WORDS: Record<string, { pattern: string; text: (value: string) => string }> = {
+  photos: {
+    pattern: '[\\d,]+ photos?',
+    text: (value) => count(numberOf(value), '{n} photo', '{n} photos'),
+  },
+  projects: {
+    pattern: '[\\d,]+ projects?',
+    text: (value) => count(numberOf(value), '{n} project', '{n} projects'),
+  },
+  // Each language has its own quotes. What is between them stays.
+  title: { pattern: '“.*”', text: (value) => t('“{name}”', { name: value.slice(1, -1) }) },
+  project: { pattern: '“.*”', text: (value) => WORDS.title.text(value) },
+  doing: { pattern: '.+', text: (value) => fromServer(value) },
+  list: { pattern: '.+', text: (value) => value.split(', ').map(listed).join(', ') },
+}
+
+const translated = (values: Record<string, string> = {}): Values =>
   Object.fromEntries(
     Object.entries(values).map(([name, value]) => [
       name,
-      /^\d{1,3}(,\d{3})+$/.test(String(value))
-        ? Number(String(value).replaceAll(',', '')).toLocaleString(LOCALE)
-        : value,
+      WORDS[name]?.text(value) ?? inOwnDigits(value),
     ])
   )
 
@@ -72,7 +105,7 @@ export function fromServer(sentence: string): string {
   if (texts[sentence]) return texts[sentence]
   for (const { pattern, text } of sentences) {
     const found = pattern.exec(sentence)
-    if (found) return put(text, inOwnDigits(found.groups))
+    if (found) return put(text, translated(found.groups))
   }
   return sentence
 }

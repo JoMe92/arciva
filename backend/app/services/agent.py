@@ -329,25 +329,14 @@ class Turn:
         always = words.get("button")
         if not always and not suggested and waiting <= agent_tools.MANY:
             return await agent_orders.agree(order)
-        question = f"{_said(words['asking'], waiting)}?"
+        question = [_said(words["asking"], waiting)]
         button, choices = always or "Continue", {}
         if suggested:
             own = waiting - suggested
-            stars = f"{words['stars']} stars" + (
-                " or more" if words["stars"] < 5 else ""
-            )
-            rated = (
-                f"You gave {stars} to {own:,} of them yourself."
-                if own
-                else (f"You gave {stars} to none of them yourself.")
-            )
-            question += (
-                f" {rated} The {'other ' if own else ''}{suggested:,} only have stars "
-                "that the AI suggested."
-            )
+            question += _whose_stars(words["stars"], own, suggested)
             button = f"All {waiting:,}"
             if own:
-                choices = {"own": f"Only my {own:,}"}
+                choices = {"own": f"Only my {own:,}" if own > 1 else "Only my photo"}
         photos = await self._first_photos(order)
         try:
             choice = await self.confirm(question, button, photos, choices, waiting)
@@ -416,17 +405,21 @@ class Turn:
 
     async def confirm(
         self,
-        question: str,
+        question: list[str],
         button: str,
         photos: list[str],
         choices: dict[str, str] | None = None,
         number: int | None = None,
     ) -> str:
-        """Returns the choice, or an empty text for the button. Raises for a no."""
+        """Returns the choice, or an empty text for the button. Raises for a no.
+
+        The question is in whole sentences, which the page translates one by one.
+        """
         self._decision = asyncio.get_running_loop().create_future()
         self.answer.question = schemas.AgentQuestion(
             id=secrets.token_urlsafe(8),
-            text=question,
+            text=" ".join(question),
+            sentences=question,
             button=button,
             choices=[
                 schemas.AgentChoice(id=id_, label=label)
@@ -583,6 +576,24 @@ class _Unanswered(_Declined):
 
 def _said(words: str, photos: int) -> str:
     return words.replace("{}", count(photos))
+
+
+def _whose_stars(stars: int, own: int, suggested: int) -> list[str]:
+    """How many of the photos the user has rated, and how many only the AI."""
+    if not own:
+        return [
+            "You gave these stars to none of them yourself.",
+            "They only have stars that the AI suggested.",
+        ]
+    if stars == 5:
+        rated = f"You gave 5 stars to {own:,} of them yourself."
+    elif stars == 1:
+        rated = f"You gave stars to {own:,} of them yourself."
+    else:
+        rated = f"You gave {stars} stars or more to {own:,} of them yourself."
+    if suggested == 1:
+        return [rated, "The other one only has stars that the AI suggested."]
+    return [rated, f"The other {suggested:,} only have stars that the AI suggested."]
 
 
 def _shown(photos: dict[str, str | None]) -> list[schemas.AgentPhoto]:

@@ -379,6 +379,8 @@ class AgentQuestion(BaseModel):
 
     id: str
     text: str
+    # The same, one by one, so that the page can translate them.
+    sentences: List[str] = Field(default_factory=list)
     button: str
     # Other ways to say yes, such as only a part of the photos.
     choices: List[AgentChoice] = Field(default_factory=list)

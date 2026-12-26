@@ -37,14 +37,25 @@ export default {
 
 Sentences of the server are in `server.ts`, with braces where Python puts in a value. They have to be the same as in the Python source.
 
+What is in the braces stays as it is, except for numbers and for what the server says itself. `WORDS` in `src/shared/i18n.ts` has the names for that:
+
+| Name | Value |
+| --- | --- |
+| `{photos}`, `{projects}` | "60 photos" |
+| `{title}`, `{project}` | a name in quotes, which every language writes in its own way |
+| `{list}` | several words, such as "exposure +0.3, contrast -1". Each has a text of its own |
+| `{doing}` | another sentence, such as the step in "Adjusting 60 photos (30 of 60)" |
+
+If two sentences fit, the first one in the file counts.
+
 ## Tests
 
 | Test | Finds |
 | --- | --- |
 | `src/locales/__tests__/texts.test.ts` | texts without a translation, translations that nobody uses, other values than in English, and texts that do not pass through `t` |
-| `backend/tests/test_translations.py` | sentences that the server does not say any more |
+| `backend/tests/test_translations.py` | sentences that the server does not say any more, and questions and steps of the assistant without a translation |
 
-A sentence of the server without a translation is not an error: it is shown in English.
+Any other sentence of the server without a translation is not an error: it is shown in English.
 
 ## Style of the German texts
 

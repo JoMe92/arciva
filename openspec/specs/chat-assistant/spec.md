@@ -220,7 +220,7 @@ All changes of an answer SHALL be undone together, however many photos they are,
 - **THEN** the other one is as before, and the chat says that one change stays
 
 ### Requirement: Decisions of the user
-Moving photos to the trash, removing them from a project, and changing more than 50 photos SHALL wait for the user. The question SHALL be written by Arciva and show the photos. Without an answer within five minutes, nothing SHALL change, and "Continue" SHALL ask once more.
+Moving photos to the trash, removing them from a project, and changing more than 50 photos SHALL wait for the user. The question SHALL be written by Arciva and show the photos. It, its buttons and the steps SHALL be in the language of the interface. Without an answer within five minutes, nothing SHALL change, and "Continue" SHALL ask once more.
 
 #### Scenario: No
 - **WHEN** the assistant wants to move photos to the trash and the user says no

@@ -17,11 +17,11 @@ The app SHALL let a user choose, for groups of albums, the project the photos go
 
 #### Scenario: Project was deleted
 - **WHEN** the project of a rule was deleted on the server
-- **THEN** the photos go into the library, the rule is paused, and the app says so
+- **THEN** the photos go into the library, their changes wait on the phone, and the rule asks for another project
 
 #### Scenario: Update of the app
 - **WHEN** a user had the backup on before rules existed
-- **THEN** it goes on as one rule into the library, with the same albums and network
+- **THEN** it goes on as one rule without a project, with the same albums and network, and the app offers to give it one
 
 ### Requirement: State of the backup
 The app SHALL show for each rule how many photos are backed up, wait and failed, why photos wait, and when the last one arrived.
@@ -96,7 +96,7 @@ A photo that is only on the phone SHALL be rated, flagged, edited and put into p
 
 #### Scenario: Deleted in the gallery
 - **WHEN** a user deletes an edited photo in the gallery before its backup
-- **THEN** its changes are dropped, and the app names the photo
+- **THEN** the app lists it under the photos that are gone, and drops its changes only after the user has confirmed
 
 #### Scenario: Same file from a computer
 - **WHEN** the same file was imported from a computer before the backup of the phone
@@ -143,3 +143,19 @@ A user who works without a server SHALL be able to connect one at any time. Phot
 #### Scenario: Connection breaks on the way
 - **WHEN** the connection breaks while photos and changes are sent
 - **THEN** it goes on later, and no project, photo or version exists twice
+
+#### Scenario: Photo arrives at night
+- **WHEN** the backup sends a photo with five stars and edits while the app is closed
+- **THEN** the server has the photo with its stars at once, shows no suggested deletion for it, and gets the edits when the app is opened
+
+#### Scenario: Another account on the phone
+- **WHEN** a user logs out and keeps the library on the phone, and somebody else logs in
+- **THEN** the second account sees nothing of it, and the app offers an empty library
+
+#### Scenario: Photo without a project
+- **WHEN** a photo of the phone belongs to a rule without a project
+- **THEN** it can be looked at, and the app offers to give the rule a project to rate and edit it
+
+#### Scenario: Permission taken away
+- **WHEN** the app may not read the photos of the phone any more
+- **THEN** no photo counts as gone, and no change is dropped

@@ -26,13 +26,13 @@ The question: how can the app for phones work with the photos of the phone alone
 
 **C is the goal that ADR-0012 names** ("rendering and synchronisation will be shared Rust code"), and too large to start with. D does not stand in its way: the part that answers can become Rust later, behind the same interface.
 
-**D is recommended.** All requests of the interface already pass `shared/api/` (22 calls of `fetch` elsewhere have to be moved first). There, a local library can answer instead of a server. It is TypeScript, so it runs on Android, on the iPhone and in the tests of the frontend. The same tests can ask the real server in CI and compare the answers, which keeps both in step.
+**D is recommended.** Everything the interface asks in JSON ends in one function below `shared/api/` (7 calls of `fetch` elsewhere have to be moved first). There, a local library can answer instead of a server. Pictures do not pass it: they are addresses that the app answers itself. It is TypeScript, so it runs on Android, on the iPhone and in the tests of the frontend. The same tests can ask the real server in CI and compare the answers, which keeps both in step.
 
 ## Where the data lives
 
 The storage of a WebView is a cache: the system may empty it when space is short, and it belongs to one address. If the address changes because a server is connected, it is gone. This is fine for the outbox of today, and wrong for the only copy of somebody's edits.
 
-So the local library keeps its data in a SQLite file of the app, through a small plugin: rows in, rows out. The interface does the thinking, the app does the keeping. The same file is read by the background run of the backup when a server is connected later.
+So the local library keeps its data in a SQLite file of the app, through a small plugin: rows in, rows out. The interface does the thinking, the app does the keeping. The background run of the backup sends files only. Changes are sent by the interface while the app is open, so their protocol exists once.
 
 SQLite as WebAssembly with the private file system of the browser was looked at as well. It needs special headers and a worker, and no source was found that tests it in the WebView of Android. Not used.
 
@@ -202,7 +202,6 @@ This section has the weakest evidence; I found no primary Android or Chromium do
 
 - Whether Android decodes the RAW files of phones (DNG) well enough for a preview. Task 5.2.
 - How fast a timeline of 50,000 photos of the gallery is on the Redmi A3. Task 3.1 of `mobile-app` is still open.
-- Whether the system backup of Android (up to 25 MB for an app) is enough for the edits of a large gallery. Task 5.9.
 - The same for the iPhone.
 
 ## Sources

@@ -36,8 +36,8 @@ Every part is of use without the ones after it.
 - New capability: `phone-photos`
 - New decision record: the local library of the app, which changes [ADR-0012](../../../docs/architecture/adrs/ADR-0012-mobile-app.md)
 - Changed capabilities: `mobile-app` (still a change), `ai-photos`, `photo-library`, `photo-import`
-- New columns: `assets.origin`, `assets.kind`, `assets.kind_by`, `assets.placeholder`, `photo_analyses.discard`
-- New fields of the upload: origin, album and the ID from the phone. Lists of photos carry a placeholder
+- New columns: `assets.source`, `assets.keep`, `assets.kind`, `assets.kind_by`, `assets.placeholder`, `photo_analyses.discard`
+- New fields of the upload: source, album, the ID from the phone, and its stars, flag and label. Lists of photos carry a placeholder
 - New part of the interface: the local library below `frontend/src/shared/api/`, and a plugin of the app that keeps its rows in SQLite
 - Affected code: `backup/` and `phone/` of the app for Android, `OfflineServer`, `BackupSettings.tsx`, uploads, filters of the library, analysis of photos, suggestions
 - The iPhone app has the same backup and gets the same rules afterwards
@@ -47,12 +47,14 @@ Every part is of use without the ones after it.
 - Documents and screenshots can show passwords, accounts and chats. They are only sent to the AI if the user has allowed it for phone photos, apart from the AI functions for other photos.
 - Without a server there is no search, no RAW development, no AI and no recognition. The app says so where these would be.
 - Without a server, the edits exist on the phone only, until the user saves them as a file or connects a server.
-- Without the AI functions there are kinds, but no suggested deletions, except for copies of the same shot.
+- Without the AI functions there are kinds, but no suggested deletions. Documents and notes need the recognition of things.
+- Stars and edits need a project, as everywhere in Arciva. A rule without a project only backs up.
+- Changes are sent while the app is open. Until then they are on the phone, and stars travel with the upload.
 - A suggestion can be wrong. So nothing is deleted without the user, the trash keeps what was moved there, and "Keep" ends a suggestion for good.
 - Photos of the phone that are also in the backup of Google stay there. Arciva cannot delete anything in the account of Google.
 
 | Document | Content |
 | --- | --- |
-| [design.md](design.md) | What exists, decisions, data, protocol, and what is not checked yet |
+| [design.md](design.md) | What exists, decisions, data, protocol, what the check changed |
 | [research.md](research.md) | Ways to work without a server, what others do, sources |
 | [tasks.md](tasks.md) | Order of work |

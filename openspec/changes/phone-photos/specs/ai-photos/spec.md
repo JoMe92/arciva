@@ -21,7 +21,7 @@ For phone photos, the AI SHALL say whether the photo is worth keeping, with one 
 
 #### Scenario: Without the AI functions
 - **WHEN** the AI functions are off
-- **THEN** only copies of the same shot are suggested
+- **THEN** no photo is suggested for deletion
 
 ### Requirement: Consent for phone photos
 Phone photos SHALL only be sent to the AI after the user has allowed it for them, apart from the AI functions for other photos. The user SHALL be able to leave out screenshots and documents.

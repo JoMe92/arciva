@@ -41,11 +41,7 @@ export default function PageOverview({
       subtitle={countPages(pages.length)}
       wide
       onClose={onClose}
-      footerRight={
-        <button type="button" onClick={onClose} className="btn btn--secondary">
-          {t('Close')}
-        </button>
-      }
+      done
     >
       <ol
         aria-label={t('Pages')}
@@ -76,9 +72,10 @@ export default function PageOverview({
                 aria-label={t('Move {index} forward', { index: name(index) })}
                 disabled={index === 0}
                 onClick={() => onMove(index, index - 1)}
-                className="flex h-control w-control items-center justify-center disabled:opacity-30"
+                title={t('Move {index} forward', { index: name(index) })}
+                className="icon-button"
               >
-                <ChevronLeftIcon className="h-4 w-4" aria-hidden="true" />
+                <ChevronLeftIcon className="h-5 w-5" aria-hidden="true" />
               </button>
               <span className="text-caption text-text-muted">{name(index)}</span>
               <button
@@ -86,9 +83,10 @@ export default function PageOverview({
                 aria-label={t('Move {index} back', { index: name(index) })}
                 disabled={index === pages.length - 1}
                 onClick={() => onMove(index, index + 1)}
-                className="flex h-control w-control items-center justify-center disabled:opacity-30"
+                title={t('Move {index} back', { index: name(index) })}
+                className="icon-button"
               >
-                <ChevronRightIcon className="h-4 w-4" aria-hidden="true" />
+                <ChevronRightIcon className="h-5 w-5" aria-hidden="true" />
               </button>
             </div>
           </li>

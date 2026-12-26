@@ -266,7 +266,9 @@ function Viewer({
   }
 
   const bar = `transition-opacity ${photoOnly ? 'pointer-events-none opacity-0' : ''}`
-  const arrow = 'btn btn--photo absolute top-1/2 z-10 w-control -translate-y-1/2 px-0'
+  // `.icon-button` is not in a layer, so only an important utility can hide it.
+  const arrow =
+    'icon-button icon-button--photo absolute top-1/2 z-10 -translate-y-1/2 max-lg:hidden!'
   return createPortal(
     <div
       ref={dialogRef}
@@ -292,6 +294,15 @@ function Viewer({
       />
       <div className={`safe-top safe-x absolute inset-x-0 top-0 z-10 ${bar}`}>
         <div className="flex items-center gap-2 p-3">
+          <button
+            type="button"
+            onClick={close}
+            aria-label={t('Back to the gallery')}
+            title={t('Back to the gallery')}
+            className="icon-button icon-button--photo"
+          >
+            <ChevronLeftIcon className="h-5 w-5" aria-hidden="true" />
+          </button>
           <span className="rounded-full bg-photo-control px-3 py-1 text-xs tabular-nums">
             {t('{value} of {length}', { value: index + 1, length: photos.length })}
           </span>
@@ -305,9 +316,6 @@ function Viewer({
               {t('Download')}
             </a>
           ) : null}
-          <button type="button" onClick={close} className="btn btn--photo">
-            {t('Close')}
-          </button>
         </div>
       </div>
       {gallery.selection ? (
@@ -328,7 +336,7 @@ function Viewer({
           onClick={() => step(-1)}
           aria-label={t('Previous photo')}
           title={t('Previous photo (←)')}
-          className={`${arrow} left-3 max-lg:hidden`}
+          className={`${arrow} left-3`}
         >
           <ChevronLeftIcon className="h-5 w-5" aria-hidden="true" />
         </button>
@@ -339,7 +347,7 @@ function Viewer({
           onClick={() => step(1)}
           aria-label={t('Next photo')}
           title={t('Next photo (→)')}
-          className={`${arrow} right-3 max-lg:hidden`}
+          className={`${arrow} right-3`}
         >
           <ChevronRightIcon className="h-5 w-5" aria-hidden="true" />
         </button>

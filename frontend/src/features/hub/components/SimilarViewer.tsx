@@ -94,7 +94,8 @@ export default function SimilarViewer({
           type="button"
           onClick={onClose}
           aria-label={t('Back to the groups')}
-          className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full hover:bg-white/10"
+          title={t('Back to the groups')}
+          className="icon-button icon-button--photo"
         >
           <ChevronLeftIcon className="h-5 w-5" aria-hidden="true" />
         </button>

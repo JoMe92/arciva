@@ -654,3 +654,21 @@
     }
   }
 }
+
+/* Not in the layer, because `.icon-button` in index.css is not in one either,
+   and would win against it. */
+.icon-button.icon-button--photo {
+  border-color: transparent;
+  background-color: var(--photo-control);
+  color: var(--on-photo);
+}
+
+.icon-button.icon-button--photo:is(:hover, :active) {
+  border-color: transparent;
+  background-color: rgb(0 0 0 / 0.75);
+}
+
+.icon-button.icon-button--photo:focus-visible {
+  outline-color: var(--on-photo);
+  outline-offset: -4px;
+}

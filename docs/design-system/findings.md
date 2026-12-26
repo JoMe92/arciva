@@ -60,6 +60,15 @@ What did not fit in the interface, which rule it breaks, and what keeps it from 
 | D39 | Medium | White on `--success` had a contrast of 2.7, on badges and the button for picks | [Colours](foundations.md#colours) | `designSystem.test.ts` |
 | D44 | Low | On touch screens, the track of a slider ended in points | [Fields](components.md#fields) | Eye |
 | D45 | High | Without a connection, "Sending…" and "Saving…" stayed, and nobody heard that nothing was sent | [Sending and saving](patterns.md#sending-and-saving) | `queryClient.test.tsx` |
+| D75 | High | Main and second buttons were put together by hand in 14 files, each with its own height and size of text: the assistant, switching from another app, similar photos, cropping, looks, the settings of a project | [Button](components.md#button) | `buttonsAndDialogs.test.ts` |
+| D76 | High | News above the page had a filled button beside the main action of the page: "That was me", "Yes, once a day", "Load it" | [News above the page](components.md#news-above-the-page) | `buttonsAndDialogs.test.ts` |
+| D77 | High | Deleting a gallery and freeing space on the phone were filled main buttons, "Move to trash" was filled, and versions, looks, music and people were deleted with a filled red button outside of a footer | [Deleting and undoing](patterns.md#deleting-and-undoing) | `buttonsAndDialogs.test.ts` |
+| D78 | Medium | "Reset filters", "Clear all" and "Clear" for the same step, and "Reset" in cropping, as a box, an underlined text and a pill | [Button](components.md#button) | `buttonsAndDialogs.test.ts` |
+| D79 | Low | The menu of a computer or storage was called "More for …", that of a colour profile "Actions for …", and "Remove…" had no icon | [Menu](components.md#menu) | `buttonsAndDialogs.test.ts` |
+| D80 | High | Dialogs that save themselves ended with "Close", and "Done" was filled in one dialog, outlined in the next and built by hand in a third | [Dialog](components.md#dialog) | `ModalShell.test.tsx`, `buttonsAndDialogs.test.ts` |
+| D81 | Medium | The "×" of every dialog was built by hand, and so were the round buttons of the assistant, the comparison and the video | [Button](components.md#button) | `buttonsAndDialogs.test.ts` |
+| D82 | Low | "Delete" stood left of "Keep" or "Keep it", "Cancel" and "Done" did the same in two dialogs, and "Only look" did what "×" does | [Dialog](components.md#dialog) | `DeleteQuestion.test.tsx`, `buttonsAndDialogs.test.ts` |
+| D83 | Low | Going back from a view of the whole screen was built four times, and a photo of a shared gallery had "Close" where all others have the arrow | [Dialog](components.md#dialog) | `buttonsAndDialogs.test.ts` |
 
 ## Limits
 

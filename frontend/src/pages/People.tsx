@@ -5,6 +5,7 @@ import { AppHeader, BottomNav } from '../components/AppNav'
 import PageTitle from '../components/PageTitle'
 import EmptyState from '../components/EmptyState'
 import SettingsDialog from '../components/modals/SettingsDialog'
+import DeleteQuestion from '../components/DeleteQuestion'
 import ModalShell from '../components/modals/ModalShell'
 import { countLabel } from '../features/hub/utils'
 import { refreshThings, SUBJECTS_KEY } from '../features/things/keys'
@@ -157,6 +158,7 @@ function SubjectDialog({ subject, onClose }: { subject: Subject; onClose: () => 
       title={titleOf(subject)}
       subtitle={countLabel(subject.asset_count)}
       onClose={onClose}
+      done
     >
       <div className="flex flex-col gap-4 sm:flex-row">
         <Cover subject={subject} className="h-32 w-32 shrink-0 self-center sm:self-start" />
@@ -197,21 +199,16 @@ function SubjectDialog({ subject, onClose }: { subject: Subject; onClose: () => 
             )}
           </div>
           {forgetting ? (
-            <div role="alert" className="message message--warning space-y-2">
-              <p>
-                {t(
-                  'The name and what belongs together will be deleted. The photos stay. This cannot be undone.'
-                )}
-              </p>
-              <button
-                type="button"
-                className="btn btn--danger btn--compact"
-                disabled={act.isPending}
-                onClick={() => act.mutate(() => forgetSubject(subject.id))}
-              >
-                {t('Forget {value}', { value: subject.name ?? t('this group') })}
-              </button>
-            </div>
+            <DeleteQuestion
+              deleteLabel={t('Forget {value}', { value: subject.name ?? t('this group') })}
+              busy={act.isPending}
+              onDelete={() => act.mutate(() => forgetSubject(subject.id))}
+              onKeep={() => setForgetting(false)}
+            >
+              {t(
+                'The name and what belongs together will be deleted. The photos stay. This cannot be undone.'
+              )}
+            </DeleteQuestion>
           ) : null}
           {act.error ? (
             <p role="alert" className="field-error">

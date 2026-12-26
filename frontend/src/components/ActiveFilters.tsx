@@ -58,9 +58,9 @@ export default function ActiveFilters({
         ref={clearRef}
         type="button"
         onClick={onClear}
-        className="btn btn--plain btn--compact whitespace-nowrap underline"
+        className="btn btn--plain btn--compact whitespace-nowrap"
       >
-        {t('Clear all')}
+        {t('Clear filters')}
       </button>
     </div>
   )
@@ -72,8 +72,8 @@ export function ClearFiltersButton({ onClear }: { onClear: () => void }) {
     <button
       type="button"
       onClick={onClear}
-      aria-label={t('Clear all filters')}
-      title={t('Clear all filters')}
+      aria-label={t('Clear filters')}
+      title={t('Clear filters')}
       className="icon-button text-headline"
     >
       <span aria-hidden="true">×</span>

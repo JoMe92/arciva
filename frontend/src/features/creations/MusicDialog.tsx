@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import DeleteQuestion from '../../components/DeleteQuestion'
 import List, { ListRow } from '../../components/List'
 import ModalShell from '../../components/modals/ModalShell'
+import Loading from '../../components/Loading'
 import {
   deleteSound,
   fetchSounds,
@@ -91,7 +92,7 @@ export default function MusicDialog({
             {error.message}
           </p>
         ) : null}
-        {sounds.isPending ? <p role="status">{t('Loading the music…')}</p> : null}
+        {sounds.isPending ? <Loading>{t('Loading the music…')}</Loading> : null}
         {sounds.data ? (
           // Otherwise it is as wide as the longest title.
           <fieldset className="min-w-0">

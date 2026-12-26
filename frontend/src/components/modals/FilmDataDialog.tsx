@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { getAsset } from '../../shared/api/assets'
 import { listFilmData, type FilmData, type FilmDataChange } from '../../shared/api/hub'
 import Field from '../Field'
+import Loading from '../Loading'
 import Section from '../Section'
 import ModalShell from './ModalShell'
 import { t } from '../../shared/i18n'
@@ -141,9 +142,7 @@ export default function FilmDataDialog(props: Props) {
           {t('The film data of the photo could not be loaded.')}
         </p>
       ) : (
-        <p role="status" className="field-hint">
-          {t('Loading…')}
-        </p>
+        <Loading>{t('Loading the film data…')}</Loading>
       )}
     </ModalShell>
   )

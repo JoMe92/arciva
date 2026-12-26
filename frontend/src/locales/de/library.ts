@@ -123,8 +123,8 @@ const texts: Texts = {
   'The import has stopped': 'Der Import ist stehen geblieben',
   '{value} copied to this phone': '{value} auf dieses Handy kopiert',
   '{value} imported': '{value} importiert',
-  'Copying {value} of {photos}': 'Kopieren: {value} von {photos}',
-  'Importing {value} of {photos}': 'Importieren: {value} von {photos}',
+  'Copying the photos…': 'Fotos werden kopiert…',
+  'Importing the photos…': 'Fotos werden importiert…',
   'You can take the card out. The photos are sent with Wi-Fi while Arciva is open. Until then, they are in the app Files.':
     'Du kannst die Karte herausnehmen. Die Fotos werden über WLAN gesendet, während Arciva geöffnet ist. Bis dahin liegen sie in der App „Dateien“.',
   'You can take the card out. The photos are sent with Wi-Fi.':
@@ -383,7 +383,7 @@ const texts: Texts = {
   'Not saved': 'Nicht gespeichert',
   'Could not open the draft. {message}': 'Der Entwurf konnte nicht geöffnet werden. {message}',
   'To all drafts': 'Zu allen Entwürfen',
-  'Opening the draft…': 'Entwurf wird geöffnet…',
+  'Loading the draft…': 'Entwurf wird geladen…',
   'New page': 'Neue Seite',
   'Duplicate page': 'Seite duplizieren',
   'Move page forward': 'Seite nach vorn',
@@ -424,7 +424,7 @@ const texts: Texts = {
   // pages/Devices.tsx
   'Connect a computer': 'Computer verbinden',
   'Could not load the devices. {message}': 'Die Geräte konnten nicht geladen werden. {message}',
-  'Loading devices…': 'Geräte werden geladen…',
+  'Loading the devices…': 'Geräte werden geladen…',
   'Computers that help': 'Computer, die helfen',
   'None yet. Developing RAW photos and recognising people takes long on a small server. A computer with more power does that several times faster, whenever it is on.':
     'Noch keiner. RAW-Fotos zu entwickeln und Personen zu erkennen dauert auf einem kleinen Server lange. Ein stärkerer Computer macht das um ein Mehrfaches schneller, immer wenn er an ist.',
@@ -627,10 +627,10 @@ const texts: Texts = {
     '{value} nicht importiert. Bitte versuche es noch einmal.',
   'The import failed. Please try again.':
     'Der Import ist fehlgeschlagen. Bitte versuche es noch einmal.',
-  'Getting the photos…': 'Fotos werden geholt…',
-  'There are no shared photos. Choose photos in the gallery of your phone and share them with Arciva.':
-    'Es gibt keine geteilten Fotos. Wähle in der Galerie deines Handys Fotos aus und teile sie mit Arciva.',
-  'Importing {done} of {total}…': 'Importieren: {done} von {total}…',
+  'No shared photos': 'Keine geteilten Fotos',
+  'Select photos in the gallery of your phone and share them with Arciva. They appear here.':
+    'Wähle in der Galerie deines Handys Fotos aus und teile sie mit Arciva. Sie erscheinen dann hier.',
+  'Imported photos': 'Importierte Fotos',
   'Only to the library': 'Nur in die Mediathek',
   // pages/SharedGallery.tsx
   'Previous photo (←)': 'Vorheriges Foto (←)',
@@ -643,7 +643,7 @@ const texts: Texts = {
   '{n} photo · more are being added': '{n} Foto · weitere kommen noch',
   '{n} photos · more are being added': '{n} Fotos · weitere kommen noch',
   'Open photo {value}': 'Foto {value} öffnen',
-  'Choose photo {value}': 'Foto {value} auswählen',
+  'Select photo {value}': 'Foto {value} auswählen',
   'This gallery has a password': 'Diese Galerie hat ein Passwort',
   'You got it from the person who sent you the link.':
     'Du hast es von der Person bekommen, die dir den Link geschickt hat.',
@@ -654,22 +654,20 @@ const texts: Texts = {
   Clear: 'Aufheben',
   'Could not move the photos.': 'Die Fotos konnten nicht verschoben werden.',
   'Could not compare the photos. {message}': 'Die Fotos konnten nicht verglichen werden. {message}',
+  'Loading people and things…': 'Personen und Dinge werden geladen…',
   'Comparing your photos…': 'Deine Fotos werden verglichen…',
-  '1 group of photos that show nearly the same. Open a photo to look closely, and mark what can go.':
-    '1 Gruppe von Fotos, die fast dasselbe zeigen. Öffne ein Foto, um genau hinzusehen, und markiere, was wegkann.',
-  '{n} groups of photos that show nearly the same. Open a photo to look closely, and mark what can go.':
-    '{n} Gruppen von Fotos, die fast dasselbe zeigen. Öffne ein Foto, um genau hinzusehen, und markiere, was wegkann.',
+  '1 group of photos that show nearly the same. Open a photo to look closely, and select what can go.':
+    '1 Gruppe von Fotos, die fast dasselbe zeigen. Öffne ein Foto, um genau hinzusehen, und wähle aus, was wegkann.',
+  '{n} groups of photos that show nearly the same. Open a photo to look closely, and select what can go.':
+    '{n} Gruppen von Fotos, die fast dasselbe zeigen. Öffne ein Foto, um genau hinzusehen, und wähle aus, was wegkann.',
   'Mark the others': 'Die anderen markieren',
   'Open {original_filename}': '{original_filename} öffnen',
   Suggested: 'Vorschlag',
-  'Move {original_filename} to the trash': '{original_filename} in den Papierkorb legen',
   '{value} more groups appear when these are done.':
     'Weitere Gruppen ({value}) erscheinen, wenn du mit diesen fertig bist.',
   'No similar photos': 'Keine ähnlichen Fotos',
   'Several shots of one scene appear here, so that you can keep the best of them.':
     'Hier erscheinen mehrere Aufnahmen derselben Szene, damit du die besten davon behalten kannst.',
-  'Marked photos': 'Markierte Fotos',
-  '{size} marked': '{size} markiert',
   'Moving…': 'Wird verschoben…',
   'The photos are back.': 'Die Fotos sind wieder da.',
   'Could not restore the photos.': 'Die Fotos konnten nicht wiederhergestellt werden.',
@@ -763,7 +761,7 @@ const texts: Texts = {
   'Probably the same': 'Wahrscheinlich dasselbe',
   Similar: 'Ähnlich',
   'What you are looking for': 'Wonach du suchst',
-  'These are suggestions. Choose photos and say whether it is the same. Every answer makes the next ones better.':
+  'These are suggestions. Select photos and say whether it is the same. Every answer makes the next ones better.':
     'Das sind Vorschläge. Wähle Fotos aus und sag, ob sie dasselbe zeigen. Mit jeder Antwort werden die nächsten Vorschläge besser.',
   'Not found anywhere else': 'Sonst nirgends gefunden',
   'No other photo comes close enough. Only photos that Arciva has looked at can be found.':
@@ -771,8 +769,6 @@ const texts: Texts = {
   'If the kind was not recognised in another photo':
     'Falls die Art auf einem anderen Foto nicht erkannt wurde',
   'Compare with everything': 'Mit allem vergleichen',
-  'Chosen photos': 'Ausgewählte Fotos',
-  '{size} selected': '{size} ausgewählt',
   'Not {value}': 'Nicht {value}',
   'the same': 'dasselbe',
   'This is {name}': 'Das ist {name}',

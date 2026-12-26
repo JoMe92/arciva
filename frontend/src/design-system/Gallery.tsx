@@ -7,6 +7,8 @@ import EmptyState from '../components/EmptyState'
 import Field from '../components/Field'
 import HelpLink from '../components/HelpLink'
 import List, { ListRow } from '../components/List'
+import Loading from '../components/Loading'
+import NoResults from '../components/NoResults'
 import NoticeBar from '../components/NoticeBar'
 import OptionCards from '../components/OptionCards'
 import { OverflowMenu } from '../components/OverflowMenu'
@@ -15,12 +17,13 @@ import Section from '../components/Section'
 import SectionNav from '../components/SectionNav'
 import SegmentedChoice from '../components/SegmentedChoice'
 import StateSign from '../components/StateSign'
+import { SelectMark } from '../components/SelectMark'
 import StoneTrailLogo from '../components/StoneTrailLogo'
 import SwitchRow from '../components/SwitchRow'
 import ModalShell from '../components/modals/ModalShell'
 import { SuggestionBadge } from '../features/ai/suggestions'
 import { SparkIcon } from '../features/ai/SparkIcon'
-import { OverlayDialog } from '../features/workspace/components/Common'
+import { CountBadge, OverlayDialog } from '../features/workspace/components/Common'
 import KeyDataGrid from '../features/workspace/components/KeyDataGrid'
 import { CullingBar } from '../features/workspace/components/MobileComponents'
 import { PanelSection } from '../features/workspace/components/PanelSection'
@@ -579,8 +582,9 @@ function Messages({ onNotice }: { onNotice: () => void }) {
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
         <Case when="Known length: a bar, with the numbers in words">
-          <p className="text-body">6 of 10 photos</p>
+          <p className="text-body font-semibold">Importing the photos…</p>
           <progress aria-label="Imported photos" max={10} value={6} />
+          <p className="text-footnote text-text-muted">6 of 10</p>
         </Case>
         <Case when="Unknown length: a word, and a number that rises">
           <p role="status" className="text-body">
@@ -588,9 +592,29 @@ function Messages({ onNotice }: { onNotice: () => void }) {
           </p>
           <div role="progressbar" aria-label="Reading the folder" className="progress-unknown" />
         </Case>
+        <Case when="A page or list loads: one sentence where the content will be">
+          <Loading>Loading the galleries…</Loading>
+        </Case>
+        <Case when="Selected: border and tick. Its number is always in sight">
+          <Row>
+            {[true, false].map((selected) => (
+              <span
+                key={String(selected)}
+                className={`relative h-20 w-20 rounded-tile bg-[var(--accent)] ${selected ? 'ring-2 ring-primary' : ''}`}
+              >
+                <span className="absolute right-1.5 top-1.5">
+                  <SelectMark selected={selected} />
+                </span>
+              </span>
+            ))}
+            <p className="text-body font-semibold">1 selected</p>
+          </Row>
+        </Case>
       </div>
       <Row>
-        <span className="badge">12</span>
+        <CountBadge count={1234} />
+        <span className="badge">You</span>
+        <span className="badge badge--news">New</span>
         <span className="rounded-tile bg-[var(--accent)] p-2">
           <span className="badge badge--photo">RAW</span>
         </span>
@@ -614,6 +638,7 @@ function Messages({ onNotice }: { onNotice: () => void }) {
       >
         A project holds the photos of one occasion.
       </EmptyState>
+      <NoResults onReset={nothing} />
     </>
   )
 }
@@ -752,7 +777,7 @@ export default function Gallery() {
         <Part title="Sections and lists" rules="LAY-15, LAY-16, NAV-7, BTN-11, FORM-12, LIST-6">
           <Sections />
         </Part>
-        <Part title="Messages" rules="FB-3 to FB-12">
+        <Part title="Messages and states" rules="FB-3 to FB-15, SEL-4, SEL-8">
           <Messages onNotice={() => setNotice({ message: '3 photos moved to the trash.' })} />
         </Part>
         <Part title="Photos and editing" rules="PHOTO-6, PHOTO-8, EDIT-1 to EDIT-4, FORM-14">

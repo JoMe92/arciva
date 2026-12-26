@@ -23,14 +23,13 @@ const PROBLEMS: Record<string, string> = {
   'no-connection': t('The server does not answer. The import tries it again by itself.'),
 }
 
-function titleOf({ copy, photos = 0, done = 0, finished, problem }: Status) {
+function titleOf({ copy, done = 0, finished, problem }: Status) {
   if (finished && problem) return t('The import has stopped')
   if (finished)
     return copy
       ? t('{value} copied to this phone', { value: countLabel(done) })
       : t('{value} imported', { value: countLabel(done) })
-  const step = { value: formatNumber(Math.min(done + 1, photos)), photos: formatNumber(photos) }
-  return copy ? t('Copying {value} of {photos}', step) : t('Importing {value} of {photos}', step)
+  return copy ? t('Copying the photos…') : t('Importing the photos…')
 }
 
 /** How far the import of a memory card is. Only the app for phones has it. */
@@ -61,7 +60,7 @@ export default function CardStatus() {
   }, [queryClient, running])
 
   if (!data?.name) return null
-  const { copy, finished, sending, bytes = 0, totalBytes = 0 } = data
+  const { copy, finished, sending, photos = 0, done = 0, bytes = 0, totalBytes = 0 } = data
   // While files arrive, the problem of an earlier try is over.
   const problem = sending ? null : data.problem
   const failed = data.failed ?? []
@@ -92,20 +91,19 @@ export default function CardStatus() {
     >
       <p className="font-semibold">{titleOf(data)}</p>
       {sending ? (
-        <div
-          role="progressbar"
-          aria-label={t('Imported from the card')}
-          aria-valuenow={Math.floor((100 * bytes) / Math.max(totalBytes, 1))}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          className="my-2 h-1.5 overflow-hidden rounded-full bg-[var(--sand-100,#F3EBDD)]"
-        >
-          <div
-            className="h-full rounded-full bg-primary transition-[width]"
-            style={{ width: `${(100 * bytes) / Math.max(totalBytes, 1)}%` }}
+        <div className="mt-2">
+          <progress
+            aria-label={t('Imported from the card')}
+            max={Math.max(totalBytes, 1)}
+            value={bytes}
           />
         </div>
       ) : null}
+      {finished ? null : (
+        <p className="mt-1 text-footnote tabular-nums text-text-muted">
+          {t('{value} of {length}', { value: formatNumber(done), length: formatNumber(photos) })}
+        </p>
+      )}
       {note ? <p className="text-caption text-text-muted">{note}</p> : null}
       {failed.length ? (
         <p className="mt-1 break-words text-caption text-danger">

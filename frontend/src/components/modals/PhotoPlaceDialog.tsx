@@ -5,6 +5,7 @@ import { fetchPhotoPlaces, type PhotoPlacesChange, type Place } from '../../shar
 import { captureTime } from '../../shared/captureTime'
 import { joinTracks, readCoordinates, readGpx, type TrackPoint } from '../../shared/gpsTrack'
 import SegmentedChoice from '../SegmentedChoice'
+import Loading from '../Loading'
 import ModalShell from './ModalShell'
 import { t } from '../../shared/i18n'
 import { countPhotos } from '../../shared/countPhotos'
@@ -67,9 +68,7 @@ export default function PhotoPlaceDialog(props: Props) {
   if (places.isPending || (single && detail.isPending))
     return (
       <ModalShell title={t('Place')} onClose={props.onClose}>
-        <p role="status" className="field-hint">
-          {t('Loading…')}
-        </p>
+        <Loading>{t('Loading the place…')}</Loading>
       </ModalShell>
     )
   const { latitude, longitude } = detail.data ?? {}

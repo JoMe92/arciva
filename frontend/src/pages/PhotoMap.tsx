@@ -3,6 +3,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router-dom'
 import { AppHeader, BottomNav } from '../components/AppNav'
 import EmptyState from '../components/EmptyState'
+import Loading from '../components/Loading'
 import AssetTile from '../features/hub/components/AssetTile'
 import PlacesMap, { type MapView } from '../features/hub/components/PlacesMap'
 import { useDebouncedValue } from '../features/hub/hooks'
@@ -51,9 +52,7 @@ export default function PhotoMap() {
             </button>
           </div>
         ) : !places.data ? (
-          <p role="status" className="m-auto text-sm text-[var(--text-muted,#6B645B)]">
-            {t('Loading the map…')}
-          </p>
+          <Loading>{t('Loading the map…')}</Loading>
         ) : !places.data.places.length ? (
           <div className="m-auto">
             <EmptyState

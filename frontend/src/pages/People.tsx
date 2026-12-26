@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { AppHeader, BottomNav } from '../components/AppNav'
 import PageTitle from '../components/PageTitle'
 import EmptyState from '../components/EmptyState'
+import Loading from '../components/Loading'
 import SettingsDialog from '../components/modals/SettingsDialog'
 import DeleteQuestion from '../components/DeleteQuestion'
 import ModalShell from '../components/modals/ModalShell'
@@ -54,9 +55,7 @@ export default function People() {
               {t('Could not load people and things. {message}', { message: query.error.message })}
             </p>
           ) : query.isLoading ? (
-            <p role="status" className="m-auto text-body text-text-muted">
-              {t('Loading…')}
-            </p>
+            <Loading>{t('Loading people and things…')}</Loading>
           ) : sections.length ? (
             sections.map(({ title, subjects }) => (
               <section key={title} aria-label={title} className="space-y-3">

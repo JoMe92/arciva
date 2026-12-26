@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useLocation } from 'react-router-dom'
 import { AppHeader, BottomNav } from '../components/AppNav'
 import List from '../components/List'
+import Loading from '../components/Loading'
 import PageTitle from '../components/PageTitle'
 import Section from '../components/Section'
 import { useAuth } from '../features/auth/AuthContext'
@@ -37,9 +38,7 @@ function OfTheServer() {
         </button>
       </div>
     ) : (
-      <p role="status" className="field-hint">
-        {t('Loading devices…')}
-      </p>
+      <Loading>{t('Loading the devices…')}</Loading>
     )
   }
   return (

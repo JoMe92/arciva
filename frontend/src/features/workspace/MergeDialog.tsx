@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from 'react'
 import { createPortal } from 'react-dom'
 import ModalShell from '../../components/modals/ModalShell'
+import Loading from '../../components/Loading'
 import OptionCards from '../../components/OptionCards'
 import {
   mergePhotos,
@@ -117,9 +118,7 @@ export function MergeDialog({
               {preview.error}
             </p>
           ) : (
-            <p role="status" className="field-hint">
-              {t('Making a preview…')}
-            </p>
+            <Loading>{t('Making a preview…')}</Loading>
           )}
         </div>
         {error ? (

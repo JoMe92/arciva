@@ -88,7 +88,7 @@ const OWN: Record<string, [count: number, why: string]> = {
   ],
   'pages/People.tsx': [1, 'the tile of a person'],
   'pages/SharedGallery.tsx': [2, 'the tile of a photo and its mark for choosing'],
-  'pages/Similar.tsx': [2, 'the tile of a photo and its mark for the trash'],
+  'pages/Similar.tsx': [2, 'the tile of a photo and its mark for selecting'],
 }
 
 const SHARED = /\b(btn|icon-button|chip|nav-link|color-swatch)\b/
@@ -202,8 +202,9 @@ describe('buttons', () => {
     expect(filled).toEqual(['components/modals/ModalShell.tsx'])
     for (const path of ['pages/Galleries.tsx', 'components/FreeSpaceDialog.tsx'])
       expect(source(path)).toMatch(/\n +danger\n/)
-    const trash = source('pages/Similar.tsx').match(/<button[^>]*>\s*\{busy \?[^}]*Move to trash/)
-    expect(trash?.[0]).toMatch(/btn btn--danger-plain/)
+    // `SelectedPhotos.tsx` draws what is `danger` without filling it.
+    expect(source('pages/Similar.tsx')).toMatch(/Move to trash'\),[^}]*\bdanger: true/)
+    expect(source('components/SelectedPhotos.tsx')).toContain("danger ? 'btn--danger-plain'")
   })
 
   it('ask in place with DeleteQuestion before something is gone for good (BTN-13)', () => {
@@ -225,8 +226,8 @@ describe('buttons', () => {
     expect(source('components/ActiveFilters.tsx')).toMatch(
       /className="btn btn--plain btn--compact whitespace-nowrap"\s*>\s*\{t\('Clear all'\)/
     )
-    expect(source('features/workspace/components/Common.tsx')).toMatch(
-      /className="btn btn--plain">\s*\{say\('Clear filters'\)/
+    expect(source('components/NoResults.tsx')).toMatch(
+      /className="btn btn--plain">\s*\{t\('Clear filters'\)/
     )
   })
 })

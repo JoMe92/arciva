@@ -28,7 +28,7 @@ A project SHALL add its open or selected photos to another project of the user, 
 - **THEN** the project is created with these photos, and the user chooses between opening it and staying
 
 #### Scenario: Existing project
-- **WHEN** a user chooses "Add to project…" and picks a project
+- **WHEN** a user selects 3 photos, chooses "Add 3 photos to project…" and picks a project
 - **THEN** the photos are in both projects
 
 #### Scenario: Move

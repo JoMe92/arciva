@@ -172,6 +172,8 @@ For one choice of 3 to 6 that needs a second line, for example the purpose in `E
 
 `OverflowMenu.tsx`, with three dots or a button with a text. It brings the arrow keys, Escape, and the return of the focus.
 
+- On a phone it opens as a sheet at the bottom, with its name above the entries.
+- What takes several photos says how many: "Print 1 photo", "Slideshow of 23 photos".
 - The most frequent entries come first, related ones form a group (`separated`), deleting is in the last group with actions on the photo.
 - An entry that cannot be used now is left out. The [specification](../../openspec/specs/adaptive-layout/spec.md) demands this, although Apple shows it disabled.
 - An entry that opens a dialog to enter more ends with "…".

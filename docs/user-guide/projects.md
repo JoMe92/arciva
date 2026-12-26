@@ -33,7 +33,7 @@ A project for a whole year grows large. To give a month or a trip a project of i
 3. Enter a name, add details under **Description, client and tags** if you like, and choose **Create project**.
 4. Choose **Open project** to go on there, or **Stay here**.
 
-**Add to project…** in the same menus puts the photos into a project that you already have.
+**Add … photos to project…** in the same menus puts the photos into a project that you already have.
 
 Both windows have two choices:
 

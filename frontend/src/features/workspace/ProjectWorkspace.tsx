@@ -191,7 +191,7 @@ import { CompareButton, SplitButton, useEditShortcuts } from './components/Compa
 import SettingsDialog from '../../components/modals/SettingsDialog'
 import SortSelect, { SortProblem } from './components/SortSelect'
 import SelectionBar from './components/SelectionBar'
-import type { PhotoActions } from './components/photoActions'
+import { slideshowLabel, type PhotoActions } from './components/photoActions'
 import ToProjectDialog, { type ToProjectOptions } from './components/ToProjectDialog'
 import type { MergeKind } from '../../shared/api/photoMerges'
 import { gridSrcSet as buildGridSrcSet } from '../../shared/api/gridImages'
@@ -3447,7 +3447,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       ? [
           {
             key: 'slideshow',
-            label: t('Slideshow'),
+            label: slideshowLabel({
+              selectedCount: actionCount,
+              shownCount: photosComplete ? visible.length : undefined,
+            }),
             icon: <PlayIcon className="h-5 w-5" />,
             shortcut: 'S',
             onSelect: startSlideshow,
@@ -3649,6 +3652,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         .join(' · ')
   const photoActions: PhotoActions = {
     selectedCount: actionCount,
+    shownCount: photosComplete ? visible.length : undefined,
     onOpenSocialExport: socialPhotos.length ? () => setSocialExportOpen(true) : undefined,
     onCompose:
       composedPhotos.length && !cropping

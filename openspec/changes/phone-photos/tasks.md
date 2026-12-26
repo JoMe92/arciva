@@ -1,4 +1,4 @@
-Each part can be released on its own. Parts 1 to 5 need no AI.
+Each part can be released on its own. Parts 1 to 7 need no AI. Parts 4 and 5 need no server.
 
 ## 1. Origin and filter
 - [ ] 1.1 Columns `assets.origin` and its index, in `models.py` and `ADDED_COLUMNS`
@@ -27,44 +27,68 @@ Each part can be released on its own. Parts 1 to 5 need no AI.
 - [ ] 3.3 Tiles say "Waits for Wi-Fi"
 - [ ] 3.4 The settings lead to the page instead of showing the backup
 
-## 4. On the way
-- [ ] 4.1 Measure the sizes of the pictures of 1,000 photos, and the size of the lists. Correct the table in design.md
-- [ ] 4.2 `assets.placeholder`, made at the import and for photos from before, part of the lists with a default for older servers
-- [ ] 4.3 The app knows whether the network is metered, also with the "Data Saver" of Android
-- [ ] 4.4 `OfflineServer`: state Saving, which lets changes and lists through and answers pictures from the phone
-- [ ] 4.5 Choice for mobile data, counter of the month, fall back at the limit
-- [ ] 4.6 Blurred tiles with a cloud, the row above the photos, "Load" with the megabytes, filter "Only on this phone", counts in the list of projects
-- [ ] 4.7 An opened photo starts with 1024 px in Saving. "Keep small" for projects
-- [ ] 4.8 Photos of the phone get their ID on the phone, and the upload brings it
-- [ ] 4.9 Rate, edit and put into projects before the backup. Changes follow after the original
-- [ ] 4.10 "Free up space" leaves photos whose changes wait. "This phone" says how many changes wait
-- [ ] 4.11 Decide open question 6. If yes: announce photos with a small picture, and the state "Original still on the phone" on all devices
-- [ ] 4.12 Tests: change of the network during work, limit reached, older server, second account, photo deleted in the gallery before its backup, restart with waiting changes
-- [ ] 4.13 Checked on the Redmi A3 with a SIM card: a day on mobile data, megabytes compared with the counter of Android
+## 4. The local library
+- [ ] 4.1 Decision record for the local library, and what changes in ADR-0012
+- [ ] 4.2 Move the calls of `fetch` outside `shared/api/` into it
+- [ ] 4.3 The server says what it can do, and the interface hides the rest
+- [ ] 4.4 Plugin that keeps rows in a SQLite file of the app, for Android. Survives a full phone and a restart in the middle of a write
+- [ ] 4.5 Local library: photos of the chosen albums with an ID from the phone, their stars, flags, labels and edits
+- [ ] 4.6 Photos of the phone open in the large view and in the editor, with pictures from the app
+- [ ] 4.7 Projects on the phone, and photos of the phone in projects of the server
+- [ ] 4.8 The upload brings the ID of the phone. Changes follow after the original, and are merged if the server had the file
+- [ ] 4.9 "Free up space" leaves photos whose changes wait. "This phone" says how many changes wait
+- [ ] 4.10 The same tests ask the local library and the real server, and compare the answers
+- [ ] 4.11 Tests: restart with waiting changes, photo deleted or moved in the gallery, same file from a computer, second account
+- [ ] 4.12 Checked on the Redmi A3 with 50,000 photos in the gallery
 
-## 5. Kinds
-- [ ] 5.1 Measure with test photos whether the model of the look tells document, note and photo apart. Write the result into design.md
-- [ ] 5.2 Columns `assets.kind` and `kind_by`
-- [ ] 5.3 Rules at the import: screenshot, received
-- [ ] 5.4 Model of the look after the recognition, if 5.1 allows it. Photos from before by request
-- [ ] 5.5 Filter and search words for kinds, change by hand
+## 5. Without a server
+- [ ] 5.1 First page with "Use Arciva on this phone". The interface gets an address of its own
+- [ ] 5.2 Try the RAW files of phones: what Android shows of them. Write the result into design.md
+- [ ] 5.3 Timeline, filters by stars, flags, labels and date, saved looks, export and share, all from the local library
+- [ ] 5.4 Memory cards without a server: copied to the phone, into a project of the phone
+- [ ] 5.5 Remove from Arciva, and delete from the phone as a second question
+- [ ] 5.6 Everything that needs a server is hidden or says so
+- [ ] 5.7 "Connect with a server": login, the library gets the account, rules of the backup, projects and changes follow
+- [ ] 5.8 Logout: decide open question 7, and build it
+- [ ] 5.9 Save the edits as a file and read them again. Try the backup of Android with the file of the library
+- [ ] 5.10 Tests: a week without a server and then one, a server that already has half of the photos, two phones into one account
+- [ ] 5.11 User guide: both ways to start, and what each can do
 
-## 6. Suggested deletions
-- [ ] 6.1 Consent for phone photos, and the choice to leave out screenshots and documents
-- [ ] 6.2 The analysis answers kind, number and reason for phone photos. Measure the limit with test photos
-- [ ] 6.3 `photo_analyses.discard`, suggestion in the answers of the API with a default for older servers
-- [ ] 6.4 Suggested X on tiles and in the large view, the reason at the photo, "Keep"
-- [ ] 6.5 Never for documents except accident and copy, never for named people, never for other origins
-- [ ] 6.6 Phone photos wait behind other photos, newest first
-- [ ] 6.7 View "Sort out" with groups, sizes and the existing selection
-- [ ] 6.8 On a phone: one by one with a swipe
-- [ ] 6.9 The assistant can answer why a photo has a suggestion
-- [ ] 6.10 Tests: second account, RAW and JPEG, rated photo loses the suggestion, trash and undo
+## 6. On the way
+- [ ] 6.1 Measure the sizes of the pictures of 1,000 photos, and the size of the lists. Correct the table in design.md
+- [ ] 6.2 `assets.placeholder`, made at the import and for photos from before, part of the lists with a default for older servers
+- [ ] 6.3 The app knows whether the network is metered, also with the "Data Saver" of Android
+- [ ] 6.4 `OfflineServer`: state Saving, which lets changes and lists through and answers pictures from the phone
+- [ ] 6.5 Choice for mobile data, counter of the month, fall back at the limit
+- [ ] 6.6 Blurred tiles with a cloud, the row above the photos, "Load" with the megabytes, filter "Only on this phone", counts in the list of projects
+- [ ] 6.7 An opened photo starts with 1024 px in Saving. "Keep small" for projects
+- [ ] 6.8 Decide open question 6. If yes: announce photos with a small picture, and the state "Original still on the phone" on all devices
+- [ ] 6.9 Tests: change of the network during work, limit reached, older server, second account
+- [ ] 6.10 Checked on the Redmi A3 with a SIM card: a day on mobile data, megabytes compared with the counter of Android
 
-## 7. Delete from the phone
-- [ ] 7.1 Decide open question 3
-- [ ] 7.2 "Also what I deleted in Arciva" in "Free up space", for Android
-- [ ] 7.3 Checked on the Redmi A3
+## 7. Kinds
+- [ ] 7.1 Measure with test photos whether the model of the look tells document, note and photo apart. Write the result into design.md
+- [ ] 7.2 Columns `assets.kind` and `kind_by`
+- [ ] 7.3 Rules at the import: screenshot, received
+- [ ] 7.4 Model of the look after the recognition, if 7.1 allows it. Photos from before by request
+- [ ] 7.5 Filter and search words for kinds, change by hand
 
-## 8. Later
-- [ ] 8.1 The same rules, state and deletion for the iPhone
+## 8. Suggested deletions
+- [ ] 8.1 Consent for phone photos, and the choice to leave out screenshots and documents
+- [ ] 8.2 The analysis answers kind, number and reason for phone photos. Measure the limit with test photos
+- [ ] 8.3 `photo_analyses.discard`, suggestion in the answers of the API with a default for older servers
+- [ ] 8.4 Suggested X on tiles and in the large view, the reason at the photo, "Keep"
+- [ ] 8.5 Never for documents except accident and copy, never for named people, never for other origins
+- [ ] 8.6 Phone photos wait behind other photos, newest first
+- [ ] 8.7 View "Sort out" with groups, sizes and the existing selection
+- [ ] 8.8 On a phone: one by one with a swipe
+- [ ] 8.9 The assistant can answer why a photo has a suggestion
+- [ ] 8.10 Tests: second account, RAW and JPEG, rated photo loses the suggestion, trash and undo
+
+## 9. Delete from the phone
+- [ ] 9.1 Decide open question 3
+- [ ] 9.2 "Also what I deleted in Arciva" in "Free up space", for Android
+- [ ] 9.3 Checked on the Redmi A3
+
+## 10. Later
+- [ ] 10.1 The same rules, state, local library and deletion for the iPhone

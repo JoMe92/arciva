@@ -101,3 +101,45 @@ A photo that is only on the phone SHALL be rated, flagged, edited and put into p
 #### Scenario: Same file from a computer
 - **WHEN** the same file was imported from a computer before the backup of the phone
 - **THEN** there is one photo, with the changes of the phone merged as for two devices
+
+### Requirement: Use without a server
+The app SHALL offer to be used on the phone alone, with no server and no account. It SHALL then show the photos of the chosen albums in a timeline, and let the user rate, flag, edit, export and share them and put them into projects. It SHALL keep all of this on the phone, SHALL NOT change or copy the photos of the gallery, and SHALL NOT send anything anywhere. What needs a server SHALL be hidden or say so.
+
+#### Scenario: First start
+- **WHEN** a user opens the app for the first time and chooses to use it on this phone
+- **THEN** the app asks for the photos of the phone, shows them, and asks for no address and no login
+
+#### Scenario: Edited and exported
+- **WHEN** a user edits a photo, closes the app, opens it the next day and exports the photo
+- **THEN** the edits are still there, the export has them, and the photo in the gallery is as it was
+
+#### Scenario: Something that needs a server
+- **WHEN** a user opens a RAW file or looks for the search
+- **THEN** the app shows the picture inside the RAW file, offers no search, and says that a server adds both
+
+#### Scenario: Photo deleted in the gallery
+- **WHEN** a user deletes a photo in the gallery of the phone
+- **THEN** it is gone from the timeline and from its projects
+
+#### Scenario: Removed from Arciva
+- **WHEN** a user removes a photo in the app
+- **THEN** it stays in the gallery, unless the user chooses to delete it there as well
+
+### Requirement: A server later
+A user who works without a server SHALL be able to connect one at any time. Photos, projects, ratings and edits of the phone SHALL then reach the server as the rules of the backup allow, each once, and SHALL stay usable on the phone meanwhile.
+
+#### Scenario: After a month on the phone
+- **WHEN** a user with 300 edited photos and two projects connects a server and turns the backup on
+- **THEN** the server gets the photos with their edits, stars and projects, and the phone shows the same as before
+
+#### Scenario: The server has some of the photos
+- **WHEN** the same files were imported on the server from a computer before
+- **THEN** each photo is there once, and the changes of the phone are merged as for two devices
+
+#### Scenario: Not covered by a rule
+- **WHEN** an edited photo is in an album that no rule of the backup names
+- **THEN** it stays on the phone with its edits, and the app counts it as not backed up
+
+#### Scenario: Connection breaks on the way
+- **WHEN** the connection breaks while photos and changes are sent
+- **THEN** it goes on later, and no project, photo or version exists twice

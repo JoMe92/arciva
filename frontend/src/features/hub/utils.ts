@@ -221,14 +221,9 @@ export function photosNotInProject(tile: HubTile, projectId?: string | null): Im
 }
 
 /** Capture date, or the import date for photos without one. */
-const dateOf = (asset: ImageHubAsset) => captureTime(asset.taken_at) ?? asset.created_at
+export const photoDate = (asset: ImageHubAsset) => captureTime(asset.taken_at) ?? asset.created_at
 
 export function photoDateLabel(asset: ImageHubAsset): string {
-  const date = dateOf(asset)
+  const date = photoDate(asset)
   return date ? formatDate(date) : t('Unknown date')
-}
-
-export function photoMonthLabel(asset: ImageHubAsset): string {
-  const date = dateOf(asset)
-  return date ? formatMonthYear(date) : t('Unknown date')
 }

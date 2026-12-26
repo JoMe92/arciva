@@ -9,7 +9,7 @@ The library shows all photos of your account, whether or not they are in a proje
 - **Source:** all photos, the photos of a project, a date, or the [folders](importing.md#a-whole-folder) they were imported from.
 - **Search:** name, folder, camera, date, or what was [found in the photo](suggestions.md#people-and-things), also combined, for example `fujifilm may 2024`. Months also work in German, and accents do not matter: `umlaut` finds `Ümläut`. Every word must fit, but words like `a`, `on` or `auf` do not count, and `women` also finds `woman`.
 - **Filters:** file type, originals or [exports](importing.md#originals-and-exports), stars, colour label, camera, lens, a period of time, and [who or what is in the photo](suggestions.md#people-and-things).
-- **View:** grid or list. Drag the handle at the edge of a long list to jump to a date.
+- **View:** grid or list. Drag the handle at the edge of a long list to jump to a date. It names what the photos of the list do not share: month and year, only the month within one year, weekday and day within one month, and the time within one day.
 
 As long as a search or a filter is active, a bar above the photos says so. It names every filter and how many photos are left. Tap a filter to remove only that one, or **Clear all** to see everything again. On a phone on its side, tap **×** next to the filter button instead.
 

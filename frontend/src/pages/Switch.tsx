@@ -28,8 +28,7 @@ import {
 import { droppedFiles, pathOf } from '../shared/droppedFiles'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import { isTouchDevice } from '../shared/photoFiles'
-import { formatDate } from '../shared/format'
-import { LOCALE } from '../shared/language'
+import { formatDate, formatNumber } from '../shared/format'
 import { rich, count, t } from '../shared/i18n'
 
 /** More would bury the projects of the user. */
@@ -429,27 +428,27 @@ export default function Switch() {
                       <ul className={`space-y-0.5 ${muted}`}>
                         <li>
                           {t('{known} in the catalog', {
-                            known: plan.known.toLocaleString(LOCALE),
+                            known: formatNumber(plan.known),
                           })}
                         </li>
                         {plan.arrived ? (
                           <li>
                             {t('{arrived} of them are in Arciva already', {
-                              arrived: plan.arrived.toLocaleString(LOCALE),
+                              arrived: formatNumber(plan.arrived),
                             })}
                           </li>
                         ) : null}
                         {ready.summary && ready.summary.photos > plan.known ? (
                           <li>
                             {t('{value} other photos of the catalog are not in this folder', {
-                              value: (ready.summary.photos - plan.known).toLocaleString(LOCALE),
+                              value: formatNumber(ready.summary.photos - plan.known),
                             })}
                           </li>
                         ) : null}
                         {plan.unknown ? (
                           <li>
                             {t('{unknown} not in the catalog', {
-                              unknown: plan.unknown.toLocaleString(LOCALE),
+                              unknown: formatNumber(plan.unknown),
                             })}
                           </li>
                         ) : null}
@@ -457,7 +456,7 @@ export default function Switch() {
                           <li>
                             {t(
                               '{unclear} whose name the catalog has several times. Choose the folder above them, so that the folders tell them apart.',
-                              { unclear: plan.unclear.toLocaleString(LOCALE) }
+                              { unclear: formatNumber(plan.unclear) }
                             )}
                           </li>
                         ) : null}
@@ -478,10 +477,10 @@ export default function Switch() {
                       <Check checked={folders} onChange={setFoldersChosen}>
                         {app === 'google-photos'
                           ? t('Make a project of each album ({projectFolders})', {
-                              projectFolders: projectFolders.toLocaleString(LOCALE),
+                              projectFolders: formatNumber(projectFolders),
                             })
                           : t('Make a project of each folder ({projectFolders})', {
-                              projectFolders: projectFolders.toLocaleString(LOCALE),
+                              projectFolders: formatNumber(projectFolders),
                             })}
                       </Check>
                     ) : null}

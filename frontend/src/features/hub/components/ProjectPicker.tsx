@@ -2,13 +2,17 @@ import React, { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import Field from '../../../components/Field'
 import List, { ListRow } from '../../../components/List'
+import { ChevronRightIcon, PlusIcon } from '../../workspace/components/icons'
 import { withBase } from '../../../shared/api/base'
 import { listProjects, type ProjectApiResponse } from '../../../shared/api/projects'
 import { t } from '../../../shared/i18n'
 
 type ProjectPickerProps = {
   onPick: (project: ProjectApiResponse) => void
-  onCreate: (title: string) => void
+  /** Creates a project that has only a name. */
+  onCreate?: (title: string) => void
+  /** Leads to the fields of a new project instead. */
+  onNew?: () => void
   /** Offers to go on without a project. */
   onNone?: () => void
   noneLabel?: string
@@ -20,6 +24,7 @@ type ProjectPickerProps = {
 export default function ProjectPicker({
   onPick,
   onCreate,
+  onNew,
   onNone,
   noneLabel,
   unavailable,
@@ -30,33 +35,41 @@ export default function ProjectPicker({
 
   return (
     <div className="flex flex-col gap-4">
-      <form
-        className="flex items-end gap-2"
-        onSubmit={(event) => {
-          event.preventDefault()
-          const name = title.trim()
-          if (name) onCreate(name)
-        }}
-      >
-        <div className="min-w-0 flex-1">
-          <Field label={t('Name of a new project')}>
-            {(field) => (
-              <input
-                {...field}
-                value={title}
-                onChange={(event) => setTitle(event.target.value)}
-                maxLength={200}
-                autoComplete="off"
-                enterKeyHint="go"
-                placeholder={t('For example, Summer 2026')}
-              />
-            )}
-          </Field>
-        </div>
-        <button type="submit" disabled={!title.trim()} className="btn btn--secondary">
-          {t('Create')}
+      {onNew ? (
+        <button type="button" onClick={onNew} className="btn btn--secondary self-start">
+          <PlusIcon className="h-4 w-4" aria-hidden="true" />
+          {t('New project…')}
         </button>
-      </form>
+      ) : null}
+      {onCreate ? (
+        <form
+          className="flex items-end gap-2"
+          onSubmit={(event) => {
+            event.preventDefault()
+            const name = title.trim()
+            if (name) onCreate(name)
+          }}
+        >
+          <div className="min-w-0 flex-1">
+            <Field label={t('Name of a new project')}>
+              {(field) => (
+                <input
+                  {...field}
+                  value={title}
+                  onChange={(event) => setTitle(event.target.value)}
+                  maxLength={200}
+                  autoComplete="off"
+                  enterKeyHint="go"
+                  placeholder={t('For example, Summer 2026')}
+                />
+              )}
+            </Field>
+          </div>
+          <button type="submit" disabled={!title.trim()} className="btn btn--secondary">
+            {t('Create')}
+          </button>
+        </form>
+      ) : null}
       {error && !data ? (
         <p role="alert" className="message message--danger">
           {t('Could not load the projects. {message}', { message: error.message })}

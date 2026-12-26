@@ -12,7 +12,7 @@ export function activeFilters(controls: WorkspaceFilterControls): ActiveFilter[]
   const add = (label: string, onRemove: () => void) => active.push({ label, onRemove })
   if (search) add(t('“{search}”', { search }), () => finder.setSearch(''))
   if (controls.dateFilterActive)
-    add(controls.selectedDayLabel ?? t('Date'), controls.clearDateFilter)
+    add(controls.selectedDateLabel ?? t('Date'), controls.clearDateFilter)
   if (controls.minStars) add(ratingLabel(controls.minStars), () => controls.setMinStars(0))
   if (controls.filterColor !== 'Any')
     add(controls.filterColor === 'None' ? t('No color') : colorName(controls.filterColor), () =>

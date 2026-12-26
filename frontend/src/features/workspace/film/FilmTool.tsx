@@ -146,7 +146,7 @@ function Undeveloped(props: FilmToolProps) {
   const several = forSelection && selectionCount > 1
   return (
     <div className="space-y-3">
-      <p className="text-xs text-[var(--text-muted,#6B645B)]">
+      <p className="text-xs text-text-muted">
         {t(
           'Arciva finds the picture in the scan, crops it, and turns a negative into a photo. The scan itself does not change.'
         )}
@@ -278,10 +278,10 @@ function Development(props: FilmToolProps) {
           setAdjusting(!adjusting)
           rememberGroup(PRINT, !adjusting)
         }}
-        className="flex min-h-9 w-full items-center gap-2 text-left text-xs font-semibold text-[var(--text,#1F1E1B)]"
+        className="flex min-h-9 w-full items-center gap-2 text-left text-xs font-semibold text-text"
       >
         <ChevronRightIcon
-          className={`h-4 w-4 text-[var(--text-muted,#6B645B)] transition-transform duration-200 ${adjusting ? 'rotate-90' : ''}`}
+          className={`h-4 w-4 text-text-muted transition-transform duration-200 ${adjusting ? 'rotate-90' : ''}`}
         />
         {value.kind === 'slide' ? t('Adjust print') : t('Adjust print and film base')}
       </button>
@@ -313,7 +313,7 @@ function Development(props: FilmToolProps) {
               </button>
             ))}
           </div>
-          <p className="text-xs text-[var(--text-muted,#6B645B)]" role="status">
+          <p className="text-xs text-text-muted" role="status">
             {picking
               ? picking === 'black'
                 ? t('Choose a place in the photo that should be black.')
@@ -331,7 +331,7 @@ function Development(props: FilmToolProps) {
 
 const PRINT = 'Film print'
 const buttonClasses = 'btn btn--secondary btn--compact'
-const headingClasses = 'text-xs font-medium text-[var(--text,#1F1E1B)]'
+const headingClasses = 'text-xs font-medium text-text'
 
 const COMMIT_MS = 350
 

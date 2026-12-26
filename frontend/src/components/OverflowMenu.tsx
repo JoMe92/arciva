@@ -93,7 +93,7 @@ export function OverflowMenu({
                 aria-label={label}
                 onClick={(event) => event.stopPropagation()}
                 onKeyDown={(event) => handleMenuKey(event, menuRef.current, close)}
-                className="absolute overflow-y-auto rounded-2xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] p-1.5 text-[var(--text,#1F1E1B)] shadow-xl"
+                className="absolute overflow-y-auto rounded-card border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] p-1.5 text-[var(--text,#1F1E1B)] shadow-xl"
                 style={{
                   ...position,
                   width: MENU_WIDTH,

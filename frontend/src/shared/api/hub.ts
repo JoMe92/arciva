@@ -1,6 +1,7 @@
 import { read } from './early'
 import { errorFrom, request } from './request'
 import type { ColorLabelValue } from './assets'
+import type { PhotoSource } from './photoSource'
 import type { PhotoChanges } from '../hooks/useChanges'
 import type { AiState } from './ai'
 import type { ProcessingState } from './processing'
@@ -26,6 +27,10 @@ export type ImageHubAsset = {
   type: ImageHubAssetType
   /** Imported from a folder for finished photos, so it is no original. */
   exported?: boolean
+  /** Missing if the server is older, or if nobody has said. */
+  source?: PhotoSource
+  /** Of a photo of a phone, such as "screenshot". */
+  kind?: string | null
   /** The file could not be read, so there is no picture of it. */
   broken?: boolean
   width?: number | null
@@ -100,6 +105,8 @@ export type ImageHubAssetFilters = {
   aiPicks?: boolean
   /** Finished photos, or all others. */
   origin?: 'original' | 'export'
+  /** Photos of a phone, or all others. Only for a server with `photo-source`. */
+  source?: 'phone' | 'not-phone'
   /** Taken in this part of the map. */
   area?: MapArea
   /** Only these photos, in this order. */
@@ -151,13 +158,12 @@ function serializeFilters(filters?: ImageHubAssetFilters) {
   if (filters.search?.trim()) payload.search = filters.search.trim()
   if (filters.aiPicks) payload.aiPicks = true
   if (filters.origin) payload.origin = filters.origin
+  if (filters.source) payload.source = filters.source
   if (filters.area) payload.area = filters.area
   if (filters.ids) payload.ids = filters.ids
   if (!Object.keys(payload).length) return undefined
   return JSON.stringify(payload)
 }
-
-export const fetchPhotoPlaces = () => request<PhotoPlaces>('/v1/image-hub/places')
 
 const withQuery = (path: string, search: URLSearchParams) => {
   const query = search.toString()
@@ -169,6 +175,9 @@ async function get<T>(path: string, search: URLSearchParams): Promise<T> {
   if (!res.ok) throw await errorFrom(res)
   return (await res.json()) as T
 }
+
+export const fetchPhotoPlaces = (source?: ImageHubAssetFilters['source']) =>
+  get<PhotoPlaces>('/v1/image-hub/places', buildQueryString({ source }))
 
 export function fetchImageHubProjects(params: FetchImageHubProjectParams = {}) {
   return get<ImageHubProjectListResponse>(
@@ -200,8 +209,11 @@ const assetsQuery = (params: FetchImageHubAssetsParams) =>
   buildQueryString({ ...listQuery(params), view: params.view, limit: params.limit })
 
 /** What the library asks for when it opens with all photos. */
-export const libraryStartPath = () =>
-  withQuery('/v1/image-hub/assets', assetsQuery({ mode: 'all', limit: FIRST_LIBRARY_PHOTOS }))
+export const libraryStartPath = (filters?: ImageHubAssetFilters) =>
+  withQuery(
+    '/v1/image-hub/assets',
+    assetsQuery({ mode: 'all', limit: FIRST_LIBRARY_PHOTOS, filters })
+  )
 
 export function fetchImageHubAssets(params: FetchImageHubAssetsParams) {
   return get<ImageHubAssetsPage>('/v1/image-hub/assets', assetsQuery(params))
@@ -414,8 +426,14 @@ export type ImageHubFacets = {
 }
 
 /** Cameras, lenses and kinds of things that occur in the library or in a project. */
-export function fetchImageHubFacets(projectId?: string) {
-  return get<ImageHubFacets>('/v1/image-hub/facets', buildQueryString({ project_id: projectId }))
+export function fetchImageHubFacets({
+  projectId,
+  source,
+}: { projectId?: string; source?: ImageHubAssetFilters['source'] } = {}) {
+  return get<ImageHubFacets>(
+    '/v1/image-hub/facets',
+    buildQueryString({ project_id: projectId, source })
+  )
 }
 
 /** Ids of the photos in a project that match. */

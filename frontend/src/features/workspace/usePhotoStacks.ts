@@ -8,6 +8,7 @@ import {
 } from '../../shared/api/photoStacks'
 import { stacksByPhoto } from './photoStacks'
 import { t } from '../../shared/i18n'
+import { formatNumber } from '../../shared/format'
 
 const NONE: PhotoStack[] = []
 
@@ -80,7 +81,7 @@ export function usePhotoStacks(
   const stack = useCallback(
     (photoIds: string[], coverId: string, isOpen = false) =>
       run(
-        t('stack of {length} photos', { length: photoIds.length }),
+        t('stack of {length} photos', { length: formatNumber(photoIds.length) }),
         photoIds,
         () => makeStack(projectId!, { cover_id: coverId, asset_ids: photoIds }),
         () => setStackOpen(coverId, isOpen)

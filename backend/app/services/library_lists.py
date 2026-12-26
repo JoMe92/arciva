@@ -66,7 +66,7 @@ def in_calendar(
 async def newest_page(
     db: AsyncSession, photos: Select, *, limit: int, offset: int
 ) -> Page:
-    """Photos of a list without filters, the newest first.
+    """Photos of a list that has no joins, the newest first.
 
     Photos with and without a capture date are both sorted in the index, but not
     together. So only the beginning of each has to be read, however large the library.

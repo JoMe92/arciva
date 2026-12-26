@@ -62,8 +62,10 @@ async def test_similar_photos(client, add_photo, TestSessionLocal):  # noqa: F81
             )
             await db.commit()
 
-    async def similar():
-        response = await client.get("/v1/image-hub/similar", params={"limit": 100})
+    async def similar(**params):
+        response = await client.get(
+            "/v1/image-hub/similar", params={"limit": 100, **params}
+        )
         assert response.status_code == 200
         body = response.json()
         assert body["total"] == len(body["groups"])
@@ -89,6 +91,19 @@ async def test_similar_photos(client, add_photo, TestSessionLocal):  # noqa: F81
     assert rated.is_success, rated.text
     [group] = await similar()
     assert group["best_asset_id"] == ids["a1.jpg"]
+
+    async with TestSessionLocal() as db:
+        await db.execute(
+            update(models.Asset)
+            .where(models.Asset.id == uuid.UUID(ids["a3.jpg"]))
+            .values(source="phone")
+        )
+        await db.commit()
+    # Only one of them is left, which is similar to nothing.
+    assert await similar(source="phone") == []
+    [group] = await similar(source="not-phone")
+    shown = {id_ for shot in group["shots"] for id_ in shot["asset_ids"]}
+    assert shown == {ids["a1.jpg"], ids["a2.jpg"], ids["a2.nef"]}
 
     # Without the others there is no group.
     others = [ids["a2.jpg"], ids["a2.nef"], ids["a3.jpg"]]

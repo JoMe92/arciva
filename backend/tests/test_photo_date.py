@@ -20,7 +20,7 @@ USER = uuid.UUID("12345678-1234-5678-1234-567812345678")
 POSTGRESQL = os.environ.get("TEST_POSTGRESQL_URL")
 IMPORTED = datetime(2023, 7, 1, 12)
 NEW_INDEXES = {
-    "ix_assets_dated",
+    "ix_assets_dated_source",
     "ix_assets_trashed",
     "ix_project_assets_chosen",
     "ix_metadata_states_picked",
@@ -190,7 +190,7 @@ async def test_an_earlier_database_gets_its_dates(database):
             await conn.execute(text(f"DROP TRIGGER {name}{on(table)}"))
         await conn.execute(text("DROP INDEX ix_project_assets_dated"))
         await conn.execute(text("DROP INDEX IF EXISTS ix_project_assets_listed"))
-        await conn.execute(text("DROP INDEX IF EXISTS ix_assets_row"))
+        await conn.execute(text("DROP INDEX IF EXISTS ix_assets_row_source"))
         for name in NEW_INDEXES:
             await conn.execute(text(f"DROP INDEX {name}"))
         await conn.execute(
@@ -258,11 +258,11 @@ async def test_sqlite_reads_no_rows_of_photos(database):
         user, project = await _account(db, "one@example.com")
     whole = await plan(sort="newest")
     assert "project_assets USING COVERING INDEX ix_project_assets_listed" in whole
-    assert "assets USING COVERING INDEX ix_assets_row (id=?)" in whole
+    assert "assets USING COVERING INDEX ix_assets_row_source (id=?)" in whole
     for sort in ("newest", "oldest"):
         first = await plan(sort=sort, limit=200)
         assert "project_assets USING INDEX ix_project_assets_dated" in first
-        assert "assets USING COVERING INDEX ix_assets_row (id=?)" in first
+        assert "assets USING COVERING INDEX ix_assets_row_source (id=?)" in first
         # Only photos of the same second are sorted, not the whole project.
         assert "TEMP B-TREE FOR ORDER BY" not in first
 
@@ -331,7 +331,7 @@ async def test_new_indexes_get_statistics_if_the_others_have_them(database):
     async with async_sessionmaker(database)() as db:
         await _account(db, "one@example.com")
     async with database.begin() as conn:
-        await conn.execute(text("DROP INDEX ix_assets_dated"))
+        await conn.execute(text("DROP INDEX ix_assets_dated_source"))
     # A new library has no statistics, and does not get some of a few photos.
     await ensure_base_schema(database)
     async with database.connect() as conn:
@@ -340,13 +340,13 @@ async def test_new_indexes_get_statistics_if_the_others_have_them(database):
         )
 
     async with database.begin() as conn:
-        await conn.execute(text("DROP INDEX ix_assets_dated"))
-        await conn.execute(text('ANALYZE "ix_assets_listed"'))
-    assert await measured() == {"ix_assets_listed"}
+        await conn.execute(text("DROP INDEX ix_assets_dated_source"))
+        await conn.execute(text('ANALYZE "ix_assets_listed_source"'))
+    assert await measured() == {"ix_assets_listed_source"}
     await ensure_base_schema(database)
     names = await measured()
     # Not the one of the trash: some versions of SQLite note nothing for empty indexes.
-    assert {"ix_assets_dated", "ix_assets_row"} <= names
+    assert {"ix_assets_dated_source", "ix_assets_row_source"} <= names
     assert not any("project_assets" in name for name in names)
 
 

@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ExportDialog } from '../ExportDialog'
 import { exportAsImages, exportSelectedPhotos } from '../../../shared/api/exports'
@@ -34,6 +34,10 @@ const setPointer = (coarse: boolean) =>
     addEventListener() {},
     removeEventListener() {},
   }))
+const choose = (group: string, name: string) =>
+  fireEvent.click(
+    within(screen.getByRole('radiogroup', { name: group })).getByRole('radio', { name })
+  )
 const start = () => fireEvent.click(screen.getByRole('button', { name: 'Export' }))
 const purpose = (name: RegExp) => screen.getByRole('radio', { name }) as HTMLInputElement
 
@@ -165,22 +169,24 @@ describe('ExportDialog', () => {
 
   it('saves own settings as a preset and deletes it', () => {
     open([photo('a')])
-    fireEvent.change(screen.getByLabelText('JPEG quality'), { target: { value: '70' } })
+    choose('JPEG quality', '70')
     expect(screen.getByText('Own settings')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: /Save as preset/ }))
     fireEvent.change(screen.getByLabelText('Name of the preset'), { target: { value: 'Web' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(purpose(/Web/).checked).toBe(true)
     fireEvent.click(screen.getByRole('button', { name: /Delete preset/ }))
+    expect(purpose(/Web/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Delete the preset' }))
     expect(screen.queryByRole('radio', { name: /Web/ })).toBeNull()
   })
 
   it('offers a quality for AVIF, but no largest size', () => {
     open([photo('a')])
-    fireEvent.change(screen.getByLabelText('Format'), { target: { value: 'AVIF' } })
+    choose('Format', 'AVIF')
     expect(screen.getByLabelText('Quality')).toBeTruthy()
     expect(screen.queryByLabelText('Largest file in KB')).toBeNull()
-    fireEvent.change(screen.getByLabelText('Format'), { target: { value: 'TIFF' } })
+    choose('Format', 'TIFF')
     expect(screen.queryByLabelText('Quality')).toBeNull()
   })
 
@@ -207,9 +213,7 @@ describe('ExportDialog', () => {
       target: { value: 'center' },
     })
     fireEvent.change(screen.getByLabelText('Largest file in KB'), { target: { value: '500' } })
-    fireEvent.change(screen.getByLabelText('Sharpen for the output'), {
-      target: { value: 'low' },
-    })
+    choose('Sharpen for the output', 'Low')
     fireEvent.change(screen.getByLabelText('File names'), { target: { value: 'own' } })
     const pattern = screen.getByLabelText('Pattern of the names')
     const button = screen.getByRole('button', { name: 'Export' }) as HTMLButtonElement

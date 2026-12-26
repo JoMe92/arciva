@@ -112,6 +112,11 @@ import { coversPhotos, isTyping, movesSlider } from '../../shared/keyboard'
 import PhotoMenu from './PhotoMenu'
 import { photoDate, usePhotoFinder } from './photoFinder'
 import { usePhotoDates } from '../../shared/hooks/usePhotoDates'
+import RuleDialog from '../phone/RuleDialog'
+import { useBackup } from '../phone/useBackup'
+import { usePhotoSource } from '../../shared/hooks/usePhotoSource'
+import { useServerCan } from '../../shared/hooks/useServerCan'
+import type { SourceFilter } from '../../shared/sourceFilter'
 import { usePhotoPlaces } from '../../shared/hooks/usePhotoPlaces'
 import { usePhotoTexts } from '../../shared/hooks/usePhotoTexts'
 import { useFilmData } from '../../shared/hooks/useFilmData'
@@ -214,7 +219,7 @@ import { ProcessingNotice } from './components/ProcessingNotice'
 import NewCreationDialog, { type ChosenPhoto } from '../creations/NewCreationDialog'
 import { SocialMediaExportModal } from './modals/SocialMediaExportModal'
 import { nameDate, scaleOf } from '../../shared/dateScale'
-import { LOCALE } from '../../shared/language'
+import { formatDate, formatMonth, formatMonthYear } from '../../shared/format'
 import { useRemembered } from '../../shared/hooks/useRemembered'
 import { count, t } from '../../shared/i18n'
 
@@ -251,15 +256,13 @@ function clampDetailZoom(value: number): number {
 }
 const DATE_KEY_DELIM = '__'
 const UNKNOWN_VALUE = 'unknown'
-const MONTH_FORMATTER = new Intl.DateTimeFormat(LOCALE, { month: 'long' })
-const MONTH_OF_YEAR = new Intl.DateTimeFormat(LOCALE, { month: 'long', year: 'numeric' })
 
 function localizedMonthLabel(monthValue: string) {
   if (monthValue === UNKNOWN_VALUE) return t('Unknown month')
   const monthNumber = Number(monthValue)
   if (!Number.isFinite(monthNumber) || monthNumber < 1 || monthNumber > 12)
     return t('Unknown month')
-  return MONTH_FORMATTER.format(new Date(2000, monthNumber - 1, 1))
+  return formatMonth(new Date(2000, monthNumber - 1, 1))
 }
 
 type DateParts = {
@@ -318,7 +321,7 @@ type DateTreeBuildResult = {
 function monthOfYearLabel(year: string, month: string) {
   const known = year !== UNKNOWN_VALUE && month !== UNKNOWN_VALUE
   return known
-    ? MONTH_OF_YEAR.format(new Date(Number(year), Number(month) - 1, 1))
+    ? formatMonthYear(new Date(Number(year), Number(month) - 1, 1))
     : localizedMonthLabel(month)
 }
 
@@ -365,7 +368,7 @@ function datePartsOf(candidate: string): DateParts {
   const dayLabel =
     yearValue === UNKNOWN_VALUE || monthValue === UNKNOWN_VALUE || dayValue === UNKNOWN_VALUE
       ? t('Unknown day')
-      : `${yearValue}-${monthValue}-${dayValue}`
+      : formatDate(parsed)
 
   return {
     yearValue,
@@ -586,6 +589,8 @@ export function mapAssetToPhoto(item: AssetListItem, existing?: Photo): Photo {
         ? item.preview_order
         : (existing?.previewOrder ?? null),
     exported: item.exported ?? existing?.exported ?? false,
+    // Null is an answer too: somebody took the mark back.
+    source: item.source === undefined ? existing?.source : item.source,
     metadataWarnings: Array.isArray(item.metadata_warnings)
       ? item.metadata_warnings
       : (existing?.metadataWarnings ?? []),
@@ -1108,6 +1113,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const { refresh: refreshAssets, stop: stopLoading } = useListRequests(loadAssets)
 
   const notifyMessage = useCallback((message: string) => setNotice({ message }), [])
+  const { data: backup } = useBackup()
+  const [phoneRuleOpen, setPhoneRuleOpen] = useState(
+    () => (location.state as { phonePhotos?: boolean } | null)?.phonePhotos === true
+  )
   const keepOnPhone = useKeptProject(id, photoOrder, photosComplete, notifyMessage)
   // Without a connection, the photos came from this phone. The edits are sent first: a list from
   // before them would bring back what they have changed.
@@ -1153,6 +1162,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const [showRAW, setShowRAW] = useState(true)
   const [showVideos, setShowVideos] = useState(true)
   const [showExports, setShowExports] = useState(true)
+  const [source, setSource] = useState<SourceFilter>()
   const [minStars, setMinStars] = useState<0 | 1 | 2 | 3 | 4 | 5>(0)
   const [onlyPicked, setOnlyPicked] = useState(false)
   const [hideRejected, setHideRejected] = useState(true)
@@ -1566,6 +1576,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
               ? showRAW
               : showJPEG
       if (p.exported && !showExports) return false
+      if (source && (p.source === 'phone') !== (source === 'phone')) return false
       const ratingOk = shownStars(p, suggestions) >= minStars
       const pickOk = !onlyPicked || p.picked
       const rejectOk = !hideRejected || !p.rejected
@@ -1589,6 +1600,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     showRAW,
     showVideos,
     showExports,
+    source,
     minStars,
     suggestions,
     onlyPicked,
@@ -1805,6 +1817,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
 
   /** Follows every number of photos until all of them are known. */
   const soFar = photosComplete ? '' : ` ${t('so far')}`
+  const hasPhonePhotos = useMemo(() => photos.some((p) => p.source === 'phone'), [photos])
   const filterControls: WorkspaceFilterControls = {
     minStars,
     setMinStars,
@@ -1818,6 +1831,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     setShowVideos,
     showExports,
     setShowExports,
+    source,
+    setSource,
+    hasPhonePhotos,
     onlyPicked,
     setOnlyPicked,
     hideRejected,
@@ -2923,6 +2939,24 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     notify: setNotice,
     pushStep,
   })
+  const canSource = useServerCan('photo-source')
+  const changeSource = usePhotoSource({
+    refresh: refreshAfterDates,
+    notify: setNotice,
+    pushStep,
+  })
+  const allFromPhone =
+    selectedPhotos.length > 0 && selectedPhotos.every((photo) => photo.source === 'phone')
+  const toggleSource = canSource
+    ? () =>
+        void changeSource(
+          selectedPhotos.flatMap(({ id, pairedAssetId, isStacked }) =>
+            isStacked && pairedAssetId ? [id, pairedAssetId] : [id]
+          ),
+          allFromPhone ? 'not-phone' : 'phone',
+          selectedPhotos.length
+        )
+    : undefined
   const [placing, setPlacing] = useState<Photo[] | null>(null)
   const askForPlace = (list: Photo[]) => {
     setNotice(null)
@@ -3614,6 +3648,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     onUpright: actionCount > 0 && !cropping ? uprightSelection : undefined,
     onChangeDate: actionCount > 0 && !cropping ? () => askForDate(selectedPhotos) : undefined,
     onChangePlace: actionCount > 0 && !cropping ? () => askForPlace(selectedPhotos) : undefined,
+    onToggleSource: actionCount > 0 && !cropping ? toggleSource : undefined,
+    fromPhone: allFromPhone,
     onChangeTexts: actionCount > 0 && !cropping ? () => askForTexts(selectedPhotos) : undefined,
     onChangeFilmData:
       analogTools && actionCount > 0 && !cropping
@@ -3781,6 +3817,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             onNextAfterRatingChange={setNextAfterRating}
             onOpenExport={() => setExportDialogOpen(true)}
             keepOnPhone={keepOnPhone}
+            onPhonePhotos={backup?.rules && id ? () => setPhoneRuleOpen(true) : undefined}
             onOpenSettings={openGeneralSettings}
             onQuickFix={cropping ? undefined : autoAdjustSelection}
             onUndo={history.canUndo ? history.undo : undefined}
@@ -3807,14 +3844,18 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           />
         )}
         {developing && developing.all > 1 ? (
-          <p
-            role="status"
-            className="safe-x shrink-0 border-b border-border bg-surface text-footnote text-text-muted"
-          >
-            <span className="block px-4 py-2">
-              {t('Developing {done} of {all}…', { done: developing.done, all: developing.all })}
-            </span>
-          </p>
+          <div className="safe-x shrink-0 border-b border-border bg-surface">
+            <div className="space-y-1 px-4 py-2">
+              <progress
+                aria-label={t('Film development')}
+                value={developing.done}
+                max={developing.all}
+              />
+              <p role="status" className="text-footnote tabular-nums text-text-muted">
+                {t('Developing {done} of {all}…', { done: developing.done, all: developing.all })}
+              </p>
+            </div>
+          </div>
         ) : null}
         {notice ? (
           <NoticeBar
@@ -3836,7 +3877,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             <span className="flex-1 py-2 pl-4">{t('Older photos could not be loaded.')}</span>
             <button
               type="button"
-              className="h-11 px-4 font-semibold underline"
+              className="btn btn--secondary btn--compact"
               onClick={() => refreshAssets()}
             >
               {t('Try again')}
@@ -4102,6 +4143,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
               stack: stackActions,
               onChangeDate: () => askForDate(selectedPhotos),
               onChangePlace: () => askForPlace(selectedPhotos),
+              onToggleSource: toggleSource,
+              fromPhone: allFromPhone,
               onChangeTexts: () => askForTexts(selectedPhotos),
               onChangeFilmData: analogTools ? () => askForFilmData(selectedPhotos) : undefined,
               onExport: () => setExportDialogOpen(true),
@@ -4109,6 +4152,17 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
               onRemove: handleRemovePhotos,
             }}
             onClose={closeMenu}
+          />
+        ) : null}
+        {phoneRuleOpen && id && backup?.rules ? (
+          <RuleDialog
+            status={backup}
+            rule={backup.rules.find(({ project }) => project === id)}
+            project={{ id, title: projectName }}
+            onClose={() => setPhoneRuleOpen(false)}
+            onSaved={() =>
+              setNotice({ message: t('The backup now puts these photos into this project.') })
+            }
           />
         ) : null}
         {toProject && id ? (

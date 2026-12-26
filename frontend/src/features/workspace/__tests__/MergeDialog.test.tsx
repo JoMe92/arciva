@@ -37,7 +37,7 @@ describe('MergeDialog', () => {
     const { unmount } = open('hdr')
     expect(button()).toBeDisabled()
     expect(await picture()).toHaveAttribute('src', 'blob:1')
-    expect(screen.queryByLabelText('Shape')).toBeNull()
+    expect(screen.queryByRole('group', { name: 'Shape' })).toBeNull()
     fireEvent.click(screen.getByLabelText('Stack the photos below the new one'))
     fireEvent.click(button())
     await waitFor(() => expect(onMerged).toHaveBeenCalledWith('new'))
@@ -55,7 +55,7 @@ describe('MergeDialog', () => {
     let late = (_: Blob) => {}
     vi.mocked(api.previewMerge).mockReturnValueOnce(new Promise((resolve) => (late = resolve)))
     open('panorama')
-    fireEvent.change(screen.getByLabelText('Shape'), { target: { value: 'flat' } })
+    fireEvent.click(screen.getByRole('radio', { name: /^Flat/ }))
     expect(await picture()).toHaveAttribute('src', 'blob:1')
     await act(async () => late(new Blob(['old'])))
     expect(await picture()).toHaveAttribute('src', 'blob:1')

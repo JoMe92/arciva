@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react'
+import Field from '../components/Field'
+import Loading from '../components/Loading'
 import { SelectMark } from '../components/SelectMark'
+import ViewSegments from '../components/ViewSegments'
 import { CommentIcon, DownloadIcon, StarIcon } from '../shared/icons/FeedbackIcons'
+import { formatDate, formatNumber } from '../shared/format'
 import { count, rich, t } from '../shared/i18n'
-import { LOCALE } from '../shared/language'
 import { addressOf, ask, photoUrl, type Gallery, type Photo, type Refused } from './api'
 import { NameDialog, SendDialog } from './Dialogs'
 import { Comments, Composer } from './Talk'
@@ -10,7 +13,6 @@ import { useGallery, type Visit } from './useGallery'
 import { Viewer } from './Viewer'
 
 type Filter = 'all' | 'chosen' | 'comments'
-const day = new Intl.DateTimeFormat(LOCALE, { dateStyle: 'long' })
 
 /** What a client sees. It knows nothing about Arciva at home. */
 export default function VisitorPage({ token }: { token: string }) {
@@ -26,7 +28,7 @@ export default function VisitorPage({ token }: { token: string }) {
   return (
     <main className="app-screen flex flex-col items-center justify-center gap-2 bg-surface-subtle p-6 text-center text-text">
       {!failure ? (
-        <p role="status">{t('Loading the photos…')}</p>
+        <Loading>{t('Loading the photos…')}</Loading>
       ) : failure.status === 404 ? (
         <>
           <h1 className="text-title2">{t('This gallery is not available')}</h1>
@@ -36,7 +38,9 @@ export default function VisitorPage({ token }: { token: string }) {
         </>
       ) : (
         <>
-          <p role="alert">{failure.message}</p>
+          <p role="alert" className="message message--danger">
+            {failure.message}
+          </p>
           <button type="button" onClick={() => void visit.load()} className="btn btn--secondary">
             {t('Try again')}
           </button>
@@ -71,26 +75,22 @@ function Entrance({ token, onEnter }: { token: string; onEnter: () => Promise<vo
         className="w-full max-w-sm space-y-4 rounded-dialog border border-border bg-surface p-6"
       >
         <h1 className="text-title2">{t('This gallery has a password')}</h1>
-        <label className="field-label">
-          {t('Password')}
-          <input
-            type="password"
-            name="password"
-            autoComplete="off"
-            required
-            autoFocus
-            aria-invalid={error ? true : undefined}
-            className="field"
-          />
-          <span className="field-hint">
-            {t('You got it from the person who sent you the link.')}
-          </span>
-        </label>
-        {error ? (
-          <p role="alert" className="field-error">
-            {error}
-          </p>
-        ) : null}
+        <Field
+          label={t('Password')}
+          hint={t('You got it from the person who sent you the link.')}
+          error={error}
+        >
+          {(field) => (
+            <input
+              type="password"
+              name="password"
+              autoComplete="off"
+              required
+              autoFocus
+              {...field}
+            />
+          )}
+        </Field>
         <button type="submit" disabled={pending} className="btn btn--primary w-full">
           {t('Show the photos')}
         </button>
@@ -118,7 +118,7 @@ function Open({ visit, gallery }: { visit: Visit; gallery: Gallery }) {
   }
   const shown = lists[filter]
   const filters: [Filter, string][] = [['all', t('All')]]
-  if (gallery.selection) filters.push(['chosen', t('Chosen')])
+  if (gallery.selection) filters.push(['chosen', t('Selected')])
   if (gallery.comments_allowed || talked.size) filters.push(['comments', t('With comments')])
 
   return (
@@ -141,7 +141,7 @@ function Open({ visit, gallery }: { visit: Visit; gallery: Gallery }) {
               {[
                 count(photos.length, '{n} photo', '{n} photos'),
                 gallery.ends_at
-                  ? t('available until {date}', { date: day.format(new Date(gallery.ends_at)) })
+                  ? t('available until {date}', { date: formatDate(gallery.ends_at) })
                   : null,
               ]
                 .filter(Boolean)
@@ -162,23 +162,16 @@ function Open({ visit, gallery }: { visit: Visit; gallery: Gallery }) {
         </header>
         <main className="safe-x">
           {filters.length > 1 ? (
-            <div
-              role="group"
-              aria-label={t('Which photos')}
-              className="no-scrollbar flex gap-2 overflow-x-auto px-3 pb-4 *:flex-shrink-0 *:first:ml-auto *:last:mr-auto"
-            >
-              {filters.map(([value, name]) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={filter === value}
-                  onClick={() => setFilter(value)}
-                  className={`btn btn--compact pointer-coarse:min-h-control ${filter === value ? 'btn--primary' : 'btn--secondary'}`}
-                >
-                  {name}
-                  <span className="tabular-nums">{lists[value].length}</span>
-                </button>
-              ))}
+            <div className="no-scrollbar flex overflow-x-auto px-3 pb-4 *:mx-auto *:flex-shrink-0">
+              <ViewSegments
+                label={t('Which photos')}
+                options={filters.map(([value, name]) => ({
+                  value,
+                  label: `${name} ${formatNumber(lists[value].length)}`,
+                }))}
+                value={filter}
+                onChange={setFilter}
+              />
             </div>
           ) : null}
           {shown.length ? (
@@ -202,7 +195,7 @@ function Open({ visit, gallery }: { visit: Visit; gallery: Gallery }) {
           ) : (
             <p className="px-4 pb-16 pt-8 text-center text-body text-text-muted">
               {filter === 'chosen'
-                ? t('Nothing chosen yet. Tap the circle on a photo.')
+                ? t('Nothing selected yet. Tap the circle on a photo.')
                 : t('No photo has a comment yet.')}
             </p>
           )}
@@ -288,9 +281,9 @@ function Open({ visit, gallery }: { visit: Visit; gallery: Gallery }) {
 
 function Chosen({ chosen, limit }: { chosen: number; limit?: number | null }) {
   const strong = [<strong className="tabular-nums" />]
-  if (!limit) return rich('<0>{chosen}</0> chosen', strong, { chosen })
-  if (chosen <= limit) return rich('<0>{chosen} of {limit}</0> chosen', strong, { chosen, limit })
-  return rich('<0>{chosen} of {limit}</0> chosen, {value} more than agreed', strong, {
+  if (!limit) return rich('<0>{chosen}</0> selected', strong, { chosen })
+  if (chosen <= limit) return rich('<0>{chosen} of {limit}</0> selected', strong, { chosen, limit })
+  return rich('<0>{chosen} of {limit}</0> selected, {value} more than agreed', strong, {
     chosen,
     limit,
     value: chosen - limit,
@@ -343,7 +336,7 @@ function Tile({
         <button
           type="button"
           aria-pressed={chosen}
-          aria-label={t('Choose photo {value}', { value: number })}
+          aria-label={t('Select photo {value}', { value: number })}
           disabled={!!gallery.me?.sent}
           onClick={() => void visit.mark(photo, { chosen: !chosen })}
           className="absolute right-0 top-0 flex h-control w-control items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-focus"

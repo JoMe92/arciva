@@ -276,6 +276,16 @@ it('keeps the chosen day until its photos have come', async () => {
   expect(await within(active).findByText('1 of 300 photos')).toBeInTheDocument()
 })
 
+it('counts photos and not files in the dates', async () => {
+  serve(TOTAL)
+  open()
+  await act(async () => first(files(FIRST_PHOTOS)))
+  const year = () => screen.getByText('2024').closest('button')!.parentElement!
+  await waitFor(() => expect(year()).toHaveTextContent(/^2024100$/))
+  await act(async () => complete(files(600)))
+  await waitFor(() => expect(year()).toHaveTextContent(/^2024300$/))
+})
+
 for (const phone of [false, true]) {
   it(`says that a filter only knows a part of the photos, ${phone ? 'phone' : 'desktop'}`, async () => {
     setPhone(phone)

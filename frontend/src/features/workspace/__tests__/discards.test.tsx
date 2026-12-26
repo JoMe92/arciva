@@ -1,4 +1,4 @@
-import { configure, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, configure, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { file, openSmallProject } from './smallProject'
 
@@ -18,11 +18,46 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+const key = (name: string, init = {}) =>
+  act(async () => void fireEvent.keyDown(document.body, { key: name, ...init }))
 const badges = () => screen.queryAllByRole('img', { name: 'AI suggests to delete it' })
 
 it('marks a photo that could go, until the user rates it', async () => {
   await openSmallProject([{ ...file('old'), ai_discard: true } as never, file('good')])
   await waitFor(() => expect(badges().length).toBeGreaterThan(0))
-  fireEvent.keyDown(window, { key: '3' })
+  await key('3')
   await waitFor(() => expect(badges()).toEqual([]))
+})
+
+it('says why in the info, and lets the user keep the photo and take that back', async () => {
+  // Not that of the test above, whose stars still wait to be sent.
+  const photo = { ...file('plan'), ai_discard: true }
+  const sent: unknown[] = []
+  await openSmallProject([photo], {
+    answer: (pathname, init) => {
+      if (pathname === '/v1/features') return { features: ['phone-ai'] }
+      if (pathname === '/v1/assets/keep') {
+        const body = JSON.parse(String(init?.body))
+        sent.push(body)
+        photo.ai_discard = !body.keep
+        return { changed: body.asset_ids }
+      }
+      if (pathname.startsWith('/v1/ai/photos/'))
+        return {
+          worth: { missed: 3, reason: 'outdated', sentence: 'An old plan.', suggested: true },
+        }
+      return undefined
+    },
+  })
+  await key('d')
+  await key('i')
+  expect(await screen.findByText('An old plan.')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Keep' }))
+  await waitFor(() => expect(screen.queryByText('An old plan.')).toBeNull())
+  expect(badges()).toEqual([])
+  expect(sent).toEqual([{ asset_ids: ['plan'], keep: true }])
+  await screen.findByText(/^1 photo kept\./)
+  await key('z', { ctrlKey: true })
+  await waitFor(() => expect(sent.at(-1)).toEqual({ asset_ids: ['plan'], keep: false }))
+  expect(await screen.findByText('An old plan.')).toBeInTheDocument()
 })

@@ -27,7 +27,14 @@ export const file = (name: string, quickFix?: object) => ({
 /** Shows a whole project with these photos, with a server that only knows its list. */
 export async function openSmallProject(
   photos: ReturnType<typeof file>[],
-  { phone = false }: { phone?: boolean } = {}
+  {
+    phone = false,
+    answer,
+  }: {
+    phone?: boolean
+    /** What the server knows besides the list. */
+    answer?: (pathname: string, init?: RequestInit) => unknown
+  } = {}
 ) {
   localStorage.clear()
   sessionStorage.clear()
@@ -42,8 +49,10 @@ export async function openSmallProject(
   vi.spyOn(console, 'error').mockImplementation(() => {})
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (input: RequestInfo | URL) => {
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const { pathname } = new URL(String(input), 'http://localhost')
+      const more = answer?.(pathname, init)
+      if (more) return json(more)
       if (pathname.endsWith('/projects/p/assets')) return json(photos)
       if (pathname.endsWith('/projects/p'))
         return json({ id: 'p', title: 'Norway', asset_count: photos.length })

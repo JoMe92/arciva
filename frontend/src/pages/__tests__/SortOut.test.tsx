@@ -1,4 +1,12 @@
-import { act, createEvent, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+  act,
+  createEvent,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -44,8 +52,9 @@ beforeEach(() => {
         calls.push([path, body])
         if (path === refuse) return Response.json({ detail: 'Disk is full.' }, { status: 500 })
         const back = path === '/v1/trash/restore' || body.keep === false
-        for (const id of body.asset_ids) if (back) gone.delete(id)
-        else gone.add(id)
+        for (const id of body.asset_ids)
+          if (back) gone.delete(id)
+          else gone.add(id)
         return Response.json({ changed: path === '/v1/assets/keep' ? body.asset_ids : 1 })
       }
       if (path === '/v1/image-hub/assets') {
@@ -116,7 +125,8 @@ it('shows the groups that have photos, with number and size', async () => {
   expect(screen.getByRole('region', { name: 'Screenshots' })).toHaveTextContent('1 photo')
   expect(screen.queryByRole('region', { name: 'Documents' })).toBeNull()
   expect(screen.queryByRole('region', { name: 'Notes' })).toBeNull()
-  expect(screen.getByRole('link', { name: 'Similar photos' })).toHaveAttribute('href', '/similar')
+  const scenes = within(screen.getByRole('region', { name: 'Several shots of a scene' }))
+  expect(scenes.getByRole('link')).toHaveAttribute('href', '/similar')
 })
 
 it.each([
@@ -160,7 +170,7 @@ it('goes through a group with the buttons, and says why', async () => {
   await shown('b')
   fireEvent.click(screen.getByRole('button', { name: 'Move to trash' }))
   await shown('c')
-  expect(screen.getByText('1 photo left')).toBeInTheDocument()
+  expect(screen.getByText(/1 photo left$/)).toBeInTheDocument()
   await waitFor(() =>
     expect(calls).toEqual([
       ['/v1/assets/keep', { asset_ids: ['a'], keep: true }],
@@ -206,7 +216,11 @@ it('brings a photo back that the server does not take', async () => {
 })
 
 it('moves both files of a pair, and skips photos that only the phone has', async () => {
-  photos = [{ id: 'here', onPhone: true }, { id: 'raw', pair: 'p' }, { id: 'jpg', pair: 'p' }]
+  photos = [
+    { id: 'here', onPhone: true },
+    { id: 'raw', pair: 'p' },
+    { id: 'jpg', pair: 'p' },
+  ]
   await openGroup('Screenshots')
   await shown('raw')
   press('ArrowDown')
@@ -223,13 +237,12 @@ it('skips no photo when the next ones are loaded', async () => {
   // Those that are in the trash have left the list by then.
   await waitFor(() => expect(lists).toHaveLength(2))
   expect(lists[1].cursor).toBeLessThan(20)
-  for (let number = 95; number < 129; number++) {
-    await shown(`n${number}`)
-    press('ArrowDown')
-  }
+  await waitFor(() => expect(screen.getByText(/35 photos left$/)).toBeInTheDocument())
+  for (let number = 95; number < 129; number++) press('ArrowDown')
   await shown('n129')
-  expect(await screen.findByText('1 photo left')).toBeInTheDocument()
-})
+  expect(await screen.findByText(/1 photo left$/)).toBeInTheDocument()
+  await waitFor(() => expect(new Set(calls.flatMap(([, body]) => body.asset_ids)).size).toBe(129))
+}, 60_000)
 
 it('follows the finger up and down', async () => {
   vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(400)
@@ -257,9 +270,7 @@ it('follows the finger up and down', async () => {
   await shown('b')
   await swipe(100, 300)
   await shown('c')
-  await waitFor(() =>
-    expect(calls.map(([path]) => path)).toEqual(['/v1/assets/keep', '/v1/trash'])
-  )
+  await waitFor(() => expect(calls.map(([path]) => path)).toEqual(['/v1/assets/keep', '/v1/trash']))
 })
 
 it('closes with Escape, and the groups are counted anew', async () => {

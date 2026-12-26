@@ -16,7 +16,7 @@ Arciva is a self-hosted photo archive and editor that is organised around projec
 - **RAW.** Files of all common cameras, developed with lens correction and the looks of Fujifilm, Sony, Canon and Nikon. Calibrate your camera with a ColorChecker, or make a profile of the film you use.
 - **Lookup tables.** Use `.cube`, `.3dl` and HaldCLUT files, and make your own from edits and films.
 - **Editing.** Crop, exposure, levels, curves, colour grading, HSL, black and white, layers with masks, repairs, detail, grain, vignette, geometry, automatic corrections and your own looks. Edits never change the pixels of the original.
-- **Film studio.** Develop scans of negatives: invert them, find the picture, choose a profile, and add camera and film.
+- **Analog photography.** Develop scans of negatives: invert them, find the picture, choose a profile, and add camera and film. If you only take digital photos, the tools for it stay hidden.
 - **People and things.** Find a person, an animal or a thing again. This runs on your own machine and is off until you turn it on.
 - **AI, if you want it.** With your own Claude or ChatGPT subscription: descriptions, suggested ratings, search by meaning, and an assistant that works in Arciva for you. [What it does and what is sent](docs/user-guide/suggestions.md).
 - **Export and share.** JPEG, TIFF, PNG or AVIF, print layouts, contact sheets, social media images, collages, photo books and films. Share a gallery by link, in which others choose photos.

@@ -1,22 +1,35 @@
-# Film studio
+# Analog photography
 
-Arciva develops scans of film: it finds the picture in the scan, turns a negative into a photo, and stores what a scan cannot know, such as the camera and the film. The film studio is a mode of a project. Everything else, from rating to exporting, works as usual.
+Arciva develops scans of film: it finds the picture in the scan, turns a negative into a photo, and stores what a scan cannot know, such as the camera and the film. Everything else, from rating to exporting, works as with digital photos, also in the same project.
 
-![A developed photo with the profiles beside it](images/film-photo.webp "The film studio, with the profiles in the Film tab")
+![A developed photo with the profiles beside it](images/film-photo.webp "Film development is the first tool under Edit")
 
-## Open the studio
+## Show the tools for film
 
-Open the project with your scans and choose **Film studio** at the top, or press `N`. On a phone, it is in the menu. The project remembers that the studio is open. **Leave film studio** or `N` closes it again. Your developed photos stay as they are.
+Open the menu **⋮** in a project and switch on **Analog photography**. You also find it in the **Settings**. It counts for all your projects and devices.
 
-The bar below shows how many photos are developed. Beside the photo there is a new tab, **Film**. On a phone, it is under **Edit**.
+![The menu with the switch Analog photography](images/menu.webp "The switch in the menu")
+
+If you only take digital photos, leave it off: then there is nothing about film in your menus. Your developed photos stay as they are when you switch it off, and you can still change their development.
+
+If you developed scans or entered film data with an earlier version, it is already on.
+
+## Develop a photo
+
+[Import](importing.md) the scans into a project. JPEG, TIFF with 8 or 16 bits, and RAW files of a camera all work.
+
+Open a scan and go to **Edit**. **Film development** is the first tool, because all others build on it. The key `N` opens it. Choose **Develop photo**. Arciva looks at the scan: color negative, black and white negative or positive, the film base, the edges of the picture, brightness and color cast. If it takes the scan for something else, choose the right kind.
+
+For digital photos, the tool stays one closed line above the others.
 
 ## Develop a whole roll
 
-1. [Import](importing.md) the scans into a project. JPEG, TIFF with 8 or 16 bits, and RAW files of a camera all work.
-2. Open the film studio and choose **Develop all**.
-3. Arciva looks at each scan: color negative, black and white negative or positive, the film base, the edges of the picture, brightness and color cast.
+1. Select the scans in the grid, for example with **Select all**.
+2. Choose **Auto → Develop film scans** at the top. On a phone, it is in the menu **⋮**.
 
-![A project with scans of film](images/film-scans.webp "Before: the scans") ![The same project with developed photos](images/film-grid.webp "After Develop all")
+Or open one of the scans and choose **Develop all … shown** in the tool. Photos that are developed already stay as they are.
+
+![A project with scans of film](images/film-scans.webp "Before: the scans") ![The same project with developed photos](images/film-grid.webp "Afterwards: the photos")
 
 `Ctrl`+`Z` takes it all back in one step. The scans in the original files do not change.
 
@@ -24,24 +37,33 @@ The bar below shows how many photos are developed. Beside the photo there is a n
 
 ## Change the development
 
-| Tool | What it does |
+| In the tool | What it does |
 | --- | --- |
-| **Film** | What is on the scan: color negative, black and white negative, or positive (a slide, or a scan that was inverted already). **Develop again** finds all values anew. **Back to the scan** removes the development. |
+| **What is on the scan** | Color negative, black and white negative, or positive (a slide, or a scan that was inverted already). |
 | **Development profile** | How the photo is printed. Each profile is shown with your photo. |
+| **Develop again** | Finds all values anew. |
+| **Back to the scan** | Removes the development. The crop stays. |
+| **Use this development for … others** | Gives the same values to the selected photos, or to all that are shown. |
+
+**Adjust print and film base** opens the rest:
+
+| Part | What it does |
+| --- | --- |
 | **Tones** | Brightness, contrast, whites and blacks of the print. |
 | **Colors** | Temperature, tint and saturation. Not for black and white film. |
-| **Frame** | **Find frame** crops to the picture and straightens it. It also replaces a crop of your own. **Mirror** is for film that was scanned from the wrong side. **Remove dust** opens the repair tool. |
 | **Film base** | **Pick black** takes the film base from a place in the photo, best from the clear edge. **Pick white** takes the brightest place of the scene. Use them if the colors of a scan are far off. |
 
-These tools come before all others. For fine work, continue in the **Edit** tab (on a phone **Fine-tune**): exposure, curves, layers and so on work on the developed photo. Develop first, then remove dust and objects: a repair keeps the look the photo had at that time.
+**Find frame** is with the other tools for cropping, under **Crop & Align**. It crops to the picture and straightens it, and also replaces a crop of your own. For film that was scanned from the wrong side, mirror the photo there.
 
-While the studio is open, the compare button and `B` show the scan.
+For fine work, continue with the tools below: exposure, curves, layers and so on work on the developed photo. Develop first, then remove dust and objects: a repair keeps the look the photo had at that time.
+
+The compare button and `B` show the scan.
 
 ### Keep a roll alike
 
-Arciva finds values for each photo. If photos were taken in the same light and should look the same, develop one of them to your taste, and choose **Use this development for … others** under **Film base**. It applies to the selected photos, or to all that are shown.
+Arciva finds values for each photo. If photos were taken in the same light and should look the same, develop one of them to your taste, and choose **Use this development for … others**.
 
-With several photos selected, a slider changes only its own value in all of them. Each photo keeps its own film base.
+With several photos selected and **Edit all** switched on, a slider changes only its own value in all of them. Each photo keeps its own film base.
 
 ### Profiles
 
@@ -49,7 +71,7 @@ For color: **Flat**, **Lab print**, **Portrait**, **Vivid**, **Golden**, **Cool 
 
 ## Add what the scan does not know
 
-A scanner writes its own name and the day of the scan into the file. Select the photos and choose **Film data** under **Actions** or with a right-click, or **Change film data** in the **Film** tab:
+A scanner writes its own name and the day of the scan into the file. Select the photos and choose **Film data** under **Actions** or with a right-click, or **Change film data** in the **Info** tab:
 
 - **Film:** film, the ISO you exposed for, format and roll. Arciva suggests common films and what you entered before.
 - **Frame:** for one photo its number. For several, **Number the frames, beginning with** counts them in the order they are shown. If the last frame comes first, choose the order **File name** under **Filters** before.
@@ -60,7 +82,7 @@ A scanner writes its own name and the day of the scan into the file. Select the 
 
 With several photos, empty fields stay as they are. The data belongs to the photo in all projects. You find it in the details, the search finds it, and exports contain it: camera, lens and exposure where other programs look for them, the rest in the comment of the file.
 
-The **capture date** and the **place** have their own dialogs: choose them in the **Film** tab, or **Change capture date** and **Change place** under **Actions**. For many photos, the date can be set for all, or be shifted.
+The **capture date** and the **place** have their own dialogs: **Change capture date** and **Change place** under **Actions**. For many photos, the date can be set for all, or be shifted.
 
 ## Good to know
 

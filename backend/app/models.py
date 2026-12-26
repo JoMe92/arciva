@@ -123,6 +123,8 @@ class User(Base):
     )
     #: When the user last looked at the list of devices.
     devices_seen_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    #: Whether the interface offers the tools for scans of film.
+    analog_tools: Mapped[Optional[bool]] = mapped_column(Boolean, default=False)
 
 
 class UserSession(Base):

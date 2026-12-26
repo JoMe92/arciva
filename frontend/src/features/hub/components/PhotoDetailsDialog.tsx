@@ -18,6 +18,8 @@ type PhotoDetailsDialogProps = {
   onChangePlace: () => void
   onChangeTexts: () => void
   onChangeFilmData: () => void
+  /** Without them, only photos that have film data offer to change it. */
+  analogTools: boolean
   onClose: () => void
 }
 
@@ -28,6 +30,7 @@ export default function PhotoDetailsDialog({
   onChangePlace,
   onChangeTexts,
   onChangeFilmData,
+  analogTools,
   onClose,
 }: PhotoDetailsDialogProps) {
   const { data, error } = useQuery({
@@ -64,9 +67,11 @@ export default function PhotoDetailsDialog({
           <button type="button" onClick={onChangeTexts} className="btn btn--secondary">
             {t('Title and keywords')}
           </button>
-          <button type="button" onClick={onChangeFilmData} className="btn btn--secondary">
-            {t('Film data')}
-          </button>
+          {analogTools || Object.keys(data?.film ?? {}).length ? (
+            <button type="button" onClick={onChangeFilmData} className="btn btn--secondary">
+              {t('Film data')}
+            </button>
+          ) : null}
         </div>
         {error ? (
           <p role="alert" className="text-[13px] text-[var(--danger,#C73A37)]">

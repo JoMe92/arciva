@@ -56,3 +56,14 @@ it('reaches its tabs with the arrow keys', () => {
   expect(onPageKey).not.toHaveBeenCalled()
   window.removeEventListener('keydown', onPageKey)
 })
+
+it('leads to the film data only if it is asked for', () => {
+  const onChangeFilmData = vi.fn()
+  const { rerender } = render(<InspectorPanel {...props} />)
+  expect(screen.queryByRole('button', { name: /film data/i })).toBeNull()
+  rerender(<InspectorPanel {...props} onChangeFilmData={onChangeFilmData} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Change film data' }))
+  expect(onChangeFilmData).toHaveBeenCalled()
+  rerender(<InspectorPanel {...props} selectionCount={3} onChangeFilmData={onChangeFilmData} />)
+  expect(screen.getByRole('button', { name: 'Film data of 3 photos' })).toBeInTheDocument()
+})

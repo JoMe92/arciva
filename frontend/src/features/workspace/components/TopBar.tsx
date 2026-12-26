@@ -79,8 +79,9 @@ export function TopBar({
   onQuickFix,
   keepOnPhone,
   onUndo,
-  filmStudio = false,
-  onToggleFilmStudio,
+  analogTools = false,
+  onToggleAnalogTools,
+  onDevelopFilm,
   onCompare,
   onSlideshow,
   photoPosition,
@@ -117,9 +118,12 @@ export function TopBar({
   keepOnPhone?: { label: string; disabled: boolean; onSelect: () => void }
   /** Phones have no undo key; the Edit panel has its own buttons. */
   onUndo?: () => void
-  /** Whether the tools for scans of film are open. */
-  filmStudio?: boolean
-  onToggleFilmStudio?: () => void
+  /** Whether the tools for scans of film are offered. */
+  analogTools?: boolean
+  /** Undefined if the server cannot remember it. */
+  onToggleAnalogTools?: () => void
+  /** Turns the selected scans into photos. */
+  onDevelopFilm?: () => void
   /** Undefined unless the selected photos can be compared. */
   onCompare?: () => void
   /** Undefined while there are no photos to show. */
@@ -240,17 +244,6 @@ export function TopBar({
   const photoOpen = compact && photoPosition !== undefined
 
   const allItems: OverflowMenuItem[] = [
-    ...(compact && onToggleFilmStudio
-      ? [
-          {
-            key: 'film-studio',
-            label: t('Film studio'),
-            icon: <FilmIcon className="h-5 w-5" />,
-            onSelect: onToggleFilmStudio,
-            checked: filmStudio,
-          },
-        ]
-      : []),
     ...(compact && onUndo
       ? [
           {
@@ -268,6 +261,17 @@ export function TopBar({
             label: t('Auto'),
             icon: <WandIcon className="h-5 w-5" />,
             onSelect: () => onQuickFix('all'),
+            disabled: !canExport,
+          },
+        ]
+      : []),
+    ...(compact && onDevelopFilm
+      ? [
+          {
+            key: 'develop-film',
+            label: t('Develop film scans'),
+            icon: <FilmIcon className="h-5 w-5" />,
+            onSelect: onDevelopFilm,
             disabled: !canExport,
           },
         ]
@@ -325,6 +329,17 @@ export function TopBar({
       onSelect: () => onNextAfterRatingChange?.(!nextAfterRating),
       checked: nextAfterRating,
     },
+    ...(onToggleAnalogTools
+      ? [
+          {
+            key: 'analog',
+            label: t('Analog photography'),
+            icon: <FilmIcon className="h-5 w-5" />,
+            onSelect: onToggleAnalogTools,
+            checked: analogTools,
+          },
+        ]
+      : []),
     ...(compact
       ? []
       : [
@@ -562,22 +577,6 @@ export function TopBar({
             {t('Detail')}
           </button>
         </div>
-        {onToggleFilmStudio ? (
-          <button
-            type="button"
-            onClick={onToggleFilmStudio}
-            aria-pressed={filmStudio}
-            aria-label={t('Film studio')}
-            title={t('Film studio: develop scans of negatives and slides (N)')}
-            className={`${pillClasses} max-2xl:w-9 max-2xl:px-0 ${
-              filmStudio ? 'border-[var(--primary,#A56A4A)]! bg-[var(--sand-100,#F3EBDD)]!' : ''
-            }`}
-            data-testid="topbar-film-studio"
-          >
-            <FilmIcon className="h-4 w-4" />
-            <span className="max-2xl:hidden">{t('Film studio')}</span>
-          </button>
-        ) : null}
         <button
           type="button"
           ref={filtersButtonRef}
@@ -610,12 +609,24 @@ export function TopBar({
         {onQuickFix ? (
           <OverflowMenu
             label={t('Automatic corrections')}
-            items={AUTO_ACTIONS.map(({ key, label }) => ({
-              key,
-              label,
-              separated: key === 'all',
-              onSelect: () => onQuickFix(key),
-            }))}
+            items={[
+              ...AUTO_ACTIONS.map(({ key, label }) => ({
+                key: key as string,
+                label,
+                separated: key === 'all',
+                onSelect: () => onQuickFix(key),
+              })),
+              ...(onDevelopFilm
+                ? [
+                    {
+                      key: 'develop-film',
+                      label: t('Develop film scans'),
+                      separated: true,
+                      onSelect: onDevelopFilm,
+                    },
+                  ]
+                : []),
+            ]}
             trigger={{
               content: (
                 <>

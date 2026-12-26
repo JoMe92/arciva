@@ -57,6 +57,7 @@ def _out(user: models.User) -> schemas.UserOut:
         is_owner=bool(user.is_owner),
         second_factor=user.totp_enabled_at is not None,
         second_factor_missing=lacks_second_factor(user),
+        analog_tools=bool(user.analog_tools),
     )
 
 
@@ -258,6 +259,18 @@ async def get_me(
         new_devices=new_devices or 0,
         login_changes=await login_changes(db, user, request),
     )
+
+
+@router.patch("/me", response_model=schemas.UserOut)
+async def change_me(
+    body: schemas.MeChange,
+    session_ctx: SessionContext = Depends(require_session),
+    db: AsyncSession = Depends(get_db, scope="function"),
+) -> schemas.UserOut:
+    """What the user chose for the interface on all devices."""
+    session_ctx.user.analog_tools = body.analog_tools
+    await db.commit()
+    return _out(session_ctx.user)
 
 
 @router.get("/devices", response_model=list[schemas.DeviceOut])

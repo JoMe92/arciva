@@ -18,7 +18,7 @@ Edits belong to the project. In another project, the same photo can look differe
 - **Copy edits:** press `C` on the finished photo, select others, and press `V`. Both are also under **Actions** below the photos, on a phone in the menu **⋮**. Crop, geometry and repairs of the other photos stay.
 - **Copy only some edits:** press `Shift`+`V` instead, or choose **Paste some edits…** in the same place, and tick what you want to transfer, for example only the colours, or the crop as well. All other edits of the photos stay as they are.
 
-Scans of negatives and slides have their own tools, which come before these: see [Film studio](film.md).
+Scans of negatives and slides have one more tool, **Film development**, which comes before all others. It is hidden until you switch on **Analog photography** in the menu **⋮**, see [Analog photography](film.md).
 
 ## Automatic corrections
 

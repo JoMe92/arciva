@@ -83,6 +83,54 @@ async def test_first_account_of_an_earlier_version_becomes_the_owner(tmp_path):
 
 
 @pytest.mark.asyncio
+async def test_accounts_that_worked_with_film_keep_its_tools(tmp_path):
+    engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'app.db'}")
+    negative = '{"quick_fix": {"film": {"kind": "color"}}}'
+    try:
+        await ensure_base_schema(engine)
+        async with engine.begin() as conn:
+            for table, names in (
+                ("users", ["analog_tools"]),
+                # Came with the same update.
+                ("assets", ["film"]),
+            ):
+                for name in names:
+                    await conn.execute(text(f"ALTER TABLE {table} DROP COLUMN {name}"))
+            for user, edits in (
+                ("developed", negative),
+                ("digital", '{"quick_fix": {"exposure": {"contrast": 1.2}}}'),
+            ):
+                for statement in (
+                    "INSERT INTO users (id, email, password_hash) "
+                    "VALUES (:user, :user, 'x')",
+                    "INSERT INTO projects (id, user_id, title) "
+                    "VALUES (:user, :user, 'Roll')",
+                    "INSERT INTO project_assets "
+                    "(link_id, project_id, asset_id, user_id, is_preview) "
+                    "VALUES (:user, :user, :user, :user, 0)",
+                    "INSERT INTO asset_metadata_states "
+                    "(id, link_id, rating, color_label, picked, rejected, edits) "
+                    "VALUES (:user, :user, 0, 'None', 0, 0, :edits)",
+                ):
+                    values = {"user": user}
+                    if ":edits" in statement:
+                        values["edits"] = edits
+                    await conn.execute(text(statement), values)
+        await ensure_base_schema(engine)
+        async with engine.begin() as conn:
+            rows = await conn.execute(text("SELECT id, analog_tools FROM users"))
+            assert dict(map(tuple, rows)) == {"developed": 1, "digital": 0}
+            # Choosing otherwise lasts, also after the next start.
+            await conn.execute(text("UPDATE users SET analog_tools = 0"))
+        await ensure_base_schema(engine)
+        async with engine.connect() as conn:
+            rows = await conn.execute(text("SELECT analog_tools FROM users"))
+            assert set(rows.scalars()) == {0}
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
 async def test_columns_of_the_first_versions_are_added(tmp_path):
     engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'app.db'}")
     columns = {"assets": ["metadata_json"], "project_assets": ["is_preview"]}

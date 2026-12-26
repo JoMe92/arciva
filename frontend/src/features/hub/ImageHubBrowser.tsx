@@ -5,6 +5,7 @@ import { SparkIcon } from '../ai/SparkIcon'
 import { acceptedMessage } from '../ai/suggestions'
 import { useAi } from '../ai/useAi'
 import MeaningSearchState from '../ai/MeaningSearchState'
+import { useAnalogTools } from '../auth/useAnalogTools'
 import { useMeaningSearch } from '../ai/useMeaningSearch'
 import { acceptRatings, takeBackRatings } from '../../shared/api/ai'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -720,6 +721,7 @@ export default function ImageHubBrowser({
     setWriting(list.map((tile) => tile.primary.asset_id))
   }
   const changeTexts = usePhotoTexts({ refresh: refreshAll, notify: notifyStep })
+  const { analogTools } = useAnalogTools()
   const [filmDataOf, setFilmDataOf] = useState<string[] | null>(null)
   const askForFilmData = (list: HubTile[]) => {
     setNotice(null)
@@ -855,14 +857,18 @@ export default function ImageHubBrowser({
       icon: <LabelIcon className="h-5 w-5" aria-hidden="true" />,
       onSelect: () => askForTexts(list),
     },
-    {
-      key: 'film-data',
-      more: true,
-      label: t('Film data'),
-      shortLabel: t('Film'),
-      icon: <FilmIcon className="h-5 w-5" />,
-      onSelect: () => askForFilmData(list),
-    },
+    ...(analogTools
+      ? [
+          {
+            key: 'film-data',
+            more: true,
+            label: t('Film data'),
+            shortLabel: t('Film'),
+            icon: <FilmIcon className="h-5 w-5" />,
+            onSelect: () => askForFilmData(list),
+          },
+        ]
+      : []),
     {
       key: 'trash',
       label: t('Move to trash'),
@@ -1792,6 +1798,7 @@ export default function ImageHubBrowser({
         {detailsShown && openTile ? (
           <PhotoDetailsDialog
             photo={openTile.primary}
+            analogTools={analogTools}
             onChangeDate={() => {
               setDetailsShown(false)
               askForDate([openTile])

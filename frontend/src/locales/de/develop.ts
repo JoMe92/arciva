@@ -146,6 +146,11 @@ const texts: Texts = {
     'Die Fotos passen nicht auf die Seite. Wähle weniger Fotos pro Seite, einen kleineren Rand oder größeres Papier.',
   'The first page': 'Die erste Seite',
   // features/workspace/ProjectWorkspace.tsx
+  'Developing {done} of {all}…': '{done} von {all} werden entwickelt…',
+  'The selected photos are developed already.': 'Die ausgewählten Fotos sind schon entwickelt.',
+  '“Film development” is now the first tool under “Edit”.':
+    '„Filmentwicklung“ ist jetzt das erste Werkzeug unter „Bearbeiten“.',
+  'Could not be changed. {message}': 'Das konnte nicht geändert werden. {message}',
   '{value} removed from “{projectName}”. Still in the library.':
     '{value} aus „{projectName}“ entfernt. Weiterhin in der Mediathek.',
   'Reset a tool': 'Werkzeug zurücksetzen',
@@ -248,30 +253,19 @@ const texts: Texts = {
   'TIFF without loss. Large files for other programs.':
     'TIFF ohne Verluste. Große Dateien für andere Programme.',
   'Preset name required': 'Die Vorgabe braucht einen Namen',
-  // features/workspace/film/FilmBar.tsx
-  '· {done} of {all}…': '· {done} von {all}…',
-  '· {value} of {total} developed{soFar}': '· {value} von {total} entwickelt{soFar}',
+  // features/workspace/film/FilmTool.tsx
   'Turns all scans that are not developed into photos':
     'Macht aus allen Scans, die noch nicht entwickelt sind, Fotos',
+  'Turns the scan of a negative into a photo': 'Macht aus dem Scan eines Negativs ein Foto',
   'Developing…': 'Wird entwickelt…',
-  'Develop all': 'Alle entwickeln',
-  'Develop the other {open}': 'Restliche entwickeln ({open})',
-  'Leave film studio': 'Filmstudio verlassen',
-  'Leave film studio (N)': 'Filmstudio verlassen (N)',
-  // features/workspace/film/FilmPanel.tsx
+  'Develop all {photos} shown': 'Alle {photos} der Liste entwickeln',
+  'Adjust print': 'Abzug anpassen',
+  'Adjust print and film base': 'Abzug und Filmbasis anpassen',
   'Choose a place in the photo that should be white.':
     'Wähle eine Stelle im Foto, die weiß sein soll.',
   'Choose a place in the photo that should be black.':
     'Wähle eine Stelle im Foto, die schwarz sein soll.',
-  'Frame ¦ edges': 'Bildausschnitt',
   Positive: 'Positiv',
-  'A color negative, usually with an orange base.': 'Ein Farbnegativ, meist mit Orangemaske.',
-  'A black and white negative.': 'Ein Schwarz-Weiß-Negativ.',
-  'A slide, or a scan that already is a positive.':
-    'Ein Dia oder ein Scan, der schon ein Positiv ist.',
-  'Select a photo to develop it.': 'Wähle ein Foto aus, um es zu entwickeln.',
-  'Camera, film and date, for the search and exports':
-    'Kamera, Film und Datum, für Suche und Export',
   'Film data of {selectionCount} photos': 'Filmdaten von {selectionCount} Fotos',
   'Develop film': 'Film entwickeln',
   'Arciva finds the picture in the scan, crops it, and turns a negative into a photo. The scan itself does not change.':
@@ -281,8 +275,6 @@ const texts: Texts = {
   'Develop photo': 'Foto entwickeln',
   'Values of the scan': 'Werte des Scans',
   'Film base': 'Filmbasis',
-  'Changes go to {selectionCount}. Each scan keeps its other values.':
-    'Änderungen gelten für {selectionCount}. Jeder Scan behält seine übrigen Werte.',
   'Finds brightness and colors again': 'Ermittelt Helligkeit und Farben neu',
   'Develop again': 'Neu entwickeln',
   'Show scan': 'Scan zeigen',
@@ -291,16 +283,9 @@ const texts: Texts = {
   'Development profile': 'Entwicklungsprofil',
   Tones: 'Töne',
   Colors: 'Farben',
-  'The picture without the edge of the film': 'Das Bild ohne den Filmrand',
   'Finds the edges of the picture and straightens it':
     'Findet die Ränder des Bildes und richtet es gerade',
   'Find frame': 'Bild finden',
-  'For film that was scanned from the wrong side':
-    'Für Film, der von der falschen Seite gescannt wurde',
-  'Covers dust and scratches with what is around them':
-    'Verdeckt Staub und Kratzer mit dem, was sie umgibt',
-  'Which places of the scan become black and white':
-    'Welche Stellen des Scans schwarz und weiß werden',
   'Pick black': 'Schwarz wählen',
   'Pick white': 'Weiß wählen',
   'The place you pick becomes neutral.': 'Die gewählte Stelle wird neutral.',

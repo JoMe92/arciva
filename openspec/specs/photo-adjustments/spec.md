@@ -91,7 +91,7 @@ While a user holds the compare button on an edited photo or the key B, the photo
 
 #### Scenario: No edits
 - **WHEN** a photo has no edits other than crop and geometry
-- **THEN** the button is not shown, except for developed scans in the film studio (see `film-studio`)
+- **THEN** the button is not shown, except for developed scans (see `film-studio`)
 
 ### Requirement: Before and after side by side
 Users SHALL be able to show an edited photo without and with its edits on both sides of a line. The line SHALL be movable with mouse, finger and keyboard, and SHALL stay visible while the photo is zoomed. Both sides SHALL have the same crop and geometry. Nothing is saved.

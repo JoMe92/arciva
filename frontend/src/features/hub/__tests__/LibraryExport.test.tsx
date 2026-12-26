@@ -80,10 +80,12 @@ it('shows camera and exposure, and leads to the date', async () => {
     metadata: { 'EXIF:Model': 'X-T5', 'EXIF:FNumber': 2.8, 'EXIF:ISO': 400 },
   } as unknown as Awaited<ReturnType<typeof getAsset>>)
   const onChangeDate = vi.fn()
-  render(
-    <QueryClientProvider client={new QueryClient()}>
+  const client = new QueryClient()
+  const dialog = (analogTools: boolean) => (
+    <QueryClientProvider client={client}>
       <PhotoDetailsDialog
         photo={asset([])}
+        analogTools={analogTools}
         onChangeTexts={() => {}}
         onChangeFilmData={() => {}}
         onChangeDate={onChangeDate}
@@ -92,8 +94,13 @@ it('shows camera and exposure, and leads to the date', async () => {
       />
     </QueryClientProvider>
   )
+  const { rerender } = render(dialog(false))
   expect(await screen.findAllByText('X-T5')).not.toHaveLength(0)
   expect(screen.getByText(/f\/2\.8/)).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: /Change capture date/ }))
   expect(onChangeDate).toHaveBeenCalled()
+
+  expect(screen.queryByRole('button', { name: 'Film data' })).toBeNull()
+  rerender(dialog(true))
+  expect(screen.getByRole('button', { name: 'Film data' })).toBeInTheDocument()
 })

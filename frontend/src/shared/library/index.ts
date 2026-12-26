@@ -4,6 +4,7 @@ import { hasPlugin, listenNative } from '../native'
 import { openOutbox, renamePhoto } from '../saving/outbox'
 import type { OddPhoto } from './gallery'
 import type { Library } from './library'
+import type { ReplacedPhoto } from './replaced'
 import type { SyncEvent, WaitingChange } from './sync'
 import type { OtherLibrary } from './takeOver'
 
@@ -13,7 +14,7 @@ import type { OtherLibrary } from './takeOver'
  */
 
 export { canDo, needsServerError, needsServerFor, type ServerAbility } from './abilities'
-export type { OddPhoto, OtherLibrary, SyncEvent, WaitingChange }
+export type { OddPhoto, OtherLibrary, ReplacedPhoto, SyncEvent, WaitingChange }
 export type { WaitingFor } from './sync'
 
 type Parts = typeof import('./open')
@@ -137,6 +138,23 @@ export const photosInState = (state: 'gone' | 'trashed' | 'deleted') =>
  */
 export const dropChanges = (ids: readonly string[]) =>
   withLibrary<void>(undefined, (found, lib) => found.dropChanges(lib, ids))
+
+/** Photos whose file another app has changed, as long as their edits wait for an answer. */
+export const replacedPhotos = () =>
+  withLibrary<ReplacedPhoto[]>([], async (_, lib) =>
+    (await import('./replaced')).replacedPhotos(lib)
+  )
+
+/** With `take`, their edits go to what the files are now. Otherwise they are dropped. */
+export const settleReplaced = (ids: readonly string[], take: boolean) =>
+  withLibrary<void>(undefined, async (found, lib) => {
+    await (await import('./replaced')).settleReplaced(lib, ids, take)
+    await found.sync(lib)
+  })
+
+/** The name of the photo in the gallery, for `openInGallery`. Null if it is not there. */
+export const galleryIdOf = (id: string) =>
+  withLibrary<string | null>(null, async (_, lib) => (await import('./place')).galleryIdOf(lib, id))
 
 /** Libraries of other servers on this phone. Those of other accounts of this one are not named. */
 export const otherLibraries = () =>

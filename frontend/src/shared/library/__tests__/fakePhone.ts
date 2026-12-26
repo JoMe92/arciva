@@ -42,6 +42,7 @@ export type PhotoSeed = {
   width?: number
   height?: number
   rule?: string | null
+  replacedBy?: string | null
   onServer?: boolean
 }
 
@@ -143,7 +144,7 @@ export class FakePhone {
         if (values.length > 999) throw new Error('too many SQL variables')
         const plain = values.map((value) => (typeof value === 'boolean' ? Number(value) : value))
         const statement = this.db.prepare(sql)
-        if (/^\s*SELECT/i.test(sql))
+        if (/^\s*(SELECT|WITH)/i.test(sql))
           return { rows: statement.all(...plain).map((row) => ({ ...row })), changed: 0 }
         return { rows: [], changed: Number(statement.run(...plain).changes) }
       })

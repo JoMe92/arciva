@@ -232,8 +232,11 @@ class DesktopServer:
         data_dir: Path,
         *,
         network_port: int | None,
+        folders: Any = None,
     ) -> None:
         self._sock = sock
+        #: `WindowFolders`, if this program shows a window.
+        self._folders = folders
         self._data_dir = data_dir
         self._preferences = Preferences(data_dir / "preferences.json")
         self._network_port = network_port
@@ -283,6 +286,7 @@ class DesktopServer:
         )
         # The first account needs no code there. See services/setup_code.py.
         app.state.is_window = access is not None
+        app.state.window_folders = self._folders
         self._server = _server(app)
         task = asyncio.create_task(self._server.serve(sockets=[self._sock]))
         while not self._server.started and not task.done():

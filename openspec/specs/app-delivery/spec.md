@@ -93,6 +93,21 @@ Folders that the desktop application creates for photos and the database SHALL b
 - **WHEN** other accounts of the Windows computer can open the data folder
 - **THEN** the owner sees a message with the folder and with the way to close it, and it stays as it is
 
+### Requirement: Folders in the window of the desktop application
+The window of the desktop application SHALL let people choose a folder in the dialog of the system, and the server on the same computer SHALL read it. Only the page in this window SHALL be able to open the dialog. What is in a chosen folder SHALL only be given to the account that chose it, through the window on this computer, and until the application closes. Nothing outside the folder SHALL be reachable, neither with a path nor through links. A server without a window MUST NOT open or read folders this way.
+
+#### Scenario: Page in a browser
+- **WHEN** another website, another device or a browser on the same computer asks for the dialog
+- **THEN** no dialog opens and the server refuses
+
+#### Scenario: Two accounts
+- **WHEN** another account asks for a file of a folder that somebody else chose
+- **THEN** the server answers as if there were no such folder
+
+#### Scenario: Link out of the folder
+- **WHEN** the chosen folder has a link to a place outside of it
+- **THEN** the link is not listed, and asking for it is refused
+
 ### Requirement: Place of the database in the desktop application
 The owner SHALL be able to keep the database in another folder than the photos, so that it can be on a faster disk. `arciva database --move-to` SHALL bring an existing one there without changing it, and later starts SHALL use it. The settings of the window SHALL offer the same to the owner: they check the folder, and the next start moves the database before anything uses it. A new database SHALL NOT be on a network drive.
 

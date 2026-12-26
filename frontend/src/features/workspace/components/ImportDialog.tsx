@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import ActionList, { type ListedAction } from '../../../components/ActionList'
 import ModalShell from '../../../components/modals/ModalShell'
 import {
   canReadFolders,
@@ -8,6 +9,7 @@ import {
   pickFolder,
   readDropped,
   readFolder,
+  readWindowFolder,
   takeDropped,
   type Dropped,
   type ReadOptions,
@@ -21,12 +23,16 @@ import {
   photoFiles,
 } from '../../../shared/photoFiles'
 import { chooseCard, type Card } from '../../../shared/card'
+import CardIcon from '../../../shared/icons/CardIcon'
+import LibraryIcon from '../../../shared/icons/LibraryIcon'
+import PhotosIcon from '../../../shared/icons/PhotosIcon'
 import { hasPlugin } from '../../../shared/native'
+import { chooseWindowFolder, isInWindow, urlOf } from '../../../shared/windowFolder'
 import { formatBytes } from '../photoFacts'
 import ImportFromCard from './ImportFromCard'
 import ImportFromLibrary from './ImportFromLibrary'
 import ReadingFiles, { type Reading } from './ReadingFiles'
-import { CheckIcon, ChevronRightIcon } from './icons'
+import { CheckIcon, ChevronRightIcon, FolderIcon, ImportIcon } from './icons'
 import { count, t } from '../../../shared/i18n'
 import { LOCALE } from '../../../shared/language'
 
@@ -55,6 +61,11 @@ function PhotoTile({ photo, onToggle }: { photo: ChosenPhoto; onToggle: () => vo
   const showFile = useCallback(
     (image: HTMLImageElement | null) => {
       if (!image) return
+      const known = urlOf(file)
+      if (known) {
+        image.src = known
+        return
+      }
       const url = URL.createObjectURL(file)
       image.src = url
       return () => URL.revokeObjectURL(url)
@@ -366,17 +377,49 @@ export default function ImportDialog({
   }
 
   const chooseFiles = () => filesRef.current?.click()
+  /** Shows what is waited for. Tells whether somebody cancelled it in the meantime. */
+  const wait = (next: Reading) => {
+    readingRef.current?.abort()
+    const control = new AbortController()
+    readingRef.current = control
+    setReading(next)
+    return () => control.signal.aborted
+  }
+  const chooseInWindow = async () => {
+    const isCancelled = wait({ by: 'window' })
+    try {
+      const folder = await chooseWindowFolder()
+      if (isCancelled()) return
+      if (!folder) {
+        setReading(null)
+        return
+      }
+      setReading({ by: 'page', found: 0, folder: folder.name })
+      await read((options) => readWindowFolder(folder, options))
+    } catch (error) {
+      if (isCancelled()) return
+      setReading(null)
+      setFolderHint((error as Error).message)
+    }
+  }
   const chooseFolder = async () => {
     setFolderHint(null)
+    if (isInWindow()) {
+      await chooseInWindow()
+      return
+    }
     if (!canReadFolders()) {
       folderRef.current?.click()
       // From here on, the browser tells nothing until it has read every file.
       setReading({ by: 'browser' })
       return
     }
+    const isCancelled = wait({ by: 'question' })
     try {
       const folder = await pickFolder()
+      if (isCancelled()) return
       if (!folder) {
+        setReading(null)
         // Some browsers also say so when they do not hand over a chosen folder.
         setFolderHint(t('No folder was opened. If you chose one, drop it here instead.'))
         return
@@ -384,12 +427,54 @@ export default function ImportDialog({
       setReading({ by: 'page', found: 0, folder: folder.name })
       await read((options) => readFolder(folder, options))
     } catch (error) {
+      if (isCancelled()) return
       console.error(error)
+      setReading(null)
       setFolderHint(t('The browser cannot open this folder. Drop it here instead.'))
     }
   }
-  const source =
-    'flex min-h-20 w-full flex-col justify-center gap-1 rounded-2xl border border-[var(--border,#E1D3B9)] px-4 py-3 text-left hover:border-[var(--text,#1F1E1B)]'
+  const sources: ListedAction[] = [
+    {
+      key: 'device',
+      icon: <PhotosIcon />,
+      title: t('From this device'),
+      hint: t('Choose photos and videos to upload'),
+    },
+  ]
+  if (!touch)
+    sources.push({
+      key: 'folder',
+      icon: <FolderIcon />,
+      title: t('A whole folder'),
+      hint:
+        canReadFolders() && !isInWindow()
+          ? t(
+              'With all folders in it. The browser then asks whether this page may view the files, as Arciva looks for the photos in them.'
+            )
+          : t('With all folders in it, such as a year with its months'),
+    })
+  if (hasPlugin('ArcivaCard'))
+    sources.push({
+      key: 'card',
+      icon: <CardIcon />,
+      title: t('Memory card or drive'),
+      hint: readingCard ? t('Looking for photos…') : t('Connect it, and choose its folder DCIM'),
+      disabled: readingCard,
+    })
+  if (projectId)
+    sources.push({
+      key: 'library',
+      icon: <LibraryIcon />,
+      title: t('From the library'),
+      hint: t('Photos that are already in Arciva'),
+    })
+  const openSource = (key: string) => {
+    if (key === 'device') chooseFiles()
+    else if (key === 'folder') void chooseFolder()
+    else if (key === 'card') readCard()
+    else setFromLibrary(true)
+  }
+  const atStart = !reading && !photos.length
 
   return createPortal(
     <div
@@ -412,6 +497,7 @@ export default function ImportDialog({
     >
       <ModalShell
         title={t('Import photos')}
+        steady={!touch}
         onClose={onClose}
         footerLeft={
           reading ? null : photos.length ? (
@@ -498,42 +584,16 @@ export default function ImportDialog({
             )}
           </>
         ) : (
-          <div className="grid gap-3 short:grid-cols-2 sm:grid-cols-2">
-            <button type="button" onClick={chooseFiles} className={source}>
-              <span className="text-[15px] font-semibold">{t('From this device')}</span>
-              <span className="text-[13px] text-[var(--text-muted,#6B645B)]">
-                {t('Choose photos and videos to upload')}
-              </span>
-            </button>
+          <div className="flex flex-1 flex-col gap-3">
+            <ActionList
+              label={t('Where the photos come from')}
+              actions={sources}
+              onSelect={openSource}
+            />
             {touch ? null : (
-              <button type="button" onClick={() => void chooseFolder()} className={source}>
-                <span className="text-subhead">{t('A whole folder')}</span>
-                <span className="text-footnote text-text-muted">
-                  {t('With all folders in it, such as a year with its months')}
-                </span>
-              </button>
-            )}
-            {hasPlugin('ArcivaCard') ? (
-              <button type="button" onClick={readCard} disabled={readingCard} className={source}>
-                <span className="text-subhead">{t('Memory card or drive')}</span>
-                <span className="text-footnote text-text-muted">
-                  {readingCard
-                    ? t('Looking for photos…')
-                    : t('Connect it, and choose its folder DCIM')}
-                </span>
-              </button>
-            ) : null}
-            {projectId ? (
-              <button type="button" onClick={() => setFromLibrary(true)} className={source}>
-                <span className="text-subhead">{t('From the library')}</span>
-                <span className="text-footnote text-text-muted">
-                  {t('Photos that are already in Arciva')}
-                </span>
-              </button>
-            ) : null}
-            {touch ? null : (
-              <div className="col-span-full flex min-h-32 flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-[var(--border,#E1D3B9)] text-[13px] text-[var(--text-muted,#6B645B)]">
-                {t('Drop photos, videos or folders here')}
+              <div className="drop-area min-h-20 flex-1" data-over={dragging || undefined}>
+                <ImportIcon aria-hidden="true" />
+                {dragging ? t('Drop to add the photos') : t('Drop photos, videos or folders here')}
               </div>
             )}
           </div>
@@ -568,8 +628,9 @@ export default function ImportDialog({
           </p>
         ) : null}
       </ModalShell>
-      {dragging ? (
-        <div className="pointer-events-none fixed inset-4 z-[73] flex items-center justify-center rounded-2xl border-2 border-dashed border-[var(--primary,#A56A4A)] bg-[var(--surface-subtle,#FBF7EF)] text-lg font-semibold text-[var(--text,#1F1E1B)]">
+      {dragging && !atStart ? (
+        <div data-over className="drop-area pointer-events-none fixed inset-4 z-(--layer-drop)">
+          <ImportIcon aria-hidden="true" />
           {t('Drop to add the photos')}
         </div>
       ) : null}

@@ -1,3 +1,5 @@
+import asyncio
+from collections.abc import AsyncIterator
 from datetime import datetime, timezone
 import logging
 from typing import Any
@@ -12,7 +14,7 @@ from ..middleware import STREAMED
 from ..security import get_current_user
 from ..deps import get_settings
 from ..storage import PosixStorage
-from ..services import jobs, uploads
+from ..services import jobs, uploads, window_folders
 from ..services.known_files import check_files
 from ..utils.projects import ensure_project_access
 
@@ -200,6 +202,40 @@ async def upload_file(
     With `Upload-Finish`, a file that is there in full is processed at once, without
     another request.
     """
+    return await _receive(
+        db, found, request.stream(), offset=upload_offset, end=upload_finish
+    )
+
+
+@router.post("/uploads/{asset_id}/from-window")
+async def upload_from_window(
+    body: schemas.WindowUpload,
+    folders: window_folders.WindowFolders = Depends(window_folders.folders_of_window),
+    found: uploads.OpenUpload = Depends(open_upload),
+    db: AsyncSession = Depends(get_db, scope="function"),
+):
+    """The same for a file of a folder that the window of this computer has opened.
+
+    The server takes it from there itself, so that it does not travel through the page.
+    """
+    try:
+        path = await asyncio.to_thread(
+            folders.file, found.asset.user_id, body.folder, body.path
+        )
+        chunks = window_folders.read(path, body.offset or 0, body.length)
+        return await _receive(db, found, chunks, offset=body.offset, end=body.finish)
+    except window_folders.FolderError as exc:
+        raise HTTPException(exc.status, str(exc)) from exc
+
+
+async def _receive(
+    db: AsyncSession,
+    found: uploads.OpenUpload,
+    chunks: AsyncIterator[bytes],
+    *,
+    offset: int | None,
+    end: bool,
+) -> dict[str, Any]:
     storage = PosixStorage.from_env()
     asset_id, user_id = found.asset.id, found.asset.user_id
     try:
@@ -207,13 +243,13 @@ async def upload_file(
             db,
             storage,
             found,
-            request.stream(),
-            offset=upload_offset,
+            chunks,
+            offset=offset,
             max_bytes=get_settings().max_upload_mb * 1024 * 1024,
         )
     except uploads.UploadError as exc:
         raise HTTPException(exc.status, str(exc)) from exc
-    if not upload_finish or not received["complete"]:
+    if not end or not received["complete"]:
         return received
     whole = await uploads.find(db, asset_id, user_id)
     if not whole:

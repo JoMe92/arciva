@@ -1011,6 +1011,43 @@ class DatabasePlaceChange(BaseModel):
     folder: Optional[str] = Field(default=None, min_length=1, max_length=1000)
 
 
+class WindowFolderOut(BaseModel):
+    # Both None if the dialog was closed without a folder.
+    id: Optional[str] = None
+    name: Optional[str] = None
+
+
+class WindowFile(BaseModel):
+    folder: str = Field(max_length=100)
+    # From the chosen folder on, with "/" on every system. Empty for the folder itself.
+    path: str = Field(default="", max_length=4000)
+
+
+class WindowFolderFile(BaseModel):
+    name: str
+    # None if the file cannot be read.
+    size: Optional[int] = None
+    modified: int
+
+
+class WindowFolderContent(BaseModel):
+    files: List[WindowFolderFile]
+    folders: List[str]
+
+
+class WindowFileChecksum(BaseModel):
+    sha256: str
+
+
+class WindowUpload(WindowFile):
+    # Where to go on after a break.
+    offset: Optional[int] = Field(default=None, ge=0)
+    # Only so much of it, so that the page can say how far a long video is.
+    length: Optional[int] = Field(default=None, gt=0)
+    # Process the photo at once, without another request.
+    finish: bool = False
+
+
 class PhotosToCheck(BaseModel):
     # Each one takes up to a few seconds.
     asset_ids: List[UUID] = Field(min_length=1, max_length=8)

@@ -60,6 +60,9 @@ What did not fit in the interface, which rule it breaks, and what keeps it from 
 | D39 | Medium | White on `--success` had a contrast of 2.7, on badges and the button for picks | [Colours](foundations.md#colours) | `designSystem.test.ts` |
 | D44 | Low | On touch screens, the track of a slider ended in points | [Fields](components.md#fields) | Eye |
 | D45 | High | Without a connection, "Sending…" and "Saving…" stayed, and nobody heard that nothing was sent | [Sending and saving](patterns.md#sending-and-saving) | `queryClient.test.tsx` |
+| D82 | Medium | The ways to import looked like cards to choose from, in two sizes of text, with a pale line and a gap beside the third | BUILD-1 · [Action list](components.md#action-list) | `ImportDialog.test.tsx`, `rules.test.ts` |
+| D83 | Medium | While a folder was read, the number was larger than what it was about, the bar stood in between, and with reduced motion it looked half done | FB-3 · [Progress](components.md#progress) | `ReadingFiles.test.tsx` |
+| D84 | High | In the desktop application, the browser asked whether an address with numbers may view the files, without a word before or after it | FB-11 · [Progress](components.md#progress) | `ImportDialog.test.tsx`, `test_window_folders.py` |
 
 ## Limits
 

@@ -16,6 +16,7 @@ import List, { ListItem } from './List'
 import Section from './Section'
 import StateSign from './StateSign'
 import SwitchRow from './SwitchRow'
+import { formatPercent } from '../shared/format'
 import { t } from '../shared/i18n'
 import { countPhotos as photos } from '../shared/countPhotos'
 
@@ -144,7 +145,7 @@ export default function BackupSettings() {
               {data.sending ? (
                 <p className="truncate text-caption text-text-muted">
                   {data.sending.name} ·{' '}
-                  {Math.floor((100 * data.sending.sent) / Math.max(data.sending.size, 1))}%
+                  {formatPercent(data.sending.sent / Math.max(data.sending.size, 1))}
                 </p>
               ) : null}
             </div>

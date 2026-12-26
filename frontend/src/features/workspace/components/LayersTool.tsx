@@ -5,6 +5,7 @@ import type { Layer, MaskPart, MaskType } from '../layers/types'
 import type { LocalEdits } from '../layers/useLocalEdits'
 import { BrushControls } from './BrushControls'
 import { SliderControl, type SliderEvents } from './QuickFixSlider'
+import { formatPercent } from '../../../shared/format'
 import { t } from '../../../shared/i18n'
 
 const BUTTON = 'btn btn--secondary btn--compact min-w-0 shrink px-3'
@@ -125,7 +126,7 @@ export function LayersTool({ state, local, disabled, onSlide, sliderEvents }: La
                   {entry.name || t('Layer')}
                 </button>
                 <span className="px-2 text-[11px] tabular-nums text-[var(--text-muted,#6B645B)]">
-                  {Math.round(entry.opacity * 100)}%
+                  {formatPercent(entry.opacity)}
                 </span>
               </li>
             )

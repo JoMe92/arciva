@@ -15,6 +15,8 @@ Costs in December 2026, after the [prices of Fly.io](https://fly.io/docs/about/p
 
 Arciva creates one application with an address, a volume of 1 GB and one small machine in Frankfurt. The image is the one of your version of Arciva.
 
+> **The images of Arciva are currently private,** and Fly.io cannot load them. Until that changes, [publish your own build](#publish-your-own-build) first, and then connect it as described here.
+
 **Update or connect again:** do the same with the same name. Galleries and feedback stay. The gallery host gets a new key, so another Arciva that uses it has to be connected again as well.
 
 **Other applications in the same organisation** of Fly.io can reach the machine without its proxy and invent addresses of visitors. This only weakens the limit for wrong passwords. If you run applications there that you do not trust, use another organisation.
@@ -65,11 +67,12 @@ The container starts as root to take over a new volume, and gives up all rights 
 
 ## Publish your own build
 
-[`deploy/fly.gallery-host.toml`](../deploy/fly.gallery-host.toml) has the same settings, for [flyctl](https://fly.io/docs/flyctl/install/). Use it for an application that exists:
+[`deploy/fly.gallery-host.toml`](../deploy/fly.gallery-host.toml) has the same settings, for [flyctl](https://fly.io/docs/flyctl/install/). The name has to be free at Fly.io:
 
 ```bash
 pnpm --filter ./frontend build:gallery
+fly apps create my-gallery --org personal   # only the first time
 fly deploy . -c deploy/fly.gallery-host.toml -a my-gallery --ha=false
 ```
 
-`--ha=false` matters: two machines would have two volumes with different galleries. Then connect it under **Settings → Sharing** with its name. If the image of your version is not published, Arciva keeps the one that runs.
+`--ha=false` matters: two machines would have two volumes with different galleries. Then connect it under **Settings → Sharing** with its name. If Fly.io cannot load the image of your version, Arciva keeps the one that runs.

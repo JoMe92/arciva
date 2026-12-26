@@ -1,0 +1,48 @@
+package io.github.jome92.arciva.backup
+
+import android.content.Context
+import android.os.Build
+import android.os.Environment
+import android.os.storage.StorageManager
+import android.provider.MediaStore
+
+/** Whether the list of photos can be trusted. A photo that is missing in it may only be out of sight. */
+class GalleryState(
+    /** The drives that are there. */
+    val volumes: Set<String>,
+    /** Android looks for photos at the moment, for example after a card was put in. */
+    val scanning: Boolean,
+    /** Another one after Android has made its list anew, with other IDs. */
+    val version: String,
+) {
+    companion object {
+        /** As Android calls the storage of the phone itself since version 10. */
+        private const val PRIMARY = "external_primary"
+
+        fun of(context: Context) = GalleryState(volumes(context), isScanning(context), MediaStore.getVersion(context))
+
+        private fun volumes(context: Context): Set<String> {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) return MediaStore.getExternalVolumeNames(context)
+            return context.getSystemService(StorageManager::class.java).storageVolumes
+                .filter { it.state == Environment.MEDIA_MOUNTED || it.state == Environment.MEDIA_MOUNTED_READ_ONLY }
+                .mapNotNull { if (it.isPrimary) PRIMARY else it.uuid?.lowercase() }
+                .toSet()
+        }
+
+        private fun isScanning(context: Context): Boolean = try {
+            context.contentResolver.query(MediaStore.getMediaScannerUri(), null, null, null, null)
+                ?.use { it.moveToFirst() } ?: false
+        } catch (_: RuntimeException) {
+            // Not every phone answers this.
+            false
+        }
+
+        /** The drive of a file, from its path. */
+        fun volumeOf(path: String?): String {
+            val name = path?.let(CARD::find)?.groupValues?.get(1) ?: return PRIMARY
+            return if (name == "emulated" || name == "self") PRIMARY else name.lowercase()
+        }
+
+        private val CARD = Regex("^/storage/([^/]+)/")
+    }
+}

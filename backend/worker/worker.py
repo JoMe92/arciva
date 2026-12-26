@@ -18,6 +18,7 @@ from arq.connections import RedisSettings
 from sqlalchemy import Row, bindparam, func, select, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import load_only
 
 from backend.app import models, photo_owner
 from backend.app.deps import get_settings
@@ -57,6 +58,7 @@ from backend.app.services import (
     original_places,
     photo_kinds,
     photo_merges,
+    placeholders,
     shared_work,
     project_backup,
     security_events,
@@ -88,7 +90,9 @@ from backend.app.services.derivatives import (
     DERIVATIVE_SIZES,
     BACKFILLED_VARIANTS,
     RAW_PREVIEW_VARIANT,
+    THUMB_VARIANT,
     create_missing_derivatives,
+    find_file,
     remove_camera_images,
     store_derivative,
 )
@@ -818,6 +822,71 @@ async def create_missing_previews(ctx, after: str | None = None):
         await ctx["redis"].enqueue_job("create_missing_previews", after)
 
 
+#: Photos between two looks at whether an import has begun. Each takes some milliseconds.
+PLACEHOLDER_BATCH = 100
+
+
+async def create_missing_placeholders(ctx, after: str | None = None):
+    """Make the tiny pictures of the lists for photos from before there were any."""
+    storage = PosixStorage.from_env()
+    asset = models.Asset
+    last = UUID(after) if after else None
+    made = 0
+
+    def make(photos: Sequence[models.Asset]) -> dict[UUID, str]:
+        files = {photo.id: find_file(photo, THUMB_VARIANT, storage) for photo in photos}
+        found = {
+            id_: placeholders.of_file(file[1]) for id_, file in files.items() if file
+        }
+        return {id_: text for id_, text in found.items() if text}
+
+    async with SessionLocal() as db:
+        while True:
+            if not IMPORTS.pause():
+                # New photos go first.
+                await ctx["redis"].enqueue_job(
+                    "create_missing_placeholders",
+                    str(last) if last else None,
+                    _defer_by=IMPORT_PAUSE_SECONDS,
+                )
+                break
+            query = (
+                select(asset)
+                .options(load_only(asset.sha256, asset.turn, asset.developed))
+                .where(
+                    asset.placeholder.is_(None),
+                    asset.status == models.AssetStatus.READY,
+                    asset.sha256.is_not(None),
+                )
+                .order_by(asset.id)
+                .limit(PLACEHOLDER_BATCH)
+            )
+            if last:
+                query = query.where(asset.id > last)
+            # Photos in the trash too, so that a restored one has it.
+            photos = (
+                await db.scalars(query, execution_options={"include_deleted": True})
+            ).all()
+            if not photos:
+                break
+            for id_, text in (await asyncio.to_thread(make, photos)).items():
+                await db.execute(
+                    update(asset)
+                    # Not if the photo was turned meanwhile.
+                    .where(asset.id == id_, asset.placeholder.is_(None))
+                    # Otherwise, each device would read the whole library again.
+                    .values(
+                        placeholder=text, changed_at=asset.changed_at
+                    ).execution_options(synchronize_session=False)
+                )
+                made += 1
+            last = photos[-1].id
+            await db.commit()
+            db.expunge_all()
+    if made:
+        logger.info("create_missing_placeholders: created=%s", made)
+
+
 #: Setting that says that there is nothing left to correct.
 DATES_CORRECTED = "capture_dates_corrected"
 
@@ -1013,6 +1082,7 @@ async def startup(ctx):
     # The worker may start before the API after an update.
     await ensure_base_schema()
     await ctx["redis"].enqueue_job("create_missing_previews")
+    await ctx["redis"].enqueue_job("create_missing_placeholders")
     async with SessionLocal() as db:
         dates_corrected = await get_app_setting(db, DATES_CORRECTED)
     if not dates_corrected:
@@ -1119,6 +1189,7 @@ class WorkerSettings:
     functions = [
         ingest_asset,
         create_missing_previews,
+        create_missing_placeholders,
         correct_capture_dates,
         index_photos,
         fold_search_terms,

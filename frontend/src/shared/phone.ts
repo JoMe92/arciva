@@ -1,5 +1,6 @@
 import { callNative } from './native'
 import { withBase } from './api/base'
+import type { WaitsFor } from './backup'
 
 /** A photo or video of the phone that the server does not have yet. */
 export type PhonePhoto = {
@@ -11,6 +12,9 @@ export type PhonePhoto = {
   size: number
   /** Why it could not be backed up. */
   problem?: string | null
+  /** The rule of the backup that sends it. */
+  rule?: string
+  waitsFor?: WaitsFor | null
 }
 
 export type PhonePhotos = {

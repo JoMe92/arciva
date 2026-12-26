@@ -8,10 +8,16 @@ The library shows all photos of your account, whether or not they are in a proje
 
 - **Source:** all photos, the photos of a project, a date, or the [folders](importing.md#a-whole-folder) they were imported from.
 - **Search:** name, folder, camera, date, or what was [found in the photo](suggestions.md#people-and-things), also combined, for example `fujifilm may 2024`. Months also work in German, and accents do not matter: `umlaut` finds `Ümläut`. Every word must fit, but words like `a`, `on` or `auf` do not count, and `women` also finds `woman`.
-- **Filters:** file type, originals or [exports](importing.md#originals-and-exports), stars, colour label, camera, lens, a period of time, and [who or what is in the photo](suggestions.md#people-and-things).
-- **View:** grid or list. Drag the handle at the edge of a long list to jump to a date.
+- **Filters:** file type, originals or [exports](importing.md#originals-and-exports), with, without or only [photos of your phone](#photos-of-your-phone), stars, colour label, camera, lens, a period of time, and [who or what is in the photo](suggestions.md#people-and-things).
+- **View:** grid or list. Drag the handle at the edge of a long list to jump to a date. It names what the photos of the list do not share: month and year, only the month within one year, weekday and day within one month, and the time within one day.
 
 As long as a search or a filter is active, a bar above the photos says so. It names every filter and how many photos are left. Tap a filter to remove only that one, or **Clear all** to see everything again. On a phone on its side, tap **×** next to the filter button instead.
+
+### Photos of your phone
+
+Photos that the [backup of the app](phone.md#back-up-the-photos-of-the-phone) sent have a small phone on their picture, and **From: Phone** in their details. The filter **Phone photos** shows all photos, those **Without phone photos**, or **Only phone photos**. It also works on the map and for similar photos. The device remembers your choice, and the bar above the photos names it. You can also search for "phone".
+
+If a photo is marked wrongly, or not marked at all, select it and choose **From the phone** or **Not from the phone** under **More**. **Undo** takes it back.
 
 ### Smart albums
 
@@ -95,7 +101,7 @@ Exported photos contain the place only [if you want it](exporting.md).
 
 ![Three groups of similar photos](images/similar.webp "Each group has a suggestion.")
 
-**Similar photos** groups shots that look alike, such as a burst. Open a group to compare them. Arciva marks one as **Suggested**. Mark what can go, or press **Mark the others** to mark all but the suggested one. **Move to trash** at the bottom then moves all marked photos. Check the suggestion first, you know best which one matters.
+**Similar photos** groups shots that look alike, such as a burst. Open a group to compare them. Arciva marks one as **Suggested**. Select what can go, or press **Mark the others** to select all but the suggested one. **Move to trash** at the bottom then moves all selected photos. Check the suggestion first, you know best which one matters.
 
 If all photos of a group should stay, press **Keep all**. The group is done and only comes back when another similar photo joins it. **Show more groups** at the end loads the next ones.
 

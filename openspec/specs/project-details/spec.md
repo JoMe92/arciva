@@ -1,7 +1,7 @@
 # project-details Specification
 
 ## Purpose
-Create a project quickly, and change its name, description, client and tags without losing anything.
+Create a project quickly, also from photos of another project, and change its name, description, client and tags without losing anything.
 
 ## Requirements
 
@@ -19,6 +19,37 @@ Creating a project SHALL only ask for a name at first. Description, client and t
 #### Scenario: Details
 - **WHEN** a user opens the details and fills them in
 - **THEN** the new project has this description, client and these tags
+
+### Requirement: From a project to another project
+A project SHALL add its open or selected photos to another project of the user, or to a new one with name, description, client and tags, from the menu of the photos and from a right-click. The photos SHALL stay in the first project unless the user chooses to remove them from it, which one undo SHALL take back. Both files of a RAW and JPEG pair SHALL go together. Afterwards the user SHALL be asked whether to open the other project or to stay.
+
+#### Scenario: New project from a month
+- **WHEN** a user selects the 312 photos of August, chooses "New project from 312 photos…" and enters a name
+- **THEN** the project is created with these photos, and the user chooses between opening it and staying
+
+#### Scenario: Existing project
+- **WHEN** a user chooses "Add to project…" and picks a project
+- **THEN** the photos are in both projects
+
+#### Scenario: Move
+- **WHEN** a user ticks to remove the photos from the project they are in
+- **THEN** the photos are in the other project only, and "Undo" brings them back into the first one
+
+#### Scenario: Ratings and edits
+- **WHEN** the user keeps ratings and edits
+- **THEN** the photos have the ratings and edits of the first project in the other one, also those that were not saved yet
+
+#### Scenario: Photo already there
+- **WHEN** the other project contains some of the photos already
+- **THEN** these stay there as they are, and the others are added
+
+#### Scenario: Adding fails
+- **WHEN** a new project was created but the photos could not be added to it
+- **THEN** the dialog says so and keeps what was typed, and trying again does not create a second project
+
+#### Scenario: Phone
+- **WHEN** photos are selected on a phone
+- **THEN** both actions are under "More" at the bottom of the screen
 
 ### Requirement: Nothing typed is lost
 The dialogs for projects SHALL keep what was typed if saving fails, and SHALL say why in the dialog.

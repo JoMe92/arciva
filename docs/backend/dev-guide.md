@@ -49,6 +49,17 @@ The API reloads after a change. **The worker does not:** restart the stack after
 
 [Backend structure](../learning/backend-structure.md) explains the folders. In short: routes in `backend/app/routers/`, logic in `backend/app/services/`, tables in `models.py`, request and response types in `schemas.py`, and background jobs in `backend/worker/worker.py`.
 
+## Look at the page for visitors
+
+`backend/share` is the gallery host: a small server of its own for the [galleries for clients](../../openspec/changes/client-galleries/proposal.md). It never imports `backend/app`. Arciva cannot publish to it yet. To look at its page, use a folder of JPEG files:
+
+```bash
+pnpm --filter ./frontend build:gallery
+python -m backend.share.demo PHOTOS DATA frontend/dist-gallery --port 8330
+```
+
+The links are printed, and saved in `DATA/links.txt`. Texts, names and answers are made up.
+
 ## Change the database
 
 There is no migration tool. `ensure_base_schema()` in `backend/app/schema_utils.py` runs whenever the API or the worker starts. It creates missing tables, columns and indexes.
@@ -57,7 +68,7 @@ There is no migration tool. `ensure_base_schema()` in `backend/app/schema_utils.
 - **New column:** add it to `models.py` **and** to `ADDED_COLUMNS` in `schema_utils.py`. Otherwise it only exists in new databases.
 - **Other changes:** write a repair step in `schema_utils.py` that can run repeatedly and works with both PostgreSQL and SQLite.
 
-The list of a project is read from two indexes that have all its columns, `ix_assets_row` and `ix_project_assets_listed`. A new column of the list belongs there, too. A test fails otherwise. See [ADR-0014](../architecture/adrs/ADR-0014-lean-photo-list.md).
+The list of a project is read from two indexes that have all its columns, `ix_assets_row_source` and `ix_project_assets_listed`. A new column of the list belongs there, too. A test fails otherwise. See [ADR-0014](../architecture/adrs/ADR-0014-lean-photo-list.md).
 
 The SQL files in `backend/migrations/` are history and are not run.
 

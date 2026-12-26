@@ -253,11 +253,39 @@ An open list SHALL ask for the photos that changed instead of loading itself aga
 - **THEN** it does not ask, and catches up when it is shown again
 
 ### Requirement: Jump to a date
-When a list sorted by date is much longer than the screen, the library SHALL show the month of the photos while scrolling, and SHALL offer a handle that leads to any position in the list.
+When a list sorted by date is much longer than the screen, the library SHALL offer a handle that leads to any position in the list, and that names the date of the photos while scrolling. The handle SHALL name the next finer unit below what all photos of the list share, so that it does not repeat the title of the list: month and year for photos of several years, the month for photos of one year, weekday and day for photos of one month, and the time for photos of one day. A chosen year, month or day SHALL decide this at once, whatever photos are in it. Without one, the dates of all photos of the list SHALL decide once the whole list is loaded; until then, the handle SHALL name month and year. To a screen reader, the handle SHALL name the complete date. The handle SHALL lie beside the scrollbar, not on it.
 
 #### Scenario: Old photo on a phone
-- **WHEN** a user drags the handle to the end of a library with 5,000 photos
-- **THEN** the oldest photos and their month are shown
+- **WHEN** a user drags the handle to the end of a library with 5,000 photos of several years
+- **THEN** the oldest photos and their month and year are shown
+
+#### Scenario: Year chosen
+- **WHEN** a user has chosen the year 2026 and scrolls
+- **THEN** the handle names the month, such as "August"
+
+#### Scenario: Month chosen
+- **WHEN** a user has chosen August 2026 and scrolls
+- **THEN** the handle names weekday and day, such as "Tue 18"
+
+#### Scenario: Day chosen
+- **WHEN** a user has chosen 18 August 2026 and scrolls
+- **THEN** the handle names the time, such as "14:10"
+
+#### Scenario: All photos of one day
+- **WHEN** all photos of a list were taken on one day, such as those of a folder or of a search, and the list is loaded
+- **THEN** the handle names the time
+
+#### Scenario: Older photos still load
+- **WHEN** no date is chosen and older photos of the list are still loading
+- **THEN** the handle names month and year
+
+#### Scenario: Screen reader
+- **WHEN** the handle shows "14:10" and a screen reader reads it
+- **THEN** it says the complete date, such as "18 August 2026, 14:10"
+
+#### Scenario: Scrollbar
+- **WHEN** the list has a scrollbar of its own, as on a desktop
+- **THEN** the handle lies beside it, and both can be dragged
 
 #### Scenario: Photos at the destination
 - **WHEN** a user drags the handle across half of the library within a second

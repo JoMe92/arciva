@@ -90,7 +90,12 @@ export function GalleryLink({
         />
       </label>
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={() => void copy()} className="btn btn--primary">
+        {/* In a list, no card has a filled button. In the dialog, copying is what it is for. */}
+        <button
+          type="button"
+          onClick={() => void copy()}
+          className={`btn ${menu ? 'btn--secondary' : 'btn--primary'}`}
+        >
           {t('Copy link')}
         </button>
         {menu ? null : (

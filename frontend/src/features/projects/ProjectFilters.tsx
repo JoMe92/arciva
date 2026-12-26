@@ -1,3 +1,4 @@
+import Field from '../../components/Field'
 import { useMemo, useState } from 'react'
 import { OverlayDialog } from '../workspace/components/Common'
 import type { Project } from './types'
@@ -60,7 +61,7 @@ export default function ProjectFilters({
             type="button"
             onClick={onClear}
             disabled={!client && !year && !month && !tags.length}
-            className="btn btn--secondary"
+            className="btn btn--plain"
           >
             {t('Clear filters')}
           </button>
@@ -71,52 +72,55 @@ export default function ProjectFilters({
       }
     >
       <div className="space-y-4">
-        <label className="field-label">
-          {t('Client')}
-          <select
-            value={client}
-            onChange={(event) => onChange({ client: event.target.value })}
-            className="field w-full"
-          >
-            <option value="">{t('All clients')}</option>
-            {clients.map((name) => (
-              <option key={name} value={name}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <div className="grid grid-cols-2 gap-3">
-          <label className="field-label">
-            {t('Year')}
+        <Field label={t('Client')}>
+          {(field) => (
             <select
-              value={year}
-              onChange={(event) => onChange({ year: event.target.value })}
-              className="field w-full"
+              {...field}
+              value={client}
+              onChange={(event) => onChange({ client: event.target.value })}
             >
-              <option value="">{t('All years')}</option>
-              {years.map((number) => (
-                <option key={number} value={String(number)}>
-                  {number}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="field-label">
-            {t('Month')}
-            <select
-              value={month}
-              onChange={(event) => onChange({ month: event.target.value })}
-              className="field w-full"
-            >
-              <option value="">{t('All months')}</option>
-              {MONTHS.map((name, index) => (
-                <option key={name} value={String(index + 1)}>
+              <option value="">{t('All clients')}</option>
+              {clients.map((name) => (
+                <option key={name} value={name}>
                   {name}
                 </option>
               ))}
             </select>
-          </label>
+          )}
+        </Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label={t('Year')}>
+            {(field) => (
+              <select
+                {...field}
+                value={year}
+                onChange={(event) => onChange({ year: event.target.value })}
+              >
+                <option value="">{t('All years')}</option>
+                {years.map((number) => (
+                  <option key={number} value={String(number)}>
+                    {number}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
+          <Field label={t('Month')}>
+            {(field) => (
+              <select
+                {...field}
+                value={month}
+                onChange={(event) => onChange({ month: event.target.value })}
+              >
+                <option value="">{t('All months')}</option>
+                {MONTHS.map((name, index) => (
+                  <option key={name} value={String(index + 1)}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
         </div>
         {allTags.length ? (
           <div role="group" aria-label={t('Tags')} className="space-y-2">
@@ -130,7 +134,7 @@ export default function ProjectFilters({
                 onChange={(event) => setWanted(event.target.value)}
                 aria-label={t('Find tag…')}
                 placeholder={t('Find tag…')}
-                className="field w-full"
+                className="field field--search"
               />
             ) : null}
             <div className="flex flex-wrap gap-2">

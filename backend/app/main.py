@@ -6,7 +6,7 @@ import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
-from fastapi import FastAPI, Query
+from fastapi import Depends, FastAPI, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from starlette.datastructures import Headers
@@ -15,8 +15,9 @@ from starlette.middleware.gzip import GZipMiddleware
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 import arciva_imaging
-from . import db
+from . import db, models, schemas
 from .deps import address_for_log, get_settings
+from .features import FEATURES
 from .middleware import (
     MAX_JSON_BYTES,
     ClientAddressMiddleware,
@@ -70,6 +71,7 @@ from .resources import RENDERED_AT_ONCE
 from .services import annotations, home_orders, identity, jobs, setup_code
 from .services import export_jobs as export_jobs_service
 from .schema_utils import ensure_base_schema
+from .security import get_current_user
 from .version import VERSION
 
 try:  # Optional OpenTelemetry integration
@@ -336,6 +338,10 @@ def create_app() -> FastAPI:
     app.include_router(processing.router)
     app.include_router(storage_space.router)
     app.include_router(things.router)
+
+    @app.get("/v1/features", response_model=schemas.ServerFeatures)
+    async def features(_user: models.User = Depends(get_current_user)):
+        return schemas.ServerFeatures(features=list(FEATURES))
 
     @app.get("/health")
     async def health(

@@ -1,5 +1,5 @@
 import React from 'react'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes, useParams } from 'react-router-dom'
@@ -30,6 +30,21 @@ const project = (id: string, archived = false) =>
 const shared = (name: string) => ({ key: name, file: new File(['x'], name) })
 const Project = () => <p>Project {useParams().id}</p>
 
+const show = () =>
+  render(
+    <ThemeProvider>
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/share']}>
+          <Routes>
+            <Route path="/share" element={<Share />} />
+            <Route path="/library" element={<p>Library page</p>} />
+            <Route path="/projects/:id" element={<Project />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    </ThemeProvider>
+  )
+
 describe('Share', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -41,19 +56,7 @@ describe('Share', () => {
     })
     vi.mocked(listProjects).mockResolvedValue([project('Alps'), project('Old', true)])
     vi.mocked(createProject).mockResolvedValue(project('Baltic'))
-    render(
-      <ThemeProvider>
-        <QueryClientProvider client={new QueryClient()}>
-          <MemoryRouter initialEntries={['/share']}>
-            <Routes>
-              <Route path="/share" element={<Share />} />
-              <Route path="/library" element={<p>Library page</p>} />
-              <Route path="/projects/:id" element={<Project />} />
-            </Routes>
-          </MemoryRouter>
-        </QueryClientProvider>
-      </ThemeProvider>
-    )
+    show()
   })
 
   it('imports into a project and opens it', async () => {
@@ -89,5 +92,14 @@ describe('Share', () => {
     // The photo that failed goes on where it broke off.
     await waitFor(() => expect(putUpload).toHaveBeenCalledTimes(3))
     expect(initDirectUpload).toHaveBeenCalledTimes(2)
+  })
+
+  it('says what the page is for when nothing was shared', async () => {
+    cleanup()
+    vi.mocked(loadSharedPhotos).mockResolvedValue({ photos: [], missing: 0 })
+    show()
+    expect(await screen.findByRole('heading', { name: 'No shared photos' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'To the library' }))
+    expect(await screen.findByText('Library page')).toBeInTheDocument()
   })
 })

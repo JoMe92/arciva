@@ -19,7 +19,7 @@ const StateHint: React.FC<StateHintProps> = ({ message, actionLabel, onAction })
       <StoneTrailIcon />
       <div className="flex-1 text-[var(--text,#1F1E1B)]">{message}</div>
       {actionLabel && (
-        <button type="button" onClick={onAction} className="btn btn--secondary btn--compact">
+        <button type="button" onClick={onAction} className="btn btn--plain btn--compact">
           {actionLabel}
         </button>
       )}

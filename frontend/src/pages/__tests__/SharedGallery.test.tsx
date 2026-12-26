@@ -115,7 +115,7 @@ describe('SharedGallery', () => {
       return new Response(null, { status: 204 })
     })
     show(fetchMock as unknown as ReturnType<typeof answer>)
-    const second = await screen.findByRole('button', { name: 'Choose photo 2' })
+    const second = await screen.findByRole('button', { name: 'Select photo 2' })
     fireEvent.click(second)
     expect(second).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByText('1 of 1')).toBeInTheDocument()
@@ -135,12 +135,12 @@ describe('SharedGallery', () => {
     )
 
     refuse = true
-    fireEvent.click(screen.getByRole('button', { name: 'Choose' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Select' }))
     expect(await screen.findByText('Try later.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Choose' })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByRole('button', { name: 'Select' })).toHaveAttribute('aria-pressed', 'false')
     refuse = false
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Choose photo 1' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Select photo 1' }))
     fireEvent.click(screen.getByRole('button', { name: 'Send selection' }))
     fireEvent.change(screen.getByLabelText(/^Message/), { target: { value: 'Thanks' } })
     fireEvent.click(screen.getByRole('button', { name: 'Send' }))

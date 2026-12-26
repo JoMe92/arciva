@@ -97,7 +97,7 @@ function TileRating({ asset, className }: { asset: ImageHubAsset; className: str
           ★ {asset.rating}
         </span>
       ) : (
-        <SuggestionBadge suggestion={suggestion} onPhoto />
+        <SuggestionBadge suggestion={suggestion} onPhoto wordClass="hidden @min-[7.5rem]:inline" />
       )}
     </span>
   )
@@ -256,7 +256,7 @@ export default function AssetTile({
   )
   // The same elements with and without the circle, or the photo would lose the focus.
   return (
-    <div className="group relative h-full w-full min-w-0">
+    <div className="group @container relative h-full w-full min-w-0">
       {button}
       {onSelect && !disabled ? (
         <SelectButton name={name} selected={false} row={list} onClick={onSelect} />

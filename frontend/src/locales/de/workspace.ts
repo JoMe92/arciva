@@ -499,7 +499,7 @@ const texts: Texts = {
   '{value} of {count} so far': '{value} von bisher {count}',
   // features/workspace/components/SortSelect.tsx
   'Sort: {label}': 'Sortierung: {label}',
-  Sort: 'Sortierung',
+  'Sort ¦ the order': 'Sortierung',
   'The order could not be changed. Please try again.':
     'Die Reihenfolge konnte nicht geändert werden. Bitte versuche es erneut.',
   // features/workspace/components/SplitView.tsx

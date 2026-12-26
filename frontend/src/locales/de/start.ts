@@ -442,8 +442,8 @@ const texts: Texts = {
   'Preview image {value}': 'Vorschaubild {value}',
   Backup: 'Sicherung',
   'Download a backup': 'Sicherung herunterladen',
-  'One file with the photos, ratings, edits and versions of this project. Restore it under New project, here or in another Arciva.':
-    'Eine Datei mit den Fotos, Bewertungen, Bearbeitungen und Versionen dieses Projekts. Du stellst sie unter „Neues Projekt“ wieder her, hier oder in einem anderen Arciva.',
+  'One file with the photos, ratings, edits and versions of this project. To bring it back, choose “Restore a backup…” on the page of projects, here or in another Arciva.':
+    'Eine Datei mit den Fotos, Bewertungen, Bearbeitungen und Versionen dieses Projekts. Zum Zurückholen wählst du auf der Seite der Projekte „Sicherung wiederherstellen…“, hier oder in einem anderen Arciva.',
   // components/modals/RestoreBackup.tsx
   'Stop ¦ give up': 'Abbrechen',
   'Try it again.': 'Versuche es noch einmal.',

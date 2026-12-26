@@ -431,8 +431,8 @@ const texts: Texts = {
   'Computers that help': 'Computer, die helfen',
   'None yet. Developing RAW photos and recognising people takes long on a small server. A computer with more power does that several times faster, whenever it is on.':
     'Noch keiner. RAW-Fotos zu entwickeln und Personen zu erkennen dauert auf einem kleinen Server lange. Ein stärkerer Computer macht das um ein Mehrfaches schneller, immer wenn er an ist.',
-  'This link connects a computer. Paste it into the desktop application of Arciva there, under Settings → Devices → Help another Arciva.':
-    'Dieser Link verbindet einen Computer. Füge ihn dort in die Desktop-App von Arciva ein, unter Einstellungen → Geräte → Einem anderen Arciva helfen.',
+  'This link connects a computer. Paste it into the desktop application of Arciva there, under Settings → Devices → Show devices → Help another Arciva.':
+    'Dieser Link verbindet einen Computer. Füge ihn dort in die Desktop-App von Arciva ein, unter Einstellungen → Geräte → Geräte anzeigen → Einem anderen Arciva helfen.',
   'Phones and browsers': 'Handys und Browser',
   // pages/FilmProfile.tsx
   '{text} On average {average}, and {before} with the standard profile.':

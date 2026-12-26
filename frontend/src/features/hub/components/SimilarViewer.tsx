@@ -10,6 +10,7 @@ import { useCompactLayout } from '../../../shared/hooks/useCompactLayout'
 import { trapTab } from '../../../shared/trapTab'
 import { ChevronLeftIcon } from '../../workspace/components/icons'
 import ZoomablePhoto, { WHOLE, type ZoomHandle } from './ZoomablePhoto'
+import { isDeleteKey } from '../../../shared/keyboard'
 import { t } from '../../../shared/i18n'
 
 /** The shots of a scene one after the other, all magnified at the same place. */
@@ -71,7 +72,7 @@ export default function SimilarViewer({
     if (event.key === 'Escape') onClose()
     else if (event.key === 'ArrowLeft') step(-1)
     else if (event.key === 'ArrowRight') step(1)
-    else if (event.key === 'x' || event.key === 'Delete') onToggle(photo.asset_id)
+    else if (event.key === 'x' || isDeleteKey(event.key)) onToggle(photo.asset_id)
     else if (event.key === '+' || event.key === '=') zoomRef.current?.zoomBy(1.5)
     else if (event.key === '-') zoomRef.current?.zoomBy(1 / 1.5)
     else if (event.key === '0') zoomRef.current?.zoomBy(0)

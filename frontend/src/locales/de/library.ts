@@ -789,6 +789,80 @@ const texts: Texts = {
   '{count} marked as from the phone.': '{count} als „Vom Handy“ markiert.',
   '{count} no longer marked as from the phone.': '{count} nicht mehr als „Vom Handy“ markiert.',
   'The marks are as before.': 'Die Markierungen sind wie vorher.',
+  // The page "This phone" and the rules of the backup
+  'This phone': 'Dieses Handy',
+  'Waits for Wi-Fi': 'Wartet auf WLAN',
+  'Waits for the server': 'Wartet auf den Server',
+  'Waits until Arciva may see the photos': 'Wartet, bis Arciva die Fotos sehen darf',
+  'Waits for another account': 'Wartet auf ein anderes Konto',
+  'Waits until you log in': 'Wartet, bis du dich anmeldest',
+  'Waits for your server': 'Wartet auf deinen Server',
+  'Waits for the next month': 'Wartet auf den nächsten Monat',
+  'Not connected': 'Nicht verbunden',
+  Waits: 'Wartet',
+  Waiting: 'Wartet',
+  'A project': 'Ein Projekt',
+  'Only back up': 'Nur sichern',
+  'The backup is off.': 'Die Sicherung ist aus.',
+  '{photos} waiting.': '{photos} in der Warteschlange.',
+  'Everything is backed up.': 'Alles ist gesichert.',
+  'Open “This phone”': '„Dieses Handy“ öffnen',
+  'Choose at least one album.': 'Wähle mindestens ein Album.',
+  'Give the new project a name.': 'Gib dem neuen Projekt einen Namen.',
+  'Change rule': 'Regel ändern',
+  'Photos of this phone': 'Fotos dieses Handys',
+  'Moves here from “{name}”': 'Wechselt von „{name}“ hierher',
+  'Now in “{name}”': 'Jetzt in „{name}“',
+  'No project, only back up': 'Kein Projekt, nur sichern',
+  'New project…': 'Neues Projekt …',
+  'Name of the project': 'Name des Projekts',
+  'The photos go to the library. To rate and edit them, choose a project.':
+    'Die Fotos kommen in die Mediathek. Wähle ein Projekt, um sie zu bewerten und zu bearbeiten.',
+  'In a project, you can rate and edit the photos.':
+    'In einem Projekt kannst du die Fotos bewerten und bearbeiten.',
+  'Only photos that came to the phone since {day}': 'Nur Fotos, die seit {day} auf das Handy kamen',
+  'Only new photos from today': 'Nur neue Fotos ab heute',
+  'No album': 'Kein Album',
+  'Wi-Fi and mobile data': 'WLAN und mobile Daten',
+  'Wi-Fi only': 'Nur WLAN',
+  'Backed up: {name}': 'Gesichert: {name}',
+  'Last photo: {time}': 'Letztes Foto: {time}',
+  '{photos} left out, because they came to the phone before.':
+    '{photos} ausgelassen, weil sie schon vorher auf dem Handy waren.',
+  'A backup of this size takes several days, or one evening if you leave Arciva open.':
+    'Eine Sicherung dieser Größe dauert mehrere Tage, oder einen Abend, wenn du Arciva geöffnet lässt.',
+  'The project of this rule was deleted. New photos go to the library. Choose another project to rate and edit them.':
+    'Das Projekt dieser Regel wurde gelöscht. Neue Fotos kommen in die Mediathek. Wähle ein anderes Projekt, um sie zu bewerten und zu bearbeiten.',
+  'Nothing is deleted on the phone or on the server.':
+    'Weder auf dem Handy noch auf dem Server wird etwas gelöscht.',
+  'Remove rule': 'Regel entfernen',
+  'No backup yet': 'Noch keine Sicherung',
+  'Set up the backup': 'Sicherung einrichten',
+  'Choose albums of this phone. New photos and videos then go to Arciva by themselves, also while the app is closed.':
+    'Wähle Alben dieses Handys. Neue Fotos und Videos kommen dann von selbst zu Arciva, auch wenn die App geschlossen ist.',
+  'The rules wait. Turn the backup on to use them with this server and this account.':
+    'Die Regeln warten. Schalte die Sicherung ein, um sie mit diesem Server und diesem Konto zu verwenden.',
+  'Sending now': 'Wird gerade gesendet',
+  '{photos} on this phone belong to no rule and are not backed up.':
+    '{photos} auf diesem Handy gehören zu keiner Regel und werden nicht gesichert.',
+  '{files} larger than the server accepts ({limit})':
+    '{files} größer, als der Server annimmt ({limit})',
+  '{files} larger than the server accepts': '{files} größer, als der Server annimmt',
+  'Add rule': 'Regel hinzufügen',
+  'Photos you delete in Arciva stay on the phone and are not sent again.':
+    'Fotos, die du in Arciva löschst, bleiben auf dem Handy und werden nicht noch einmal gesendet.',
+  'Only in the app': 'Nur in der App',
+  'The app for phones shows the backup of its photos here.':
+    'Die App für Handys zeigt hier die Sicherung ihrer Fotos.',
+  'Back up photos of this phone into it': 'Fotos dieses Handys hinein sichern',
+  'The backup now puts these photos into this project.':
+    'Die Sicherung legt diese Fotos jetzt in dieses Projekt.',
+  'Choose photos and videos. They are sent also while the app is closed':
+    'Wähle Fotos und Videos. Sie werden auch gesendet, wenn die App geschlossen ist',
+  '{files} on the way to this project. You can close the app.':
+    '{files} auf dem Weg in dieses Projekt. Du kannst die App schließen.',
+  '{files} go to this project as soon as there is Wi-Fi. You can close the app.':
+    '{files} kommen in dieses Projekt, sobald es WLAN gibt. Du kannst die App schließen.',
 }
 
 export default texts

@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import ModalShell from '../../../components/modals/ModalShell'
 import { BACKUP_KEY, runBackup } from '../../../shared/backup'
@@ -5,6 +6,7 @@ import { formatBytes } from '../../../shared/formatBytes'
 import { isApple } from '../../../shared/native'
 import { openInGallery, phonePicture, type PhonePhoto } from '../../../shared/phone'
 import { LOCALE } from '../../../shared/language'
+import { waitsText } from '../../phone/waits'
 import { t } from '../../../shared/i18n'
 
 /** A photo that is only on this phone until the next backup. */
@@ -68,6 +70,14 @@ export default function PhonePhotoDialog({
             )}
           </p>
         )}
+        {photo.waitsFor ? (
+          <p className="text-body">
+            {waitsText(photo.waitsFor)}{' '}
+            <Link to="/this-phone" className="font-semibold underline">
+              {t('This phone')}
+            </Link>
+          </p>
+        ) : null}
         {error ? (
           <p role="alert" className="field-error">
             {error.message}

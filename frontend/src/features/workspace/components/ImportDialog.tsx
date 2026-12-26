@@ -27,6 +27,10 @@ import ImportFromCard from './ImportFromCard'
 import ImportFromLibrary from './ImportFromLibrary'
 import ReadingFiles, { type Reading } from './ReadingFiles'
 import { CheckIcon, ChevronRightIcon } from './icons'
+import { useMutation } from '@tanstack/react-query'
+import { pickForBackup } from '../../../shared/backup'
+import { countPhotos } from '../../../shared/countPhotos'
+import { useBackup } from '../../phone/useBackup'
 import { count, t } from '../../../shared/i18n'
 import { LOCALE } from '../../../shared/language'
 
@@ -217,6 +221,17 @@ export default function ImportDialog({
   onAdded,
 }: ImportDialogProps) {
   const [fromLibrary, setFromLibrary] = useState(false)
+  const { data: backup } = useBackup(Boolean(projectId))
+  // An app that knows rules has a queue for picked files. Before, the app had to stay open.
+  const byBackup = Boolean(projectId && backup?.rules)
+  const mobileData =
+    backup?.rules?.find(({ project }) => project === projectId)?.mobileData ??
+    backup?.mobileData ??
+    false
+  const pickInApp = useMutation({
+    mutationFn: () =>
+      pickForBackup({ project: projectId!, title: projectName ?? null, mobileData }),
+  })
   const [card, setCard] = useState<Card | null>(null)
   const [cardError, setCardError] = useState<string | null>(null)
   const [readingCard, setReadingCard] = useState(false)
@@ -499,10 +514,17 @@ export default function ImportDialog({
           </>
         ) : (
           <div className="grid gap-3 short:grid-cols-2 sm:grid-cols-2">
-            <button type="button" onClick={chooseFiles} className={source}>
-              <span className="text-[15px] font-semibold">{t('From this device')}</span>
-              <span className="text-[13px] text-[var(--text-muted,#6B645B)]">
-                {t('Choose photos and videos to upload')}
+            <button
+              type="button"
+              onClick={byBackup ? () => pickInApp.mutate() : chooseFiles}
+              disabled={pickInApp.isPending}
+              className={source}
+            >
+              <span className="text-subhead">{t('From this device')}</span>
+              <span className="text-footnote text-text-muted">
+                {byBackup
+                  ? t('Choose photos and videos. They are sent also while the app is closed')
+                  : t('Choose photos and videos to upload')}
               </span>
             </button>
             {touch ? null : (
@@ -541,6 +563,22 @@ export default function ImportDialog({
         {folderHint && !reading ? (
           <p role="status" className="message mt-3">
             {folderHint}
+          </p>
+        ) : null}
+        {pickInApp.data?.files ? (
+          <p role="status" className="message mt-3">
+            {mobileData
+              ? t('{files} on the way to this project. You can close the app.', {
+                  files: countPhotos(pickInApp.data.files),
+                })
+              : t('{files} go to this project as soon as there is Wi-Fi. You can close the app.', {
+                  files: countPhotos(pickInApp.data.files),
+                })}
+          </p>
+        ) : null}
+        {pickInApp.error ? (
+          <p role="alert" className="field-error mt-3">
+            {pickInApp.error.message}
           </p>
         ) : null}
         {cardError ? (

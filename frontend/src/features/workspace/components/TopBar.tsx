@@ -1,3 +1,4 @@
+import { PhoneIcon } from '../../../shared/icons/PhoneIcon'
 import SourceSelect from '../../../components/SourceSelect'
 import React, { useState, useRef, useEffect, useCallback, useLayoutEffect } from 'react'
 import { ProgressSlot } from '../../hub/progressSlot'
@@ -79,6 +80,7 @@ export function TopBar({
   backLabel = t('Back to projects'),
   onQuickFix,
   keepOnPhone,
+  onPhonePhotos,
   onUndo,
   filmStudio = false,
   onToggleFilmStudio,
@@ -116,6 +118,8 @@ export function TopBar({
   onQuickFix?: (action: QuickFixAction) => void
   /** Only in the app for phones. */
   keepOnPhone?: { label: string; disabled: boolean; onSelect: () => void }
+  /** Makes or changes the rule of the backup for this project. Only in the app. */
+  onPhonePhotos?: () => void
   /** Phones have no undo key; the Edit panel has its own buttons. */
   onUndo?: () => void
   /** Whether the tools for scans of film are open. */
@@ -288,6 +292,16 @@ export function TopBar({
             key: 'keep',
             icon: <ImportIcon className="h-5 w-5" aria-hidden="true" />,
             ...keepOnPhone,
+          },
+        ]
+      : []),
+    ...(onPhonePhotos
+      ? [
+          {
+            key: 'phone-photos',
+            label: t('Photos of this phone'),
+            icon: <PhoneIcon className="h-5 w-5" />,
+            onSelect: onPhonePhotos,
           },
         ]
       : []),

@@ -1,36 +1,20 @@
 import { useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   allowBackup,
   BACKUP_KEY,
   changeBackup,
-  fetchBackup,
   runBackup,
   type BackupChange,
   type BackupStatus,
 } from '../shared/backup'
-import { hasPlugin, isApple } from '../shared/native'
+import { Link } from 'react-router-dom'
+import { problems } from '../features/phone/problems'
+import { isApple } from '../shared/native'
+import { useBackup } from '../features/phone/useBackup'
 import FreeSpaceDialog from './FreeSpaceDialog'
 import { t } from '../shared/i18n'
 import { countPhotos as photos } from '../shared/countPhotos'
-
-const problems = (): Record<string, string> => ({
-  'not-permitted': isApple()
-    ? t(
-        'Arciva may not see all photos of this device. Allow “Full Access” in the Settings, under Apps, Arciva, Photos.'
-      )
-    : t(
-        'Arciva may not see all photos of this phone. Allow it in the settings of Android, under Apps, Arciva, Permissions.'
-      ),
-  'other-account': t(
-    'The backup belongs to another account of this server. Turn it off and on again to use yours.'
-  ),
-  'signed-out': t('You were logged out. The backup goes on after the next login.'),
-  'other-server': t(
-    'Another device has the address of your server in this network. The backup waits for yours. If it was set up anew, choose it again on the login page.'
-  ),
-  'no-connection': t('The server does not answer. The backup tries it again later.'),
-})
 
 function summary({ enabled, photos: all = 0, done = 0, failed = [], running }: BackupStatus) {
   const waiting = all - done - failed.length
@@ -43,15 +27,38 @@ function summary({ enabled, photos: all = 0, done = 0, failed = [], running }: B
 }
 
 /** The backup of the phone. Only the app for phones has it. */
-export default function BackupSettings() {
+export default function BackupSettings({ onLeave }: { onLeave?: () => void }) {
+  const { data, error } = useBackup()
+  if (!data)
+    return error ? (
+      <p role="alert" className="field-error">
+        {error.message}
+      </p>
+    ) : null
+  // An app without rules has only these settings, such as the one for iPhone.
+  if (!data.rules) return <SimpleBackup data={data} />
+  const waiting = data.rules.reduce((sum, rule) => sum + rule.waiting, 0)
+  return (
+    <section className="space-y-3 border-t border-border pt-5">
+      <h3 className="text-[15px] font-semibold">{t('Backup of this phone')}</h3>
+      <p className="text-body">
+        {!data.enabled
+          ? t('The backup is off.')
+          : waiting
+            ? t('{photos} waiting.', { photos: photos(waiting) })
+            : t('Everything is backed up.')}
+      </p>
+      <Link to="/this-phone" onClick={onLeave} className="btn btn--secondary">
+        {t('Open “This phone”')}
+      </Link>
+    </section>
+  )
+}
+
+/** The backup without rules: all chosen albums go into the library. */
+export function SimpleBackup({ data }: { data: BackupStatus }) {
   const queryClient = useQueryClient()
   const [freeing, setFreeing] = useState(false)
-  const { data, error } = useQuery({
-    queryKey: BACKUP_KEY,
-    queryFn: fetchBackup,
-    enabled: hasPlugin('ArcivaBackup'),
-    refetchInterval: ({ state }) => (state.data?.running ? 2_000 : 10_000),
-  })
   const save = {
     onSuccess: (status: BackupStatus) => queryClient.setQueryData(BACKUP_KEY, status),
   }
@@ -66,13 +73,6 @@ export default function BackupSettings() {
     ...save,
   })
   const run = useMutation({ mutationFn: () => runBackup(), ...save })
-  if (!data) {
-    return error ? (
-      <p role="alert" className="field-error">
-        {error.message}
-      </p>
-    ) : null
-  }
 
   const enabled = change.isPending ? (change.variables.enabled ?? data.enabled) : data.enabled
   const albums = data.albums ?? []

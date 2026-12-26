@@ -1,0 +1,180 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router-dom'
+import ThisPhone from '../ThisPhone'
+import type { BackupRule, BackupStatus } from '../../shared/backup'
+import { ThemeProvider } from '../../shared/theme'
+
+vi.mock('../../features/auth/AuthContext', () => ({
+  useAuth: () => ({ user: { id: 'user' }, logout: vi.fn() }),
+}))
+
+const app = window as Window & { Capacitor?: unknown }
+let status: BackupStatus
+let calls: [method: string, options: Record<string, unknown>][]
+
+const rule = (change: Partial<BackupRule> = {}): BackupRule => ({
+  id: 'r1',
+  albums: ['1'],
+  project: 'p1',
+  title: 'Everyday',
+  mobileData: false,
+  from: null,
+  photos: 10,
+  done: 7,
+  waiting: 3,
+  waitingBytes: 3_000_000,
+  failed: [],
+  leftOut: 0,
+  lastAt: 0,
+  waitsFor: null,
+  projectGone: false,
+  ...change,
+})
+
+beforeEach(() => {
+  calls = []
+  status = {
+    enabled: true,
+    mobileData: false,
+    permitted: true,
+    completedAt: 0,
+    albums: [
+      { id: '1', name: 'Camera', photos: 10, chosen: true, rule: 'r1' },
+      { id: '2', name: 'Screenshots', photos: 3, chosen: false },
+    ],
+    rules: [rule()],
+  }
+  app.Capacitor = {
+    isNativePlatform: () => true,
+    nativePromise: async (plugin: string, method: string, options: Record<string, unknown>) => {
+      if (plugin !== 'ArcivaBackup') return {}
+      calls.push([method, options])
+      return status
+    },
+  }
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL) =>
+      String(input).endsWith('/v1/projects')
+        ? Response.json([
+            { id: 'p1', title: 'Everyday' },
+            { id: 'p2', title: 'Alps' },
+          ])
+        : new Response('{}', { status: 404 })
+    )
+  )
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+})
+afterEach(() => {
+  delete app.Capacitor
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+const show = () =>
+  render(
+    <ThemeProvider>
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <MemoryRouter>
+          <ThisPhone />
+        </MemoryRouter>
+      </QueryClientProvider>
+    </ThemeProvider>
+  )
+const saved = () => calls.find(([method]) => method === 'saveRule')?.[1]
+
+it('says why each rule waits, what failed and what nobody covers', async () => {
+  status.rules = [
+    rule({ waitsFor: 'wifi', leftOut: 4 }),
+    rule({
+      id: 'r2',
+      albums: ['2'],
+      project: 'p2',
+      title: 'Alps',
+      projectGone: true,
+      waitsFor: 'something-new',
+      failed: [{ name: 'film.mp4', reason: 'Not a film.' }],
+    }),
+  ]
+  status.uncovered = 5
+  status.tooLarge = [{ name: 'long.mp4', size: 9e9 }]
+  show()
+  const first = within(await screen.findByRole('region', { name: 'Everyday' }))
+  expect(first.getByText(/^Waits for Wi-Fi: 3 photos/)).toBeInTheDocument()
+  expect(first.getByText(/^4 photos left out/)).toBeInTheDocument()
+  const second = within(screen.getByRole('region', { name: 'Alps' }))
+  expect(second.getByText(/^Waits: 3 photos/)).toBeInTheDocument()
+  expect(second.getByText(/project of this rule was deleted/)).toBeInTheDocument()
+  expect(second.getByText('film.mp4: Not a film.')).toBeInTheDocument()
+  expect(screen.getByText(/^5 photos on this phone belong to no rule/)).toBeInTheDocument()
+  expect(screen.getByText(/larger than the server accepts/)).toBeInTheDocument()
+})
+
+it('makes a rule with a new project, only for photos from today', async () => {
+  show()
+  fireEvent.click(await screen.findByRole('button', { name: 'Add rule' }))
+  const dialog = within(await screen.findByRole('dialog'))
+  fireEvent.click(dialog.getByRole('button', { name: 'Save' }))
+  expect(dialog.getByRole('alert')).toHaveTextContent('at least one album')
+  fireEvent.click(dialog.getByLabelText(/Screenshots/))
+  fireEvent.change(dialog.getByLabelText('Project'), { target: { value: 'new' } })
+  fireEvent.change(dialog.getByLabelText('Name of the project'), { target: { value: 'Notes ' } })
+  fireEvent.click(dialog.getByLabelText('Only new photos from today'))
+  fireEvent.click(dialog.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(saved()).toMatchObject({ albums: ['2'], title: 'Notes', mobileData: false })
+  expect(saved()?.project).toMatch(/^[0-9a-f-]{36}$/)
+  expect(saved()?.from).toBe(new Date().setHours(0, 0, 0, 0))
+})
+
+it('keeps what the user did not change, and says that an album moves', async () => {
+  status.rules = [
+    rule({ from: 1_700_000_000_000 }),
+    rule({ id: 'r2', albums: ['2'], project: null, title: null }),
+  ]
+  status.albums![1].rule = 'r2'
+  show()
+  const first = within(await screen.findByRole('region', { name: 'Everyday' }))
+  fireEvent.click(first.getByRole('button', { name: 'Change' }))
+  const dialog = within(await screen.findByRole('dialog'))
+  fireEvent.click(dialog.getByLabelText(/Screenshots/))
+  expect(dialog.getByText('Moves here from “Only back up”')).toBeInTheDocument()
+  fireEvent.click(dialog.getByLabelText('Also with mobile data'))
+  fireEvent.click(dialog.getByRole('button', { name: 'Save' }))
+  await waitFor(() =>
+    expect(saved()).toEqual({
+      id: 'r1',
+      albums: ['1', '2'],
+      project: 'p1',
+      title: 'Everyday',
+      mobileData: true,
+      from: 1_700_000_000_000,
+    })
+  )
+})
+
+it('starts rules of another server only when the user confirms them', async () => {
+  status.enabled = false
+  status.rules = [rule({ waitsFor: 'not-connected' })]
+  show()
+  fireEvent.click(await screen.findByRole('switch'))
+  await waitFor(() => expect(calls.map(([method]) => method)).toContain('confirmRules'))
+  expect(calls.map(([method]) => method)).not.toContain('change')
+})
+
+it('shows the simple backup of an app without rules', async () => {
+  delete status.rules
+  show()
+  expect(await screen.findByLabelText(/Camera/)).toBeChecked()
+  expect(screen.queryByRole('button', { name: 'Add rule' })).toBeNull()
+})
+
+it('says in a browser that only the app has it', () => {
+  delete app.Capacitor
+  show()
+  expect(screen.getByText('Only in the app')).toBeInTheDocument()
+})

@@ -39,6 +39,7 @@ import {
   listProjects,
   updateProject,
   type ProjectApiResponse,
+  type ProjectCreatePayload,
 } from '../shared/api/projects'
 import { updateAssetPreview } from '../shared/api/assets'
 import DeleteModal from '../components/modals/DeleteModal'
@@ -584,23 +585,30 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
     setModalOpen(true)
   }, [])
 
-  const openNewProject = ({ id }: ProjectApiResponse) => {
+  const openNewProject = ({ id }: ProjectApiResponse, phonePhotos = false) => {
     setCreateError(null)
     closeCreateModal()
     queryClient.invalidateQueries({ queryKey: ['projects'] })
     update(id)
-    navigate(`/projects/${id}`)
+    navigate(`/projects/${id}`, phonePhotos ? { state: { phonePhotos } } : undefined)
   }
 
   const createMutation = useMutation({
-    mutationFn: createProject,
-    onSuccess: openNewProject,
+    mutationFn: ({ payload }: { payload: ProjectCreatePayload; phonePhotos: boolean }) =>
+      createProject(payload),
+    onSuccess: (project, { phonePhotos }) => openNewProject(project, phonePhotos),
     onError: (err: unknown) => {
       setCreateError(err instanceof Error ? err.message : '')
     },
   })
 
-  function createProjectHandler(title: string, desc: string, clientName: string, tgs: string[]) {
+  function createProjectHandler(
+    title: string,
+    desc: string,
+    clientName: string,
+    tgs: string[],
+    phonePhotos: boolean
+  ) {
     const payload = {
       title: title || say('Untitled project'),
       client: clientName === 'Unassigned' ? undefined : clientName,
@@ -608,7 +616,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
       tags: tgs,
     }
     setCreateError(null)
-    createMutation.mutate(payload)
+    createMutation.mutate({ payload, phonePhotos })
   }
 
   useEffect(() => {
@@ -997,7 +1005,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
         open={modalOpen}
         onClose={closeCreateModal}
         onCreate={createProjectHandler}
-        onRestored={openNewProject}
+        onRestored={(project) => openNewProject(project)}
         existingTags={allTags}
         busy={createMutation.isPending}
         error={createError}

@@ -7,6 +7,8 @@ import { OverflowMenu, type OverflowMenuItem } from './OverflowMenu'
 import { useAuth } from '../features/auth/AuthContext'
 import { openHelp } from '../shared/help'
 import { usePageTitle } from '../shared/hooks/usePageTitle'
+import { hasPlugin } from '../shared/native'
+import { PhoneIcon } from '../shared/icons/PhoneIcon'
 import HelpIcon from '../shared/icons/HelpIcon'
 import { ProgressSlot } from '../features/hub/progressSlot'
 import LogoutIcon from '../shared/icons/LogoutIcon'
@@ -210,6 +212,16 @@ export function AppHeader({ title, children }: { title: string; children?: React
           <OverflowMenu
             items={[
               ...libraryItems,
+              ...(hasPlugin('ArcivaBackup')
+                ? [
+                    {
+                      key: 'this-phone',
+                      label: t('This phone'),
+                      icon: <PhoneIcon className="h-4 w-4" />,
+                      onSelect: () => navigate('/this-phone'),
+                    },
+                  ]
+                : []),
               ...(small ? [settings] : []),
               {
                 key: 'help',

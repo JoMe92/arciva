@@ -154,7 +154,11 @@ export default function AssetTile({
     <span
       className={`absolute left-1.5 rounded-full bg-black/70 px-2 py-0.5 text-[11px] font-semibold text-white ${compact ? 'bottom-1' : 'bottom-[3.75rem]'}`}
     >
-      {tile.phone.problem ? t('Not backed up') : t('On phone')}
+      {tile.phone.problem
+        ? t('Not backed up')
+        : tile.phone.waitsFor === 'wifi'
+          ? t('Waits for Wi-Fi')
+          : t('On phone')}
     </span>
   ) : null
 
@@ -195,7 +199,12 @@ export default function AssetTile({
               {primary.original_filename}
             </span>
             <span className="block truncate text-xs text-[var(--text-muted,#6B645B)]">
-              {date} · {tile.phone ? t('Only on this phone') : type}
+              {date} ·{' '}
+              {tile.phone
+                ? tile.phone.waitsFor === 'wifi'
+                  ? t('Waits for Wi-Fi')
+                  : t('Only on this phone')
+                : type}
               {fromPhone ? ` · ${t('From the phone')}` : null}
             </span>
           </span>

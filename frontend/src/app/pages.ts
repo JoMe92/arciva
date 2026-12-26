@@ -17,6 +17,7 @@ export const pages = {
   whereElse: () => import('../pages/WhereElse'),
   map: () => import('../pages/PhotoMap'),
   switch: () => import('../pages/Switch'),
+  thisPhone: () => import('../pages/ThisPhone'),
   devices: () => import('../pages/Devices'),
   galleries: () => import('../pages/Galleries'),
   creations: () => import('../pages/Creations'),
@@ -66,6 +67,8 @@ export function startPage(pathname: string) {
     code = pages.map
   } else if (pathname === '/switch') {
     code = pages.switch
+  } else if (pathname === '/this-phone') {
+    code = pages.thisPhone
   } else if (pathname === '/devices') {
     code = pages.devices
   } else if (pathname === '/galleries') {

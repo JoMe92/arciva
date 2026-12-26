@@ -116,6 +116,8 @@ import { isTyping } from '../../shared/keyboard'
 import PhotoMenu from './PhotoMenu'
 import { photoMonth, usePhotoFinder } from './photoFinder'
 import { usePhotoDates } from '../../shared/hooks/usePhotoDates'
+import RuleDialog from '../phone/RuleDialog'
+import { useBackup } from '../phone/useBackup'
 import { usePhotoSource } from '../../shared/hooks/usePhotoSource'
 import { useServerCan } from '../../shared/hooks/useServerCan'
 import type { SourceFilter } from '../../shared/sourceFilter'
@@ -1098,6 +1100,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const { refresh: refreshAssets, stop: stopLoading } = useListRequests(loadAssets)
 
   const notifyMessage = useCallback((message: string) => setNotice({ message }), [])
+  const { data: backup } = useBackup()
+  const [phoneRuleOpen, setPhoneRuleOpen] = useState(
+    () => (location.state as { phonePhotos?: boolean } | null)?.phonePhotos === true
+  )
   const keepOnPhone = useKeptProject(id, photoOrder, photosComplete, notifyMessage)
   // Without a connection, the photos came from this phone. The edits are sent first: a list from
   // before them would bring back what they have changed.
@@ -3660,6 +3666,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             onNextAfterRatingChange={setNextAfterRating}
             onOpenExport={() => setExportDialogOpen(true)}
             keepOnPhone={keepOnPhone}
+            onPhonePhotos={backup?.rules && id ? () => setPhoneRuleOpen(true) : undefined}
             onOpenSettings={openGeneralSettings}
             onQuickFix={cropping ? undefined : autoAdjustSelection}
             onUndo={history.canUndo ? history.undo : undefined}
@@ -3990,6 +3997,17 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
               onRemove: handleRemovePhotos,
             }}
             onClose={closeMenu}
+          />
+        ) : null}
+        {phoneRuleOpen && id && backup?.rules ? (
+          <RuleDialog
+            status={backup}
+            rule={backup.rules.find(({ project }) => project === id)}
+            project={{ id, title: projectName }}
+            onClose={() => setPhoneRuleOpen(false)}
+            onSaved={() =>
+              setNotice({ message: t('The backup now puts these photos into this project.') })
+            }
           />
         ) : null}
         {importOpen && id ? (

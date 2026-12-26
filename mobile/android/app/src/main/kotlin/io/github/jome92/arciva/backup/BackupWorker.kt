@@ -1,5 +1,6 @@
 package io.github.jome92.arciva.backup
 
+import android.app.job.JobInfo
 import android.content.Context
 import androidx.work.WorkerParameters
 import io.github.jome92.arciva.R
@@ -10,18 +11,29 @@ open class BackupWorker(
     parameters: WorkerParameters,
     private val mobile: Boolean = false,
     notificationId: Int = 1,
-) : LongWorker(context, parameters, R.string.backup_running, notificationId) {
+) : LongWorker(
+    context,
+    parameters,
+    R.string.backup_running,
+    notificationId,
+    if (mobile) JobInfo.NETWORK_TYPE_ANY else JobInfo.NETWORK_TYPE_UNMETERED,
+) {
     // WorkManager looks for this one.
     constructor(context: Context, parameters: WorkerParameters) : this(context, parameters, false)
 
-    override fun doWork(): Result {
+    private val name = if (mobile) BackupSchedule.MOBILE else BackupSchedule.RUN
+
+    override fun again() = BackupSchedule.runMissed(applicationContext, setOf(name))
+
+    override fun doWork(): Result = keptRunning(::send)
+
+    private fun send(): Result {
         val turn = BackupWork.turn
         // The other run starts this one again when it ends. If the app ends first, Android does.
-        if (!turn.take(if (mobile) BackupSchedule.MOBILE else BackupSchedule.RUN, WAIT_MS, ::isStopped)) return Result.retry()
+        if (!turn.take(name, WAIT_MS, ::mustStop)) return Result.retry()
         try {
-            val work = BackupWork(applicationContext, mobile, { isStopped || turn.isWanted }, ::showProgress)
-            val end = keptRunning(work::run)
-            return if (end == BackupWork.End.LATER) Result.retry() else Result.success()
+            val work = BackupWork(applicationContext, mobile, { mustStop || turn.isWanted }, ::showProgress)
+            return if (work.run() == BackupWork.End.LATER) Result.retry() else Result.success()
         } finally {
             BackupSchedule.runMissed(applicationContext, turn.leave())
         }

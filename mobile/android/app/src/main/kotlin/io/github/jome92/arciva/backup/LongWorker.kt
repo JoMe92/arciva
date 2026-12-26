@@ -1,10 +1,12 @@
 package io.github.jome92.arciva.backup
 
 import android.app.ActivityManager
+import android.app.job.JobInfo
 import android.content.Context
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.PowerManager
+import android.os.SystemClock
 import androidx.annotation.StringRes
 import androidx.core.content.edit
 import androidx.work.ForegroundInfo
@@ -19,6 +21,8 @@ abstract class LongWorker(
     parameters: WorkerParameters,
     @StringRes title: Int,
     private val notificationId: Int,
+    /** A network of [JobInfo]. If it is gone, the work stops. */
+    private val network: Int,
 ) : Worker(context, parameters) {
     private val notification = ProgressNotification(context, title, notificationId)
 
@@ -26,8 +30,29 @@ abstract class LongWorker(
      * With a notification, Android lets the work run without a break. It does not allow it if the app is
      * closed. Then the work has a job, and goes on in parts of ten minutes.
      */
-    protected fun <R> keptRunning(work: () -> R): R =
-        if (showInForeground()) work() else KeepRunning.during(applicationContext, work)
+    protected fun keptRunning(work: () -> Result): Result {
+        if (showInForeground()) return work()
+        val begun = SystemClock.elapsedRealtime()
+        val result = KeepRunning.during(applicationContext, -notificationId, network) {
+            kept = it
+            work()
+        } ?: return Result.retry()
+        // Trying again waits longer and longer, and this was no failure. But not if Android gave it
+        // hardly any time: then it would start again and again.
+        val hadTime = SystemClock.elapsedRealtime() - begun > PART_MS
+        if (result != Result.retry() || kept?.isLost != true || isStopped || !hadTime) return result
+        again()
+        return Result.success()
+    }
+
+    @Volatile
+    private var kept: Kept<*>? = null
+
+    /** Asked during the work. What is sent stays, and the next run goes on with the rest. */
+    protected val mustStop get() = isStopped || kept?.isLost == true
+
+    /** Plans the same work anew. */
+    protected abstract fun again()
 
     private fun showInForeground(): Boolean {
         // Android would refuse it. WorkManager would not notice: it would not let Android stop the work
@@ -62,6 +87,7 @@ abstract class LongWorker(
 
     companion object {
         private const val TIME_UP = "time-up"
+        private const val PART_MS = 60_000L
         private const val DAY_MS = 24 * 60 * 60 * 1000L
 
         private fun limits(context: Context) = context.getSharedPreferences("work", Context.MODE_PRIVATE)

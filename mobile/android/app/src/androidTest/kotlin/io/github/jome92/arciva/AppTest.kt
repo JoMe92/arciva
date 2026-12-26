@@ -1,5 +1,6 @@
 package io.github.jome92.arciva
 
+import android.app.job.JobInfo
 import android.app.job.JobScheduler
 import android.content.Context
 import android.content.Intent
@@ -46,6 +47,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -574,16 +576,33 @@ class AppTest {
     fun longWorkHasAJobUntilItEnds() {
         val jobs = context.getSystemService(JobScheduler::class.java)
         val mine = { jobs.allPendingJobs.count { it.service.className == KeepRunning::class.java.name } }
-        repeat(2) {
-            KeepRunning.during(context) {
-                // Long enough for Android to start it. It does not end by itself.
-                Thread.sleep(3_000)
-                assertEquals(1, mine())
-            }
+        val none = {
             val end = System.currentTimeMillis() + 5_000
             while (mine() > 0 && System.currentTimeMillis() < end) Thread.sleep(100)
             assertEquals(0, mine())
         }
+        repeat(2) {
+            val lost = KeepRunning.during(context, -9, JobInfo.NETWORK_TYPE_NONE) {
+                assertEquals(1, mine())
+                it.isLost
+            }
+            assertEquals(false, lost)
+            none()
+        }
+        // An error does not leave the job behind.
+        assertThrows(IllegalStateException::class.java) {
+            KeepRunning.during<Unit>(context, -9, JobInfo.NETWORK_TYPE_NONE) { throw IllegalStateException() }
+        }
+        none()
+        // Android takes it away, as it does after ten minutes. The work hears of it.
+        val lost = KeepRunning.during(context, -9, JobInfo.NETWORK_TYPE_NONE) {
+            jobs.cancel(-9)
+            val end = System.currentTimeMillis() + 5_000
+            while (!it.isLost && System.currentTimeMillis() < end) Thread.sleep(50)
+            it.isLost
+        }
+        assertEquals(true, lost)
+        none()
     }
 
     @Test

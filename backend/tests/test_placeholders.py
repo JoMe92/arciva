@@ -74,7 +74,8 @@ async def test_new_photos_have_one_and_turning_changes_it(
     first = await _of(TestSessionLocal, photo)
     assert first
     listed = (await client.get("/v1/image-hub/assets")).json()["assets"]
-    assert first in [item["placeholder"] for item in listed]
+    # Photos of other tests may have none, and the answer then leaves it out.
+    assert first in [item.get("placeholder") for item in listed]
 
     async def turn(quarters: int) -> str | None:
         async with TestSessionLocal() as db:
@@ -115,6 +116,12 @@ async def test_photos_from_before_get_one(
             update(models.Asset)
             .where(models.Asset.id.in_([photo.id for photo in photos]))
             .values(placeholder=None)
+        )
+        # Photos of other tests would have their turn in these steps as well.
+        await db.execute(
+            update(models.Asset)
+            .where(models.Asset.id.not_in([photo.id for photo in photos]))
+            .values(placeholder="other")
         )
         await db.commit()
         ids = [photo.id for photo in photos]

@@ -356,7 +356,7 @@ function Sections() {
               </div>
             </Section>
             <Disclosure title="Recent activity">
-              <List empty="Nothing in the last 180 days." />
+              <List bare empty="Nothing in the last 180 days." />
             </Disclosure>
           </Section>
         </div>

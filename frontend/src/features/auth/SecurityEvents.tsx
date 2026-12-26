@@ -58,7 +58,7 @@ export default function SecurityEvents({
           {t('Loading…')}
         </p>
       ) : (
-        <List label={title} scrolls empty={t('Nothing in the last 180 days.')}>
+        <List label={title} bare scrolls empty={t('Nothing in the last 180 days.')}>
           {data.map((event, index) => (
             <ListRow
               key={index}

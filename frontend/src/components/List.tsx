@@ -19,6 +19,7 @@ export default function List({
   label,
   empty,
   scrolls = false,
+  bare = false,
   children,
 }: {
   label?: string
@@ -26,11 +27,15 @@ export default function List({
   empty?: string
   /** For a list that can be long: it scrolls in its box. */
   scrolls?: boolean
+  /** Inside a box, such as `Disclosure`: there is no card in a card. */
+  bare?: boolean
   children?: ReactNode
 }) {
-  const box = 'rounded-card border border-border bg-surface'
+  const box = bare ? '[&>li]:px-0' : 'rounded-card border border-border bg-surface'
   if (!Children.toArray(children).length)
-    return empty ? <p className={`${box} px-4 py-3 text-body text-text-muted`}>{empty}</p> : null
+    return empty ? (
+      <p className={`${box} ${bare ? '' : 'px-4 py-3'} text-body text-text-muted`}>{empty}</p>
+    ) : null
   return (
     <ul
       aria-label={label}

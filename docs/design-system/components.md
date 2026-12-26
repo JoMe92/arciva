@@ -265,7 +265,7 @@ A long task has one fixed place, in the header of every page, and what it shows 
 
 ## Lists and data
 
-- **List:** `List.tsx` is one box, `rounded-card` with a line, and a line between its rows. A list without rows is its `empty` sentence in the same box, in `text-body text-text-muted`.
+- **List:** `List.tsx` is one box, `rounded-card` with a line, and a line between its rows. A list without rows is its `empty` sentence in the same box, in `text-body text-text-muted`. Inside another box, such as a `Disclosure.tsx`, it is `bare`: there is no card in a card.
 - **Row:** `ListRow` in `List.tsx`, at least 44 px high, title in `text-body font-semibold`, below it `text-caption text-text-muted`, a `.badge` beside the title. A row that leads somewhere can be tapped as a whole, and gets `--surface-hover`.
 - **Action of a row:** exactly one is a button at the right end, `btn btn--plain btn--compact` or `btn btn--danger-plain btn--compact`. More than one are a [menu](#menu) ⋮ at the right end, named "Actions for …", with deleting last and a trash can. `ListRow` decides this from the number of `actions`. A form that an action opens stands in the row, below its title.
 - **Switches in a list:** `ListItem` with a `SwitchRow.tsx`, for things that are turned on one by one, such as the albums of a backup.

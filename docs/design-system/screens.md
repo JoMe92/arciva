@@ -1,0 +1,193 @@
+# Screens
+
+What is where on every screen. A new screen takes its regions from here, and a review compares a screen with its map. If the app and this page differ, that is a [finding](findings.md).
+
+The rules of this page have the numbers SCREEN-1 to SCREEN-9 in [Rules](rules.md#screens). [Patterns](patterns.md#layout) says how the three layouts are told apart: *desktop*, *phone* (`compact`: narrower than 1024 px or lower than 500 px) and *phone on its side* (`short`: lower than 500 px).
+
+## The frame
+
+Every screen with a header has the same regions in the same order. Only the content scrolls.
+
+```text
+Desktop                                   Phone                  Phone on its side
+┌───────────────────────────────────────┐ ┌──────────────────┐   ┌───┬──────────────────────┐
+│ header: places · state · actions · ⋮  │ │ ‹ title    ◔ ✦ ⋮ │   │ n │ ‹ title        ◔ ✦ ⋮ │
+├───────────────────────────────────────┤ ├──────────────────┤   │ a ├──────────────────────┤
+│ second row: pages of the library      │ │ news             │   │ v │ content              │
+├───────────────────────────────────────┤ ├──────────────────┤   │   │                      │
+│ news that waits for an answer         │ │ content          │   │   │                      │
+├──────┬─────────────────────────┬──────┤ │                  │   │   │                      │
+│ left │ content                 │ right│ │                  │   │   │                      │
+│ panel│                         │ panel│ ├──────────────────┤   │   │                      │
+│      │                         │      │ │ notice           │   │   │                      │
+│      │ notice                  │      │ ├──────────────────┤   │   │                      │
+└──────┴─────────────────────────┴──────┘ │ navigation       │   └───┴──────────────────────┘
+                                          └──────────────────┘
+```
+
+| Region | Holds | Built with |
+| --- | --- | --- |
+| Header | Where the user is, the state of the app, and what can be done with the page | `AppHeader` in `AppNav.tsx`; in a project `TopBar.tsx` |
+| Second row | The pages below a place, on a desktop | `libraryPages.ts` |
+| News | What waits for an answer. It takes its height from the page | `PageNotices.tsx` |
+| Panels | What belongs to the content and is not always needed. On a phone, one at a time takes the place of the content | `Sidebar.tsx`, `InspectorPanel.tsx` |
+| Content | The photos, or the page in `.page` with its `PageTitle.tsx` | |
+| Notice | One sentence about what just happened, above the navigation | `NoticeBar.tsx` |
+| Navigation | The places of the app. Inside a project: the parts of the project | `BottomNav` in `AppNav.tsx`, `MobileNav` in `MobileComponents.tsx` |
+
+A view that fills the whole window (an open photo of the library, comparing, the slideshow, the editor of a collage) has no navigation. It has a way back at the top left, and Escape leaves it.
+
+## Where things live
+
+One kind of thing has one place. This table is the first thing to check when a control is added.
+
+| What | Desktop | Phone | Rule |
+| --- | --- | --- | --- |
+| Places of the app: Projects, Library, Archive | Header, after the logo | Bar at the bottom; on its side at the left | NAV-3 |
+| Way back | The navigation; in a project the word "Projects" before its name | Arrow at the left of the header | LAY-5 |
+| Title | Marked place of the navigation, and the title of the page | In the header | LAY-4, LAY-11 |
+| State of the app: progress of an import, saving | Header, between the title and the actions | The same; saving only when there is a problem | SCREEN-1, FB-5 |
+| What creates or brings in: "New project", "Import" | Header, the one filled button, with its word | Header, as an icon | SCREEN-3 |
+| Other actions of the page | Header, with words where there is room | Menu ⋮ | LAY-11, LAY-12 |
+| Assistant | Header, before the menu | The same, as an icon | SCREEN-1 |
+| Settings, user guide, logging out | Menu ⋮, last in the header. On pages with room, "Settings" also as a button | Menu ⋮ | SCREEN-2 |
+| How a list is sorted | Above the list, at the right | Above the list | LIST-5 |
+| Active filters | Above the list | One line above the list; on its side a button in the header that removes all | FORM-10 |
+| Number of chosen photos, and what is done with them | Together, beside the number | Bar at the bottom, in place of the navigation; on its side at the left | SCREEN-4, SEL-7 |
+| Stars, pick, reject, colour label | Below the photo and below the grid | Below the photo; below the grid while choosing | SCREEN-5 |
+| Zoom | On the photo, bottom right | Pinch and double tap | SCREEN-6 |
+| Before and after | On the photo, top right | The same | SCREEN-6 |
+| Histogram | On the photo, bottom left | On the photo, top left | SCREEN-6 |
+| Which photo of how many | Below the photo | In the header, under the title | SCREEN-7 |
+| Info and Edit of a photo | Tabs of the panel on the right | Parts of the navigation; the photo stays above | SCREEN-8 |
+| What just happened, with "Undo" | Bottom of the content | Above the navigation | FB-6 |
+| What waits for an answer | Above the page | Above the page, one at a time | FB-9 |
+
+## Projects
+
+`ProjectIndex.tsx`, also for the archive.
+
+```text
+Desktop                                              Phone
+┌──────────────────────────────────────────────────┐ ┌────────────────────┐
+│ ◍ Projects Library Archive   ◔ Filters [New] ✦ ⚙ ⋮│ │ ◍ Projects  ⚲ ＋ ✦ ⋮│
+├──────────────────────────────────────────────────┤ ├────────────────────┤
+│ Ask the assistant…                               │ │ Ask the assistant… │
+│ active filters                                   │ │ active filters     │
+│ Projects                              12 projects│ │ ▢ ▢                │
+│ ▢ ▢ ▢ ▢ ▢                                        │ │ ▢ ▢                │
+│ ▢ ▢ ▢ ▢ ▢                                        │ ├────────────────────┤
+└──────────────────────────────────────────────────┘ │ Projects Library … │
+                                                     └────────────────────┘
+```
+
+- Header: "Filters", then "New project", which is filled. The archive has no "New project".
+- A tile opens its project with a tap anywhere. Its menu and a right-click lead to the settings of the project, archiving and deleting.
+- "New project" also has the key N. An empty page offers "Create project" and "Import photos".
+
+## Project
+
+`ProjectWorkspace.tsx`. Two views: the grid and one open photo ("Detail").
+
+```text
+Desktop, grid
+┌─────────────────────────────────────────────────────────────────────────┐
+│ ◍ Projects › Name  ◔ Saved   Size ━ [Grid|Detail] Filters Auto Export Share ✦ ⋮│
+├──────────┬───────────────────────────────────────────────┬──────────────┤
+│ Project  │ active filters                                │ Photo        │
+│  Date    │ 128 photos · 3 rejected hidden · Show   Sort ▾│ [Info][Edit] │
+│  Overview│ ▢ ▢ ▢ ▢ ▢ ▢                                   │              │
+│  Import  │ ▢ ▢ ▢ ▢ ▢ ▢                                   │              │
+│          ├───────────────────────────────────────────────┤              │
+│          │ ★★★☆☆  2 of 128 selected  Actions ▾  ✓ ✕ ●    │              │
+└──────────┴───────────────────────────────────────────────┴──────────────┘
+
+Desktop, open photo                           Phone, grid          Phone, open photo
+┌───────────────────────────────────────────┐ ┌──────────────────┐ ┌──────────────────┐
+│ header as above, without "Size"           │ │ ‹ Name   ⚲ ◔ ✦ ⋮ │ │ ‹ Name      ◔ ✦ ⋮│
+├────────┬────────────────────────┬─────────┤ ├──────────────────┤ │   4 of 23        │
+│ Project│ active filters      ◐ ⇔│ Photo   │ │ active filters   │ ├──────────────────┤
+│        │                        │ [Info]  │ │ 128 photos ⇅ ＋ ☐│ │                  │
+│        │        photo           │ [Edit]  │ │ ▢ ▢ ▢ ▢          │ │      photo       │
+│        │                        │         │ │ ▢ ▢ ▢ ▢          │ │                  │
+│        │ ▥              − Fit + ⛶│         │ │ ▢ ▢ ▢ ▢          │ ├──────────────────┤
+│        ├────────────────────────┤         │ ├──────────────────┤ │ ▫▫▫▪▫▫▫ strip    │
+│        │ ▫▫▫▫▪▫▫▫▫ strip        │         │ │ Photos Edit Info │ │ ★★★☆☆ ✓ ✕ ●      │
+│        │ ★★★☆☆ 4 of 23 Actions ✓ ✕ ●│     │ │ Project Export   │ ├──────────────────┤
+└────────┴────────────────────────┴─────────┘ └──────────────────┘ │ Photos Edit Info…│
+                                                                   └──────────────────┘
+```
+
+- **Header** (`TopBar.tsx`): the word "Projects" as the way back, the name of the project (a click renames it), progress and the state of saving, then size of the tiles, the view, filters, "Auto", "Export", "Share", the assistant and the menu. On a phone only back, name, filters, progress, the assistant and the menu are left.
+- **Three menus:** "Share" makes something out of the photos, "Actions" beside the number of chosen photos changes them, and ⋮ has the project and the application (MENU-6).
+- **Left panel "Project"** (`Sidebar.tsx`): the days of the project, its data, and the import. On a phone it is the part "Project" of the navigation.
+- **Right panel "Photo"** (`InspectorPanel.tsx`): the tabs "Info" and "Edit". On a phone they are parts of the navigation, and the photo stays visible above the panel, or beside it on a phone on its side (SCREEN-8).
+- **Both panels** can be collapsed to a rail and made wider or narrower with the line between them, also with the keyboard. What the user chose is kept (SCREEN-9). Beside the assistant they make room, so that the photo keeps its width.
+- **Below the photos** (`CullingBar` in `MobileComponents.tsx`): stars, pick, reject and colour label, and on a desktop which photo of how many and the menu "Actions".
+- **On the photo:** zoom at the bottom right, before and after at the top right, the histogram at the bottom left. Nothing else.
+- **While choosing on a phone**, `SelectionBar.tsx` takes the place of the navigation: "Edit", "Export", "More", and removing last.
+- **"Only the photo"** (F, or a tap on a phone) hides every region but the photo.
+- **While cropping**, the controls of the crop take the place of the bar below the photo, and on a phone of the panel.
+
+## Library
+
+`Library.tsx` with `ImageHubBrowser.tsx`. Its pages (map, people, similar photos, collages, shared galleries, colour profiles, trash) share the header and its second row, and have their content in `.page`.
+
+```text
+Desktop                                                    Phone
+┌────────────────────────────────────────────────────────┐ ┌────────────────────┐
+│ ◍ Projects Library Archive          ◔ [Import] ✦ ⚙ ⋮   │ │ ◍ Library   ◔ ⇪ ✦ ⋮│
+│ All photos · Map · People · Similar · Collages · … Trash│ ├────────────────────┤
+├────────────────────────────────────────────────────────┤ │ [All|Projects|…]   │
+│ [All|Projects|Dates|Folders]  Search…  [Grid|List] Filters│ │ 5,412 photos Select│
+│ Search by meaning…                                     │ │ Search…         ⚲ 2│
+│ active filters                                         │ │ active filters     │
+│ All photos   5,412 photos   Select                     │ │ ▢▢▢▢               │
+│ ▢ ▢ ▢ ▢ ▢ ▢ ▢                                          │ │ ▢▢▢▢               │
+│ ▢ ▢ ▢ ▢ ▢ ▢ ▢                                          │ ├────────────────────┤
+└────────────────────────────────────────────────────────┘ │ Projects Library … │
+                                                           └────────────────────┘
+```
+
+- Header: "Import", filled.
+- Above the photos: where they come from ("All", "Projects", "Dates", "Folders"), the search, the view, and the filters. With "Projects", "Dates" or "Folders", a list of them stands at the left on a desktop and above the photos on a phone.
+- Choosing begins with "Select". The number of chosen photos stands in the row of the title; on a phone `ActionBar.tsx` takes the place of the navigation.
+- An open photo (`PhotoViewer.tsx`) fills the window: back at the top left, then its name, which photo of how many, the assistant, "Info", "Export" and "Move to trash"; below the photo "Add to project", turning, and the projects it is in.
+
+## Views that fill the window
+
+| View | Way out | Controls |
+| --- | --- | --- |
+| Open photo of the library, `PhotoViewer.tsx` | Back, top left | Top: name, position, actions. Bottom: projects |
+| Comparing, `CompareDialog.tsx` | Back, top left | Each photo has its own stars, pick and reject |
+| Slideshow, `Slideshow.tsx` | "Close", among the controls | Bottom centre. They leave while it plays |
+| Editor of a collage, `CreationEditor.tsx` | Back, top left | Header: title, state of saving, "Export", menu. Panel at the right, or below on a phone |
+| Similar photos, `SimilarViewer.tsx` | Back, top left | Top: name, position, the mark for the trash. Bottom: the shots of the group |
+| Shared gallery for a visitor, `SharedGallery.tsx` | Back, top left | No header of the app, no navigation. A bar at the bottom while choosing |
+| Preview of a film, `FilmPreview.tsx` | "Close", among the controls | Bottom: "Play", position, "Close" |
+
+The way out follows DLG-11: a view that is opened from a grid goes back with an arrow at the top left, which is `.icon-button`, and on a photo also `.icon-button--photo`. What plays by itself ends with "Close" among its controls, as `.btn--photo`. A project is no such view: it keeps its frame, and changes between "Grid" and "Detail" in the header.
+
+## Dialogs
+
+A dialog is `ModalShell.tsx`: title and "×", content that scrolls, and a footer with "Cancel" at the left of the action, or with "Done" alone where it saves by itself (DLG-10). On a phone it is a sheet at the bottom ([Dialog](components.md#dialog)).
+
+- **Settings**, `GeneralSettingsDialog.tsx`: one page with the parts "General", "Account", "AI", "Photos" and "Server", and `SectionNav.tsx` above it, which leads to them. A part consists of sections with a title, one sentence, and the controls. The footer only has "Close", because every change counts at once.
+- **Settings of a project**, `ProjectSettingsDialog.tsx`: name, description, client, tags, cover and backup. It saves by itself and says so in the footer, beside "Done". Archiving and deleting are at the left of the footer.
+- **Import**, `ImportDialog.tsx`: first where the photos come from, then what was found, then "Import". After that the import has its place in the header (`ImportStatus.tsx`), and `ImportQueueDialog.tsx` has its details.
+
+## Logging in
+
+One card on a picture, with the logo at the top left: title, fields, the filled button, and one quiet link below. No header and no navigation.
+
+## Not decided yet
+
+Here the screens differ, and no rule says which one is right. Each is an open [finding](findings.md). Until it is decided, a new screen follows the project, which is used most.
+
+| What | How it differs | Finding |
+| --- | --- | --- |
+| Filters | A popover or sheet in a project, a block above the photos in the library and on the page of projects | D62 |
+| Search, order, size of tiles | A field in the library, but inside the filters elsewhere. Only a project can be sorted. The size is a slider in a project and fixed in the library | D62 |
+| Beginning to choose | "Select" in the library, nothing on a desktop in a project, a tap in the trash | D63 |
+| The next photo | Four places for the arrows | D64 |
+| Importing | Header in the library, left panel in a project, only the empty page on the page of projects | D66 |

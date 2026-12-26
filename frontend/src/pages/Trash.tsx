@@ -152,7 +152,7 @@ export default function Trash() {
                   <button
                     type="button"
                     onClick={() => query.refetch()}
-                    className="h-11 px-3 font-semibold underline"
+                    className="btn btn--secondary btn--compact"
                   >
                     {t('Try again')}
                   </button>

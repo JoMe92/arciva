@@ -35,6 +35,10 @@ const KINDS: { value: Kind; label: string }[] = [
   { value: 'book', label: t('Photo book') },
   { value: 'film', label: t('Film') },
 ]
+const FILL = [
+  { value: 'whole', label: t('Whole photo') },
+  { value: 'fill', label: t('Fill') },
+]
 const HINTS = {
   book: t(
     'A cover with the title, and pages with your photos in this order. You can change every page.'
@@ -192,15 +196,17 @@ export default function NewCreationDialog({
           </label>
         ) : null}
         {photos.length && !book ? (
-          <label className="flex min-h-control items-center gap-2.5 text-body">
-            <input
-              type="checkbox"
-              checked={fill}
-              onChange={({ target }) => setFill(target.checked)}
-              className="accent-primary"
+          <div>
+            <SegmentedChoice
+              label={t('Photo in its place')}
+              labelled
+              name="creation-fill"
+              options={FILL}
+              value={fill ? 'fill' : 'whole'}
+              onChange={(value) => setFill(value === 'fill')}
             />
-            {t('Fill the places, and cut the edges off')}
-          </label>
+            <p className="field-hint">{t('“Fill” cuts the edges off.')}</p>
+          </div>
         ) : null}
         <label className="field-label">
           {t('Title')}

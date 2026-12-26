@@ -103,6 +103,8 @@ Photos in the trash do not appear in projects, in the library or in exports.
 
 ![The trash with two photos](images/trash.webp "Select photos to restore them.")
 
+Click a photo to see it large before you decide. Select several the same way as in the library.
+
 - **Restore** puts them back, also into their projects and with their edits.
 - **Delete for good** and **Empty trash** cannot be undone.
 - Photos are deleted automatically after 30 days, unless your server uses another time.

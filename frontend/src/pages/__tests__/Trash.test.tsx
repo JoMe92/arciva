@@ -1,5 +1,5 @@
 import React from 'react'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
@@ -45,10 +45,31 @@ describe('Trash', () => {
 
   it('restores the selected photos', async () => {
     expect(await screen.findByText(/2 photos\. Deleted for good after 30 days/)).toBeInTheDocument()
-    fireEvent.click(await screen.findByRole('button', { name: /^two.jpg/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Select two.jpg' }))
+    expect(screen.getByText('1 selected')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Restore' }))
     await waitFor(() => expect(restoreFromTrash).toHaveBeenCalledWith(['two']))
     expect(await screen.findByText('1 photo restored.')).toBeInTheDocument()
+  })
+
+  it('shows a photo before it is deleted for good, and then the next one', async () => {
+    fireEvent.click(await screen.findByRole('button', { name: /^one.jpg/ }))
+    const viewer = await screen.findByRole('dialog', { name: 'one.jpg' })
+    // A photo in the trash cannot be exported or turned.
+    expect(within(viewer).queryByRole('button', { name: 'Export' })).not.toBeInTheDocument()
+    fireEvent.click(within(viewer).getByRole('button', { name: 'Delete for good' }))
+    expect(deleteForGood).not.toHaveBeenCalled()
+    const question = screen.getByRole('dialog', { name: 'Delete for good' })
+    fireEvent.click(within(question).getByRole('button', { name: 'Delete for good' }))
+    await waitFor(() => expect(deleteForGood).toHaveBeenCalledWith(['one']))
+    expect(await screen.findByRole('dialog', { name: 'two.jpg' })).toBeInTheDocument()
+  })
+
+  it('selects several with the keys', async () => {
+    const first = await screen.findByRole('button', { name: /^one.jpg/ })
+    act(() => first.focus())
+    fireEvent.keyDown(first, { key: 'ArrowRight', shiftKey: true })
+    expect(screen.getByText('2 selected')).toBeInTheDocument()
   })
 
   it('empties the trash only after a confirmation', async () => {

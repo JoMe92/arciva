@@ -164,11 +164,13 @@ One line, on a desktop with the pages of the library as a second one: back or lo
 
 ## Action bar
 
-`ActionBar.tsx` takes the place of the navigation while photos are chosen on a phone. 3 to 5 actions with icon and short name, deleting is last. The full name is the `aria-label`. Everything else gets `more` and is in the menu **More**, before deleting. On a desktop, the actions of the library are above the photos by the same rule, with icon and full name: at most five and **More**.
+`ActionBar.tsx` takes the place of the navigation while photos are chosen on a phone. 3 to 5 actions with icon and short name, deleting is last. The full name is the `aria-label`. Everything else gets `more` and is in the menu **More**, before deleting. On a desktop, the actions of the library are above the photos by the same rule, with icon and full name: at most five and **More**. With `onPhoto`, the bar stands in the dark frame of an open photo, and a line keeps deleting apart.
 
 ## Selection
 
 `SelectMark.tsx` has the circle that says whether a photo is selected, white with `--primary` and a check mark. `SelectButton` is the same circle as a button for wide screens, where a click on the photo does something else: it appears below the mouse, and always for selected photos and on touch screens. With `row`, it stands at the end of a row of a list. Selected tiles also have a frame in `--primary`.
+
+Selecting works the same in the library and the trash: a click opens a photo, and the circle, `Ctrl`, `Shift` or **Select** begin a selection, in which a click selects. On a phone, a long press does it, and the actions are in the bar at the bottom. **Similar photos** is another task: there, every photo has a button that marks it for the trash, because the photos are compared and not collected.
 
 ## Dialog
 

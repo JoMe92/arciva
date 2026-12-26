@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useNavigate } from 'react-router-dom'
+import ActionBar, { type BarAction } from '../../../components/ActionBar'
 import ContextMenu from '../../../components/ContextMenu'
+import { MoreIcon, OverflowMenu } from '../../../components/OverflowMenu'
 import type { MenuItem } from '../../../components/MenuEntries'
 import { menuPlace, type MenuPlace } from '../../../components/menuPlace'
 import { isDeleteKey } from '../../../shared/keyboard'
@@ -11,6 +13,7 @@ import { AgentButton } from '../../agent/Agent'
 import { useNarrowPage } from '../../agent/agentSize'
 import { useAgentOpen } from '../../agent/agentStore'
 import { useCompactLayout } from '../../../shared/hooks/useCompactLayout'
+import MapIcon from '../../../shared/icons/MapIcon'
 import TrashIcon from '../../../shared/icons/TrashIcon'
 import {
   CalendarIcon,
@@ -20,6 +23,7 @@ import {
   FolderIcon,
   FolderPlusIcon,
   InfoIcon,
+  LabelIcon,
 } from '../../workspace/components/icons'
 import VideoPlayer from '../../../shared/components/VideoPlayer'
 import ZoomablePhoto, { type ZoomHandle } from './ZoomablePhoto'
@@ -41,24 +45,36 @@ type PhotoViewerProps = {
   /** Photos in the source, including those that are not loaded yet. */
   total: number
   onIndexChange: (index: number) => void
-  onAdd: () => void
-  onTurn: (quarters: 1 | 3) => void
-  onChangeDate: () => void
-  onExport: () => void
-  onShowDetails: () => void
+  /** Where "Back" leads to. */
+  backLabel?: string
+  /** What is missing is not offered. The trash can only restore and delete. */
+  onRestore?: () => void
+  onAdd?: () => void
+  onTurn?: (quarters: 1 | 3) => void
+  onChangeDate?: () => void
+  onChangePlace?: () => void
+  onChangeTexts?: () => void
+  onExport?: () => void
+  onShowDetails?: () => void
   onDelete: () => void
   onClose: () => void
 }
 
-/** Shows one photo of the library on the whole screen and links to its projects. */
+type ViewerAction = BarAction & { shortcut?: string; separated?: boolean }
+
+/** Shows one photo of the library or the trash on the whole screen, with its projects. */
 export default function PhotoViewer({
   tiles,
   index,
   total,
   onIndexChange,
+  backLabel = t('Back to the library'),
+  onRestore,
   onAdd,
   onTurn,
   onChangeDate,
+  onChangePlace,
+  onChangeTexts,
   onExport,
   onShowDetails,
   onDelete,
@@ -76,6 +92,7 @@ export default function PhotoViewer({
   const { primary: photo } = useKnownTile(tiles[index])
   const previous = useKnownTile(tiles[index - 1] as HubTile | undefined)
   const next = useKnownTile(tiles[index + 1] as HubTile | undefined)
+  const inTrash = Boolean(onRestore)
   const isVideo = photo.type === 'VIDEO'
   // A video has controls of its own.
   const photoOnly = photoOnlyWanted && !isVideo
@@ -106,13 +123,13 @@ export default function PhotoViewer({
     else if (event.key === 'ArrowLeft') step(-1)
     else if (event.key === 'ArrowRight') step(1)
     else if (event.key.toLowerCase() === 'r' && !event.ctrlKey && !event.metaKey && !event.altKey)
-      onTurn(event.shiftKey ? 3 : 1)
+      onTurn?.(event.shiftKey ? 3 : 1)
     else if (isDeleteKey(event.key)) onDelete()
     else if (event.ctrlKey || event.metaKey) return
     else if (event.key.toLowerCase() === 'f' && !event.altKey && !isVideo) setPhotoOnly(!photoOnly)
-    else if (event.key.toLowerCase() === 'e' && !event.altKey) onExport()
-    else if (event.key.toLowerCase() === 'l' && !event.altKey && !event.shiftKey) onAdd()
-    else if (event.key.toLowerCase() === 'i' && !event.altKey) onShowDetails()
+    else if (event.key.toLowerCase() === 'e' && !event.altKey) onExport?.()
+    else if (event.key.toLowerCase() === 'l' && !event.altKey && !event.shiftKey) onAdd?.()
+    else if (event.key.toLowerCase() === 'i' && !event.altKey) onShowDetails?.()
     else if (event.key === '+' || event.key === '=') zoomRef.current?.zoomBy(1.5)
     else if (event.key === '-') zoomRef.current?.zoomBy(1 / 1.5)
     else if (event.key === '0') zoomRef.current?.zoomBy(0)
@@ -128,81 +145,123 @@ export default function PhotoViewer({
     event.stopPropagation()
   }
 
-  const menuItems: MenuItem[] = [
-    {
+  const deleteLabel = inTrash ? t('Delete for good') : t('Move to trash')
+  const actions: ViewerAction[] = []
+  if (onRestore)
+    actions.push({
+      key: 'restore',
+      label: t('Restore'),
+      icon: <TurnIcon left className="h-5 w-5" />,
+      onSelect: onRestore,
+    })
+  if (onAdd)
+    actions.push({
+      key: 'add',
+      label: t('Add to project'),
+      shortLabel: t('Add'),
+      icon: <FolderPlusIcon className="h-5 w-5" />,
+      shortcut: 'L',
+      onSelect: onAdd,
+    })
+  if (onShowDetails)
+    actions.push({
       key: 'info',
       label: t('Info'),
       icon: <InfoIcon className="h-5 w-5" />,
       shortcut: 'I',
       onSelect: onShowDetails,
-    },
+    })
+  if (onExport)
+    actions.push({
+      key: 'export',
+      label: t('Export'),
+      icon: <ExportIcon className="h-5 w-5" />,
+      shortcut: 'E',
+      onSelect: onExport,
+    })
+  // A video stays as it was filmed.
+  if (onTurn && !isVideo)
+    actions.push(
+      {
+        key: 'left',
+        more: true,
+        separated: true,
+        label: t('Turn left'),
+        icon: <TurnIcon left className="h-5 w-5" />,
+        shortcut: t('Shift + R'),
+        onSelect: () => onTurn(3),
+      },
+      {
+        key: 'right',
+        more: true,
+        label: t('Turn right'),
+        icon: <TurnIcon className="h-5 w-5" />,
+        shortcut: 'R',
+        onSelect: () => onTurn(1),
+      }
+    )
+  const facts: ViewerAction[] = []
+  if (onChangeDate)
+    facts.push({
+      key: 'date',
+      more: true,
+      separated: true,
+      label: t('Change date'),
+      icon: <CalendarIcon className="h-5 w-5" />,
+      onSelect: onChangeDate,
+    })
+  if (onChangePlace)
+    facts.push({
+      key: 'place',
+      more: true,
+      label: t('Change place'),
+      icon: <MapIcon className="h-5 w-5" />,
+      onSelect: onChangePlace,
+    })
+  if (onChangeTexts)
+    facts.push({
+      key: 'texts',
+      more: true,
+      label: t('Title and keywords'),
+      icon: <LabelIcon className="h-5 w-5" />,
+      onSelect: onChangeTexts,
+    })
+  const projects: ViewerAction[] = inTrash
+    ? []
+    : (photo.projects ?? []).slice(0, 3).map((project, position) => ({
+        key: project.project_id,
+        more: true,
+        separated: !position,
+        label: t('Go to {title}', { title: project.title }),
+        icon: <FolderIcon className="h-5 w-5" />,
+        onSelect: () => navigate(`/projects/${project.project_id}`),
+      }))
+  const remove: ViewerAction = {
+    key: 'trash',
+    separated: true,
+    danger: true,
+    label: deleteLabel,
+    shortLabel: inTrash ? t('Delete') : t('Trash'),
+    icon: <TrashIcon className="h-5 w-5" />,
+    shortcut: 'Delete',
+    onSelect: onDelete,
+  }
+  const allActions = [...actions, ...facts, ...projects, remove]
+  const menuItems: MenuItem[] = [
+    ...allActions.slice(0, -1),
     ...(isVideo
       ? []
       : [
           {
             key: 'only',
+            separated: true,
             label: t('Only the photo'),
             shortcut: 'F',
             checked: photoOnly,
             onSelect: () => setPhotoOnly(!photoOnly),
           },
         ]),
-    {
-      key: 'add',
-      separated: true,
-      label: t('Add to project'),
-      icon: <FolderPlusIcon className="h-5 w-5" />,
-      shortcut: 'L',
-      onSelect: onAdd,
-    },
-    {
-      key: 'export',
-      label: t('Export'),
-      icon: <ExportIcon className="h-5 w-5" />,
-      shortcut: 'E',
-      onSelect: onExport,
-    },
-    ...(photo.projects ?? []).slice(0, 3).map((project) => ({
-      key: project.project_id,
-      label: t('Go to {title}', { title: project.title }),
-      icon: <FolderIcon className="h-5 w-5" />,
-      onSelect: () => navigate(`/projects/${project.project_id}`),
-    })),
-    // A video stays as it was filmed.
-    ...(isVideo
-      ? []
-      : [
-          {
-            key: 'left',
-            separated: true,
-            label: t('Turn left'),
-            icon: <TurnIcon left className="h-5 w-5" />,
-            shortcut: t('Shift + R'),
-            onSelect: () => onTurn(3),
-          },
-          {
-            key: 'right',
-            label: t('Turn right'),
-            icon: <TurnIcon className="h-5 w-5" />,
-            shortcut: 'R',
-            onSelect: () => onTurn(1),
-          },
-        ]),
-    {
-      key: 'date',
-      separated: isVideo,
-      label: t('Change date'),
-      icon: <CalendarIcon className="h-5 w-5" />,
-      onSelect: onChangeDate,
-    },
-    {
-      key: 'trash',
-      separated: true,
-      label: t('Move to trash'),
-      icon: <TrashIcon className="h-5 w-5" />,
-      shortcut: 'Delete',
-      onSelect: onDelete,
-    },
+    remove,
   ]
 
   const position = `${index + 1} / ${total}`
@@ -212,7 +271,6 @@ export default function PhotoViewer({
   // Beside the chat there is no room for words.
   const small = compact || narrow
   const buttonClass = `btn btn--photo ${small ? 'w-control px-0' : ''}`
-  const iconClass = small ? 'h-5 w-5' : 'h-4 w-4'
   const stepButton = `absolute top-1/2 h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-white hover:bg-black/70 disabled:opacity-30 ${(compact && !isVideo) || photoOnly ? 'hidden' : 'flex'}`
 
   return createPortal(
@@ -232,60 +290,69 @@ export default function PhotoViewer({
         <button
           type="button"
           onClick={onClose}
-          aria-label={t('Back to the library')}
+          aria-label={backLabel}
           className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full hover:bg-white/10"
         >
           <ChevronLeftIcon className="h-5 w-5" aria-hidden="true" />
         </button>
-        <button
-          type="button"
-          onClick={onChangeDate}
-          title={t('Change capture date')}
-          className="h-11 min-w-0 flex-1 rounded-lg text-left hover:bg-white/10"
-        >
+        <div className="min-w-0 flex-1 px-1">
           <h2 className="truncate text-sm font-semibold">{photo.original_filename}</h2>
           <p className="truncate text-[11px] text-white/70 sm:text-xs">
-            <span className="underline decoration-dotted underline-offset-2">
-              {photoDateLabel(photo)}
-            </span>
+            {photoDateLabel(photo)}
             {compact ? ` · ${index + 1}/${total}` : ''}
             {!compact && photo.width && photo.height ? ` · ${photo.width} × ${photo.height}` : ''}
           </p>
-        </button>
+        </div>
         {compact ? null : (
           <span className="flex-shrink-0 px-2 text-xs tabular-nums text-white/70">{position}</span>
         )}
-        <AgentButton onPhoto compact={small} />
-        <button
-          type="button"
-          onClick={onShowDetails}
-          aria-label={t('Info')}
-          title={t('Info (I)')}
-          className={buttonClass}
-        >
-          <InfoIcon className={iconClass} aria-hidden="true" />
-          {small ? null : t('Info')}
-        </button>
-        <button
-          type="button"
-          onClick={onExport}
-          aria-label={t('Export')}
-          title={t('Export (E)')}
-          className={buttonClass}
-        >
-          <ExportIcon className={iconClass} aria-hidden="true" />
-          {small ? null : t('Export')}
-        </button>
-        <button
-          type="button"
-          onClick={onDelete}
-          aria-label={t('Move to trash')}
-          title={t('Move to trash (Delete)')}
-          className={buttonClass}
-        >
-          <TrashIcon className={iconClass} />
-          {small ? null : t('Move to trash')}
-        </button>
+        {inTrash ? null : <AgentButton onPhoto compact={small} />}
+        {/* On a phone, they are at the bottom, in reach of the thumb. */}
+        {compact
+          ? null
+          : actions
+              .filter(({ key, more }) => !more && key !== 'add')
+              .map(({ key, label, icon, shortcut, onSelect }) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={onSelect}
+                  aria-label={label}
+                  title={shortcut ? `${label} (${shortcut})` : label}
+                  className={buttonClass}
+                >
+                  {icon}
+                  {small ? null : label}
+                </button>
+              ))}
+        {!compact && facts.length ? (
+          <OverflowMenu
+            label={t('More')}
+            items={facts}
+            trigger={{
+              className: buttonClass,
+              content: (
+                <>
+                  <MoreIcon className="h-5 w-5" aria-hidden="true" />
+                  {small ? null : t('More')}
+                </>
+              ),
+            }}
+          />
+        ) : null}
+        {compact ? null : (
+          <button
+            type="button"
+            onClick={onDelete}
+            aria-label={deleteLabel}
+            title={`${deleteLabel} (${t('Delete', undefined, 'key')})`}
+            // Apart from the others, so that nobody hits it by mistake.
+            className={`${buttonClass} ml-3 lg:ml-6`}
+          >
+            <TrashIcon className="h-5 w-5" />
+            {small ? null : deleteLabel}
+          </button>
+        )}
       </div>
 
       {menuAt ? (
@@ -352,51 +419,60 @@ export default function PhotoViewer({
         </button>
       </div>
 
-      <div
-        className={`viewer-actions flex-shrink-0 items-center gap-2 overflow-x-auto p-3 ${photoOnly ? 'hidden' : 'flex'}`}
-      >
-        <button
-          type="button"
-          onClick={onAdd}
-          title={t('Add to project (L)')}
-          className="flex h-11 flex-shrink-0 items-center gap-2 rounded-full border border-white/40 px-4 text-sm font-medium hover:bg-white/10"
-        >
-          <FolderPlusIcon className="h-4 w-4" aria-hidden="true" />
-          {t('Add to project')}
-        </button>
-        {isVideo ? null : (
-          <>
-            <button
-              type="button"
-              onClick={() => onTurn(3)}
-              aria-label={t('Turn left')}
-              title={t('Turn left (Shift + R)')}
-              className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full border border-white/40 hover:bg-white/10"
-            >
-              <TurnIcon left className="h-5 w-5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => onTurn(1)}
-              aria-label={t('Turn right')}
-              title={t('Turn right (R)')}
-              className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full border border-white/40 hover:bg-white/10"
-            >
-              <TurnIcon className="h-5 w-5" />
-            </button>
-          </>
-        )}
-        {photo.projects?.map((project) => (
-          <Link
-            key={project.project_id}
-            to={`/projects/${project.project_id}`}
-            className="flex h-11 max-w-full flex-shrink-0 items-center gap-2 rounded-full bg-white/10 px-4 text-sm font-medium hover:bg-white/20"
+      {photoOnly ? null : compact ? (
+        <ActionBar
+          actions={allActions}
+          disabled={false}
+          rail={false}
+          onPhoto
+          label={t('Photo')}
+          className="viewer-actions"
+        />
+      ) : onAdd ? (
+        <div className="viewer-actions flex flex-shrink-0 items-center gap-2 overflow-x-auto p-3">
+          <button
+            type="button"
+            onClick={onAdd}
+            title={t('Add to project (L)')}
+            className="flex h-11 flex-shrink-0 items-center gap-2 rounded-full border border-white/40 px-4 text-sm font-medium hover:bg-white/10"
           >
-            <FolderIcon className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
-            <span className="truncate">{project.title}</span>
-          </Link>
-        ))}
-      </div>
+            <FolderPlusIcon className="h-4 w-4" aria-hidden="true" />
+            {t('Add to project')}
+          </button>
+          {isVideo || !onTurn ? null : (
+            <>
+              <button
+                type="button"
+                onClick={() => onTurn(3)}
+                aria-label={t('Turn left')}
+                title={t('Turn left (Shift + R)')}
+                className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full border border-white/40 hover:bg-white/10"
+              >
+                <TurnIcon left className="h-5 w-5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onTurn(1)}
+                aria-label={t('Turn right')}
+                title={t('Turn right (R)')}
+                className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full border border-white/40 hover:bg-white/10"
+              >
+                <TurnIcon className="h-5 w-5" />
+              </button>
+            </>
+          )}
+          {photo.projects?.map((project) => (
+            <Link
+              key={project.project_id}
+              to={`/projects/${project.project_id}`}
+              className="flex h-11 max-w-full flex-shrink-0 items-center gap-2 rounded-full bg-white/10 px-4 text-sm font-medium hover:bg-white/20"
+            >
+              <FolderIcon className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
+              <span className="truncate">{project.title}</span>
+            </Link>
+          ))}
+        </div>
+      ) : null}
     </div>,
     document.body
   )

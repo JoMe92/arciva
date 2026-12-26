@@ -1787,6 +1787,8 @@ export default function ImageHubBrowser({
             onAdd={() => setAdding([openTile])}
             onTurn={(quarters) => turnTiles([openTile], quarters)}
             onChangeDate={() => askForDate([openTile])}
+            onChangePlace={() => askForPlace([openTile])}
+            onChangeTexts={() => askForTexts([openTile])}
             onExport={() => askForExport([openTile])}
             onShowDetails={() => setDetailsShown(true)}
             onDelete={trashOpenPhoto}

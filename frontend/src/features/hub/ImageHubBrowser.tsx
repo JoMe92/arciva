@@ -319,6 +319,7 @@ const offers = (key: string, photos: ImageHubAsset[]) => {
 }
 
 const allFromPhone = (list: HubTile[]) => list.every(({ primary }) => primary.source === 'phone')
+const someUnknown = (list: HubTile[]) => list.some(({ primary }) => primary.source === 'unknown')
 
 export default function ImageHubBrowser({
   mode,
@@ -999,6 +1000,23 @@ export default function ImageHubBrowser({
               void changeSource(
                 list.flatMap((tile) => tile.assetIds),
                 allFromPhone(list) ? 'not-phone' : 'phone',
+                list.length
+              ),
+          },
+        ]
+      : []),
+    // Nobody has said it yet, so both answers are possible.
+    ...(canSource && someUnknown(list)
+      ? [
+          {
+            key: 'not-source',
+            more: true,
+            label: t('Not from the phone'),
+            icon: <PhoneIcon className="h-5 w-5" />,
+            onSelect: () =>
+              void changeSource(
+                list.flatMap((tile) => tile.assetIds),
+                'not-phone',
                 list.length
               ),
           },

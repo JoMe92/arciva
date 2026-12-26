@@ -22,7 +22,7 @@ from ..exiftool import ExifToolError
 from ..imaging import run_exiftool
 from ..files import replace_patiently
 from ..storage import PosixStorage
-from . import home_files, makings, modern_photos, photo_stacks
+from . import ai_consent, home_files, makings, modern_photos, photo_stacks
 from .derivatives import LARGE_PREVIEW_VARIANT, find_file
 from .metadata_states import ensure_state_for_link
 from .raw_reader import RawReaderService
@@ -186,6 +186,8 @@ async def create(
         place=first.place,
         # The photos are upright, so the result is, too.
         turn=0,
+        # Whoever may not see one of them may not see the result.
+        **ai_consent.most_careful(sources),
     )
     db.add(asset)
     await db.flush()

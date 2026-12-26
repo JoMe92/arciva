@@ -26,6 +26,7 @@ from backend.app.services import (
     backups,
     lost_previews,
     original_places,
+    photo_analysis,
     sounds,
 )
 from backend.app.services.app_settings import get_app_setting, set_app_setting
@@ -430,6 +431,33 @@ async def test_another_computer_takes_over(servers):
         assert await db.scalar(select(func.count(models.Asset.id))) == 5
     new.use()
     assert new.state() == LocationState.TAKEN_OVER
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("source", [None, "phone"])
+async def test_a_photo_that_is_found_again_may_be_from_a_phone(servers, source):
+    old, new = servers
+    photo = await old.photo(old.anna, "one.jpg", _jpeg())
+    async with old.session() as db:
+        (await db.get(models.Asset, photo.id)).source = source
+        await db.commit()
+    assert await backups.back_up()
+    drive = Path(old.settings.originals_dir)
+    (drive / "anna/2026/12/new.jpg").write_bytes(_jpeg(color=(200, 0, 0)))
+    new.use()
+    [backup] = backups.found_in(drive / backups.FOLDER)
+    await backup_restore.restore(backup, new.engine, tell=lambda _: None)
+    async with new.session() as db:
+        [found] = await db.scalars(
+            select(models.Asset).where(models.Asset.status == "QUEUED")
+        )
+        assert found.original_filename == "new.jpg"
+        # The AI asks before it sees such a photo.
+        assert found.source == (source and "unknown")
+        found.status = models.AssetStatus.READY
+        await db.commit()
+        queued = await photo_analysis.queue_photos(db, old.anna, [found.id])
+        assert queued == (0 if source else 1)
 
 
 @pytest.mark.asyncio

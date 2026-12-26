@@ -44,6 +44,7 @@ export type PhotoActions = {
   onChangePlace?: () => void
   /** Marks the photos as from the phone, or takes the mark away. Missing if the server cannot. */
   onToggleSource?: () => void
+  onNotFromPhone?: () => void
   /** Only for photos of a phone. */
   onChangeKind?: () => void
   /** All of them are marked. */
@@ -138,6 +139,7 @@ export function photoItems({
   onChangeDate,
   onChangePlace,
   onToggleSource,
+  onNotFromPhone,
   onChangeKind,
   fromPhone,
   onChangeTexts,
@@ -212,6 +214,16 @@ export function photoItems({
             label: fromPhone ? t('Not from the phone') : t('From the phone'),
             icon: <PhoneIcon className="h-5 w-5" />,
             onSelect: onToggleSource,
+          },
+        ]
+      : []),
+    ...(onNotFromPhone
+      ? [
+          {
+            key: 'not-source',
+            label: t('Not from the phone'),
+            icon: <PhoneIcon className="h-5 w-5" />,
+            onSelect: onNotFromPhone,
           },
         ]
       : []),

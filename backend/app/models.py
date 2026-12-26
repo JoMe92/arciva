@@ -461,7 +461,8 @@ class Asset(Base):
         String(64), nullable=True, unique=False
     )
     reference_count: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
-    # "phone" if the backup of a phone sent it, "not-phone" if a user took that back.
+    # "phone" if the backup of a phone sent it, "not-phone" if a user took that back,
+    # "unknown" if a restored backup did not know the photo.
     # NULL means that nobody has said. The filter `origin` is something else.
     source: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)
     # What a photo of a phone shows: photo, screenshot, document, note or received.

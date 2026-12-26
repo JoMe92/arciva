@@ -159,7 +159,9 @@ export function buildPhotoFacts(
         ? [t('Phone', undefined, 'source'), isKind(detail.kind) ? kindLabelOf(detail.kind) : null]
             .filter(Boolean)
             .join(' · ')
-        : null,
+        : detail?.source === 'unknown'
+          ? t('It is not known whether this is from your phone')
+          : null,
     ],
     [t('File size'), detail ? formatBytes(detail.size_bytes) : null],
     [t('Keywords'), detail?.keywords?.join(', ') || null],

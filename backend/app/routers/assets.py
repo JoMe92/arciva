@@ -34,6 +34,7 @@ from ..services import (
     jobs,
     library,
     lookup_tables,
+    photo_analysis,
     photo_discard,
     photo_kinds,
     photo_source,
@@ -130,6 +131,10 @@ async def change_source(
     if body.source == photo_source.PHONE:
         await photo_kinds.sort_photos(db, current_user.id, before)
         await db.commit()
+    # These have waited for this answer since they came. All others were asked about once.
+    if body.source != photo_source.UNKNOWN:
+        unknown = [id_ for id_, old in before.items() if old == photo_source.UNKNOWN]
+        await photo_analysis.queue_answered(db, current_user.id, unknown)
     return schemas.SourceChanged(before=before)
 
 

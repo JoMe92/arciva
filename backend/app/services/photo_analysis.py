@@ -35,7 +35,7 @@ from .derivatives import GRID_VARIANT, find_file, find_preview
 from .pairing import find_partner, is_raw
 from .photo_index import DESCRIPTION_TAG, index_photo, photo_description
 from .photo_opinion import PhotoOpinion, look_at
-from .photo_source import PHONE
+from .photo_source import PHONE, UNKNOWN
 from .photo_suggestions import WEIGHTS, opinion_of
 from .shown_records import count_records
 from .turning import turn_photos
@@ -188,6 +188,16 @@ async def queue_imported(db: AsyncSession, asset: models.Asset) -> None:
         await db.commit()
 
 
+async def queue_answered(
+    db: AsyncSession, user_id: UUID, asset_ids: Sequence[UUID]
+) -> None:
+    """The user has said where these photos come from, so the AI may see them now, or as
+    soon as their kind is known."""
+    if asset_ids and (await load_settings(db, user_id)).enabled:
+        await queue_photos(db, user_id, asset_ids)
+        await db.commit()
+
+
 async def forget_waiting(
     db: AsyncSession, user_id: UUID, which: ColumnElement[bool] | None = None
 ) -> None:
@@ -261,7 +271,7 @@ async def _count_hidden(
         .where(
             asset.user_id == user_id,
             asset.status == models.AssetStatus.READY,
-            asset.source == PHONE,
+            asset.source.in_((PHONE, UNKNOWN)),
             not_(ai_consent.may_see(consent)),
         )
         .group_by(analysis.status)

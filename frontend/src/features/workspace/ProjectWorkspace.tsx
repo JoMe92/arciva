@@ -3058,16 +3058,22 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   })
   const allFromPhone =
     selectedPhotos.length > 0 && selectedPhotos.every((photo) => photo.source === 'phone')
-  const toggleSource =
-    canSource && possibleFor('details', selectedPhotos)
-      ? () =>
-          void changeSource(
-            selectedPhotos.flatMap(({ id, pairedAssetId, isStacked }) =>
-              isStacked && pairedAssetId ? [id, pairedAssetId] : [id]
-            ),
-            allFromPhone ? 'not-phone' : 'phone',
-            selectedPhotos.length
-          )
+  const canChangeSource = canSource && possibleFor('details', selectedPhotos)
+  const sayFromPhone = (source: 'phone' | 'not-phone') =>
+    void changeSource(
+      selectedPhotos.flatMap(({ id, pairedAssetId, isStacked }) =>
+        isStacked && pairedAssetId ? [id, pairedAssetId] : [id]
+      ),
+      source,
+      selectedPhotos.length
+    )
+  const toggleSource = canChangeSource
+    ? () => sayFromPhone(allFromPhone ? 'not-phone' : 'phone')
+    : undefined
+  // Nobody has said it yet, so both answers are possible.
+  const denySource =
+    canChangeSource && selectedPhotos.some((photo) => photo.source === 'unknown')
+      ? () => sayFromPhone('not-phone')
       : undefined
   const canKinds = useServerCan('photo-kinds')
   const changeKind = usePhotoKind({ refresh: refreshAfterDates, notify: setNotice, pushStep })
@@ -3805,6 +3811,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     onChangeDate: canChangeDetails ? () => askForDate(selectedPhotos) : undefined,
     onChangePlace: canChangeDetails ? () => askForPlace(selectedPhotos) : undefined,
     onToggleSource: acting ? toggleSource : undefined,
+    onNotFromPhone: acting ? denySource : undefined,
     onChangeKind: acting ? askForKind : undefined,
     fromPhone: allFromPhone,
     onChangeTexts: canChangeDetails ? () => askForTexts(selectedPhotos) : undefined,
@@ -4295,6 +4302,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
               onChangeDate: canChangeDetails ? () => askForDate(selectedPhotos) : undefined,
               onChangePlace: canChangeDetails ? () => askForPlace(selectedPhotos) : undefined,
               onToggleSource: toggleSource,
+              onNotFromPhone: denySource,
               onChangeKind: askForKind,
               fromPhone: allFromPhone,
               onChangeTexts: canChangeDetails ? () => askForTexts(selectedPhotos) : undefined,

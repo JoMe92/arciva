@@ -24,6 +24,7 @@ import json
 import re
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterable
 from contextlib import asynccontextmanager
+from contextvars import ContextVar
 from pathlib import Path
 from typing import Annotated, Any, Literal, Protocol, get_args
 from uuid import UUID, uuid4
@@ -31,6 +32,7 @@ from uuid import UUID, uuid4
 import httpx
 from mcp.server.mcpserver import Context, Image, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
+from mcp_types import TextContent
 from PIL import Image as PILImage
 from pydantic import (
     BaseModel,
@@ -152,6 +154,8 @@ class Step(Protocol):
 
 
 _PHOTO_PATH = re.compile(r"/v1/assets/([0-9a-fA-F-]{32,36})/")
+#: The photos whose pictures the present call of a tool has got.
+_shown: ContextVar[set[UUID] | None] = ContextVar("shown", default=None)
 
 
 class Turn(Protocol):
@@ -225,13 +229,18 @@ class Api:
 
     async def _check_picture(self, path: str) -> None:
         photo = _PHOTO_PATH.match(path)
-        if photo and not await ai_consent.allows_picture(self._seen_by, UUID(photo[1])):
+        if not photo:
+            raise NotShown("Nobody knows which photo this picture belongs to.")
+        id_ = UUID(photo[1])
+        if not await ai_consent.allows_picture(self._seen_by, id_):
             raise NotShown(
                 "You may not see this photo of the phone. The user has not allowed it "
                 "for the AI, or it is a screenshot or a document that is left out, or "
                 "nobody knows yet what it shows. It can be changed in the settings, at "
                 "the AI functions. What Arciva knows about it is in photo_details."
             )
+        if (shown := _shown.get()) is not None:
+            shown.add(id_)
 
     async def json(self, method: str, path: str, **kwargs: Any) -> Any:
         response = await self(method, path, **kwargs)
@@ -381,6 +390,34 @@ async def _show_life(context: Context[Any, Any]) -> None:
 
 
 class _Server(MCPServer):
+    """Everything that the tools answer goes through here."""
+
+    seen_by: UUID
+
+    async def _drop_pictures(self, result: Any, shown: set[UUID]) -> Any:
+        """The user may have taken the permission back while a tool was collecting them.
+        What the tool has done stays, so its words do, too."""
+        content = getattr(result, "content", result)
+        if not shown or not any(part.type == "image" for part in content):
+            return result
+        for id_ in shown:
+            if not await ai_consent.allows_picture(self.seen_by, id_):
+                break
+        else:
+            return result
+        words = [part for part in content if part.type != "image"]
+        words.append(
+            TextContent(
+                type="text",
+                text="The pictures are left out. The user has not allowed the AI to see "
+                "all of these photos.",
+            )
+        )
+        if content is result:
+            return words
+        result.content = words
+        return result
+
     async def call_tool(
         self,
         name: str,
@@ -388,9 +425,13 @@ class _Server(MCPServer):
         context: Context[Any, Any] | None = None,
     ) -> Any:
         signs = asyncio.create_task(_show_life(context)) if context else None
+        shown: set[UUID] = set()
+        token = _shown.set(shown)
         try:
-            return await super().call_tool(name, arguments, context)
+            result = await super().call_tool(name, arguments, context)
+            return await self._drop_pictures(result, shown)
         finally:
+            _shown.reset(token)
             if signs:
                 signs.cancel()
 
@@ -406,6 +447,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
     api = Api(client, turn.user_id)
     measuring = Api(client)
     server = _Server("arciva", log_level="WARNING")
+    server.seen_by = turn.user_id
     tool = server.tool(structured_output=False)
 
     @asynccontextmanager
@@ -878,10 +920,10 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
 
     @tool
     async def photo_details(photo: _Photos, project: str | None = None) -> str:
-        """Everything about one photo: file name, full description, camera, size, its stars
-        and adjustments in the project, who gave the stars, and ai_rating: the suggested
-        stars with the score, the reasons and what would improve the photo, and for photos
-        of a phone, whether and why it is suggested to delete them."""
+        """About one photo: file name, full description, camera, size, its stars
+        and adjustments in the project, who gave the stars, ai_rating: the suggested
+        stars with score, reasons and what would improve it, and why a phone
+        photo could go."""
         photo_id = await one(photo)
         async with turn.step("Read the details of a photo"):
             found = await api.photos([photo_id])

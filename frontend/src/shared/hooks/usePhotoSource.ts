@@ -46,7 +46,7 @@ export function usePhotoSource({
       const done =
         source === 'phone'
           ? t('{count} marked as from the phone.', { count: photos(count) })
-          : t('{count} no longer marked as from the phone.', { count: photos(count) })
+          : t('{count} marked as not from the phone.', { count: photos(count) })
       const step: Step = {
         description: t('From the phone'),
         undo: async () => void (await attempt(restore, t('The marks are as before.'))),

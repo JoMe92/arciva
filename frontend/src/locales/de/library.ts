@@ -792,7 +792,10 @@ const texts: Texts = {
   'From ¦ source': 'Kommt von',
   'Phone ¦ source': 'Handy',
   '{count} marked as from the phone.': '{count} als „Vom Handy“ markiert.',
-  '{count} no longer marked as from the phone.': '{count} nicht mehr als „Vom Handy“ markiert.',
+  '{count} marked as not from the phone.': '{count} als „Nicht vom Handy“ markiert.',
+  'Only photos of unknown origin': 'Nur Fotos mit unbekannter Herkunft',
+  'It is not known whether this is from your phone':
+    'Es ist nicht bekannt, ob dieses Foto von deinem Handy ist',
   'The marks are as before.': 'Die Markierungen sind wie vorher.',
   // The page "This phone" and the rules of the backup
   'This phone': 'Dieses Handy',

@@ -8,12 +8,14 @@ it('decides like the server which photos are shown', () => {
   const unsorted = { source: 'phone', kind: null }
   const letter = { source: 'phone', kind: 'document' }
   const taken = { source: 'not-phone', kind: 'document' }
-  const all = [camera, unsorted, letter, taken]
+  const lost = { source: 'unknown', kind: null }
+  const all = [camera, unsorted, letter, taken, lost]
   const shown = (filter?: Parameters<typeof showsSource>[0]) =>
     all.filter((photo) => showsSource(filter, photo))
   expect(shown()).toEqual(all)
   expect(shown('phone')).toEqual([unsorted, letter])
-  expect(shown('not-phone')).toEqual([camera, taken])
+  expect(shown('not-phone')).toEqual([camera, taken, lost])
+  expect(shown('unknown')).toEqual([lost])
   expect(shown('phone:document')).toEqual([letter])
   expect(shown('phone:photo')).toEqual([unsorted])
 })
@@ -21,6 +23,7 @@ it('decides like the server which photos are shown', () => {
 it('does not start with only one kind the next time', () => {
   rememberSource('not-phone')
   rememberSource('phone:screenshot')
+  rememberSource('unknown')
   expect(rememberedSource()).toBe('not-phone')
   rememberSource(undefined)
   expect(rememberedSource()).toBeUndefined()

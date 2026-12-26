@@ -56,31 +56,49 @@ def is_raw(asset: models.Asset) -> bool:
     return _split(asset.original_filename)[1] == "raw"
 
 
+async def find_same_shot(
+    db: AsyncSession, asset: models.Asset, *conditions: ColumnElement[bool]
+) -> list[models.Asset]:
+    """All JPEG and RAW files with this name and capture time, also those in the trash
+    and this one."""
+    name, kind = _split(asset.original_filename)
+    if not name or not kind or not asset.taken_at:
+        return []
+    photos = await db.scalars(
+        select(models.Asset).where(
+            models.Asset.user_id == asset.user_id,
+            models.Asset.taken_at.between(
+                asset.taken_at - _SAME_SHOT, asset.taken_at + _SAME_SHOT
+            ),
+            *conditions,
+        ),
+        execution_options=_WITH_REMOVED,
+    )
+    return [
+        photo
+        for photo in photos
+        if (other := _split(photo.original_filename))[1]
+        and (other[0] or "").lower() == name.lower()
+    ]
+
+
 async def find_partner(db: AsyncSession, asset: models.Asset) -> models.Asset | None:
     """The RAW file of a JPEG or the other way round, in a project or not.
 
     Cameras use names again, so the capture time has to be the same, too. As in a
     project, there is no pair if several files fit.
     """
-    name, kind = _split(asset.original_filename)
-    if not name or not kind or not asset.taken_at:
-        return None
-    photos = await db.scalars(
-        select(models.Asset).where(
-            models.Asset.user_id == asset.user_id,
-            models.Asset.status == models.AssetStatus.READY,
-            models.Asset.taken_at.between(
-                asset.taken_at - _SAME_SHOT, asset.taken_at + _SAME_SHOT
-            ),
-            # An exported JPEG can look quite different from its original.
-            origin_condition("original"),
-        )
+    photos = await find_same_shot(
+        db,
+        asset,
+        models.Asset.trashed_at.is_(None),
+        models.Asset.status == models.AssetStatus.READY,
+        # An exported JPEG can look quite different from its original.
+        origin_condition("original"),
     )
     shot: dict[str, list[models.Asset]] = {"jpeg": [], "raw": []}
     for photo in photos:
-        other_name, other_kind = _split(photo.original_filename)
-        if other_kind and other_name and other_name.lower() == name.lower():
-            shot[other_kind].append(photo)
+        shot["raw" if is_raw(photo) else "jpeg"].append(photo)
     if len(shot["jpeg"]) != 1 or len(shot["raw"]) != 1:
         return None
     pair = {photo.id: photo for photo in (*shot["jpeg"], *shot["raw"])}

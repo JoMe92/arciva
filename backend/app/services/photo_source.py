@@ -21,6 +21,9 @@ logger = logging.getLogger("arciva.source")
 PHONE: PhotoSource = "phone"
 #: Of a user who took the mark back. Nothing marks such a photo again by itself.
 NOT_PHONE: PhotoSource = "not-phone"
+#: Found again without what the database knew, in an account with photos of a phone. Lists
+#: treat it as a photo of a camera, but the AI does not see it without being allowed to.
+UNKNOWN: PhotoSource = "unknown"
 
 #: Without accents and in lower case, as the search compares. It adds the plurals of
 #: most words by itself.
@@ -54,6 +57,8 @@ def source_condition(source: SourceFilter) -> ColumnElement[bool]:
         # Also those nobody has sorted yet.
         known = or_(models.Asset.kind == "photo", models.Asset.kind.is_(None))
         return and_(models.Asset.source == PHONE, known)
+    if source == UNKNOWN:
+        return models.Asset.source == UNKNOWN
     if source != NOT_PHONE:
         kind = source.removeprefix("phone:")
         return and_(models.Asset.source == PHONE, models.Asset.kind == kind)
@@ -89,7 +94,10 @@ async def mark_from_phone(
         # takes the mark back at the same time.
         result = await db.execute(
             update(asset)
-            .where(asset.id.in_(fitting), asset.source.is_(None))
+            .where(
+                asset.id.in_(fitting),
+                or_(asset.source.is_(None), asset.source == UNKNOWN),
+            )
             .values(source=PHONE)
             .execution_options(synchronize_session=False)
         )

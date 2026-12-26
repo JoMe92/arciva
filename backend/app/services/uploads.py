@@ -25,7 +25,7 @@ from ..imaging import sha256_file
 from ..files import replace_patiently
 from ..storage import PosixStorage
 from ..utils.assets import detect_asset_format
-from . import device_changes
+from . import device_changes, photo_source
 from .dedup import adopt_duplicate_asset, find_content_key
 from .folders import remember_folder
 from .links import link_asset_to_project
@@ -252,7 +252,8 @@ async def _begin(
             upload.token_hash = _hash_token(token)
             # Meanwhile, the file may have come from another device.
             upload.duplicate_id = known or upload.duplicate_id
-            asset.source = asset.source or info.source
+            if asset.source in (None, photo_source.UNKNOWN):
+                asset.source = info.source or asset.source
             if info.edits_follow:
                 asset.edits_pending = True
             if project_id:

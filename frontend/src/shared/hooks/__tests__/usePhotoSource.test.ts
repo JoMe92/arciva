@@ -7,21 +7,22 @@ vi.mock('../../api/photoSource', () => ({ changePhotoSource: vi.fn() }))
 const change = vi.mocked(changePhotoSource)
 
 it('gives each photo back what it had before', async () => {
-  change.mockResolvedValue({ before: { a: null, b: 'phone', c: null } })
+  change.mockResolvedValue({ before: { a: null, b: 'phone', c: null, d: 'unknown' } })
   const notify = vi.fn()
   const pushStep = vi.fn()
   const refresh = vi.fn()
   const { result } = renderHook(() => usePhotoSource({ refresh, notify, pushStep }))
-  await result.current(['a', 'b', 'c'], 'phone')
-  expect(change).toHaveBeenLastCalledWith(['a', 'b', 'c'], 'phone')
+  await result.current(['a', 'b', 'c', 'd'], 'phone')
+  expect(change).toHaveBeenLastCalledWith(['a', 'b', 'c', 'd'], 'phone')
   expect(notify).toHaveBeenLastCalledWith(
-    expect.objectContaining({ message: '3 photos marked as from the phone.' })
+    expect.objectContaining({ message: '4 photos marked as from the phone.' })
   )
   change.mockClear()
   await pushStep.mock.calls[0][0].undo()
   expect(change.mock.calls).toEqual([
     [['a', 'c'], null],
     [['b'], 'phone'],
+    [['d'], 'unknown'],
   ])
   expect(refresh).toHaveBeenCalledTimes(2)
 })

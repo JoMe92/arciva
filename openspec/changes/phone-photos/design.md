@@ -37,7 +37,7 @@
 
 ## Source
 
-`assets.source` is `phone`, `not-phone` or empty. Empty means that nobody has said. `not-phone` is only set by hand. On the screen `phone` reads "From the phone". It is a column and not a keyword, because:
+`assets.source` is `phone`, `not-phone`, `unknown` or empty. Empty means that nobody has said. `unknown` means that nobody can tell any more, see "What the AI may see". `not-phone` is only set by hand. On the screen `phone` reads "From the phone". It is a column and not a keyword, because:
 
 - filters over 300,000 photos need an index,
 - keywords are written to files and exports, and a user can remove them,
@@ -452,8 +452,8 @@ Rules:
 - **Documents are treated with care.** A contract or a receipt looks dull and is important. A document only gets a suggestion with the reason `accident`. It is sorted by its kind instead, so that the user decides about all of them at once.
 - **People.** A photo that shows a person the user has named is never suggested. If the recognition of people is off, a photo in which a person was found gets no suggested X, except for the reason `accident`.
 - **Edits that follow.** A photo whose upload said that edits follow gets no suggested X until they have arrived. The server keeps this as a mark of the photo (`assets.edits_pending`), and clears it when the first edits for the photo arrive.
-- **Without the AI functions there is no suggested X.** Copies of a shot are found by the similar photos, as today, on request. The view to sort out links there.
-- **RAW and JPEG** have one suggestion, as they have one analysis.
+- **Without the AI functions there is no suggested X**, also none from before they were switched off. Copies of a shot are found by the similar photos, as today, on request. The view to sort out links there.
+- **RAW and JPEG** have one suggestion, as they have one analysis. A person with a name or edits on their way in one file count for both.
 - **The assistant** can say why a photo has a suggestion, from the reason and the sentence that are stored.
 
 ### What the AI may see
@@ -464,7 +464,10 @@ Screenshots and documents show accounts, chats and codes. The AI functions were 
 - The phone only asks the question, once, at the first rule of a backup. Screenshots and documents are left out unless the user includes them.
 - The server checks the setting in every place that sends photos to the AI, also "analyse all" and "judge again", and once more right before a photo is sent. The assistant in the chat only gets pictures that are allowed. It can still change the other ones and read what Arciva knows about them.
 - Whoever takes back a part of the consent takes the photos out of the queue as well. What the AI has said before stays. Photos that are allowed from then on are only sent if the user asks for it, as with photos from before.
-- Both files of a RAW and JPEG pair show the same. If one of them is a screenshot or a document, the other one is not sent either.
+- All files of a shot show the same: RAW, JPEG and copies with the same name and time. If one of them is a screenshot or a document, no other one is sent either, also while that one is in the trash. If only one of them came from the phone, its kind must be known before the other one is sent.
+- A panorama, HDR or stacked photo shows its sources. It takes the origin "phone" from them, and "screenshot" or "document" if one of them is that. It is only sent if all its sources may be sent. If a source was deleted for good, the result still knows this. Merged photos from earlier versions do not. In an account that has or had photos of a phone, they are not sent, unless the user says that they are not from a phone.
+- The assistant often looks at several photos in one step. The server asks once more at the end of the step, and leaves the pictures out if one of them is not allowed any more. A request that the provider has already received cannot be called back.
+- After a backup of the server was restored, photos that are newer than the backup are found on the drive, but not where they came from. In an account with photos of a phone they get the origin `unknown`. Lists show them like photos of a camera. The AI only sees them with "yes" for all photos of the phone, or once the user has set the origin. The details of such a photo say "It is not known whether this is from your phone". "Sort out" counts them as a group of its own, which opens the library with only these. There the user selects any number of them, and says "From the phone" or "Not from the phone". From then on they wait for the AI like others, as far as it is allowed. In an account without photos of a phone, nothing changes.
 - With "without screenshots and documents", what rules and the model have found to be screenshots and documents has a kind, but no description and no suggestion.
 - **The order.** Today a photo waits for the AI from its import on, and the model of the look runs later or never. So with "without screenshots and documents", a phone photo is only sent once its kind is known. If the model cannot say, because the recognition of things is off, the photo is not sent until the user allows it for all. Such photos keep their place in the queue, but no number shows them as waiting. For films, the rules are enough.
 - The note beside the question says who receives the photos, as the AI functions do.
@@ -512,7 +515,7 @@ New, as a choice of its own in the same dialog: **"Also what I deleted in Arciva
 
 | Where | New | Why |
 | --- | --- | --- |
-| `assets.source` | `String(16)`: empty, `phone`, or `not-phone` if a user removed it by hand | Filter, sign. Nothing marks a photo again that a user unmarked |
+| `assets.source` | `String(16)`: empty, `phone`, `not-phone` if a user removed it by hand, or `unknown` after a restore | Filter, sign. Nothing marks a photo again that a user unmarked |
 | `assets.kind` | `String(16)`: `photo`, `screenshot`, `document`, `note`, `received` | Filter, sort out |
 | `assets.kind_by` | `String(16)`: `rule`, `model`, `ai`, `user` | Nothing replaces the user |
 | `assets.keep` | A mark of the user, for both files of a pair | "Keep" ends a suggestion for good, and no analysis touches it |

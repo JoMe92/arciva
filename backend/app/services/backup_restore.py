@@ -24,12 +24,14 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from .. import models
 from ..constants import PHOTO_EXTENSIONS
 from ..imaging import sha256_file
+from ..schemas import PhotoSource
 from ..storage import ORIGINALS_KEY, PosixStorage, copy_checked
 from ..utils.assets import detect_asset_format
 from ..version import VERSION
-from . import backup_copy, backups, lost_previews
+from . import ai_consent, backup_copy, backups, lost_previews
 from .app_settings import set_app_setting
 from .original_places import EXPORTS, INCOMING, REMOVED, TWICE
+from .photo_source import UNKNOWN
 
 logger = logging.getLogger("arciva.backups")
 
@@ -143,7 +145,9 @@ def _same_name(key: str) -> str:
     return unicodedata.normalize("NFC", key).casefold()
 
 
-def _new_photo(user_id: UUID, key: str, file: Path) -> models.Asset:
+def _new_photo(
+    user_id: UUID, key: str, file: Path, source: PhotoSource | None
+) -> models.Asset:
     mime = mimetypes.guess_type(file.name)[0] or "application/octet-stream"
     return models.Asset(
         user_id=user_id,
@@ -152,6 +156,7 @@ def _new_photo(user_id: UUID, key: str, file: Path) -> models.Asset:
         size_bytes=file.stat().st_size,
         format=detect_asset_format(file.name, mime),
         storage_uri=key,
+        source=source,
         # The worker reads it like a photo that is processed again.
         status=models.AssetStatus.QUEUED,
         queued_at=datetime.now(timezone.utc),
@@ -197,7 +202,9 @@ async def compare(db: AsyncSession, storage: PosixStorage) -> Compared:
         if await db.scalar(known.limit(1), execution_options=INCLUDE_DELETED):
             unknown += 1
             continue
-        db.add(_new_photo(user_id, key, file))
+        # Its row is lost, so nobody can tell any more whether a phone sent it.
+        doubt = await ai_consent.has_phone(db, user_id)
+        db.add(_new_photo(user_id, key, file, UNKNOWN if doubt else None))
         added += 1
     await db.commit()
     return Compared(

@@ -195,6 +195,8 @@ export default function AssetTile({
             {primary.width && primary.height ? `${primary.width} × ${primary.height}` : ''}
           </span>
           {selectable ? <SelectMark selected={selected} /> : null}
+          {/* The room for the circle that appears below the mouse. */}
+          {onSelect && !disabled ? <span className="w-6 flex-shrink-0" /> : null}
           {disabled ? addedBadge : null}
         </>
       ) : (
@@ -226,12 +228,13 @@ export default function AssetTile({
       )}
     </button>
   )
-  // A list has its own column for the circle once the selection has begun.
-  if (!onSelect || disabled || list) return button
+  // The same elements with and without the circle, or the photo would lose the focus.
   return (
     <div className="group relative h-full w-full min-w-0">
       {button}
-      <SelectButton name={name} selected={false} onClick={onSelect} />
+      {onSelect && !disabled ? (
+        <SelectButton name={name} selected={false} row={list} onClick={onSelect} />
+      ) : null}
     </div>
   )
 }

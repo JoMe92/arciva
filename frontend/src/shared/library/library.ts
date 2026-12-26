@@ -7,6 +7,15 @@ const PAGE = 5_000
 const MAX_NOTES = 2_000
 const MAX_MOMENTS = 200
 
+export const ID = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}'
+export const EACH_ID = new RegExp(`\\b${ID}\\b`, 'g')
+
+/**
+ * A photo has got another ID since the first step of a change, so that nothing was written for
+ * it. Its new ID is on its way, and the same request works in a moment.
+ */
+export class IdChanges extends Error {}
+
 /** What `changes` has for a photo of the phone. The interface sends it after the original. */
 export const PHONE_KINDS = ['phone-marks', 'phone-edits'] as const
 export type PhoneKind = (typeof PHONE_KINDS)[number]
@@ -20,6 +29,10 @@ export class Library {
   readonly seen = new Set<string>()
   /** Where the pages of merged lists begin, see `lists.ts`. */
   readonly places = new Map<string, Map<number, number>>()
+  /** How many photos of the server a merged list had, by the same key. */
+  readonly totals = new Map<string, number>()
+  /** Projects on the pages of a list so far, see `hubProjects`. */
+  readonly listed = new Map<string, Set<string>>()
   /** Photos and projects that cannot get their changes at the moment. */
   readonly held = new Map<string, string>()
 
@@ -27,6 +40,9 @@ export class Library {
   closed = false
 
   private readonly renamed = new Map<string, string>()
+  /** The other way round: all earlier IDs of a photo. */
+  private readonly earlier = new Map<string, string[]>()
+  private turn: Promise<unknown> = Promise.resolve()
   private notes: { id: string; number: number }[] = []
   private number = 0
   /** Changes up to this number are not in `notes` any more. */
@@ -39,6 +55,11 @@ export class Library {
   /** There is no server. */
   get alone() {
     return this.scope === ''
+  }
+
+  /** Whose library it is. Empty without a server. */
+  get account() {
+    return this.scope.slice(this.scope.lastIndexOf(' ') + 1)
   }
 
   async rows<T = Row>(sql: string, ...values: Value[]): Promise<T[]> {
@@ -73,13 +94,27 @@ export class Library {
 
   write = (steps: Step[]) => run(steps)
 
+  /** One after the other: work that reads a row, and writes it again with something else in it. */
+  inTurn<T>(work: () => Promise<T>): Promise<T> {
+    const done = this.turn.then(work)
+    this.turn = done.catch(() => undefined)
+    return done
+  }
+
+  /** The user has changed these photos, which may be what they waited for. */
+  release(project: string, ids: readonly string[]) {
+    for (const id of ids) this.held.delete(`${project}/${id}`)
+  }
+
   // Photos whose ID has changed.
 
   rename(from: string, to: string) {
     if (from === to) return
-    for (const [old, now] of this.renamed) if (now === from) this.renamed.set(old, to)
+    const all = [...(this.earlier.get(from) ?? []), from].filter((id) => id !== to)
+    this.earlier.delete(from)
     this.renamed.delete(to)
-    this.renamed.set(from, to)
+    for (const old of all) this.renamed.set(old, to)
+    this.earlier.set(to, [...(this.earlier.get(to) ?? []), ...all])
     if (this.seen.delete(from)) this.seen.add(to)
     this.note([from, to])
   }
@@ -89,9 +124,7 @@ export class Library {
 
   /** An address or a content in which old IDs are replaced. */
   withPresentIds(text: string): string {
-    let next = text
-    for (const [from, to] of this.renamed) next = next.replaceAll(from, to)
-    return next
+    return this.renamed.size ? text.replace(EACH_ID, this.idOf) : text
   }
 
   // What open lists have to hear of.

@@ -170,10 +170,26 @@ async def delete_for_good(
             .execution_options(synchronize_session=False)
         )
     }
-    # Files go last: a leftover file is harmless, a photo without its file is not.
+    # A phone can begin a broken upload again with the same ID, as soon as the photo is
+    # gone. What is removed after that would be its new file.
+    unfinished = {
+        asset.id for asset in assets if asset.status == models.AssetStatus.UPLOADING
+    }
+    await asyncio.to_thread(_remove_unfinished, storage, unfinished)
+    # Other files go last: a leftover file is harmless, a photo without its file is not.
     await db.commit()
-    files = [(asset.id, asset.sha256, keys.get(asset.id)) for asset in assets]
+    files = [
+        (asset.id, asset.sha256, keys.get(asset.id))
+        for asset in assets
+        if asset.id not in unfinished
+    ]
     await asyncio.to_thread(_remove_files, storage, files)
+
+
+def _remove_unfinished(storage: PosixStorage, asset_ids: Iterable[UUID]) -> None:
+    for asset_id in asset_ids:
+        storage.remove_temp(asset_id)
+        storage.remove_edit_images(asset_id)
 
 
 def _remove_files(

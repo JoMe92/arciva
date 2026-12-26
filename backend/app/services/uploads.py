@@ -185,12 +185,14 @@ async def _begin(
     # First: an upload that ends right afterwards is then found by its checksum.
     wishes = await _look_at_wishes(db, user_id, files)
     checksums = [info.sha256 for info in files if info.sha256]
+    checked = await check_files(db, storage, user_id, checksums)
     existing = {
         known.sha256: known.asset_id
-        for known in await check_files(db, storage, user_id, checksums)
+        for known in checked
         # Somebody who imports a photo from the trash wants it back.
         if known.state in (FileState.PRESENT, FileState.TRASHED)
     }
+    new = {known.sha256 for known in checked if known.state == FileState.NEW}
     refused = await _refuse_too_much(db, user_id, files, existing, wishes.going_on)
     if len(refused) == len(files):
         raise refused[0]
@@ -200,8 +202,10 @@ async def _begin(
         if at in refused or at in wishes.going_on:
             continue
         # If the account has the file, this photo only stands in for it until the
-        # upload is complete, and must not take the ID.
-        wish = None if info.sha256 in existing else wishes.free.get(at)
+        # upload is complete, and must not take the ID. A photo that was deleted for
+        # good may still lose its files, which are found by the ID, so it gets another
+        # one. Without a checksum, nobody can tell.
+        wish = wishes.free.get(at) if info.sha256 in new else None
         fresh[at] = models.Asset(
             id=wish or uuid4(),
             user_id=user_id,
@@ -313,7 +317,8 @@ async def _merge_marks(
     others = {
         asset_id: info.marks
         for info, asset_id, existing in marked
-        if existing not in done
+        # The request may have the same file twice, with different IDs and marks.
+        if not (existing in done and existing == info.asset_id)
     }
     await _send_marks(db, user_id, project_id, others)
 

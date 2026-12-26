@@ -7,7 +7,7 @@ from pathlib import Path
 from sqlalchemy import func, select, delete, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .. import models
+from .. import models, schemas
 from ..storage import PosixStorage
 from . import annotations, device_changes, photo_stacks
 from .folders import take_over_folders
@@ -100,6 +100,7 @@ async def adopt_duplicate_asset(
 
     linked = 0
     marked: list[device_changes.Marked] = []
+    taken_over: list[schemas.PhotoChange] = []
     for link, metadata in link_rows:
         new_link, created = await link_asset_to_project(
             db,
@@ -109,9 +110,11 @@ async def adopt_duplicate_asset(
             metadata_template=metadata,
         )
         if metadata:
-            marked += await device_changes.take_over_marks(
+            marks, changed = await device_changes.take_over_marks(
                 db, existing_asset, new_link, metadata
             )
+            taken_over += [marks] if marks else []
+            marked += [changed] if changed else []
         await photo_stacks.replace_photo(db, link, new_link)
         if created:
             linked += 1
@@ -166,3 +169,4 @@ async def adopt_duplicate_asset(
     annotations.write_later(marked)
     await match_again(db, places)
     await pair_photos(db, [existing_asset.id])
+    await device_changes.share_marks(db, existing_asset.user_id, taken_over)

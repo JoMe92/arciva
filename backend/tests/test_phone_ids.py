@@ -2,6 +2,7 @@
 
 import asyncio
 import hashlib
+import os
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
@@ -451,7 +452,57 @@ async def test_a_photo_that_was_deleted_for_good_is_new(phone, TestSessionLocal)
     body = {"checksums": [checksum]}
     [known] = (await phone.client.post("/v1/uploads/check", json=body)).json()["files"]
     assert known["state"] == "deleted"
+    # Its files may still be on their way out, see the next test.
+    assert await phone.send(data, wish) != wish
+
+
+@pytest.fixture
+def slow_drive(monkeypatch):
+    """The files of deleted photos are removed only when the test says so."""
+    remove, later = trash._remove_files, []
+    monkeypatch.setattr(trash, "_remove_files", lambda *args: later.append(args))
+
+    def go_on():
+        assert later
+        for args in later:
+            remove(*args)
+
+    return go_on
+
+
+@pytest.mark.asyncio
+async def test_a_deletion_does_not_take_the_next_file(
+    phone, TestSessionLocal, slow_drive
+):
+    data, wish = _photo(), _id()
+    storage = PosixStorage.from_env()
+    await phone.send(data, wish)
+    async with TestSessionLocal() as db:
+        await trash.move_to_trash(db, [uuid.UUID(wish)], USER)
+        await trash.empty_trash(db, storage, user_id=USER)
+    again = await phone.send(data, wish)
+    slow_drive()
+    assert storage.temp_path_for(again).read_bytes() == data
+
+
+@pytest.mark.asyncio
+async def test_tidying_does_not_take_the_next_file(phone, TestSessionLocal, slow_drive):
+    """The phone begins a broken upload again, right when the server gives it up."""
+    data, wish = _photo(), _id()
+    storage = PosixStorage.from_env()
+    await phone.init(_info(data, wish))
+    storage.part_path_for(wish).write_bytes(data[:5])
+    long_ago = datetime.now(timezone.utc) - timedelta(days=9)
+    os.utime(storage.part_path_for(wish), (long_ago.timestamp(),) * 2)
+    async with TestSessionLocal() as db:
+        asset = await db.get(models.Asset, uuid.UUID(wish))
+        asset.created_at = long_ago
+        await db.commit()
+        await trash.tidy_unfinished_uploads(db, storage)
+    assert not storage.part_path_for(wish).exists()
     assert await phone.send(data, wish) == wish
+    slow_drive()
+    assert storage.temp_path_for(wish).read_bytes() == data
 
 
 @pytest.mark.asyncio
@@ -567,6 +618,49 @@ async def test_a_known_photo_comes_into_the_project_with_its_marks(phone):
     marks = _marks(5, minutes=-30)
     assert await phone.send(data, _id(), project, marks=marks) == computer
     assert await phone.marks(computer, project) == (5, "None", "none")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("minutes, stars", [(-60, 0), (60, 5)])
+async def test_marks_that_were_taken_away_do_not_come_back(phone, minutes, stars):
+    data = _photo()
+    project = await phone.project()
+    computer = await phone.send(data, project=project)
+    await phone.rate(computer, project, rating=2)
+    await phone.rate(computer, project, rating=0)
+    marks = _marks(5, minutes=minutes)
+    assert await phone.send(data, _id(), project, marks=marks) == computer
+    assert await phone.marks(computer, project) == (stars, "None", "none")
+
+
+@pytest.mark.asyncio
+async def test_raw_and_jpeg_keep_the_same_marks(phone):
+    """During the upload there are two JPEG files of that name, and so no pair."""
+    data, project = _photo(), await phone.project()
+    jpeg = await phone.end(
+        await phone.init({**_info(data), "filename": "PXL_1.jpg"}, project), data
+    )
+    other = _photo()
+    raw = await phone.end(
+        await phone.init({**_info(other), "filename": "PXL_1.dng"}, project), other
+    )
+    for photo in (jpeg, raw):
+        await phone.rate(photo, project, rating=2)
+    info = {**_info(data, _id(), marks=_marks(5, minutes=1)), "filename": "PXL_1.jpg"}
+    assert await phone.end(await phone.init(info, project), data) == jpeg
+    assert await phone.marks(jpeg, project) == (5, "None", "none")
+    assert await phone.marks(raw, project) == (5, "None", "none")
+
+
+@pytest.mark.asyncio
+async def test_the_same_file_twice_in_one_request(phone):
+    """One of them has the ID that the server knows. The later marks count."""
+    data, project, wish = _photo(), await phone.project(), _id()
+    await phone.send(data, wish, project)
+    first = _info(data, wish, marks=_marks(1, minutes=-10))
+    second = _info(data, _id(), marks=_marks(5, "Red", "picked", minutes=1))
+    await phone.begin(first, second, project=project)
+    assert await phone.marks(wish, project) == (5, "Red", "picked")
 
 
 @pytest.mark.asyncio

@@ -7,7 +7,7 @@ the later one counts. Edits that lose are kept as a version of the photo.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from datetime import datetime, timezone
 from itertools import count
 from typing import Any, NamedTuple
@@ -204,6 +204,8 @@ async def _find_links(
             link.project_id.in_({photo.project_id for photo in photos}),
             link.asset_id.in_({photo.asset_id for photo in photos}),
         )
+        # The pair may have changed since the session read the photo.
+        .execution_options(populate_existing=True)
     )
     return {(row.project_id, row.asset_id): (asset, row) for asset, row in rows}
 
@@ -252,25 +254,37 @@ async def _locked_states(
 
 Marked = tuple[models.Asset, models.MetadataState]
 
+#: As many as `DeviceChanges` takes.
+MAX_PHOTOS = 200
+
 
 async def take_over_marks(
     db: AsyncSession,
     asset: models.Asset,
     link: models.ProjectAsset,
     other: models.MetadataState,
-) -> list[Marked]:
+) -> tuple[schemas.PhotoChange | None, Marked | None]:
     """Merge the marks of a second photo with the same file into those of this one.
 
-    Returns what is different now, for the files of the photos.
+    Returns the marks for `share_marks`, and the photo if it is different now, for its
+    file. The other photo of the pair has to wait: which one that is, is only known once
+    the second photo is gone.
     """
     if not has_rating(other):
-        return []
-    none = schemas.PhotoMarks(
-        rating=0, color_label=schemas.ColorLabel.NONE, flag="none"
-    )
+        return None, None
+    state = (await _locked_states(db, [link]))[link.id]
+    # A mark that this photo does not have is added, also if it is older. But if the
+    # user has taken all marks away here, older ones do not come back.
+    cleared = state.marked_at and not has_rating(state)
     change = schemas.MarksChange(
         changed_at=_times(other).marked,
-        base=none,
+        base=(
+            schemas.PhotoMarks()
+            if cleared
+            else schemas.PhotoMarks(
+                rating=0, color_label=schemas.ColorLabel.NONE, flag="none"
+            )
+        ),
         # A mark that is not set says nothing against the one of this photo.
         now=schemas.PhotoMarks(
             rating=other.rating or None,
@@ -282,16 +296,30 @@ async def take_over_marks(
             flag=None if _flag(other) == "none" else _flag(other),
         ),
     )
-    rows = [(asset, link), *(await _partners(db, [link])).values()]
-    rows = list({row.id: (one, row) for one, row in rows}.values())
-    states = await _locked_states(db, [row for _, row in rows])
-    return [
-        (one, states[row.id])
-        for one, row in rows
-        if _apply_marks(
-            states[row.id], change, change.changed_at, _times(states[row.id]).marked
+    changed = _apply_marks(state, change, change.changed_at, _times(state).marked)
+    photo = schemas.PhotoChange(
+        project_id=link.project_id, asset_id=asset.id, marks=change
+    )
+    return photo, (asset, state) if changed else None
+
+
+async def share_marks(
+    db: AsyncSession, user_id: UUID, photos: Sequence[schemas.PhotoChange]
+) -> None:
+    """Give marks that these photos have taken over to the other photos of their pairs.
+
+    Commits. All marks are locked at once and in one order, like changes of a device.
+    """
+    for start in range(0, len(photos), MAX_PHOTOS):
+        await merge(
+            db,
+            user_id,
+            schemas.DeviceChanges(
+                device="Arciva",
+                sent_at=datetime.now(timezone.utc),
+                photos=list(photos[start : start + MAX_PHOTOS]),
+            ),
         )
-    ]
 
 
 async def merge(

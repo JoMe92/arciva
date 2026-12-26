@@ -294,7 +294,7 @@ Requests that need an original that is only at home wait for it for up to 90 sec
 
 `GET /v1/storage-space` tells how full the disk with the photos is, and about how many more photos fit. The estimate rests on the latest 200 photos of the account with their previews, and leaves 1 GB free.
 
-`GET /v1/features` names what the server can do, for apps that are newer than it. `photo-source` stands for everything about the `source` of photos.
+`GET /v1/features` names what the server can do, for apps that are newer than it. `photo-source` stands for everything about the `source` of photos, `library-order` for the parameter `sort` of the library.
 
 `GET /health` answers without login. With a random number as `nonce`, the answer has the public key of the server as `identity` and a signature of the number as `proof`. The app for phones and the desktop application use this to recognise their server without HTTPS. The key follows from `SECRET_KEY`.
 

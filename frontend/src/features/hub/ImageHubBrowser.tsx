@@ -310,7 +310,9 @@ export default function ImageHubBrowser({
   const [folder, setFolder] = useState<string | undefined>(last?.folder)
   const [sort, setSort] = useState<PhotoOrder | undefined>(last?.sort)
   const usualOrder: PhotoOrder = tab === 'project' ? 'added' : 'newest'
-  const order = sort ?? usualOrder
+  const canSort = useServerCan('library-order')
+  // An older server ignores the order, and the page must not name it then.
+  const order = (canSort === false ? undefined : sort) ?? usualOrder
   const place = useRef<GridPlace>(last?.place ?? newPlace())
   const [sourceOpen, setSourceOpen] = useState(false)
   const [filtersOpen, setFiltersOpen] = useState(false)
@@ -1208,9 +1210,10 @@ export default function ImageHubBrowser({
       : t('Photos of {day}', { day: formatDay(new Date().toISOString()) }))
 
   // The best results of a search by meaning come first.
-  const sortSelect = listed ? null : (
-    <SortSelect finder={{ order, setOrder: setSort }} compact={compact} />
-  )
+  const sortSelect =
+    listed || !canSort ? null : (
+      <SortSelect finder={{ order, setOrder: setSort }} compact={compact} />
+    )
   const viewSwitch = (
     <ViewSegments
       label={t('View')}
@@ -1393,7 +1396,8 @@ export default function ImageHubBrowser({
           {short && compact && filterCount ? <ClearFiltersButton onClear={clearAll} /> : null}
         </div>
 
-        {libraryEmpty || (short && compact && !filtersOpen) ? null : (
+        {libraryEmpty || (compact && !filtersOpen && (short || !filtersPayload)) ? null : (
+          // On a phone, they would be a third row above the photos while nothing is filtered.
           <SmartAlbums
             albums={albums}
             active={activeAlbum}

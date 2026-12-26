@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
+import { sizeOfFile } from '../api/files'
+import { askBefore, mayCost } from '../mobileData'
 import { requireBase } from '../api/base'
 import { openPhotoInGallery } from '../phone'
 import { ChevronLeftIcon, ChevronRightIcon } from '../../features/workspace/components/icons'
@@ -50,10 +52,32 @@ export default function VideoPlayer({
 }: VideoPlayerProps) {
   const [failed, setFailed] = useState(false)
   const src = requireBase(`/v1/assets/${assetId}/video`)
+  // The player loads by itself, so with mobile data it waits until somebody wants the film.
+  const [held, setHeld] = useState(() => !onPhone && mayCost())
+  const [asking, setAsking] = useState(false)
+  const play = async () => {
+    setAsking(true)
+    if (await askBefore(await sizeOfFile(src))) setHeld(false)
+    setAsking(false)
+  }
   return (
     <div className="absolute inset-0 bg-(--photo-backdrop) text-(--on-photo)">
       {onPhone ? (
         <PhoneFilm id={assetId} name={name} poster={poster} />
+      ) : held ? (
+        <div className="relative h-full w-full">
+          {poster ? <img src={poster} alt={name} className="h-full w-full object-contain" /> : null}
+          <div className="absolute inset-0 flex items-center justify-center">
+            <button
+              type="button"
+              disabled={asking}
+              onClick={() => void play()}
+              className="btn btn--photo"
+            >
+              {t('Load the video')}
+            </button>
+          </div>
+        </div>
       ) : failed ? (
         <div
           role="alert"

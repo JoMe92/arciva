@@ -25,6 +25,8 @@ export type Photo = {
   /** 1024 px. */
   gridSrc?: string | null
   previewSrc?: string | null
+  /** `previewSrc` is a smaller picture, as the large one is not on this phone. */
+  reduced?: boolean
   /** A tiny blurred picture (ThumbHash) for a phone that may not load one. */
   placeholder?: string | null
   placeholderRatio: PlaceholderRatio

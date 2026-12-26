@@ -27,6 +27,7 @@ import { useKnownTile } from '../lightPhotos'
 import type { HubTile } from '../types'
 import { photoDateLabel } from '../utils'
 import { canDo } from '../../../shared/library'
+import MissingPicture, { useBestPicture } from '../../phone/MissingPicture'
 import { rawText } from '../../phone/rawText'
 import { t } from '../../../shared/i18n'
 
@@ -84,6 +85,15 @@ export default function PhotoViewer({
   const canTrash = canDo('trash', photo)
   const canTurn = !isVideo && canDo('turn', photo)
   const canChange = canDo('details', photo)
+  const pictureSizes = {
+    thumb: withBase(photo.thumb_url),
+    grid: withBase(photo.grid_url),
+    preview: withBase(photo.preview_url),
+    placeholder: photo.placeholder,
+  }
+  const preview = useBestPicture(pictureSizes) ?? null
+  const placeholder =
+    preview === pictureSizes.preview ? (pictureSizes.grid ?? pictureSizes.thumb) : preview
   const [pictureSize, setPictureSize] = useState<{
     id: string
     width: number
@@ -234,8 +244,6 @@ export default function PhotoViewer({
   ]
 
   const position = `${index + 1} / ${total}`
-  const placeholder = withBase(photo.grid_url ?? photo.thumb_url)
-  const preview = withBase(photo.preview_url)
   // Compact screens are swiped, and have no room to spare. Without controls there are the keys.
   // Beside the chat there is no room for words.
   const small = compact || narrow
@@ -344,6 +352,13 @@ export default function PhotoViewer({
             <AgentButton onPhoto compact />
           </div>
         ) : null}
+        {isVideo || photoOnly ? null : (
+          <MissingPicture
+            key={`missing-${photo.asset_id}`}
+            {...pictureSizes}
+            className="absolute inset-x-3 top-1 z-10"
+          />
+        )}
         {isVideo ? (
           <VideoPlayer
             key={photo.asset_id}

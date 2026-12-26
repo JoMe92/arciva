@@ -117,7 +117,13 @@ export function TopBar({
   backLabel?: string
   onQuickFix?: (action: QuickFixAction) => void
   /** Only in the app for phones. */
-  keepOnPhone?: { label: string; disabled: boolean; onSelect: () => void }
+  keepOnPhone?: {
+    label: string
+    disabled: boolean
+    onSelect: () => void
+    /** Only the small pictures. */
+    onSmall?: () => void
+  }
   /** Makes or changes the rule of the backup for this project. Only in the app. */
   onPhonePhotos?: () => void
   /** Phones have no undo key; the Edit panel has its own buttons. */
@@ -291,8 +297,21 @@ export function TopBar({
           {
             key: 'keep',
             icon: <ImportIcon className="h-5 w-5" aria-hidden="true" />,
-            ...keepOnPhone,
+            label: keepOnPhone.label,
+            disabled: keepOnPhone.disabled,
+            onSelect: keepOnPhone.onSelect,
           },
+          ...(keepOnPhone.onSmall
+            ? [
+                {
+                  key: 'keep-small',
+                  icon: <ImportIcon className="h-5 w-5" aria-hidden="true" />,
+                  label: t('Keep small on this phone, to look at'),
+                  disabled: keepOnPhone.disabled,
+                  onSelect: keepOnPhone.onSmall,
+                },
+              ]
+            : []),
         ]
       : []),
     ...(onPhonePhotos

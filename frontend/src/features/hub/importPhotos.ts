@@ -14,6 +14,7 @@ import { fetchProcessingState } from '../../shared/api/processing'
 import { describeUpload, type AboutPhoto } from '../../shared/api/moves'
 import { folderOf } from '../../shared/droppedFiles'
 import { isRawFile, isVideoFile } from '../../shared/photoFiles'
+import { askBefore, mayCost } from '../../shared/mobileData'
 import { expectChanges } from '../../shared/hooks/useChanges'
 import { t } from '../../shared/i18n'
 
@@ -552,11 +553,15 @@ function add(added: NewItem[], queryClient: QueryClient) {
 }
 
 /** Imports photos in the background, after those that are already waiting. */
-export const startImport = (files: File[], queryClient: QueryClient, projectId?: string) =>
-  add(
-    files.map((file) => ({ file, projectId })),
-    queryClient
-  )
+export function startImport(files: File[], queryClient: QueryClient, projectId?: string) {
+  const start = () =>
+    add(
+      files.map((file) => ({ file, projectId })),
+      queryClient
+    )
+  if (!mayCost()) return start()
+  void askBefore(files.reduce((sum, { size }) => sum + size, 0)).then((yes) => yes && start())
+}
 
 export type MovedPhoto = { file: File; about: () => Promise<AboutPhoto> }
 

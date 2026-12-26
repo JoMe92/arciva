@@ -1097,6 +1097,8 @@ export function DetailView({
   }
 
   const isRaw = cur?.type === 'RAW' && !cur.onPhone
+  // Zooming would load a part of the original.
+  const holdsBack = useHoldsBack()
   const sharpAdjustments = useMemo(() => {
     const development = isRaw ? developmentOf(quickFixState) : null
     return development ? { ...quickFixPayload, ...development } : quickFixPayload
@@ -1112,6 +1114,7 @@ export function DetailView({
       !cropModeActive &&
       !adjusting &&
       !cur?.onPhone &&
+      !holdsBack &&
       zoomValue > 1 &&
       Math.max(assetDimensions?.width ?? 0, assetDimensions?.height ?? 0) > PREVIEW_LONG_EDGE,
   })

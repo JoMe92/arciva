@@ -90,6 +90,7 @@ class OfflinePlugin : Plugin() {
             JSObject().put("id", project).put("pictures", wanted).put("here", here)
                 .put("running", waiting[project]?.isNotEmpty() == true)
                 .put("waits", held.any { it.first == project })
+                .put("small", store.isKeptSmall(project))
         }
         val data = PhoneData.of(context).status()
         val answers = Offline.server?.connected ?: true
@@ -223,7 +224,7 @@ class OfflinePlugin : Plugin() {
         val store = store() ?: return call.reject("Nobody is logged in.")
         val lists = call.getArray("lists")?.toList<String>().orEmpty()
         val pictures = call.getArray("pictures")?.toList<String>().orEmpty().distinct()
-        store.setKept(project, pictures)
+        store.setKept(project, pictures, call.getBoolean("small") == true)
         held.removeAll { it.first == project }
         val missing = pictures.filter { store.find(AnswerStore.Kind.PICTURE, it) == null }
         waiting[project] = ConcurrentHashMap.newKeySet<String>().apply { addAll(missing) }

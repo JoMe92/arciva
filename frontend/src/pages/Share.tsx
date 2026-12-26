@@ -9,6 +9,7 @@ import {
   loadSharedPhotos,
   type SharedPhoto,
 } from '../features/hub/sharedPhotos'
+import { askBefore } from '../shared/mobileData'
 import { countLabel } from '../features/hub/utils'
 import { createProject } from '../shared/api/projects'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
@@ -74,6 +75,7 @@ export default function Share() {
 
   const run = async (destination: () => Promise<string | undefined>) => {
     if (!photos?.length || progress) return
+    if (!(await askBefore(photos.reduce((sum, { file }) => sum + file.size, 0)))) return
     setError(null)
     setProgress({ done: 0, total: photos.length })
     try {

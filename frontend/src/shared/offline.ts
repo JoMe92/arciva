@@ -25,6 +25,8 @@ export type KeptProject = {
   running: boolean
   /** The rest is loaded once the network costs nothing. */
   waits?: boolean
+  /** Only its small pictures, to look at. */
+  small?: boolean
 }
 export type OfflineStatus = {
   connected: boolean
@@ -57,7 +59,6 @@ const call = <T = void>(method: string, options: object = {}) =>
 export const OFFLINE_KEY = ['offline']
 export const fetchOffline = () => call<OfflineStatus>('status')
 export const forgetProject = (project: string) => call<OfflineStatus>('forget', { project })
-
 
 export const setMobileData = (choice: MobileDataChoice, limitBytes?: number) =>
   call<OfflineStatus>('setData', { choice, limitBytes })
@@ -131,8 +132,18 @@ export const picturesOf = (items: AssetListItem[]) => [
   ),
 ]
 
+/** Enough to look through a project, at about a thirteenth of the size. */
+export const smallPicturesOf = (items: AssetListItem[]) =>
+  items.flatMap(({ thumb_url, medium_url }) =>
+    [thumb_url, medium_url].filter((url): url is string => Boolean(url))
+  )
+
 /** Loads a project onto the phone, or what is new in it. */
-export async function keepProject(project: string, order: PhotoOrder): Promise<OfflineStatus> {
+export async function keepProject(
+  project: string,
+  order: PhotoOrder,
+  small = false
+): Promise<OfflineStatus> {
   const items = await listProjectAssets(project, order)
   return call<OfflineStatus>('keep', {
     project,
@@ -142,7 +153,8 @@ export async function keepProject(project: string, order: PhotoOrder): Promise<O
       projectAssetsPath(project, order, FIRST_PHOTOS),
       projectAssetsPath(project, order),
     ],
-    pictures: picturesOf(items),
+    pictures: small ? smallPicturesOf(items) : picturesOf(items),
+    small,
   })
 }
 

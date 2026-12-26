@@ -121,19 +121,24 @@ class AnswerStore(private val folder: File, private val leastSpace: Long = LEAST
 
     /** How many pictures of a project are wanted, and how many are here. */
     fun keptPictures(project: String): Pair<Int, Int> {
-        val names = kept(project).takeIf(File::isFile)?.readLines()?.filter(String::isNotEmpty).orEmpty()
+        val names = kept(project).takeIf(File::isFile)?.readLines()?.filter { it.isNotEmpty() && it != SMALL }.orEmpty()
         val pictures = File(folder, AnswerStore.Kind.PICTURE.name.lowercase())
         return names.size to names.count { File(pictures, "${it.take(2)}/$it").isFile }
     }
 
+    /** Whether the user wants only the small pictures of a project. */
+    fun isKeptSmall(project: String) =
+        kept(project).takeIf(File::isFile)?.useLines { it.firstOrNull() } == SMALL
+
     /** `trim` leaves these pictures alone. */
-    fun setKept(project: String, pictures: List<String>?) {
+    fun setKept(project: String, pictures: List<String>?, small: Boolean = false) {
         val file = kept(project)
         if (pictures == null) {
             file.delete()
         } else {
             file.parentFile!!.mkdirs()
-            file.writeText(pictures.joinToString("\n") { fileOf(Kind.PICTURE, it).name })
+            val names = pictures.map { fileOf(Kind.PICTURE, it).name }
+            file.writeText((if (small) listOf(SMALL) + names else names).joinToString("\n"))
         }
     }
 
@@ -156,6 +161,9 @@ class AnswerStore(private val folder: File, private val leastSpace: Long = LEAST
     }
 
     companion object {
+        /** The first line of a project of which only small pictures are kept. No file has this name. */
+        private const val SMALL = "small"
+
         /** What `photos` has found, by folder. */
         private val photos = ConcurrentHashMap<File, MutableSet<String>>()
         private val SMALLEST = Regex("/v1/assets/([0-9a-f-]{36})/thumbs/.*")

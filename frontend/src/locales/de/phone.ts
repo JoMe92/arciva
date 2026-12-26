@@ -168,10 +168,80 @@ const texts: Texts = {
 
   // shared/components/VideoPlayer.tsx
   'Play in the gallery': 'In der Galerie abspielen',
+  'Load the video': 'Video laden',
 
   // shared/phone.ts
   'The gallery of this phone does not have it any more.':
     'Die Galerie dieses Handys hat es nicht mehr.',
+
+  // components/BlurredPhoto.tsx
+  'Not on this phone': 'Nicht auf diesem Handy',
+
+  // components/ProjectTile.tsx
+  '{n} on this phone': '{n} auf diesem Handy',
+
+  // features/phone/MissingPicture.tsx
+  'The picture could not be loaded.': 'Das Bild konnte nicht geladen werden.',
+  'This photo is not on this phone.': 'Dieses Foto ist nicht auf diesem Handy.',
+  'This is a smaller picture. To judge and edit the photo, load the large one.':
+    'Das ist ein kleineres Bild. Um das Foto zu beurteilen und zu bearbeiten, lade das große.',
+  'This is a smaller picture. The large one is not on this phone.':
+    'Das ist ein kleineres Bild. Das große ist nicht auf diesem Handy.',
+  'Load this photo · about {size}': 'Dieses Foto laden · etwa {size}',
+  'Large picture · about {size}': 'Großes Bild · etwa {size}',
+
+  // features/phone/MobileDataCard.tsx
+  'Changes wait until the next Wi-Fi.': 'Änderungen warten bis zum nächsten WLAN.',
+  'Changes and lists': 'Änderungen und Listen',
+  'A few kilobytes. Pictures only if you ask for them.':
+    'Ein paar Kilobyte. Bilder nur, wenn du sie haben willst.',
+  'Also pictures, up to an amount': 'Auch Bilder, bis zu einer Menge',
+  'Then only changes and lists until the next month.':
+    'Danach bis zum nächsten Monat nur Änderungen und Listen.',
+  Everything: 'Alles',
+  'As with Wi-Fi.': 'Wie im WLAN.',
+  'With mobile data': 'Mit mobilen Daten',
+  'Megabytes a month': 'Megabyte im Monat',
+  'Used this month: {used} of {limit}': 'Diesen Monat verbraucht: {used} von {limit}',
+  'Used this month: {used}': 'Diesen Monat verbraucht: {used}',
+  'Pictures {pictures}, backup {uploads}. Your provider may count differently.':
+    'Bilder {pictures}, Sicherung {uploads}. Dein Anbieter zählt vielleicht anders.',
+  'The Data Saver of Android is on. Pictures wait, whatever you choose here.':
+    'Der Datensparmodus von Android ist an. Bilder warten, egal was du hier wählst.',
+  'Mobile data is allowed until {time}.': 'Mobile Daten sind bis {time} erlaubt.',
+  'Mobile data is allowed for the open project.':
+    'Mobile Daten sind für das offene Projekt erlaubt.',
+
+  // features/phone/MobileDataQuestion.tsx
+  'Use mobile data?': 'Mobile Daten verwenden?',
+  'Use mobile data': 'Mobile Daten verwenden',
+  'This needs about {size} of mobile data.': 'Das braucht etwa {size} mobile Daten.',
+  'This needs mobile data. How much is not known.':
+    'Das braucht mobile Daten. Wie viel, ist nicht bekannt.',
+
+  // features/phone/SavingRow.tsx
+  'Pictures that are not on this phone': 'Bilder, die nicht auf diesem Handy sind',
+  '{n} photo here is only on the server.': '{n} Foto hier ist nur auf dem Server.',
+  '{n} photos here are only on the server.': '{n} Fotos hier sind nur auf dem Server.',
+  '{n} picture could not be loaded.': '{n} Bild konnte nicht geladen werden.',
+  '{n} pictures could not be loaded.': '{n} Bilder konnten nicht geladen werden.',
+  'Load these {n} · about {size}': 'Diese {n} laden · etwa {size}',
+  'Allow for this project': 'Für dieses Projekt erlauben',
+  'Allow for 15 minutes': '15 Minuten erlauben',
+
+  // features/phone/whyHeldBack.ts
+  'The mobile data of this month is used up.':
+    'Die mobilen Daten für diesen Monat sind verbraucht.',
+  'The Data Saver of Android is on.': 'Der Datensparmodus von Android ist an.',
+  'Pictures are not loaded with mobile data.': 'Bilder werden mit mobilen Daten nicht geladen.',
+
+  // features/workspace/components/TopBar.tsx
+  'Keep small on this phone, to look at': 'Klein auf diesem Handy behalten, zum Ansehen',
+
+  // features/workspace/useKeptProject.ts
+  'The project is loaded onto this phone with the next Wi-Fi.':
+    'Das Projekt wird mit dem nächsten WLAN auf dieses Handy geladen.',
+  'Remove from this phone (waits for Wi-Fi)': 'Von diesem Handy entfernen (wartet auf WLAN)',
 }
 
 export default texts

@@ -5,6 +5,7 @@ import EmptyState from '../components/EmptyState'
 import FreeSpaceDialog from '../components/FreeSpaceDialog'
 import PageTitle from '../components/PageTitle'
 import { useAuth } from '../features/auth/AuthContext'
+import MobileDataCard from '../features/phone/MobileDataCard'
 import PhoneLeftovers from '../features/phone/PhoneLeftovers'
 import RuleCard from '../features/phone/RuleCard'
 import RuleDialog from '../features/phone/RuleDialog'
@@ -75,7 +76,9 @@ function Rules({ status }: { status: BackupStatus }) {
             ? t(
                 'Another account has set up the backup of this phone. Turn it on to use its albums with your account.'
               )
-            : t('The rules wait. Turn the backup on to use them with this server and this account.')}
+            : t(
+                'The rules wait. Turn the backup on to use them with this server and this account.'
+              )}
         </p>
       )}
       {problem ? <p className="message message--warning">{problem}</p> : null}
@@ -161,6 +164,7 @@ export default function ThisPhone() {
           ) : data ? (
             <>
               {data.rules ? <Rules status={data} /> : <SimpleBackup data={data} />}
+              <MobileDataCard />
               <PhoneLeftovers />
             </>
           ) : error ? (

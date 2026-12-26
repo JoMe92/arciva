@@ -126,6 +126,34 @@ export async function reasonToAsk(bytes: number): Promise<MobileDataReason | nul
   }
 }
 
+type Question = { bytes: number | null; reason: MobileDataReason }
+let question: (Question & { answer: (yes: boolean) => void }) | null = null
+export const useDataQuestion = () => useSyncExternalStore(subscribe, () => question)
+export function answerQuestion(yes: boolean) {
+  const asked = question
+  question = null
+  tell()
+  asked?.answer(yes)
+}
+
+/** Whether a question is possible at all. Without mobile data, nobody has to wait for it. */
+export const mayCost = () => status?.network === 'metered'
+
+/**
+ * Asks the user before something large, if it would cost mobile data. The answer counts once.
+ * Pass null if nobody knows the size.
+ */
+export async function askBefore(bytes: number | null): Promise<boolean> {
+  const reason = await reasonToAsk(bytes ?? 0)
+  if (!reason) return true
+  // Two questions at once would hide each other.
+  answerQuestion(false)
+  return new Promise((answer) => {
+    question = { bytes, reason, answer }
+    tell()
+  })
+}
+
 /** Listens to the app. Called once, before the first page. */
 export function startMobileData() {
   if (!hasPlugin('ArcivaOffline')) return
@@ -143,6 +171,7 @@ export function startMobileData() {
 /** For tests. */
 export function resetMobileData() {
   status = null
+  question = null
   here.clear()
   wanted.clear()
   clearTimeout(timer)

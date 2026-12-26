@@ -43,6 +43,7 @@ export default function FreeSpaceDialog({ onClose }: { onClose: () => void }) {
       onClose={onClose}
       closeDisabled={free.isPending}
       onPrimary={() => free.mutate()}
+      danger
       primaryLabel={free.isPending ? t('Deleting…') : t('Delete from this phone')}
       primaryDisabled={!data?.photos || !data.possible || free.isPending}
     >

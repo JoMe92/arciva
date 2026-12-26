@@ -1,5 +1,7 @@
 # Components
 
+Which element for which purpose, and how it is built. Every rule here has a number in [Rules](rules.md).
+
 Three kinds, in this order of preference:
 
 1. **React components** in `frontend/src/`, named like `ModalShell.tsx`.
@@ -14,9 +16,13 @@ All of them have a visible focus, a pressed state and a disabled state. Keep the
 | --- | --- |
 | do something | [Button](#button) |
 | do one of many things | [Menu](#menu) |
+| delete something for good | A [dialog](#dialog) that asks, with `.btn--danger`. In a panel: `DeleteQuestion.tsx` |
+| leave a dialog that saves itself | "Done" alone, in the [dialog](#dialog) |
+| leave a view that fills the window | The arrow at the top left, or "Close" where it plays: [Dialog](#dialog) |
+| answer [news above the page](#news-above-the-page) | `.btn--secondary`, never filled |
 | do something with chosen photos | [Action bar](#action-bar) |
-| choose 1 of 2 to 4 | [Segments](#segments) |
-| choose 1 of 3 to 6 that need an explanation | [Option cards](#option-cards) |
+| choose 1 of 2 to 4 with short names | [Segments](#segments) |
+| choose 1 of 3 to 6 that need a second line | [Option cards](#option-cards) |
 | choose 1 of many | [Selection list](#fields) |
 | see and remove what narrows a list | [Active filters](#active-filters) |
 | choose any of several | [Chips](#chip), or [checkboxes](#checkbox-and-switch) in a form |
@@ -33,11 +39,11 @@ All of them have a visible focus, a pressed state and a disabled state. Keep the
 
 | Class | For |
 | --- | --- |
-| `.btn--primary` | The main action, at most one per view |
-| `.btn--secondary` | Everything else, and "Cancel" |
-| `.btn--plain` | Quiet actions in a bar or list: "Select all", "Reset" |
-| `.btn--danger` | The last step of deleting for good, only in a dialog |
-| `.btn--danger-plain` | Deleting that can be undone, or that opens a dialog |
+| `.btn--primary` | The one main action of a page or of a dialog, at most one per view |
+| `.btn--secondary` | The action of a section, a card or a panel, also if it is the most important one there. "Cancel" and "Done" |
+| `.btn--plain` | Quiet actions: "Select all", "Reset", "Clear filters", "Show more" |
+| `.btn--danger` | The last step of deleting for good, only in the footer of a dialog |
+| `.btn--danger-plain` | The first step of deleting, which opens a dialog or a question, and moving to the trash |
 | `.btn--ai` | Take over a suggestion of the AI |
 | `.btn--photo` | On top of a photo |
 
@@ -49,7 +55,10 @@ All of them have a visible focus, a pressed state and a disabled state. Keep the
 ```
 
 - The style shows what is important, not the size. Buttons side by side are equally high.
-- Something destructive is never `.btn--primary`.
+- Something destructive is never `.btn--primary`, and "Move to trash" is never filled.
+- Only a page and a dialog have a main action. In a section of the settings, a card, a panel or the assistant, every action is `.btn--secondary`: otherwise a view with three sections would have three main actions.
+- In [news above the page](#news-above-the-page), the answer is `.btn--secondary` and a second choice is `.btn--plain`. Neither is filled, because the page below has its main action.
+- What empties the filters of a list is `.btn--plain`: "Clear all" in the bar of the [active filters](#active-filters), as the specifications name it, and "Clear filters" where nothing is found.
 - The label is a verb: "Create project", "Restore". Not "OK" or "Yes".
 - While it works, the button is disabled and says so: "Creating…".
 - A button that cannot be used says why in its `title`, or in a line beside it.
@@ -57,7 +66,7 @@ All of them have a visible focus, a pressed state and a disabled state. Keep the
 - Never put a button together from single classes. A button of a group that is chosen has `aria-pressed` and `border-text bg-surface-muted`.
 - Labels keep their verb, also when there is little room: "Turn left", not "Left".
 
-**Icon button:** `.icon-button`, 44 px and round, with a 20 px icon, an `aria-label` and a `title`. In a header for the mouse, `.wide-bar` makes all of them 36 px, as high as the other buttons there.
+**Icon button:** `.icon-button`, 44 px and round, with a 20 px icon, an `aria-label` and a `title`. In a header for the mouse, `.wide-bar` makes all of them 36 px, as high as the other buttons there. On a photo or on the dark ground around it, add `.icon-button--photo`, which has the colours of `.btn--photo`. The "×" of a notice or of news has `.icon-button--plain`, without a border. A button without words is never a `.btn` with its width taken away.
 
 **Filters:** the button always has `FilterIcon` and, where there is room, the word "Filters".
 
@@ -112,7 +121,7 @@ The whole row is the `label` and at least 44 px high. The label names what is on
 
 ## Option cards
 
-For one choice that needs a second line, for example the purpose in `ExportDialog.tsx`. A `fieldset` with a `legend`; every card is a `label` around a radio button, `rounded-card border border-border`, chosen with `has-checked:border-primary has-checked:bg-surface-subtle`.
+For one choice of 3 to 6 that needs a second line, for example the purpose in `ExportDialog.tsx`. The same kind of choice has the same form everywhere. The gallery shows the three forms side by side, under "One of several". A `fieldset` with a `legend`; every card is a `label` around a radio button, `rounded-card border border-border`, chosen with `has-checked:border-primary has-checked:bg-surface-subtle`.
 
 ## Slider
 
@@ -137,6 +146,8 @@ For one choice that needs a second line, for example the purpose in `ExportDialo
 - An entry that opens a dialog to enter more ends with "…".
 - Something that is on or off is an entry with `checked`.
 - An entry with a key names it in `shortcut`, but only if the key works at this moment.
+- The three dots always open a menu, never a dialog. Their button is `.icon-button`, which `OverflowMenu.tsx` brings. On a page it is called "More actions", at a row or a tile "Actions for {name}".
+- An entry that deletes or removes is the last one, and has `TrashIcon`.
 - No menus in menus. With more than about 12 entries, look for a better place. A project has three: **Share** in the header makes something out of the photos, **Actions** beside the number of selected photos changes them, and **⋮** has the project and the application. `shareItems` and `photoItems` have the entries of the first two, also for phones.
 
 `ContextMenu.tsx` is the menu of a right-click, with the same entries (`MenuEntries.tsx`) in lower rows:
@@ -179,10 +190,18 @@ One line, on a desktop with the pages of the library as a second one: back or lo
 
 Both are a sheet at the bottom on a phone. [When to use a dialog](patterns.md#dialogs) is a pattern.
 
-- The header has the title and "×". The footer has "Cancel" on the left and the action on its right.
+- The header has the title and "×". `DialogHeader.tsx` brings the "×" as `.icon-button` for every dialog; nobody builds one of their own.
+- **A dialog with one task:** the footer has "Cancel" (`.btn--secondary`) on the left and the action (`.btn--primary`, or `.btn--danger`) on its right.
+- **A dialog that saves itself**, or whose answer is already given: the footer has only "Done" as `.btn--secondary`, and no "Cancel", because nothing is left to take back. `ModalShell` does this with `done`. "Done" is never filled: it starts nothing.
+- **A dialog that only shows something**, such as the info of a photo: `ModalShell` without an action has "Close".
+- The word for not doing it is "Cancel". Two buttons never do the same.
 - Escape and "×" close it, unless it is busy (`closeDisabled`). The focus goes in and back to the button that opened it.
 - Forms use `formId`, so that Enter sends them.
 - Confirming needs only a sentence and two buttons. To delete a project, its name is typed.
+
+**Question in a panel:** `DeleteQuestion.tsx` asks before something is deleted for good where no dialog fits: a version or a look in the panel beside a photo, a piece of music in the list of a dialog. It is a `.message--warning` with one sentence about what is lost, "Keep" (`.btn--secondary`) on the left, and the deleting on its right as `.btn--danger-plain`. "Keep" has the focus. Filled red stays in the footer of a dialog.
+
+**Whole screen:** a view that is opened from a grid, such as an open photo or a comparison, goes back with an arrow at the top left: `.icon-button`, with `.icon-button--photo` on a photo, named after where it leads ("Back to the groups"). What plays by itself, a slideshow or the preview of a film, ends with "Close" as `.btn--photo`. A page goes back with a link that looks the same: `Link` with `.icon-button`.
 
 ## Notice
 
@@ -190,7 +209,7 @@ Both are a sheet at the bottom on a phone. [When to use a dialog](patterns.md#di
 
 ## News above the page
 
-`PageNotice` in `PageNotices.tsx`: something that waits for an answer, such as a login from a new device or damaged photos. It says what happened, offers one or two actions, and can always be closed, also by those who are not sure yet. It takes its height from the page and never covers anything. On a phone, only the first one is shown, and the next follows when it is closed. `App.tsx` has the only `PageNotices`; put new ones there, and show them only on the pages they are about.
+`PageNotice` in `PageNotices.tsx`: something that waits for an answer, such as a login from a new device or damaged photos. It says what happened, offers one or two actions, and can always be closed, also by those who are not sure yet. The answer is `.btn--secondary`, a second choice `.btn--plain`, both with `.btn--compact`; no button repeats what "×" does. It takes its height from the page and never covers anything. On a phone, only the first one is shown, and the next follows when it is closed. `App.tsx` has the only `PageNotices`; put new ones there, and show them only on the pages they are about.
 
 ## State of saving
 
@@ -209,6 +228,8 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 - **Content that arrives:** grey shapes of the same size, such as `ProjectTileSkeleton` in `ProjectTile.tsx` and `PhotoGridSkeleton` in `LoadingPhotos.tsx`.
 - **Part of a list:** `LoadingNotice` in `LoadingPhotos.tsx` says how much is there, and numbers that can still grow end with "so far".
 - There is no spinner.
+
+A long task has one fixed place, in the header of every page, and what it shows there covers no control. What only hides it says so in words, and never looks like the control that stops it.
 
 `ImportStatus.tsx` shows a long task on every page, so that the user can go on. `AnalysisStatus.tsx` does the same for the AI, once the photos themselves are ready. Both use `ProgressButton.tsx` in the header, and only one of them is there at a time. `ImportQueueDialog.tsx` has all details of an import, and `ImportProgress.tsx` takes the place of an empty page while its first photos are on their way.
 
@@ -245,6 +266,7 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 - **Tree:** `FolderTree.tsx` for folders in folders. The arrow opens a folder, its name shows the photos. Each level is 16 px further in.
 - **Name and value:** `KeyDataGrid.tsx`.
 - **Table:** a real `table` with `th`, only on wide screens. On a phone the rows become a list.
+- **Order:** how a list is sorted is visible beside it, not hidden in the filters.
 
 ## Panel
 

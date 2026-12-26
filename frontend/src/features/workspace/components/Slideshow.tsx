@@ -231,7 +231,7 @@ export function Slideshow({
                 onClick={() => show(previous)}
                 aria-label={t('Previous photo')}
                 title={t('Previous photo (←)')}
-                className="btn btn--photo w-control px-0"
+                className="icon-button icon-button--photo"
               >
                 <ChevronLeftIcon className="h-5 w-5" aria-hidden="true" />
               </button>
@@ -243,7 +243,7 @@ export function Slideshow({
                 }}
                 aria-label={playing ? t('Pause') : t('Play')}
                 title={playing ? t('Pause (Space)') : t('Play (Space)')}
-                className="btn btn--photo w-control px-0"
+                className="icon-button icon-button--photo"
               >
                 {playing ? (
                   <PauseIcon className="h-5 w-5" aria-hidden="true" />
@@ -256,7 +256,7 @@ export function Slideshow({
                 onClick={() => show(next)}
                 aria-label={t('Next photo')}
                 title={t('Next photo (→)')}
-                className="btn btn--photo w-control px-0"
+                className="icon-button icon-button--photo"
               >
                 <ChevronRightIcon className="h-5 w-5" aria-hidden="true" />
               </button>

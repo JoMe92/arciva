@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { CloseIcon } from '../features/workspace/components/icons'
 import WarningIcon from '../shared/icons/WarningIcon'
 import { t } from '../shared/i18n'
 
@@ -62,10 +63,11 @@ export default function NoticeBar({
       <button
         type="button"
         aria-label={t('Close message')}
+        title={t('Close message')}
         onClick={onClose}
-        className="h-11 w-11 flex-none text-lg"
+        className="icon-button icon-button--plain"
       >
-        <span aria-hidden="true">×</span>
+        <CloseIcon className="h-5 w-5" aria-hidden="true" />
       </button>
     </div>,
     document.body

@@ -50,7 +50,7 @@ export default function ProjectPicker({
         <button
           type="submit"
           disabled={!title.trim()}
-          className="h-11 rounded-full bg-[var(--primary,#A56A4A)] px-5 text-[13px] font-semibold text-[var(--primary-contrast,#FFFFFF)] disabled:opacity-45"
+          className="btn btn--secondary"
         >
           {t('Create')}
         </button>

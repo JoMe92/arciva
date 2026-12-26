@@ -119,7 +119,11 @@ function ProjectSettingsContent({
               {t('Discard changes')}
             </button>
           ) : null}
-          <button type="button" onClick={() => void saveThen(onClose)} className="btn btn--primary">
+          <button
+            type="button"
+            onClick={() => void saveThen(onClose)}
+            className="btn btn--secondary"
+          >
             {submitError !== null ? t('Try again') : t('Done')}
           </button>
         </>
@@ -129,7 +133,7 @@ function ProjectSettingsContent({
           <button
             type="button"
             onClick={() => void saveThen(() => (archived ? onUnarchive : onArchive)(project.id))}
-            className="h-11 rounded-full border border-[var(--border,#E1D3B9)] px-4 text-[14px]"
+            className="btn btn--secondary"
           >
             {archived ? t('Unarchive') : t('Archive', undefined, 'put away')}
           </button>
@@ -143,7 +147,7 @@ function ProjectSettingsContent({
                   onRequestDelete({ ...project, title: finishDraft(draftRef.current).title })
                 })
               }
-              className="h-11 rounded-full px-4 text-[14px] text-[var(--danger,#C73A37)] hover:underline"
+              className="btn btn--danger-plain"
             >
               {t('Delete…')}
             </button>

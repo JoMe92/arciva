@@ -18,7 +18,7 @@ const show = (state: OriginalsState) => {
 it('tells that another computer is the server now', async () => {
   show('taken_over')
   expect(await screen.findByRole('alert')).toHaveTextContent(/accepts no changes/)
-  fireEvent.click(screen.getByRole('button', { name: 'Only look' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Close message' }))
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })
 

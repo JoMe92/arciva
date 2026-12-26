@@ -17,7 +17,6 @@ const texts: Texts = {
     'Kein Foto enthält diese Wörter. Die Suche nach Bedeutung achtet darauf, was auf den Fotos zu sehen ist.',
   'Your filters hide all photos. Try lowering the minimum rating or clearing the color/type filters.':
     'Deine Filter blenden alle Fotos aus. Verringere die Mindestbewertung oder entferne die Filter für Farbe und Dateityp.',
-  'Reset filters': 'Filter zurücksetzen',
   // features/workspace/components/CompareButton.tsx
   'Hold to show the original': 'Gedrückt halten, um das Original zu sehen',
   'Hold to show the original (B)': 'Gedrückt halten, um das Original zu sehen (B)',
@@ -196,6 +195,7 @@ const texts: Texts = {
   'Your looks could not be loaded.': 'Deine Looks konnten nicht geladen werden.',
   'Your looks': 'Deine Looks',
   'Delete {name} for good': '{name} endgültig löschen',
+  '“{name}” will be deleted for good.': '„{name}“ wird endgültig gelöscht.',
   'Built-in looks': 'Mitgelieferte Looks',
   'Built in': 'Mitgeliefert',
   'Looks by the assistant': 'Looks vom Assistenten',

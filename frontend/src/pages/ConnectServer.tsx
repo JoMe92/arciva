@@ -60,7 +60,7 @@ export default function ConnectServer() {
         <button
           type="submit"
           disabled={connecting}
-          className="inline-flex w-full items-center justify-center rounded-2xl border border-transparent bg-[var(--text,#1F1E1B)] px-4 py-3 text-sm font-semibold text-[var(--surface,#FFFFFF)] transition hover:bg-[var(--text,#1F1E1B)]/90 disabled:cursor-wait disabled:opacity-70"
+          className="btn btn--primary w-full"
         >
           {connecting ? t('Connecting…') : t('Connect')}
         </button>

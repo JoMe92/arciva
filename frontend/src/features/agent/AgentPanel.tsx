@@ -14,6 +14,7 @@ import { newId } from '../../shared/newId'
 import { trapTab } from '../../shared/trapTab'
 import { withReset } from '../ai/limitReset'
 import { SparkIcon } from '../ai/SparkIcon'
+import { CloseIcon } from '../workspace/components/icons'
 import { useAi } from '../ai/useAi'
 import AgentPhotos from './AgentPhotos'
 import { setAgentFull, uncoverPage, useAgentFull, useAgentWidth } from './agentSize'
@@ -34,10 +35,8 @@ import { readTheGuide, withNames } from './controlNames'
 import { fromServer, count, t } from '../../shared/i18n'
 
 const muted = 'text-[13px] text-[var(--text-muted,#6B645B)]'
-const pill =
-  'inline-flex h-11 items-center justify-center rounded-full border border-[var(--border,#E1D3B9)] px-4 text-[14px] hover:border-[var(--text-muted,#6B645B)] disabled:opacity-50 lg:h-9 lg:text-[13px]'
-const primary =
-  'inline-flex h-11 items-center justify-center rounded-full bg-[var(--primary,#A56A4A)] px-4 text-[14px] font-medium text-[var(--primary-contrast,#FFFFFF)] hover:bg-[var(--primary-strong,#8D5336)] disabled:opacity-50 lg:h-9 lg:text-[13px]'
+// The panel stands beside a page that has its main action: nothing here is filled.
+const pill = 'btn btn--secondary btn--compact'
 
 function examples({ photo_id, selected, project_id }: PageContext): string[] {
   if (selected && selected.length > 1)
@@ -217,7 +216,7 @@ export default function AgentPanel() {
         {turns?.length ? (
           <button
             type="button"
-            className="h-11 rounded-full px-3 text-[13px] text-[var(--text-muted,#6B645B)] hover:text-[var(--text,#1F1E1B)] disabled:opacity-50"
+            className="btn btn--plain btn--compact"
             disabled={Boolean(working) || forget.isPending}
             onClick={() => forget.mutate()}
           >
@@ -228,7 +227,7 @@ export default function AgentPanel() {
           type="button"
           aria-label={full ? t('Leave full screen') : t('Full screen')}
           title={full ? t('Leave full screen') : t('Full screen')}
-          className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-[var(--surface-hover,#F4EBDD)]"
+          className="icon-button"
           onClick={() => setAgentFull(!full)}
         >
           <svg
@@ -253,10 +252,11 @@ export default function AgentPanel() {
         <button
           type="button"
           aria-label={t('Close assistant')}
-          className="h-11 w-11 rounded-full text-xl hover:bg-[var(--surface-hover,#F4EBDD)]"
+          title={t('Close assistant')}
+          className="icon-button"
           onClick={() => setAgentOpen(false)}
         >
-          ×
+          <CloseIcon className="h-5 w-5" aria-hidden="true" />
         </button>
       </header>
       <div
@@ -379,7 +379,7 @@ export default function AgentPanel() {
               title={t('Attach an example picture')}
               disabled={pictures.length >= MAX_PICTURES}
               onClick={() => fileRef.current?.click()}
-              className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full text-[var(--text-muted,#6B645B)] hover:bg-[var(--surface-hover,#F4EBDD)] disabled:opacity-40"
+              className="icon-button"
             >
               <svg
                 viewBox="0 0 24 24"
@@ -601,7 +601,7 @@ function Turn({
       {turn.undo === 'done' ? null : <AgentPhotos photos={turn.photos} count={turn.photo_count} />}
       {!working && turn.open && isGuide(turn.open) ? <Guide place={turn.open} /> : null}
       {turn.files.map((file) => (
-        <a key={file.url} href={withBase(file.url) ?? undefined} download className={primary}>
+        <a key={file.url} href={withBase(file.url) ?? undefined} download className={pill}>
           <span className="truncate">{t('Download {name}', { name: file.name })}</span>
         </a>
       ))}
@@ -748,7 +748,7 @@ function Question({
     <Card label={question.sentences.map(fromServer).join(' ')}>
       <AgentPhotos photos={question.photos} count={question.photo_count} short />
       <div className="flex flex-wrap gap-2">
-        <button type="button" className={primary} disabled={sent} onClick={() => answer(true)}>
+        <button type="button" className={pill} disabled={sent} onClick={() => answer(true)}>
           {fromServer(question.button)}
         </button>
         {question.choices.map(({ id, label }) => (
@@ -819,7 +819,7 @@ function Undo({
         }
       >
         <div className="flex flex-wrap gap-2">
-          <button type="button" className={primary} disabled={!onUndo} onClick={onUndo}>
+          <button type="button" className={pill} disabled={!onUndo} onClick={onUndo}>
             {undoing ? t('Undoing…') : t('Undo')}
           </button>
           <button

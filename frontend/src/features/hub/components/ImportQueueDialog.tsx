@@ -76,21 +76,17 @@ export default function ImportQueueDialog({ onClose }: { onClose: () => void }) 
           </button>
         ) : null
       }
+      done
       footerRight={
-        <>
-          {running ? (
-            <button
-              type="button"
-              onClick={halt ? resumeImport : pauseImport}
-              className={`btn ${halt ? 'btn--primary' : 'btn--secondary'}`}
-            >
-              {halt ? t('Go on') : t('Pause')}
-            </button>
-          ) : null}
-          <button type="button" onClick={onClose} className="btn btn--secondary">
-            {t('Close')}
+        running ? (
+          <button
+            type="button"
+            onClick={halt ? resumeImport : pauseImport}
+            className={`btn ${halt ? 'btn--primary' : 'btn--secondary'}`}
+          >
+            {halt ? t('Go on') : t('Pause')}
           </button>
-        </>
+        ) : null
       }
     >
       <div className="space-y-5">

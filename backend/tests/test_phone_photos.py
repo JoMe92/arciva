@@ -7,14 +7,17 @@ import pytest_asyncio
 
 from backend.app import models
 
+# The account of `mock_user` in conftest.py.
+USER = uuid.UUID("12345678-1234-5678-1234-567812345678")
+
 
 @pytest_asyncio.fixture
-async def photo(TestSessionLocal, mock_user):
+async def photo(TestSessionLocal):
     """A photo of a phone in a project, with everything that a list says about it."""
     async with TestSessionLocal() as db:
-        project = models.Project(user_id=mock_user.id, title="Phone photos")
+        project = models.Project(user_id=USER, title="Phone photos")
         asset = models.Asset(
-            user_id=mock_user.id,
+            user_id=USER,
             original_filename="Screenshot_1.png",
             mime="image/png",
             size_bytes=1,
@@ -29,9 +32,7 @@ async def photo(TestSessionLocal, mock_user):
         db.add_all([project, asset])
         await db.flush()
         db.add(
-            models.ProjectAsset(
-                project_id=project.id, asset_id=asset.id, user_id=mock_user.id
-            )
+            models.ProjectAsset(project_id=project.id, asset_id=asset.id, user_id=USER)
         )
         await db.commit()
         yield asset, project

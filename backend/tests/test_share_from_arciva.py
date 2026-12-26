@@ -130,6 +130,9 @@ async def test_publish_see_and_answer(
     detail = (await client.get(url)).json()
     assert detail["selection_new"] and detail["chosen"] == 1
     assert detail["open_comments"] == 1 and detail["views"] == 1
+    listed = (await client.get("/v1/galleries")).json()[0]
+    assert listed["selection_sent_at"] == detail["visitors"][0]["sent_at"] is not None
+    assert listed["still_choosing"] == 0
     assert detail["photos"][1]["chosen_by"] == ["Jana"]
     assert detail["photos"][1]["stars"] == [["Jana", 4]]
     assert detail["visitors"][0]["message"] == "Done"
@@ -146,6 +149,7 @@ async def test_publish_see_and_answer(
     detail = (await client.get(url)).json()
     # What the owner did is no news for the owner.
     assert not detail["selection_new"] and detail["open_comments"] == 0
+    assert (detail["selection_sent_at"], detail["still_choosing"]) == (None, 1)
     seen = (await visitor.get(path)).json()
     assert [(c["text"], c["by_owner"], c["done"]) for c in seen["comments"]] == [
         ("Lighter, please", False, True),

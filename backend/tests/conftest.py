@@ -5,10 +5,13 @@ import tempfile
 import sys
 from pathlib import Path as _P
 
+import asyncpg
 import pytest
 import pytest_asyncio
 from httpx import AsyncClient, ASGITransport
 from pydantic import SecretStr
+from sqlalchemy import text
+from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import (
     create_async_engine,
     async_sessionmaker,
@@ -23,8 +26,43 @@ if _REPO_ROOT not in sys.path:
 # A folder for each run, so that two checkouts can be tested at the same time.
 _OWN_FOLDER = tempfile.TemporaryDirectory(prefix="arciva-tests-")
 _DEFAULT_DB_PATH = Path(_OWN_FOLDER.name) / "app.db"
+#: The name of this process if pytest-xdist runs the tests in several.
+_WORKER = os.environ.get("PYTEST_XDIST_WORKER", "")
+if _WORKER:
+    # Without this, all of them would get those that the first process has set.
+    del os.environ["APP_DB_PATH"], os.environ["APP_MEDIA_ROOT"]
 os.environ.setdefault("APP_DB_PATH", str(_DEFAULT_DB_PATH))
 os.environ.setdefault("APP_MEDIA_ROOT", str(Path(_OWN_FOLDER.name) / "media"))
+
+
+def _database_of_this_worker(address: str) -> str:
+    """An empty PostgreSQL database next to the given one: the tests delete tables."""
+    url = make_url(address)
+    name = f"{url.database}_{_WORKER}"
+
+    async def create() -> None:
+        connection = await asyncpg.connect(
+            host=url.host,
+            port=url.port or 5432,
+            user=url.username,
+            password=url.password,
+            database=url.database,
+        )
+        try:
+            await connection.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
+            # Another worker may copy the usual template at the same moment.
+            await connection.execute(f'CREATE DATABASE "{name}" TEMPLATE template0')
+        finally:
+            await connection.close()
+
+    asyncio.run(create())
+    return url.set(database=name).render_as_string(hide_password=False)
+
+
+if _WORKER:
+    for _variable in ("TEST_DATABASE_URL", "TEST_POSTGRESQL_URL"):
+        if os.environ.get(_variable):
+            os.environ[_variable] = _database_of_this_worker(os.environ[_variable])
 
 #: An empty PostgreSQL database, in which the tests may delete everything. Without it,
 #: they use SQLite.
@@ -162,23 +200,31 @@ def TestSessionLocal(test_engine):
     return async_sessionmaker(test_engine, expire_on_commit=False, class_=AsyncSession)
 
 
-@pytest_asyncio.fixture(scope="session", autouse=True)
-async def mock_user(TestSessionLocal):
+@pytest_asyncio.fixture(scope="module", autouse=True)
+async def mock_user(test_engine, TestSessionLocal):
+    """The only account, in a database without the data of other files.
+
+    With several processes, nobody knows which files ran before in the same one.
+    """
     import uuid
     from backend.app import models
+    from backend.app.db import Base
 
+    async with test_engine.begin() as connection:
+        if connection.dialect.name == "sqlite":
+            await connection.execute(text("PRAGMA defer_foreign_keys = ON"))
+        for table in reversed(Base.metadata.sorted_tables):
+            await connection.execute(table.delete())
     async with TestSessionLocal() as session:
-        user_id = uuid.UUID("12345678-1234-5678-1234-567812345678")
-        user = await session.get(models.User, user_id)
-        if not user:
-            user = models.User(
-                id=user_id,
+        session.add(
+            models.User(
+                id=uuid.UUID("12345678-1234-5678-1234-567812345678"),
                 email="test@example.com",
                 password_hash="mock",
                 is_owner=True,
             )
-            session.add(user)
-            await session.commit()
+        )
+        await session.commit()
 
 
 @pytest.fixture(scope="session")

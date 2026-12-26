@@ -1,4 +1,4 @@
-import React, { useState, useLayoutEffect, useRef } from 'react'
+import React, { useEffect, useState, useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { ColorTag } from '../types'
 import { COLOR_MAP } from '../utils'

@@ -36,6 +36,7 @@ import { FaintSpotsView } from '../layers/FaintSpotsView'
 import { PhotoToolOverlay } from '../layers/PhotoToolOverlay'
 import type { LocalEdits } from '../layers/useLocalEdits'
 import { PhotoGridLayout, type GridHandle } from './PhotoGridLayout'
+import type { DateName } from '../../../shared/dateScale'
 import type { GridPlace } from '../../../shared/gridPlace'
 import { MIN_COLUMNS, useThumbSize } from '../../../shared/thumbSize'
 import { PREVIEW_LONG_EDGE, useSharpPart } from '../../../shared/hooks/useSharpPart'
@@ -85,7 +86,7 @@ export function GridView({
   compact?: boolean
   selecting?: boolean
   /** Only for photos sorted by date. */
-  dateLabel?: (photo: Photo) => string
+  dateLabel?: (photo: Photo) => DateName
   place?: React.RefObject<GridPlace>
   listKey?: string
   /** The edits to show, with those of a slider that is being moved. */

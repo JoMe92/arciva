@@ -36,6 +36,12 @@ class BackupQueue(
         /** Here is what was copied from memory cards. */
         const val IMPORTS = "DCIM/Arciva"
 
+        /**
+         * Here `FilesPlugin` saves exports and originals. They can be of any camera. Before
+         * Android 10, only the name of the last folder is known.
+         */
+        private val SAVED = listOf("Pictures/Arciva", "Movies/Arciva", "Arciva")
+
         /** `importsMobile` says whether copies of cards may be sent on a metered network. */
         fun of(
             photos: List<GalleryFile>,
@@ -73,7 +79,12 @@ class BackupQueue(
         fun importOf(folder: String?, imports: List<ImportFolder>) =
             folder?.let { imports.firstOrNull { import -> it.isIn(import.path) } }
 
-        fun isCardCopy(folder: String?) = folder?.isIn(IMPORTS) ?: false
+        fun originOf(folder: String?) = when {
+            folder == null -> FileOrigin.GALLERY
+            folder.isIn(IMPORTS) -> FileOrigin.CARD
+            SAVED.any(folder::isIn) -> FileOrigin.SAVED
+            else -> FileOrigin.GALLERY
+        }
 
         private fun String.isIn(path: String) = this == path || startsWith("$path/")
 

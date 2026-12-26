@@ -53,6 +53,7 @@ You can also begin at a project: choose **Photos of this phone** in its menu **â
 
 - Photos you delete in Arciva stay on the phone, and are not sent again.
 - If you delete the project of a rule, new photos go to your library, and the rule asks for another project.
+- If you take a photo out of a project and later set up a new phone with the same photos and a rule for this project, the photo is put into it again.
 - After a change of the server or the account, the rules wait until you turn on the backup again.
 - **Free up space** deletes photos from the phone that are safely on the server. Arciva checks each one right before. Needs Android 11 or later.
 

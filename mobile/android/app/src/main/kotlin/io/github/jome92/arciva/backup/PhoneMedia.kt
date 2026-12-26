@@ -30,7 +30,7 @@ class PhonePhoto(
     val albumName: String,
 ) : GalleryFile {
     override val isCamera = BackupQueue.isCamera(folder, albumName)
-    override val origin = if (BackupQueue.isCardCopy(folder)) FileOrigin.CARD else FileOrigin.GALLERY
+    override val origin = BackupQueue.originOf(folder)
     override val key = uri.toString()
     override val version = "$size-$modified"
 

@@ -16,7 +16,7 @@ class GalleryPhoto(
     override val version: String = "1",
 ) : Photo(name, bytes), GalleryFile {
     override val isCamera = albumId == "cam"
-    override val origin = if (BackupQueue.isCardCopy(folder)) FileOrigin.CARD else FileOrigin.GALLERY
+    override val origin = BackupQueue.originOf(folder)
 }
 
 class BackupQueueTest {
@@ -50,7 +50,19 @@ class BackupQueueTest {
         val copy = GalleryPhoto("a.jpg", "party", folder = "DCIM/Arciva/Party")
         val queue = BackupQueue.of(listOf(copy), listOf(Rule("r", setOf("party"), null, null, false, null)))
         assertEquals(FileOrigin.CARD, queue.files.single().origin)
-        assertFalse(BackupQueue.isCardCopy("DCIM/Arcivat"))
+        assertEquals(FileOrigin.GALLERY, BackupQueue.originOf("DCIM/Arcivat"))
+    }
+
+    @Test
+    fun `pictures that Arciva saved are backed up but are no photos of the phone`() {
+        for (folder in listOf("Pictures/Arciva", "Movies/Arciva")) {
+            val saved = GalleryPhoto("a.jpg", "saved", folder = folder)
+            val file = BackupQueue.of(listOf(saved), listOf(Rule("r", setOf("saved"), "7", null, false, null))).files.single()
+            assertEquals(FileOrigin.SAVED, file.origin)
+            assertEquals("7", file.project)
+        }
+        assertEquals(FileOrigin.GALLERY, BackupQueue.originOf("Pictures/Arcivat"))
+        assertEquals(FileOrigin.GALLERY, BackupQueue.originOf(null))
     }
 
     @Test

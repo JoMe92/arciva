@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Origin of a photo
-Each photo that the backup of the app sends from the gallery of a phone SHALL be marked as a phone photo. Photos from memory cards, drives, other apps and files picked by hand SHALL NOT be marked. The mark SHALL be shown on the photo, SHALL be found by the search, and SHALL NOT be written into files or exports. A user SHALL be able to set and remove it.
+Each photo that the backup of the app sends from the gallery of a phone SHALL be marked as a phone photo. Photos from memory cards, drives, other apps, files picked by hand and pictures that Arciva itself saved on the phone SHALL NOT be marked. The mark SHALL be shown on the photo, SHALL be found by the search, and SHALL NOT be written into files or exports. A user SHALL be able to set and remove it.
 
 #### Scenario: Backup
 - **WHEN** the backup sends a photo of the camera album

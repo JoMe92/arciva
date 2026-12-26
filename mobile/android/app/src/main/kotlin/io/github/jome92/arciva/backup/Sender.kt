@@ -9,8 +9,8 @@ import java.io.IOException
 import java.io.InputStream
 import java.security.MessageDigest
 
-/** Where a file came from. */
-enum class FileOrigin { GALLERY, CARD, SHARED, PICKED }
+/** Where a file came from. `SAVED` are pictures that Arciva itself put into the gallery. */
+enum class FileOrigin { GALLERY, CARD, SHARED, PICKED, SAVED }
 
 /** A file of this device, wherever it is. */
 interface SourceFile {

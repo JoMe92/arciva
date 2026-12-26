@@ -1,5 +1,5 @@
 import React from 'react'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -133,6 +133,38 @@ describe('QuickFixPanel', () => {
     expect(onLiveStateChange).toHaveBeenLastCalledWith(null)
     fireEvent.click(screen.getByRole('button', { name: 'Reset vignette' }))
     expect(onQuickFixGroupReset).toHaveBeenCalledWith('vignette')
+  })
+
+  it('makes one step of a drag, also with a rest on the way', () => {
+    vi.useFakeTimers()
+    try {
+      const onQuickFixChange = vi.fn()
+      renderPanel(true, undefined, { onQuickFixChange })
+      openTab('Light')
+      const slider = screen.getByTestId('quickfix-exposure-slider')
+      fireEvent.pointerDown(slider, { pointerId: 1 })
+      fireEvent.change(slider, { target: { value: '25' } })
+      act(() => void vi.advanceTimersByTime(1000))
+      expect(onQuickFixChange).not.toHaveBeenCalled()
+      fireEvent.change(slider, { target: { value: '50' } })
+      fireEvent.pointerUp(slider, { pointerId: 1 })
+      expect(onQuickFixChange).toHaveBeenCalledTimes(1)
+      const change = onQuickFixChange.mock.calls[0][0]
+      expect(change(createDefaultQuickFixState()).exposure.exposure).toBe(2)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('offers split toning only for photos that have it', () => {
+    const { unmount } = renderPanel(false)
+    openTab('Color')
+    expect(screen.queryByRole('button', { name: /^Split Toning/ })).toBeNull()
+    unmount()
+    const toned = createDefaultQuickFixState()
+    toned.splitToning.shadowSat = 0.4
+    renderPanel(false, undefined, { quickFixState: toned })
+    expect(screen.getByRole('button', { name: 'Split Toning changed' })).toBeInTheDocument()
   })
 
   it('keeps what concerns all edits above the tools', () => {

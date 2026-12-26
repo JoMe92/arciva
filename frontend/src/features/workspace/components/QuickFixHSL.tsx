@@ -50,6 +50,7 @@ export function QuickFixHSL({ state, onChange, disabled, sliderEvents }: QuickFi
         <div className="flex flex-wrap gap-2">
           {CHANNELS.map(({ key, label, color }) => {
             const isActive = activeChannel === key
+            const changed = Object.values(state[key]).some((value) => Math.abs(value) > 1e-3)
             return (
               <button
                 key={key}
@@ -57,11 +58,15 @@ export function QuickFixHSL({ state, onChange, disabled, sliderEvents }: QuickFi
                 onClick={() => setActiveChannel(key)}
                 disabled={disabled}
                 title={label}
-                className={`touch-compact h-6 w-6 rounded-full pointer-coarse:h-9 pointer-coarse:w-9 border border-[var(--border-strong,#C8BFAF)] transition focus:outline-none focus:ring-2 focus:ring-offset-1 ${isActive ? 'ring-2 ring-blue-500 ring-offset-2' : ''}`}
+                className={`relative touch-compact h-6 w-6 rounded-full pointer-coarse:h-9 pointer-coarse:w-9 border border-[var(--border-strong,#C8BFAF)] transition focus:outline-none focus:ring-2 focus:ring-offset-1 ${isActive ? 'ring-2 ring-blue-500 ring-offset-2' : ''}`}
                 style={{ backgroundColor: color }}
-                aria-label={label}
+                aria-label={changed ? t('{name}, changed', { name: label }) : label}
                 aria-pressed={isActive}
-              />
+              >
+                {changed ? (
+                  <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full border-2 border-surface bg-text" />
+                ) : null}
+              </button>
             )
           })}
         </div>

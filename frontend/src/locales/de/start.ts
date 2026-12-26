@@ -742,6 +742,8 @@ const texts: Texts = {
   'Move between photos': 'Zwischen Fotos wechseln',
   'Zoom in, zoom out, fit': 'Vergrößern, verkleinern, einpassen',
   'Show only the photo': 'Nur das Foto anzeigen',
+  'Show every pixel, and back to the whole photo': 'Jedes Pixel zeigen und zurück zum ganzen Foto',
+  'Zoom in, zoom out': 'Vergrößern, verkleinern',
   'Add to a project': 'Zu einem Projekt hinzufügen',
   'Turn right or left': 'Nach rechts oder links drehen',
   'Move to the trash': 'In den Papierkorb legen',

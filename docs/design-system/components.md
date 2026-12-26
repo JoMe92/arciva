@@ -116,7 +116,7 @@ For one choice that needs a second line, for example the purpose in `ExportDialo
 
 ## Slider
 
-`SliderControl` in `QuickFixSlider.tsx` for edits. The label is on the left and the value on the right. Values with a middle start there. A changed value is bold and resets with a click on it; a double click on the slider does the same.
+`SliderControl` in `QuickFixSlider.tsx` for edits. The label is on the left and the value on the right. Values with a middle start there. A click on the value makes it a field for a number. A changed value is bold, with a button beside it that resets it; a double click on the slider does the same. With Shift, an arrow key moves ten steps, with Alt a tenth of one.
 
 - The photo changes while the slider moves, but only the end is one step for undo.
 - Give the value a unit where there is one, through `format`.
@@ -269,7 +269,7 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 
 - `ZoomControls.tsx` at the bottom right, `CompareButton.tsx` at the top right, on `--photo-control`.
 - `VideoPlayer.tsx` takes the place of the photo for videos, with the controls of the browser. If it does not know the format, it offers the download.
-- `PhotoTonesPanel.tsx` at the bottom left, on a phone at the top left: the histogram.
+- `PhotoTonesPanel.tsx` at the bottom left, on a phone at the top left: the histogram. While the tools for editing are beside the photo, `HistogramBar` shows it above them instead.
 - `StackBadge` in `Views.tsx`: the number of photos in a stack. In a grid it is a button of full touch size, in the film strip only a sign.
 - `SplitView.tsx`: the line between before and after.
 - `Stage.tsx` in `features/creations`: a page with photos and texts that can be moved, with round handles at the corners of the chosen one, and thin lines in `--primary` where it snaps.

@@ -1,5 +1,5 @@
 import React from 'react'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { formatSigned, SliderControl, type SliderControlProps } from '../components/QuickFixSlider'
 import { quickFixStateFromApi, quickFixStateToPayload } from '../quickFixState'
@@ -45,6 +45,38 @@ describe('SliderControl', () => {
     expect(slider.min).toBe('0')
     expect(slider).toHaveAttribute('aria-valuetext', '50')
     expect(screen.queryByRole('button', { name: 'Reset Contrast' })).toBeNull()
+  })
+})
+
+describe('small and large steps', () => {
+  const press = (props: object, init: object) => {
+    const { onChange, slider } = renderSlider(props)
+    fireEvent.keyDown(slider, { key: 'ArrowRight', ...init })
+    return onChange.mock.calls
+  }
+
+  it('moves ten steps with Shift, and a tenth of one with Alt', () => {
+    expect(press({ value: 0.2 }, { shiftKey: true })).toEqual([[0.3]])
+  })
+  it('shows what was set with Alt', () => {
+    expect(press({ value: 0.2 }, { altKey: true })).toEqual([[0.201]])
+    cleanup()
+    renderSlider({ value: 0.201 })
+    expect(screen.getByText('+20.1')).toBeInTheDocument()
+  })
+  it('stops at the end, and leaves plain arrow keys to the browser', () => {
+    expect(press({ value: 0.95 }, { shiftKey: true })).toEqual([[1]])
+    cleanup()
+    expect(press({ value: 0.2 }, {})).toEqual([])
+  })
+  it('follows the mouse slowly while Alt is held', () => {
+    const { slider, onChange } = renderSlider({ value: 0.2 })
+    // jsdom has no pointer events with these fields.
+    const move = new MouseEvent('pointermove', { bubbles: true, altKey: true, buttons: 1 })
+    fireEvent(slider, move)
+    fireEvent.change(slider, { target: { value: '25' } })
+    fireEvent.change(slider, { target: { value: '45' } })
+    expect(onChange.mock.calls).toEqual([[0.2], [0.22]])
   })
 })
 

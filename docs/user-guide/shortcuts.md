@@ -42,6 +42,8 @@ A right-click shows what you can do, with the shortcut beside it:
 | `Shift` with an arrow key, `Home` or `End` | Select all photos on the way (grid) |
 | `Enter` | Open the photo (grid) |
 | `F` | Show only the photo |
+| `Z`, or a double click | Show every pixel (100 %), and back to the whole photo |
+| `+` / `-` | Zoom in / zoom out |
 | `I` | Info |
 | `1` to `5` | Stars. The same key again removes them |
 | `Shift`+`1` to `5` | Stars, and on to the next photo |

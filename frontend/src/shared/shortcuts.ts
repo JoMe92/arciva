@@ -60,6 +60,8 @@ const PROJECT: ShortcutSection[] = [
       [t('Shift + arrow keys'), t('Select more photos in the grid')],
       [t('Enter', undefined, 'key'), t('Open the photo in the grid')],
       ['F', t('Show only the photo')],
+      ['Z', t('Show every pixel, and back to the whole photo')],
+      ['+ / -', t('Zoom in, zoom out')],
       ['I', t('Show the info of the photo')],
       [t('Hold B'), t('Show the photo without edits')],
       ['Y', t('Show before and after side by side')],

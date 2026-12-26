@@ -1,6 +1,7 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { photoPixels } from '../layers/photoPixels'
-import { clippedParts, countTones, highestTone, tonePath, type PhotoTones } from '../photoTones'
+import { clippedParts, highestTone, tonePath, type PhotoTones } from '../photoTones'
+import { tonesOf, useShownTones } from '../shownPixels'
 import type { PhotoAids } from '../usePhotoAids'
 import { CheckIcon } from './icons'
 import { t } from '../../../shared/i18n'
@@ -45,7 +46,15 @@ const CHANNELS = [
   { name: 'blue', color: '#5b8cff' },
 ] as const
 
-function Curves({ tones }: { tones: PhotoTones | null }) {
+/** The brightness of a photo, on a dark ground. */
+export function ToneCurves({
+  tones,
+  only,
+}: {
+  tones: PhotoTones | null
+  /** Without it, all three colors. */
+  only?: (typeof CHANNELS)[number]['name']
+}) {
   const highest = tones ? highestTone(tones) : 1
   return (
     <svg
@@ -62,7 +71,7 @@ function Curves({ tones }: { tones: PhotoTones | null }) {
         vectorEffect="non-scaling-stroke"
       />
       {tones
-        ? CHANNELS.map(({ name, color }) => (
+        ? CHANNELS.filter(({ name }) => !only || name === only).map(({ name, color }) => (
             <path
               key={name}
               d={tonePath(tones[name], highest)}
@@ -82,15 +91,19 @@ export function PhotoTonesPanel({
   aids,
   onToggle,
   compact,
+  withButton = true,
 }: {
   image: ImageData | null
   aids: PhotoAids
   onToggle: (aid: keyof PhotoAids) => void
   compact: boolean
+  /** Whether a button on the photo opens it. */
+  withButton?: boolean
 }) {
-  const tones = useMemo(() => (image && aids.histogram ? countTones(image) : null), [aids, image])
+  const tones = image && aids.histogram ? tonesOf(image) : null
   const place = `absolute left-3 z-20 ${compact ? 'top-3' : 'bottom-3'}`
   if (!aids.histogram) {
+    if (!withButton) return null
     return (
       <button
         type="button"
@@ -109,27 +122,12 @@ export function PhotoTonesPanel({
       aria-label={t('Brightness of the photo')}
       className={`${place} w-56 overflow-hidden rounded-card bg-photo-control text-on-photo`}
     >
-      <Curves tones={tones} />
+      <ToneCurves tones={tones} />
       <div className="flex justify-between px-3 pt-1 text-caption tabular-nums">
-        <span>{t('Black {word}', { word: tones ? percent(tones.shadows) : '–' })}</span>
-        <span>{t('White {word}', { word: tones ? percent(tones.highlights) : '–' })}</span>
+        <LostParts tones={tones} />
       </div>
       <div className="flex items-center justify-between pl-1">
-        <button
-          type="button"
-          aria-pressed={aids.clipping}
-          title={t('Marks white places in red and black ones in blue (J)')}
-          onClick={() => onToggle('clipping')}
-          className="btn btn--photo btn--compact gap-2 bg-transparent px-2"
-        >
-          <span
-            aria-hidden="true"
-            className={`grid h-4 w-4 place-items-center rounded border border-on-photo ${aids.clipping ? 'bg-on-photo text-photo-backdrop' : ''}`}
-          >
-            {aids.clipping ? <CheckIcon className="h-3 w-3" /> : null}
-          </span>
-          {t('Mark in photo')}
-        </button>
+        <MarkButton on={aids.clipping} onToggle={() => onToggle('clipping')} />
         <button
           type="button"
           aria-label={t('Hide the histogram')}
@@ -144,7 +142,65 @@ export function PhotoTonesPanel({
   )
 }
 
-function HistogramIcon() {
+function LostParts({ tones }: { tones: PhotoTones | null }) {
+  return (
+    <>
+      <span>{t('Black {word}', { word: tones ? percent(tones.shadows) : '–' })}</span>
+      <span>{t('White {word}', { word: tones ? percent(tones.highlights) : '–' })}</span>
+    </>
+  )
+}
+
+function MarkButton({ on, onToggle }: { on: boolean; onToggle: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      title={t('Marks white places in red and black ones in blue (J)')}
+      onClick={onToggle}
+      className="btn btn--photo btn--compact gap-2 bg-transparent px-2"
+    >
+      <span
+        aria-hidden="true"
+        className={`grid h-4 w-4 place-items-center rounded border border-on-photo ${on ? 'bg-on-photo text-photo-backdrop' : ''}`}
+      >
+        {on ? <CheckIcon className="h-3 w-3" /> : null}
+      </span>
+      {t('Mark in photo')}
+    </button>
+  )
+}
+
+/** The histogram above the tools, where nothing covers the photo. */
+export function HistogramBar({
+  facts,
+  marked,
+  onMark,
+}: {
+  /** How the photo was taken. */
+  facts?: string | null
+  marked: boolean
+  onMark: () => void
+}) {
+  const { open, tones } = useShownTones()
+  if (!open) return null
+  return (
+    <div
+      role="group"
+      aria-label={t('Brightness of the photo')}
+      className="mx-3 mt-2 flex-shrink-0 overflow-hidden rounded-card bg-photo-backdrop text-on-photo"
+    >
+      <ToneCurves tones={tones} />
+      <div className="flex items-center justify-between gap-2 px-3 text-caption tabular-nums">
+        <LostParts tones={tones} />
+        <MarkButton on={marked} onToggle={onMark} />
+      </div>
+      {facts ? <p className="px-3 pb-2 text-caption tabular-nums">{facts}</p> : null}
+    </div>
+  )
+}
+
+export function HistogramIcon() {
   return (
     <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden="true">
       <path d="M3 20v-3l3-2 3-7 3 4 3-8 3 9 3 4v3z" />

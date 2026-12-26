@@ -64,6 +64,8 @@ type QuickFixControlsProps = {
   canRedo?: boolean
   onUndo?: () => void
   onRedo?: () => void
+  histogram?: React.ReactNode
+  histogramSwitch?: { on: boolean; onToggle: () => void }
   onCopyEdits?: () => void
   onPasteEdits?: () => void
 }
@@ -462,6 +464,8 @@ export function InspectorPanel({
                 canRedo={quickFixControls?.canRedo}
                 onUndo={quickFixControls?.onUndo}
                 onRedo={quickFixControls?.onRedo}
+                histogram={quickFixControls?.histogram}
+                histogramSwitch={quickFixControls?.histogramSwitch}
                 onCopyEdits={quickFixControls?.onCopyEdits}
                 onPasteEdits={quickFixControls?.onPasteEdits}
               />

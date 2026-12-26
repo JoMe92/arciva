@@ -3,6 +3,8 @@ import { QuickFixCurvesState, CurvePoint } from '../quickFixState'
 import { QuickFixGroup } from './QuickFixGroup'
 import { SliderControl, SliderControlProps } from './QuickFixSlider'
 import { CurveEditor } from './CurveEditor'
+import { highestTone } from '../photoTones'
+import { useShownTones } from '../shownPixels'
 import { t } from '../../../shared/i18n'
 
 type QuickFixCurvesProps = {
@@ -14,6 +16,8 @@ type QuickFixCurvesProps = {
     'onPointerDown' | 'onPointerUp' | 'onPointerCancel' | 'onBlur'
   >
 }
+
+const isStraight = (points: CurvePoint[]) => points.every(({ x, y }) => Math.abs(x - y) < 1e-3)
 
 type Channel = 'master' | 'luminance' | 'red' | 'green' | 'blue'
 
@@ -33,6 +37,13 @@ export function QuickFixCurves({ state, onChange, disabled, sliderEvents }: Quic
   )
 
   const points = state[activeChannel]
+  const { tones } = useShownTones()
+  const shownTones = tones
+    ? (activeChannel === 'master' || activeChannel === 'luminance'
+        ? (['red', 'green', 'blue'] as const)
+        : [activeChannel]
+      ).map((name) => ({ values: tones[name], highest: highestTone(tones) }))
+    : []
   const activeColor = CHANNELS.find((c) => c.id === activeChannel)?.color || 'currentColor'
 
   const handlePointsChange = (newPoints: CurvePoint[]) => {
@@ -58,11 +69,13 @@ export function QuickFixCurves({ state, onChange, disabled, sliderEvents }: Quic
         <div className="grid grid-cols-5 gap-1 p-1 bg-[var(--surface-muted,#F3EBDD)] rounded-lg border border-[var(--border,#EDE1C6)]">
           {CHANNELS.map((channel) => {
             const isActive = activeChannel === channel.id
+            const changed = !isStraight(state[channel.id])
             return (
               <button
                 key={channel.id}
                 type="button"
                 onClick={() => setActiveChannel(channel.id)}
+                aria-pressed={isActive}
                 disabled={disabled}
                 className={`
                                     rounded-md py-1 text-[11px] font-bold uppercase tracking-wider transition-all
@@ -77,6 +90,14 @@ export function QuickFixCurves({ state, onChange, disabled, sliderEvents }: Quic
                 }}
               >
                 {channel.label}
+                {changed ? ' ' : null}
+                {changed ? (
+                  <span
+                    role="img"
+                    aria-label={t('changed')}
+                    className="inline-block h-1.5 w-1.5 rounded-full bg-current align-middle"
+                  />
+                ) : null}
               </button>
             )
           })}
@@ -84,10 +105,13 @@ export function QuickFixCurves({ state, onChange, disabled, sliderEvents }: Quic
 
         {/* Editor */}
         <CurveEditor
+          key={activeChannel}
           points={points}
           onChange={handlePointsChange}
           color={activeColor}
+          tones={shownTones}
           disabled={disabled}
+          sliderEvents={sliderEvents}
         />
 
         <SliderControl

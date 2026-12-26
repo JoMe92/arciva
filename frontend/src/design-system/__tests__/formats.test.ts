@@ -69,3 +69,8 @@ it('writes no percent signs into a text', () => {
 it('writes no percent signs beside a value', () => {
   expect(found(/\} %|\)\}%/, /`[^`]*\}%/)).toEqual([])
 })
+
+/* Without `formatNumber`, 1234 has no sign for the thousands. */
+it('writes no number of photos as it is', () => {
+  expect(found(/>\{([\w.]+\.)?(count|photos|total)\}</)).toEqual([])
+})

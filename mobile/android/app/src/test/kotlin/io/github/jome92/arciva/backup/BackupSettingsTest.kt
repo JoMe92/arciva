@@ -66,6 +66,17 @@ class BackupSettingsTest {
         assertFalse(open().seenBy("you").enabled)
     }
 
+    /** Were they two, the app could be killed while the first backup is off and the second has no rule. */
+    @Test
+    fun `the first rule and the backup are stored in one step`() {
+        val before = stored.writes
+        settings.connect("you", listOf(alps))
+        assertEquals(before + 1, stored.writes)
+        assertEquals("you" to listOf(alps), open().account to open().rules)
+        assertTrue(open().enabled)
+        assertEquals(listOf(party, camera), open().seenBy("me").rules)
+    }
+
     @Test
     fun `changing an offered rule only stores it for the second account`() {
         val changed = listOf(offered[0].copy(project = "8", title = "Alps"), camera)
@@ -209,8 +220,12 @@ class BackupSettingsTest {
 }
 
 /** Like those of Android, only in memory. */
-private class Preferences : SharedPreferences {
+class Preferences : SharedPreferences {
     private val values = mutableMapOf<String, Any?>()
+
+    /** How often something was written. The app can be killed after each of them. */
+    var writes = 0
+        private set
 
     fun clear() = values.clear()
 
@@ -242,7 +257,10 @@ private class Preferences : SharedPreferences {
         override fun putBoolean(key: String, value: Boolean) = put(key, value)
         override fun remove(key: String) = put(key, null)
         override fun clear() = later(values::clear)
-        override fun apply() = changes.forEach { it() }
+        override fun apply() {
+            changes.forEach { it() }
+            writes++
+        }
         override fun commit() = true.also { apply() }
     }
 }

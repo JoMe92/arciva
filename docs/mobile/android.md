@@ -23,6 +23,7 @@ Turn it on in the settings of Arciva. **Rules** say which albums go into which p
 | `BackupQueue.kt` | Which rule a file belongs to, and whether something is left to do for it |
 | `BackupRun.kt` | One run: creates projects, sends, and looks again until nothing is left. Knows nothing of Android either. |
 | `BackupState.kt` | Counts for the interface, and why photos wait |
+| `AccountBackup.kt` | What one account hears about the files of the phone |
 | `BackupSettings.kt` | The rules, and the server and account they count for |
 | `BackupLog.kt` | What the server has of each file and said about projects, for each server and account |
 | `PhoneMedia.kt` | Photos and albums of the phone. Reads the original files with their place. |

@@ -46,7 +46,6 @@ const texts: Texts = {
   'Your request': 'Deine Anfrage',
   'Drop the example picture here': 'Beispielbild hier ablegen',
   'Ask or hand over a task': 'Frage oder Aufgabe eingeben',
-  Send: 'Senden',
   'Hand me a task: find, sort, develop or export photos. Attach a picture whose look you like, or name a photographer, and I bring your photo there. Ask me anything about photography or about how this works.':
     'Gib mir eine Aufgabe: Fotos suchen, sortieren, entwickeln oder exportieren. Häng ein Bild an, dessen Look dir gefällt, oder nenne einen Fotografen oder eine Fotografin, und ich bringe dein Foto in diese Richtung. Frag mich alles rund um Fotografie oder wie das hier funktioniert.',
   'You can undo every change, and your original files stay as they are.':
@@ -55,7 +54,6 @@ const texts: Texts = {
     'Bevor ich etwas in den Papierkorb lege, frage ich dich. Endgültig löschen kann ich nichts.',
   'Your requests, and small versions of photos and pictures I look at, go to {company} and count towards your plan.':
     'Deine Anfragen und kleine Versionen der Fotos und Bilder, die ich ansehe, gehen an {company} und werden auf deinen Tarif angerechnet.',
-  'Sending…': 'Wird gesendet…',
   'Not sent. {problem}': 'Nicht gesendet. {problem}',
   'Download {name}': '{name} herunterladen',
   'Stopped.': 'Angehalten.',
@@ -235,22 +233,11 @@ const texts: Texts = {
   '{without_project} must be added to a project before a rating.':
     'Noch in keinem Projekt und deshalb nicht bewertet: {without_project}.',
   // features/galleries/Choosing.tsx
-  'Your selection was sent. Thank you.': 'Deine Auswahl wurde gesendet. Vielen Dank.',
-  '<0>{chosen} of {limit}</0> chosen, {value} more than agreed':
-    '<0>{chosen} von {limit}</0> ausgewählt, {value} mehr als vereinbart',
-  '<0>{chosen} of {limit}</0> chosen': '<0>{chosen} von {limit}</0> ausgewählt',
   '<0>{chosen}</0> chosen, {value} more than agreed':
     '<0>{chosen}</0> ausgewählt, {value} mehr als vereinbart',
-  '<0>{chosen}</0> chosen': '<0>{chosen}</0> ausgewählt',
-  'Send selection': 'Auswahl senden',
-  'Send {n} chosen photo': '{n} ausgewähltes Foto senden',
-  'Send {n} chosen photos': '{n} ausgewählte Fotos senden',
   'Afterwards, the selection cannot be changed, unless the person who shared the photos allows it again.':
     'Danach lässt sich die Auswahl nur noch ändern, wenn die Person, die die Fotos geteilt hat, es wieder erlaubt.',
-  'Message (optional)': 'Nachricht (optional)',
   'Note about this photo': 'Notiz zu diesem Foto',
-  Chosen: 'Ausgewählt',
-  Choose: 'Auswählen',
   'Change note': 'Notiz ändern',
   'Add note': 'Notiz hinzufügen',
   // features/galleries/GalleryFields.tsx

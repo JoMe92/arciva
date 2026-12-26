@@ -212,7 +212,9 @@ async def source_of(
     )
     if asset is None:
         return None
-    original = await home_files.bring(storage, asset.storage_uri, seconds=seconds)
+    original = await home_files.bring(
+        storage, asset.storage_uri, seconds=seconds, also_empty=True
+    )
     return Source(
         await asyncio.to_thread(fresh_originals.find, storage, asset, original),
         find_whole(asset, storage),

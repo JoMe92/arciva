@@ -561,7 +561,6 @@ const texts: Texts = {
   'Compare {selectedCount} photos': '{selectedCount} Fotos vergleichen',
   'Slideshow of {n} photo': 'Diashow mit {n} Foto',
   'Slideshow of {n} photos': 'Diashow mit {n} Fotos',
-  'Stack RAW pairs': 'RAW-Paare stapeln',
   'Next photo after rating': 'Nach dem Bewerten weiter',
   'Rename project': 'Projekt umbenennen',
   Breadcrumb: 'Navigationspfad',

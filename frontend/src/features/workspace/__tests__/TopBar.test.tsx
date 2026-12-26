@@ -166,7 +166,7 @@ describe('TopBar layout', () => {
       'New project from 3 photos…',
       'Remove from project',
       'Move to trash',
-      'Stack RAW pairs',
+      'Stack RAW and JPEG pairs',
       'Next photo after rating',
       'Settings',
       'User guide',
@@ -194,7 +194,7 @@ describe('TopBar layout', () => {
     expect(screen.getByRole('menuitem', { name: 'Move to trash' })).toBeInTheDocument()
     expect(screen.getByRole('menuitem', { name: 'Settings' })).toBeInTheDocument()
     expect(screen.queryByRole('menuitem', { name: 'Log out' })).toBeNull()
-    expect(screen.queryByRole('menuitemcheckbox', { name: 'Stack RAW pairs' })).toBeNull()
+    expect(screen.queryByRole('menuitemcheckbox', { name: 'Stack RAW and JPEG pairs' })).toBeNull()
   })
 
   it('has a menu for sharing on a desktop, and leaves the photos to the bar below', () => {
@@ -284,7 +284,7 @@ describe('TopBar layout', () => {
     const names = Array.from(screen.getByRole('menu').querySelectorAll('button')).map(
       (item) => item.textContent
     )
-    expect(names).toEqual(['Stack RAW pairs', 'Next photo after rating', 'Settings', 'User guide'])
+    expect(names).toEqual(['Stack RAW and JPEG pairs', 'Next photo after rating', 'Settings', 'User guide'])
   })
 
   it('starts one automatic correction', () => {

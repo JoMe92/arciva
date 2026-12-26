@@ -761,7 +761,7 @@ async def _source_of(asset: models.Asset, storage: PosixStorage) -> Path | None:
         path = await home_files.bring(storage, asset.storage_uri)
     except (ValueError, OriginalLost):
         return None
-    return path if path.exists() else None
+    return path if path and path.exists() else None
 
 
 def _name_of(asset: models.Asset | None) -> str:

@@ -19,6 +19,7 @@ const OLD = [
   'Change date',
   'Move back to the projects',
   'Clear all filters',
+  'Stack RAW pairs',
 ]
 
 it('names things as the list of words does', () => {

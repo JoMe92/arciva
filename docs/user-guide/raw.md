@@ -26,7 +26,7 @@ The screen, the magnified view and the export show the same result.
 Cameras offer looks such as Classic Chrome or Vivid. A JPEG has the look built in, a RAW file does not. With a profile, you choose it afterwards.
 
 1. Open a RAW photo in a project.
-2. Choose **Edit**, then the tool **Profile**. On a phone, it is the first tool in the bar.
+2. Choose **Edit**, then the part **Color**, and there the tool **Profile**.
 3. Choose one of the pictures. They show your own photo in each profile.
 
 ![A RAW photo with the tool Profile open](images/raw-profile.webp "Each picture shows the open photo in one profile.")

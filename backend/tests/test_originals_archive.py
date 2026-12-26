@@ -122,6 +122,7 @@ def test_ranges():
             parse_range(header, 100)
 
 
+@pytest.mark.alone
 @pytest.mark.parametrize("start", ["", "bytes=", "bytes=1-", "bytes=-"])
 def test_long_header_does_not_stop_the_server(start):
     began = time.perf_counter()

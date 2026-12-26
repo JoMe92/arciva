@@ -35,7 +35,7 @@ Usual types: `feat`, `fix`, `refactor`, `docs`, `style`, `test`, `chore`, `perf`
 | Website, in `website/` | `npm ci`, `npm test` |
 | Frontend, in the main folder | `pnpm --filter ./frontend lint`, `pnpm --filter ./frontend build`, `pnpm --filter ./frontend test --run` |
 
-CI uses `black` 24.3.0.
+CI uses `black` 24.3.0. It runs the backend tests in several processes, and those marked `alone` afterwards, see [Test](../backend/dev-guide.md#test). The tests of the frontend also read `docs/design-system/`, so run them after a change there.
 
 ## CI
 
@@ -44,14 +44,15 @@ CI uses `black` 24.3.0.
 | `backend-ci.yml` | Checks and tests for Python and Rust |
 | `frontend-ci.yml` | Lint, tests and build |
 | `android.yml` | Builds the app for Android, tests it in an emulator, and attaches it to a release |
-| `docker-check.yml` | Builds the image, reads photos in it, and starts it like on a server (`tools/image/check.sh`) |
+| `docker-check.yml` | Builds the image, reads photos in it, and starts it like on a server (`tools/image/check.sh`). Also builds and starts the [gallery host](../gallery-host.md) |
 | `codeql.yml` | Looks for security holes in our own code: Python, TypeScript, Rust and the workflows |
 | `sbom.yml` | Lists all packages (SBOM), and looks for known vulnerabilities in them |
 | `commit-lint.yml` | Title of the pull request |
 | `release-drafter.yml` | Draft of the release notes |
-| `docker-release.yml` | Publishes the image |
+| `docker-release.yml` | Publishes the image, and the one of the gallery host as `gallery-host-VERSION` |
 | `ios.yml` | Builds and tests the app for iPhone. Runs only when it is started by hand |
-| `desktop.yml` | Builds and tests the desktop application for Windows and Linux, and attaches it to a release |
+| `desktop.yml` | Builds and tests the desktop application for Windows and Linux, and attaches it to a release. If a pull request changes only `frontend/`, it uses only `linux-x64`, and of the backend tests only those that read the interface |
+| `ci-cache.yml` | Builds the native module for `desktop.yml` and downloads its packages, so that pull requests do not have to. Releases do not use this |
 | `website.yml` | Checks the website of the user guide, and publishes it from `main` |
 
 A new commit ends the checks of the one before it, in a pull request and on `develop`. On `main`, every commit is checked to the end.
@@ -88,7 +89,7 @@ tools/sbom/check.sh source
 
 1. Set the new version in `backend/app/version.py`, `frontend/package.json`, `native/Cargo.toml` and `native/Cargo.lock`, and merge `develop` into `main` as `chore: release vX.Y.Z`. Use a merge commit, not a squash, so that `main` has the whole history. Then merge `main` back into `develop`, also with a merge commit.
 2. Publish the GitHub release with the tag `vX.Y.Z`.
-3. `docker-release.yml` runs `docker-check.yml` first. Then it builds the image for amd64 and arm64 and publishes it as `ghcr.io/jome92/arciva` with the version and `latest`.
+3. `docker-release.yml` runs `docker-check.yml` first. Then it builds the image for amd64 and arm64 and publishes it as `ghcr.io/jome92/arciva` with the version and `latest`, and the gallery host as `gallery-host-X.Y.Z`.
 4. `desktop.yml` attaches the desktop packages with their checksums. If one is missing, run its failed jobs again within a day: `gh run rerun <ID> --failed`. Later, run the whole workflow again.
 5. `android.yml` attaches the [signed app](../mobile/android.md#signed-app) `arciva-android.apk`. The user guide links to the one of the newest release.
 6. `docker-release.yml` also attaches the SBOMs of the source code and the image. The check from step 3 stops the image if it finds a serious vulnerability with a fix: update the package, and publish a new version.

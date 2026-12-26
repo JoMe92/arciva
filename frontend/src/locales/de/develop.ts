@@ -95,8 +95,8 @@ const texts: Texts = {
   'Top left': 'Oben links',
   Centre: 'Mitte',
   'Colour of the watermark': 'Farbe des Wasserzeichens',
-  'Width of the watermark: {value} %': 'Breite des Wasserzeichens: {value} %',
-  'Opacity of the watermark: {value} %': 'Deckkraft des Wasserzeichens: {value} %',
+  'Width of the watermark: {value}': 'Breite des Wasserzeichens: {value}',
+  'Opacity of the watermark: {value}': 'Deckkraft des Wasserzeichens: {value}',
   // features/workspace/MergeDialog.tsx
   'Flat, keeps lines straight': 'Flach, Linien bleiben gerade',
   'Cylinder, for wide panoramas': 'Zylinder, für breite Panoramen',

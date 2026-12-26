@@ -214,7 +214,7 @@ const texts: Texts = {
   'Use only music that you may use for your film.':
     'Nimm nur Musik, die du für deinen Film verwenden darfst.',
   'Music file': 'Musikdatei',
-  'Uploading, {value} %': 'Wird hochgeladen, {value} %',
+  'Uploading, {value}': 'Wird hochgeladen, {value}',
   'Upload music': 'Musik hochladen',
   'Loading the music…': 'Musik wird geladen…',
   'No music yet. MP3, M4A, AAC, FLAC, OGG, Opus and WAV files up to 100 MB are possible.':

@@ -26,6 +26,7 @@ import {
 import { droppedFiles, pathOf } from '../shared/droppedFiles'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import { isTouchDevice } from '../shared/photoFiles'
+import { formatDate } from '../shared/format'
 import { LOCALE } from '../shared/language'
 import { rich, count, t } from '../shared/i18n'
 
@@ -365,7 +366,7 @@ export default function Switch() {
                         onClick={() => setCatalogId(entry.id)}
                         className={otherButton}
                       >
-                        {entry.name}, {new Date(entry.created_at).toLocaleDateString(LOCALE)}
+                        {entry.name}, {formatDate(entry.created_at)}
                       </button>
                     ))}
                   </div>

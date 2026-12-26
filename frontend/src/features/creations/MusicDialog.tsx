@@ -11,6 +11,7 @@ import {
   type Sound,
 } from '../../shared/api/sounds'
 import { timeLabel } from './document'
+import { formatPercent } from '../../shared/format'
 import { t } from '../../shared/i18n'
 
 export const SOUNDS_KEY = ['sounds']
@@ -80,7 +81,7 @@ export default function MusicDialog({
           className="btn btn--secondary"
         >
           {upload.isPending
-            ? t('Uploading, {value} %', { value: Math.round(sent * 100) })
+            ? t('Uploading, {value}', { value: formatPercent(sent) })
             : t('Upload music')}
         </button>
         {error ? (

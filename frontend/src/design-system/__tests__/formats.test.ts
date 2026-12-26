@@ -34,8 +34,8 @@ const total = (places: string[]) =>
  * What is left is in files that others changed at the same time. Lower the number when
  * you repair some, never raise it:
  *
- * pages/Switch.tsx 8 · features/hub/components/ImportStatus.tsx 5 ·
- * features/hub/ImageHubBrowser.tsx 4 · features/ai/SearchSettings.tsx 3 ·
+ * pages/Switch.tsx 7 · features/hub/components/ImportStatus.tsx 5 ·
+ * features/hub/ImageHubBrowser.tsx 2 · features/ai/SearchSettings.tsx 3 ·
  * features/workspace/components/ImportDialog.tsx 3 ·
  * features/workspace/components/Sidebar.tsx 2 · components/FreeSpaceDialog.tsx 1 ·
  * features/ai/AiSettings.tsx 1 · features/ai/AnalysisStatus.tsx 1 ·
@@ -45,7 +45,7 @@ const total = (places: string[]) =>
  */
 it('writes no more dates and numbers by itself than before', () => {
   const places = found(/toLocale(Date|Time)?String\(|\bIntl\.\w+\(/)
-  expect(total(places), places.join('\n')).toBeLessThanOrEqual(32)
+  expect(total(places), places.join('\n')).toBeLessThanOrEqual(29)
 })
 
 /*
@@ -58,11 +58,8 @@ it('writes no more numbers with toFixed than before', () => {
   expect(total(places), places.join('\n')).toBeLessThanOrEqual(5)
 })
 
-/*
- * The sign and the space before it come from `formatPercent`. Left:
- * features/workspace/ExportSettingsForm.tsx 2 · features/creations/MusicDialog.tsx 1.
- */
-it('writes no more percent signs into a text than before', () => {
+/* The sign and the space before it come from `formatPercent`. */
+it('writes no percent signs into a text', () => {
   const places = found(/t\(\s*'[^']*(\{\w+\}|\d) ?%/)
-  expect(total(places), places.join('\n')).toBeLessThanOrEqual(3)
+  expect(places).toEqual([])
 })

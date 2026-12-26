@@ -82,7 +82,7 @@ class PhoneIdsTest {
         assertEquals(PHONE_ID, sent.getString("asset_id"))
         assertTrue(sent.getBoolean("edits_follow"))
         val marks = sent.getJSONObject("marks")
-        assertEquals(setOf("rating", "color_label", "flag", "at"), marks.keySet())
+        assertEquals(setOf("rating", "color_label", "flag", "at"), marks.keys().asSequence().toSet())
         assertEquals(listOf(4, "Red", "picked"), listOf(marks.getInt("rating"), marks.getString("color_label"), marks.getString("flag")))
         assertEquals(listOf(PHONE_ID, sum, "present"), listOf(row.id, row.sha256, row.state))
     }

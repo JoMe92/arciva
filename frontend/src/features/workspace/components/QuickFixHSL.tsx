@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import { useRemembered } from '../../../shared/hooks/useRemembered'
 import { QuickFixHslState } from '../quickFixState'
 import { QuickFixGroup } from './QuickFixGroup'
 import { formatSigned, SliderControl, SliderControlProps } from './QuickFixSlider'
@@ -21,21 +21,18 @@ type QuickFixHSLProps = {
   state: QuickFixHslState
   onChange: (updater: (prev: QuickFixHslState) => QuickFixHslState) => void
   disabled: boolean
-  onReset: () => void
   sliderEvents: Pick<
     SliderControlProps,
     'onPointerDown' | 'onPointerUp' | 'onPointerCancel' | 'onBlur'
   >
 }
 
-export function QuickFixHSL({
-  state,
-  onChange,
-  disabled,
-  onReset,
-  sliderEvents,
-}: QuickFixHSLProps) {
-  const [activeChannel, setActiveChannel] = useState<HSLChannel>('red')
+export function QuickFixHSL({ state, onChange, disabled, sliderEvents }: QuickFixHSLProps) {
+  const [activeChannel, setActiveChannel] = useRemembered(
+    'workspace-hsl-color',
+    CHANNELS.map(({ key }) => key),
+    'red'
+  )
 
   const current = state[activeChannel]
 
@@ -71,8 +68,8 @@ export function QuickFixHSL({
 
         {/* Sliders for active channel */}
         <div className="space-y-4 rounded bg-[var(--surface-muted,#F3EBDD)] p-3">
-          <h4 className="text-xs font-semibold capitalize text-[var(--text,#1F1E1B)]">
-            {activeChannel}
+          <h4 className="text-xs font-semibold text-text">
+            {CHANNELS.find(({ key }) => key === activeChannel)?.label}
           </h4>
           <SliderControl
             label={t('Hue')}
@@ -103,17 +100,6 @@ export function QuickFixHSL({
             onChange={(v) => updateChannel('luminance', v)}
             {...sliderEvents}
           />
-        </div>
-
-        <div className="flex justify-end">
-          <button
-            type="button"
-            className="text-xs font-medium text-[var(--text,#1F1E1B)] underline-offset-2 hover:underline disabled:opacity-60"
-            onClick={onReset}
-            disabled={disabled}
-          >
-            {t('Reset HSL')}
-          </button>
         </div>
       </div>
     </QuickFixGroup>

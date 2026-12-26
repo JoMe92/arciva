@@ -178,3 +178,35 @@ it('says in a browser that only the app has it', () => {
   show()
   expect(screen.getByText('Only in the app')).toBeInTheDocument()
 })
+
+it('asks for the photos first, so that a new phone can choose its albums', async () => {
+  const allowed: BackupStatus = {
+    ...status,
+    rules: [],
+    albums: [
+      { id: '1', name: 'Camera', photos: 10, chosen: true },
+      { id: '2', name: 'Alps', photos: 3, chosen: false },
+    ],
+  }
+  status = { enabled: false, mobileData: false, permitted: false, completedAt: 0, rules: [] }
+  const answer = (app.Capacitor as { nativePromise: (...args: unknown[]) => unknown }).nativePromise
+  Object.assign(app.Capacitor as object, {
+    nativePromise: (plugin: string, method: string, options: object) => {
+      if (method === 'allow') status = allowed
+      return answer(plugin, method, options)
+    },
+  })
+  show()
+  fireEvent.click(await screen.findByRole('button', { name: 'Set up the backup' }))
+  expect(await screen.findByRole('checkbox', { name: /Camera/ })).toBeChecked()
+  fireEvent.click(screen.getByRole('checkbox', { name: /Alps/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(saved()).toMatchObject({ albums: ['1', '2'] }))
+})
+
+it('says what to do if the user does not allow the photos', async () => {
+  status = { enabled: false, mobileData: false, permitted: false, completedAt: 0, rules: [] }
+  show()
+  fireEvent.click(await screen.findByRole('button', { name: 'Set up the backup' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Arciva may not see all photos')
+})

@@ -1,8 +1,14 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import ModalShell from '../../components/modals/ModalShell'
 import { listProjects } from '../../shared/api/projects'
-import { saveRule, type BackupAlbum, type BackupRule, type BackupStatus } from '../../shared/backup'
+import {
+  fetchBackup,
+  saveRule,
+  type BackupAlbum,
+  type BackupRule,
+  type BackupStatus,
+} from '../../shared/backup'
 import { newId } from '../../shared/newId'
 import { LOCALE } from '../../shared/language'
 import { t } from '../../shared/i18n'
@@ -34,14 +40,13 @@ export default function RuleDialog({
   const albums = status.albums ?? []
   const others = (status.rules ?? []).filter(({ id }) => id !== rule?.id)
   const form = useId()
-  const [chosen, setChosen] = useState<Set<string>>(
-    () =>
-      new Set(
-        rule
-          ? rule.albums
-          : albums.filter((album) => album.chosen && !album.rule).map(({ id }) => id)
-      )
-  )
+  const [changed, setChanged] = useState<Set<string> | null>(null)
+  // The albums of a new phone only come with the permission, after the dialog has opened.
+  const chosen =
+    changed ??
+    new Set(
+      rule ? rule.albums : albums.filter((album) => album.chosen && !album.rule).map(({ id }) => id)
+    )
   const [target, setTarget] = useState(given?.id ?? rule?.project ?? LIBRARY)
   const [title, setTitle] = useState('')
   const [mobileData, setMobileData] = useState(rule?.mobileData ?? false)
@@ -53,13 +58,19 @@ export default function RuleDialog({
     enabled: !given,
   })
   const save = useBackupChange()
+  const permission = useBackupChange()
 
-  const toggle = (id: string) =>
-    setChosen((before) => {
-      const next = new Set(before)
-      if (!next.delete(id)) next.add(id)
-      return next
-    })
+  const { permitted } = status
+  const { mutate: ask } = permission
+  useEffect(() => {
+    if (!permitted) ask(withPermission(fetchBackup, problems()['not-permitted']))
+  }, [permitted, ask])
+
+  const toggle = (id: string) => {
+    const next = new Set(chosen)
+    if (!next.delete(id)) next.add(id)
+    setChanged(next)
+  }
   const nameOf = (id: string) =>
     given?.title ??
     projects.find((project) => project.id === id)?.title ??
@@ -68,9 +79,7 @@ export default function RuleDialog({
   const submit = (event: React.FormEvent) => {
     event.preventDefault()
     if (save.isPending) return
-    // Without the permission, there are no albums to choose from yet. The first rule is then
-    // for the camera, as Arciva proposes it.
-    if (status.permitted && !chosen.size) return setMissing(t('Choose at least one album.'))
+    if (permitted && !chosen.size) return setMissing(t('Choose at least one album.'))
     if (target === NEW && !title.trim()) return setMissing(t('Give the new project a name.'))
     setMissing(null)
     const project = target === NEW ? newId() : target || null
@@ -93,7 +102,7 @@ export default function RuleDialog({
     )
   }
   const takenBy = (album: BackupAlbum) => others.find(({ id }) => id === album.rule)
-  const error = missing ?? save.error?.message
+  const error = missing ?? save.error?.message ?? permission.error?.message
   return (
     <ModalShell
       title={rule ? t('Change rule') : t('Photos of this phone')}

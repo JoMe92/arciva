@@ -2022,7 +2022,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         explain anything about it. show: also lead the user there and highlight what to
         press, for questions such as "where is" and "show me"."""
         guide = TOPICS[topic]
-        async with turn.step(f"Looked up: {topic}") as step:
+        async with turn.step(f"Looked at the guide: {topic}") as step:
             if not show:
                 return guide.text
             place: dict[str, Any] = {"point_at": [n.split("|") for n in guide.press]}

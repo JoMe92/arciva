@@ -97,6 +97,12 @@ const translated = (values: Record<string, string> = {}): Values =>
     ])
   )
 
+/** Everything a control with this English name can be called, also where it has a context. */
+export const namesOf = (name: string): string[] => {
+  const others = Object.keys(texts).filter((key) => key.startsWith(name + CONTEXT))
+  return [...new Set([t(name), ...others.map((key) => texts[key]), name])]
+}
+
 /**
  * A sentence of the server, which only knows English. If it is not known here, for example
  * because the server is newer than this page, it stays as it is.

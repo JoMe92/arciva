@@ -6,6 +6,7 @@ import { RawPlaceholderFrame } from '../../../components/RawPlaceholder'
 import DialogHeader from '../../../components/DialogHeader'
 import { trapTab } from '../../../shared/trapTab'
 import { useCompactLayout } from '../../../shared/hooks/useCompactLayout'
+import { colorName } from '../../../shared/colorName'
 import { t as say } from '../../../shared/i18n'
 
 export function CountBadge({ count, className = '' }: { count: number; className?: string }) {
@@ -151,8 +152,8 @@ export function ColorSwatch({
   return (
     <div className="relative inline-block">
       <button
-        aria-label={say('Color {value}', { value })}
-        title={say('Color {value}', { value })}
+        aria-label={say('Color {value}', { value: colorName(value) })}
+        title={say('Color {value}', { value: colorName(value) })}
         aria-expanded={open}
         type="button"
         className={`inline-flex items-center justify-center rounded-full ${large ? 'h-11 w-11 border border-[var(--border,#E1D3B9)]' : 'h-6 w-6'}`}
@@ -172,8 +173,8 @@ export function ColorSwatch({
               <button
                 key={k}
                 type="button"
-                aria-label={k}
-                title={k}
+                aria-label={colorName(k)}
+                title={colorName(k)}
                 className={`rounded-full border border-[var(--border,#E1D3B9)] ${large ? 'h-11 w-11' : 'h-6 w-6'} ${k === value ? 'ring-2 ring-[var(--text,#1F1E1B)] ring-offset-2 ring-offset-[var(--surface,#FFFFFF)]' : ''}`}
                 style={{ backgroundColor: map[k] }}
                 onClick={() => {

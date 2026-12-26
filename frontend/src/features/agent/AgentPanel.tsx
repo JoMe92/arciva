@@ -30,6 +30,7 @@ import {
 import ResizeHandle from './ResizeHandle'
 import { isGuide, useAgent, useOpenPlace } from './useAgent'
 import { MAX_PICTURES, usePictures } from './usePictures'
+import { readTheGuide, withNames } from './controlNames'
 import { fromServer, count, t } from '../../shared/i18n'
 
 const muted = 'text-[13px] text-[var(--text-muted,#6B645B)]'
@@ -95,6 +96,7 @@ export default function AgentPanel() {
   const bottom = useRoomAboveKeyboard()
   const { pictures, problem, add, drop, clear, restore } = usePictures()
   const [dragging, setDragging] = useState(false)
+  const guideAt = turns?.findIndex(({ steps }) => readTheGuide(steps)) ?? -1
   const fileRef = useRef<HTMLInputElement>(null)
   const panelRef = useRef<HTMLElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
@@ -169,7 +171,9 @@ export default function AgentPanel() {
   const failure =
     undo.error?.message ??
     goOn.error?.message ??
-    forget.error?.message ?? problem ?? (turns ? null : loadError?.message)
+    forget.error?.message ??
+    problem ??
+    (turns ? null : loadError?.message)
 
   return (
     <aside
@@ -276,6 +280,7 @@ export default function AgentPanel() {
               key={turn.id}
               turn={turn}
               newest={index === turns.length - 1}
+              explains={guideAt >= 0 && index >= guideAt}
               undoing={undo.isPending && undo.variables === turn.id}
               onContinue={
                 working || sending || goOn.isPending ? undefined : () => goOn.mutate(turn.id)
@@ -563,12 +568,15 @@ function UnsentTurn({
 function Turn({
   turn,
   newest,
+  explains,
   undoing,
   onContinue,
   onUndo,
 }: {
   turn: AgentTurn
   newest: boolean
+  /** The guide was read, so names in quotes are those of controls. */
+  explains: boolean
   undoing: boolean
   onContinue?: () => void
   onUndo?: () => void
@@ -585,7 +593,7 @@ function Turn({
           aria-busy={working}
           className="whitespace-pre-wrap text-[14px] leading-relaxed [overflow-wrap:anywhere]"
         >
-          {turn.text}
+          {explains ? withNames(turn.text) : turn.text}
         </p>
       ) : null}
       {!working && turn.sources.length ? <Sources sources={turn.sources} /> : null}

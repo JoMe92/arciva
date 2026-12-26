@@ -31,6 +31,10 @@ Every text of the interface SHALL have a translation, also names for screen read
 - **WHEN** a server sends a message that the interface does not know
 - **THEN** it is shown as it is
 
+#### Scenario: Assistant
+- **WHEN** the interface is in German and the assistant explains something
+- **THEN** controls have the names they have on the page, and the control to press is highlighted
+
 #### Scenario: Screen reader
 - **WHEN** the interface is in German
 - **THEN** the language of the page is announced as German, so that it is read with the right voice

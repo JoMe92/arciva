@@ -78,6 +78,7 @@ export function startLibrary() {
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) void lookAtGallery()
   })
+  window.addEventListener('online', () => void sendLibrary())
 }
 
 /**

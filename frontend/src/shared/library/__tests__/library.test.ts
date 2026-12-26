@@ -319,6 +319,21 @@ describe('changes of photos of the phone', () => {
     expect(changes()).toEqual([])
   })
 
+  it('can be dropped by the user, and the server hears that no edits follow', async () => {
+    const { ask, sendLibrary, dropChanges } = await start()
+    await ask(...rate(P, [ONE], 5))
+    await ask(...edit(P, ONE, GRAIN))
+    await dropChanges([ONE])
+    expect((await ask(`/v1/assets/${ONE}?project_id=${P}`)).body).toMatchObject({ rating: 0 })
+    expect(changes()).toEqual([{ kind: 'phone-edits', photo: ONE, project: P }])
+    server.photo(ONE, JUNE, { project: P })
+    phone.uploaded(ONE)
+    await sendLibrary()
+    expect(server.asked('POST', /quick-fix/)).toHaveLength(1)
+    expect(server.marks(P, ONE)).toMatchObject({ rating: 0, edits: { quick_fix: {} } })
+    expect(changes()).toEqual([])
+  })
+
   it('stay with a photo that is gone from the gallery, and come back with it', async () => {
     const { ask, photosInState } = await start()
     await ask(...rate(P, [ONE], 5))

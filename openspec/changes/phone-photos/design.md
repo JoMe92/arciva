@@ -233,7 +233,17 @@ The first page offers two ways: **"Use Arciva on this phone"** and "Connect with
 | Lock of the app | Kinds and suggested deletions, except screenshots by their album |
 
 - **No account.** The library belongs to the phone. The lock of the app protects it. The interface shows only the login without a user today, keeps no changes and imports nothing. So the local library answers as the user "this phone". On the side of the app, the pictures of the gallery, the list of its photos, the log, copies of memory cards and shared photos lose their tie to an account in the same way.
-- **RAW files** show the picture that the camera put inside them, and say that a server develops them. Android decodes DNG, and gives the picture inside the file if there is one. No official page says from which version, so this has to be tried (task 5.2).
+- **RAW files** show the picture that the camera put inside them, and say that a server develops them. Tried on the Redmi A3 with Android 15 and eight free DNG files of phones (task 5.2):
+
+  | Phone | What Android gives |
+  | --- | --- |
+  | iPhone 12 Pro (ProRAW), Galaxy S22 | The picture inside, in full size |
+  | Pixel 8 Pro | The picture inside, 2,560 px |
+  | Pixel 7 Pro | The picture inside, 1,280 px |
+  | iPhone XS (app of another maker) | The picture inside, 852 px |
+  | OnePlus 6, Redmi Note 8T, Galaxy S9+ | No picture inside: Android develops the file itself, in full size |
+
+  All eight can be shown. The first picture of 1,024 px takes 0.3 to 3 s, later ones come from the store. Developed in full size, a file takes about 10 s on this slow phone. A small picture inside is not enough to judge sharpness, so the page says its size. Android forgets to turn a file if only the file itself says how, as with the Pixel 7 Pro, so the app turns RAW files itself. RAW files of cameras other than DNG, and older versions of Android, were not tried.
 - **Removing a photo** from Arciva leaves it in the gallery. Deleting it from the phone is a second question, which Android asks again.
 - **Only selected photos allowed** (Android 14 and later): the app shows these and offers to allow all.
 - **The only copy of the edits is on the phone.** The settings say so, and offer to save them as a file. They offer it again from time to time, and at the first edit the app says that a lost phone loses the edits.
@@ -540,4 +550,4 @@ The concept was read against the code of the app, the server and the interface, 
 - **The sizes of the pictures** were measured with free photos of the web, not with those of a phone. The megabytes that "Load" names stay an estimate.
 - **The model of the look** was measured with generated documents and notes only (task 7.1), not with real ones.
 - **The limit for a suggested X** is not measured (task 8.2).
-- **What Android shows of the RAW files of phones**, and from which version, is not tried (task 5.2).
+- **RAW files on older versions of Android** than 15, and other kinds than DNG, were not tried (task 5.2).

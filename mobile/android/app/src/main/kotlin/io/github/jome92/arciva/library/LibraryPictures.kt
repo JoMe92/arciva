@@ -105,7 +105,7 @@ class LibraryPictures(private val context: Context) {
     private fun make(photo: PhonePhoto, size: Int): Bitmap {
         val film = photo.type.startsWith("video/")
         // Android has small pictures already, which is much faster than to read the photo.
-        val ready = if (size <= GRID) thumbnail(photo, size) else null
+        val ready = if (size <= GRID && !isWronglyTurned(photo)) thumbnail(photo, size) else null
         if (ready != null && isGoodFor(ready, photo, size)) return fit(ready, size)
         return try {
             fit(if (film) frame(photo, size) else decode(photo) { width, height -> size.toDouble() / max(width, height) }, size)
@@ -186,12 +186,20 @@ class LibraryPictures(private val context: Context) {
     private fun isUpright(photo: PhonePhoto) =
         orientation(photo).let { it == ExifInterface.ORIENTATION_UNDEFINED || it == ExifInterface.ORIENTATION_NORMAL }
 
+    private fun isRaw(photo: PhonePhoto) = photo.type.startsWith("image/x-") && photo.type != "image/x-ms-bmp"
+
+    /**
+     * Android turns a RAW file by what the picture inside it says about itself. Some cameras, such
+     * as that of the Pixel, only say it in the file.
+     */
+    private fun isWronglyTurned(photo: PhonePhoto) = isRaw(photo) && !isUpright(photo)
+
     /** `scale` gets the size of the whole photo. It is never made larger. */
     private fun decode(photo: PhonePhoto, scale: (Int, Int) -> Double): Bitmap {
         // So that a missing file is not taken for one that cannot be read.
         open(photo).close()
         return try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) decodeNow(photo, scale) else decodeBefore(photo, scale)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && !isRaw(photo)) decodeNow(photo, scale) else decodeBefore(photo, scale)
         } catch (_: IOException) {
             throw Unreadable()
         }
@@ -209,7 +217,7 @@ class LibraryPictures(private val context: Context) {
     /** Down, so that a limit of pixels is kept. The little more is for numbers such as 2047.9999. */
     private fun shortened(length: Int, by: Double) = (length * by + 1e-6).toInt().coerceAtLeast(1)
 
-    /** Android 8 does not turn photos itself. */
+    /** Android 8 does not turn photos itself, and later versions not all RAW files. */
     private fun decodeBefore(photo: PhonePhoto, scale: (Int, Int) -> Double): Bitmap {
         val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         open(photo).use { BitmapFactory.decodeStream(it, null, options) }

@@ -33,6 +33,7 @@ import java.util.Base64
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
+import kotlin.math.abs
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -530,7 +531,9 @@ class AppTest {
     @Test
     fun keepsALibraryOfThePhone() {
         val file = "library-test-${System.currentTimeMillis()}"
-        val photos = listOf("jpg", "heic", "dng").associateWith { "/storage/emulated/0/DCIM/Camera/$file.$it" }
+        // The place of the orientation in the DNG, and its values for a half and a quarter turn.
+        val turns = mapOf("180.dng" to 3, "90.dng" to 6)
+        val photos = (listOf("jpg", "heic", "dng") + turns.keys).associateWith { "/storage/emulated/0/DCIM/Camera/$file.$it" }
         val turned = File(context.externalCacheDir, "$file.jpg")
         turned.outputStream().use { Bitmap.createBitmap(1200, 800, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.JPEG, 90, it) }
         ExifInterface(turned).apply {
@@ -540,7 +543,11 @@ class AppTest {
         shell("mkdir -p /sdcard/DCIM/Camera")
         for ((end, target) in photos) {
             val source = File(context.externalCacheDir, "$file.$end")
-            if (end != "jpg") instrumentation.context.assets.open("colors.$end").use { from -> source.outputStream().use(from::copyTo) }
+            if (end != "jpg") {
+                val content = instrumentation.context.assets.open("colors.${end.substringAfter('.')}").use { it.readBytes() }
+                turns[end]?.let { content[DNG_ORIENTATION] = it.toByte() }
+                source.writeBytes(content)
+            }
             shell("cp ${source.path} $target")
         }
         for (permission in PhoneMedia.permissions()) {
@@ -557,6 +564,13 @@ class AppTest {
             await("$call'run', {steps: [{sql: \"SELECT $what AS x FROM photos WHERE scope = '' AND name = ? ORDER BY added DESC, state = 'old'\", values: ['$file.$end']}]}).then(a => a.results[0].rows.map(r => r.x).join())").removePrefix("ok:")
         fun picture(id: String, address: String) =
             await("(async () => { const a = await fetch('/_phone/library/$id$address'); if (a.status !== 200) return a.status; const p = await createImageBitmap(await a.blob(), {imageOrientation: 'none'}); return a.headers.get('content-type') + ' ' + p.width + 'x' + p.height })()").removePrefix("ok:")
+        // Red, green and blue at two opposite places.
+        fun colors(id: String, address: String) = await(
+            "(async () => { const p = await createImageBitmap(await (await fetch('/_phone/library/$id$address')).blob(), {imageOrientation: 'none'}); " +
+                "const c = document.createElement('canvas'); c.width = p.width; c.height = p.height; const x = c.getContext('2d'); x.drawImage(p, 0, 0); " +
+                "return [...x.getImageData(20, 20, 1, 1).data].slice(0, 3) + ',' + [...x.getImageData(p.width - 21, p.height - 21, 1, 1).data].slice(0, 3) })()",
+        ).removePrefix("ok:").split(',').map(String::toInt).chunked(3)
+        fun isClose(a: List<Int>, b: List<Int>) = a.zip(b).all { (one, other) -> abs(one - other) < 25 }
         try {
             scan()
             open()
@@ -580,6 +594,13 @@ class AppTest {
                 for (address in listOf("?size=256", "?pixels=9000000")) {
                     assertEquals("$end $address", "image/jpeg 240x160", picture(rows("id", end), address))
                 }
+            }
+            for (address in listOf("?size=256", "?size=1024", "?pixels=9000000")) {
+                val (first, last) = colors(rows("id", "dng"), address)
+                val turnedColors = colors(rows("id", "180.dng"), address)
+                assertFalse("the picture has different corners: $first", isClose(first, last))
+                assertTrue("$address: $first $last, but $turnedColors", isClose(first, turnedColors[1]) && isClose(last, turnedColors[0]))
+                assertEquals("a quarter $address", "image/jpeg 160x240", picture(rows("id", "90.dng"), address))
             }
             assertEquals("400", picture(id, "?size=300"))
             assertEquals("400", picture(id, ""))
@@ -691,5 +712,9 @@ class AppTest {
                 assertEquals("Pictures/Arciva/", it.getString(1))
             }
         context.contentResolver.delete(images, "${MediaStore.MediaColumns.DISPLAY_NAME} = ?", arrayOf(name))
+    }
+
+    private companion object {
+        const val DNG_ORIENTATION = 126
     }
 }

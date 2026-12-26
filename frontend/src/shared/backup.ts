@@ -89,6 +89,16 @@ export const changeBackup = (change: BackupChange) => call('change', change)
 export const runBackup = (rule?: string) => call('run', rule ? { rule } : {})
 /** Without an ID, it is a new rule. */
 export const saveRule = (rule: RuleChoice & { id?: string }) => call('saveRule', rule)
+/**
+ * Makes a rule. Its first backup starts at once as a transfer that the user watches, for which
+ * Android gives more time than for the usual runs.
+ */
+export async function addRule(rule: RuleChoice, before: BackupRule[]) {
+  const saved = await saveRule(rule)
+  const added = saved.rules?.find(({ id }) => !before.some((one) => one.id === id))
+  // Without the transfer, the usual runs send the photos.
+  return added?.waiting ? runBackup(added.id).catch(() => saved) : saved
+}
 export const removeRule = (id: string) => call('removeRule', { id })
 /** Starts the rules on another server or for another account. */
 export const confirmRules = () => call('confirmRules')

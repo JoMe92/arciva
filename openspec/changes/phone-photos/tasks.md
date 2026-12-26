@@ -4,40 +4,42 @@ Each part can be released on its own. Parts 1 to 7 need no AI. Parts 4 and 5 nee
 - [x] 0.1 Check the concept against app, server and interface, and for ways to lose data, with a second look at every finding
 
 ## 1. Origin and filter
-- [ ] 1.1 Columns `assets.source`, `assets.kind` and `assets.kind_by` in `models.py` and `ADDED_COLUMNS`. Kinds stay empty until part 7. `source` and `kind` in the indexes of the lists, and in the rows that Rust builds
-- [ ] 1.2 Uploads take `source`, and the album in `folder` as today. A file that is already there keeps its source
-- [ ] 1.3 The backup of the app sends `source` for photos of the gallery, not for cards, shared photos or picked files
-- [ ] 1.4 Request that marks photos from before by ID and checksum. The app sends, once for each server, what it began to upload itself
-- [ ] 1.11 The server says what it can do, and the interface hides the rest
-- [ ] 1.5 Filter `source` beside `origin`, in library, map, facets, smart albums, similar photos, projects and all searches. Named in the row of active filters. Only sent to a server that knows it
-- [ ] 1.10 The archive of a project carries source, kind and who set the kind
-- [ ] 1.6 Sign on the tile, "From: Phone" in the details, words for the search
-- [ ] 1.7 Set and remove by hand for selected photos, with undo
-- [ ] 1.8 Tests: second account, RAW and JPEG, older server, library with 300,000 photos
-- [ ] 1.9 User guide and specifications
+- [x] 1.1 Columns `assets.source`, `assets.kind` and `assets.kind_by` in `models.py` and `ADDED_COLUMNS`. Kinds stay empty until part 7. `source` and `kind` in the indexes of the lists, and in the rows that Rust builds
+- [x] 1.2 Uploads take `source`, and the album in `folder` as today. A file that is already there keeps its source
+- [x] 1.3 The backup of the app sends `source` for photos of the gallery, not for cards, shared photos or picked files
+- [x] 1.4 Request that marks photos from before by ID and checksum. The app sends, once for each server, what it began to upload itself
+- [x] 1.11 The server says what it can do, and the interface hides the rest
+- [x] 1.5 Filter `source` beside `origin`, in library, map, facets, smart albums, similar photos, projects and all searches. Named in the row of active filters. Only sent to a server that knows it
+- [x] 1.10 The archive of a project carries source, kind and who set the kind
+- [x] 1.6 Sign on the tile, "From: Phone" in the details, words for the search
+- [x] 1.7 Set and remove by hand for selected photos, with undo
+- [x] 1.8 Tests: second account, RAW and JPEG, older server, library with 300,000 photos
+- [x] 1.9 User guide and specifications
 
 ## 2. Rules for the backup
-- [ ] 2.1 `BackupSettings`: list of rules. The settings of today become the first one
-- [ ] 2.2 `BackupWorker`: each file knows its rule and so its project. Create a missing project. A rule whose project was deleted sends into the library and asks for a project
-- [ ] 2.3 `BackupSchedule`: plan by the rules, send on a metered network only what its rule allows
-- [ ] 2.4 Interface: rules with albums, project, network and "only new photos from today"
-- [ ] 2.5 "Photos of this phone" in the menu of a project and when one is created
-- [ ] 2.9 `Sender`: a rule sends new files, puts present ones into the project without their bytes, and leaves trashed and deleted ones
-- [ ] 2.10 Two runs, `backup` and `backup-mobile`. The rule remembers that its project was created
-- [ ] 2.11 The first backup of a rule as a transfer that the user started, on Android 14 and later. Stop in time at the limit of 6 hours
-- [ ] 2.12 A rule counts for photos the server already has. The log keeps the project and where a file came from
-- [ ] 2.13 A rule without a project only backs up. A deleted project: photos into the library, the rule asks for a project
-- [ ] 2.14 `from` compares the time a file came to the phone. "This phone" counts what a rule leaves out
-- [ ] 2.15 What a server confirmed is kept per server and account. Rules are "not connected" without one
-- [ ] 2.6 Tests: photo deleted for good with an empty log and a rule with a project, two rules with different networks, change of the network during a file, album moved to another rule, other account
-- [ ] 2.7 "From this device" uses the queue of the backup
+- [x] 2.1 `BackupSettings`: list of rules. The settings of today become the first one
+- [x] 2.2 `BackupWorker`: each file knows its rule and so its project. Create a missing project. A rule whose project was deleted sends into the library and asks for a project
+- [x] 2.3 `BackupSchedule`: plan by the rules, send on a metered network only what its rule allows
+- [x] 2.4 Interface: rules with albums, project, network and "only new photos from today"
+- [x] 2.5 "Photos of this phone" in the menu of a project and when one is created
+- [x] 2.9 `Sender`: a rule sends new files, puts present ones into the project without their bytes, and leaves trashed and deleted ones
+- [x] 2.10 Two runs, `backup` and `backup-mobile`. The rule remembers that its project was created
+- [x] 2.11 The first backup of a rule as a transfer that the user started, on Android 14 and later. Stop in time at the limit of 6 hours
+- [x] 2.12 A rule counts for photos the server already has. The log keeps the project and where a file came from
+- [x] 2.13 A rule without a project only backs up. A deleted project: photos into the library, the rule asks for a project
+- [x] 2.14 `from` compares the time a file came to the phone. "This phone" counts what a rule leaves out
+- [x] 2.15 What a server confirmed is kept per server and account. Rules are "not connected" without one
+- [x] 2.6 Tests: photo deleted for good with an empty log and a rule with a project, two rules with different networks, change of the network during a file, album moved to another rule, other account
+- [x] 2.7 "From this device" uses the queue of the backup
 - [ ] 2.8 Checked on the Redmi A3: Wi-Fi off and on, app closed, a day with mobile data only
+  - Done on 2026-12-26 with generated photos and a test server: Wi-Fi off and on, app closed, restart of the phone, server out of reach, a metered Wi-Fi in place of mobile data, file over the limit, deleted photo, deleted project, second account, new installation, the picker
+  - Open: a day with mobile data only (the phone has no SIM card), and a first backup of more than 6 hours
 
 ## 3. State of the backup
-- [ ] 3.1 `BackupLog` keeps the rule and the time of each file
-- [ ] 3.2 Page "This phone" with the state per rule, reasons for waiting, failed photos, files that are too large for the server, the number of photos no rule covers, space
-- [ ] 3.3 Tiles say "Waits for Wi-Fi"
-- [ ] 3.4 The settings lead to the page instead of showing the backup
+- [x] 3.1 `BackupLog` keeps the rule and the time of each file
+- [x] 3.2 Page "This phone" with the state per rule, reasons for waiting, failed photos, files that are too large for the server, the number of photos no rule covers, space
+- [x] 3.3 Tiles say "Waits for Wi-Fi"
+- [x] 3.4 The settings lead to the page instead of showing the backup
 
 ## 4. The local library
 - [x] 4.1 Decision record for the local library, and what changes in ADR-0012

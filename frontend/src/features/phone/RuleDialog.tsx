@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import ModalShell from '../../components/modals/ModalShell'
 import { listProjects } from '../../shared/api/projects'
 import {
+  addRule,
   fetchBackup,
   saveRule,
   type BackupAlbum,
@@ -84,7 +85,6 @@ export default function RuleDialog({
     setMissing(null)
     const project = target === NEW ? newId() : target || null
     const choice = {
-      id: rule?.id,
       albums: [...chosen],
       project,
       title: target === NEW ? title.trim() : project && nameOf(project),
@@ -92,7 +92,10 @@ export default function RuleDialog({
       from: onlyNew ? (rule?.from ?? startOfToday()) : null,
     }
     save.mutate(
-      withPermission(() => saveRule(choice), problems()['not-permitted']),
+      withPermission(
+        () => (rule ? saveRule({ id: rule.id, ...choice }) : addRule(choice, status.rules ?? [])),
+        problems()['not-permitted']
+      ),
       {
         onSuccess: (saved) => {
           onSaved?.(saved)

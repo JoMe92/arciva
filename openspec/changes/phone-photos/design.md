@@ -121,6 +121,12 @@ Rule
 
 **Other servers and accounts.** What a server has confirmed is kept per server and account, as the log of the backup already is: that a project was created, which photos have arrived, which were marked, and the answer about the AI. After a server is disconnected, rules and library stay and are "not connected". On another server the rules are shown again and start after the user has confirmed them.
 
+**What the log cannot know.** The log is on the phone. After a new installation it is empty, and the server is asked by checksum. Photos in the trash or deleted for good stay away then as well. But the server does not remember that a photo was only taken out of a project, so a rule on a new phone puts it back there.
+
+**Pictures that Arciva saves on the phone** are files of the gallery like others. If their album has a rule, they are backed up as photos of the phone.
+
+**A restart of the phone** keeps runs that are planned. A photo that was taken a few seconds before it may have no run yet. It is sent with the next new photo, when the app opens, or with the look at all albums every 6 hours.
+
 **Permissions.** If the user allows only selected photos (Android 14 and later), the backup stays off, as today. In a store, the access to all photos has to be declared, and a gallery with a backup fits what Google allows.
 
 **Imports by hand.** "From this device" in a project on the phone needs the open app today. It should use the same queue, with the network choice of the project. This is its own task (2.7), because the picker of Android gives other addresses than the gallery.
@@ -520,7 +526,7 @@ Each can be changed until its part is built.
 
 The concept was read against the code of the app, the server and the interface, and once more for ways to lose data. A second reader tried to refute each finding, and what he called right only in part was taken over as far as he agreed. The facts of Android were looked up ([research.md](research.md#facts-of-android)).
 
-- **Nothing was built or tried on a device.** The checks on the Redmi A3 are tasks 2.8, 4.12, 6.10 and 9.3.
+- **Mobile data was only tried as a metered Wi-Fi**, and no backup of more than 6 hours (task 2.8). The other checks on the Redmi A3 are tasks 4.12, 6.10 and 9.3.
 - **The sizes of the pictures and lists** are estimates (task 6.1). So are the megabytes that "Load" names.
 - **Whether the model of the look** tells document, note and photo apart is not measured (task 7.1).
 - **The limit for a suggested X** is not measured (task 8.2).

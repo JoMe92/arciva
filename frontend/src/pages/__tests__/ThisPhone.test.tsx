@@ -210,3 +210,19 @@ it('says what to do if the user does not allow the photos', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Set up the backup' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('Arciva may not see all photos')
 })
+
+it('starts the first backup of a new rule as a transfer of its own', async () => {
+  const answer = (app.Capacitor as { nativePromise: (...args: unknown[]) => unknown }).nativePromise
+  Object.assign(app.Capacitor as object, {
+    nativePromise: (plugin: string, method: string, options: object) => {
+      if (method === 'saveRule')
+        status = { ...status, rules: [rule(), rule({ id: 'r2', albums: ['2'], waiting: 3 })] }
+      return answer(plugin, method, options)
+    },
+  })
+  show()
+  fireEvent.click(await screen.findByRole('button', { name: 'Add rule' }))
+  fireEvent.click(screen.getByRole('checkbox', { name: /Screenshots/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(calls).toContainEqual(['run', { rule: 'r2' }]))
+})

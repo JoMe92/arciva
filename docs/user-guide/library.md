@@ -28,6 +28,20 @@ Arciva also sorts these photos into five kinds: photos, screenshots, documents, 
 - If Arciva was wrong, select the photos and choose **Kind of photo** under **More**. Arciva does not change it again, unless you choose **Let Arciva find it out again**.
 - Photos from before this version are sorted once you choose **Sort them** at the same place in the settings.
 
+### Sort out the photos of your phone
+
+**Filters → Sort out phone photos** shows what of your phone is in Arciva, in groups with their number and size. **This phone** in the app leads there as well.
+
+- **Suggested to delete:** what the AI thinks you will hardly miss. It needs [your permission](suggestions.md#photos-of-your-phone) first.
+- **Screenshots**, **Documents**, **Notes** and **Received pictures**. **Older than a year** shows only old screenshots.
+- **Several shots of a scene** leads to the [similar photos](#similar-photos).
+
+**Show all** opens a group in the library. Select what can go, and choose **Move to trash**. For suggested photos you can also choose **Keep**.
+
+**One by one** shows each photo large. On a phone, swipe **up to keep** it and **down to move it to the trash**. The buttons below and the arrow keys do the same. To the left and right are the other photos, and **Undo** takes back one decision after the other. **Keep** also means that the AI does not suggest to delete the photo any more.
+
+Photos that only the phone has are left out until the server has them. What you move to the trash stays on the phone, and is not sent again.
+
 ### Smart albums
 
 A search with filters that you need again can be kept: search or set the **Filters**, choose **Save as album** and enter a name. Your albums stand above the filters, on all devices of your account. A tap opens one, a second tap shows all photos again.

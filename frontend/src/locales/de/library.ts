@@ -150,10 +150,12 @@ const texts: Texts = {
     'Alle anderen Fotos sind fertig. Wenn ein Foto auf der Speicherkarte oder dem Computer richtig aussieht, behalte es dort und importiere es noch einmal.',
   'All other photos are ready.': 'Alle anderen Fotos sind fertig.',
   // features/hub/components/DateTree.tsx
+  '{loaded} of {total} are loaded. You can select all of them once the rest is there.':
+    '{loaded} von {total} sind geladen. Du kannst alle auswählen, sobald der Rest da ist.',
   'Loading dates…': 'Daten werden geladen…',
-  'Failed to load dates': 'Die Daten konnten nicht geladen werden',
+  'The dates could not be loaded. {message}': 'Die Daten konnten nicht geladen werden. {message}',
+  'Dates in {name}': 'Daten in {name}',
   'No dates found': 'Kein Datum gefunden',
-  'No items': 'Keine Einträge',
   // features/hub/components/FolderTree.tsx
   'Loading folders…': 'Ordner werden geladen…',
   'The folders could not be loaded. {message}':

@@ -95,6 +95,10 @@ While cropping: arrow keys move the frame, `Shift` with arrow keys changes its s
 | Key | Effect |
 | --- | --- |
 | `/` | Search |
+| Arrow keys, `Home`, `End` | Move between the photos, once one of them has the focus (`Tab` or a click) |
+| `Enter` | Open the photo |
+| `Space` | Select the photo |
+| `Shift` with an arrow key | Select all photos on the way |
 | `Ctrl`+`A` | Select all photos |
 | `L` | Add the selected photos to a project |
 | `E` | Export the selected photos |

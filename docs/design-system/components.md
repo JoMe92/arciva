@@ -210,7 +210,7 @@ One line, on a desktop with the pages of the library as a second one: back or lo
 
 ## Selection
 
-`SelectMark.tsx` has the circle that says whether a photo is selected, white with `--primary` and a check mark. `SelectButton` is the same circle as a button for wide screens, where a click on the photo does something else: it appears below the mouse, and always for selected photos and on touch screens. Selected tiles also have a frame in `--primary` (`ring-2 ring-primary`), and are not paler than the others.
+`SelectMark.tsx` has the circle that says whether a photo is selected, white with `--primary` and a check mark. `SelectButton` is the same circle as a button for wide screens, where a click on the photo does something else: it appears below the mouse, and always for selected photos and on touch screens. With `row`, it stands at the end of a row of a list. Selected tiles also have a frame in `--primary` (`ring-2 ring-primary`), and are not paler than the others.
 
 `SelectedPhotos.tsx` is for pages where a photo can be selected at any time, such as **Similar photos** and **Where else?**. On a desktop, `SelectedAtTop` holds the top of the page in place while the photos scroll, with the number beside the actions. On a phone, `SelectedAtBottom` takes the place of the navigation: the number, and the [action bar](#action-bar) below it. What moves photos to the trash is last and not filled.
 
@@ -317,7 +317,8 @@ A long task has one fixed place, in the header of every page, and what it shows 
 - **Switches in a list:** `ListItem` with a `SwitchRow.tsx`, for things that are turned on one by one, such as the albums of a backup.
 - **More than fits at once:** "Show more" is a `btn btn--plain` below the list.
 - **Not a list:** what has settings and a state of its own, such as a computer that helps, is a [card](#cards-and-tiles). Its empty state is the `empty` sentence of a `List.tsx`.
-- **Tree:** `FolderTree.tsx` for folders in folders. The arrow opens a folder, its name shows the photos. Each level is 16 px further in.
+- **Tree:** `FolderTree.tsx` for folders in folders. The arrow opens a folder, its name shows the photos. Each level is 16 px further in. `DateTree.tsx` looks the same, for years, months and days that are loaded once they are opened.
+- **Long grid:** `VirtualizedAssetGrid.tsx`. The Tab key stops at one photo, the arrow keys, Home and End move from there, and with `onKeySelect`, Space and Shift select (`useGridFocus.ts`).
 - **Name and value:** `KeyDataGrid.tsx`.
 - **Table:** a real `table` with `th`, only on wide screens. On a phone the rows become a list.
 - **Order:** how a list is sorted is visible beside it, not hidden in the filters.

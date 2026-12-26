@@ -156,6 +156,8 @@ export function AppHeader({ title, children }: { title: string; children?: React
     label: t('Settings'),
     icon: <SettingsIcon className="h-4 w-4" />,
     onSelect: () => setSettingsOpen(true),
+    // The pages above it are places to go to.
+    separated: libraryItems.length > 0,
   }
 
   return (

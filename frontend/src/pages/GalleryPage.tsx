@@ -353,33 +353,35 @@ function Tile({
       type="button"
       onClick={onOpen}
       aria-label={[t('Photo {value}', { value: photo.number }), ...said].join(', ')}
-      className="relative block aspect-square w-full overflow-hidden rounded-item bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+      className="block w-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
     >
-      <img
-        src={galleryPhotoUrl(gallery.id, photo, 'thumb')}
-        alt=""
-        loading="lazy"
-        className="h-full w-full object-contain"
-      />
-      {said.length ? (
-        <span className="absolute inset-x-1 bottom-1 flex flex-wrap gap-1" aria-hidden="true">
-          {chosen ? (
-            <span className="badge badge--photo">
-              <CheckIcon className="h-3 w-3" /> {chosen}
-            </span>
-          ) : null}
-          {best ? (
-            <span className="badge badge--photo">
-              <StarIcon filled className="h-3 w-3" /> {best}
-            </span>
-          ) : null}
-          {comments ? (
-            <span className="badge badge--photo">
-              <CommentIcon className="h-3 w-3" /> {comments}
-            </span>
-          ) : null}
-        </span>
-      ) : null}
+      <span className="relative block aspect-square overflow-hidden rounded-item bg-surface-muted">
+        <img
+          src={galleryPhotoUrl(gallery.id, photo, 'thumb')}
+          alt=""
+          loading="lazy"
+          className="h-full w-full object-contain"
+        />
+        {said.length ? (
+          <span className="absolute inset-x-1 bottom-1 flex flex-wrap gap-1" aria-hidden="true">
+            {chosen ? (
+              <span className="badge badge--photo">
+                <CheckIcon className="h-3 w-3" /> {chosen}
+              </span>
+            ) : null}
+            {best ? (
+              <span className="badge badge--photo">
+                <StarIcon filled className="h-3 w-3" /> {best}
+              </span>
+            ) : null}
+            {comments ? (
+              <span className="badge badge--photo">
+                <CommentIcon className="h-3 w-3" /> {comments}
+              </span>
+            ) : null}
+          </span>
+        ) : null}
+      </span>
     </button>
   )
 }

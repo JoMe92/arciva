@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from io import BytesIO
+from uuid import UUID, uuid4
 
 import numpy as np
 import pytest
@@ -13,7 +14,7 @@ from sqlalchemy import delete, select
 
 from backend.app import models, schemas
 from backend.app.services import export_jobs, helpers, leases, lookup_tables
-from backend.app.services import renderings
+from backend.app.services import renderings, shared_work
 from backend.helper import tasks
 
 from test_accounts import account, browser, owner  # noqa: F401
@@ -258,3 +259,30 @@ async def test_exports_go_on_after_a_restart(
     job, twice = [await load(models.ExportJob, one.id) for one in (job, twice)]
     assert (job.status.value, job.error_message) == ("completed", None)
     assert twice.status.value == "failed" and "ended twice" in twice.error_message
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("is_reserved", [False, True], ids=["missing", "reserved"])
+async def test_the_server_says_what_is_wrong_without_the_file(
+    export, TestSessionLocal, is_reserved
+):
+    job = await export(_jpeg())
+    async with TestSessionLocal() as db:
+        photo = await db.get_one(models.Asset, UUID(job.photo_ids[0]))
+        row = models.Rendering(
+            job_id=job.id,
+            asset_id=photo.id,
+            number=0,
+            details={"edited": str(photo.id), "images": [], "table": None},
+            target="unused",
+            state=renderings.WAITING,
+        )
+        db.add(row)
+        await db.commit()
+        held = leases.Held(uuid4(), helpers.RENDER, row.id, None, {})
+        path = renderings.PosixStorage.from_env().place_of(photo.storage_uri)
+        path.write_bytes(b"") if is_reserved else path.unlink()
+        assert await shared_work._render_task(db, held) is None
+        # Otherwise, helpers would get it again and again.
+        trouble = await db.get_one(models.WorkTrouble, (helpers.RENDER, row.id))
+        assert trouble.tries == leases.MOST_HELPERS

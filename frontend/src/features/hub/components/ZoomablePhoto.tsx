@@ -37,6 +37,8 @@ export default function ZoomablePhoto({
   onPhotoOnlyChange,
   adjustments = null,
   previewComplete = true,
+  onPhone = false,
+  onLoaded,
   view: sharedView,
   onViewChange,
   controls = true,
@@ -60,6 +62,10 @@ export default function ZoomablePhoto({
   adjustments?: object | null
   /** False if the preview is so small that the real pixels are always needed. */
   previewComplete?: boolean
+  /** No server has the photo, so there are no more pixels than those of the preview. */
+  onPhone?: boolean
+  /** Tells the size of the preview, once it is there. */
+  onLoaded?: (size: { width: number; height: number }) => void
   /** For several photos that are magnified together. */
   view?: View
   onViewChange?: React.Dispatch<React.SetStateAction<View>>
@@ -249,7 +255,9 @@ export default function ZoomablePhoto({
     adjustments,
     visible,
     photoWidth: shownWidth * density,
-    enabled: !previewComplete || (zoomed && Math.max(width ?? 0, height ?? 0) > PREVIEW_LONG_EDGE),
+    enabled:
+      !onPhone &&
+      (!previewComplete || (zoomed && Math.max(width ?? 0, height ?? 0) > PREVIEW_LONG_EDGE)),
   })
   // From the whole photo only: the size of a part is rounded.
   if (look && sharp && sharp.width === 1 && sharp.height === 1 && finished?.look !== look)
@@ -295,8 +303,10 @@ export default function ZoomablePhoto({
                 alt={name}
                 draggable={false}
                 onLoad={({ currentTarget: { naturalWidth, naturalHeight } }) => {
-                  if (naturalWidth && naturalHeight)
-                    setLoaded({ width: naturalWidth, height: naturalHeight })
+                  if (!naturalWidth || !naturalHeight) return
+                  const size = { width: naturalWidth, height: naturalHeight }
+                  setLoaded(size)
+                  onLoaded?.(size)
                 }}
                 className="absolute inset-0 h-full w-full object-contain"
               />

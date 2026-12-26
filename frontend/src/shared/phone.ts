@@ -1,5 +1,7 @@
 import { callNative } from './native'
 import { withBase } from './api/base'
+import { t } from './i18n'
+import { galleryIdOf } from './library'
 import type { WaitsFor } from './backup'
 
 /** A photo or video of the phone that the server does not have yet. */
@@ -35,6 +37,8 @@ export type Freed = {
   deleted: number
   /** They stay, because the server does not have them (any more). */
   kept: number
+  /** They stay, because changes of them wait. Missing in older apps. */
+  withChanges?: number
   /** Whether there are photos that were not looked at. */
   more: boolean
   cancelled?: boolean
@@ -46,6 +50,19 @@ const call = <T>(method: string, options: object = {}) =>
 export const PHONE_KEY = ['phone-photos']
 export const fetchPhonePhotos = () => call<PhonePhotos>('photos')
 export const openInGallery = (id: string) => call<void>('open', { id })
+
+/** The same for a photo of the local library, by its ID there. */
+export async function openPhotoInGallery(id: string): Promise<void> {
+  const found = await galleryIdOf(id)
+  if (!found) throw new Error(t('The gallery of this phone does not have it any more.'))
+  return openInGallery(found)
+}
+
+/** Before Android 10, the system only gives a small picture of a photo. */
+export function canEditOnPhone(agent = navigator.userAgent): boolean {
+  const version = /Android (\d+)/.exec(agent)?.[1]
+  return !version || Number(version) >= 10
+}
 
 /** The app answers this address itself. Without a size, it is the whole photo. */
 export const phonePicture = (id: string, size?: number) =>

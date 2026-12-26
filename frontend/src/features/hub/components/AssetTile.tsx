@@ -130,7 +130,9 @@ export default function AssetTile({
             : primary.type
   const selectable = selected !== undefined && !disabled
   const list = viewMode === 'list'
-  const fromPhone = primary.source === 'phone'
+  // It says more than "From the phone".
+  const onlyHere = Boolean(tile.phone ?? primary.on_phone)
+  const fromPhone = primary.source === 'phone' && !onlyHere
 
   const badge = 'rounded-full bg-black/70 px-2 py-0.5 text-[11px] font-semibold text-white'
   const typeBadge =
@@ -150,13 +152,16 @@ export default function AssetTile({
       </span>
     )
 
-  const phoneBadge = tile.phone ? (
+  const phoneBadge = onlyHere ? (
     <span
-      className={`absolute left-1.5 rounded-full bg-black/70 px-2 py-0.5 text-[11px] font-semibold text-white ${compact ? 'bottom-1' : 'bottom-[3.75rem]'}`}
+      className={`absolute rounded-full bg-black/70 px-2 py-0.5 text-[11px] font-semibold text-white ${
+        // The stars have the place at the left.
+        primary.rating ? 'left-auto right-1.5' : 'left-1.5'
+      } ${compact ? 'bottom-1' : 'bottom-[3.75rem]'}`}
     >
-      {tile.phone.problem
+      {tile.phone?.problem
         ? t('Not backed up')
-        : tile.phone.waitsFor === 'wifi'
+        : tile.phone?.waitsFor === 'wifi'
           ? t('Waits for Wi-Fi')
           : t('On phone')}
     </span>
@@ -175,7 +180,7 @@ export default function AssetTile({
       onContextMenu={onContextMenu}
       disabled={disabled}
       aria-pressed={selected}
-      aria-label={`${name}, ${date}${primary.type === 'VIDEO' ? t(', video') : ''}${primary.exported ? t(', export') : ''}${primary.broken ? t(', could not be read') : ''}${tile.phone ? t(', only on this phone') : ''}${fromPhone ? t(', from the phone') : ''}${goesHome ? t(', not at home yet') : ''}${disabled ? t(', already in this project') : ''}`}
+      aria-label={`${name}, ${date}${primary.type === 'VIDEO' ? t(', video') : ''}${primary.exported ? t(', export') : ''}${primary.broken ? t(', could not be read') : ''}${onlyHere ? t(', only on this phone') : ''}${fromPhone ? t(', from the phone') : ''}${goesHome ? t(', not at home yet') : ''}${disabled ? t(', already in this project') : ''}`}
       className={`relative flex h-full w-full min-w-0 overflow-hidden text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed ${
         list
           ? 'items-center gap-3 rounded-lg border bg-[var(--surface,#FFFFFF)] px-3'
@@ -200,8 +205,8 @@ export default function AssetTile({
             </span>
             <span className="block truncate text-xs text-[var(--text-muted,#6B645B)]">
               {date} ·{' '}
-              {tile.phone
-                ? tile.phone.waitsFor === 'wifi'
+              {onlyHere
+                ? tile.phone?.waitsFor === 'wifi'
                   ? t('Waits for Wi-Fi')
                   : t('Only on this phone')
                 : type}

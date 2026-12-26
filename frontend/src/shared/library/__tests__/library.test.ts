@@ -11,11 +11,15 @@ const [ONE, TWO, THREE] = ['1111', '2222', '3333'].map(idOf)
 let phone: FakePhone
 let server: FakeServer
 
-/** The page as after a start of the app. */
+let leave = async () => {}
+
+/** The page as after a start of the app. The one before sends nothing any more. */
 async function start(account = 'account') {
+  await leave()
   phone.forgetPage()
   vi.resetModules()
   const library = await import('../index')
+  leave = library.closeLibrary
   library.startLibrary()
   const { send, NO_CONNECTION } = await import('../../api/send')
   const box = await import('../../saving/outbox')
@@ -41,7 +45,8 @@ beforeEach(() => {
   server = new FakeServer()
   server.project(P)
 })
-afterEach(() => {
+afterEach(async () => {
+  await leave()
   phone.remove()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
@@ -126,7 +131,7 @@ describe('lists of server and phone', () => {
       )
       expect(found).toEqual(all.slice(offset).map((id) => idOf(id.slice(0, 8))))
       expect([...bytes(body.kinds)]).toEqual(
-        all.slice(offset).map((_, index) => ((index + offset) % 3 === 1 ? 0 : 1))
+        all.slice(offset).map((_, index) => ((index + offset) % 3 === 1 ? 8 : 1))
       )
       expect([...new Uint32Array(bytes(body.members).buffer)]).toEqual(
         all.slice(offset).map((_, index) => index)
@@ -496,13 +501,19 @@ describe('whose library it is', () => {
     server.photo(ONE, JUNE)
     phone.uploaded(ONE)
     const real = fetch
+    // The first one may be asked again before it goes on.
     let goOn: (() => void) | undefined
+    const mayGoOn = new Promise<void>((done) => (goOn = done))
+    let waits = false
     vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
-      if (/assets:link/.test(url)) await new Promise<void>((done) => (goOn = done))
+      if (/assets:link/.test(url)) {
+        waits = true
+        await mayGoOn
+      }
       return real(url, init)
     })
     const sending = sendLibrary()
-    await vi.waitFor(() => expect(goOn).toBeTruthy())
+    await vi.waitFor(() => expect(waits).toBe(true))
     await closeLibrary()
     goOn!()
     await sending

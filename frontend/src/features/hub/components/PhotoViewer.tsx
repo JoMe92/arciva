@@ -26,6 +26,8 @@ import ZoomablePhoto, { type ZoomHandle } from './ZoomablePhoto'
 import { useKnownTile } from '../lightPhotos'
 import type { HubTile } from '../types'
 import { photoDateLabel } from '../utils'
+import { canDo } from '../../../shared/library'
+import { rawText } from '../../phone/rawText'
 import { t } from '../../../shared/i18n'
 
 const neighbour = (tile: HubTile | undefined) => {
@@ -77,6 +79,16 @@ export default function PhotoViewer({
   const previous = useKnownTile(tiles[index - 1] as HubTile | undefined)
   const next = useKnownTile(tiles[index + 1] as HubTile | undefined)
   const isVideo = photo.type === 'VIDEO'
+  // Some things need the server, which does not have a photo of the phone yet.
+  const canExport = canDo('server-export', photo)
+  const canTrash = canDo('trash', photo)
+  const canTurn = !isVideo && canDo('turn', photo)
+  const canChange = canDo('details', photo)
+  const [pictureSize, setPictureSize] = useState<{
+    id: string
+    width: number
+    height: number
+  } | null>(null)
   // A video has controls of its own.
   const photoOnly = photoOnlyWanted && !isVideo
   const hasPrevious = index > 0
@@ -105,13 +117,15 @@ export default function PhotoViewer({
     if (event.key === 'Escape') onClose()
     else if (event.key === 'ArrowLeft') step(-1)
     else if (event.key === 'ArrowRight') step(1)
-    else if (event.key.toLowerCase() === 'r' && !event.ctrlKey && !event.metaKey && !event.altKey)
-      onTurn(event.shiftKey ? 3 : 1)
-    else if (isDeleteKey(event.key)) onDelete()
-    else if (event.ctrlKey || event.metaKey) return
+    else if (event.key.toLowerCase() === 'r' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      if (canTurn) onTurn(event.shiftKey ? 3 : 1)
+    } else if (isDeleteKey(event.key)) {
+      if (canTrash) onDelete()
+    } else if (event.ctrlKey || event.metaKey) return
     else if (event.key.toLowerCase() === 'f' && !event.altKey && !isVideo) setPhotoOnly(!photoOnly)
-    else if (event.key.toLowerCase() === 'e' && !event.altKey) onExport()
-    else if (event.key.toLowerCase() === 'l' && !event.altKey && !event.shiftKey) onAdd()
+    else if (event.key.toLowerCase() === 'e' && !event.altKey) {
+      if (canExport) onExport()
+    } else if (event.key.toLowerCase() === 'l' && !event.altKey && !event.shiftKey) onAdd()
     else if (event.key.toLowerCase() === 'i' && !event.altKey) onShowDetails()
     else if (event.key === '+' || event.key === '=') zoomRef.current?.zoomBy(1.5)
     else if (event.key === '-') zoomRef.current?.zoomBy(1 / 1.5)
@@ -128,6 +142,8 @@ export default function PhotoViewer({
     event.stopPropagation()
   }
 
+  // The project opens with the photo, so that it can be rated and edited at once.
+  const inEditor = photo.on_phone ? { photo: photo.asset_id } : undefined
   const menuItems: MenuItem[] = [
     {
       key: 'info',
@@ -155,21 +171,25 @@ export default function PhotoViewer({
       shortcut: 'L',
       onSelect: onAdd,
     },
-    {
-      key: 'export',
-      label: t('Export'),
-      icon: <ExportIcon className="h-5 w-5" />,
-      shortcut: 'E',
-      onSelect: onExport,
-    },
+    ...(canExport
+      ? [
+          {
+            key: 'export',
+            label: t('Export'),
+            icon: <ExportIcon className="h-5 w-5" />,
+            shortcut: 'E',
+            onSelect: onExport,
+          },
+        ]
+      : []),
     ...(photo.projects ?? []).slice(0, 3).map((project) => ({
       key: project.project_id,
       label: t('Go to {title}', { title: project.title }),
       icon: <FolderIcon className="h-5 w-5" />,
-      onSelect: () => navigate(`/projects/${project.project_id}`),
+      onSelect: () => navigate(`/projects/${project.project_id}`, { state: inEditor }),
     })),
     // A video stays as it was filmed.
-    ...(isVideo
+    ...(!canTurn
       ? []
       : [
           {
@@ -188,21 +208,29 @@ export default function PhotoViewer({
             onSelect: () => onTurn(1),
           },
         ]),
-    {
-      key: 'date',
-      separated: isVideo,
-      label: t('Change date'),
-      icon: <CalendarIcon className="h-5 w-5" />,
-      onSelect: onChangeDate,
-    },
-    {
-      key: 'trash',
-      separated: true,
-      label: t('Move to trash'),
-      icon: <TrashIcon className="h-5 w-5" />,
-      shortcut: 'Delete',
-      onSelect: onDelete,
-    },
+    ...(canChange
+      ? [
+          {
+            key: 'date',
+            separated: isVideo,
+            label: t('Change date'),
+            icon: <CalendarIcon className="h-5 w-5" />,
+            onSelect: onChangeDate,
+          },
+        ]
+      : []),
+    ...(canTrash
+      ? [
+          {
+            key: 'trash',
+            separated: true,
+            label: t('Move to trash'),
+            icon: <TrashIcon className="h-5 w-5" />,
+            shortcut: 'Delete',
+            onSelect: onDelete,
+          },
+        ]
+      : []),
   ]
 
   const position = `${index + 1} / ${total}`
@@ -240,12 +268,15 @@ export default function PhotoViewer({
         <button
           type="button"
           onClick={onChangeDate}
-          title={t('Change capture date')}
-          className="h-11 min-w-0 flex-1 rounded-lg text-left hover:bg-white/10"
+          disabled={!canChange}
+          title={canChange ? t('Change capture date') : undefined}
+          className="h-11 min-w-0 flex-1 rounded-lg text-left enabled:hover:bg-white/10"
         >
           <h2 className="truncate text-sm font-semibold">{photo.original_filename}</h2>
           <p className="truncate text-[11px] text-white/70 sm:text-xs">
-            <span className="underline decoration-dotted underline-offset-2">
+            <span
+              className={canChange ? 'underline decoration-dotted underline-offset-2' : undefined}
+            >
               {photoDateLabel(photo)}
             </span>
             {compact ? ` · ${index + 1}/${total}` : ''}
@@ -266,26 +297,30 @@ export default function PhotoViewer({
           <InfoIcon className={iconClass} aria-hidden="true" />
           {small ? null : t('Info')}
         </button>
-        <button
-          type="button"
-          onClick={onExport}
-          aria-label={t('Export')}
-          title={t('Export (E)')}
-          className={buttonClass}
-        >
-          <ExportIcon className={iconClass} aria-hidden="true" />
-          {small ? null : t('Export')}
-        </button>
-        <button
-          type="button"
-          onClick={onDelete}
-          aria-label={t('Move to trash')}
-          title={t('Move to trash (Delete)')}
-          className={buttonClass}
-        >
-          <TrashIcon className={iconClass} />
-          {small ? null : t('Move to trash')}
-        </button>
+        {canExport ? (
+          <button
+            type="button"
+            onClick={onExport}
+            aria-label={t('Export')}
+            title={t('Export (E)')}
+            className={buttonClass}
+          >
+            <ExportIcon className={iconClass} aria-hidden="true" />
+            {small ? null : t('Export')}
+          </button>
+        ) : null}
+        {canTrash ? (
+          <button
+            type="button"
+            onClick={onDelete}
+            aria-label={t('Move to trash')}
+            title={t('Move to trash (Delete)')}
+            className={buttonClass}
+          >
+            <TrashIcon className={iconClass} />
+            {small ? null : t('Move to trash')}
+          </button>
+        ) : null}
       </div>
 
       {menuAt ? (
@@ -315,6 +350,7 @@ export default function PhotoViewer({
             assetId={photo.asset_id}
             name={photo.original_filename}
             poster={preview}
+            onPhone={photo.on_phone}
           />
         ) : (
           <ZoomablePhoto
@@ -330,6 +366,8 @@ export default function PhotoViewer({
             onSwipe={step}
             photoOnly={photoOnly}
             onPhotoOnlyChange={setPhotoOnly}
+            onPhone={photo.on_phone}
+            onLoaded={(size) => setPictureSize({ id: photo.asset_id, ...size })}
           />
         )}
         <button
@@ -352,6 +390,15 @@ export default function PhotoViewer({
         </button>
       </div>
 
+      {photo.on_phone ? (
+        <p className={`flex-shrink-0 px-4 pt-3 text-footnote ${photoOnly ? 'hidden' : ''}`}>
+          {photo.type === 'RAW'
+            ? rawText(pictureSize?.id === photo.asset_id ? pictureSize : null)
+            : photo.projects?.length
+              ? t('Only this phone has it so far.')
+              : t('Only this phone has it so far. Add it to a project to rate and edit it.')}
+        </p>
+      ) : null}
       <div
         className={`viewer-actions flex-shrink-0 items-center gap-2 overflow-x-auto p-3 ${photoOnly ? 'hidden' : 'flex'}`}
       >
@@ -364,7 +411,7 @@ export default function PhotoViewer({
           <FolderPlusIcon className="h-4 w-4" aria-hidden="true" />
           {t('Add to project')}
         </button>
-        {isVideo ? null : (
+        {!canTurn ? null : (
           <>
             <button
               type="button"
@@ -390,6 +437,7 @@ export default function PhotoViewer({
           <Link
             key={project.project_id}
             to={`/projects/${project.project_id}`}
+            state={inEditor}
             className="flex h-11 max-w-full flex-shrink-0 items-center gap-2 rounded-full bg-white/10 px-4 text-sm font-medium hover:bg-white/20"
           >
             <FolderIcon className="h-4 w-4 flex-shrink-0" aria-hidden="true" />

@@ -7,7 +7,7 @@ import type {
   MapArea,
   TurnedPhoto,
 } from '../../shared/api/hub'
-import { changedPhoto, isUnknown } from './lightPhotos'
+import { changedPhoto, isUnknown, renamedPhoto } from './lightPhotos'
 import type { HubFilterState, HubTile, ImgType } from './types'
 import { LOCALE, fixed } from '../../shared/language'
 import { t } from '../../shared/i18n'
@@ -153,6 +153,42 @@ export function withoutAssets(
     0
   )
   return { ...data, pages: pages.map((page) => ({ ...page, total: page.total - removed })) }
+}
+
+/** The tile after the ID of one of its photos has changed. */
+export function withPhotoId(tile: HubTile, from: string, to: string): HubTile {
+  if (!tile.assetIds.includes(from)) return tile
+  const follow = (photo: ImageHubAsset) =>
+    photo.asset_id === from ? renamedPhoto(photo, to) : photo
+  return {
+    ...tile,
+    id: tile.id === from ? to : tile.id,
+    assetIds: tile.assetIds.map((id) => (id === from ? to : id)),
+    primary: follow(tile.primary),
+    secondary: tile.secondary && follow(tile.secondary),
+  }
+}
+
+/** Loaded pages of the library after the ID of a photo has changed. */
+export function withPhotoIds(
+  data: InfiniteData<ImageHubAssetsPage>,
+  from: string,
+  to: string
+): InfiniteData<ImageHubAssetsPage> {
+  const has = (id: string) =>
+    data.pages.some(({ assets }) => assets.some(({ asset_id }) => asset_id === id))
+  if (!has(from)) return data
+  // The server had the same file already, and so two photos became one.
+  if (has(to)) return withoutAssets(data, new Set([from]))
+  return {
+    ...data,
+    pages: data.pages.map((page) => ({
+      ...page,
+      assets: page.assets.map((asset) =>
+        asset.asset_id === from ? renamedPhoto(asset, to) : asset
+      ),
+    })),
+  }
 }
 
 /** Loaded pages of the library after photos were added to a project. */

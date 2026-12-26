@@ -55,8 +55,7 @@ export default function ConnectDialog({
       <ModalShell
         title={t('Connect a computer')}
         onClose={onClose}
-        onPrimary={onClose}
-        primaryLabel={t('Done')}
+        done
       >
         <p role="status" className="message message--success">
           {t('{name} is connected. It starts with the next photos on its own.', {

@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import ActionBar from '../components/ActionBar'
 import ActiveFilters from '../components/ActiveFilters'
 import Disclosure from '../components/Disclosure'
+import DeleteQuestion from '../components/DeleteQuestion'
 import EmptyState from '../components/EmptyState'
 import List, { ListRow } from '../components/List'
 import NoticeBar from '../components/NoticeBar'
@@ -23,6 +24,8 @@ import { CullingBar } from '../features/workspace/components/MobileComponents'
 import { PanelSection } from '../features/workspace/components/PanelSection'
 import { SliderControl } from '../features/workspace/components/QuickFixSlider'
 import {
+  ChevronLeftIcon,
+  CloseIcon,
   ExportIcon,
   FilterIcon,
   FolderIcon,
@@ -173,6 +176,48 @@ function Buttons() {
           ]}
         />
       </Row>
+      <Case when="On a photo or the dark ground around it: back at the top left, and what plays ends with “Close”">
+        <div className="flex w-fit items-center gap-3 rounded-card bg-photo-backdrop p-3">
+          <button
+            type="button"
+            className="icon-button icon-button--photo"
+            aria-label="Back to the groups"
+            title="Back to the groups"
+          >
+            <ChevronLeftIcon className="h-5 w-5" aria-hidden="true" />
+          </button>
+          <button type="button" className="btn btn--photo">
+            Close
+          </button>
+        </div>
+      </Case>
+      <Case when="The “×” of a notice or of news: round, without a border">
+        <button
+          type="button"
+          className="icon-button icon-button--plain"
+          aria-label="Close message"
+          title="Close message"
+        >
+          <CloseIcon className="h-5 w-5" aria-hidden="true" />
+        </button>
+      </Case>
+      <Case when="News above the page: the answer is outlined, a second choice plain, none is filled">
+        <Row>
+          <button type="button" className="btn btn--plain btn--compact">
+            Look at the devices
+          </button>
+          <button type="button" className="btn btn--secondary btn--compact">
+            That was me
+          </button>
+        </Row>
+      </Case>
+      <Case when="Deleting for good where no dialog asks: in a panel, or in the list of a dialog">
+        <div className="max-w-sm">
+          <DeleteQuestion deleteLabel="Delete" onDelete={nothing} onKeep={nothing} noFocus>
+            “Warm evening” will be deleted for good.
+          </DeleteQuestion>
+        </div>
+      </Case>
     </>
   )
 }
@@ -517,7 +562,7 @@ function Photos() {
 /** Every element of the design system, drawn by the code of the application. */
 export default function Gallery() {
   const { preference, setPreference } = useTheme()
-  const [dialog, setDialog] = useState<'modal' | 'overlay' | null>(null)
+  const [dialog, setDialog] = useState<'modal' | 'overlay' | 'done' | null>(null)
   const [notice, setNotice] = useState<{ message: string } | null>(null)
   const close = () => setDialog(null)
   return (
@@ -554,7 +599,7 @@ export default function Gallery() {
             ))}
           </ul>
         </Part>
-        <Part title="Buttons" rules="BTN-1 to BTN-10, MENU-1 to MENU-10">
+        <Part title="Buttons" rules="BTN-1 to BTN-13, MENU-1 to MENU-11">
           <Buttons />
         </Part>
         <Part title="Fields" rules="FORM-1 to FORM-4">
@@ -575,7 +620,7 @@ export default function Gallery() {
         <Part title="Photos and editing" rules="PHOTO-6, PHOTO-8, EDIT-1 to EDIT-4">
           <Photos />
         </Part>
-        <Part title="Dialogs and bars" rules="DLG-5 to DLG-8, SEL-7">
+        <Part title="Dialogs and bars" rules="DLG-5 to DLG-8, DLG-10, SEL-7">
           <Row>
             <button type="button" className="btn btn--secondary" onClick={() => setDialog('modal')}>
               Open a dialog
@@ -586,6 +631,9 @@ export default function Gallery() {
               onClick={() => setDialog('overlay')}
             >
               Open a small dialog
+            </button>
+            <button type="button" className="btn btn--secondary" onClick={() => setDialog('done')}>
+              Open a dialog that saves itself
             </button>
           </Row>
           <ActionBar
@@ -637,6 +685,11 @@ export default function Gallery() {
             Project name
             <input className="field" autoFocus />
           </label>
+        </ModalShell>
+      ) : null}
+      {dialog === 'done' ? (
+        <ModalShell title="All pages" onClose={close} done>
+          <p className="text-body">Every change counts at once, so the footer has only “Done”.</p>
         </ModalShell>
       ) : null}
       {dialog === 'overlay' ? (

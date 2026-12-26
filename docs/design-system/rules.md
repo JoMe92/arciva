@@ -116,8 +116,8 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | No. | Rule | More | Check |
 | --- | --- | --- | --- |
 | BTN-1 | A view has at most one filled button, for its main action | [Button](components.md#button) | Eye |
-| BTN-2 | Every button is one of the shared ones, with exactly one role. None is put together from single classes | [Button](components.md#button) | `rules.test.ts` |
-| BTN-3 | Something destructive is never the filled main button. The filled red button is only the last step of deleting for good, in a dialog | [Button](components.md#button) | Eye |
+| BTN-2 | Every button is one of the shared ones, with exactly one role. None is put together from single classes, and a button without words is `.icon-button` | [Button](components.md#button) | `rules.test.ts`, `buttonsAndDialogs.test.ts` |
+| BTN-3 | Something destructive is never the filled main button, and moving to the trash is never filled. The filled red button is only the last step of deleting for good, in the footer of a dialog | [Button](components.md#button) | `buttonsAndDialogs.test.ts` |
 | BTN-4 | The label is a verb with its object, and keeps the verb when there is little room: "Create project", "Turn left". Not "OK", "Yes" or "Left" | [Button](components.md#button) | Eye |
 | BTN-5 | While it works, a button is disabled and says so: "Creating…" | [Button](components.md#button) | Eye |
 | BTN-6 | A button that cannot be used says why, in its `title` or in a line beside it | [Button](components.md#button) | Eye |
@@ -126,12 +126,14 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | BTN-9 | The chosen button of a group has `aria-pressed` and the chosen look | [Button](components.md#button) | Eye |
 | BTN-10 | The button for filters always has its icon and, where there is room, the word "Filters" | [Button](components.md#button) | Eye |
 | BTN-11 | The action of a section, a card or a panel is never filled, also if it is the most important one there. A form in a section has "Cancel" on the left and the action on its right, and deleting there is quiet red after a warning that asks | [Button](components.md#button) | `settingsForms.test.ts` |
+| BTN-12 | A button in news above the page is never filled: the answer is outlined, a second choice is plain, and none does what "×" does | [News above the page](components.md#news-above-the-page) | `buttonsAndDialogs.test.ts` |
+| BTN-13 | Where no dialog asks, deleting for good asks in place with `DeleteQuestion.tsx`: a warning with "Keep" on the left, which has the focus, and the deleting on its right, not filled | [Dialog](components.md#dialog) | `DeleteQuestion.test.tsx` |
 
 ## Menus
 
 | No. | Rule | More | Check |
 | --- | --- | --- | --- |
-| MENU-1 | The most frequent entries come first, related ones form a group, and deleting is in the last group | [Menu](components.md#menu) | Eye |
+| MENU-1 | The most frequent entries come first, related ones form a group, and deleting is in the last group, with the bin as its icon | [Menu](components.md#menu) | Eye |
 | MENU-2 | An entry that cannot be used now is left out. The specification `adaptive-layout` demands this | [Menu](components.md#menu) | Eye |
 | MENU-3 | An entry that opens a dialog or a form to enter more ends with "…", and so does a button that does | [Menu](components.md#menu) | Eye |
 | MENU-4 | An entry names its key, but only if the key works at this moment | [Menu](components.md#menu) | Eye |
@@ -141,6 +143,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | MENU-8 | The menu of a right-click is for the whole selection if the photo is part of it, and its title says so | [Menu](components.md#menu) | Eye |
 | MENU-9 | The browser keeps its own menu in fields, on selected text, and with Shift | [Menu](components.md#menu) | Eye |
 | MENU-10 | Every menu is `OverflowMenu.tsx` or `ContextMenu.tsx`, which bring the arrow keys, Escape and the return of the focus | [Menu](components.md#menu) | Eye |
+| MENU-11 | The three dots always open a menu. Their button is called "More actions" on a page, and "Actions for {name}" at a row or a tile | [Menu](components.md#menu) | `buttonsAndDialogs.test.ts` |
 
 ## Choosing photos
 
@@ -163,10 +166,12 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | DLG-3 | Nothing opens by itself, and nothing when the app starts | [Dialogs](patterns.md#dialogs) | Eye |
 | DLG-4 | If closing would lose something that took effort, it is kept or the dialog asks | [Dialogs](patterns.md#dialogs) | Eye |
 | DLG-5 | A dialog is `ModalShell.tsx` for a task with buttons at the end, or `OverlayDialog` for what is looked up or changed without "Save". Both are a sheet at the bottom on a phone | [Dialog](components.md#dialog) | Eye |
-| DLG-6 | The header has the title and "×". The footer has "Cancel" on the left and the action on its right | [Dialog](components.md#dialog) | Eye |
+| DLG-6 | The header has the title and "×", which `DialogHeader.tsx` brings for every dialog. The footer has "Cancel" on the left and the action on its right. The word for not doing it is "Cancel" | [Dialog](components.md#dialog) | Eye, `buttonsAndDialogs.test.ts` |
 | DLG-7 | Escape and "×" close a dialog unless it is busy. The focus goes in, and back to the button that opened it | [Dialog](components.md#dialog) | Eye |
 | DLG-8 | Enter sends the form of a dialog | [Dialog](components.md#dialog) | Eye |
 | DLG-9 | Many settings are parts with a row that leads to them. What is for the whole server is a part of its own, which only its owner sees | [Dialogs](patterns.md#dialogs) | `GeneralSettingsDialog.test.tsx` |
+| DLG-10 | A dialog that saves itself ends with "Done" alone. "Done" is outlined and never filled, there is no "Cancel" beside it, and no two buttons do the same | [Dialog](components.md#dialog) | `ModalShell.test.tsx`, `buttonsAndDialogs.test.ts` |
+| DLG-11 | A view that fills the window and is opened from a grid goes back with an arrow at the top left. What plays by itself ends with "Close" among its controls | [Views that fill the window](screens.md#views-that-fill-the-window) | Eye |
 
 ## Deleting and undoing
 

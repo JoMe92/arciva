@@ -1,9 +1,10 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { linkAssetsToProject } from '../../../shared/api/assets'
 import type { ImageHubAsset } from '../../../shared/api/hub'
-import { takeDropped } from '../../../shared/droppedFiles'
+import { pathOf, takeDropped } from '../../../shared/droppedFiles'
+import { placeOf } from '../../../shared/windowFolder'
 import ImportDialog from '../components/ImportDialog'
 
 let selectFromLibrary: (photos: ImageHubAsset[]) => void
@@ -210,6 +211,97 @@ it('begins with a folder that was dropped on the page', async () => {
   )
   expect(screen.getByText('Reading the folder…')).toBeInTheDocument()
   expect(await screen.findByRole('button', { name: 'Import 1 photo' })).toBeEnabled()
+})
+
+it('says before and while the browser asks that it will ask, and why', async () => {
+  let answer = (_: unknown) => {}
+  await withPicker(
+    () => new Promise((resolve) => (answer = resolve)),
+    async () => {
+      setup()
+      expect(screen.getByText(/The browser then asks .* as Arciva looks for/)).toBeInTheDocument()
+      fireEvent.click(screen.getByText('A whole folder'))
+      expect(screen.getByRole('heading', { name: 'Waiting for the browser…' })).toBeInTheDocument()
+      expect(screen.getByText(/Agree to it: Arciva only looks for photos/)).toBeInTheDocument()
+      // Whoever cancels gets nothing, even if they agree afterwards.
+      fireEvent.click(button('Cancel'))
+      expect(screen.getByText('A whole folder')).toBeInTheDocument()
+      answer(folder('2026', [inFolder('1.jpg')]))
+      await new Promise((done) => setTimeout(done, 20))
+      expect(screen.queryByRole('button', { name: /^Import 1/ })).toBeNull()
+    }
+  )
+})
+
+describe('in the window of the desktop application', () => {
+  const answers: Record<string, object> = {}
+  const asked: { path: string; init: RequestInit }[] = []
+  const picker = vi.fn()
+
+  beforeEach(() => {
+    asked.length = 0
+    picker.mockClear()
+    sessionStorage.setItem('arciva:window', 'key of the window')
+    vi.stubGlobal('isSecureContext', true)
+    // WebView2 has it, and asks its question with the address of the server.
+    vi.stubGlobal('showDirectoryPicker', picker)
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+      const { pathname } = new URL(url)
+      const path = pathname.replace('/v1/window-folders', '')
+      asked.push({ path, init })
+      const inside = path === '/content' ? JSON.parse(init.body as string).path : ''
+      return new Response(JSON.stringify(answers[`${path}:${inside}`]))
+    })
+    answers[':'] = { id: 'number', name: '2026' }
+    answers['/content:'] = {
+      files: [{ name: 'notes.txt', size: 3, modified: 1 }],
+      folders: ['06', '05'],
+    }
+    answers['/content:05'] = {
+      files: [
+        { name: '1.jpg', size: 10, modified: 1 },
+        { name: 'locked.jpg', size: null, modified: 0 },
+      ],
+      folders: [],
+    }
+    answers['/content:06'] = { files: [{ name: '2.CR3', size: 20, modified: 2 }], folders: [] }
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    sessionStorage.clear()
+  })
+
+  it('opens the dialog of the system, and the browser asks nothing', async () => {
+    const { onFiles } = setup()
+    expect(screen.queryByText(/The browser then asks/)).toBeNull()
+    fireEvent.click(screen.getByText('A whole folder'))
+    expect(screen.getByText('Waiting for the folder…')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Import 2 photos' })).toBeEnabled()
+    expect(picker).not.toHaveBeenCalled()
+    expect(new Headers(asked[0].init.headers).get('X-Arciva-Window')).toBe('key of the window')
+    expect(screen.getByText('Could not be read: 2026/05/locked.jpg')).toBeInTheDocument()
+
+    // The photos come from the server, as the page has no files.
+    fireEvent.click(screen.getByRole('button', { name: 'Photos in 2026/05' }))
+    const shown = button('1.jpg').querySelector('img')
+    expect(shown?.src).toContain('/v1/window-folders/download?folder=number&path=05%2F1.jpg')
+
+    fireEvent.click(button('Import 2 photos'))
+    const files: File[] = onFiles.mock.lastCall?.[0]
+    expect(files.map(pathOf)).toEqual(['2026/05/1.jpg', '2026/06/2.CR3'])
+    expect(files.map(placeOf)).toEqual([
+      { folder: 'number', path: '05/1.jpg' },
+      { folder: 'number', path: '06/2.CR3' },
+    ])
+  })
+
+  it('goes back without a word if the dialog is closed', async () => {
+    answers[':'] = { id: null, name: null }
+    setup()
+    fireEvent.click(screen.getByText('A whole folder'))
+    expect(await screen.findByText('A whole folder')).toBeInTheDocument()
+    expect(screen.queryByText(/No folder was opened/)).toBeNull()
+  })
 })
 
 it('stops reading a folder on request', async () => {

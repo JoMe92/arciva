@@ -78,6 +78,12 @@ Run `./arciva menu` again after moving the folder. If the computer cannot show t
 2. [Create a project and import photos](user-guide/README.md#your-first-ten-minutes).
 3. If you like, [set up the AI](ai-setup.md).
 
+## Import a folder
+
+**Import → A whole folder** opens the dialog of your system. Choose the folder, and Arciva lists the photos in it and in all folders below. No browser asks for anything in between, and nothing is imported before you say so. Links to other places inside the folder are left out.
+
+If you start Arciva a second time while it runs, the second window works like a browser: there it asks whether the page may view the files. So does Arciva in your browser on the same computer.
+
 ## Phone and other devices
 
 Choose in **Settings → Phone and other devices** who can open Arciva, and open the address shown

@@ -76,6 +76,8 @@ const texts: Texts = {
   'From this device': 'Von diesem Gerät',
   'Choose photos and videos to upload': 'Fotos und Videos zum Hochladen auswählen',
   'A whole folder': 'Ein ganzer Ordner',
+  'With all folders in it. The browser then asks whether this page may view the files, as Arciva looks for the photos in them.':
+    'Mit allen Unterordnern. Der Browser fragt danach, ob diese Seite die Dateien ansehen darf, weil Arciva darin nach Fotos sucht.',
   'With all folders in it, such as a year with its months':
     'Mit allen Unterordnern, etwa ein Jahr mit seinen Monaten',
   'Memory card or drive': 'Speicherkarte oder Laufwerk',
@@ -376,7 +378,12 @@ const texts: Texts = {
   // features/workspace/components/ReadingFiles.tsx
   'Reading the folder…': 'Ordner wird gelesen…',
   'Waiting for the browser…': 'Warten auf den Browser…',
-  'Reading the folder': 'Ordner wird gelesen',
+  'Waiting for the folder…': 'Warten auf den Ordner…',
+  'Choose it in the window that has opened.': 'Wähle ihn in dem Fenster, das aufgegangen ist.',
+  'Choose a folder. The browser then asks whether this page may view the files.':
+    'Wähle einen Ordner. Der Browser fragt danach, ob diese Seite die Dateien ansehen darf.',
+  'Agree to it: Arciva only looks for photos and videos in this folder, and nothing is imported before you say so.':
+    'Stimme zu: Arciva sucht nur Fotos und Videos in diesem Ordner, und nichts wird importiert, bevor du es sagst.',
   '{n} file found': '{n} Datei gefunden',
   '{n} files found': '{n} Dateien gefunden',
   'Nothing is imported yet. Next, you see all folders and choose what you want.':

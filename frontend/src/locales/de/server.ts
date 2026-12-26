@@ -63,7 +63,6 @@ const texts: Texts = {
   'This server is reachable as it was set up.':
     'Dieser Server ist so erreichbar, wie er eingerichtet wurde.',
   'Port {port} is used by another program.': 'Ein anderes Programm benutzt den Port {port}.',
-  'Only the desktop application can do that.': 'Das kann nur die Desktop-Anwendung.',
   'The server has too little free space.': 'Auf dem Server ist zu wenig Platz frei.',
   'There is not enough space on the server.': 'Auf dem Server ist nicht genug Platz.',
   'The space for this account is used up. Empty the trash first.':
@@ -71,6 +70,17 @@ const texts: Texts = {
   'The disk with the photos cannot be read.':
     'Der Datenträger mit den Fotos lässt sich nicht lesen.',
   'The disk of the server is full.': 'Der Datenträger des Servers ist voll.',
+
+  // Folders in the window of the desktop application
+  'Only the desktop application can do that.': 'Das kann nur die Desktop-Anwendung.',
+  'Only the window on this computer can do that.': 'Das kann nur das Fenster auf diesem Computer.',
+  'The dialog for the folder is already open.': 'Der Dialog für den Ordner ist schon offen.',
+  'This folder cannot be opened.': 'Dieser Ordner lässt sich nicht öffnen.',
+  'Choose the folder again.': 'Wähle den Ordner noch einmal.',
+  'This file is not in the folder.': 'Diese Datei ist nicht in dem Ordner.',
+  'This file is gone. Choose the folder again.':
+    'Diese Datei ist nicht mehr da. Wähle den Ordner noch einmal.',
+  'This file cannot be read.': 'Diese Datei lässt sich nicht lesen.',
 
   // Place of the database
   'Enter the whole path of the folder.': 'Gib den ganzen Pfad des Ordners ein.',

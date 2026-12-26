@@ -48,7 +48,9 @@ Choose only the top folder, for example `2026`. Arciva imports all photos, RAW f
 
 Reading a folder with many thousands of photos takes a moment. Arciva counts the files it has found meanwhile, and you can cancel.
 
-Some browsers do not let Arciva read a folder, for example Firefox and Safari, and all browsers if the address begins with `http://` and is not `localhost`. The browser then reads the folder itself, shows nothing for a while, and asks whether you want to **upload** all files. Agree to it: you still choose afterwards what to import. To avoid the wait and the question, drop the folder onto the window instead, or [open Arciva over HTTPS](../installation.md#use-it-from-a-phone-or-another-computer) with Chrome or Edge. These ask once whether Arciva may view the folder.
+Some browsers do not let Arciva read a folder, for example Firefox and Safari, and all browsers if the address begins with `http://` and is not `localhost`. The browser then reads the folder itself, shows nothing for a while, and asks whether you want to **upload** all files. Agree to it: you still choose afterwards what to import. To avoid the wait and the question, drop the folder onto the window instead, or [open Arciva over HTTPS](../installation.md#use-it-from-a-phone-or-another-computer) with Chrome or Edge.
+
+Chrome and Edge ask whether the page with the address of Arciva may view the files of the folder. Agree to it: Arciva looks for photos in this folder only, and nothing is imported before you say so. Arciva cannot take this question away in a browser. The [desktop application](../desktop.md#import-a-folder) does not ask: it opens the dialog of your system and reads the folder you choose there.
 
 Arciva remembers the folder of each file, for example `2026/05/Shooting/Original`. You find it again:
 

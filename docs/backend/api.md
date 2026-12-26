@@ -74,7 +74,17 @@ Only for the owner, and changes need `own_password`:
 | `POST /v1/uploads/begin` | Announce up to 50 `files` at once, with an optional `project_id`. For large imports. The answer has for each file, in the same order, either an `upload` as above, the `existing_id` of the photo if the account has the file (then nothing is left to do), or an `error` with its `status`: 413 if the file is too large, 507 if there is no space left for it. If there is none for any of them, the whole answer is 507. |
 | `PUT /v1/uploads/{asset_id}` | Send the bytes, with the header `X-Upload-Token`. With `Upload-Finish: true`, the processing starts at once, and `complete` below is not needed. With `Upload-Offset`, the body is the part from there on, and the answer says whether the file is `complete`. |
 | `GET /v1/uploads/{asset_id}` | How many bytes were `received`, to go on after a break. Same header. |
+| `POST /v1/uploads/{asset_id}/from-window` | Only for the window of the desktop application: the server copies the file from a folder that was chosen there, see below. Takes `folder`, `path`, `offset`, `length` and `finish`, and answers like `PUT`. Same header. |
 | `POST /v1/uploads/complete` | Start the processing |
+
+The window of the desktop application chooses and reads folders with these routes. A server answers them with 409, and everybody but the window on this computer gets 403. A chosen folder belongs to the account that chose it, until the application closes. Paths begin below it, and nothing outside of it can be reached, also not through links.
+
+| Route | Purpose |
+| --- | --- |
+| `POST /v1/window-folders` | Opens the dialog of the system, and answers when it is closed: `id` and `name` of the folder, or both `null`. Needs the key of the window in `X-Arciva-Window`, which it gets when it opens, so that a page in a browser cannot open dialogs. |
+| `POST /v1/window-folders/content` | The files and folders directly in `path` |
+| `POST /v1/window-folders/checksum` | The SHA-256 of a file |
+| `GET /v1/window-folders/download` | A file, for the tiles before the import |
 
 Open uploads survive a restart of the API. They are deleted a day after the last bytes arrived. The API must still run as a single process.
 

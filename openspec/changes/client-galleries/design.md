@@ -66,7 +66,7 @@ The strongest argument for a tunnel is that nothing is stored elsewhere. But mos
 
 **One package.** `backend/share/` has the routes for visitors, the rules and the store. The gallery host is this package with the protocol below. The server includes the same package for galleries at its own address, and hands over the data directly. So a public server needs no gallery host, and there is no second implementation.
 
-**Providers.** A container binds nobody to one company. The first documented way is a small server in the EU with Docker and Caddy. Storage goes through a small interface, so S3 can follow. A version for Cloudflare Workers would be cheaper, but needs a second store, another check of passwords and a US company. Not now.
+**Providers.** A container binds nobody to one company. The first way is Fly.io, the second a small server in the EU with Docker and Caddy. Storage goes through a small interface, so S3 can follow. A version for Cloudflare Workers would be cheaper, but needs a second store, another check of passwords and a US company. Not now.
 
 ## Data
 
@@ -199,7 +199,7 @@ Several events within 15 minutes become one notice.
 | Question | Recommendation |
 | --- | --- |
 | Gallery or album as the name? | Gallery, see above |
-| Where should the first gallery host run? | A small server in the EU, about 6 € a month. Needs a decision about account, money and domain |
+| Where should the first gallery host run? | Decided: Fly.io, region Frankfurt. The container stays able to run on any server. Which account and domain is open |
 | Do visitors see each other's comments? | Yes, with a switch. Couples and teams decide together |
 | 90 days without contact, then offline? | Yes, as a setting of the gallery host |
 | Encryption that the gallery host cannot open? | Not now. It would cost ZIP on the server and embedding, and the page itself comes from the same host |

@@ -28,7 +28,8 @@ Each part can be released on its own. Part 1 needs no gallery host.
 - [ ] 2.9 The dialog offers "This server" or the gallery host, and says who can open the link
 - [ ] 2.10 Desktop application: publish through the host, continue after sleep
 - [ ] 2.11 Tests with a host that lies: unknown photos, huge texts, old states, repeated events
-- [ ] 2.12 Trial with a real provider, if the user decides for one
+- [ ] 2.12 Trial on Fly.io: memory with 256 MB and 1 GB, costs, limit for traffic
+- [ ] 2.14 Samples through the public link, and one button to take everything offline
 - [ ] 2.13 Instructions: rented server, updates, removing it again
 
 ## 3. Feedback

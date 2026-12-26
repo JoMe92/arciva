@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import Disclosure from '../../components/Disclosure'
+import StateSign from '../../components/StateSign'
 import {
   removeRule,
   runBackup,
@@ -8,8 +10,7 @@ import {
   type BackupStatus,
 } from '../../shared/backup'
 import { countPhotos as photos } from '../../shared/countPhotos'
-import { formatBytes } from '../../shared/formatBytes'
-import { LOCALE } from '../../shared/language'
+import { formatBytes, formatDateTime, formatNumber } from '../../shared/format'
 import { t } from '../../shared/i18n'
 import RuleDialog from './RuleDialog'
 import { useBackupChange } from './useBackup'
@@ -18,9 +19,6 @@ import { ruleTitle, waitsText } from './waits'
 /** From here on, a backup takes long enough to say so. */
 const LARGE_BYTES = 20e9
 const SHOWN = 20
-
-const timeLabel = (time: number) =>
-  new Date(time).toLocaleString(LOCALE, { dateStyle: 'medium', timeStyle: 'short' })
 
 /** One rule of the backup, and how far it is. */
 export default function RuleCard({
@@ -69,7 +67,7 @@ export default function RuleCard({
         <p>
           {rule.photos
             ? t('{done} of {all} backed up.', {
-                done: rule.done.toLocaleString(LOCALE),
+                done: formatNumber(rule.done),
                 all: photos(rule.photos),
               })
             : t('There are no photos in the chosen albums.')}
@@ -87,7 +85,7 @@ export default function RuleCard({
         ) : null}
         {rule.lastAt ? (
           <p className="text-text-muted">
-            {t('Last photo: {time}', { time: timeLabel(rule.lastAt) })}
+            {t('Last photo: {time}', { time: formatDateTime(rule.lastAt) })}
           </p>
         ) : null}
         {rule.leftOut ? (
@@ -112,18 +110,22 @@ export default function RuleCard({
         </p>
       ) : null}
       {rule.failed.length ? (
-        <details className="message message--warning">
-          <summary>
-            {t('{value} could not be backed up', { value: photos(rule.failed.length) })}
-          </summary>
-          <ul className="mt-2 space-y-1 break-words">
+        <Disclosure
+          title={
+            <StateSign
+              tone="warning"
+              word={t('{value} could not be backed up', { value: photos(rule.failed.length) })}
+            />
+          }
+        >
+          <ul className="space-y-1 break-words text-footnote">
             {rule.failed.slice(0, SHOWN).map(({ name, reason }, index) => (
               <li key={index}>
                 {name}: {reason}
               </li>
             ))}
           </ul>
-        </details>
+        </Disclosure>
       ) : null}
       {change.error ? (
         <p role="alert" className="field-error">

@@ -69,6 +69,7 @@ ADDED_COLUMNS = {
         "kind",
         "kind_by",
         "keep",
+        "needs_consent",
         "edits_pending",
         "placeholder",
     ),

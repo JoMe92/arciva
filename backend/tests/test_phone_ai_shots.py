@@ -1,0 +1,389 @@
+"""What a photo shows protects the other files of its shot, and what was made of it, also
+after it is gone."""
+
+import uuid
+from datetime import timedelta
+
+import pytest
+from sqlalchemy import delete, func, select, update
+
+from backend.app import models
+from backend.app.services import ai_consent, photo_kinds, recognition_settings
+from backend.app.services import photo_analysis as pa
+from backend.app.services.trash import delete_for_good
+from backend.app.storage import PosixStorage
+
+from test_phone_ai import (  # noqa: F401
+    SHOT,
+    USER,
+    _allow,
+    _change,
+    _describe,
+    _drain,
+    _scene,
+    _scenes,
+    _suggested,
+    _view,
+    _with_preview,
+    _work,
+    add_photo,
+    analysis,
+    chat,
+    claude,
+    judged,
+    pair,
+    phone_photo,
+    ready,
+    seen,
+    stored,
+    switched_on,
+)
+from test_photo_kinds import PHOTO, look_like  # noqa: F401
+
+pytestmark = pytest.mark.asyncio
+
+
+async def _purge(sessions, *ids):
+    async with sessions() as db:
+        photos = await db.scalars(
+            select(models.Asset).where(models.Asset.id.in_(ids)),
+            execution_options={"include_deleted": True},
+        )
+        await delete_for_good(db, photos.all(), PosixStorage.from_env())
+
+
+async def _sources(ready):  # noqa: F811
+    scene = _scene(next(_scenes))
+    return [uuid.UUID(id_) for id_ in await ready(_view(scene, 0), _view(scene, 260))]
+
+
+async def _panorama(client, ready, ids):  # noqa: F811
+    body = {"kind": "panorama", "asset_ids": [str(id_) for id_ in ids]}
+    answer = await client.post(ready.url, json=body)
+    assert answer.status_code == 201, answer.text
+    assert (await _work(ready))["ok"]
+    return uuid.UUID(answer.json()["asset_id"])
+
+
+async def _ask(client, analysis, photo, **options):  # noqa: F811
+    await _describe(client, photo, **options)
+    await _drain(analysis)
+
+
+@pytest.mark.parametrize("kind", ["screenshot", "document"])
+async def test_a_merged_photo_outlives_what_it_shows(
+    client,
+    switched_on,  # noqa: F811
+    analysis,  # noqa: F811
+    seen,  # noqa: F811
+    ready,  # noqa: F811
+    look_like,  # noqa: F811
+    TestSessionLocal,
+    kind,
+):
+    ids = await _sources(ready)
+    by = "rule" if kind == "screenshot" else "model"
+    await _change(TestSessionLocal, *ids, source="phone", kind=kind, kind_by=by)
+    merged = await _panorama(client, ready, ids)
+    # The result has another name and no album, so the model says something else.
+    await look_like(str(merged), PHOTO)
+    async with TestSessionLocal() as db:
+        await photo_kinds.after_look(db, await db.get(models.Asset, merged))
+        await db.commit()
+    await _allow(client, "photos")
+    await _ask(client, analysis, merged)
+    assert seen == []
+    await _purge(TestSessionLocal, *ids)
+    await _ask(client, analysis, merged)
+    assert seen == []
+
+
+async def test_a_document_that_is_gone_protects_its_raw_file(
+    client,
+    switched_on,  # noqa: F811
+    analysis,  # noqa: F811
+    seen,  # noqa: F811
+    phone_photo,  # noqa: F811
+    stored,  # noqa: F811
+    TestSessionLocal,
+):
+    await _allow(client, "photos")
+    document = {"kind": "document", "kind_by": "user"}
+    jpeg = await phone_photo("IMG_21.jpg", **document, **SHOT)
+    raw = await phone_photo("IMG_21.dng", format="RAW", **SHOT)
+    await _purge(TestSessionLocal, jpeg)
+    assert (await stored(raw))[0].needs_consent == "yes"
+    await _ask(client, analysis, raw)
+    assert seen == []
+    # The user has looked at this file.
+    await _change(TestSessionLocal, raw, kind="photo", kind_by="user")
+    await _ask(client, analysis, raw)
+    assert len(seen) == 1
+
+
+async def test_a_photo_of_the_phone_that_is_gone_protects_the_file_of_a_camera(
+    client,
+    switched_on,  # noqa: F811
+    analysis,  # noqa: F811
+    seen,  # noqa: F811
+    phone_photo,  # noqa: F811
+    add_photo,  # noqa: F811
+    TestSessionLocal,
+):
+    await _allow(client, "no")
+    jpeg = await phone_photo("IMG_25.jpg", kind="photo", kind_by="model", **SHOT)
+    raw = (await _with_preview(add_photo, name="IMG_25.dng")).id
+    await _change(TestSessionLocal, raw, format="RAW", **SHOT)
+    await _purge(TestSessionLocal, jpeg)
+    await _ask(client, analysis, raw)
+    assert seen == []
+    await _allow(client, "photos")
+    await _ask(client, analysis, raw)
+    assert len(seen) == 1
+
+
+async def test_a_camera_photo_that_is_gone_demands_nothing(
+    client,
+    switched_on,  # noqa: F811
+    phone_photo,  # noqa: F811
+    add_photo,  # noqa: F811
+    stored,  # noqa: F811
+    TestSessionLocal,
+):
+    await phone_photo()
+    raw = (await _with_preview(add_photo, name="IMG_26.dng")).id
+    jpeg = (await _with_preview(add_photo, name="IMG_26.jpg")).id
+    await _change(TestSessionLocal, raw, jpeg, **SHOT)
+    await _purge(TestSessionLocal, jpeg)
+    assert (await stored(raw))[0].needs_consent is None
+
+
+async def test_a_new_date_does_not_free_the_raw_file(
+    client,
+    switched_on,  # noqa: F811
+    analysis,  # noqa: F811
+    seen,  # noqa: F811
+    phone_photo,  # noqa: F811
+):
+    await _allow(client, "photos")
+    document = {"kind": "document", "kind_by": "user"}
+    jpeg = await phone_photo("IMG_22.jpg", **document, **SHOT)
+    raw = await phone_photo("IMG_22.dng", format="RAW", **SHOT)
+    answer = await client.post(
+        "/v1/image-hub/assets:date",
+        json={"asset_ids": [str(jpeg)], "shift_seconds": 3600},
+    )
+    assert answer.status_code == 200
+    await _ask(client, analysis, raw)
+    assert seen == []
+
+
+async def test_a_heic_file_protects_the_dng(
+    client,
+    switched_on,  # noqa: F811
+    analysis,  # noqa: F811
+    seen,  # noqa: F811
+    phone_photo,  # noqa: F811
+):
+    await _allow(client, "photos")
+    document = {"kind": "document", "kind_by": "user"}
+    await phone_photo("IMG_23.heic", format="HEIC", **document, **SHOT)
+    raw = await phone_photo("IMG_23.dng", format="RAW", **SHOT)
+    await _ask(client, analysis, raw)
+    assert seen == []
+
+
+async def test_a_raw_file_waits_until_its_jpeg_is_known(
+    client,
+    switched_on,  # noqa: F811
+    analysis,  # noqa: F811
+    seen,  # noqa: F811
+    phone_photo,  # noqa: F811
+    add_photo,  # noqa: F811
+    TestSessionLocal,
+):
+    await _allow(client, "photos")
+    jpeg = await phone_photo("IMG_24.jpg", kind="photo", kind_by="rule", **SHOT)
+    raw = (await _with_preview(add_photo, name="IMG_24.dng")).id
+    await _change(TestSessionLocal, raw, format="RAW", **SHOT)
+    other = (await _with_preview(add_photo)).id
+    async with TestSessionLocal() as db:
+        await pa.queue_photos(db, USER, [raw, jpeg, other])
+        await db.commit()
+    paused: dict = {}
+    for _ in range(6):
+        await analysis.analyze_waiting(paused)
+    # Only the photo without a doubt. The RAW file is not asked about again and again.
+    assert len(seen) == 1 and raw in paused
+    await _change(TestSessionLocal, jpeg, kind_by="model")
+    await _drain(analysis)
+    async with TestSessionLocal() as db:
+        known = await db.get(models.PhotoAnalysis, raw)
+    assert known.status == models.AnalysisStatus.DONE
+
+
+async def test_an_unknown_photo_needs_yes_also_with_a_kind(
+    client,
+    switched_on,  # noqa: F811
+    analysis,  # noqa: F811
+    seen,  # noqa: F811
+    add_photo,  # noqa: F811
+    look_like,  # noqa: F811
+    TestSessionLocal,
+):
+    await _allow(client, "photos")
+    photo = (await _with_preview(add_photo)).id
+    await _change(TestSessionLocal, photo, source="unknown")
+    await look_like(str(photo), PHOTO)
+    for source in ("phone", "unknown"):
+        body = {"asset_ids": [str(photo)], "source": source}
+        assert (await client.put("/v1/assets/source", json=body)).status_code == 200
+    await _drain(analysis)
+    assert seen == []
+
+
+async def test_a_merged_photo_remembers_an_unknown_source(
+    client,
+    switched_on,  # noqa: F811
+    analysis,  # noqa: F811
+    seen,  # noqa: F811
+    ready,  # noqa: F811
+    TestSessionLocal,
+):
+    ids = await _sources(ready)
+    looked = {"kind": "photo", "kind_by": "model"}
+    await _change(TestSessionLocal, ids[0], source="phone", **looked)
+    await _change(TestSessionLocal, ids[1], source="unknown")
+    merged = await _panorama(client, ready, ids)
+    await _change(TestSessionLocal, merged, **looked)
+    await _allow(client, "photos")
+    await _purge(TestSessionLocal, *ids)
+    await _ask(client, analysis, merged)
+    assert seen == []
+
+
+async def test_an_account_does_not_forget_its_phone(
+    client,
+    switched_on,  # noqa: F811
+    analysis,  # noqa: F811
+    seen,  # noqa: F811
+    ready,  # noqa: F811
+    phone_photo,  # noqa: F811
+    TestSessionLocal,
+):
+    async with TestSessionLocal() as db:
+        key = f"{ai_consent.PREFIX}:{USER}"
+        await db.execute(delete(models.AppSetting).where(models.AppSetting.key == key))
+        await db.commit()
+    ids = await _sources(ready)
+    merged = await _panorama(client, ready, ids)
+    await _drain(analysis)
+    seen.clear()
+    await _purge(TestSessionLocal, await phone_photo(), ids[0])
+    await _ask(client, analysis, merged, again=True)
+    assert seen == []
+
+
+async def test_another_account_is_not_touched(
+    switched_on,  # noqa: F811
+    phone_photo,  # noqa: F811
+    add_photo,  # noqa: F811
+    stored,  # noqa: F811
+    TestSessionLocal,
+):
+    document = {"kind": "document", "kind_by": "user"}
+    jpeg = await phone_photo("IMG_27.jpg", **document, **SHOT)
+    own = await phone_photo("IMG_27.dng", format="RAW", **SHOT)
+    async with TestSessionLocal() as db:
+        other = models.User(email=f"{uuid.uuid4()}@example.com", password_hash="x")
+        db.add(other)
+        await db.flush()
+        foreign = models.Asset(
+            user_id=other.id,
+            original_filename="IMG_27.dng",
+            mime="image/x-adobe-dng",
+            size_bytes=1,
+            format="RAW",
+            status=models.AssetStatus.READY,
+            **SHOT,
+        )
+        db.add(foreign)
+        await db.commit()
+        foreign_id = foreign.id
+    await _purge(TestSessionLocal, jpeg)
+    async with TestSessionLocal() as db:
+        found = await db.get(models.Asset, foreign_id)
+        assert found.needs_consent is None
+        await db.delete(found)
+        await db.commit()
+    assert (await stored(own))[0].needs_consent == "yes"
+
+
+async def test_times_of_a_shot_may_differ_a_little(
+    client, pair, TestSessionLocal  # noqa: F811
+):
+    raw, jpeg = pair
+    later = SHOT["taken_at"] + timedelta(milliseconds=430)
+    await _change(TestSessionLocal, raw, taken_at=later)
+    assert await _suggested(client, raw)
+    await _change(TestSessionLocal, jpeg, edits_pending=True)
+    assert not await _suggested(client, jpeg)
+    assert not await _suggested(client, raw)
+
+
+@pytest.mark.parametrize("raw_scan", ["none", "waiting", "own"])
+async def test_a_name_in_one_file_counts_for_the_shot(
+    client, pair, TestSessionLocal, raw_scan  # noqa: F811
+):
+    raw, jpeg = pair
+    done = {
+        "user_id": USER,
+        "status": models.AnalysisStatus.DONE,
+        "with_people": True,
+        "with_things": True,
+    }
+    settings = recognition_settings.ScanSettings
+    async with TestSessionLocal() as db:
+        await recognition_settings.save_settings(db, USER, settings(people=True))
+        person = models.Subject(user_id=USER, kind="person", name="Anna")
+        db.add_all([person, models.PhotoScan(asset_id=jpeg, **done)])
+        await db.flush()
+        thing = {"kind": "person", "box": [0, 0, 1, 1], "subject_id": person.id}
+        db.add(models.PhotoThing(asset_id=jpeg, user_id=USER, **thing))
+        if raw_scan == "waiting":
+            db.add(models.PhotoScan(asset_id=raw, user_id=USER))
+        if raw_scan == "own":
+            db.add(models.PhotoScan(asset_id=raw, **done))
+        await db.commit()
+    try:
+        assert not await _suggested(client, jpeg)
+        assert not await _suggested(client, raw)
+    finally:
+        async with TestSessionLocal() as db:
+            await recognition_settings.save_settings(db, USER, settings())
+            await db.commit()
+
+
+async def test_stars_on_one_file_count_for_the_shot(
+    client, pair, TestSessionLocal  # noqa: F811
+):
+    raw, jpeg = pair
+    link, state = models.ProjectAsset, models.MetadataState
+    async with TestSessionLocal() as db:
+        await db.execute(delete(link).where(link.asset_id == raw))
+        links = select(link.id).where(link.asset_id == jpeg)
+        assert await db.scalar(select(func.count()).select_from(links.subquery()))
+        await db.execute(update(state).where(state.link_id.in_(links)).values(rating=5))
+        await db.commit()
+    assert not await _suggested(client, jpeg)
+    assert not await _suggested(client, raw)
+
+
+async def test_another_photo_of_the_same_second_does_not_count(
+    client, pair, phone_photo, TestSessionLocal  # noqa: F811
+):
+    """In a series, the good photos are no reason to keep the blurred one."""
+    raw, jpeg = pair
+    good = await phone_photo("IMG_other.jpg", **SHOT)
+    await _change(TestSessionLocal, good, keep=True)
+    assert await _suggested(client, raw) and await _suggested(client, jpeg)

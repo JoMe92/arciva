@@ -16,7 +16,7 @@ from sqlalchemy.orm import aliased
 from .. import models, schemas
 from . import recognition_settings, thing_kinds
 from .app_settings import get_app_setting
-from .pairing import find_partner
+from .pairing import find_partner, same_shot
 from .photo_opinion import Worth
 from .photo_source import PHONE, UNKNOWN
 
@@ -68,15 +68,31 @@ async def suggested(db: AsyncSession, user_id: UUID) -> ColumnElement[bool]:
     # A contract looks dull and is important.
     careful: list[ColumnElement[bool]] = [
         or_(asset.kind.is_(None), asset.kind != "document", accident),
-        # The other file of the same shot may wait for its edits. In here, as only few
-        # photos come so far.
-        ~exists()
+    ]
+    # What counts for the other files of the same shot. They are often scanned and edited
+    # apart from this one, and cameras round their time in different ways.
+    on_other: list[ColumnElement[bool]] = [
+        other.edits_pending.is_(True),
+        other.keep.is_(True),
+        and_(other.kind == "document", ~accident),
+        exists()
         .where(
-            other.user_id == user_id,
-            other.taken_at == asset.taken_at,
-            other.edits_pending.is_(True),
+            thing.asset_id == other.id,
+            thing.user_id == user_id,
+            thing.hidden.is_(False),
+            subject.id == thing.subject_id,
+            subject.kind == thing_kinds.PERSON,
+            subject.name.is_not(None),
         )
-        .correlate(asset),
+        .correlate(other),
+        exists()
+        .where(
+            link.asset_id == other.id,
+            link.removed_at.is_(None),
+            state.link_id == link.id,
+            or_(state.rating > 0, state.picked, state.rejected),
+        )
+        .correlate(other),
     ]
     if not (await recognition_settings.load_settings(db, user_id)).people:
         # Nobody can say who it is.
@@ -91,6 +107,30 @@ async def suggested(db: AsyncSession, user_id: UUID) -> ColumnElement[bool]:
             .correlate(asset)
         )
         careful.append(or_(~somebody, accident))
+        on_other.append(
+            and_(
+                exists()
+                .where(
+                    thing.asset_id == other.id,
+                    thing.user_id == user_id,
+                    thing.kind == thing_kinds.PERSON,
+                    thing.hidden.is_(False),
+                )
+                .correlate(other),
+                ~accident,
+            )
+        )
+    # In `careful`, as only few photos come so far.
+    careful.append(
+        ~exists()
+        .where(
+            # Again, so that the index is used.
+            other.user_id == user_id,
+            same_shot(asset, other),
+            func.coalesce(or_(*on_other), False),
+        )
+        .correlate(asset, analysis)
+    )
     return and_(
         asset.source == PHONE,
         func.coalesce(asset.keep, False).is_(False),

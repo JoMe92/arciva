@@ -10,7 +10,7 @@ import os
 import shutil
 import sqlite3
 import unicodedata
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable
 from contextlib import closing
 from datetime import datetime, timezone
@@ -56,6 +56,8 @@ class Compared(NamedTuple):
     #: Files that belong to no account.
     unknown: int
     missing: list[str]
+    #: New photos of which nobody can tell whether a phone sent them, for each account.
+    in_doubt: dict[str, int]
 
 
 def _numbers(version: str) -> tuple[int, ...]:
@@ -163,10 +165,13 @@ def _new_photo(
     )
 
 
-async def compare(db: AsyncSession, storage: PosixStorage) -> Compared:
+async def compare(
+    db: AsyncSession, storage: PosixStorage, known: ai_consent.Remembered | None
+) -> Compared:
     """Photos that came or moved after the backup are on the drive, but not known.
 
-    Changes no file. Commits what it finds.
+    `known` is what the server knew that was replaced. Changes no file. Commits what it
+    finds.
     """
     on_drive = await asyncio.to_thread(_photos_on_drive, storage.originals)
     names = {_same_name(key): key for key in on_drive}
@@ -187,6 +192,7 @@ async def compare(db: AsyncSession, storage: PosixStorage) -> Compared:
         (await db.execute(select(models.User.originals_folder, models.User.id))).all()
     )
     added = found_again = unknown = 0
+    in_doubt: Counter[UUID] = Counter()
     for key in sorted(names.values()):
         file = on_drive[key]
         user_id = folders.get(Path(key).parts[1])
@@ -202,17 +208,28 @@ async def compare(db: AsyncSession, storage: PosixStorage) -> Compared:
         if await db.scalar(known.limit(1), execution_options=INCLUDE_DELETED):
             unknown += 1
             continue
-        # Its row is lost, so nobody can tell any more whether a phone sent it.
-        doubt = await ai_consent.has_phone(db, user_id)
+        # Its row is lost, so nobody can tell any more whether a phone sent it. On a new
+        # computer, the account could have got its first phone after the backup.
+        was_here = known is not None and user_id in known.users
+        doubt = not was_here or await ai_consent.has_phone(db, user_id)
         db.add(_new_photo(user_id, key, file, UNKNOWN if doubt else None))
         added += 1
+        if doubt:
+            in_doubt[user_id] += 1
     await db.commit()
     return Compared(
         added,
         found_again,
         unknown,
         sorted(photo.original_filename for left in missing.values() for photo in left),
+        await _by_email(db, in_doubt),
     )
+
+
+async def _by_email(db: AsyncSession, photos: Counter[UUID]) -> dict[str, int]:
+    user = models.User
+    rows = await db.execute(select(user.id, user.email).order_by(user.email))
+    return {email: photos[id_] for id_, email in rows if photos[id_]}
 
 
 async def restore(
@@ -253,7 +270,10 @@ async def restore(
         tell(f"Reading the backup of {backup.made_at:%Y-%m-%d %H:%M} UTC")
         await asyncio.to_thread(_unpack, backup, raw)
         await backup_copy.bring_up_to_date(raw)
+        known = None
         if occupied:
+            async with async_sessionmaker(engine)() as db:
+                known = await ai_consent.before_restore(db)
             kept = storage.root / f"{BEFORE}-{datetime.now():%Y%m%d-%H%M%S}.db"
             await backup_copy.copy_database(engine, kept)
             tell(f"What was here before is in {kept}")
@@ -286,6 +306,8 @@ async def restore(
     async with async_sessionmaker(engine, expire_on_commit=False)() as db:
         await set_app_setting(db, lost_previews.WANTED, True)
         await set_app_setting(db, backups.WANTED, False)
+        if known:
+            await ai_consent.after_restore(db, known)
         # It counts the queue of a worker that does not exist here.
         await db.execute(
             update(models.Asset)
@@ -295,6 +317,9 @@ async def restore(
         )
         await db.commit()
         if not await asyncio.to_thread(storage.originals.is_dir):
+            # The next attempt replaces this database, which knows no more than the backup.
+            await ai_consent.doubt_others(db, known)
+            await db.commit()
             return None
         tell("Comparing the photos with the drive")
-        return await compare(db, storage)
+        return await compare(db, storage, known)

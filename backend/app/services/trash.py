@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
 from ..storage import PosixStorage
-from . import photo_scan
+from . import ai_consent, photo_scan
 from .annotations import sidecar_path
 from .known_files import remember_files, retire_ids
 from .pairing import match_again, pair_photos, places_of
@@ -160,6 +160,9 @@ async def delete_for_good(
     for user_id, keys in sent.items():
         await remember_files(db, user_id, keys, None)
     await photo_scan.hand_over(db, [asset.id for asset in assets])
+    for user_id in {asset.user_id for asset in assets}:
+        own = [asset.id for asset in assets if asset.user_id == user_id]
+        await ai_consent.remember(db, user_id, own, gone=True)
     # Where the files are now. A photo may just have moved to another month.
     keys = {
         asset_id: key

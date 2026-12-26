@@ -12,7 +12,17 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import DateTime, Integer, LargeBinary, String, TypeDecorator, bindparam
+from sqlalchemy import (
+    ColumnElement,
+    DateTime,
+    Integer,
+    LargeBinary,
+    String,
+    TypeDecorator,
+    bindparam,
+    func,
+    literal_column,
+)
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.sql.compiler import SQLCompiler
@@ -20,7 +30,7 @@ from sqlalchemy.sql.functions import FunctionElement
 from sqlalchemy.types import Boolean
 
 from .db import ON_SERVER_CLOCK
-from .models import GUID
+from .models import FILE_NAME_LENGTH, GUID
 
 
 class as_stored(FunctionElement[Any]):  # noqa: N801  used like a function
@@ -130,6 +140,42 @@ def _as_text(element: on_server_clock, compiler: SQLCompiler, **kw: Any) -> str:
 @compiles(on_server_clock, "postgresql")
 def _shifted(element: on_server_clock, compiler: SQLCompiler, **kw: Any) -> str:
     return ON_SERVER_CLOCK.format(time=compiler.process(element.clauses, **kw))
+
+
+def moved(column: ColumnElement[datetime], seconds: int) -> ColumnElement[datetime]:
+    """A time some seconds later, or earlier with a negative number."""
+    return _moved(column, literal_column(str(int(seconds))))
+
+
+class _moved(FunctionElement[datetime]):  # noqa: N801  used like a function
+    name = "moved"
+    inherit_cache = True
+    type = DateTime(timezone=True)
+
+
+@compiles(_moved, "sqlite")
+def _moved_text(element: _moved, compiler: SQLCompiler, **kw: Any) -> str:
+    column, seconds = (compiler.process(part, **kw) for part in element.clauses)
+    return f"strftime('%Y-%m-%d %H:%M:%f000', {column}, '{seconds} seconds')"
+
+
+@compiles(_moved, "postgresql")
+def _moved_time(element: _moved, compiler: SQLCompiler, **kw: Any) -> str:
+    column, seconds = (compiler.process(part, **kw) for part in element.clauses)
+    return f"({column} + interval '{seconds} seconds')"
+
+
+def stem_of(name: ColumnElement[str]) -> ColumnElement[str]:
+    """A file name in lower case, up to the dot of its extension."""
+    # Takes away all characters at the end that are not a dot.
+    return func.lower(func.rtrim(name, func.replace(name, ".", "")))
+
+
+def file_name(name: ColumnElement[str]) -> ColumnElement[str]:
+    """As `FILE_NAME` in the models, which has an index, also for an alias of the table."""
+    # With a parameter, SQLite would not see that it is the same.
+    length = literal_column(str(FILE_NAME_LENGTH))
+    return by_bytes(func.lower(func.substr(name, literal_column("1"), length)))
 
 
 class _Ids(TypeDecorator[Iterable[UUID]]):

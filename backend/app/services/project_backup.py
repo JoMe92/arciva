@@ -40,12 +40,13 @@ from .. import models, schemas
 from ..originals import OriginalsUnavailable
 from ..storage import PosixStorage
 from ..utils.assets import detect_asset_format
-from . import edit_images, home_files, jobs, lookup_tables, quick_fixes
+from . import ai_consent, edit_images, home_files, jobs, lookup_tables, quick_fixes
 from .dedup import find_content_key
 from .folders import remember_folder
 from .metadata_states import has_rating
 from .pairing import sync_project_pairs
 from .originals_archive import Member
+from .photo_source import UNKNOWN
 from .trash import INCLUDE_DELETED, UPLOAD_TIME
 from .turning import turn_edits
 
@@ -530,6 +531,9 @@ async def _asset_for(
     A photo that the account already has keeps its date, texts, orientation, source and kind.
     """
     photo = item.photo
+    # An archive of an earlier version does not say whether a photo is from a phone.
+    is_told = "source" in photo.model_fields_set
+    in_doubt = not is_told and await ai_consent.has_phone(db, user_id)
     asset = models.Asset(
         id=item.id,
         user_id=user_id,
@@ -550,7 +554,7 @@ async def _asset_for(
         film=photo.film.known() or None if photo.film else None,
         place=photo.place.model_dump() if photo.place else None,
         keywords=photo.keywords,
-        source=photo.source,
+        source=UNKNOWN if in_doubt else photo.source,
         kind=photo.kind,
         kind_by=photo.kind_by if photo.kind else None,
         keep=photo.keep or None,

@@ -8,6 +8,7 @@ type Bridge = {
   server?: string | null
   plugins?: string[]
   nativePromise: <T>(plugin: string, method: string, options?: object) => Promise<T>
+  addListener?: (plugin: string, event: string, listener: (data: never) => void) => unknown
 }
 
 const bridge = (): Bridge | null => {
@@ -39,6 +40,10 @@ export const callNative = <T>(plugin: string, method: string, options: object = 
     ? app.nativePromise<T>(plugin, method, options)
     : Promise.reject<T>(new Error(t('This works only in the app for phones.')))
 }
+
+/** Hears an event of a part of the app, for as long as the page is open. */
+export const listenNative = <T>(plugin: string, event: string, listener: (data: T) => void) =>
+  void bridge()?.addListener?.(plugin, event, listener as (data: never) => void)
 
 /** The address of the interface until a server is chosen, see `Server.kt` and `PageRequest.swift`. */
 const NO_SERVER = 'arciva.invalid'

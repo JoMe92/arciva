@@ -1,0 +1,211 @@
+import { vi } from 'vitest'
+import type { PhotoChange } from '../../api/deviceChanges'
+
+/** As much of the server as these tests need. The real one is compared in `answers.test.ts`. */
+
+type Marks = { rating: number; color_label: string; flag: string; edits: object | null }
+type Photo = { sha: string; taken: number; state: 'present' | 'trashed' | 'deleted' }
+
+const NOTHING: Marks = { rating: 0, color_label: 'None', flag: 'none', edits: null }
+
+export class FakeServer {
+  offline = false
+  readonly projects = new Map<string, { title: string; photos: Map<string, Marks> }>()
+  readonly photos = new Map<string, Photo>()
+  readonly versions: { photo: string; name: string }[] = []
+  readonly calls: { method: string; path: string; body: Record<string, unknown> }[] = []
+
+  constructor() {
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      if (this.offline) throw new TypeError('Failed to fetch')
+      const { pathname, searchParams } = new URL(url, 'http://localhost')
+      const body = JSON.parse((init?.body as string) ?? '{}')
+      const method = init?.method ?? 'GET'
+      this.calls.push({ method, path: pathname, body })
+      const answer = this.answer(method, pathname, searchParams, body)
+      const [status, content] = answer ?? [404, { detail: 'Not found' }]
+      return new Response(status === 204 ? null : JSON.stringify(content), { status })
+    })
+  }
+
+  project(id: string, title = 'Trip') {
+    this.projects.set(id, { title, photos: new Map() })
+  }
+  photo(
+    id: string,
+    taken: number,
+    {
+      project,
+      sha = `sha-${id}`,
+      ...marks
+    }: Partial<Marks> & { project?: string; sha?: string } = {}
+  ) {
+    this.photos.set(id, { sha, taken, state: 'present' })
+    if (project) this.projects.get(project)!.photos.set(id, { ...NOTHING, ...marks })
+  }
+  marks = (project: string, photo: string) => this.projects.get(project)?.photos.get(photo)
+  asked = (method: string, path: RegExp) =>
+    this.calls.filter((call) => call.method === method && path.test(call.path))
+
+  private item(id: string, marks: Marks = NOTHING) {
+    const { taken } = this.photos.get(id)!
+    const { rating, color_label, flag, edits } = marks
+    const state = { rating, color_label, picked: flag === 'picked', rejected: flag === 'rejected' }
+    return {
+      id,
+      original_filename: `${id.slice(0, 4)}.jpg`,
+      taken_at: new Date(taken).toISOString(),
+      created_at: new Date(taken).toISOString(),
+      ...state,
+      metadata_state: edits && { ...state, edits },
+    }
+  }
+
+  private out = (id: string) => {
+    const { title, photos } = this.projects.get(id)!
+    return {
+      id,
+      title,
+      client: null,
+      note: null,
+      tags: [],
+      archived: false,
+      asset_count: photos.size,
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-01T00:00:00Z',
+      preview_images: [],
+    }
+  }
+
+  private answer(
+    method: string,
+    path: string,
+    query: URLSearchParams,
+     
+    body: any
+  ): [number, unknown] | null {
+    const ok = (content: unknown): [number, unknown] => [200, content]
+    if (path === '/v1/projects') {
+      if (method === 'GET') return ok([...this.projects.keys()].map(this.out))
+      if (!this.projects.has(body.id)) this.project(body.id, body.title)
+      return [201, this.out(body.id)]
+    }
+    if (path === '/v1/uploads/check')
+      return ok({
+        files: body.checksums.map((sha: string) => {
+          const found = [...this.photos].find(([, photo]) => photo.sha === sha)
+          return found
+            ? { state: found[1].state, asset_id: found[1].state === 'present' ? found[0] : null }
+            : { state: 'missing', asset_id: null }
+        }),
+      })
+    if (path === '/v1/device-changes')
+      return ok(
+        (body.photos as PhotoChange[]).map(({ project_id, asset_id, marks, edits }) => {
+          const known = this.marks(project_id, asset_id)
+          if (!known) return { project_id, asset_id, result: 'gone' }
+          Object.assign(known, marks?.now)
+          if (edits) known.edits = edits.now && { quick_fix: edits.now }
+          return { project_id, asset_id, result: 'saved', version: null }
+        })
+      )
+    if (path === '/v1/image-hub/assets') return ok(this.page(query))
+    if (path === '/v1/image-hub/changes')
+      return ok({
+        until: `${this.calls.length}`,
+        complete: true,
+        processing: 0,
+        developing: 0,
+        ids: [],
+      })
+    const photo = /^\/v1\/assets\/([^/]+)$/.exec(path)?.[1]
+    if (photo) {
+      if (!this.photos.has(photo)) return null
+      const marks = this.marks(query.get('project_id') ?? '', photo)
+      return ok({
+        ...this.item(photo, marks),
+        metadata_state: marks ? { edits: marks.edits } : null,
+      })
+    }
+    const [, id, rest] = /^\/v1\/projects\/([^/]+)(.*)$/.exec(path) ?? []
+    const project = this.projects.get(id)
+    if (!project) return null
+    if (!rest) {
+      if (method === 'DELETE') this.projects.delete(id)
+      if (method === 'PATCH') Object.assign(project, { title: body.title ?? project.title })
+      return method === 'DELETE' ? [204, null] : ok(this.out(id))
+    }
+    const items = (ids: string[]) => ids.map((one) => this.item(one, project.photos.get(one)))
+    if (rest === '/assets') return ok(items([...project.photos.keys()]))
+    if (rest === '/assets/changes')
+      return ok({
+        until: `${this.calls.length}`,
+        complete: true,
+        processing: 0,
+        developing: 0,
+        total: project.photos.size,
+        items: [],
+      })
+    if (rest === '/assets:link') {
+      const ids: string[] = body.asset_ids
+      if (ids.some((one) => this.photos.get(one)?.state !== 'present')) return null
+      const added = ids.filter((one) => !project.photos.has(one))
+      added.forEach((one) => project.photos.set(one, { ...NOTHING }))
+      return ok({ linked: added.length, duplicates: ids.length - added.length, items: items(ids) })
+    }
+    if (rest === '/assets/interactions:apply') {
+      const ids: string[] = body.asset_ids
+      if (ids.some((one) => !project.photos.has(one))) return null
+      for (const one of ids)
+        Object.assign(
+          project.photos.get(one)!,
+          body.rating !== undefined && { rating: body.rating }
+        )
+      return ok({ items: items(ids) })
+    }
+    if (rest === '/assets/quick-fix:batch') {
+      const [here, gone] = [true, false].map((there) =>
+        body.items.filter((one: { asset_id: string }) => project.photos.has(one.asset_id) === there)
+      )
+      for (const { asset_id, adjustments } of here)
+        project.photos.get(asset_id)!.edits = { quick_fix: adjustments }
+      return ok({
+        items: items(here.map((one: { asset_id: string }) => one.asset_id)),
+        refused: gone.map(({ asset_id }: { asset_id: string }) => ({
+          asset_id,
+          reason: 'The photo is no longer in this project.',
+        })),
+      })
+    }
+    const version = /^\/assets\/([^/]+)\/versions$/.exec(rest)?.[1]
+    if (version) {
+      this.versions.push({ photo: version, name: body.name })
+      return ok({ id: 'v', ...body })
+    }
+    return null
+  }
+
+  private page(query: URLSearchParams) {
+    const { ratings } = JSON.parse(query.get('filters') || '{}') as { ratings?: number[] }
+    const best = (id: string) =>
+      Math.max(0, ...[...this.projects.values()].map(({ photos }) => photos.get(id)?.rating ?? 0))
+    const all = [...this.photos]
+      .filter(([id, { state }]) => state === 'present' && best(id) >= Math.min(...(ratings ?? [0])))
+      .sort(([a, one], [b, two]) => two.taken - one.taken || (a < b ? -1 : 1))
+    const start = Number(query.get('cursor') ?? 0)
+    const end = start + Number(query.get('limit') ?? 100)
+    return {
+      assets: all.slice(start, end).map(([id, { taken }]) => ({
+        asset_id: id,
+        original_filename: `${id.slice(0, 4)}.jpg`,
+        type: 'JPEG',
+        taken_at: new Date(taken - new Date(taken).getTimezoneOffset() * 60_000).toISOString(),
+        rating: best(id),
+        projects: [],
+      })),
+      total: all.length,
+      next_cursor: end < all.length ? String(end) : null,
+      buckets: [],
+    }
+  }
+}

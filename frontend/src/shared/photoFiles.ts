@@ -2,7 +2,7 @@ import { t } from './i18n'
 import { LOCALE } from './language'
 import { countPhotos, countVideos } from './countPhotos'
 /** RAW files of all cameras. The backend has the same list in constants.py. */
-const RAW = (
+export const RAW = (
   '3fr arw cr2 cr3 crw dcr dng erf fff iiq kdc mef mos mrw nef nrw orf ori pef raf raw ' +
   'rw2 rwl sr2 srf srw x3f'
 ).split(' ')
@@ -11,7 +11,7 @@ const RAW = (
 const MORE = ['heic', 'heif', 'hif', 'avif', ...RAW]
 
 /** The backend has the same list in constants.py. */
-const VIDEOS = '3gp avi m2ts m4v mkv mov mp4 mpeg mpg mts webm wmv'.split(' ')
+export const VIDEOS = '3gp avi m2ts m4v mkv mov mp4 mpeg mpg mts webm wmv'.split(' ')
 
 /** Phones and tablets, which have a gallery instead of folders. */
 export const isTouchDevice = () => window.matchMedia?.('(pointer: coarse)').matches ?? false

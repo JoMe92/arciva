@@ -1,0 +1,160 @@
+import kotlin from '../../../../../mobile/android/app/src/main/kotlin/io/github/jome92/arciva/library/LibraryDatabase.kt?raw'
+import type { BackupRule } from '../../backup'
+import type { Result, Step, Value } from '../rows'
+
+/**
+ * The plugin `ArcivaLibrary` with a real SQLite, which Node brings along, and the tables that the
+ * app for Android makes. So a column that is missing there fails here.
+ */
+
+type Statement = {
+  all: (...values: unknown[]) => Record<string, string | number | null>[]
+  run: (...values: unknown[]) => { changes: number | bigint }
+}
+type Database = { exec: (sql: string) => void; prepare: (sql: string) => Statement }
+type Node = {
+  process: {
+    getBuiltinModule: (name: string) => { DatabaseSync: new (path: string) => Database }
+  }
+}
+const { DatabaseSync } = (globalThis as unknown as Node).process.getBuiltinModule('node:sqlite')
+
+const first = kotlin.slice(kotlin.indexOf('FIRST = listOf('))
+const TABLES = [...first.matchAll(/"""(CREATE [^"]*)"""|"(CREATE [^"]*)"/g)].map(
+  ([, long, short]) => long ?? short
+)
+
+/** What SQLite 3.18 of Android 8 does not know, or what the plugin refuses. */
+const TOO_NEW =
+  /\bDO UPDATE\b|\bRETURNING\b|\bOVER\s*\(|\biif\s*\(|\bFILTER\s*\(|\bNULLS (FIRST|LAST)\b|->|\bjson|\b(TRUE|FALSE)\b|\bUPDATE\b(?:(?!\bWHERE\b|\bSELECT\b|\()[\s\S])*\bFROM\b/i
+const ALLOWED = /^\s*(SELECT|INSERT|UPDATE|DELETE|WITH)\b/i
+
+export type PhotoSeed = {
+  id: string
+  scope?: string
+  state?: string
+  name?: string
+  type?: string
+  taken?: number
+  added?: number
+  sha256?: string | null
+  size?: number
+  width?: number
+  height?: number
+  rule?: string | null
+  onServer?: boolean
+}
+
+export class FakePhone {
+  readonly db = new DatabaseSync(':memory:')
+  rules: Partial<BackupRule>[] = []
+  /** What the plugin answers next instead of writing. */
+  failure: Error | null = null
+  private readonly listeners = new Map<string, Set<(data: never) => void>>()
+
+  constructor(public scope: string | null = 'server account') {
+    for (const sql of TABLES) this.db.exec(sql)
+    Object.assign(window, {
+      Capacitor: {
+        isNativePlatform: () => true,
+        plugins: ['ArcivaLibrary', 'ArcivaBackup'],
+        nativePromise: async (plugin: string, method: string, options: object) =>
+          this.call(plugin, method, options as never),
+        addListener: (_: string, event: string, listener: (data: never) => void) => {
+          this.listeners.set(event, (this.listeners.get(event) ?? new Set()).add(listener))
+        },
+      },
+    })
+  }
+
+  /** As after a new start of the app: the page is gone, the file stays. */
+  forgetPage = () => this.listeners.clear()
+  remove = () => void delete (window as { Capacitor?: unknown }).Capacitor
+
+  tell(event: string, data: object = {}) {
+    this.listeners.get(event)?.forEach((listener) => listener(data as never))
+  }
+
+  rows = <T = Record<string, Value>>(sql: string, ...values: Value[]): T[] =>
+    this.db
+      .prepare(sql)
+      .all(...values)
+      .map((row) => ({ ...row })) as T[]
+
+  photo(seed: PhotoSeed) {
+    const row = {
+      scope: this.scope ?? '',
+      state: 'here',
+      name: `${seed.id.slice(0, 4)}.jpg`,
+      type: 'image/jpeg',
+      size: 1000,
+      width: 4000,
+      height: 3000,
+      taken: Date.UTC(2026, 5, 1),
+      added: Date.UTC(2026, 5, 2),
+      sha256: `sha-${seed.id}`,
+      rule: null,
+      ...seed,
+      onServer: seed.onServer ? 1 : 0,
+    }
+    const names = Object.keys(row)
+    this.db
+      .prepare(`INSERT INTO photos (${names}) VALUES (${names.map(() => '?')})`)
+      .run(...Object.values(row))
+  }
+
+  /** The upload has ended, and the server said this ID. As `LibraryStore.follow` does it. */
+  uploaded(from: string, to = from, state = 'here', onServer = true) {
+    if (from !== to) {
+      const there = this.rows('SELECT id FROM photos WHERE id = ?', to).length
+      this.db.exec('BEGIN')
+      if (there) this.db.prepare('DELETE FROM photos WHERE id = ?').run(from)
+      else this.db.prepare('UPDATE photos SET id = ? WHERE id = ?').run(to, from)
+      this.db.prepare('UPDATE OR REPLACE inProjects SET photo = ? WHERE photo = ?').run(to, from)
+      this.db.prepare('UPDATE changes SET photo = ? WHERE photo = ?').run(to, from)
+      this.db.exec('COMMIT')
+    }
+    this.db
+      .prepare('UPDATE photos SET onServer = ?, state = ? WHERE id = ?')
+      .run(onServer ? 1 : 0, state, to)
+    if (from !== to) this.tell('photoId', { from, to })
+    this.tell('changed')
+  }
+
+  private call(plugin: string, method: string, options: { steps: Step[]; ids: string[] }) {
+    if (plugin === 'ArcivaBackup') return { rules: this.rules }
+    if (method === 'run') return { results: this.run(options.steps) }
+    if (method === 'refresh') return { added: 0, gone: 0, back: 0, replaced: 0, left: 0 }
+    if (method === 'checksum') {
+      for (const id of options.ids)
+        this.db.prepare('UPDATE photos SET sha256 = ? WHERE id = ?').run(`sha-${id}`, id)
+      return { ids: Object.fromEntries(options.ids.map((id) => [id, `sha-${id}`])) }
+    }
+    return { version: 1, scope: this.scope, photos: 0, waiting: 0, gone: 0, broken: 0 }
+  }
+
+  private run(steps: Step[]): Result[] {
+    if (this.failure) throw this.failure
+    this.db.exec('BEGIN')
+    try {
+      const results = steps.map(({ sql, values = [] }) => {
+        if (!ALLOWED.test(sql) || TOO_NEW.test(sql.replace(/'[^']*'/g, "''")))
+          throw new Error(`Refused: ${sql}`)
+        if (values.length > 999) throw new Error('too many SQL variables')
+        const plain = values.map((value) => (typeof value === 'boolean' ? Number(value) : value))
+        const statement = this.db.prepare(sql)
+        if (/^\s*SELECT/i.test(sql))
+          return { rows: statement.all(...plain).map((row) => ({ ...row })), changed: 0 }
+        return { rows: [], changed: Number(statement.run(...plain).changes) }
+      })
+      this.db.exec('COMMIT')
+      return results
+    } catch (error) {
+      this.db.exec('ROLLBACK')
+      throw error
+    }
+  }
+}
+
+/** An ID in the form of the server, from a short name of hexadecimal digits. */
+export const idOf = (name: string) => `${name.padEnd(8, '0')}-0000-4000-a000-000000000000`

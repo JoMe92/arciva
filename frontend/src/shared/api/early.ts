@@ -21,6 +21,9 @@ const answers = new Map<string, Question & { at: number }>()
 const offer = (path: string, question: Question) =>
   answers.set(path, { ...question, at: performance.now() })
 
+/** They may belong to somebody else. */
+export const forgetEarlyAnswers = () => answers.clear()
+
 /** Requests data before the page that needs it is ready. Other answers are asked for again. */
 export function requestEarly(path: string, isAnswer = (response: Response) => response.ok) {
   offer(path, ask(path, isAnswer))

@@ -1,0 +1,162 @@
+import { useSyncExternalStore } from 'react'
+import { askLibraryFirst } from '../api/send'
+import { hasPlugin, listenNative } from '../native'
+import { openOutbox, renamePhoto } from '../saving/outbox'
+import type { OddPhoto } from './gallery'
+import type { Library } from './library'
+import type { SyncEvent, WaitingChange } from './sync'
+import type { OtherLibrary } from './takeOver'
+
+/**
+ * The local library of the app for phones, see ADR-0018. This file is all that the rest of the
+ * interface needs of it. In a browser, and in an app without the plugin, nothing of it is loaded.
+ */
+
+export { canDo, needsServerError, needsServerFor, type ServerAbility } from './abilities'
+export type { OddPhoto, OtherLibrary, SyncEvent, WaitingChange }
+export type { WaitingFor } from './sync'
+
+type Parts = typeof import('./open')
+
+let parts: Promise<Parts | null> = Promise.resolve(null)
+let started = false
+let isOpen = false
+const listeners = new Set<() => void>()
+
+function setOpen(next: boolean) {
+  if (next === isOpen) return
+  isOpen = next
+  listeners.forEach((listener) => listener())
+}
+
+/** Whether photos of this phone are in the lists of the library and of the projects. */
+export const isLibraryOpen = () => isOpen
+export const subscribeLibrary = (listener: () => void) => {
+  listeners.add(listener)
+  return () => void listeners.delete(listener)
+}
+export const useLibraryOpen = () => useSyncExternalStore(subscribeLibrary, isLibraryOpen)
+
+type PhotoId = { from: string; to: string }
+const followers = new Set<(change: PhotoId) => void>()
+
+/**
+ * A photo has another ID now. Open lists, the selection and the editor have to follow. Requests
+ * with the old ID still arrive, and their answers name the new one.
+ */
+export const onPhotoId = (listener: (change: PhotoId) => void) => {
+  followers.add(listener)
+  return () => void followers.delete(listener)
+}
+
+/**
+ * Before the first request of the page. All of them wait until the app has said whose library it
+ * is, which takes a moment.
+ */
+export function startLibrary() {
+  if (started || !hasPlugin('ArcivaLibrary')) return
+  started = true
+  parts = import('./open')
+    .then(async (found) => {
+      setOpen(await found.open())
+      return found
+    })
+    .catch((error) => {
+      // An app that is older than the interface.
+      console.warn('There is no local library', error)
+      return null
+    })
+  askLibraryFirst(parts.then((found) => found && found.answer))
+  listenNative<PhotoId>('ArcivaLibrary', 'photoId', (change) => {
+    void parts.then((found) => {
+      found?.renamed(change.from, change.to)
+      renamePhoto(change.from, change.to)
+      followers.forEach((listener) => listener(change))
+    })
+  })
+  listenNative('ArcivaLibrary', 'changed', () => void parts.then((found) => found?.outsideChange()))
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) void lookAtGallery()
+  })
+}
+
+/**
+ * Before anything of this account is shown. Then its changes that wait are known, and none of
+ * another account. The app has to know the account already, see `keepFor`.
+ */
+export async function openLibrary(account: string): Promise<void> {
+  const found = await parts
+  if (!found) return
+  try {
+    setOpen(await found.open(account))
+  } catch (error) {
+    console.error('The local library could not be opened', error)
+    found.close()
+    setOpen(false)
+  }
+  const lib = found.currentLibrary()
+  if (!lib) return
+  await openOutbox(account, found.keptChanges(lib))
+  void found.look()
+}
+
+/** After a logout, nothing of the account is shown. Its rows stay on the phone, and locked. */
+export async function closeLibrary(): Promise<void> {
+  const found = await parts
+  found?.close()
+  setOpen(false)
+}
+
+const withLibrary = async <T>(
+  otherwise: T,
+  use: (found: Parts, lib: Library) => Promise<T>
+): Promise<T> => {
+  const found = await parts
+  const lib = found?.currentLibrary()
+  return found && lib ? use(found, lib) : otherwise
+}
+
+/** Sends what waits for photos that the server has by now. False if it could not be reached. */
+export const sendLibrary = () => withLibrary(true, (found, lib) => found.sync(lib))
+
+/** After a change of the rules, or for a list that should be up to date. */
+export const lookAtGallery = () => withLibrary<void>(undefined, (found) => found.look())
+
+/** Changes that wait, by photo and project, with the reason. Those of the outbox are not here. */
+export const waitingChanges = () =>
+  withLibrary<WaitingChange[]>([], (found, lib) => found.waitingChanges(lib))
+
+/** Photos that are gone from the gallery, or in the trash of the server, or deleted there. */
+export const photosInState = (state: 'gone' | 'trashed' | 'deleted') =>
+  withLibrary<OddPhoto[]>([], (found, lib) => found.photosInState(lib, state))
+
+/**
+ * Only after the user has said so: the changes of these photos are dropped, and rows of photos
+ * that are gone. Gallery and server stay as they are.
+ */
+export const dropChanges = (ids: readonly string[]) =>
+  withLibrary<void>(undefined, (found, lib) => found.dropChanges(lib, ids))
+
+/** Libraries of other servers on this phone. Those of other accounts of this one are not named. */
+export const otherLibraries = () =>
+  withLibrary<OtherLibrary[]>([], (found, lib) => found.otherLibraries(lib))
+
+/** Takes over one of `otherLibraries`, with new IDs if needed. The old one stays, and locked. */
+export const takeOverLibrary = (scope: string) =>
+  withLibrary<void>(undefined, async (found, lib) => {
+    await found.takeOver(lib, scope)
+    await found.look()
+  })
+
+/** Changes of the phone have arrived at the server, or were merged with those of others. */
+export function onSync(listener: (event: SyncEvent) => void): () => void {
+  let stop = () => {}
+  let stopped = false
+  void parts.then((found) => {
+    if (!stopped && found) stop = found.onSync(listener)
+  })
+  return () => {
+    stopped = true
+    stop()
+  }
+}

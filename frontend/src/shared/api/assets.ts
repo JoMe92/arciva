@@ -48,6 +48,8 @@ export type AssetListItem = {
   kind?: string | null
   /** Quarters of a full turn. Edits are for the turned photo. */
   turn?: number
+  /** Only the phone has it, see `shared/library`. The server never says this. */
+  on_phone?: boolean
 }
 
 export type AssetDerivative = {
@@ -102,6 +104,8 @@ export type AssetDetail = {
   kind?: string | null
   /** From the phone. The list of the project may know newer edits. */
   kept?: boolean
+  /** Only the phone has it, see `shared/library`. The server never says this. */
+  on_phone?: boolean
 }
 
 export type MetadataState = {

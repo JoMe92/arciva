@@ -1,0 +1,440 @@
+import type {
+  CompactPhotoList,
+  ImageHubAsset,
+  ImageHubAssetsPage,
+  ImageHubDateBucket,
+} from '../api/hub'
+import { captureTime } from '../captureTime'
+import { choiceOf, clock, type Choice } from './filters'
+import type { Library } from './library'
+import {
+  hubItems,
+  IN_PROJECT,
+  FROM_LINKS,
+  photoPage,
+  typeOf,
+  wallTime,
+  type PhotoRow,
+} from './photos'
+import { reply } from './reply'
+import type { Row } from './rows'
+import { waitingMarks } from './waiting'
+
+/**
+ * The lists of the library, with the photos of the server and those that only the phone has.
+ *
+ * `cursor` is the number of photos before the page, also in a merged list. So the first thing to
+ * find out is how many of them are of the phone. It is remembered for the next page. Otherwise a
+ * few short questions to the server find it, as for the middle of two sorted lists.
+ */
+
+/** Asks the server. */
+export type Ask = (query: URLSearchParams) => Promise<Response>
+
+type Spot = { time: number; id: string }
+
+const NEWEST = 'photos.taken DESC, photos.id'
+const COMPACT_ROWS = 5_000
+
+const count = async (lib: Library, { where, values }: Choice) =>
+  (await lib.one<{ n: number }>(`SELECT count(*) AS n FROM photos WHERE ${where}`, ...values))?.n ??
+  0
+
+const isBefore = (a: Spot, b: Spot) => a.time > b.time || (a.time === b.time && a.id < b.id)
+
+const spotOf = ({ asset_id, taken_at, created_at }: ImageHubAsset): Spot => ({
+  time: Date.parse(captureTime(taken_at) ?? created_at ?? '') || 0,
+  id: asset_id,
+})
+const rowSpot = ({ id, taken }: Pick<PhotoRow, 'id' | 'taken'>): Spot => ({ time: taken ?? 0, id })
+
+/** Both keep their own order, also where the clocks of server and phone differ. */
+export function merged<A, B>(
+  server: A[],
+  phone: B[],
+  phoneFirst: (phone: B, server: A) => boolean,
+  limit = Infinity
+): { items: (A | B)[]; phones: number } {
+  const items: (A | B)[] = []
+  let phones = 0
+  let others = 0
+  while (items.length < limit && (others < server.length || phones < phone.length)) {
+    if (
+      phones < phone.length &&
+      (others >= server.length || phoneFirst(phone[phones], server[others]))
+    )
+      items.push(phone[phones++])
+    else items.push(server[others++])
+  }
+  return { items, phones }
+}
+
+/** A list by date is merged by date. In a project, what is not on the server came last. */
+const isByAdding = (query: URLSearchParams) => (query.get('mode') ?? 'project') === 'project'
+
+const orderOf = (query: URLSearchParams) =>
+  isByAdding(query)
+    ? {
+        order: `(SELECT max(i.addedAt) FROM inProjects i WHERE i.photo = photos.id${
+          query.get('project_id') ? ' AND i.project = ?' : ''
+        }) DESC, photos.id`,
+        more: query.get('project_id') ? [query.get('project_id')!] : [],
+      }
+    : { order: NEWEST, more: [] }
+
+function keyOf(query: URLSearchParams): string {
+  const rest = new URLSearchParams(query)
+  for (const name of ['cursor', 'limit', 'view', 'member_of']) rest.delete(name)
+  rest.sort()
+  return rest.toString()
+}
+
+function keepPlace(lib: Library, key: string, offset: number, phones: number) {
+  const known = lib.places.get(key) ?? new Map<number, number>()
+  lib.places.set(key, known.set(offset, phones))
+}
+
+/** How many of the first `offset` photos of the merged list are of the phone. */
+async function phonesBefore(
+  lib: Library,
+  query: URLSearchParams,
+  choice: Choice,
+  total: number,
+  offset: number,
+  ask: Ask
+): Promise<number> {
+  if (!offset) return 0
+  if (isByAdding(query)) return Math.min(offset, total)
+  const key = keyOf(query)
+  const known = lib.places.get(key)?.get(offset)
+  if (known !== undefined) return known
+  let low = 0
+  let high = Math.min(offset, total)
+  while (low < high) {
+    const middle = (low + high) >> 1
+    const one = new URLSearchParams(query)
+    one.set('cursor', String(offset - middle - 1))
+    one.set('limit', '1')
+    one.delete('member_of')
+    const [answer, [phone]] = await Promise.all([
+      ask(one),
+      photoPage(lib, { ...choice, order: NEWEST }, 1, middle),
+    ])
+    const [server] = answer.ok ? ((await answer.json()) as ImageHubAssetsPage).assets : []
+    // Then these many photos of the phone are enough.
+    if (server && phone && isBefore(spotOf(server), rowSpot(phone))) high = middle
+    else low = middle + 1
+  }
+  keepPlace(lib, key, offset, low)
+  return low
+}
+
+const MONTHS = (month: number) =>
+  new Date(2024, month - 1, 1).toLocaleString('en-US', { month: 'long' })
+
+async function bucketsOf(
+  lib: Library,
+  { where, values }: Choice,
+  year: number,
+  month: number
+): Promise<ImageHubDateBucket[]> {
+  const part = clock(month ? '%d' : year ? '%m' : '%Y')
+  const rows = await lib.rows<{ value: number; n: number }>(
+    `SELECT ${part} AS value, count(*) AS n FROM photos WHERE ${where} GROUP BY 1 ORDER BY 1 DESC`,
+    ...values
+  )
+  const two = (value: number) => String(value).padStart(2, '0')
+  return rows.map(({ value, n }) => {
+    if (!year) return { key: `${value}`, year: value, label: `${value}`, asset_count: n }
+    if (!month)
+      return {
+        key: `${year}-${two(value)}`,
+        year,
+        month: value,
+        label: `${MONTHS(value)} ${year}`,
+        asset_count: n,
+      }
+    return {
+      key: `${year}-${two(month)}-${two(value)}`,
+      year,
+      month,
+      day: value,
+      label: `${MONTHS(month).slice(0, 3)} ${two(value)}, ${year}`,
+      asset_count: n,
+    }
+  })
+}
+
+function withBuckets(server: ImageHubDateBucket[], phone: ImageHubDateBucket[]) {
+  const all = new Map(server.map((bucket) => [bucket.key, bucket]))
+  for (const bucket of phone) {
+    const known = all.get(bucket.key)
+    all.set(
+      bucket.key,
+      known ? { ...known, asset_count: known.asset_count + bucket.asset_count } : bucket
+    )
+  }
+  return [...all.values()].sort((a, b) => (a.key < b.key ? 1 : -1))
+}
+
+export const NO_PAGE: ImageHubAssetsPage = { assets: [], total: 0, next_cursor: null, buckets: [] }
+
+/** The photos of the server with the stars and labels that still wait here. */
+async function withWaiting(lib: Library, assets: ImageHubAsset[], project: string | null) {
+  const waiting = await waitingMarks(lib)
+  if (!waiting.size) return assets
+  return assets.map((asset) => {
+    const projects = asset.projects?.map((ref) => {
+      const marks = waiting.get(`${ref.project_id}/${asset.asset_id}`)
+      return marks ? { ...ref, metadata_state: { ...ref.metadata_state, ...marks } } : ref
+    })
+    const first = waiting.get(`${project ?? projects?.[0]?.project_id}/${asset.asset_id}`)
+    if (!first) return projects ? { ...asset, projects } : asset
+    const { rating = asset.rating, color_label: label = asset.label } = first
+    return { ...asset, projects, rating, label }
+  })
+}
+
+/** `GET /v1/image-hub/assets` */
+export async function assetsPage(
+  lib: Library,
+  query: URLSearchParams,
+  ask: Ask
+): Promise<Response> {
+  const choice = choiceOf(lib.scope, query)
+  const total = choice ? await count(lib, choice) : 0
+  const project = query.get('project_id')
+  if (!choice || !total) {
+    if (lib.alone) return reply({ ...NO_PAGE, phone_left_out: !choice })
+    const answer = await ask(query)
+    if (!answer.ok) return answer
+    const page = (await answer.json()) as ImageHubAssetsPage
+    const assets = await withWaiting(lib, page.assets, project)
+    return reply({ ...page, assets, ...(!choice && { phone_left_out: true }) }, 200, answer)
+  }
+
+  const offset = Number(query.get('cursor')) || 0
+  const limit = Number(query.get('limit') ?? 100)
+  const year = Number(query.get('year')) || 0
+  const month = Number(query.get('month')) || 0
+  const { order, more } = orderOf(query)
+  const phonePage = (size: number, start: number) =>
+    photoPage(lib, { ...choice, order, values: [...choice.values, ...more] }, size, start)
+  const buckets =
+    query.get('mode') === 'date' && !query.get('day')
+      ? await bucketsOf(lib, choice, year, month)
+      : []
+
+  // The best results of a search come first, so nothing but the whole list has an order.
+  const { ids } = choice
+  const start = ids || lib.alone ? 0 : await phonesBefore(lib, query, choice, total, offset, ask)
+  let answer: Response | undefined
+  let server = NO_PAGE
+  if (!lib.alone) {
+    const rest = new URLSearchParams(query)
+    rest.set('cursor', String(ids ? 0 : offset - start))
+    if (ids) rest.set('limit', String(ids.length))
+    answer = await ask(rest)
+    if (!answer.ok) return answer
+    server = (await answer.json()) as ImageHubAssetsPage
+  }
+  const listed = new Set(server.assets.map(({ asset_id }) => asset_id))
+  const rows = ids
+    ? await phonePage(ids.length, 0)
+    : await phonePage(limit, lib.alone ? offset : start)
+  let shown: (ImageHubAsset | PhotoRow)[]
+  if (ids) {
+    const place = new Map(ids.map((id, index) => [id, index]))
+    const idOf = (item: ImageHubAsset | PhotoRow) => ('asset_id' in item ? item.asset_id : item.id)
+    // The upload may have ended a moment ago, and then the server has it too.
+    shown = [...server.assets, ...rows.filter(({ id }) => !listed.has(id))]
+      .sort((a, b) => place.get(idOf(a))! - place.get(idOf(b))!)
+      .slice(offset, offset + limit)
+  } else {
+    const byAdding = isByAdding(query)
+    const both = merged(
+      server.assets,
+      rows,
+      (phone, other) => byAdding || isBefore(rowSpot(phone), spotOf(other)),
+      limit
+    )
+    shown = both.items.filter((item) => 'asset_id' in item || !listed.has(item.id))
+    if (!byAdding && !lib.alone)
+      keepPlace(lib, keyOf(query), offset + both.items.length, start + both.phones)
+  }
+  const phones = new Map(
+    (
+      await hubItems(
+        lib,
+        shown.filter((item): item is PhotoRow => !('asset_id' in item)),
+        project
+      )
+    ).map((item) => [item.asset_id, item])
+  )
+  const assets = await withWaiting(
+    lib,
+    shown.map((item) => ('asset_id' in item ? item : phones.get(item.id)!)),
+    project
+  )
+  const all = server.total + total
+  const end = offset + assets.length
+  return reply(
+    {
+      assets,
+      total: all,
+      next_cursor: assets.length && end < all ? String(end) : null,
+      buckets: withBuckets(server.buckets ?? [], buckets),
+    },
+    200,
+    answer
+  )
+}
+
+function bytesOf(text: string): Uint8Array<ArrayBuffer> {
+  const binary = atob(text)
+  const bytes = new Uint8Array(binary.length)
+  for (let index = 0; index < bytes.length; index += 1) bytes[index] = binary.charCodeAt(index)
+  return bytes
+}
+
+function textOf(values: Uint8Array | Uint32Array | Float64Array): string {
+  const bytes = new Uint8Array(values.buffer, values.byteOffset, values.byteLength)
+  let binary = ''
+  // More arguments than this are too many for a function.
+  for (let start = 0; start < bytes.length; start += 0x8000)
+    binary += String.fromCharCode(...bytes.subarray(start, start + 0x8000))
+  return btoa(binary)
+}
+
+const KINDS = { JPEG: 0, RAW: 1, VIDEO: 2 }
+const IMPORT_DATE = 4
+export const NO_PHOTOS: CompactPhotoList = {
+  total: 0,
+  count: 0,
+  ids: '',
+  times: '',
+  kinds: '',
+  paired: '',
+  pairs: '',
+  members: '',
+}
+
+/** `GET /v1/image-hub/assets/compact` */
+export async function compactPhotos(
+  lib: Library,
+  query: URLSearchParams,
+  ask: Ask,
+  /** For single photos, which find the place of a page. */
+  askForPhotos: Ask
+): Promise<Response> {
+  const choice = choiceOf(lib.scope, query)
+  const total = choice ? await count(lib, choice) : 0
+  if (!choice || !total) return lib.alone ? reply(NO_PHOTOS) : ask(query)
+
+  const offset = Number(query.get('cursor')) || 0
+  const start = lib.alone
+    ? Math.min(offset, total)
+    : await phonesBefore(lib, query, choice, total, offset, askForPhotos)
+  let answer: Response | undefined
+  let server = NO_PHOTOS
+  if (!lib.alone) {
+    const rest = new URLSearchParams(query)
+    rest.set('cursor', String(offset - start))
+    answer = await ask(rest)
+    if (!answer.ok) return answer
+    server = (await answer.json()) as CompactPhotoList
+  }
+  const { order, more } = orderOf(query)
+  const phones: PhotoRow[] = []
+  for (;;) {
+    const page = await photoPage(
+      lib,
+      { ...choice, order, values: [...choice.values, ...more] },
+      COMPACT_ROWS,
+      start + phones.length
+    )
+    for (const row of page) phones.push(row)
+    if (page.length < COMPACT_ROWS) break
+  }
+  phones.forEach(({ id }) => lib.seen.add(id))
+
+  const times = new Float64Array(bytesOf(server.times).buffer)
+  const kinds = bytesOf(server.kinds)
+  const timeAt = (position: number) => {
+    const time = times[position]
+    // The clock of the camera, written as if it were UTC.
+    return kinds[position] & IMPORT_DATE ? time : time + new Date(time).getTimezoneOffset() * 60_000
+  }
+  const byAdding = isByAdding(query)
+  const { items } = merged(
+    Array.from({ length: server.count }, (_, position) => position),
+    phones,
+    (phone, position) => byAdding || (phone.taken ?? 0) > timeAt(position)
+  )
+
+  const ids = bytesOf(server.ids)
+  const nextIds = new Uint8Array(items.length * 16)
+  const nextTimes = new Float64Array(items.length)
+  const nextKinds = new Uint8Array(items.length)
+  const placeOf = new Uint32Array(server.count)
+  const project = query.get('member_of')
+  const members = new Set(
+    project
+      ? (
+          await lib.allRows<{ id: string }>(
+            `SELECT photos.id ${FROM_LINKS} WHERE ${IN_PROJECT} ORDER BY photos.id`,
+            lib.scope,
+            project
+          )
+        ).map(({ id }) => id)
+      : []
+  )
+  const nextMembers: number[] = []
+  items.forEach((item, place) => {
+    if (typeof item === 'number') {
+      nextIds.set(ids.subarray(item * 16, item * 16 + 16), place * 16)
+      nextTimes[place] = times[item]
+      nextKinds[place] = kinds[item]
+      placeOf[item] = place
+      return
+    }
+    const hex = item.id.replaceAll('-', '')
+    for (let index = 0; index < 16; index += 1)
+      nextIds[place * 16 + index] = parseInt(hex.slice(index * 2, index * 2 + 2), 16)
+    nextTimes[place] = Date.parse(wallTime(item.taken ?? 0))
+    nextKinds[place] = KINDS[typeOf(item)]
+    if (members.has(item.id)) nextMembers.push(place)
+  })
+  const moved = (text: string) =>
+    new Uint32Array(bytesOf(text).buffer).map((position) => placeOf[position])
+  return reply(
+    {
+      total: server.total + total,
+      count: items.length,
+      ids: textOf(nextIds),
+      times: textOf(nextTimes),
+      kinds: textOf(nextKinds),
+      paired: textOf(moved(server.paired)),
+      pairs: server.pairs,
+      members: textOf(new Uint32Array([...moved(server.members), ...nextMembers]).sort()),
+    } satisfies CompactPhotoList,
+    200,
+    answer
+  )
+}
+
+/** `GET /v1/image-hub/matches` */
+export async function matches(lib: Library, query: URLSearchParams, ask: Ask): Promise<Response> {
+  const choice = choiceOf(lib.scope, query)
+  const found = choice
+    ? await lib.allRows<Row & { id: string }>(
+        `SELECT photos.id FROM photos WHERE ${choice.where} ORDER BY photos.id`,
+        ...choice.values
+      )
+    : []
+  const ids = found.map(({ id }) => id)
+  if (lib.alone) return reply(ids)
+  const answer = await ask(query)
+  if (!answer.ok || !ids.length) return answer
+  return reply([...new Set([...((await answer.json()) as string[]), ...ids])], 200, answer)
+}

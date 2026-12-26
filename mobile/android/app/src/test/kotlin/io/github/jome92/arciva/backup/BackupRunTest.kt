@@ -268,14 +268,25 @@ class BackupRunTest {
         assertEquals(listOf("9"), arciva.created)
     }
 
+    /** Otherwise "Without phone photos" would hide the export of a photo of a camera. */
+    @Test
+    fun picturesThatArcivaSavedAreNoPhotosOfThePhone() {
+        photos += GalleryPhoto("export.jpg", "saved", folder = "Pictures/Arciva")
+        rules = listOf(rules[0].copy(albums = setOf("saved")))
+        assertTrue(run())
+        assertFalse(arciva.announced.single().has("source"))
+        assertEquals("7", log.project("export.jpg"))
+    }
+
     @Test
     fun marksPhotosFromBeforeOnce() {
         photos += listOf(
             GalleryPhoto("a.jpg"),
             GalleryPhoto("changed.jpg", version = "2"),
             GalleryPhoto("card.jpg", "party", folder = "DCIM/Arciva/Party"),
+            GalleryPhoto("export.jpg", "saved", folder = "Pictures/Arciva"),
         )
-        for (name in listOf("a.jpg", "changed.jpg", "card.jpg", "gone.jpg")) {
+        for (name in listOf("a.jpg", "changed.jpg", "card.jpg", "export.jpg", "gone.jpg")) {
             log.sentByPhone += SentFile(name, "1", SentPhoto("id-$name", "0"))
         }
         arciva.saysFeatures = false

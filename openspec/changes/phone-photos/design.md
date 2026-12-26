@@ -48,6 +48,7 @@
 **Who sets it.** Only the backup of the app, for files from the gallery of the phone. It sends `source: "phone"` with the start of the upload. These do not set it:
 
 - memory cards and drives, also if their files were copied to the phone first,
+- pictures that Arciva itself has saved on the phone,
 - photos that other apps share with Arciva,
 - "From this device" in the import dialog, where a user may pick files of a camera.
 
@@ -123,7 +124,7 @@ Rule
 
 **What the log cannot know.** The log is on the phone. After a new installation it is empty, and the server is asked by checksum. Photos in the trash or deleted for good stay away then as well. But the server does not remember that a photo was only taken out of a project, so a rule on a new phone puts it back there.
 
-**Pictures that Arciva saves on the phone** are files of the gallery like others. If their album has a rule, they are backed up as photos of the phone.
+**Pictures that Arciva saves on the phone** (`Pictures/Arciva` and `Movies/Arciva`) can be of any camera. If their album has a rule, they are backed up, but without `source`, like copies of cards. Otherwise "Without phone photos" would hide the export of a photo of a camera.
 
 **A restart of the phone** keeps runs that are planned. A photo that was taken a few seconds before it may have no run yet. It is sent with the next new photo, when the app opens, or with the look at all albums every 6 hours.
 

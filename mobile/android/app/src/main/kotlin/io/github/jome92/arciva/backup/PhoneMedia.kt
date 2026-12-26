@@ -70,6 +70,10 @@ class PhoneMedia(private val context: Context) {
     @RequiresApi(Build.VERSION_CODES.R)
     fun readChanged(since: Long): List<PhonePhoto>? = query(" AND ${MediaColumns.GENERATION_MODIFIED} > $since")
 
+    /** All files with one of these sizes. */
+    fun readSizes(sizes: Collection<Long>): List<PhonePhoto>? =
+        sizes.chunked(IDS_AT_ONCE).flatMap { query(" AND ${MediaColumns.SIZE} IN (${it.joinToString()})") ?: return null }
+
     /** The IDs of all photos and films. Much faster than to read what is known about them. */
     fun ids(): Set<Long>? = files(arrayOf(FileColumns._ID), "", null)?.use { row ->
         buildSet { while (row.moveToNext()) add(row.getLong(0)) }

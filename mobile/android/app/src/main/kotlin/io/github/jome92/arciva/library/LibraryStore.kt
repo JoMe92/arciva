@@ -147,14 +147,14 @@ class LibraryStore(private val database: LibraryDatabase) {
      * Only the rows that files at these places, or with this content, can say something about.
      * These are also all whose file is gone, as it may be back.
      */
-    fun rowsAbout(scope: String, spots: Set<Spot>, checksums: Set<String>): Rows {
+    fun rowsAbout(scope: String, mediaIds: Set<Long>, checksums: Set<String>): Rows {
         val moment = Writers.now()
         val ids = LinkedHashSet<String>()
         fun find(sql: String, values: List<String>) = all(sql, *values.toTypedArray()) { ids += it.getString(0) }
         fun <T> each(values: Collection<T>, sql: String) = values.chunked(IDS_AT_ONCE).forEach { some ->
             find("$sql (${some.joinToString { "?" }})", listOf(scope) + some.map { "$it" })
         }
-        each(spots.map(Spot::mediaId), "SELECT photos.id FROM places JOIN photos ON photos.id = places.photo WHERE scope = ? AND mediaId IN")
+        each(mediaIds, "SELECT photos.id FROM places JOIN photos ON photos.id = places.photo WHERE scope = ? AND mediaId IN")
         each(checksums, "SELECT id FROM photos WHERE scope = ? AND sha256 IN")
         find("SELECT id FROM photos WHERE scope = ? AND state = '${PhotoRow.GONE}'", listOf(scope))
         find("SELECT id FROM photos WHERE scope = ? AND $WITHOUT_PLACE", listOf(scope))
@@ -173,6 +173,13 @@ class LibraryStore(private val database: LibraryDatabase) {
             " AND volume IN (${volumes.joinToString { "?" }})",
         scope, *volumes.toTypedArray(),
     ) { it.getLong(0) }
+
+    /** How large the files at these places were. */
+    fun sizesAt(scope: String, mediaIds: Collection<Long>): Set<Long> = mediaIds.chunked(IDS_AT_ONCE).flatMapTo(HashSet()) { some ->
+        all(
+            "SELECT places.size FROM places JOIN photos ON photos.id = places.photo WHERE scope = ? AND mediaId IN (${some.joinToString()})", scope,
+        ) { it.getLong(0) }
+    }
 
     /** Photos that were never found in this gallery. */
     fun countWithoutPlace(scope: String) = count("SELECT count(*) FROM photos WHERE scope = ? AND $WITHOUT_PLACE", scope)

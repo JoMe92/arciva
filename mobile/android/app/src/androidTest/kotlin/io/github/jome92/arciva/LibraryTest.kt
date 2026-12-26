@@ -371,7 +371,7 @@ class LibraryTest {
         photo("old", state = "old")
         photo("foreign", scope = "server me")
         place("foreign", 5)
-        val rows = store.rowsAbout("", setOf(Spot("external_primary", 1), Spot("external_primary", 5)), setOf("sum-content"))
+        val rows = store.rowsAbout("", setOf(1L, 5L), setOf("sum-content"))
         assertEquals(setOf("there", "content", "gone", "nowhere"), rows.photos.map { it.id }.toSet())
         assertEquals(setOf(1L, 3L, 4L, 9L), rows.places.map { it.spot.mediaId }.toSet())
         assertEquals(setOf("foreign"), rows.others)
@@ -429,8 +429,8 @@ class LibraryTest {
             // Its content is another one now.
             fill(pictures[1], ByteArray(3_000) { 3 })
             refresh().let { assertEquals(listOf(0, 0, 0, 1) to false, counts(it) to it.whole) }
-            context.contentResolver.delete(pictures[0], null, null)
-            refresh().let { assertEquals(listOf(0, 1, 0, 0) to true, counts(it) to it.whole) }
+            context.contentResolver.delete(pictures.removeAt(0), null, null)
+            refresh().let { assertEquals(listOf(0, 1, 0, 0) to false, counts(it) to it.whole) }
             // A row that nobody has compared yet can be any file.
             photo("restored")
             assertTrue(refresh().whole)

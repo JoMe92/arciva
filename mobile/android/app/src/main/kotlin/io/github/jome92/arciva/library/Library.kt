@@ -70,15 +70,17 @@ class Library(private val context: Context, val store: LibraryStore = LibrarySto
         val changed = media.readChanged(since) ?: return null
         if (changed.size > MANY) return null
         val there = media.ids() ?: return null
-        // A file that is missing may be another one by now, of any album.
-        if (store.mediaIds(scope, before.volumes).any { it !in there }) return null
-        val news = itemsOf(changed, rules, account)
-        val spots = news.mapTo(HashSet(), GalleryItem::spot)
-        val rows = store.rowsAbout(scope, spots, news.mapNotNullTo(HashSet(), GalleryItem::sha256))
+        val missing = store.mediaIds(scope, before.volumes).filter { it !in there }
+        if (missing.size > MANY) return null
+        // Another file of any album may be the same photo, but only one of the same size.
+        val alike = if (missing.isEmpty()) emptyList() else media.readSizes(store.sizesAt(scope, missing)) ?: return null
+        val news = (changed + alike).distinctBy(PhonePhoto::spot)
+        val ids = news.mapTo(HashSet(missing)) { it.spot.mediaId }
+        val rows = store.rowsAbout(scope, ids, itemsOf(news, rules, account).mapNotNullTo(HashSet(), GalleryItem::sha256))
         // Other files of the same photos, which are as they were.
-        val others = rows.places.map(PlaceRow::spot).filter { it !in spots && it.mediaId in there }.map(Spot::mediaId).distinct()
+        val others = rows.places.map { it.spot.mediaId }.filter { it !in ids && it in there }.distinct()
         val known = if (others.isEmpty()) emptyList() else media.read(others) ?: return null
-        return follow(scope, account, rules, changed + known, before, GalleryState.of(context), end, rows)
+        return follow(scope, account, rules, news + known, before, GalleryState.of(context), end, rows)
     }
 
     private fun refreshAll(scope: String, account: String?, rules: List<Rule>, before: GalleryState, end: Long): Refreshed {

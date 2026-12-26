@@ -128,6 +128,7 @@ import { FilmEditsContext } from './film/filmThumb'
 import { useFilmDeveloper, type FilmPart } from './film/useFilmDeveloper'
 import type { FilmKind } from './film/types'
 import { useAutoAdjust } from './useAutoAdjust'
+import { useLayerKeys } from './layers/useLayerKeys'
 import { useLocalEdits } from './layers/useLocalEdits'
 import { useTurnPhotos } from './useTurnPhotos'
 import { useRoomBesideAgent } from '../agent/agentSize'
@@ -2887,11 +2888,26 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         : null,
     [currentAssetId, currentFilm, localUrl]
   )
+  const noticeOfDeleted = useCallback(
+    (message: string, step: unknown) =>
+      setNotice({ message, step: step as HistoryItem<void> | undefined }),
+    []
+  )
+  const noticeOfMask = useCallback((message: string) => setNotice({ message }), [])
   const local = useLocalEdits({
     source: localSource,
     state: currentQuickFixState,
     onChange: applyQuickFixChange,
     onLive: handleLiveQuickFixChange,
+    onDeleted: noticeOfDeleted,
+  })
+  const editing = isMobileLayout ? activeMobilePanel === 'edit' : activeInspectorTab !== 'details'
+  /** B, E and M belong to the mask of the chosen layer. */
+  const layerKeys = photoInWork && editing && Boolean(local.layer)
+  useLayerKeys({
+    local,
+    active: photoInWork && editing,
+    onNotice: noticeOfMask,
   })
   const localTool = local.tool
   const selectLocalTool = local.selectTool
@@ -3331,7 +3347,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         <SplitButton active={split} onChange={setSplit} />
       ) : null}
       {comparable && !photoOnly ? (
-        <CompareButton active={comparing} onChange={setComparing} />
+        <CompareButton active={comparing} onChange={setComparing} hasKey={!layerKeys} />
       ) : null}
     </div>
   )

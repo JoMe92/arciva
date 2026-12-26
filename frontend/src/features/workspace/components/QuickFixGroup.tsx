@@ -9,6 +9,9 @@ export const ActiveGroupContext = createContext<string | null>(null)
 /** Titles of the groups that differ from a photo without edits. */
 export const ChangedGroupsContext = createContext<string[]>([])
 
+/** The tools change the chosen layer. What concerns the whole photo stays where it is, in gray. */
+export const OnLayerContext = createContext(false)
+
 type QuickFixGroupProps = {
   /** Under which the device remembers whether it is open. The same in every language. */
   name: string
@@ -18,6 +21,8 @@ type QuickFixGroupProps = {
   onAuto?: () => void
   /** Until the user opens or closes it. See `openGroups.ts`. */
   defaultOpen?: boolean
+  /** A layer cannot have it. */
+  wholePhotoOnly?: boolean
 }
 
 export function QuickFixGroup({
@@ -27,10 +32,12 @@ export function QuickFixGroup({
   children,
   onAuto,
   defaultOpen,
+  wholePhotoOnly = false,
 }: QuickFixGroupProps) {
   const [open, setOpen] = useState(() => isGroupOpen(name, defaultOpen))
   const activeGroup = useContext(ActiveGroupContext)
   const changed = useContext(ChangedGroupsContext).includes(title)
+  const onLayer = useContext(OnLayerContext)
   const toggle = () => {
     setOpen(!open)
     rememberGroup(name, !open)
@@ -55,8 +62,21 @@ export function QuickFixGroup({
     )
   }
 
+  if (onLayer && wholePhotoOnly)
+    return (
+      <section
+        aria-label={title}
+        className="flex shrink-0 items-center gap-2 border-b border-border py-2 pl-10 pr-4 text-text-muted"
+      >
+        <span className="text-sm font-semibold opacity-60">{title}</span>
+        <span className="ml-auto text-right text-caption">{t('Only for the whole photo')}</span>
+      </section>
+    )
+
   return (
-    <section className="flex shrink-0 flex-col border-b border-[var(--border,#EDE1C6)]">
+    <section
+      className={`flex shrink-0 flex-col border-b border-border ${onLayer ? 'shadow-[inset_3px_0_0_var(--primary)]' : ''}`}
+    >
       <div className="flex items-center gap-3 px-4 py-2">
         <button
           type="button"
@@ -65,7 +85,7 @@ export function QuickFixGroup({
           className="flex flex-1 items-center gap-2 text-left"
         >
           <ChevronRightIcon
-            className={`h-4 w-4 text-[var(--text-muted,#6B645B)] transition-transform duration-200 ${
+            className={`h-4 w-4 transition-transform duration-200 ${onLayer ? 'text-primary' : 'text-text-muted'} ${
               open ? 'rotate-90' : ''
             }`}
           />

@@ -71,6 +71,16 @@ A right-click shows what you can do, with the shortcut beside it:
 | `Alt`+`[` / `Alt`+`]` | Hide / show the left panel |
 | `Esc` | Close, or show the controls again |
 
+While a layer is chosen, its mask has keys of its own. To see the photo without edits or to export with `E`, choose **Photo** in the layers first.
+
+| Key | Effect |
+| --- | --- |
+| `B` | Brush |
+| `E` | Eraser |
+| `Alt` (hold) | The other one of brush and eraser |
+| `M` | Show the mask always, while painting, or never |
+| `[` / `]` | Smaller / larger brush, also for repairs |
+
 While a mask or a repair is being made, `Esc` puts the tool away.
 
 While cropping: arrow keys move the frame, `Shift` with arrow keys changes its size, `Enter` confirms, `Esc` cancels.

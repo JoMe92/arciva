@@ -23,6 +23,7 @@ import {
   fetchCompactPhotos,
   fetchImageHubFacets,
   turnLibraryPhotos,
+  type FetchImageHubAssetsParams,
   type ImageHubAssetsPage,
   type ImageHubProject,
   type MapArea,
@@ -157,6 +158,11 @@ const RATING_OPTIONS = [
 ]
 
 const LABEL_OPTIONS: ColorLabelValue[] = ['None', 'Red', 'Yellow', 'Green', 'Blue', 'Purple']
+
+type PhotoSource = Pick<
+  FetchImageHubAssetsParams,
+  'mode' | 'projectId' | 'year' | 'month' | 'day' | 'folder' | 'sort'
+>
 
 type DateSelection = { year?: number; month?: number; day?: number }
 
@@ -360,7 +366,7 @@ export default function ImageHubBrowser({
         : buildFilters(filters, meaning.active ? '' : debouncedSearch),
     [filters, debouncedSearch, listed, meaning.active]
   )
-  const source = useMemo(() => {
+  const source = useMemo((): PhotoSource => {
     const other = order === usualOrder ? {} : { sort: order }
     if (tab === 'project') return { mode: tab, projectId: activeProjectId ?? undefined, ...other }
     if (tab === 'date') return { mode: tab, ...dateSelection, ...other }

@@ -412,6 +412,26 @@ describe('Assistant', () => {
     expect(screen.getByText('Bearbeitet 60 Fotos')).toBeInTheDocument()
   })
 
+  it('understands a server that is older than the app of the phone', async () => {
+    const old = (changes: Partial<AgentTurn>) => {
+      const { outcome, left, changed: number, ...known } = turn(changes)
+      void [outcome, left, number]
+      return known as AgentTurn
+    }
+    const calls = show([
+      old({ id: 't0', state: 'done', text: 'It is brighter.' }),
+      old({ steps: [{ label: 'Looked at a photo', state: 'done' }] }),
+    ])
+    expect(await screen.findByText('It is brighter.')).toBeInTheDocument()
+    const text = 'Move 2 photos to the trash?'
+    const photos = [...'ab'].map((id) => ({ id, project_id: null }))
+    const question = { id: 'q1', text, button: 'Move to trash', photos }
+    await Events.last.say({ question } as unknown as Partial<AgentAnswer>)
+    const card = within(screen.getByRole('group', { name: text }))
+    fireEvent.click(card.getByRole('button', { name: 'Move to trash' }))
+    expect(calls).toEqual([['POST /v1/agent/turns/t1:decide', { question_id: 'q1', agreed: true }]])
+  })
+
   it('asks before the trash', async () => {
     const calls = show([turn()])
     await screen.findByText('Thinking…')

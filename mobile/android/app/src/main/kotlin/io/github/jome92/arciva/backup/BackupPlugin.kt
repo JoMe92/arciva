@@ -92,8 +92,7 @@ class BackupPlugin : Plugin() {
         }
         when (enabled) {
             true -> connect()
-            // Nobody turns off the backup of somebody else.
-            false -> if (settings.account == account) settings.disconnect()
+            false -> settings.disconnect(account)
             null -> Unit
         }
     }
@@ -104,7 +103,7 @@ class BackupPlugin : Plugin() {
         val account = viewer ?: throw Refused("Nobody is logged in.")
         val id = given.text("id")
         // A new rule begins a list of its own. The albums on offer only count once they are chosen.
-        val rules = if (id != null || settings.hasRules(account)) settings.rulesFor(account) else emptyList()
+        val rules = if (id == null && settings.isOffer(account)) emptyList() else settings.rulesFor(account)
         val old = id?.let { rules.firstOrNull { it.id == id } ?: throw Refused("This rule is not there any more.") }
         val project = given.text("project")
         // It becomes part of an address.
@@ -132,10 +131,7 @@ class BackupPlugin : Plugin() {
 
     @PluginMethod
     fun removeRule(call: PluginCall) = answer(call) {
-        val account = viewer ?: throw Refused("Nobody is logged in.")
-        val left = settings.rulesFor(account).filterNot { it.id == call.getString("id") }
-        settings.save(account, left)
-        if (left.isEmpty()) settings.disconnect()
+        settings.remove(viewer ?: throw Refused("Nobody is logged in."), call.getString("id"))
     }
 
     /** The rules were made for another server or account. */
@@ -250,18 +246,17 @@ class BackupPlugin : Plugin() {
 
     private fun status(): JSObject {
         val account = viewer
-        val rules = account?.let(settings::rulesFor).orEmpty()
-        // The last state may be about the backup of somebody else.
-        val isOwner = account != null && settings.isOwner(account)
-        val enabled = isOwner && settings.enabled
+        val seen = settings.seenBy(account)
+        val (rules, enabled) = seen
         val answer = JSObject()
             .put("enabled", enabled)
             // Whose rules these are. Null until this account has turned the backup on.
             .put("account", if (enabled) account else JSONObject.NULL)
-            .put("othersBackup", !enabled && settings.enabled)
+            .put("othersBackup", seen.othersBackup)
+            .put("offer", seen.isOffer)
             .put("mobileData", rules.any(Rule::mobileData))
-            .put("problem", if (isOwner) settings.problem else null)
-            .put("completedAt", if (isOwner) settings.completedAt else 0)
+            .put("problem", seen.problem)
+            .put("completedAt", seen.completedAt)
         val files = BackupFiles(context, settings)
         val permitted = files.media.isPermitted()
         answer.put("permitted", permitted)
@@ -271,7 +266,7 @@ class BackupPlugin : Plugin() {
         val entries = if (account == null) emptyMap() else log.entries()
         val photos = files.photos()
         val queue = files.queue(photos, if (permitted) rules else emptyList(), origin, account)
-        val conditions = Conditions(enabled, permitted, if (isOwner) settings.problem else null, networkOf(context))
+        val conditions = Conditions(enabled, permitted, seen.problem, networkOf(context))
         val ofRule = queue.files.groupBy(Queued::rule)
         val camera = albumsOfCamera(photos)
         answer.put(

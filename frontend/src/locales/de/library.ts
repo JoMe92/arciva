@@ -823,6 +823,8 @@ const texts: Texts = {
     'Die Regeln warten. Schalte die Sicherung ein, um sie mit diesem Server und diesem Konto zu verwenden.',
   'Another account backs up this phone at the moment. If you turn on the backup for your account, theirs waits until they turn it on again.':
     'Ein anderes Konto sichert dieses Handy gerade. Wenn du die Sicherung für dein Konto einschaltest, wartet die andere, bis sie dort wieder eingeschaltet wird.',
+  'Another account backs up this phone at the moment. With this rule, you turn on the backup for your account, and theirs waits until they turn it on again.':
+    'Ein anderes Konto sichert dieses Handy gerade. Mit dieser Regel schaltest du die Sicherung für dein Konto ein, und die andere wartet, bis sie dort wieder eingeschaltet wird.',
   'Update the app to see and change the rules of the backup here.':
     'Aktualisiere die App, um die Regeln der Sicherung hier zu sehen und zu ändern.',
   'Sending now': 'Wird gerade gesendet',

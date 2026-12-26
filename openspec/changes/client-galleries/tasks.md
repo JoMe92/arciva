@@ -2,6 +2,8 @@ Each part can be released on its own. Part 1 needs no gallery host.
 
 The page of the visitor came first, to look at it: `backend/share` with `python -m backend.share.demo`, and `frontend/src/visitor`. It covers the side of the visitor in 2.1, 2.2, 3.1 to 3.4, 4.2 and 5.1. These items stay open until Arciva can publish to the host.
 
+The image and the settings for Fly.io exist, see `docs/gallery-host.md`. Of 2.3, the compose file with Caddy is missing.
+
 ## 0. Before
 - [ ] 0.1 Decide the open questions in [design.md](design.md#open-questions)
 - [ ] 0.2 Merge #463, which changes galleries

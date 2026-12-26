@@ -13,6 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from backend.share.app import create_app
+from backend.share.proxy import Proxy, TrafficLimit
 from backend.share.rules import passwords
 from backend.share.store import Store
 
@@ -248,3 +249,50 @@ def test_the_link_is_not_kept(host, tmp_path: Path) -> None:
     )
     for path in (tmp_path / "data").glob("galleries.sqlite3*"):
         assert b"secret-of-the-link" not in path.read_bytes()
+
+
+def test_traffic_ends_for_the_day_and_survives_a_restart(host) -> None:
+    app, add = host
+    add("one")
+    store = app.state.store
+    day = datetime.now(timezone.utc).date().isoformat()
+    store.add_traffic(day, 900)
+
+    def client() -> TestClient:
+        return TestClient(TrafficLimit(app, store, 1000), base_url="https://host")
+
+    first = client()
+    assert first.get("/v1/shared/one").status_code == 200
+    assert first.get("/v1/shared/one").status_code == 503
+    assert first.get("/health").status_code == 200
+    store.add_traffic(day, 100)
+    assert store.traffic(day) == 1000
+    assert client().get("/v1/shared/one").status_code == 503
+    store.add_traffic("2000-01-01", 5)
+    store.add_traffic(day, 1)
+    assert store.traffic("2000-01-01") == 0
+
+
+@pytest.mark.parametrize(
+    "headers, expected",
+    [
+        ([("Fly-Client-IP", "203.0.113.7")], "203.0.113.7"),
+        ([("Fly-Client-IP", "203.0.113.7"), ("X-Forwarded-For", "1.2.3.4")], None),
+        ([("Fly-Client-IP", "1.2.3.4"), ("Fly-Client-IP", "203.0.113.7")], ""),
+        ([("Fly-Client-IP", "somebody")], ""),
+        ([], ""),
+    ],
+)
+def test_only_the_header_of_the_proxy_names_the_visitor(headers, expected) -> None:
+    seen = {}
+
+    async def inner(scope, receive, send) -> None:
+        seen.update(client=scope["client"], scheme=scope["scheme"])
+        await send({"type": "http.response.start", "status": 204, "headers": []})
+        await send({"type": "http.response.body"})
+
+    client = TestClient(Proxy(inner, "Fly-Client-IP"), base_url="http://host")
+    client.get("/", headers=[*headers, ("X-Forwarded-Proto", "https")])
+    address = seen["client"][0] if seen["client"] else ""
+    assert address == ("203.0.113.7" if expected is None else expected)
+    assert seen["scheme"] == "https"

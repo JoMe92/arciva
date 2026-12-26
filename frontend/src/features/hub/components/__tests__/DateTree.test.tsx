@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import DateTree from '../DateTree'
 import { fetchImageHubAssets } from '../../../../shared/api/hub'
@@ -29,6 +29,7 @@ const show = (onSelect = vi.fn(), selection = {}) => {
 it('opens a year with a button, and says which date is chosen', async () => {
   fetchPage.mockImplementation(async ({ year }) => ({
     assets: [],
+    total: 0,
     buckets: year ? [bucket(year, 5)] : [bucket(2026), bucket(2025)],
   }))
   const onSelect = show(vi.fn(), { year: 2025 })
@@ -40,14 +41,15 @@ it('opens a year with a button, and says which date is chosen', async () => {
   )
   fireEvent.click(arrow)
   expect(arrow).toHaveAttribute('aria-expanded', 'true')
-  fireEvent.click((await screen.findAllByRole('button', { name: /^May/ }))[0])
+  const inside = within(arrow.closest('li')!)
+  fireEvent.click(await inside.findByRole('button', { name: /^May/ }))
   expect(onSelect).toHaveBeenCalledWith({ year: 2026, month: 5 })
 })
 
 it('offers to try again if the dates could not be loaded', async () => {
   fetchPage.mockRejectedValueOnce(new Error('Offline'))
   show()
-  fetchPage.mockResolvedValue({ assets: [], buckets: [bucket(2024)] })
+  fetchPage.mockResolvedValue({ assets: [], total: 0, buckets: [bucket(2024)] })
   fireEvent.click(await screen.findByRole('button', { name: 'Try again' }))
   expect(await screen.findByRole('button', { name: /^2024/ })).toBeInTheDocument()
 })

@@ -95,7 +95,7 @@ const keyGrid = (onKeySelect: (item: number, from?: number) => void) => (
 )
 
 it('moves from photo to photo with the keys, also to one that is not on the page yet', () => {
-  render(keyGrid(vi.fn()))
+  const { container } = render(keyGrid(vi.fn()))
   const press = (key: string) => fireEvent.keyDown(document.activeElement!, { key })
   act(() => screen.getByText('photo 0').focus())
   press('ArrowRight')
@@ -103,6 +103,8 @@ it('moves from photo to photo with the keys, also to one that is not on the page
   expect(screen.getByText('photo 1')).toHaveAttribute('tabindex', '0')
   expect(screen.getByText('photo 0')).toHaveAttribute('tabindex', '-1')
   press('End')
+  // The browser tells the grid that it moved.
+  fireEvent.scroll(container.querySelector('.overflow-y-auto')!)
   act(() => void vi.advanceTimersByTime(200))
   expect(screen.getByText('photo 99')).toHaveFocus()
 })

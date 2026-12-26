@@ -106,6 +106,16 @@ export default function FreeSpaceDialog({ onClose }: { onClose: () => void }) {
                     )}
               </p>
             ) : null}
+            {result.withChanges ? (
+              <p className="text-text-muted">
+                {countOf(
+                  result.withChanges,
+                  '{value} stays, because your server does not have its stars or edits yet.',
+                  '{value} stay, because your server does not have their stars or edits yet.',
+                  { value: photos(result.withChanges) }
+                )}
+              </p>
+            ) : null}
           </div>
         ) : null}
         {failure ? (

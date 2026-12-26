@@ -58,7 +58,7 @@ class Log : BackupMemory {
     override fun finish(file: SourceFile, project: String?) {
         uploads -= file.key
         finished += file.key
-        rows[file.key] = Entry(file.version, Entry.DONE, project = project, doneAt = finished.size.toLong())
+        rows[file.key] = Entry(file.version, Entry.DONE, project = project, doneAt = finished.size.toLong(), sha256 = checksums[file.key]?.sha256)
     }
     override fun fail(file: SourceFile, reason: String, tooLarge: Boolean) {
         failed[file.key] = reason

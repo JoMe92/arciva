@@ -10,6 +10,7 @@ import KeyDataGrid from '../../workspace/components/KeyDataGrid'
 import { ChevronRightIcon } from '../../workspace/components/icons'
 import PhotoWarnings from '../../../components/PhotoWarnings'
 import { buildMetadataRows, buildPhotoFacts, isInWork } from '../../workspace/photoFacts'
+import { canDo } from '../../../shared/library'
 import { t } from '../../../shared/i18n'
 
 type PhotoDetailsDialogProps = {
@@ -41,6 +42,7 @@ export default function PhotoDetailsDialog({
     capturedAt: captureTime(photo.taken_at),
     importedAt: photo.created_at,
   })
+  const canChange = canDo('details', photo)
   const rows = buildMetadataRows(data?.metadata)
 
   return (
@@ -53,21 +55,35 @@ export default function PhotoDetailsDialog({
         />
         {data?.description ? <p className="text-[13px]">{data.description}</p> : null}
         <KeyDataGrid
-          rows={withChanges(facts, {
-            [t('Capture date')]: onChangeDate,
-            [t('Place')]: onChangePlace,
-          })}
+          rows={
+            canChange
+              ? withChanges(facts, {
+                  [t('Capture date')]: onChangeDate,
+                  [t('Place')]: onChangePlace,
+                })
+              : facts
+          }
         />
-        {photo.type === 'VIDEO' ? null : <InThisPhoto assetId={photo.asset_id} />}
+        {photo.type === 'VIDEO' || !canDo('ai', photo) ? null : (
+          <InThisPhoto assetId={photo.asset_id} />
+        )}
         {photo.ai_rating ? <RatingReasons assetId={photo.asset_id} /> : null}
-        <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={onChangeTexts} className="btn btn--secondary">
-            {t('Title and keywords')}
-          </button>
-          <button type="button" onClick={onChangeFilmData} className="btn btn--secondary">
-            {t('Film data')}
-          </button>
-        </div>
+        {canChange ? (
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={onChangeTexts} className="btn btn--secondary">
+              {t('Title and keywords')}
+            </button>
+            <button type="button" onClick={onChangeFilmData} className="btn btn--secondary">
+              {t('Film data')}
+            </button>
+          </div>
+        ) : (
+          <p className="message">
+            {t(
+              'Only this phone has it so far. As soon as your server has it, you can change its date, place and texts.'
+            )}
+          </p>
+        )}
         {error ? (
           <p role="alert" className="text-[13px] text-[var(--danger,#C73A37)]">
             {t('The data of the file could not be loaded.')}

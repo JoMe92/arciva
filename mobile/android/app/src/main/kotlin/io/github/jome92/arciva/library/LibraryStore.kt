@@ -7,6 +7,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteProgram
 import java.util.UUID
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 
 /** Photos with waiting changes: their IDs, places and checksums. */
@@ -109,13 +110,26 @@ class LibraryStore(private val database: LibraryDatabase) {
         writing.execSQL("INSERT OR REPLACE INTO facts (scope, name, value) VALUES (?, ?, ?)", arrayOf(scope, name, value))
     }
 
-    /** The server can say its key only since its last update. Its library is still the same. */
+    /**
+     * The server can say its key only since its last update. Its library is still the same. The
+     * libraries of its other accounts move as well: under the address, they would look like those
+     * of another server, and be offered to whoever is logged in.
+     */
     fun moveScope(from: String, to: String) {
-        if (listOf("photos", "projects", "changes", "facts").none { count("SELECT EXISTS (SELECT 1 FROM $it WHERE scope = ?)", from) > 0 }) return
+        // Behind the server, a scope has the ID of the account, which has no space.
+        val old = from.substringBeforeLast(' ') + " "
+        val new = to.substringBeforeLast(' ') + " "
+        val length = old.length.toString()
+        val tables = listOf("photos", "projects", "changes", "facts")
+        if (tables.none { count("SELECT EXISTS (SELECT 1 FROM $it WHERE substr(scope, 1, CAST(? AS INTEGER)) = ?)", length, old) > 0 }) return
         writing.run {
             inTransaction {
-                for (table in listOf("photos", "projects", "changes")) execSQL("UPDATE $table SET scope = ? WHERE scope = ?", arrayOf(to, from))
-                execSQL("UPDATE OR IGNORE facts SET scope = ? WHERE scope = ?", arrayOf(to, from))
+                for (table in tables) {
+                    execSQL(
+                        "UPDATE OR IGNORE $table SET scope = ? || substr(scope, ?) WHERE substr(scope, 1, ?) = ?",
+                        arrayOf<Any>(new, old.length + 1, old.length, old),
+                    )
+                }
             }
         }
     }
@@ -278,6 +292,20 @@ class LibraryStore(private val database: LibraryDatabase) {
 
     fun marks(photo: String, project: String): MarkRow? =
         first("SELECT $MARKS FROM inProjects WHERE photo = ? AND project = ?", photo, project, make = ::markOf)
+            ?.copy(markedAt = markedAt(photo, project))
+
+    /** When the oldest mark was set that waits for the server. */
+    private fun markedAt(photo: String, project: String): Long? = all(
+        "SELECT at, dataJson FROM changes WHERE kind = 'phone-marks' AND photo = ? AND project = ?", photo, project,
+    ) { row -> timesOf(row.getString(1)).ifEmpty { listOf(row.getLong(0)) } }.flatten().minOrNull()
+
+    /** The interface writes `{"times": {"rating": 1766600000000}}`. Without it, all are as old as the change. */
+    private fun timesOf(data: String?): List<Long> = try {
+        val times = JSONObject(data ?: "{}").optJSONObject("times") ?: JSONObject()
+        times.keys().asSequence().map { times.optLong(it) }.filter { it > 0 }.toList()
+    } catch (_: JSONException) {
+        emptyList()
+    }
 
     /** Whether the photo has edits in any project. */
     fun hasEdits(photo: String) = count(
@@ -354,7 +382,7 @@ class LibraryStore(private val database: LibraryDatabase) {
         for ((project, marks) in all("SELECT project, $MARKS FROM inProjects WHERE photo = ?", from) { it.getString(0) to markOf(it, 1) }) {
             val other = marks(to, project)
             val row = ContentValues().apply {
-                val merged = if (other == null) marks else MarkRow.merge(other, marks)
+                val merged = if (other == null) marks else MarkRow.merge(other, marks.copy(markedAt = markedAt(from, project)))
                 put("project", project)
                 put("photo", to)
                 put("rating", merged.rating)

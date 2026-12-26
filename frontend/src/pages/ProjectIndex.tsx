@@ -42,6 +42,7 @@ import {
   type ProjectCreatePayload,
 } from '../shared/api/projects'
 import { updateAssetPreview } from '../shared/api/assets'
+import { canDo } from '../shared/library'
 import DeleteModal from '../components/modals/DeleteModal'
 import { FilterIcon, FolderIcon, PlusIcon } from '../features/workspace/components/icons'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
@@ -698,13 +699,17 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
       icon: <ArchiveIcon className="h-5 w-5" />,
       onSelect: () => (archiveMode ? onUnarchive(project.id) : onArchive(project.id)),
     },
-    {
-      key: 'delete',
-      separated: true,
-      label: say('Delete project…'),
-      icon: <TrashIcon className="h-5 w-5" />,
-      onSelect: () => handleRequestDelete(project),
-    },
+    ...(canDo('delete-project')
+      ? [
+          {
+            key: 'delete',
+            separated: true,
+            label: say('Delete project…'),
+            icon: <TrashIcon className="h-5 w-5" />,
+            onSelect: () => handleRequestDelete(project),
+          },
+        ]
+      : []),
   ]
   const searchProjects = () => {
     flushSync(() => setFiltersOpen(true))
@@ -1000,7 +1005,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
         }}
         existingTags={allTags}
         onSelectCover={handleSelectPrimary}
-        onRequestDelete={handleRequestDelete}
+        onRequestDelete={canDo('delete-project') ? handleRequestDelete : undefined}
       />
       <CreateModal
         open={modalOpen}

@@ -1,0 +1,349 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { FakePhone, idOf } from './fakePhone'
+import { FakeServer } from './fakeServer'
+import {
+  DAY,
+  edit,
+  GRAIN,
+  JUNE,
+  loadPage,
+  mark,
+  ONE,
+  P,
+  Q,
+  ruleFor,
+  start,
+  THREE,
+  TWO,
+} from './start'
+
+/** Projects, pages and accounts of the local library. */
+
+let phone: FakePhone
+let server: FakeServer
+beforeEach(() => {
+  localStorage.clear()
+  phone = new FakePhone()
+  server = new FakeServer()
+  server.project(P)
+})
+afterEach(() => {
+  phone.remove()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+const changes = () =>
+  phone.rows<{ kind: string; photo: string; project: string }>(
+    'SELECT kind, photo, project FROM changes ORDER BY kind, project'
+  )
+
+describe('rules of another account', () => {
+  it('give no project to whoever is logged in now', async () => {
+    phone.scope = 'server other'
+    phone.photo({ id: ONE, rule: null })
+    server.projects.clear()
+    phone.rules = [ruleFor(P, { title: 'Secret trip' })]
+    phone.rulesOf = 'account'
+    const { ask } = await start(phone, server, 'other')
+    expect((await ask('/v1/projects')).body).toEqual([])
+    expect(phone.rows('SELECT * FROM projects')).toEqual([])
+
+    phone.scope = 'server account'
+    await start(phone, server)
+    expect(phone.rows('SELECT scope, title FROM projects')).toEqual([
+      { scope: 'server account', title: 'Secret trip' },
+    ])
+  })
+})
+
+describe('the project of a rule', () => {
+  beforeEach(() => {
+    phone.photo({ id: ONE, rule: 'camera' })
+    phone.rules = [ruleFor(P)]
+  })
+  const rename = async () => {
+    const page = await start(phone, server)
+    server.offline = true
+    await page.ask(`/v1/projects/${P}`, 'PATCH', { title: 'My name' })
+    server.offline = false
+    return page
+  }
+
+  it('keeps its new name if the list comes before the change is sent', async () => {
+    await rename()
+    const page = await loadPage(phone)
+    const titles = async () =>
+      (await page.ask('/v1/projects')).body.map(({ title }: { title: string }) => title)
+    expect(await titles()).toEqual(['My name'])
+    expect((await page.ask(`/v1/projects/${P}`)).body.title).toBe('My name')
+    await page.openLibrary('account')
+    await page.lookAtGallery()
+    await page.sendLibrary()
+    expect(server.projects.get(P)?.title).toBe('My name')
+    expect(await titles()).toEqual(['My name'])
+    expect(changes()).toEqual([])
+  })
+
+  it('keeps on the server what the user has not changed', async () => {
+    const data = { client: 'Ada', note: 'Bring tea', tags: ['sea'], archived: true }
+    server.project(P, 'Trip', data)
+    const { sendLibrary } = await rename()
+    await sendLibrary()
+    expect(server.projects.get(P)).toMatchObject({ title: 'My name', data })
+    expect(server.asked('PATCH', /projects/).at(-1)!.body).toEqual({ title: 'My name' })
+  })
+
+  it('does not go back to a name from before the last change', async () => {
+    const { ask, sendLibrary } = await rename()
+    await ask(`/v1/projects/${P}`, 'PATCH', { title: 'The last one' })
+    await sendLibrary()
+    expect(server.projects.get(P)?.title).toBe('The last one')
+  })
+
+  it('can do what a server does, as the server may have it', async () => {
+    const { ask } = await start(phone, server)
+    const { status } = await ask(`/v1/projects/${P}/galleries`)
+    expect(status).toBe(404)
+    expect(server.asked('GET', /galleries/)).toHaveLength(1)
+    server.offline = true
+    const { body } = await ask('/v1/projects', 'POST', { title: 'Hike' })
+    server.offline = false
+    expect((await ask(`/v1/projects/${body.id}/galleries`)).status).toBe(501)
+  })
+})
+
+describe('the list of projects with photos', () => {
+  it('has each project once, also over several pages', async () => {
+    const R = idOf('cccc')
+    phone.photo({ id: ONE, rule: 'camera' })
+    phone.photo({ id: TWO, rule: 'chats' })
+    server.project(R, 'Rule')
+    phone.rules = [ruleFor(P), ruleFor(R, { id: 'chats', title: 'Rule' })]
+    const { ask } = await start(phone, server)
+    await ask('/v1/projects')
+    const real = fetch
+    const project = (project_id: string, name: string) => ({
+      project_id,
+      name,
+      asset_count: 1,
+      updated_at: '2020-01-01T00:00:00Z',
+      cover_thumb: null,
+    })
+    const pages: Record<string, object> = {
+      '0': { projects: [project(THREE, 'A')], next_cursor: '1' },
+      '1': { projects: [project(R, 'Rule')], next_cursor: '2' },
+      '2': { projects: [project(Q, 'B')], next_cursor: null },
+    }
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) =>
+      /image-hub\/projects/.test(url)
+        ? Response.json(pages[/cursor=(\d)/.exec(url)?.[1] ?? '0'])
+        : real(url, init)
+    )
+    const found: string[] = []
+    for (const cursor of ['', '?cursor=1', '?cursor=2']) {
+      const { body } = await ask(`/v1/image-hub/projects${cursor}`)
+      found.push(...body.projects.map(({ name }: { name: string }) => name))
+    }
+    expect(found.sort()).toEqual(['A', 'B', 'Rule', 'Trip'])
+  })
+})
+
+describe('pages of the library', () => {
+  it.each([['with'], ['without']])(
+    'are right after new photos on the server, %s a question for changes',
+    async (question) => {
+      const all: string[] = []
+      for (let index = 0; index < 40; index += 1) {
+        const id = idOf((0x10000 + index).toString(16))
+        const taken = JUNE - index * 3_600_000
+        if (index % 2) phone.photo({ id, taken })
+        else server.photo(id, taken)
+        all.push(id)
+      }
+      const { ask } = await start(phone, server)
+      const page = async (cursor: number) =>
+        (await ask(`/v1/image-hub/assets?mode=all&limit=10&cursor=${cursor}`)).body.assets.map(
+          ({ asset_id }: { asset_id: string }) => asset_id
+        )
+      await page(0)
+      await page(20)
+      for (let index = 0; index < 6; index += 1) {
+        const id = idOf((0x20000 + index).toString(16))
+        server.photo(id, JUNE + DAY + index)
+        all.unshift(id)
+      }
+      if (question === 'with') {
+        server.changed = all.slice(0, 6)
+        await ask('/v1/image-hub/changes')
+      }
+      expect(await page(20)).toEqual(all.slice(20, 30))
+    }
+  )
+
+  it('are right after a photo was replaced by another one, which leaves their number', async () => {
+    for (const [id, taken] of [
+      [ONE, JUNE],
+      [TWO, JUNE - 1000],
+    ] as const)
+      server.photo(id, taken)
+    phone.photo({ id: THREE, taken: JUNE - 500 })
+    const { ask } = await start(phone, server)
+    const page = async () =>
+      (await ask('/v1/image-hub/assets?mode=all&limit=1&cursor=1')).body.assets[0].asset_id
+    expect(await page()).toBe(THREE)
+    server.photos.delete(TWO)
+    server.photo(P, JUNE + 1000)
+    server.changed = [P]
+    await ask('/v1/image-hub/changes')
+    expect(await page()).toBe(ONE)
+  })
+})
+
+describe('many new IDs', () => {
+  const uuid = (number: number, kind: string) =>
+    `${number.toString(16).padStart(8, '0')}-0000-4000-${kind}000-000000000000`
+
+  it('are followed over several steps', async () => {
+    const { currentLibrary } = await start(phone, server)
+    const lib = currentLibrary()!
+    lib.rename(ONE, TWO)
+    lib.rename(THREE, TWO)
+    lib.rename(TWO, P)
+    expect(lib.withPresentIds(`/a/${ONE}/${THREE}?b=${TWO},${Q}`)).toBe(`/a/${P}/${P}?b=${P},${Q}`)
+    lib.rename(P, ONE)
+    expect(lib.withPresentIds([ONE, TWO, THREE, P].join())).toBe([ONE, ONE, ONE, ONE].join())
+  })
+
+  it('do not block the page', async () => {
+    const { currentLibrary, box } = await start(phone, server)
+    const lib = currentLibrary()!
+    box.noteServerPhotos(
+      P,
+      Array.from({ length: 5_000 }, (_, n) => ({ id: uuid(n, 'd') })) as never
+    )
+    const body = JSON.stringify(Array.from({ length: 1_000 }, (_, n) => uuid(n + 900_000, 'c')))
+    const start_ = performance.now()
+    for (let n = 0; n < 20_000; n += 1) {
+      lib.rename(uuid(n, 'a'), uuid(n, 'b'))
+      box.renamePhoto(uuid(n, 'a'), uuid(n, 'b'))
+    }
+    expect(lib.withPresentIds(body)).toBe(body)
+    // It took more than 60 seconds. Other work on the same machine makes it slower.
+    expect(performance.now() - start_).toBeLessThan(3_000)
+  }, 90_000)
+})
+
+describe('whose session it is', () => {
+  it('is asked before anything is sent', async () => {
+    phone.photo({ id: ONE, onServer: true })
+    const first = await start(phone, server)
+    server.offline = true
+    await first.ask('/v1/projects', 'POST', { title: 'Private' })
+    first.box.queueMarks(P, [TWO], { rating: 5 })
+    await vi.waitFor(() => expect(changes()).toHaveLength(2))
+    server.offline = false
+
+    // The app has ended right after the login of somebody else.
+    const page = await loadPage(phone)
+    server.account = 'other'
+    server.projects.clear()
+    server.calls.length = 0
+    await page.openLibrary('account')
+    await page.lookAtGallery()
+    expect(await page.box.sendNow()).toBe(false)
+    expect(await page.sendLibrary()).toBe(false)
+    expect(server.calls.filter(({ method }) => method !== 'GET')).toEqual([])
+    expect(changes().map(({ kind }) => kind)).toEqual(['marks', 'project'])
+
+    server.account = 'account'
+    server.project(P)
+    server.photo(TWO, JUNE, { project: P })
+    expect(await page.box.sendNow()).toBe(true)
+    expect(await page.sendLibrary()).toBe(true)
+    expect(server.marks(P, TWO)?.rating).toBe(5)
+    expect([...server.projects.values()].map(({ title }) => title)).toEqual(['Trip', 'Private'])
+  })
+
+  it('is not known from an answer that the app has kept', async () => {
+    phone.photo({ id: ONE, onServer: true })
+    const first = await start(phone, server)
+    server.offline = true
+    await first.ask('/v1/projects', 'POST', { title: 'Private' })
+    server.offline = false
+    const real = fetch
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      const answer = await real(url, init)
+      if (/auth\/me/.test(url)) answer.headers.set('X-Arciva-Kept', '1')
+      return answer
+    })
+    const { sendLibrary } = await start(phone, server)
+    expect(await sendLibrary()).toBe(false)
+    expect(server.asked('POST', /projects/)).toEqual([])
+  })
+})
+
+describe('a library that was taken over', () => {
+  beforeEach(async () => {
+    phone.photo({ id: ONE, rule: 'camera' })
+    phone.rules = [ruleFor(P)]
+    const { ask } = await start(phone, server)
+    await ask(...mark(P, [ONE], { rating: 5 }))
+    await ask(...edit(P, ONE, GRAIN))
+    phone.scope = 'second account'
+    phone.rules = []
+  })
+
+  it('is not offered again, and still to another account', async () => {
+    const { otherLibraries, takeOverLibrary } = await start(phone, server)
+    const [{ scope }] = await otherLibraries()
+    await takeOverLibrary(scope)
+    expect(await otherLibraries()).toEqual([])
+    await expect(takeOverLibrary(scope)).rejects.toThrow()
+    expect(phone.rows('SELECT id FROM projects WHERE scope = ?', 'second account')).toHaveLength(1)
+    phone.scope = 'second other'
+    const next = await start(phone, server, 'other')
+    expect(await next.otherLibraries()).toHaveLength(1)
+  })
+
+  it('is offered again with something new, which goes to the same project', async () => {
+    const first = await start(phone, server)
+    const [{ scope }] = await first.otherLibraries()
+    await first.takeOverLibrary(scope)
+    const mine = phone.rows<{ id: string }>('SELECT id FROM projects WHERE scope = ?', phone.scope!)
+    // All of it has arrived.
+    phone.db.exec(`DELETE FROM changes WHERE scope = 'second account';
+      UPDATE photos SET onServer = 1 WHERE scope = 'second account'`)
+    await new Promise((later) => setTimeout(later, 5))
+
+    phone.scope = scope
+    phone.photo({ id: TWO, rule: 'camera' })
+    phone.rules = [ruleFor(P)]
+    const back = await start(phone, server)
+    await back.ask(...mark(P, [TWO], { rating: 2 }))
+    server.offline = true
+    await back.ask(`/v1/projects/${P}`, 'PATCH', { title: 'Wedding' })
+    server.offline = false
+
+    phone.scope = 'second account'
+    phone.rules = []
+    const { otherLibraries, takeOverLibrary, sendLibrary } = await start(phone, server)
+    expect(await otherLibraries()).toHaveLength(1)
+    await takeOverLibrary(scope)
+    expect(phone.rows('SELECT id FROM projects WHERE scope = ?', phone.scope!)).toEqual(mine)
+    expect(phone.rows('SELECT title FROM projects WHERE id = ?', mine[0].id)).toEqual([
+      { title: 'Wedding' },
+    ])
+    await sendLibrary()
+    expect(server.projects.get(mine[0].id)?.title).toBe('Wedding')
+    const links = phone.rows<{ rating: number }>(
+      'SELECT rating FROM inProjects WHERE project = ? ORDER BY rating',
+      mine[0].id
+    )
+    expect(links.map(({ rating }) => rating)).toEqual([2, 5])
+    // What has arrived already is not sent again.
+    expect(changes().filter(({ project }) => project === mine[0].id)).toMatchObject([
+      { kind: 'link' },
+      { kind: 'phone-marks' },
+    ])
+  })
+})

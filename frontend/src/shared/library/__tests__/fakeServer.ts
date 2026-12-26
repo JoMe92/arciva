@@ -4,13 +4,21 @@ import type { PhotoChange } from '../../api/deviceChanges'
 /** As much of the server as these tests need. The real one is compared in `answers.test.ts`. */
 
 type Marks = { rating: number; color_label: string; flag: string; edits: object | null }
+type Data = { client: string | null; note: string | null; tags: string[]; archived: boolean }
 type Photo = { sha: string; taken: number; state: 'present' | 'trashed' | 'deleted' }
 
 const NOTHING: Marks = { rating: 0, color_label: 'None', flag: 'none', edits: null }
 
 export class FakeServer {
   offline = false
-  readonly projects = new Map<string, { title: string; photos: Map<string, Marks> }>()
+  /** Who is logged in. */
+  account = 'account'
+  /** What the next question for changes in the library names. */
+  changed: string[] = []
+  readonly projects = new Map<
+    string,
+    { title: string; data: Data; photos: Map<string, Marks>; markedAt: Map<string, number> }
+  >()
   readonly photos = new Map<string, Photo>()
   readonly versions: { photo: string; name: string }[] = []
   readonly calls: { method: string; path: string; body: Record<string, unknown> }[] = []
@@ -28,8 +36,13 @@ export class FakeServer {
     })
   }
 
-  project(id: string, title = 'Trip') {
-    this.projects.set(id, { title, photos: new Map() })
+  project(id: string, title = 'Trip', data: Partial<Data> = {}) {
+    this.projects.set(id, {
+      title,
+      data: { client: null, note: null, tags: [], archived: false, ...data },
+      photos: new Map(),
+      markedAt: new Map(),
+    })
   }
   photo(
     id: string,
@@ -62,19 +75,27 @@ export class FakeServer {
   }
 
   private out = (id: string) => {
-    const { title, photos } = this.projects.get(id)!
+    const { title, data, photos } = this.projects.get(id)!
     return {
       id,
       title,
-      client: null,
-      note: null,
-      tags: [],
-      archived: false,
+      ...data,
       asset_count: photos.size,
       created_at: '2026-01-01T00:00:00Z',
       updated_at: '2026-01-01T00:00:00Z',
       preview_images: [],
     }
+  }
+
+  /** As `_apply_marks` in `device_changes.py`: one time for all marks. */
+  private mergeMarks(id: string, photo: string, change: NonNullable<PhotoChange['marks']>) {
+    const { photos, markedAt } = this.projects.get(id)!
+    const known = photos.get(photo)!
+    const [at, before] = [Date.parse(change.changed_at), markedAt.get(photo) ?? 0]
+    for (const name of ['rating', 'color_label', 'flag'] as const)
+      if (change.now[name] !== undefined && (at >= before || change.base[name] === known[name]))
+        Object.assign(known, { [name]: change.now[name] })
+    markedAt.set(photo, Math.max(at, before))
   }
 
   private answer(
@@ -85,9 +106,13 @@ export class FakeServer {
     body: any
   ): [number, unknown] | null {
     const ok = (content: unknown): [number, unknown] => [200, content]
+    if (path === '/auth/me') return ok({ id: this.account, email: '' })
     if (path === '/v1/projects') {
       if (method === 'GET') return ok([...this.projects.keys()].map(this.out))
-      if (!this.projects.has(body.id)) this.project(body.id, body.title)
+      if (!this.projects.has(body.id)) {
+        const { id, title, ...data } = body
+        this.project(id, title, data)
+      }
       return [201, this.out(body.id)]
     }
     if (path === '/v1/uploads/check')
@@ -104,7 +129,7 @@ export class FakeServer {
         (body.photos as PhotoChange[]).map(({ project_id, asset_id, marks, edits }) => {
           const known = this.marks(project_id, asset_id)
           if (!known) return { project_id, asset_id, result: 'gone' }
-          Object.assign(known, marks?.now)
+          if (marks) this.mergeMarks(project_id, asset_id, marks)
           if (edits) known.edits = edits.now && { quick_fix: edits.now }
           return { project_id, asset_id, result: 'saved', version: null }
         })
@@ -117,7 +142,7 @@ export class FakeServer {
         complete: true,
         processing: 0,
         developing: 0,
-        ids: [],
+        ids: this.changed,
       })
     const photo = /^\/v1\/assets\/([^/]+)$/.exec(path)?.[1]
     if (photo) {
@@ -133,7 +158,10 @@ export class FakeServer {
     if (!project) return null
     if (!rest) {
       if (method === 'DELETE') this.projects.delete(id)
-      if (method === 'PATCH') Object.assign(project, { title: body.title ?? project.title })
+      if (method === 'PATCH') {
+        const { title = project.title, ...data } = body
+        Object.assign(project, { title, data: { ...project.data, ...data } })
+      }
       return method === 'DELETE' ? [204, null] : ok(this.out(id))
     }
     const items = (ids: string[]) => ids.map((one) => this.item(one, project.photos.get(one)))

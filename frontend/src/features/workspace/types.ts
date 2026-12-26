@@ -50,6 +50,8 @@ export type Photo = {
   hasEdits?: boolean
   /** Imported from a folder for finished photos, so it is no original. */
   exported?: boolean
+  /** Only this phone has it, see `shared/library/`. */
+  onPhone?: boolean
   /** Whether the backup of a phone sent it. */
   source?: PhotoSource
   /** What a photo of a phone shows, see `shared/photoKinds.ts`. */

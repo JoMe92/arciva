@@ -7,8 +7,10 @@ import type { LibraryChanges } from '../api/hub'
 import type { Look } from '../api/looks'
 import type { ProcessingState } from '../api/processing'
 import type { PhotoProfiles } from '../api/profiles'
-import { askServer, type Answer } from '../api/send'
-import type { Library } from './library'
+import { askServer as fromServer, NO_CONNECTION, type Answer } from '../api/send'
+import { sessionOf } from '../api/session'
+import { t } from '../i18n'
+import { EACH_ID, ID, IdChanges, type Library } from './library'
 import { assetsPage, compactPhotos, matches, NO_PAGE, NO_PHOTOS, type Ask } from './lists'
 import { detail, linkOf, photosById, utcTime, type PhotoRow } from './photos'
 import {
@@ -18,6 +20,7 @@ import {
   goneStep,
   hubProjects,
   listProjects,
+  MADE_HERE,
   pairsStacked,
   photoOrder,
   projectChanges,
@@ -84,9 +87,6 @@ const ALONE: Record<string, unknown> = {
   '/v1/settings/questions': { updates: false, open_folders: [] } satisfies OwnerQuestions,
 }
 
-const ID = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}'
-const EACH_ID = new RegExp(`\\b${ID}\\b`, 'g')
-
 type Question = {
   lib: Library
   method: string
@@ -100,6 +100,21 @@ type Question = {
   ask: () => Promise<Response>
   askWith: (change: { path?: string; query?: URLSearchParams; body?: unknown }) => Promise<Response>
 }
+
+/** Changes only go to the server if it says that this account is logged in. */
+const askServer =
+  (lib: Library): Answer =>
+  async (url, init) => {
+    const isQuestion = (init?.method ?? 'GET').toUpperCase() === 'GET'
+    // A login does not belong to an account yet.
+    if (!isQuestion && !url.startsWith(`${API_BASE}/auth/`)) {
+      const session = await sessionOf(lib.account)
+      if (session === 'unknown') throw new Error(NO_CONNECTION)
+      if (session === 'other') return refusal(503, t('Another account is logged in. Try again.'))
+    }
+    return fromServer(url, init)
+  }
+
 /** Null if only the server can answer. */
 type Reply = (question: Question) => Promise<Response | null> | Response | null
 
@@ -219,6 +234,8 @@ async function libraryChanges({ lib, query, ask }: Question): Promise<Response> 
         ai: null,
       }
   const ids = since ? lib.since(since) : []
+  // The pages of the merged lists begin somewhere else now.
+  if (server.ids.length || !server.complete) lib.places.clear()
   lib.keepMoment(server.until, number)
   return reply(
     ids
@@ -278,7 +295,7 @@ const setPairs = (lib: Library, stacked: boolean): Step => ({
 async function deletedProject({ lib, ids: [id], ask }: Question): Promise<Response | null> {
   const row = await projectOf(lib, id)
   if (!row) return null
-  if (lib.alone || (!row.confirmed && !row.gone)) return cannot()
+  if (lib.alone || (await madeHere(lib, [id])).length) return cannot()
   const answer = await ask()
   if (answer.ok) await lib.write([goneStep(lib, id)])
   return answer
@@ -323,7 +340,7 @@ const ROUTES: [method: string, path: string, answer: Reply][] = [
         id,
         body(),
         send(question),
-        () => askServer(`${API_BASE}/v1/projects/${id}`, { credentials: init?.credentials }),
+        () => fromServer(`${API_BASE}/v1/projects/${id}`, { credentials: init?.credentials }),
         () => sync(lib)
       )
     },
@@ -414,17 +431,19 @@ const PATTERNS = ROUTES.map(
     [new RegExp(`^(?:${method})$`), new RegExp(`^${path}$`), answer] as const
 )
 
+const madeHere = (lib: Library, ids: readonly string[]) =>
+  lib.rowsOf(
+    ids,
+    `SELECT id FROM projects WHERE scope = ? AND ${MADE_HERE} AND id IN (IN)`,
+    lib.scope
+  )
+
 /** Names a photo that the server does not have, or a project that only the phone has. */
 async function needsPhone(lib: Library, text: string): Promise<boolean> {
   const ids = [...new Set(text.match(EACH_ID) ?? [])]
   if (!ids.length) return false
   if ((await phoneOnly(lib, ids)).size) return true
-  const projects = await lib.rowsOf(
-    ids,
-    'SELECT id FROM projects WHERE scope = ? AND confirmed = 0 AND gone = 0 AND id IN (IN)',
-    lib.scope
-  )
-  return projects.length > 0
+  return (await madeHere(lib, ids)).length > 0
 }
 
 /** What `send()` of the interface asks. */
@@ -436,12 +455,13 @@ export function answerOf(lib: Library): Answer {
     const text = typeof init?.body === 'string' ? lib.withPresentIds(init.body) : undefined
     const next: RequestInit | undefined = text === undefined ? init : { ...init, body: text }
     const withPath = (to: string, query: string) => `${API_BASE}${to}${query ? `?${query}` : ''}`
-    const ask = () => askServer(withPath(path, search), next)
+    const toServer = askServer(lib)
+    const ask = () => toServer(withPath(path, search), next)
 
     for (const [methods, pattern, answer] of PATTERNS) {
       const found = methods.test(method) && pattern.exec(path)
       if (!found) continue
-      const response = await answer({
+      const question: Question = {
         lib,
         method,
         path,
@@ -451,11 +471,19 @@ export function answerOf(lib: Library): Answer {
         body: <T>() => JSON.parse(text ?? '{}') as T,
         ask,
         askWith: ({ path: to = path, query, body }) =>
-          askServer(withPath(to, query?.toString() ?? search), {
+          toServer(withPath(to, query?.toString() ?? search), {
             ...next,
             ...(body !== undefined && { body: JSON.stringify(body) }),
           }),
-      })
+      }
+      let response: Response | null
+      try {
+        response = await answer(question)
+      } catch (error) {
+        // Comes again in a moment, see `worthAnotherTry` in the outbox.
+        if (!(error instanceof IdChanges)) throw error
+        return refusal(503, t('The photo is just being saved. Try again in a moment.'))
+      }
       // Whoever has left the page does not want an answer that came from the phone either.
       init?.signal?.throwIfAborted()
       if (response) {

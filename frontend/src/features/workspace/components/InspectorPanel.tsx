@@ -41,10 +41,13 @@ export type InspectorTab = 'details' | 'film' | 'quick-fix'
 
 type QuickFixControlsProps = {
   photo?: ProfilePhoto | null
+  /** Instead of all tools, why the open photo cannot be edited. */
+  blocked?: string
+  note?: React.ReactNode
   onStartCrop: () => void
-  onTurn: (quarters: 1 | 3) => void
+  onTurn?: (quarters: 1 | 3) => void
   onMirror: (axis: MirrorAxis) => void
-  onAuto: (action: QuickFixAction) => void
+  onAuto?: (action: QuickFixAction) => void
   cropping: boolean
   local?: LocalEdits
   quickFixState: QuickFixState | null
@@ -428,8 +431,12 @@ export function InspectorPanel({
               </div>
             ) : quickFixControls?.photo?.type === 'VIDEO' ? (
               <p className="p-3 text-body text-text-muted">
-                {t('Videos can be watched, rated and exported, but not edited.')}
+                {quickFixControls.photo.onPhone
+                  ? t('Videos of the phone can be rated, and the gallery plays them.')
+                  : t('Videos can be watched, rated and exported, but not edited.')}
               </p>
+            ) : quickFixControls?.blocked ? (
+              <p className="p-3 text-body text-text-muted">{quickFixControls.blocked}</p>
             ) : activeTab === 'film' ? (
               filmPanel
             ) : (
@@ -438,6 +445,7 @@ export function InspectorPanel({
                 hasSelection={hasSelection}
                 selectionCount={selectionCount}
                 photo={quickFixControls?.photo}
+                note={quickFixControls?.note}
                 onStartCrop={quickFixControls?.onStartCrop ?? (() => {})}
                 onTurn={quickFixControls?.onTurn}
                 onMirror={quickFixControls?.onMirror}

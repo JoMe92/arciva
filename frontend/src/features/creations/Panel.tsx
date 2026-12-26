@@ -20,7 +20,6 @@ import {
   LINE_HEIGHT,
   MAX_FILM_MINUTES,
   MAX_ZOOM,
-  NORMAL_SPACING,
   roundTo,
   SIZE_LIMITS,
   textHeight,
@@ -527,6 +526,8 @@ export function PagePanel({
 }) {
   const format = formatOf(size)
   const [own, setOwn] = useState(false)
+  // Resetting leads back to it: a film has no space from the start, a collage has.
+  const [before] = useState(spacing)
   const [least, most] = SIZE_LIMITS[size.unit]
   const photos = page.items.filter(({ type }) => type === 'photo').length
   return (
@@ -540,7 +541,7 @@ export function PagePanel({
             min={0}
             max={0.3}
             steps={30}
-            initial={NORMAL_SPACING.border}
+            initial={before.border}
             format={formatPercent}
             disabled={false}
             onChange={(border) => onArrange({ ...spacing, border }, 'spacing')}
@@ -552,7 +553,7 @@ export function PagePanel({
               min={0}
               max={0.1}
               steps={20}
-              initial={NORMAL_SPACING.gap}
+              initial={before.gap}
               format={(gap) => formatPercent(gap, 1)}
               disabled={false}
               onChange={(gap) => onArrange({ ...spacing, gap }, 'spacing')}

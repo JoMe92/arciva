@@ -2,14 +2,24 @@ import { useCallback, useState } from 'react'
 
 const KEY = 'workspace-photo-aids'
 
-export type PhotoAids = { histogram: boolean; clipping: boolean }
+export type PhotoAids = {
+  /** On the photo. */
+  histogram: boolean
+  /** Above the tools, where there is room for it. */
+  panel: boolean
+  clipping: boolean
+}
 
 function read(): PhotoAids {
   try {
     const saved = JSON.parse(window.localStorage.getItem(KEY) ?? 'null')
-    return { histogram: Boolean(saved?.histogram), clipping: Boolean(saved?.clipping) }
+    return {
+      histogram: Boolean(saved?.histogram),
+      panel: saved?.panel !== false,
+      clipping: Boolean(saved?.clipping),
+    }
   } catch {
-    return { histogram: false, clipping: false }
+    return { histogram: false, panel: true, clipping: false }
   }
 }
 

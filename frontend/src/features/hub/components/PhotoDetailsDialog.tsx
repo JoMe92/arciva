@@ -1,3 +1,4 @@
+import Disclosure from '../../../components/Disclosure'
 import { useQuery } from '@tanstack/react-query'
 import ModalShell from '../../../components/modals/ModalShell'
 import { getAsset } from '../../../shared/api/assets'
@@ -7,10 +8,10 @@ import InThisPhoto from '../../things/InThisPhoto'
 import { captureTime } from '../../../shared/captureTime'
 import { withChanges } from '../../workspace/components/ChangeableFacts'
 import KeyDataGrid from '../../workspace/components/KeyDataGrid'
-import { ChevronRightIcon } from '../../workspace/components/icons'
 import PhotoWarnings from '../../../components/PhotoWarnings'
 import { buildMetadataRows, buildPhotoFacts, isInWork } from '../../workspace/photoFacts'
 import { t } from '../../../shared/i18n'
+import LoadFailed from '../../../components/LoadFailed'
 
 type PhotoDetailsDialogProps = {
   photo: ImageHubAsset
@@ -18,6 +19,8 @@ type PhotoDetailsDialogProps = {
   onChangePlace: () => void
   onChangeTexts: () => void
   onChangeFilmData: () => void
+  /** Without them, only photos that have film data offer to change it. */
+  analogTools: boolean
   onClose: () => void
 }
 
@@ -28,9 +31,10 @@ export default function PhotoDetailsDialog({
   onChangePlace,
   onChangeTexts,
   onChangeFilmData,
+  analogTools,
   onClose,
 }: PhotoDetailsDialogProps) {
-  const { data, error } = useQuery({
+  const { data, error, refetch } = useQuery({
     queryKey: ['asset-detail', photo.asset_id],
     queryFn: () => getAsset(photo.asset_id),
     refetchInterval: ({ state }) => (isInWork(state.data?.status) ? 4000 : false),
@@ -64,28 +68,21 @@ export default function PhotoDetailsDialog({
           <button type="button" onClick={onChangeTexts} className="btn btn--secondary">
             {t('Title and keywords')}
           </button>
-          <button type="button" onClick={onChangeFilmData} className="btn btn--secondary">
-            {t('Film data')}
-          </button>
+          {analogTools || Object.keys(data?.film ?? {}).length ? (
+            <button type="button" onClick={onChangeFilmData} className="btn btn--secondary">
+              {t('Film data')}
+            </button>
+          ) : null}
         </div>
         {error ? (
-          <p role="alert" className="text-[13px] text-[var(--danger,#C73A37)]">
+          <LoadFailed onRetry={refetch}>
             {t('The data of the file could not be loaded.')}
-          </p>
+          </LoadFailed>
         ) : null}
         {rows.length ? (
-          <details className="group rounded-2xl border border-[var(--border,#E1D3B9)]">
-            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-[14px] font-semibold">
-              <ChevronRightIcon
-                className="h-4 w-4 transition-transform group-open:rotate-90"
-                aria-hidden="true"
-              />
-              {t('All data of the file')}
-            </summary>
-            <div className="px-3 pb-3">
-              <KeyDataGrid rows={rows} />
-            </div>
-          </details>
+          <Disclosure title={t('All data of the file')}>
+            <KeyDataGrid rows={rows} />
+          </Disclosure>
         ) : null}
       </div>
     </ModalShell>

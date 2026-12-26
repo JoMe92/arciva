@@ -1,8 +1,12 @@
+import Loading from '../../components/Loading'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import type { SecurityEvent } from '../../shared/api/auth'
 import { formatTime } from './formatTime'
 import { t } from '../../shared/i18n'
+import Disclosure from '../../components/Disclosure'
+import List, { ListRow } from '../../components/List'
+import LoadFailed from '../../components/LoadFailed'
 
 const NAMES: Record<string, string> = {
   server_set_up: t('Server set up'),
@@ -39,47 +43,36 @@ export default function SecurityEvents({
   everybody?: boolean
 }) {
   const [open, setOpen] = useState(false)
-  const { data, error } = useQuery({
+  const { data, error, refetch } = useQuery({
     queryKey: ['auth', 'events', everybody],
     queryFn: load,
     enabled: open,
     staleTime: 0,
   })
   return (
-    <details onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary className="py-3 text-body font-semibold">{title}</summary>
+    <Disclosure title={title} onToggle={setOpen}>
       {!open ? null : error ? (
-        <p role="alert" className="field-error">
-          {error.message}
-        </p>
+        <LoadFailed onRetry={refetch}>{error.message}</LoadFailed>
       ) : !data ? (
-        <p role="status" className="field-hint">
-          {t('Loading…')}
-        </p>
-      ) : !data.length ? (
-        <p className="field-hint">{t('Nothing in the last 180 days.')}</p>
+        <Loading>{t('Loading the activity…')}</Loading>
       ) : (
-        <ul className="max-h-80 divide-y divide-border overflow-y-auto rounded-2xl border border-border">
+        <List label={title} bare scrolls empty={t('Nothing in the last 180 days.')}>
           {data.map((event, index) => (
-            <li key={index} className="px-4 py-2">
-              <p className="break-words text-body">
-                {NAMES[event.kind] ?? event.kind}
-                {event.detail ? `: ${event.detail}` : ''}
-              </p>
-              <p className="field-hint break-words">
-                {[
-                  formatTime(event.created_at),
-                  everybody ? (event.email ?? t('Unknown account')) : null,
-                  event.device,
-                  event.ip_address,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </p>
-            </li>
+            <ListRow
+              key={index}
+              title={(NAMES[event.kind] ?? event.kind) + (event.detail ? `: ${event.detail}` : '')}
+              detail={[
+                formatTime(event.created_at),
+                everybody ? (event.email ?? t('Unknown account')) : null,
+                event.device,
+                event.ip_address,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            />
           ))}
-        </ul>
+        </List>
       )}
-    </details>
+    </Disclosure>
   )
 }

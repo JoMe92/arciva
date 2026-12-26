@@ -123,6 +123,8 @@ class User(Base):
     )
     #: When the user last looked at the list of devices.
     devices_seen_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    #: Whether the interface offers the tools for scans of film.
+    analog_tools: Mapped[Optional[bool]] = mapped_column(Boolean, default=False)
 
 
 class UserSession(Base):
@@ -212,7 +214,7 @@ class ColorLabel(str, enum.Enum):
 FILE_NAME_LENGTH = 300
 FILE_NAME = f"lower(substr(original_filename, 1, {FILE_NAME_LENGTH}))"
 #: SQLite is told to read these, see `_photos_query` in services/assets.py.
-LISTED_ASSETS = "ix_assets_row"
+LISTED_ASSETS = "ix_assets_row_source"
 LISTED_LINKS = "ix_project_assets_listed"
 BROKEN_ASSETS = "ix_assets_broken"
 UNEXPLAINED_ANALYSES = "ix_photo_analyses_unexplained"
@@ -240,7 +242,7 @@ class Asset(Base):
         # Everything that finds and sorts the photos of the library. The rows themselves
         # are large, so a library of 300,000 photos is read from here only.
         Index(
-            "ix_assets_listed",
+            "ix_assets_listed_source",
             "user_id",
             "status",
             "trashed_at",
@@ -248,10 +250,12 @@ class Asset(Base):
             "created_at",
             "id",
             "format",
+            "source",
+            "kind",
         ),
         # The same for the search. PostgreSQL cannot index texts of any length.
         Index(
-            "ix_assets_search",
+            "ix_assets_search_source",
             "user_id",
             "status",
             "trashed_at",
@@ -260,6 +264,8 @@ class Asset(Base):
             "id",
             "search_terms",
             "original_filename",
+            "source",
+            "kind",
             info={"dialect": "sqlite"},
         ).ddl_if(dialect="sqlite"),
         # A row of the list of a project, see `_LIST_COLUMNS` in services/assets.py. The
@@ -278,6 +284,9 @@ class Asset(Base):
             "height",
             "turn",
             "developed",
+            "source",
+            "kind",
+            "placeholder",
             info={"dialect": "sqlite"},
         ).ddl_if(dialect="sqlite"),
         # Files of one shot have the same name, see services/pairing.py.
@@ -296,16 +305,36 @@ class Asset(Base):
         # For everything that starts with the photos of a project: whether each of them
         # is shown, and its place in the order of the library.
         Index(
-            "ix_assets_dated",
+            "ix_assets_dated_source",
             "id",
             "user_id",
             "status",
             "trashed_at",
             "taken_at",
             "created_at",
+            "source",
+            "kind",
         ),
-        Index("ix_assets_camera", "user_id", "status", "trashed_at", "camera"),
-        Index("ix_assets_lens", "user_id", "status", "trashed_at", "lens"),
+        # The facets and the map are filtered as well. Without the last two columns,
+        # that reads the row of each photo.
+        Index(
+            "ix_assets_camera_source",
+            "user_id",
+            "status",
+            "trashed_at",
+            "camera",
+            "source",
+            "kind",
+        ),
+        Index(
+            "ix_assets_lens_source",
+            "user_id",
+            "status",
+            "trashed_at",
+            "lens",
+            "source",
+            "kind",
+        ),
         Index("ix_assets_changed", "user_id", "changed_at"),
         Index("ix_assets_developed", "developed", "completed_at"),
         # Few photos at a time are in these, which open pages and the worker look for.
@@ -338,12 +367,14 @@ class Asset(Base):
             postgresql_where=text("search_terms IS NULL"),
         ),
         Index(
-            "ix_assets_places",
+            "ix_assets_places_source",
             "user_id",
             "status",
             "trashed_at",
             "latitude",
             "longitude",
+            "source",
+            "kind",
             sqlite_where=text("latitude IS NOT NULL"),
             postgresql_where=text("latitude IS NOT NULL"),
         ),
@@ -432,6 +463,19 @@ class Asset(Base):
         String(64), nullable=True, unique=False
     )
     reference_count: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    # "phone" if the backup of a phone sent it, "not-phone" if a user took that back.
+    # NULL means that nobody has said. The filter `origin` is something else.
+    source: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)
+    # What a photo of a phone shows: photo, screenshot, document, note or received.
+    kind: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)
+    # Who said so: rule, model, ai or user. Nothing replaces what the user said.
+    kind_by: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)
+    # The user wants to keep it, so that no analysis suggests to delete it.
+    keep: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True)
+    # True until the edits that the phone has announced with the upload are here.
+    edits_pending: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True)
+    # A ThumbHash as text, for a blurred tile while the picture is not loaded.
+    placeholder: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
     # Set while the photo is in the trash.
     trashed_at: Mapped[Optional[datetime]] = mapped_column(
         DateTime(timezone=True), nullable=True
@@ -615,7 +659,7 @@ class ProjectAsset(Base):
             sqlite_where=text(CHOSEN),
             postgresql_where=text(CHOSEN),
         ),
-        # All photos of a project in the order in which `ix_assets_row` has them, so that
+        # All photos of a project in the order in which `ix_assets_row_source` has them, so that
         # a hard disk reads both from the start to the end.
         Index(
             LISTED_LINKS,
@@ -650,6 +694,19 @@ class PhotoMerge(Base):
     # That of a panorama, chosen by the photos if empty.
     shape: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)
     source_ids: Mapped[list[str]] = mapped_column(JSON, nullable=False)
+
+
+class KeptSimilar(Base):
+    """The user looked at a group of similar photos, and keeps all of them."""
+
+    __tablename__ = "kept_similar"
+
+    asset_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("assets.id", ondelete="CASCADE"), primary_key=True
+    )
+    # The same for all photos of the group. A photo that joins them later has none,
+    # so the group is shown again.
+    group_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
 
 
 class Derivative(Base):
@@ -960,7 +1017,8 @@ class Gallery(Base):
         DateTime(timezone=True), server_default=func.now()
     )
     total: Mapped[int] = mapped_column(Integer, nullable=False)
-    #: The finished copies in their order: asset_id, width, height.
+    #: The finished copies in their order: asset_id, width, height, version, files, and
+    #: removed. The number that visitors know is the place in this list.
     photos: Mapped[list[dict[str, Any]]] = mapped_column(
         JSON().with_variant(JSONB, "postgresql"), nullable=False
     )
@@ -984,6 +1042,27 @@ class Gallery(Base):
     )
     #: The project the photos were shared from.
     project_id: Mapped[Optional[uuid.UUID]] = mapped_column(GUID)
+    #: On the gallery host in the internet, instead of the address of this server.
+    on_host: Mapped[Optional[bool]] = mapped_column(Boolean, default=False)
+    #: What visitors read there: a greeting, and who shares the photos.
+    text: Mapped[Optional[str]] = mapped_column(Text)
+    sender: Mapped[Optional[str]] = mapped_column(String(120))
+    stars: Mapped[Optional[bool]] = mapped_column(Boolean, default=False)
+    comments_allowed: Mapped[Optional[bool]] = mapped_column(Boolean, default=False)
+    #: Downloads are as large as the photo.
+    full_size: Mapped[Optional[bool]] = mapped_column(Boolean, default=False)
+    #: The number of the photo at the top of the page.
+    cover: Mapped[Optional[int]] = mapped_column(Integer)
+    #: The checksum of the state on the gallery host. Empty: it is not there.
+    published: Mapped[Optional[str]] = mapped_column(String(64))
+    publish_problem: Mapped[Optional[str]] = mapped_column(Text)
+    #: What visitors said there, see services/gallery_host.py.
+    feedback: Mapped[Optional[dict[str, Any]]] = mapped_column(
+        JSON().with_variant(JSONB, "postgresql")
+    )
+    feedback_number: Mapped[Optional[int]] = mapped_column(Integer)
+    #: The owner has not looked at it.
+    feedback_new: Mapped[Optional[bool]] = mapped_column(Boolean, default=False)
 
 
 class GalleryChoice(Base):
@@ -1157,6 +1236,9 @@ class PhotoAnalysis(Base):
     # What the score is based on, see photo_suggestions.opinion_of. Technique,
     # composition and subject have 0 to 100 each. Earlier versions kept only these.
     details: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON, nullable=True)
+    # Whether the owner would miss a photo of a phone, from 0 to 100. The reason is in
+    # the details.
+    discard: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     # Quarters of a full turn, clockwise.
     turned: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     error: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
@@ -1208,7 +1290,12 @@ class PhotoScan(Base):
     __table_args__ = (
         Index("ix_photo_scans_waiting", "status", "queued_at"),
         Index(
-            "ix_photo_scans_state", "user_id", "status", "with_things", "with_people"
+            "ix_photo_scans_look",
+            "user_id",
+            "status",
+            "with_things",
+            "with_people",
+            "people_look",
         ),
     )
 
@@ -1233,6 +1320,8 @@ class PhotoScan(Base):
     # What was looked for, as the user turns both on separately.
     with_things: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     with_people: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    # In which way people were looked for, see `photo_scan.PEOPLE_LOOK`.
+    people_look: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     # The other file of a RAW and JPEG pair, which has the things of both.
     same_as: Mapped[Optional[uuid.UUID]] = mapped_column(
         ForeignKey("assets.id", ondelete="CASCADE"), nullable=True, index=True
@@ -1674,6 +1763,15 @@ for _name in ("rating", "color_label", "picked", "rejected"):
 event.listen(MetadataState.edits, "set", _note_time("edited_at"))
 
 
+#: Made once, as almost every query of the application needs them.
+_ONLY_PRESENT = (
+    with_loader_criteria(Asset, Asset.trashed_at.is_(None), include_aliases=True),
+    with_loader_criteria(
+        ProjectAsset, ProjectAsset.removed_at.is_(None), include_aliases=True
+    ),
+)
+
+
 @event.listens_for(Session, "do_orm_execute")
 def _hide_deleted(state: ORMExecuteState) -> None:
     """Leave out photos in the trash and links of removed photos in every select.
@@ -1685,11 +1783,4 @@ def _hide_deleted(state: ORMExecuteState) -> None:
         and not state.is_column_load
         and not state.execution_options.get("include_deleted")
     ):
-        state.statement = state.statement.options(
-            with_loader_criteria(
-                Asset, Asset.trashed_at.is_(None), include_aliases=True
-            ),
-            with_loader_criteria(
-                ProjectAsset, ProjectAsset.removed_at.is_(None), include_aliases=True
-            ),
-        )
+        state.statement = state.statement.options(*_ONLY_PRESENT)

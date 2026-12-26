@@ -18,15 +18,33 @@ In the **Info** tab, **Also in** lists the other projects with this photo. **Use
 
 ## Create a project
 
-Choose **New project** on the start page, or press `Ctrl`+`N`. Enter a name. Under **Description, client and tags** you can add details that help you find the project later.
+Choose **New project** on the start page, or press `N`. Enter a name. Under **Description, client and tags** you can add details that help you find the project later.
 
 You can also import photos into the library first and sort them into projects afterwards.
 
 ![The window New project](images/project-new.webp "Only the name is required.")
 
+## Put photos of a project into another
+
+A project for a whole year grows large. To give a month or a trip a project of its own:
+
+1. Select the photos. **Date** on the left shows a year, a month or a day when you click its name, and `Ctrl`+`A` then selects all of them.
+2. Right-click one of them, or open **Actions**, and choose **New project from … photos…**. On a phone it is under **More** at the bottom.
+3. Enter a name, add details under **Description, client and tags** if you like, and choose **Create project**.
+4. Choose **Open project** to go on there, or **Stay here**.
+
+**Add … photos to project…** in the same menus puts the photos into a project that you already have.
+
+Both windows have two choices:
+
+- **Keep ratings and edits:** the photos start in the other project with the stars, labels and edits they have here. Without it, they start untouched. A photo that the other project already has stays as it is there.
+- **Remove from “…”:** moves the photos, instead of having them in both projects. **Undo** brings them back into this project.
+
 ## Find a project
 
-Use the search on the start page, or filter by year, month, client and tags. The filters appear once you have projects.
+Type a part of the name in the search on the start page, or press `/` to get there. `Enter` opens the first match. **Filters** beside it narrows the list down by client, by the year and month in which you created the project, and by tags. With several tags, a project needs only one of them. On a phone, the filters open from the bottom of the screen. The archive has the same search and filters.
+
+Both appear once you have projects.
 
 As long as a search or a filter is active, a bar above the projects says so. It names every filter and how many projects are left. Tap a filter to remove only that one, or **Clear all** to see everything again.
 
@@ -38,27 +56,29 @@ Numbers with "so far" can still grow. You can already look at photos, rate and e
 
 ## Change a project
 
-Open the menu on a project tile, or the project settings inside the project. You can change the name, client, description, tags and cover. Changes are saved as you make them.
+Open the menu **⋮** on a project tile and choose **Project settings**. A right-click on the tile opens the same menu. You can change the name, description, client, tags and cover. Changes are saved as you make them.
+
+Inside the project, **Overview** on the left has all of this except the cover. On a phone, it is under **Project** at the bottom.
 
 ![The window for the details of a project](images/project-details.webp "Details of a project")
 
 ## Back up a project, or move it
 
-Open the details of a project and choose **Download a backup**. You get one ZIP file with the original photos, stars, labels, edits, versions and stacks, for example to keep a finished job on another disk, or to move it from the desktop application to your server. Photos in the trash are not in it.
+Open the menu **⋮** on a project tile and choose **Download a backup**. You get one ZIP file with the original photos, stars, labels, edits, versions and stacks, for example to keep a finished job on another disk, or to move it from the desktop application to your server. Photos in the trash are not in it.
 
-To bring it back, choose **New project** and then **Restore a backup…**. Arciva always makes a new project of the file, so nothing you have is replaced. Photos that are already in your library are used again and keep their date, texts and orientation. Choose the file as it was downloaded: Arciva does not read it if another program has packed it again.
+To bring it back, open the menu beside **New project**, or **+** on a phone, and choose **Restore a backup…**. The window stays open until the backup is there. Arciva always makes a new project of the file, so nothing you have is replaced. Photos that are already in your library are used again and keep their date, texts and orientation. Choose the file as it was downloaded: Arciva does not read it if another program has packed it again.
 
 This does not replace a [backup of the whole server](../self-hosting.md#backup), which also has accounts, settings and all projects.
 
 ## Archive
 
-**Archive** hides a finished project from the start page. Its photos stay in the library, and nothing is deleted. Open the archive from the start page and choose **Unarchive** to bring the project back.
+**Archive**, in the menu **⋮** on a project tile, hides a finished project from the start page. Its photos stay in the library, and nothing is deleted. **Undo** in the message takes it back. Later, open **Archive** at the top, or at the bottom on a phone, and choose **Move back to the projects** in the same menu.
 
 ## Delete
 
-**Delete** removes a project for good. Type its name to confirm, and choose what happens to the photos:
+**Delete project…**, in the same menu, removes a project for good. Type its name to confirm, and choose what happens to the photos:
 
-- **Keep them in the library.** Only the project is deleted.
-- **Move them to the trash.** Photos that other projects use are kept.
+- **Keep photos in the library.** Only the project is deleted.
+- **Move photos to the trash.** Photos that other projects use are kept.
 
 The ratings and edits made in this project are lost in both cases. If you are not sure, use the archive.

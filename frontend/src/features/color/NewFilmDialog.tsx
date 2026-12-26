@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import ModalShell from '../../components/modals/ModalShell'
+import OptionCards from '../../components/OptionCards'
 import { addColorProfile, type FilmDocument } from '../../shared/api/colorProfiles'
 import { PROFILES_KEY } from './colorValues'
 import { t } from '../../shared/i18n'
@@ -104,28 +105,13 @@ export function NewFilmDialog({
             />
           </label>
         </div>
-        <fieldset className="space-y-2">
-          <legend className="field-label">{t('Made from')}</legend>
-          {SOURCES.map(({ value, title, text }) => (
-            <label
-              key={value}
-              className="flex cursor-pointer gap-3 rounded-card border border-border p-3 has-checked:border-primary has-checked:bg-surface-subtle"
-            >
-              <input
-                type="radio"
-                name="film-source"
-                value={value}
-                checked={source === value}
-                onChange={() => setSource(value)}
-                className="mt-0.5 h-5 w-5 accent-primary"
-              />
-              <span className="text-body">
-                <span className="block font-semibold">{title}</span>
-                <span className="block text-text-muted">{text}</span>
-              </span>
-            </label>
-          ))}
-        </fieldset>
+        <OptionCards
+          legend={t('Made from')}
+          name="film-source"
+          options={SOURCES}
+          value={source}
+          onChange={setSource}
+        />
         {create.isError ? (
           <p role="alert" className="field-error">
             {create.error.message}

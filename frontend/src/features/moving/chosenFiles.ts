@@ -1,6 +1,7 @@
 import type { AboutPhoto, CatalogMatch } from '../../shared/api/moves'
 import { folderOf, pathOf } from '../../shared/droppedFiles'
 import { extensionOf, isPhotoFile, isRawFile } from '../../shared/photoFiles'
+import { contentOf } from '../../shared/windowFolder'
 import type { MovedPhoto } from '../hub/importPhotos'
 
 const CATALOGS = ['lrcat', 'cocatalogdb']
@@ -150,7 +151,7 @@ export function planMove(
         sidecars: await Promise.all(
           sidecarsOf(file).map(async (sidecar) => ({
             name: sidecar.name,
-            text: await sidecar.text(),
+            text: await (await contentOf(sidecar)).text(),
           }))
         ),
       }),

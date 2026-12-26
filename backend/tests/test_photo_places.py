@@ -141,7 +141,7 @@ async def test_earlier_database_is_read_again(tmp_path):
         async with engine.connect() as conn:
             assert await conn.scalar(terms) == "known"
         async with engine.begin() as conn:
-            await conn.execute(text("DROP INDEX ix_assets_places"))
+            await conn.execute(text("DROP INDEX ix_assets_places_source"))
             for name in ("latitude", "longitude"):
                 await conn.execute(text(f"ALTER TABLE assets DROP COLUMN {name}"))
         await ensure_base_schema(engine)

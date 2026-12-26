@@ -14,7 +14,7 @@ All functions at a glance, with a picture and a link to the details. New here? B
 
 ![The start page with five projects](images/projects.webp "Projects: one for each trip, client or day")
 
-- **Create projects** with a name, a client, a description, tags and a cover, find them again, and archive finished ones. [Projects](projects.md)
+- **Create projects** with a name, a client, a description, tags and a cover, find them again with a search and filters, and archive finished ones. Put photos of one project into another or a new one. [Projects](projects.md)
 - **Use a photo in several projects.** It is stored once and has its own rating and edits in each. [How projects and photos belong together](projects.md#how-projects-and-photos-belong-together)
 
 ![The window for the details of a project](images/project-details.webp "Details of a project, with archive and delete")
@@ -23,7 +23,7 @@ All functions at a glance, with a picture and a link to the details. New here? B
 
 ![The import window](images/import.webp "Import")
 
-- **Search the library** by name, camera, lens, keyword and date, or filter it. [Find photos](library.md#find-photos)
+- **Search the library** by name, camera, lens, keyword and date, filter it, or sort it. [Find photos](library.md#find-photos)
 - **Smart albums** keep a search with filters and fill themselves. [Smart albums](library.md#smart-albums)
 - **See your photos on a map**, without telling anybody else where you were. [Map](library.md#map)
 
@@ -35,7 +35,7 @@ All functions at a glance, with a picture and a link to the details. New here? B
 
 - **Correct dates** if the clock of the camera was wrong. [Correct the capture date](library.md#correct-the-capture-date)
 - **Write titles, captions, keywords and copyright**, for many photos at once. [Title, caption, keywords and copyright](library.md#title-caption-keywords-and-copyright)
-- **Restore from the trash** within 30 days. [Trash](library.md#trash)
+- **Look at photos in the trash and restore them** within 30 days. [Trash](library.md#trash)
 
 ## Choose the best
 
@@ -57,7 +57,7 @@ All functions at a glance, with a picture and a link to the details. New here? B
 
 - **Crop, straighten and turn.** [Tools](editing.md#tools)
 - **Light and colour:** exposure, contrast, highlights, shadows, white balance, saturation, levels, curves, HSL, single colours, black and white, colour grading and split toning.
-- **Develop scans of film:** invert negatives, find the picture, choose a profile, and add camera and film. [Film studio](film.md)
+- **Develop scans of film:** invert negatives, find the picture, choose a profile, and add camera and film. The tools for it can be switched on and off. [Analog photography](film.md)
 - **Detail and effects:** sharpening, noise reduction, colour fringes, texture, clarity, dehaze, grain, vignette and geometry.
 
 ![The tool Curves](images/tool-curves.webp "Curves") ![The tool HSL](images/tool-hsl.webp "HSL") ![The tool for colour grading](images/tool-grading.webp "Colour grading")
@@ -94,7 +94,7 @@ Optional, with your own Claude or ChatGPT subscription. [Set up the AI](../ai-se
 
 ![A project with suggested ratings and the button Use AI ratings](images/ai-ratings.webp "Suggestions have a dashed border.")
 
-- **Search by meaning**, in your own words and language. [Search by meaning](suggestions.md#search-by-meaning)
+- **Search by meaning**, in your own words and language. It needs no key: the settings show in which ways your photos are found. [Search by meaning](suggestions.md#search-by-meaning)
 
 ![Four photos of waterfalls found by meaning](images/ai-search.webp "\"Tosendes Wasser\" is German for roaring water.")
 
@@ -108,7 +108,7 @@ Optional, with your own Claude or ChatGPT subscription. [Set up the AI](../ai-se
 
 - **Export** JPEG, TIFF, PNG or AVIF in the size you need, or a contact sheet. The location is only included if you want it. [Exporting](exporting.md)
 - **Print** one or many photos per page, on A4 or photo paper. [Print](exporting.md#print)
-- **Share a gallery by link** with people who have no account. You choose how long the link works. [Share a gallery](exporting.md#share-a-gallery)
+- **Share a gallery by link** with people who have no account. Visitors can choose photos, and on the internet also rate and comment. You decide what they may do, and how long the link works. [Share a gallery](exporting.md#share-a-gallery)
 - **Create an image for social media** with a border in the right format, or a collage of several photos. [Social media image](exporting.md#social-media-image)
 - **Make collages, books and films** with white space, exact positions and text, for print and social media. [Collages, books and films](exporting.md#collages-books-and-films)
 
@@ -122,7 +122,7 @@ Optional, with your own Claude or ChatGPT subscription. [Set up the AI](../ai-se
 
 ![A project on a phone](images/phone-grid.webp "Photos") ![Editing on a phone](images/phone-edit.webp "Editing") ![The export on a phone](images/phone-export.webp "Export")
 
-- **Phone and tablet:** all functions, made for the thumb. The app for Android also backs up the phone, and works without a connection. [Arciva on the phone](phone.md)
+- **Phone and tablet:** all functions, made for the thumb. The app for Android also backs up the phone, by rules for albums and projects, and opens the projects you have kept without a connection. [Arciva on the phone](phone.md)
 - **Windows and Linux:** as a program in its own window. [Desktop application](../desktop.md)
 - **Raspberry Pi or server:** for all devices in your network. [Installation on a server](../installation.md)
 - **Several computers:** a fast one does the slow work for a small server. [Several devices](devices.md)

@@ -1,3 +1,4 @@
+import { PhoneIcon } from '../../../shared/icons/PhoneIcon'
 import React, {
   useContext,
   useState,
@@ -20,8 +21,12 @@ import { useThumbRender } from '../worker/useThumbRender'
 import { COLOR_MAP, developedPreview } from '../utils'
 import { FilmEditsContext, finishedThumb, useFilmThumb } from '../film/filmThumb'
 import { profilePreviewUrl } from '../../../shared/api/profiles'
-import type { CropDraft } from '../cropUtils'
+import { finishedSize, type CropDraft } from '../cropUtils'
+import { tellShownPixels } from '../shownPixels'
+import { coversPhotos, isTyping } from '../../../shared/keyboard'
 import BrokenPhoto from '../../../components/BrokenPhoto'
+import PlaceSign, { placeText } from '../../../components/PlaceSign'
+import { usePhotoPlaces, type PhotoPlace } from '../../../shared/photoPlaces'
 import { RawPlaceholderFrame } from '../../../components/RawPlaceholder'
 import PendingPhoto from '../../../components/PendingPhoto'
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, StackIcon } from './icons'
@@ -36,6 +41,7 @@ import { FaintSpotsView } from '../layers/FaintSpotsView'
 import { PhotoToolOverlay } from '../layers/PhotoToolOverlay'
 import type { LocalEdits } from '../layers/useLocalEdits'
 import { PhotoGridLayout, type GridHandle } from './PhotoGridLayout'
+import type { DateName } from '../../../shared/dateScale'
 import type { GridPlace } from '../../../shared/gridPlace'
 import { MIN_COLUMNS, useThumbSize } from '../../../shared/thumbSize'
 import { PREVIEW_LONG_EDGE, useSharpPart } from '../../../shared/hooks/useSharpPart'
@@ -54,6 +60,10 @@ import {
 } from '../../ai/suggestions'
 import { t, count as countOf } from '../../../shared/i18n'
 import { colorName } from '../../../shared/colorName'
+
+/** Above the photo, which would hide a ring of the tile itself. */
+const SELECTED_FRAME =
+  'after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:ring-[3px] after:ring-inset after:ring-primary'
 
 export function GridView({
   items,
@@ -85,7 +95,7 @@ export function GridView({
   compact?: boolean
   selecting?: boolean
   /** Only for photos sorted by date. */
-  dateLabel?: (photo: Photo) => string
+  dateLabel?: (photo: Photo) => DateName
   place?: React.RefObject<GridPlace>
   listKey?: string
   /** The edits to show, with those of a slider that is being moved. */
@@ -93,6 +103,17 @@ export function GridView({
   handle?: React.RefObject<GridHandle | null>
 }) {
   const thumbSize = useThumbSize()
+  const fileOf = useCallback(
+    (photo: Photo) =>
+      isBroken(photo)
+        ? undefined
+        : // Films are never kept.
+          photo.type === 'VIDEO'
+          ? null
+          : (developedPreview(photo, adjustmentsOf?.(photo.id)) ?? undefined),
+    [adjustmentsOf]
+  )
+  const placeOf = usePhotoPlaces(items, fileOf)
   if (compact) {
     return (
       <PhotoGridLayout
@@ -121,11 +142,12 @@ export function GridView({
                   ? t('Select {name}', { name: p.name || t('photo') })
                   : t('Open {title}', { title: p.name || t('photo') }),
                 problemOf(p),
+                placeText(placeOf(p)),
               ]
                 .filter(Boolean)
                 .join(', ')}
               aria-pressed={selecting ? selected : undefined}
-              className={`relative aspect-square overflow-hidden rounded-md bg-[var(--placeholder-bg-beige,#F3EBDD)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus ${p.rejected ? 'opacity-45' : ''}`}
+              className={`relative aspect-square overflow-hidden rounded-md bg-[var(--placeholder-bg-beige,#F3EBDD)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus ${p.rejected ? 'opacity-45' : ''} ${selected ? SELECTED_FRAME : ''}`}
             >
               {passing ? null : (
                 <GridImage
@@ -143,7 +165,7 @@ export function GridView({
                   {typeLabel(p)}
                 </span>
               ) : null}
-              <CompactThumbBadges photo={p} />
+              <CompactThumbBadges photo={p} place={placeOf(p)} />
               {selecting ? (
                 <span className="absolute right-1.5 top-1.5">
                   <SelectMark selected={selected} />
@@ -209,7 +231,12 @@ export function GridView({
                 })
               }
               onDoubleClick={() => onOpen(idx)}
-              aria-label={t('Open {value}', { value: p.name || t('photo') })}
+              aria-label={[
+                t('Open {value}', { value: p.name || t('photo') }),
+                placeText(placeOf(p)),
+              ]
+                .filter(Boolean)
+                .join(', ')}
             >
               {passing ? null : (
                 <GridImage
@@ -221,7 +248,7 @@ export function GridView({
                 />
               )}
             </button>
-            <ThumbContent p={p} />
+            <ThumbContent p={p} place={placeOf(p)} />
             <StackButton
               photo={p}
               onToggle={onToggleStack}
@@ -335,9 +362,7 @@ function StackButton({
 
 function StackBadge({ stack }: { stack: NonNullable<Photo['stack']> }) {
   return (
-    <span
-      className={`inline-flex items-center gap-1 rounded-full bg-photo-control px-2 py-0.5 text-[11px] font-semibold text-on-photo ${stack.open && !stack.top ? 'opacity-70' : ''}`}
-    >
+    <span className={`badge badge--photo ${stack.open && !stack.top ? 'opacity-70' : ''}`}>
       <StackIcon className="h-4 w-4" aria-hidden="true" />
       {stack.top ? stack.count : null}
     </span>
@@ -423,9 +448,19 @@ const NO_ADJUSTMENTS = {}
 const sizeForCrop = (sizes: string, state: QuickFixState | null | undefined) =>
   `${Math.round(parseInt(sizes, 10) / (state?.crop.rect?.width ?? 1))}px`
 
-function CompactThumbBadges({ photo }: { photo: Photo }) {
+function CompactThumbBadges({ photo, place }: { photo: Photo; place?: PhotoPlace }) {
   const suggestion = openSuggestion(photo, useContext(SuggestionsContext))
-  if (!photo.rating && !photo.picked && photo.tag === 'None' && !photo.hasEdits && !suggestion)
+  // Two phones on one photo would only confuse.
+  const fromPhone = photo.source === 'phone' && !place
+  if (
+    !photo.rating &&
+    !photo.picked &&
+    photo.tag === 'None' &&
+    !photo.hasEdits &&
+    !suggestion &&
+    !fromPhone &&
+    !place
+  )
     return null
   return (
     <span className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center gap-1.5 bg-gradient-to-t from-black/60 to-transparent px-1.5 pb-1 pt-4 text-[11px] font-semibold text-white">
@@ -438,6 +473,8 @@ function CompactThumbBadges({ photo }: { photo: Photo }) {
       <SuggestionBadge suggestion={suggestion} onPhoto />
       {photo.picked ? <CheckIcon className="h-3.5 w-3.5" aria-label={t('Picked')} /> : null}
       {photo.hasEdits ? <span title={t('Has adjustments')}>±</span> : null}
+      {place ? <PlaceSign place={place} /> : null}
+      {fromPhone ? <PhoneIcon className="h-3.5 w-3.5" aria-label={t('From the phone')} /> : null}
       {photo.tag !== 'None' ? (
         <span
           className="ml-auto h-2.5 w-2.5 rounded-full border border-white"
@@ -507,7 +544,6 @@ export function DetailView({
   photoOnly = false,
   onPhotoOnlyChange,
   split = false,
-  compareScan = false,
   aids,
   onToggleAid,
 }: {
@@ -545,9 +581,8 @@ export function DetailView({
   onPhotoOnlyChange?: (photoOnly: boolean) => void
   /** Shows the photo without edits beside the edited one. */
   split?: boolean
-  /** The photo without edits is the scan of the film, not the developed photo. */
-  compareScan?: boolean
   aids?: PhotoAids
+  /** Without it, the histogram is not on the photo. */
   onToggleAid?: (aid: keyof PhotoAids) => void
 }) {
   const singleTap = useSingleTap(() => onPhotoOnlyChange?.(!photoOnly))
@@ -618,15 +653,16 @@ export function DetailView({
   const [containerSize, setContainerSize] = useState({ width: 0, height: 0 })
   const [pan, setPan] = useState({ x: 0, y: 0 })
   const [isDragging, setIsDragging] = useState(false)
-  // Far enough to see the real pixels of the photo.
+  const finished = finishedSize(assetDimensions, quickFixState?.crop)
+  /** Every pixel of the photo is one of the screen. Null while the size is not known. */
   const realZoom =
-    assetDimensions?.width && assetDimensions.height && containerSize.width && containerSize.height
-      ? Math.max(
-          assetDimensions.width / containerSize.width,
-          assetDimensions.height / containerSize.height
-        ) / window.devicePixelRatio
-      : 1
-  const maxZoom = Math.max(usualMaxZoom, realZoom)
+    finished && containerSize.width && containerSize.height
+      ? Math.max(finished.width / containerSize.width, finished.height / containerSize.height) /
+        window.devicePixelRatio
+      : null
+  const maxZoom = Math.max(usualMaxZoom, realZoom ?? 1)
+  /** Where a double click and `Z` lead, unless the photo is zoomed already. */
+  const closeZoom = realZoom && realZoom > minZoom * 1.05 ? realZoom : 2.5
   const clampZoomValue = useCallback(
     (value: number) => {
       if (!Number.isFinite(value)) return minZoom
@@ -832,6 +868,7 @@ export function DetailView({
   const pinchPointersRef = useRef(new Map<number, { x: number; y: number }>())
   const pinchRef = useRef<{ distance: number; zoom: number; middle: Point } | null>(null)
   const [pinching, setPinching] = useState(false)
+  const byMouse = useRef(false)
   const lastTapRef = useRef({ time: 0, x: 0, y: 0 })
   const touchStartRef = useRef<Point>({ x: 0, y: 0 })
   const fingers = () => {
@@ -878,12 +915,28 @@ export function DetailView({
     const last = lastTapRef.current
     if (tap.time - last.time < DOUBLE_TAP_MS && distance(last) < 40) {
       lastTapRef.current = { time: 0, x: 0, y: 0 }
-      zoomTo(zoomValue > minZoom ? minZoom : 2.5, tap)
+      zoomTo(zoomValue > minZoom ? minZoom : closeZoom, tap)
     } else {
       lastTapRef.current = tap
       singleTap.tapped()
     }
   }
+
+  useEffect(() => {
+    if (!onZoomChange || cropModeActive || !cur || cur.type === 'VIDEO') return
+    const pressKey = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return
+      if (isTyping(event.target) || coversPhotos()) return
+      const now = zoomRef.current
+      if (event.key === '+' || event.key === '=') zoomTo(now * zoomStep)
+      else if (event.key === '-') zoomTo(now / zoomStep)
+      else if (event.key === 'z') zoomTo(now > minZoom + 0.001 ? minZoom : closeZoom)
+      else return
+      event.preventDefault()
+    }
+    window.addEventListener('keydown', pressKey)
+    return () => window.removeEventListener('keydown', pressKey)
+  }, [closeZoom, cropModeActive, cur, minZoom, onZoomChange, zoomStep, zoomTo])
 
   const interactionCursor =
     cropModeActive || zoomValue <= 1 ? 'default' : isDragging ? 'grabbing' : 'grab'
@@ -950,10 +1003,7 @@ export function DetailView({
 
   // Sliders make a new state all the time, but rarely change what the original needs.
   const splitShown = split && !cropModeActive && !working && Boolean(quickFixState)
-  const originalState =
-    splitShown && quickFixState
-      ? { ...withoutLook(quickFixState), ...(compareScan && { film: null }) }
-      : null
+  const originalState = splitShown && quickFixState ? withoutLook(quickFixState) : null
   const originalPayloadText = JSON.stringify(originalState && renderedPayload(originalState))
   const originalPayload = useMemo(() => JSON.parse(originalPayloadText), [originalPayloadText])
   const originalSrc = cur && originalState ? developedPreview(cur, originalState) : null
@@ -968,8 +1018,13 @@ export function DetailView({
     rendered?.image ?? null,
     // Until the first render is there, the pixels would be those of the original.
     quickFixPayload ? null : developedSrc,
-    (aidsShown && Boolean(aids?.histogram)) || Boolean(local?.showFaint)
+    (aidsShown && (editing || Boolean(aids?.histogram || aids?.clipping))) ||
+      Boolean(local?.showFaint)
   )
+  useEffect(() => {
+    tellShownPixels(cur && aidsShown && editing ? { image: shownPixels } : null)
+  }, [aidsShown, cur, editing, shownPixels])
+  useEffect(() => () => tellShownPixels(null), [])
 
   const detailImage = useMemo(() => {
     if (!cur) return null
@@ -1142,7 +1197,16 @@ export function DetailView({
                         ? 'none'
                         : 'auto',
                   }}
+                  onDoubleClick={(event) => {
+                    // A finger has a double tap of its own.
+                    if (!byMouse.current || working || cropModeActive) return
+                    zoomTo(zoomValue > minZoom ? minZoom : closeZoom, {
+                      x: event.clientX,
+                      y: event.clientY,
+                    })
+                  }}
                   onPointerDown={(event) => {
+                    byMouse.current = event.pointerType !== 'touch'
                     handleTouchDown(event)
                     if (pinchRef.current) return
                     handlePointerDown(event)
@@ -1295,6 +1359,7 @@ export function DetailView({
                 aids={aids}
                 onToggle={onToggleAid}
                 compact={compact}
+                withButton={!(compact && editing)}
               />
             ) : null}
             {compact || cropModeActive || !onZoomChange ? null : (
@@ -1302,6 +1367,8 @@ export function DetailView({
                 zoom={zoomValue}
                 minZoom={minZoom}
                 maxZoom={maxZoom}
+                realZoom={realZoom}
+                closeZoom={closeZoom}
                 step={zoomStep}
                 onZoom={(next) => zoomTo(next)}
                 visible={visiblePart}
@@ -1342,7 +1409,7 @@ export function DetailView({
                 aria-label={t('Previous image')}
                 onClick={() => canPrev && setIndex(Math.max(0, index - 1))}
                 disabled={!canPrev}
-                className="pointer-events-auto inline-flex h-control w-control items-center justify-center rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)] shadow-[0_10px_30px_rgba(31,30,27,0.18)] transition hover:bg-[var(--surface-hover,#F4EBDD)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-40 disabled:shadow-none"
+                className="icon-button pointer-events-auto shadow-lg"
               >
                 <ChevronLeftIcon className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -1351,7 +1418,7 @@ export function DetailView({
                 aria-label={t('Next image')}
                 onClick={() => canNext && setIndex(Math.min(items.length - 1, index + 1))}
                 disabled={!canNext}
-                className="pointer-events-auto inline-flex h-control w-control items-center justify-center rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)] shadow-[0_10px_30px_rgba(31,30,27,0.18)] transition hover:bg-[var(--surface-hover,#F4EBDD)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-40 disabled:shadow-none"
+                className="icon-button pointer-events-auto shadow-lg"
               >
                 <ChevronRightIcon className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -1379,6 +1446,8 @@ export function DetailView({
               >
                 {items.slice(strip.start, strip.end).map((p, offset) => {
                   const i = strip.start + offset
+                  // On a phone, the selection only follows the photo that is shown.
+                  const selected = !compact && Boolean(selectedIds?.has(p.id))
                   return (
                     <div
                       key={p.id}
@@ -1399,13 +1468,13 @@ export function DetailView({
                             setIndex(i)
                           }
                         }}
-                        className={`relative overflow-hidden rounded border focus:outline-none focus:ring-2 focus:ring-[var(--sand-200,#EDE1C6)] ${
-                          selectedIds?.has(p.id)
-                            ? 'border-[var(--charcoal-800,#1F1E1B)] shadow-[0_0_0_1px_var(--charcoal-800,#1F1E1B)]'
-                            : i === index
-                              ? 'border-[var(--text,#1F1E1B)]'
-                              : 'border-[var(--border,#E1D3B9)]'
-                        }`}
+                        aria-current={i === index ? 'true' : undefined}
+                        aria-pressed={onSelect && !compact ? selected : undefined}
+                        className={`relative overflow-hidden rounded border focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus ${
+                          i === index
+                            ? 'border-text shadow-[0_0_0_1px_var(--text)]'
+                            : 'border-border'
+                        } ${selected ? SELECTED_FRAME : ''}`}
                         style={{ width: THUMB, height: THUMB }}
                         aria-label={[
                           t('View {name}', { name: p.name }),
@@ -1424,6 +1493,11 @@ export function DetailView({
                           />
                         </div>
                         {problemOf(p) ? <BrokenBadge photo={p} /> : null}
+                        {selected ? (
+                          <span className="absolute bottom-1 right-1">
+                            <SelectMark selected />
+                          </span>
+                        ) : null}
                         {/* Too small for a button of its own: the menu and Shift + S open it. */}
                         {p.stack ? (
                           <span className="absolute right-1 top-1 flex">
@@ -1465,7 +1539,7 @@ export function DetailView({
   )
 }
 
-export function ThumbContent({ p }: { p: Photo }) {
+export function ThumbContent({ p, place }: { p: Photo; place?: PhotoPlace }) {
   return (
     <div className="pointer-events-none absolute top-1 left-1 flex items-center gap-1 text-[11px]">
       {/* Most photos are JPEG files, so only the others are named. */}
@@ -1480,6 +1554,11 @@ export function ThumbContent({ p }: { p: Photo }) {
           title={t('Has adjustments')}
         >
           ±
+        </span>
+      ) : null}
+      {place ? (
+        <span className="badge badge--photo">
+          <PlaceSign place={place} />
         </span>
       ) : null}
     </div>

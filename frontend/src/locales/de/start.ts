@@ -53,13 +53,14 @@ const texts: Texts = {
   Gray: 'Grau',
   'Dark gray': 'Dunkelgrau',
   Appearance: 'Darstellung',
-  'Follows this device.': 'Richtet sich nach diesem Gerät.',
+  'Light or dark. “System” follows this device.':
+    'Hell oder dunkel. „System“ richtet sich nach diesem Gerät.',
   'Around an open photo': 'Rund um ein geöffnetes Foto',
   'A neutral gray, so that you see the colors of the photo as they are.':
     'Ein neutrales Grau, damit du die Farben des Fotos unverfälscht siehst.',
   Thumbnails: 'Vorschaubilder',
-  'Or pinch with two fingers on the photos.':
-    'Oder ziehe die Fotos mit zwei Fingern größer oder kleiner.',
+  'You can also pinch with two fingers on the photos.':
+    'Du kannst die Fotos auch mit zwei Fingern größer oder kleiner ziehen.',
   // components/BackupSettings.tsx
   'Arciva may not see all photos of this device. Allow “Full Access” in the Settings, under Apps, Arciva, Photos.':
     'Arciva darf nicht alle Fotos dieses Geräts sehen. Erlaube in den Einstellungen unter Apps, Arciva, Fotos den „Vollen Zugriff“.',
@@ -92,7 +93,6 @@ const texts: Texts = {
   // components/BrokenPhoto.tsx
   'Could not be read': 'Nicht lesbar',
   // components/DialogHeader.tsx
-  'Close dialog': 'Dialog schließen',
   // components/ErrorBoundary.tsx
   'Something went wrong while loading this panel. Close it and try again.':
     'Beim Laden dieses Bereichs ist etwas schiefgegangen. Schließe ihn und versuche es noch einmal.',
@@ -100,7 +100,6 @@ const texts: Texts = {
   'Older than a year': 'Älter als ein Jahr',
   'Older than 3 months': 'Älter als 3 Monate',
   'Older than 30 days': 'Älter als 30 Tage',
-  All: 'Alle',
   '1 photo or video': '1 Foto oder Video',
   '{count} photos and videos': '{count} Fotos und Videos',
   'Deleting…': 'Wird gelöscht…',
@@ -122,6 +121,10 @@ const texts: Texts = {
     '{value} bleibt, weil der Server es nicht mehr hat oder Android es nicht erlaubt.',
   '{value} stay, because the server does not have them any more, or Android does not allow it.':
     '{value} bleiben, weil der Server sie nicht mehr hat oder Android es nicht erlaubt.',
+  // components/AnalogSettings.tsx
+  'Show the tools for film': 'Werkzeuge für Film zeigen',
+  'Develops scans of negatives and slides, and adds film and camera. Counts on all your devices. Developed photos stay as they are.':
+    'Entwickelt Scans von Negativen und Dias und ergänzt Film und Kamera. Gilt auf allen deinen Geräten. Entwickelte Fotos bleiben, wie sie sind.',
   // components/LanguageSettings.tsx
   'Counts on this device. “Automatic” follows the browser.':
     'Gilt auf diesem Gerät. „Automatisch“ richtet sich nach dem Browser.',
@@ -167,6 +170,10 @@ const texts: Texts = {
     'Keine Verbindung. Deine Änderungen werden später gesendet.',
   'No connection. You see what is on this phone.':
     'Keine Verbindung. Du siehst, was auf diesem Handy ist.',
+  'Opens only with the server': 'Öffnet sich nur mit dem Server',
+  // components/PlaceSign.tsx
+  'opens only with the server': 'öffnet sich nur mit dem Server',
+  'opens without a connection': 'öffnet sich ohne Verbindung',
   // components/OriginalsSettings.tsx
   'This folder is not prepared yet. Run the command from the documentation on the server.':
     'Dieser Ordner ist noch nicht vorbereitet. Führe auf dem Server den Befehl aus der Dokumentation aus.',
@@ -176,7 +183,11 @@ const texts: Texts = {
   'Another computer has taken over this drive. This is the earlier server, and it accepts no changes.':
     'Ein anderer Computer hat dieses Laufwerk übernommen. Das hier ist der frühere Server, er nimmt keine Änderungen an.',
   'Storage of the originals': 'Speicherort der Originale',
-  'Connected.': 'Verbunden.',
+  'The server keeps the originals on a drive of their own.':
+    'Der Server hält die Originale auf einem eigenen Laufwerk.',
+  'How full the disk of the server is, and how many more photos fit on it.':
+    'Wie voll die Festplatte des Servers ist, und wie viele Fotos noch darauf passen.',
+  'Download originals': 'Originale herunterladen',
   // components/OverflowMenu.tsx
   'More actions': 'Weitere Aktionen',
   // components/OwnerQuestions.tsx
@@ -200,11 +211,21 @@ const texts: Texts = {
   'The picture of this photo is being prepared.': 'Dieses Foto wird gerade vorbereitet.',
   // components/PhotoWarnings.tsx
   'Trying again…': 'Neuer Versuch…',
-  'Try again': 'Erneut versuchen',
   // components/ProjectTile.tsx
   'Open {title}': '{title} öffnen',
+  'Actions for {title}': 'Aktionen für {title}',
   'Edit {title}': '{title} bearbeiten',
   'Project settings': 'Projekteinstellungen',
+  // components/PageBoundary.tsx
+  'This page could not be shown': 'Diese Seite konnte nicht angezeigt werden',
+  Reload: 'Neu laden',
+  'Something in Arciva went wrong. What you had saved is still there.':
+    'In Arciva ist ein Fehler aufgetreten. Was gespeichert war, ist noch da.',
+  // components/InstallSettings.tsx
+  'Arciva gets its own icon and its own window, without the bars of the browser.':
+    'Arciva bekommt ein eigenes Symbol und ein eigenes Fenster, ohne die Leisten des Browsers.',
+  // components/modals/RestoreDialog.tsx
+  'Restore a backup': 'Sicherung wiederherstellen',
   // components/PwaInstallPrompt.tsx
   'To install Arciva on iOS, open the Share menu in Safari and pick “Add to Home Screen”.':
     'Um Arciva auf iOS zu installieren, tippe in Safari auf „Teilen“ und dann auf „Zum Home-Bildschirm“.',
@@ -233,6 +254,9 @@ const texts: Texts = {
     'Ein Rechtsklick auf ein Foto, ein Projekt oder die Seite zeigt, was du damit machen kannst. Mit Umschalt erscheint das Menü des Browsers.',
   // components/Splash.tsx
   'Loading…': 'Wird geladen…',
+  'Loading the film data…': 'Filmdaten werden geladen…',
+  'Loading the place…': 'Ort wird geladen…',
+  'Loading the texts…': 'Texte werden geladen…',
   // components/StorageSettings.tsx
   Storage: 'Speicher',
   'Used storage': 'Belegter Speicher',
@@ -269,8 +293,6 @@ const texts: Texts = {
   'The project could not be created. {error}': 'Das Projekt konnte nicht erstellt werden. {error}',
   // components/modals/DeleteModal.tsx
   'Delete project': 'Projekt löschen',
-  '{n} photo': '{n} Foto',
-  '{n} photos': '{n} Fotos',
   'This action cannot be undone.': 'Das lässt sich nicht rückgängig machen.',
   'The ratings, edits and versions that the photos have in <0>{title}</0> are lost. The original photos stay, unless you choose otherwise below.':
     'Die Bewertungen, Bearbeitungen und Versionen, die die Fotos in <0>{title}</0> haben, gehen verloren. Die Originale bleiben, wenn du unten nichts anderes auswählst.',
@@ -329,14 +351,10 @@ const texts: Texts = {
   'Download all originals': 'Alle Originale herunterladen',
   'One ZIP archive with every photo of the library as it was imported, in a folder for each day. Your adjustments are not in it.':
     'Ein ZIP-Archiv mit allen Fotos der Mediathek, so wie sie importiert wurden, mit einem Ordner für jeden Tag. Deine Bearbeitungen sind nicht dabei.',
-  Download: 'Herunterladen',
   '{n} photo, {value}': '{n} Foto, {value}',
   '{n} photos, {value}': '{n} Fotos, {value}',
   'There are no photos yet.': 'Es gibt noch keine Fotos.',
   // components/modals/ModalShell.tsx
-  Close: 'Schließen',
-  Cancel: 'Abbrechen',
-  'Close {title}': '{title} schließen',
   // components/modals/PhotoDateDialog.tsx
   Set: 'Festlegen',
   Move: 'Verschieben',
@@ -415,9 +433,7 @@ const texts: Texts = {
   Add: 'Hinzufügen',
   // components/modals/ProjectSettingsDialog.tsx
   'Archive ¦ put away': 'Archivieren',
-  'Edit — {title}': '{title} bearbeiten',
   'Discard changes': 'Änderungen verwerfen',
-  Done: 'Fertig',
   Unarchive: 'Aus dem Archiv holen',
   'Delete…': 'Löschen…',
   'The project could not be saved. {submitError}':
@@ -436,7 +452,7 @@ const texts: Texts = {
   'Makes a new project of a backup file. Your other projects stay as they are.':
     'Macht aus einer Sicherungsdatei ein neues Projekt. Deine anderen Projekte bleiben, wie sie sind.',
   'Restoring the backup': 'Sicherung wird wiederhergestellt',
-  'Sending the backup: {value} %': 'Sicherung wird gesendet: {value} %',
+  'Sending the backup: {value}': 'Sicherung wird gesendet: {value}',
   'Unpacking…': 'Wird entpackt…',
   Stop: 'Stoppen',
   'Backup file': 'Sicherungsdatei',
@@ -447,6 +463,8 @@ const texts: Texts = {
   'That did not work.': 'Das hat nicht geklappt.',
   // features/auth/AccountSettings.tsx
   'Change password': 'Passwort ändern',
+  'Change password…': 'Passwort ändern…',
+  'You are logged in as {email}.': 'Du bist als {email} angemeldet.',
   'The password is changed. All other devices are logged out.':
     'Das Passwort ist geändert. Alle anderen Geräte sind abgemeldet.',
   'Current password': 'Aktuelles Passwort',
@@ -464,7 +482,6 @@ const texts: Texts = {
   Email: 'E-Mail',
   'Password (at least {MIN_PASSWORD_LENGTH} characters)':
     'Passwort (mindestens {MIN_PASSWORD_LENGTH} Zeichen)',
-  Password: 'Passwort',
   'Hide password': 'Passwort ausblenden',
   'Show password': 'Passwort anzeigen',
   Hide: 'Ausblenden',
@@ -509,9 +526,6 @@ const texts: Texts = {
   'Was that you? If not, log it out and change your password.':
     'Warst du das? Wenn nicht, melde das Gerät ab und ändere dein Passwort.',
   // features/auth/SecondFactor.tsx
-  Continue: 'Weiter',
-  'Turn on': 'Einschalten',
-  'Turn off': 'Ausschalten',
   'Second factor': 'Zweiter Faktor',
   'Keep these codes in a safe place, but not on your phone. Each one lets you log in once if you lose the phone. They are not shown again.':
     'Bewahre diese Codes an einem sicheren Ort auf, aber nicht auf deinem Handy. Mit jedem kannst du dich einmal anmelden, wenn du das Handy verlierst. Sie werden nicht noch einmal angezeigt.',
@@ -523,10 +537,10 @@ const texts: Texts = {
   'Or enter this key: <0>{secret}</0>': 'Oder gib diesen Schlüssel ein: <0>{secret}</0>',
   'Code that the app shows': 'Code, den die App anzeigt',
   'Code of the app, or a recovery code': 'Code aus der App oder ein Wiederherstellungscode',
-  'On. Each login asks for a code of your authenticator app.':
-    'Eingeschaltet. Jede Anmeldung fragt nach einem Code aus deiner Authenticator-App.',
-  'Off. With it, somebody who learns your password still cannot log in.':
-    'Ausgeschaltet. Mit ihm kann sich niemand anmelden, der nur dein Passwort kennt.',
+  'A code from an app on your phone, so that a stolen password is not enough.':
+    'Ein Code aus einer App auf deinem Handy, damit ein gestohlenes Passwort nicht reicht.',
+  'Turn off second factor…': 'Zweiten Faktor ausschalten…',
+  'Turn on second factor…': 'Zweiten Faktor einschalten…',
   'Turn off second factor': 'Zweiten Faktor ausschalten',
   'Turn on second factor': 'Zweiten Faktor einschalten',
   // features/auth/SecondFactorGate.tsx
@@ -557,8 +571,6 @@ const texts: Texts = {
   'Nothing in the last 180 days.': 'Nichts in den letzten 180 Tagen.',
   'Unknown account': 'Unbekanntes Konto',
   // features/auth/ServerAccounts.tsx
-  'Lock {email}': '{email} sperren',
-  'Unlock {email}': '{email} entsperren',
   '{label} (at least {MIN_PASSWORD_LENGTH} characters)':
     '{label} (mindestens {MIN_PASSWORD_LENGTH} Zeichen)',
   'Set password': 'Passwort festlegen',
@@ -584,16 +596,16 @@ const texts: Texts = {
   'Accounts of this server': 'Konten dieses Servers',
   'Only you can see this, because you set up the server. Every account has a library of its own, which nobody else sees.':
     'Nur du siehst das, weil du den Server eingerichtet hast. Jedes Konto hat seine eigene Mediathek, die niemand sonst sieht.',
-  You: 'Du',
   Locked: 'Gesperrt',
   'second factor on': 'zweiter Faktor an',
   'no second factor': 'kein zweiter Faktor',
   'last used {value}': 'zuletzt verwendet: {value}',
   'not logged in': 'nicht angemeldet',
-  'Set password of {email}': 'Passwort von {email} festlegen',
-  Unlock: 'Entsperren',
-  Lock: 'Sperren',
-  'Delete {email}': '{email} löschen',
+  'Set password…': 'Passwort festlegen…',
+  'Unlock account…': 'Konto entsperren…',
+  'Lock account…': 'Konto sperren…',
+  'Delete account…': 'Konto löschen…',
+  'Add account…': 'Konto hinzufügen…',
   'Add account': 'Konto hinzufügen',
   '{email} can log in now and has a library of its own.':
     '{email} kann sich jetzt anmelden und hat eine eigene Mediathek.',
@@ -630,8 +642,6 @@ const texts: Texts = {
   Purple: 'Lila',
   Any: 'Alle',
   // shared/components/VideoPlayer.tsx
-  'Previous photo': 'Vorheriges Foto',
-  'Next photo': 'Nächstes Foto',
   'This browser cannot play the format of this video.':
     'Dieser Browser kann das Format dieses Videos nicht abspielen.',
   'Download the video': 'Video herunterladen',
@@ -698,6 +708,13 @@ const texts: Texts = {
   'The photo is no longer in this project.': 'Das Foto ist nicht mehr in diesem Projekt.',
   'A file of these edits is missing.': 'Eine Datei dieser Bearbeitungen fehlt.',
   // shared/shortcuts.ts
+  'With a layer chosen': 'Mit gewählter Ebene',
+  'Brush for the mask': 'Pinsel für die Maske',
+  'Eraser for the mask': 'Radierer für die Maske',
+  'Hold Alt': 'Alt halten',
+  'Change between brush and eraser': 'Zwischen Pinsel und Radierer wechseln',
+  'Show the mask always, while painting, or never': 'Maske immer, beim Malen oder nie anzeigen',
+  'Smaller or larger brush, also for repairs': 'Pinsel kleiner oder größer, auch beim Retuschieren',
   'Enter ¦ key': 'Eingabe',
   'Delete ¦ key': 'Entf',
   Edit: 'Bearbeiten',
@@ -735,6 +752,8 @@ const texts: Texts = {
   'Move between photos': 'Zwischen Fotos wechseln',
   'Zoom in, zoom out, fit': 'Vergrößern, verkleinern, einpassen',
   'Show only the photo': 'Nur das Foto anzeigen',
+  'Show every pixel, and back to the whole photo': 'Jedes Pixel zeigen und zurück zum ganzen Foto',
+  'Zoom in, zoom out': 'Vergrößern, verkleinern',
   'Add to a project': 'Zu einem Projekt hinzufügen',
   'Turn right or left': 'Nach rechts oder links drehen',
   'Move to the trash': 'In den Papierkorb legen',
@@ -742,6 +761,8 @@ const texts: Texts = {
   'Switch to the grid view': 'Zur Rasteransicht wechseln',
   'Open detail view': 'Detailansicht öffnen',
   'Arrow keys': 'Pfeiltasten',
+  Space: 'Leertaste',
+  'Select the photo with the frame': 'Das Foto mit dem Rahmen auswählen',
   'Home / End': 'Pos1 / Ende',
   'First and last photo': 'Erstes und letztes Foto',
   'Shift + arrow keys': 'Umschalt + Pfeiltasten',
@@ -767,7 +788,7 @@ const texts: Texts = {
     'Ausgewählte Fotos stapeln, mit Umschalt den Stapel auflösen',
   'Open or close the stack': 'Stapel öffnen oder schließen',
   'Edit the photo': 'Foto bearbeiten',
-  'Open or leave the film studio': 'Filmstudio öffnen oder verlassen',
+  'Open the development of film': 'Filmentwicklung öffnen',
   'Copy edits and paste them to the selection':
     'Bearbeitungen kopieren und in die Auswahl einfügen',
   'Choose which edits to paste': 'Bearbeitungen zum Einfügen auswählen',
@@ -787,6 +808,35 @@ const texts: Texts = {
   'Shift + drag a corner': 'Umschalt + Ecke ziehen',
   'Keep the proportions': 'Seitenverhältnis beibehalten',
   'Undo, with Shift redo': 'Rückgängig machen, mit Umschalt wiederholen',
+  'Enter in the search': 'Eingabe in der Suche',
+  'Search by meaning, if it is ready': 'Nach Bedeutung suchen, wenn das bereit ist',
+  'Open photo in the trash': 'Geöffnetes Foto im Papierkorb',
+  'Delete the selected photos for good, after a question':
+    'Ausgewählte Fotos nach einer Rückfrage endgültig löschen',
+  'Delete the photo for good, after a question': 'Foto nach einer Rückfrage endgültig löschen',
+  'Open photo in the similar photos': 'Geöffnetes Foto bei den ähnlichen Fotos',
+  'X / Delete': 'X / Entf',
+  'Mark for the trash, or remove the mark':
+    'Für den Papierkorb vormerken oder die Vormerkung entfernen',
+  'Close, or show the controls again': 'Schließen oder die Bedienelemente wieder anzeigen',
+  'Shift + Q': 'Umschalt + Q',
+  'Correct all photos automatically (grid)': 'Alle Fotos automatisch korrigieren (Raster)',
+  'Ctrl + S': 'Strg + S',
+  'Save the edits now': 'Bearbeitungen sofort speichern',
+  'Put the tool away': 'Werkzeug weglegen',
+  'Sliders and curves': 'Regler und Kurven',
+  'Move the slider, or the chosen point of a curve':
+    'Regler oder gewählten Punkt einer Kurve bewegen',
+  'Move it ten times as far': 'Zehnmal so weit bewegen',
+  'Alt + arrow keys': 'Alt + Pfeiltasten',
+  'Move the slider by a tenth of a step': 'Regler um einen Zehntelschritt bewegen',
+  'Remove the chosen point of a curve': 'Gewählten Punkt einer Kurve entfernen',
+  'While cropping': 'Beim Zuschneiden',
+  'Move the frame': 'Rahmen verschieben',
+  'Change the size of the frame': 'Größe des Rahmens ändern',
+  'Crop the photo': 'Foto zuschneiden',
+  'Comparing photos': 'Beim Vergleichen',
+  'Pause or play': 'Anhalten oder abspielen',
 }
 
 export default texts

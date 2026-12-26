@@ -184,7 +184,7 @@ it('does not call a project empty that could not be loaded', async () => {
   serve(TOTAL)
   open()
   await act(async () => fail())
-  expect(await screen.findByText('The photos could not be loaded.')).toBeInTheDocument()
+  expect(await screen.findByText(/The photos could not be loaded\./)).toBeInTheDocument()
   expect(screen.queryByText(EMPTY)).toBeNull()
 })
 
@@ -387,7 +387,7 @@ it('crops a photo on a phone that was not opened in the grid before', async () =
   open()
   await act(async () => first(files(2)))
   fireEvent.click(await screen.findByRole('button', { name: 'Edit' }))
-  fireEvent.click(await screen.findByRole('button', { name: 'Crop' }))
+  fireEvent.click(await screen.findByRole('tab', { name: 'Crop' }))
   fireEvent.click(await screen.findByRole('button', { name: 'Crop photo' }))
   expect(await screen.findByLabelText('Aspect ratio')).toBeInTheDocument()
 

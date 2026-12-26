@@ -44,6 +44,17 @@ In a project, `1` to `5`, `6` to `9`, `P` and `X` SHALL give all selected photos
 - **WHEN** a user presses the right arrow key and `P` right after it
 - **THEN** the next photo is picked, and not the one before
 
+### Requirement: Arrow keys in the library
+In the grid and the list of the library, the arrow keys SHALL move the focus from photo to photo, and Home and End to the first and last one. The grid SHALL scroll to the photo. The Tab key SHALL stop at one photo only. Enter SHALL open the photo, Space SHALL select it, and Shift with a moving key SHALL select all photos on the way. `Ctrl`+`A` SHALL select all photos, and say why if that is not possible yet, because some are still loading.
+
+#### Scenario: Down and select
+- **WHEN** the grid has six columns, the second photo has the focus, and a user presses Shift with the down arrow key
+- **THEN** the second to the eighth photo are selected, and the eighth has the focus
+
+#### Scenario: Still loading
+- **WHEN** 2,000 of 9,000 photos are loaded and a user presses `Ctrl`+`A`
+- **THEN** the library says that the rest is still loading, and selects neither photos nor the text of the page
+
 ### Requirement: Sliders do not keep the keyboard
 After a slider was moved with mouse or finger, the keys SHALL belong to the photos again. A slider reached with the Tab key SHALL keep the arrow keys.
 
@@ -59,7 +70,7 @@ If the user switched it on, giving one photo stars, a label, a pick or a rejecti
 - **THEN** the photo that was the fourth is shown, and none is skipped
 
 ### Requirement: One history
-Undo SHALL take back edits, stars, labels, picks, rejections and stacks of a project in the reverse order, and SHALL say what it took back. Photos that a filter had hidden SHALL be shown again. Rejecting SHALL offer undo in a message, also on phones.
+Undo SHALL take back edits, stars, labels, picks, rejections and stacks of a project in the reverse order, and SHALL say what it took back. Photos that a filter had hidden SHALL be shown again. Rejecting SHALL offer undo in a message, also on phones. While a dialog or a menu is open, the keys for it SHALL do nothing.
 
 #### Scenario: Rejected by mistake
 - **WHEN** a user presses `X` instead of `C` and then Ctrl + Z

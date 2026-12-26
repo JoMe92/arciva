@@ -332,7 +332,9 @@ async def _ingest_asset(asset_id: str):
         original_path: Path | None = None
         if asset.storage_uri:
             try:
-                original_path = await home_files.bring(storage, asset.storage_uri)
+                original_path = await home_files.bring(
+                    storage, asset.storage_uri, also_empty=True
+                )
             except OriginalAtHome:
                 return await _wait_for_originals(db, asset)
             except OriginalLost:

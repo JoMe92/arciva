@@ -36,8 +36,8 @@ def _checksum(path: Path) -> str:
     return digest.hexdigest()
 
 
-def _has_content(path: Path) -> bool:
-    # An empty file only reserves the name for a photo that is on its way.
+def has_content(path: Path) -> bool:
+    """An empty file only reserves the name for a photo that is on its way."""
     try:
         return path.stat().st_size > 0
     except OSError:
@@ -143,7 +143,7 @@ class PosixStorage:
             path is not None
             and self.home.is_dir()
             and self._is_original(storage_key)
-            and not _has_content(path)
+            and not has_content(path)
             and placeholder(path).is_file()
         ):
             raise OriginalAtHome()
@@ -269,7 +269,7 @@ class PosixStorage:
             return False
         except OriginalsUnavailable:
             return True
-        return path is not None and _has_content(path)
+        return path is not None and has_content(path)
 
     def remove_original(self, storage_key: str | None) -> None:
         if not storage_key:

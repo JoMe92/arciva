@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 import numpy as np
 import pytest
 import pytest_asyncio
-from sqlalchemy import delete, insert, select, text
+from sqlalchemy import delete, insert, select, text, update
 
 from backend.app import models
 from backend.app.services import pairing, photo_analysis, statistics
@@ -123,6 +123,65 @@ async def test_pages_of_the_whole_library_are_in_one_order(client, library):
     assert [p["asset_id"] for p in await _all(client, filters=types)] == [
         p["asset_id"] for p in everything
     ]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "filters", [None, {"origin": "original"}, {"only": "without_project"}]
+)
+async def test_other_orders(client, library, filters):
+    params = {"filters": json.dumps(filters)} if filters else {}
+    newest = [photo["asset_id"] for photo in await _all(client, **params)]
+
+    async def listed(sort: str) -> list[dict]:
+        photos = await _all(client, sort=sort, **params)
+        ids = [photo["asset_id"] for photo in photos]
+        # The same photos, none of them of another account, and the same long list.
+        assert sorted(ids) == sorted(newest) and len(ids) == 38
+        assert (await _compact(client, sort=sort, **params))["ids"] == ids
+        return photos
+
+    dates = [p.get("taken_at") or p["created_at"] for p in await listed("oldest")]
+    assert [date[:10] for date in dates] == sorted(date[:10] for date in dates)
+    names = [photo["original_filename"].lower() for photo in await listed("name")]
+    assert names == sorted(names)
+    added = [photo["created_at"][:10] for photo in await listed("added")]
+    assert added == sorted(added, reverse=True)
+    answer = await client.get("/v1/image-hub/assets", params={"sort": "best"})
+    assert answer.status_code == 422
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("sort", ["newest", "oldest", "added", "name"])
+async def test_orders_with_and_without_phone_photos(
+    client, library, TestSessionLocal, sort
+):
+    photos = library["photos"]
+    # One has no capture date, and one belongs to another account.
+    phone = [photos[0], photos[7], photos[31]]
+    marked = [photo.id for photo in (*phone, library["foreign"])]
+    async with TestSessionLocal() as db:
+        await db.execute(
+            update(models.Asset)
+            .where(models.Asset.id.in_(marked))
+            .values(source="phone")
+        )
+        await db.commit()
+    everything = [photo["asset_id"] for photo in await _all(client, sort=sort)]
+    assert len(everything) == 38
+    from_phone = {str(photo.id) for photo in phone}
+    for source, count in (("phone", 3), ("not-phone", 35)):
+        params = {"sort": sort, "filters": json.dumps({"source": source})}
+        # The order of all photos, without those that the filter leaves out.
+        expected = [
+            id_ for id_ in everything if (id_ in from_phone) == (source == "phone")
+        ]
+        assert len(expected) == count
+        assert [p["asset_id"] for p in await _all(client, **params)] == expected
+        compact = await _compact(client, **params)
+        assert (compact["total"], compact["ids"]) == (count, expected)
+        rest = await _compact(client, cursor="2", **params)
+        assert rest["ids"] == expected[2:]
 
 
 @pytest.mark.asyncio
@@ -282,7 +341,7 @@ async def test_statistics_are_gathered_once_the_library_has_grown(
     async with TestSessionLocal() as db:
         rows = await db.execute(text("SELECT idx, stat FROM sqlite_stat1"))
         known = dict(tuple(row) for row in rows)
-        assert known["ix_assets_listed"].startswith("41 ")
+        assert known["ix_assets_listed_source"].startswith("41 ")
         # Nothing to do until there are many more photos.
         assert not await statistics.refresh()
         setting = await db.scalar(

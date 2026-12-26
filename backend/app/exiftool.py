@@ -244,6 +244,7 @@ class ExifTool:
 
     def _start_on_windows(self, command: list[str], options: dict[str, Any]) -> None:
         from . import exiftool_windows
+        from .decoding.windows import NoRights
 
         alone = exiftool_windows.in_one_process(command)
         if alone:
@@ -253,6 +254,10 @@ class ExifTool:
                     alone, options["env"], self._messages
                 )
                 return
+            except NoRights as exc:
+                # Not without the container: this system has them.
+                self._leave_container()
+                raise ExifToolError(f"exiftool cannot start: {exc}") from exc
             except OSError as exc:
                 logger.warning("this system cannot limit exiftool: %s", exc)
                 self._leave_container()

@@ -28,6 +28,7 @@ from ..services import (
     thing_kinds,
 )
 from ..services.model_files import ModelUnavailable
+from ..services.photo_source import source_condition
 from ..storage import PosixStorage
 
 router = APIRouter(prefix="/v1", tags=["things"])
@@ -232,12 +233,19 @@ async def list_things(
 @router.get("/assets/{asset_id}/alike", response_model=schemas.AlikePhotos)
 async def list_alike(
     asset_id: UUID,
+    source: schemas.PhotoSource | None = Query(None),
     db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> schemas.AlikePhotos:
     """Photos that look like this one, the closest first."""
     await _own_asset(db, asset_id, user)
-    found = await picture_search.find_alike(db, user.id, asset_id, MAX_ALIKE)
+    found = await picture_search.find_alike(
+        db,
+        user.id,
+        asset_id,
+        MAX_ALIKE,
+        [source_condition(source)] if source else [],
+    )
     if found is None:
         raise HTTPException(409, "Arciva has not looked at this photo yet.")
     return schemas.AlikePhotos(photos=found)

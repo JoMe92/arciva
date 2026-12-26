@@ -257,6 +257,14 @@ def change(TestSessionLocal):
     return _change
 
 
+def _in_work(assets) -> bool:
+    """The server keeps a photo until its order has ended, which is later than its file
+    or its row in the database say. On a busy computer, a test can be faster."""
+    ids = {asset.id for asset in assets}
+    waiting = set(home_files.wishes(PosixStorage.from_env()))
+    return bool(ids & (waiting | {o.subject for o in home_orders.book.alive()}))
+
+
 async def _free(TestSessionLocal, home, *assets) -> int:
     """As if a day had passed."""
     async with TestSessionLocal() as db:
@@ -546,7 +554,8 @@ async def test_photos_go_home_and_come_back(
 
 
 async def _all_copied(copy_of, assets) -> bool:
-    return all([await copy_of(asset) for asset in assets])
+    copied = all([await copy_of(asset) for asset in assets])
+    return copied and not _in_work(assets)
 
 
 @pytest.mark.asyncio
@@ -1178,6 +1187,11 @@ def test_damaged_backups_do_not_count(vault):
     assert not kept.all() and not part.exists()
 
 
+# Not random: every process that runs a part of the tests has to know them by one name.
+_ID = "5e581508-9a7a-4cb5-b304-a9e9868023c7"
+_OTHER_ID = "e325f1d6-a93a-4056-9390-2ac64bca1d07"
+
+
 @pytest.mark.parametrize(
     "name, path",
     [
@@ -1185,13 +1199,13 @@ def test_damaged_backups_do_not_count(vault):
         ("2026-01-01T000000Z", "2026-01-02T000000Z/about.json"),
         ("2026-01-01T000000Z", "2026-01-01T000000Z/run.sh"),
         ("2026-01-01T000000Z", "edits/../../a.jpg"),
-        ("2026-01-01T000000Z", f"edits/{uuid.uuid4()}/../x"),
-        ("2026-01-01T000000Z", f"edits/{uuid.uuid4()}/.hidden"),
+        ("2026-01-01T000000Z", f"edits/{_ID}/../x"),
+        ("2026-01-01T000000Z", f"edits/{_ID}/.hidden"),
         ("2026-01-01T000000Z", f"lookup-tables/{'0' * 64}.sh"),
         ("2026-01-01T000000Z", f"lookup-tables/../{'0' * 64}.lut"),
-        ("2026-01-01T000000Z", f"sounds/{uuid.uuid4()}.mp3"),
-        ("2026-01-01T000000Z", f"sounds/{uuid.uuid4()}/{uuid.uuid4()}.sh"),
-        ("2026-01-01T000000Z", f"sounds/{'-' * 36}/{uuid.uuid4()}.mp3"),
+        ("2026-01-01T000000Z", f"sounds/{_ID}.mp3"),
+        ("2026-01-01T000000Z", f"sounds/{_ID}/{_OTHER_ID}.sh"),
+        ("2026-01-01T000000Z", f"sounds/{'-' * 36}/{_ID}.mp3"),
         ("2026-01-01T000000Z", "/etc/passwd"),
     ],
 )
@@ -1549,7 +1563,7 @@ async def test_all_that_needs_originals_fetches_them(
         for photo in photos:
             place = storage.place_of(photo.storage_uri)
             end = time.monotonic() + 20
-            while home_files.read_note(place) is None:
+            while home_files.read_note(place) is None or _in_work(photos):
                 assert time.monotonic() < end, program.status
                 await asyncio.sleep(0.05)
         await _free(TestSessionLocal, home, *photos)
@@ -1887,7 +1901,9 @@ async def test_a_folder_with_a_sign_is_for_another_account(
             select(models.User.id).where(models.User.email == account["email"])
         )
     content = _picture()
-    mine, theirs = (f"{uuid.uuid4().hex}.jpg" for _ in range(2))
+    # The 0 comes before the @. A photo that is taken after that of nobody would clear its
+    # message, which comes again only after a minute.
+    mine, theirs = (f"0{uuid.uuid4().hex}.jpg" for _ in range(2))
     first = _copy_there(home, mine, content)
     second = _copy_there(home, f"@{folder}/{theirs}", content)
     nobody = _copy_there(home, "@nobody/x.jpg", _picture())

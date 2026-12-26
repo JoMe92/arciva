@@ -172,6 +172,54 @@
     line-height: var(--text-footnote--line-height);
   }
 
+  /* The parts of a panel: `Tabs.tsx`. */
+  .tabs {
+    display: grid;
+    grid-auto-columns: minmax(max-content, 1fr);
+    grid-auto-flow: column;
+    gap: 0.125rem;
+    overflow-x: auto;
+    border-radius: var(--radius-item);
+    background-color: var(--surface-muted);
+    padding: 0.25rem;
+    scrollbar-width: none;
+  }
+
+  .tab {
+    position: relative;
+    min-height: 1.75rem;
+    border-radius: 0.5rem;
+    padding-inline: 0.375rem;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    font-weight: 600;
+    white-space: nowrap;
+    transition: background-color var(--duration-fast);
+  }
+
+  .tab:hover,
+  .tab[aria-selected='true'] {
+    color: var(--text);
+  }
+
+  .tab[aria-selected='true'] {
+    background-color: var(--surface);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
+  }
+
+  .tab:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: -2px;
+  }
+
+  @media (pointer: coarse) {
+    .tab {
+      min-height: 2.25rem;
+      padding-inline: 0.5rem;
+      font-size: var(--text-footnote);
+    }
+  }
+
   .field {
     display: block;
     width: 100%;
@@ -194,6 +242,18 @@
 
   .field--search {
     border-radius: 9999px;
+  }
+
+  /* For bars and panels that are used with a mouse. */
+  .field--compact {
+    min-height: var(--spacing-control-compact);
+    padding: 0.375rem 0.75rem;
+    font-size: var(--text-footnote);
+    line-height: var(--text-footnote--line-height);
+  }
+
+  .field--search.field--compact {
+    padding-inline: 1rem;
   }
 
   .field[aria-invalid='true'] {
@@ -278,13 +338,39 @@
     transition: translate var(--duration-fast);
   }
 
-  .switch:checked {
+  /* In a menu, the entry itself is what is on, and the switch only shows it. */
+  .switch:is(:checked, .switch--on) {
     background-color: var(--primary);
     box-shadow: none;
   }
 
-  .switch:checked::before {
+  .switch:is(:checked, .switch--on)::before {
     translate: 1rem;
+  }
+
+  /* How something is shown, in a bar: `ViewSegments.tsx`. */
+  .view-segments {
+    display: inline-flex;
+    flex: none;
+    border: 1px solid var(--border);
+    border-radius: 9999px;
+    background-color: var(--surface);
+    padding: 0.125rem;
+  }
+
+  .view-segments button {
+    height: calc(var(--spacing-control-compact) - 0.375rem);
+    border-radius: 9999px;
+    padding-inline: 0.75rem;
+    color: var(--text-muted);
+    font-size: var(--text-footnote);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .view-segments button[aria-pressed='true'] {
+    background-color: var(--surface-muted);
+    color: var(--text);
   }
 
   .message {
@@ -313,6 +399,101 @@
     border-color: var(--success-border);
     background-color: var(--success-surface);
     color: var(--success-text);
+  }
+
+  /* Ways to go on, one below the other. The whole row is the button. */
+  .action-list {
+    overflow: hidden;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-card);
+    background-color: var(--surface);
+  }
+
+  .action-list > li + li {
+    border-top: 1px solid var(--border);
+  }
+
+  .action-row {
+    display: flex;
+    width: 100%;
+    min-height: 3.5rem;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.625rem 0.75rem;
+    color: var(--text);
+    text-align: left;
+    cursor: pointer;
+    transition: background-color var(--duration-fast);
+  }
+
+  .action-row:hover {
+    background-color: var(--surface-hover);
+  }
+
+  .action-row:active {
+    background-color: var(--surface-muted);
+  }
+
+  .action-row__icon {
+    display: flex;
+    width: 2.25rem;
+    height: 2.25rem;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9999px;
+    background-color: var(--surface-muted);
+  }
+
+  .action-row__icon > svg {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  /* Inside, as the list cuts off what is around a row. */
+  .action-row:focus-visible {
+    border-radius: var(--radius-card);
+    outline: 2px solid var(--focus);
+    outline-offset: -2px;
+  }
+
+  .action-row:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  /* Where files can be dropped. `data-over` while some are held above it. */
+  .drop-area {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border: 1px dashed var(--text-muted);
+    border-radius: var(--radius-card);
+    padding: 1rem;
+    color: var(--text-muted);
+    font-size: var(--text-footnote);
+    line-height: var(--text-footnote--line-height);
+    text-align: center;
+    transition-property: background-color, border-color, color;
+    transition-duration: var(--duration-fast);
+  }
+
+  .drop-area > svg {
+    width: 1.25rem;
+    height: 1.25rem;
+    flex-shrink: 0;
+  }
+
+  .drop-area[data-over] {
+    border-color: var(--primary);
+    outline: 2px dashed var(--primary);
+    outline-offset: -2px;
+    background-color: var(--surface-hover);
+    color: var(--text);
+    font-size: var(--text-headline);
+    font-weight: 600;
+    line-height: var(--text-headline--line-height);
   }
 
   .state-sign {
@@ -449,6 +630,58 @@
     outline-offset: -2px;
   }
 
+  /* In the layer, so that `.wide-bar` and utilities such as `max-lg:hidden` work on it. */
+  .icon-button {
+    display: inline-flex;
+    height: 2.75rem;
+    width: 2.75rem;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9999px;
+    border: 1px solid var(--border);
+    background-color: var(--surface);
+    color: var(--text);
+    transition: border-color 120ms ease;
+  }
+
+  .icon-button:hover {
+    border-color: var(--text-muted);
+  }
+
+  .icon-button:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  .icon-button:disabled {
+    opacity: 0.45;
+  }
+
+  /* On a surface that closes with it, such as news and notices. */
+  .icon-button--plain,
+  .icon-button--plain:hover {
+    border-color: transparent;
+    background-color: transparent;
+    color: inherit;
+  }
+
+  .icon-button--photo {
+    border-color: transparent;
+    background-color: var(--photo-control);
+    color: var(--on-photo);
+  }
+
+  .icon-button--photo:is(:hover, :active) {
+    border-color: transparent;
+    background-color: rgb(0 0 0 / 0.75);
+  }
+
+  .icon-button--photo:focus-visible {
+    outline-color: var(--on-photo);
+    outline-offset: -4px;
+  }
+
   /* All controls of a bar for the mouse are equally high, also the round ones. */
   .wide-bar .icon-button {
     width: var(--spacing-control-compact);
@@ -460,6 +693,47 @@
     .wide-bar .icon-button {
       min-width: var(--spacing-control);
       height: var(--spacing-control);
+    }
+  }
+
+  /* Hangs below its button. `Popover.tsx` measures where that is. */
+  .popover {
+    position: absolute;
+    width: min(20rem, calc(100vw - 1.5rem));
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    background-color: var(--surface);
+    color: var(--text);
+    box-shadow: var(--shadow-popover);
+    outline: none;
+    transform-origin: var(--popover-point, 50%) 0;
+    animation: popover-in var(--duration-medium) var(--ease-standard);
+  }
+
+  .popover::before {
+    position: absolute;
+    top: -0.4375rem;
+    left: calc(var(--popover-point, 50%) - 0.4375rem);
+    width: 0.8125rem;
+    height: 0.8125rem;
+    border: 1px solid var(--border);
+    border-right-color: transparent;
+    border-bottom-color: transparent;
+    background: linear-gradient(135deg, var(--surface) 50%, transparent 50%);
+    content: '';
+    rotate: 45deg;
+  }
+
+  .popover__content {
+    max-height: var(--popover-room, 100dvh);
+    overflow-y: auto;
+    padding: 1rem;
+  }
+
+  @keyframes popover-in {
+    from {
+      opacity: 0;
+      scale: 0.92;
     }
   }
 
@@ -483,7 +757,15 @@
   .badge--ai {
     border: 1px dashed var(--ai);
     background-color: transparent;
+    /* The line counts as well, so that it is as high as the others. */
+    padding: 0.0625rem 0.375rem;
     color: var(--ai);
+  }
+
+  .badge--ai.badge--photo {
+    border-color: var(--on-photo);
+    background-color: var(--photo-control);
+    color: var(--on-photo);
   }
 
   /* The map draws its markers and names itself, so it needs classes. */
@@ -627,30 +909,57 @@
 
   /* Work of unknown length that says in words what it does. */
   .progress-unknown {
-    height: 6px;
-    border-radius: 999px;
-    background: linear-gradient(var(--primary), var(--primary)) no-repeat -40% 0 / 30% 100%
-      var(--surface-muted);
+    position: relative;
+    width: 100%;
+    height: 0.375rem;
+    overflow: hidden;
+    border-radius: 9999px;
+    background-color: var(--surface-muted);
+  }
+
+  /* Moved as a layer of its own, so that it goes on while the page is busy. */
+  .progress-unknown::before {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 30%;
+    border-radius: inherit;
+    background-color: var(--primary);
+    content: '';
     animation: progress-unknown 1.6s ease-in-out infinite;
   }
 
   @keyframes progress-unknown {
+    from {
+      transform: translateX(-100%);
+    }
+
     to {
-      background-position: 140% 0;
+      transform: translateX(334%);
     }
   }
 
+  /* A part that stands still looks like "half done". Stripes over the whole length do not. */
   @media (prefers-reduced-motion: reduce) {
-    .progress-unknown {
+    .progress-unknown::before {
+      width: 100%;
+      background: repeating-linear-gradient(
+        -45deg,
+        var(--primary) 0 0.375rem,
+        transparent 0.375rem 0.75rem
+      );
       animation: none;
-      background-position: 50% 0;
     }
   }
 
   @media (pointer: coarse) {
     .btn--compact,
+    .field--compact,
     .chip {
       min-height: var(--spacing-control);
+    }
+
+    .view-segments button {
+      height: calc(var(--spacing-control) - 0.375rem);
     }
   }
 }

@@ -79,6 +79,12 @@ class UserOut(BaseModel):
     second_factor: bool = False
     # The server requires one, so nothing else works before it is set up.
     second_factor_missing: bool = False
+    # Whether the interface offers the tools for scans of film.
+    analog_tools: bool = False
+
+
+class MeChange(BaseModel):
+    analog_tools: bool
 
 
 class MeOut(UserOut):
@@ -237,6 +243,10 @@ class AiSearchState(BaseModel):
     chooser: Literal["claude", "codex", "service"]
     programs: List[AiProgram]
     by_itself: bool
+    # Whether the look of the photos is compared as well, on the server itself.
+    look: Literal["on", "waiting", "off"]
+    # How many descriptions are read for one question at most.
+    candidates: int
 
 
 class AiSearchChange(BaseModel):
@@ -291,11 +301,19 @@ class RatingBasis(BaseModel):
     at: UtcDatetime
 
 
+# Whether the backup of a phone sent a photo, or a user took that mark back.
+PhotoSource = Literal["phone", "not-phone"]
+PhotoKind = Literal["photo", "screenshot", "document", "note", "received"]
+# Who said what kind it is.
+KindBy = Literal["rule", "model", "ai", "user"]
+
+
 class AiQuestion(BaseModel):
     question: str = Field(min_length=1, max_length=300)
     project_id: Optional[UUID] = None
     # Ids of conditions the user took back.
     without: List[str] = Field(default_factory=list, max_length=20)
+    source: Optional[PhotoSource] = None
 
     @field_validator("question", mode="before")
     @classmethod
@@ -602,6 +620,29 @@ class UploadInitIn(BaseModel):
     folder: Optional[str] = Field(default=None, max_length=4000)
     # Finds a file that is already there, and errors on the way.
     sha256: Optional[Sha256] = None
+    # Only from the backup of a phone, for files of its gallery.
+    source: Optional[Literal["phone"]] = None
+
+
+class PhonePhoto(BaseModel):
+    asset_id: UUID
+    sha256: Sha256
+
+
+class PhonePhotosIn(BaseModel):
+    """Photos that the app backed up before it could say where they come from."""
+
+    files: list[PhonePhoto] = Field(max_length=1000)
+
+
+class PhonePhotosOut(BaseModel):
+    marked: int
+
+
+class ServerFeatures(BaseModel):
+    """What this server can do. An app that is newer hides what is missing here."""
+
+    features: list[str]
 
 
 class UploadInitOut(BaseModel):
@@ -778,6 +819,12 @@ class AssetListItem(BaseModel):
     exported: bool = False
     # Quarters of a full turn that the photo was turned. Edits are for the turned photo.
     turn: int = 0
+    # "phone" for photos that the backup of a phone sent.
+    source: Optional[str] = None
+    # Of a photo of a phone: photo, screenshot, document, note or received.
+    kind: Optional[str] = None
+    # A ThumbHash as text, shown until the picture is there.
+    placeholder: Optional[str] = None
 
 
 class StackedPhotos(BaseModel):
@@ -881,6 +928,10 @@ class AssetDetail(BaseModel):
     # The folders the file was in when it was imported.
     folders: List[str] = Field(default_factory=list)
     exported: bool = False
+    # As in the lists, see `AssetListItem`.
+    source: Optional[str] = None
+    kind: Optional[str] = None
+    placeholder: Optional[str] = None
 
 
 class AssetProjectUsage(BaseModel):
@@ -1009,6 +1060,43 @@ class DatabasePlace(BaseModel):
 class DatabasePlaceChange(BaseModel):
     # None leaves the database where it is.
     folder: Optional[str] = Field(default=None, min_length=1, max_length=1000)
+
+
+class WindowFolderOut(BaseModel):
+    # Both None if the dialog was closed without a folder.
+    id: Optional[str] = None
+    name: Optional[str] = None
+
+
+class WindowFile(BaseModel):
+    folder: str = Field(max_length=100)
+    # From the chosen folder on, with "/" on every system. Empty for the folder itself.
+    path: str = Field(default="", max_length=4000)
+
+
+class WindowFolderFile(BaseModel):
+    name: str
+    # None if the file cannot be read.
+    size: Optional[int] = None
+    modified: int
+
+
+class WindowFolderContent(BaseModel):
+    files: List[WindowFolderFile]
+    folders: List[str]
+
+
+class WindowFileChecksum(BaseModel):
+    sha256: str
+
+
+class WindowUpload(WindowFile):
+    # Where to go on after a break.
+    offset: Optional[int] = Field(default=None, ge=0)
+    # Only so much of it, so that the page can say how far a long video is.
+    length: Optional[int] = Field(default=None, gt=0)
+    # Process the photo at once, without another request.
+    finish: bool = False
 
 
 class PhotosToCheck(BaseModel):
@@ -1678,6 +1766,12 @@ class HubAsset(BaseModel):
     label: ColorLabel = ColorLabel.NONE
     projects: List[HubAssetProjectRef] = Field(default_factory=list)
     pair_asset_id: Optional[UUID] = None  # Legacy/Internal use
+    # "phone" for photos that the backup of a phone sent.
+    source: Optional[str] = None
+    # Of a photo of a phone: photo, screenshot, document, note or received.
+    kind: Optional[str] = None
+    # A ThumbHash as text, shown until the picture is there.
+    placeholder: Optional[str] = None
 
 
 class HubProjectSummary(BaseModel):
@@ -1730,6 +1824,14 @@ class SimilarPhotos(BaseModel):
     groups: List[SimilarPhotosGroup]
     #: Including the groups that are not in this answer.
     total: int
+
+
+class KeepSimilar(BaseModel):
+    """All files of a group, also the RAW files."""
+
+    asset_ids: List[UUID] = Field(..., min_length=2, max_length=1000)
+    #: False shows the group again.
+    kept: bool = True
 
 
 class ImageHubFacet(BaseModel):
@@ -1946,6 +2048,16 @@ class ProjectChanges(PhotoChanges):
 
 class PhotoIds(BaseModel):
     asset_ids: List[UUID] = Field(..., min_length=1)
+
+
+class SourceChange(PhotoIds):
+    # Null says nothing about the photos, as before anybody marked them.
+    source: Optional[PhotoSource]
+
+
+class SourceChanged(BaseModel):
+    # What each photo had, to take the change back.
+    before: Dict[UUID, Optional[PhotoSource]]
 
 
 class TrashDelete(BaseModel):
@@ -3011,6 +3123,7 @@ class LibraryFilters(BaseModel):
     dateTo: Optional[str] = None
     only: Optional[str] = None
     origin: Optional[str] = None
+    source: Optional[PhotoSource] = None
 
 
 class AlbumFilters(BaseModel):
@@ -3042,6 +3155,7 @@ class AlbumFilters(BaseModel):
     dateTo: Optional[date] = None
     aiPicks: Optional[Literal[True]] = None
     origin: Optional[Literal["original", "export"]] = None
+    source: Optional[PhotoSource] = None
     area: Optional[MapArea] = None
 
 
@@ -3079,12 +3193,28 @@ class GalleryIn(BaseModel):
     selection: bool = False
     #: How many the owner expects. Visitors may choose more.
     selection_limit: Optional[int] = Field(default=None, ge=1, le=500)
+    # The rest is only for galleries on the gallery host.
+    text: SeveralLines = Field(default="", max_length=2000)
+    sender: OneLine = Field(default="", max_length=120)
+    stars: bool = False
+    comments_allowed: bool = False
+    #: Downloads are as large as the photo.
+    full_size: bool = False
+    #: The number of the photo at the top. Without it, the first one.
+    cover: Optional[int] = Field(default=None, ge=1)
 
 
 class GalleryCreate(GalleryIn):
+    #: On the gallery host in the internet, instead of the address of this server.
+    on_host: bool = False
     # Without a project, photos have the edits of the project they were added to last.
     project_id: Optional[UUID] = None
     photo_ids: List[UUID] = Field(..., min_length=1, max_length=500)
+
+
+class GalleryFirstPhoto(BaseModel):
+    number: int
+    version: int
 
 
 class GalleryOut(BaseModel):
@@ -3108,8 +3238,105 @@ class GalleryOut(BaseModel):
     selection_sent_at: Optional[UtcDatetime]
     #: It was sent, and the owner has not looked at it.
     selection_new: bool
+    #: How many visitors of the gallery host have chosen photos but not sent them.
+    still_choosing: int = 0
     #: How many photos visitors have chosen.
     chosen: int
+    on_host: bool = False
+    #: The whole link, if it does not lead to this server.
+    link: Optional[str] = None
+    #: Whether visitors see the present state.
+    published: bool = True
+    publish_problem: Optional[str] = None
+    text: str = ""
+    sender: str = ""
+    stars: bool = False
+    comments_allowed: bool = False
+    full_size: bool = False
+    cover: Optional[int] = None
+    #: How many comments wait for the owner.
+    open_comments: int = 0
+    #: So that the owner finds a gallery by looking.
+    first_photos: List[GalleryFirstPhoto] = []
+
+
+class GalleryVisitorOut(BaseModel):
+    id: int
+    name: str
+    sent_at: Optional[UtcDatetime]
+    message: str
+    chosen: int
+
+
+class GalleryPhotoOut(BaseModel):
+    number: int
+    asset_id: UUID
+    version: int
+    width: int
+    height: int
+    #: Names of the visitors who chose it. Without a name for those at this server.
+    chosen_by: List[str]
+    note: str = ""
+    #: What visitors gave, with their names.
+    stars: List[tuple[str, int]]
+
+
+class GalleryCommentOut(BaseModel):
+    id: int
+    #: None if it is about the whole gallery.
+    number: Optional[int]
+    text: str
+    shape: Optional[dict[str, Any]]
+    created_at: UtcDatetime
+    done: bool
+    by_owner: bool
+    name: Optional[str]
+
+
+class GalleryDetail(GalleryOut):
+    #: None if the photos were not shared from a project, or it is gone.
+    project_id: Optional[UUID]
+    photos: List[GalleryPhotoOut]
+    visitors: List[GalleryVisitorOut]
+    comments: List[GalleryCommentOut]
+
+
+class GalleryPhotosIn(BaseModel):
+    photo_ids: List[UUID] = Field(..., min_length=1, max_length=500)
+
+
+class GalleryAnswerIn(BaseModel):
+    number: Optional[int] = None
+    text: SeveralLines = Field(..., min_length=1, max_length=2000)
+
+
+class GalleryCommentChange(BaseModel):
+    done: bool
+
+
+class GalleryHostOut(BaseModel):
+    """The small server in the internet that shows galleries."""
+
+    connected: bool
+    address: Optional[str] = None
+    #: Why the last attempt failed.
+    problem: Optional[str] = None
+    reached_at: Optional[UtcDatetime] = None
+    # While Arciva sets one up at Fly.io.
+    setting_up: bool = False
+    step: Optional[Literal["app", "volume", "machine", "start"]] = None
+    setup_error: Optional[str] = None
+
+
+class GalleryHostIn(BaseModel):
+    address: str = Field(..., max_length=300)
+    key: SecretStr = Field(..., min_length=20, max_length=300)
+
+
+class FlySetupIn(BaseModel):
+    token: SecretStr = Field(..., min_length=20, max_length=20_000)
+    name: str = Field(..., max_length=30)
+    organisation: str = Field(default="personal", pattern=r"^[a-z0-9-]{1,60}$")
 
 
 class GalleryPassword(BaseModel):

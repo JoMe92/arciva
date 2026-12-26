@@ -10,7 +10,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Sequence
-from typing import NamedTuple
+from typing import Literal, NamedTuple
 from uuid import UUID
 
 import numpy as np
@@ -34,6 +34,9 @@ MIN_ALIKE = 0.7
 _CHUNK = 4000
 #: How long the model stays in memory after a search.
 KEEP_SECONDS = 300
+
+#: Not yet: the files of the model are loading, or no photo was looked at so far.
+LookState = Literal["on", "waiting", "off"]
 
 _release: asyncio.TimerHandle | None = None
 
@@ -75,6 +78,14 @@ async def is_ready(db: AsyncSession, user_id: UUID) -> bool:
     if not (await photo_scan.load_settings(db, user_id)).things:
         return False
     return (await db.execute(_looks(user_id).limit(1))).first() is not None
+
+
+async def state(db: AsyncSession, user_id: UUID) -> LookState:
+    """For the settings, which tell apart what is off and what only takes time."""
+    if await is_ready(db, user_id):
+        return "on"
+    things = (await photo_scan.load_settings(db, user_id)).things
+    return "waiting" if things else "off"
 
 
 async def _compare(
@@ -131,13 +142,20 @@ async def find_by_words(
 
 
 async def find_alike(
-    db: AsyncSession, user_id: UUID, asset_id: UUID, limit: int
+    db: AsyncSession,
+    user_id: UUID,
+    asset_id: UUID,
+    limit: int,
+    conditions: Sequence[ColumnElement[bool]] = (),
 ) -> list[UUID] | None:
-    """Photos that look like this one, or ``None`` if nobody looked at it yet."""
+    """Photos that look like this one, or ``None`` if nobody looked at it yet.
+
+    The conditions are for the others. The photo itself always comes first.
+    """
     own = await db.execute(_looks(user_id).where(models.Asset.id == asset_id))
     row = own.first()
     if row is None:
         return None
-    found = await _compare(db, user_id, as_rows([row.vector])[0], ())
+    found = await _compare(db, user_id, as_rows([row.vector])[0], conditions)
     ids = [picture.asset_id for picture in found if picture.closeness >= MIN_ALIKE]
     return [asset_id, *(id_ for id_ in ids if id_ != asset_id)][:limit]

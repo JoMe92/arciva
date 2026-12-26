@@ -39,7 +39,7 @@ it('shows no photos while passing them, and a handle with the date if there is o
           minTileWidth={100}
           gap={0}
           padding={0}
-          dateLabel={(item) => `Row ${item}`}
+          dateLabel={(item) => ({ label: `R${item}`, full: `Row ${item}` })}
         >
           {(item, _, passing) => <button>{passing ? 'passing' : item}</button>}
         </PhotoGridLayout>
@@ -57,6 +57,7 @@ it('shows no photos while passing them, and a handle with the date if there is o
   })
   expect(screen.getAllByText('passing').length).toBeGreaterThan(10)
   expect(screen.getByRole('slider')).toHaveAttribute('aria-valuetext', 'Row 2000')
+  expect(screen.getByRole('slider')).toHaveTextContent(/^R2000$/)
   act(() => void vi.advanceTimersByTime(200))
   expect(screen.queryByText('passing')).toBeNull()
   expect(screen.getByText('2000')).toBeInTheDocument()

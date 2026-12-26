@@ -1,17 +1,13 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
+import { installApp, useCanInstall } from '../shared/installApp'
 import { t } from '../shared/i18n'
-
-type BeforeInstallPromptEvent = Event & {
-  readonly platforms?: string[]
-  prompt: () => Promise<void>
-  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>
-}
 
 const IOS_PROMPT_TEXT = t(
   'To install Arciva on iOS, open the Share menu in Safari and pick “Add to Home Screen”.'
 )
 
 const IOS_HINT_KEY = 'arciva-ios-hint-dismissed'
+const HINT_KEY = 'arciva-install-hint-dismissed'
 
 function useIsIosStandalone(): [boolean, boolean] {
   const detectIos = () => {
@@ -56,68 +52,16 @@ function useIsIosStandalone(): [boolean, boolean] {
   return [isIos, isStandalone]
 }
 
+/** Offers to install Arciva, until the user says no. After that, the settings still do. */
 export default function PwaInstallPrompt() {
-  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null)
-  const [promptVisible, setPromptVisible] = useState(false)
+  const canInstall = useCanInstall()
+  const [dismissed, setDismissed] = useState(() => localStorage.getItem(HINT_KEY) !== null)
   const [iosHintDismissed, setIosHintDismissed] = useState(
     () => localStorage.getItem(IOS_HINT_KEY) !== null
   )
-  const [hasInstalled, setHasInstalled] = useState(false)
   const [isIos, isStandalone] = useIsIosStandalone()
-
-  useEffect(() => {
-    if (typeof window === 'undefined') {
-      return
-    }
-
-    const beforeInstallHandler = (event: Event) => {
-      event.preventDefault()
-      setDeferredPrompt(event as BeforeInstallPromptEvent)
-      setPromptVisible(true)
-    }
-
-    const installedHandler = () => {
-      setHasInstalled(true)
-      setPromptVisible(false)
-      setDeferredPrompt(null)
-    }
-
-    window.addEventListener('beforeinstallprompt', beforeInstallHandler)
-    window.addEventListener('appinstalled', installedHandler)
-
-    return () => {
-      window.removeEventListener('beforeinstallprompt', beforeInstallHandler)
-      window.removeEventListener('appinstalled', installedHandler)
-    }
-  }, [])
-
-  const shouldShowIosHint = useMemo(
-    () => isIos && !isStandalone && !iosHintDismissed && !hasInstalled,
-    [isIos, isStandalone, iosHintDismissed, hasInstalled]
-  )
-
-  const handleInstall = useCallback(async () => {
-    if (!deferredPrompt) {
-      return
-    }
-
-    setPromptVisible(false)
-    deferredPrompt.prompt()
-
-    try {
-      const { outcome } = await deferredPrompt.userChoice
-      if (outcome === 'accepted') {
-        setHasInstalled(true)
-      }
-    } catch (error) {
-      console.error('Failed to prompt install', error)
-    }
-    setDeferredPrompt(null)
-  }, [deferredPrompt])
-
-  const handleDismiss = useCallback(() => {
-    setPromptVisible(false)
-  }, [])
+  const promptVisible = canInstall && !dismissed
+  const shouldShowIosHint = isIos && !isStandalone && !iosHintDismissed
 
   if (!promptVisible && !shouldShowIosHint) {
     return null
@@ -134,10 +78,17 @@ export default function PwaInstallPrompt() {
             </p>
           </div>
           <div className="install-hint__actions">
-            <button type="button" className="install-hint__dismiss" onClick={handleDismiss}>
+            <button
+              type="button"
+              className="install-hint__dismiss"
+              onClick={() => {
+                localStorage.setItem(HINT_KEY, '1')
+                setDismissed(true)
+              }}
+            >
               {t('Not now')}
             </button>
-            <button type="button" className="install-hint__cta" onClick={handleInstall}>
+            <button type="button" className="install-hint__cta" onClick={() => void installApp()}>
               {t('Install')}
             </button>
           </div>

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { CloseIcon } from '../features/workspace/components/icons'
 import WarningIcon from '../shared/icons/WarningIcon'
 import { t } from '../shared/i18n'
 
@@ -18,6 +19,7 @@ export default function NoticeBar({
   notice,
   onUndo,
   actionLabel = t('Undo'),
+  second,
   onClose,
 }: {
   /** The time starts again with every new object. */
@@ -25,11 +27,13 @@ export default function NoticeBar({
   onUndo?: () => void
   /** For another action than undo. */
   actionLabel?: string
+  /** Something else to do now, such as opening what was made. */
+  second?: { label: string; onSelect: () => void }
   onClose: () => void
 }) {
   // Nobody is in time while reading or on the way to the button.
   const [held, setHeld] = useState(false)
-  const withAction = Boolean(onUndo)
+  const withAction = Boolean(onUndo || second)
   useEffect(() => {
     if (held || notice.failed) return
     const timer = setTimeout(onClose, withAction ? WITH_ACTION_MS : VISIBLE_MS)
@@ -43,7 +47,7 @@ export default function NoticeBar({
       onPointerLeave={() => setHeld(false)}
       onFocus={() => setHeld(true)}
       onBlur={() => setHeld(false)}
-      className="beside-agent fixed inset-x-4 bottom-[7.5rem] short:bottom-16 z-[75] mx-auto flex max-w-md items-center gap-1 rounded-2xl bg-[var(--text,#1F1E1B)] py-1 pl-4 pr-1 text-sm text-[var(--surface,#FFFFFF)] shadow-xl lg:bottom-8"
+      className="beside-agent fixed inset-x-4 bottom-[7.5rem] short:bottom-16 z-[75] mx-auto flex max-w-md items-center gap-1 rounded-card bg-[var(--text,#1F1E1B)] py-1 pl-4 pr-1 text-sm text-[var(--surface,#FFFFFF)] shadow-xl lg:bottom-8"
     >
       {notice.failed ? <WarningIcon className="mr-2 h-5 w-5 flex-none" /> : null}
       <span className="flex-1 py-2">{notice.message}</span>
@@ -59,13 +63,26 @@ export default function NoticeBar({
           {actionLabel}
         </button>
       ) : null}
+      {second ? (
+        <button
+          type="button"
+          onClick={() => {
+            onClose()
+            second.onSelect()
+          }}
+          className="h-11 px-3 font-semibold underline"
+        >
+          {second.label}
+        </button>
+      ) : null}
       <button
         type="button"
         aria-label={t('Close message')}
+        title={t('Close message')}
         onClick={onClose}
-        className="h-11 w-11 flex-none text-lg"
+        className="icon-button icon-button--plain"
       >
-        <span aria-hidden="true">×</span>
+        <CloseIcon className="h-5 w-5" aria-hidden="true" />
       </button>
     </div>,
     document.body

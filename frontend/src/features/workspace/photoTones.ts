@@ -45,16 +45,21 @@ export function countTones({ data, width, height }: ImageData): PhotoTones {
   }
 }
 
-const HIGHLIGHT_SHADE = [230, 40, 30, 255]
-const SHADOW_SHADE = [40, 110, 255, 255]
+/** A whole pixel as one number, in the order of the bytes on this device. */
+const pixel = (...rgba: number[]) => new Uint32Array(Uint8Array.from(rgba).buffer)[0]
+const HIGHLIGHT_SHADE = pixel(230, 40, 30, 255)
+const SHADOW_SHADE = pixel(40, 110, 255, 255)
 
 /** Red where highlights are lost, blue where shadows are, transparent everywhere else. */
 export function clippedParts({ data, width, height }: ImageData): ImageData {
   const shade = new ImageData(width, height)
-  for (let at = 0; at < data.length; at += 4) {
-    const [r, g, b] = [data[at], data[at + 1], data[at + 2]]
-    if (isWhite(r, g, b)) shade.data.set(HIGHLIGHT_SHADE, at)
-    else if (isBlack(r, g, b)) shade.data.set(SHADOW_SHADE, at)
+  const pixels = new Uint32Array(shade.data.buffer)
+  for (let index = 0, at = 0; index < pixels.length; index++, at += 4) {
+    const r = data[at]
+    const g = data[at + 1]
+    const b = data[at + 2]
+    if (isWhite(r, g, b)) pixels[index] = HIGHLIGHT_SHADE
+    else if (isBlack(r, g, b)) pixels[index] = SHADOW_SHADE
   }
   return shade
 }

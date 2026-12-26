@@ -6,6 +6,7 @@ import {
   createCropDraft,
   cropForPhoto,
   cropFromDraft,
+  finishedSize,
   moveFrame,
   ratioLabel,
   ratioNumbers,
@@ -229,5 +230,22 @@ describe('stored crop', () => {
     const frame = resizeFrame(turned, start, 'nw', -0.07, 0.18)
     expect(frame.x).toBeCloseTo(0.03)
     expect(frame.y).toBeCloseTo(0.28)
+  })
+})
+
+describe('finishedSize', () => {
+  const size = { width: 6000, height: 4000 }
+  const crop = { rotation: 0, aspectRatio: null, rect: null }
+
+  it('counts the pixels that are left after the crop', () => {
+    expect(finishedSize(size, undefined)).toEqual(size)
+    expect(finishedSize(size, { ...crop, rect: { x: 0, y: 0, width: 0.5, height: 0.25 } })).toEqual(
+      { width: 3000, height: 1000 }
+    )
+    expect(finishedSize(size, { ...crop, aspectRatio: 1 })).toEqual({ width: 4000, height: 4000 })
+  })
+
+  it('does not take the shape of a photo for its size', () => {
+    expect(finishedSize({ width: 1.5, height: 1 }, crop)).toBeNull()
   })
 })

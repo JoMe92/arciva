@@ -1,35 +1,27 @@
 import { useEffect, useRef } from 'react'
 import { isDeleteKey, isTyping } from '../../../shared/keyboard'
+import { holdHandlers } from '../../../shared/hold'
 import { t } from '../../../shared/i18n'
 
 /** Shows the original for as long as it is held. */
 export function CompareButton({
   active,
   onChange,
+  hasKey = true,
 }: {
   active: boolean
   onChange: (active: boolean) => void
+  /** With a layer, the key belongs to the brush. */
+  hasKey?: boolean
 }) {
   return (
     <button
       type="button"
       aria-label={t('Hold to show the original')}
       aria-pressed={active}
-      title={t('Hold to show the original (B)')}
-      onPointerDown={(event) => {
-        event.currentTarget.setPointerCapture?.(event.pointerId)
-        onChange(true)
-      }}
-      onPointerUp={() => onChange(false)}
-      onPointerCancel={() => onChange(false)}
-      onLostPointerCapture={() => onChange(false)}
-      onKeyDown={(event) => {
-        if (event.key === ' ' || event.key === 'Enter') onChange(true)
-      }}
-      onKeyUp={() => onChange(false)}
-      onBlur={() => onChange(false)}
-      onContextMenu={(event) => event.preventDefault()}
-      className="absolute right-3 top-3 z-20 inline-flex h-11 min-w-11 touch-none select-none items-center justify-center gap-2 rounded-full bg-black/60 px-3 text-[13px] font-semibold text-white [-webkit-touch-callout:none]"
+      title={hasKey ? t('Hold to show the original (B)') : t('Hold to show the original')}
+      {...holdHandlers(onChange)}
+      className={`${active ? 'btn btn--photo' : 'icon-button icon-button--photo'} absolute right-3 top-3 z-20 touch-none select-none [-webkit-touch-callout:none]`}
     >
       <svg
         viewBox="0 0 24 24"
@@ -63,7 +55,7 @@ export function SplitButton({
       aria-pressed={active}
       title={t('Before and after side by side (Y)')}
       onClick={() => onChange(!active)}
-      className={`btn btn--photo absolute right-16 top-3 z-20 w-control px-0 ${active ? 'ring-2 ring-on-photo' : ''}`}
+      className={`icon-button icon-button--photo absolute right-16 top-3 z-20 ${active ? 'ring-2 ring-on-photo' : ''}`}
     >
       <svg
         viewBox="0 0 24 24"

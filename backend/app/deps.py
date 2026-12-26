@@ -28,6 +28,8 @@ class Settings(BaseSettings):
     # The header in which the proxy names the visitor, such as Fly-Client-IP. Only if
     # nobody can reach the server without this proxy.
     client_address_header: str = ""
+    # Another image for the gallery host that Arciva sets up at Fly.io. For trying it.
+    gallery_host_image: str = ""
     # Accounts without a second factor can only set one up.
     require_second_factor: bool = False
     # Limits for each account, for servers with users who do not know each other.

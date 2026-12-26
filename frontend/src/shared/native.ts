@@ -1,4 +1,5 @@
 import { t } from './i18n'
+import { loadFile } from './api/files'
 /** What the app for phones adds to the interface. In a browser, none of this is there. */
 
 type Bridge = {
@@ -89,7 +90,7 @@ async function pass(app: Bridge, files: File[]): Promise<string[]> {
 /** Saves an image or film in the gallery of the phone, other files in the downloads. */
 export async function saveNatively(url: string, name: string): Promise<void> {
   const app = bridge()!
-  const blob = await (await fetch(url)).blob()
+  const blob = await (await loadFile(url)).blob()
   const ids = await pass(app, [new File([blob], name, { type: blob.type })])
   await app.nativePromise('ArcivaFiles', 'save', { ids })
 }

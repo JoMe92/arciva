@@ -2,12 +2,16 @@ import { useEffect, useRef, useState } from 'react'
 import { restoreBackup } from '../../shared/api/backups'
 import type { ProjectApiResponse } from '../../shared/api/projects'
 import { t } from '../../shared/i18n'
+import { formatPercent } from '../../shared/format'
 
 /** Makes a new project of a backup. */
 export default function RestoreBackup({
   onRestored,
+  onBusyChange,
 }: {
   onRestored: (project: ProjectApiResponse) => void
+  /** While a backup is sent and unpacked, the dialog around it must not close. */
+  onBusyChange?: (busy: boolean) => void
 }) {
   const inputRef = useRef<HTMLInputElement>(null)
   const abortRef = useRef<AbortController | null>(null)
@@ -20,6 +24,7 @@ export default function RestoreBackup({
     abortRef.current = controller
     setError(null)
     setSent(0)
+    onBusyChange?.(true)
     try {
       onRestored(await restoreBackup(file, { signal: controller.signal, onProgress: setSent }))
     } catch (reason) {
@@ -27,11 +32,12 @@ export default function RestoreBackup({
       setError(reason instanceof Error ? reason.message : t('Try it again.'))
     } finally {
       setSent(null)
+      onBusyChange?.(false)
     }
   }
 
   return (
-    <section className="border-t border-border pt-4" aria-label={t('From a backup')}>
+    <section aria-label={t('From a backup')}>
       {sent === null ? (
         <>
           <button
@@ -47,15 +53,19 @@ export default function RestoreBackup({
         </>
       ) : (
         <>
-          <progress
-            aria-label={t('Restoring the backup')}
-            value={sent < 1 ? sent : undefined}
-            max={1}
-          />
+          {sent < 1 ? (
+            <progress aria-label={t('Restoring the backup')} value={sent} />
+          ) : (
+            <div
+              role="progressbar"
+              aria-label={t('Restoring the backup')}
+              className="progress-unknown"
+            />
+          )}
           <div className="flex items-center justify-between gap-3">
-            <p className="field-hint">
+            <p className="mt-1 text-footnote tabular-nums text-text-muted">
               {sent < 1
-                ? t('Sending the backup: {value} %', { value: Math.floor(sent * 100) })
+                ? t('Sending the backup: {value}', { value: formatPercent(sent) })
                 : t('Unpacking…')}
             </p>
             {sent < 1 ? (

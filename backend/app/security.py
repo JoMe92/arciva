@@ -11,7 +11,7 @@ from functools import lru_cache
 from argon2 import PasswordHasher, exceptions as argon2_exceptions
 from fastapi import Depends, HTTPException, Request, Response
 from itsdangerous import BadSignature, SignatureExpired, TimestampSigner
-from sqlalchemy import select
+from sqlalchemy import bindparam, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from . import models, photo_owner
@@ -268,6 +268,16 @@ def clear_session_cookie(response: Response) -> None:
 account_requests = attempts.Limit(0, 60)
 
 
+#: Made once, as each request asks it.
+_SESSION_QUERY = (
+    select(models.UserSession, models.User)
+    .join(models.User, models.User.id == models.UserSession.user_id)
+    .where(models.UserSession.id == bindparam("session_id"))
+    # It has no photos, so there is nothing to leave out.
+    .execution_options(include_deleted=True)
+)
+
+
 async def _load_session(
     db: AsyncSession,
     signed_value: str,
@@ -283,13 +293,7 @@ async def _load_session(
     if not parsed:
         return None
     session_id, raw_token = parsed
-    row = (
-        await db.execute(
-            select(models.UserSession, models.User)
-            .join(models.User, models.User.id == models.UserSession.user_id)
-            .where(models.UserSession.id == session_id)
-        )
-    ).one_or_none()
+    row = (await db.execute(_SESSION_QUERY, {"session_id": session_id})).one_or_none()
     if not row:
         return None
     session, user = row

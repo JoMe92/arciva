@@ -38,6 +38,13 @@ class OfflinePlugin : Plugin() {
         return JSObject().put("connected", Offline.server?.connected ?: true).put("projects", JSArray(projects))
     }
 
+    /** Those of the addresses that can be shown without a connection. */
+    @PluginMethod
+    fun has(call: PluginCall) {
+        val paths = call.getArray("paths")?.toList<String>().orEmpty()
+        call.resolve(JSObject().put("here", JSArray(paths.filter { Offline.server?.has(it) == true })))
+    }
+
     /** Somebody has logged in. */
     @PluginMethod
     fun use(call: PluginCall) {

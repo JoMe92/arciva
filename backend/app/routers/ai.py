@@ -164,6 +164,7 @@ async def search(
             body.project_id,
             without=body.without,
             may_ask=enabled,
+            source=body.source,
         )
     except photo_search.NotSwitchedOn as exc:
         raise HTTPException(409, str(exc)) from exc
@@ -220,6 +221,8 @@ async def _search_state(db: AsyncSession, user: models.User) -> schemas.AiSearch
             for program, here, ready in zip(assistants.PROGRAMS, installed, signed_in)
         ],
         by_itself=settings.starts_by_itself,
+        look=await picture_search.state(db, user.id),
+        candidates=photo_search.CANDIDATES,
     )
 
 

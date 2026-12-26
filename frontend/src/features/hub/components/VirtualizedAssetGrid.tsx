@@ -4,6 +4,8 @@ import { useFastScroll } from '../../../shared/hooks/useFastScroll'
 import { useKeepPlace } from '../../../shared/hooks/useKeepPlace'
 import { usePinchColumns } from '../../../shared/hooks/usePinchColumns'
 import { useVisibleRange } from '../../../shared/hooks/useVisibleRange'
+import { cellIndex, nextIndex, useGridFocus } from '../../../shared/hooks/useGridFocus'
+import type { DateName } from '../../../shared/dateScale'
 import { newPlace, type GridPlace } from '../../../shared/gridPlace'
 import { MIN_COLUMNS } from '../../../shared/thumbSize'
 import { GridCell, type RenderCell } from '../../../shared/components/GridCell'
@@ -27,8 +29,13 @@ type VirtualizedGridProps<T> = {
   itemKey: (item: T) => React.Key
   renderItem: RenderCell<T>
   onScrollMetrics?: (metrics: VirtualMetrics) => void
-  /** Date of an item, for lists sorted by date. Long lists then get a handle. */
-  dateLabel?: (item: T) => string
+  /**
+   * Selects an item with the keyboard: Space the one with the focus, Shift with an arrow key
+   * all from `from` to it.
+   */
+  onKeySelect?: (item: T, from?: T) => void
+  /** Name of the date of an item, for lists sorted by date. Long lists then get a handle. */
+  dateLabel?: (item: T) => DateName
 }
 
 const PADDING = 2
@@ -46,6 +53,7 @@ export default function VirtualizedAssetGrid<T>({
   itemKey,
   renderItem,
   onScrollMetrics,
+  onKeySelect,
   dateLabel,
 }: VirtualizedGridProps<T>) {
   const scrollRef = useRef<HTMLDivElement | null>(null)
@@ -111,16 +119,39 @@ export default function VirtualizedAssetGrid<T>({
   const totalRows = Math.max(1, Math.ceil(items.length / columns))
   const { start, end } = useVisibleRange(scroller, { count: totalRows, stride: rowStride })
   const visible = items.slice(start * columns, end * columns)
+  const focusItem = useGridFocus(scroller, { count: items.length, columns, stride: rowStride })
+  const handleKeyDown = (event: React.KeyboardEvent) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return
+    const from = cellIndex(event.target)
+    if (from < 0) return
+    if (event.key === ' ' && onKeySelect && !event.repeat) {
+      event.preventDefault()
+      onKeySelect(items[from])
+      return
+    }
+    const to = nextIndex(event.key, from, { count: items.length, columns })
+    if (to === null) return
+    event.preventDefault()
+    if (to === from) return
+    if (event.shiftKey) onKeySelect?.(items[to], items[from])
+    focusItem(to)
+  }
   const labelAt = (scrollTop: number) => {
     const row = Math.max(0, Math.floor(scrollTop / rowStride))
     const item = items[Math.min(items.length - 1, row * columns)]
-    return item && dateLabel ? dateLabel(item) : ''
+    return item && dateLabel ? dateLabel(item) : null
   }
 
   return (
     <div className="relative h-full">
       <div
         ref={setScrollRef}
+        onKeyDown={handleKeyDown}
+        // Some browsers click a button when the key comes up again.
+        onKeyUp={(event) => {
+          if (event.key === ' ' && onKeySelect && cellIndex(event.target) >= 0)
+            event.preventDefault()
+        }}
         className={`h-full overflow-y-auto overscroll-contain [overflow-anchor:none] ${pinch ? 'touch-pan-y' : ''}`}
       >
         <div
@@ -140,14 +171,19 @@ export default function VirtualizedAssetGrid<T>({
             }}
           >
             {visible.map((item, index) => (
-              <GridCell
+              <div
                 key={itemKey(item)}
-                item={item}
-                index={start * columns + index}
-                passing={passing}
-                width={actualColumnWidth}
-                render={renderItem}
-              />
+                data-grid-index={start * columns + index}
+                className="min-w-0"
+              >
+                <GridCell
+                  item={item}
+                  index={start * columns + index}
+                  passing={passing}
+                  width={actualColumnWidth}
+                  render={renderItem}
+                />
+              </div>
             ))}
           </div>
         </div>

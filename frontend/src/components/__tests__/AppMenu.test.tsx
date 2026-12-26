@@ -4,6 +4,9 @@ import { describe, expect, it, vi } from 'vitest'
 import AppMenu from '../AppMenu'
 import { usePageMenu } from '../pageMenu'
 
+vi.mock('../../features/auth/useAnalogTools', () => ({
+  useAnalogTools: () => ({ analogTools: false }),
+}))
 vi.mock('../modals/GeneralSettingsDialog', () => ({
   default: () => <div role="dialog" aria-label="Settings" />,
 }))

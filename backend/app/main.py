@@ -6,7 +6,7 @@ import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
-from fastapi import FastAPI, Query
+from fastapi import Depends, FastAPI, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from starlette.datastructures import Headers
@@ -15,8 +15,9 @@ from starlette.middleware.gzip import GZipMiddleware
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 import arciva_imaging
-from . import db
+from . import db, models, schemas
 from .deps import address_for_log, get_settings
+from .features import FEATURES
 from .middleware import (
     MAX_JSON_BYTES,
     ClientAddressMiddleware,
@@ -50,6 +51,7 @@ from .routers import (
     edit_tools,
     export_jobs,
     galleries,
+    gallery_host,
     helper_work,
     helpers,
     home_storage,
@@ -62,6 +64,7 @@ from .routers import (
     storage_space,
     storage_work,
     things,
+    window_folders,
 )
 from .routers.galleries import PRIVATE_PAGE
 from .logging_utils import setup_logging
@@ -69,7 +72,9 @@ from .originals import OriginalLost, OriginalsUnavailable
 from .resources import RENDERED_AT_ONCE
 from .services import annotations, home_orders, identity, jobs, setup_code
 from .services import export_jobs as export_jobs_service
+from .services import gallery_host as gallery_host_service
 from .schema_utils import ensure_base_schema
+from .security import get_current_user
 from .version import VERSION
 
 try:  # Optional OpenTelemetry integration
@@ -236,10 +241,12 @@ def create_app() -> FastAPI:
             await setup_code.announce(session)
         exports = asyncio.create_task(export_jobs_service.continue_unfinished())
         home = asyncio.create_task(home_orders.look_after_forever())
+        host = asyncio.create_task(gallery_host_service.look_after_forever())
         if s.redis_url:
             yield
             exports.cancel()
             home.cancel()
+            host.cancel()
             await annotations.finish_writing()
             await jobs.close()
             return
@@ -253,6 +260,7 @@ def create_app() -> FastAPI:
         finally:
             exports.cancel()
             home.cancel()
+            host.cancel()
             jobs.use_local_queue(None)
             await local_jobs.stop()
 
@@ -320,6 +328,7 @@ def create_app() -> FastAPI:
     app.include_router(photo_stacks.router)
     app.include_router(moves.router)
     app.include_router(trash.router)
+    app.include_router(gallery_host.router)
     app.include_router(galleries.router)
     app.include_router(galleries.public_router)
     app.include_router(export_jobs.router)
@@ -327,6 +336,7 @@ def create_app() -> FastAPI:
     app.include_router(agent.router)
     app.include_router(network.router)
     app.include_router(database_place.router)
+    app.include_router(window_folders.router)
     app.include_router(helpers.router)
     app.include_router(backups.router)
     app.include_router(helper_work.router)
@@ -336,6 +346,10 @@ def create_app() -> FastAPI:
     app.include_router(processing.router)
     app.include_router(storage_space.router)
     app.include_router(things.router)
+
+    @app.get("/v1/features", response_model=schemas.ServerFeatures)
+    async def features(_user: models.User = Depends(get_current_user)):
+        return schemas.ServerFeatures(features=list(FEATURES))
 
     @app.get("/health")
     async def health(

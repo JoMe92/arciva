@@ -98,7 +98,8 @@ async def input_files(db: AsyncSession, held: Held) -> dict[str, Path] | None:
     if row is None or asset is None:
         return None
     storage = PosixStorage.from_env()
-    original = await home_files.bring(storage, asset.storage_uri)
+    # None would mean that nobody waits. Who hands it out looks for the file.
+    original = await home_files.bring(storage, asset.storage_uri, also_empty=True)
     if original is None:
         return None
     images = storage.edit_images(UUID(row.details["edited"]))

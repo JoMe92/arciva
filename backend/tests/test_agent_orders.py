@@ -191,6 +191,26 @@ async def library(client, TestSessionLocal):
     return Library(TestSessionLocal, project, photos[:60], own)
 
 
+@pytest.mark.parametrize(
+    "stars, own, suggested, said",
+    [
+        (
+            4,
+            0,
+            9,
+            "You gave these stars to none of them yourself. They only have stars",
+        ),
+        (4, 1, 1, "You gave 4 stars or more to 1 of them yourself. The other one only"),
+        (5, 1234, 2, "You gave 5 stars to 1,234 of them yourself. The other 2 only"),
+        (1, 2, 1234, "You gave stars to 2 of them yourself. The other 1,234 only"),
+    ],
+)
+def test_whose_stars_in_whole_sentences(stars, own, suggested, said):
+    sentences = agent._whose_stars(stars, own, suggested)
+    assert " ".join(sentences).startswith(said)
+    assert all(sentence.endswith(".") for sentence in sentences)
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize("choice", [None, "own"])
 async def test_asks_whose_stars_count(chat, library, choice):
@@ -200,6 +220,7 @@ async def test_asks_whose_stars_count(chat, library, choice):
         "Adjust 60 photos? You gave 4 stars or more to 20 of them yourself. The other "
         "40 only have stars that the AI suggested."
     )
+    assert " ".join(question.sentences) == question.text
     assert (question.button, question.photo_count) == ("All 60", 60)
     assert [(x.id, x.label) for x in question.choices] == [("own", "Only my 20")]
     last = await chat.end(path)

@@ -693,7 +693,7 @@ function Steps({ turn }: { turn: AgentTurn }) {
             <path d={MARKS[step.state]} />
           </svg>
           <span className="min-w-0 [overflow-wrap:anywhere]">
-            {step.label}
+            {fromServer(step.label)}
             {step.state === 'declined' ? ` ${t('(you said no)')}` : ''}
             {step.state === 'failed' ? ` ${t('(did not work)')}` : ''}
           </span>
@@ -737,11 +737,11 @@ function Question({
     decide(turnId, question.id, agreed, choice).catch(() => setSent(false))
   }
   return (
-    <Card label={question.text}>
-      <AgentPhotos photos={question.photos} count={question.photo_count} />
+    <Card label={question.sentences.map(fromServer).join(' ')}>
+      <AgentPhotos photos={question.photos} count={question.photo_count} short />
       <div className="flex flex-wrap gap-2">
         <button type="button" className={primary} disabled={sent} onClick={() => answer(true)}>
-          {question.button}
+          {fromServer(question.button)}
         </button>
         {question.choices.map(({ id, label }) => (
           <button
@@ -751,7 +751,7 @@ function Question({
             disabled={sent}
             onClick={() => answer(true, id)}
           >
-            {label}
+            {fromServer(label)}
           </button>
         ))}
         <button type="button" className={pill} disabled={sent} onClick={() => answer(false)}>

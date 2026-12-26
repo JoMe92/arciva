@@ -20,7 +20,8 @@ export type AgentPlace = {
 
 export type AgentQuestion = {
   id: string
-  text: string
+  /** Whole sentences, for `fromServer`. */
+  sentences: string[]
   button: string
   /** Other ways to say yes, such as only a part of the photos. */
   choices: { id: string; label: string }[]

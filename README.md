@@ -28,7 +28,7 @@ Arciva is a self-hosted photo archive and editor that is organised around projec
 
 | Where | How |
 | :--- | :--- |
-| Windows, Linux or Mac you work at | [Desktop application](docs/desktop.md), in its own window |
+| Windows or Linux computer you work at | [Desktop application](docs/desktop.md), in its own window |
 | Raspberry Pi or server without a screen | [Docker](docs/installation.md), or [`arciva serve`](docs/desktop.md#without-a-screen) |
 | WSL | [`arciva serve`](docs/desktop.md#wsl) or Docker |
 | Phone or tablet, also iPhone | Browser, or the [app for Android](docs/user-guide/phone.md#app-for-android), with the address of one of the above |
@@ -56,7 +56,7 @@ backend/    FastAPI app, background worker, tests
 frontend/   React app (installable PWA)
 native/     Rust image pipeline, used from Python
 mobile/     Apps for Android and iPhone
-packaging/  Desktop application for Windows, macOS and Linux
+packaging/  Desktop application for Windows and Linux
 deploy/     Docker Compose files and settings template
 openspec/   Specifications of the current behaviour, and past changes
 docs/       Documentation

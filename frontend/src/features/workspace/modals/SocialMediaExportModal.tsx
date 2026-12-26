@@ -233,7 +233,7 @@ export function SocialMediaExportModal({ onClose, ...props }: Props) {
     >
       <div className="flex flex-col gap-3 short:flex-row sm:flex-row sm:gap-4">
         <div
-          className={`sticky top-0 z-10 flex min-w-0 flex-none items-center justify-center rounded-2xl bg-[var(--surface-subtle,#FBF7EF)] p-2 short:h-[44dvh] short:flex-1 short:self-start sm:h-[50dvh] sm:flex-1 sm:self-start ${several ? 'h-[22dvh]' : 'h-[30dvh]'}`}
+          className={`sticky top-0 z-10 flex min-w-0 flex-none items-center justify-center rounded-2xl shadow-[0_0_0_8px_var(--surface)] bg-[var(--surface-subtle,#FBF7EF)] p-2 short:h-[44dvh] short:flex-1 short:self-start sm:h-[50dvh] sm:flex-1 sm:self-start ${several ? 'h-[22dvh]' : 'h-[30dvh]'}`}
         >
           {problem ? (
             <p role="alert" className="text-center text-[13px]">

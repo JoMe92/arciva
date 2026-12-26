@@ -1,0 +1,123 @@
+import { describe, expect, it } from 'vitest'
+
+/* A number in a review is only worth something if it leads to exactly one rule. */
+
+const PAGES = Object.fromEntries(
+  Object.entries(
+    import.meta.glob<string>('../../../../docs/design-system/*.md', {
+      query: '?raw',
+      import: 'default',
+      eager: true,
+    })
+  ).map(([path, text]) => [path.split('/').at(-1) as string, text])
+)
+const GALLERY = Object.values(
+  import.meta.glob<string>('../Gallery.tsx', { query: '?raw', import: 'default', eager: true })
+)[0]
+const TESTS = [
+  // A file does not find itself.
+  '/ruleNumbers.test.ts',
+  ...Object.keys(import.meta.glob('/src/**/*.test.{ts,tsx}')),
+  ...Object.keys(import.meta.glob('../../../../backend/tests/*.py')),
+]
+
+const RULES = PAGES['rules.md']
+const NUMBER = /^(P|[A-Z]+-)(\d+)$/
+const cells = (row: string) =>
+  row
+    .split('|')
+    .slice(1, -1)
+    .map((cell) => cell.trim())
+const rows = (text: string) =>
+  text
+    .split('\n')
+    .filter((line) => line.startsWith('| '))
+    .map(cells)
+    .filter(([first]) => NUMBER.test(first))
+
+const [counting, givenUp = ''] = RULES.split('\n## Given up')
+const rules = rows(counting)
+const numbers = [...rules, ...rows(givenUp)].map(([number]) => number)
+const letters = [...new Set(numbers.map((number) => number.replace(/-?\d+$/, '')))]
+/** Every place where a text names a rule, also as the end of "SEL-1 to SEL-7". */
+const named = (text: string) =>
+  [
+    ...text.matchAll(
+      new RegExp(
+        `(?<![\\w-])((?:${letters.filter((one) => one !== 'P').join('|')})-\\d+|P\\d+)\\b`,
+        'g'
+      )
+    ),
+  ].map((match) => match[1])
+
+/** The address of a title, as GitHub and the website make it. */
+const anchor = (title: string) =>
+  title
+    .toLowerCase()
+    .replace(/[^\w\- ]/g, '')
+    .replace(/ /g, '-')
+const anchors = Object.fromEntries(
+  Object.entries(PAGES).map(([name, text]) => [
+    name,
+    new Set([...text.matchAll(/^#{1,4} (.+)$/gm)].map((match) => anchor(match[1]))),
+  ])
+)
+
+describe('numbers of the rules', () => {
+  it('give every rule one number, in rising order', () => {
+    expect(rules.length).toBeGreaterThan(150)
+    expect(numbers.filter((number, index) => numbers.indexOf(number) !== index)).toEqual([])
+    const falling = rules.filter(([number], index) => {
+      const [, group, count] = number.match(NUMBER) ?? []
+      const [, before, last] = rules[index - 1]?.[0].match(NUMBER) ?? []
+      return group === before && Number(count) <= Number(last)
+    })
+    expect(falling.map(([number]) => number)).toEqual([])
+  })
+
+  it('say for every rule where it is explained and what checks it', () => {
+    const unclear = rules.filter(([, rule, more, check]) => {
+      const checks = (check ?? '').split(', ')
+      return (
+        !rule ||
+        !/^\[[^\]]+\]\([\w.#-]+\)$/.test(more ?? '') ||
+        !checks.every((one) => /^(Eye|Audit|`[\w.]+`)$/.test(one))
+      )
+    })
+    expect(unclear.map(([number]) => number)).toEqual([])
+    const tests = rules.flatMap(([, , , check]) =>
+      [...check.matchAll(/`([\w.]+)`/g)].map((match) => match[1])
+    )
+    expect(tests.length).toBeGreaterThan(20)
+    expect(
+      [...new Set(tests)].filter((name) => !TESTS.some((path) => path.endsWith(`/${name}`)))
+    ).toEqual([])
+  })
+
+  it('only lead to titles that exist', () => {
+    const lost = Object.entries(PAGES).flatMap(([name, text]) =>
+      [...text.matchAll(/\]\(([\w-]+\.md)?(?:#([\w-]+))?\)/g)]
+        .map(([link, page = name, title]) => ({ link, page, title }))
+        .filter(({ page, title }) => !anchors[page] || (title && !anchors[page].has(title)))
+        .map(({ link }) => `${name}: ${link}`)
+    )
+    expect(lost).toEqual([])
+  })
+
+  it('are only named where the rule exists', () => {
+    const unknown = Object.entries({ ...PAGES, 'Gallery.tsx': GALLERY }).flatMap(([name, text]) =>
+      named(text)
+        .filter((number) => !numbers.includes(number))
+        .map((number) => `${name}: ${number}`)
+    )
+    expect(unknown).toEqual([])
+  })
+
+  it('stand at every finding', () => {
+    const findings = PAGES['findings.md'].split('\n').filter((line) => /^\| D\d+ /.test(line))
+    expect(findings.length).toBeGreaterThan(20)
+    expect(
+      findings.filter((row) => !named(cells(row)[3]).length).map((row) => cells(row)[0])
+    ).toEqual([])
+  })
+})

@@ -9,6 +9,7 @@ import type {
 import type { CalibrationValues, LookNumbers, OwnProfile } from '../../shared/api/profiles'
 import { t } from '../../shared/i18n'
 import { fixed } from '../../shared/language'
+import { formatNumber } from '../../shared/format'
 
 export const PROFILES_KEY = ['color-profiles']
 export const TABLES_KEY = ['lookup-tables']
@@ -108,7 +109,7 @@ export function qualityOf(average: number): { good: boolean; text: string } {
 
 const some = (patches: number[]) =>
   patches.length > 4
-    ? t('{length} patches', { length: patches.length })
+    ? t('{length} patches', { length: formatNumber(patches.length) })
     : patches.map((patch) => PATCH_NAMES[patch]).join(', ')
 
 /** A warning as a sentence that says what helps. */

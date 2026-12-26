@@ -1,10 +1,13 @@
+import Section from '../components/Section'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router-dom'
 import { AppHeader, BottomNav } from '../components/AppNav'
 import PageTitle from '../components/PageTitle'
 import EmptyState from '../components/EmptyState'
+import Loading from '../components/Loading'
 import SettingsDialog from '../components/modals/SettingsDialog'
+import DeleteQuestion from '../components/DeleteQuestion'
 import ModalShell from '../components/modals/ModalShell'
 import { countLabel } from '../features/hub/utils'
 import { refreshThings, SUBJECTS_KEY } from '../features/things/keys'
@@ -53,13 +56,10 @@ export default function People() {
               {t('Could not load people and things. {message}', { message: query.error.message })}
             </p>
           ) : query.isLoading ? (
-            <p role="status" className="m-auto text-body text-text-muted">
-              {t('Loading…')}
-            </p>
+            <Loading>{t('Loading people and things…')}</Loading>
           ) : sections.length ? (
             sections.map(({ title, subjects }) => (
-              <section key={title} aria-label={title} className="space-y-3">
-                <h2 className="text-title2">{title}</h2>
+              <Section page key={title} title={title}>
                 <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8">
                   {subjects.map((subject) => (
                     <li key={subject.id}>
@@ -81,7 +81,7 @@ export default function People() {
                     </li>
                   ))}
                 </ul>
-              </section>
+              </Section>
             ))
           ) : (
             <div className="m-auto">
@@ -157,6 +157,7 @@ function SubjectDialog({ subject, onClose }: { subject: Subject; onClose: () => 
       title={titleOf(subject)}
       subtitle={countLabel(subject.asset_count)}
       onClose={onClose}
+      done
     >
       <div className="flex flex-col gap-4 sm:flex-row">
         <Cover subject={subject} className="h-32 w-32 shrink-0 self-center sm:self-start" />
@@ -197,21 +198,16 @@ function SubjectDialog({ subject, onClose }: { subject: Subject; onClose: () => 
             )}
           </div>
           {forgetting ? (
-            <div role="alert" className="message message--warning space-y-2">
-              <p>
-                {t(
-                  'The name and what belongs together will be deleted. The photos stay. This cannot be undone.'
-                )}
-              </p>
-              <button
-                type="button"
-                className="btn btn--danger btn--compact"
-                disabled={act.isPending}
-                onClick={() => act.mutate(() => forgetSubject(subject.id))}
-              >
-                {t('Forget {value}', { value: subject.name ?? t('this group') })}
-              </button>
-            </div>
+            <DeleteQuestion
+              deleteLabel={t('Forget {value}', { value: subject.name ?? t('this group') })}
+              busy={act.isPending}
+              onDelete={() => act.mutate(() => forgetSubject(subject.id))}
+              onKeep={() => setForgetting(false)}
+            >
+              {t(
+                'The name and what belongs together will be deleted. The photos stay. This cannot be undone.'
+              )}
+            </DeleteQuestion>
           ) : null}
           {act.error ? (
             <p role="alert" className="field-error">

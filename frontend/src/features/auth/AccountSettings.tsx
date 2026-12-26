@@ -5,6 +5,7 @@ import { useAuth } from './AuthContext'
 import Devices from './Devices'
 import SecondFactor from './SecondFactor'
 import SecurityEvents from './SecurityEvents'
+import Section from '../../components/Section'
 import { t } from '../../shared/i18n'
 
 /** The account that is logged in, and what can be done with it. */
@@ -14,10 +15,15 @@ export default function AccountSettings() {
   const [done, setDone] = useState<string | null>(null)
 
   return (
-    <section className="space-y-5">
+    <Section
+      title={t('Account')}
+      hint={
+        <span className="break-words">
+          {t('You are logged in as {email}.', { email: user?.email ?? '' })}
+        </span>
+      }
+    >
       <div className="space-y-3">
-        <h3 className="text-[15px] font-semibold">{t('Account')}</h3>
-        <p className="field-hint break-words">{user?.email}</p>
         {changing ? (
           <AccountForm
             action={t('Change password')}
@@ -59,7 +65,7 @@ export default function AccountSettings() {
             }}
             className="btn btn--secondary"
           >
-            {t('Change password')}
+            {t('Change password…')}
           </button>
         )}
         {done ? (
@@ -71,6 +77,6 @@ export default function AccountSettings() {
       <SecondFactor />
       <Devices />
       <SecurityEvents load={() => fetchEvents()} title={t('Recent activity')} />
-    </section>
+    </Section>
   )
 }

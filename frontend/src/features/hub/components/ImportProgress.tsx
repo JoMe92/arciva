@@ -1,13 +1,12 @@
 import ProgressState from '../../../components/ProgressState'
 import { ImportIcon } from '../../workspace/components/icons'
-import { formatBytes } from '../../../shared/formatBytes'
 import { useImport } from '../importPhotos'
 import { haltText, showQueue, useServerState } from '../importProgress'
 import { useTimeLeft } from '../timeLeft'
 import { countLabel } from '../utils'
 import ImportBar from './ImportBar'
 import { t } from '../../../shared/i18n'
-import { LOCALE } from '../../../shared/language'
+import { formatBytes, formatNumber } from '../../../shared/format'
 
 /** Takes the place of an empty page until the first photos of an import can be shown. */
 export default function ImportProgress() {
@@ -38,8 +37,8 @@ export default function ImportProgress() {
           <>
             <span>
               {t('{done} of {total} uploaded', {
-                done: uploading.done.toLocaleString(LOCALE),
-                total: uploading.total.toLocaleString(LOCALE),
+                done: formatNumber(uploading.done),
+                total: formatNumber(uploading.total),
               })}
             </span>
             <span>

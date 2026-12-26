@@ -1,0 +1,167 @@
+# Interactions
+
+What a click, a tap, a drag and a key do. The same movement of the hand does the same thing wherever it is made: that is what makes an app feel like one app.
+
+The rules of this page have the numbers INPUT-1 to INPUT-9, EDIT-1 to EDIT-12 and LAYER-1 to LAYER-8 in [Rules](rules.md#mouse-finger-and-keys). Many of them repeat a [specification](../../openspec/specs), which is named and comes first. All keys are in the [list for users](../user-guide/shortcuts.md) and in the app behind `?`.
+
+## Three ways in
+
+Every function can be reached with a mouse, a finger and the keyboard (P3, KEY-1). So for every function:
+
+| A mouse can also | A finger can also | The keyboard can also |
+| --- | --- | --- |
+| hover, right-click, double click, turn the wheel, hold Ctrl and Shift | hold, swipe, pinch, tap twice | press one letter |
+
+None of these is ever the only way (INPUT-1). What a hover shows is always there on touch screens. What a right-click offers is also in a bar or a menu (MENU-7). What a swipe or a pinch does also has a button. What a letter does also has a button, whose `title` names the letter (KEY-5).
+
+## A photo in a grid
+
+| | Desktop | Phone |
+| --- | --- | --- |
+| Click or tap | Chooses the photo | Opens it. While choosing: chooses it |
+| Double click, or Enter | Opens it | |
+| Ctrl + click | Adds it to the chosen ones, or takes it out | |
+| Shift + click | Chooses all from the last one to this one | |
+| The circle on the tile | Appears below the mouse; a click chooses without opening | Appears while choosing |
+| Right-click | The menu, for all chosen photos if this is one of them | |
+| Holding a finger | | Begins to choose, with this photo. It never opens a menu in a grid |
+| Pinch | | More or fewer columns |
+| Arrow keys, Home, End | Go to the photo beside, above, below, the first, the last. With Shift they choose | |
+| 1 to 5, 0, P, X, U, 6 to 9 | Stars, pick, reject, colour label, for all chosen photos. The same key again takes it back | |
+| Delete | Takes the chosen photos out, at once and with "Undo" | |
+| Escape | Ends choosing | "Done" ends choosing |
+
+- This is the grid of a project, as the specifications `photo-grid`, `keyboard-shortcuts`, `context-menus` and `mobile-photo-workflow` describe it (INPUT-2, INPUT-3, SEL-1 to SEL-3).
+- A photo cannot be dragged. Nothing in Arciva is moved by dragging a tile.
+- In the library, a click opens the photo and "Select" begins to choose. Whether both grids should work the same is [not decided](#not-decided-yet).
+
+## An open photo
+
+| | Mouse | Finger | Keys |
+| --- | --- | --- | --- |
+| Next and previous photo | Arrows beside the photo or over the strip; a click in the strip | Swipe to the side; a tap in the strip | ← → |
+| Zoom | Wheel, at the place of the pointer; buttons on the photo; double click: closer, or back to the whole photo | Pinch, at the place of the fingers; tap twice | + − 0 |
+| Move a photo that is zoomed | Drag | Drag | |
+| Only the photo | Button beside the zoom | One tap | F |
+| Without the edits | Hold the button on the photo | Hold the button | Hold B |
+| Before and after side by side | Button on the photo; drag the line | The same | Y; ← → on the line |
+| Menu | Right-click | Hold | Shift + F10 |
+| Leave | The way back of the screen | The same, or the back of the phone | Escape |
+
+- Zoom goes from the whole photo to its real pixels, and keeps the place under the pointer or the fingers (INPUT-4, specification `mobile-photo-workflow`).
+- The photo follows the finger while it swipes, and the next one is already beside it (MOTION-3).
+- Escape leaves one thing with each press, the innermost first: a menu, a dialog, a tool, "Only the photo", choosing, and at last a view that fills the window (INPUT-6). It never leaves two at once, and never something the user does not see.
+- All of this is the same wherever a photo is open: in a project, in the library, in a shared gallery, while comparing (INPUT-4, PHOTO-9).
+
+## Keys
+
+- The keys of a page work wherever the focus is, as long as nobody writes, and no dialog or menu is open (INPUT-7, specification `keyboard-shortcuts`). They are attached with `useShortcuts`.
+- After a slider was moved with the mouse or a finger, the keys belong to the photos again. A slider that was reached with Tab keeps the arrow keys, and then no other key of the page does anything that cannot be seen there (EDIT-6).
+- One letter means the same on every page (KEY-6). Before a letter gets a meaning, look into `shared/shortcuts.ts`: E exports, I is the info, R turns, L adds to a project, Q edits, F shows only the photo, A is the assistant.
+- Lines that can be dragged (between panels, between before and after), and handles on the photo, can be focused and moved with the arrow keys.
+
+## Files from the computer
+
+While files are dragged over a page that takes them, the whole page says what will happen: "Drop photos to import them" (INPUT-8). Dropped photos are imported; a dropped folder is listed first. Dragging is only offered on devices with a mouse, and there is always a button that does the same (specification `photo-import`).
+
+## Editing
+
+The panel "Edit" beside an open photo, `QuickFixPanel.tsx`.
+
+### Order
+
+The tools stand in the order in which a photo is usually worked on, the same on every device (EDIT-7, specification `photo-adjustments`):
+
+1. What sets the picture: exposure, colour, crop, looks, and the profile of a RAW file.
+2. What shapes tones and colours: levels, curves, single colours, black and white, colour grading, lookup table.
+3. What refines: detail and noise.
+4. What only changes a part: [layers](#layers-and-masks) and retouching.
+5. What comes last: grain, vignette, geometry, and the versions of the photo.
+
+On a desktop every tool is a section that opens and closes (`PanelSection.tsx`). The first ones are open, the rare ones closed, and what the user opened stays open on this device. On a phone one row has all tools, and only the chosen one is shown, with the photo above it (SCREEN-8). A tool that has changed something is marked with a dot.
+
+### A slider
+
+`SliderControl` in `QuickFixSlider.tsx`. [How it looks](components.md#slider).
+
+| Do | Result |
+| --- | --- |
+| Drag | The photo follows at once (EDIT-2). Letting go is one step for undo (EDIT-5) |
+| Click on the value | The value becomes a field. Enter saves, Escape leaves it as it was, a number that is too large becomes the largest (EDIT-4) |
+| Double click on the slider, or the reset beside the value | Back to where it started (EDIT-3) |
+| Tab, then arrow keys | One step |
+
+- A value that was changed is bold, and has its reset beside it (EDIT-3).
+- A scale with a middle rests there, and shows its value with a sign: "+0.35" (EDIT-1).
+- Every section that sets values can reset them with "Reset" at its end. "Reset all" at the end of the panel resets the photo (EDIT-8).
+- With several photos chosen, a change goes to all of them, and the panel says so (SEL-6).
+
+### Undo, copy, compare
+
+- `Ctrl+Z` takes back the last step, whatever it was: an edit, a rating, a stack. A notice says what was taken back. With Shift it comes again (EDIT-10, specification `keyboard-shortcuts`).
+- Because every step can be taken back, nothing inside an edit asks before it deletes: not a layer, not a part of a mask, not a repair (EDIT-11, UNDO-1).
+- C copies the edits of a photo, V gives them to all chosen photos as one step, and Shift + V asks which ones (EDIT-12).
+- Holding B, or the button on the photo, shows the photo without its edits.
+
+### Tools on the photo
+
+Cropping, the brush of a mask, the handles of a gradient, picking a colour, retouching: for a while, the pointer on the photo does something else than moving the photo (EDIT-9).
+
+| | Rule |
+| --- | --- |
+| Start | A button in the panel, which stays pressed while the tool is on (BTN-9). Only one tool is on at a time |
+| What the pointer will do | Is shown before the press: a ring in the size of the brush, a cross for picking, handles of 44 px for what can be dragged |
+| Meanwhile | The pointer does nothing else on the photo: no menu, no swipe to the next photo. Zooming still works. Keys that would change the photo are off |
+| End | Escape, the same button again, or opening another photo. The controls of a tool that is on are always in sight |
+| Result | Every stroke or drag counts at once and is one step for undo |
+
+Cropping is the exception, because a crop is only good as a whole: it has "Done" and "Cancel", Enter and Escape, and is one step (specification `photo-crop`). While cropping, the photo is shown whole, the rest is dimmed, and the controls of the crop stand where the rating was.
+
+## Layers and masks
+
+`LayersTool.tsx`. A layer is a set of edits that only counts where its mask is. The photo below all layers is "Photo".
+
+```text
+┌──────────────────────────────────────┐
+│ Layers                 [mask] [+]    │   always in sight while editing
+│ ◉ Sky                         80 %   │   the chosen layer is marked
+│ ◉ Face                       100 %   │
+│ ○ Old try                     60 %   │   hidden layers are dimmed
+│   Photo                              │   the whole photo, always last
+├──────────────────────────────────────┤
+│ Editing "Sky"         [Whole photo]  │   what the sliders change now
+│ Mask: [Brush][Eraser][Linear][Radial]│
+│       [Brightness][Color][Object]    │
+│ Size ━━━━●━━  Soft edge ━━●━━━━      │
+├──────────────────────────────────────┤
+│ Exposure  ━━━━━●━━━━━          +0.35 │   the tools that work on a layer
+│ …                                    │
+└──────────────────────────────────────┘
+```
+
+- **Always in sight.** The list of layers is in sight while a photo is edited. It is not one closed tool among twenty (LAYER-1).
+- **The list** has one row for each layer, the top one first, and "Photo" last. A row shows whether the layer counts, its name and its opacity. A click on the name chooses the layer, a click on "Photo" the whole photo (LAYER-2).
+- **What the sliders change** is always said: the panel names the chosen layer, and one press leads back to the whole photo. What does not work on a layer, such as the crop or the grain, is not offered there (LAYER-3).
+- **The mask** can be seen on the photo while it is made, and can be shown and hidden at any time, with one press and with a key (LAYER-4).
+- **The brush** paints or erases: two states of one tool. Its size and its soft edge can be changed without leaving the photo (LAYER-5).
+- **A new layer** is chosen at once, its tool is on, and its mask is shown: the next movement of the hand already paints (LAYER-6).
+- **Layers are edits** like all others: saved by themselves, taken back with `Ctrl+Z`, reset, and copied to other photos (LAYER-7).
+- **Limits** are said before they are reached: the button to add is disabled and says why (LAYER-8, BTN-6).
+- A mask is made of parts that add, subtract or intersect. The kinds are object, brush, linear and radial gradient, brightness and colour (specification `photo-layers`).
+- An object is found with one click on it. More clicks add to it or take away from it.
+- The order of layers is changed with buttons. Layers are not dragged, as nothing is in Arciva.
+
+## Panels
+
+The panels beside the photo of a project can be collapsed to a rail and made wider or narrower: with their arrow, by dragging the line between panel and photo, by a double click on that line, and with the keyboard on the line. What the user chose is kept on this device (SCREEN-9).
+
+## Not decided yet
+
+Here the same movement does different things, and no rule says which one is right. Each is an open [finding](findings.md).
+
+| What | How it differs | Finding |
+| --- | --- | --- |
+| A click on a photo in a grid | Chooses it in a project on a desktop, opens it in the library, chooses it in the trash | D73 |
+| Shift + click without a choice | Chooses a range in a project, opens the photo in the library | D73 |
+| Escape with chosen photos | Ends choosing in the library, does nothing in a project | D73 |
+| Delete | Takes a photo out of the project in a project, moves it to the trash in the library | D73 |

@@ -14,6 +14,7 @@ import { fetchProcessingState } from '../../shared/api/processing'
 import { describeUpload, type AboutPhoto } from '../../shared/api/moves'
 import { folderOf } from '../../shared/droppedFiles'
 import { isRawFile, isVideoFile } from '../../shared/photoFiles'
+import { checksumAt, placeOf } from '../../shared/windowFolder'
 import { expectChanges } from '../../shared/hooks/useChanges'
 import { t } from '../../shared/i18n'
 
@@ -38,8 +39,11 @@ const MAX_HASHED_BYTES = 100 * 1024 * 1024
 
 /** The SHA-256 of a file. Browsers offer it with HTTPS only, otherwise the file is sent. */
 async function checksumOf(file: File): Promise<string | undefined> {
-  if (!globalThis.crypto?.subtle || file.size > MAX_HASHED_BYTES) return undefined
+  if (file.size > MAX_HASHED_BYTES) return undefined
   try {
+    const place = placeOf(file)
+    if (place) return await checksumAt(place)
+    if (!globalThis.crypto?.subtle) return undefined
     const hash = await crypto.subtle.digest('SHA-256', await file.arrayBuffer())
     return Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, '0')).join('')
   } catch {
@@ -295,9 +299,24 @@ function publish() {
   keepAwake(running && (!halt || halt.by === 'connection'))
   if (wasRunning && state && !running) {
     void client?.invalidateQueries({ queryKey: ['projects'] })
-    if (!state.failed.length) hideTimer = setTimeout(forgetImport, DONE_VISIBLE_MS)
+    hideSoon()
   }
   listeners.forEach((listener) => listener())
+}
+
+/** Somebody reads how it ended. */
+let resultHeld = false
+
+function hideSoon() {
+  clearTimeout(hideTimer)
+  if (resultHeld || !state || state.running || state.failed.length) return
+  hideTimer = setTimeout(forgetImport, DONE_VISIBLE_MS)
+}
+
+/** A finished import is forgotten after some seconds, but not while its details are open. */
+export function holdResult(held: boolean) {
+  resultHeld = held
+  hideSoon()
 }
 
 const failures = new Set<Item>()

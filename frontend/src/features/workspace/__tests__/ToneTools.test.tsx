@@ -52,6 +52,13 @@ beforeEach(() =>
 )
 
 describe('Levels', () => {
+  it('marks the channels that are changed', () => {
+    const { levels } = createDefaultQuickFixState()
+    show(LevelsTool, { ...levels, blue: { ...levels.blue, black: 0.1 } })
+    expect(screen.getByRole('radio', { name: 'Blue changed' })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'Red' })).toBeInTheDocument()
+  })
+
   it('changes one channel, and keeps black below white', () => {
     const state = show(LevelsTool, createDefaultQuickFixState().levels)
     fireEvent.click(screen.getByRole('radio', { name: 'Blue' }))

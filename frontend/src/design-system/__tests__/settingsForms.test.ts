@@ -13,7 +13,9 @@ const SOURCES = import.meta.glob<string>('/src/**/*.tsx', {
 const SECTIONS: [string, string][] = [
   ['components/AppearanceSettings.tsx', 'Appearance'],
   ['components/LanguageSettings.tsx', 'Language'],
+  ['components/AnalogSettings.tsx', 'Analog photography'],
   ['components/AppLockSettings.tsx', 'App lock'],
+  ['components/InstallSettings.tsx', 'Install Arciva'],
   ['components/PairSettings.tsx', 'RAW and JPEG'],
   ['features/auth/AccountSettings.tsx', 'Account'],
   ['features/ai/AiSettings.tsx', 'AI'],
@@ -24,6 +26,7 @@ const SECTIONS: [string, string][] = [
   ['components/OriginalsSettings.tsx', 'Storage of the originals'],
   ['components/modals/GeneralSettingsDialog.tsx', 'Switch from another app'],
   ['components/modals/GeneralSettingsDialog.tsx', 'Download all originals'],
+  ['features/galleries/GalleryHostSettings.tsx', 'Galleries on the internet'],
   ['features/auth/ServerAccounts.tsx', 'Accounts of this server'],
   ['features/devices/DevicesSettings.tsx', 'Devices'],
   ['components/NetworkSettings.tsx', 'Phone and other devices'],
@@ -50,8 +53,8 @@ const source = (path: string) => {
 const found = (pattern: RegExp, files = FILES) => files.filter((path) => pattern.test(source(path)))
 
 describe('the settings', () => {
-  it('has 18 sections', () => {
-    expect(SECTIONS).toHaveLength(18)
+  it('has 21 sections', () => {
+    expect(SECTIONS).toHaveLength(21)
   })
 
   it.each(SECTIONS)(

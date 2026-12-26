@@ -133,8 +133,7 @@ import PhotoDateDialog from '../../components/modals/PhotoDateDialog'
 import PhotoPlaceDialog from '../../components/modals/PhotoPlaceDialog'
 import PhotoTextsDialog from '../../components/modals/PhotoTextsDialog'
 import FilmDataDialog from '../../components/modals/FilmDataDialog'
-import { FilmBar } from './film/FilmBar'
-import { FilmPanel } from './film/FilmPanel'
+import { FilmToolContext, openFilmTool, type FilmToolProps } from './film/FilmTool'
 import { FilmEditsContext } from './film/filmThumb'
 import { useFilmDeveloper, type FilmPart } from './film/useFilmDeveloper'
 import type { FilmKind } from './film/types'
@@ -159,6 +158,7 @@ import {
 import { acceptRatings, getSuggestions, takeBackRatings } from '../../shared/api/ai'
 import { useOpenPhotoPlace } from './useOpenPhotoPlace'
 import { usePhotoAids } from './usePhotoAids'
+import { HistogramBar } from './components/PhotoTonesPanel'
 import ExportDialog from './ExportDialog'
 import { exportOnDevice } from './deviceExport'
 import { MergeDialog } from './MergeDialog'
@@ -195,12 +195,13 @@ import { CompareButton, SplitButton, useEditShortcuts } from './components/Compa
 import SettingsDialog from '../../components/modals/SettingsDialog'
 import SortSelect, { SortProblem } from './components/SortSelect'
 import SelectionBar from './components/SelectionBar'
-import type { PhotoActions } from './components/photoActions'
+import { slideshowLabel, type PhotoActions } from './components/photoActions'
 import ToProjectDialog, { type ToProjectOptions } from './components/ToProjectDialog'
 import type { MergeKind } from '../../shared/api/photoMerges'
 import { gridSrcSet as buildGridSrcSet } from '../../shared/api/gridImages'
 import { withBase } from '../../shared/api/base'
 import { useAuth } from '../auth/AuthContext'
+import { useAnalogTools } from '../auth/useAnalogTools'
 import {
   CheckIcon,
   ExportIcon,
@@ -254,10 +255,6 @@ const RIGHT_PANEL_MIN_VIEWPORT = 1180
 type CompactNavState = { panel: MobileWorkspacePanel; photoOpen: boolean }
 const COMPACT_ROOT: CompactNavState = { panel: 'photos', photoOpen: false }
 
-function clampDetailZoom(value: number): number {
-  if (!Number.isFinite(value)) return DETAIL_MIN_ZOOM
-  return Math.min(DETAIL_MAX_ZOOM, Math.max(DETAIL_MIN_ZOOM, value))
-}
 const DATE_KEY_DELIM = '__'
 const UNKNOWN_VALUE = 'unknown'
 
@@ -675,15 +672,19 @@ function patchPhotoInteractions(photo: Photo, patch: InteractionPatch): Photo {
 function WorkspaceContexts({
   suggestions,
   filmEdits,
+  filmTool,
   children,
 }: {
   suggestions: Suggestions
   filmEdits: (photoId: string) => QuickFixState | undefined
+  filmTool: FilmToolProps | null
   children: React.ReactNode
 }) {
   return (
     <SuggestionsContext.Provider value={suggestions}>
-      <FilmEditsContext.Provider value={filmEdits}>{children}</FilmEditsContext.Provider>
+      <FilmEditsContext.Provider value={filmEdits}>
+        <FilmToolContext.Provider value={filmTool}>{children}</FilmToolContext.Provider>
+      </FilmEditsContext.Provider>
     </SuggestionsContext.Provider>
   )
 }
@@ -888,32 +889,15 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     hash: null,
   })
   const [applyToSelection, setApplyToSelection] = useState(true)
-  // A project with film usually has nothing else, so each remembers it.
-  const filmStudioKey = `workspace:film-studio:${id}`
-  const [filmStudio, setFilmStudio] = useState(() => localStorage.getItem(filmStudioKey) === '1')
-  const [lastInspectorTab, setLastInspectorTab] = useRemembered<InspectorTab>(
+  const [activeInspectorTab, setActiveInspectorTab] = useRemembered<InspectorTab>(
     'workspace-panel-tab',
     ['details', 'quick-fix'],
     'details'
   )
-  const [activeInspectorTab, setActiveInspectorTab] = useState<InspectorTab>(
-    filmStudio ? 'film' : lastInspectorTab
-  )
-  const toggleFilmStudio = useCallback(() => {
-    const open = !filmStudio
-    if (open) localStorage.setItem(filmStudioKey, '1')
-    else localStorage.removeItem(filmStudioKey)
-    setFilmStudio(open)
-    setActiveInspectorTab((tab) => (open ? 'film' : tab === 'film' ? 'quick-fix' : tab))
-  }, [filmStudio, filmStudioKey])
-  const handleInspectorTabChange = useCallback(
-    (tab: InspectorTab) => {
-      setActiveInspectorTab(tab)
-      // The film studio has a memory of its own, for each project.
-      if (tab !== 'film') setLastInspectorTab(tab)
-    },
-    [setLastInspectorTab]
-  )
+  const { analogTools, changeAnalogTools } = useAnalogTools()
+  const [filmAsked, setFilmAsked] = useState(0)
+  /** Shows the development of film, if it is offered. */
+  const showFilmToolRef = useRef(() => {})
   const steps = useHistory<void>()
   const { push: pushStep, undo: undoStep, redo: redoStep } = steps
   const [notice, setNotice] = useState<(Notice & { step?: HistoryItem<void> }) | null>(null)
@@ -1974,7 +1958,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         return
       }
       if (normalizedKey === 'n') {
-        toggleFilmStudio()
+        showFilmToolRef.current()
         return
       }
       if (normalizedKey === 'g') {
@@ -2036,7 +2020,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [applyChanges, setView, markWithKey, extendSelection, goTo, photoShown, toggleFilmStudio])
+  }, [applyChanges, setView, markWithKey, extendSelection, goTo, photoShown])
 
   const photosWait = useMemo(() => photos.some(isWaiting), [photos])
 
@@ -2075,9 +2059,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     if (liveQuickFix?.assetId === currentAssetId) return liveQuickFix.state
     const saved = quickFixStateByPhoto[currentAssetId] ?? null
     if (!comparing || !saved) return saved
-    // In the studio, the photo is compared with the scan.
-    return { ...withoutLook(saved), ...(filmStudio && { film: null }) }
-  }, [comparing, currentAssetId, filmStudio, liveQuickFix, quickFixStateByPhoto])
+    return withoutLook(saved)
+  }, [comparing, currentAssetId, liveQuickFix, quickFixStateByPhoto])
 
   useEffect(() => {
     if (!currentPhoto?.id) return
@@ -2788,6 +2771,14 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     ({ id: photoId, type, onPhone }) =>
       type !== 'VIDEO' && !onPhone && !quickFixStateByPhoto[photoId]?.film
   )
+  const developAll = () => {
+    if (allLoaded()) develop(undeveloped.map((photo) => photo.id))
+  }
+  const developSelection = () => {
+    const chosen = undeveloped.filter(({ id: photoId }) => selectedPhotoIds.has(photoId))
+    if (chosen.length) develop(chosen.map((photo) => photo.id))
+    else setNotice({ message: t('The selected photos are developed already.') })
+  }
   const filmEdits = useCallback((id: string) => quickFixStateByPhoto[id], [quickFixStateByPhoto])
   /** Takes over adjustments and crop of the same photo in another project. */
   const applyAdjustmentsOf = async (source: { id: string; name: string }) => {
@@ -3113,6 +3104,21 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     ? developedPreview(currentPhoto, currentQuickFixState) || currentPhoto.thumbSrc
     : null
   const currentFilm = currentQuickFixState?.film
+  // A development can be changed and removed, even if the tools for film are hidden.
+  const filmOffered = analogTools || Boolean(currentFilm)
+  useEffect(() => {
+    showFilmToolRef.current = () => {
+      if (!filmOffered || cropping) return
+      if (currentPhoto?.onPhone) {
+        const message = t('Your server develops film. It can do so as soon as it has this photo.')
+        setNotice({ message })
+        return
+      }
+      openFilmTool(currentQuickFixState)
+      setActiveInspectorTab('quick-fix')
+      setFilmAsked((times) => times + 1)
+    }
+  })
   const localSource = useMemo(
     () =>
       currentAssetId && localUrl
@@ -3226,6 +3232,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       photo: currentPhoto,
       blocked: blockedEdits,
       note: currentPhoto?.onPhone ? <PhoneEditNote photo={currentPhoto} /> : null,
+      film: filmOffered,
+      filmAsked,
       onStartCrop: handleStartCrop,
       onTurn: openOnPhone ? undefined : turnOpenPhoto,
       onMirror: mirrorOpenPhoto,
@@ -3261,6 +3269,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       currentQuickFixState,
       editedCount,
       editedHaveEdits,
+      filmAsked,
+      filmOffered,
       handleApplyLook,
       handleQuickFixGlobalReset,
       handleQuickFixGroupReset,
@@ -3329,10 +3339,28 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         : (spokenOf[0]?.name ?? spokenPhoto?.name ?? projectName),
   })
   const comparable =
-    photoInWork &&
-    !cropping &&
-    (hasLook(currentQuickFixState) || Boolean(filmStudio && currentFilm))
+    photoInWork && !cropping && (hasLook(currentQuickFixState) || Boolean(currentFilm))
   const aidsOffered = photoInWork && !cropping && Boolean(currentPhoto)
+  /** Above the tools there is room for the histogram, so it does not cover the photo. */
+  const histogramInPanel =
+    !isMobileLayout &&
+    activeInspectorTab === 'quick-fix' &&
+    !rightPanelCollapsed &&
+    !photoOnlyWanted
+  const histogramAid = histogramInPanel ? 'panel' : 'histogram'
+  const histogramControls = {
+    histogram:
+      aidsOffered && aids.panel ? (
+        <HistogramBar
+          facts={photoFacts.find(({ label }) => label === t('Exposure'))?.value}
+          marked={aids.clipping}
+          onMark={() => toggleAid('clipping')}
+        />
+      ) : null,
+    histogramSwitch: aidsOffered
+      ? { on: aids.histogram, onToggle: () => toggleAid('histogram') }
+      : undefined,
+  }
   // In the grid of a phone the photo to copy from is the selected one.
   const copySourceId =
     view === 'grid' && selectedPhotoIds.size === 1
@@ -3496,8 +3524,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     onRemove: removeChosen && (() => removeChosen('project')),
     onCompare: comparable ? setComparing : undefined,
     onSplit: comparable ? () => setSplit((prev) => !prev) : undefined,
-    onHistogram: aidsOffered ? () => toggleAid('histogram') : undefined,
-    onClipping: aidsOffered && aids.histogram ? () => toggleAid('clipping') : undefined,
+    onHistogram: aidsOffered ? () => toggleAid(histogramAid) : undefined,
+    onClipping: aidsOffered && aids[histogramAid] ? () => toggleAid('clipping') : undefined,
     onTurn: turnChosen,
     onCompareSelected: compareSelected,
     onSlideshow: startSlideshow,
@@ -3558,7 +3586,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       ? [
           {
             key: 'slideshow',
-            label: t('Slideshow'),
+            label: slideshowLabel({
+              selectedCount: actionCount,
+              shownCount: photosComplete ? visible.length : undefined,
+            }),
             icon: <PlayIcon className="h-5 w-5" />,
             shortcut: 'S',
             onSelect: startSlideshow,
@@ -3614,10 +3645,13 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         assetDimensions={currentAssetDimensions}
         cropDraft={cropping ? cropDraft : null}
         onCropDraftChange={setCropDraft}
-        compareScan={filmStudio}
         split={split && comparable && !comparing && !photoOnly}
-        aids={aids}
-        onToggleAid={toggleAid}
+        aids={{
+          histogram: aids.histogram && !histogramInPanel,
+          panel: aids.panel,
+          clipping: aids.clipping && aids[histogramAid],
+        }}
+        onToggleAid={histogramInPanel ? undefined : toggleAid}
       />
       {photoOnly ? (
         <div className="safe-top absolute right-2 top-2 z-20">
@@ -3669,9 +3703,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     !isMobileLayout || !currentPhoto
       ? null
       : activeMobilePanel === 'edit'
-        ? activeInspectorTab === 'film'
-          ? 'film'
-          : 'quick-fix'
+        ? 'quick-fix'
         : activeMobilePanel === 'details'
           ? 'details'
           : null
@@ -3681,43 +3713,47 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       ? photoId
       : []
   )
-  const filmPanel = !filmStudio ? null : openOnPhone ? (
-    <p className="p-3 text-body text-text-muted">
-      {t('Your server develops film. It can do so as soon as it has this photo.')}
-    </p>
-  ) : (
-    <FilmPanel
-      compact={isMobileLayout}
-      state={currentPhoto ? currentQuickFixState : null}
-      source={localUrl ?? null}
-      selectionCount={selectedPhotos.length}
-      forSelection={applyToSelection}
-      busy={Boolean(developing)}
-      onDevelop={developOpenPhoto}
-      onChange={applyQuickFixChange}
-      onLive={handleLiveQuickFixChange}
-      local={local}
-      cropping={cropping}
-      onStartCrop={handleStartCrop}
-      onTurn={turnOpenPhoto}
-      onMirror={mirrorOpenPhoto}
-      onRetouch={() => {
-        setActiveInspectorTab('quick-fix')
-        selectLocalTool({ type: 'heal' })
-      }}
-      others={currentFilm ? rollIds.length : 0}
-      onUseForOthers={() =>
-        (rollOfSelection || allLoaded()) &&
-        transferEdits(rollIds, t('Use development'), (own) => ({ ...own, film: currentFilm! }))
-      }
-      facts={photoFacts.filter(({ label }) => FILM_FACTS.has(label))}
-      onEditData={() =>
-        currentPhoto && askForFilmData(selectedPhotos.length ? selectedPhotos : [currentPhoto])
-      }
-      onChangeDate={changeOpenDate}
-      onChangePlace={changeOpenPlace}
-    />
-  )
+  const filmTool: FilmToolProps | null =
+    filmOffered && !openOnPhone
+      ? {
+          state: currentPhoto ? currentQuickFixState : null,
+          source: localUrl ?? null,
+          selectionCount: selectedPhotos.length,
+          forSelection: applyToSelection,
+          busy: Boolean(developing),
+          onDevelop: developOpenPhoto,
+          undeveloped: undeveloped.length,
+          onDevelopAll: developAll,
+          onChange: applyQuickFixChange,
+          onLive: handleLiveQuickFixChange,
+          local,
+          cropping,
+          others: currentFilm ? rollIds.length : 0,
+          onUseForOthers: () => {
+            if (rollOfSelection || allLoaded())
+              transferEdits(rollIds, t('Use development'), (own) => ({
+                ...own,
+                film: currentFilm!,
+              }))
+          },
+          asked: filmAsked,
+        }
+      : null
+  const toggleAnalogTools = () => {
+    const on = !analogTools
+    changeAnalogTools?.(on).then(
+      () =>
+        setNotice(
+          on ? { message: t('“Film development” is now the first tool under “Edit”.') } : null
+        ),
+      ({ message }: Error) =>
+        setNotice({ message: t('Could not be changed. {message}', { message }), failed: true })
+    )
+  }
+  const changeOpenFilmData =
+    currentPhoto && (analogTools || Object.keys(currentAssetDetail?.film ?? {}).length)
+      ? () => askForFilmData(selectedPhotos.length ? selectedPhotos : [currentPhoto])
+      : undefined
   const renderMobileInspector = (tab: InspectorTab) => (
     <InspectorPanel
       collapsed={false}
@@ -3741,12 +3777,13 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       mode="mobile"
       quickFixControls={{
         ...quickFixControls,
+        ...histogramControls,
         onCopyEdits: canCopyEdits ? copyEdits : undefined,
         onPasteEdits: canPasteEdits ? pasteEdits : undefined,
       }}
-      filmPanel={filmPanel}
+      onChangeFilmData={changeOpenFilmData}
       activeTab={tab}
-      onActiveTabChange={handleInspectorTabChange}
+      onActiveTabChange={setActiveInspectorTab}
       onLiveQuickFixChange={handleLiveQuickFixChange}
     />
   )
@@ -3768,6 +3805,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         .join(' · ')
   const photoActions: PhotoActions = {
     selectedCount: actionCount,
+    shownCount: photosComplete ? visible.length : undefined,
     onOpenSocialExport: socialPhotos.length ? () => setSocialExportOpen(true) : undefined,
     onCompose:
       onServer(composedPhotos).length && !cropping
@@ -3792,7 +3830,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     onToggleSource: acting ? toggleSource : undefined,
     fromPhone: allFromPhone,
     onChangeTexts: canChangeDetails ? () => askForTexts(selectedPhotos) : undefined,
-    onChangeFilmData: canChangeDetails ? () => askForFilmData(selectedPhotos) : undefined,
+    onChangeFilmData:
+      analogTools && canChangeDetails ? () => askForFilmData(selectedPhotos) : undefined,
     onPrint:
       onServer(actedOn).length && !cropping
         ? () => (actionCount > 0 || allLoaded()) && setPrinting(true)
@@ -3923,7 +3962,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   if (projectGone) return <ProjectGone />
 
   return (
-    <WorkspaceContexts suggestions={suggestions} filmEdits={filmEdits}>
+    <WorkspaceContexts suggestions={suggestions} filmEdits={filmEdits} filmTool={filmTool}>
       <div
         className={`app-screen flex flex-col overflow-hidden text-[var(--text,#1F1E1B)] ${photoOnly ? 'app-screen--photo bg-black' : 'bg-[var(--surface-placeholder,#F3EBDD)]'}`}
       >
@@ -3961,8 +4000,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             onUndo={history.canUndo ? history.undo : undefined}
             onCompare={compareSelected}
             onSlideshow={startSlideshow}
-            filmStudio={filmStudio}
-            onToggleFilmStudio={cropping ? undefined : toggleFilmStudio}
+            analogTools={analogTools}
+            onToggleAnalogTools={changeAnalogTools && toggleAnalogTools}
+            onDevelopFilm={analogTools && !cropping ? developSelection : undefined}
             {...photoActions}
             actionsInBar={selectionBarShown}
             layout={isMobileLayout ? 'mobile' : 'desktop'}
@@ -3980,17 +4020,19 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             }}
           />
         )}
-        {filmStudio && hasAny && !photoOnly && !photoPanel && !cropping ? (
-          <FilmBar
-            total={visible.length}
-            open={undeveloped.length}
-            progress={developing}
-            soFar={soFar}
-            onDevelop={() => {
-              if (allLoaded()) develop(undeveloped.map((photo) => photo.id))
-            }}
-            onClose={toggleFilmStudio}
-          />
+        {developing && developing.all > 1 ? (
+          <div className="safe-x shrink-0 border-b border-border bg-surface">
+            <div className="space-y-1 px-4 py-2">
+              <progress
+                aria-label={t('Film development')}
+                value={developing.done}
+                max={developing.all}
+              />
+              <p role="status" className="text-footnote tabular-nums text-text-muted">
+                {t('Developing {done} of {all}…', { done: developing.done, all: developing.all })}
+              </p>
+            </div>
+          </div>
         ) : null}
         {notice ? (
           <NoticeBar
@@ -4247,12 +4289,13 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                 metadataError={metadataErrorMessage}
                 quickFixControls={{
                   ...quickFixControls,
+                  ...histogramControls,
                   onCopyEdits: canCopyEdits ? copyEdits : undefined,
                   onPasteEdits: canPasteEdits ? pasteEdits : undefined,
                 }}
-                filmPanel={filmPanel}
+                onChangeFilmData={changeOpenFilmData}
                 activeTab={activeInspectorTab}
-                onActiveTabChange={handleInspectorTabChange}
+                onActiveTabChange={setActiveInspectorTab}
                 onLiveQuickFixChange={handleLiveQuickFixChange}
               />
             )}
@@ -4281,7 +4324,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
               onToggleSource: toggleSource,
               fromPhone: allFromPhone,
               onChangeTexts: canChangeDetails ? () => askForTexts(selectedPhotos) : undefined,
-              onChangeFilmData: canChangeDetails ? () => askForFilmData(selectedPhotos) : undefined,
+              onChangeFilmData:
+                analogTools && canChangeDetails ? () => askForFilmData(selectedPhotos) : undefined,
               onExport: () => setExportDialogOpen(true),
               onToProject: askForProject,
               onRemove: removeChosen,
@@ -4512,20 +4556,6 @@ function possibleEdits(photo: Photo | undefined, own: QuickFixState, next: Quick
   if (!canEditOnPhone()) return own
   return { ...next, layers: own.layers, retouch: own.retouch }
 }
-
-/** What the film studio shows of the photo. */
-const FILM_FACTS = new Set([
-  t('Capture date'),
-  t('Place'),
-  t('Camera'),
-  t('Lens'),
-  t('Exposure'),
-  t('Film'),
-  t('Roll'),
-  t('Development'),
-  t('Lab'),
-  t('Scanner'),
-])
 
 const inferTypeFromName = (name: string): ImgType =>
   isRawFile(name) ? 'RAW' : isVideoFile(name) ? 'VIDEO' : 'JPEG'

@@ -51,6 +51,20 @@ describe('useQuickFixRenderer', () => {
     )
   })
 
+  it('shows the photo in full quality while a held slider rests', async () => {
+    const { rerender } = renderHook(
+      ({ adjustments }) => useQuickFixRenderer(photo('a'), adjustments, true),
+      { initialProps: { adjustments: brighter } }
+    )
+    await pass(200)
+    rerender({ adjustments: { exposure: { exposure: 0.6 } } })
+    await pass(200)
+    const drafts = () => (client.renderPhoto.mock.calls as unknown[][]).map((call) => call[3])
+    expect(drafts()).toEqual([true, true])
+    await pass(300)
+    expect(drafts()).toEqual([true, true, false])
+  })
+
   it('keeps loading when a slider starts to move', async () => {
     const { rerender } = start({ id: 'a', adjustments: null, editing: true })
     await pass(1000)

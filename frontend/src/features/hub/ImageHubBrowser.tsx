@@ -6,6 +6,7 @@ import { SparkIcon } from '../ai/SparkIcon'
 import { acceptedMessage } from '../ai/suggestions'
 import { useAi } from '../ai/useAi'
 import MeaningSearchState from '../ai/MeaningSearchState'
+import { useAnalogTools } from '../auth/useAnalogTools'
 import { useMeaningSearch } from '../ai/useMeaningSearch'
 import { acceptRatings, takeBackRatings } from '../../shared/api/ai'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -26,6 +27,7 @@ import {
   fetchImageHubFacets,
   turnLibraryPhotos,
   type ImageHubAsset,
+  type FetchImageHubAssetsParams,
   type ImageHubAssetsPage,
   type ImageHubProject,
   type MapArea,
@@ -35,6 +37,7 @@ import type { ColorLabelValue } from '../../shared/api/assets'
 import CollageIcon from '../../shared/icons/CollageIcon'
 import LinkIcon from '../../shared/icons/LinkIcon'
 import NewCreationDialog, { type ChosenPhoto } from '../creations/NewCreationDialog'
+import { formatDay } from '../galleries/GalleryFields'
 import { ShareGalleryDialog } from '../galleries/ShareGalleryDialog'
 import FilmIcon from '../../shared/icons/FilmIcon'
 import MapIcon from '../../shared/icons/MapIcon'
@@ -42,6 +45,8 @@ import { fetchAlbums } from '../../shared/api/smartAlbums'
 import { fetchSubjects } from '../../shared/api/things'
 import { SUBJECTS_KEY } from '../things/keys'
 import { shownFilters } from '../things/shownFilters'
+import type { PhotoOrder } from '../../shared/api/assets'
+import SortSelect from '../workspace/components/SortSelect'
 import SmartAlbums from './components/SmartAlbums'
 import type { HubBrowserTab, HubFilterState, HubTile, HubViewMode, VirtualMetrics } from './types'
 import {
@@ -61,7 +66,8 @@ import {
   withProject,
   withTurned,
 } from './utils'
-import { isUnknown, knownTile, unpackPhotos, useKnownTile } from './lightPhotos'
+import { isUnknown, knownTile, unpackPhotos, useIsMissed, useKnownTile } from './lightPhotos'
+import { usePhotoPlace } from '../../shared/photoPlaces'
 import { useDebouncedValue } from './hooks'
 import { refreshLibrary } from './libraryUpdates'
 import ProjectList from './components/ProjectList'
@@ -83,7 +89,7 @@ import LibraryIcon from '../../shared/icons/LibraryIcon'
 import TurnIcon from '../../components/TurnIcon'
 import UprightIcon from '../../components/UprightIcon'
 import TrashIcon from '../../shared/icons/TrashIcon'
-import { moveToTrash, restoreFromTrash } from '../../shared/api/trash'
+import { moveToTrash, removeFromProject, restoreFromTrash } from '../../shared/api/trash'
 import AddToProjectDialog from './components/AddToProjectDialog'
 import PhotoDetailsDialog from './components/PhotoDetailsDialog'
 import PhotoViewer from './components/PhotoViewer'
@@ -130,7 +136,7 @@ import ActiveFilters, {
   type ActiveFilter,
 } from '../../components/ActiveFilters'
 import { useThumbSize } from '../../shared/thumbSize'
-import { formatDate, formatMonthYear } from '../../shared/format'
+import { formatDate, formatMonthYear, formatNumber } from '../../shared/format'
 import { nameDate, scaleBelow, scaleOf } from '../../shared/dateScale'
 import { LOCALE } from '../../shared/language'
 import { count as countOf, t } from '../../shared/i18n'
@@ -170,6 +176,11 @@ const RATING_OPTIONS = [
 
 const LABEL_OPTIONS: ColorLabelValue[] = ['None', 'Red', 'Yellow', 'Green', 'Blue', 'Purple']
 
+type ListSource = Pick<
+  FetchImageHubAssetsParams,
+  'mode' | 'projectId' | 'year' | 'month' | 'day' | 'folder' | 'sort'
+>
+
 type DateSelection = { year?: number; month?: number; day?: number }
 
 /** What the library shows, for coming back to it. */
@@ -181,6 +192,8 @@ type LibraryView = {
   selectedProjectId: string | null
   dateSelection: DateSelection
   folder?: string
+  /** Undefined for the usual one of the source. */
+  sort?: PhotoOrder
   place: GridPlace
 }
 
@@ -234,7 +247,12 @@ function LoadedTile({
   const goesHome = [tile.primary, tile.secondary].some(
     (photo) => photo && notAtHome?.has(photo.asset_id)
   )
-  return <AssetTile {...props} tile={known} goesHome={goesHome} />
+  const { type, broken, preview_url } = known.primary
+  const missed = useIsMissed(tile.primary)
+  // Films are never kept, and without its details, a photo cannot be shown.
+  const file = type === 'VIDEO' || missed ? null : (preview_url ?? undefined)
+  const place = usePhotoPlace(tile.phone || broken ? undefined : file)
+  return <AssetTile {...props} tile={known} goesHome={goesHome} place={place} />
 }
 
 /** What another page wants to see here. */
@@ -323,6 +341,9 @@ export default function ImageHubBrowser({
   )
   const [dateSelection, setDateSelection] = useState<DateSelection>(last?.dateSelection ?? {})
   const [folder, setFolder] = useState<string | undefined>(last?.folder)
+  const [sort, setSort] = useState<PhotoOrder | undefined>(last?.sort)
+  const usualOrder: PhotoOrder = tab === 'project' ? 'added' : 'newest'
+  const order = sort ?? usualOrder
   const place = useRef<GridPlace>(last?.place ?? newPlace())
   const [sourceOpen, setSourceOpen] = useState(false)
   const [filtersOpen, setFiltersOpen] = useState(false)
@@ -338,6 +359,7 @@ export default function ImageHubBrowser({
       selectedProjectId,
       dateSelection,
       folder,
+      sort,
       place: place.current,
     })
   })
@@ -378,12 +400,13 @@ export default function ImageHubBrowser({
         : buildFilters(filters, meaning.active ? '' : debouncedSearch),
     [filters, debouncedSearch, listed, meaning.active]
   )
-  const source = useMemo(() => {
-    if (tab === 'project') return { mode: tab, projectId: activeProjectId ?? undefined }
-    if (tab === 'date') return { mode: tab, ...dateSelection }
-    if (tab === 'folder') return { mode: tab, folder }
-    return { mode: tab }
-  }, [tab, activeProjectId, dateSelection, folder])
+  const source = useMemo((): ListSource => {
+    const other = order === usualOrder ? {} : { sort: order }
+    if (tab === 'project') return { mode: tab, projectId: activeProjectId ?? undefined, ...other }
+    if (tab === 'date') return { mode: tab, ...dateSelection, ...other }
+    if (tab === 'folder') return { mode: tab, folder, ...other }
+    return { mode: tab, ...other }
+  }, [tab, activeProjectId, dateSelection, folder, order, usualOrder])
   const { data: facets } = useQuery({
     queryKey: ['imagehub-facets', filters.source],
     queryFn: () => fetchImageHubFacets({ source: filters.source }),
@@ -400,7 +423,6 @@ export default function ImageHubBrowser({
   const { data: albums = [] } = useQuery({
     queryKey: ALBUMS_KEY,
     queryFn: fetchAlbums,
-    enabled: filtersOpen || Boolean(albumFilters),
   })
   const activeAlbum = albumFilters
     ? albums.find((album) => sameFilters(album.filters, albumFilters))
@@ -452,12 +474,16 @@ export default function ImageHubBrowser({
       ),
     [assetQuery.data, serverOnly]
   )
-  // Photos of the phone have none of what can be filtered.
+  // Photos of the phone have none of what can be filtered, and only a date to be sorted by.
   const phonePhotos = usePhonePhotos()
   const onlyFromPhone =
     filtersPayload?.source === 'phone' && Object.keys(filtersPayload).length === 1
   const mixed =
-    mode === 'page' && tab === 'all' && (!filtersPayload || onlyFromPhone) && !meaning.active
+    mode === 'page' &&
+    tab === 'all' &&
+    order === 'newest' &&
+    (!filtersPayload || onlyFromPhone) &&
+    !meaning.active
   const timeline = useMemo(
     () =>
       mixed && assetQuery.data
@@ -496,7 +522,7 @@ export default function ImageHubBrowser({
 
   const { hasNextPage, isFetching, isFetchingNextPage, isError, fetchNextPage } = assetQuery
   // What is chosen stands in the title, and is known at once. Otherwise the photos decide,
-  // but only when all of them are there: the oldest one comes last.
+  // but only when all of them are there: those that are missing may be of another year.
   const dateScale = useMemo(() => {
     if (tab === 'date' && dateSelection.year) return scaleBelow(dateSelection)
     if (hasNextPage) return 'monthAndYear'
@@ -555,6 +581,7 @@ export default function ImageHubBrowser({
     /** Shown as "Undo" unless it has another label. */
     action?: () => void
     actionLabel?: string
+    second?: { label: string; onSelect: () => void }
     failed?: boolean
   } | null>(null)
   const [adding, setAdding] = useState<HubTile[] | null>(null)
@@ -602,7 +629,6 @@ export default function ImageHubBrowser({
   )
   useEffect(() => onPickingChanged?.(picking), [onPickingChanged, picking])
   useBack(picking && mode === 'page', () => setPicked(null))
-  // Photos that are still loading would be missing without a notice.
   const selectable = useMemo(
     () =>
       mode === 'select'
@@ -610,13 +636,20 @@ export default function ImageHubBrowser({
         : tiles,
     [currentProjectId, mode, tiles]
   )
-  const pickAll =
-    selectable.length && !hasNextPage
-      ? () => {
-          if (mode === 'select') onSelect?.(selectable.map(knownTile), true)
-          else setPicked(new Set(tiles.map((tile) => tile.id)))
-        }
-      : undefined
+  const pickAll = selectable.length
+    ? () => {
+        // Those that are still loading would be missing, and nobody would know.
+        if (hasNextPage)
+          setNotice({
+            message: t(
+              '{loaded} of {total} are loaded. You can select all of them once the rest is there.',
+              { loaded: formatNumber(tiles.length), total: countLabel(total) }
+            ),
+          })
+        else if (mode === 'select') onSelect?.(selectable.map(knownTile), true)
+        else setPicked(new Set(tiles.map((tile) => tile.id)))
+      }
+    : undefined
   const allSelected = useMemo(
     () =>
       mode === 'select' &&
@@ -644,6 +677,16 @@ export default function ImageHubBrowser({
       } else if (!next.delete(tile.id)) next.add(tile.id)
       return next
     })
+  }
+
+  /** With the keyboard: the photo with the focus, or all on the way from another one. */
+  const keyPick = (tile: HubTile, from?: HubTile) => {
+    if (tile.phone || from?.phone) return
+    const isPicked = (id: string) =>
+      Boolean(mode === 'select' ? selectedIds?.has(id) : picked?.has(id))
+    if (from && !isPicked(from.id)) pick(from, false)
+    if (from) lastPickedRef.current = from.id
+    pick(tile, Boolean(from))
   }
 
   const refreshAll = useCallback(
@@ -694,6 +737,22 @@ export default function ImageHubBrowser({
     refreshAll(ids)
   }
 
+  /** Undoes adding photos to a project. */
+  const takeOut = async (project: ProjectApiResponse, assetIds: string[]) => {
+    try {
+      await removeFromProject(project.id, assetIds)
+      setNotice({ message: t('The photos are no longer in {title}.', { title: project.title }) })
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : ''
+      setNotice({
+        message: t('Could not take the photos out again. {reason}', { reason }).trim(),
+        failed: true,
+      })
+    }
+    for (const key of ['imagehub-assets', 'imagehub-projects', 'projects', 'project'])
+      void queryClient.invalidateQueries({ queryKey: [key] })
+  }
+
   const showAdded = (project: ProjectApiResponse, assetIds: string[], newPairs: boolean) => {
     const ids = new Set(assetIds)
     queryClient.setQueriesData<InfiniteData<ImageHubAssetsPage>>(
@@ -711,8 +770,8 @@ export default function ImageHubBrowser({
     const count = adding?.length ?? 0
     setNotice({
       message: t('{count} added to {title}.', { count: countLabel(count), title: project.title }),
-      action: () => navigate(`/projects/${project.id}`),
-      actionLabel: t('Open'),
+      action: () => void takeOut(project, assetIds),
+      second: { label: t('Open'), onSelect: () => navigate(`/projects/${project.id}`) },
     })
     setAdding(null)
     setPicked(null)
@@ -799,6 +858,7 @@ export default function ImageHubBrowser({
     setWriting(list.map((tile) => tile.primary.asset_id))
   }
   const changeTexts = usePhotoTexts({ refresh: refreshAll, notify: notifyStep })
+  const { analogTools } = useAnalogTools()
   const [filmDataOf, setFilmDataOf] = useState<string[] | null>(null)
   const askForFilmData = (list: HubTile[]) => {
     setNotice(null)
@@ -934,14 +994,18 @@ export default function ImageHubBrowser({
       icon: <LabelIcon className="h-5 w-5" aria-hidden="true" />,
       onSelect: () => askForTexts(list),
     },
-    {
-      key: 'film-data',
-      more: true,
-      label: t('Film data'),
-      shortLabel: t('Film'),
-      icon: <FilmIcon className="h-5 w-5" />,
-      onSelect: () => askForFilmData(list),
-    },
+    ...(analogTools
+      ? [
+          {
+            key: 'film-data',
+            more: true,
+            label: t('Film data'),
+            shortLabel: t('Film'),
+            icon: <FilmIcon className="h-5 w-5" />,
+            onSelect: () => askForFilmData(list),
+          },
+        ]
+      : []),
     ...(canSource
       ? [
           {
@@ -1121,7 +1185,8 @@ export default function ImageHubBrowser({
       : {}
   )
   useEditShortcuts({
-    onSelectAll: pickAll,
+    // Without photos as well, or the browser would mark the text of the page.
+    onSelectAll: pickAll ?? (() => undefined),
     inDialog: mode === 'select',
     onTurn:
       pickedTiles.length && !pickedOnPhone
@@ -1213,6 +1278,17 @@ export default function ImageHubBrowser({
           ? (folder?.split('/').join(' / ') ?? t('All folders'))
           : (activeProject?.name ?? t('Projects'))
 
+  // What visitors read. The name of a folder or a filter is not meant for them.
+  const galleryTitle =
+    activeAlbum?.name ??
+    (tab === 'project' && activeProject
+      ? activeProject.name
+      : t('Photos of {day}', { day: formatDay(new Date().toISOString()) }))
+
+  // The best results of a search by meaning come first.
+  const sortSelect = listed ? null : (
+    <SortSelect finder={{ order, setOrder: setSort }} compact={compact} />
+  )
   const viewSwitch = (
     <ViewSegments
       label={t('View')}
@@ -1374,6 +1450,7 @@ export default function ImageHubBrowser({
             }}
           />
           {compact ? null : viewSwitch}
+          {sortSelect}
           <button
             type="button"
             aria-label={filterCount ? t('Filters ({filterCount})', { filterCount }) : t('Filters')}
@@ -1396,6 +1473,23 @@ export default function ImageHubBrowser({
           </button>
           {short && compact && filterCount ? <ClearFiltersButton onClear={clearAll} /> : null}
         </div>
+
+        {libraryEmpty || (short && compact && !filtersOpen) ? null : (
+          <SmartAlbums
+            albums={albums}
+            active={activeAlbum}
+            filters={albumFilters}
+            onOpen={(album) => {
+              setTab('all')
+              setSearch(album?.filters.search ?? '')
+              setFilters(
+                album
+                  ? filtersOfAlbum(album.filters)
+                  : { ...createDefaultFilters(), ...rememberedFilters() }
+              )
+            }}
+          />
+        )}
 
         {libraryEmpty || unanswered ? null : (
           <MeaningSearchBar meaning={meaning} className="px-2 lg:-mt-2" />
@@ -1440,20 +1534,6 @@ export default function ImageHubBrowser({
         {filtersOpen && !libraryEmpty ? (
           <div className="touch-panel grid grid-cols-2 items-end gap-2 text-[13px] short:grid-cols-4 lg:flex lg:flex-wrap lg:items-center lg:gap-x-4">
             {compact ? viewSwitch : null}
-            <SmartAlbums
-              albums={albums}
-              active={activeAlbum}
-              filters={albumFilters}
-              onOpen={(album) => {
-                setTab('all')
-                setSearch(album?.filters.search ?? '')
-                setFilters(
-                  album
-                    ? filtersOfAlbum(album.filters)
-                    : { ...createDefaultFilters(), ...rememberedFilters() }
-                )
-              }}
-            />
             <div className="flex items-center gap-1 lg:gap-2">
               <span className="sr-only font-medium lg:not-sr-only">{t('Type')}</span>
               {(['JPEG', 'RAW', 'VIDEO'] as const).map((type) => {
@@ -1626,7 +1706,11 @@ export default function ImageHubBrowser({
               </div>
             ))}
             <div className="contents lg:flex lg:gap-4">
-              {(['dateFrom', 'dateTo'] as const).map((key) => (
+              {/* The dates beside the photos are the place for it, unless a period is set. */}
+              {(tab === 'date' && !filters.dateFrom && !filters.dateTo
+                ? []
+                : (['dateFrom', 'dateTo'] as const)
+              ).map((key) => (
                 <label
                   key={key}
                   className="flex min-w-0 flex-col gap-1 lg:flex-row lg:items-center lg:gap-2"
@@ -1678,6 +1762,7 @@ export default function ImageHubBrowser({
                   projects={projects}
                   isLoading={projectQuery.isLoading}
                   error={projectQuery.error}
+                  onRetry={() => void projectQuery.refetch()}
                   activeProjectId={activeProjectId}
                   onSelectProject={(id) => {
                     setSelectedProjectId(id)
@@ -1823,8 +1908,14 @@ export default function ImageHubBrowser({
                       }
                       onClick={(event) => {
                         if (tile.phone) setPhonePhoto(tile.phone)
-                        // Ctrl selects in every grid, without a button before.
-                        else if (mode === 'select' || picked || event.ctrlKey || event.metaKey)
+                        // Ctrl and Shift select in every grid, without a button before.
+                        else if (
+                          mode === 'select' ||
+                          picked ||
+                          event.ctrlKey ||
+                          event.metaKey ||
+                          event.shiftKey
+                        )
                           pick(tile, event.shiftKey)
                         else showPhoto(tile)
                       }}
@@ -1837,10 +1928,11 @@ export default function ImageHubBrowser({
                     />
                   )}
                   onScrollMetrics={handleScrollMetrics}
+                  onKeySelect={keyPick}
                   dateLabel={
-                    tab === 'project'
-                      ? undefined
-                      : (tile) => nameDate(photoDate(tile.primary), dateScale)
+                    order === 'newest' || order === 'oldest'
+                      ? (tile) => nameDate(photoDate(tile.primary), dateScale)
+                      : undefined
                   }
                 />
               ) : filtersPayload ? (
@@ -1908,6 +2000,8 @@ export default function ImageHubBrowser({
             onAdd={() => setAdding([openTile])}
             onTurn={(quarters) => turnTiles([openTile], quarters)}
             onChangeDate={() => askForDate([openTile])}
+            onChangePlace={() => askForPlace([openTile])}
+            onChangeTexts={() => askForTexts([openTile])}
             onExport={() => askForExport([openTile])}
             onShowDetails={() => setDetailsShown(true)}
             onDelete={trashOpenPhoto}
@@ -1936,11 +2030,13 @@ export default function ImageHubBrowser({
             onClose={closeNotice}
             actionLabel={notice.actionLabel}
             onUndo={notice.action}
+            second={notice.second}
           />
         ) : null}
         {detailsShown && openTile ? (
           <PhotoDetailsDialog
             photo={openTile.primary}
+            analogTools={analogTools}
             onChangeDate={() => {
               setDetailsShown(false)
               askForDate([openTile])
@@ -1984,7 +2080,7 @@ export default function ImageHubBrowser({
           <ShareGalleryDialog
             photoIds={sharing}
             projectId={null}
-            title=""
+            title={galleryTitle}
             onClose={() => setSharing(null)}
           />
         ) : null}

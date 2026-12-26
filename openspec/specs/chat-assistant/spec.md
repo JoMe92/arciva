@@ -213,7 +213,7 @@ A request SHALL appear in the chat as soon as it is sent, and SHALL NOT be lost 
 - **THEN** the next account does not see it
 
 ### Requirement: Undo of an answer
-All changes of an answer SHALL be undone together, however many photos they are, also after it was continued. What somebody has changed again since SHALL stay, and the chat SHALL say so. Undoing a new project SHALL ask first.
+All changes of an answer SHALL be undone together, however many photos they are, also after it was continued. What somebody has changed again since SHALL stay, and the chat SHALL say so. Undoing a new project SHALL ask first. A new chat SHALL ask first if it removes the way to undo something.
 
 #### Scenario: Changed since
 - **WHEN** the assistant made two photos brighter, the user changed one of them, and then undoes the answer

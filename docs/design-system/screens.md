@@ -57,7 +57,7 @@ One kind of thing has one place. This table is the first thing to check when a c
 | Stars, pick, reject, colour label | Below the photo and below the grid | Below the photo; below the grid while choosing | SCREEN-5 |
 | Zoom | On the photo, bottom right | Pinch and double tap | SCREEN-6 |
 | Before and after | On the photo, top right | The same | SCREEN-6 |
-| Histogram | On the photo, bottom left | On the photo, top left | SCREEN-6 |
+| Histogram | Above the tools while "Edit" is open, else on the photo, bottom left | On the photo, top left, with a switch beside undo | SCREEN-6 |
 | Which photo of how many | Below the photo | In the header, under the title | SCREEN-7 |
 | Info and Edit of a photo | Tabs of the panel on the right | Parts of the navigation; the photo stays above | SCREEN-8 |
 | What just happened, with "Undo" | Bottom of the content | Above the navigation | FB-6 |
@@ -70,9 +70,9 @@ One kind of thing has one place. This table is the first thing to check when a c
 ```text
 Desktop                                              Phone
 ┌──────────────────────────────────────────────────┐ ┌────────────────────┐
-│ ◍ Projects Library Archive   ◔ Filters [New] ✦ ⚙ ⋮│ │ ◍ Projects  ⚲ ＋ ✦ ⋮│
+│ ◍ Projects Library Archive     ◔ [New] ▾ ✦ ⚙ ⋮   │ │ ◍ Projects    ＋ ✦ ⋮│
 ├──────────────────────────────────────────────────┤ ├────────────────────┤
-│ Ask the assistant…                               │ │ Ask the assistant… │
+│ Search projects…  Filters                        │ │ Search…  Filters   │
 │ active filters                                   │ │ active filters     │
 │ Projects                              12 projects│ │ ▢ ▢                │
 │ ▢ ▢ ▢ ▢ ▢                                        │ │ ▢ ▢                │
@@ -81,8 +81,9 @@ Desktop                                              Phone
                                                      └────────────────────┘
 ```
 
-- Header: "Filters", then "New project", which is filled. The archive has no "New project".
-- A tile opens its project with a tap anywhere. Its menu and a right-click lead to the settings of the project, archiving and deleting.
+- Header: "New project", which is filled, and beside it a menu with "Import photos" and "Restore a backup…". On a phone, all three are in the menu behind "+". The archive has none of them.
+- Below the header: the search, which the key / leads to, and "Filters", which opens a popover, on a phone a sheet.
+- A tile opens its project with a tap anywhere. Its menu ⋮ and a right-click have the same entries: open, settings of the project, archive, backup and delete.
 - "New project" also has the key N. An empty page offers "Create project" and "Import photos".
 
 ## Project
@@ -124,7 +125,7 @@ Desktop, open photo                           Phone, grid          Phone, open p
 - **Right panel "Photo"** (`InspectorPanel.tsx`): the tabs "Info" and "Edit". On a phone they are parts of the navigation, and the photo stays visible above the panel, or beside it on a phone on its side (SCREEN-8).
 - **Both panels** can be collapsed to a rail and made wider or narrower with the line between them, also with the keyboard. What the user chose is kept (SCREEN-9). Beside the assistant they make room, so that the photo keeps its width.
 - **Below the photos** (`CullingBar` in `MobileComponents.tsx`): stars, pick, reject and colour label, and on a desktop which photo of how many and the menu "Actions".
-- **On the photo:** zoom at the bottom right, before and after at the top right, the histogram at the bottom left. Nothing else.
+- **On the photo:** zoom at the bottom right, before and after at the top right, the histogram at the bottom left, or above the tools while "Edit" is open. Nothing else.
 - **While choosing on a phone**, `SelectionBar.tsx` takes the place of the navigation: "Edit", "Export", "More", and removing last.
 - **"Only the photo"** (F, or a tap on a phone) hides every region but the photo.
 - **While cropping**, the controls of the crop take the place of the bar below the photo, and on a phone of the panel.
@@ -152,13 +153,13 @@ Desktop                                                    Phone
 - Header: "Import", filled.
 - Above the photos: where they come from ("All", "Projects", "Dates", "Folders"), the search, the view, and the filters. With "Projects", "Dates" or "Folders", a list of them stands at the left on a desktop and above the photos on a phone.
 - Choosing begins with "Select". The number of chosen photos stands in the row of the title; on a phone `ActionBar.tsx` takes the place of the navigation.
-- An open photo (`PhotoViewer.tsx`) fills the window: back at the top left, then its name, which photo of how many, the assistant, "Info", "Export" and "Move to trash"; below the photo "Add to project", turning, and the projects it is in.
+- An open photo (`PhotoViewer.tsx`) fills the window: back at the top left, then its name, which photo of how many, the assistant, "Info", "Export" and "Move to trash"; below the photo "Add to project", turning, and the projects it is in. On a phone, the actions are in `ActionBar.tsx` below the photo, each with a word, and the rest is in its menu **More**. The trash opens its photos in the same view, with only "Restore" and "Delete for good".
 
 ## Views that fill the window
 
 | View | Way out | Controls |
 | --- | --- | --- |
-| Open photo of the library, `PhotoViewer.tsx` | Back, top left | Top: name, position, actions. Bottom: projects |
+| Open photo of the library or the trash, `PhotoViewer.tsx` | Back, top left | Top: name, position, actions. Bottom: projects, on a phone the actions |
 | Comparing, `CompareDialog.tsx` | Back, top left | Each photo has its own stars, pick and reject |
 | Slideshow, `Slideshow.tsx` | "Close", among the controls | Bottom centre. They leave while it plays |
 | Editor of a collage, `CreationEditor.tsx` | Back, top left | Header: title, state of saving, "Export", menu. Panel at the right, or below on a phone |
@@ -186,8 +187,8 @@ Here the screens differ, and no rule says which one is right. Each is an open [f
 
 | What | How it differs | Finding |
 | --- | --- | --- |
-| Filters | A popover or sheet in a project, a block above the photos in the library and on the page of projects | D62 |
-| Search, order, size of tiles | A field in the library, but inside the filters elsewhere. Only a project can be sorted. The size is a slider in a project and fixed in the library | D62 |
-| Beginning to choose | "Select" in the library, nothing on a desktop in a project, a tap in the trash | D63 |
+| Filters | A popover or sheet in a project, and on the page of projects, a block above the photos in the library | D62 |
+| Search, size of tiles | A field in the library and on the page of projects, but inside the filters in a project. The size is a slider in a project and fixed in the library | D62 |
+| Beginning to choose | "Select" in the library and the trash, nothing on a desktop in a project | D63 |
 | The next photo | Four places for the arrows | D64 |
-| Importing | Header in the library, left panel in a project, only the empty page on the page of projects | D66 |
+| Importing | Header in the library, left panel in a project, the menu beside "New project" on the page of projects | D66 |

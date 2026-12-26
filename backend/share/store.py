@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import os
 import secrets
+import shutil
 import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -21,7 +23,13 @@ CREATE TABLE IF NOT EXISTS galleries (
     password_hash TEXT,
     ends_at TEXT,
     -- Title, texts and options, as the server at home described them.
-    page TEXT NOT NULL
+    page TEXT NOT NULL,
+    -- The server that published it.
+    home TEXT NOT NULL DEFAULT '',
+    -- Rises with everything visitors do, so that the home knows when to fetch.
+    feedback INTEGER NOT NULL DEFAULT 0,
+    views INTEGER NOT NULL DEFAULT 0,
+    last_viewed_at TEXT
 );
 CREATE TABLE IF NOT EXISTS photos (
     gallery_id TEXT NOT NULL REFERENCES galleries(id) ON DELETE CASCADE,
@@ -102,8 +110,29 @@ class Store:
         finally:
             db.close()
 
+    def folder_of(self, gallery_id: str) -> Path:
+        return self._inside(gallery_id)
+
     def file(self, gallery_id: str, number: int, version: int, size: str) -> Path:
-        return self.folder / "files" / gallery_id / f"{number}-{version}-{size}.jpg"
+        return self._inside(gallery_id, f"{number}-{version}-{size}.jpg")
+
+    def _inside(self, *names: str) -> Path:
+        """The names were checked before. Here a mistake there does no harm."""
+        root = os.path.abspath(self.folder / "files")
+        path = os.path.normpath(os.path.join(root, *names))
+        if not path.startswith(root + os.sep):
+            raise ValueError("This is not the name of a gallery or photo.")
+        return Path(path)
+
+    def note_feedback(self, db: sqlite3.Connection, gallery_id: str) -> None:
+        db.execute(
+            "UPDATE galleries SET feedback = feedback + 1 WHERE id = ?", (gallery_id,)
+        )
+
+    def delete_gallery(self, gallery_id: str) -> None:
+        with self.open() as db:
+            db.execute("DELETE FROM galleries WHERE id = ?", (gallery_id,))
+        shutil.rmtree(self.folder_of(gallery_id), ignore_errors=True)
 
     def traffic(self, day: str) -> int:
         with self.open() as db:
@@ -131,7 +160,8 @@ class Store:
     ) -> None:
         with self.open() as db:
             db.execute(
-                "INSERT INTO galleries VALUES (?, ?, ?, ?, ?)",
+                "INSERT INTO galleries (id, token, password_hash, ends_at, page)"
+                " VALUES (?, ?, ?, ?, ?)",
                 (
                     gallery_id,
                     fingerprint(token),

@@ -10,6 +10,8 @@ export type AuthUser = {
   second_factor: boolean
   /** The server requires one, so nothing else works before it is set up. */
   second_factor_missing?: boolean
+  /** Whether to offer the tools for scans of film. Servers up to 0.52 do not know it. */
+  analog_tools?: boolean
   /** Logins from unknown devices since the user last looked at the list. */
   new_devices?: number
   /** Kinds of events about the login on other devices, since then. */
@@ -56,6 +58,8 @@ export const signup = (payload: Credentials & { setup_code?: string }) =>
 /** Fails with status 428 if the code of the second factor is missing. */
 export const login = (payload: Credentials & { code?: string }) =>
   post<AuthUser>('/auth/login', payload)
+export const changeMe = (change: { analog_tools: boolean }) =>
+  request<AuthUser>('/auth/me', { method: 'PATCH', body: JSON.stringify(change) })
 export const logout = () => post<void>('/auth/logout')
 export const changePassword = (payload: { current_password: string; new_password: string }) =>
   post<void>('/auth/password', payload)

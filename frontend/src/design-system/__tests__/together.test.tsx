@@ -43,8 +43,6 @@ describe('"Try again" (BTN-2, FB-7)', () => {
     expect(wrong).toEqual([
       // A sign in the header that is a button as a whole.
       'components/SaveStatus.tsx',
-      // Is rebuilt together with the place of the import.
-      'features/hub/components/ImportStatus.tsx',
     ])
   })
 })

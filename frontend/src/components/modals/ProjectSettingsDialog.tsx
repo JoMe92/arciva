@@ -112,7 +112,8 @@ function ProjectSettingsContent({
 
   return (
     <ModalShell
-      title={t('Edit — {title}', { title: project.title })}
+      title={t('Project settings')}
+      subtitle={project.title}
       onClose={() => void saveThen(onClose)}
       footerRight={
         <>

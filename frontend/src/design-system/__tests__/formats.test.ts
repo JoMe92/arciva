@@ -63,3 +63,8 @@ it('writes no percent signs into a text', () => {
   const places = found(/t\(\s*'[^']*(\{\w+\}|\d) ?%/)
   expect(places).toEqual([])
 })
+
+/* "{percent} %" in the markup and `${…} %` in a text. In a template without a space, it is CSS. */
+it('writes no percent signs beside a value', () => {
+  expect(found(/\} %|\)\}%/, /`[^`]*\}%/)).toEqual([])
+})

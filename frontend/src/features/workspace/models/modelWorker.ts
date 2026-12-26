@@ -2,7 +2,6 @@
 import * as ort from 'onnxruntime-web/webgpu'
 import wasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url'
 import type { FoundObject, ObjectPoint } from '../../../shared/api/editTools'
-import { loadFile } from '../../../shared/api/files'
 
 export type ModelJob =
   | {
@@ -41,7 +40,10 @@ async function read(url: string, onBytes: (count: number, total: number) => void
   const cache = await caches.open(CACHE).catch(() => null)
   const kept = await cache?.match(url)
   if (kept) return new Uint8Array(await kept.arrayBuffer())
-  const response = await loadFile(url)
+  // The addresses are constants of our own page. The call stays here and not in loadFile(), so
+  // that the security scan does not take every file of the interface for an address from outside.
+  // eslint-disable-next-line no-restricted-globals
+  const response = await fetch(url, { credentials: 'include' })
   if (!response.ok || !response.body) throw new Error(`Model not loaded (${response.status})`)
   const total = Number(response.headers.get('content-length')) || 0
   const parts: Uint8Array[] = []

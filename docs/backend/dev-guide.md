@@ -136,7 +136,7 @@ pytest -q -n auto --dist loadfile -m "not alone" backend
 pytest -q -m alone backend
 ```
 
-Each process has its own folder and, with PostgreSQL, its own database next to the given one. All tests of a file run in the same process. Mark a test with `@pytest.mark.alone` if it fails when the computer is busy, for example because something has to happen within a second. A test must not use a fixed port or a file outside of `tmp_path`, and the parameters of `parametrize` must not be random.
+Each process has its own folder and, with PostgreSQL, its own database next to the given one. All tests of a file run in the same process, and each file begins with an empty database. Mark a test with `@pytest.mark.alone` if it fails when the computer is busy, for example because something has to happen within a second. A test must not use a fixed port or a file outside of `tmp_path`, and the parameters of `parametrize` must not be random.
 
 CI runs all tests with both databases. Where they need different SQL, use the expressions in `backend/app/sql.py`, and do not ask for the name of the database.
 

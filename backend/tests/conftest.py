@@ -10,6 +10,7 @@ import pytest
 import pytest_asyncio
 from httpx import AsyncClient, ASGITransport
 from pydantic import SecretStr
+from sqlalchemy import text
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import (
     create_async_engine,
@@ -199,23 +200,31 @@ def TestSessionLocal(test_engine):
     return async_sessionmaker(test_engine, expire_on_commit=False, class_=AsyncSession)
 
 
-@pytest_asyncio.fixture(scope="session", autouse=True)
-async def mock_user(TestSessionLocal):
+@pytest_asyncio.fixture(scope="module", autouse=True)
+async def mock_user(test_engine, TestSessionLocal):
+    """The only account, in a database without the data of other files.
+
+    With several processes, nobody knows which files ran before in the same one.
+    """
     import uuid
     from backend.app import models
+    from backend.app.db import Base
 
+    async with test_engine.begin() as connection:
+        if connection.dialect.name == "sqlite":
+            await connection.execute(text("PRAGMA defer_foreign_keys = ON"))
+        for table in reversed(Base.metadata.sorted_tables):
+            await connection.execute(table.delete())
     async with TestSessionLocal() as session:
-        user_id = uuid.UUID("12345678-1234-5678-1234-567812345678")
-        user = await session.get(models.User, user_id)
-        if not user:
-            user = models.User(
-                id=user_id,
+        session.add(
+            models.User(
+                id=uuid.UUID("12345678-1234-5678-1234-567812345678"),
                 email="test@example.com",
                 password_hash="mock",
                 is_owner=True,
             )
-            session.add(user)
-            await session.commit()
+        )
+        await session.commit()
 
 
 @pytest.fixture(scope="session")

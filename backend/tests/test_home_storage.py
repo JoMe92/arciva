@@ -1901,7 +1901,9 @@ async def test_a_folder_with_a_sign_is_for_another_account(
             select(models.User.id).where(models.User.email == account["email"])
         )
     content = _picture()
-    mine, theirs = (f"{uuid.uuid4().hex}.jpg" for _ in range(2))
+    # The 0 comes before the @. A photo that is taken after that of nobody would clear its
+    # message, which comes again only after a minute.
+    mine, theirs = (f"0{uuid.uuid4().hex}.jpg" for _ in range(2))
     first = _copy_there(home, mine, content)
     second = _copy_there(home, f"@{folder}/{theirs}", content)
     nobody = _copy_there(home, "@nobody/x.jpg", _picture())

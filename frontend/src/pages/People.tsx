@@ -52,9 +52,16 @@ export default function People() {
         <div className="page flex min-h-full flex-col gap-6">
           <PageTitle>{t('People and things')}</PageTitle>
           {query.error ? (
-            <p role="alert" className="m-auto text-body">
+            <div role="alert" className="m-auto flex flex-col items-center gap-3 text-body">
               {t('Could not load people and things. {message}', { message: query.error.message })}
-            </p>
+              <button
+                type="button"
+                onClick={() => void query.refetch()}
+                className="btn btn--secondary"
+              >
+                {t('Try again')}
+              </button>
+            </div>
           ) : query.isLoading ? (
             <Loading>{t('Loading people and things…')}</Loading>
           ) : sections.length ? (

@@ -7,6 +7,7 @@ of a screen, with the edits and without any metadata.
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import logging
 import shutil
 from concurrent.futures import ThreadPoolExecutor
@@ -29,11 +30,18 @@ logger = logging.getLogger("arciva.galleries")
 
 PREVIEW = "preview"
 THUMB = "thumb"
+FULL = "full"
 _THUMB_EDGE = 800
 _SETTINGS = schemas.ExportJobSettings(
     size_mode=schemas.ExportSizeMode.RESIZE,
     long_edge=2048,
     jpeg_quality=88,
+    sharpening=schemas.ExportSharpening.LOW,
+)
+
+_FULL_SETTINGS = schemas.ExportJobSettings(
+    size_mode=schemas.ExportSizeMode.ORIGINAL,
+    jpeg_quality=92,
     sharpening=schemas.ExportSharpening.LOW,
 )
 
@@ -49,9 +57,9 @@ def announce(gallery_id: UUID) -> None:
 def status(gallery: models.Gallery) -> str:
     if gallery.error_message:
         return "failed"
-    if len(gallery.photos) == gallery.total:
-        return "ready"
-    return "rendering" if gallery.id in _rendering else "failed"
+    if gallery.id in _rendering:
+        return "rendering"
+    return "ready" if len(gallery.photos) == gallery.total else "failed"
 
 
 def folder(storage: PosixStorage, gallery_id: UUID) -> Path:
@@ -66,21 +74,38 @@ def remove_files(storage: PosixStorage, gallery_id: UUID) -> None:
     shutil.rmtree(folder(storage, gallery_id), ignore_errors=True)
 
 
-def _render_photo(source: Path, preview: Path, thumb: Path, *edits: Any) -> tuple:
+def _render_photo(source: Path, target: Path, full_size: bool, *edits: Any) -> dict:
+    """Makes the copies `target`-preview.jpg and so on, and describes them."""
+
+    def path(size: str, new: bool = True) -> Path:
+        return target.with_name(f"{target.name}-{size}{'.new' if new else ''}.jpg")
+
     with render_slots.one_photo:
-        export_jobs.check_room(preview.parent)
-        export_jobs.render_image(source, preview, _SETTINGS, *edits)
-    with Image.open(preview) as image:
-        size = image.size
+        export_jobs.check_room(target.parent)
+        export_jobs.render_image(source, path(PREVIEW), _SETTINGS, *edits)
+        if full_size:
+            export_jobs.render_image(source, path(FULL), _FULL_SETTINGS, *edits)
+    with Image.open(path(PREVIEW)) as image:
+        width, height = image.size
         profile = image.info.get("icc_profile")
         image.thumbnail((_THUMB_EDGE, _THUMB_EDGE))
-        image.save(thumb, "JPEG", quality=82, icc_profile=profile)
-    return size
+        image.save(path(THUMB), "JPEG", quality=82, icc_profile=profile)
+    files = {}
+    for size in (THUMB, PREVIEW, *([FULL] if full_size else [])):
+        with path(size).open("rb") as file:
+            files[size] = hashlib.file_digest(file, "sha256").hexdigest()
+        # Visitors never load half a photo.
+        path(size).replace(path(size, new=False))
+    return {"width": width, "height": height, "files": files}
 
 
 async def render(
-    gallery_id: UUID, project_id: UUID | None, photo_ids: list[UUID]
+    gallery_id: UUID,
+    project_id: UUID | None,
+    photo_ids: list[UUID],
+    numbers: list[int] | None = None,
 ) -> None:
+    """Add photos to the gallery, or make those with these numbers again."""
     async with SessionLocal() as db:
         gallery = await db.get(models.Gallery, gallery_id)
         user_id = gallery.user_id if gallery else None
@@ -89,17 +114,22 @@ async def render(
         return
     async with render_slots.slot(user_id):
         with photo_owner.photos_of(user_id):
-            await _render_now(gallery_id, project_id, photo_ids)
+            await _render_now(gallery_id, project_id, photo_ids, numbers)
 
 
 async def _render_now(
-    gallery_id: UUID, project_id: UUID | None, photo_ids: list[UUID]
+    gallery_id: UUID,
+    project_id: UUID | None,
+    photo_ids: list[UUID],
+    numbers: list[int] | None,
 ) -> None:
+    from . import gallery_host  # which needs this module
+
     storage = PosixStorage.from_env()
     pool = ThreadPoolExecutor(RENDERED_AT_ONCE, thread_name_prefix="gallery")
     try:
         async with SessionLocal() as db:
-            await _render(db, storage, pool, gallery_id, project_id, photo_ids)
+            await _render(db, storage, pool, gallery_id, project_id, photo_ids, numbers)
     except Exception:
         logger.exception("could not make gallery=%s", gallery_id)
         async with SessionLocal() as db:
@@ -112,6 +142,7 @@ async def _render_now(
     finally:
         await asyncio.to_thread(pool.shutdown, cancel_futures=True)
         _rendering.discard(gallery_id)
+        gallery_host.wake()
 
 
 async def _render(
@@ -121,10 +152,15 @@ async def _render(
     gallery_id: UUID,
     project_id: UUID | None,
     photo_ids: list[UUID],
+    numbers: list[int] | None,
 ) -> None:
     gallery = await db.get(models.Gallery, gallery_id)
     if gallery is None:
         return
+    full_size = bool(gallery.full_size)
+    if numbers is None:
+        first = len(gallery.photos) + 1
+        numbers = list(range(first, first + len(photo_ids)))
     # Never stored. It finds photos, pairs and edits in the same way as an export.
     job = models.ExportJob(
         user_id=gallery.user_id,
@@ -140,7 +176,7 @@ async def _render(
 
     loop = asyncio.get_running_loop()
     copies = []
-    for number, (photo_id, asset_id) in enumerate(zip(photo_ids, sources), start=1):
+    for number, photo_id, asset_id in zip(numbers, photo_ids, sources):
         source = await home_files.bring(storage, assets[asset_id].storage_uri)
         if source is None or not source.is_file():
             raise RuntimeError(f"The file of {asset_id} is missing")
@@ -152,22 +188,32 @@ async def _render(
                 pool,
                 photo_owner.for_thread(_render_photo),
                 source,
-                file(storage, gallery_id, number, PREVIEW),
-                file(storage, gallery_id, number, THUMB),
+                folder(storage, gallery_id) / str(number),
+                full_size,
                 photo_edits,
                 turn,
                 storage.edit_images(edited_id),
             )
         )
     try:
-        for photo_id, copy in zip(photo_ids, copies):
-            width, height = await copy
+        for number, photo_id, copy in zip(numbers, photo_ids, copies):
+            made = await copy
             gallery = await db.get(models.Gallery, gallery_id, populate_existing=True)
             if gallery is None:
                 # Deleted in the meantime.
                 break
-            photo = {"asset_id": str(photo_id), "width": width, "height": height}
-            gallery.photos = [*gallery.photos, photo]
+            photos = list(gallery.photos)
+            before = photos[number - 1] if number <= len(photos) else {}
+            # A new version, so that the gallery host and browsers load it again.
+            photos[number - 1 : number] = [
+                {
+                    **before,
+                    "asset_id": str(photo_id),
+                    "version": before.get("version", 0) + 1,
+                    **made,
+                }
+            ]
+            gallery.photos = photos
             await db.commit()
     finally:
         for copy in copies:
@@ -180,7 +226,7 @@ async def _render(
 async def visible_photos(
     db: AsyncSession, gallery: models.Gallery
 ) -> dict[int, dict[str, Any]]:
-    """The photos by number, without those that are in the trash or deleted."""
+    """The photos by number, without removed ones and those in the trash or deleted."""
     ids = [UUID(photo["asset_id"]) for photo in gallery.photos]
     there = set(
         await db.scalars(
@@ -192,7 +238,7 @@ async def visible_photos(
     return {
         number: photo
         for number, (id_, photo) in enumerate(zip(ids, gallery.photos), start=1)
-        if id_ in there
+        if id_ in there and not photo.get("removed")
     }
 
 
@@ -252,5 +298,5 @@ async def delete_unused(db: AsyncSession, storage: PosixStorage) -> None:
         )
         for number, id_ in enumerate(ids, start=1):
             if id_ not in kept:
-                for size in (PREVIEW, THUMB):
+                for size in (PREVIEW, THUMB, FULL):
                     file(storage, gallery_id, number, size).unlink(missing_ok=True)

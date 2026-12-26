@@ -108,6 +108,7 @@ describe('waiting', () => {
       'pages/Share.tsx',
       'pages/SharedGallery.tsx',
       'pages/Similar.tsx',
+      'pages/Trash.tsx',
       'pages/WhereElse.tsx',
     ])
       expect(source(path), path).toMatch(/<Loading>\{t\('/)
@@ -130,7 +131,6 @@ describe('waiting', () => {
       'features/workspace/components/LoadingPhotos.tsx': 1,
       'features/workspace/components/MobileComponents.tsx': 1,
       'features/workspace/components/Sidebar.tsx': 2,
-      'pages/Trash.tsx': 1,
     })
   })
 

@@ -94,7 +94,7 @@ it('selects all photos with Ctrl + A, but not while typing', async () => {
   expect(screen.getByRole('button', { name: 'Add 3 photos' })).toBeEnabled()
 })
 
-it('waits for all photos before it offers to select all', async () => {
+it('says that the rest is still loading, and does not select a part as if it were all', async () => {
   vi.mocked(fetchImageHubAssets).mockImplementation(({ cursor }) =>
     cursor
       ? new Promise(() => {})
@@ -102,5 +102,7 @@ it('waits for all photos before it offers to select all', async () => {
   )
   renderDialog()
   await tile('a')
-  expect(screen.getByRole('button', { name: 'Select all' })).toBeDisabled()
+  fireEvent.click(screen.getByRole('button', { name: 'Select all' }))
+  expect(screen.getByText(/^1 of 2 photos are loaded/)).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Select none' })).not.toBeInTheDocument()
 })

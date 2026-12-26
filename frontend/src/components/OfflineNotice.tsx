@@ -10,7 +10,9 @@ import {
   subscribeConnection,
 } from '../shared/offline'
 import { onOutboxEvent, sendNow } from '../shared/saving/outbox'
+import { useSomeNeedServer } from '../shared/photoPlaces'
 import { useOutbox } from '../shared/saving/useOutbox'
+import { CloudIcon } from '../shared/icons/CloudIcon'
 import { t } from '../shared/i18n'
 
 const ASK_AGAIN_MS = 15_000
@@ -36,6 +38,7 @@ export default function OfflineNotice() {
   const queryClient = useQueryClient()
   const connected = useSyncExternalStore(subscribeConnection, isConnected)
   const { waiting } = useOutbox()
+  const someNeedServer = useSomeNeedServer()
 
   const wasConnected = useRef(true)
   useEffect(() => {
@@ -71,11 +74,17 @@ export default function OfflineNotice() {
   return (
     <div
       role="status"
-      className="pointer-events-none fixed inset-x-4 bottom-[calc(4.75rem+var(--safe-bottom))] z-(--layer-popover) mx-auto w-fit max-w-full rounded-full border border-border bg-surface px-4 py-1.5 text-center text-footnote text-text shadow-lg short:bottom-3 lg:bottom-4"
+      className="pointer-events-none fixed inset-x-4 bottom-[calc(4.75rem+var(--safe-bottom))] z-(--layer-popover) mx-auto w-fit max-w-full rounded-card border border-border bg-surface px-4 py-1.5 text-center text-footnote text-text shadow-lg short:bottom-3 lg:bottom-4"
     >
       {waiting
         ? t('No connection. Your changes are sent later.')
         : t('No connection. You see what is on this phone.')}
+      {someNeedServer ? (
+        <span className="flex items-center justify-center gap-1 text-text-muted">
+          <CloudIcon className="h-4 w-4" />
+          {t('Opens only with the server')}
+        </span>
+      ) : null}
     </div>
   )
 }

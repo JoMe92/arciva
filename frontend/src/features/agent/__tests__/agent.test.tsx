@@ -466,6 +466,15 @@ describe('Assistant', () => {
     expect(changed).toHaveBeenCalled()
   })
 
+  it('asks before a new chat takes the way to undo away', async () => {
+    const calls = show([turn({ state: 'done', undo: 'possible' })])
+    fireEvent.click(await screen.findByRole('button', { name: 'New chat' }))
+    const dialog = within(screen.getByRole('dialog', { name: 'Start a new chat?' }))
+    expect(calls).toHaveLength(0)
+    fireEvent.click(dialog.getByRole('button', { name: 'New chat' }))
+    await waitFor(() => expect(calls.map(([call]) => call)).toEqual(['DELETE /v1/agent/turns']))
+  })
+
   it('shows an answer as plain text, without pictures or links', async () => {
     const text = '![x](https://example.com/?q=secret) <img src=x>'
     show([turn({ state: 'done', text })])

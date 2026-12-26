@@ -19,7 +19,7 @@ import { NEWER_ANSWER } from '../../shared/api/early'
 import { linkAssetsToProject } from '../../shared/api/assets'
 import { createProject, listProjects } from '../../shared/api/projects'
 import { getImageHubSettings } from '../../shared/api/settings'
-import { moveToTrash, restoreFromTrash } from '../../shared/api/trash'
+import { moveToTrash, removeFromProject, restoreFromTrash } from '../../shared/api/trash'
 import type { ImageHubAsset } from '../../shared/api/hub'
 import { ThemeProvider } from '../../shared/theme'
 import { LibraryUpdates } from '../../features/hub/libraryUpdates'
@@ -47,7 +47,11 @@ vi.mock('../../shared/api/processing', async (original) => ({
   ...(await original<object>()),
   fetchProcessingState: vi.fn(async () => ({ running: true, waiting: 0, originals: 'connected' })),
 }))
-vi.mock('../../shared/api/trash', () => ({ moveToTrash: vi.fn(), restoreFromTrash: vi.fn() }))
+vi.mock('../../shared/api/trash', () => ({
+  moveToTrash: vi.fn(),
+  removeFromProject: vi.fn(),
+  restoreFromTrash: vi.fn(),
+}))
 vi.mock('../../shared/api/assets', () => ({
   linkAssetsToProject: vi.fn(async () => ({ items: [] })),
 }))
@@ -267,6 +271,28 @@ describe('Library', () => {
     )
   })
 
+  it('sorts all photos, and has one place for the date', async () => {
+    renderLibrary()
+    await tile('one')
+    fireEvent.change(screen.getByRole('combobox', { name: 'Sort' }), { target: { value: 'name' } })
+    await waitFor(() =>
+      expect(fetchAssets).toHaveBeenLastCalledWith(
+        expect.objectContaining({ mode: 'all', sort: 'name' })
+      )
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
+    expect(screen.getByLabelText('From')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Dates' }))
+    expect(screen.queryByLabelText('From')).not.toBeInTheDocument()
+    // The photos of a project begin with those that were added last.
+    fireEvent.click(screen.getByRole('button', { name: 'Projects' }))
+    fireEvent.change(screen.getByRole('combobox', { name: 'Sort' }), { target: { value: 'added' } })
+    await waitFor(() =>
+      expect(fetchAssets.mock.lastCall![0]).toMatchObject({ mode: 'project', projectId: 'p1' })
+    )
+    expect(fetchAssets.mock.lastCall![0]).not.toHaveProperty('sort')
+  })
+
   it('shows photos of a whole year', async () => {
     renderLibrary()
     fireEvent.click(await screen.findByRole('button', { name: 'Dates' }))
@@ -440,7 +466,16 @@ describe('Library', () => {
       inheritLatest: true,
     })
     expect(fetchAssets).toHaveBeenCalledTimes(calls)
-    fireEvent.click(screen.getByRole('button', { name: 'Open' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(removeFromProject).toHaveBeenCalledWith('Coast', ['one']))
+    expect(await screen.findByText('The photos are no longer in Coast.')).toBeInTheDocument()
+
+    // The selection ended when the photo was added.
+    fireEvent.click(screen.getByRole('button', { name: 'Select' }))
+    fireEvent.click(await tile('one'))
+    fireEvent.click(screen.getByRole('button', { name: 'Add to project' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Coast' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Open' }))
     expect(await screen.findByText('Workspace')).toBeInTheDocument()
   })
 
@@ -534,11 +569,14 @@ describe('Library', () => {
     renderLibrary()
     fireEvent.click(await tile('one'))
     const viewer = await screen.findByRole('dialog')
-    const header = screen.getByRole('button', { name: 'Turn left' }).parentElement
+    const header = screen.getByRole('button', { name: 'Back to the library' }).parentElement
+    expect(screen.getByRole('button', { name: 'Turn left' })).toBeInTheDocument()
     fireEvent.keyDown(viewer, { key: 'f' })
     expect(header).toHaveClass('hidden')
+    expect(screen.queryByRole('button', { name: 'Turn left' })).toBeNull()
     fireEvent.keyDown(viewer, { key: 'f' })
     expect(header).not.toHaveClass('hidden')
+    expect(screen.getByRole('button', { name: 'Turn left' })).toBeInTheDocument()
   })
 
   it('shows an imported photo as soon as the server has processed it', async () => {

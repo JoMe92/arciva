@@ -188,7 +188,7 @@ it('moves the photos of a month into a new project, and takes that back', async 
 it('adds photos to another project and opens it', async () => {
   open()
   fireEvent.contextMenu(await tile(2), { button: 2 })
-  fireEvent.click(screen.getByRole('menuitem', { name: 'Add to project…' }))
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Add this photo to project…' }))
 
   const dialog = within(await screen.findByRole('dialog', { name: 'Add to project' }))
   fireEvent.click(await dialog.findByRole('button', { name: /Best of/ }))

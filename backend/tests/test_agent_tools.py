@@ -290,7 +290,7 @@ async def test_rates_and_reports_what_is_refused(chat, add_photo):  # noqa: F811
     with pytest.raises(Exception, match="There is no list 'best'"):
         await call("rate_photos", photos="best", stars=1)
     with pytest.raises(Exception, match="must be from 0 to 1"):
-        await call("adjust_photos", photos=number, clarity=-1)
+        await call("adjust_photos", photos=number, dehaze=-1)
     with pytest.raises(Exception, match="There is no project"):
         await call("remove_from_project", photos=number, project="../trash/delete")
     await call.undo()

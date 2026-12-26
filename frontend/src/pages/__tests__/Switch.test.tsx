@@ -75,6 +75,25 @@ describe('Switch', () => {
     )
   })
 
+  it('opens the dialog of the system in the desktop application', async () => {
+    sessionStorage.setItem('arciva:window', 'key')
+    vi.stubGlobal('fetch', async (url: string) => {
+      const files = [{ name: '1.jpg', size: 9, modified: 1 }]
+      const body = url.endsWith('/content') ? { files, folders: [] } : { id: 'x', name: '2026' }
+      return new Response(JSON.stringify(body))
+    })
+    try {
+      fireEvent.click(screen.getByRole('button', { name: 'Lightroom Classic' }))
+      const input = vi.spyOn(screen.getByLabelText('Folder with photos'), 'click')
+      fireEvent.click(screen.getByRole('button', { name: 'Choose folder with photos' }))
+      expect(await screen.findByText('1 photo found')).toBeInTheDocument()
+      expect(input).not.toHaveBeenCalled()
+    } finally {
+      vi.unstubAllGlobals()
+      sessionStorage.clear()
+    }
+  })
+
   it('brings the photos of a catalog along', async () => {
     vi.mocked(matchPhotos).mockResolvedValue([
       { photo_id: 'p1', unclear: false, arrived: false },

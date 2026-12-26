@@ -8,7 +8,7 @@ A right-click shows what you can do, with the shortcut beside it:
 
 | Right-click on | Shows |
 | --- | --- |
-| A photo in a project | Stars, pick, reject and label. Edit, copy and paste edits, turn, compare, stack, date, place, keywords, export, remove |
+| A photo in a project | Stars, pick, reject and label. Edit, copy and paste edits, turn, compare, stack, date, place, keywords, export, add to a project or make a new one, remove |
 | A photo in the library | Open, go to its project, add to a project, turn, date, place, keywords, export, trash |
 | A photo in the trash | Restore, delete for good |
 | A project | Open, open in a new tab, settings, archive, delete |

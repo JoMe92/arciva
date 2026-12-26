@@ -1,6 +1,8 @@
 # App for Android
 
-In work, and not published yet. It shows the interface of Arciva, connects with a server, and shares and saves exported files. It backs up the photos of the phone, shows them in the library, frees up space, and imports memory cards and drives. Without a connection, it shows and edits what it has kept. More is planned, see the [plan](../../openspec/changes/mobile-app/tasks.md).
+How to install and use it is in the [user guide](../user-guide/phone.md#app-for-android). This page is for those who work on it.
+
+The file is attached to each [GitHub release](https://github.com/JoMe92/arciva/releases/latest), and the app is not in a store yet. It shows the interface of Arciva, connects with a server, and shares and saves exported files. It backs up the photos of the phone, shows them in the library, frees up space, and imports memory cards and drives. Without a connection, it shows and edits what it has kept. More is planned, see the [plan](../../openspec/changes/mobile-app/tasks.md).
 
 [ADR-0012](../architecture/adrs/ADR-0012-mobile-app.md) explains how it is built.
 
@@ -110,6 +112,12 @@ keytool -genkeypair -keystore arciva.keystore -storetype PKCS12 -alias arciva \
   -keyalg RSA -keysize 4096 -validity 10000 -dname CN=Arciva
 base64 -w0 arciva.keystore | gh secret set ANDROID_KEYSTORE
 gh secret set ANDROID_KEYSTORE_PASSWORD
+```
+
+Releases from v0.52.0 on are signed with the key that has this SHA-256 fingerprint. `apksigner verify --print-certs arciva-android.apk` shows it without colons:
+
+```text
+6F:2A:D5:5B:2F:FA:2F:29:9E:DC:8E:91:75:1C:8A:CA:5D:E7:3C:78:52:21:A1:38:E0:F6:E5:BA:7E:07:B3:AE
 ```
 
 Keep the file and its password in a safe place outside of the repository. Without them, nobody can update the installed app: users would have to remove it first.

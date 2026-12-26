@@ -1,13 +1,75 @@
 # Arciva on the phone
 
-Arciva runs in the browser of your phone and can be installed like an app. Installing requires an `https://` address. If yours starts with `http://`, ask whoever runs the server to set up [an encrypted connection](../installation.md#use-it-from-a-phone-or-another-computer).
+There are two ways to use Arciva on a phone. Both show the same library, and both need [a server or a computer with Arciva](../installation.md#use-it-from-a-phone-or-another-computer) that the phone can reach.
 
-## Install
+| | App for Android | From the browser |
+| --- | --- | --- |
+| Phones | Android 8 or later | Android, iPhone and iPad |
+| Get it | [Download a file](#app-for-android) | [Add it from the browser](#from-the-browser) |
+| Address of the server | `https://`, or `http://` in a network you trust | `https://` |
+| Backup of the phone, also while Arciva is closed | Yes | No |
+| Work without a connection | Projects you have kept, with their edits and exports | No new photos |
+| Memory cards and drives | Yes | Only by choosing files |
+| Lock with fingerprint, face or code | Yes | No |
+
+There is no finished app for the iPhone yet. Add Arciva from the browser there.
+
+## App for Android
+
+The app is not in the Play Store. You get it as a file from GitHub.
+
+### Install the app
+
+1. On the phone, download [arciva-android.apk](https://github.com/JoMe92/arciva/releases/latest/download/arciva-android.apk). It belongs to the [newest release](https://github.com/JoMe92/arciva/releases/latest). If the link leads nowhere, the app is still being built, or that release has none.
+2. Open the file. Android asks whether your browser may install apps. Allow it, go back, and choose **Install**. The words differ a little between phones. You can take the permission back afterwards.
+3. Google Play Protect may say that it does not know the app. Only continue if you got the file from the page above.
+
+### Connect it with your server
+
+1. Open Arciva and enter the address that opens Arciva in a browser, for example `photos.example.com`. The [desktop application](../desktop.md#phone-and-other-devices) shows its address in the settings.
+2. Choose **Connect**, and log in with your account.
+
+To use another server, log out and choose **Change server** on the login page.
+
+With `http://`, others in the network can read your password and photos on the way. Use [an encrypted connection](../installation.md#use-it-from-a-phone-or-another-computer) if you can, for example with Tailscale. It also works when you are not at home.
+
+### Back up the photos of the phone
+
+1. Open **Settings → Photos → Backup of this phone**, and turn on **Back up new photos and videos**.
+2. Allow Arciva to see all photos.
+3. Choose the albums. At first, it is only the camera.
+
+New photos then go to your library, also while the app is closed. Photos that still wait are in the library with **On phone**. Arciva uses Wi-Fi only, unless you turn on **Also with mobile data**. Android stops long work in the background after some minutes, so keep Arciva open for the first backup of many photos.
+
+- Photos you delete in Arciva stay on the phone, and are not sent again.
+- **Free up space** deletes photos from the phone that are safely on the server. Arciva checks each one right before. Needs Android 11 or later.
+
+### Work without a connection
+
+Open a project, and choose **Keep on this phone** in its menu **⋮**. Leave Arciva open until everything is loaded. Without a connection, you can then look at the photos, rate and edit them, and export them as JPEG. Your changes are sent when the server is back.
+
+### Import a memory card
+
+Connect the card or drive to the phone, open **Import** in a project, and choose **Memory card or drive**. Android asks for a folder. On an SD card, choose `DCIM`. With **Copy to this phone first**, you can take the card out after the copies are made. Nothing on the card is changed.
+
+### Lock the app
+
+**Settings → General → Lock Arciva on this phone** asks for your fingerprint, face or the code of the phone when you open Arciva, and after a minute away.
+
+### Update or remove the app
+
+- **Update:** download and open the file of the new release in the same way. Your login and settings stay. The app does not update itself.
+- **Android refuses the update:** if you installed a test version before, remove it once. Its signature is another one.
+- **Remove:** as any other app. Photos on the server and in the gallery of the phone stay. Edits that were not sent yet are lost, so open Arciva with a connection first.
+
+## From the browser
+
+Installing requires an `https://` address. If yours starts with `http://`, ask whoever runs the server to set up [an encrypted connection](../installation.md#use-it-from-a-phone-or-another-computer).
 
 - **Android (Chrome):** open Arciva and accept the offer to install it, or choose **Install app** in the browser menu.
 - **iPhone and iPad (Safari):** tap **Share**, then **Add to Home Screen**.
 
-Arciva needs a connection to the server. Without one, the app opens, but does not show new photos.
+Arciva needs a connection to the server then. Without one, it opens, but does not show new photos.
 
 ## Move around
 
@@ -31,7 +93,8 @@ To work with several photos, choose **Select** in the grid and tap them. The bar
 ## Get photos from the phone into Arciva
 
 - **In the app:** open **Import** and choose **From this device**. Keep the app open until the upload is done, because phones stop apps in the background.
-- **From other apps (Android, installed app only):** share photos in your gallery and choose **Arciva**. It asks where the photos should go before it imports them.
+- **By itself:** with the [backup of the app for Android](#back-up-the-photos-of-the-phone).
+- **From other apps (Android, if Arciva is installed in one of the two ways):** share photos in your gallery and choose **Arciva**. It asks where the photos should go before it imports them.
 
 ## Get photos out
 

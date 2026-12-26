@@ -34,7 +34,7 @@ A way that works well: go through all photos once and only press `P` or `X`. The
 
 ![The filters of a project](images/filters.webp "The button at the bottom shows how many photos remain.")
 
-**Filters** narrows the project by search, camera, lens, stars, colour, file type, and picked or rejected photos. **Sort** above the photos orders them by newest, oldest, last added or name. The date filter on the left shows a single day or month.
+**Filters** narrows the project by search, camera, lens, stars, colour, file type, and picked or rejected photos. **Sort** above the photos orders them by newest, oldest, last added or name. In **Date** on the left, click a year, a month or a day to see only its photos, and click it again to see all. The arrow beside a year or a month opens it without changing the photos.
 
 As long as a search or a filter is active, a bar above the photos says so. It names every filter and how many photos are left. Tap a filter to remove only that one, or **Clear all** to see everything again. On a phone on its side, tap **×** next to the filter button instead.
 

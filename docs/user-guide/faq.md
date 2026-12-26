@@ -78,4 +78,4 @@ Not in Arciva: each account has its own library. Whoever runs the server can ope
 No. Share a [gallery](exporting.md#share-a-gallery), or export the photos and send them.
 
 **I cannot install Arciva on my phone.**
-Installing needs HTTPS, see [Arciva on the phone](phone.md#install).
+Installing from the browser needs HTTPS. The app for Android also works without. See [Arciva on the phone](phone.md).

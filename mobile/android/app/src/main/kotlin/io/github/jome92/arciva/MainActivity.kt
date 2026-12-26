@@ -17,6 +17,7 @@ import com.getcapacitor.CapConfig
 import com.getcapacitor.annotation.CapacitorPlugin
 import io.github.jome92.arciva.backup.BackupPlugin
 import io.github.jome92.arciva.backup.BackupSchedule
+import io.github.jome92.arciva.backup.LongWorker
 import io.github.jome92.arciva.card.CardPlugin
 import io.github.jome92.arciva.lock.AppLock
 import io.github.jome92.arciva.lock.LockPlugin
@@ -67,6 +68,11 @@ class MainActivity : BridgeActivity() {
             // Behind the lock, nobody sees which page comes next.
             if (lock?.isLocked == true) moveTaskToBack(true) else goBack(bridge.webView)
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        LongWorker.appIsOpen(this)
     }
 
     /**

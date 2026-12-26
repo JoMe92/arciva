@@ -1,0 +1,270 @@
+package io.github.jome92.arciva.backup
+
+import io.github.jome92.arciva.ArcivaApi
+import io.github.jome92.arciva.Cookies
+import io.github.jome92.arciva.SentPhoto
+import java.io.IOException
+import okhttp3.mockwebserver.MockWebServer
+import org.junit.After
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+/** The rules of the backup against a server. */
+class BackupRunTest {
+    private val server = MockWebServer()
+    private val arciva = FakeArciva()
+    private var log = Log()
+    private val photos = mutableListOf<GalleryPhoto>()
+    private var rules = listOf(Rule("r", null, "7", "Phone photos", mobileData = false, from = null))
+    private var metered = false
+
+    @Before
+    fun start() {
+        server.dispatcher = arciva
+        server.start()
+    }
+
+    @After
+    fun stop() = server.shutdown()
+
+    private val api by lazy {
+        val cookies = object : Cookies {
+            override fun read() = "session=1"
+            override fun write(header: String) = Unit
+        }
+        ArcivaApi("http://127.0.0.1:${server.port}", cookies)
+    }
+
+    private fun run(
+        mobile: Boolean = false,
+        imports: List<ImportFolder> = emptyList(),
+        onProgress: (String, Long) -> Unit = { _, _ -> },
+    ) = BackupRun(api, log, { BackupQueue.of(photos, rules, imports).files }, mobile, { metered }) { file, sent, _, _ ->
+        onProgress(file.name, sent)
+    }.run()
+
+    private fun state(photo: Photo, state: String) { arciva.states[sha(photo.bytes)] = state }
+    private fun linked(photo: Photo, project: String) = "$project/photo-${sha(photo.bytes).take(8)}"
+
+    @Test
+    fun sendsNewPhotosIntoTheProject() {
+        photos += GalleryPhoto("a.jpg")
+        assertTrue(run())
+        assertEquals(listOf("/v1/projects/7/uploads/init"), arciva.paths)
+        assertEquals("phone", arciva.announced.single().getString("source"))
+        assertEquals("7", log.project("a.jpg"))
+        assertTrue(run())
+        assertEquals("nothing is sent twice", 1, arciva.announced.size)
+    }
+
+    @Test
+    fun putsKnownPhotosIntoTheProjectWithoutTheirBytes() {
+        photos += (1..3).map { GalleryPhoto("$it.jpg") }
+        photos.forEach { state(it, "present") }
+        assertTrue(run())
+        assertEquals(photos.map { linked(it, "7") }, arciva.linked)
+        assertTrue(arciva.announced.isEmpty())
+        assertEquals(listOf("7", "7", "7"), photos.map { log.project(it.key) })
+    }
+
+    /** Also with an empty log, as on a new phone: the photo must not come back. */
+    @Test
+    fun leavesDeletedPhotosAlone() {
+        photos += listOf(GalleryPhoto("trashed.jpg"), GalleryPhoto("deleted.jpg"))
+        state(photos[0], "trashed")
+        state(photos[1], "deleted")
+        assertTrue(run())
+        assertTrue(arciva.announced.isEmpty() && arciva.linked.isEmpty())
+        assertEquals(2, log.finished.size)
+        assertTrue(run())
+        assertEquals("they do not wait again", 2, log.finished.size)
+    }
+
+    @Test
+    fun aPhotoThatIsTrashedDuringTheRunStaysThere() {
+        photos += GalleryPhoto("a.jpg")
+        arciva.before = { path -> if (path.endsWith("/uploads/init")) state(photos[0], "trashed") }
+        assertTrue(run())
+        assertTrue("not completed", arciva.stored.isEmpty())
+        assertEquals("trashed", arciva.states[sha(photos[0].bytes)])
+        assertEquals(listOf("a.jpg"), log.finished)
+    }
+
+    @Test
+    fun theSamePhotoInTwoAlbumsGoesIntoBothProjects() {
+        arciva.projects += "8"
+        val bytes = ByteArray(2_000) { it.toByte() }
+        photos += listOf(GalleryPhoto("a.jpg", bytes = bytes), GalleryPhoto("b.jpg", "chats", bytes))
+        rules = rules + Rule("c", setOf("chats"), "8", null, mobileData = false, from = null)
+        assertTrue(run())
+        assertEquals(1, arciva.stored.size)
+        assertEquals(listOf(linked(photos[1], "8")), arciva.linked)
+        assertEquals(listOf("7", "8"), photos.map { log.project(it.key) })
+    }
+
+    @Test
+    fun twoRulesWithDifferentNetworks() {
+        photos += listOf(GalleryPhoto("camera.jpg"), GalleryPhoto("chat.jpg", "chats"))
+        rules = rules + Rule("c", setOf("chats"), null, null, mobileData = true, from = null)
+        metered = true
+        assertFalse("the run for Wi-Fi sends nothing", run())
+        assertTrue(arciva.announced.isEmpty())
+        assertTrue(run(mobile = true))
+        assertEquals(listOf("chat.jpg"), log.finished)
+
+        metered = false
+        assertTrue(run())
+        assertEquals(listOf("chat.jpg", "camera.jpg"), log.finished)
+        assertEquals(2, arciva.announced.size)
+    }
+
+    @Test
+    fun aFileStopsWhenTheNetworkChanges() {
+        val film = GalleryPhoto("film.mp4", bytes = ByteArray(3_000_000) { (it % 251).toByte() })
+        photos += film
+        var sent = 0L
+        assertFalse(
+            run { _, bytes ->
+                sent = bytes
+                if (bytes > 500_000) metered = true
+            },
+        )
+        assertTrue("stopped after $sent", sent < 1_000_000)
+        assertTrue(log.finished.isEmpty() && log.failed.isEmpty() && arciva.stored.isEmpty())
+        // Mobile data does not take it over.
+        assertTrue(run(mobile = true))
+        assertTrue(arciva.stored.isEmpty())
+
+        metered = false
+        // The server may still be busy with the first part.
+        val done = (1..20).any {
+            try {
+                run()
+            } catch (_: IOException) {
+                Thread.sleep(100)
+                false
+            }
+        }
+        assertTrue(done)
+        assertArrayEquals(film.bytes, arciva.stored.single())
+        assertEquals("one announcement", 1, arciva.announced.size)
+    }
+
+    @Test
+    fun anAlbumMovesToAnotherRule() {
+        arciva.projects += "8"
+        photos += listOf(GalleryPhoto("a.jpg"), GalleryPhoto("b.jpg"))
+        assertTrue(run())
+        state(photos[1], "trashed")
+        rules = listOf(rules[0].copy(albums = emptySet()), Rule("s", setOf("cam"), "8", null, mobileData = false, from = null))
+        assertTrue(run())
+        assertEquals("only put there", 2, arciva.stored.size)
+        assertEquals(listOf(linked(photos[0], "8")), arciva.linked)
+        assertEquals("8", log.project("a.jpg"))
+        // Without a project, everything stays where it is.
+        rules = listOf(rules[1].copy(project = null))
+        val finished = log.finished.size
+        assertTrue(run())
+        assertEquals(finished, log.finished.size)
+    }
+
+    @Test
+    fun createsAProjectOnce() {
+        rules = listOf(rules[0].copy(project = "new"))
+        photos += GalleryPhoto("a.jpg")
+        assertTrue(run())
+        assertEquals(listOf("new"), arciva.created)
+        assertEquals("new", log.project("a.jpg"))
+
+        // The user deletes it.
+        arciva.projects -= "new"
+        photos += listOf(GalleryPhoto("b.jpg"), GalleryPhoto("c.jpg"), GalleryPhoto("known.jpg"))
+        state(photos[3], "present")
+        assertTrue(run())
+        assertEquals("it does not come back", listOf("new"), arciva.created)
+        assertEquals(setOf("new"), log.gone)
+        assertEquals("the photos are in the library", 3, arciva.stored.size)
+        assertEquals(listOf(null, null, null), listOf("b.jpg", "c.jpg", "known.jpg").map(log::project))
+        assertTrue(run())
+
+        // With another project, all of them follow.
+        arciva.projects += "8"
+        rules = listOf(rules[0].copy(project = "8"))
+        assertTrue(run())
+        assertEquals(photos.map { linked(it, "8") }.toSet(), arciva.linked.toSet())
+        assertEquals(3, arciva.stored.size)
+    }
+
+    @Test
+    fun aProjectWithoutATitleIsNotCreated() {
+        rules = listOf(rules[0].copy(project = "unknown", title = null))
+        photos += GalleryPhoto("a.jpg")
+        assertTrue(run())
+        assertTrue(arciva.created.isEmpty())
+        assertEquals(setOf("unknown"), log.gone)
+        assertEquals(1, arciva.stored.size)
+    }
+
+    /** The log is the one of the account, so the new account gets everything, but not that project. */
+    @Test
+    fun anotherAccountStartsAnew() {
+        photos += GalleryPhoto("a.jpg")
+        assertTrue(run())
+        log = Log()
+        arciva.states.clear()
+        rules = listOf(rules[0].copy(project = "of-others"))
+        assertTrue(run())
+        assertEquals(2, arciva.stored.size)
+        assertEquals(setOf("of-others"), log.gone)
+        assertEquals("/v1/uploads/init", arciva.paths.last())
+    }
+
+    @Test
+    fun aPhotoThatIsDeletedDuringTheRunHoldsUpNothing() {
+        photos += listOf(GalleryPhoto("a.jpg"), GalleryPhoto("b.jpg"))
+        photos.forEach { state(it, "present") }
+        arciva.before = { path -> if (path.endsWith("/assets:link")) state(photos[0], "deleted") }
+        assertTrue(run())
+        assertEquals(listOf(linked(photos[1], "7")), arciva.linked)
+        assertEquals(listOf("a.jpg", "b.jpg"), log.finished.sorted())
+        assertTrue(log.gone.isEmpty())
+    }
+
+    @Test
+    fun copiesOfCardsKeepTheirProject() {
+        photos += GalleryPhoto("a.jpg", "party", folder = "DCIM/Arciva/Party")
+        state(photos[0], "trashed")
+        assertTrue(run(imports = listOf(ImportFolder("DCIM/Arciva/Party", "me", "9", "Party"))))
+        // The user has asked for this import.
+        assertEquals(listOf("/v1/projects/9/uploads/init"), arciva.paths)
+        assertFalse(arciva.announced.single().has("source"))
+        assertEquals(listOf("9"), arciva.created)
+    }
+
+    @Test
+    fun marksPhotosFromBeforeOnce() {
+        photos += listOf(
+            GalleryPhoto("a.jpg"),
+            GalleryPhoto("changed.jpg", version = "2"),
+            GalleryPhoto("card.jpg", "party", folder = "DCIM/Arciva/Party"),
+        )
+        for (name in listOf("a.jpg", "changed.jpg", "card.jpg", "gone.jpg")) {
+            log.sentByPhone += SentFile(name, "1", SentPhoto("id-$name", "0"))
+        }
+        arciva.saysFeatures = false
+        BackupRun.mark(api, log, photos)
+        assertFalse("an older server is asked again", log.marked)
+        arciva.saysFeatures = true
+        BackupRun.mark(api, log, photos)
+        assertFalse(log.marked)
+        arciva.features += "photo-source"
+        BackupRun.mark(api, log, photos)
+        BackupRun.mark(api, log, photos)
+        assertTrue(log.marked)
+        assertEquals(listOf("id-a.jpg"), arciva.marked)
+    }
+}

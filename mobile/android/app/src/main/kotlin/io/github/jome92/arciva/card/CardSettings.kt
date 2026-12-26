@@ -2,7 +2,7 @@ package io.github.jome92.arciva.card
 
 import android.content.Context
 import androidx.core.content.edit
-import io.github.jome92.arciva.backup.PhoneMedia
+import io.github.jome92.arciva.backup.BackupQueue
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -26,7 +26,7 @@ data class CardImport(
         fun folder(title: String): String {
             val name = title.map { if (it.isLetterOrDigit() || it in " -_.,()&") it else ' ' }
                 .joinToString("").trim(' ', '.').take(60).trim().ifEmpty { "Import" }
-            return "${PhoneMedia.IMPORTS}/$name"
+            return "${BackupQueue.IMPORTS}/$name"
         }
     }
 }

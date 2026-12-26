@@ -17,6 +17,8 @@ import { FakePhone } from './fakePhone'
 const APART =
   /^(on_phone|cover_thumb|\w+_url|(metadata_)?source_project_id|import_state|format|images|ai_pick)$/
 
+/** As in `lists.ts`. */
+const ON_PHONE = 8
 const CHANGING = /^(created_at|updated_at|linked_at|last_modified|until|link_id|sha256)$/
 const KNOWN = /^([0-9a-f])\1{7}-0000-4000-a000-0{12}$/
 const ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
@@ -37,6 +39,8 @@ function plain(value: unknown, name = '', inEdits = false): unknown {
       })
     )
   if (typeof value !== 'string') return value
+  // Only the phone marks its own photos in the short list.
+  if (name === 'kinds') return Array.from(atob(value), (bits) => bits.charCodeAt(0) & ~ON_PHONE)
   if (CHANGING.test(name) || (ID.test(value) && !KNOWN.test(value))) return '*'
   if (/^\d{4}-\d\d-\d\dT/.test(value)) return new Date(value).toISOString()
   return value.replace(/\d{4}-\d\d-\d\d \d\d:\d\d:\d\d UTC/, '*')

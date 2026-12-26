@@ -38,7 +38,7 @@ Automatic corrections do not know what you intended. A silhouette or a foggy mor
 
 ![Groups of similar photos, one photo in each marked as suggested](images/similar.webp "Nothing is removed until you choose it.")
 
-Open a photo to look closely. **Mark the others** selects all photos of a group but the suggested one. **Move to trash** then moves all selected photos to the trash, where you can restore them.
+Open a photo to look closely. **Mark the others** selects all photos of a group but the suggested one. **Move to trash** then moves all selected photos to the trash, where you can restore them. **Keep all** leaves the photos as they are, and the group does not come back until another photo joins it.
 
 ## Photos that lie on their side
 
@@ -50,12 +50,12 @@ For photos you already have, select them and choose **Turn upright**. Only those
 
 Arciva can find out what is in your photos, and in which others the same person, animal or thing is: not just any bicycle, but this one.
 
-1. Open **Settings → People and things** and turn on **Find animals and things**, **Recognise people**, or both.
+1. Open **Settings → AI**, go to **People and things**, and turn on **Find animals and things**, **Recognise people**, or both.
 2. The server looks at new photos after each import. For those you already have, choose **Look at … photos from before**. On a small computer, this takes hours or, for a large library, days, unless [a faster one helps](../helpers.md). You can go on working, and new photos come first. The button comes back when a new version finds people better. Names you gave and answers you confirmed stay.
 
 **Find a kind.** Search for `bicycle`, `dog` or `car`, also in German, or choose **Filters → In the photo**. Several kinds mean that all of them are in the photo.
 
-**Find the same one.** Open a photo and choose **Info**. Below **In this photo** are the people and things that were found. Tap one, then **Where else?**. The result is in two parts: **Probably the same** and **Similar**. Select photos and say **The same** or **Not the same**. Each answer makes the next results better, because the same car looks different from the front and from the side.
+**Find the same one.** Open a photo and choose **Info**. Below **In this photo** are the people and things that were found. Tap one, then **Where else?**. The result is in two parts: **Probably the same** and **Similar**. Select photos and say **The same** or **Not the same**. Each answer makes the next results better, because the same car looks different from the front and from the side. **Compare with everything** also searches among other kinds, if the kind was not recognised in another photo.
 
 ![A window with a thing from a photo and the button Where else](images/things.webp "A thing that was found in a photo")
 
@@ -113,7 +113,7 @@ Photos judged by earlier versions have no reasons. **Judge again** there, or **J
 
 ### Search by meaning
 
-The normal search finds words while you type. **Search by meaning** finds photos by what they show, in your own words and language: "Schmiererei an der Wand" also finds a photo described as graffiti. **Search for words** takes you back. The search can take a minute or two. Until it has an answer, no photos are shown, and if it fails, **Try again** is in the middle of the page.
+The normal search finds words while you type. **Search by meaning** finds photos by what they show, in your own words and language. Choose it below the search, or press `Enter` in the field. "Schmiererei an der Wand" also finds a photo described as graffiti. **Search for words** takes you back. The search can take a minute or two. Until it has an answer, no photos are shown, and if it fails, **Try again** is in the middle of the page.
 
 You can look at another app while Arciva searches: the server goes on, and the photos are there when you return. For ten minutes, the same question is answered at once and costs nothing again. Photos added in this time are missing in that answer.
 
@@ -121,7 +121,7 @@ There are two ways to find a photo, and Arciva joins them:
 
 | | By the look | By the description |
 | --- | --- | --- |
-| Turn on | **Settings → People and things → Find animals and things** | [The AI](#switch-on-the-ai) |
+| Turn on | **Settings → AI → Find animals and things** | [The AI](#switch-on-the-ai) |
 | Runs | On your server, nothing is sent | With Claude, ChatGPT or TensorX |
 | Costs | Nothing | A part of your plan, or money |
 | Good at | Scenes, things, colours, light | Details, text in the photo, "without people", what you wrote yourself |

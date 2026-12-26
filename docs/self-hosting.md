@@ -33,6 +33,12 @@ The database is adapted automatically at the start. Set `ARCIVA_IMAGE` to a fixe
 
 Updates also close security holes, for example in the libraries that read photos. **Settings → Updates** tells the owner about new versions. It is off at first, because it asks GitHub once a day.
 
+### From version 0.52 or older
+
+- **The first start takes longer once,** because Arciva builds the indexes of the library again. With 300,000 photos on a Raspberry Pi 5 with SQLite, this took 18 to 39 seconds. Do not stop it meanwhile.
+- **Computers that help** need the same version as the server. Update [them](helpers.md) too.
+- **On a Mac,** there is no newer desktop package than v0.51.1 at the moment, see [macOS](desktop.md#macos). A Mac can still open Arciva in the browser.
+
 ### From version 0.49 or older
 
 The supplied Compose file is stricter now. Before the restart in step 5:
@@ -164,13 +170,13 @@ Arciva keeps photos and the database as normal files. The login does not protect
 
 Arciva decides by itself how much it does at the same time: one RAW photo to develop and two photos to import or export for every 4 cores and 6 GB of memory, up to four times as much. A Raspberry Pi 5 is the smallest step.
 
-With Docker, `app` and `worker` get at most 6 GB each, so a server with more cores does not do more by itself. Raise the limit in `.env`, for example for 16 cores and 64 GB:
+With Docker, `app` and `worker` get at most 6 GB each, so a server with more cores does not do more by itself. Raise the limit in `deploy/.env.arciva`, for example for 16 cores and 64 GB:
 
 ```bash
 ARCIVA_MEMORY=24g
 ```
 
-`WORKER_CONCURRENCY` sets the number of photos to import yourself. An `.env` file from an earlier version contains `WORKER_CONCURRENCY=2`: remove the line, so that Arciva decides. To use other computers as well, connect them as [helpers](helpers.md).
+`WORKER_CONCURRENCY` sets the number of photos to import yourself. A file from an earlier version can contain `WORKER_CONCURRENCY=2`: remove the line, so that Arciva decides. To use other computers as well, connect them as [helpers](helpers.md).
 
 ## Security
 

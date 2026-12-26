@@ -17,7 +17,7 @@ Arciva creates one application with an address, a volume of 1 GB and one small m
 
 > **The images of Arciva are currently private,** and Fly.io cannot load them. Until that changes, [publish your own build](#publish-your-own-build) first, and then connect it as described here.
 
-**Update or connect again:** do the same with the same name. Galleries and feedback stay. The gallery host gets a new key, so another Arciva that uses it has to be connected again as well.
+**Update or connect again:** choose this button under **Settings → Sharing**, and do the same with a token and the same name. Galleries and feedback stay. The gallery host gets a new key, so another Arciva that uses it has to be connected again as well.
 
 **Other applications in the same organisation** of Fly.io can reach the machine without its proxy and invent addresses of visitors. This only weakens the limit for wrong passwords. If you run applications there that you do not trust, use another organisation.
 
@@ -44,7 +44,7 @@ Run the image `ghcr.io/jome92/arciva:gallery-host-VERSION` behind a proxy with H
 
 ## Take everything offline
 
-**Settings → Sharing → Disconnect** deletes all galleries on the gallery host. The server at Fly.io stays, and costs, until you delete the application there: in the dashboard, or with `fly apps destroy NAME`.
+**Settings → Sharing → Disconnect** deletes all galleries on the gallery host. If it does not answer, **Forget the connection anyway** appears. The galleries then stay public until you delete the application. The server at Fly.io stays, and costs, until you delete the application there: in the dashboard, or with `fly apps destroy NAME`.
 
 If somebody else has got into the gallery host, do not trust it to delete anything. Destroy the application.
 
@@ -67,7 +67,7 @@ The container starts as root to take over a new volume, and gives up all rights 
 
 ## Publish your own build
 
-> **Before you deploy:** `fly deploy` takes the key away from the gallery host, each time. Visitors still see the galleries, but Arciva cannot publish, change or **delete** anything there, and gets no feedback. So connect it again right afterwards under **Settings → Sharing** with the same name, and have a token ready. Galleries and feedback stay.
+> **Before you deploy:** `fly deploy` takes the key away from the gallery host, each time. Visitors still see the galleries, but Arciva cannot publish, change or **delete** anything there, and gets no feedback. So connect it again right afterwards: **Settings → Sharing → Update or connect again**, with the same name. Have a token ready. Galleries and feedback stay.
 
 [`deploy/fly.gallery-host.toml`](../deploy/fly.gallery-host.toml) has the same settings, for [flyctl](https://fly.io/docs/flyctl/install/). The name has to be free at Fly.io:
 

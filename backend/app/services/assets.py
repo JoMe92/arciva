@@ -420,6 +420,9 @@ async def asset_detail(
         pixel_hash=asset.pixel_hash,
         folders=folders.paths if folders else [],
         exported=bool(folders and folders.exported),
+        source=asset.source,
+        kind=asset.kind,
+        placeholder=asset.placeholder,
     )
 
 

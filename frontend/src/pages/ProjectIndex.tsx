@@ -590,7 +590,8 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
     closeCreateModal()
     queryClient.invalidateQueries({ queryKey: ['projects'] })
     update(id)
-    navigate(`/projects/${id}`, phonePhotos ? { state: { phonePhotos } } : undefined)
+    if (phonePhotos) navigate(`/projects/${id}`, { state: { phonePhotos } })
+    else navigate(`/projects/${id}`)
   }
 
   const createMutation = useMutation({

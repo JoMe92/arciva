@@ -51,7 +51,14 @@ def _read(question, *, today=TODAY, **options):
         ("sunset with 4 stars", "sunset", ["4 stars or more"]),
         ("Sonnenuntergang mit 5 Sternen", "Sonnenuntergang", ["5 stars"]),
         ("mindestens 3 Sterne, Hund 2024", "Hund", ["3 stars or more", "2024"]),
+        ("Handyfotos vom Strand 2024", "vom Strand", ["Phone photos", "2024"]),
+        ("beach, photos from my phone", "beach", ["Phone photos"]),
+        ("Strand ohne Handybilder", "Strand", ["Without phone photos"]),
+        # These show a phone.
+        ("woman with phone", "woman with phone", []),
+        ("Mann mit Handy", "Mann mit Handy", []),
         # Nothing is left to look for.
+        ("phone photos", "", ["Phone photos"]),
         ("photos from June 2024", "", ["June 2024"]),
         ("zeig mir alle Bilder vom letzten Jahr", "", ["2025"]),
     ],

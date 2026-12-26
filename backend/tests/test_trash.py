@@ -285,8 +285,8 @@ async def test_earlier_database(tmp_path):
     async with engine.begin() as conn:
         await conn.run_sync(models.Base.metadata.create_all)
         names = (
-            "listed_source row_source search_source dated_source trashed camera lens "
-            "changed developed undeveloped places"
+            "listed_source row_source search_source dated_source camera_source "
+            "lens_source places_source trashed changed developed undeveloped"
         )
         for index in names.split():
             await conn.execute(text(f"DROP INDEX ix_assets_{index}"))

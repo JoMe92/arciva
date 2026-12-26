@@ -14,11 +14,13 @@ from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
-from ..storage import PosixStorage
 from ..constants import VIDEO_FORMATS
+from ..schemas import PhotoSource
+from ..storage import PosixStorage
 from .derivatives import THUMB_VARIANT, file_variant
 from .folders import origin_condition
 from .photo_index import PHOTO_DATE
+from .photo_source import source_condition
 
 #: What the photos show, by the content of the file. About 200 bytes each.
 _looks: dict[str, bytes | None] = {}
@@ -99,7 +101,10 @@ def _group(shots: list[Shot], storage: PosixStorage) -> list[SimilarGroup]:
 
 
 async def find_similar(
-    db: AsyncSession, user_id: UUID, storage: PosixStorage
+    db: AsyncSession,
+    user_id: UUID,
+    storage: PosixStorage,
+    source: PhotoSource | None = None,
 ) -> list[SimilarGroup]:
     """The newest groups first, and the shots of each in the order they were taken."""
     asset, state = models.Asset, models.MetadataState
@@ -125,6 +130,7 @@ async def find_similar(
             asset.format.not_in(VIDEO_FORMATS),
             # An export looks like its original, which must not go to the trash for it.
             origin_condition("original"),
+            *([source_condition(source)] if source else []),
         )
         .group_by(asset.id)
         .order_by(PHOTO_DATE, asset.original_filename)

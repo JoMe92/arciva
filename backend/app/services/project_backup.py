@@ -94,6 +94,10 @@ class SavedPhoto(BaseModel):
     keywords: list[str] | None = None
     #: Where it was when it was imported.
     folders: list[str] = Field(default_factory=list, max_length=1000)
+    #: Missing in backups of earlier versions.
+    source: schemas.PhotoSource | None = None
+    kind: schemas.PhotoKind | None = None
+    kind_by: schemas.KindBy | None = None
     is_preview: bool = False
     preview_order: int | None = None
     #: The photo on top of the stack.
@@ -219,6 +223,9 @@ async def collect(
                 "place": photo.place,
                 "keywords": photo.keywords,
                 "folders": folders[photo.id],
+                "source": photo.source,
+                "kind": photo.kind,
+                "kind_by": photo.kind_by,
                 "is_preview": row.is_preview,
                 "preview_order": row.preview_order,
                 "stack": str(row.stack_id) if row.stack_id else None,
@@ -517,7 +524,7 @@ async def _asset_for(
 ) -> tuple[models.Asset, bool]:
     """The photo, and whether the worker has to process it.
 
-    A photo that the account already has keeps its date, texts and orientation.
+    A photo that the account already has keeps its date, texts, orientation, source and kind.
     """
     photo = item.photo
     asset = models.Asset(
@@ -540,6 +547,9 @@ async def _asset_for(
         film=photo.film.known() or None if photo.film else None,
         place=photo.place.model_dump() if photo.place else None,
         keywords=photo.keywords,
+        source=photo.source,
+        kind=photo.kind,
+        kind_by=photo.kind_by if photo.kind else None,
     )
     key, existing = await find_content_key(db, asset, item.sha256)
     if existing is None:

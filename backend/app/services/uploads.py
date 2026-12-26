@@ -125,6 +125,8 @@ async def begin(
             size_bytes=info.size_bytes,
             status=models.AssetStatus.UPLOADING,
             format=detect_asset_format(info.filename, info.mime) or "UNKNOWN",
+            # If the account has the file already, that photo stays and keeps its own.
+            source=info.source,
         )
         for info in accepted
     ]

@@ -219,7 +219,7 @@ def test_sealed_secrets_need_the_same_key(monkeypatch):
 async def test_lists_of_an_earlier_version_learn_about_phones(tmp_path):
     engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'app.db'}")
     columns = ("source", "kind", "kind_by", "keep", "edits_pending", "placeholder")
-    replaced = ("listed", "search", "row", "dated")
+    replaced = ("listed", "search", "row", "dated", "camera", "lens", "places")
     try:
         await ensure_base_schema(engine)
         async with engine.begin() as conn:

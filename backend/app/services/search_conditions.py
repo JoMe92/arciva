@@ -18,12 +18,14 @@ from sqlalchemy import ColumnElement, Text, and_, func, or_, select
 
 from .. import models
 from .photo_index import PHOTO_DATE, normalize, search_form
+from .photo_source import NOT_PHONE, PHONE, source_condition
 from .photo_suggestions import stars_condition
 from .subjects import photos_with
 
 
 class Condition(NamedTuple):
-    #: For taking it back: "date", "stars" or "who:" with the name.
+    #: For taking it back: "date", "stars", "phone" or "who:" with
+    #: the name.
     id: str
     label: str
     applies: ColumnElement[bool]
@@ -234,6 +236,15 @@ _STARS = re.compile(
     r"(?:\s+(?:or more|or better|and up|oder mehr|oder besser|und mehr)(?!\w))?",
     re.I,
 )
+#: Only what cannot mean photos that show a phone, such as "woman with phone".
+_FROM_PHONE = re.compile(
+    r"(?<!\w)(?P<none>(?:no|not|without|ohne|keine?)\s+)?"
+    r"(?:handy-?(?:fotos?|bild(?:ern?)?)"
+    r"|(?:smart)?phone (?:photos?|pictures?|pics?)"
+    r"|(?:photos?|pictures?|pics?|fotos?|bild(?:ern?)?) (?:from|vom|von) "
+    r"(?:(?:the|my|dem|meinem) )?(?:(?:smart)?phone|handy))(?!\w)",
+    re.I,
+)
 #: Words that ask for photos, but not for what is in them.
 _EMPTY_WORDS = frozenset(
     """a all alle aller am an and at auf aus bild bilder bitte by das dem den der die
@@ -376,6 +387,12 @@ def read(
         label = "5 stars" if minimum == 5 else f"{minimum} stars or more"
         label = "1 star or more" if minimum == 1 else label
         conditions.append(Condition("stars", label, _has_stars(user_id, minimum)))
+        text = cut(found.span())
+    if "phone" not in without and (found := _FROM_PHONE.search(text)):
+        left_out = bool(found["none"])
+        label = "Without phone photos" if left_out else "Phone photos"
+        applies = source_condition(NOT_PHONE if left_out else PHONE)
+        conditions.append(Condition("phone", label, applies))
         text = cut(found.span())
     if "date" not in without and (dated := _read_date(text, today)):
         conditions.append(dated[0])

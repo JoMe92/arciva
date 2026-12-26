@@ -277,3 +277,20 @@ def test_limits_fit():
     # The library asks for these photos with an address, which must not be too long.
     assert max(photo_search.MAX_FILTERED, photo_search.MAX_RESULTS) * 45 < 7500
     assert 0 < picture_search.MIN_CLOSENESS < picture_search.MIN_ALIKE < 1
+
+
+@pytest.mark.asyncio
+async def test_photos_of_a_phone_can_be_left_out(client, scan, words):  # noqa: F811
+    await _switch(client)
+    phone = await _shown_as(scan, 1, "phone.jpg", source="phone")
+    other = await _shown_as(scan, 0.9, "other.jpg")
+    both = {"phone": [str(phone.id)], "not-phone": [str(other.id)]}
+    for source, expected in both.items():
+        answer = await _search(client, "red bicycle", source=source)
+        assert answer["photos"] == expected
+        # The photo itself stays, whatever it is.
+        alike = await client.get(
+            f"/v1/assets/{phone.id}/alike", params={"source": source}
+        )
+        others = [id_ for id_ in expected if id_ != str(phone.id)]
+        assert alike.json()["photos"] == [str(phone.id), *others]

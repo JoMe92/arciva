@@ -291,11 +291,19 @@ class RatingBasis(BaseModel):
     at: UtcDatetime
 
 
+# Whether the backup of a phone sent a photo, or a user took that mark back.
+PhotoSource = Literal["phone", "not-phone"]
+PhotoKind = Literal["photo", "screenshot", "document", "note", "received"]
+# Who said what kind it is.
+KindBy = Literal["rule", "model", "ai", "user"]
+
+
 class AiQuestion(BaseModel):
     question: str = Field(min_length=1, max_length=300)
     project_id: Optional[UUID] = None
     # Ids of conditions the user took back.
     without: List[str] = Field(default_factory=list, max_length=20)
+    source: Optional[PhotoSource] = None
 
     @field_validator("question", mode="before")
     @classmethod
@@ -602,6 +610,23 @@ class UploadInitIn(BaseModel):
     folder: Optional[str] = Field(default=None, max_length=4000)
     # Finds a file that is already there, and errors on the way.
     sha256: Optional[Sha256] = None
+    # Only from the backup of a phone, for files of its gallery.
+    source: Optional[Literal["phone"]] = None
+
+
+class PhonePhoto(BaseModel):
+    asset_id: UUID
+    sha256: Sha256
+
+
+class PhonePhotosIn(BaseModel):
+    """Photos that the app backed up before it could say where they come from."""
+
+    files: list[PhonePhoto] = Field(max_length=1000)
+
+
+class PhonePhotosOut(BaseModel):
+    marked: int
 
 
 class ServerFeatures(BaseModel):
@@ -893,6 +918,10 @@ class AssetDetail(BaseModel):
     # The folders the file was in when it was imported.
     folders: List[str] = Field(default_factory=list)
     exported: bool = False
+    # As in the lists, see `AssetListItem`.
+    source: Optional[str] = None
+    kind: Optional[str] = None
+    placeholder: Optional[str] = None
 
 
 class AssetProjectUsage(BaseModel):
@@ -1966,6 +1995,16 @@ class PhotoIds(BaseModel):
     asset_ids: List[UUID] = Field(..., min_length=1)
 
 
+class SourceChange(PhotoIds):
+    # Null says nothing about the photos, as before anybody marked them.
+    source: Optional[PhotoSource]
+
+
+class SourceChanged(BaseModel):
+    # What each photo had, to take the change back.
+    before: Dict[UUID, Optional[PhotoSource]]
+
+
 class TrashDelete(BaseModel):
     asset_ids: List[UUID] = Field(default_factory=list)
     all: bool = False
@@ -3029,6 +3068,7 @@ class LibraryFilters(BaseModel):
     dateTo: Optional[str] = None
     only: Optional[str] = None
     origin: Optional[str] = None
+    source: Optional[PhotoSource] = None
 
 
 class AlbumFilters(BaseModel):
@@ -3060,6 +3100,7 @@ class AlbumFilters(BaseModel):
     dateTo: Optional[date] = None
     aiPicks: Optional[Literal[True]] = None
     origin: Optional[Literal["original", "export"]] = None
+    source: Optional[PhotoSource] = None
     area: Optional[MapArea] = None
 
 

@@ -1,0 +1,112 @@
+"""Whether a photo comes from the backup of a phone.
+
+Not to be confused with the filter `origin`, which tells originals from exports.
+"""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Iterable, Mapping
+from uuid import UUID
+
+from sqlalchemy import ColumnElement, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from .. import models
+from ..schemas import PhotoSource
+from .known_files import content_keys
+
+logger = logging.getLogger("arciva.source")
+
+PHONE: PhotoSource = "phone"
+#: Of a user who took the mark back. Nothing marks such a photo again by itself.
+NOT_PHONE: PhotoSource = "not-phone"
+
+#: Without accents and in lower case, as the search compares. It adds the plurals of
+#: most words by itself.
+SEARCH_WORDS = frozenset(
+    "phone smartphone handy handyfoto handyfotos handybild handybilder".split()
+)
+
+_INCLUDE_DELETED = {"include_deleted": True}
+# SQLite limits the number of values in one statement.
+_BATCH = 500
+
+
+def source_condition(source: PhotoSource) -> ColumnElement[bool]:
+    """`not-phone` finds everything else, also photos of which nobody said anything."""
+    if source == PHONE:
+        return models.Asset.source == PHONE
+    # A plain comparison would leave out the photos without a value.
+    return models.Asset.source.is_distinct_from(PHONE)
+
+
+def _batches(ids: Iterable[UUID]) -> Iterable[list[UUID]]:
+    unique = list(dict.fromkeys(ids))
+    return (unique[i : i + _BATCH] for i in range(0, len(unique), _BATCH))
+
+
+async def mark_from_phone(
+    db: AsyncSession, user_id: UUID, files: Mapping[UUID, str]
+) -> int:
+    """Mark photos that an earlier version of the app backed up, by ID and checksum.
+
+    Leaves out what does not fit without an error: the app knows photos that are gone
+    by now. Returns how many photos are marked now and were not before.
+    """
+    asset = models.Asset
+    marked = 0
+    for batch in _batches(files):
+        rows = await db.execute(
+            select(asset.id, asset.sha256).where(
+                asset.id.in_(batch), asset.user_id == user_id
+            ),
+            # The app asks once only, and a photo can come back from the trash.
+            execution_options=_INCLUDE_DELETED,
+        )
+        fitting = [id_ for id_, key in rows if key in content_keys(files[id_], user_id)]
+        # The condition is part of the change, so that it never wins against a user who
+        # takes the mark back at the same time.
+        result = await db.execute(
+            update(asset)
+            .where(asset.id.in_(fitting), asset.source.is_(None))
+            .values(source=PHONE)
+            .execution_options(synchronize_session=False)
+        )
+        marked += result.rowcount
+    await db.commit()
+    logger.info("photos from before: marked=%s of %s", marked, len(files))
+    return marked
+
+
+async def set_source(
+    db: AsyncSession,
+    user_id: UUID,
+    asset_ids: Iterable[UUID],
+    source: PhotoSource | None,
+) -> dict[UUID, str | None]:
+    """Set the source by hand. Returns what each photo of the account had before.
+
+    Only of these photos: the other file of a pair keeps its own.
+    """
+    asset = models.Asset
+    before: dict[UUID, str | None] = {}
+    for batch in _batches(asset_ids):
+        rows = await db.execute(
+            select(asset.id, asset.source).where(
+                asset.id.in_(batch), asset.user_id == user_id
+            ),
+            execution_options=_INCLUDE_DELETED,
+        )
+        known = {id_: value for id_, value in rows}
+        await db.execute(
+            update(asset)
+            .where(
+                asset.id.in_([id_ for id_, value in known.items() if value != source])
+            )
+            .values(source=source)
+            .execution_options(synchronize_session=False)
+        )
+        before |= known
+    await db.commit()
+    return before

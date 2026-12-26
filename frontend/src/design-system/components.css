@@ -315,6 +315,101 @@
     color: var(--success-text);
   }
 
+  /* Ways to go on, one below the other. The whole row is the button. */
+  .action-list {
+    overflow: hidden;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-card);
+    background-color: var(--surface);
+  }
+
+  .action-list > li + li {
+    border-top: 1px solid var(--border);
+  }
+
+  .action-row {
+    display: flex;
+    width: 100%;
+    min-height: 3.5rem;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.625rem 0.75rem;
+    color: var(--text);
+    text-align: left;
+    cursor: pointer;
+    transition: background-color var(--duration-fast);
+  }
+
+  .action-row:hover {
+    background-color: var(--surface-hover);
+  }
+
+  .action-row:active {
+    background-color: var(--surface-muted);
+  }
+
+  .action-row__icon {
+    display: flex;
+    width: 2.25rem;
+    height: 2.25rem;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9999px;
+    background-color: var(--surface-muted);
+  }
+
+  .action-row__icon > svg {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  /* Inside, as the list cuts off what is around a row. */
+  .action-row:focus-visible {
+    border-radius: var(--radius-card);
+    outline: 2px solid var(--focus);
+    outline-offset: -2px;
+  }
+
+  .action-row:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  /* Where files can be dropped. `data-over` while some are held above it. */
+  .drop-area {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border: 1px dashed var(--text-muted);
+    border-radius: var(--radius-card);
+    padding: 1rem;
+    color: var(--text-muted);
+    font-size: var(--text-footnote);
+    line-height: var(--text-footnote--line-height);
+    text-align: center;
+    transition-property: background-color, border-color, color;
+    transition-duration: var(--duration-fast);
+  }
+
+  .drop-area > svg {
+    width: 1.25rem;
+    height: 1.25rem;
+    flex-shrink: 0;
+  }
+
+  .drop-area[data-over] {
+    border-color: var(--primary);
+    outline: 2px dashed var(--primary);
+    outline-offset: -2px;
+    background-color: var(--surface-hover);
+    color: var(--text);
+    font-size: var(--text-headline);
+    font-weight: 600;
+    line-height: var(--text-headline--line-height);
+  }
+
   .state-sign {
     display: inline-flex;
     align-items: center;
@@ -627,23 +722,45 @@
 
   /* Work of unknown length that says in words what it does. */
   .progress-unknown {
-    height: 6px;
-    border-radius: 999px;
-    background: linear-gradient(var(--primary), var(--primary)) no-repeat -40% 0 / 30% 100%
-      var(--surface-muted);
+    position: relative;
+    width: 100%;
+    height: 0.375rem;
+    overflow: hidden;
+    border-radius: 9999px;
+    background-color: var(--surface-muted);
+  }
+
+  /* Moved as a layer of its own, so that it goes on while the page is busy. */
+  .progress-unknown::before {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 30%;
+    border-radius: inherit;
+    background-color: var(--primary);
+    content: '';
     animation: progress-unknown 1.6s ease-in-out infinite;
   }
 
   @keyframes progress-unknown {
+    from {
+      transform: translateX(-100%);
+    }
+
     to {
-      background-position: 140% 0;
+      transform: translateX(334%);
     }
   }
 
+  /* A part that stands still looks like "half done". Stripes over the whole length do not. */
   @media (prefers-reduced-motion: reduce) {
-    .progress-unknown {
+    .progress-unknown::before {
+      width: 100%;
+      background: repeating-linear-gradient(
+        -45deg,
+        var(--primary) 0 0.375rem,
+        transparent 0.375rem 0.75rem
+      );
       animation: none;
-      background-position: 50% 0;
     }
   }
 

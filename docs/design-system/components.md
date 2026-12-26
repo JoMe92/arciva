@@ -15,6 +15,7 @@ All of them have a visible focus, a pressed state and a disabled state. Keep the
 | do something | [Button](#button) |
 | do one of many things | [Menu](#menu) |
 | do something with chosen photos | [Action bar](#action-bar) |
+| start one of 2 to 5 things that need an explanation | [Action list](#action-list) |
 | choose 1 of 2 to 4 | [Segments](#segments) |
 | choose 1 of 3 to 6 that need an explanation | [Option cards](#option-cards) |
 | choose 1 of many | [Selection list](#fields) |
@@ -114,6 +115,20 @@ The whole row is the `label` and at least 44 px high. The label names what is on
 
 For one choice that needs a second line, for example the purpose in `ExportDialog.tsx`. A `fieldset` with a `legend`; every card is a `label` around a radio button, `rounded-card border border-border`, chosen with `has-checked:border-primary has-checked:bg-surface-subtle`.
 
+They only choose, and nothing opens. What starts something at once is an [action list](#action-list).
+
+## Action list
+
+`ActionList.tsx`, with `.action-list` and `.action-row`: rows with an icon, a title, a second line and an arrow, such as the ways to import photos in `ImportDialog.tsx`. Each row is a button that opens something at once.
+
+- One below the other on every screen, so that two, three or four of them leave no gap.
+- No row looks chosen: under the pointer it only gets `--surface-hover`, and the focus ring lies inside.
+- For one main action and "Cancel", use buttons.
+
+## Drop area
+
+`.drop-area` shows where files can be dropped: a dashed line in `--text-muted`, an icon and a sentence. While files are held above it, it has `data-over`, which fills it, and says what happens: "Drop to add the photos". It is only there with a mouse, and never the only way.
+
 ## Slider
 
 `SliderControl` in `QuickFixSlider.tsx` for edits. The label is on the left and the value on the right. Values with a middle start there. A changed value is bold and resets with a click on it; a double click on the slider does the same.
@@ -181,6 +196,7 @@ Both are a sheet at the bottom on a phone. [When to use a dialog](patterns.md#di
 
 - The header has the title and "×". The footer has "Cancel" on the left and the action on its right.
 - Escape and "×" close it, unless it is busy (`closeDisabled`). The focus goes in and back to the button that opened it.
+- A dialog with several views, such as `ImportDialog.tsx`, has `steady`: the same room for each of them, so that it does not jump.
 - Forms use `formId`, so that Enter sends them.
 - Confirming needs only a sentence and two buttons. To delete a project, its name is typed.
 
@@ -205,7 +221,8 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 ## Progress
 
 - **Known length:** a bar, 6 px high, with the numbers in words: "12 of 40 photos". `progress` without any class, or a `div` with `role="progressbar"` and its values.
-- **Unknown length:** a word with `role="status"`: "Loading photos…". The assistant uses `.agent-thinking`. If it can take longer than some seconds, add a number that rises, such as the files found so far, and a `div` with `.progress-unknown` and `role="progressbar"`: see `ReadingFiles.tsx`.
+- **Unknown length:** a word with `role="status"`: "Loading photos…". The assistant uses `.agent-thinking`. If it can take longer than some seconds, add a number that rises, such as the files found so far, and a `div` with `.progress-unknown` and `role="progressbar"`: see `ReadingFiles.tsx`. With reduced motion, it has stripes over the whole length, as a part that stands still looks like "half done".
+- **Work that fills an empty page or dialog:** `ProgressState.tsx`, for both kinds. From top to bottom: icon, what happens (`text-headline`), the bar, the numbers in one line below it (`text-caption`), what comes next (`text-body`), and at most one button. `ImportProgress.tsx` and `ReadingFiles.tsx` use it.
 - **Content that arrives:** grey shapes of the same size, such as `ProjectTileSkeleton` in `ProjectTile.tsx` and `PhotoGridSkeleton` in `LoadingPhotos.tsx`.
 - **Part of a list:** `LoadingNotice` in `LoadingPhotos.tsx` says how much is there, and numbers that can still grow end with "so far".
 - There is no spinner.

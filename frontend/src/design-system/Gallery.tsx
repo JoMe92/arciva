@@ -1,9 +1,11 @@
 import { useState, type ReactNode } from 'react'
 import ActionBar from '../components/ActionBar'
+import ActionList from '../components/ActionList'
 import ActiveFilters from '../components/ActiveFilters'
 import EmptyState from '../components/EmptyState'
 import NoticeBar from '../components/NoticeBar'
 import { OverflowMenu } from '../components/OverflowMenu'
+import ProgressState from '../components/ProgressState'
 import ProjectTile, { ProjectTileSkeleton } from '../components/ProjectTile'
 import SegmentedChoice from '../components/SegmentedChoice'
 import StoneTrailLogo from '../components/StoneTrailLogo'
@@ -26,6 +28,8 @@ import {
 } from '../features/workspace/components/icons'
 import type { ColorTag } from '../features/workspace/types'
 import type { Project } from '../features/projects/types'
+import LibraryIcon from '../shared/icons/LibraryIcon'
+import PhotosIcon from '../shared/icons/PhotosIcon'
 import SettingsIcon from '../shared/icons/SettingsIcon'
 import TrashIcon from '../shared/icons/TrashIcon'
 import { useTheme, type ThemePreference } from '../shared/theme'
@@ -257,6 +261,55 @@ function Choices() {
   )
 }
 
+function WaysToGoOn() {
+  const [over, setOver] = useState(false)
+  return (
+    <div className="grid gap-4 lg:grid-cols-2">
+      <ActionList
+        label="Where the photos come from"
+        actions={[
+          {
+            key: 'device',
+            icon: <PhotosIcon />,
+            title: 'From this device',
+            hint: 'Choose photos and videos to upload',
+          },
+          {
+            key: 'folder',
+            icon: <FolderIcon />,
+            title: 'A whole folder',
+            hint: 'With all folders in it',
+          },
+          {
+            key: 'library',
+            icon: <LibraryIcon />,
+            title: 'From the library',
+            hint: 'Cannot be used now',
+            disabled: true,
+          },
+        ]}
+        onSelect={nothing}
+      />
+      <div
+        className="drop-area min-h-20"
+        data-over={over || undefined}
+        onDragOver={(event) => {
+          event.preventDefault()
+          setOver(true)
+        }}
+        onDragLeave={() => setOver(false)}
+        onDrop={(event) => {
+          event.preventDefault()
+          setOver(false)
+        }}
+      >
+        <ImportIcon aria-hidden="true" />
+        {over ? 'Drop to add the photos' : 'Drop photos, videos or folders here'}
+      </div>
+    </div>
+  )
+}
+
 function Messages({ onNotice }: { onNotice: () => void }) {
   return (
     <>
@@ -269,6 +322,25 @@ function Messages({ onNotice }: { onNotice: () => void }) {
         </p>
       </div>
       <progress aria-label="Imported photos" max={10} value={6} />
+      <ProgressState
+        icon={<FolderIcon />}
+        title="Reading the folder…"
+        bar={
+          <div
+            role="progressbar"
+            aria-label="Reading the folder"
+            className="progress-unknown my-1"
+          />
+        }
+        facts={
+          <>
+            <span>1,204 files found</span>
+            <span>2026/05</span>
+          </>
+        }
+      >
+        <p className="text-body text-text-muted">Nothing is imported yet.</p>
+      </ProgressState>
       <Row>
         <span className="badge">12</span>
         <span className="rounded-tile bg-[var(--accent)] p-2">
@@ -411,6 +483,9 @@ export default function Gallery() {
         </Part>
         <Part title="Choices">
           <Choices />
+        </Part>
+        <Part title="Ways to go on">
+          <WaysToGoOn />
         </Part>
         <Part title="Messages">
           <Messages onNotice={() => setNotice({ message: '3 photos moved to the trash.' })} />

@@ -1,0 +1,49 @@
+import type { ReactNode } from 'react'
+import { ChevronRightIcon } from '../features/workspace/components/icons'
+
+export type ListedAction = {
+  key: string
+  icon: ReactNode
+  title: string
+  /** What it leads to, in a few words. */
+  hint?: string
+  disabled?: boolean
+}
+
+/** Ways to go on that need an explanation. Each opens something at once, nothing is chosen. */
+export default function ActionList({
+  label,
+  actions,
+  onSelect,
+}: {
+  label: string
+  actions: ListedAction[]
+  onSelect: (key: string) => void
+}) {
+  return (
+    <ul aria-label={label} className="action-list">
+      {actions.map(({ key, icon, title, hint, disabled }) => (
+        <li key={key}>
+          <button
+            type="button"
+            className="action-row"
+            disabled={disabled}
+            onClick={() => onSelect(key)}
+          >
+            <span className="action-row__icon" aria-hidden="true">
+              {icon}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-body font-semibold">{title}</span>
+              {hint ? <span className="block text-caption text-text-muted">{hint}</span> : null}
+            </span>
+            <ChevronRightIcon
+              className="h-4 w-4 flex-shrink-0 text-text-muted"
+              aria-hidden="true"
+            />
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
+}

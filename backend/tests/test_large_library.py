@@ -126,7 +126,9 @@ async def test_pages_of_the_whole_library_are_in_one_order(client, library):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("filters", [None, {"origin": "original"}, {"only": "without_project"}])
+@pytest.mark.parametrize(
+    "filters", [None, {"origin": "original"}, {"only": "without_project"}]
+)
 async def test_other_orders(client, library, filters):
     params = {"filters": json.dumps(filters)} if filters else {}
     newest = [photo["asset_id"] for photo in await _all(client, **params)]

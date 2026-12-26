@@ -173,6 +173,18 @@ class AppTest {
     }
 
     /**
+     * Opens the app with the account "me". The page is there before the server has said who is
+     * logged in. The interface waits for that before it shows anything of the backup or a card.
+     */
+    private fun openSignedIn() {
+        signedIn = true
+        Server.save(context, origin)
+        open()
+        waitFor("page of the server", "location.origin", "\"$origin\"")
+        assertEquals("ok:me", await("fetch('/auth/me').then(r => r.json()).then(x => x.id)"))
+    }
+
+    /**
      * Waits until the device shows a page: a page can be there and nobody sees it. The build
      * puts the picture next to the results.
      */
@@ -433,10 +445,7 @@ class AppTest {
             val found = CompletableFuture<Uri?>()
             MediaScannerConnection.scanFile(context, arrayOf(target), null) { _, uri -> found.complete(uri) }
             assertNotNull("not in the gallery", found.get(30, TimeUnit.SECONDS))
-            signedIn = true
-            Server.save(context, origin)
-            open()
-            waitFor("page of the server", "location.origin", "\"$origin\"")
+            openSignedIn()
             val status = await("Capacitor.nativePromise('ArcivaBackup', 'change', {enabled: true, mobileData: true}).then(x => x.enabled)")
             assertEquals("ok:true", status)
 
@@ -521,11 +530,13 @@ class AppTest {
         val tree = DocumentsContract.buildTreeDocumentUri("${context.packageName}.testcard", "/")
         val title = "Party ${System.currentTimeMillis()}"
         try {
-            signedIn = true
+            // The rules belong to an account of this server.
             Server.save(context, origin)
             BackupSettings(context).save("me", listOf(Rule("first", null, null, null, mobileData = true, from = null)))
-            open()
-            waitFor("page of the server", "location.origin", "\"$origin\"")
+            openSignedIn()
+            // Nobody imports for an account that is not the one that uses the app.
+            val others = JSONObject().put("tree", "$tree").put("account", "you")
+            assertEquals("error:Somebody else is logged in now.", await("Capacitor.nativePromise('ArcivaCard', 'start', $others)"))
             for ((project, copy) in listOf("7" to true, "8" to false)) {
                 announced.clear()
                 arrived.clear()

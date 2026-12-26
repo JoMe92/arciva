@@ -318,10 +318,10 @@ const texts: Texts = {
   'Select a photo to start adjusting it.': 'Wähle ein Foto aus, um es zu bearbeiten.',
   'Undo (Ctrl+Z)': 'Rückgängig (Strg+Z)',
   'Redo (Ctrl+Shift+Z)': 'Wiederholen (Strg+Umschalt+Z)',
-  '{selectionCount} photos selected': '{selectionCount} Fotos ausgewählt',
-  'Edit all': 'Alle bearbeiten',
-  'Changes will be applied to {selectionCount} selected photos.':
-    'Änderungen gelten für alle {selectionCount} ausgewählten Fotos.',
+  'Edit all {selectionCount} selected photos':
+    'Alle {selectionCount} ausgewählten Fotos bearbeiten',
+  'Changes apply to {editedCount} photos.': 'Änderungen gelten für {editedCount} Fotos.',
+  'Changes apply only to the open photo.': 'Änderungen gelten nur für das offene Foto.',
   'Updating the photo…': 'Foto wird aktualisiert…',
   Editing: 'Aktive Ebene:',
   Contrast: 'Kontrast',
@@ -364,6 +364,10 @@ const texts: Texts = {
     'Zurücksetzen entfernt alle Bearbeitungen dieses Fotos.',
   'This photo has no edits.': 'Dieses Foto ist nicht bearbeitet.',
   'Reset all': 'Alles zurücksetzen',
+  'Reset {editedCount} photos': '{editedCount} Fotos zurücksetzen',
+  'Removes all edits of {editedCount} photos, with their crops.':
+    'Entfernt alle Bearbeitungen von {editedCount} Fotos, auch den Zuschnitt.',
+  'These photos have no edits.': 'Diese Fotos haben keine Bearbeitungen.',
   // features/workspace/components/QuickFixSlider.tsx
   '{label} value': 'Wert für {label}',
   '{label} {text}, enter a number': '{label} {text}, Zahl eingeben',

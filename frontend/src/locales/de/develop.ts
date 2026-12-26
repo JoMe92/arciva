@@ -169,7 +169,9 @@ const texts: Texts = {
   '{n} photos were also edited on another device. The later edits are shown, and the others are among their versions.':
     '{n} Fotos wurden auch auf einem anderen Gerät bearbeitet. Du siehst die späteren Bearbeitungen, die anderen findest du unter ihren Versionen.',
   'Quick Fix Adjustment': 'Bearbeitung',
-  'Reset Quick Fix': 'Bearbeitung zurücksetzen',
+  'Reset all edits': 'Alle Bearbeitungen zurücksetzen',
+  'Edits of {n} photo removed.': 'Bearbeitungen von {n} Foto entfernt.',
+  'Edits of {n} photos removed.': 'Bearbeitungen von {n} Fotos entfernt.',
   'The adjustments in “{name}” are the same.': 'Die Bearbeitung in „{name}“ ist identisch.',
   'Adjustments of “{name}” applied.': 'Bearbeitung aus „{name}“ übernommen.',
   'The adjustments of “{name}” could not be loaded.':

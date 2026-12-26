@@ -112,7 +112,7 @@ Each part can be released on its own. Parts 1 to 7 need no AI. Parts 4 and 5 nee
 - [ ] 8.1 Consent for phone photos as a setting of the account on the server, checked wherever photos are sent to the AI. A photo waits until its kind is known
 - [ ] 8.12 The app asks once about the AI for phone photos, at the first rule of a backup, and sets the setting of the account
 - [ ] 8.11 `assets.keep`, for both files of a pair, untouched by analyses, and carried by the archive of a project
-- [ ] 8.2 The analysis answers kind, number and reason for phone photos. Measure the limit with test photos
+- [x] 8.2 The analysis answers kind, number and reason for phone photos. Measure the limit with test photos (measured with free and generated photos)
 - [ ] 8.3 `photo_analyses.discard`, suggestion in the answers of the API with a default for older servers
 - [ ] 8.4 Suggested X on tiles and in the large view, the reason at the photo, "Keep"
 - [ ] 8.5 Never for documents except accident, never for named people or, without their recognition, for photos with a person, never for other origins, never while edits follow

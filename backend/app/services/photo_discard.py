@@ -19,8 +19,9 @@ from .pairing import find_partner
 from .photo_opinion import Worth
 from .photo_source import PHONE
 
-#: A photo that is missed less than this gets a suggestion.
-MISSED_FROM = 25
+#: A photo that is missed less than this gets a suggestion. Measured, see
+#: `openspec/changes/phone-photos/design.md`.
+MISSED_FROM = 20
 
 # SQLite limits the number of values in one statement.
 _BATCH = 500

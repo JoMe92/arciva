@@ -423,7 +423,18 @@ The AI already says what a photo aims for and gives points. For phone photos it 
 
 The AI sees one photo at a time, so it cannot say that a photo is a copy of a better one. At first `copy` was a reason, too. Several shots of a scene are found by the similar photos instead, see "Sort out".
 
-Stored in `photo_analyses.discard` (the number) and in `details` (reason and sentence). A photo gets a suggested X if the number is under a limit. The limit is chosen so that a wrong suggestion is rare (task 8.2 measures it).
+Stored in `photo_analyses.discard` (the number) and in `details` (reason and sentence). A photo gets a suggested X if the number is below 20 and the AI names a reason.
+
+**How the limit was found** (task 8.2). On 26 December 2026, Claude Code with `claude-sonnet-5-6` and the prompt of Arciva judged 79 pictures. Whether each of them is to keep was written down before the first request.
+
+| Pictures | Number | From 0 to 100 | Below 20, with a reason |
+| --- | --- | --- | --- |
+| To keep: free photos (CC0), 34 of them plain snapshots such as a meal, a room, a pet or a street | 48 | 30 to 85 | 0 |
+| To keep: generated contract, receipt with a warranty, vaccination record | 3 | 75 to 85 | 0 |
+| May go: generated screenshots, price tags, parking places, a shopping list, memes, an advertisement, black and very blurred pictures | 24 | 0 to 15, one of a finger 35 | 23 |
+| May go: free photos (CC0) that are blurred or dark | 4 | 30 to 52 | 0 |
+
+15 pictures near the limit were judged once more. The number moved by 5 at most, and by 1 or less for 11 of them. With 25 the result is the same, but the lowest photo to keep has 30. So 20 leaves twice the largest movement. No wrong X among 51 pictures still allows about 6 % in reality (95 % confidence). **Real phone photos were not measured.** How often the user chooses "Keep" shows later whether the limit fits them.
 
 Rules:
 
@@ -556,5 +567,5 @@ The concept was read against the code of the app, the server and the interface, 
 - **Mobile data was only tried as a metered Wi-Fi**, and no backup of more than 6 hours (task 2.8). The other checks on the Redmi A3 are tasks 4.12, 6.10 and 9.3.
 - **The sizes of the pictures** were measured with free photos of the web, not with those of a phone. The megabytes that "Load" names stay an estimate.
 - **The model of the look** was measured with generated documents and notes only (task 7.1), not with real ones.
-- **The limit for a suggested X** is not measured (task 8.2).
+- **The limit for a suggested X** was measured with free and generated photos (task 8.2), not with real phone photos.
 - **RAW files on older versions of Android** than 15, and other kinds than DNG, were not tried (task 5.2).

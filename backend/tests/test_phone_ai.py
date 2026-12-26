@@ -455,6 +455,22 @@ async def test_both_files_of_a_shot_are_kept(client, switched_on, phone_photo, s
 
 
 @pytest.mark.asyncio
+async def test_both_files_of_a_shot_have_one_suggestion(
+    client, switched_on, analysis, seen, phone_photo  # noqa: F811
+):
+    await _allow(client, "yes")
+    seen.worth = GONE
+    shot = {"taken_at": datetime(2026, 7, 1, 12, tzinfo=timezone.utc)}
+    raw = await phone_photo("IMG_3.dng", format="RAW", **shot)
+    jpeg = await phone_photo("IMG_3.jpg", **shot)
+    await _describe(client, raw, jpeg)
+    while await analysis.analyze_waiting({}):
+        pass
+    assert seen == [True]
+    assert await _suggested(client, raw) and await _suggested(client, jpeg)
+
+
+@pytest.mark.asyncio
 async def test_no_suggestion_before_the_edits_have_arrived(client, judged):
     photo = await judged(GONE, edits_pending=True)
     assert not await _suggested(client, photo)
@@ -555,4 +571,5 @@ async def test_answers_about_a_phone_need_a_reason(claude):  # noqa: F811
 
 
 def test_the_limit_is_careful():
-    assert photo_discard.MISSED_FROM <= 30
+    # The lowest number of a measured photo worth keeping was 30, and it moved by 5.
+    assert photo_discard.MISSED_FROM <= 25

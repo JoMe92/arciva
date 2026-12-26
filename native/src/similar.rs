@@ -16,6 +16,10 @@ const COLOR_BYTES: usize = COLORS * COLORS * 3;
 /// Bytes of a description.
 pub const LOOK_BYTES: usize = STRUCTURE_BYTES + COLOR_BYTES;
 
+/// Descriptions that are compared with each other before the next ones. Two blocks fit into
+/// the second cache of each core.
+const BLOCK: usize = if cfg!(test) { 64 } else { 512 };
+
 /// Seconds between the shots of a series.
 const SERIES_SECONDS: f64 = 60.0;
 
@@ -86,19 +90,31 @@ fn describe(image: &RgbImage) -> Option<Vec<u8>> {
 /// The average colors of `columns` times `rows` equal parts.
 fn averages(image: &RgbImage, columns: usize, rows: usize) -> Vec<[f32; 3]> {
     let (width, height) = (image.width() as usize, image.height() as usize);
-    let mut sums = vec![[0f32; 4]; columns * rows];
+    // The first pixel of each column, so that none has to be asked for its column.
+    let starts: Vec<usize> = (0..=columns)
+        .map(|c| (c * width).div_ceil(columns))
+        .collect();
+    let mut sums = vec![[0u64; 4]; columns * rows];
     for (y, line) in image.as_raw().chunks_exact(3 * width).enumerate() {
         let row = y * rows / height * columns;
-        for (x, pixel) in line.as_chunks::<3>().0.iter().enumerate() {
-            let sum = &mut sums[row + x * columns / width];
+        let (pixels, _) = line.as_chunks::<3>();
+        for (sum, ends) in sums[row..row + columns].iter_mut().zip(starts.windows(2)) {
+            let part = &pixels[ends[0]..ends[1]];
+            let line = part.iter().fold([0u32; 3], |[r, g, b], pixel| {
+                [
+                    r + pixel[0] as u32,
+                    g + pixel[1] as u32,
+                    b + pixel[2] as u32,
+                ]
+            });
             for channel in 0..3 {
-                sum[channel] += pixel[channel] as f32;
+                sum[channel] += line[channel] as u64;
             }
-            sum[3] += 1.0;
+            sum[3] += part.len() as u64;
         }
     }
     sums.into_iter()
-        .map(|[r, g, b, count]| [r / count, g / count, b / count])
+        .map(|[r, g, b, count]| [r, g, b].map(|sum| sum as f32 / count as f32))
         .collect()
 }
 
@@ -155,15 +171,30 @@ pub fn groups(photos: &[(Vec<u8>, Option<f64>)]) -> Result<Vec<Vec<usize>>, Stri
     // compared with those of nearly the same sum, and not with all of a large library.
     looks.sort_unstable_by_key(|look| look.light);
     let most = SERIES.color.max(OTHERS.color) * COLOR_BYTES as u32;
-    let pairs: Vec<(usize, usize)> = (0..looks.len())
+    // In blocks that stay in the cache. Otherwise each photo reads all those behind it from
+    // the memory, and all cores wait for it.
+    let pairs: Vec<(usize, usize)> = (0..looks.len().div_ceil(BLOCK))
         .into_par_iter()
-        .flat_map_iter(|i| {
-            let look = &looks[i];
-            looks[i + 1..]
-                .iter()
-                .take_while(move |other| other.light - look.light <= most)
-                .filter(move |other| look.is_like(other))
-                .map(move |other| (look.place, other.place))
+        .flat_map_iter(|block| {
+            let looks = &looks;
+            let start = block * BLOCK;
+            let end = (start + BLOCK).min(looks.len());
+            let mut pairs = Vec::new();
+            for others in (start..looks.len()).step_by(BLOCK) {
+                if looks[others].light.saturating_sub(looks[end - 1].light) > most {
+                    break;
+                }
+                let others_end = (others + BLOCK).min(looks.len());
+                for i in start..end {
+                    let look = &looks[i];
+                    let near = looks[others.max(i + 1)..others_end]
+                        .iter()
+                        .take_while(|other| other.light - look.light <= most)
+                        .filter(|other| look.is_like(other));
+                    pairs.extend(near.map(|other| (look.place, other.place)));
+                }
+            }
+            pairs
         })
         .collect();
 
@@ -288,6 +319,31 @@ mod tests {
             .collect();
         assert!(expected.len() > 10);
         assert_eq!(groups(&photos).unwrap(), expected);
+    }
+
+    #[test]
+    fn each_pixel_counts_for_the_part_it_lies_in() {
+        // Sizes that cannot be divided by the number of parts.
+        for (width, height) in [(32, 33), (101, 67), (256, 171)] {
+            let image = scene(2, 0.0, 1.0);
+            let image = imageops::crop_imm(&image, 0, 0, width, height).to_image();
+            for (columns, rows) in [(17, 16), (16, 17), (4, 4)] {
+                let mut sums = vec![[0u32; 4]; columns * rows];
+                for (x, y, Rgb([r, g, b])) in image.enumerate_pixels() {
+                    let column = x as usize * columns / width as usize;
+                    let row = y as usize * rows / height as usize;
+                    let sum = &mut sums[row * columns + column];
+                    for (sum, value) in sum.iter_mut().zip([*r, *g, *b, 1]) {
+                        *sum += value as u32;
+                    }
+                }
+                let expected: Vec<_> = sums
+                    .iter()
+                    .map(|[r, g, b, n]| [r, g, b].map(|sum| *sum as f32 / *n as f32))
+                    .collect();
+                assert_eq!(averages(&image, columns, rows), expected);
+            }
+        }
     }
 
     #[test]

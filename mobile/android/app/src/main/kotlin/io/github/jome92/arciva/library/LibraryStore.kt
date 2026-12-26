@@ -135,18 +135,79 @@ class LibraryStore(private val database: LibraryDatabase) {
     fun otherIds(scope: String): Set<String> =
         all("SELECT id FROM photos WHERE scope <> ?", scope) { it.getString(0) }.toHashSet()
 
+    /** The rows that a comparison needs, and when they were read. */
+    class Rows(val photos: List<PhotoRow>, val places: List<PlaceRow>, val others: Set<String>, val moment: Long?)
+
+    fun rows(scope: String): Rows {
+        val moment = Writers.now()
+        return Rows(photos(scope), places(scope), otherIds(scope), moment)
+    }
+
     /**
-     * Compares and writes in one transaction, as the interface or an upload may have changed rows
-     * since they were read. Returns what was written, and the IDs that have changed with it.
+     * Only the rows that files at these places, or with this content, can say something about.
+     * These are also all whose file is gone, as it may be back.
      */
-    fun update(scope: String, compare: (List<PhotoRow>, List<PlaceRow>, Set<String>) -> GalleryPlan): Pair<GalleryPlan, List<Renamed>> =
-        writing.run {
+    fun rowsAbout(scope: String, mediaIds: Set<Long>, checksums: Set<String>): Rows {
+        val moment = Writers.now()
+        val ids = LinkedHashSet<String>()
+        fun find(sql: String, values: List<String>) = all(sql, *values.toTypedArray()) { ids += it.getString(0) }
+        fun <T> each(values: Collection<T>, sql: String) = values.chunked(IDS_AT_ONCE).forEach { some ->
+            find("$sql (${some.joinToString { "?" }})", listOf(scope) + some.map { "$it" })
+        }
+        each(mediaIds, "SELECT photos.id FROM places JOIN photos ON photos.id = places.photo WHERE scope = ? AND mediaId IN")
+        each(checksums, "SELECT id FROM photos WHERE scope = ? AND sha256 IN")
+        find("SELECT id FROM photos WHERE scope = ? AND state = '${PhotoRow.GONE}'", listOf(scope))
+        find("SELECT id FROM photos WHERE scope = ? AND $WITHOUT_PLACE", listOf(scope))
+        val photos = ids.chunked(IDS_AT_ONCE).flatMap { some ->
+            all("SELECT $COLUMNS FROM photos WHERE id IN (${some.joinToString { "?" }})", *some.toTypedArray(), make = ::photoOf)
+        }
+        val places = ids.chunked(IDS_AT_ONCE).flatMap { some ->
+            all("SELECT $PLACE FROM places WHERE photo IN (${some.joinToString { "?" }})", *some.toTypedArray(), make = ::placeOf)
+        }
+        return Rows(photos, places, otherIds(scope), moment)
+    }
+
+    /** Where the gallery has the photos that are here, on these drives. */
+    fun mediaIds(scope: String, volumes: Set<String>): List<Long> = all(
+        "SELECT mediaId FROM places JOIN photos ON photos.id = places.photo WHERE scope = ? AND state = '${PhotoRow.HERE}'" +
+            " AND volume IN (${volumes.joinToString { "?" }})",
+        scope, *volumes.toTypedArray(),
+    ) { it.getLong(0) }
+
+    /** How large the files at these places were. */
+    fun sizesAt(scope: String, mediaIds: Collection<Long>): Set<Long> = mediaIds.chunked(IDS_AT_ONCE).flatMapTo(HashSet()) { some ->
+        all(
+            "SELECT places.size FROM places JOIN photos ON photos.id = places.photo WHERE scope = ? AND mediaId IN (${some.joinToString()})", scope,
+        ) { it.getLong(0) }
+    }
+
+    /** Photos that were never found in this gallery. */
+    fun countWithoutPlace(scope: String) = count("SELECT count(*) FROM photos WHERE scope = ? AND $WITHOUT_PLACE", scope)
+
+    /**
+     * Writes what a comparison of these rows has found. Returns the IDs that have changed with it,
+     * or null if the interface or an upload has written since they were read: then nothing is
+     * written. The comparison itself takes seconds, and nobody should wait for it with a star.
+     */
+    fun write(scope: String, rows: Rows, plan: GalleryPlan): List<Renamed>? {
+        if (plan.isEmpty) return emptyList()
+        return writing.run {
             inTransaction {
-                val plan = compare(photos(scope), places(scope), otherIds(scope))
+                if (!Writers.nobodySince(rows.moment)) return@inTransaction null
                 write(scope, plan)
-                plan to if (plan.isEmpty) emptyList() else mergeSameContent(scope)
+                mergeSameContent(scope)
             }
         }
+    }
+
+    /** Compares and writes in one transaction, if others write all the time. */
+    fun update(scope: String, compare: (Rows) -> GalleryPlan): Pair<GalleryPlan, List<Renamed>> = writing.run {
+        inTransaction {
+            val plan = compare(rows(scope))
+            write(scope, plan)
+            plan to if (plan.isEmpty) emptyList() else mergeSameContent(scope)
+        }
+    }
 
     private fun SQLiteDatabase.write(scope: String, plan: GalleryPlan) {
         compileStatement(
@@ -378,6 +439,11 @@ class LibraryStore(private val database: LibraryDatabase) {
             "id, state, sha256, name, type, size, width, height, taken, added, album, kind, rule, replacedBy, onServer"
         private const val PLACE =
             "places.photo, places.volume, places.mediaId, places.folder, places.name, places.size, places.taken, places.version"
+        private const val WITHOUT_PLACE =
+            "state <> '${PhotoRow.OLD}' AND NOT EXISTS (SELECT 1 FROM places WHERE places.photo = photos.id)"
+
+        /** Older versions of SQLite take 999 values. */
+        private const val IDS_AT_ONCE = 500
         private const val MARKS = "rating, label, flag, editsJson, addedAt, updatedAt"
         private val UUID_FORM = Regex("[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
 

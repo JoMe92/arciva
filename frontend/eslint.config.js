@@ -5,7 +5,7 @@ import reactRefresh from "eslint-plugin-react-refresh";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-    { ignores: ["dist", "dev-dist"] },
+    { ignores: ["dist", "dev-dist", "dist-gallery"] },
     {
         extends: [js.configs.recommended, ...tseslint.configs.recommended],
         files: ["**/*.{ts,tsx}"],
@@ -32,7 +32,8 @@ export default tseslint.config(
     {
         // The local library of the app answers there, see ADR-0018.
         files: ["src/**/*.{ts,tsx}"],
-        ignores: ["src/shared/api/**", "**/__tests__/**", "**/*.test.*"],
+        // The page for visitors of a gallery is not part of the app.
+        ignores: ["src/shared/api/**", "src/visitor/**", "**/__tests__/**", "**/*.test.*"],
         rules: {
             "no-restricted-globals": [
                 "error",

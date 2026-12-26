@@ -43,11 +43,12 @@ class LibraryRowsTest {
 
     @Test
     fun `the album says the kind`() {
-        assertEquals("screenshot", GalleryKind.of("Pictures/Screenshots", "Screenshots", "a.png"))
-        assertEquals("screenshot", GalleryKind.of("DCIM", "DCIM", "Screenshot_20261226.png"))
-        assertEquals("received", GalleryKind.of("Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Images", "WhatsApp Images", "a.jpg"))
-        assertEquals("received", GalleryKind.of("Download", "Download", "a.jpg"))
-        assertNull(GalleryKind.of("DCIM/Camera", "Camera", "a.jpg"))
+        assertEquals("screenshot", GalleryKind.of("Pictures/Screenshots", "Screenshots"))
+        assertEquals("screenshot", GalleryKind.of("Screenshot_20261226.png"))
+        assertEquals("received", GalleryKind.of("Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Images", "WhatsApp Images"))
+        assertEquals("received", GalleryKind.of("Download", "Download"))
+        assertNull(GalleryKind.of("DCIM/Camera", "Camera"))
+        assertNull(GalleryKind.of("PXL_20261226.jpg"))
     }
 
     @Test

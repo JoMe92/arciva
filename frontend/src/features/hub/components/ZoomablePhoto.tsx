@@ -40,6 +40,7 @@ export default function ZoomablePhoto({
   view: sharedView,
   onViewChange,
   controls = true,
+  overlay,
   ref,
 }: {
   assetId: string
@@ -64,6 +65,8 @@ export default function ZoomablePhoto({
   view?: View
   onViewChange?: React.Dispatch<React.SetStateAction<View>>
   controls?: boolean
+  /** Lies on the photo and moves with it. It is told how much the photo is magnified. */
+  overlay?: (zoom: number) => React.ReactNode
   ref?: React.Ref<ZoomHandle>
 }) {
   const { compact } = useCompactLayout()
@@ -301,6 +304,7 @@ export default function ZoomablePhoto({
                 className="absolute inset-0 h-full w-full object-contain"
               />
             ) : null}
+            {overlay?.(zoom)}
           </div>
           {sharp ? (
             // Not inside of the scaled element, where some browsers blur it.

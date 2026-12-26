@@ -423,6 +423,8 @@ const texts: Texts = {
   'Collapse sidebar': 'Seitenleiste einklappen',
   'Only the photos loaded so far': 'Nur die bisher geladenen Fotos',
   'No dates available.': 'Keine Aufnahmedaten vorhanden.',
+  'Months of {label}': 'Monate von {label}',
+  'Days of {label}': 'Tage von {label}',
   Overview: 'Übersicht',
   'The project details could not be loaded.': 'Die Projektdetails konnten nicht geladen werden.',
   'Loading project details…': 'Projektdetails werden geladen…',
@@ -451,6 +453,19 @@ const texts: Texts = {
   Before: 'Vorher',
   After: 'Nachher',
   'Line between before and after': 'Linie zwischen vorher und nachher',
+  // features/workspace/components/ToProjectDialog.tsx
+  '{value} moved to “{name}”.': '{value} nach „{name}“ verschoben.',
+  '{value} added to “{name}”.': '{value} zu „{name}“ hinzugefügt.',
+  '“{name}” had the selection already.': '„{name}“ enthielt die Auswahl schon.',
+  'Stay here': 'Hier bleiben',
+  'Open project': 'Projekt öffnen',
+  'Open “{name}” now, or stay in “{sourceName}”?':
+    '„{name}“ jetzt öffnen oder in „{sourceName}“ bleiben?',
+  'Keep ratings and edits': 'Bewertungen und Bearbeitungen übernehmen',
+  'Remove from “{sourceName}”': 'Aus „{sourceName}“ entfernen',
+  '“{name}” was created, but the photos could not be added. {error}':
+    '„{name}“ wurde erstellt, aber die Fotos konnten nicht hinzugefügt werden. {error}',
+  'This project': 'Dieses Projekt',
   // features/workspace/components/ToneTools.tsx
   Range: 'Bereich',
   'All ¦ tones': 'Gesamt',
@@ -577,6 +592,9 @@ const texts: Texts = {
   'Paste edits to {selectedCount} photos': 'Bearbeitung in {selectedCount} Fotos einfügen',
   'Stack {selectedCount} photos': '{selectedCount} Fotos stapeln',
   'Put on top of the stack': 'Oben auf den Stapel legen',
+  'Add to project…': 'Zu Projekt hinzufügen…',
+  'New project from this photo…': 'Neues Projekt aus diesem Foto…',
+  'New project from {n} photos…': 'Neues Projekt aus {n} Fotos…',
 }
 
 export default texts

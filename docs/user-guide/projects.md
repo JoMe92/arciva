@@ -24,6 +24,22 @@ You can also import photos into the library first and sort them into projects af
 
 ![The window New project](images/project-new.webp "Only the name is required.")
 
+## Put photos of a project into another
+
+A project for a whole year grows large. To give a month or a trip a project of its own:
+
+1. Select the photos. **Date** on the left shows a year, a month or a day when you click its name, and `Ctrl`+`A` then selects all of them.
+2. Right-click one of them, or open **Actions**, and choose **New project from … photos…**. On a phone it is under **More** at the bottom.
+3. Enter a name, add details under **Description, client and tags** if you like, and choose **Create project**.
+4. Choose **Open project** to go on there, or **Stay here**.
+
+**Add to project…** in the same menus puts the photos into a project that you already have.
+
+Both windows have two choices:
+
+- **Keep ratings and edits:** the photos start in the other project with the stars, labels and edits they have here. Without it, they start untouched. A photo that the other project already has stays as it is there.
+- **Remove from …:** moves the photos, instead of having them in both projects. **Undo** brings them back into this project.
+
 ## Find a project
 
 Use the search on the start page, or filter by year, month, client and tags. The filters appear once you have projects.

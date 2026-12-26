@@ -766,7 +766,7 @@ export function FiltersDialog({
         <div className="mb-3 rounded-xl border border-[var(--border,#E1D3B9)] bg-[var(--sand-50,#FBF7EF)] px-3 py-2">
           <div className="text-[11px] font-semibold text-[var(--text,#1F1E1B)]">{t('Date')}</div>
           <div className="mt-1 flex items-center justify-between text-[11px] text-[var(--text-muted,#6B645B)]">
-            <span className="truncate">{controls.selectedDayLabel ?? t('Custom date range')}</span>
+            <span className="truncate">{controls.selectedDateLabel ?? t('Custom date range')}</span>
             <button
               type="button"
               onClick={() => {

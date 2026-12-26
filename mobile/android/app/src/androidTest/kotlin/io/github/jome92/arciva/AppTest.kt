@@ -595,7 +595,9 @@ class AppTest {
                     assertEquals("$end $address", "image/jpeg 240x160", picture(rows("id", end), address))
                 }
             }
-            for (address in listOf("?size=256", "?size=1024", "?pixels=9000000")) {
+            assertEquals("image/jpeg 160x240", picture(rows("id", "90.dng"), "?size=256"))
+            // The small picture that Android itself makes of such a tiny DNG has only one color.
+            for (address in listOf("?size=1024", "?pixels=9000000")) {
                 val (first, last) = colors(rows("id", "dng"), address)
                 val turnedColors = colors(rows("id", "180.dng"), address)
                 assertFalse("the picture has different corners: $first", isClose(first, last))

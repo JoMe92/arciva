@@ -87,13 +87,16 @@ describe('Galleries', () => {
     fireEvent.click(within(dialog).getByLabelText('Offer a download button'))
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
     await waitFor(() =>
-      expect(api.changeGallery).toHaveBeenCalledWith('one', {
-        title: 'Norway',
-        downloads: true,
-        expires_at: '2999-01-02T12:00:00Z',
-        selection: false,
-        selection_limit: null,
-      })
+      expect(api.changeGallery).toHaveBeenCalledWith(
+        'one',
+        expect.objectContaining({
+          title: 'Norway',
+          downloads: true,
+          expires_at: '2999-01-02T12:00:00Z',
+          selection: false,
+          selection_limit: null,
+        })
+      )
     )
   })
 

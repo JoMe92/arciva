@@ -15,6 +15,7 @@ from pydantic import ValidationError
 from sqlalchemy import select
 
 from backend.app import models
+from backend.app.security import require_owner
 from backend.app.services import fly_setup, gallery_host
 from backend.share.app import create_app
 from backend.tests.test_galleries import _account, _share, stranger  # noqa: F401
@@ -25,16 +26,18 @@ ADDRESS = "https://gallery.example"
 
 
 @pytest.fixture
-def host(tmp_path, monkeypatch):
+def host(app, tmp_path, monkeypatch):
     """The real gallery host, without a network between."""
+    # See `test_only_the_owner_connects`.
+    monkeypatch.setitem(app.dependency_overrides, require_owner, lambda: None)
     pages = tmp_path / "pages"
     (pages / "assets").mkdir(parents=True)
     (pages / "gallery.html").write_text("page")
     key = hashlib.sha256(KEY.encode()).hexdigest()
-    app = create_app(tmp_path / "host", pages, key)
-    monkeypatch.setattr(gallery_host, "transport", ASGITransport(app=app))
+    server = create_app(tmp_path / "host", pages, key)
+    monkeypatch.setattr(gallery_host, "transport", ASGITransport(app=server))
     monkeypatch.setattr(gallery_host, "state", gallery_host._State())
-    return app
+    return server
 
 
 @pytest_asyncio.fixture
@@ -387,6 +390,14 @@ async def test_set_up_at_fly(client, monkeypatch, caplog):
     fly.machines[0]["config"]["env"] = {}
     with pytest.raises(gallery_host.HostProblem, match="another application"):
         await fly_setup.set_up("FlyV1 secret-token-for-test", "my-gallery", "personal")
+
+
+@pytest.mark.asyncio
+async def test_only_the_owner_connects(client):
+    for method, path in (("PUT", ""), ("POST", "/fly"), ("DELETE", "")):
+        body = {"address": ADDRESS, "key": KEY, "token": KEY, "name": "my-gallery"}
+        answer = await client.request(method, f"/v1/gallery-host{path}", json=body)
+        assert answer.status_code in (401, 403), path
 
 
 @pytest.mark.asyncio

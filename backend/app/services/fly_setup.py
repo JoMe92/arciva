@@ -97,9 +97,10 @@ def image_name() -> str:
 
 
 async def _is_published(client: httpx.AsyncClient, image: str) -> bool:
-    if not image.startswith("ghcr.io/"):
+    registry, _, name = image.partition("/")
+    if registry != "ghcr.io":
         return True
-    path, _, tag = image.removeprefix("ghcr.io/").rpartition(":")
+    path, _, tag = name.rpartition(":")
     try:
         ticket = await client.get(
             "https://ghcr.io/token",
@@ -197,7 +198,9 @@ async def _prepare(
             "Fly.io does not accept this token, or the name is taken. "
             "Try another name or a new token."
         ) from None
-    machines = await _call(fly, "GET", f"/apps/{name}/machines") if app else []
+    machines = (
+        await _call(fly, "GET", f"/apps/{name}/machines") if app is not None else []
+    )
     machine = machines[0] if machines else None
     if machine and "GALLERY_ADDRESS_HEADER" not in machine["config"].get("env", {}):
         raise HostProblem("There is another application with this name.")

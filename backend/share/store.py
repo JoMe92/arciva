@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import secrets
 import shutil
 import sqlite3
@@ -110,10 +111,18 @@ class Store:
             db.close()
 
     def folder_of(self, gallery_id: str) -> Path:
-        return self.folder / "files" / gallery_id
+        return self._inside(gallery_id)
 
     def file(self, gallery_id: str, number: int, version: int, size: str) -> Path:
-        return self.folder_of(gallery_id) / f"{number}-{version}-{size}.jpg"
+        return self._inside(gallery_id, f"{number}-{version}-{size}.jpg")
+
+    def _inside(self, *names: str) -> Path:
+        """The names were checked before. Here a mistake there does no harm."""
+        root = os.path.abspath(self.folder / "files")
+        path = os.path.normpath(os.path.join(root, *names))
+        if not path.startswith(root + os.sep):
+            raise ValueError("This is not the name of a gallery or photo.")
+        return Path(path)
 
     def note_feedback(self, db: sqlite3.Connection, gallery_id: str) -> None:
         db.execute(

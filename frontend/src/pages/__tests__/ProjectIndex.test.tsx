@@ -26,7 +26,10 @@ vi.mock('../../shared/api/projects', () => ({
   deleteProject: vi.fn(),
 }))
 
-vi.mock('../../shared/api/assets', () => ({ updateAssetPreview: vi.fn(async () => ({})) }))
+vi.mock('../../shared/api/assets', async () => ({
+  ...(await vi.importActual('../../shared/api/assets')),
+  updateAssetPreview: vi.fn(async () => ({})),
+}))
 
 vi.mock('../../shared/api/backups', () => ({
   backupUrl: (id: string) => `/v1/projects/${id}/backup.zip`,

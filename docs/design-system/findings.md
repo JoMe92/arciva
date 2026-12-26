@@ -102,7 +102,14 @@ What did not fit in the interface, which rule it breaks, and what keeps it from 
 | D103 | Medium | The "×" of every dialog was built by hand, and so were the round buttons of the assistant, the comparison, the video and the arrows back | BTN-2, BTN-8 · [Button](components.md#button) | `buttonsAndDialogs.test.ts` |
 | D104 | Low | "Delete" stood left of "Keep" or "Keep it", "Cancel" and "Done" did the same in two dialogs, and "Only look" did what "×" does | DLG-6, BTN-13, BTN-12 · [Dialog](components.md#dialog) | `DeleteQuestion.test.tsx`, `buttonsAndDialogs.test.ts` |
 | D105 | Medium | The round button was outside of the layer of the components, so `.wide-bar` did not work: the three dots of a header were 44 px high beside buttons of 36 px. News, notices and the state of the AI had a "×" of their own | BTN-2, BTN-7 · [Button](components.md#button) | `buttonsAndDialogs.test.ts` |
+| D92 | Medium | Two rules for sizes: the same file was "5.25 MB" in one dialog and "5.3 MB" in the info, and "used", "total" and "free" in one line had 0, 1 and 2 decimals | WORD-11 · [Dates and numbers](patterns.md#dates-and-numbers) | `format.test.ts` |
+| D93 | Medium | Dates in four styles and with the time in two, from ten places that each built their own: "05.12.2026, 10:22" in a dialog, "05. Dez. 2026, 10:22" in the info | WORD-11 · [Dates and numbers](patterns.md#dates-and-numbers) | `formats.test.ts` |
+| D94 | Medium | Numbers without the sign for thousands, a decimal point in German, percent with and without a space and rounded up or down, "one or many" chosen by hand | WORD-6, WORD-9, WORD-11 · [Dates and numbers](patterns.md#dates-and-numbers) | `formats.test.ts` |
+| D95 | Low | The time that is left in two wordings ("about a minute left" and "less than a minute left"), measures as "6000×4000" and "6000 × 4000" | WORD-11 · [Dates and numbers](patterns.md#dates-and-numbers) | `format.test.ts` |
+| D96 | Low | The walk of `tools/ux-audit` looked for a tab, a button, a menu entry and a page that no longer exist, and waited too short for a slow machine: four steps failed, so the rules with "Audit" were not checked there | LAY-14 · [Checklist](README.md#checklist) | Eye |
 
 ## Limits
 
 `rules.test.ts` counts what older code still does and new code must not. A number may only become smaller: whoever repairs some of them lowers it in the test, in the same pull request. What has the number 0 is done, and stays that way.
+
+`formats.test.ts` does the same for dates and numbers that are written outside of `shared/format.ts`.

@@ -306,7 +306,9 @@ const texts: Texts = {
   '{value} The other photos wait until you go on.':
     '{value} Die anderen Fotos warten, bis du den Import fortsetzt.',
   'The server takes no more photos.': 'Der Server nimmt keine Fotos mehr an.',
-  // features/hub/timeLeft.ts
+  // shared/format.ts
+  '{value}k': '{value}k',
+  '{value}M': '{value} Mio.',
   'about {n} minutes left': 'noch etwa {n} Minuten',
   'about {n} minute left': 'noch etwa {n} Minute',
   'about {value} hours left': 'noch etwa {value} Stunden',

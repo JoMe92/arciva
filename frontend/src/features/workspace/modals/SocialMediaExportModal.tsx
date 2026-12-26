@@ -20,6 +20,7 @@ import {
 import { ChevronLeftIcon, ChevronRightIcon } from '../components/icons'
 import type { Photo } from '../types'
 import { t } from '../../../shared/i18n'
+import { formatNumber, formatPercent, formatSize } from '../../../shared/format'
 
 const BACKGROUNDS = [
   { color: '#ffffff', name: t('White') },
@@ -200,11 +201,11 @@ export function SocialMediaExportModal({ onClose, ...props }: Props) {
 
   const saveLabel = sharing ? t('Share or save') : t('Download')
   const primaryLabel = busy
-    ? t('{made} of {length}…', { made, length: photos.length })
+    ? t('{made} of {length}…', { made: formatNumber(made), length: formatNumber(photos.length) })
     : several && !collage && !series
       ? sharing
-        ? t('Create {length} images', { length: photos.length })
-        : t('Download {length} images', { length: photos.length })
+        ? t('Create {length} images', { length: formatNumber(photos.length) })
+        : t('Download {length} images', { length: formatNumber(photos.length) })
       : saveLabel
 
   return createPortal(
@@ -252,7 +253,7 @@ export function SocialMediaExportModal({ onClose, ...props }: Props) {
           />
           {size && !problem ? (
             <span className="badge badge--photo pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 tabular-nums">
-              {t('{width} × {height} px', { width: size.width, height: size.height })}
+              {formatSize(size.width, size.height, 'px')}
             </span>
           ) : null}
           {several && !collage ? (
@@ -387,7 +388,7 @@ export function SocialMediaExportModal({ onClose, ...props }: Props) {
           )}
 
           <label className="field-label">
-            {t('Border: {value} %', { value: Math.round(border * 100) })}
+            {t('Border: {value}', { value: formatPercent(border) })}
             <input
               type="range"
               min={0}

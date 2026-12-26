@@ -95,8 +95,8 @@ const texts: Texts = {
   'Top left': 'Oben links',
   Centre: 'Mitte',
   'Colour of the watermark': 'Farbe des Wasserzeichens',
-  'Width of the watermark: {value} %': 'Breite des Wasserzeichens: {value} %',
-  'Opacity of the watermark: {value} %': 'Deckkraft des Wasserzeichens: {value} %',
+  'Width of the watermark: {value}': 'Breite des Wasserzeichens: {value}',
+  'Opacity of the watermark: {value}': 'Deckkraft des Wasserzeichens: {value}',
   // features/workspace/MergeDialog.tsx
   'Flat, keeps lines straight': 'Flach, Linien bleiben gerade',
   'Cylinder, for wide panoramas': 'Zylinder, für breite Panoramen',
@@ -425,18 +425,17 @@ const texts: Texts = {
   'Collage of {length} photos as {label}, {description}':
     'Collage aus {length} Fotos als {label}, {description}',
   '{value} as {label}, {description}': '{value} als {label}, {description}',
-  '{width} × {height} px': '{width} × {height} px',
   '{length} photos': '{length} Fotos',
   'An image for each photo': 'Ein Bild pro Foto',
   'One collage (up to {MAX_COLLAGE} photos)': 'Eine Collage (bis zu {MAX_COLLAGE} Fotos)',
   'One collage': 'Eine Collage',
   'Photo in the format': 'Foto im Format',
   'Section, or drag the photo': 'Ausschnitt (oder das Foto verschieben)',
-  'Border: {value} %': 'Rand: {value} %',
+  'Border: {value}': 'Rand: {value}',
   // features/workspace/models/objectModels.ts
   'No answer': 'Keine Antwort',
   'The worker failed': 'Der Hintergrundprozess ist abgestürzt',
-  'Loading the model, {value} %': 'Modell wird geladen, {value} %',
+  'Loading the model, {value}': 'Modell wird geladen, {value}',
   // features/workspace/photoFacts.ts
   unknown: 'unbekannt',
   Yes: 'Ja',
@@ -506,7 +505,7 @@ const texts: Texts = {
   'The project is loaded onto this phone. Keep Arciva open until it is done.':
     'Das Projekt wird auf dieses Handy geladen. Lass Arciva geöffnet, bis es fertig ist.',
   'Keep on this phone': 'Auf diesem Handy behalten',
-  'Remove from this phone ({value} % loaded)': 'Von diesem Handy entfernen ({value} % geladen)',
+  'Remove from this phone ({value} loaded)': 'Von diesem Handy entfernen ({value} geladen)',
   'Remove from this phone': 'Von diesem Handy entfernen',
   // features/workspace/usePhotoStacks.ts
   'stack of {length} photos': 'Stapel mit {length} Fotos',

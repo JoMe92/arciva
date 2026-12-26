@@ -113,8 +113,8 @@ const texts: Texts = {
   'Photos wait and continue by themselves.': 'Die Fotos warten, danach geht es von selbst weiter.',
   '{value} could not be analyzed.': 'Analyse fehlgeschlagen: {value}.',
   // features/ai/AnalysisPaused.tsx
-  '{waiting} photo waits for the AI. {value}': '{waiting} Foto wartet auf die KI. {value}',
-  '{waiting} photos wait for the AI. {value}': '{waiting} Fotos warten auf die KI. {value}',
+  '{n} photo waits for the AI. {value}': '{n} Foto wartet auf die KI. {value}',
+  '{n} photos wait for the AI. {value}': '{n} Fotos warten auf die KI. {value}',
   'AI settings': 'KI-Einstellungen',
   // features/ai/AnalysisStatus.tsx
   'The AI looks at {waiting}': 'Die KI sieht sich {waiting} an',
@@ -154,7 +154,7 @@ const texts: Texts = {
   'Why {n} star?': 'Warum {n} Stern?',
   'Why {n} stars?': 'Warum {n} Sterne?',
   '{score} of 100': '{score} von 100',
-  'Counts {value} % of the score': 'Macht {value} % der Punktzahl aus',
+  'Counts {value} of the score': 'Macht {value} der Punktzahl aus',
   'Could make it better': 'Das könnte es verbessern',
   'An earlier version judged this photo and kept no reasons.':
     'Eine frühere Version hat dieses Foto beurteilt und keine Begründung gespeichert.',
@@ -324,7 +324,7 @@ const texts: Texts = {
   'A gallery can have up to {MAX_PHOTOS} photos. Select fewer.':
     'Eine Galerie kann bis zu {MAX_PHOTOS} Fotos enthalten. Wähle weniger aus.',
   // features/moving/CatalogCard.tsx
-  'Sending the catalog, {percent}%': 'Katalog wird gesendet, {percent} %',
+  'Sending the catalog, {percent}': 'Katalog wird gesendet, {percent}',
   'Reading the catalog…': 'Katalog wird gelesen…',
   'A large catalog takes a few minutes. You can choose the folder with your photos already.':
     'Ein großer Katalog dauert ein paar Minuten. Du kannst schon den Ordner mit deinen Fotos auswählen.',

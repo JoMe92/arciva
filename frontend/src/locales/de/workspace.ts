@@ -120,7 +120,6 @@ const texts: Texts = {
   'Photo panel': 'Fotobereich',
   'Collapse photo panel': 'Fotobereich einklappen',
   Tools: 'Werkzeuge',
-  'Fine-tune': 'Feinschliff',
   'Key data': 'Eckdaten',
   'Loading details…': 'Details werden geladen…',
   'Select a photo from the gallery to inspect its details.':
@@ -490,7 +489,8 @@ const texts: Texts = {
   'Back to projects': 'Zurück zu den Projekten',
   'Picks only': 'Nur behaltene',
   'Filters, {filterCount} active': 'Filter, {filterCount} aktiv',
-  'Film studio': 'Filmstudio',
+  'Analog photography': 'Analoge Fotografie',
+  'Develop film scans': 'Filmscans entwickeln',
   'Undo last edit': 'Letzte Bearbeitung rückgängig machen',
   'Compare {selectedCount} photos': '{selectedCount} Fotos vergleichen',
   'Slideshow of {selectedCount} photos': 'Diashow mit {selectedCount} Fotos',
@@ -499,8 +499,6 @@ const texts: Texts = {
   'Rename project': 'Projekt umbenennen',
   Breadcrumb: 'Navigationspfad',
   'Thumbnail size': 'Größe der Vorschaubilder',
-  'Film studio: develop scans of negatives and slides (N)':
-    'Filmstudio: Scans von Negativen und Dias entwickeln (N)',
   'Compare the selected photos (Shift + C)': 'Ausgewählte Fotos vergleichen (Umschalt + C)',
   'Automatic corrections': 'Automatische Korrekturen',
   'Export {n} photo': '{n} Foto exportieren',

@@ -888,9 +888,10 @@ export function copyGroups(
   return cloneQuickFixState(next as QuickFixState)
 }
 
-/** The photo without edits, framed as it is now. A scan of film stays developed. */
+/** The photo without edits, framed as it is now. Of film, this is the scan. */
 export const withoutLook = (state: QuickFixState): QuickFixState => ({
   ...withFraming(createDefaultQuickFixState(), state),
+  film: null,
   profile: { id: null },
   calibration: { camera: null, neutral: null },
   retouch: [],

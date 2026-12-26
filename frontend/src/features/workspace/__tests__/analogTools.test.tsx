@@ -1,0 +1,105 @@
+import { configure, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import ProjectWorkspace from '../ProjectWorkspace'
+import { ThemeProvider } from '../../../shared/theme'
+
+const user = vi.hoisted(() => ({ id: 'user', analog_tools: false }))
+vi.mock('../../auth/AuthContext', () => ({
+  useAuth: () => ({ user, logout: vi.fn(), noteChange: vi.fn() }),
+}))
+vi.mock('../worker/client', async (original) => ({
+  ...(await original<object>()),
+  warmUpRenderer: vi.fn(),
+}))
+
+// The whole page takes its time on a busy computer.
+configure({ asyncUtilTimeout: 10_000 })
+vi.setConfig({ testTimeout: 60_000 })
+
+let quickFix: object
+beforeEach(() => {
+  localStorage.clear()
+  sessionStorage.clear()
+  vi.stubGlobal('matchMedia', () => ({
+    matches: false,
+    addEventListener() {},
+    removeEventListener() {},
+  }))
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  Object.assign(window, { innerWidth: 1600, innerHeight: 844 })
+  Element.prototype.scrollTo = () => {}
+  const photo = () => ({
+    id: 'a',
+    status: 'READY',
+    original_filename: 'a.jpg',
+    metadata_warnings: [],
+    metadata_state: { edits: { quick_fix: quickFix } },
+  })
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL) => {
+      const { pathname } = new URL(String(input), 'http://localhost')
+      const json = (body: unknown) => new Response(JSON.stringify(body))
+      if (pathname.endsWith('/projects/p/assets')) return json([photo()])
+      if (pathname.endsWith('/projects/p')) return json({ id: 'p', title: 'Roll', asset_count: 1 })
+      if (pathname.endsWith('/assets/a')) return json(photo())
+      return new Response('{}', { status: 404 })
+    })
+  )
+})
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+const edit = async () => {
+  render(
+    <ThemeProvider>
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <MemoryRouter initialEntries={['/projects/p']}>
+          <Routes>
+            <Route path="/projects/:id" element={<ProjectWorkspace />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    </ThemeProvider>
+  )
+  await screen.findByText(/of 1$/)
+  fireEvent.keyDown(window, { key: 'd' })
+  fireEvent.keyDown(window, { key: 'q' })
+  await screen.findByRole('slider', { name: 'Exposure' })
+}
+const film = () => screen.queryByRole('button', { name: /^Film development/ })
+
+it('shows nothing about film to those who do not use it', async () => {
+  user.analog_tools = false
+  quickFix = { exposure: { exposure: 1 } }
+  await edit()
+  expect(film()).toBeNull()
+  fireEvent.keyDown(window, { key: 'n' })
+  expect(film()).toBeNull()
+  expect(screen.queryByRole('button', { name: /film/i })).toBeNull()
+})
+
+it('is the first tool for those who do, and opens with N', async () => {
+  user.analog_tools = true
+  quickFix = { exposure: { exposure: 1 } }
+  await edit()
+  expect(film()).toHaveAttribute('aria-expanded', 'false')
+  fireEvent.keyDown(window, { key: 'n' })
+  await waitFor(() => expect(film()).toHaveAttribute('aria-expanded', 'true'))
+  const [first] = screen.getAllByRole('button', { name: /^(Film development|Exposure|Looks)/ })
+  expect(first).toBe(film())
+})
+
+it('stays with photos that were developed', async () => {
+  user.analog_tools = false
+  quickFix = { film: { kind: 'bw', black: [0.8, 0.8, 0.8], white: [0.2, 0.2, 0.2] } }
+  await edit()
+  await waitFor(() => expect(film()).toHaveAttribute('aria-expanded', 'true'))
+  expect(screen.getByRole('button', { name: 'Back to the scan' })).toBeInTheDocument()
+})

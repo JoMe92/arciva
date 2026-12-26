@@ -1,0 +1,5 @@
+- [x] 1 Setting of the account, switched on for accounts with developed scans or film data
+- [x] 2 Switch in the menu of a project and in the settings
+- [x] 3 "Film development" as the first tool, without mode, tab and bar
+- [x] 4 Menus, keys, library and color profiles follow the switch
+- [x] 5 Tests, specifications, user guide, guide of the assistant

@@ -87,7 +87,6 @@ const PROJECT: ShortcutSection[] = [
     title: t('Edit'),
     keys: [
       ['Q', t('Edit the photo')],
-      ['N', t('Open or leave the film studio')],
       ['C / V', t('Copy edits and paste them to the selection')],
       [t('Shift + V'), t('Choose which edits to paste')],
       [t('R / Shift + R'), t('Turn the selection to the right or left')],
@@ -111,9 +110,15 @@ const CREATION: ShortcutSection = {
   ],
 }
 
+const FILM: ShortcutSection = {
+  title: t('Film development'),
+  keys: [['N', t('Open the development of film')]],
+}
+
 /** What helps on a page comes first. */
-export function shortcutsOf(pathname: string): ShortcutSection[] {
-  if (pathname.startsWith('/projects/')) return [...PROJECT, EVERYWHERE]
+export function shortcutsOf(pathname: string, analogTools = false): ShortcutSection[] {
+  if (pathname.startsWith('/projects/'))
+    return [...PROJECT, ...(analogTools ? [FILM] : []), EVERYWHERE]
   if (pathname.startsWith('/creations/')) return [CREATION, EVERYWHERE]
   if (pathname === '/library') return [LIBRARY, OPEN_PHOTO, EVERYWHERE]
   if (pathname === '/' || pathname === '/archive') return [PROJECTS, EVERYWHERE]

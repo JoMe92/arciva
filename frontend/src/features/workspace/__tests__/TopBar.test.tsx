@@ -275,28 +275,46 @@ describe('TopBar layout', () => {
   })
 })
 
-it('switches the film studio on and off', () => {
+it('shows the tools for film only to those who want them', () => {
   mockMatchMedia()
-  const onToggleFilmStudio = vi.fn()
-  const bar = (layout: 'desktop' | 'mobile', filmStudio: boolean) => (
+  const onToggleAnalogTools = vi.fn()
+  const onDevelopFilm = vi.fn()
+  const bar = (layout: 'desktop' | 'mobile', analogTools: boolean) => (
     <ThemeProvider>
       <TopBar
         {...baseProps}
         view="grid"
         layout={layout}
-        filmStudio={filmStudio}
-        onToggleFilmStudio={onToggleFilmStudio}
+        selectedCount={2}
+        onQuickFix={vi.fn()}
+        analogTools={analogTools}
+        onToggleAnalogTools={onToggleAnalogTools}
+        onDevelopFilm={analogTools ? onDevelopFilm : undefined}
       />
     </ThemeProvider>
   )
   const { rerender } = render(bar('desktop', false))
-  const button = screen.getByRole('button', { name: 'Film studio' })
-  expect(button).toHaveAttribute('aria-pressed', 'false')
-  fireEvent.click(button)
-  expect(onToggleFilmStudio).toHaveBeenCalledTimes(1)
+  fireEvent.click(screen.getByRole('button', { name: 'Automatic corrections' }))
+  expect(screen.queryByRole('menuitem', { name: 'Develop film scans' })).toBeNull()
+  fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+  fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+  const choice = screen.getByRole('menuitemcheckbox', { name: 'Analog photography' })
+  expect(choice).toHaveAttribute('aria-checked', 'false')
+  fireEvent.click(choice)
+  expect(onToggleAnalogTools).toHaveBeenCalledTimes(1)
 
+  rerender(bar('desktop', true))
+  fireEvent.click(screen.getByRole('button', { name: 'Automatic corrections' }))
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Develop film scans' }))
+  expect(onDevelopFilm).toHaveBeenCalledTimes(1)
+
+  // Phones have both in one menu.
   rerender(bar('mobile', true))
   fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
-  fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Film studio' }))
-  expect(onToggleFilmStudio).toHaveBeenCalledTimes(2)
+  expect(screen.getByRole('menuitemcheckbox', { name: 'Analog photography' })).toHaveAttribute(
+    'aria-checked',
+    'true'
+  )
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Develop film scans' }))
+  expect(onDevelopFilm).toHaveBeenCalledTimes(2)
 })

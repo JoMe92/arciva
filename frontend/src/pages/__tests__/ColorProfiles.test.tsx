@@ -218,7 +218,7 @@ it('calculates and saves the profile as soon as an exposure has both photos', as
   expect(asked[0][0]).toBe('raw')
   expect(asked[0][1]).toMatchObject({ role: 'camera' })
   expect(asked[1][0]).toBe('jpeg')
-  // A negative is read as it was developed in the film studio.
+  // A negative is read as it was developed.
   expect(asked[1][1]).toMatchObject({ role: 'picture', film: { base: 1 } })
   const [charts, source] = vi.mocked(api.fitFilm).mock.calls[0]
   expect(source).toBe('raw')

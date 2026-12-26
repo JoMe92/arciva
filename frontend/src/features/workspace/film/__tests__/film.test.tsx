@@ -9,10 +9,16 @@ import {
   quickFixStateFromApi,
   quickFixStateToPayload,
   withFraming,
+  withoutLook,
   type QuickFixState,
 } from '../../quickFixState'
-import { FilmBar } from '../FilmBar'
-import { FilmPanel, type FilmPanelProps } from '../FilmPanel'
+import {
+  FilmTool,
+  FilmToolContext,
+  FindFrameButton,
+  openFilmTool,
+  type FilmToolProps,
+} from '../FilmTool'
 import { profilesFor, startFilm, withProfile } from '../profiles'
 import { useFilmDeveloper, withAnalysis } from '../useFilmDeveloper'
 
@@ -59,6 +65,8 @@ describe('development', () => {
     expect(quickFixStateFromApi(quickFixStateToPayload(state))).toEqual(state)
     expect(quickFixStateFromApi({ film: { kind: 'x' } })?.film ?? null).toBeNull()
     expect(hasLook(state)).toBe(false)
+    // It is compared with the scan.
+    expect(withoutLook(state)).toMatchObject({ film: null, crop: state.crop })
     expect(withFraming(createDefaultQuickFixState(), state).film).toEqual(state.film)
 
     const other = developed({ black: [0.7, 0.5, 0.3] })
@@ -116,45 +124,91 @@ describe('useFilmDeveloper', () => {
   })
 })
 
-const panelProps = (changes: Partial<FilmPanelProps>): FilmPanelProps => ({
+const toolProps = (changes: Partial<FilmToolProps> = {}): FilmToolProps => ({
   state: createDefaultQuickFixState(),
   source: null,
   selectionCount: 1,
   forSelection: true,
   busy: false,
   onDevelop: vi.fn(),
+  undeveloped: 1,
+  onDevelopAll: vi.fn(),
   onChange: vi.fn(),
   onLive: vi.fn(),
   local: { tool: null, working: false, selectTool: vi.fn() } as unknown as LocalEdits,
   cropping: false,
-  onStartCrop: vi.fn(),
-  onTurn: vi.fn(),
-  onMirror: vi.fn(),
-  onRetouch: vi.fn(),
   others: 0,
   onUseForOthers: vi.fn(),
-  facts: [{ label: 'Film', value: 'Tri-X' }],
-  onEditData: vi.fn(),
+  asked: 0,
   ...changes,
 })
+const tool = (props: FilmToolProps | null) => (
+  <FilmToolContext.Provider value={props}>
+    <FilmTool />
+    <FindFrameButton />
+  </FilmToolContext.Provider>
+)
+const group = () => screen.getByRole('button', { name: /^Film development/ })
+const button = (name: string) => screen.getByRole('button', { name })
 
-describe('FilmPanel', () => {
-  it('offers to develop a scan', () => {
-    const props = panelProps({ selectionCount: 3 })
-    render(<FilmPanel {...props} />)
+describe('FilmTool', () => {
+  beforeEach(() => localStorage.clear())
+
+  it('takes one line for photos that are not film, and remembers who opens it', () => {
+    const props = toolProps({ selectionCount: 3 })
+    const { unmount } = render(tool(props))
+    expect(group()).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('button', { name: 'Find frame' })).toBeNull()
+
+    fireEvent.click(group())
     fireEvent.click(screen.getByRole('radio', { name: 'B&W' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Develop 3 photos' }))
+    fireEvent.click(button('Develop 3 photos'))
     expect(props.onDevelop).toHaveBeenCalledWith('bw')
-    expect(screen.getByText('Tri-X')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Film data of 3 photos' }))
-    expect(props.onEditData).toHaveBeenCalled()
+
+    unmount()
+    render(tool(toolProps()))
+    expect(button('Develop photo')).toBeInTheDocument()
+  })
+
+  it('is open for developed scans, however the others are shown', () => {
+    const { rerender } = render(tool(toolProps()))
+    rerender(tool(toolProps({ state: developed() })))
+    expect(group()).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.click(group())
+    rerender(tool(toolProps()))
+    rerender(tool(toolProps({ state: developed() })))
+    expect(group()).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('opens with its key', () => {
+    const { rerender } = render(tool(toolProps()))
+    openFilmTool(createDefaultQuickFixState())
+    rerender(tool(toolProps({ asked: 1 })))
+    expect(group()).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('develops all shown scans', () => {
+    openFilmTool(null)
+    const props = toolProps({ undeveloped: 36 })
+    render(tool(props))
+    fireEvent.click(button('Develop all 36 photos shown'))
+    expect(props.onDevelopAll).toHaveBeenCalled()
+  })
+
+  it('finds the frame of a developed scan', () => {
+    const props = toolProps({ state: developed() })
+    render(tool(props))
+    fireEvent.click(button('Find frame'))
+    expect(props.onDevelop).toHaveBeenCalledWith('color', 'frame')
   })
 
   it('shows a slider at once and saves it when it rests', () => {
     vi.useFakeTimers()
     const state = developed()
-    const props = panelProps({ state })
-    const { rerender } = render(<FilmPanel {...props} />)
+    const props = toolProps({ state })
+    const { rerender } = render(tool(props))
+    expect(screen.queryByRole('slider')).toBeNull()
+    fireEvent.click(button('Adjust print and film base'))
     const slider = screen.getByRole('slider', { name: 'Brightness' })
     fireEvent.change(slider, { target: { value: '50' } })
     expect(props.onLive).toHaveBeenLastCalledWith(
@@ -168,8 +222,8 @@ describe('FilmPanel', () => {
 
     // Moving on to the next photo does not lose the change, or give it to that photo.
     fireEvent.change(slider, { target: { value: '20' } })
-    const next = panelProps({ state: developed({ brightness: -0.3 }) })
-    rerender(<FilmPanel {...next} />)
+    const next = toolProps({ state: developed({ brightness: -0.3 }) })
+    rerender(tool(next))
     expect(slider).toHaveValue('-30')
     act(() => void vi.advanceTimersByTime(1000))
     expect(props.onChange).toHaveBeenCalledTimes(2)
@@ -178,23 +232,10 @@ describe('FilmPanel', () => {
   })
 
   it('has no color tools for black and white film', () => {
-    const { rerender } = render(<FilmPanel {...panelProps({ state: developed() })} />)
+    const { rerender } = render(tool(toolProps({ state: developed() })))
+    fireEvent.click(button('Adjust print and film base'))
     expect(screen.getByRole('slider', { name: 'Temperature' })).toBeInTheDocument()
-    rerender(<FilmPanel {...panelProps({ state: developed({ kind: 'bw' }) })} />)
+    rerender(tool(toolProps({ state: developed({ kind: 'bw' }) })))
     expect(screen.queryByRole('slider', { name: 'Temperature' })).toBeNull()
   })
-})
-
-it('counts what is left to develop', () => {
-  const props = { total: 12, progress: null, onDevelop: vi.fn(), onClose: vi.fn() }
-  const { rerender } = render(<FilmBar {...props} open={12} />)
-  expect(screen.getByRole('status')).toHaveTextContent('0 of 12 developed')
-  fireEvent.click(screen.getByRole('button', { name: 'Develop all' }))
-  expect(props.onDevelop).toHaveBeenCalled()
-  rerender(<FilmBar {...props} open={2} />)
-  expect(screen.getByRole('button', { name: 'Develop the other 2' })).toBeInTheDocument()
-  rerender(<FilmBar {...props} open={0} />)
-  expect(screen.queryByRole('button', { name: /^Develop/ })).toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: 'Leave film studio' }))
-  expect(props.onClose).toHaveBeenCalled()
 })

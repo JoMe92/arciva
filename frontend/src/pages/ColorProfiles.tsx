@@ -7,6 +7,7 @@ import ModalShell from '../components/modals/ModalShell'
 import NoticeBar from '../components/NoticeBar'
 import { OverflowMenu, type OverflowMenuItem } from '../components/OverflowMenu'
 import PageTitle from '../components/PageTitle'
+import { useAnalogTools } from '../features/auth/useAnalogTools'
 import { kelvinText, PROFILES_KEY, TABLES_KEY } from '../features/color/colorValues'
 import { NewFilmDialog } from '../features/color/NewFilmDialog'
 import { TABLE_FILES, useTableImport } from '../features/color/useTableImport'
@@ -129,6 +130,7 @@ export default function ColorProfiles() {
   const tables = useQuery({ queryKey: TABLES_KEY, queryFn: fetchLookupTables })
   const [task, setTask] = useState<Task | null>(null)
   const [creating, setCreating] = useState(false)
+  const { analogTools } = useAnalogTools()
   // Coming from the profile that the table was made of.
   const [notice, setNotice] = useState<{ message: string } | null>(() => {
     const added = (location.state as { added?: string } | null)?.added
@@ -219,27 +221,29 @@ export default function ColorProfiles() {
               >
                 {calibrations.map(profileRow)}
               </Section>
-              <Section
-                title={t('Films')}
-                intro={t('Profiles that give photos the colors of a film that you use.')}
-                empty={
-                  !films.length &&
-                  t(
-                    'Take the same color chart with your camera and on film. Arciva calculates what the film does to the colors.'
-                  )
-                }
-                action={
-                  <button
-                    type="button"
-                    onClick={() => setCreating(true)}
-                    className="btn btn--primary"
-                  >
-                    {t('New film profile')}
-                  </button>
-                }
-              >
-                {films.map(profileRow)}
-              </Section>
+              {analogTools || films.length ? (
+                <Section
+                  title={t('Films')}
+                  intro={t('Profiles that give photos the colors of a film that you use.')}
+                  empty={
+                    !films.length &&
+                    t(
+                      'Take the same color chart with your camera and on film. Arciva calculates what the film does to the colors.'
+                    )
+                  }
+                  action={
+                    <button
+                      type="button"
+                      onClick={() => setCreating(true)}
+                      className="btn btn--primary"
+                    >
+                      {t('New film profile')}
+                    </button>
+                  }
+                >
+                  {films.map(profileRow)}
+                </Section>
+              ) : null}
               <Section
                 title={t('Lookup tables')}
                 intro={t(

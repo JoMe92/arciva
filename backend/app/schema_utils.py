@@ -31,6 +31,7 @@ ADDED_COLUMNS = {
         "totp_last_step",
         "recovery_codes",
         "devices_seen_at",
+        "analog_tools",
     ),
     "helpers": ("hardware_address", "wakes", "woken_at"),
     "user_sessions": ("device", "ip_address", "new_device"),
@@ -107,6 +108,7 @@ def _lock_schema(conn: Connection) -> None:
 
 def _add_missing_columns(conn: Connection) -> None:
     """Bring tables from earlier versions up to date."""
+    show_analog_tools = False
     for table, names in ADDED_COLUMNS.items():
         present = {column["name"] for column in inspect(conn).get_columns(table)}
         for name in names:
@@ -135,6 +137,28 @@ def _add_missing_columns(conn: Connection) -> None:
                         "ORDER BY created_at, id LIMIT 1))"
                     )
                 )
+            show_analog_tools |= (table, name) == ("users", "analog_tools")
+    # Asks columns of other tables, which may just have been added.
+    if show_analog_tools:
+        _show_analog_tools(conn)
+
+
+def _show_analog_tools(conn: Connection) -> None:
+    """Whoever worked with film before these tools could be hidden keeps them."""
+    conn.execute(
+        text(
+            "UPDATE users SET analog_tools = ("
+            "EXISTS (SELECT 1 FROM assets WHERE assets.user_id = users.id "
+            "AND CAST(assets.film AS TEXT) LIKE '{%') "
+            "OR EXISTS (SELECT 1 FROM projects "
+            "JOIN project_assets ON project_assets.project_id = projects.id "
+            "JOIN asset_metadata_states "
+            "ON asset_metadata_states.link_id = project_assets.link_id "
+            "WHERE projects.user_id = users.id "
+            "AND CAST(asset_metadata_states.edits AS TEXT) LIKE :developed))"
+        ),
+        {"developed": '%"film": {%'},
+    )
 
 
 def _seal_gallery_links(conn: Connection) -> None:

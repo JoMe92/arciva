@@ -220,7 +220,7 @@ function Editor({ profile, film }: { profile: ColorProfile; film: FilmDocument }
               </li>
               <li>
                 {t(
-                  'Develop a scan of a negative in the film studio first. Other edits of the photos are not used.'
+                  'Develop a scan of a negative first: in a project, under Edit, Film development. Other edits of the photos are not used.'
                 )}
               </li>
             </ul>

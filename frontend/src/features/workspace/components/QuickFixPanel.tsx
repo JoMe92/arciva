@@ -28,6 +28,7 @@ import { ProfileTool, profileTitle, type ProfilePhoto } from './ProfileTool'
 import { CalibrationTool, OwnFilms } from '../../color/CalibrationTool'
 import { TableTool } from '../../color/TableTool'
 import { RetouchTool } from './RetouchTool'
+import { FilmTool, FindFrameButton } from '../film/FilmTool'
 import type { LocalEdits } from '../layers/useLocalEdits'
 import type { QuickFixAction } from '../autoActions'
 import type { MirrorAxis } from '../cropUtils'
@@ -39,6 +40,7 @@ import { fixed } from '../../../shared/language'
  * titles are those of the groups.
  */
 const TOOLS: { group: QuickFixGroupKey | null; title: string; label: string }[] = [
+  { group: 'film', title: t('Film development'), label: t('Film') },
   { group: 'exposure', title: t('Exposure'), label: t('Exposure') },
   { group: 'color', title: t('Color'), label: t('Color') },
   { group: 'crop', title: t('Crop & Align'), label: t('Crop') },
@@ -76,6 +78,8 @@ type QuickFixPanelProps = {
   selectionCount: number
   /** The open photo. RAW photos have camera profiles. */
   photo?: ProfilePhoto | null
+  /** Whether to offer the development of film. What it works with is in a context. */
+  film?: boolean
   onStartCrop: () => void
   /** Quarters of a full turn, clockwise. */
   onTurn?: (quarters: 1 | 3) => void
@@ -127,6 +131,7 @@ function QuickFixPanelComponent({
   hasSelection,
   selectionCount,
   photo = null,
+  film = false,
   onStartCrop,
   onTurn,
   onMirror,
@@ -164,6 +169,7 @@ function QuickFixPanelComponent({
     ({ title, group }) =>
       title === chosenTool &&
       (group !== 'profile' || hasProfiles) &&
+      (group !== 'film' || film) &&
       (title !== t('Versions') || versions) &&
       (local || (group !== 'layers' && group !== 'retouch')) &&
       (!onLayer || isLayerTool(group))
@@ -461,6 +467,8 @@ function QuickFixPanelComponent({
         </div>
       ) : null}
 
+      {film && !onLayer ? <FilmTool /> : null}
+
       <QuickFixGroup
         name="Exposure"
         title={t('Exposure')}
@@ -728,6 +736,7 @@ function QuickFixPanelComponent({
               ))}
             </div>
           ) : null}
+          {film ? <FindFrameButton /> : null}
         </QuickFixGroup>
       )}
 
@@ -1336,6 +1345,7 @@ function QuickFixPanelComponent({
             if (title === t('Looks') && !onApplyLook) return null
             if (title === t('Versions') && !versions) return null
             if (group === 'profile' && !hasProfiles) return null
+            if (group === 'film' && !film) return null
             if (!local && (group === 'layers' || group === 'retouch')) return null
             if (onLayer && !isLayerTool(group)) return null
             const changed = group && quickFixState ? isChanged(displayedState, group) : false

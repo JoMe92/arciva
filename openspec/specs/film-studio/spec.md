@@ -5,16 +5,35 @@ Turning scans of analog film into finished photos: inverting, cropping, printing
 
 ## Requirements
 
-### Requirement: A mode of its own
-A project SHALL have a film studio that a user opens and leaves with one step, with a key, and on phones from the menu. While it is open, its tools SHALL be beside those of the photo, and a bar SHALL say how many of the shown photos are developed. Outside of it, projects MUST look as they do without film, except that developed scans stay developed and "Film data" is in the menus. Each project SHALL remember on the device whether the studio was open.
+### Requirement: Tools that can be hidden
+Users SHALL be able to show and hide the tools for film with one switch, "Analog photography", in the menu of a project on phones and computers, and in the settings. It SHALL be stored with the account, so that it counts for all projects and devices, and MUST NOT change other accounts. It SHALL be off for new accounts, and on for accounts that developed scans or entered film data before the switch existed. While it is off, tools, menus and keys for film MUST NOT be offered, except for what a photo already has: a developed photo keeps its development, which can still be changed and removed, and film data can still be read and changed.
 
-#### Scenario: Open the studio
-- **WHEN** a user presses N or "Film studio" in a project
-- **THEN** the tab "Film" is open beside the photo, and "0 of 36 developed" is above the photos
+#### Scenario: Only digital photos
+- **WHEN** a user with a new account opens and edits photos
+- **THEN** nothing about film is in the tools, menus and list of keys
 
-#### Scenario: Leave it
-- **WHEN** the user leaves the studio
-- **THEN** the tab and the bar are gone, and the developed photos stay as they are
+#### Scenario: Switch it on
+- **WHEN** a user chooses "Analog photography" in the menu ⋮
+- **THEN** "Film development" is the first tool under "Edit", in all projects and on all devices of the account
+
+#### Scenario: Developed photo without the tools
+- **WHEN** the switch is off and a user opens a developed photo
+- **THEN** it looks as before, and "Film development" is offered for this photo
+
+#### Scenario: Older server
+- **WHEN** the application talks to a server that does not know the switch
+- **THEN** the tools are offered, and the switch is not
+
+### Requirement: One tool beside the others
+Developing SHALL be a tool in the list of all other tools and MUST NOT be a mode: digital and analog photos of one project SHALL be edited in the same place. As the first step of the edits, it SHALL be the first tool. For a photo that is not developed it SHALL be one closed line, unless the user opened it. Kind, profile and developing again SHALL be visible at once, and everything else behind one more line. The key N SHALL open it.
+
+#### Scenario: Mixed project
+- **WHEN** a user goes from a developed scan to a digital photo
+- **THEN** the development is one closed line above the usual tools
+
+#### Scenario: Key
+- **WHEN** a user presses N on an open photo
+- **THEN** the tool is open and visible
 
 ### Requirement: Develop a scan
 A user SHALL be able to turn scans of color negatives, black and white negatives and positives into photos, one, several or all that are not developed. The kind SHALL be found out, unless the user chooses it. Film base, black and white, brightness and color cast SHALL be found for each scan. All of it SHALL be part of the edits: it can be undone, the original stays, and other edits build on the developed photo. A scan without a preview MUST be named in a message instead of being skipped silently. Videos SHALL be left out.
@@ -24,8 +43,12 @@ A user SHALL be able to turn scans of color negatives, black and white negatives
 - **THEN** the photo is a positive without the orange cast
 
 #### Scenario: A whole roll
-- **WHEN** a user chooses "Develop all" with 36 scans
+- **WHEN** a user selects 36 scans and chooses "Develop film scans"
 - **THEN** the progress is shown, each scan gets its own values, and one step undoes all of it
+
+#### Scenario: Selected photos are developed already
+- **WHEN** some of the selected photos are developed
+- **THEN** they stay as they are, and only the others are developed
 
 #### Scenario: Wrong guess
 - **WHEN** a user chooses another kind for a developed scan
@@ -80,10 +103,10 @@ Users SHALL be able to change brightness, contrast, black and white, and for col
 - **THEN** each keeps its own film base
 
 ### Requirement: Compare with the scan
-While the studio is open, comparing SHALL show the scan as it is instead of the developed photo without other edits.
+Comparing SHALL show a developed photo as the scan it was made from, like any photo without its edits.
 
 #### Scenario: Hold the button
-- **WHEN** a user holds the compare button in the studio
+- **WHEN** a user holds the compare button on a developed photo
 - **THEN** the negative is shown with the same crop
 
 ### Requirement: Film data

@@ -122,6 +122,10 @@ const texts: Texts = {
     '{value} bleibt, weil der Server es nicht mehr hat oder Android es nicht erlaubt.',
   '{value} stay, because the server does not have them any more, or Android does not allow it.':
     '{value} bleiben, weil der Server sie nicht mehr hat oder Android es nicht erlaubt.',
+  // components/AnalogSettings.tsx
+  'Show the tools for film': 'Werkzeuge für Film zeigen',
+  'Develops scans of negatives and slides, and adds film and camera. Counts on all your devices. Developed photos stay as they are.':
+    'Entwickelt Scans von Negativen und Dias und ergänzt Film und Kamera. Gilt auf allen deinen Geräten. Entwickelte Fotos bleiben, wie sie sind.',
   // components/LanguageSettings.tsx
   'Counts on this device. “Automatic” follows the browser.':
     'Gilt auf diesem Gerät. „Automatisch“ richtet sich nach dem Browser.',
@@ -767,7 +771,7 @@ const texts: Texts = {
     'Ausgewählte Fotos stapeln, mit Umschalt den Stapel auflösen',
   'Open or close the stack': 'Stapel öffnen oder schließen',
   'Edit the photo': 'Foto bearbeiten',
-  'Open or leave the film studio': 'Filmstudio öffnen oder verlassen',
+  'Open the development of film': 'Filmentwicklung öffnen',
   'Copy edits and paste them to the selection':
     'Bearbeitungen kopieren und in die Auswahl einfügen',
   'Choose which edits to paste': 'Bearbeitungen zum Einfügen auswählen',

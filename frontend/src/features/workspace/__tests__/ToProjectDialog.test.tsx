@@ -49,7 +49,7 @@ beforeEach(() => {
 it('creates a project with the photos and asks where to go on', async () => {
   open(true)
   fireEvent.change(screen.getByLabelText('Project name'), { target: { value: ' August ' } })
-  press('Description, client and tags')
+  fireEvent.click(screen.getByText('Description, client and tags'))
   // The tags of the other projects, once these are known.
   fireEvent.click(await screen.findByRole('button', { name: 'family' }))
   press('Create project')

@@ -21,6 +21,7 @@ All of them have a visible focus, a pressed state and a disabled state. Keep the
 | leave a view that fills the window | The arrow at the top left, or "Close" where it plays: [Dialog](#dialog) |
 | answer [news above the page](#news-above-the-page) | `.btn--secondary`, never filled |
 | do something with chosen photos | [Action bar](#action-bar), on a page without a mode for selecting [`SelectedPhotos.tsx`](#selection) |
+| start one of 2 to 5 things that need an explanation | [Action list](#action-list) |
 | choose 1 of 2 to 4 with short names | [Segments](#segments) |
 | choose 1 of 3 to 6 that need a second line, or have long names | [Option cards](#option-cards) |
 | choose 1 of 5 or more short values | [Selection list](#fields) |
@@ -154,6 +155,20 @@ The whole row is the `label` and at least 44 px high, so a tap on the second lin
 
 For one choice of 3 to 6 that needs a second line, for example the purpose in `ExportDialog.tsx`, or whose names are too long for segments. A question with two answers that each need a sentence, such as what happens to the photos of a deleted project, has the same form. The same kind of choice has the same form everywhere. The gallery shows the three forms side by side, under "One of several". `OptionCards.tsx` builds them: a `fieldset` with a `legend`; every card is a `label` around a radio button, `rounded-card border border-border`, chosen with `has-checked:border-primary has-checked:bg-surface-subtle`, with a title and a second line. A button that belongs to one choice, such as "Sign in", is `side` of its card. With `dense`, two stand beside each other, for titles of one word in a narrow column. Radio buttons with a second line and without a card are not a form of their own.
 
+They only choose, and nothing opens. What starts something at once is an [action list](#action-list).
+
+## Action list
+
+`ActionList.tsx`, with `.action-list` and `.action-row`: rows with an icon, a title, a second line and an arrow, such as the ways to import photos in `ImportDialog.tsx`. Each row is a button that opens something at once.
+
+- One below the other on every screen, so that two, three or four of them leave no gap.
+- No row looks chosen: under the pointer it only gets `--surface-hover`, and the focus ring lies inside.
+- For one main action and "Cancel", use buttons.
+
+## Drop area
+
+`.drop-area` shows where files can be dropped: a dashed line in `--text-muted`, an icon and a sentence. While files are held above it, it has `data-over`, which fills it, and says what happens: "Drop to add the photos". It is only there with a mouse, and never the only way.
+
 ## Slider
 
 `SliderControl` in `QuickFixSlider.tsx` for every value on a scale: edits, the margin of a print, the volume of music. No other element has an `input` of the type `range`. The label is on the left and the value on the right. Values with a middle start there. A click on the value makes it a field for a number. A changed value is bold, with a button beside it that resets it; a double click on the slider does the same. With Shift, an arrow key moves ten steps, with Alt a tenth of one.
@@ -233,6 +248,7 @@ Both are a sheet at the bottom on a phone. [When to use a dialog](patterns.md#di
 - **A dialog that only shows something**, such as the info of a photo: `ModalShell` without an action has "Close".
 - The word for not doing it is "Cancel". Two buttons never do the same.
 - Escape and "×" close it, unless it is busy (`closeDisabled`). The focus goes in and back to the button that opened it.
+- A dialog with several views, such as `ImportDialog.tsx`, has `steady`: the same room for each of them, so that it does not jump.
 - Forms use `formId`, so that Enter sends them.
 - Confirming needs only a sentence and two buttons. To delete a project, its name is typed.
 
@@ -284,7 +300,8 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 ## Progress
 
 - **Known length:** what happens in words, below it `<progress>` without any class, and below that "12 of 40" in `text-footnote text-text-muted`, or the share if there is nothing to count. Never without a `value`: it would look empty. When the length is no longer known, `.progress-unknown` takes its place.
-- **Unknown length:** a word with `role="status"`: "Loading photos…". The assistant uses `.agent-thinking`. If it can take longer than some seconds, add a number that rises, such as the files found so far, and a `div` with `.progress-unknown` and `role="progressbar"`: see `ReadingFiles.tsx`.
+- **Unknown length:** a word with `role="status"`: "Loading photos…". The assistant uses `.agent-thinking`. If it can take longer than some seconds, add a number that rises, such as the files found so far, and a `div` with `.progress-unknown` and `role="progressbar"`: see `ReadingFiles.tsx`. With reduced motion, it has stripes over the whole length, as a part that stands still looks like "half done".
+- **Work that fills an empty page or dialog:** `ProgressState.tsx`, for both kinds. From top to bottom: icon, what happens (`text-headline`), the bar, the numbers in one line below it (`text-caption`), what comes next (`text-body`), and at most one button. `ImportProgress.tsx` and `ReadingFiles.tsx` use it.
 - **A page or list that loads:** `Loading.tsx`, one sentence that names what is loading: "Loading the galleries…". It is muted and in the middle of the free room, also in a dialog.
 - **Content that arrives:** where its shape is known, grey shapes of the same size, instead of the sentence, such as `ProjectTileSkeleton` in `ProjectTile.tsx` and `PhotoGridSkeleton` in `LoadingPhotos.tsx`.
 - **Part of a list:** `LoadingNotice` in `LoadingPhotos.tsx` says how much is there, and numbers that can still grow end with "so far".

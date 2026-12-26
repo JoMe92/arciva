@@ -67,7 +67,7 @@ describe('Black & White', () => {
   it('shows the mix only when it is on', () => {
     const state = show(BlackWhiteTool, createDefaultQuickFixState().blackWhite)
     expect(screen.queryByRole('slider')).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Show in black and white' }))
+    fireEvent.click(screen.getByRole('switch', { name: 'Show in black and white' }))
     slide('Blues', -50)
     expect(state.current).toMatchObject({ enabled: true, blue: -0.5, red: 0 })
   })

@@ -1,3 +1,4 @@
+import ViewSegments from '../../../components/ViewSegments'
 import { useRemembered } from '../../../shared/hooks/useRemembered'
 import { QuickFixCurvesState, CurvePoint } from '../quickFixState'
 import { QuickFixGroup } from './QuickFixGroup'
@@ -55,32 +56,12 @@ export function QuickFixCurves({ state, onChange, disabled, sliderEvents }: Quic
     <QuickFixGroup name="Curves" title={t('Curves')}>
       <div className="space-y-4">
         {/* Channel Select */}
-        <div className="grid grid-cols-5 gap-1 p-1 bg-[var(--surface-muted,#F3EBDD)] rounded-lg border border-[var(--border,#EDE1C6)]">
-          {CHANNELS.map((channel) => {
-            const isActive = activeChannel === channel.id
-            return (
-              <button
-                key={channel.id}
-                type="button"
-                onClick={() => setActiveChannel(channel.id)}
-                disabled={disabled}
-                className={`
-                                    rounded-md py-1 text-[11px] font-bold uppercase tracking-wider transition-all
-                                    ${
-                                      isActive
-                                        ? 'bg-[var(--surface,#FFFFFF)] shadow-sm scale-100'
-                                        : 'text-[var(--text-muted,#6B645B)] hover:text-[var(--text,#1F1E1B)] hover:bg-black/5 scale-95'
-                                    }
-                                `}
-                style={{
-                  color: isActive ? channel.color : undefined,
-                }}
-              >
-                {channel.label}
-              </button>
-            )
-          })}
-        </div>
+        <ViewSegments
+          label={t('Channel')}
+          options={CHANNELS.map(({ id, label }) => ({ value: id, label }))}
+          value={activeChannel}
+          onChange={setActiveChannel}
+        />
 
         {/* Editor */}
         <CurveEditor
@@ -104,7 +85,7 @@ export function QuickFixCurves({ state, onChange, disabled, sliderEvents }: Quic
         <div className="flex justify-end">
           <button
             type="button"
-            className="text-xs font-medium text-[var(--text-muted,#6B645B)] hover:text-[var(--text,#1F1E1B)] disabled:opacity-60"
+            className="btn btn--plain btn--compact"
             onClick={resetChannel}
             disabled={disabled}
           >

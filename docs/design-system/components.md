@@ -333,13 +333,14 @@ A long task has one fixed place, in the header of every page, and what it shows 
 
 ## Panel
 
-`PanelSection.tsx`: a section that opens and closes, separated by a line, for the panels beside a photo. The button has `aria-expanded`. In a dialog, on a page and in the settings, `Disclosure.tsx` does the same: a `details` in a box, `rounded-card` with a line, the arrow on the left, at least 44 px high, closed at first. Use it for what is needed rarely. A `details` without it is not used.
+`PanelSection.tsx`: a section that opens and closes, separated by a line, for the panels beside a photo. The arrow is on the left, and the button has `aria-expanded`. `QuickFixGroup.tsx` is the same for a tool for editing, with room on the right for its eye, its reset and "Auto". In a dialog, on a page and in the settings, `Disclosure.tsx` does the same: a `details` in a box, `rounded-card` with a line, the arrow on the left, at least 44 px high, closed at first. Use it for what is needed rarely. A `details` without it is not used.
 
 ## Stack of layers
 
 `LayersTool.tsx`, pinned above the tools of the edit panel. A header with the actions that always work, the opacity of the chosen layer, the list, and below it the tools for its mask (`MaskTools.tsx`).
 
 - A click only chooses. What brings the user back to the whole photo is a row of its own.
+- The tick of a row shows and hides the layer at once. It is the only checkbox in the tools for editing that is not a `SwitchRow`: a switch in every row would leave no room for the name.
 - A row is sorted by its handle, with the arrow keys on it, or in its menu. Its name is changed with a double click or in the menu.
 - What cannot change a layer stays in its place in gray and says why (`wholePhotoOnly` of `QuickFixGroup`). What can has an edge in `--primary`.
 

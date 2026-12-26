@@ -1,3 +1,4 @@
+import SegmentedChoice from '../../../components/SegmentedChoice'
 import SwitchRow from '../../../components/SwitchRow'
 import MirrorIcon from '../../../components/MirrorIcon'
 import TurnIcon from '../../../components/TurnIcon'
@@ -376,7 +377,7 @@ function QuickFixPanelComponent({
           onClick={onUndo}
           aria-label={t('Undo')}
           title={t('Undo (Ctrl+Z)')}
-          className="inline-flex h-11 w-11 items-center justify-center rounded-full disabled:opacity-40"
+          className="icon-button icon-button--plain"
         >
           <UndoIcon className="h-5 w-5" />
         </button>
@@ -386,7 +387,7 @@ function QuickFixPanelComponent({
           onClick={onRedo}
           aria-label={t('Redo')}
           title={t('Redo (Ctrl+Shift+Z)')}
-          className="inline-flex h-11 w-11 items-center justify-center rounded-full disabled:opacity-40"
+          className="icon-button icon-button--plain"
         >
           <UndoIcon className="h-5 w-5 -scale-x-100" />
         </button>
@@ -452,7 +453,7 @@ function QuickFixPanelComponent({
           <button
             type="button"
             onClick={() => local?.selectLayer(null)}
-            className="touch-compact h-8 flex-shrink-0 rounded px-2 font-semibold underline underline-offset-2"
+            className="btn btn--plain btn--compact"
           >
             {t('Whole photo')}
           </button>
@@ -1052,32 +1053,21 @@ function QuickFixPanelComponent({
             }
             {...sliderEvents}
           />
-          <div className="space-y-2">
-            <span className="text-xs font-medium text-[var(--text,#1F1E1B)]">{t('Size')}</span>
-            <div className="grid grid-cols-3 gap-2">
-              {(['fine', 'medium', 'coarse'] as const).map((size) => {
-                const selected = quickFix.grain.size === size
-                const label = size[0].toUpperCase() + size.slice(1)
-                return (
-                  <button
-                    key={size}
-                    type="button"
-                    disabled={controlsDisabled}
-                    aria-pressed={selected}
-                    onClick={() =>
-                      handleQuickFixValueChange((prev) => ({
-                        ...prev,
-                        grain: { ...prev.grain, size },
-                      }))
-                    }
-                    className={`btn btn--secondary btn--compact min-w-0 px-2 ${selected ? 'border-text bg-surface-muted' : ''}`}
-                  >
-                    {label}
-                  </button>
-                )
-              })}
-            </div>
-          </div>
+          <SegmentedChoice
+            label={t('Size')}
+            labelled
+            name="grain-size"
+            options={[
+              { value: 'fine', label: t('Fine') },
+              { value: 'medium', label: t('Medium') },
+              { value: 'coarse', label: t('Coarse') },
+            ]}
+            value={quickFix.grain.size}
+            disabled={controlsDisabled}
+            onChange={(size) =>
+              handleQuickFixValueChange((prev) => ({ ...prev, grain: { ...prev.grain, size } }))
+            }
+          />
         </div>
       </QuickFixGroup>
 

@@ -137,6 +137,7 @@ What did not fit in the interface, which rule it breaks, and what keeps it from 
 | D131 | Medium | The export had its own option cards, fields, bar, buttons, sliders and lists with two to four choices, and deleted a preset without asking | FORM-5, FORM-9, FORM-14, FB-3, UNDO-2 · [Option cards](components.md#option-cards) | `together.test.tsx`, `ExportDialog.test.tsx`, `choices.test.ts` |
 | D132 | Low | The new page for visitors of a gallery had filled buttons as a filter, labels and errors of its own, "chosen" instead of "selected", dates of its own and a loading text at the top | FORM-6, FORM-15, FB-14, SEL-8, WORD-11 · [Field](components.md#fields) | `structure.test.ts`, `states.test.ts`, `formats.test.ts` |
 | D133 | Low | The number of photos stood without the sign for thousands beside an album in the rules of the phone and beside a date in the project | WORD-11 · [Dates and numbers](patterns.md#dates-and-numbers) | `formats.test.ts` |
+| D134 | Medium | The tools for editing had two choices, a group of sizes, the channels of the curves and the colors as buttons of their own, checkboxes and a switch without its row, "Reset" and "Delete all" as text, and the arrow of a section on the right in the info and on the left in the tools. The sizes of the grain had no translation | FORM-5, FORM-6, FORM-8, BTN-2, LAY-16, WORD-2 · [Segments](components.md#segments) | `choices.test.ts`, `editPanel.test.ts` |
 
 ## Limits
 

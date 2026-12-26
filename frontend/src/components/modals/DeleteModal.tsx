@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react'
 import ModalShell from './ModalShell'
+import OptionCards from '../OptionCards'
 import type { Project } from '../../features/projects/types'
 import { rich, count, t } from '../../shared/i18n'
 
@@ -11,6 +12,19 @@ type DeleteModalProps = {
   busy?: boolean
   error?: string | null
 }
+
+const PHOTOS: { value: 'keep' | 'delete'; title: string; text: string }[] = [
+  {
+    value: 'keep',
+    title: t('Keep photos in the library'),
+    text: t('You can still reuse them in other projects later.'),
+  },
+  {
+    value: 'delete',
+    title: t('Move photos to the trash'),
+    text: t('Photos that another project uses stay. The trash is emptied after a while.'),
+  },
+]
 
 const DeleteModalContent: React.FC<Omit<DeleteModalProps, 'open'> & { project: Project }> = ({
   project,
@@ -75,49 +89,14 @@ const DeleteModalContent: React.FC<Omit<DeleteModalProps, 'open'> & { project: P
             className="w-full rounded-lg border border-[var(--border,#E1D3B9)] px-3 py-2 text-[13px] outline-none focus-visible:border-[var(--danger-border,#F7C9C9)] focus-visible:ring-1 focus-visible:ring-[var(--danger-border,#F7C9C9)]"
           />
         </div>
-        <fieldset className="space-y-2">
-          <legend className="text-[12px] font-medium text-[var(--text,#1F1E1B)]">
-            {t('Photos of this project')}
-          </legend>
-          <label className="flex items-start gap-2 rounded-lg border border-[var(--border,#E1D3B9)] px-3 py-2 text-[12px] hover:border-[var(--text-muted,#6B645B)]">
-            <input
-              type="radio"
-              name="delete-assets"
-              value="keep"
-              checked={!deleteAssets}
-              disabled={busy}
-              onChange={() => setDeleteAssets(false)}
-              className="mt-0.5"
-            />
-            <div>
-              <div className="font-medium text-[var(--text,#1F1E1B)]">
-                {t('Keep photos in the library')}
-              </div>
-              <div className="text-[11px] text-[var(--text-muted,#6B645B)]">
-                {t('You can still reuse them in other projects later.')}
-              </div>
-            </div>
-          </label>
-          <label className="flex items-start gap-2 rounded-lg border border-[var(--border,#E1D3B9)] px-3 py-2 text-[12px] hover:border-[var(--danger-border,#F7C9C9)]">
-            <input
-              type="radio"
-              name="delete-assets"
-              value="delete"
-              checked={deleteAssets}
-              disabled={busy}
-              onChange={() => setDeleteAssets(true)}
-              className="mt-0.5"
-            />
-            <div>
-              <div className="font-medium text-[var(--danger,#C73A37)]">
-                {t('Move photos to the trash')}
-              </div>
-              <div className="text-[11px] text-[var(--danger,#C73A37)]">
-                {t('Photos that another project uses stay. The trash is emptied after a while.')}
-              </div>
-            </div>
-          </label>
-        </fieldset>
+        <OptionCards
+          legend={t('Photos of this project')}
+          name="delete-assets"
+          options={PHOTOS}
+          value={deleteAssets ? 'delete' : 'keep'}
+          disabled={busy}
+          onChange={(value) => setDeleteAssets(value === 'delete')}
+        />
         {error && (
           <div className="rounded-lg border border-[var(--danger-border,#F7C9C9)] bg-[var(--danger-surface,#FDF2F2)] px-3 py-2 text-[12px] text-[var(--danger,#C73A37)]">
             {error}

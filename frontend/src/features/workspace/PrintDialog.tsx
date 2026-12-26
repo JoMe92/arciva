@@ -1,13 +1,16 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import ModalShell from '../../components/modals/ModalShell'
+import SegmentedChoice from '../../components/SegmentedChoice'
 import { SkippedPhotos } from './SkippedPhotos'
 import { exportSelectedPhotos, fetchExportedFile, type PrintLayout } from '../../shared/api/exports'
 import { triggerBrowserDownload } from '../../shared/downloads'
 import { isNative } from '../../shared/native'
 import { canShare } from '../../shared/share'
 import { FULL_SIZE } from './exportPresets'
+import { SliderControl } from './components/QuickFixSlider'
 import {
+  FIRST_LAYOUT,
   lastPrintLayout,
   pageOf,
   PAPERS,
@@ -20,6 +23,21 @@ import { rich, t } from '../../shared/i18n'
 import { countPages, countPhotos } from '../../shared/countPhotos'
 
 type PrintablePhoto = Pick<Photo, 'id' | 'name' | 'thumbSrc' | 'aspectRatio' | 'hasEdits'>
+const DIRECTIONS = [
+  { value: 'portrait', label: t('Portrait') },
+  { value: 'landscape', label: t('Landscape') },
+]
+const CAPTIONS: { value: PrintLayout['caption']; label: string }[] = [
+  { value: 'none', label: t('Nothing') },
+  { value: 'name', label: t('File name') },
+  { value: 'title', label: t('Title') },
+]
+const FILL = [
+  { value: 'whole', label: t('Whole photo') },
+  { value: 'fill', label: t('Fill') },
+]
+const millimetres = (value: number) => t('{width} mm', { width: Math.round(value) })
+
 type Progress = { completed: number; total: number }
 
 /** Arranges photos on paper and makes a PDF of it, which every device can print. */
@@ -97,12 +115,7 @@ export function PrintDialog({
 
   if (pdf) {
     return createPortal(
-      <ModalShell
-        title={t('Ready to print')}
-        subtitle={countPages(pages)}
-        onClose={onClose}
-        done
-      >
+      <ModalShell title={t('Ready to print')} subtitle={countPages(pages)} onClose={onClose} done>
         <SkippedPhotos names={skipped} />
         <p className="text-body">
           {rich(
@@ -204,17 +217,6 @@ export function PrintDialog({
               </select>
             </label>
             <label className="field-label">
-              {t('Format')}
-              <select
-                value={layout.landscape ? 'landscape' : 'portrait'}
-                onChange={(event) => change({ landscape: event.target.value === 'landscape' })}
-                className="field"
-              >
-                <option value="portrait">{t('Portrait')}</option>
-                <option value="landscape">{t('Landscape')}</option>
-              </select>
-            </label>
-            <label className="field-label">
               {t('Photos per page')}
               <select
                 value={layout.perPage}
@@ -230,45 +232,57 @@ export function PrintDialog({
                 ))}
               </select>
             </label>
-            <label className="field-label">
-              {t('Below each photo')}
-              <select
-                value={layout.caption}
-                onChange={(event) =>
-                  change({ caption: event.target.value as PrintLayout['caption'] })
-                }
-                className="field"
-              >
-                <option value="none">{t('Nothing')}</option>
-                <option value="name">{t('File name')}</option>
-                <option value="title">{t('Title')}</option>
-              </select>
-            </label>
           </div>
-          <label className="field-label">
-            {t('Margin: {margin} mm', { margin: layout.margin })}
-            <input
-              type="range"
+          <SegmentedChoice
+            label={t('Format')}
+            labelled
+            name="print-format"
+            options={DIRECTIONS}
+            value={layout.landscape ? 'landscape' : 'portrait'}
+            onChange={(value) => change({ landscape: value === 'landscape' })}
+          />
+          <SegmentedChoice
+            label={t('Photo in its place')}
+            labelled
+            name="print-fill"
+            options={FILL}
+            value={layout.fill ? 'fill' : 'whole'}
+            onChange={(value) => change({ fill: value === 'fill' })}
+          />
+          <SegmentedChoice
+            label={t('Below each photo')}
+            labelled
+            name="print-caption"
+            options={CAPTIONS}
+            value={layout.caption}
+            onChange={(caption) => change({ caption })}
+          />
+          <div className="touch-panel space-y-2">
+            <SliderControl
+              label={t('Margin')}
+              value={layout.margin}
               min={0}
               max={30}
-              value={layout.margin}
-              onChange={(event) => change({ margin: Number(event.target.value) })}
-              className="h-control w-full accent-primary"
+              steps={30}
+              initial={FIRST_LAYOUT.margin}
+              format={millimetres}
+              disabled={false}
+              onChange={(margin) => change({ margin: Math.round(margin) })}
             />
-          </label>
-          {layout.perPage > 1 ? (
-            <label className="field-label">
-              {t('Space between photos: {gap} mm', { gap: layout.gap })}
-              <input
-                type="range"
+            {layout.perPage > 1 ? (
+              <SliderControl
+                label={t('Space between photos')}
+                value={layout.gap}
                 min={0}
                 max={20}
-                value={layout.gap}
-                onChange={(event) => change({ gap: Number(event.target.value) })}
-                className="h-control w-full accent-primary"
+                steps={20}
+                initial={FIRST_LAYOUT.gap}
+                format={millimetres}
+                disabled={false}
+                onChange={(gap) => change({ gap: Math.round(gap) })}
               />
-            </label>
-          ) : null}
+            ) : null}
+          </div>
           <label className="flex min-h-control items-center gap-2.5 text-body">
             <input
               type="checkbox"
@@ -277,15 +291,6 @@ export function PrintDialog({
               className="accent-primary"
             />
             {t('Turn photos to use the paper better')}
-          </label>
-          <label className="flex min-h-control items-center gap-2.5 text-body">
-            <input
-              type="checkbox"
-              checked={layout.fill}
-              onChange={(event) => change({ fill: event.target.checked })}
-              className="accent-primary"
-            />
-            {t('Fill the space, and cut the edges off')}
           </label>
           {page.hasRoom ? null : (
             <p role="alert" className="field-error">

@@ -99,16 +99,15 @@ export default function ImportFromCard({
         )}
         {card.canCopy ? (
           <div>
-            <label className="flex min-h-control items-center justify-between gap-3 text-body">
-              {t('Copy to this phone first')}
+            <label className="flex min-h-control items-center gap-2.5 text-body">
               <input
                 type="checkbox"
-                role="switch"
-                className="switch"
+                className="accent-primary"
                 checked={copy}
                 disabled={!fits}
                 onChange={(event) => setCopy(event.target.checked)}
               />
+              {t('Copy to this phone first')}
             </label>
             <p className="field-hint">
               {fits

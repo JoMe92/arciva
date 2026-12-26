@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from 'react'
 import { createPortal } from 'react-dom'
 import ModalShell from '../../components/modals/ModalShell'
+import OptionCards from '../../components/OptionCards'
 import {
   mergePhotos,
   previewMerge,
@@ -15,11 +16,11 @@ const TITLES: Record<MergeKind, string> = {
   hdr: t('Merge to HDR'),
   panorama: t('Merge to panorama'),
 }
-const SHAPES: { value: PanoramaShape | ''; label: string }[] = [
-  { value: '', label: t('Automatic') },
-  { value: 'flat', label: t('Flat, keeps lines straight') },
-  { value: 'cylinder', label: t('Cylinder, for wide panoramas') },
-  { value: 'sphere', label: t('Sphere, for several rows') },
+const SHAPES: { value: PanoramaShape | ''; title: string; text: string }[] = [
+  { value: '', title: t('Automatic'), text: t('Arciva takes the shape that fits.') },
+  { value: 'flat', title: t('Flat'), text: t('Keeps lines straight.') },
+  { value: 'cylinder', title: t('Cylinder'), text: t('For wide panoramas.') },
+  { value: 'sphere', title: t('Sphere'), text: t('For several rows.') },
 ]
 const messageOf = (reason: unknown, otherwise: string) =>
   (reason instanceof Error && reason.message) || otherwise
@@ -127,20 +128,14 @@ export function MergeDialog({
           </p>
         ) : null}
         {kind === 'panorama' ? (
-          <label className="field-label">
-            {t('Shape')}
-            <select
-              value={shape}
-              onChange={(event) => setShape(event.target.value as PanoramaShape | '')}
-              className="field"
-            >
-              {SHAPES.map(({ value, label }) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <OptionCards
+            legend={t('Shape')}
+            name="panorama-shape"
+            options={SHAPES}
+            value={shape}
+            dense
+            onChange={setShape}
+          />
         ) : null}
         <label className="flex min-h-control items-center gap-2.5 text-body">
           <input

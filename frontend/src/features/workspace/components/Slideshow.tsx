@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import SegmentedChoice from '../../../components/SegmentedChoice'
 import { useCompactLayout } from '../../../shared/hooks/useCompactLayout'
 import { trapTab } from '../../../shared/trapTab'
 import { AgentButton } from '../../agent/Agent'
@@ -12,6 +13,7 @@ import { ChevronLeftIcon, ChevronRightIcon, PauseIcon, PlayIcon } from './icons'
 import { t } from '../../../shared/i18n'
 
 const SECONDS = [3, 5, 10, 20]
+const TIMES = SECONDS.map((value) => ({ value: String(value), label: `${value} s` }))
 const SECONDS_KEY = 'slideshow-seconds'
 /** The controls leave the photo alone after this time. */
 const CONTROLS_MS = 3000
@@ -148,12 +150,13 @@ export function Slideshow({
     event.stopPropagation()
     wake()
     if (event.ctrlKey || event.metaKey || event.altKey) return
-    const onControl = (event.target as HTMLElement).closest('button, select')
-    const onSelect = (event.target as HTMLElement).closest('select')
+    const onControl = (event.target as HTMLElement).closest('button, input')
+    // There the arrow keys choose the time.
+    const onTime = (event.target as HTMLElement).closest('input')
     if (event.key === 'Escape') close()
     else if (event.key === ' ' && !onControl) setPlaying((value) => !value)
-    else if (event.key === 'ArrowRight' && !onSelect) show(next)
-    else if (event.key === 'ArrowLeft' && !onSelect) show(previous)
+    else if (event.key === 'ArrowRight' && !onTime) show(next)
+    else if (event.key === 'ArrowLeft' && !onTime) show(previous)
     else return trapTab(event, dialogRef.current)
     event.preventDefault()
   }
@@ -260,18 +263,14 @@ export function Slideshow({
               >
                 <ChevronRightIcon className="h-5 w-5" aria-hidden="true" />
               </button>
-              <select
-                value={seconds}
-                onChange={(event) => changeSeconds(Number(event.target.value))}
-                aria-label={t('Time for each photo')}
-                className="btn btn--photo"
-              >
-                {SECONDS.map((value) => (
-                  <option key={value} value={value} className="bg-black text-white">
-                    {value} s
-                  </option>
-                ))}
-              </select>
+              <SegmentedChoice
+                label={t('Time for each photo')}
+                name="slideshow-seconds"
+                options={TIMES}
+                value={String(seconds)}
+                onPhoto
+                onChange={(value) => changeSeconds(Number(value))}
+              />
             </>
           ) : null}
           <AgentButton onPhoto compact={compact || narrow} />

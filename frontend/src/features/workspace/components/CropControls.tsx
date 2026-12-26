@@ -11,7 +11,9 @@ import {
   type CropDraft,
 } from '../cropUtils'
 import { t } from '../../../shared/i18n'
-import { fixed } from '../../../shared/language'
+import { formatSigned, SliderControl } from './QuickFixSlider'
+
+const degrees = (angle: number) => `${formatSigned(angle, 1)}°`
 
 type CropControlsProps = {
   draft: CropDraft
@@ -59,7 +61,6 @@ function OwnRatio({ draft, onChange }: Pick<CropControlsProps, 'draft' | 'onChan
 export function CropControls({ draft, onChange, onCancel, onDone, side }: CropControlsProps) {
   const { angle, ratio, ratioId } = draft
   const [turns, setTurns] = useState(0)
-  const setAngle = (next: number) => onChange({ ...draft, angle: next })
   return (
     <section
       aria-label={t('Crop')}
@@ -118,20 +119,18 @@ export function CropControls({ draft, onChange, onCancel, onDone, side }: CropCo
         // Turning the frame swaps the numbers, and another photo has its own.
         <OwnRatio key={`${draft.assetId} ${turns}`} draft={draft} onChange={onChange} />
       ) : null}
-      <label className={`flex items-center gap-3 text-[13px] ${side ? '' : 'lg:w-[640px]'}`}>
-        <span className="font-semibold">{t('Angle')}</span>
-        <input
-          type="range"
+      <div className={side ? '' : 'lg:w-[640px]'}>
+        <SliderControl
+          label={t('Angle')}
+          value={angle}
           min={-MAX_CROP_ANGLE}
           max={MAX_CROP_ANGLE}
-          step={0.1}
-          value={angle}
-          onChange={(event) => setAngle(Number(event.target.value))}
-          onDoubleClick={() => setAngle(0)}
-          className="h-1.5 min-w-0 flex-1 cursor-pointer appearance-none rounded-full bg-[var(--border,#EDE1C6)] accent-[var(--focus-ring,#1A73E8)]"
+          steps={MAX_CROP_ANGLE * 20}
+          format={degrees}
+          disabled={false}
+          onChange={(next) => onChange({ ...draft, angle: Math.round(next * 10) / 10 })}
         />
-        <span className="w-12 text-right tabular-nums">{fixed(angle, 1)}°</span>
-      </label>
+      </div>
       <div className={`flex items-center gap-2 ${side ? '' : 'lg:w-[640px]'}`}>
         <button type="button" onClick={onCancel} className="btn btn--secondary">
           {t('Cancel')}
@@ -143,11 +142,7 @@ export function CropControls({ draft, onChange, onCancel, onDone, side }: CropCo
         >
           {t('Reset')}
         </button>
-        <button
-          type="button"
-          onClick={onDone}
-          className="btn btn--primary"
-        >
+        <button type="button" onClick={onDone} className="btn btn--primary">
           {t('Done')}
         </button>
       </div>

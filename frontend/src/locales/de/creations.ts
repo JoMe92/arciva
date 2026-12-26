@@ -238,7 +238,7 @@ const texts: Texts = {
   'All on one page': 'Alle auf einer Seite',
   '{pages} are too many. Up to {MAX_PAGES} are possible.':
     '{pages} sind zu viele. Möglich sind bis zu {MAX_PAGES}.',
-  'Fill the places, and cut the edges off': 'Rahmen ganz ausfüllen, Ränder abschneiden',
+  '“Fill” cuts the edges off.': '„Füllen“ schneidet die Ränder ab.',
   'Could not create the draft. {message}': 'Der Entwurf konnte nicht erstellt werden. {message}',
   // features/creations/PageOverview.tsx
   'Cover ¦ of a book': 'Umschlag',

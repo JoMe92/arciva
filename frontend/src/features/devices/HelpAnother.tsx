@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import ModalShell from '../../components/modals/ModalShell'
+import SwitchRow from '../../components/SwitchRow'
 import {
   changeHelping,
   fetchHelping,
@@ -211,23 +212,14 @@ function Connected({ data, onEnded }: { data: Helping; onEnded: (knows: boolean)
       ) : null}
       <div className="divide-y divide-border border-y border-border">
         {switches.map(({ key, name, text, checked }) => (
-          <label
+          <SwitchRow
             key={key}
-            className="flex min-h-control cursor-pointer items-center justify-between gap-4 py-2 text-body"
-          >
-            <span>
-              {name}
-              <span className="field-hint block">{text}</span>
-            </span>
-            <input
-              type="checkbox"
-              role="switch"
-              className="switch"
-              disabled={change.isPending}
-              checked={checked}
-              onChange={(event) => change.mutate({ [key]: event.target.checked })}
-            />
-          </label>
+            label={name}
+            hint={text}
+            checked={checked}
+            disabled={change.isPending}
+            onChange={(on) => change.mutate({ [key]: on })}
+          />
         ))}
         <HelpingHours
           hours={wanted.hours === undefined ? data.hours : wanted.hours}

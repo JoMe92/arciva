@@ -109,11 +109,7 @@ export default function ProjectFields({
                     type="button"
                     aria-pressed={tags.includes(tag)}
                     onClick={() => toggleTag(tag)}
-                    className={`h-9 rounded-full border px-4 text-[13px] font-medium transition-colors pointer-coarse:h-11 ${
-                      tags.includes(tag)
-                        ? 'border-[var(--primary,#A56A4A)] bg-[var(--primary,#A56A4A)] text-[var(--primary-contrast,#FFFFFF)]'
-                        : 'border-[var(--border,#E1D3B9)] text-[var(--text-muted,#6B645B)] hover:border-[var(--text,#1F1E1B)]'
-                    }`}
+                    className="chip"
                   >
                     {tag}
                   </button>

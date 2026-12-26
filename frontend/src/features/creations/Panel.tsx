@@ -1,5 +1,7 @@
 import { useId, useState } from 'react'
 import SegmentedChoice from '../../components/SegmentedChoice'
+import SwitchRow from '../../components/SwitchRow'
+import { SliderControl } from '../workspace/components/QuickFixSlider'
 import type {
   CreationFilm,
   CreationItem,
@@ -18,10 +20,12 @@ import {
   LINE_HEIGHT,
   MAX_FILM_MINUTES,
   MAX_ZOOM,
+  NORMAL_SPACING,
   roundTo,
   SIZE_LIMITS,
   textHeight,
   timeLabel,
+  USUAL_VOLUME,
   type Spacing,
 } from './document'
 import { t } from '../../shared/i18n'
@@ -121,35 +125,6 @@ function NumberField({
   )
 }
 
-function Slider({
-  label,
-  text,
-  ...props
-}: {
-  label: string
-  /** The value as it is shown. */
-  text: string
-  value: number
-  min: number
-  max: number
-  onChange: (value: number) => void
-}) {
-  return (
-    <label className="field-label">
-      <span className="flex justify-between">
-        <span>{label}</span>
-        <span className="tabular-nums">{text}</span>
-      </span>
-      <input
-        type="range"
-        {...props}
-        onChange={({ target }) => props.onChange(Number(target.value))}
-        className="h-control w-full accent-primary"
-      />
-    </label>
-  )
-}
-
 function PlaceFields({
   item,
   size,
@@ -183,10 +158,10 @@ function PlaceFields({
 }
 
 const FILL = [
-  { value: 'fill', label: t('Fill') },
   { value: 'whole', label: t('Whole photo') },
+  { value: 'fill', label: t('Fill') },
 ]
-const FILL_VIDEO = [FILL[0], { value: 'whole', label: t('Whole video') }]
+const FILL_VIDEO = [{ value: 'whole', label: t('Whole video') }, FILL[1]]
 
 const volumeLabel = (volume: number) => (volume ? formatPercent(volume) : t('Silent'))
 
@@ -211,13 +186,15 @@ function PhotoFields({
             step={0.5}
             onChange={(start) => onChange({ ...item, start }, 'video start')}
           />
-          <Slider
+          <SliderControl
             label={t('Volume')}
-            text={volumeLabel(item.volume ?? 1)}
+            value={item.volume ?? 1}
             min={0}
-            max={100}
-            value={Math.round((item.volume ?? 1) * 100)}
-            onChange={(value) => onChange({ ...item, volume: value / 100 }, 'video volume')}
+            max={1}
+            initial={1}
+            format={volumeLabel}
+            disabled={false}
+            onChange={(volume) => onChange({ ...item, volume }, 'video volume')}
           />
         </>
       ) : null}
@@ -230,29 +207,33 @@ function PhotoFields({
       />
       {item.fill ? (
         <div>
-          <Slider
+          <SliderControl
             label={t('Zoom')}
-            text={formatPercent(item.zoom)}
-            min={100}
-            max={MAX_ZOOM * 100}
-            value={Math.round(item.zoom * 100)}
-            onChange={(value) => onChange({ ...item, zoom: value / 100 }, 'zoom')}
+            value={item.zoom}
+            min={1}
+            max={MAX_ZOOM}
+            steps={(MAX_ZOOM - 1) * 100}
+            format={formatPercent}
+            disabled={false}
+            onChange={(zoom) => onChange({ ...item, zoom }, 'zoom')}
           />
-          <Slider
+          <SliderControl
             label={t('Left or right')}
-            text={formatPercent(item.focus_x)}
+            value={item.focus_x}
             min={0}
-            max={100}
-            value={Math.round(item.focus_x * 100)}
-            onChange={(value) => onChange({ ...item, focus_x: value / 100 }, 'focus x')}
+            max={1}
+            center={0.5}
+            disabled={false}
+            onChange={(focus_x) => onChange({ ...item, focus_x }, 'focus x')}
           />
-          <Slider
+          <SliderControl
             label={t('Up or down')}
-            text={formatPercent(item.focus_y)}
+            value={item.focus_y}
             min={0}
-            max={100}
-            value={Math.round(item.focus_y * 100)}
-            onChange={(value) => onChange({ ...item, focus_y: value / 100 }, 'focus y')}
+            max={1}
+            center={0.5}
+            disabled={false}
+            onChange={(focus_y) => onChange({ ...item, focus_y }, 'focus y')}
           />
         </div>
       ) : null}
@@ -428,16 +409,11 @@ export function FilmPanel({
         step={0.5}
         onChange={(seconds) => onFilm({ ...film, seconds }, 'film seconds')}
       />
-      <label className="flex min-h-control items-center justify-between gap-3 text-body">
-        {t('Another time for this page')}
-        <input
-          type="checkbox"
-          role="switch"
-          checked={own !== null}
-          onChange={({ target }) => onSeconds(target.checked ? film.seconds : null)}
-          className="switch"
-        />
-      </label>
+      <SwitchRow
+        label={t('Another time for this page')}
+        checked={own !== null}
+        onChange={(on) => onSeconds(on ? film.seconds : null)}
+      />
       {own !== null ? (
         <NumberField
           key={current}
@@ -456,16 +432,11 @@ export function FilmPanel({
         value={film.transition}
         onChange={(transition) => onFilm({ ...film, transition })}
       />
-      <label className="flex min-h-control items-center justify-between gap-3 text-body">
-        {t('Slow movement')}
-        <input
-          type="checkbox"
-          role="switch"
-          checked={film.motion}
-          onChange={({ target }) => onFilm({ ...film, motion: target.checked })}
-          className="switch"
-        />
-      </label>
+      <SwitchRow
+        label={t('Slow movement')}
+        checked={film.motion}
+        onChange={(motion) => onFilm({ ...film, motion })}
+      />
       {film.music ? (
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-2">
@@ -502,17 +473,16 @@ export function FilmPanel({
                   onFilm({ ...film, music: { ...film.music!, start } }, 'music start')
                 }
               />
-              <Slider
+              <SliderControl
                 label={t('Volume of the music')}
-                text={volumeLabel(film.music.volume)}
+                value={film.music.volume}
                 min={0}
-                max={100}
-                value={Math.round(film.music.volume * 100)}
-                onChange={(value) =>
-                  onFilm(
-                    { ...film, music: { ...film.music!, volume: value / 100 } },
-                    'music volume'
-                  )
+                max={1}
+                initial={USUAL_VOLUME}
+                format={volumeLabel}
+                disabled={false}
+                onChange={(volume) =>
+                  onFilm({ ...film, music: { ...film.music!, volume } }, 'music volume')
                 }
               />
             </>
@@ -560,22 +530,28 @@ export function PagePanel({
       <h2 className="text-body font-semibold">{t('Page')}</h2>
       {photos ? (
         <div>
-          <Slider
+          <SliderControl
             label={t('White space around the photos')}
-            text={formatPercent(spacing.border)}
+            value={spacing.border}
             min={0}
-            max={30}
-            value={Math.round(spacing.border * 100)}
-            onChange={(value) => onArrange({ ...spacing, border: value / 100 }, 'spacing')}
+            max={0.3}
+            steps={30}
+            initial={NORMAL_SPACING.border}
+            format={formatPercent}
+            disabled={false}
+            onChange={(border) => onArrange({ ...spacing, border }, 'spacing')}
           />
           {photos > 1 ? (
-            <Slider
+            <SliderControl
               label={t('Between the photos')}
-              text={formatPercent(spacing.gap, 1)}
+              value={spacing.gap}
               min={0}
-              max={20}
-              value={Math.round(spacing.gap * 200)}
-              onChange={(value) => onArrange({ ...spacing, gap: value / 200 }, 'spacing')}
+              max={0.1}
+              steps={20}
+              initial={NORMAL_SPACING.gap}
+              format={(gap) => formatPercent(gap, 1)}
+              disabled={false}
+              onChange={(gap) => onArrange({ ...spacing, gap }, 'spacing')}
             />
           ) : null}
           <button
@@ -633,16 +609,11 @@ export function PagePanel({
         </div>
       ) : null}
       {safeShown !== undefined ? (
-        <label className="flex min-h-control items-center justify-between gap-3 text-body">
-          {t('Show what the apps cover')}
-          <input
-            type="checkbox"
-            role="switch"
-            checked={safeShown}
-            onChange={({ target }) => onSafeShown(target.checked)}
-            className="switch"
-          />
-        </label>
+        <SwitchRow
+          label={t('Show what the apps cover')}
+          checked={safeShown}
+          onChange={onSafeShown}
+        />
       ) : null}
     </div>
   )

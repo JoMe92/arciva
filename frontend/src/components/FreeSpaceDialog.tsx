@@ -5,14 +5,15 @@ import { formatBytes } from '../shared/formatBytes'
 import { isApple } from '../shared/native'
 import { BACKED_UP_KEY, fetchBackedUp, freeSpace } from '../shared/phone'
 import ModalShell from './modals/ModalShell'
+import OptionCards from './OptionCards'
 import { LOCALE } from '../shared/language'
 import { count as countOf, t } from '../shared/i18n'
 
 const AGES = [
-  { days: 365, label: t('Older than a year') },
-  { days: 90, label: t('Older than 3 months') },
-  { days: 30, label: t('Older than 30 days') },
-  { days: 0, label: t('All') },
+  { value: '365', title: t('Older than a year') },
+  { value: '90', title: t('Older than 3 months') },
+  { value: '30', title: t('Older than 30 days') },
+  { value: '0', title: t('All') },
 ]
 
 const photos = (count: number) =>
@@ -56,24 +57,17 @@ export default function FreeSpaceDialog({ onClose }: { onClose: () => void }) {
             ? ` ${t('Live Photos, bursts and photos that you edited in the Photos app stay, because the server does not have everything of them. If you use iCloud Photos, the others also disappear from your other devices. iOS keeps deleted photos for 30 days under Recently Deleted, and frees the space afterwards.')}`
             : null}
         </p>
-        <label className="field-label">
-          {t('Photos')}
-          <select
-            value={days}
-            disabled={free.isPending}
-            onChange={({ target }) => {
-              setDays(Number(target.value))
-              free.reset()
-            }}
-            className="field"
-          >
-            {AGES.map(({ days: value, label }) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <OptionCards
+          legend={t('Photos')}
+          name="free-space-age"
+          options={AGES}
+          value={String(days)}
+          disabled={free.isPending}
+          onChange={(value) => {
+            setDays(Number(value))
+            free.reset()
+          }}
+        />
         {data && !data.possible ? (
           <p className="message message--warning">{t('This needs Android 11 or later.')}</p>
         ) : data && !result ? (

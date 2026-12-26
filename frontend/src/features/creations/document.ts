@@ -87,6 +87,8 @@ export type Spacing = {
   gap: number
 }
 export const NORMAL_SPACING: Spacing = { border: 0.05, gap: 0.025 }
+/** Of music. Leaves room for the sound of the videos. */
+export const USUAL_VOLUME = 0.8
 const NO_SPACING: Spacing = { border: 0, gap: 0 }
 
 export const NEW_FILM: CreationFilm = { seconds: 4, transition: 'fade', motion: true }

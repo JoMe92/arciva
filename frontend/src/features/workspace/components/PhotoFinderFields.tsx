@@ -1,23 +1,8 @@
-import React from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { fetchImageHubFacets } from '../../../shared/api/hub'
 import MeaningSearchBar from '../../ai/MeaningSearchBar'
 import type { PhotoFinder } from '../photoFinder'
 import { t } from '../../../shared/i18n'
-
-const fieldClass =
-  'h-11 w-full min-w-0 rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-4 text-base lg:h-9 lg:text-[13px]'
-
-const labelClass = 'mb-1.5 text-[12px] font-medium text-[var(--text-muted,#6B645B)]'
-
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <label className="block min-w-0">
-      <span className={`${labelClass} block`}>{label}</span>
-      {children}
-    </label>
-  )
-}
 
 /** Search, camera and lens for the photos of a project. */
 export default function PhotoFinderFields({ finder }: { finder: PhotoFinder }) {
@@ -48,7 +33,7 @@ export default function PhotoFinderFields({ finder }: { finder: PhotoFinder }) {
     <>
       <div>
         {/* Next to fields with a label, the search needs one as well. */}
-        <span aria-hidden className={`${labelClass} hidden short:block`}>
+        <span aria-hidden className="field-label mb-1 hidden short:block">
           {t('Search')}
         </span>
         <input
@@ -60,11 +45,11 @@ export default function PhotoFinderFields({ finder }: { finder: PhotoFinder }) {
           onKeyDown={(event) => {
             if (event.key === 'Enter' && finder.meaning.available) finder.meaning.ask()
           }}
-          className={fieldClass}
+          className="field field--search field--compact"
         />
         <MeaningSearchBar meaning={finder.meaning} className="mt-1" />
         {finder.failed ? (
-          <p role="alert" className="mt-2 text-[13px] text-[var(--danger,#C73A37)]">
+          <p role="alert" className="field-error">
             {t('The search is not available right now, so it is not applied.')}
           </p>
         ) : null}
@@ -72,11 +57,12 @@ export default function PhotoFinderFields({ finder }: { finder: PhotoFinder }) {
       {choices.length ? (
         <div className="grid grid-cols-2 gap-2 short:contents">
           {choices.map(({ label, all, value, set, options }) => (
-            <Field key={label} label={label}>
+            <label key={label} className="field-label min-w-0">
+              {label}
               <select
                 value={value}
                 onChange={(event) => set(event.target.value)}
-                className={fieldClass}
+                className="field field--compact"
               >
                 <option value="">{all}</option>
                 {options.map((option) => (
@@ -85,7 +71,7 @@ export default function PhotoFinderFields({ finder }: { finder: PhotoFinder }) {
                   </option>
                 ))}
               </select>
-            </Field>
+            </label>
           ))}
         </div>
       ) : null}

@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import ModalShell from '../../components/modals/ModalShell'
+import SwitchRow from '../../components/SwitchRow'
 import { fetchHomeStorage, HOME_KEY, keepOnlyAtHome } from '../../shared/api/homeStorage'
 import ConnectStorageDialog from './ConnectStorageDialog'
 import StorageCard from './StorageCard'
 import { photos } from './words'
-import { rich, t } from '../../shared/i18n'
+import { t } from '../../shared/i18n'
 
 /** A NAS at home that keeps the originals of a server somewhere else. */
 export default function HomeStorage() {
@@ -70,38 +71,26 @@ export default function HomeStorage() {
         </p>
       ) : null}
       {main ? (
-        <label className="flex min-h-control cursor-pointer items-center justify-between gap-4 rounded-card border border-border bg-surface p-4 text-body">
-          <span>
-            {onlyHome
-              ? rich(
-                  'Keep originals only at home<0>They leave this server a day after they have arrived at home, and come back when somebody needs them.</0>',
-                  [<span className="field-hint block" />]
-                )
-              : main.only_there
-                ? rich(
-                    'Keep originals only at home<0>{value} are on their way back to this server.</0>',
-                    [<span className="field-hint block" />],
-                    { value: photos(main.only_there) }
+        <div className="rounded-card border border-border bg-surface px-4 py-2">
+          <SwitchRow
+            label={t('Keep originals only at home')}
+            hint={
+              onlyHome
+                ? t(
+                    'They leave this server a day after they have arrived at home, and come back when somebody needs them.'
                   )
-                : rich(
-                    'Keep originals only at home<0>Now this server has them too. That is safer, but needs the space twice.</0>',
-                    [<span className="field-hint block" />]
-                  )}
-          </span>
-          <input
-            type="checkbox"
-            role="switch"
-            className="switch"
-            disabled={change.isPending}
+                : main.only_there
+                  ? t('{value} are on their way back to this server.', {
+                      value: photos(main.only_there),
+                    })
+                  : t('Now this server has them too. That is safer, but needs the space twice.')
+            }
             checked={onlyHome}
-            onChange={(event) => (event.target.checked ? setAsking(true) : change.mutate(false))}
+            disabled={change.isPending}
+            onChange={(on) => (on ? setAsking(true) : change.mutate(false))}
+            error={asking ? null : change.error?.message}
           />
-        </label>
-      ) : null}
-      {change.error && !asking ? (
-        <p role="alert" className="field-error">
-          {change.error.message}
-        </p>
+        </div>
       ) : null}
       {asking ? (
         <ModalShell

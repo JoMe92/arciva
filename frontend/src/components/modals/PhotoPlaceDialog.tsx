@@ -208,7 +208,7 @@ function PlaceForm({
                   <button
                     key={`${name}${latitude}`}
                     type="button"
-                    className="chip"
+                    className="btn btn--secondary btn--compact"
                     onClick={() => choose({ latitude, longitude })}
                   >
                     {name}

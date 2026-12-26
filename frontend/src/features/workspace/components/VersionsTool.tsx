@@ -85,7 +85,9 @@ export function VersionsTool({
                       disabled={disabled}
                       aria-pressed={active}
                       onClick={() => onApply(edits)}
-                      className="chip min-w-0 flex-1 justify-start"
+                      className={`btn btn--secondary btn--compact min-w-0 flex-1 justify-start ${
+                        active ? 'border-text bg-surface-muted' : ''
+                      }`}
                     >
                       <span className="truncate">{version.name}</span>
                     </button>
@@ -93,7 +95,7 @@ export function VersionsTool({
                       type="button"
                       onClick={() => setDeleting(version.id)}
                       aria-label={t('Delete {name}', { name: version.name })}
-                      className="btn btn--danger-plain"
+                      className="btn btn--danger-plain btn--compact"
                     >
                       {t('Delete')}
                     </button>

@@ -6,8 +6,10 @@ import {
   type DevicesOverview,
   type Work,
 } from '../../shared/api/helpers'
+import { ListItem } from '../../components/List'
+import SwitchRow from '../../components/SwitchRow'
 import { KINDS, pieces } from './words'
-import { rich, t } from '../../shared/i18n'
+import { t } from '../../shared/i18n'
 import { formatNumber, timeLeft } from '../../shared/format'
 
 function WorkRow({ work, helped }: { work: Work; helped: boolean }) {
@@ -102,31 +104,20 @@ export default function WorkList({ data }: { data: DevicesOverview }) {
           <WorkRow key={work.kind} work={work} helped={data.helpers.length > 0} />
         ))}
         {data.helpers.length ? (
-          <li>
-            <label className="flex min-h-control cursor-pointer items-center justify-between gap-4 p-4 text-body">
-              <span>
-                {rich(
-                  'The server works as well while others help<0>Off keeps it fast for looking at photos. It always takes over when no other computer is ready.</0>',
-                  [<span className="field-hint block" />]
-                )}
-              </span>
-              <input
-                type="checkbox"
-                role="switch"
-                className="switch"
-                disabled={help.isPending}
-                checked={help.isPending ? help.variables : data.server_helps}
-                onChange={(event) => help.mutate(event.target.checked)}
-              />
-            </label>
-          </li>
+          <ListItem>
+            <SwitchRow
+              label={t('The server works as well while others help')}
+              hint={t(
+                'Off keeps it fast for looking at photos. It always takes over when no other computer is ready.'
+              )}
+              checked={help.isPending ? help.variables : data.server_helps}
+              disabled={help.isPending}
+              onChange={(on) => help.mutate(on)}
+              error={help.error?.message}
+            />
+          </ListItem>
         ) : null}
       </ul>
-      {help.error ? (
-        <p role="alert" className="field-error">
-          {help.error.message}
-        </p>
-      ) : null}
     </section>
   )
 }

@@ -27,6 +27,11 @@ const HINTS: Record<CreationFormat, string> = {
   ),
 }
 
+const BLEEDS = [0, 2, 3, 5].map((width) => ({
+  value: String(width),
+  label: width ? t('{width} mm', { width }) : t('None', undefined, 'margin'),
+}))
+
 /** Makes the finished files, and shares or saves them. */
 export default function ExportCreationDialog({
   id,
@@ -169,8 +174,8 @@ export default function ExportCreationDialog({
           name="creation-format"
           options={film ? FILM_FORMATS : FORMATS}
           value={format}
+          disabled={progress !== null}
           onChange={(next) => {
-            if (progress !== null) return
             setFormat(next)
             setFiles(null)
           }}
@@ -182,28 +187,23 @@ export default function ExportCreationDialog({
             : ''}
         </p>
         {unit === 'mm' ? (
-          <label className="field-label">
-            {t('Extra paper on each side')}
-            <select
-              value={bleed}
+          <div>
+            <SegmentedChoice
+              label={t('Extra paper on each side')}
+              labelled
+              name="creation-bleed"
+              options={BLEEDS}
+              value={String(bleed)}
               disabled={progress !== null}
-              onChange={({ target }) => {
-                setBleed(Number(target.value))
+              onChange={(value) => {
+                setBleed(Number(value))
                 setFiles(null)
               }}
-              className="field"
-            >
-              <option value={0}>{t('None', undefined, 'margin')}</option>
-              {[2, 3, 5].map((width) => (
-                <option key={width} value={width}>
-                  {t('{width} mm', { width })}
-                </option>
-              ))}
-            </select>
-            <span className="field-hint">
+            />
+            <p className="field-hint">
               {t('Print shops often ask for 3 mm and cut it off. Photos at an edge go on into it.')}
-            </span>
-          </label>
+            </p>
+          </div>
         ) : null}
         {files ? (
           <p role="status" className="message message--success">

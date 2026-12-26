@@ -22,6 +22,7 @@ pnpm install --frozen-lockfile
 | `pnpm --filter ./frontend test --run` | Tests |
 | `pnpm --filter ./frontend lint` | ESLint |
 | `pnpm --filter ./frontend build` | Type check and build into `frontend/dist` |
+| `pnpm --filter ./frontend build:gallery` | Build the page that visitors of a gallery see into `frontend/dist-gallery` |
 
 ## Address of the API
 

@@ -92,8 +92,6 @@ const texts: Texts = {
   // features/hub/components/AssetTile.tsx
   'Export ¦ a file': 'Export',
   'Rated in {value}': 'Bewertet in {value}',
-  '{n} star': '{n} Stern',
-  '{n} stars': '{n} Sterne',
   'JPEG + RAW': 'JPEG + RAW',
   'Exported video': 'Exportiertes Video',
   'On its way home': 'Auf dem Weg nach Hause',
@@ -274,7 +272,6 @@ const texts: Texts = {
   // features/hub/components/SimilarViewer.tsx
   'Back to the groups': 'Zurück zu den Gruppen',
   '{value} of {length} · Suggested': '{value} von {length} · Vorschlag',
-  '{value} of {length}': '{value} von {length}',
   'Move to the trash (X)': 'In den Papierkorb legen (X)',
   Marked: 'Markiert',
   Shots: 'Aufnahmen',
@@ -291,7 +288,6 @@ const texts: Texts = {
   // features/hub/components/TimelineHandle.tsx
   'Go to date': 'Zu einem Datum springen',
   // features/hub/components/ZoomablePhoto.tsx
-  'The preview is not ready yet.': 'Die Vorschau ist noch nicht fertig.',
   // features/hub/components/useMap.ts
   'Natural Earth': 'Natural Earth',
   // features/hub/importPhotos.ts
@@ -314,7 +310,6 @@ const texts: Texts = {
   'Unknown date': 'Unbekanntes Datum',
   // features/projects/data.ts
   // pages/ColorProfiles.tsx
-  Name: 'Name',
   'New film profile': 'Neues Filmprofil',
   'Importing…': 'Wird importiert…',
   'Rename…': 'Umbenennen…',
@@ -630,23 +625,9 @@ const texts: Texts = {
   'Importing {done} of {total}…': 'Importieren: {done} von {total}…',
   'Only to the library': 'Nur in die Mediathek',
   // pages/SharedGallery.tsx
-  'Previous photo (←)': 'Vorheriges Foto (←)',
-  'Next photo (→)': 'Nächstes Foto (→)',
-  'Loading the photos…': 'Fotos werden geladen…',
-  'This gallery is not available': 'Diese Galerie ist nicht verfügbar',
-  'The link has ended, or part of it is missing. Ask the person who sent it to you.':
-    'Der Link ist abgelaufen, oder ein Teil davon fehlt. Frag die Person, die ihn dir geschickt hat.',
   'Could not load the photos.': 'Die Fotos konnten nicht geladen werden.',
   '{n} photo · more are being added': '{n} Foto · weitere kommen noch',
   '{n} photos · more are being added': '{n} Fotos · weitere kommen noch',
-  'Open photo {value}': 'Foto {value} öffnen',
-  'Choose photo {value}': 'Foto {value} auswählen',
-  'This gallery has a password': 'Diese Galerie hat ein Passwort',
-  'You got it from the person who sent you the link.':
-    'Du hast es von der Person bekommen, die dir den Link geschickt hat.',
-  'Show the photos': 'Fotos anzeigen',
-  'Photo {value} of {length}': 'Foto {value} von {length}',
-  'Photo {value}': 'Foto {value}',
   // pages/Similar.tsx
   Clear: 'Aufheben',
   'Could not move the photos.': 'Die Fotos konnten nicht verschoben werden.',

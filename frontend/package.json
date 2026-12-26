@@ -42,6 +42,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:gallery": "tsc -b && vite build --config vite.gallery.config.ts",
     "preview": "vite preview",
     "lint": "eslint .",
     "format": "prettier -w .",

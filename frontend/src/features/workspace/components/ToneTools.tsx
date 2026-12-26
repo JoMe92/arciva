@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import SegmentedChoice from '../../../components/SegmentedChoice'
+import SwitchRow from '../../../components/SwitchRow'
 import {
   MAX_POINT_COLORS,
   type GradingPart,
@@ -136,19 +137,12 @@ export function BlackWhiteTool({
   return (
     <QuickFixGroup name="Black & White" title={t('Black & White')}>
       <div className="space-y-4">
-        <label className="flex min-h-control items-center gap-2.5 text-body">
-          <input
-            type="checkbox"
-            checked={state.enabled}
-            disabled={disabled}
-            onChange={(event) => {
-              const enabled = event.target.checked
-              onChange((prev) => ({ ...prev, enabled }))
-            }}
-            className="accent-primary"
-          />
-          {t('Show in black and white')}
-        </label>
+        <SwitchRow
+          label={t('Show in black and white')}
+          checked={state.enabled}
+          disabled={disabled}
+          onChange={(enabled) => onChange((prev) => ({ ...prev, enabled }))}
+        />
         {state.enabled ? (
           <>
             <p className="field-hint">{t('How bright each color becomes.')}</p>

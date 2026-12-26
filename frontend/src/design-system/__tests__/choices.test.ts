@@ -148,10 +148,16 @@ describe('on and off', () => {
     expect(
       above(counts(inputs('role="switch"')), {
         'components/SwitchRow.tsx': 1,
-        // Left over in the panel for edits: "Show faint spots".
-        'features/workspace/components/RetouchTool.tsx': 1,
       })
     ).toEqual([])
+  })
+
+  it('is no checkbox in the tools for editing, but for the tick of a layer', () => {
+    const tools = counts(inputs('type="checkbox"'))
+    const wrong = Object.entries(tools).filter(([path]) =>
+      /workspace\/components\/(QuickFix\w*|\w+Tools?|BrushControls)\.tsx$/.test(path)
+    )
+    expect(wrong).toEqual([['features/workspace/components/LayersTool.tsx', 1]])
   })
 
   it('is a checkbox in one size where a dialog sends it', () => {

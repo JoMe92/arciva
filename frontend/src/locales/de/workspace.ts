@@ -307,6 +307,7 @@ const texts: Texts = {
     'Es wurde gelöscht oder gehört zu einem anderen Konto. Die Fotos eines gelöschten Projekts sind in der Mediathek oder im Papierkorb.',
   // features/workspace/components/QuickFixCurves.tsx
   'Light ¦ luminance': 'Luminanz',
+  Channel: 'Kanal',
   Curves: 'Kurven',
   Intensity: 'Intensität',
   'Reset channel': 'Kanal zurücksetzen',
@@ -324,6 +325,8 @@ const texts: Texts = {
   Saturation: 'Sättigung',
   Luminance: 'Luminanz',
   // features/workspace/components/QuickFixPanel.tsx
+  Coarse: 'Grob',
+  Fine: 'Fein',
   'B&W': 'S/W',
   Mirror: 'Spiegeln',
   Flip: 'Umklappen',

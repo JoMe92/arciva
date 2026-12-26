@@ -89,7 +89,7 @@ export default function ProjectList({
             type="button"
             onClick={onLoadMore}
             disabled={isFetchingMore}
-            className={`rounded border border-[var(--border,#E1D3B9)] px-3 py-1.5 text-xs ${isFetchingMore ? 'opacity-60' : ''}`}
+            className="btn btn--secondary btn--compact"
           >
             {isFetchingMore ? t('Loading…') : t('Load more projects')}
           </button>

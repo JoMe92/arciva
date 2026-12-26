@@ -1,0 +1,161 @@
+## ADDED Requirements
+
+### Requirement: Rules for the backup
+The app SHALL let a user choose, for groups of albums, the project the photos go into and whether mobile data may be used. An album SHALL belong to one rule. A rule SHALL be reachable from its project.
+
+#### Scenario: Two rules
+- **WHEN** the camera goes into "Phone photos" with Wi-Fi only, an album goes into another project with mobile data, and the phone has only mobile data, which is not forbidden altogether
+- **THEN** the photos of the album are sent, and those of the camera wait
+
+#### Scenario: Wi-Fi is back
+- **WHEN** the phone reaches a network that is not metered
+- **THEN** the waiting photos are sent, also while the app is closed
+
+#### Scenario: Project made without a connection
+- **WHEN** a rule names a project that the server does not have yet
+- **THEN** the backup creates it once, and the photos arrive in it
+
+#### Scenario: Project was deleted
+- **WHEN** the project of a rule was deleted on the server
+- **THEN** the photos go into the library, their changes wait on the phone, and the rule asks for another project
+
+#### Scenario: Update of the app
+- **WHEN** a user had the backup on before rules existed
+- **THEN** it goes on as one rule without a project, with the same albums and network, and the app offers to give it one
+
+#### Scenario: Photo without a project
+- **WHEN** a photo of the phone belongs to a rule without a project
+- **THEN** it can be looked at, and the app offers to give the rule a project to rate and edit it
+
+### Requirement: State of the backup
+The app SHALL show for each rule how many photos are backed up, wait and failed, why photos wait, and when the last one arrived.
+
+#### Scenario: On the way
+- **WHEN** a user took photos without Wi-Fi, and the rule does not allow mobile data
+- **THEN** the page and the tiles of these photos say that they wait for Wi-Fi
+
+#### Scenario: One file failed
+- **WHEN** a file cannot be sent
+- **THEN** the page names it with the reason, and offers to try again
+
+### Requirement: Delete from the phone what was deleted in Arciva
+If the user asks for it, the app SHALL delete photos from the phone that the user has deleted for good in Arciva. The server SHALL confirm this for each file right before.
+
+#### Scenario: After sorting out
+- **WHEN** a user has deleted 200 phone photos in Arciva and chooses to delete them from the phone as well
+- **THEN** the app says how many there are and how much space they take, and Android asks once more
+
+#### Scenario: Restored
+- **WHEN** a photo was taken out of the trash before
+- **THEN** it stays on the phone
+
+### Requirement: Saving mobile data
+On a metered network, the app SHALL send changes and ask for lists, and SHALL load pictures only as far as the user has allowed it: not at all, up to an amount per month, or without a limit. It SHALL send originals on a metered network only for rules of the backup that allow mobile data, or if the user asks. It SHALL count what it uses on metered networks and show it. The user SHALL be able to forbid mobile data altogether, and then nothing SHALL cross a metered network, also not for such rules.
+
+#### Scenario: Stars on the train
+- **WHEN** a user rates photos on mobile data, and only changes and lists are allowed
+- **THEN** the stars reach the server, and no picture is loaded
+
+#### Scenario: Limit of the month
+- **WHEN** the amount for the month is used up
+- **THEN** the app loads no more pictures on mobile data, sends no originals, and says so
+
+#### Scenario: Data Saver of Android
+- **WHEN** the phone restricts data for apps in the background
+- **THEN** the app behaves as if only changes and lists were allowed, unless mobile data is forbidden altogether
+
+#### Scenario: Wi-Fi
+- **WHEN** the phone reaches a network that is not metered
+- **THEN** the missing pictures of what is shown are loaded without a new start
+
+### Requirement: Photos without a picture on the phone
+A photo that is on the server and has no picture on the phone SHALL stay at its place, shown as a blurred tile with a sign, and SHALL NOT look like a photo that failed. The app SHALL say above the photos how many these are and how much data loading them needs, and SHALL offer to load them and to show only what is on the phone.
+
+#### Scenario: Library on mobile data
+- **WHEN** a user opens a month that was never shown on this phone, and pictures are not allowed on mobile data
+- **THEN** the month has all its photos as blurred tiles, and a row offers to load them with the megabytes it takes
+
+#### Scenario: One photo
+- **WHEN** a user taps a blurred tile and chooses to load it
+- **THEN** this photo is loaded and opened, and the amount counts for the month
+
+#### Scenario: Only on this phone
+- **WHEN** a user chooses to see only what is on this phone
+- **THEN** only photos that have a picture on this phone are shown, and the filter is named above them
+
+#### Scenario: Rate without a picture
+- **WHEN** a user selects blurred tiles and moves them to a project
+- **THEN** it works, as it needs no picture
+
+### Requirement: Work before the backup
+A photo that is only on the phone SHALL be put into projects like any other, and in a project it SHALL be rated, flagged and edited like any other. These changes SHALL be kept on the phone at once and SHALL NOT be lost by a restart. Stars, flag and label SHALL reach the server with the photo, and edits SHALL follow while the app is open. The app SHALL NOT delete a photo from the phone while changes for it wait, and SHALL NOT drop changes because time has passed.
+
+#### Scenario: Edited on the way
+- **WHEN** a user takes a photo without Wi-Fi, edits it in its project and gives it five stars, and the backup sends it at home
+- **THEN** the photo is on the server with the stars, and with the edits once the app is open
+
+#### Scenario: Restart
+- **WHEN** the phone restarts before the backup
+- **THEN** the edits are still there
+
+#### Scenario: Deleted in the gallery
+- **WHEN** a user deletes an edited photo in the gallery before its backup
+- **THEN** the app lists it under the photos that are gone, and drops its changes only after the user has confirmed
+
+#### Scenario: Same file from a computer
+- **WHEN** the same file was imported from a computer before the backup of the phone
+- **THEN** there is one photo, with the changes of the phone merged as for two devices
+
+#### Scenario: Photo arrives at night
+- **WHEN** the backup sends a photo with five stars and edits while the app is closed
+- **THEN** the server has the photo with its stars at once, shows no suggested deletion for it, and gets the edits when the app is opened
+
+#### Scenario: Permission taken away
+- **WHEN** the app may not read the photos of the phone any more
+- **THEN** no photo counts as gone, and no change is dropped
+
+### Requirement: Use without a server
+The app SHALL offer to be used on the phone alone, with no server and no account. It SHALL then show the photos of the chosen albums in a timeline, and let the user put them into projects, rate, flag and edit them there, and export and share them. It SHALL keep all of this on the phone, SHALL NOT change or copy the photos of the gallery, and SHALL NOT send anything anywhere. What needs a server SHALL be hidden or say so.
+
+#### Scenario: First start
+- **WHEN** a user opens the app for the first time and chooses to use it on this phone
+- **THEN** the app asks for the photos of the phone, shows them, and asks for no address and no login
+
+#### Scenario: Edited and exported
+- **WHEN** a user edits a photo, closes the app, opens it the next day and exports the photo
+- **THEN** the edits are still there, the export has them, and the photo in the gallery is as it was
+
+#### Scenario: Something that needs a server
+- **WHEN** a user opens a RAW file or looks for the search
+- **THEN** the app shows the picture inside the RAW file, offers no search, and says that a server adds both
+
+#### Scenario: Photo deleted in the gallery
+- **WHEN** a user deletes a photo in the gallery of the phone
+- **THEN** it is gone from the timeline and from its projects
+
+#### Scenario: Removed from Arciva
+- **WHEN** a user removes a photo in the app
+- **THEN** it stays in the gallery, unless the user chooses to delete it there as well
+
+### Requirement: A server later
+A user who works without a server SHALL be able to connect one at any time. Photos, projects, ratings and edits of the phone SHALL then reach the server as the rules of the backup allow, each once, and SHALL stay usable on the phone meanwhile.
+
+#### Scenario: After a month on the phone
+- **WHEN** a user with 300 edited photos and two projects connects a server and turns the backup on
+- **THEN** the server gets the photos with their edits, stars and projects, and the phone shows the same as before
+
+#### Scenario: The server has some of the photos
+- **WHEN** the same files were imported on the server from a computer before
+- **THEN** each photo is there once, and the changes of the phone are merged as for two devices
+
+#### Scenario: Not covered by a rule
+- **WHEN** an edited photo is in an album that no rule of the backup names
+- **THEN** it stays on the phone with its edits, and the app counts it as not backed up
+
+#### Scenario: Connection breaks on the way
+- **WHEN** the connection breaks while photos and changes are sent
+- **THEN** it goes on later, and no project, photo or version exists twice
+
+#### Scenario: Another account on the phone
+- **WHEN** a user logs out and keeps the library on the phone, and somebody else logs in
+- **THEN** the second account sees nothing of it, and the app offers an empty library

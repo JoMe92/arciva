@@ -121,9 +121,12 @@ describe('the settings', () => {
   })
 
   it('names two different sections differently', () => {
-    const titles = FILES.flatMap((path) =>
-      [...source(path).matchAll(/<Section\s+title=\{t\('([^']+)'/g)].map((match) => match[1])
-    )
+    // In one file, the same title twice is one section in two states.
+    const titles = FILES.flatMap((path) => [
+      ...new Set(
+        [...source(path).matchAll(/<Section\s+title=\{t\('([^']+)'/g)].map((match) => match[1])
+      ),
+    ])
     expect(titles.filter((title, index) => titles.indexOf(title) !== index)).toEqual([])
   })
 

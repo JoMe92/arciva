@@ -78,8 +78,9 @@ function renderPage(archiveMode = false) {
   )
 }
 
-async function openSettings(id: string) {
-  fireEvent.click(await screen.findByTestId(`project-card-edit-${id}`))
+async function openSettings(title: string) {
+  fireEvent.click(await screen.findByRole('button', { name: `Actions for ${title}` }))
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Project settings' }))
   return within(await screen.findByRole('dialog'))
 }
 
@@ -100,7 +101,6 @@ describe('ProjectIndex', () => {
 
   it('opens the first match with Enter in the search', async () => {
     renderPage()
-    fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
     const search = screen.getByPlaceholderText('Search projects…')
     await screen.findByText('Alps')
     fireEvent.change(search, { target: { value: 'Alps' } })
@@ -112,9 +112,9 @@ describe('ProjectIndex', () => {
     server = [project('p1', 'Alps'), project('p3', 'Coast')]
     renderPage()
     await screen.findByText('Coast')
-    fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
     fireEvent.change(screen.getByPlaceholderText('Search projects…'), { target: { value: 'alps' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Filters (1)' }))
+    // It counts what its own window holds, and the search is beside it.
+    expect(screen.getByRole('button', { name: 'Filters' })).toBeInTheDocument()
     expect(screen.getByRole('group', { name: 'Active filters' })).toHaveTextContent(
       '1 of 2 projects'
     )
@@ -122,6 +122,55 @@ describe('ProjectIndex', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Clear all' }))
     expect(screen.getByText('Coast')).toBeInTheDocument()
     expect(screen.queryByRole('group', { name: 'Active filters' })).toBeNull()
+  })
+
+  it('filters in a window that says how many projects are left', async () => {
+    server = [
+      { ...project('p1', 'Alps'), tags: ['snow'] },
+      { ...project('p3', 'Coast'), client: 'Client B', created_at: '2024-05-01T10:00:00Z' },
+    ]
+    renderPage()
+    await screen.findByText('Coast')
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
+    const dialog = within(screen.getByRole('dialog', { name: 'Filters' }))
+    fireEvent.change(dialog.getByLabelText('Client'), { target: { value: 'Client A' } })
+    fireEvent.click(dialog.getByRole('button', { name: 'snow' }))
+    fireEvent.click(dialog.getByRole('button', { name: 'Show 1 project' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByText('Coast')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Filters (2)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }))
+    expect(screen.getByRole('button', { name: 'Show 2 projects' })).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Year'), { target: { value: '2024' } })
+    expect(screen.queryByTestId('project-card-open-p1')).toBeNull()
+    expect(screen.getByTestId('project-card-open-p3')).toBeInTheDocument()
+  })
+
+  it('tries again when the projects could not be loaded', async () => {
+    vi.mocked(listProjects).mockRejectedValueOnce(new Error('The server is starting'))
+    renderPage()
+    expect(await screen.findByText(/The server is starting/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByText('Alps')).toBeInTheDocument()
+  })
+
+  it('restores a backup from the menu beside "New project", and stays open meanwhile', async () => {
+    let finish!: (made: ReturnType<typeof project>) => void
+    vi.mocked(restoreBackup).mockImplementationOnce(
+      () => new Promise((resolve) => (finish = resolve))
+    )
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: 'More ways to begin' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Restore a backup…' }))
+    const dialog = screen.getByRole('dialog', { name: 'Restore a backup' })
+    const file = new File(['zip'], 'Coast.arciva.zip')
+    fireEvent.change(within(dialog).getByLabelText('Backup file'), { target: { files: [file] } })
+    expect(within(dialog).getByRole('button', { name: 'Close' })).toBeDisabled()
+    fireEvent.keyDown(dialog, { key: 'Escape' })
+    expect(dialog).toBeInTheDocument()
+    finish(project('p9', 'Coast'))
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/projects/p9'))
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('creates a project with only a name', async () => {
@@ -180,7 +229,7 @@ describe('ProjectIndex', () => {
 
   it('offers a backup in the settings of a project', async () => {
     renderPage()
-    const dialog = await openSettings('p1')
+    const dialog = await openSettings('Alps')
     expect(dialog.getByRole('link', { name: 'Download a backup' })).toHaveAttribute(
       'href',
       expect.stringContaining('/v1/projects/p1/backup.zip')
@@ -239,7 +288,7 @@ describe('ProjectIndex', () => {
 
   it('archives on the server and can undo it', async () => {
     renderPage()
-    const dialog = await openSettings('p1')
+    const dialog = await openSettings('Alps')
     fireEvent.click(dialog.getByRole('button', { name: 'Archive' }))
     await waitFor(() => expect(updateProject).toHaveBeenCalledWith('p1', { archived: true }))
     expect(screen.queryByText('Alps')).not.toBeInTheDocument()
@@ -252,7 +301,7 @@ describe('ProjectIndex', () => {
   it('brings the project back if archiving fails', async () => {
     vi.mocked(updateProject).mockRejectedValue(new Error('Server is busy'))
     renderPage()
-    const dialog = await openSettings('p1')
+    const dialog = await openSettings('Alps')
     fireEvent.click(dialog.getByRole('button', { name: 'Archive' }))
     expect(await screen.findByText(/Server is busy/)).toBeInTheDocument()
     expect(screen.getByText('Alps')).toBeInTheDocument()
@@ -273,7 +322,7 @@ describe('ProjectIndex', () => {
     }
     show(preview('a', 0), preview('b', 1))
     renderPage()
-    const dialog = await openSettings('p1')
+    const dialog = await openSettings('Alps')
     fireEvent.change(dialog.getByDisplayValue('Alps'), { target: { value: 'Dolomites' } })
     const other = await dialog.findByRole('button', { name: 'Preview image 2' })
     show(preview('b', 0), preview('a', 1))
@@ -291,7 +340,7 @@ describe('ProjectIndex', () => {
 
   it('saves project details', async () => {
     renderPage()
-    const dialog = await openSettings('p1')
+    const dialog = await openSettings('Alps')
     fireEvent.change(dialog.getByDisplayValue('Alps'), { target: { value: 'Dolomites' } })
     fireEvent.click(dialog.getByRole('button', { name: 'Done' }))
     expect(await screen.findByText('Dolomites')).toBeInTheDocument()
@@ -303,12 +352,12 @@ describe('ProjectIndex', () => {
   it('keeps the dialog open with a message if saving fails', async () => {
     vi.mocked(updateProject).mockRejectedValue(new Error('Server is busy'))
     renderPage()
-    const dialog = await openSettings('p1')
+    const dialog = await openSettings('Alps')
     fireEvent.change(dialog.getByDisplayValue('Alps'), { target: { value: 'Dolomites' } })
     fireEvent.click(dialog.getByRole('button', { name: 'Done' }))
     expect(await dialog.findByText(/Server is busy/)).toBeInTheDocument()
     expect(screen.queryByText('Dolomites')).not.toBeInTheDocument()
-    expect(screen.getByText('Alps')).toBeInTheDocument()
+    expect(screen.getByTestId('project-card-open-p1')).toHaveTextContent('Alps')
   })
 
   it('moves the archive of an earlier version to the server once', async () => {

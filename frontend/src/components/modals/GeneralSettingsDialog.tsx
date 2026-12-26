@@ -13,6 +13,7 @@ import AppearanceSettings from '../AppearanceSettings'
 import AppLockSettings from '../AppLockSettings'
 import BackupSettings from '../BackupSettings'
 import DevicesSettings from '../../features/devices/DevicesSettings'
+import InstallSettings from '../InstallSettings'
 import LanguageSettings from '../LanguageSettings'
 import DatabaseSettings from '../DatabaseSettings'
 import NetworkSettings from '../NetworkSettings'
@@ -81,6 +82,7 @@ const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({
         <AppearanceSettings />
         <LanguageSettings />
         <AppLockSettings />
+        <InstallSettings />
         <PairSettings />
       </Part>
       <Part id="settings-account">

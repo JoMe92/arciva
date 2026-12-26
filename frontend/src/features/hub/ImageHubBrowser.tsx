@@ -435,7 +435,11 @@ export default function ImageHubBrowser({
     onTilesLoaded?.(tiles)
   }, [onTilesLoaded, tiles])
   const total = assetQuery.data?.pages[0]?.total ?? 0
-  const totalLabel = !unanswered ? countLabel(total) : meaning.pending ? t('Searching…') : t('No answer')
+  const totalLabel = !unanswered
+    ? countLabel(total)
+    : meaning.pending
+      ? t('Searching…')
+      : t('No answer')
   const words = debouncedSearch.trim()
   const none =
     Boolean(words && !meaning.active && assetQuery.data) &&
@@ -1531,6 +1535,7 @@ export default function ImageHubBrowser({
                   projects={projects}
                   isLoading={projectQuery.isLoading}
                   error={projectQuery.error}
+                  onRetry={() => void projectQuery.refetch()}
                   activeProjectId={activeProjectId}
                   onSelectProject={(id) => {
                     setSelectedProjectId(id)

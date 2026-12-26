@@ -1,7 +1,8 @@
 import type React from 'react'
 import type { Project } from '../features/projects/types'
 import { placeholderRatioForAspect } from '../features/projects/utils'
-import { MoreIcon } from './OverflowMenu'
+import type { MenuItem } from './MenuEntries'
+import { OverflowMenu } from './OverflowMenu'
 import { RawPlaceholder } from './RawPlaceholder'
 import { count as countOf, t } from '../shared/i18n'
 import { countPhotos } from '../shared/countPhotos'
@@ -10,12 +11,13 @@ import { countPhotos } from '../shared/countPhotos'
 export default function ProjectTile({
   project,
   onOpen,
-  onEdit,
+  menuItems,
   onContextMenu,
 }: {
   project: Project
   onOpen: (id: string) => void
-  onEdit: (project: Project) => void
+  /** What the three dots offer, the same as a right-click. */
+  menuItems: MenuItem[]
   onContextMenu?: (project: Project, event: React.MouseEvent) => void
 }) {
   const cover = project.previewImages?.[0]?.url ?? project.image
@@ -59,16 +61,12 @@ export default function ProjectTile({
           </span>
         </span>
       </button>
-      <button
-        type="button"
-        onClick={() => onEdit(project)}
-        aria-label={t('Edit {title}', { title: project.title })}
-        title={t('Project settings')}
-        data-testid={`project-card-edit-${project.id}`}
-        className="absolute bottom-1.5 right-0 inline-flex h-11 w-11 items-center justify-center rounded-full text-[var(--text-muted,#6B645B)] hover:text-[var(--text,#1F1E1B)]"
-      >
-        <MoreIcon className="h-5 w-5" aria-hidden="true" />
-      </button>
+      <div className="absolute bottom-1.5 right-0">
+        <OverflowMenu
+          label={t('Actions for {title}', { title: project.title })}
+          items={menuItems}
+        />
+      </div>
     </article>
   )
 }

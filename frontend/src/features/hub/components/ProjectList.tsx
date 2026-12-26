@@ -15,6 +15,7 @@ type ProjectListProps = {
   projects: ImageHubProject[]
   isLoading: boolean
   error: Error | null
+  onRetry: () => void
   activeProjectId: string | null
   onSelectProject: (id: string) => void
   hasMore: boolean
@@ -26,6 +27,7 @@ export default function ProjectList({
   projects,
   isLoading,
   error,
+  onRetry,
   activeProjectId,
   onSelectProject,
   hasMore,
@@ -39,8 +41,11 @@ export default function ProjectList({
   }
   if (error) {
     return (
-      <div className="p-4 text-xs text-[var(--danger,#C73A37)]">
-        {t('Failed to load projects. {message}', { message: error.message })}
+      <div role="alert" className="p-4 text-caption text-danger">
+        <p>{t('Could not load the projects. {message}', { message: error.message })}</p>
+        <button type="button" onClick={onRetry} className="btn btn--secondary mt-2">
+          {t('Try again')}
+        </button>
       </div>
     )
   }

@@ -75,7 +75,7 @@ Each part can be released on its own. Parts 1 to 7 need no AI. Parts 4 and 5 nee
 - [ ] 5.12 Pictures of the gallery, the list of photos, the log, card copies and shared photos work with the owner "this phone"
 - [ ] 5.13 Only selected photos allowed: show these, offer to allow all
 - [ ] 5.6 Everything that needs a server is hidden or says so
-- [ ] 5.7 "Connect with a server": login, the library gets the account, rules of the backup, projects and changes follow
+- [ ] 5.7 "Connect with a server": login, the library gets the account, rules of the backup, projects and changes follow. Settings of the interface move along, with a test for new keys. The app is killed at each step of the change of address. A failed login leads back to the phone alone
 - [ ] 5.8 Logout asks what happens with the library of the phone
 - [ ] 5.9 Save the edits as a file and read them again. Offered at the first edit and from time to time
 - [ ] 5.14 The interface without an account: the user "this phone", changes and imports without a login

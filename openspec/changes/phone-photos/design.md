@@ -240,6 +240,11 @@ The first page offers two ways: **"Use Arciva on this phone"** and "Connect with
 2. The user sets the rules of the backup. Photos are sent with their IDs, projects are created with theirs, changes follow. Sending a project twice changes nothing, which the server already guarantees.
 3. Until a photo has arrived, it is "On phone", as above. Nothing has to be done at once, and nothing is asked twice.
 
+**The change of the address**, in this order: first everything is in the SQLite file and confirmed, then the address of the server is saved, then the page is loaded again. If the app ends in between, the next start finds the old state or the new one, never half of both.
+
+- **Settings of the interface** move along: every key in the storage of the page, except those that belong to an account and those that are caches. A new key has to be put in one of these groups, or a test fails.
+- **If the login fails**, its page leads back to "Use Arciva on this phone", with the library as it was. Only a successful login ties the library to the account.
+
 Photos that no rule covers stay on the phone only, with their changes. The page "This phone" counts them.
 
 **Whose library it is.** The library remembers the server, by its key, and the account it was connected with.

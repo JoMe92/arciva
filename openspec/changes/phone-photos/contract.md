@@ -180,6 +180,7 @@ Of the content of `changes`, the app only reads `times` of `phone-marks`, for th
 | `allow({minutes})`, `allow({project})`, `allow({})` | Loads pictures with mobile data for these minutes, or for the pictures of this project until the network changes, or no longer. Answers with the status. Not possible with `nothing` |
 | `may({bytes})` | `{allowed, reason}`: whether something large may be loaded or sent now without a question, such as a film, an upload by hand or a download. `reason` as above. Changes nothing |
 | `here({paths})` | `{here: [true, false, …]}` in the same order: which of these pictures are on this phone. `paths` are the addresses from the lists, at most 1,000 at once |
+| `photos()` | `{ids, projects}`: the photos whose smallest picture is on this phone, and for each project whose list the app has kept how many of them it has. For the filter "Only on this phone" and the list of projects, which do not know the addresses of all pictures |
 | `load({paths})` | Loads these pictures because the user asked for them, also in `saving`, not with `nothing`. Answers `{loaded, failed}` when it is done. They count for the month |
 
 Event of the window `arciva:data` with `data`, whenever `state`, `reason`, `network` or `allowed` changes. Event `arciva:pictures` with `{paths}` after pictures came to the phone, at most once a second. The app may forget old pictures at its start only, so `here` stays right while the page is open.

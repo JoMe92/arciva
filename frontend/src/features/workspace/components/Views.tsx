@@ -22,6 +22,7 @@ import { COLOR_MAP, developedPreview } from '../utils'
 import { FilmEditsContext, finishedThumb, useFilmThumb } from '../film/filmThumb'
 import { profilePreviewUrl } from '../../../shared/api/profiles'
 import type { CropDraft } from '../cropUtils'
+import BlurredPhoto from '../../../components/BlurredPhoto'
 import BrokenPhoto from '../../../components/BrokenPhoto'
 import { RawPlaceholderFrame } from '../../../components/RawPlaceholder'
 import PendingPhoto from '../../../components/PendingPhoto'
@@ -40,6 +41,7 @@ import { PhotoGridLayout, type GridHandle } from './PhotoGridLayout'
 import type { DateName } from '../../../shared/dateScale'
 import type { GridPlace } from '../../../shared/gridPlace'
 import { MIN_COLUMNS, useThumbSize } from '../../../shared/thumbSize'
+import { useHoldsBack, usePicture } from '../../../shared/mobileData'
 import { PREVIEW_LONG_EDGE, useSharpPart } from '../../../shared/hooks/useSharpPart'
 import { isBroken, problemOf, typeLabel } from '../photoFacts'
 import VideoPlayer from '../../../shared/components/VideoPlayer'
@@ -301,7 +303,17 @@ function Thumb({
   const src = developed ?? file
   // A new address is a new chance, for example after the photo was processed again.
   const [failed, setFailed] = useState<string | null>(null)
+  const picture = usePicture(photo.thumbSrc)
+  const holdsBack = useHoldsBack()
   if (isBroken(photo)) return <BrokenPhoto />
+  if (picture !== 'load')
+    return (
+      <BlurredPhoto
+        placeholder={photo.placeholder}
+        signed={picture === 'missing'}
+        className="h-full w-full"
+      />
+    )
   // The scan would only flash until the photo is there.
   if (developed === undefined) return null
   if (!src || failed === src) return <PendingPhoto name={photo.name || t('Photo')} />
@@ -309,7 +321,7 @@ function Thumb({
     <img
       {...image}
       src={src}
-      srcSet={srcSet}
+      srcSet={holdsBack ? undefined : srcSet}
       loading="lazy"
       decoding="async"
       onError={() => {

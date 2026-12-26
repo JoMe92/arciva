@@ -420,4 +420,19 @@ class OfflineServerTest {
         get("/v1/assets/$PHOTO/thumbs/old?v=abc-1")
         assertEquals(listOf(Triple(PICTURE, 5, true), Triple("/v1/assets/$PHOTO/thumbs/old?v=abc-1", 5, false)), pictures)
     }
+
+    @Test
+    fun `knows the photos that have a picture here`() {
+        val store = AnswerStore(folder.root.resolve("me"))
+        fun keep(path: String) = store.keep(AnswerStore.Kind.PICTURE, path, "image/jpeg", ByteArray(1_000))
+        keep(PICTURE)
+        // Only the smallest one counts, as a tile asks for that.
+        keep("/v1/assets/${PHOTO.replace('1', '2')}/derivatives/thumb_1024?v=abc-1")
+        assertEquals(setOf(PHOTO), store.photos())
+        val other = PHOTO.replace('1', '3')
+        keep("/v1/assets/$other/thumbs/256?v=abc-1")
+        assertEquals(setOf(PHOTO, other), AnswerStore(folder.root.resolve("me")).photos())
+        store.trim(0)
+        assertEquals(emptySet<String>(), store.photos())
+    }
 }

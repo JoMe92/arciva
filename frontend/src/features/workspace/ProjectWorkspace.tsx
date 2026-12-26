@@ -548,6 +548,7 @@ export function mapAssetToPhoto(item: AssetListItem, existing?: Photo): Photo {
   const date = capturedAt ?? uploadedAt ?? existing?.date ?? null
   const thumbSrc = assetThumbUrl(item) ?? existing?.thumbSrc ?? null
   const gridSrcSet = buildGridSrcSet(item) ?? existing?.gridSrcSet ?? null
+  const gridSrc = withBase(item.grid_url) ?? existing?.gridSrc ?? null
   const previewSrc = assetPreviewUrl(item) ?? existing?.previewSrc ?? thumbSrc
   const aspect = detectAspect(item.width, item.height)
   const placeholderRatio = existing?.placeholderRatio ?? placeholderRatioForAspect(aspect)
@@ -585,7 +586,9 @@ export function mapAssetToPhoto(item: AssetListItem, existing?: Photo): Photo {
     tag: colorLabel,
     thumbSrc,
     gridSrcSet,
+    gridSrc,
     previewSrc,
+    placeholder: item.placeholder ?? existing?.placeholder ?? null,
     placeholderRatio,
     aspectRatio:
       item.width && item.height ? item.width / item.height : (existing?.aspectRatio ?? null),

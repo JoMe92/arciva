@@ -7,6 +7,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.security.MessageDigest
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 private const val HEX = "0123456789abcdef"
 
@@ -92,9 +93,18 @@ class AnswerStore(private val folder: File, private val leastSpace: Long = LEAST
                 it.write(content)
             }
             if (!partial.renameTo(file)) throw IOException("The answer could not be kept.")
+            if (kind == Kind.PICTURE) photoOf(path)?.let { photos[folder]?.add(it) }
         } finally {
             partial.delete()
         }
+    }
+
+    /**
+     * The photos whose smallest picture is here. The first time, it reads the beginning of each
+     * file, which takes some seconds with many thousands.
+     */
+    fun photos(): Set<String> = photos.getOrPut(folder) {
+        files(Kind.PICTURE).mapNotNullTo(ConcurrentHashMap.newKeySet()) { file -> read(file)?.path?.let(::photoOf) }
     }
 
     /** The paths of the lists that are kept. */
@@ -132,6 +142,7 @@ class AnswerStore(private val folder: File, private val leastSpace: Long = LEAST
         val pictures = files(Kind.PICTURE).map { Triple(it, it.length(), it.lastModified()) }.toList()
         var total = pictures.sumOf { it.second }
         if (total <= limit) return
+        photos.remove(folder)
         val wanted = keptProjects().flatMapTo(HashSet()) { kept(it).readLines() }
         for ((file, size, _) in pictures.sortedBy { it.third }) {
             if (total <= limit) return
@@ -141,9 +152,16 @@ class AnswerStore(private val folder: File, private val leastSpace: Long = LEAST
 
     fun clear() {
         folder.deleteRecursively()
+        photos.remove(folder)
     }
 
     companion object {
+        /** What `photos` has found, by folder. */
+        private val photos = ConcurrentHashMap<File, MutableSet<String>>()
+        private val SMALLEST = Regex("/v1/assets/([0-9a-f-]{36})/thumbs/.*")
+
+        private fun photoOf(path: String) = SMALLEST.matchEntire(path)?.groupValues?.get(1)
+
         /** Pictures leave this much free on the phone. */
         const val LEAST_SPACE = 500L * 1024 * 1024
     }

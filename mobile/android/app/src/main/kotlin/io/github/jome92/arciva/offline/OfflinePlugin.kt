@@ -147,6 +147,26 @@ class OfflinePlugin : Plugin() {
         asked.execute { call.resolve(JSObject().put("here", JSArray(paths.map { Offline.server?.has(it) == true }))) }
     }
 
+    /** The photos that have a picture on this phone, and how many of them each known project has. */
+    @PluginMethod
+    fun photos(call: PluginCall) = asked.execute {
+        val store = store()
+        val here = store?.photos().orEmpty()
+        val projects = JSObject()
+        for (path in store?.lists().orEmpty()) {
+            val project = PROJECT_PHOTOS.matchEntire(path)?.groupValues?.get(1) ?: continue
+            val list = store?.find(AnswerStore.Kind.LIST, path) ?: continue
+            try {
+                val text = list.open().use { it.reader().readText() }
+                val number = IDS.findAll(text).map { it.groupValues[1] }.toSet().count { it in here }
+                projects.put(project, maxOf(number, projects.optInt(project)))
+            } catch (_: IOException) {
+                // It has just been replaced by a newer one.
+            }
+        }
+        call.resolve(JSObject().put("ids", JSArray(here)).put("projects", projects))
+    }
+
     /** Pictures that the user asks for, also if they cost mobile data. */
     @PluginMethod
     fun load(call: PluginCall) {
@@ -252,5 +272,9 @@ class OfflinePlugin : Plugin() {
     private companion object {
         /** One question of the interface is about one screen or one project. */
         const val MOST_PATHS = 1_000
+        val PROJECT_PHOTOS = Regex("/v1/projects/([0-9a-f-]{36})/assets(\\?.*)?")
+
+        /** As the lists of the server name their photos. */
+        val IDS = Regex("\"(?:id|asset_id)\": ?\"([0-9a-f-]{36})\"")
     }
 }

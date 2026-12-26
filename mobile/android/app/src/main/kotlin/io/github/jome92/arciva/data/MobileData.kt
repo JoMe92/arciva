@@ -179,7 +179,7 @@ class MobileData(
     }
 
     companion object {
-        const val USUAL_LIMIT = 500L * 1000 * 1000
+        const val USUAL_LIMIT = 500L * 1024 * 1024
         private const val MINUTE = 60_000L
     }
 }

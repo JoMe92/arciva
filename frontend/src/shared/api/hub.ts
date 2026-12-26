@@ -32,6 +32,8 @@ export type ImageHubAsset = {
   source?: PhotoSource
   /** Of a photo of a phone, such as "screenshot". */
   kind?: string | null
+  /** A tiny blurred picture (ThumbHash). Missing if the server is older. */
+  placeholder?: string | null
   /** Only the phone has it, see `shared/library`. The server never says this. */
   on_phone?: boolean
   /** The file could not be read, so there is no picture of it. */

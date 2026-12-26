@@ -23,8 +23,33 @@ export type KeptProject = {
   /** Of them, so many are on this phone. */
   here: number
   running: boolean
+  /** The rest is loaded once the network costs nothing. */
+  waits?: boolean
 }
-export type OfflineStatus = { connected: boolean; projects: KeptProject[] }
+export type OfflineStatus = {
+  connected: boolean
+  projects: KeptProject[]
+  /** Missing in an app that does not know about mobile data. */
+  data?: MobileDataStatus
+}
+
+/** What may cross a network that costs money. See `contract.md` of the change `phone-photos`. */
+export type MobileDataChoice = 'nothing' | 'lists' | 'pictures' | 'everything'
+export type MobileDataReason = 'metered' | 'saver' | 'month' | 'choice' | 'no-connection'
+export type MobileDataStatus = {
+  network: 'free' | 'metered' | 'none'
+  /** Whether Android restricts the data of apps in the background. */
+  saver: boolean
+  choice: MobileDataChoice
+  limitBytes: number
+  /** `saving` lets lists and changes through, and holds pictures back. */
+  state: 'full' | 'saving' | 'none'
+  reason: MobileDataReason | null
+  /** Bytes of this month. */
+  used: { total: number; pictures: number; uploads: number }
+  /** Mobile data is allowed for a while: until this time, or while this project is open. */
+  allowed: { until: number | null; project: string | null } | null
+}
 
 const call = <T = void>(method: string, options: object = {}) =>
   callNative<T>('ArcivaOffline', method, options)
@@ -32,6 +57,23 @@ const call = <T = void>(method: string, options: object = {}) =>
 export const OFFLINE_KEY = ['offline']
 export const fetchOffline = () => call<OfflineStatus>('status')
 export const forgetProject = (project: string) => call<OfflineStatus>('forget', { project })
+
+
+export const setMobileData = (choice: MobileDataChoice, limitBytes?: number) =>
+  call<OfflineStatus>('setData', { choice, limitBytes })
+/** Without a time and a project, no longer. */
+export const allowMobileData = (allowed: { minutes?: number; project?: string }) =>
+  call<OfflineStatus>('allow', allowed)
+export const mayLoad = (bytes: number) =>
+  call<{ allowed: boolean; reason: MobileDataReason | null }>('may', { bytes })
+/** Which of these pictures are on this phone, in the same order. At most 1,000 at once. */
+export const picturesHere = (paths: string[]) => call<{ here: boolean[] }>('here', { paths })
+/** The photos whose smallest picture is on this phone, and how many each project has of them. */
+export const fetchPhotosHere = () =>
+  call<{ ids: string[]; projects: Record<string, number> }>('photos')
+/** Loads pictures because the user asks for them, also with mobile data. */
+export const loadPictures = (paths: string[]) =>
+  call<{ loaded: number; failed: number }>('load', { paths })
 
 /** The answers from now on belong to this account. */
 export async function keepFor(account: string) {

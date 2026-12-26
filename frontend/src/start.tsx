@@ -7,6 +7,7 @@ import { applyPhotoGround } from './shared/photoGround'
 import { ThemeProvider } from './shared/theme'
 import { listenForBack } from './shared/back'
 import { startLibrary } from './shared/library'
+import { startMobileData } from './shared/mobileData'
 import { addSharing, isNative, needsServer } from './shared/native'
 
 const ConnectServer = React.lazy(() => import('./pages/ConnectServer'))
@@ -17,6 +18,7 @@ listenForBack()
 if (!needsServer()) {
   // It answers the first requests as well.
   startLibrary()
+  startMobileData()
   startPage(window.location.pathname)
 }
 

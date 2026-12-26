@@ -3,11 +3,13 @@ import { gridSrcSet } from '../../../shared/api/gridImages'
 import { withBase } from '../../../shared/api/base'
 import type { ImageHubAsset } from '../../../shared/api/hub'
 import { openSuggestion, SuggestionBadge } from '../../ai/suggestions'
+import BlurredPhoto from '../../../components/BlurredPhoto'
 import BrokenPhoto from '../../../components/BrokenPhoto'
 import { SelectButton, SelectMark } from '../../../components/SelectMark'
 import type { HubTile, HubViewMode } from '../types'
 import { GoesHomeIcon } from '../../../shared/icons/GoesHomeIcon'
 import { PhoneIcon } from '../../../shared/icons/PhoneIcon'
+import { useHoldsBack, usePicture } from '../../../shared/mobileData'
 import { photoDateLabel } from '../utils'
 import { pictureFormat } from '../../../shared/photoFiles'
 import { t, count } from '../../../shared/i18n'
@@ -39,6 +41,8 @@ const Photo: React.FC<{
   className: string
 }> = ({ tile, width, passing, className }) => {
   const thumb = withBase(tile.primary.thumb_url)
+  const picture = usePicture(thumb)
+  const holdsBack = useHoldsBack()
   if (tile.primary.broken)
     return (
       <div className={className}>
@@ -47,11 +51,19 @@ const Photo: React.FC<{
     )
   // New photos have no thumbnail until the server has processed them.
   if (!thumb || passing) return <div className={`bg-[var(--sand-100,#F3EBDD)] ${className}`} />
+  if (picture !== 'load')
+    return (
+      <BlurredPhoto
+        placeholder={tile.primary.placeholder}
+        signed={picture === 'missing'}
+        className={className}
+      />
+    )
   return (
     <img
       src={thumb}
       // The browser picks the smallest size that looks sharp on this screen.
-      srcSet={gridSrcSet(tile.primary)}
+      srcSet={holdsBack ? undefined : gridSrcSet(tile.primary)}
       sizes={`${width}px`}
       alt=""
       loading="lazy"

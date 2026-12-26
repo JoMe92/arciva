@@ -64,12 +64,12 @@ Quick Fix SHALL be reachable from the compact navigation with the edited photo v
 - **WHEN** a user opens Edit at 390x844 and moves a slider
 - **THEN** the photo above the controls shows the adjustment
 
-### Requirement: Adjustment tools within one tap
-On a phone every adjustment tool SHALL be reachable from a bar that stays visible in the Edit tab, and only the controls of the chosen tool SHALL be shown.
+### Requirement: Adjustment tools without searching
+On a phone the parts of the tools and the tools of the chosen part SHALL be in two bars that stay visible in the Edit tab. All parts SHALL be visible without swiping at 390 px width, so that every tool is at most two taps away. A part SHALL open with the tool that was used last in it. Only the controls of the chosen tool SHALL be shown.
 
 #### Scenario: Open the Edit tab
 - **WHEN** a user opens the Edit tab on a 360×640 phone
-- **THEN** the photo, the tool bar and the first slider are visible without scrolling
+- **THEN** the photo, both bars and the first slider are visible without scrolling
 
 #### Scenario: Edit without opening the photo first
 - **WHEN** the user taps Edit in the grid and starts to crop
@@ -81,7 +81,7 @@ On a phone every adjustment tool SHALL be reachable from a bar that stays visibl
 
 #### Scenario: Find changes
 - **WHEN** a tool changes the photo
-- **THEN** its entry in the bar is marked
+- **THEN** its entry in the bar and its part are marked
 
 ### Requirement: Export without a selection
 On compact screens, Export SHALL apply to all photos shown when none is selected, and the dialog SHALL name their number.

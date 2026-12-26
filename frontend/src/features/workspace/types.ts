@@ -79,6 +79,9 @@ export type DateTreeYearNode = {
   months: DateTreeMonthNode[]
 }
 
+/** A year, a month of it or a day of that month in the list of dates. */
+export type DateTreeNode = { id: string; year: string; month?: string; day?: string }
+
 export type GridSelectOptions = {
   shiftKey?: boolean
   metaKey?: boolean
@@ -103,7 +106,7 @@ export type WorkspaceFilterControls = {
   hideRejected: boolean
   setHideRejected: (value: boolean) => void
   dateFilterActive: boolean
-  selectedDayLabel: string | null
+  selectedDateLabel: string | null
   clearDateFilter: () => void
   finder: PhotoFinder
   /** Photos that match all filters. Null while the search by meaning has no answer. */

@@ -9,6 +9,7 @@ import {
 } from 'react'
 import SegmentedChoice from '../../../components/SegmentedChoice'
 import { countLabel } from '../../hub/utils'
+import { rememberTool, TAB_KEY } from '../components/editTools'
 import { ChevronRightIcon } from '../components/icons'
 import { isGroupOpen, rememberGroup } from '../components/openGroups'
 import { QuickFixGroup } from '../components/QuickFixGroup'
@@ -80,10 +81,19 @@ export const FilmToolContext = createContext<FilmToolProps | null>(null)
  * Under which the device remembers whether the tool is open. Whoever mixes film and digital
  * photos closes it for the digital ones only.
  */
-const groupName = (state: QuickFixState | null) => (state?.film ? 'Film development' : 'Develop film')
+const groupName = (state: QuickFixState | null) =>
+  state?.film ? 'Film development' : 'Develop film'
 
-/** The next drawing of the tool shows what is in it. */
-export const openFilmTool = (state: QuickFixState | null) => rememberGroup(groupName(state), true)
+/** The next drawing of the panel shows the tool and what is in it. */
+export function openFilmTool(state: QuickFixState | null) {
+  rememberGroup(groupName(state), true)
+  rememberTool('light', t('Film development'))
+  try {
+    window.localStorage.setItem(TAB_KEY, 'light')
+  } catch {
+    // An open panel changes to it anyway.
+  }
+}
 
 /** Turns the scan of a film into a photo. The first of the tools, as all others build on it. */
 export function FilmTool() {
@@ -104,6 +114,7 @@ export function FilmTool() {
         title={t('Film development')}
         subtitle={developed ? undefined : t('Turns the scan of a negative into a photo')}
         defaultOpen={developed}
+        wholePhotoOnly
       >
         {developed ? <Development {...props} /> : <Undeveloped {...props} />}
       </QuickFixGroup>

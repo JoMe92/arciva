@@ -13,6 +13,7 @@ import { InspectorRailButton, RailDivider } from './Buttons'
 import { withChanges } from './ChangeableFacts'
 import { colorName } from '../../../shared/colorName'
 import KeyDataGrid from './KeyDataGrid'
+import Tabs from '../../../components/Tabs'
 import { PanelSection } from './PanelSection'
 import { Photo, InspectorField, MetadataSummary, ProjectRef, ColorTag } from '../types'
 import { COLOR_MAP } from '../utils'
@@ -40,6 +41,8 @@ type QuickFixControlsProps = {
   photo?: ProfilePhoto | null
   /** Whether to offer the development of film. */
   film?: boolean
+  /** Counts how often the user asked for it with its key. */
+  filmAsked?: number
   onStartCrop: () => void
   onTurn: (quarters: 1 | 3) => void
   onMirror: (axis: MirrorAxis) => void
@@ -50,6 +53,8 @@ type QuickFixControlsProps = {
   onQuickFixChange: (updater: (prev: QuickFixState) => QuickFixState) => void
   onQuickFixGroupReset: (group: QuickFixGroupKey) => void
   onQuickFixGlobalReset: () => void
+  editedCount?: number
+  canReset?: boolean
   onApplyLook?: (look: QuickFixState) => void
   onUseChart?: () => void
   versions?: VersionsOf
@@ -61,6 +66,8 @@ type QuickFixControlsProps = {
   canRedo?: boolean
   onUndo?: () => void
   onRedo?: () => void
+  onCopyEdits?: () => void
+  onPasteEdits?: () => void
 }
 
 /** Long enough to push the data of the photo out of sight. */
@@ -88,20 +95,6 @@ function Description({ text }: { text: string }) {
       ) : null}
     </div>
   )
-}
-
-/** The arrow keys go from tab to tab, which only one press of Tab reaches together. */
-function moveBetweenTabs(event: React.KeyboardEvent<HTMLElement>) {
-  const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key]
-  if (!step) return
-  // Otherwise they would open the next photo.
-  event.preventDefault()
-  event.stopPropagation()
-  const tabs = [...event.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]')]
-  const at = tabs.indexOf(document.activeElement as HTMLElement)
-  const next = tabs[(at + step + tabs.length) % tabs.length]
-  next.focus()
-  next.click()
 }
 
 export function InspectorPanel({
@@ -337,45 +330,16 @@ export function InspectorPanel({
                   {t('Photo')}
                 </span>
               </div>
-              <div
-                role="tablist"
-                aria-label={t('Photo panel')}
-                onKeyDown={moveBetweenTabs}
-                className="grid auto-cols-fr grid-flow-col rounded-lg bg-[var(--surface-muted,#F3EBDD)] p-1"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTab === 'details'}
-                  aria-controls={RIGHT_PANEL_CONTENT_ID}
-                  id="tab-details"
-                  tabIndex={activeTab === 'details' ? 0 : -1}
-                  onClick={() => setActiveTab('details')}
-                  className={`rounded-md py-1.5 text-xs font-semibold transition-all ${
-                    activeTab === 'details'
-                      ? 'bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)] shadow-sm'
-                      : 'text-[var(--text-muted,#6B645B)] hover:text-[var(--text,#1F1E1B)]'
-                  }`}
-                >
-                  {t('Info')}
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTab === 'quick-fix'}
-                  aria-controls={RIGHT_PANEL_CONTENT_ID}
-                  id="tab-quick-fix"
-                  tabIndex={activeTab === 'quick-fix' ? 0 : -1}
-                  onClick={() => setActiveTab('quick-fix')}
-                  className={`rounded-md py-1.5 text-xs font-semibold transition-all ${
-                    activeTab === 'quick-fix'
-                      ? 'bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)] shadow-sm'
-                      : 'text-[var(--text-muted,#6B645B)] hover:text-[var(--text,#1F1E1B)]'
-                  }`}
-                >
-                  {t('Edit')}
-                </button>
-              </div>
+              <Tabs
+                label={t('Photo panel')}
+                panelId={RIGHT_PANEL_CONTENT_ID}
+                tabs={[
+                  { value: 'details', label: t('Info') },
+                  { value: 'quick-fix', label: t('Edit') },
+                ]}
+                value={activeTab}
+                onChange={setActiveTab}
+              />
             </header>
           ) : null}
           <div id={RIGHT_PANEL_CONTENT_ID} className="flex min-h-0 flex-1 flex-col">
@@ -471,6 +435,7 @@ export function InspectorPanel({
                 selectionCount={selectionCount}
                 photo={quickFixControls?.photo}
                 film={quickFixControls?.film}
+                filmAsked={quickFixControls?.filmAsked}
                 onStartCrop={quickFixControls?.onStartCrop ?? (() => {})}
                 onTurn={quickFixControls?.onTurn}
                 onMirror={quickFixControls?.onMirror}
@@ -487,12 +452,16 @@ export function InspectorPanel({
                 previewBusy={quickFixControls?.previewBusy ?? false}
                 onLiveStateChange={handleLiveQuickFixState}
                 onAdjustingChange={quickFixControls?.onAdjustingChange}
+                editedCount={quickFixControls?.editedCount}
+                canReset={quickFixControls?.canReset}
                 applyToSelection={quickFixControls?.applyToSelection}
                 onApplyToSelectionChange={quickFixControls?.onApplyToSelectionChange}
                 canUndo={quickFixControls?.canUndo}
                 canRedo={quickFixControls?.canRedo}
                 onUndo={quickFixControls?.onUndo}
                 onRedo={quickFixControls?.onRedo}
+                onCopyEdits={quickFixControls?.onCopyEdits}
+                onPasteEdits={quickFixControls?.onPasteEdits}
               />
             )}
           </div>

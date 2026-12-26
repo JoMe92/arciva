@@ -18,7 +18,7 @@ If you developed scans or entered film data with an earlier version, it is alrea
 
 [Import](importing.md) the scans into a project. JPEG, TIFF with 8 or 16 bits, and RAW files of a camera all work.
 
-Open a scan and go to **Edit**. **Film development** is the first tool, because all others build on it. The key `N` opens it. Choose **Develop photo**. Arciva looks at the scan: color negative, black and white negative or positive, the film base, the edges of the picture, brightness and color cast. If it takes the scan for something else, choose the right kind.
+Open a scan and go to **Edit**. **Film development** is the first tool, in the part **Light**, because all others build on it. The key `N` opens it from everywhere. Choose **Develop photo**. Arciva looks at the scan: color negative, black and white negative or positive, the film base, the edges of the picture, brightness and color cast. If it takes the scan for something else, choose the right kind.
 
 For digital photos, the tool stays one closed line above the others.
 

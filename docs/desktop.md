@@ -5,7 +5,7 @@ Arciva as one program, for one computer or a small server. It needs no Docker an
 | System | Package | Needs |
 | :--- | :--- | :--- |
 | Windows 10/11, x64 | `arciva-windows-x64-setup.exe` | WebView2, which is part of Windows 11 |
-| macOS 14 or newer, Apple silicon | `arciva-macos-arm64.zip` | – |
+| macOS 14 or newer, Apple silicon | [Only up to v0.51.1](#macos) | – |
 | Linux, x64 | `arciva-linux-x64.tar.gz` | glibc 2.39 (Ubuntu 24.04, Debian 13), Perl |
 | Linux, ARM64, also Raspberry Pi | `arciva-linux-arm64.tar.gz` | The same |
 
@@ -54,6 +54,8 @@ Without the GitHub CLI, compare the checksum of the file with the one in `SHA256
 On Windows 10, install the [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) if no window appears.
 
 ## macOS
+
+**Newer releases have no package for macOS at the moment**, because there is no Mac to try it on. The last one is `arciva-macos-arm64.zip` in [v0.51.1](https://github.com/JoMe92/arciva/releases/tag/v0.51.1). It gets no corrections, also none for security. For the current version on a Mac, use [Docker](installation.md), or open Arciva on another computer in the browser.
 
 1. Open the ZIP file and move **Arciva** to **Applications**.
 2. Open it. macOS refuses the first time.
@@ -211,7 +213,7 @@ Arciva also makes a [backup of the database](backup.md) every day. `arciva resto
 | System | Update | Remove |
 | :--- | :--- | :--- |
 | Windows | Run the new setup file | **Settings → Apps** in Windows |
-| macOS | Replace the application | Move it to the trash |
+| macOS | [No newer package](#macos) at the moment | Move it to the trash |
 | Linux | Close Arciva, delete the old program folder and unpack the new package in its place | Delete the program folder and `~/.local/share/applications/arciva.desktop` |
 
 Your photos are in the [data folder](#data), not in the program folder. They stay in both cases. Make a backup before an update. **Settings → Updates** can tell you about new versions.

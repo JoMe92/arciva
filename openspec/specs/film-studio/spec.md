@@ -25,7 +25,7 @@ Users SHALL be able to show and hide the tools for film with one switch, "Analog
 - **THEN** the tools are offered, and the switch is not
 
 ### Requirement: One tool beside the others
-Developing SHALL be a tool in the list of all other tools and MUST NOT be a mode: digital and analog photos of one project SHALL be edited in the same place. As the first step of the edits, it SHALL be the first tool. For a photo that is not developed it SHALL be one closed line, unless the user opened it. Kind, profile and developing again SHALL be visible at once, and everything else behind one more line. The key N SHALL open it.
+Developing SHALL be a tool in the list of all other tools and MUST NOT be a mode: digital and analog photos of one project SHALL be edited in the same place. As the first step of the edits, it SHALL be the first tool of the first part, light. For a photo that is not developed it SHALL be one closed line, unless the user opened it. Kind, profile and developing again SHALL be visible at once, and everything else behind one more line. The key N SHALL open it, whichever part is shown. On a phone, which shows one tool at a time, the tools MUST NOT begin with it unless the user chose it.
 
 #### Scenario: Mixed project
 - **WHEN** a user goes from a developed scan to a digital photo

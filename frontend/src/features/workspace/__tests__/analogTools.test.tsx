@@ -96,6 +96,27 @@ it('is the first tool for those who do, and opens with N', async () => {
   expect(first).toBe(film())
 })
 
+it('is found with N from every part of the tools and from the info', async () => {
+  user.analog_tools = true
+  quickFix = { exposure: { exposure: 1 } }
+  await edit()
+  const open = () => waitFor(() => expect(film()).toHaveAttribute('aria-expanded', 'true'))
+  fireEvent.click(screen.getByRole('tab', { name: 'Detail' }))
+  expect(film()).toBeNull()
+  fireEvent.keyDown(window, { key: 'n' })
+  await open()
+
+  fireEvent.click(screen.getByRole('tab', { name: 'Detail' }))
+  fireEvent.click(screen.getByRole('tab', { name: 'Info' }))
+  fireEvent.keyDown(window, { key: 'n' })
+  await open()
+  // Only the key goes there: afterwards, the part is the one that was used last.
+  fireEvent.click(screen.getByRole('tab', { name: 'Detail' }))
+  fireEvent.click(screen.getByRole('tab', { name: 'Info' }))
+  fireEvent.click(screen.getByRole('tab', { name: 'Edit' }))
+  expect(film()).toBeNull()
+})
+
 it('stays with photos that were developed', async () => {
   user.analog_tools = false
   quickFix = { film: { kind: 'bw', black: [0.8, 0.8, 0.8], white: [0.2, 0.2, 0.2] } }

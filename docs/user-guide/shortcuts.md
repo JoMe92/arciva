@@ -8,7 +8,7 @@ A right-click shows what you can do, with the shortcut beside it:
 
 | Right-click on | Shows |
 | --- | --- |
-| A photo in a project | Stars, pick, reject and label. Edit, copy and paste edits, turn, compare, stack, date, place, keywords, export, remove |
+| A photo in a project | Stars, pick, reject and label. Edit, copy and paste edits, turn, compare, stack, date, place, keywords, export, add to a project or make a new one, remove |
 | A photo in the library | Open, go to its project, add to a project, turn, date, place, keywords, export, trash |
 | A photo in the trash | Restore, delete for good |
 | A project | Open, open in a new tab, settings, archive, delete |
@@ -70,6 +70,16 @@ A right-click shows what you can do, with the shortcut beside it:
 | `Delete` | Remove from the project (the photo stays in the library) |
 | `Alt`+`[` / `Alt`+`]` | Hide / show the left panel |
 | `Esc` | Close, or show the controls again |
+
+While a layer is chosen, its mask has keys of its own. To see the photo without edits or to export with `E`, choose **Photo** in the layers first.
+
+| Key | Effect |
+| --- | --- |
+| `B` | Brush |
+| `E` | Eraser |
+| `Alt` (hold) | The other one of brush and eraser |
+| `M` | Show the mask always, while painting, or never |
+| `[` / `]` | Smaller / larger brush, also for repairs |
 
 While a mask or a repair is being made, `Esc` puts the tool away.
 

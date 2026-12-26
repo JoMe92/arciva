@@ -1,5 +1,5 @@
 import React from 'react'
-import { act, render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -277,6 +277,74 @@ describe('Library', () => {
       )
     )
     expect(await tile('one')).toBeInTheDocument()
+  })
+
+  it('names in the handle what the chosen date leaves open', async () => {
+    // A list of twenty screens, so that it has a handle.
+    const height = vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(10000)
+    const view = vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(500)
+    const taken = (id: string, at: string) => ({ ...photo(id), taken_at: at })
+    fetchAssets.mockImplementation(async ({ year, month, day, cursor }) => {
+      // Older photos never arrive: what is chosen has to be enough.
+      if (cursor) return new Promise(() => {})
+      const bucket = { key: `${year}-${month}-${day}`, year: 2026, label: '', asset_count: 9 }
+      return {
+        assets: [taken('one', '2026-08-18T10:00:00'), taken('two', '2026-08-18T09:00:00')],
+        total: 9000,
+        // The year is loaded completely. That all its photos are of one day changes nothing:
+        // "10:00" below the title "2026" would say too little.
+        next_cursor: year && !month ? null : 'older',
+        buckets: [
+          month ? { ...bucket, month: 8, day: 18 } : year ? { ...bucket, month: 8 } : bucket,
+        ],
+      }
+    })
+    renderLibrary()
+    const handle = () => screen.findByRole('slider', { name: 'Go to date' })
+    await tile('one')
+    expect(await handle()).toHaveTextContent(/^August 2026$/)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dates' }))
+    expect(await handle()).toHaveTextContent(/^August 2026$/)
+    const tree = screen.getByRole('complementary')
+    fireEvent.click(await within(tree).findByText('2026'))
+    await waitFor(async () => expect(await handle()).toHaveTextContent(/^August$/))
+    expect(await handle()).toHaveAttribute('aria-valuetext', 'August 2026')
+
+    fireEvent.click(await within(tree).findByText('August'))
+    await waitFor(async () => expect(await handle()).toHaveTextContent(/^(Tue 18|18 Tue)$/))
+    expect((await handle()).getAttribute('aria-valuetext')).toMatch(/18.*2026/)
+
+    fireEvent.click(await within(tree).findByText('18'))
+    await waitFor(async () => expect(await handle()).toHaveTextContent(/^10:00/))
+    expect((await handle()).getAttribute('aria-valuetext')).toMatch(/August.*2026, 10:00/)
+    height.mockRestore()
+    view.mockRestore()
+  })
+
+  it('names the time in the handle when all photos of a list are of one day', async () => {
+    const height = vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(10000)
+    const view = vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(500)
+    const taken = (id: string, at: string) => ({ ...photo(id), taken_at: at })
+    const first = [taken('one', '2026-08-18T10:00:00'), taken('two', '2026-08-18T09:00:00')]
+    let older: (page: Awaited<ReturnType<typeof fetchImageHubAssets>>) => void = () => {}
+    fetchAssets.mockImplementation(({ cursor }) =>
+      cursor
+        ? new Promise((resolve) => (older = resolve))
+        : Promise.resolve({ assets: first, total: 3, next_cursor: 'older', buckets: [] })
+    )
+    renderLibrary()
+    const handle = () => screen.findByRole('slider', { name: 'Go to date' })
+    await tile('one')
+    // The oldest photo is not there yet, and may be of another year.
+    expect(await handle()).toHaveTextContent(/^August 2026$/)
+    await waitFor(() => expect(fetchAssets).toHaveBeenCalledTimes(2))
+    await act(async () =>
+      older({ assets: [taken('three', '2026-08-18T07:00:00')], total: 3, next_cursor: null })
+    )
+    await waitFor(async () => expect(await handle()).toHaveTextContent(/^10:00/))
+    height.mockRestore()
+    view.mockRestore()
   })
 
   it('keeps the photos and stops asking when older ones cannot be loaded', async () => {

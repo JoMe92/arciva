@@ -573,6 +573,12 @@ function lookOf(state: LayerLook): LayerLook {
 
 export const createLayerLook = (): LayerLook => lookOf(createDefaultQuickFixState())
 
+/** Whether a layer changes anything where it applies. */
+export function hasLayerLook({ look }: { look: LayerLook }) {
+  const plain = createDefaultQuickFixState()
+  return !areQuickFixStatesEqual({ ...plain, ...look }, plain)
+}
+
 /** The photo as if the adjustments of the layer were its own, for the same controls. */
 export function focusLayer(state: QuickFixState, layerId: string | null): QuickFixState {
   const layer = state.layers.find(({ id }) => id === layerId)

@@ -601,8 +601,6 @@ const texts: Texts = {
   'Delete project…': 'Projekt löschen…',
   'Archived projects are hidden from the start page. Their photos stay in the library.':
     'Archivierte Projekte erscheinen nicht auf der Startseite. Ihre Fotos bleiben in der Mediathek.',
-  'Could not load projects from server: {value}':
-    'Die Projekte konnten nicht vom Server geladen werden: {value}',
   'No projects match your current filters.': 'Keine Projekte passen zu deinen Filtern.',
   'The archive is empty': 'Das Archiv ist leer',
   'Archive projects that are done. They leave the start page and keep their photos. Open the menu of a project on the start page and choose Archive.':

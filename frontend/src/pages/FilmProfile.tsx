@@ -20,6 +20,7 @@ import {
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import { rich, t } from '../shared/i18n'
 import { fixed } from '../shared/language'
+import LoadFailed from '../components/LoadFailed'
 
 const cardClasses = 'rounded-card border border-border bg-surface p-4'
 
@@ -96,7 +97,7 @@ function Result({ fit }: { fit: FilmFit }) {
 export default function FilmProfile() {
   const { id } = useParams()
   const { compact } = useCompactLayout()
-  const { data, error } = useQuery({ queryKey: PROFILES_KEY, queryFn: fetchColorProfiles })
+  const { data, error, refetch } = useQuery({ queryKey: PROFILES_KEY, queryFn: fetchColorProfiles })
   const profile = data?.find((entry) => entry.id === id && entry.kind === 'film')
   return (
     <div className="app-screen flex flex-col bg-surface-subtle text-text">
@@ -108,11 +109,13 @@ export default function FilmProfile() {
           </Link>
           {profile?.film ? (
             <Editor key={profile.id} profile={profile} film={profile.film} />
-          ) : error || data ? (
-            <p role={error ? 'alert' : 'status'} className="p-6 text-center text-body">
-              {error
-                ? t('Could not load the profile. {message}', { message: error.message })
-                : t('This profile does not exist.')}
+          ) : error ? (
+            <LoadFailed onRetry={refetch}>
+              {t('Could not load the profile. {message}', { message: error.message })}
+            </LoadFailed>
+          ) : data ? (
+            <p role="status" className="p-6 text-center text-body">
+              {t('This profile does not exist.')}
             </p>
           ) : (
             <Loading>{t('Loading the profile…')}</Loading>

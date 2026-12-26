@@ -18,6 +18,7 @@ import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import LinkIcon from '../shared/icons/LinkIcon'
 import { count, t } from '../shared/i18n'
 import { countPhotos } from '../shared/countPhotos'
+import LoadFailed from '../components/LoadFailed'
 
 function describe(gallery: Gallery): string {
   const photos = countPhotos(gallery.total)
@@ -101,18 +102,9 @@ export default function Galleries() {
         <div className="page page--reading flex min-h-full flex-col gap-3">
           <PageTitle>{t('Shared galleries')}</PageTitle>
           {query.error ? (
-            <div className="p-6 text-center text-sm">
-              <p role="alert">
-                {t('Could not load the galleries. {message}', { message: query.error.message })}
-              </p>
-              <button
-                type="button"
-                onClick={() => query.refetch()}
-                className="btn btn--secondary mt-2"
-              >
-                {t('Try again')}
-              </button>
-            </div>
+            <LoadFailed onRetry={() => query.refetch()}>
+              {t('Could not load the galleries. {message}', { message: query.error.message })}
+            </LoadFailed>
           ) : !query.data ? (
             <Loading>{t('Loading the galleries…')}</Loading>
           ) : !query.data.length ? (

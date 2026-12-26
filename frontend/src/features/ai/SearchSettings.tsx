@@ -18,6 +18,7 @@ import List, { ListItem, ListRow } from '../../components/List'
 import OptionCards, { type OptionCard } from '../../components/OptionCards'
 import Section from '../../components/Section'
 import SwitchRow from '../../components/SwitchRow'
+import LoadFailed from '../../components/LoadFailed'
 
 export const SEARCH_KEY = ['ai-search-settings']
 
@@ -41,7 +42,11 @@ export default function SearchSettings() {
   const [editing, setEditing] = useState(false)
   const [removing, setRemoving] = useState(false)
   const [signingIn, setSigningIn] = useState<Chooser | null>(null)
-  const { data: state, error } = useQuery({
+  const {
+    data: state,
+    error,
+    refetch,
+  } = useQuery({
     queryKey: SEARCH_KEY,
     queryFn: getSearch,
     retry: false,
@@ -60,7 +65,7 @@ export default function SearchSettings() {
     ...takeAnswer,
     onSettled: () => setRemoving(false),
   })
-  if (!state) return error ? <Failure message={error.message} /> : null
+  if (!state) return error ? <LoadFailed onRetry={refetch}>{error.message}</LoadFailed> : null
 
   const { service } = state
   const busy = change.isPending || remove.isPending

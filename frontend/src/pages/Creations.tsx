@@ -19,6 +19,7 @@ import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import CollageIcon from '../shared/icons/CollageIcon'
 import { t } from '../shared/i18n'
 import { countPages, countPhotos } from '../shared/countPhotos'
+import LoadFailed from '../components/LoadFailed'
 
 function describe({ kind, size, page_count, photo_count }: CreationSummary): string {
   return [
@@ -84,18 +85,9 @@ export default function Creations() {
         <div className="page flex min-h-full flex-col gap-3">
           <PageTitle>{t('Collages')}</PageTitle>
           {query.error ? (
-            <div className="p-6 text-center text-sm">
-              <p role="alert">
-                {t('Could not load the drafts. {message}', { message: query.error.message })}
-              </p>
-              <button
-                type="button"
-                onClick={() => query.refetch()}
-                className="btn btn--secondary mt-2"
-              >
-                {t('Try again')}
-              </button>
-            </div>
+            <LoadFailed onRetry={() => query.refetch()}>
+              {t('Could not load the drafts. {message}', { message: query.error.message })}
+            </LoadFailed>
           ) : !query.data ? (
             <Loading>{t('Loading the drafts…')}</Loading>
           ) : !query.data.length ? (

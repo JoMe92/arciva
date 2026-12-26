@@ -25,6 +25,7 @@ import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import { formatNumber } from '../shared/format'
 import { useThumbSize } from '../shared/thumbSize'
 import { t } from '../shared/i18n'
+import LoadFailed from '../components/LoadFailed'
 
 /** Deleted photos, until they are restored or deleted for good. */
 export default function Trash() {
@@ -212,18 +213,9 @@ export default function Trash() {
           <section aria-label={t('Photos')} className="min-h-0 flex-1">
             {query.error ? (
               message(
-                <>
-                  <p role="alert">
-                    {t('Could not load the trash. {message}', { message: query.error.message })}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => query.refetch()}
-                    className="btn btn--secondary btn--compact"
-                  >
-                    {t('Try again')}
-                  </button>
-                </>
+                <LoadFailed onRetry={() => query.refetch()}>
+                  {t('Could not load the trash. {message}', { message: query.error.message })}
+                </LoadFailed>
               )
             ) : query.isLoading ? (
               <div className="flex h-full">

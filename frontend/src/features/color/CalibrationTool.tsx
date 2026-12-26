@@ -10,6 +10,7 @@ import {
 } from '../../shared/api/profiles'
 import { calibrationForEdits, filmForEdits, kelvinText, PROFILES_KEY } from './colorValues'
 import { rich, t } from '../../shared/i18n'
+import LoadFailed from '../../components/LoadFailed'
 
 const headingClasses = 'mb-2 text-xs font-medium text-text-muted'
 
@@ -101,7 +102,7 @@ export function CalibrationTool({
   /** Without it, charts cannot be read here. */
   onUseChart?: () => void
 }) {
-  const { data = [], isError } = useProfiles()
+  const { data = [], isError, refetch } = useProfiles()
   // Asked by the tool for the profiles above.
   const { data: photo } = useQuery({
     enabled: false,
@@ -172,15 +173,13 @@ export function CalibrationTool({
           {t('Use a color chart…')}
         </button>
       ) : null}
+      {isError ? (
+        <LoadFailed onRetry={refetch}>{t('Your calibrations could not be loaded.')}</LoadFailed>
+      ) : null}
       <p className="text-xs text-text-muted">
-        {isError
-          ? rich(
-              'Your calibrations could not be loaded. For a photo that shows a ColorChecker Classic. <0>Manage color profiles</0>',
-              [<Link to="/color-profiles" className="font-semibold underline" />]
-            )
-          : rich('For a photo that shows a ColorChecker Classic. <0>Manage color profiles</0>', [
-              <Link to="/color-profiles" className="font-semibold underline" />,
-            ])}
+        {rich('For a photo that shows a ColorChecker Classic. <0>Manage color profiles</0>', [
+          <Link to="/color-profiles" className="font-semibold underline" />,
+        ])}
       </p>
     </div>
   )

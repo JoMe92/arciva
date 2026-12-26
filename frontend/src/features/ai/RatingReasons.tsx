@@ -7,6 +7,7 @@ import { SparkIcon } from './SparkIcon'
 import { AI_KEY, useAi } from './useAi'
 import { count, t } from '../../shared/i18n'
 import { formatDate, formatPercent } from '../../shared/format'
+import LoadFailed from '../../components/LoadFailed'
 
 const muted = 'text-text-muted'
 const NAMES = { technique: t('Technique'), composition: t('Composition'), subject: t('Subject') }
@@ -26,7 +27,11 @@ export default function RatingReasons({
 }) {
   const ai = useAi().data
   const client = useQueryClient()
-  const { data: opinion, error } = useQuery({
+  const {
+    data: opinion,
+    error,
+    refetch,
+  } = useQuery({
     // Is refreshed together with the suggestions.
     queryKey: ['ai-suggestions', 'opinion', assetId],
     queryFn: () => getOpinion(assetId),
@@ -37,11 +42,7 @@ export default function RatingReasons({
     onSuccess: (next: AiState) => client.setQueryData(AI_KEY, next),
   })
   if (error) {
-    return (
-      <p role="alert" className="field-error">
-        {t('The reasons could not be loaded.')}
-      </p>
-    )
+    return <LoadFailed onRetry={refetch}>{t('The reasons could not be loaded.')}</LoadFailed>
   }
   if (!opinion) return null
   const explained = opinion.parts.some(({ reason }) => reason)

@@ -25,6 +25,7 @@ import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import SimilarIcon from '../shared/icons/SimilarIcon'
 import TrashIcon from '../shared/icons/TrashIcon'
 import { count, t } from '../shared/i18n'
+import LoadFailed from '../components/LoadFailed'
 
 /** As many as the server gives. */
 const MOST_GROUPS = 1000
@@ -172,18 +173,9 @@ export default function Similar() {
             </label>
           ) : null}
           {query.error ? (
-            <div className="m-auto text-center text-sm">
-              <p role="alert">
-                {t('Could not compare the photos. {message}', { message: query.error.message })}
-              </p>
-              <button
-                type="button"
-                onClick={() => query.refetch()}
-                className="btn btn--secondary mt-2"
-              >
-                {t('Try again')}
-              </button>
-            </div>
+            <LoadFailed onRetry={() => query.refetch()}>
+              {t('Could not compare the photos. {message}', { message: query.error.message })}
+            </LoadFailed>
           ) : query.isLoading ? (
             <Loading>{t('Comparing your photos…')}</Loading>
           ) : groups.length ? (

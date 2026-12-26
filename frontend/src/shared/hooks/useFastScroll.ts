@@ -6,7 +6,7 @@ const PASSING_SCREENS = 0.75
 const PASSING_SCREENS_PER_SECOND = 5
 /** Shorter times say little about the speed, because steps come unevenly. */
 const MEASURED_MS = 60
-const SETTLED_MS = 120
+const SETTLED_MS = 50
 
 /** Whether a list moves too fast to look at photos. */
 class Passing {

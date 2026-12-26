@@ -126,7 +126,7 @@ The system SHALL stop loading the image of a tile that has left the grid. While 
 
 #### Scenario: Pull the handle
 - **WHEN** a user pulls the handle for dates across thousands of photos and lets go
-- **THEN** the photos there are the next to load, and none of those on the way
+- **THEN** the photos on the screen are the next to load, then those around them, and none of those on the way
 
 #### Scenario: Slower again
 - **WHEN** a fast movement slows down

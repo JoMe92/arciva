@@ -42,6 +42,10 @@ export function GridPicture({ ratio, covered, ...image }: GridPictureProps) {
   const attach = useCallback((img: HTMLImageElement | null) => {
     if (!img) return
     createdRef.current = performance.now()
+    // After a jump, dozens of images begin at once. The browser asks for them only after
+    // this, so what is on the screen comes before what is prepared around it.
+    const { top, bottom } = img.getBoundingClientRect()
+    if (bottom > 0 && top < window.innerHeight) img.fetchPriority = 'high'
     return () =>
       // Later, because React also calls this for an image that stays.
       queueMicrotask(() => {

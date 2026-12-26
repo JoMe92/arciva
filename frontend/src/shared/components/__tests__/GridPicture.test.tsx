@@ -61,6 +61,21 @@ it('waits while the grid passes, and does not take away what is there', async ()
   expect(image(show('/other.jpg'))).toBeNull()
 })
 
+it('asks for the photos on the screen first', () => {
+  const at = (top: number) => {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+      top,
+      bottom: top + 200,
+    } as DOMRect)
+    const { container } = render(<GridPicture src={`/at${top}.jpg`} />)
+    vi.restoreAllMocks()
+    return image(container)!.fetchPriority
+  }
+  expect(at(100)).toBe('high')
+  expect(at(-300)).not.toBe('high')
+  expect(at(window.innerHeight + 10)).not.toBe('high')
+})
+
 it('stops loading when the tile is gone', async () => {
   const { container, unmount } = render(
     <StrictMode>

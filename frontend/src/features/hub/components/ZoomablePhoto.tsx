@@ -2,6 +2,7 @@ import React, { useEffect, useImperativeHandle, useLayoutEffect, useRef, useStat
 import { useCompactLayout } from '../../../shared/hooks/useCompactLayout'
 import { SwipeNeighbours, type SwipeNeighbour } from '../../../shared/components/SwipeNeighbours'
 import { DOUBLE_TAP_MS, useSingleTap } from '../../../shared/hooks/useSingleTap'
+import { useSwipeAway, type Away } from '../../../shared/hooks/useSwipeAway'
 import { useSwipeTrack } from '../../../shared/hooks/useSwipeTrack'
 import { PREVIEW_LONG_EDGE, useSharpPart } from '../../../shared/hooks/useSharpPart'
 import { ZoomControls } from '../../workspace/components/ZoomControls'
@@ -33,6 +34,8 @@ export default function ZoomablePhoto({
   previous,
   next,
   onSwipe,
+  onAway,
+  onLean,
   photoOnly,
   onPhotoOnlyChange,
   adjustments = null,
@@ -56,6 +59,9 @@ export default function ZoomablePhoto({
   previous?: SwipeNeighbour | null
   next?: SwipeNeighbour | null
   onSwipe?: (delta: 1 | -1) => void
+  /** The finger has moved the photo out of the picture, or would do so now. */
+  onAway?: (direction: Away) => void
+  onLean?: (direction: Away | null) => void
   /** Everything but the photo is hidden. A tap changes that. */
   photoOnly?: boolean
   onPhotoOnlyChange?: (photoOnly: boolean) => void
@@ -99,6 +105,7 @@ export default function ZoomablePhoto({
     hasNext: !!next,
     onStep: (delta) => onSwipe?.(delta),
   })
+  const away = useSwipeAway({ trackRef, photoId: assetId, onAway, onLean })
 
   useLayoutEffect(() => {
     const node = areaRef.current
@@ -203,9 +210,13 @@ export default function ZoomablePhoto({
     pointers.current.set(event.pointerId, point)
     single.current = pointers.current.size === 1 ? point : null
     setMoving(true)
-    if (!single.current) swipe.cancel()
-    else if (onSwipe && !zoomed && event.pointerType === 'touch')
+    if (!single.current) {
+      swipe.cancel()
+      away.cancel()
+    } else if (onSwipe && !zoomed && event.pointerType === 'touch') {
       swipe.start(point, event.timeStamp)
+      away.start(point, event.timeStamp)
+    }
   }
   const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
     const before = pointers.current.get(event.pointerId)
@@ -220,17 +231,24 @@ export default function ZoomablePhoto({
     }
     pointers.current.set(event.pointerId, point)
     if (zoomed) zoomBy(1, before, point)
-    else swipe.move(point, event.timeStamp)
+    else {
+      swipe.move(point, event.timeStamp)
+      away.move(point, event.timeStamp)
+    }
   }
   const handlePointerEnd = (event: React.PointerEvent<HTMLDivElement>) => {
     if (!pointers.current.delete(event.pointerId)) return
     if (!pointers.current.size) setMoving(false)
     const start = single.current
     single.current = null
-    if (event.type !== 'pointerup') swipe.cancel()
+    if (event.type !== 'pointerup') {
+      swipe.cancel()
+      away.cancel()
+    }
     if (!start || event.type !== 'pointerup') return
     const point = { x: event.clientX, y: event.clientY }
-    if (swipe.end(point, event.timeStamp)) return
+    const wasSwipe = swipe.end(point, event.timeStamp)
+    if (away.end(point, event.timeStamp) || wasSwipe) return
     if (Math.hypot(point.x - start.x, point.y - start.y) > TAP_DISTANCE) return
     const last = lastTap.current
     const twice =

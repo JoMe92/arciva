@@ -8,6 +8,7 @@ import { useAuth } from '../features/auth/AuthContext'
 import PhoneLeftovers from '../features/phone/PhoneLeftovers'
 import RuleCard from '../features/phone/RuleCard'
 import RuleDialog from '../features/phone/RuleDialog'
+import SortOutLink from '../features/phone/SortOutLink'
 import { problems } from '../features/phone/problems'
 import { useBackup, useBackupChange, withPermission } from '../features/phone/useBackup'
 import { changeBackup, confirmRules, type BackupStatus } from '../shared/backup'
@@ -75,7 +76,9 @@ function Rules({ status }: { status: BackupStatus }) {
             ? t(
                 'Another account has set up the backup of this phone. Turn it on to use its albums with your account.'
               )
-            : t('The rules wait. Turn the backup on to use them with this server and this account.')}
+            : t(
+                'The rules wait. Turn the backup on to use them with this server and this account.'
+              )}
         </p>
       )}
       {problem ? <p className="message message--warning">{problem}</p> : null}
@@ -162,6 +165,7 @@ export default function ThisPhone() {
             <>
               {data.rules ? <Rules status={data} /> : <SimpleBackup data={data} />}
               <PhoneLeftovers />
+              <SortOutLink />
             </>
           ) : error ? (
             <div className="m-auto text-center text-body">

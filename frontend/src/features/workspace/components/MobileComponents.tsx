@@ -275,6 +275,7 @@ export function CullingBar({
   disabled,
   suggestion,
   suggested = 0,
+  suggestsDelete = false,
   onUseSuggestion,
   position,
   photoActions,
@@ -286,6 +287,8 @@ export function CullingBar({
   suggestion?: AiSuggestion | null
   /** How many of the photos have a suggestion the user has not decided about. */
   suggested?: number
+  /** The AI suggests to delete the open photo. Its info says why. */
+  suggestsDelete?: boolean
   onUseSuggestion?: () => void
   /** Where the user is. Phones say it in the header. */
   position?: string
@@ -394,11 +397,17 @@ export function CullingBar({
         </button>
         <button
           type="button"
-          aria-label={t('Reject')}
+          aria-label={suggestsDelete ? t('Reject. AI suggests to delete it') : t('Reject')}
+          title={suggestsDelete ? t('AI suggests to delete it') : undefined}
           aria-pressed={photo.rejected}
           onClick={() => onChange({ rejected: !photo.rejected })}
-          className={flagClass(photo.rejected, 'bg-danger-fill text-white')}
+          className={
+            suggestsDelete
+              ? 'btn btn--ai relative w-control px-0'
+              : flagClass(photo.rejected, 'bg-danger-fill text-white')
+          }
         >
+          {suggestsDelete ? <SparkIcon className="absolute right-1 top-1 h-3 w-3" /> : null}
           <svg
             viewBox="0 0 24 24"
             className="h-5 w-5"

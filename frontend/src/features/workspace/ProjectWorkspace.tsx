@@ -122,6 +122,8 @@ import { usePhotoSource } from '../../shared/hooks/usePhotoSource'
 import { useServerCan } from '../../shared/hooks/useServerCan'
 import { showsSource, type SourceFilter } from '../../shared/sourceFilter'
 import { usePhotoKind } from '../../shared/hooks/usePhotoKind'
+import { useKeepPhotos } from '../../shared/hooks/useKeepPhotos'
+import { DiscardNote, openDiscard } from '../ai/discard'
 import PhotoKindDialog from '../../components/modals/PhotoKindDialog'
 import { usePhotoPlaces } from '../../shared/hooks/usePhotoPlaces'
 import { usePhotoTexts } from '../../shared/hooks/usePhotoTexts'
@@ -602,6 +604,7 @@ export function mapAssetToPhoto(item: AssetListItem, existing?: Photo): Photo {
     // Null is an answer too: somebody took the mark back.
     source: item.source === undefined ? existing?.source : item.source,
     kind: item.kind === undefined ? existing?.kind : item.kind,
+    aiDiscard: item.ai_discard ?? false,
     metadataWarnings: Array.isArray(item.metadata_warnings)
       ? item.metadata_warnings
       : (existing?.metadataWarnings ?? []),
@@ -3034,6 +3037,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     })
     await refreshAssets()
   }, [queryClient, refreshAssets])
+  const refreshAfterKeeping = useCallback(async () => {
+    void queryClient.invalidateQueries({ queryKey: ['ai-suggestions', 'opinion'] })
+    await refreshAfterDates()
+  }, [queryClient, refreshAfterDates])
   const changeDates = usePhotoDates({
     refresh: refreshAfterDates,
     notify: setNotice,
@@ -3077,6 +3084,19 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       : undefined
   const canKinds = useServerCan('photo-kinds')
   const changeKind = usePhotoKind({ refresh: refreshAfterDates, notify: setNotice, pushStep })
+  const canDiscard = useServerCan('phone-ai')
+  const endSuggestions = useCallback((ids: string[]) => {
+    const kept = new Set(ids)
+    setPhotos((prev) =>
+      prev.map((photo) => (kept.has(photo.id) ? { ...photo, aiDiscard: false } : photo))
+    )
+  }, [])
+  const keepPhotos = useKeepPhotos({
+    show: endSuggestions,
+    refresh: refreshAfterKeeping,
+    notify: setNotice,
+    pushStep,
+  })
   const [sorting, setSorting] = useState<Photo[] | null>(null)
   const askForKind =
     canKinds && allFromPhone && possibleFor('details', selectedPhotos)
@@ -3666,6 +3686,16 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       ) : (
         <InThisPhoto assetId={currentPhoto.id} />
       )}
+      {canDiscard && openDiscard(currentPhoto) && possibleFor('ai', [currentPhoto]) ? (
+        <DiscardNote
+          assetId={currentPhoto.id}
+          onKeep={() => {
+            const { id: photoId, isStacked, pairedAssetId } = currentPhoto
+            const ids = isStacked && pairedAssetId ? [photoId, pairedAssetId] : [photoId]
+            void keepPhotos(ids, 1)
+          }}
+        />
+      ) : null}
       {suggestions[currentPhoto.id] ? (
         <RatingReasons
           assetId={currentPhoto.id}
@@ -3833,6 +3863,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         value={currentPhoto}
         suggestion={openSuggestion(currentPhoto, suggestions)}
         suggested={withSuggestion([currentPhoto]).length}
+        suggestsDelete={Boolean(canDiscard) && openDiscard(currentPhoto)}
         onUseSuggestion={() => acceptAiRatings([currentPhoto])}
         position={photoPosition}
         photoActions={isMobileLayout ? undefined : photoActions}

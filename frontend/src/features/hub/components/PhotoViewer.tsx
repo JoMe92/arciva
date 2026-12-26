@@ -27,6 +27,8 @@ import { useKnownTile } from '../lightPhotos'
 import type { HubTile } from '../types'
 import { photoDateLabel } from '../utils'
 import { canDo } from '../../../shared/library'
+import { DiscardNote } from '../../ai/discard'
+import { suggestsDiscard } from '../discardPhotos'
 import { rawText } from '../../phone/rawText'
 import { t } from '../../../shared/i18n'
 
@@ -49,6 +51,8 @@ type PhotoViewerProps = {
   onExport: () => void
   onShowDetails: () => void
   onDelete: () => void
+  /** Without it, the server does not suggest to delete photos. */
+  onKeep?: () => void
   onClose: () => void
 }
 
@@ -64,6 +68,7 @@ export default function PhotoViewer({
   onExport,
   onShowDetails,
   onDelete,
+  onKeep,
   onClose,
 }: PhotoViewerProps) {
   const dialogRef = useRef<HTMLDivElement>(null)
@@ -398,6 +403,11 @@ export default function PhotoViewer({
               ? t('Only this phone has it so far.')
               : t('Only this phone has it so far. Add it to a project to rate and edit it.')}
         </p>
+      ) : null}
+      {onKeep && suggestsDiscard(photo) && canDo('ai', photo) ? (
+        <div className={`flex-shrink-0 px-3 pt-3 ${photoOnly ? 'hidden' : ''}`}>
+          <DiscardNote key={photo.asset_id} assetId={photo.asset_id} onKeep={onKeep} onPhoto />
+        </div>
       ) : null}
       <div
         className={`viewer-actions flex-shrink-0 items-center gap-2 overflow-x-auto p-3 ${photoOnly ? 'hidden' : 'flex'}`}

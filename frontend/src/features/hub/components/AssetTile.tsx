@@ -3,6 +3,8 @@ import { gridSrcSet } from '../../../shared/api/gridImages'
 import { withBase } from '../../../shared/api/base'
 import type { ImageHubAsset } from '../../../shared/api/hub'
 import { openSuggestion, SuggestionBadge } from '../../ai/suggestions'
+import { DiscardBadge } from '../../ai/discard'
+import { suggestsDiscard } from '../discardPhotos'
 import BrokenPhoto from '../../../components/BrokenPhoto'
 import { SelectButton, SelectMark } from '../../../components/SelectMark'
 import type { HubTile, HubViewMode } from '../types'
@@ -74,7 +76,8 @@ function TileRating({ asset, className }: { asset: ImageHubAsset; className: str
         { [asset.asset_id]: { rating: asset.ai_rating, pick: Boolean(asset.ai_pick) } }
       )
     : null
-  if (!asset.rating && !suggestion) return null
+  const discard = suggestsDiscard(asset)
+  if (!asset.rating && !suggestion && !discard) return null
   return (
     <span
       title={
@@ -82,7 +85,7 @@ function TileRating({ asset, className }: { asset: ImageHubAsset; className: str
           ? t('Rated in {value}', { value: asset.projects.map(({ title }) => title).join(', ') })
           : undefined
       }
-      className={`absolute left-1.5 inline-flex rounded-full bg-black/60 px-1 py-0.5 text-[11px] font-semibold text-white ${className}`}
+      className={`absolute left-1.5 inline-flex items-center gap-0.5 rounded-full bg-black/60 px-1 py-0.5 text-[11px] font-semibold text-white ${className}`}
     >
       {asset.rating ? (
         <span
@@ -95,6 +98,7 @@ function TileRating({ asset, className }: { asset: ImageHubAsset; className: str
       ) : (
         <SuggestionBadge suggestion={suggestion} onPhoto />
       )}
+      {discard ? <DiscardBadge onPhoto /> : null}
     </span>
   )
 }
@@ -175,7 +179,7 @@ export default function AssetTile({
       onContextMenu={onContextMenu}
       disabled={disabled}
       aria-pressed={selected}
-      aria-label={`${name}, ${date}${primary.type === 'VIDEO' ? t(', video') : ''}${primary.exported ? t(', export') : ''}${primary.broken ? t(', could not be read') : ''}${onlyHere ? t(', only on this phone') : ''}${fromPhone ? t(', from the phone') : ''}${goesHome ? t(', not at home yet') : ''}${disabled ? t(', already in this project') : ''}`}
+      aria-label={`${name}, ${date}${primary.type === 'VIDEO' ? t(', video') : ''}${primary.exported ? t(', export') : ''}${primary.broken ? t(', could not be read') : ''}${onlyHere ? t(', only on this phone') : ''}${fromPhone ? t(', from the phone') : ''}${goesHome ? t(', not at home yet') : ''}${suggestsDiscard(primary) ? t(', suggested to delete') : ''}${disabled ? t(', already in this project') : ''}`}
       className={`relative flex h-full w-full min-w-0 overflow-hidden text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed ${
         list
           ? 'items-center gap-3 rounded-lg border bg-[var(--surface,#FFFFFF)] px-3'
@@ -206,6 +210,7 @@ export default function AssetTile({
                   : t('Only on this phone')
                 : type}
               {fromPhone ? ` · ${t('From the phone')}` : null}
+              {suggestsDiscard(primary) ? ` · ${t('Suggested to delete')}` : null}
             </span>
           </span>
           <span className="hidden w-28 text-xs text-[var(--text-muted,#6B645B)] md:block">

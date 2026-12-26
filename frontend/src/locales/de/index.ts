@@ -5,6 +5,7 @@ import devices from './devices'
 import library from './library'
 import phone from './phone'
 import fromServer from './server'
+import sorting from './sorting'
 import start from './start'
 import visitor from './visitor'
 import workspace from './workspace'
@@ -19,6 +20,7 @@ export default {
     ...develop,
     ...devices,
     ...phone,
+    ...sorting,
     ...creations,
     ...assistant,
   },

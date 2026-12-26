@@ -40,6 +40,8 @@ With `http://`, others in the network can read your password and photos on the w
 3. Choose a **project**, or make a new one. In a project you can rate and edit the photos. Without one, they only go to your library.
 4. Choose **Save**, and allow Arciva to see all photos.
 
+If you use the [AI](suggestions.md#switch-on-the-ai), the app then asks once whether it may also look at the [photos of your phone](suggestions.md#photos-of-your-phone). Without an answer, it may not.
+
 New photos and videos are then sent by themselves, also while the app is closed. Until then, they are in your library with **On phone** or **Waits for Wi-Fi**, and you can [work with them already](#photos-that-only-the-phone-has).
 
 **Several rules.** With **Add rule**, other albums can go to another project. An album belongs to one rule. Each rule has two choices of its own:
@@ -51,6 +53,7 @@ You can also begin at a project: choose **Photos of this phone** in its menu **â
 
 **This phone** shows for each rule how many photos are backed up, how many wait and why, and which ones could not be sent. It also counts photos that belong to no rule, and files that are larger than your server accepts. A first backup of many photos takes several days, or one evening if you leave Arciva open.
 
+- **Sort out phone photos** shows [what could go](library.md#sort-out-the-photos-of-your-phone).
 - Photos you delete in Arciva stay on the phone, and are not sent again.
 - If you delete the project of a rule, new photos go to your library, and the rule asks for another project.
 - If you take a photo out of a project and later set up a new phone with the same photos and a rule for this project, the photo is put into it again.

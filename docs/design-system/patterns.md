@@ -1,5 +1,7 @@
 # Patterns
 
+How elements work together. [Screens](screens.md) says what is where, [Interactions](interactions.md) what a click, a tap and a key do, and every rule here has a number in [Rules](rules.md).
+
 ## Layout
 
 `useCompactLayout` is the only decision: `compact` below 1024 px width or 500 px height, `short` below 500 px height. Do not invent other widths for it.
@@ -21,7 +23,7 @@
 - Fixed bars use `.safe-top`, `.safe-bottom` and `.safe-x`, so that nothing lies under the notch or the home indicator. Elsewhere, `var(--safe-top)`, `--safe-right`, `--safe-bottom` and `--safe-left` say how much room is needed, not `env(safe-area-inset-top)`: the app for Android sets them itself.
 - Nothing scrolls sideways, except strips that are made for it.
 - The most important action on a phone is in reach of the thumb, at the bottom.
-- The same function has the same name and icon on every device.
+- The same function has the same name, the same icon and the same place in its row, on every device and every page.
 
 ## Dialogs
 
@@ -60,6 +62,7 @@ There is only one dialog at a time. It does not open by itself, and never when t
 - What takes longer than about a second shows progress; what takes longer than about ten can be cancelled or goes on in the background.
 - News that somebody else has caused, such as the selection of a client, is announced where the user is: `.badge--news` with a number on the way there, on every page, until it was looked at.
 - `window.alert` and `window.confirm` are not used.
+- An address that does not exist says so, and offers a way on.
 
 ## Sending and saving
 
@@ -86,6 +89,8 @@ Who sends a message trusts that it arrives, and goes on. Arciva works the same w
 - While a sharper version loads, the small one stays visible. Nothing jumps: the room is reserved.
 - Zoom follows the finger or the pointer.
 - "Hold to show the original" compares with the photo before the edits.
+- An open photo looks and works the same wherever it was opened from: in a project, in the library, in a shared gallery.
+- In a strip of photos, the open one is in the middle, so that the next ones can be seen.
 
 ## Suggestions of the AI
 
@@ -93,6 +98,7 @@ Who sends a message trusts that it arrives, and goes on. Arciva works the same w
 - A suggestion never looks like a rating of the user, and disappears once the user has decided.
 - The AI changes nothing on its own. "Use" takes a suggestion over, and it can be undone.
 - A suggestion says why. The reasons are closed at first and open with one press (`RatingReasons.tsx`).
+- Before the AI works on photos, the interface says where they go, how long it takes and what it uses up.
 - The assistant is in reach on every page. A view that fills the screen shows `<AgentButton onPhoto />` among its controls, tells what it shows with `useTellAgent(…, 'over')`, and has the class `beside-assistant`, which leaves room for the chat, so that the photo stays visible.
 - Without AI, nothing of it is visible, and nothing is missing. If the program is installed on the server, the place of the assistant leads to the settings.
 
@@ -130,3 +136,5 @@ Who sends a message trusts that it arrives, and goes on. Arciva works the same w
 | Auto | Auto enhance |
 | Edit all (of the selected photos) | Batch |
 | Selection (what a client has chosen) | Choices, feedback |
+| Clear filters | Reset filters, Clear all |
+| Keep (in a question before deleting) | Keep it, No |

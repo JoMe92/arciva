@@ -27,7 +27,7 @@ const LISTS: Record<string, [count: number, why: string]> = {
   'components/FreeSpaceDialog.tsx': [0, ''],
   'components/modals/DeleteModal.tsx': [0, ''],
   'components/modals/PhotoDateDialog.tsx': [0, ''],
-  'components/modals/PhotoPlaceDialog.tsx': [0, ''],
+  'components/modals/PhotoPlaceDialog.tsx': [1, 'the time zones'],
   'components/modals/ProjectFields.tsx': [0, ''],
   'features/color/NewFilmDialog.tsx': [0, ''],
   'features/creations/ExportCreationDialog.tsx': [0, ''],

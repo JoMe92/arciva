@@ -149,6 +149,8 @@ describe('selected photos', () => {
       expect(source(path), path).toContain('<SelectMark selected={')
       expect(source(path), path).toContain("? 'ring-2 ring-primary' : ''")
     }
+    // A ring of the button itself would lie below the photo.
+    expect(source('features/hub/components/AssetTile.tsx')).toContain('after:ring-inset')
     const marks = places(
       (text) =>
         classLists(text).filter((list) =>

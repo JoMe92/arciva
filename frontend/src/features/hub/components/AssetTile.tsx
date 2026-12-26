@@ -189,7 +189,8 @@ export default function AssetTile({
           : `flex-col ${compact ? 'rounded' : 'rounded-lg border bg-[var(--surface,#FFFFFF)]'}`
       } ${
         selected
-          ? 'border-[var(--primary,#A56A4A)] ring-2 ring-inset ring-[var(--primary,#A56A4A)]'
+          ? // Above the photo, which would hide a ring of the button itself.
+            'border-primary after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:ring-[3px] after:ring-inset after:ring-primary'
           : 'border-[var(--border,#E1D3B9)] hover:border-[var(--text-muted,#6B645B)]'
       }`}
     >

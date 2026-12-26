@@ -26,6 +26,12 @@ export default function MeaningSearchBar({
         >
           <SparkIcon className="h-4 w-4" />
           {t('Search by meaning')}
+          <kbd
+            aria-hidden="true"
+            className="rounded border border-border px-1 font-sans text-caption font-normal text-text-muted pointer-coarse:hidden"
+          >
+            {t('Enter', undefined, 'key')}
+          </kbd>
         </button>
       ) : (
         <>

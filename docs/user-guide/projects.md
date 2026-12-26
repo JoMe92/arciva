@@ -18,7 +18,7 @@ In the **Info** tab, **Also in** lists the other projects with this photo. **Use
 
 ## Create a project
 
-Choose **New project** on the start page, or press `Ctrl`+`N`. Enter a name. Under **Description, client and tags** you can add details that help you find the project later.
+Choose **New project** on the start page, or press `N`. Enter a name. Under **Description, client and tags** you can add details that help you find the project later.
 
 You can also import photos into the library first and sort them into projects afterwards.
 
@@ -26,7 +26,7 @@ You can also import photos into the library first and sort them into projects af
 
 ## Find a project
 
-Use the search on the start page, or filter by year, month, client and tags. The filters appear once you have projects.
+Type a part of the name in the search on the start page, or press `/` to get there. `Enter` opens the first match. **Filters** beside it narrows the list down by client, year, month and tags. Both appear once you have projects.
 
 As long as a search or a filter is active, a bar above the projects says so. It names every filter and how many projects are left. Tap a filter to remove only that one, or **Clear all** to see everything again.
 
@@ -38,21 +38,21 @@ Numbers with "so far" can still grow. You can already look at photos, rate and e
 
 ## Change a project
 
-Open the menu on a project tile, or the project settings inside the project. You can change the name, client, description, tags and cover. Changes are saved as you make them.
+Open the menu on a project tile and choose **Project settings**, or open the settings inside the project. You can change the name, client, description, tags and cover. Changes are saved as you make them.
 
 ![The window for the details of a project](images/project-details.webp "Details of a project")
 
 ## Back up a project, or move it
 
-Open the details of a project and choose **Download a backup**. You get one ZIP file with the original photos, stars, labels, edits, versions and stacks, for example to keep a finished job on another disk, or to move it from the desktop application to your server. Photos in the trash are not in it.
+Open the menu on a project tile and choose **Download a backup**. You get one ZIP file with the original photos, stars, labels, edits, versions and stacks, for example to keep a finished job on another disk, or to move it from the desktop application to your server. Photos in the trash are not in it.
 
-To bring it back, choose **New project** and then **Restore a backup…**. Arciva always makes a new project of the file, so nothing you have is replaced. Photos that are already in your library are used again and keep their date, texts and orientation. Choose the file as it was downloaded: Arciva does not read it if another program has packed it again.
+To bring it back, open the menu beside **New project**, or **+** on a phone, and choose **Restore a backup…**. The window stays open until the backup is there. Arciva always makes a new project of the file, so nothing you have is replaced. Photos that are already in your library are used again and keep their date, texts and orientation. Choose the file as it was downloaded: Arciva does not read it if another program has packed it again.
 
 This does not replace a [backup of the whole server](../self-hosting.md#backup), which also has accounts, settings and all projects.
 
 ## Archive
 
-**Archive** hides a finished project from the start page. Its photos stay in the library, and nothing is deleted. Open the archive from the start page and choose **Unarchive** to bring the project back.
+**Archive**, in the menu on a project tile, hides a finished project from the start page. Its photos stay in the library, and nothing is deleted. Open the archive from the start page and choose **Unarchive** to bring the project back.
 
 ## Delete
 

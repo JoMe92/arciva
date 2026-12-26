@@ -6,8 +6,11 @@ import { t } from '../../shared/i18n'
 /** Makes a new project of a backup. */
 export default function RestoreBackup({
   onRestored,
+  onBusyChange,
 }: {
   onRestored: (project: ProjectApiResponse) => void
+  /** While a backup is sent and unpacked, the dialog around it must not close. */
+  onBusyChange?: (busy: boolean) => void
 }) {
   const inputRef = useRef<HTMLInputElement>(null)
   const abortRef = useRef<AbortController | null>(null)
@@ -20,6 +23,7 @@ export default function RestoreBackup({
     abortRef.current = controller
     setError(null)
     setSent(0)
+    onBusyChange?.(true)
     try {
       onRestored(await restoreBackup(file, { signal: controller.signal, onProgress: setSent }))
     } catch (reason) {
@@ -27,11 +31,12 @@ export default function RestoreBackup({
       setError(reason instanceof Error ? reason.message : t('Try it again.'))
     } finally {
       setSent(null)
+      onBusyChange?.(false)
     }
   }
 
   return (
-    <section className="border-t border-border pt-4" aria-label={t('From a backup')}>
+    <section aria-label={t('From a backup')}>
       {sent === null ? (
         <>
           <button

@@ -98,7 +98,7 @@ const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({
         <RecognitionSettings />
       </Part>
       <Part id="settings-photos">
-        <BackupSettings />
+        <BackupSettings onLeave={onClose} />
         <StorageSettings />
         <OriginalsSettings />
         <Section

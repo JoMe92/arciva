@@ -35,13 +35,26 @@ With `http://`, others in the network can read your password and photos on the w
 
 ### Back up the photos of the phone
 
-1. Open **Settings → Photos → Backup of this phone**, and turn on **Back up new photos and videos**.
-2. Allow Arciva to see all photos.
-3. Choose the albums. At first, it is only the camera.
+1. Open the menu **⋮** and choose **This phone**, then **Set up the backup**.
+2. Choose the albums. At first, it is only the camera.
+3. Choose a **project**, or make a new one. In a project you can rate and edit the photos. Without one, they only go to your library.
+4. Choose **Save**, and allow Arciva to see all photos.
 
-New photos then go to your library, also while the app is closed. Photos that still wait are in the library with **On phone**. Arciva uses Wi-Fi only, unless you turn on **Also with mobile data**. Android stops long work in the background after some minutes, so keep Arciva open for the first backup of many photos.
+New photos and videos are then sent by themselves, also while the app is closed. Until then, they are in your library with **On phone** or **Waits for Wi-Fi**.
+
+**Several rules.** With **Add rule**, other albums can go to another project. An album belongs to one rule. Each rule has two choices of its own:
+
+- **Also with mobile data:** otherwise the photos wait for Wi-Fi. A Wi-Fi that Android calls metered counts as mobile data.
+- **Only new photos from today:** leaves out what came to the phone before.
+
+You can also begin at a project: choose **Photos of this phone** in its menu **⋮**, or **Back up photos of this phone into it** when you make a new project.
+
+**This phone** shows for each rule how many photos are backed up, how many wait and why, and which ones could not be sent. It also counts photos that belong to no rule, and files that are larger than your server accepts. A first backup of many photos takes several days, or one evening if you leave Arciva open.
 
 - Photos you delete in Arciva stay on the phone, and are not sent again.
+- If you delete the project of a rule, new photos go to your library, and the rule asks for another project.
+- If you take a photo out of a project and later set up a new phone with the same photos and a rule for this project, the photo is put into it again.
+- After a change of the server or the account, the rules wait until you turn on the backup again.
 - **Free up space** deletes photos from the phone that are safely on the server. Arciva checks each one right before. Needs Android 11 or later.
 
 ### Work without a connection
@@ -92,7 +105,8 @@ To work with several photos, choose **Select** in the grid and tap them. The bar
 
 ## Get photos from the phone into Arciva
 
-- **In the app:** open **Import** and choose **From this device**. Keep the app open until the upload is done, because phones stop apps in the background.
+- **In the app for Android:** open **Import** in a project and choose **From this device**. You can close the app afterwards. The photos are sent like those of the backup, with mobile data only if the rule of the project allows it.
+- **In a browser, or into the library:** keep Arciva open until the upload is done, because phones stop apps in the background.
 - **By itself:** with the [backup of the app for Android](#back-up-the-photos-of-the-phone).
 - **From other apps (Android, if Arciva is installed in one of the two ways):** share photos in your gallery and choose **Arciva**. It asks where the photos should go before it imports them.
 

@@ -328,7 +328,7 @@ A photo is in one of these places, and its tile says which:
 | On the server, picture on the phone | Picture | Look, rate, edit with the preview |
 | On the server, nothing on the phone | **Blurred colours and a cloud** | Rate, flag, move to a project or the trash |
 
-**The blurred tile.** Each photo gets a tiny picture that is part of the list (`assets.placeholder`). It is a ThumbHash: about 25 bytes, under the MIT licence, with Rust and JavaScript code of its author. It keeps the shape and colours of the photo, so the timeline keeps its form, and nobody takes a grey field for a missing photo. The placeholder is only in the pages of `/assets`, not in the compact list of all photos. A tap offers "Load this photo", with its size.
+**The blurred tile.** Each photo gets a tiny picture that is part of the list (`assets.placeholder`). It is a ThumbHash: about 25 bytes, under the MIT licence. The server makes it in Python with the smallest preview, and the interface shows it with the JavaScript code of its author. It keeps the shape and colours of the photo, so the timeline keeps its form, and nobody takes a grey field for a missing photo. The placeholder is only in the pages of `/assets`, not in the compact list of all photos. A tap offers "Load this photo", with its size.
 
 **What is on the phone.** Only the app knows which pictures it has kept. It gets a call that answers, for a list of photos, which sizes are here, and an event when that changes. A photo "has a picture" if the smallest size is here, and its tile asks for exactly that one.
 

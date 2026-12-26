@@ -152,3 +152,56 @@ Of the content of `changes`, the app only reads `times` of `phone-marks`, for th
 - An old ID in a request is replaced by the present one.
 
 **The same questions for both.** `backend/tests/fixtures/phone_library.json` has questions and the answers of the real server. `backend/tests/test_phone_library.py` asks the server, `frontend/src/shared/library/__tests__/answers.test.ts` the library. Both compare with this file. So no workflow needs Python and Node together, and a change on one side fails until the other follows. After a change of the server that is meant: `ARCIVA_RECORD=1 pytest tests/test_phone_library.py`. New questions are added to the file by hand, without an answer.
+
+## Part 6: on the way
+
+### Server
+
+`assets.placeholder` is a ThumbHash in Base64, at most 40 characters. It is made with the smallest preview, again when a photo is turned, and by the worker for photos from before. It is in the pages of `/assets` and in a photo, not in the compact list. Missing or `null`: the tile is gray.
+
+### App, plugin `ArcivaOffline`
+
+`status()` gets one more field, `data`. An app without it knows only "connected" and "not connected", and the interface shows nothing of this part.
+
+| Field of `data` | Meaning |
+| --- | --- |
+| `network` | `free`, `metered` or `none`. With the Data Saver of Android on, a metered network stays `metered` |
+| `saver` | Whether Android restricts data in the background for this app |
+| `choice` | `nothing`, `lists`, `pictures` or `everything`. Starts with `lists` |
+| `limitBytes` | The amount of the month for `pictures`. Starts with 500 MB |
+| `state` | `full`, `saving` or `none`, from all of this. A server that does not answer also gives `none` |
+| `reason` | Why it is not `full`: `metered`, `saver`, `month`, `choice` (mobile data is forbidden), `no-connection`. Else `null` |
+| `used` | `{total, pictures, uploads}` in bytes on metered networks since the first day of the month |
+| `allowed` | `{until, project}` while mobile data is allowed for a while, in milliseconds or an ID. Else `null` |
+
+| Call | Effect |
+| --- | --- |
+| `setData({choice, limitBytes?})` | Keeps the choice of the user. Answers with the status |
+| `allow({minutes})`, `allow({project})`, `allow({})` | Loads pictures with mobile data for these minutes, or for the pictures of this project until the network changes, or no longer. Answers with the status. Not possible with `nothing` |
+| `may({bytes})` | `{allowed, reason}`: whether something large may be loaded or sent now without a question, such as a film, an upload by hand or a download. `reason` as above. Changes nothing |
+| `here({paths})` | `{here: [true, false, …]}` in the same order: which of these pictures are on this phone. `paths` are the addresses from the lists, at most 1,000 at once |
+| `load({paths})` | Loads these pictures because the user asked for them, also in `saving`, not with `nothing`. Answers `{loaded, failed}` when it is done. They count for the month |
+
+Event of the window `arciva:data` with `data`, whenever `state`, `reason`, `network` or `allowed` changes. Event `arciva:pictures` with `{paths}` after pictures came to the phone, at most once a second. The app may forget old pictures at its start only, so `here` stays right while the page is open.
+
+### How the app decides
+
+1. No network, or no answer of the server: `none`, `no-connection`.
+2. A network that is not metered: `full`.
+3. `nothing`: `none`, `choice`. The app then lets no request of the page leave the phone, also none that changes something, and the interface keeps changes as without a connection.
+4. Allowed for a while: `full`.
+5. `everything`: `full`, unless the Data Saver is on: then `saving`, `saver`.
+6. `lists`: `saving`, `metered`.
+7. `pictures`: `full` while `used.total` is below the amount, then `saving`, `month`. With the Data Saver `saving`, `saver`.
+
+In `saving`, the app answers a picture that is here, and one that is not with status 503 at once, without a question to the server. A developed picture of a RAW file that is here is used without asking whether there is a newer one. "Keep on this phone" waits in `saving` and goes on by itself in `full`.
+
+**The counter.** `used.total` counts all bytes of the app on a metered network, from the numbers that Android gives an app about itself, and is compared at each change of the network and at each question. `pictures` and `uploads` are what the app has counted itself.
+
+**The backup.** Rules with mobile data send in every state but `none`. If `choice` is `pictures` and the month is used up, or if a file is larger than what is left, its rule says `waitsFor: "month"`. With `choice` `nothing`, it is `wifi`. The month is asked before each part of a file.
+
+### Interface
+
+- `isConnected()` is false in `none`. Saving is a state of its own beside it.
+- `keepProject` takes `small`: then only the pictures of 512 px are loaded, and `KeptProject` has `small: true`.
+- Before a film, an upload by hand or a download, the interface asks `may`. If it is not allowed, it names the size and asks the user. The choice of the user counts once.

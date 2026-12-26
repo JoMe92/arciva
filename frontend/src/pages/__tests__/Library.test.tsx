@@ -16,6 +16,8 @@ import {
   turnLibraryPhotos,
 } from '../../shared/api/hub'
 import { NEWER_ANSWER } from '../../shared/api/early'
+import { fetchFeatures } from '../../shared/api/features'
+import { fetchAlbums } from '../../shared/api/smartAlbums'
 import { linkAssetsToProject } from '../../shared/api/assets'
 import { createProject, listProjects } from '../../shared/api/projects'
 import { getImageHubSettings } from '../../shared/api/settings'
@@ -37,6 +39,12 @@ vi.mock('../../shared/api/hub', () => ({
   turnLibraryPhotos: vi.fn(),
 }))
 
+vi.mock('../../shared/api/features', () => ({ fetchFeatures: vi.fn() }))
+vi.mock('../../shared/api/smartAlbums', () => ({
+  fetchAlbums: vi.fn(),
+  saveAlbum: vi.fn(),
+  deleteAlbum: vi.fn(),
+}))
 vi.mock('../../shared/api/uploads', () => ({
   beginUploads: vi.fn(async () => [{ upload: { assetId: 'new', uploadToken: 'token' } }]),
   initDirectUpload: vi.fn(async () => ({ assetId: 'new', uploadToken: 'token' })),
@@ -116,6 +124,8 @@ const tile = (name: string) => screen.findByRole('button', { name: new RegExp(`^
 describe('Library', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.mocked(fetchFeatures).mockResolvedValue(['photo-source', 'library-order'])
+    vi.mocked(fetchAlbums).mockResolvedValue([])
     vi.mocked(fetchLibraryChanges).mockReset().mockResolvedValue(NO_CHANGES)
     vi.mocked(fetchImageHubProjects).mockResolvedValue({
       projects: [
@@ -274,7 +284,9 @@ describe('Library', () => {
   it('sorts all photos, and has one place for the date', async () => {
     renderLibrary()
     await tile('one')
-    fireEvent.change(screen.getByRole('combobox', { name: 'Sort' }), { target: { value: 'name' } })
+    fireEvent.change(await screen.findByRole('combobox', { name: 'Sort' }), {
+      target: { value: 'name' },
+    })
     await waitFor(() =>
       expect(fetchAssets).toHaveBeenLastCalledWith(
         expect.objectContaining({ mode: 'all', sort: 'name' })
@@ -291,6 +303,46 @@ describe('Library', () => {
       expect(fetchAssets.mock.lastCall![0]).toMatchObject({ mode: 'project', projectId: 'p1' })
     )
     expect(fetchAssets.mock.lastCall![0]).not.toHaveProperty('sort')
+  })
+
+  it('offers no order that an older server would ignore', async () => {
+    vi.mocked(fetchFeatures).mockResolvedValue(['photo-source'])
+    renderLibrary()
+    await tile('one')
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
+    // The answer about the features is there.
+    expect(await screen.findByLabelText('Phone photos')).toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'Sort' })).toBeNull()
+  })
+
+  it.each([
+    ['desktop', 1280, 800, true],
+    ['phone', 360, 640, false],
+  ])('has the albums above the photos on a %s', async (_, width, height, always) => {
+    const { innerWidth, innerHeight } = window
+    Object.assign(window, { innerWidth: width, innerHeight: height })
+    vi.mocked(fetchAlbums).mockResolvedValue([
+      { id: 'a1', name: 'Best RAW', filters: { types: ['RAW'] } },
+    ])
+    try {
+      renderLibrary()
+      await tile('one')
+      await waitFor(() => expect(fetchAlbums).toHaveBeenCalled())
+      // Long enough for the answer to be on the page.
+      await screen.findByRole('combobox', { name: 'Sort' })
+      const album = () => screen.queryByRole('button', { name: 'Best RAW' })
+      expect(Boolean(album())).toBe(always)
+      if (always) return
+      fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
+      fireEvent.click(await screen.findByRole('button', { name: 'Best RAW' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Filters (1)' }))
+      // The open one can be closed again without the filters.
+      expect(album()).toHaveAttribute('aria-pressed', 'true')
+      fireEvent.click(album()!)
+      await waitFor(() => expect(album()).toBeNull())
+    } finally {
+      Object.assign(window, { innerWidth, innerHeight })
+    }
   })
 
   it('shows photos of a whole year', async () => {

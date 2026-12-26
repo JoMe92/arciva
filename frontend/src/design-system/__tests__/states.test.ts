@@ -122,7 +122,7 @@ describe('waiting', () => {
       'components/Splash.tsx': 1,
       // The word of a sign.
       'features/devices/DeviceMap.tsx': 1,
-      'features/hub/ImageHubBrowser.tsx': 3,
+      'features/hub/ImageHubBrowser.tsx': 2,
       'features/hub/components/DateTree.tsx': 2,
       // The button that was pressed.
       'features/phone/SavingRow.tsx': 1,
@@ -151,6 +151,12 @@ describe('selected photos', () => {
       expect(source(path), path).toContain('<SelectMark selected={')
       expect(source(path), path).toContain("? 'ring-2 ring-primary' : ''")
     }
+    // A ring of the button itself would lie below the photo.
+    expect(source('features/hub/components/AssetTile.tsx')).toContain('after:ring-inset')
+    // The grid of a phone and the filmstrip, where the photo that is shown looks different.
+    const views = source('features/workspace/components/Views.tsx')
+    expect(views.match(/selected \? SELECTED_FRAME : ''/g)).toHaveLength(2)
+    expect(views).toContain('<SelectMark selected />')
     const marks = places(
       (text) =>
         classLists(text).filter((list) =>

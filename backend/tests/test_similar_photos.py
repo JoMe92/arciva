@@ -5,13 +5,13 @@ from io import BytesIO
 
 import pytest
 from PIL import Image
-from sqlalchemy import update
+from sqlalchemy import delete, update
 
 from backend.app import models
 from backend.app.storage import PosixStorage
 
-from test_galleries import stranger  # noqa: F401
-from test_image_pipeline import add_photo  # noqa: F401
+from test_galleries import _account, stranger  # noqa: F401
+from test_image_pipeline import USER_ID, add_photo  # noqa: F401
 
 
 def _scene(seed: int, shift: int = 0) -> bytes:
@@ -127,3 +127,58 @@ async def test_similar_photos(
     others = [ids["a2.jpg"], ids["a2.nef"], ids["a3.jpg"]]
     assert (await client.post("/v1/trash", json={"asset_ids": others})).is_success
     assert await similar() == []
+
+
+@pytest.mark.asyncio
+async def test_every_account_sees_only_its_own_groups(app, client, TestSessionLocal):
+    storage = PosixStorage.from_env()
+    other = models.User(email=f"{uuid.uuid4().hex}@example.com", password_hash="x")
+    ids: dict[uuid.UUID, set[str]] = {}
+    async with TestSessionLocal() as db:
+        db.add(other)
+        await db.flush()
+        for user_id in (USER_ID, other.id):
+            photos = [
+                models.Asset(
+                    id=uuid.uuid4(),
+                    user_id=user_id,
+                    original_filename=f"{uuid.uuid4().hex}.jpg",
+                    mime="image/jpeg",
+                    format="JPEG",
+                    size_bytes=1,
+                    sha256=uuid.uuid4().hex * 2,
+                    status=models.AssetStatus.READY,
+                    source="phone",
+                    taken_at=datetime(2032, 5, 1, 12, 0),
+                )
+                for _ in range(2)
+            ]
+            for shift, photo in enumerate(photos):
+                path = storage.derivative_path(photo.sha256, "thumb_256", "jpg")
+                path.write_bytes(_scene(4, shift))
+            db.add_all(photos)
+            ids[user_id] = {str(photo.id) for photo in photos}
+        await db.commit()
+
+    async def shown(**params) -> list[set[str]]:
+        params = {"limit": 100, **params}
+        answer = await client.get("/v1/image-hub/similar", params=params)
+        assert answer.status_code == 200, answer.text
+        return [
+            {id_ for shot in group["shots"] for id_ in shot["asset_ids"]}
+            for group in answer.json()["groups"]
+        ]
+
+    everybody = ids[USER_ID] | ids[other.id]
+    try:
+        # All four look the same, so only the account can keep them apart.
+        for params in ({}, {"source": "phone"}):
+            mine = [group for group in await shown(**params) if group & everybody]
+            assert mine == [ids[USER_ID]]
+            with _account(app, lambda: other):
+                assert await shown(**params) == [ids[other.id]]
+    finally:
+        async with TestSessionLocal() as db:
+            photos = [uuid.UUID(id_) for id_ in everybody]
+            await db.execute(delete(models.Asset).where(models.Asset.id.in_(photos)))
+            await db.commit()

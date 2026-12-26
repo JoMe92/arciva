@@ -11,11 +11,12 @@ import { FakePhone } from './fakePhone'
 
 /**
  * The pictures come from the app, and the phone says so. It does not remember from which project
- * a photo has its marks. No worker runs in the test of the server. The interface reads none of
- * the others.
+ * a photo has its marks. No worker runs in the test of the server. The AI only suggests
+ * photos on the server, and only there somebody can keep them. The interface reads none of the
+ * others.
  */
 const APART =
-  /^(on_phone|cover_thumb|\w+_url|(metadata_)?source_project_id|import_state|format|images|ai_pick)$/
+  /^(on_phone|cover_thumb|\w+_url|(metadata_)?source_project_id|import_state|format|images|ai_pick|ai_discard|keep)$/
 
 /** As in `lists.ts`. */
 const ON_PHONE = 8

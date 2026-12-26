@@ -72,7 +72,7 @@ async def test_lists_say_where_a_photo_comes_from(client, photo):
 async def test_server_says_what_it_can_do(client):
     answer = await client.get("/v1/features")
     assert answer.status_code == 200
-    assert "photo-source" in answer.json()["features"]
+    assert {"photo-source", "library-order"} <= set(answer.json()["features"])
 
 
 @pytest.fixture

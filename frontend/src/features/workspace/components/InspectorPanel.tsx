@@ -93,7 +93,7 @@ function Description({ text }: { text: string }) {
           type="button"
           aria-expanded={open}
           onClick={() => setOpen((shown) => !shown)}
-          className="min-h-9 text-[var(--text-muted,#6B645B)] underline decoration-dotted underline-offset-4 hover:decoration-solid pointer-coarse:min-h-11"
+          className="btn btn--plain btn--compact px-0"
         >
           {open ? t('Show less') : t('Show more')}
         </button>
@@ -320,13 +320,13 @@ export function InspectorPanel({
         <div className={panelShellClass}>
           {!isMobilePanel ? (
             <header className="flex-none border-b border-[var(--border,#EDE1C6)] px-3 py-2">
-              <div className="flex items-center gap-3 mb-2">
+              <div className="wide-bar mb-2 flex items-center gap-3">
                 <button
                   type="button"
                   aria-label={t('Collapse photo panel')}
                   aria-controls={RIGHT_PANEL_CONTENT_ID}
                   onClick={onCollapse}
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border,#EDE1C6)] text-[var(--text,#1F1E1B)] transition hover:border-[var(--text,#1F1E1B)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                  className="icon-button"
                 >
                   <ChevronRightIcon className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -360,7 +360,7 @@ export function InspectorPanel({
                 >
                   <div className="mb-3 space-y-2 empty:hidden">
                     {metadataLoading ? (
-                      <p className="text-xs text-[var(--text-muted,#6B645B)]">
+                      <p role="status" className="text-xs text-[var(--text-muted,#6B645B)]">
                         {t('Loading details…')}
                       </p>
                     ) : null}
@@ -586,7 +586,7 @@ function OtherProjects({
               await onUseAdjustments(project)
               setBusy(false)
             }}
-            className="inline-flex min-h-9 flex-none items-center rounded-full border border-[var(--border,#EDE1C6)] px-4 text-[12px] font-semibold text-[var(--text,#1F1E1B)] transition hover:border-[var(--text,#1F1E1B)] disabled:opacity-60"
+            className="btn btn--secondary btn--compact"
           >
             {t('Use adjustments')}
           </button>

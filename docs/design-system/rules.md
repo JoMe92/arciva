@@ -97,7 +97,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | LAY-13 | A page works in half of a screen of 1280 px, beside the assistant | [Assistant](components.md#assistant) | Eye |
 | LAY-14 | A page fits at 360, 390, 844×390, 1024 and 1440 px, and with text at 200 % | [Checklist](README.md#checklist) | Audit |
 | LAY-15 | A section of a page, dialog, card or panel is `Section.tsx`: the title, `h2` in `text-title2` on a page and else `h3` in `text-subhead`, one sentence directly below it, then the controls as wide as the section. A line and 24 px stand above every section but the first, except on a page, and a section in a section is a subtitle without a line | [Section](components.md#section) | `settingsForms.test.ts`, `formBlocks.test.tsx`, `structure.test.ts` |
-| LAY-16 | What opens and closes is `PanelSection.tsx` in a panel beside a photo and `Disclosure.tsx` everywhere else: a box with the arrow on the left, at least 44 px high | [Panel](components.md#panel) | `settingsForms.test.ts`, `formBlocks.test.tsx`, `structure.test.ts` |
+| LAY-16 | What opens and closes is `PanelSection.tsx` in a panel beside a photo, `QuickFixGroup.tsx` for a tool for editing, and `Disclosure.tsx` everywhere else, a box at least 44 px high. The arrow is always on the left | [Panel](components.md#panel) | `settingsForms.test.ts`, `formBlocks.test.tsx`, `structure.test.ts` |
 
 ## Navigation
 

@@ -26,7 +26,9 @@ _settings = get_settings()
 engine = create_async_engine(
     _settings.database_url,
     echo=False,
-    pool_pre_ping=True,
+    # A server can go away, but not a file. Each check would take as long as a query, and
+    # there is one before each thumbnail.
+    pool_pre_ping=not _settings.database_url.startswith("sqlite"),
     # A connection to SQLite reads the statistics of the tables once.
     pool_recycle=1800,
 )

@@ -1,3 +1,5 @@
+import SegmentedChoice from '../../../components/SegmentedChoice'
+import SwitchRow from '../../../components/SwitchRow'
 import type { QuickFixState } from '../quickFixState'
 import { DEFAULT_SENSITIVITY, isDust } from '../layers/dust'
 import type { RetouchStep } from '../layers/types'
@@ -86,19 +88,16 @@ export function RetouchTool({
         <>
           <p className="text-[11px] text-[var(--text-muted,#6B645B)]">{kind.hint}</p>
           {kind.type === 'remove' ? (
-            <div role="group" aria-label={t('What to remove')} className="grid grid-cols-2 gap-2">
-              {(['paint', 'object'] as const).map((by) => (
-                <button
-                  key={by}
-                  type="button"
-                  aria-pressed={local.removeBy === by}
-                  onClick={() => local.setRemoveBy(by)}
-                  className={`${BUTTON} ${local.removeBy === by ? CHOSEN : ''}`}
-                >
-                  {by === 'paint' ? t('Paint') : t('Tap an object')}
-                </button>
-              ))}
-            </div>
+            <SegmentedChoice
+              label={t('What to remove')}
+              name="remove-by"
+              options={[
+                { value: 'paint', label: t('Paint') },
+                { value: 'object', label: t('Tap an object') },
+              ]}
+              value={local.removeBy}
+              onChange={local.setRemoveBy}
+            />
           ) : null}
           {kind.type === 'dust' ? (
             <div className="space-y-2">
@@ -137,16 +136,11 @@ export function RetouchTool({
                   {...sliderEvents}
                 />
               ) : null}
-              <label className="flex min-h-9 items-center justify-between gap-2 text-xs">
-                {t('Show faint spots')}
-                <input
-                  type="checkbox"
-                  role="switch"
-                  className="switch"
-                  checked={local.showFaint}
-                  onChange={(event) => local.setShowFaint(event.target.checked)}
-                />
-              </label>
+              <SwitchRow
+                label={t('Show faint spots')}
+                checked={local.showFaint}
+                onChange={local.setShowFaint}
+              />
             </div>
           ) : null}
           {kind.type === 'remove' && local.removeBy === 'object' ? null : (
@@ -214,7 +208,7 @@ export function RetouchTool({
             type="button"
             disabled={disabled}
             onClick={onReset}
-            className="font-medium text-[var(--text,#1F1E1B)] underline-offset-2 hover:underline disabled:opacity-60"
+            className="btn btn--plain btn--compact"
           >
             {t('Delete all')}
           </button>

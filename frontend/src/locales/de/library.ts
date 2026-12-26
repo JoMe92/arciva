@@ -290,7 +290,7 @@ const texts: Texts = {
   'Delete album': 'Album löschen',
   'The album “{name}” will be deleted for good. Its photos stay.':
     'Das Album „{name}“ wird endgültig gelöscht. Seine Fotos bleiben.',
-  'Save as album': 'Als Album speichern',
+  'Save as album…': 'Als Album speichern…',
   'Name of the album': 'Name des Albums',
   Replace: 'Ersetzen',
   'The album could not be changed. {message}': 'Das Album konnte nicht geändert werden. {message}',

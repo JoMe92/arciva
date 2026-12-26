@@ -51,7 +51,7 @@ For photos you already have, select them and choose **Turn upright**. Only those
 Arciva can find out what is in your photos, and in which others the same person, animal or thing is: not just any bicycle, but this one.
 
 1. Open **Settings → People and things** and turn on **Find animals and things**, **Recognise people**, or both.
-2. The server looks at new photos after each import. For those you already have, choose **Look at … photos from before**. On a small computer, this takes hours or, for a large library, days, unless [a faster one helps](../helpers.md). You can go on working, and new photos come first.
+2. The server looks at new photos after each import. For those you already have, choose **Look at … photos from before**. On a small computer, this takes hours or, for a large library, days, unless [a faster one helps](../helpers.md). You can go on working, and new photos come first. The button comes back when a new version finds people better. Names you gave and answers you confirmed stay.
 
 **Find a kind.** Search for `bicycle`, `dog` or `car`, also in German, or choose **Filters → In the photo**. Several kinds mean that all of them are in the photo.
 

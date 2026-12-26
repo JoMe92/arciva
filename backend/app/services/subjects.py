@@ -7,7 +7,7 @@ stays as it is.
 from __future__ import annotations
 
 import asyncio
-from collections import defaultdict
+from collections import defaultdict, deque
 from collections.abc import Iterable, Sequence
 from datetime import datetime, timedelta
 from typing import NamedTuple
@@ -167,9 +167,20 @@ def _find_owners(
         members[owner].append(index)
         joined[UUID(owner)].append(UUID(ids[index]))
 
-    for id_ in new:
-        index = place.get(id_.hex)
-        if index is None or owners[index]:
+    waiting = deque(place[id_.hex] for id_ in new if id_.hex in place)
+    queued = set(waiting)
+
+    def look_again(scores: np.ndarray) -> None:
+        """Whoever was close to nobody may be close to a face that joined just now."""
+        for other in np.flatnonzero(scores >= JOIN_FACE).tolist():
+            if owners[other] is None and other not in queued:
+                queued.add(other)
+                waiting.append(other)
+
+    while waiting:
+        index = waiting.popleft()
+        queued.discard(index)
+        if owners[index]:
             continue
         scores = vectors @ vectors[index]
         # Nobody is in a photo twice.
@@ -185,6 +196,7 @@ def _find_owners(
         closest, owner = max(close, default=(0.0, None))
         if owner and closest >= JOIN_FACE:
             join(index, owner)
+            look_again(scores)
             continue
         if not clear[index]:
             continue
@@ -199,6 +211,7 @@ def _find_owners(
         group = uuid4().hex
         for member in (index, *same.values()):
             join(member, group)
+            look_again(vectors @ vectors[member])
     return joined
 
 
@@ -512,7 +525,7 @@ def _is_person(kind: str) -> bool:
     return kind == PERSON
 
 
-async def _forget_if_empty(db: AsyncSession, subject_id: UUID | None) -> None:
+async def forget_if_empty(db: AsyncSession, subject_id: UUID | None) -> None:
     """A group without a name is nothing without its photos."""
     if not subject_id:
         return
@@ -543,7 +556,7 @@ async def assign(
     )
     await db.flush()
     if before != subject.id:
-        await _forget_if_empty(db, before)
+        await forget_if_empty(db, before)
 
 
 async def refuse(
@@ -556,14 +569,14 @@ async def refuse(
     if thing.subject_id == subject_id:
         thing.subject_id, thing.confirmed = None, False
     await db.flush()
-    await _forget_if_empty(db, subject_id)
+    await forget_if_empty(db, subject_id)
 
 
 async def hide(db: AsyncSession, thing: models.PhotoThing) -> None:
     before = thing.subject_id
     thing.hidden, thing.subject_id, thing.confirmed = True, None, False
     await db.flush()
-    await _forget_if_empty(db, before)
+    await forget_if_empty(db, before)
 
 
 async def forget(db: AsyncSession, subject: models.Subject) -> None:

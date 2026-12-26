@@ -14,6 +14,7 @@ They run on this computer, so no photo leaves it. All may be used freely:
 
 from __future__ import annotations
 
+import math
 import re
 import threading
 from functools import lru_cache
@@ -73,6 +74,8 @@ MIN_SCORE = 0.4
 MIN_FACE_SCORE = 0.65
 
 _DETECTOR_SIDE = 640
+#: Of the longer side of a photo, how much a part has that is searched for faces.
+_PART = 0.6
 _LOOK_SIDE = 224
 _FACE_SIDE = 112
 #: Where eyes, nose and corners of the mouth are in the pictures SFace learned from.
@@ -286,6 +289,10 @@ def find_faces(image: Image.Image) -> list[Face]:
                     float(sure[index]),
                 )
             )
+    return _best_faces(candidates)
+
+
+def _best_faces(candidates: Sequence[Face]) -> list[Face]:
     faces: list[Face] = []
     for face in sorted(candidates, key=lambda face: -face.score):
         if face.box[2] <= 0 or face.box[3] <= 0:
@@ -293,6 +300,51 @@ def find_faces(image: Image.Image) -> list[Face]:
         if all(overlap(face.box, other.box) < 0.3 for other in faces):
             faces.append(face)
     return faces
+
+
+def _parts(length: int, side: int) -> list[int]:
+    """Where parts of this length start, so that they overlap by a fifth or more."""
+    if length <= side:
+        return [0]
+    count = math.ceil((length - side) / (side * 0.8)) + 1
+    return [round(n * (length - side) / (count - 1)) for n in range(count)]
+
+
+def find_all_faces(image: Image.Image) -> list[Face]:
+    """Faces in the whole picture and in its parts.
+
+    The model sees 640 pixels. Of faces narrower than 3 % of the photo it misses many,
+    and in a part they are larger.
+    """
+    faces = find_faces(image)
+    side = round(max(image.size) * _PART)
+    if side <= _DETECTOR_SIDE:
+        return faces
+    whole = np.array(image.size, np.float32)
+    for left in _parts(image.width, side):
+        for top in _parts(image.height, side):
+            right = min(image.width, left + side)
+            bottom = min(image.height, top + side)
+            size = np.array([right - left, bottom - top], np.float32) / whole
+            start = np.array([left, top], np.float32) / whole
+            for face in find_faces(image.crop((left, top, right, bottom))):
+                x, y, width, height = face.box
+                # Cut off at an edge inside the photo. Another part has all of it.
+                if (
+                    (left > 0 and x <= 0.01)
+                    or (top > 0 and y <= 0.01)
+                    or (right < image.width and x + width >= 0.99)
+                    or (bottom < image.height and y + height >= 0.99)
+                ):
+                    continue
+                box = (
+                    float(start[0] + x * size[0]),
+                    float(start[1] + y * size[1]),
+                    float(width * size[0]),
+                    float(height * size[1]),
+                )
+                faces.append(face._replace(box=box, points=face.points * size + start))
+    return _best_faces(faces)
 
 
 def _aligned(image: Image.Image, points: np.ndarray) -> Image.Image:

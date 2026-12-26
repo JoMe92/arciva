@@ -66,6 +66,7 @@ async def library(client, TestSessionLocal):
                                     status=state,
                                     with_things=True,
                                     with_people=details == WHOLE,
+                                    people_look=photo_scan.PEOPLE_LOOK,
                                 )
                             )
         await db.commit()

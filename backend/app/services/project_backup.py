@@ -40,7 +40,7 @@ from .. import models, schemas
 from ..originals import OriginalsUnavailable
 from ..storage import PosixStorage
 from ..utils.assets import detect_asset_format
-from . import edit_images, home_files, jobs, lookup_tables
+from . import edit_images, home_files, jobs, lookup_tables, quick_fixes
 from .dedup import find_content_key
 from .folders import remember_folder
 from .pairing import sync_project_pairs
@@ -653,6 +653,14 @@ async def restore(
                 )
                 for version in photo.versions
             )
+        await quick_fixes.edits_arrived(
+            db,
+            [
+                assets[photo.id].id
+                for photo in manifest.photos
+                if photo.id in assets and (photo.adjustments or photo.versions)
+            ],
+        )
         await _list_tables(db, storage, user_id, manifest.photos)
         _restack(arrived, assets, links)
         await db.flush()

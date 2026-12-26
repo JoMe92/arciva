@@ -19,8 +19,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
 from ..storage import PosixStorage
-from . import annotations, edit_images
-from .metadata_states import ensure_states_for_links
+from . import annotations, edit_images, quick_fixes
+from .metadata_states import ensure_states_for_links, has_rating
 from .turning import turn_edits
 
 #: Numbers that were turned with the photo are not exactly the same any more.
@@ -233,6 +233,67 @@ async def _partners(
     }
 
 
+async def _locked_states(
+    db: AsyncSession, links: Iterable[models.ProjectAsset]
+) -> dict[UUID, models.MetadataState]:
+    """By link. Two devices can send changes of the same photo at once."""
+    states = await ensure_states_for_links(
+        db, list({row.id: row for row in links}.values())
+    )
+    await db.execute(
+        select(models.MetadataState)
+        .where(models.MetadataState.link_id.in_(states))
+        .order_by(models.MetadataState.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    return states
+
+
+Marked = tuple[models.Asset, models.MetadataState]
+
+
+async def take_over_marks(
+    db: AsyncSession,
+    asset: models.Asset,
+    link: models.ProjectAsset,
+    other: models.MetadataState,
+) -> list[Marked]:
+    """Merge the marks of a second photo with the same file into those of this one.
+
+    Returns what is different now, for the files of the photos.
+    """
+    if not has_rating(other):
+        return []
+    none = schemas.PhotoMarks(
+        rating=0, color_label=schemas.ColorLabel.NONE, flag="none"
+    )
+    change = schemas.MarksChange(
+        changed_at=_times(other).marked,
+        base=none,
+        # A mark that is not set says nothing against the one of this photo.
+        now=schemas.PhotoMarks(
+            rating=other.rating or None,
+            color_label=(
+                None
+                if other.color_label == models.ColorLabel.NONE
+                else schemas.ColorLabel(other.color_label.value)
+            ),
+            flag=None if _flag(other) == "none" else _flag(other),
+        ),
+    )
+    rows = [(asset, link), *(await _partners(db, [link])).values()]
+    rows = list({row.id: (one, row) for one, row in rows}.values())
+    states = await _locked_states(db, [row for _, row in rows])
+    return [
+        (one, states[row.id])
+        for one, row in rows
+        if _apply_marks(
+            states[row.id], change, change.changed_at, _times(states[row.id]).marked
+        )
+    ]
+
+
 async def merge(
     db: AsyncSession, user_id: UUID, body: schemas.DeviceChanges
 ) -> list[schemas.MergedPhoto]:
@@ -246,20 +307,11 @@ async def merge(
         *(link for _, link in links.values()),
         *(row for _, row in partners.values()),
     ]
-    states = await ensure_states_for_links(
-        db, list({row.id: row for row in rows}.values())
-    )
-    # Two devices can send changes of the same photo at once.
-    await db.execute(
-        select(models.MetadataState)
-        .where(models.MetadataState.link_id.in_(states))
-        .order_by(models.MetadataState.id)
-        .with_for_update()
-        .execution_options(populate_existing=True)
-    )
+    states = await _locked_states(db, rows)
     times = {link_id: _times(state) for link_id, state in states.items()}
     merged: list[schemas.MergedPhoto] = []
-    marked: dict[UUID, tuple[models.Asset, models.MetadataState]] = {}
+    marked: dict[UUID, Marked] = {}
+    edited: list[UUID] = []
 
     def on_time(time: datetime) -> datetime:
         return min(_utc(time) - ahead, now)
@@ -296,6 +348,7 @@ async def merge(
                     marked[row.id] = (one, states[row.id])
         version = None
         if edits:
+            edited.append(asset.id)
             version = await _apply_edits(
                 db,
                 asset,
@@ -306,6 +359,7 @@ async def merge(
                 body.device,
             )
         merged.append(schemas.MergedPhoto(**ids, result="saved", version=version))
+    await quick_fixes.edits_arrived(db, edited)
     await db.commit()
     annotations.write_later(marked.values())
     return merged

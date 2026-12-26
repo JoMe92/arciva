@@ -126,7 +126,7 @@ import ActiveFilters, {
 } from '../../components/ActiveFilters'
 import { useThumbSize } from '../../shared/thumbSize'
 import { LOCALE } from '../../shared/language'
-import { LOCALE, t } from '../../shared/i18n'
+import { t } from '../../shared/i18n'
 import { colorName } from '../../shared/colorName'
 
 const START_PATH = libraryStartPath()

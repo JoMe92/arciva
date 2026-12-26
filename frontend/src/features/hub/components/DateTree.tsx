@@ -8,7 +8,8 @@ import {
 import { ChevronRightIcon } from '../../workspace/components/icons'
 import { localizedMonthLabel } from '../../workspace/utils'
 import { formatCount } from '../utils'
-import { LOCALE, t } from '../../../shared/i18n'
+import { t } from '../../../shared/i18n'
+import { LOCALE } from '../../../shared/language'
 
 type DateSelection = { year?: number; month?: number; day?: number }
 

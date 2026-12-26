@@ -124,7 +124,7 @@ it('filters by one kind, but starts with the last choice about all of them', asy
     target: { value: 'phone:document' },
   })
   await waitFor(() => expect(lists.at(-1)).toEqual({ source: 'phone:document' }))
-  expect(await screen.findByRole('button', { name: /Only documents/ })).toBeInTheDocument()
+  expect(await screen.findByLabelText('Phone photos')).toHaveValue('phone:document')
   expect(rememberedSource()).toBeUndefined()
 })
 

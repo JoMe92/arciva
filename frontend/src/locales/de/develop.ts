@@ -176,6 +176,7 @@ const texts: Texts = {
     'Die Bearbeitung aus „{name}“ konnte nicht geladen werden.',
   'Apply look': 'Look anwenden',
   'Apply version': 'Version anwenden',
+  'The photos could not be changed.': 'Die Fotos konnten nicht geändert werden.',
   'The photos could not be changed. {reason}': 'Die Fotos konnten nicht geändert werden. {reason}',
   'Remove photos': 'Fotos entfernen',
   Calibrate: 'Kalibrieren',

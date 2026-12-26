@@ -91,6 +91,7 @@ What did not fit in the interface, which rule it breaks, and what keeps it from 
 | D102 | High | Dialogs that save themselves ended with "Close", and "Done" was filled in one dialog, outlined in the next and built by hand in a third | DLG-10, SAVE-7 · [Dialog](components.md#dialog) | `ModalShell.test.tsx`, `buttonsAndDialogs.test.ts` |
 | D103 | Medium | The "×" of every dialog was built by hand, and so were the round buttons of the assistant, the comparison, the video and the arrows back | BTN-2, BTN-8 · [Button](components.md#button) | `buttonsAndDialogs.test.ts` |
 | D104 | Low | "Delete" stood left of "Keep" or "Keep it", "Cancel" and "Done" did the same in two dialogs, and "Only look" did what "×" does | DLG-6, BTN-13, BTN-12 · [Dialog](components.md#dialog) | `DeleteQuestion.test.tsx`, `buttonsAndDialogs.test.ts` |
+| D105 | Medium | The round button was outside of the layer of the components, so `.wide-bar` did not work: the three dots of a header were 44 px high beside buttons of 36 px. News, notices and the state of the AI had a "×" of their own | BTN-2, BTN-7 · [Button](components.md#button) | `buttonsAndDialogs.test.ts` |
 
 ## Limits
 

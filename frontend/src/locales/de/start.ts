@@ -7,6 +7,8 @@ const texts: Texts = {
   // components/ActiveFilters.tsx
   'Active filters': 'Aktive Filter',
   'Remove filter: {label}': 'Filter entfernen: {label}',
+  'Clear all': 'Alle zurücksetzen',
+  'Clear all filters': 'Alle Filter zurücksetzen',
   // components/AppLockSettings.tsx
   'App lock': 'App-Sperre',
   'Lock Arciva on this phone': 'Arciva auf diesem Handy sperren',
@@ -332,8 +334,6 @@ const texts: Texts = {
   '{n} photos, {value}': '{n} Fotos, {value}',
   'There are no photos yet.': 'Es gibt noch keine Fotos.',
   // components/modals/ModalShell.tsx
-  'Clear all': 'Alle zurücksetzen',
-  'Clear all filters': 'Alle Filter zurücksetzen',
   Close: 'Schließen',
   Cancel: 'Abbrechen',
   'Close {title}': '{title} schließen',

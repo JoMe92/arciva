@@ -85,7 +85,7 @@ export default function StorageCard({
         />
       </div>
       {isNew ? (
-        <button type="button" className="btn btn--primary mt-3" onClick={() => setDialog('words')}>
+        <button type="button" className="btn btn--secondary mt-3" onClick={() => setDialog('words')}>
           {t('Compare the words')}
         </button>
       ) : (

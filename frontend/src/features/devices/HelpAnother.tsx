@@ -98,7 +98,7 @@ function ConnectForm({ data }: { data: Helping }) {
           {connect.error.message}
         </p>
       ) : null}
-      <button type="submit" className="btn btn--primary" disabled={connect.isPending}>
+      <button type="submit" className="btn btn--secondary" disabled={connect.isPending}>
         {connect.isPending ? t('Connecting…') : t('Connect')}
       </button>
     </form>

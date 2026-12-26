@@ -127,7 +127,7 @@ export function VersionsTool({
         <button
           type="submit"
           disabled={disabled || !trimmed || save.isPending}
-          className="btn btn--primary mt-2 w-full"
+          className="btn btn--secondary mt-2 w-full"
         >
           {replaces ? t('Replace') : t('Save')}
         </button>

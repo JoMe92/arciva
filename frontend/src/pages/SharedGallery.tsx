@@ -266,9 +266,8 @@ function Viewer({
   }
 
   const bar = `transition-opacity ${photoOnly ? 'pointer-events-none opacity-0' : ''}`
-  // `.icon-button` is not in a layer, so only an important utility can hide it.
   const arrow =
-    'icon-button icon-button--photo absolute top-1/2 z-10 -translate-y-1/2 max-lg:hidden!'
+    'icon-button icon-button--photo absolute top-1/2 z-10 -translate-y-1/2 max-lg:hidden'
   return createPortal(
     <div
       ref={dialogRef}

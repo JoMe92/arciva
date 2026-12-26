@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest'
 
-/* Keeps D97 to D104 of docs/design-system/findings.md from coming back:
+/* Keeps D97 to D105 of docs/design-system/findings.md from coming back:
    buttons from the shared classes, and one form for the end of a dialog. */
 
 const SOURCES = import.meta.glob<string>(['/src/**/*.tsx', '!/src/**/__tests__/**'], {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+})
+const CSS = import.meta.glob<string>(['/src/index.css', '/src/design-system/*.css'], {
   query: '?raw',
   import: 'default',
   eager: true,
@@ -137,6 +142,38 @@ describe('buttons', () => {
     )
     expect(found).toEqual(allowed)
     expect(Object.values(OWN).every(([, why]) => why.length > 10)).toBe(true)
+  })
+
+  it('close news and notices with the plain round button (BTN-2)', () => {
+    for (const path of [
+      'components/NoticeBar.tsx',
+      'components/PageNotices.tsx',
+      'features/ai/AnalysisStatus.tsx',
+    ]) {
+      expect(source(path), path).toContain('className="icon-button icon-button--plain"')
+      expect(source(path), path).not.toContain('×')
+    }
+  })
+
+  it('that are round can be changed by `.wide-bar` and by utilities (D105)', () => {
+    // Outside of a layer it would win against both.
+    expect(CSS['/src/index.css']).not.toContain('.icon-button')
+    const [, layer] = CSS['/src/design-system/components.css'].split('@layer components {')
+    const round = layer.slice(0, layer.search(/^}/m))
+    expect(round).toMatch(/\n {2}\.icon-button \{/)
+    expect(round.indexOf('\n  .icon-button {')).toBeLessThan(round.indexOf('.wide-bar .icon-button {'))
+  })
+
+  it('are never filled in a card or in a panel beside the page (BTN-1)', () => {
+    const filled = [
+      'features/agent/AgentPanel.tsx',
+      'features/devices/HelpAnother.tsx',
+      'features/devices/HelperCard.tsx',
+      'features/devices/StorageCard.tsx',
+      'features/workspace/components/LooksTool.tsx',
+      'features/workspace/components/VersionsTool.tsx',
+    ].filter((path) => /btn--primary/.test(source(path)))
+    expect(filled).toEqual([])
   })
 
   it('always say that they do not send a form', () => {

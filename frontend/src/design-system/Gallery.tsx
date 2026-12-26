@@ -19,6 +19,7 @@ import { PanelSection } from '../features/workspace/components/PanelSection'
 import { SliderControl } from '../features/workspace/components/QuickFixSlider'
 import {
   ChevronLeftIcon,
+  CloseIcon,
   ExportIcon,
   FilterIcon,
   FolderIcon,
@@ -183,6 +184,16 @@ function Buttons() {
             Close
           </button>
         </div>
+      </Case>
+      <Case when="The “×” of a notice or of news: round, without a border">
+        <button
+          type="button"
+          className="icon-button icon-button--plain"
+          aria-label="Close message"
+          title="Close message"
+        >
+          <CloseIcon className="h-5 w-5" aria-hidden="true" />
+        </button>
       </Case>
       <Case when="News above the page: the answer is outlined, a second choice plain, none is filled">
         <Row>

@@ -35,9 +35,9 @@ Two copies of a camera do not see exactly the same colours, and lamps change the
 
 This is for people who like to experiment. You photograph the same chart in the same light with your digital camera and on film. Arciva calculates what the film does to the colours.
 
-1. On the page **Color profiles**, choose **New film profile**. Enter a name, the film and the light.
+1. On the page **Color profiles**, choose **New film profile**. It is there if [Analog photography](film.md#show-the-tools-for-film) is switched on. Enter a name, the film and the light.
 2. **Take the photos.** Put both cameras in the same place. Take one RAW photo of the chart, and five pictures on film: −3, −1.5, 0, +1 and +2 stops. The light must not change in between.
-3. **Scan the film** with the same settings for all pictures and without automatic corrections. Import the scans and the RAW photo. Develop a scan of a negative in the [film studio](film.md) first, with the same development for all.
+3. **Scan the film** with the same settings for all pictures and without automatic corrections. Import the scans and the RAW photo. [Develop](film.md) a scan of a negative first, with the same development for all.
 4. Choose the RAW photo and the scan for each exposure. The same RAW photo can be used for all of them. Check in each photo that the chart was found.
 5. Arciva calculates the profile as soon as one exposure has both photos, and again with each further one. The result shows the colours of the film above those of the profile.
 

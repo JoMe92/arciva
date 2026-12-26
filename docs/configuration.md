@@ -29,6 +29,7 @@ arciva up -d --no-build
 | `MAX_REQUESTS_PER_MINUTE` | `0` (no limit) | For servers whose users do not know each other. A project with many photos needs several hundred. |
 | `MAX_CATALOG_MB` | `20000` | Largest catalog of another app that can be brought over, in MB. |
 | `WORKER_CONCURRENCY` | `0` | How many photos are imported at the same time. With `0`, Arciva decides it from the processor and the memory: two on a Raspberry Pi, up to eight on a larger server. See [Larger servers](self-hosting.md#larger-servers). |
+| `GALLERY_HOST_IMAGE` | – (the image of this version) | Another image for the [gallery host](gallery-host.md) that Arciva sets up at Fly.io. For trying your own build. |
 | `EXPORT_RETENTION_HOURS` | `24` | How long a finished export can be downloaded. |
 | `TRASH_RETENTION_DAYS` | `30` | After how many days photos and drafts in the trash are deleted for good. |
 | `ARCIVA_IMAGE` | – | The image to run: `ghcr.io/jome92/arciva:latest`, a fixed version, or your own `arciva:local`. Always set it. |

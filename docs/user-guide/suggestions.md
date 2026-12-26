@@ -38,7 +38,7 @@ Automatic corrections do not know what you intended. A silhouette or a foggy mor
 
 ![Groups of similar photos, one photo in each marked as suggested](images/similar.webp "Nothing is removed until you choose it.")
 
-Open a photo to look closely. **Mark the others** marks all photos of a group but the suggested one. **Move to trash** then moves all marked photos to the trash, where you can restore them.
+Open a photo to look closely. **Mark the others** selects all photos of a group but the suggested one. **Move to trash** then moves all selected photos to the trash, where you can restore them.
 
 ## Photos that lie on their side
 
@@ -55,7 +55,7 @@ Arciva can find out what is in your photos, and in which others the same person,
 
 **Find a kind.** Search for `bicycle`, `dog` or `car`, also in German, or choose **Filters → In the photo**. Several kinds mean that all of them are in the photo.
 
-**Find the same one.** Open a photo and choose **Info**. Below **In this photo** are the people and things that were found. Tap one, then **Where else?**. The result is in two parts: **Probably the same** and **Similar**. Choose photos and say **The same** or **Not the same**. Each answer makes the next results better, because the same car looks different from the front and from the side.
+**Find the same one.** Open a photo and choose **Info**. Below **In this photo** are the people and things that were found. Tap one, then **Where else?**. The result is in two parts: **Probably the same** and **Similar**. Select photos and say **The same** or **Not the same**. Each answer makes the next results better, because the same car looks different from the front and from the side.
 
 ![A window with a thing from a photo and the button Where else](images/things.webp "A thing that was found in a photo")
 
@@ -81,11 +81,11 @@ The following functions use your own subscription to Claude or ChatGPT, through 
 
 > The Docker image contains neither program. Use the [desktop application](../desktop.md) or another installation without Docker.
 
-[Set up the AI](../ai-setup.md) shows each step for Windows, macOS, Linux and the Raspberry Pi: install the program, sign in, and choose **Turn on** in **Settings → AI**.
+[Set up the AI](../ai-setup.md) shows each step for Windows, macOS, Linux and the Raspberry Pi: install the program, sign in, and choose **Turn on AI** in **Settings → AI**.
 
 ![The AI section in the settings](images/ai-settings.webp "The settings show how many photos were analyzed.")
 
-**What is sent:** a small version of each analyzed photo, your requests, and small versions of the photos the assistant looks at. They go to Anthropic (Claude) or OpenAI (Codex) and count towards your plan. Leave the functions off for photos that must not leave your server. Each account decides for itself, and **Turn off** stops it.
+**What is sent:** a small version of each analyzed photo, your requests, and small versions of the photos the assistant looks at. They go to Anthropic (Claude) or OpenAI (Codex) and count towards your plan. Leave the functions off for photos that must not leave your server. Each account decides for itself, and **Turn off AI** stops it.
 
 If the 5-hour or weekly limit of your plan is reached, a message says so and when it ends, if that is known. Photos wait and are then analyzed by themselves. The import does not wait for it. The assistant finishes the photos it is changing, but does not go on by itself with the rest of a request: choose **Continue** in the chat.
 
@@ -130,19 +130,30 @@ If only the look is available, it answers alone, and a search starts by itself w
 
 **Date, stars and names** in your question are conditions: "Anna am Strand, Sommer 2024" or "sunset last year with 4 stars". Each is shown below the search. If one was misread, tap it to search without it. Arciva understands them in English and German, for example `June 2024`, `24.12.2023`, `before 2020`, `letzten Sommer`, `last 7 days`, `mindestens 3 Sterne`, and the names from [People and things](#people-and-things). Seasons are those of the northern half of the earth. Conditions are read on your server, and are not sent as part of the question. A question with nothing but conditions, such as "photos from June 2024", asks no AI at all.
 
-A search by description has two steps, and in **Settings → AI → Search by meaning** you decide who does them:
+**Settings → AI → Search by meaning** says whether the search is ready, and with what. A search by description has two steps, and neither needs a key.
 
-1. **Find candidates.** Without anything else, the program below turns your question into search words. With a key for [TensorX](https://tensorx.ai/), that service compares the meaning of your question with all descriptions instead.
-2. **Choose the photos.** Claude Code, Codex or TensorX reads up to 120 descriptions and decides which photos fit.
+![The settings of the search by meaning, with the ways to find candidates and the choice of who chooses the photos](images/ai-search-settings.webp "Each way says whether it is on. Here, the search works with Claude Code and the look of the photos, without a key.")
+
+**1. Find candidates.** If more than 120 photos have a description, Arciva first picks the 120 that could fit, in every way that is on:
+
+| Way | What happens | On with |
+| --- | --- | --- |
+| **Search words** | Claude Code or Codex turns your question into search words, and Arciva looks for them in the descriptions | [The AI](#switch-on-the-ai) |
+| **Look of the photos** | Your server compares the question with what the photos look like. Nothing is sent, and it costs nothing | **Find animals and things** |
+| **Comparison by TensorX** | [TensorX](https://tensorx.ai/) compares the meaning of your question with every description | A key of your own |
+
+With up to 120 descriptions, this step is not needed: all of them are read in step 2. The look of the photos also finds those without a description.
+
+**2. Choose the photos.** An AI reads description, date and stars of the candidates and decides which photos fit. You choose which one:
 
 | Who chooses | What it costs |
 | --- | --- |
-| Claude Code or Codex | A part of your plan, which photos and the assistant need as well |
-| TensorX | About one US cent per search, in December 2026 |
+| Claude Code or Codex | A part of your plan for it. Photos and the assistant need the plan of the program that your server uses as well |
+| TensorX | About one US cent per search, in December 2026. Your plan is only used if TensorX gives no answer |
 
-Finding candidates with TensorX costs much less: about 7 US cents once for the descriptions of 10,000 photos, and next to nothing per search. **Search by itself** starts a search when no photo has the words you typed. It is only available if TensorX chooses.
+**What a key for TensorX changes.** The search works without one. With a key, TensorX compares meanings in step 1, so Claude Code or Codex no longer has to make search words: with more than 120 descriptions, it is asked once per search instead of twice. With fewer, a key changes nothing in step 1. This costs about 7 US cents once for the descriptions of 10,000 photos, and next to nothing per search. Whether it also finds better photos has not been measured. Only with a key can TensorX also choose the photos in step 2, and only then is there **Search by itself**, which starts a search when no photo has the words you typed.
 
-**Add a key:** create one only for Arciva in your account at TensorX, with a spend limit if it is offered there. Then choose **Add TensorX key**. Arciva tries it, stores it encrypted and never shows it again. TensorX receives descriptions, dates, ratings and your questions, never photos. **Remove key** stops this. If the key no longer works, the settings say so, and searches go on without it.
+**Add a key:** create one only for Arciva in your account at TensorX, with a spend limit if it is offered there. Then choose **Add TensorX key…**. Arciva tries it, stores it encrypted and never shows it again. TensorX receives descriptions, dates, ratings and your questions, never photos. Until nearly all descriptions are prepared there, searches work as without a key. The switch beside **Comparison by TensorX** stops the comparison and keeps the key, and **Remove key…** removes it, after it has asked. If the key no longer works, the settings say so, and searches go on without it.
 
 ![Four photos of waterfalls found by meaning](images/ai-search.webp "\"Tosendes Wasser\" is German for roaring water.")
 

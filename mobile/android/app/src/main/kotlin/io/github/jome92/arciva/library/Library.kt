@@ -13,6 +13,7 @@ import io.github.jome92.arciva.backup.GalleryState
 import io.github.jome92.arciva.backup.PhoneMedia
 import io.github.jome92.arciva.backup.PhonePhoto
 import io.github.jome92.arciva.backup.Rule
+import io.github.jome92.arciva.backup.RuleOwners
 import io.github.jome92.arciva.offline.Offline
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArraySet
@@ -145,7 +146,7 @@ class Library(private val context: Context, val store: LibraryStore = LibrarySto
         val settings = BackupSettings(context)
         return when {
             // The app starts with the camera, until the user chooses.
-            scope.isEmpty() -> settings.rules.ifEmpty { listOf(Rule(BackupRules.FIRST, null, null, null, mobileData = false, from = null)) }
+            scope.isEmpty() -> settings.rulesFor(RuleOwners.PHONE).ifEmpty { listOf(Rule(BackupRules.FIRST, null, null, null, mobileData = false, from = null)) }
             settings.account == account -> settings.rules
             else -> emptyList()
         }

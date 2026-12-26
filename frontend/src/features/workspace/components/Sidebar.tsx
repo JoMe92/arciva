@@ -10,6 +10,7 @@ import { InspectorRailButton, RailDivider } from './Buttons'
 import { DateTreeMonthNode, DateTreeYearNode, DateTreeNode, ProjectOverviewData } from '../types'
 import { PROJECT_DATE_FORMAT } from '../utils'
 import { PanelSection } from './PanelSection'
+import { formatNumber } from '../../../shared/format'
 import { LOCALE } from '../../../shared/language'
 import { t as say } from '../../../shared/i18n'
 const LEFT_PANEL_ID = 'workspace-sidebar'
@@ -418,7 +419,7 @@ function DateRow({
               ? say('Months of {label}', { label })
               : say('Days of {label}', { label })
           }
-          className="flex w-7 flex-none items-center justify-center rounded-md pointer-coarse:w-11"
+          className="flex w-7 flex-none items-center justify-center pointer-coarse:w-11"
         >
           <ChevronRightIcon
             className={`h-3 w-3 text-[var(--text-muted,#6B645B)] transition-transform ${expanded ? 'rotate-90' : ''}`}
@@ -433,7 +434,7 @@ function DateRow({
         className={`flex min-w-0 flex-1 items-center gap-2 rounded-md py-1 pr-2 text-left pointer-coarse:min-h-11 ${onToggle ? '' : 'pl-2'}`}
       >
         <span className="truncate">{label}</span>
-        <span className="ml-auto text-[11px] font-normal opacity-70">{count}</span>
+        <span className="ml-auto text-[11px] font-normal opacity-70">{formatNumber(count)}</span>
       </button>
     </div>
   )
@@ -659,7 +660,7 @@ function ProjectOverviewDetails({
           <p>{say('Not saved yet. Your text is still here. {updateError}', { updateError })}</p>
           <button
             type="button"
-            className="mt-1 font-semibold underline"
+            className="btn btn--secondary btn--compact"
             disabled={updatePending}
             onClick={() => void onUpdate({})}
           >

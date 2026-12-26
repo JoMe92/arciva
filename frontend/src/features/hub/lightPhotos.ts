@@ -165,6 +165,8 @@ export function unpackPhotos(list: CompactPhotoList, memberOf?: string | null): 
 /** Photos that are shown without details, with the project whose ratings come first. */
 const wanted = new Map<LightPhoto, string | undefined>()
 const asked = new Set<LightPhoto>()
+/** Those whose details could not be loaded the last time. */
+const missed = new WeakSet<ImageHubAsset>()
 const listeners = new Set<() => void>()
 let running = 0
 let timer: number | undefined
@@ -194,7 +196,11 @@ function askForSome(): boolean {
         photos.forEach((photo) => wanted.delete(photo))
         return 0
       },
-      () => RETRY_AFTER_MS
+      () => {
+        photos.forEach((photo) => missed.add(photo))
+        listeners.forEach((listener) => listener())
+        return RETRY_AFTER_MS
+      }
     )
     .then((delay) => {
       photos.forEach((photo) => asked.delete(photo))
@@ -233,6 +239,10 @@ function subscribe(listener: () => void) {
     listeners.delete(listener)
   }
 }
+
+/** Whether nobody can say what this photo is, for example without a connection. */
+export const useIsMissed = (photo: ImageHubAsset) =>
+  useSyncExternalStore(subscribe, () => isUnknown(photo) && missed.has(photo))
 
 /** Loads the details of a tile as long as it is shown. */
 export function useKnownTile<T extends HubTile | undefined>(

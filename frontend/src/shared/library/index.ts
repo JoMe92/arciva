@@ -165,9 +165,8 @@ export const otherLibraries = () =>
     const others = await found.otherLibraries(lib)
     if (!others.length) return []
     const decided = await (await import('./apart')).decisions(lib)
-    return others
-      .filter(({ scope }) => decided.get(scope) !== 'taken')
-      .map((other) => ({ ...other, apart: decided.has(other.scope) }))
+    // One that was taken over is only here again because it has something new.
+    return others.map((other) => ({ ...other, apart: decided.get(other.scope) === 'apart' }))
   })
 
 /** The user begins with an empty library. The other one can still be taken over later. */

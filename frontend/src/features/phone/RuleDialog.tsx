@@ -11,7 +11,7 @@ import {
   type BackupStatus,
 } from '../../shared/backup'
 import { newId } from '../../shared/newId'
-import { LOCALE } from '../../shared/language'
+import { formatDate, formatNumber } from '../../shared/format'
 import { t } from '../../shared/i18n'
 import { problems } from './problems'
 import { useBackupChange, withPermission } from './useBackup'
@@ -107,6 +107,8 @@ export default function RuleDialog({
     )
   }
   const takenBy = (album: BackupAlbum) => others.find(({ id }) => id === album.rule)
+  // The first own rule turns the backup on, and only one account can have it.
+  const takesOver = status.othersBackup && !rule && (status.offer || !status.rules?.length)
   const error = missing ?? save.error?.message ?? permission.error?.message
   return (
     <ModalShell
@@ -118,6 +120,13 @@ export default function RuleDialog({
       primaryDisabled={save.isPending}
     >
       <form id={form} noValidate onSubmit={submit} className="space-y-5">
+        {takesOver ? (
+          <p className="message">
+            {t(
+              'Another account backs up this phone at the moment. With this rule, you turn on the backup for your account, and theirs waits until they turn it on again.'
+            )}
+          </p>
+        ) : null}
         {albums.length ? (
           <fieldset>
             <legend className="field-label mb-1">{t('Albums')}</legend>
@@ -141,7 +150,7 @@ export default function RuleDialog({
                       </span>
                     ) : null}
                   </span>
-                  <span className="text-caption text-text-muted">{album.photos}</span>
+                  <span className="text-caption text-text-muted">{formatNumber(album.photos)}</span>
                 </label>
               )
             })}
@@ -207,7 +216,7 @@ export default function RuleDialog({
             />
             {rule?.from != null
               ? t('Only photos that came to the phone since {day}', {
-                  day: new Date(rule.from).toLocaleDateString(LOCALE, { dateStyle: 'medium' }),
+                  day: formatDate(rule.from),
                 })
               : t('Only new photos from today')}
           </label>

@@ -98,6 +98,12 @@ class OfflineServer(
         }
     }
 
+    /** Whether there is an answer to this without the server. */
+    fun has(path: String): Boolean {
+        val kind = kindOf(path) ?: return false
+        return owner.account?.let(owner::store)?.has(kind, path) == true
+    }
+
     /** Brings the lists of a project up to date, after something was changed in it. */
     fun refresh(prefix: String) {
         val store = owner.account?.let(owner::store) ?: return
@@ -106,9 +112,6 @@ class OfflineServer(
             load(path)
         }
     }
-
-    /** Whether this picture is on the phone, without a look into it. */
-    fun has(path: String) = owner.account?.let(owner::store)?.has(AnswerStore.Kind.PICTURE, path) == true
 
     /**
      * Returns whether the answer is kept now. `asked` says that the user wants this picture, whatever

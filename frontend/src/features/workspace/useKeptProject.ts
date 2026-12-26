@@ -12,6 +12,7 @@ import {
   type OfflineStatus,
 } from '../../shared/offline'
 import { t } from '../../shared/i18n'
+import { formatPercent } from '../../shared/format'
 
 /** Keeps a project on the phone, and loads what is new whenever it is opened. */
 export function useKeptProject(
@@ -73,8 +74,8 @@ export function useKeptProject(
       : missing && kept.waits
         ? t('Remove from this phone (waits for Wi-Fi)')
         : missing
-          ? t('Remove from this phone ({value} % loaded)', {
-              value: Math.floor((100 * kept.here) / kept.pictures),
+          ? t('Remove from this phone ({value} loaded)', {
+              value: formatPercent(kept.here / kept.pictures),
             })
           : t('Remove from this phone'),
     disabled: isPending || (!kept && !data.connected),

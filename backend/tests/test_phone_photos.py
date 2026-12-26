@@ -432,6 +432,7 @@ async def test_sqlite_reads_no_rows_for_the_filter(database, source):  # noqa: F
         folder=None,
         filters=json.dumps({"source": source}),
         cursor=0,
+        sort=None,
     )
     assert asked.is_read_by_date
 

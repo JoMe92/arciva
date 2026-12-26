@@ -39,8 +39,8 @@ beforeEach(() => {
   callNative.mockReset()
   callNative.mockImplementation(async (_plugin, method, options) => {
     if (method === 'status') return { connected: true, projects: [], data: saving }
-    if (method === 'here')
-      return { here: options.paths.map((path: string) => path === '/v1/a.jpg') }
+    if (method === 'has')
+      return { here: options.paths.filter((path: string) => path === '/v1/a.jpg') }
     if (method === 'may') return { allowed: options.bytes < 100, reason: 'metered' }
     if (method === 'load') return { loaded: options.paths.length, failed: 0, skipped: 0 }
   })
@@ -61,7 +61,7 @@ describe('pictures with mobile data', () => {
       missing: useMissing(paths),
     }))
     await waitFor(() => expect(result.current).toEqual({ tiles: ['load', 'missing'], missing: 1 }))
-    expect(callNative.mock.calls.filter(([, method]) => method === 'here')).toHaveLength(1)
+    expect(callNative.mock.calls.filter(([, method]) => method === 'has')).toHaveLength(1)
 
     act(() => {
       window.dispatchEvent(Object.assign(new Event('arciva:pictures'), { paths: [paths[1]] }))

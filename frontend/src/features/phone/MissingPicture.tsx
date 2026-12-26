@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { formatBytes } from '../../shared/formatBytes'
+import { formatBytes } from '../../shared/format'
 import { t } from '../../shared/i18n'
 import {
   loadMissing,

@@ -141,13 +141,6 @@ class OfflinePlugin : Plugin() {
         call.resolve(JSObject().put("allowed", allowed).put("reason", reason ?: JSONObject.NULL))
     }
 
-    /** Which of these pictures are on this phone. */
-    @PluginMethod
-    fun here(call: PluginCall) {
-        val paths = call.getArray("paths")?.toList<String>().orEmpty().take(MOST_PATHS)
-        asked.execute { call.resolve(JSObject().put("here", JSArray(paths.map { Offline.server?.has(it) == true }))) }
-    }
-
     /** The photos that have a picture on this phone, and how many of them each known project has. */
     @PluginMethod
     fun photos(call: PluginCall) = asked.execute {
@@ -199,6 +192,13 @@ class OfflinePlugin : Plugin() {
                 }
             }
         }
+    }
+
+    /** Those of the addresses that can be shown without a connection. */
+    @PluginMethod
+    fun has(call: PluginCall) {
+        val paths = call.getArray("paths")?.toList<String>().orEmpty()
+        asked.execute { call.resolve(JSObject().put("here", JSArray(paths.filter { Offline.server?.has(it) == true }))) }
     }
 
     /** Somebody has logged in. */

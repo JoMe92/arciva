@@ -3,6 +3,7 @@ import type { PhotoKind } from '../../shared/api/photoKind'
 import { countPhotos } from '../../shared/countPhotos'
 import { t } from '../../shared/i18n'
 import { isKind, kindLabelOf, PHOTO_KINDS } from '../../shared/photoKinds'
+import OptionCards from '../OptionCards'
 import ModalShell from './ModalShell'
 
 const FORM_ID = 'photo-kind-form'
@@ -41,18 +42,6 @@ export default function PhotoKindDialog({
     }
   }
 
-  const choice = (value: PhotoKind | 'auto', label: string) => (
-    <label key={value} className="flex min-h-control items-center gap-3 text-body">
-      <input
-        type="radio"
-        className="accent-primary"
-        name="kind"
-        checked={chosen === value}
-        onChange={() => setChosen(value)}
-      />
-      {label}
-    </label>
-  )
   return (
     <ModalShell
       title={t('Kind of photo')}
@@ -61,14 +50,19 @@ export default function PhotoKindDialog({
       primaryLabel={busy ? t('Saving…') : t('Save')}
       primaryDisabled={busy || !chosen}
     >
-      <form id={FORM_ID} onSubmit={submit} className="space-y-1">
-        <fieldset disabled={busy}>
-          <legend className="field-hint mb-2">
-            {t('What do {photos} show?', { photos: countPhotos(count) })}
-          </legend>
-          {PHOTO_KINDS.map((kind) => choice(kind, kindLabelOf(kind)))}
-          {choice('auto', t('Let Arciva find it out again'))}
-        </fieldset>
+      <form id={FORM_ID} onSubmit={submit} className="space-y-3">
+        <OptionCards
+          legend={t('What do {photos} show?', { photos: countPhotos(count) })}
+          name="kind"
+          dense
+          options={[
+            ...PHOTO_KINDS.map((kind) => ({ value: kind, title: kindLabelOf(kind) })),
+            { value: 'auto' as const, title: t('Let Arciva find it out again') },
+          ]}
+          value={chosen}
+          disabled={busy}
+          onChange={setChosen}
+        />
         {error ? (
           <p role="alert" className="field-error">
             {error}

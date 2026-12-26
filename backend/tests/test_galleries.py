@@ -161,6 +161,8 @@ async def test_link_ends(client, visitor, add_photo):  # noqa: F811
         assert (await client.put(mine, json=ends)).is_success
         for path in (base, f"{base}/photos/1/preview", f"{base}/photos/1/thumb"):
             assert (await visitor(path)).status_code == status, path
+        # The owner still sees them.
+        assert (await client.get(f"{mine}/photos/1/thumb")).is_success
 
     assert _folder(gallery).is_dir()
     assert (await client.delete(mine)).status_code == 204
@@ -181,6 +183,9 @@ async def test_photos_in_the_trash_are_not_shown(
     assert [p["number"] for p in (await visitor(base)).json()["photos"]] == [2]
     assert (await visitor(f"{base}/photos/1/preview")).status_code == 404
     assert (await visitor(f"{base}/photos/2/preview")).is_success
+    mine = f"/v1/galleries/{gallery['id']}/photos"
+    assert (await client.get(f"{mine}/1/thumb")).status_code == 404
+    assert (await client.get(f"{mine}/2/thumb")).is_success
 
     storage = PosixStorage.from_env()
     async with TestSessionLocal() as db:
@@ -208,6 +213,7 @@ async def test_second_account(client, add_photo, stranger):  # noqa: F811
         assert (await client.get("/v1/galleries")).json() == []
         assert (await client.put(mine, json={"title": "x"})).status_code == 404
         assert (await client.delete(mine)).status_code == 404
+        assert (await client.get(f"{mine}/photos/1/thumb")).status_code == 404
         body = {"title": "x", "photo_ids": [str(asset.id)]}
         assert (await client.post("/v1/galleries", json=body)).status_code == 400
         body["project_id"] = str(add_photo.project_id)
@@ -215,6 +221,12 @@ async def test_second_account(client, add_photo, stranger):  # noqa: F811
     # Other tests make galleries in the same second, so the order is not certain.
     titles = {g["id"]: g["title"] for g in (await client.get("/v1/galleries")).json()}
     assert titles[gallery["id"]] == "Norway"
+    thumb = await client.get(f"{mine}/photos/1/thumb")
+    assert thumb.headers["content-type"] == "image/jpeg"
+    known = {"If-None-Match": thumb.headers["etag"]}
+    again = await client.get(f"{mine}/photos/1/thumb", headers=known)
+    assert again.status_code == 304
+    assert (await client.get(f"{mine}/photos/2/thumb")).status_code == 404
 
 
 @pytest.mark.asyncio

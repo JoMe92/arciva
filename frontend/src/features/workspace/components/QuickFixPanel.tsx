@@ -1,3 +1,4 @@
+import SwitchRow from '../../../components/SwitchRow'
 import MirrorIcon from '../../../components/MirrorIcon'
 import TurnIcon from '../../../components/TurnIcon'
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -28,7 +29,10 @@ import {
   groupsOf,
   isLayerTool,
   isToolChanged,
+  lastTools,
   NOT_HIDDEN,
+  rememberTool,
+  TAB_KEY,
   TOOL_TABS,
   TOOLS,
   type ToolTab,
@@ -38,6 +42,7 @@ import { useRemembered } from '../../../shared/hooks/useRemembered'
 import { formatSigned, SliderControl } from './QuickFixSlider'
 import { QuickFixHSL } from './QuickFixHSL'
 import { QuickFixCurves } from './QuickFixCurves'
+import { HistogramIcon } from './PhotoTonesPanel'
 import { QuickFixSplitToning } from './QuickFixSplitToning'
 import { BlackWhiteTool, ColorGradingTool, LevelsTool, PointColorTool } from './ToneTools'
 import { LayersTool } from './LayersTool'
@@ -47,6 +52,7 @@ import { ProfileTool, profileTitle, type ProfilePhoto } from './ProfileTool'
 import { CalibrationTool, OwnFilms } from '../../color/CalibrationTool'
 import { TableTool } from '../../color/TableTool'
 import { RetouchTool } from './RetouchTool'
+import { FilmTool, FindFrameButton } from '../film/FilmTool'
 import type { LocalEdits } from '../layers/useLocalEdits'
 import type { QuickFixAction } from '../autoActions'
 import type { MirrorAxis } from '../cropUtils'
@@ -54,13 +60,6 @@ import { t } from '../../../shared/i18n'
 import { fixed } from '../../../shared/language'
 
 const TOOLS_ID = 'workspace-edit-tools'
-type ChosenTools = Partial<Record<ToolTab, string>>
-/** The tool of each part that was used last, kept while the panel is closed. */
-let lastTools: ChosenTools = {}
-const withTool = (tab: ToolTab, title: string) => {
-  lastTools = { ...lastTools, [tab]: title }
-  return lastTools
-}
 
 type QuickFixPanelProps = {
   /** One tool at a time, chosen in a bar. For phones. */
@@ -71,6 +70,10 @@ type QuickFixPanelProps = {
   photo?: ProfilePhoto | null
   /** What there is to know about the open photo before it is edited. */
   note?: React.ReactNode
+  /** Whether to offer the development of film. What it works with is in a context. */
+  film?: boolean
+  /** Counts how often the user asked for it with its key. See `openFilmTool`. */
+  filmAsked?: number
   onStartCrop: () => void
   /** Quarters of a full turn, clockwise. */
   onTurn?: (quarters: 1 | 3) => void
@@ -103,6 +106,10 @@ type QuickFixPanelProps = {
   canRedo?: boolean
   onUndo?: () => void
   onRedo?: () => void
+  /** How bright the photo is, above the tools. */
+  histogram?: React.ReactNode
+  /** Shows it on the photo instead, which leaves the room to the tools of a phone. */
+  histogramSwitch?: { on: boolean; onToggle: () => void }
   /** Undefined if there is nothing to copy or to paste. */
   onCopyEdits?: () => void
   onPasteEdits?: () => void
@@ -114,6 +121,8 @@ function QuickFixPanelComponent({
   selectionCount,
   photo = null,
   note,
+  film = false,
+  filmAsked = 0,
   onStartCrop,
   onTurn,
   onMirror,
@@ -138,6 +147,8 @@ function QuickFixPanelComponent({
   canRedo,
   onUndo,
   onRedo,
+  histogram,
+  histogramSwitch,
   onCopyEdits,
   onPasteEdits,
 }: QuickFixPanelProps) {
@@ -145,20 +156,31 @@ function QuickFixPanelComponent({
   const [liveState, setLiveState] = useState<QuickFixState | null>(null)
   const liveStateRef = useRef<QuickFixState | null>(null)
   const [chosenTab, setTab] = useRemembered<ToolTab>(
-    'workspace-edit-tab',
+    TAB_KEY,
     TOOL_TABS.map(({ value }) => value),
     'light'
   )
-  const [chosenTools, setTools] = useState(() => lastTools)
+  const [chosenTools, setTools] = useState(lastTools)
+  // An open panel goes to the tool. A panel that opens now reads it from its memory.
+  const [seenAsked, setSeenAsked] = useState(filmAsked)
+  if (filmAsked !== seenAsked) {
+    setSeenAsked(filmAsked)
+    setTab('light')
+    setTools(lastTools())
+  }
   const hasProfiles = photo?.type === 'RAW' && !photo.onPhone
   // The tool stays chosen for the next RAW photo.
   const layerId = local?.layer?.id ?? null
   // The sliders act on the chosen layer. What concerns the whole photo is gray then, and is not
   // in the bar of a phone, which has no room for it.
   const onLayer = layerId !== null
+  // Color grading does the same and more. Photos that were toned with it can still change it.
+  const splitToned = !isQuickFixGroupDefault(focusLayer(quickFix, layerId), 'splitToning')
   const offered = TOOLS.filter(
     ({ title, group }) =>
+      (group !== 'splitToning' || splitToned) &&
       (group !== 'profile' || hasProfiles) &&
+      (group !== 'film' || film) &&
       (title !== t('Looks') || onApplyLook) &&
       (title !== t('Versions') || versions) &&
       (local || (group !== 'layers' && group !== 'retouch')) &&
@@ -169,10 +191,16 @@ function QuickFixPanelComponent({
   const tabs = TOOL_TABS.filter(({ value }) => offered.some((tool) => tool.tab === value))
   const tab = tabs.some(({ value }) => value === chosenTab) ? chosenTab : 'light'
   const tools = offered.filter((tool) => tool.tab === tab)
-  const tool = (tools.find(({ title }) => title === chosenTools[tab]) ?? tools[0]).title
+  // On a phone, digital photos do not begin with the tool for film, although it is the first.
+  const tool = (
+    tools.find(({ title }) => title === chosenTools[tab]) ??
+    tools.find(({ group }) => group !== 'film') ??
+    tools[0]
+  ).title
   const onAuto = onLayer ? undefined : onAutoPhoto
   const chooseTool = (title: string, button: HTMLElement) => {
-    setTools(withTool(tab, title))
+    rememberTool(tab, title)
+    setTools(lastTools())
     button.scrollIntoView?.({ inline: 'center', block: 'nearest', behavior: 'smooth' })
   }
 
@@ -245,7 +273,8 @@ function QuickFixPanelComponent({
     clearCommitTimeout()
     commitTimeoutRef.current = window.setTimeout(() => {
       commitTimeoutRef.current = null
-      commitLiveState(activePointerRef.current === null)
+      // A drag is one step to undo, also with a rest on the way.
+      if (activePointerRef.current === null) commitLiveState(true)
     }, 350)
   }, [clearCommitTimeout, commitLiveState, controlsDisabled])
 
@@ -275,7 +304,7 @@ function QuickFixPanelComponent({
   }
 
   const handleSliderPointerDown = useCallback(
-    (event: React.PointerEvent<HTMLElement>) => {
+    (event: React.PointerEvent<Element>) => {
       if (controlsDisabled) return
       activePointerRef.current = event.pointerId
       try {
@@ -288,7 +317,7 @@ function QuickFixPanelComponent({
   )
 
   const releasePointer = useCallback(
-    (event?: React.PointerEvent<HTMLElement>) => {
+    (event?: React.PointerEvent<Element>) => {
       const pointerId = event?.pointerId
       if (typeof pointerId === 'number' && activePointerRef.current !== pointerId) return
       const target = event?.currentTarget
@@ -350,8 +379,8 @@ function QuickFixPanelComponent({
 
   const sliderEvents = {
     onPointerDown: handleSliderPointerDown,
-    onPointerUp: (event: React.PointerEvent<HTMLElement>) => releasePointer(event),
-    onPointerCancel: (event: React.PointerEvent<HTMLElement>) => releasePointer(event),
+    onPointerUp: (event: React.PointerEvent<Element>) => releasePointer(event),
+    onPointerCancel: (event: React.PointerEvent<Element>) => releasePointer(event),
     onBlur: handleSliderBlur,
   }
 
@@ -372,6 +401,18 @@ function QuickFixPanelComponent({
   const historyButtons =
     compact && (onUndo || onRedo) ? (
       <div className="flex items-center gap-1 border-l border-border pl-1">
+        {histogramSwitch ? (
+          <button
+            type="button"
+            aria-pressed={histogramSwitch.on}
+            onClick={histogramSwitch.onToggle}
+            aria-label={t('Histogram')}
+            title={t('Histogram')}
+            className="icon-button border-transparent bg-transparent aria-pressed:bg-surface-muted"
+          >
+            <HistogramIcon />
+          </button>
+        ) : null}
         <button
           type="button"
           disabled={!canUndo}
@@ -435,16 +476,11 @@ function QuickFixPanelComponent({
       {!disableMessage && selectionCount > 1 ? (
         <div className={compact ? 'px-1' : 'px-4 py-1'}>
           {onApplyToSelectionChange ? (
-            <label className="flex min-h-9 items-center justify-between gap-2 text-xs font-medium text-text pointer-coarse:min-h-11">
-              {t('Edit all {selectionCount} selected photos', { selectionCount })}
-              <input
-                type="checkbox"
-                role="switch"
-                className="switch"
-                checked={applyToSelection}
-                onChange={(e) => onApplyToSelectionChange(e.target.checked)}
-              />
-            </label>
+            <SwitchRow
+              label={t('Edit all {selectionCount} selected photos', { selectionCount })}
+              checked={applyToSelection}
+              onChange={onApplyToSelectionChange}
+            />
           ) : null}
           <p role="status" className="text-caption text-text-muted">
             {several
@@ -469,6 +505,8 @@ function QuickFixPanelComponent({
         </div>
       ) : null}
 
+      {film ? <FilmTool /> : null}
+
       <QuickFixGroup
         name="Exposure"
         title={t('Exposure')}
@@ -478,9 +516,9 @@ function QuickFixPanelComponent({
           <SliderControl
             label={t('Exposure')}
             value={displayedState.exposure.exposure}
-            min={-2}
-            max={2}
-            steps={80}
+            min={-4}
+            max={4}
+            steps={160}
             format={(value) => `${formatSigned(value, 2)} EV`}
             disabled={controlsDisabled}
             onChange={(value) =>
@@ -705,6 +743,7 @@ function QuickFixPanelComponent({
             ))}
           </div>
         ) : null}
+        {film ? <FindFrameButton /> : null}
       </QuickFixGroup>
 
       {onApplyLook ? (
@@ -918,7 +957,7 @@ function QuickFixPanelComponent({
           <SliderControl
             label={t('Clarity')}
             value={displayedState.detail.clarity}
-            min={0}
+            min={-1}
             max={1}
             disabled={controlsDisabled}
             onChange={(value) =>
@@ -1127,7 +1166,8 @@ function QuickFixPanelComponent({
             value={displayedState.vignette.roundness}
             min={-1}
             max={1}
-            initial={0.5}
+            // Zero for the unedited photo, although the renderer counts from another place.
+            center={0.5}
             disabled={controlsDisabled}
             onChange={(value) =>
               updateLiveState((prev) => ({
@@ -1281,6 +1321,7 @@ function QuickFixPanelComponent({
           }}
           busy={previewBusy}
         />
+        {histogram}
         {layersTool && !disableMessage ? (
           // It stays in sight, so that nobody changes the whole photo by mistake.
           <div className="max-h-[60%] flex-shrink-0 overflow-y-auto border-b border-border-strong bg-surface-subtle px-4 py-2">

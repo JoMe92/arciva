@@ -1,26 +1,26 @@
 import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
-import { formatBytes } from '../../shared/formatBytes'
+import OptionCards from '../../components/OptionCards'
+import { formatBytes, formatClock } from '../../shared/format'
 import { t } from '../../shared/i18n'
-import { LOCALE } from '../../shared/language'
 import { changeMobileData, useMobileData } from '../../shared/mobileData'
 import { allowMobileData, setMobileData, type MobileDataChoice } from '../../shared/offline'
 
 const MB = 1024 * 1024
 
-const choices = (): { value: MobileDataChoice; label: string; hint: string }[] => [
-  { value: 'nothing', label: t('Nothing'), hint: t('Changes wait until the next Wi-Fi.') },
+const choices = (): { value: MobileDataChoice; title: string; text: string }[] => [
+  { value: 'nothing', title: t('Nothing'), text: t('Changes wait until the next Wi-Fi.') },
   {
     value: 'lists',
-    label: t('Changes and lists'),
-    hint: t('A few kilobytes. Pictures only if you ask for them.'),
+    title: t('Changes and lists'),
+    text: t('A few kilobytes. Pictures only if you ask for them.'),
   },
   {
     value: 'pictures',
-    label: t('Also pictures, up to an amount'),
-    hint: t('Then only changes and lists until the next month.'),
+    title: t('Also pictures, up to an amount'),
+    text: t('Then only changes and lists until the next month.'),
   },
-  { value: 'everything', label: t('Everything'), hint: t('As with Wi-Fi.') },
+  { value: 'everything', title: t('Everything'), text: t('As with Wi-Fi.') },
 ]
 
 /** What Arciva may use mobile data for, and how much it was this month. */
@@ -44,24 +44,15 @@ export default function MobileDataCard() {
       <h2 id="mobile-data" className="text-subhead">
         {t('With mobile data')}
       </h2>
-      <div role="radiogroup" aria-labelledby="mobile-data">
-        {choices().map(({ value, label, hint }) => (
-          <label key={value} className="flex min-h-control items-start gap-2.5 py-1.5 text-body">
-            <input
-              type="radio"
-              name="mobile-data"
-              checked={data.choice === value}
-              disabled={change.isPending}
-              onChange={() => change.mutate(setMobileData(value))}
-              className="mt-1 accent-primary"
-            />
-            <span className="min-w-0">
-              {label}
-              <span className="block text-footnote text-text-muted">{hint}</span>
-            </span>
-          </label>
-        ))}
-      </div>
+      <OptionCards
+        legend={t('With mobile data')}
+        legendHidden
+        name="mobile-data"
+        options={choices()}
+        value={data.choice}
+        disabled={change.isPending}
+        onChange={(value) => change.mutate(setMobileData(value))}
+      />
       {data.choice === 'pictures' ? (
         <label className="flex items-center gap-2 text-body">
           {t('Megabytes a month')}
@@ -100,7 +91,7 @@ export default function MobileDataCard() {
         <p className="message flex flex-wrap items-center justify-between gap-2">
           {allowed.until
             ? t('Mobile data is allowed until {time}.', {
-                time: new Date(allowed.until).toLocaleTimeString(LOCALE, { timeStyle: 'short' }),
+                time: formatClock(new Date(allowed.until)),
               })
             : t('Mobile data is allowed for the open project.')}
           <button

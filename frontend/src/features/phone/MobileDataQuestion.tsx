@@ -1,5 +1,5 @@
 import ModalShell from '../../components/modals/ModalShell'
-import { formatBytes } from '../../shared/formatBytes'
+import { formatBytes } from '../../shared/format'
 import { t } from '../../shared/i18n'
 import { answerQuestion, useDataQuestion } from '../../shared/mobileData'
 import { whyHeldBack } from './whyHeldBack'

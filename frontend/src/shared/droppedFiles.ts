@@ -1,3 +1,6 @@
+import { folderContent, type WindowFolder } from './api/windowFolders'
+import { fileInFolder } from './windowFolder'
+
 type Entry = FileSystemFileEntry & FileSystemDirectoryEntry
 
 const paths = new WeakMap<File, string>()
@@ -167,6 +170,31 @@ function nodeOfHandle(handle: FolderHandle | FileHandle, path: string): Node {
     },
   }
 }
+
+function nodeInWindow(folder: WindowFolder, path: string, signal?: AbortSignal): Node {
+  const within = (name: string) => (path ? `${path}/${name}` : name)
+  return {
+    path: path ? `${folder.name}/${path}` : folder.name,
+    children: async () => {
+      const { files, folders } = await folderContent(folder.id, path, signal)
+      return [
+        ...files.map((found) => ({
+          path: `${folder.name}/${within(found.name)}`,
+          file: async () => {
+            const { name, size, modified } = found
+            if (size === null) throw new Error(`Cannot read ${name}`)
+            return fileInFolder(folder, within(name), { name, size, modified })
+          },
+        })),
+        ...folders.map((name) => nodeInWindow(folder, within(name), signal)),
+      ]
+    },
+  }
+}
+
+/** The same for a folder that was chosen in the window of the desktop application. */
+export const readWindowFolder = (folder: WindowFolder, options: ReadOptions = {}) =>
+  readAll([nodeInWindow(folder, '', options.signal)], options)
 
 /** All files of a folder and of the folders in it. */
 export const readFolder = (folder: FolderHandle, options: ReadOptions = {}) =>

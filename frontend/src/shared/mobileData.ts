@@ -4,7 +4,7 @@ import {
   fetchOffline,
   loadPictures,
   mayLoad,
-  picturesHere,
+  keptOf,
   type MobileDataReason,
   type MobileDataStatus,
   type OfflineStatus,
@@ -57,8 +57,8 @@ async function askForWanted() {
   wanted = new Set([...wanted].slice(AT_ONCE))
   if (wanted.size) timer = setTimeout(() => void askForWanted(), 0)
   try {
-    const answer = await picturesHere(paths)
-    paths.forEach((path, index) => here.set(path, answer.here[index] ?? false))
+    const kept = new Set(await keptOf(paths))
+    paths.forEach((path) => here.set(path, kept.has(path)))
   } catch (error) {
     // The tile then tries to load the picture, and says itself if it is not there.
     console.error(error)

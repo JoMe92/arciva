@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { formatBytes } from '../../shared/formatBytes'
+import { formatBytes } from '../../shared/format'
 import { count, t } from '../../shared/i18n'
 import {
   changeMobileData,

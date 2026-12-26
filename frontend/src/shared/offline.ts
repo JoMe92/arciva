@@ -58,6 +58,9 @@ const call = <T = void>(method: string, options: object = {}) =>
 
 export const OFFLINE_KEY = ['offline']
 export const fetchOffline = () => call<OfflineStatus>('status')
+/** Those of these addresses that the phone can answer without the server. */
+export const keptOf = async (paths: string[]) =>
+  (await call<{ here: string[] }>('has', { paths })).here
 export const forgetProject = (project: string) => call<OfflineStatus>('forget', { project })
 
 export const setMobileData = (choice: MobileDataChoice, limitBytes?: number) =>
@@ -67,8 +70,6 @@ export const allowMobileData = (allowed: { minutes?: number; project?: string })
   call<OfflineStatus>('allow', allowed)
 export const mayLoad = (bytes: number) =>
   call<{ allowed: boolean; reason: MobileDataReason | null }>('may', { bytes })
-/** Which of these pictures are on this phone, in the same order. At most 1,000 at once. */
-export const picturesHere = (paths: string[]) => call<{ here: boolean[] }>('here', { paths })
 /** The photos whose smallest picture is on this phone, and how many each project has of them. */
 export const fetchPhotosHere = () =>
   call<{ ids: string[]; projects: Record<string, number> }>('photos')

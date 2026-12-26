@@ -27,7 +27,7 @@ class BackupWork(
     private val first: String? = null,
 ) {
     /** What is sent at the moment, for the interface. */
-    class Progress(val name: String, val sent: Long, val size: Long)
+    class Progress(val account: String, val name: String, val sent: Long, val size: Long)
 
     enum class End {
         DONE,
@@ -91,6 +91,10 @@ class BackupWork(
         val waits = library != null && library.hasChanges
         val rules = if (mine && permitted) settings.rules else emptyList()
         fun queue() = files.queue(files.photos(), rules, origin, account).files.sortedByDescending { it.rule != null && it.rule == first }
+        if (rules.isNotEmpty() && settings.doubted.isNotEmpty()) {
+            BackupRun.doubt(log, settings.doubted)
+            settings.trust()
+        }
         if (rules.isNotEmpty() && !log.marked) BackupRun.mark(api, log, files.photos())
         library?.let { askAgain(api, it) }
         // What was sent since the last look, for the numbers of the month.
@@ -104,7 +108,7 @@ class BackupWork(
         ) { file, sent, number, of ->
             if (counting != file.key) counting = file.key else data.addUpload(sent - countedTo)
             countedTo = sent
-            progress = Progress(file.name, sent, file.size)
+            progress = Progress(account, file.name, sent, file.size)
             // Only the interface sends them, so somebody has to open the app.
             show(if (waits) context.getString(R.string.backup_changes_wait, number, of) else "$number / $of")
         }
@@ -112,7 +116,7 @@ class BackupWork(
         if (mine && !permitted) return waits(Conditions.NOT_PERMITTED)
         val entries = log.entries()
         // This run may have left files that wait for another network.
-        if (queue().none { BackupQueue.isWaiting(it, entries[it.key], log) }) {
+        if (mine && queue().none { BackupQueue.isWaiting(it, entries[it.key], log) }) {
             settings.completedAt = System.currentTimeMillis()
         }
         return End.DONE

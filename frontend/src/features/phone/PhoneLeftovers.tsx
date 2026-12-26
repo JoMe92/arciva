@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
+import Disclosure from '../../components/Disclosure'
 import ModalShell from '../../components/modals/ModalShell'
 import { countPhotos } from '../../shared/countPhotos'
+import { formatDate } from '../../shared/format'
 import {
   dropChanges,
   lookAtGallery,
@@ -11,7 +13,6 @@ import {
   type WaitingChange,
   type WaitingFor,
 } from '../../shared/library'
-import { LOCALE } from '../../shared/language'
 import { count, t } from '../../shared/i18n'
 import OtherLibraryDialog from './OtherLibraryDialog'
 import ReplacedDialog from './ReplacedDialog'
@@ -57,24 +58,21 @@ function Card({
 function Names({ names }: { names: string[] }) {
   if (!names.length) return null
   return (
-    <details>
-      <summary className="min-h-control content-center text-footnote text-text-muted">
-        {t('Which photos')}
-      </summary>
+    <Disclosure title={t('Which photos')}>
       <ul className="space-y-1 break-words text-footnote">
         {names.slice(0, SHOWN).map((name, index) => (
           <li key={index}>{name}</li>
         ))}
         {names.length > SHOWN ? <li>{t('and {n} more', { n: names.length - SHOWN })}</li> : null}
       </ul>
-    </details>
+    </Disclosure>
   )
 }
 
-const dayOf = (taken: number | null) =>
-  taken === null ? null : new Date(taken).toLocaleDateString(LOCALE, { dateStyle: 'medium' })
 const namesOf = (photos: OddPhoto[]) =>
-  photos.map(({ name, taken }) => [name ?? t('Photo'), dayOf(taken)].filter(Boolean).join(', '))
+  photos.map(({ name, taken }) =>
+    [name ?? t('Photo'), taken && formatDate(taken)].filter(Boolean).join(', ')
+  )
 const changedOf = (photos: OddPhoto[]) => photos.filter(({ changed }) => changed)
 
 function Waiting({ changes, onDrop }: { changes: WaitingChange[]; onDrop: Drop }) {

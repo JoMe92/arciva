@@ -109,7 +109,7 @@ While a user holds the compare button on an edited photo or the key B, the photo
 
 #### Scenario: No edits
 - **WHEN** a photo has no edits other than crop and geometry
-- **THEN** the button is not shown, except for developed scans in the film studio (see `film-studio`)
+- **THEN** the button is not shown, except for developed scans (see `film-studio`)
 
 ### Requirement: Before and after side by side
 Users SHALL be able to show an edited photo without and with its edits on both sides of a line. The line SHALL be movable with mouse, finger and keyboard, and SHALL stay visible while the photo is zoomed. Both sides SHALL have the same crop and geometry. Nothing is saved.
@@ -127,7 +127,7 @@ Users SHALL be able to show an edited photo without and with its edits on both s
 - **THEN** only the edited side changes
 
 ### Requirement: Histogram and lost details
-Users SHALL be able to show a histogram of the photo as it is on the screen, with the parts that are pure white or black. They SHALL be able to mark these places in the photo, highlights and shadows in different colours. The choice SHALL be remembered on the device. The marks MUST NOT be part of the photo or of exports.
+Users SHALL be able to show a histogram of the photo as it is on the screen, with the parts that are pure white or black. They SHALL be able to mark these places in the photo, highlights and shadows in different colours. On a wide screen, the histogram SHALL be above the editing tools, with how the photo was taken, and not cover the photo. On a phone, the tools SHALL have a switch for it. The choice SHALL be remembered on the device. The marks MUST NOT be part of the photo or of exports.
 
 #### Scenario: Raise the exposure
 - **WHEN** a user raises the exposure while the histogram is shown
@@ -233,6 +233,32 @@ A slider with two directions SHALL rest in the middle for a photo without edits 
 - **WHEN** a user moves the contrast to its left or right end
 - **THEN** it shows −100 or +100
 
+### Requirement: Small and large steps
+With Shift, an arrow key SHALL move a slider ten steps, with Alt a tenth of a step. While Alt is held, a slider SHALL follow the mouse at a tenth of its speed. A movement SHALL be one step to undo, also with a rest on the way.
+
+#### Scenario: Fine exposure
+- **WHEN** a user holds Alt and presses the right arrow key on the exposure
+- **THEN** the photo becomes 0.005 stops brighter
+
+#### Scenario: Rest while dragging
+- **WHEN** a user drags a slider, waits two seconds and drags on
+- **THEN** one undo takes the whole movement back
+
+### Requirement: Points of a curve
+A point SHALL only be added on the line of a curve, where it does not change the photo before it is moved. The chosen point SHALL show its input and output as numbers that can be entered, and SHALL have a button to delete it. Both ends stay. Behind a curve and above the levels, the brightness of the photo SHALL be shown.
+
+#### Scenario: Press beside the line
+- **WHEN** a user presses into the empty corner of the curve
+- **THEN** the curve stays as it is
+
+#### Scenario: Drag a point
+- **WHEN** a user presses on the line and drags
+- **THEN** a new point follows, and one undo takes it back
+
+#### Scenario: Scroll on a phone
+- **WHEN** a user swipes up beside the line of the curve
+- **THEN** the tools scroll to its numbers, and the chosen point stays chosen
+
 ### Requirement: Enter a value
 The value of a slider SHALL be editable as a number. A number outside the range SHALL be set to its nearest end.
 
@@ -245,7 +271,7 @@ The value of a slider SHALL be editable as a number. A number outside the range 
 - **THEN** the value stays as it was
 
 ### Requirement: Order of the tools
-The tools SHALL be in at most six parts, in the same order on every device: light, color, crop, detail, looks, and what changes a part of the photo. So the parts that most photos need, light, color and crop, come first, and in each part the most frequent tool. On a wide screen, only the first tool of a part SHALL be open at first. The device SHALL remember the part, which tools are open, and the chosen channel or color of a tool. A part and a tool with changes SHALL be marked, also while they are closed.
+The tools SHALL be in at most six parts, in the same order on every device: light, color, crop, detail, looks, and what changes a part of the photo. So the parts that most photos need, light, color and crop, come first, and in each part the most frequent tool. Only the development of film, if it is offered, comes before them (see `film-studio`). On a wide screen, only the first tool of a part SHALL be open at first. The device SHALL remember the part, which tools are open, and the chosen channel or color of a tool. A part and a tool with changes SHALL be marked, also while they are closed.
 
 #### Scenario: Closed tool with changes
 - **WHEN** a photo has a vignette and its tool is closed
@@ -339,7 +365,7 @@ The server SHALL refuse edits with values that are no finite numbers or far outs
 - **THEN** rendering is refused before it starts, and other photos are shown as before
 
 ### Requirement: Tones and colors
-Users SHALL be able to change whites, blacks and brightness, levels for all colors or one channel, a brightness curve that keeps the colors, a black and white mix of eight colors, and the color of dark, middle, bright and all tones. Texture, sharpening only at edges, and removing purple and green fringes SHALL be offered with the details. Layers SHALL offer the same, except for the fringes. Preview and export SHALL look the same.
+Users SHALL be able to change whites, blacks and brightness, levels for all colors or one channel, a brightness curve that keeps the colors, a black and white mix of eight colors, and the color of dark, middle, bright and all tones. Color ranges, channels and tones with changes SHALL be marked. Split toning, which color grading contains, SHALL only be offered for photos that have it. Texture, sharpening only at edges, and removing purple and green fringes SHALL be offered with the details. Layers SHALL offer the same, except for the fringes. Preview and export SHALL look the same.
 
 #### Scenario: Color wheel
 - **WHEN** a user drags the mark on the color wheel

@@ -18,8 +18,7 @@ type VideoPlayerProps = {
   onNext?: () => void
 }
 
-const step =
-  'absolute top-1/2 flex h-control w-control -translate-y-1/2 items-center justify-center rounded-full bg-(--photo-control) text-(--on-photo)'
+const step = 'icon-button icon-button--photo absolute top-1/2 -translate-y-1/2'
 
 /** The app only gives a picture of a film of the phone. */
 function PhoneFilm({ id, name, poster }: { id: string; name: string; poster?: string | null }) {

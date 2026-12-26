@@ -342,6 +342,22 @@ class OfflineServerTest {
     }
 
     @Test
+    fun `says what can be shown without a connection`() {
+        get("/auth/me")
+        get(PICTURE)
+        get("$PROJECT/assets?sort=newest")
+        there = false
+        for (path in listOf(PICTURE, "$PROJECT/assets?sort=newest")) assertTrue(path, offline.has(path))
+        for (path in listOf(DEVELOPED, "$PICTURE-2", "$PROJECT/assets?sort=oldest", "/v1/assets/$PHOTO/video"))
+            assertFalse(path, offline.has(path))
+        // Somebody else does not learn what the first one has seen.
+        owner.account = "other"
+        assertFalse(offline.has(PICTURE))
+        owner.account = null
+        assertFalse(offline.has(PICTURE))
+    }
+
+    @Test
     fun `leaves everything else to the WebView`() {
         for (path in listOf(
             "/v1/image-hub/changes?since=1",

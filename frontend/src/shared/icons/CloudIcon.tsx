@@ -1,5 +1,6 @@
 import type { SVGProps } from 'react'
 
+/** Only the server has it. */
 export const CloudIcon = (props: SVGProps<SVGSVGElement>) => (
   <svg
     viewBox="0 0 24 24"
@@ -11,6 +12,6 @@ export const CloudIcon = (props: SVGProps<SVGSVGElement>) => (
     aria-hidden="true"
     {...props}
   >
-    <path d="M7 18.5a4.5 4.5 0 0 1-.6-8.96 6 6 0 0 1 11.5 1.52A3.75 3.75 0 0 1 17.25 18.5z" />
+    <path d="M7 18.5a4.2 4.2 0 0 1-.5-8.4 5.8 5.8 0 0 1 11.2 1.1 3.7 3.7 0 0 1-.4 7.3z" />
   </svg>
 )

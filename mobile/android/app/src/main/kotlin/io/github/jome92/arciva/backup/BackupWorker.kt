@@ -19,9 +19,9 @@ open class BackupWorker(
         // The other run starts this one again when it ends. If the app ends first, Android does.
         if (!turn.take(if (mobile) BackupSchedule.MOBILE else BackupSchedule.RUN, WAIT_MS, ::isStopped)) return Result.retry()
         try {
-            showInForeground()
             val work = BackupWork(applicationContext, mobile, { isStopped || turn.isWanted }, ::showProgress)
-            return if (work.run() == BackupWork.End.LATER) Result.retry() else Result.success()
+            val end = keptRunning(work::run)
+            return if (end == BackupWork.End.LATER) Result.retry() else Result.success()
         } finally {
             BackupSchedule.runMissed(applicationContext, turn.leave())
         }

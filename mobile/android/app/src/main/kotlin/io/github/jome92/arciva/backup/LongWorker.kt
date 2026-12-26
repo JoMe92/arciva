@@ -1,8 +1,10 @@
 package io.github.jome92.arciva.backup
 
+import android.app.ActivityManager
 import android.content.Context
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.PowerManager
 import androidx.annotation.StringRes
 import androidx.core.content.edit
 import androidx.work.ForegroundInfo
@@ -21,22 +23,27 @@ abstract class LongWorker(
     private val notification = ProgressNotification(context, title, notificationId)
 
     /**
-     * Without it, Android stops the work after ten minutes. It does not allow it if the app is
-     * closed. Then the work goes on in parts.
+     * With a notification, Android lets the work run without a break. It does not allow it if the app is
+     * closed. Then the work has a job, and goes on in parts of ten minutes.
      */
-    protected fun showInForeground() {
-        // Android would refuse it. The work goes on in parts until somebody opens the app.
-        if (isTimeUp(applicationContext)) return
+    protected fun <R> keptRunning(work: () -> R): R =
+        if (showInForeground()) work() else KeepRunning.during(applicationContext, work)
+
+    private fun showInForeground(): Boolean {
+        // Android would refuse it. WorkManager would not notice: it would not let Android stop the work
+        // any more, and keep the phone awake.
+        if (isTimeUp(applicationContext) || !mayShow(applicationContext)) return false
         val notification = this.notification.make(null)
         val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             ForegroundInfo(notificationId, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         } else {
             ForegroundInfo(notificationId, notification)
         }
-        try {
+        return try {
             setForegroundAsync(info).get()
+            true
         } catch (_: ExecutionException) {
-            return
+            false
         }
     }
 
@@ -62,6 +69,14 @@ abstract class LongWorker(
         private fun isTimeUp(context: Context): Boolean {
             val since = System.currentTimeMillis() - limits(context).getLong(TIME_UP, 0)
             return since in 0 until DAY_MS
+        }
+
+        /** Since Android 12, only while somebody sees the app, or if the user lets it use the battery freely. */
+        private fun mayShow(context: Context): Boolean {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
+            val app = ActivityManager.RunningAppProcessInfo().also(ActivityManager::getMyMemoryState)
+            return app.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE ||
+                context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName)
         }
 
         /** The time of Android starts again when somebody opens the app. */

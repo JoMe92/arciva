@@ -1,5 +1,6 @@
 package io.github.jome92.arciva
 
+import android.app.job.JobScheduler
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -20,6 +21,7 @@ import io.github.jome92.arciva.backup.BackupQueue
 import io.github.jome92.arciva.backup.BackupSchedule
 import io.github.jome92.arciva.backup.BackupSettings
 import io.github.jome92.arciva.backup.BackupTransfer
+import io.github.jome92.arciva.backup.KeepRunning
 import io.github.jome92.arciva.backup.PhoneMedia
 import io.github.jome92.arciva.backup.Rule
 import io.github.jome92.arciva.phone.PhonePictures
@@ -564,6 +566,23 @@ class AppTest {
                 "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?",
                 arrayOf("${BackupQueue.IMPORTS}/$title%"),
             )
+        }
+    }
+
+    /** Without a job, Android would freeze the app in the background in the middle of a backup. */
+    @Test
+    fun longWorkHasAJobUntilItEnds() {
+        val jobs = context.getSystemService(JobScheduler::class.java)
+        val mine = { jobs.allPendingJobs.count { it.service.className == KeepRunning::class.java.name } }
+        repeat(2) {
+            KeepRunning.during(context) {
+                // Long enough for Android to start it. It does not end by itself.
+                Thread.sleep(3_000)
+                assertEquals(1, mine())
+            }
+            val end = System.currentTimeMillis() + 5_000
+            while (mine() > 0 && System.currentTimeMillis() < end) Thread.sleep(100)
+            assertEquals(0, mine())
         }
     }
 

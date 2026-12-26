@@ -34,7 +34,10 @@ class CardWorker(context: Context, parameters: WorkerParameters) :
     override fun doWork(): Result {
         val card = settings.current ?: return Result.success()
         settings.clearFailures()
-        showInForeground()
+        return keptRunning { import(card) }
+    }
+
+    private fun import(card: CardImport): Result {
         return try {
             val files = Card(applicationContext, Uri.parse(card.tree)).files(card.project)
             val finished = if (card.copy) copy(card, files) else send(card, files)

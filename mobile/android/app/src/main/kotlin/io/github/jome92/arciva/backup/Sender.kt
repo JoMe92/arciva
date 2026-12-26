@@ -178,7 +178,7 @@ class Sender(
             upload = begin(file, checksum)
             // Somebody else has brought it since the question. It may be in the trash already,
             // and to complete it would bring it back.
-            if (upload.known && file.rule != null) return lookAgain(file, checksum)
+            if (upload.known && !file.asked) return lookAgain(file, checksum)
             log.keepUpload(file, upload)
             received = ArcivaApi.Received(0, upload.known)
         }
@@ -195,13 +195,13 @@ class Sender(
             }
         }
         // To complete it would take the photo out of the trash.
-        if (known && file.rule != null && isTrashed(checksum)) return finish(file, target(file))
+        if (known && !file.asked && isRemoved(checksum)) return finish(file, target(file))
         api.complete(upload)
         finish(file, upload.project)
     }
 
-    private fun isTrashed(checksum: Checksum) =
-        api.check(listOf(checksum.sha256))[checksum.sha256]?.state == ArcivaApi.TRASHED
+    private fun isRemoved(checksum: Checksum) =
+        api.check(listOf(checksum.sha256))[checksum.sha256]?.state in setOf(ArcivaApi.TRASHED, ArcivaApi.DELETED)
 
     /** The project for a file. Null as well if the one of its rule was deleted. */
     private fun target(file: SourceFile) =

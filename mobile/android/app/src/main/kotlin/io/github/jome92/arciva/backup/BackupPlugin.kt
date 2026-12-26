@@ -114,12 +114,14 @@ class BackupPlugin : Plugin() {
         )
         // Rules that wait for a confirmation do not start because of another one.
         if (rules.isEmpty()) connect()
-        val account = settings.account
-        if (project != null && project != old?.project && account != null) {
-            val log = log(account)
-            log.forgetGone(project)
-            // If the user deletes it before the first run, it must not be created again.
-            if (call.getBoolean("projectExists") == true) log.keepMade(project)
+        if (project != null && project != old?.project) {
+            // Rules that wait for a confirmation go to whoever is logged in.
+            for (account in setOfNotNull(settings.account, Offline.owner?.account)) {
+                val log = log(account)
+                log.forgetGone(project)
+                // If the user deletes it before the first run, it must not be created again.
+                if (call.getBoolean("projectExists") == true) log.keepMade(project)
+            }
         }
         save(rule)
     }

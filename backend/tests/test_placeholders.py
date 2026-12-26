@@ -14,7 +14,7 @@ from sqlalchemy import select, update
 from backend.app import models
 from backend.app.services import derivatives, placeholders, turning
 from backend.app.storage import PosixStorage
-from .test_image_pipeline import USER_ID, _jpeg, add_photo  # noqa: F401
+from test_image_pipeline import USER_ID, _jpeg, add_photo  # noqa: F401
 
 
 def _halves() -> Image.Image:
@@ -73,7 +73,7 @@ async def test_new_photos_have_one_and_turning_changes_it(
     await worker.ingest_asset({"redis": AsyncMock()}, str(photo.id))
     first = await _of(TestSessionLocal, photo)
     assert first
-    listed = (await client.get("/v1/image-hub/assets")).json()["items"]
+    listed = (await client.get("/v1/image-hub/assets")).json()["assets"]
     assert first in [item["placeholder"] for item in listed]
 
     async def turn(quarters: int) -> str | None:
@@ -109,7 +109,7 @@ async def test_photos_from_before_get_one(
         await db.execute(
             update(models.Asset)
             .where(models.Asset.id == in_trash.id)
-            .values(deleted_at=datetime.now(timezone.utc))
+            .values(trashed_at=datetime.now(timezone.utc))
         )
         await db.execute(
             update(models.Asset)
@@ -132,7 +132,18 @@ async def test_photos_from_before_get_one(
     )
 
     monkeypatch.setattr(worker, "IMPORTS", worker._Imports())
+    # In steps, so that other work has its turn between them.
+    monkeypatch.setattr(worker, "PLACEHOLDERS_AT_ONCE", 4)
+    redis.reset_mock()
     await worker.create_missing_placeholders({"redis": redis}, str(uuid.UUID(int=0)))
+    redis.enqueue_job.assert_awaited_once()
+    _, after = redis.enqueue_job.await_args.args
+    left = [photo for photo in photos if str(photo.id) > after]
+    assert len(left) == 1
+    assert not await _of(TestSessionLocal, left[0])
+    # After a restart, it begins anew with those that have none.
+    await worker.create_missing_placeholders({"redis": redis})
+    redis.enqueue_job.assert_awaited_once()
     assert not await _of(TestSessionLocal, without_file)
     for photo in photos[1:]:
         assert await _of(TestSessionLocal, photo)

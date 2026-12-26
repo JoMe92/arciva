@@ -824,6 +824,8 @@ async def create_missing_previews(ctx, after: str | None = None):
 
 #: Photos between two looks at whether an import has begun. Each takes some milliseconds.
 PLACEHOLDER_BATCH = 100
+#: After so many photos, whatever else waits has its turn. It takes some seconds.
+PLACEHOLDERS_AT_ONCE = 2_000
 
 
 async def create_missing_placeholders(ctx, after: str | None = None):
@@ -831,7 +833,7 @@ async def create_missing_placeholders(ctx, after: str | None = None):
     storage = PosixStorage.from_env()
     asset = models.Asset
     last = UUID(after) if after else None
-    made = 0
+    made = seen = 0
 
     def make(photos: Sequence[models.Asset]) -> dict[UUID, str]:
         files = {photo.id: find_file(photo, THUMB_VARIANT, storage) for photo in photos}
@@ -881,8 +883,12 @@ async def create_missing_placeholders(ctx, after: str | None = None):
                 )
                 made += 1
             last = photos[-1].id
+            seen += len(photos)
             await db.commit()
             db.expunge_all()
+            if seen >= PLACEHOLDERS_AT_ONCE:
+                await ctx["redis"].enqueue_job("create_missing_placeholders", str(last))
+                break
     if made:
         logger.info("create_missing_placeholders: created=%s", made)
 

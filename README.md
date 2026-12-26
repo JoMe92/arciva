@@ -21,7 +21,7 @@ Arciva is a self-hosted photo archive and editor that is organised around projec
 - **AI, if you want it.** With your own Claude or ChatGPT subscription: descriptions, suggested ratings, search by meaning, and an assistant that works in Arciva for you. [What it does and what is sent](docs/user-guide/suggestions.md).
 - **Export and share.** JPEG, TIFF, PNG or AVIF, print layouts, contact sheets, social media images, collages, photo books and films. Share a gallery by link, in which others choose photos.
 - **Your data.** Download all originals, back up a project as one file, and keep the originals on a NAS if you like.
-- **Phone.** Install it as an app, swipe through photos, and share photos from Android straight into Arciva.
+- **Phone.** Swipe through photos, and edit them with your thumb. The [app for Android](docs/user-guide/phone.md#app-for-android) also backs up the photos of the phone, and works without a connection.
 - **Accounts.** Each account has its own library, and can have a second factor and see the devices that are logged in.
 
 ## Ways to run Arciva
@@ -31,7 +31,7 @@ Arciva is a self-hosted photo archive and editor that is organised around projec
 | Windows, Linux or Mac you work at | [Desktop application](docs/desktop.md), in its own window |
 | Raspberry Pi or server without a screen | [Docker](docs/installation.md), or [`arciva serve`](docs/desktop.md#without-a-screen) |
 | WSL | [`arciva serve`](docs/desktop.md#wsl) or Docker |
-| Phone or tablet, also iPhone | Browser, with the address of one of the above |
+| Phone or tablet, also iPhone | Browser, or the [app for Android](docs/user-guide/phone.md#app-for-android), with the address of one of the above |
 
 ## Get started
 

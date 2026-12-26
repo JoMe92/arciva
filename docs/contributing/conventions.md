@@ -90,7 +90,8 @@ tools/sbom/check.sh source
 2. Publish the GitHub release with the tag `vX.Y.Z`.
 3. `docker-release.yml` runs `docker-check.yml` first. Then it builds the image for amd64 and arm64 and publishes it as `ghcr.io/jome92/arciva` with the version and `latest`.
 4. `desktop.yml` attaches the desktop packages with their checksums. If one is missing, run its failed jobs again within a day: `gh run rerun <ID> --failed`. Later, run the whole workflow again.
-5. `docker-release.yml` also attaches the SBOMs of the source code and the image. The check from step 3 stops the image if it finds a serious vulnerability with a fix: update the package, and publish a new version.
+5. `android.yml` attaches the [signed app](../mobile/android.md#signed-app) `arciva-android.apk`. The user guide links to the one of the newest release.
+6. `docker-release.yml` also attaches the SBOMs of the source code and the image. The check from step 3 stops the image if it finds a serious vulnerability with a fix: update the package, and publish a new version.
 
 ## Decisions
 

@@ -15,7 +15,6 @@ What did not fit in the interface, which rule it breaks, and what keeps it from 
 | D29 | Medium | What is chosen among segments looks different in settings (filled), in a bar (sand) and in tabs (white) | [Segments](components.md#segments) |
 | D30 | Medium | An open photo looks different in the library (black, own buttons) and in a project (gray, panels) | [Photos](patterns.md#photos) |
 | D31 | Medium | "Analyze 729 photos from before" does not say how long it takes and how much of the plan it uses | [Suggestions of the AI](patterns.md#suggestions-of-the-ai) |
-| D32 | Low | An import on a phone ends without a word: the number in the header only disappears | [Feedback](patterns.md#feedback) |
 | D33 | Low | "Comparing your photos…" shows no progress | [Progress](components.md#progress) |
 | D34 | Low | With a suggestion of the AI, the stars on a phone are 32 px wide, and the bar gets a second row | [Distances](foundations.md#distances) |
 | D36 | Low | Beside the assistant, a project of 1440 px has four columns, and the grid only two photos side by side | [Layout](patterns.md#layout) |
@@ -24,6 +23,7 @@ What did not fit in the interface, which rule it breaks, and what keeps it from 
 | D41 | Low | Tags are built by hand in `ProjectFields.tsx`, switches in `OverflowMenu.tsx` and `NetworkSettings.tsx`, `CountBadge` twice | [Components](components.md) |
 | D42 | Low | Older colours with a value behind the comma, buttons from single classes, levels as numbers | [Limits](#limits) |
 | D43 | Low | In the app for Android, a download that fails shows the alert of the system (`downloads.ts`) | [Feedback](patterns.md#feedback) |
+| D57 | High | In the desktop application, closing the window ends a running import without asking. A browser asks | DLG-4 · [Dialogs](patterns.md#dialogs) |
 
 ## Repaired
 
@@ -55,11 +55,13 @@ What did not fit in the interface, which rule it breaks, and what keeps it from 
 | D24 | Low | Collages had another title on a phone than on a desktop, and the page for switching had two | [Layout](patterns.md#layout) | `rules.test.ts` |
 | D25 | High | The settings were one page of 12 sections, 2,800 px long, and mixed what is for the user with what is for the whole server | [Dialogs](patterns.md#dialogs) | `GeneralSettingsDialog.test.tsx` |
 | D28 | Medium | Selected photos in the library: 12 actions of the same weight in a row, some without a verb ("Left") | [Action bar](components.md#action-bar) | `Library.test.tsx` |
+| D32 | Low | An import on a phone ended without a word: the number in the header only disappeared | FB-2 · [Progress](components.md#progress) | `ImportStatus.test.tsx` |
 | D35 | Low | Cropping had no format for posts and stories: 4:5 and 9:16 only appeared after "5:4" and "Turn frame" | [Wording](patterns.md#wording) | `cropUtils.test.ts` |
 | D37 | Low | An address that does not exist led to the projects without a word | [Feedback](patterns.md#feedback) | `NotFound.test.tsx` |
 | D39 | Medium | White on `--success` had a contrast of 2.7, on badges and the button for picks | [Colours](foundations.md#colours) | `designSystem.test.ts` |
 | D44 | Low | On touch screens, the track of a slider ended in points | [Fields](components.md#fields) | Eye |
 | D45 | High | Without a connection, "Sending…" and "Saving…" stayed, and nobody heard that nothing was sent | [Sending and saving](patterns.md#sending-and-saving) | `queryClient.test.tsx` |
+| D56 | High | The card of a running import opened by itself over tabs and buttons, and its "×" did not say whether it hides the card or stops the import. It spoke of a "page" in the desktop application as well | FB-5, FB-13 · [Progress](components.md#progress) | `ImportStatus.test.tsx` |
 
 ## Limits
 

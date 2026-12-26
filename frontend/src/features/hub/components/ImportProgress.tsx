@@ -63,9 +63,9 @@ export default function ImportProgress() {
           ? haltText(uploading.halt)
           : uploading
             ? t(
-                'The first photos appear here in a moment. You can go on working, but keep this page open until all are uploaded.'
+                'The first photos appear here in a moment. You can go on working, but keep Arciva open until all are imported.'
               )
-            : t('Everything is uploaded. The photos appear here one after another.')}
+            : t('All photos have arrived. They appear here one after another.')}
       </p>
       <button type="button" onClick={() => showQueue(true)} className="btn btn--secondary">
         {t('Show queue')}

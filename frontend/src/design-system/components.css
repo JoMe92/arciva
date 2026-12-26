@@ -463,6 +463,47 @@
     }
   }
 
+  /* Hangs below its button. `Popover.tsx` measures where that is. */
+  .popover {
+    position: absolute;
+    width: min(20rem, calc(100vw - 1.5rem));
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    background-color: var(--surface);
+    color: var(--text);
+    box-shadow: var(--shadow-popover);
+    outline: none;
+    transform-origin: var(--popover-point, 50%) 0;
+    animation: popover-in var(--duration-medium) var(--ease-standard);
+  }
+
+  .popover::before {
+    position: absolute;
+    top: -0.4375rem;
+    left: calc(var(--popover-point, 50%) - 0.4375rem);
+    width: 0.8125rem;
+    height: 0.8125rem;
+    border: 1px solid var(--border);
+    border-right-color: transparent;
+    border-bottom-color: transparent;
+    background: linear-gradient(135deg, var(--surface) 50%, transparent 50%);
+    content: '';
+    rotate: 45deg;
+  }
+
+  .popover__content {
+    max-height: var(--popover-room, 100dvh);
+    overflow-y: auto;
+    padding: 1rem;
+  }
+
+  @keyframes popover-in {
+    from {
+      opacity: 0;
+      scale: 0.92;
+    }
+  }
+
   /* A key, as it is written on the keyboard. */
   .kbd {
     display: inline-block;

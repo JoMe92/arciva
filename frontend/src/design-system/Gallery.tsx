@@ -10,6 +10,8 @@ import StoneTrailLogo from '../components/StoneTrailLogo'
 import ModalShell from '../components/modals/ModalShell'
 import { SuggestionBadge } from '../features/ai/suggestions'
 import StateSign from '../features/devices/StateSign'
+import ProgressButton, { type ProgressSign } from '../features/hub/components/ProgressButton'
+import ImportBar from '../features/hub/components/ImportBar'
 import { SparkIcon } from '../features/ai/SparkIcon'
 import { OverlayDialog } from '../features/workspace/components/Common'
 import KeyDataGrid from '../features/workspace/components/KeyDataGrid'
@@ -41,6 +43,13 @@ const TEXT_STYLES = [
   ['text-caption', 'Caption', 'Second line of a tile'],
   ['text-caption2', 'Caption 2', 'Navigation, badges'],
 ] as const
+
+const RINGS: { sign: ProgressSign; text: string; unit: string }[] = [
+  { sign: 'running', text: '28', unit: 'left' },
+  { sign: 'paused', text: '28', unit: 'paused' },
+  { sign: 'trouble', text: '2', unit: 'not imported' },
+  { sign: 'done', text: '40', unit: 'imported' },
+]
 
 const THEMES: { value: ThemePreference; label: string }[] = [
   { value: 'system', label: 'System' },
@@ -430,6 +439,31 @@ export default function Gallery() {
             >
               Open a small dialog
             </button>
+          </Row>
+          <Row>
+            {RINGS.map(({ sign, text, unit }) => (
+              <ProgressButton
+                key={sign}
+                sign={sign}
+                percent={sign === 'done' ? 100 : 30}
+                text={text}
+                unit={unit}
+                label={`${text} photos ${unit}`}
+                name="Import"
+              >
+                {() => (
+                  <div className="space-y-1">
+                    <p className="text-subhead">
+                      {text} photos {unit}
+                    </p>
+                    <ImportBar percent={30} label="Uploaded photos" />
+                    <p className="text-caption text-text-muted">
+                      The import continues while this is closed.
+                    </p>
+                  </div>
+                )}
+              </ProgressButton>
+            ))}
           </Row>
           <ActionBar
             rail={false}

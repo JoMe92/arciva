@@ -115,10 +115,10 @@ export default function ImportQueueDialog({ onClose }: { onClose: () => void }) 
               <ImportBar percent={state.percent} label={t('Uploaded photos')} />
               <p className="text-caption text-text-muted">
                 {running
-                  ? t('{value} waiting. Keep this page open until all are uploaded.', {
+                  ? t('{value} waiting. Keep Arciva open until all are uploaded.', {
                       value: number(queue.waiting),
                     })
-                  : t('You can close this page.')}
+                  : t('All have arrived.')}
               </p>
             </>
           ) : (
@@ -137,7 +137,7 @@ export default function ImportQueueDialog({ onClose }: { onClose: () => void }) 
           </p>
           <p className="text-caption text-text-muted">
             {t(
-              'The server reads each photo and makes its previews. This goes on when the page is closed.'
+              'The server reads each photo and makes its previews. Nothing is lost if you close Arciva.'
             )}
           </p>
         </section>

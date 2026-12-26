@@ -315,11 +315,23 @@ A photo that cannot be uploaded SHALL NOT stop the others. It SHALL be named wit
 - **THEN** the placeholder takes its place, and it is not asked for again until it changes
 
 ### Requirement: Progress covers nothing
-While photos are uploaded or prepared, the header of the page SHALL show how far the import is, and details SHALL only open on request or for some seconds at the beginning. The remaining time SHALL be shown once the pace is known.
+While photos are uploaded or prepared, the header of the page SHALL show how far the import is, and details SHALL only open on request, from there. Closing them MUST NOT change the import, and they SHALL say so. What the user has to act on, such as photos that failed or a server that takes no more, SHALL also be shown above the page, which makes room for it. The remaining time SHALL be shown once the pace is known.
 
 #### Scenario: Work while photos are prepared
 - **WHEN** a user opens a page while 363 photos are prepared
 - **THEN** its header says that 363 are left, and no message lies above the page
+
+#### Scenario: Close the details
+- **WHEN** a user opens the details of a running import and presses Escape or beside them
+- **THEN** they close, the import goes on, and the header still shows how many photos are left
+
+#### Scenario: Open another page
+- **WHEN** a user opens another page or a photo while the details are open
+- **THEN** they are closed there
+
+#### Scenario: Photos failed
+- **WHEN** two of ten photos could not be imported
+- **THEN** a message above the page names them, and the header still says so after the message is closed
 
 #### Scenario: How long
 - **WHEN** 10 of 500 photos were prepared in 20 seconds

@@ -66,7 +66,8 @@ def test_needs_nothing_of_the_application() -> None:
         "import sys, backend.share.app\n"
         "assert not [name for name in sys.modules if name.startswith('backend.app')]"
     )
-    subprocess.run([sys.executable, "-c", code], check=True)
+    root = Path(__file__).resolve().parents[2]
+    subprocess.run([sys.executable, "-c", code], check=True, cwd=root)
 
 
 def test_looking_needs_no_name(host) -> None:

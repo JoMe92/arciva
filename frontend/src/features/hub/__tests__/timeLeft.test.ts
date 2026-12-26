@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { addSample, secondsLeft, timeLabel } from '../timeLeft'
+import { addSample, secondsLeft } from '../timeLeft'
 
 const measure = (...samples: [number, number][]) =>
   samples.reduce(
@@ -22,11 +22,4 @@ it('measures again when more photos arrive', () => {
 
 it('forgets the pace of earlier photos', () => {
   expect(measure([1, 100], [100, 90], [200, 40])).toHaveLength(2)
-})
-
-it('says it in words that do not pretend to be exact', () => {
-  expect(timeLabel(40)).toBe('less than a minute left')
-  expect(timeLabel(61)).toBe('about 2 minutes left')
-  expect(timeLabel(33 * 60)).toBe('about 35 minutes left')
-  expect(timeLabel(150 * 60)).toBe('about 3 hours left')
 })

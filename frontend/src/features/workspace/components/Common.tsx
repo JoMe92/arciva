@@ -77,7 +77,7 @@ export function OverlayDialog({
       : 'flex items-center justify-center bg-black/20 px-4 py-8'
   const panelClass = compact
     ? 'sheet-in max-h-[85dvh] w-full max-w-xl rounded-t-3xl text-[14px]'
-    : `w-full ${maxWidthClass} rounded-2xl text-[12px] ${anchored ? 'absolute' : 'max-h-full'}`
+    : `w-full ${maxWidthClass} rounded-card text-[12px] ${anchored ? 'absolute' : 'max-h-full'}`
 
   return createPortal(
     <div
@@ -261,11 +261,8 @@ export function NoResults({
             {say('Search by meaning')}
           </button>
         ) : null}
-        <button
-          onClick={onReset}
-          className="mt-1 px-3 py-2 rounded-md border border-[var(--border,#E1D3B9)] text-xs"
-        >
-          {say('Reset filters')}
+        <button type="button" onClick={onReset} className="btn btn--plain">
+          {say('Clear filters')}
         </button>
       </div>
     </div>

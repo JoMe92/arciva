@@ -5,8 +5,8 @@ import { CARD_KEY, startCardImport, type Card } from '../../../shared/card'
 import { newId } from '../../../shared/newId'
 import { useAuth } from '../../auth/AuthContext'
 import { countLabel } from '../../hub/utils'
-import { formatBytes } from '../photoFacts'
 import { t } from '../../../shared/i18n'
+import { formatBytes } from '../../../shared/format'
 
 type ImportFromCardProps = {
   card: Card

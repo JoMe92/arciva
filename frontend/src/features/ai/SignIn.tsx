@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { HELP_URL } from '../../shared/help'
+import HelpLink from '../../components/HelpLink'
 import { rich, t } from '../../shared/i18n'
 
 /** The command with which the user signs in, on the server. */
@@ -36,7 +36,7 @@ export default function SignIn({ program, command }: { program: string; command:
         {navigator.clipboard ? (
           <button
             type="button"
-            className="btn btn--primary"
+            className="btn btn--secondary"
             onClick={() =>
               void navigator.clipboard.writeText(command).then(
                 () => setCopied(true),
@@ -54,14 +54,7 @@ export default function SignIn({ program, command }: { program: string; command:
       <p className="text-footnote text-text-muted">
         {rich(
           'Is somebody else running this server? Send them the command, and sign in together. Your login stays with {program}. Arciva never sees it. <0>All steps with explanations</0>',
-          [
-            <a
-              href={`${HELP_URL}ai-setup/`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="underline"
-            />,
-          ],
+          [<HelpLink to="aiSetup" />],
           { program }
         )}
       </p>

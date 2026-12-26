@@ -125,6 +125,7 @@ import ActiveFilters, {
   type ActiveFilter,
 } from '../../components/ActiveFilters'
 import { useThumbSize } from '../../shared/thumbSize'
+import { formatDate, formatMonthYear } from '../../shared/format'
 import { LOCALE } from '../../shared/language'
 import { t } from '../../shared/i18n'
 import { colorName } from '../../shared/colorName'
@@ -170,17 +171,13 @@ type LibraryView = {
   place: GridPlace
 }
 
-const dayLabel = (day: string) =>
-  new Date(`${day}T00:00`).toLocaleDateString(LOCALE, { dateStyle: 'medium' })
+const dayLabel = (day: string) => formatDate(`${day}T00:00`)
 
 function dateLabel({ year, month, day }: DateSelection): string {
   if (!year) return t('All dates')
   if (!month) return String(year)
-  return new Date(year, month - 1, day ?? 1).toLocaleDateString(LOCALE, {
-    year: 'numeric',
-    month: 'long',
-    day: day ? 'numeric' : undefined,
-  })
+  const date = new Date(year, month - 1, day ?? 1)
+  return day ? formatDate(date) : formatMonthYear(date)
 }
 
 function Segmented<T extends string>({

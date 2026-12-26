@@ -273,6 +273,7 @@ const texts: Texts = {
   Destination: 'Ziel',
   // features/hub/components/SimilarViewer.tsx
   'Back to the groups': 'Zurück zu den Gruppen',
+  'Back to the gallery': 'Zurück zur Galerie',
   '{value} of {length} · Suggested': '{value} von {length} · Vorschlag',
   '{value} of {length}': '{value} von {length}',
   'Move to the trash (X)': 'In den Papierkorb legen (X)',
@@ -305,7 +306,9 @@ const texts: Texts = {
   '{value} The other photos wait until you go on.':
     '{value} Die anderen Fotos warten, bis du den Import fortsetzt.',
   'The server takes no more photos.': 'Der Server nimmt keine Fotos mehr an.',
-  // features/hub/timeLeft.ts
+  // shared/format.ts
+  '{value}k': '{value}k',
+  '{value}M': '{value} Mio.',
   'about {n} minutes left': 'noch etwa {n} Minuten',
   'about {n} minute left': 'noch etwa {n} Minute',
   'about {value} hours left': 'noch etwa {value} Stunden',

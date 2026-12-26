@@ -15,6 +15,9 @@ import {
   createDefaultQuickFixState,
   type QuickFixState,
 } from '../quickFixState'
+import DeleteQuestion from '../../../components/DeleteQuestion'
+import TrashIcon from '../../../shared/icons/TrashIcon'
+import { formatPercent } from '../../../shared/format'
 import { t } from '../../../shared/i18n'
 
 const LOOKS_KEY = ['looks']
@@ -99,6 +102,7 @@ export function LooksTool({
     </button>
   )
 
+  const asked = saved.find((look) => look.id === deleting)
   const trimmed = name.trim()
   const replaces = saved.some((look) => look.name === trimmed)
   const failed = save.isError
@@ -115,53 +119,34 @@ export function LooksTool({
         <div role="group" aria-label={t('Your looks')}>
           <h4 className={headingClasses}>{t('Your looks')}</h4>
           <div className={gridClasses}>
-            {looks.map((look) =>
-              deleting === look.id ? (
-                <div key={look.id} className="flex min-w-0 flex-col gap-1">
-                  <button
-                    type="button"
-                    autoFocus
-                    disabled={remove.isPending}
-                    onClick={() => remove.mutate(look.id)}
-                    aria-label={t('Delete {name} for good', { name: look.name })}
-                    className="h-11 min-w-0 flex-1 rounded-xl bg-[var(--danger-fill,#B42318)] px-2 text-[13px] font-semibold text-white disabled:opacity-60"
-                  >
-                    {t('Delete')}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setDeleting(null)}
-                    className="h-11 rounded-xl px-2 text-[13px] font-semibold"
-                  >
-                    {t('Keep')}
-                  </button>
-                </div>
-              ) : (
-                <div key={look.id} className="relative flex min-w-0">
-                  {applyButton(look)}
-                  <button
-                    type="button"
-                    onClick={() => setDeleting(look.id)}
-                    aria-label={t('Delete {name}', { name: look.name })}
-                    title={t('Delete')}
-                    className={`absolute right-0 top-0 inline-flex h-8 w-8 items-center justify-center rounded-bl-lg pointer-coarse:h-control pointer-coarse:w-control ${photo?.thumbSrc ? 'bg-photo-control text-on-photo' : 'text-text-muted'}`}
-                  >
-                    <svg
-                      viewBox="0 0 24 24"
-                      className="h-4 w-4"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.8"
-                      strokeLinecap="round"
-                      aria-hidden="true"
-                    >
-                      <path d="M7 7l10 10M17 7 7 17" />
-                    </svg>
-                  </button>
-                </div>
-              )
-            )}
+            {looks.map((look) => (
+              <div key={look.id} className="relative flex min-w-0">
+                {applyButton(look)}
+                {/* In the corner of a small picture, where a round button of 44 px would hide it. */}
+                <button
+                  type="button"
+                  onClick={() => setDeleting(look.id)}
+                  aria-label={t('Delete {name}', { name: look.name })}
+                  title={t('Delete {name}', { name: look.name })}
+                  className={`absolute right-0 top-0 inline-flex h-8 w-8 items-center justify-center rounded-bl-lg pointer-coarse:h-control pointer-coarse:w-control ${photo?.thumbSrc ? 'bg-photo-control text-on-photo' : 'text-text-muted'}`}
+                >
+                  <TrashIcon className="h-4 w-4" />
+                </button>
+              </div>
+            ))}
           </div>
+          {asked ? (
+            <DeleteQuestion
+              deleteLabel={t('Delete')}
+              deleteName={t('Delete {name} for good', { name: asked.name })}
+              busy={remove.isPending}
+              onDelete={() => remove.mutate(asked.id)}
+              onKeep={() => setDeleting(null)}
+              className="mt-2"
+            >
+              {t('“{name}” will be deleted for good.', { name: asked.name })}
+            </DeleteQuestion>
+          ) : null}
         </div>
       ) : null}
 
@@ -185,7 +170,7 @@ export function LooksTool({
           max={1}
           initial={1}
           steps={100 * (1 - LEAST_STRENGTH)}
-          format={(value) => `${Math.round(100 * value)} %`}
+          format={(value) => formatPercent(value)}
           disabled={disabled}
           onChange={(value) =>
             onSlide((prev) =>
@@ -209,9 +194,9 @@ export function LooksTool({
                 type="button"
                 disabled={disabled}
                 onClick={() => askInAgent(request)}
-                className="h-11 min-w-0 truncate rounded-xl border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-3 text-left text-[13px] font-semibold text-[var(--ai,#2C5B58)] disabled:opacity-60"
+                className="btn btn--ai min-w-0 px-3"
               >
-                {label}
+                <span className="truncate">{label}</span>
               </button>
             ))}
           </div>
@@ -245,7 +230,7 @@ export function LooksTool({
               <button
                 type="submit"
                 disabled={!trimmed || save.isPending}
-                className="h-11 rounded-xl bg-[var(--primary,#A56A4A)] px-4 text-[13px] font-semibold text-[var(--primary-contrast,#FFFFFF)] disabled:opacity-50"
+                className="btn btn--secondary"
               >
                 {replaces ? t('Replace') : t('Save')}
               </button>

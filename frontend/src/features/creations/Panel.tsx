@@ -1,4 +1,5 @@
 import { useId, useState } from 'react'
+import Section from '../../components/Section'
 import SegmentedChoice from '../../components/SegmentedChoice'
 import type {
   CreationFilm,
@@ -25,6 +26,7 @@ import {
   type Spacing,
 } from './document'
 import { t } from '../../shared/i18n'
+import { formatPercent } from '../../shared/format'
 
 const COLORS = [
   { color: '#ffffff', name: t('White') },
@@ -187,7 +189,7 @@ const FILL = [
 ]
 const FILL_VIDEO = [FILL[0], { value: 'whole', label: t('Whole video') }]
 
-const volumeLabel = (volume: number) => (volume ? `${Math.round(volume * 100)} %` : t('Silent'))
+const volumeLabel = (volume: number) => (volume ? formatPercent(volume) : t('Silent'))
 
 function PhotoFields({
   item,
@@ -231,7 +233,7 @@ function PhotoFields({
         <div>
           <Slider
             label={t('Zoom')}
-            text={`${Math.round(item.zoom * 100)} %`}
+            text={formatPercent(item.zoom)}
             min={100}
             max={MAX_ZOOM * 100}
             value={Math.round(item.zoom * 100)}
@@ -239,7 +241,7 @@ function PhotoFields({
           />
           <Slider
             label={t('Left or right')}
-            text={`${Math.round(item.focus_x * 100)} %`}
+            text={formatPercent(item.focus_x)}
             min={0}
             max={100}
             value={Math.round(item.focus_x * 100)}
@@ -247,7 +249,7 @@ function PhotoFields({
           />
           <Slider
             label={t('Up or down')}
-            text={`${Math.round(item.focus_y * 100)} %`}
+            text={formatPercent(item.focus_y)}
             min={0}
             max={100}
             value={Math.round(item.focus_y * 100)}
@@ -340,15 +342,14 @@ export function ItemPanel({
   onDone: () => void
 }) {
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-body font-semibold">
-          {item.type === 'text' ? t('Text') : video ? t('Video') : t('Photo')}
-        </h2>
+    <Section
+      title={item.type === 'text' ? t('Text') : video ? t('Video') : t('Photo')}
+      side={
         <button type="button" onClick={onDone} className="btn btn--plain btn--compact">
           {t('Done')}
         </button>
-      </div>
+      }
+    >
       {item.type === 'photo' ? (
         <PhotoFields item={item} video={video} onChange={onChange} />
       ) : (
@@ -376,7 +377,7 @@ export function ItemPanel({
           {t('Remove')}
         </button>
       </div>
-    </div>
+    </Section>
   )
 }
 
@@ -409,11 +410,10 @@ export function FilmPanel({
   const own = pages[current].seconds ?? null
   const [least, most] = FILM_SECONDS
   return (
-    <div className="space-y-4 border-b border-border pb-4">
-      <h2 className="flex justify-between gap-2 text-body font-semibold">
-        <span>{t('Film')}</span>
-        <span className="tabular-nums">{timeLabel(length)}</span>
-      </h2>
+    <Section
+      title={t('Film')}
+      side={<span className="text-body tabular-nums">{timeLabel(length)}</span>}
+    >
       {length > MAX_FILM_MINUTES * 60 ? (
         <p role="alert" className="field-error">
           {t('Up to {MAX_FILM_MINUTES} minutes are possible.', { MAX_FILM_MINUTES })}
@@ -522,7 +522,7 @@ export function FilmPanel({
           {t('Add music')}
         </button>
       )}
-    </div>
+    </Section>
   )
 }
 
@@ -555,13 +555,12 @@ export function PagePanel({
   const [least, most] = SIZE_LIMITS[size.unit]
   const photos = page.items.filter(({ type }) => type === 'photo').length
   return (
-    <div className="space-y-4">
-      <h2 className="text-body font-semibold">{t('Page')}</h2>
+    <Section title={t('Page')}>
       {photos ? (
         <div>
           <Slider
             label={t('White space around the photos')}
-            text={`${Math.round(spacing.border * 100)} %`}
+            text={formatPercent(spacing.border)}
             min={0}
             max={30}
             value={Math.round(spacing.border * 100)}
@@ -570,7 +569,7 @@ export function PagePanel({
           {photos > 1 ? (
             <Slider
               label={t('Between the photos')}
-              text={`${Math.round(spacing.gap * 200) / 2} %`}
+              text={formatPercent(spacing.gap, 1)}
               min={0}
               max={20}
               value={Math.round(spacing.gap * 200)}
@@ -643,6 +642,6 @@ export function PagePanel({
           />
         </label>
       ) : null}
-    </div>
+    </Section>
   )
 }

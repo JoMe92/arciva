@@ -145,7 +145,7 @@ export default function Galleries() {
                 {query.data.map((gallery) => (
                   <li
                     key={gallery.id}
-                    className="space-y-3 rounded-2xl border border-border bg-surface p-4"
+                    className="space-y-3 rounded-card border border-border bg-surface p-4"
                   >
                     <div>
                       <h2 className="break-words font-semibold">
@@ -231,6 +231,7 @@ export default function Galleries() {
               onClose={() => setDeleting(null)}
               closeDisabled={remove.isPending}
               onPrimary={() => remove.mutate(deleting)}
+              danger
               primaryLabel={remove.isPending ? t('Deleting…') : t('Delete gallery')}
               primaryDisabled={remove.isPending}
             >

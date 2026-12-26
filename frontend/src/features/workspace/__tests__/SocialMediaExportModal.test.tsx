@@ -100,7 +100,7 @@ describe('SocialMediaExportModal', () => {
     open(4)
     await button('Download 4 images')
     fireEvent.change(screen.getByLabelText('4 photos'), { target: { value: 'collage' } })
-    expect(screen.getByText('Border: 4 %')).toBeInTheDocument()
+    expect(screen.getByText('Border: 4%')).toBeInTheDocument()
     const save = await button('Download')
     expect(screen.getByRole('img', { name: /Collage of 4 photos/ })).toBeInTheDocument()
     expect(drawImage.mock.calls.slice(-4).every((call) => call.length === 5)).toBe(true)

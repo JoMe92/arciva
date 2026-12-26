@@ -98,7 +98,7 @@ export default function ContextMenu({
         tabIndex={-1}
         onClick={(event) => event.stopPropagation()}
         onKeyDown={(event) => handleMenuKey(event, menuRef.current, onClose)}
-        className="absolute max-h-[calc(100dvh-16px)] w-max min-w-56 max-w-[min(20rem,calc(100vw-16px))] overflow-y-auto rounded-2xl border border-border bg-surface p-1.5 text-text shadow-xl outline-none"
+        className="absolute max-h-[calc(100dvh-16px)] w-max min-w-56 max-w-[min(20rem,calc(100vw-16px))] overflow-y-auto rounded-card border border-border bg-surface p-1.5 text-text shadow-xl outline-none"
       >
         {title ? (
           <p className="truncate px-3 pb-1 pt-1.5 text-xs font-semibold text-text-muted">{title}</p>

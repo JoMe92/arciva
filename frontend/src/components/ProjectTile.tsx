@@ -24,14 +24,14 @@ export default function ProjectTile({
   return (
     <article
       onContextMenu={(event) => onContextMenu?.(project, event)}
-      className="relative overflow-hidden rounded-2xl border border-[var(--border,#E1D3B9)] transition-colors hover:border-[var(--text-muted,#6B645B)] bg-[var(--surface,#FFFFFF)]"
+      className="relative overflow-hidden rounded-card border border-[var(--border,#E1D3B9)] transition-colors hover:border-[var(--text-muted,#6B645B)] bg-[var(--surface,#FFFFFF)]"
     >
       <button
         type="button"
         onClick={() => onOpen(project.id)}
         aria-label={t('Open {title}', { title: project.title })}
         data-testid={`project-card-open-${project.id}`}
-        className="block w-full rounded-2xl text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus,#6B7C7A)]"
+        className="block w-full rounded-card text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus,#6B7C7A)]"
       >
         <span className="relative block aspect-[4/3] overflow-hidden bg-[var(--placeholder-bg-beige,#F3EBDD)]">
           {cover ? (
@@ -75,7 +75,7 @@ export default function ProjectTile({
 
 export function ProjectTileSkeleton() {
   return (
-    <div className="animate-pulse overflow-hidden rounded-2xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]">
+    <div className="animate-pulse overflow-hidden rounded-card border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]">
       <div className="aspect-[4/3] bg-[var(--placeholder-bg-beige,#F3EBDD)]" />
       <div className="space-y-2 px-3 py-3.5">
         <div className="h-3 w-2/3 rounded-full bg-[var(--placeholder-motif-bar,#4A463F)]/20" />

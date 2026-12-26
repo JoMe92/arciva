@@ -248,7 +248,7 @@ describe('the page of the owner', () => {
   it('renames and removes it', async () => {
     show()
     const open = async (entry: string) => {
-      fireEvent.click(await screen.findByRole('button', { name: 'More for Desk' }))
+      fireEvent.click(await screen.findByRole('button', { name: 'Actions for Desk' }))
       fireEvent.click(await screen.findByRole('menuitem', { name: entry }))
     }
     await open('Rename…')
@@ -556,7 +556,7 @@ describe('the storage at home', () => {
     expect(screen.getByText(/New photos wait on this server/)).toBeVisible()
     expect(screen.getByText(/No new backup of this server/)).toBeVisible()
     vi.mocked(checkStorage).mockResolvedValue()
-    fireEvent.click(screen.getByRole('button', { name: 'More for NAS' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for NAS' }))
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Check all files' }))
     await waitFor(() => expect(checkStorage).toHaveBeenCalledWith('s1'))
   })

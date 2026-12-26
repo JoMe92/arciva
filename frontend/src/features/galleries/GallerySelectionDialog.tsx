@@ -71,11 +71,7 @@ export function GallerySelectionDialog({
       subtitle={gallery.title}
       onClose={onClose}
       closeDisabled={busy}
-      footerRight={
-        <button type="button" onClick={onClose} disabled={busy} className="btn btn--secondary">
-          {t('Close')}
-        </button>
-      }
+      done
     >
       {!selection ? (
         query.error ? null : (

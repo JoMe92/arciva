@@ -81,11 +81,11 @@ The following functions use your own subscription to Claude or ChatGPT, through 
 
 > The Docker image contains neither program. Use the [desktop application](../desktop.md) or another installation without Docker.
 
-[Set up the AI](../ai-setup.md) shows each step for Windows, macOS, Linux and the Raspberry Pi: install the program, sign in, and choose **Turn on** in **Settings → AI**.
+[Set up the AI](../ai-setup.md) shows each step for Windows, macOS, Linux and the Raspberry Pi: install the program, sign in, and choose **Turn on AI** in **Settings → AI**.
 
 ![The AI section in the settings](images/ai-settings.webp "The settings show how many photos were analyzed.")
 
-**What is sent:** a small version of each analyzed photo, your requests, and small versions of the photos the assistant looks at. They go to Anthropic (Claude) or OpenAI (Codex) and count towards your plan. Leave the functions off for photos that must not leave your server. Each account decides for itself, and **Turn off** stops it.
+**What is sent:** a small version of each analyzed photo, your requests, and small versions of the photos the assistant looks at. They go to Anthropic (Claude) or OpenAI (Codex) and count towards your plan. Leave the functions off for photos that must not leave your server. Each account decides for itself, and **Turn off AI** stops it.
 
 If the 5-hour or weekly limit of your plan is reached, a message says so and when it ends, if that is known. Photos wait and are then analyzed by themselves. The import does not wait for it. The assistant finishes the photos it is changing, but does not go on by itself with the rest of a request: choose **Continue** in the chat.
 
@@ -142,7 +142,7 @@ A search by description has two steps, and in **Settings → AI → Search by me
 
 Finding candidates with TensorX costs much less: about 7 US cents once for the descriptions of 10,000 photos, and next to nothing per search. **Search by itself** starts a search when no photo has the words you typed. It is only available if TensorX chooses.
 
-**Add a key:** create one only for Arciva in your account at TensorX, with a spend limit if it is offered there. Then choose **Add TensorX key**. Arciva tries it, stores it encrypted and never shows it again. TensorX receives descriptions, dates, ratings and your questions, never photos. **Remove key** stops this. If the key no longer works, the settings say so, and searches go on without it.
+**Add a key:** create one only for Arciva in your account at TensorX, with a spend limit if it is offered there. Then choose **Add TensorX key…**. Arciva tries it, stores it encrypted and never shows it again. TensorX receives descriptions, dates, ratings and your questions, never photos. **Remove key…** stops this, after it has asked. If the key no longer works, the settings say so, and searches go on without it.
 
 ![Four photos of waterfalls found by meaning](images/ai-search.webp "\"Tosendes Wasser\" is German for roaring water.")
 

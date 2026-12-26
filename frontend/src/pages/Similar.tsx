@@ -16,9 +16,6 @@ import SimilarIcon from '../shared/icons/SimilarIcon'
 import TrashIcon from '../shared/icons/TrashIcon'
 import { count, t } from '../shared/i18n'
 
-const buttonClass =
-  'inline-flex h-11 items-center justify-center whitespace-nowrap rounded-full border px-4 text-[13px] font-semibold disabled:opacity-45 lg:h-10'
-
 const idsOf = (group: SimilarGroup) => group.shots.map((shot) => shot.asset.asset_id)
 
 /** Several shots of one scene side by side, to keep the best of them. */
@@ -116,7 +113,7 @@ export default function Similar() {
               <button
                 type="button"
                 onClick={() => query.refetch()}
-                className="h-11 px-3 font-semibold underline"
+                className="btn btn--secondary mt-2"
               >
                 {t('Try again')}
               </button>
@@ -143,7 +140,7 @@ export default function Similar() {
                   <section
                     key={ids[0]}
                     aria-label={`${countLabel(ids.length)}, ${photoDateLabel(group.shots[0].asset)}`}
-                    className="rounded-2xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] p-3"
+                    className="rounded-card border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] p-3"
                   >
                     <div className="mb-2 flex items-center gap-2">
                       <h2 className="min-w-0 flex-1 text-sm font-semibold">
@@ -156,10 +153,8 @@ export default function Similar() {
                         type="button"
                         aria-pressed={bestOnly}
                         onClick={() => keepBest(group)}
-                        className={`${buttonClass} ${
-                          bestOnly
-                            ? 'border-[var(--primary,#A56A4A)] bg-[var(--sand-100,#F3EBDD)]'
-                            : 'border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]'
+                        className={`btn btn--secondary btn--compact whitespace-nowrap ${
+                          bestOnly ? 'border-text bg-surface-muted' : ''
                         }`}
                       >
                         {t('Mark the others')}
@@ -255,7 +250,7 @@ export default function Similar() {
               type="button"
               disabled={busy}
               onClick={() => setMarked(new Set())}
-              className={`${buttonClass} border-[var(--border,#E1D3B9)]`}
+              className="btn btn--plain"
             >
               {t('Clear')}
             </button>
@@ -263,7 +258,7 @@ export default function Similar() {
               type="button"
               disabled={busy}
               onClick={moveMarked}
-              className={`${buttonClass} border-transparent bg-[var(--primary,#A56A4A)] text-[var(--primary-contrast,#FFFFFF)]`}
+              className="btn btn--danger-plain whitespace-nowrap"
             >
               {busy ? t('Moving…') : t('Move to trash')}
             </button>

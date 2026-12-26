@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useQueryClient } from '@tanstack/react-query'
+import List, { ListRow } from '../../../components/List'
 import ModalShell from '../../../components/modals/ModalShell'
-import { formatBytes } from '../../../shared/formatBytes'
+import Section from '../../../components/Section'
+import { formatBytes, formatNumber, formatPercent } from '../../../shared/format'
 import {
   pauseImport,
   readQueue,
@@ -16,31 +18,28 @@ import { haltText, useServerQueue } from '../importProgress'
 import { countLabel } from '../utils'
 import ImportBar from './ImportBar'
 import { t } from '../../../shared/i18n'
-import { LOCALE } from '../../../shared/language'
 
 const REFRESH_MS = 500
 const SHOWN_FAILED = 100
 const SHOWN_FOLDERS = 200
 
-const number = (value: number) => value.toLocaleString(LOCALE)
-
 function FolderLine({ folder }: { folder: QueueFolder }) {
-  const { name, total, done, failed } = folder
+  const { total, done, failed } = folder
+  const name = folder.name || t('Without a folder')
   return (
-    <li className="px-3 py-2">
-      <div className="flex items-baseline justify-between gap-3">
-        <span className="min-w-0 break-words text-body font-semibold">
-          {name || t('Without a folder')}
-        </span>
-        <span className="flex-shrink-0 text-caption tabular-nums text-text-muted">
+    <ListRow
+      title={name}
+      detail={
+        <span className="tabular-nums">
           {done === total
             ? t('Uploaded')
-            : t('{value} of {value2}', { value: number(done), value2: number(total) })}
-          {failed ? `, ${t('{value} failed', { value: number(failed) })}` : ''}
+            : t('{value} of {value2}', { value: formatNumber(done), value2: formatNumber(total) })}
+          {failed ? `, ${t('{value} failed', { value: formatNumber(failed) })}` : ''}
         </span>
-      </div>
-      <ImportBar percent={(100 * done) / total} label={name || t('Without a folder')} />
-    </li>
+      }
+    >
+      <ImportBar percent={(100 * done) / total} label={name} />
+    </ListRow>
   )
 }
 
@@ -59,7 +58,6 @@ export default function ImportQueueDialog({ onClose }: { onClose: () => void }) 
   const running = state?.running ?? false
   const halt = state?.halt
   const failed = state?.failed ?? []
-  const heading = 'mb-2 text-subhead'
   // Those that still have something to do are what somebody looks for.
   const folders = [...queue.folders].sort(
     (a, b) => Number(a.done === a.total) - Number(b.done === b.total)
@@ -76,37 +74,31 @@ export default function ImportQueueDialog({ onClose }: { onClose: () => void }) 
           </button>
         ) : null
       }
+      done
       footerRight={
-        <>
-          {running ? (
-            <button
-              type="button"
-              onClick={halt ? resumeImport : pauseImport}
-              className={`btn ${halt ? 'btn--primary' : 'btn--secondary'}`}
-            >
-              {halt ? t('Go on') : t('Pause')}
-            </button>
-          ) : null}
-          <button type="button" onClick={onClose} className="btn btn--secondary">
-            {t('Close')}
+        running ? (
+          <button
+            type="button"
+            onClick={halt ? resumeImport : pauseImport}
+            className={`btn ${halt ? 'btn--primary' : 'btn--secondary'}`}
+          >
+            {halt ? t('Go on') : t('Pause')}
           </button>
-        </>
+        ) : null
       }
     >
-      <div className="space-y-5">
-        {halt && running ? (
-          <p role="status" className="message message--warning">
-            {haltText(halt)}
-          </p>
-        ) : null}
-
-        <section>
-          <h3 className={heading}>{t('1. Upload')}</h3>
+      {halt && running ? (
+        <p role="status" className="message message--warning mb-4">
+          {haltText(halt)}
+        </p>
+      ) : null}
+      <div>
+        <Section title={t('1. Upload')}>
           {state ? (
             <>
               <p className="text-body tabular-nums">
                 {t('{value} of {value2} · {value3} of {value4}', {
-                  value: number(state.done),
+                  value: formatNumber(state.done),
                   value2: countLabel(state.total),
                   value3: formatBytes(state.bytes - state.bytesLeft),
                   value4: formatBytes(state.bytes),
@@ -116,7 +108,7 @@ export default function ImportQueueDialog({ onClose }: { onClose: () => void }) 
               <p className="text-caption text-text-muted">
                 {running
                   ? t('{value} waiting. Keep this page open until all are uploaded.', {
-                      value: number(queue.waiting),
+                      value: formatNumber(queue.waiting),
                     })
                   : t('You can close this page.')}
               </p>
@@ -126,96 +118,88 @@ export default function ImportQueueDialog({ onClose }: { onClose: () => void }) 
               {t('Nothing is being uploaded from this window.')}
             </p>
           )}
-        </section>
+        </Section>
 
-        <section>
-          <h3 className={heading}>{t('2. Prepare on the server')}</h3>
+        <Section
+          title={t('2. Prepare on the server')}
+          hint={t(
+            'The server reads each photo and makes its previews. This goes on when the page is closed.'
+          )}
+        >
           <p className="text-body tabular-nums">
             {waiting
               ? t('{value} waiting', { value: countLabel(waiting) })
               : t('Nothing is waiting.')}
           </p>
-          <p className="text-caption text-text-muted">
-            {t(
-              'The server reads each photo and makes its previews. This goes on when the page is closed.'
-            )}
-          </p>
-        </section>
+        </Section>
 
         {queue.now.length ? (
-          <section>
-            <h3 className={heading}>{t('Now')}</h3>
-            <ul className="divide-y divide-border rounded-card border border-border">
+          <Section title={t('Now')}>
+            <List>
               {queue.now.map(({ key, name, percent }) => (
-                <li key={key} className="px-3 py-2">
-                  <div className="flex justify-between gap-3 text-body">
-                    <span className="min-w-0 truncate">{name}</span>
-                    <span className="flex-shrink-0 tabular-nums text-text-muted">{percent} %</span>
-                  </div>
+                <ListRow
+                  key={key}
+                  title={name}
+                  detail={<span className="tabular-nums">{formatPercent(percent / 100)}</span>}
+                >
                   <ImportBar percent={percent} label={name} />
-                </li>
+                </ListRow>
               ))}
-            </ul>
+            </List>
             {queue.next.length ? (
-              <p className="mt-2 break-words text-caption text-text-muted">
+              <p className="break-words text-caption text-text-muted">
                 {queue.waiting > queue.next.length
                   ? t('Next: {next} and {value} more', {
                       next: queue.next.join(', '),
-                      value: number(queue.waiting - queue.next.length),
+                      value: formatNumber(queue.waiting - queue.next.length),
                     })
                   : t('Next: {next}', { next: queue.next.join(', ') })}
               </p>
             ) : null}
-          </section>
+          </Section>
         ) : null}
 
         {failed.length ? (
-          <section>
-            <div className="flex items-center justify-between gap-3">
-              <h3 className="text-subhead">
-                {t('{value} not imported', { value: countLabel(failed.length) })}
-              </h3>
+          <Section
+            title={t('{value} not imported', { value: countLabel(failed.length) })}
+            side={
               <button
                 type="button"
                 onClick={() => retryImport(queryClient)}
-                className="btn btn--plain"
+                className="btn btn--secondary btn--compact"
               >
                 {t('Try again')}
               </button>
-            </div>
-            <ul className="divide-y divide-border rounded-card border border-border">
+            }
+          >
+            <List>
               {failed.slice(0, SHOWN_FAILED).map(({ name, reason }, index) => (
-                <li key={index} className="break-words px-3 py-2">
-                  <span className="block text-body">{name}</span>
-                  <span className="block text-caption text-danger">{reason}</span>
-                </li>
+                <ListRow key={index} title={name} detail={reason} />
               ))}
-            </ul>
+            </List>
             {failed.length > SHOWN_FAILED ? (
-              <p className="mt-2 text-caption text-text-muted">
-                {t('And {value} more', { value: number(failed.length - SHOWN_FAILED) })}
+              <p className="text-caption text-text-muted">
+                {t('And {value} more', { value: formatNumber(failed.length - SHOWN_FAILED) })}
               </p>
             ) : null}
-          </section>
+          </Section>
         ) : null}
 
         {folders.length > 1 ? (
-          <section>
-            <h3 className={heading}>{t('Folders')}</h3>
-            <ul
-              aria-label={t('Folders')}
-              className="divide-y divide-border rounded-card border border-border"
-            >
+          <Section title={t('Folders')}>
+            <List label={t('Folders')}>
               {folders.slice(0, SHOWN_FOLDERS).map((folder) => (
                 <FolderLine key={folder.name} folder={folder} />
               ))}
-            </ul>
+            </List>
             {folders.length > SHOWN_FOLDERS ? (
-              <p className="mt-2 text-caption text-text-muted">
-                {t('And {value} more folders', { value: number(folders.length - SHOWN_FOLDERS) })}
+              <p className="text-caption text-text-muted">
+                {t('And {value} more folders', {
+                  value: formatNumber(folders.length - SHOWN_FOLDERS),
+                })}
               </p>
             ) : null}
-          </section>
+          </Section>
         ) : null}
       </div>
     </ModalShell>,

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../features/auth/AuthContext'
 import { chooseDatabasePlace, fetchDatabasePlace } from '../shared/api/databasePlace'
 import { fromServer, t } from '../shared/i18n'
+import Section from './Section'
 
 const KEY = ['database-place']
 
@@ -29,13 +30,12 @@ export default function DatabaseSettings() {
     choose.mutate(folder.trim())
   }
   return (
-    <section className="space-y-3 border-t border-border pt-5">
-      <h3 className="text-[15px] font-semibold">{t('Place of the database')}</h3>
-      <p className="field-hint">
-        {t(
-          'If your photos are on a hard disk, large projects open faster with the database on an SSD. The photos stay where they are.'
-        )}
-      </p>
+    <Section
+      title={t('Place of the database')}
+      hint={t(
+        'If your photos are on a hard disk, large projects open faster with the database on an SSD. The photos stay where they are.'
+      )}
+    >
       <p className="select-all break-all font-mono text-body">{data.folder}</p>
       {data.next_folder ? (
         <div role="status" className="message space-y-2">
@@ -43,7 +43,7 @@ export default function DatabaseSettings() {
           <p className="break-all font-mono">{data.next_folder}</p>
           <button
             type="button"
-            className="btn btn--secondary"
+            className="btn btn--secondary btn--compact"
             disabled={choose.isPending}
             onClick={() => choose.mutate(null)}
           >
@@ -84,6 +84,6 @@ export default function DatabaseSettings() {
           {choose.error.message}
         </p>
       ) : null}
-    </section>
+    </Section>
   )
 }

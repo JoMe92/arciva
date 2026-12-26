@@ -215,6 +215,7 @@ import { ProcessingNotice } from './components/ProcessingNotice'
 import NewCreationDialog, { type ChosenPhoto } from '../creations/NewCreationDialog'
 import { SocialMediaExportModal } from './modals/SocialMediaExportModal'
 import { LOCALE } from '../../shared/language'
+import { formatDate } from '../../shared/format'
 import { count, t } from '../../shared/i18n'
 
 const LEFT_MIN_WIDTH = 240
@@ -349,7 +350,7 @@ function datePartsOf(candidate: string): DateParts {
   const dayLabel =
     yearValue === UNKNOWN_VALUE || monthValue === UNKNOWN_VALUE || dayValue === UNKNOWN_VALUE
       ? t('Unknown day')
-      : `${yearValue}-${monthValue}-${dayValue}`
+      : formatDate(parsed)
 
   return {
     yearValue,

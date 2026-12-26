@@ -87,7 +87,7 @@ export default function Library() {
           />
         </div>
         {dragActive ? (
-          <div className="pointer-events-none absolute inset-4 z-50 flex flex-col items-center justify-center gap-4 rounded-2xl border-2 border-dashed border-[var(--primary,#A56A4A)] bg-[var(--surface-subtle,#FBF7EF)] text-lg font-semibold">
+          <div className="pointer-events-none absolute inset-4 z-50 flex flex-col items-center justify-center gap-4 rounded-card border-2 border-dashed border-[var(--primary,#A56A4A)] bg-[var(--surface-subtle,#FBF7EF)] text-lg font-semibold">
             <ImportIcon className="h-12 w-12" aria-hidden="true" />
             {t('Drop photos to import them')}
           </div>

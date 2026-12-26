@@ -104,15 +104,17 @@ const texts: Texts = {
     'Eine frühere Version hat keine Begründungen gespeichert. Deine eigenen Sterne bleiben.',
   'Judge {value} again, with reasons': '{value} neu beurteilen, mit Begründung',
   '{done} of {total} analyzed': '{done} von {total} analysiert',
-  'On. {value} analyzed.': 'Eingeschaltet. {value} analysiert.',
-  'On. New photos are analyzed on import.':
-    'Eingeschaltet. Neue Fotos werden beim Import analysiert.',
+  'Turn off AI': 'KI ausschalten',
+  'Turn on AI': 'KI einschalten',
+  On: 'An',
+  '{value} analyzed.': '{value} analysiert.',
+  'New photos are analyzed on import.': 'Neue Fotos werden beim Import analysiert.',
   'Analyzed photos': 'Analysierte Fotos',
   'Photos wait and continue by themselves.': 'Die Fotos warten, danach geht es von selbst weiter.',
   '{value} could not be analyzed.': 'Analyse fehlgeschlagen: {value}.',
   // features/ai/AnalysisPaused.tsx
-  '{waiting} photo waits for the AI. {value}': '{waiting} Foto wartet auf die KI. {value}',
-  '{waiting} photos wait for the AI. {value}': '{waiting} Fotos warten auf die KI. {value}',
+  '{n} photo waits for the AI. {value}': '{n} Foto wartet auf die KI. {value}',
+  '{n} photos wait for the AI. {value}': '{n} Fotos warten auf die KI. {value}',
   'AI settings': 'KI-Einstellungen',
   // features/ai/AnalysisStatus.tsx
   'The AI looks at {waiting}': 'Die KI sieht sich {waiting} an',
@@ -152,7 +154,7 @@ const texts: Texts = {
   'Why {n} star?': 'Warum {n} Stern?',
   'Why {n} stars?': 'Warum {n} Sterne?',
   '{score} of 100': '{score} von 100',
-  'Counts {value} % of the score': 'Macht {value} % der Punktzahl aus',
+  'Counts {value} of the score': 'Macht {value} der Punktzahl aus',
   'Could make it better': 'Das könnte es verbessern',
   'An earlier version judged this photo and kept no reasons.':
     'Eine frühere Version hat dieses Foto beurteilt und keine Begründung gespeichert.',
@@ -182,12 +184,17 @@ const texts: Texts = {
   'Faster search with {service}': 'Schneller suchen mit {service}',
   '{problem} Until then, searches work without it.':
     '{problem} Bis dahin geht die Suche auch ohne.',
-  'Prepare searches with {service}<0>Descriptions and questions are sent there, never photos.</0>':
-    'Suche mit {service} vorbereiten<0>Beschreibungen und Fragen werden dorthin geschickt, aber nie Fotos.</0>',
-  'Search by itself<0>When no photo has the words you typed. Each time is billed.</0>':
-    'Automatisch suchen<0>Wenn zu keinem Foto die eingegebenen Wörter passen. Jedes Mal wird berechnet.</0>',
-  'Replace key': 'Schlüssel ersetzen',
-  'Add {service} key': '{service}-Schlüssel hinzufügen',
+  'Prepare searches with {service}': 'Suche mit {service} vorbereiten',
+  'Descriptions and questions are sent there, never photos.':
+    'Beschreibungen und Fragen werden dorthin geschickt, aber nie Fotos.',
+  'Search by itself': 'Automatisch suchen',
+  'When no photo has the words you typed. Each time is billed.':
+    'Wenn zu keinem Foto die eingegebenen Wörter passen. Jedes Mal wird berechnet.',
+  'Remove the key? Searches then work without {service}, and it cannot be shown again.':
+    'Schlüssel entfernen? Die Suche läuft dann ohne {service}, und er lässt sich nicht wieder anzeigen.',
+  'Replace key…': 'Schlüssel ersetzen…',
+  'Add {service} key…': '{service}-Schlüssel hinzufügen…',
+  'Remove key…': 'Schlüssel entfernen…',
   'Remove key': 'Schlüssel entfernen',
   'Optional. With your own key, {service} finds the candidates, so the program above has less to do. {service} bills you for it.':
     'Optional. Mit deinem eigenen Schlüssel trifft {service} die Vorauswahl, und das Programm oben hat weniger zu tun. {service} stellt dir das in Rechnung.',
@@ -317,7 +324,7 @@ const texts: Texts = {
   'A gallery can have up to {MAX_PHOTOS} photos. Select fewer.':
     'Eine Galerie kann bis zu {MAX_PHOTOS} Fotos enthalten. Wähle weniger aus.',
   // features/moving/CatalogCard.tsx
-  'Sending the catalog, {percent}%': 'Katalog wird gesendet, {percent} %',
+  'Sending the catalog, {percent}': 'Katalog wird gesendet, {percent}',
   'Reading the catalog…': 'Katalog wird gelesen…',
   'A large catalog takes a few minutes. You can choose the folder with your photos already.':
     'Ein großer Katalog dauert ein paar Minuten. Du kannst schon den Ordner mit deinen Fotos auswählen.',

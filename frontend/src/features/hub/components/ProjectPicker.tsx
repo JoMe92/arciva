@@ -1,12 +1,10 @@
 import React, { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { ChevronRightIcon } from '../../workspace/components/icons'
+import Field from '../../../components/Field'
+import List, { ListRow } from '../../../components/List'
 import { withBase } from '../../../shared/api/base'
 import { listProjects, type ProjectApiResponse } from '../../../shared/api/projects'
 import { t } from '../../../shared/i18n'
-
-const rowClass =
-  'flex min-h-14 w-full items-center gap-3 px-3 py-2 text-left text-sm font-semibold hover:bg-[var(--surface-hover,#F4EBDD)] disabled:opacity-60 disabled:hover:bg-transparent'
 
 type ProjectPickerProps = {
   onPick: (project: ProjectApiResponse) => void
@@ -33,78 +31,66 @@ export default function ProjectPicker({
   return (
     <div className="flex flex-col gap-4">
       <form
-        className="flex gap-2"
+        className="flex items-end gap-2"
         onSubmit={(event) => {
           event.preventDefault()
           const name = title.trim()
           if (name) onCreate(name)
         }}
       >
-        <input
-          value={title}
-          onChange={(event) => setTitle(event.target.value)}
-          aria-label={t('Name of a new project')}
-          placeholder={t('New project')}
-          className="h-11 min-w-0 flex-1 rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-4 text-base lg:text-sm"
-        />
-        <button
-          type="submit"
-          disabled={!title.trim()}
-          className="h-11 rounded-full bg-[var(--primary,#A56A4A)] px-5 text-[13px] font-semibold text-[var(--primary-contrast,#FFFFFF)] disabled:opacity-45"
-        >
+        <div className="min-w-0 flex-1">
+          <Field label={t('Name of a new project')}>
+            {(field) => (
+              <input
+                {...field}
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
+                maxLength={200}
+                autoComplete="off"
+                enterKeyHint="go"
+                placeholder={t('For example, Summer 2026')}
+              />
+            )}
+          </Field>
+        </div>
+        <button type="submit" disabled={!title.trim()} className="btn btn--secondary">
           {t('Create')}
         </button>
       </form>
       {error && !data ? (
-        <p role="alert" className="text-sm text-[var(--danger,#C73A37)]">
+        <p role="alert" className="message message--danger">
           {t('Could not load the projects. {message}', { message: error.message })}
         </p>
       ) : null}
       {onNone || projects.length ? (
-        <ul
-          aria-label={t('Destination')}
-          className="divide-y divide-[var(--border,#E1D3B9)] overflow-hidden rounded-xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]"
-        >
-          {onNone ? (
-            <li>
-              <button type="button" onClick={onNone} className={rowClass}>
-                <span className="flex-1">{noneLabel}</span>
-                <ChevronRightIcon className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </li>
-          ) : null}
+        <List label={t('Destination')}>
+          {onNone ? <ListRow title={noneLabel} onOpen={onNone} /> : null}
           {projects.map((project) => {
             const cover = withBase(project.preview_images?.[0]?.thumb_url)
             const reason = unavailable?.(project)
             return (
-              <li key={project.id}>
-                <button
-                  type="button"
-                  onClick={() => onPick(project)}
-                  disabled={!!reason}
-                  className={rowClass}
-                >
-                  {cover ? (
+              <ListRow
+                key={project.id}
+                title={project.title}
+                detail={reason}
+                disabled={!!reason}
+                onOpen={() => onPick(project)}
+                media={
+                  cover ? (
                     <img
                       src={cover}
                       alt=""
                       loading="lazy"
-                      className="h-10 w-10 flex-shrink-0 rounded object-cover"
+                      className="h-10 w-10 flex-shrink-0 rounded-tile object-cover"
                     />
                   ) : (
-                    <span className="h-10 w-10 flex-shrink-0 rounded bg-[var(--sand-100,#F3EBDD)]" />
-                  )}
-                  <span className="min-w-0 flex-1 truncate">{project.title}</span>
-                  {reason ? (
-                    <span className="flex-shrink-0 text-xs font-normal">{reason}</span>
-                  ) : (
-                    <ChevronRightIcon className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
-                  )}
-                </button>
-              </li>
+                    <span className="h-10 w-10 flex-shrink-0 rounded-tile bg-surface-muted" />
+                  )
+                }
+              />
             )
           })}
-        </ul>
+        </List>
       ) : null}
     </div>
   )

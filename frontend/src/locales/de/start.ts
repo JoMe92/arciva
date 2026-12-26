@@ -53,13 +53,14 @@ const texts: Texts = {
   Gray: 'Grau',
   'Dark gray': 'Dunkelgrau',
   Appearance: 'Darstellung',
-  'Follows this device.': 'Richtet sich nach diesem Gerät.',
+  'Light or dark. “System” follows this device.':
+    'Hell oder dunkel. „System“ richtet sich nach diesem Gerät.',
   'Around an open photo': 'Rund um ein geöffnetes Foto',
   'A neutral gray, so that you see the colors of the photo as they are.':
     'Ein neutrales Grau, damit du die Farben des Fotos unverfälscht siehst.',
   Thumbnails: 'Vorschaubilder',
-  'Or pinch with two fingers on the photos.':
-    'Oder ziehe die Fotos mit zwei Fingern größer oder kleiner.',
+  'You can also pinch with two fingers on the photos.':
+    'Du kannst die Fotos auch mit zwei Fingern größer oder kleiner ziehen.',
   // components/BackupSettings.tsx
   'Arciva may not see all photos of this device. Allow “Full Access” in the Settings, under Apps, Arciva, Photos.':
     'Arciva darf nicht alle Fotos dieses Geräts sehen. Erlaube in den Einstellungen unter Apps, Arciva, Fotos den „Vollen Zugriff“.',
@@ -176,7 +177,11 @@ const texts: Texts = {
   'Another computer has taken over this drive. This is the earlier server, and it accepts no changes.':
     'Ein anderer Computer hat dieses Laufwerk übernommen. Das hier ist der frühere Server, er nimmt keine Änderungen an.',
   'Storage of the originals': 'Speicherort der Originale',
-  'Connected.': 'Verbunden.',
+  'The server keeps the originals on a drive of their own.':
+    'Der Server hält die Originale auf einem eigenen Laufwerk.',
+  'How full the disk of the server is, and how many more photos fit on it.':
+    'Wie voll die Festplatte des Servers ist, und wie viele Fotos noch darauf passen.',
+  'Download originals': 'Originale herunterladen',
   // components/OverflowMenu.tsx
   'More actions': 'Weitere Aktionen',
   // components/OwnerQuestions.tsx
@@ -436,7 +441,7 @@ const texts: Texts = {
   'Makes a new project of a backup file. Your other projects stay as they are.':
     'Macht aus einer Sicherungsdatei ein neues Projekt. Deine anderen Projekte bleiben, wie sie sind.',
   'Restoring the backup': 'Sicherung wird wiederhergestellt',
-  'Sending the backup: {value} %': 'Sicherung wird gesendet: {value} %',
+  'Sending the backup: {value}': 'Sicherung wird gesendet: {value}',
   'Unpacking…': 'Wird entpackt…',
   Stop: 'Stoppen',
   'Backup file': 'Sicherungsdatei',
@@ -447,6 +452,8 @@ const texts: Texts = {
   'That did not work.': 'Das hat nicht geklappt.',
   // features/auth/AccountSettings.tsx
   'Change password': 'Passwort ändern',
+  'Change password…': 'Passwort ändern…',
+  'You are logged in as {email}.': 'Du bist als {email} angemeldet.',
   'The password is changed. All other devices are logged out.':
     'Das Passwort ist geändert. Alle anderen Geräte sind abgemeldet.',
   'Current password': 'Aktuelles Passwort',
@@ -510,8 +517,6 @@ const texts: Texts = {
     'Warst du das? Wenn nicht, melde das Gerät ab und ändere dein Passwort.',
   // features/auth/SecondFactor.tsx
   Continue: 'Weiter',
-  'Turn on': 'Einschalten',
-  'Turn off': 'Ausschalten',
   'Second factor': 'Zweiter Faktor',
   'Keep these codes in a safe place, but not on your phone. Each one lets you log in once if you lose the phone. They are not shown again.':
     'Bewahre diese Codes an einem sicheren Ort auf, aber nicht auf deinem Handy. Mit jedem kannst du dich einmal anmelden, wenn du das Handy verlierst. Sie werden nicht noch einmal angezeigt.',
@@ -523,10 +528,10 @@ const texts: Texts = {
   'Or enter this key: <0>{secret}</0>': 'Oder gib diesen Schlüssel ein: <0>{secret}</0>',
   'Code that the app shows': 'Code, den die App anzeigt',
   'Code of the app, or a recovery code': 'Code aus der App oder ein Wiederherstellungscode',
-  'On. Each login asks for a code of your authenticator app.':
-    'Eingeschaltet. Jede Anmeldung fragt nach einem Code aus deiner Authenticator-App.',
-  'Off. With it, somebody who learns your password still cannot log in.':
-    'Ausgeschaltet. Mit ihm kann sich niemand anmelden, der nur dein Passwort kennt.',
+  'A code from an app on your phone, so that a stolen password is not enough.':
+    'Ein Code aus einer App auf deinem Handy, damit ein gestohlenes Passwort nicht reicht.',
+  'Turn off second factor…': 'Zweiten Faktor ausschalten…',
+  'Turn on second factor…': 'Zweiten Faktor einschalten…',
   'Turn off second factor': 'Zweiten Faktor ausschalten',
   'Turn on second factor': 'Zweiten Faktor einschalten',
   // features/auth/SecondFactorGate.tsx
@@ -557,8 +562,6 @@ const texts: Texts = {
   'Nothing in the last 180 days.': 'Nichts in den letzten 180 Tagen.',
   'Unknown account': 'Unbekanntes Konto',
   // features/auth/ServerAccounts.tsx
-  'Lock {email}': '{email} sperren',
-  'Unlock {email}': '{email} entsperren',
   '{label} (at least {MIN_PASSWORD_LENGTH} characters)':
     '{label} (mindestens {MIN_PASSWORD_LENGTH} Zeichen)',
   'Set password': 'Passwort festlegen',
@@ -590,10 +593,11 @@ const texts: Texts = {
   'no second factor': 'kein zweiter Faktor',
   'last used {value}': 'zuletzt verwendet: {value}',
   'not logged in': 'nicht angemeldet',
-  'Set password of {email}': 'Passwort von {email} festlegen',
-  Unlock: 'Entsperren',
-  Lock: 'Sperren',
-  'Delete {email}': '{email} löschen',
+  'Set password…': 'Passwort festlegen…',
+  'Unlock account…': 'Konto entsperren…',
+  'Lock account…': 'Konto sperren…',
+  'Delete account…': 'Konto löschen…',
+  'Add account…': 'Konto hinzufügen…',
   'Add account': 'Konto hinzufügen',
   '{email} can log in now and has a library of its own.':
     '{email} kann sich jetzt anmelden und hat eine eigene Mediathek.',

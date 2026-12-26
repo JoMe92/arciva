@@ -59,3 +59,54 @@ export function moveLayer(layers: Layer[], id: string, by: 1 | -1): Layer[] {
   ;[next[from], next[to]] = [next[to], next[from]]
   return next
 }
+
+/** Puts a layer at another place of the stack, counted from the bottom. */
+export function placeLayer(layers: Layer[], id: string, to: number): Layer[] {
+  const moved = layers.find((layer) => layer.id === id)
+  if (!moved) return layers
+  const others = layers.filter((layer) => layer !== moved)
+  const place = Math.max(0, Math.min(to, others.length))
+  return layers.indexOf(moved) === place
+    ? layers
+    : [...others.slice(0, place), moved, ...others.slice(place)]
+}
+
+/** A mask that covers nothing until something is painted. */
+export const emptyMask = (): MaskPart[] => [createMaskPart('brush')]
+
+/** Brush strokes that are still to come. */
+export const isBlank = (mask: MaskPart[]) =>
+  mask.length === 1 &&
+  mask[0].type === 'brush' &&
+  !mask[0].strokes.length &&
+  !mask[0].invert &&
+  (mask[0].op ?? 'add') === 'add'
+
+/** The mask with another part. The empty brush of a new layer makes room for it. */
+export function withNewPart(mask: MaskPart[], part: MaskPart): MaskPart[] {
+  const adds = (part.op ?? 'add') === 'add'
+  return adds && isBlank(mask) ? [part] : [...mask, part]
+}
+
+/**
+ * Covers what the mask leaves out. Every part takes its place in the opposite sum: not
+ * (a or b) is (not a) and (not b). Only where the soft edges of two parts lie on each other,
+ * the renderer computes a slightly other strength.
+ */
+export function invertMask(mask: MaskPart[]): MaskPart[] {
+  // Without any part, everything is covered.
+  if (!mask.length) return emptyMask()
+  return mask.map((part, at) => {
+    const op = part.op ?? 'add'
+    // The first part begins with nothing if it adds, and otherwise with the whole photo.
+    if (!at) return { ...part, op: 'add', invert: op === 'subtract' ? part.invert : !part.invert }
+    if (op === 'subtract') return { ...part, op: 'add' }
+    return { ...part, op: op === 'add' ? 'intersect' : 'add', invert: !part.invert }
+  })
+}
+
+/**
+ * Whether a brush that should cover more has to erase in this part, because the part takes
+ * something away.
+ */
+export const isReversed = (part: MaskPart) => (part.op === 'subtract') !== Boolean(part.invert)

@@ -308,3 +308,21 @@ export function cropForPhoto(
     rect: toStoredRect(fitFrame(largestFrame(ratio, toRatio), 0 - crop.rotation, toRatio)),
   }
 }
+
+/** Below, a size only says how wide a photo is compared with its height. */
+const LEAST_PIXELS = 500
+
+/** The pixels of the finished photo, or null as long as its size is not known. */
+export function finishedSize(
+  size: { width: number; height: number } | null | undefined,
+  crop: QuickFixCropState | undefined
+): { width: number; height: number } | null {
+  if (!size || Math.max(size.width, size.height) < LEAST_PIXELS) return null
+  if (crop?.rect)
+    return { width: size.width * crop.rect.width, height: size.height * crop.rect.height }
+  const ratio = crop?.aspectRatio
+  if (!ratio) return size
+  return size.width / size.height > ratio
+    ? { width: size.height * ratio, height: size.height }
+    : { width: size.width, height: size.width / ratio }
+}

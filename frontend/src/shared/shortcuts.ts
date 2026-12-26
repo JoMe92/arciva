@@ -60,6 +60,8 @@ const PROJECT: ShortcutSection[] = [
       [t('Shift + arrow keys'), t('Select more photos in the grid')],
       [t('Enter', undefined, 'key'), t('Open the photo in the grid')],
       ['F', t('Show only the photo')],
+      ['Z', t('Show every pixel, and back to the whole photo')],
+      ['+ / -', t('Zoom in, zoom out')],
       ['I', t('Show the info of the photo')],
       [t('Hold B'), t('Show the photo without edits')],
       ['Y', t('Show before and after side by side')],
@@ -94,6 +96,16 @@ const PROJECT: ShortcutSection[] = [
       [t('Ctrl + Z'), t('Undo edits, marks and stacks, with Shift redo')],
       ['E', t('Export')],
       [t('Delete', undefined, 'key'), t('Remove the selection from the project')],
+    ],
+  },
+  {
+    title: t('With a layer chosen'),
+    keys: [
+      ['B', t('Brush for the mask')],
+      ['E', t('Eraser for the mask')],
+      [t('Hold Alt'), t('Change between brush and eraser')],
+      ['M', t('Show the mask always, while painting, or never')],
+      ['[ / ]', t('Smaller or larger brush, also for repairs')],
     ],
   },
 ]

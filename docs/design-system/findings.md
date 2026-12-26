@@ -60,6 +60,12 @@ What did not fit in the interface, which rule it breaks, and what keeps it from 
 | D39 | Medium | White on `--success` had a contrast of 2.7, on badges and the button for picks | [Colours](foundations.md#colours) | `designSystem.test.ts` |
 | D44 | Low | On touch screens, the track of a slider ended in points | [Fields](components.md#fields) | Eye |
 | D45 | High | Without a connection, "Sending…" and "Saving…" stayed, and nobody heard that nothing was sent | [Sending and saving](patterns.md#sending-and-saving) | `queryClient.test.tsx` |
+| D46 | High | With several photos selected, the edit panel named all of them although only the open one changed, and "Reset all" cleared all of them without a word | [Feedback](patterns.md#feedback) | `editSeveral.test.tsx` |
+| D47 | High | The layers were a group between the others: whoever scrolled to a slider did not see whether it changed a layer or the whole photo, and a second click on a layer led to the whole photo without a word | [Panel](components.md#panel) | `LayersTool.test.tsx` |
+| D49 | Low | The rule for round buttons of 36 px in a header never worked, because a style outside of the layers overruled it | [Button](components.md#button) | `designSystem.test.ts` |
+| D50 | High | The edit panel had up to 20 tools below each other, on a phone 20 names in a row to swipe. Undo and "Reset all" scrolled away, and copying edits said nothing | [Tabs](components.md#tabs) | `QuickFixPanel.test.tsx` |
+| D59 | Medium | A click anywhere in the field of a curve set a point there, and the photo jumped. Only a double click deleted it, and nothing said so | EDIT-5, KEY-1 · [Slider](components.md#slider) | `CurveEditor.test.tsx` |
+| D90 | Low | Zoom counted from the size of the window, so nobody could see a photo at 100 % on purpose | INPUT-4 · [Controls on photos](components.md#controls-on-photos) | `ZoomControls.test.tsx` |
 
 ## Limits
 

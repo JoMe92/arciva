@@ -45,7 +45,7 @@ Place = tuple[str, str | None]
 
 #: The group and field of each slider, and its range.
 SLIDERS = {
-    "exposure": ("exposure", "exposure", -2, 2),
+    "exposure": ("exposure", "exposure", -4, 4),
     "contrast": ("exposure", "contrast", 0.2, 2),
     "highlights": ("exposure", "highlights", -1, 1),
     "shadows": ("exposure", "shadows", -1, 1),
@@ -53,7 +53,7 @@ SLIDERS = {
     "tint": ("color", "tint", -1, 1),
     "vibrance": ("color", "vibrance", -1, 1),
     "saturation": ("color", "saturation", -1, 1),
-    "clarity": ("clarity", "amount", 0, 1),
+    "clarity": ("clarity", "amount", -1, 1),
     "dehaze": ("dehaze", "amount", 0, 1),
     "sharpen": ("sharpen", "amount", 0, 1),
     "vignette": ("vignette", "amount", -1, 1),

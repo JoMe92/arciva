@@ -11,11 +11,13 @@ Edits belong to the project. In another project, the same photo can look differe
 - **Saving:** Arciva saves by itself. The header shows **Saving…** and then **Saved**. Without a connection, your edits and ratings stay on this device, even if you close the page. The header then says how many photos are not saved yet, and Arciva sends them as soon as it can. If you edited the same photo on another device meanwhile, the later edit counts, and the other one is kept as a version of the photo. `Ctrl`+`S` sends them at once.
 - **Undo and redo:** `Ctrl`+`Z` and `Ctrl`+`Shift`+`Z`.
 - **Before and after:** hold the compare button or `B`. For both side by side, press the button next to it or `Y`, and drag the line.
-- **Histogram:** press the button at the edge of the photo or `H`. It shows how much of the photo is dark (left) or bright (right), and what part is pure black or white. **Mark in photo** (`J`) shows these places: red where highlights have lost their detail, blue where shadows have.
+- **Zoom:** double-click a place in the photo or press `Z` to see it at 100 %, where every pixel of the photo is one of the screen. Do it again for the whole photo. `+` and `-`, the mouse wheel and the buttons on the photo zoom in steps.
+- **Histogram:** it is above the tools, with how the photo was taken. `H` hides it. On a phone, the button beside **Undo** shows it on the photo. It shows how much of the photo is dark (left) or bright (right), and what part is pure black or white. **Mark in photo** (`J`) shows these places: red where highlights have lost their detail, blue where shadows have.
 - **Enter a value:** click or tap the number next to a slider, type, and press `Enter`. `Esc` keeps the old value.
+- **Fine steps:** hold `Alt` while you drag a slider, and it moves ten times slower. If you reached it with `Tab`, the arrow keys move it, with `Shift` by ten steps and with `Alt` by a tenth of one.
 - **Reset one value:** press the arrow next to the number. It is there as soon as the value is changed.
-- **Several photos:** select them and switch on **Edit all**. Your next changes then apply to all of them. In the grid, you see the result on all thumbnails while you move a slider.
-- **Copy edits:** press `C` on the finished photo, select others, and press `V`. Both are also under **Actions** below the photos, on a phone in the menu **⋮**. Crop, geometry and repairs of the other photos stay.
+- **Several photos:** select them and switch on **Edit all … selected photos** in the **Edit** tab. Your next changes then apply to all of them, and the line below says to how many. **Reset** above the tools, on a phone at the end, then removes the edits of all these photos, and a message offers **Undo**. In the grid, you see the result on all thumbnails while you move a slider.
+- **Copy edits:** press `C` on the finished photo, select others, and press `V`. Both are also above the tools and under **Actions** below the photos, on a phone in the menu **⋮**. A message says how many photos have changed and offers **Undo**. Crop, geometry and repairs of the other photos stay.
 - **Copy only some edits:** press `Shift`+`V` instead, or choose **Paste some edits…** in the same place, and tick what you want to transfer, for example only the colours, or the crop as well. All other edits of the photos stay as they are.
 
 Scans of negatives and slides have their own tools, which come before these: see [Film studio](film.md).
@@ -28,26 +30,28 @@ Scans of negatives and slides have their own tools, which come before these: see
 
 | Tool | What you can change |
 | --- | --- |
-| **Exposure** | Exposure (up to ±2 stops), contrast, highlights, shadows, whites and blacks (the brightest and the darkest tones), and brightness, which leaves black and white as they are. |
+| **Exposure** | Exposure (up to ±4 stops), contrast, highlights, shadows, whites and blacks (the brightest and the darkest tones), and brightness, which leaves black and white as they are. |
 | **Color** | Temperature, tint, vibrance, saturation. |
 | **Crop & Align** | Aspect ratio, frame, angle, and straightening. Drag the frame, then confirm with `Enter`, or cancel with `Esc`. |
 | **Looks** | Finished styles: Vivid, Warm, Faded and Mono, plus your own. You see each on your photo, and choose how strong it is. |
 | **Profile** | Only for RAW photos: the look of the camera, on which all other edits build. See [RAW photos](raw.md#choose-a-camera-profile). |
 | **Lookup Table** | The colours of a `.cube` file or of another style, with a strength. See [Lookup tables](color-profiles.md#lookup-tables). |
 | **Levels** | Which tones become black, middle and white, for all colours or for one channel. |
-| **Curves** | Brightness curve for all colours, or for red, green and blue alone. **Light** changes the brightness and keeps the colours. |
+| **Curves** | Brightness curve for all colours, or for red, green and blue alone. **Light** changes the brightness and keeps the colours. Press on the line and drag to bend it. Below, you can enter the values of the chosen point or delete it. |
 | **HSL** | Hue, saturation and luminance of eight colours, for example only the blue of the sky. |
 | **Point Color** | Only the colours similar to one that you tap in the photo. See [Change a single colour](#change-a-single-colour). |
 | **Black & White** | A photo in shades of gray. For each of eight colours you choose how bright it becomes. |
 | **Color Grading** | A colour for the dark, the middle and the bright tones, or for all, chosen on a colour wheel. |
-| **Split Toning** | One colour for the shadows and one for the highlights, and the balance between them. |
-| **Detail & Denoise** | Sharpening, on request only at edges, texture (below 0 it smooths skin), clarity, dehaze, noise reduction for brightness and colour, and removing purple and green fringes at edges. |
+| **Split Toning** | One colour for the shadows and one for the highlights. Only for photos that have it from before, because **Color Grading** does the same and more. |
+| **Detail & Denoise** | Sharpening, on request only at edges, texture (below 0 it smooths skin), clarity (below 0 it softens the photo), dehaze, noise reduction for brightness and colour, and removing purple and green fringes at edges. |
 | **Grain** | Film grain: amount, and fine, medium or coarse. |
 | **Vignette** | Darker or lighter corners: amount, midpoint, roundness, feather. |
 | **Geometry** | Correct leaning lines and the distortion of a lens. |
 | **Versions** | Several developments of the same photo, each with a name. See [Versions of a photo](#versions-of-a-photo). |
 
-The tools you need most are open, the others are closed. Arciva remembers on this device which ones you open or close. A dot beside a name shows that you have changed something there.
+The tools are in six parts: **Light**, **Color**, **Crop**, **Detail**, **Looks**, and **Retouch** (on a phone **Local**, with the layers). Arciva remembers on this device where you were and which tools are open. A dot beside a name shows that you have changed something there.
+
+A tool with changes has two more buttons beside its name: hold the eye to see the photo without this tool, or press the arrow to reset it.
 
 A good order is profile (for RAW photos), crop, exposure, colour, and details last.
 
@@ -71,22 +75,28 @@ For a post or a story, turn the frame with the button at the end of the list: th
 
 A layer has its own exposure, colours, levels, curves, HSL, point colours, black and white, colour grading, split toning and details, and applies them only where its mask is. A photo can have up to 16 layers.
 
-1. Open **Layers** and choose **Add layer**.
-2. Choose where the layer applies:
+On a computer, the layers are at the top of **Edit** and stay there while you scroll. On a phone, they are the tool **Layers**.
 
-| Mask | What it covers |
+1. Press **+**. This makes a layer that applies nowhere yet, and the brush is ready. The arrow beside it has two other ways to begin: a layer that is filled, and **Tap an object**.
+2. Paint on the photo, or choose another tool for the mask:
+
+| Tool | What it covers |
 | --- | --- |
-| **Object** | What you tap in the photo, such as a person or a car. Tap again to add places, or choose **Take away**. **Smaller** and **Larger** switch between a part and the whole. |
-| **Brush** | What you paint. **Erase** takes it away again. |
+| **Brush** | What you paint. |
+| **Eraser** | Takes it away again. On a filled layer or a gradient, it makes a hole. |
 | **Linear gradient** | One side of the photo with a soft change, good for the sky. |
 | **Radial gradient** | An ellipse, good for faces. |
 | **Brightness** | Only dark, medium or bright places. |
 | **Color** | All places with the colour that you tap. |
-| **Whole photo** | Everything. |
+| **Object** | What you tap in the photo, such as a person or a car. Tap again to add places, or choose **Take away**. **Smaller** and **Larger** switch between a part and the whole. |
 
-3. Use the other tools as usual. While **Editing** shows the name of a layer, they change only this layer. **Whole photo** leads back.
+3. Use the other tools as usual. They change only the chosen layer. Those with a coloured edge work on it, and the gray ones are only for the whole photo. **Photo**, below the layers, leads back to the whole photo.
 
-**Show in red** shows where the layer applies. With **Add**, **Subtract** and **Intersect** a mask can have several parts, for example a gradient for the sky without the tree in front of it. The opacity makes a whole layer weaker, and the eye hides it.
+In the list, the layer on top lies on the others. The check mark shows or hides a layer, the small picture is its mask, and a dot says that it changes something. Drag a layer by its dots to move it, and double-click its name to change it. **⋮** has the rest: duplicate, invert or clear the mask, copy the mask of another layer, delete.
+
+The button with the ellipse, or `M`, decides when you see the mask: always, only while you change it, or never. Choose another colour there if red is hard to see on the photo.
+
+Under **Mask parts**, a mask can have several parts with **Add area**, **Subtract** and **Intersect**, for example a gradient for the sky without the tree in front of it. The opacity makes a whole layer weaker. [Keys for layers](shortcuts.md#in-a-project)
 
 ## Retouch: remove, heal, clone and dust
 

@@ -88,7 +88,7 @@ To switch a view in a bar ("Grid", "List"), segments are quieter: `Segmented` in
 
 ## Tabs
 
-Tabs change what a panel shows ("Info", "Edit"), segments change how it is shown. Recipe in `InspectorPanel.tsx`: `role="tablist"` on `--surface-muted`, the chosen tab on `--surface`. The arrow keys move between tabs.
+Tabs change what a panel shows ("Info", "Edit"), segments change how it is shown. `Tabs.tsx` takes at most six with one word each, brings the arrow keys, and marks a tab with changes by a dot (`changed`).
 
 ## Chip
 
@@ -116,7 +116,7 @@ For one choice that needs a second line, for example the purpose in `ExportDialo
 
 ## Slider
 
-`SliderControl` in `QuickFixSlider.tsx` for edits. The label is on the left and the value on the right. Values with a middle start there. A changed value is bold and resets with a click on it; a double click on the slider does the same.
+`SliderControl` in `QuickFixSlider.tsx` for edits. The label is on the left and the value on the right. Values with a middle start there. A click on the value makes it a field for a number. A changed value is bold, with a button beside it that resets it; a double click on the slider does the same. With Shift, an arrow key moves ten steps, with Alt a tenth of one.
 
 - The photo changes while the slider moves, but only the end is one step for undo.
 - Give the value a unit where there is one, through `format`.
@@ -250,6 +250,14 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 
 `PanelSection.tsx`: a section that opens and closes, separated by a line, for the panels beside a photo. The button has `aria-expanded`. In dialogs, `details` with `rounded-card` does the same; `summary` gets its arrow by itself. Use it for what is needed rarely.
 
+## Stack of layers
+
+`LayersTool.tsx`, pinned above the tools of the edit panel. A header with the actions that always work, the opacity of the chosen layer, the list, and below it the tools for its mask (`MaskTools.tsx`).
+
+- A click only chooses. What brings the user back to the whole photo is a row of its own.
+- A row is sorted by its handle, with the arrow keys on it, or in its menu. Its name is changed with a double click or in the menu.
+- What cannot change a layer stays in its place in gray and says why (`wholePhotoOnly` of `QuickFixGroup`). What can has an edge in `--primary`.
+
 ## Assistant
 
 `AgentPanel.tsx`, on every page. Below 1024 px it is a sheet at the bottom, above it a column on the right that `ResizeHandle.tsx` makes up to half of the screen wide. From 1280 px on, the page makes room for it. On every screen it can fill the whole screen, where it is a dialog and its content is at most 48 rem wide (`.agent-column`).
@@ -261,7 +269,7 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 
 - `ZoomControls.tsx` at the bottom right, `CompareButton.tsx` at the top right, on `--photo-control`.
 - `VideoPlayer.tsx` takes the place of the photo for videos, with the controls of the browser. If it does not know the format, it offers the download.
-- `PhotoTonesPanel.tsx` at the bottom left, on a phone at the top left: the histogram.
+- `PhotoTonesPanel.tsx` at the bottom left, on a phone at the top left: the histogram. While the tools for editing are beside the photo, `HistogramBar` shows it above them instead.
 - `StackBadge` in `Views.tsx`: the number of photos in a stack. In a grid it is a button of full touch size, in the film strip only a sign.
 - `SplitView.tsx`: the line between before and after.
 - `Stage.tsx` in `features/creations`: a page with photos and texts that can be moved, with round handles at the corners of the chosen one, and thin lines in `--primary` where it snaps.

@@ -12,9 +12,12 @@ import {
   type QuickFixLevelsState,
 } from '../quickFixState'
 import type { LocalEdits } from '../layers/useLocalEdits'
+import { useShownTones } from '../shownPixels'
 import { ColorWheel } from './ColorWheel'
+import { ToneCurves } from './PhotoTonesPanel'
 import { QuickFixGroup } from './QuickFixGroup'
 import { formatSigned, SliderControl, type SliderEvents } from './QuickFixSlider'
+import { useRemembered } from '../../../shared/hooks/useRemembered'
 import { t } from '../../../shared/i18n'
 import { fixed } from '../../../shared/language'
 
@@ -22,31 +25,7 @@ type ToolProps<T> = {
   state: T
   onChange: (updater: (prev: T) => T) => void
   disabled: boolean
-  onReset: () => void
   sliderEvents: SliderEvents
-}
-
-function ResetButton({
-  children,
-  onClick,
-  disabled,
-}: {
-  children: string
-  onClick: () => void
-  disabled: boolean
-}) {
-  return (
-    <div className="flex justify-end">
-      <button
-        type="button"
-        className="text-xs font-medium text-[var(--text,#1F1E1B)] underline-offset-2 hover:underline disabled:opacity-60"
-        onClick={onClick}
-        disabled={disabled}
-      >
-        {children}
-      </button>
-    </div>
-  )
 }
 
 const LEVEL_CHANNELS: { value: LevelChannel; label: string }[] = [
@@ -56,6 +35,8 @@ const LEVEL_CHANNELS: { value: LevelChannel; label: string }[] = [
   { value: 'blue', label: t('Blue') },
 ]
 const tone = (value: number) => String(Math.round(value * 255))
+const isUnchanged = ({ black, gamma, white, outBlack, outWhite }: LevelRange) =>
+  [black, gamma - 1, white - 1, outBlack, outWhite - 1].every((part) => Math.abs(part) < 1e-3)
 /** Black always stays a little below white. */
 const GAP = 0.02
 
@@ -63,11 +44,15 @@ export function LevelsTool({
   state,
   onChange,
   disabled,
-  onReset,
   sliderEvents,
 }: ToolProps<QuickFixLevelsState>) {
-  const [channel, setChannel] = useState<LevelChannel>('master')
+  const [channel, setChannel] = useRemembered(
+    'workspace-levels-channel',
+    LEVEL_CHANNELS.map(({ value }) => value),
+    'master'
+  )
   const range = state[channel]
+  const { open, tones } = useShownTones()
   const set = (change: Partial<LevelRange>) =>
     onChange((prev) => ({ ...prev, [channel]: { ...prev[channel], ...change } }))
   const common = { disabled, format: tone, steps: 255, min: 0, max: 1, ...sliderEvents }
@@ -77,10 +62,18 @@ export function LevelsTool({
         <SegmentedChoice
           label={t('Channel of the levels')}
           name="levels-channel"
-          options={LEVEL_CHANNELS}
+          options={LEVEL_CHANNELS.map((option) => ({
+            ...option,
+            changed: !isUnchanged(state[option.value]),
+          }))}
           value={channel}
           onChange={setChannel}
         />
+        {open ? (
+          <div className="overflow-hidden rounded-field bg-photo-backdrop">
+            <ToneCurves tones={tones} only={channel === 'master' ? undefined : channel} />
+          </div>
+        ) : null}
         <SliderControl
           {...common}
           label={t('Black point')}
@@ -118,9 +111,6 @@ export function LevelsTool({
           value={range.outWhite}
           onChange={(outWhite) => set({ outWhite })}
         />
-        <ResetButton onClick={onReset} disabled={disabled}>
-          {t('Reset levels')}
-        </ResetButton>
       </div>
     </QuickFixGroup>
   )
@@ -141,7 +131,6 @@ export function BlackWhiteTool({
   state,
   onChange,
   disabled,
-  onReset,
   sliderEvents,
 }: ToolProps<QuickFixBlackWhiteState>) {
   return (
@@ -175,9 +164,6 @@ export function BlackWhiteTool({
                 {...sliderEvents}
               />
             ))}
-            <ResetButton onClick={onReset} disabled={disabled}>
-              {t('Reset black and white')}
-            </ResetButton>
           </>
         ) : null}
       </div>
@@ -196,10 +182,13 @@ export function ColorGradingTool({
   state,
   onChange,
   disabled,
-  onReset,
   sliderEvents,
 }: ToolProps<QuickFixColorGradingState>) {
-  const [part, setPart] = useState<GradingPart>('shadows')
+  const [part, setPart] = useRemembered(
+    'workspace-grading-part',
+    PARTS.map(({ value }) => value),
+    'shadows'
+  )
   const wheel = state[part]
   const set = (change: Partial<typeof wheel>) =>
     onChange((prev) => ({ ...prev, [part]: { ...prev[part], ...change } }))
@@ -210,7 +199,10 @@ export function ColorGradingTool({
         <SegmentedChoice
           label={t('Tones to color')}
           name="grading-part"
-          options={PARTS}
+          options={PARTS.map((option) => ({
+            ...option,
+            changed: state[option.value].saturation > 1e-3 || state[option.value].luminance !== 0,
+          }))}
           value={part}
           onChange={setPart}
         />
@@ -268,9 +260,6 @@ export function ColorGradingTool({
             />
           </>
         )}
-        <ResetButton onClick={onReset} disabled={disabled}>
-          {t('Reset color grading')}
-        </ResetButton>
       </div>
     </QuickFixGroup>
   )
@@ -286,7 +275,7 @@ export function PointColorTool({
   disabled,
   sliderEvents,
   local,
-}: Omit<ToolProps<PointColor[]>, 'onReset'> & {
+}: ToolProps<PointColor[]> & {
   /** Without it, no color can be taken from the photo. */
   local?: LocalEdits
 }) {
@@ -396,15 +385,17 @@ export function PointColorTool({
             <p className="field-hint">
               {t('Even out makes similar colors more alike, for example red spots on skin.')}
             </p>
-            <ResetButton
+            <button
+              type="button"
               disabled={disabled}
               onClick={() => {
                 setChosen(null)
                 onChange((prev) => prev.filter((_, at) => at !== index))
               }}
+              className="btn btn--plain btn--compact ml-auto"
             >
               {t('Remove this color')}
-            </ResetButton>
+            </button>
           </>
         ) : null}
       </div>

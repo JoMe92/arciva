@@ -1,5 +1,5 @@
 const KEY = 'workspace-edit-groups'
-/** Open are only the tools that most photos need. All of them fill seven screens. */
+/** In each part of the panel, only the first tool is open. The rest would fill the screen. */
 const CLOSED_AT_FIRST = [
   'Profile',
   'Levels',
@@ -10,10 +10,6 @@ const CLOSED_AT_FIRST = [
   'Color Grading',
   'Split Toning',
   'Lookup Table',
-  'Detail',
-  'Detail & Denoise',
-  'Layers',
-  'Retouch',
   'Versions',
   'Grain',
   'Vignette',

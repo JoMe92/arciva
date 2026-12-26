@@ -1,0 +1,110 @@
+import { CopyIcon, PasteIcon } from './icons'
+import { t } from '../../../shared/i18n'
+
+export function UndoIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      {...props}
+    >
+      <path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" />
+    </svg>
+  )
+}
+
+/** What concerns all edits, above the tools. It stays in sight while the tools scroll. */
+export function EditActions({
+  canUndo,
+  canRedo,
+  onUndo,
+  onRedo,
+  onCopy,
+  onPaste,
+  reset,
+  busy,
+}: {
+  canUndo?: boolean
+  canRedo?: boolean
+  onUndo?: () => void
+  onRedo?: () => void
+  /** Undefined without edits. */
+  onCopy?: () => void
+  /** Undefined while nothing was copied. */
+  onPaste?: () => void
+  /** Why nothing can be reset, or what happens. */
+  reset: { label: string; hint: string; onReset?: () => void }
+  busy: boolean
+}) {
+  const actions = [
+    {
+      label: t('Undo'),
+      title: t('Undo (Ctrl+Z)'),
+      icon: <UndoIcon className="h-4 w-4" />,
+      onSelect: canUndo ? onUndo : undefined,
+    },
+    {
+      label: t('Redo'),
+      title: t('Redo (Ctrl+Shift+Z)'),
+      icon: <UndoIcon className="h-4 w-4 -scale-x-100" />,
+      onSelect: canRedo ? onRedo : undefined,
+    },
+    {
+      label: t('Copy edits'),
+      title: onCopy ? t('Copy edits (C)') : t('There are no edits to copy.'),
+      icon: <CopyIcon className="h-4 w-4" />,
+      onSelect: onCopy,
+    },
+    {
+      label: t('Paste edits'),
+      title: onPaste ? t('Paste edits (V)') : t('Copy the edits of a photo first.'),
+      icon: <PasteIcon className="h-4 w-4" />,
+      onSelect: onPaste,
+    },
+  ]
+  return (
+    <div
+      role="group"
+      aria-label={t('All edits')}
+      className="wide-bar relative flex flex-shrink-0 items-center gap-1 border-b border-border px-3 py-1.5"
+    >
+      {actions.map(({ label, title, icon, onSelect }) => (
+        <button
+          key={label}
+          type="button"
+          disabled={!onSelect}
+          onClick={onSelect}
+          aria-label={label}
+          title={title}
+          className="icon-button"
+        >
+          {icon}
+        </button>
+      ))}
+      <button
+        type="button"
+        disabled={!reset.onReset}
+        onClick={reset.onReset}
+        title={reset.hint}
+        className="btn btn--secondary btn--compact ml-auto min-w-0 px-3"
+      >
+        <span className="truncate">{reset.label}</span>
+      </button>
+      {/* It takes no room, so that the sliders do not move. */}
+      <span role="status" className="sr-only">
+        {busy ? t('Updating the photo…') : ''}
+      </span>
+      {busy ? (
+        <span
+          aria-hidden="true"
+          className="absolute inset-x-0 -bottom-px h-0.5 animate-pulse bg-primary motion-reduce:animate-none"
+        />
+      ) : null}
+    </div>
+  )
+}

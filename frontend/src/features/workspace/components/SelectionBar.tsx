@@ -41,7 +41,8 @@ export default function SelectionBar({
         ...more.map((item) => ({ ...item, icon: item.icon, more: true })),
         {
           key: 'remove',
-          label: t('Remove'),
+          label: t('Remove from project'),
+          shortLabel: t('Remove'),
           icon: <FolderMinusIcon className="h-5 w-5" />,
           onSelect: () => onRemove?.('project'),
           danger: true,

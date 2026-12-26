@@ -121,7 +121,11 @@ On wide screens, an open project SHALL give the photo at least half of the width
 - **THEN** the panel has the chosen width
 
 ### Requirement: Zoom on the photo
-On wide screens, the controls to zoom in, zoom out and fit the photo SHALL be on the photo. While zoomed in, an overview SHALL show the photo with its adjustments and mark the visible part. The overview SHALL move the visible part when it is clicked or dragged.
+On wide screens, the controls to zoom in, zoom out and fit the photo SHALL be on the photo. While zoomed in, an overview SHALL show the photo with its adjustments and mark the visible part. The overview SHALL move the visible part when it is clicked or dragged. The controls SHALL say how large the pixels of the photo are, where 100 % means that each one is a pixel of the screen. A double click, `Z` and the button in the middle SHALL change between the whole photo and 100 %, and `+` and `-` SHALL zoom.
+
+#### Scenario: Check the sharpness
+- **WHEN** a user clicks an eye in the photo twice
+- **THEN** the photo is shown at 100 % with the eye at the mouse, and another double click shows all of it
 
 #### Scenario: Zoom in
 - **WHEN** a user zooms into a photo with the controls

@@ -82,6 +82,24 @@ The grid of a project SHALL show every photo with its edits. While a slider move
 - **WHEN** the user undoes the change
 - **THEN** the thumbnails show the earlier edits again
 
+### Requirement: Say what a change applies to
+While several photos are selected, the editing tools SHALL say how many photos the next change applies to, and SHALL only speak of several photos if "Edit all" is on. A reset of all edits SHALL name the number of photos it applies to, and SHALL say afterwards what it did, with an undo.
+
+#### Scenario: "Edit all" is off
+- **WHEN** three photos are selected and "Edit all" is off
+- **THEN** the tools say that changes apply only to the open photo, and "Reset all" removes only its edits
+
+#### Scenario: Reset several photos
+- **WHEN** three photos are selected, "Edit all" is on and the user resets all edits
+- **THEN** the button has named three photos, and a message says that the edits of three photos were removed and offers to undo it
+
+### Requirement: Keys after a slider
+The keys of a project SHALL work on after a slider was moved with the mouse. A slider that was reached with the keyboard SHALL only keep the keys that move it.
+
+#### Scenario: Rate after the exposure
+- **WHEN** a user drags the exposure and then presses 4
+- **THEN** the photo has four stars, and the exposure stays
+
 ### Requirement: Compare with the original
 While a user holds the compare button on an edited photo or the key B, the photo SHALL be shown without its edits but with its crop and geometry. Releasing SHALL show the edits again. Nothing is saved.
 
@@ -109,7 +127,7 @@ Users SHALL be able to show an edited photo without and with its edits on both s
 - **THEN** only the edited side changes
 
 ### Requirement: Histogram and lost details
-Users SHALL be able to show a histogram of the photo as it is on the screen, with the parts that are pure white or black. They SHALL be able to mark these places in the photo, highlights and shadows in different colours. The choice SHALL be remembered on the device. The marks MUST NOT be part of the photo or of exports.
+Users SHALL be able to show a histogram of the photo as it is on the screen, with the parts that are pure white or black. They SHALL be able to mark these places in the photo, highlights and shadows in different colours. On a wide screen, the histogram SHALL be above the editing tools, with how the photo was taken, and not cover the photo. On a phone, the tools SHALL have a switch for it. The choice SHALL be remembered on the device. The marks MUST NOT be part of the photo or of exports.
 
 #### Scenario: Raise the exposure
 - **WHEN** a user raises the exposure while the histogram is shown
@@ -215,6 +233,28 @@ A slider with two directions SHALL rest in the middle for a photo without edits 
 - **WHEN** a user moves the contrast to its left or right end
 - **THEN** it shows −100 or +100
 
+### Requirement: Small and large steps
+With Shift, an arrow key SHALL move a slider ten steps, with Alt a tenth of a step. While Alt is held, a slider SHALL follow the mouse at a tenth of its speed. A movement SHALL be one step to undo, also with a rest on the way.
+
+#### Scenario: Fine exposure
+- **WHEN** a user holds Alt and presses the right arrow key on the exposure
+- **THEN** the photo becomes 0.005 stops brighter
+
+#### Scenario: Rest while dragging
+- **WHEN** a user drags a slider, waits two seconds and drags on
+- **THEN** one undo takes the whole movement back
+
+### Requirement: Points of a curve
+A point SHALL only be added on the line of a curve, where it does not change the photo before it is moved. The chosen point SHALL show its input and output as numbers that can be entered, and SHALL have a button to delete it. Both ends stay. Behind a curve and above the levels, the brightness of the photo SHALL be shown.
+
+#### Scenario: Press beside the line
+- **WHEN** a user presses into the empty corner of the curve
+- **THEN** the curve stays as it is
+
+#### Scenario: Drag a point
+- **WHEN** a user presses on the line and drags
+- **THEN** a new point follows, and one undo takes it back
+
 ### Requirement: Enter a value
 The value of a slider SHALL be editable as a number. A number outside the range SHALL be set to its nearest end.
 
@@ -227,11 +267,25 @@ The value of a slider SHALL be editable as a number. A number outside the range 
 - **THEN** the value stays as it was
 
 ### Requirement: Order of the tools
-The tools that most photos need, exposure, color and crop, SHALL come first. Rarely needed tools SHALL be closed at first, the device SHALL remember which ones are open, and a tool with changes SHALL be marked also while it is closed.
+The tools SHALL be in at most six parts, in the same order on every device: light, color, crop, detail, looks, and what changes a part of the photo. So the parts that most photos need, light, color and crop, come first, and in each part the most frequent tool. On a wide screen, only the first tool of a part SHALL be open at first. The device SHALL remember the part, which tools are open, and the chosen channel or color of a tool. A part and a tool with changes SHALL be marked, also while they are closed.
 
 #### Scenario: Closed tool with changes
 - **WHEN** a photo has a vignette and its tool is closed
 - **THEN** the name of the tool is marked as changed
+
+### Requirement: One tool at a time
+A tool with changes SHALL offer in its head to reset it, and to show the photo without it for as long as a button is held. Holding SHALL NOT change the edits. The crop cannot be hidden, because the photo would change its shape.
+
+#### Scenario: What does the vignette do?
+- **WHEN** a user holds the eye of the vignette
+- **THEN** the photo is shown without the vignette and with all other edits, and with it again after letting go
+
+### Requirement: Actions for all edits
+On a wide screen, undo, redo, copy, paste and reset all edits SHALL stay in sight above the tools. Copying and pasting SHALL be confirmed, with the number of photos that changed and with undo.
+
+#### Scenario: Paste to three photos
+- **WHEN** a user copies the edits of a photo, selects three others and presses V
+- **THEN** a message says that three photos got them and offers to undo it
 
 ### Requirement: Reset a single value
 A changed value SHALL be highlighted and offer a reset that leaves all other values as they are. The reset can be undone.
@@ -307,7 +361,7 @@ The server SHALL refuse edits with values that are no finite numbers or far outs
 - **THEN** rendering is refused before it starts, and other photos are shown as before
 
 ### Requirement: Tones and colors
-Users SHALL be able to change whites, blacks and brightness, levels for all colors or one channel, a brightness curve that keeps the colors, a black and white mix of eight colors, and the color of dark, middle, bright and all tones. Texture, sharpening only at edges, and removing purple and green fringes SHALL be offered with the details. Layers SHALL offer the same, except for the fringes. Preview and export SHALL look the same.
+Users SHALL be able to change whites, blacks and brightness, levels for all colors or one channel, a brightness curve that keeps the colors, a black and white mix of eight colors, and the color of dark, middle, bright and all tones. Color ranges, channels and tones with changes SHALL be marked. Split toning, which color grading contains, SHALL only be offered for photos that have it. Texture, sharpening only at edges, and removing purple and green fringes SHALL be offered with the details. Layers SHALL offer the same, except for the fringes. Preview and export SHALL look the same.
 
 #### Scenario: Color wheel
 - **WHEN** a user drags the mark on the color wheel

@@ -14,6 +14,7 @@ import { withChanges } from './ChangeableFacts'
 import { colorName } from '../../../shared/colorName'
 import KeyDataGrid from './KeyDataGrid'
 import SegmentedChoice from '../../../components/SegmentedChoice'
+import Tabs from '../../../components/Tabs'
 import FilmIcon from '../../../shared/icons/FilmIcon'
 import { PanelSection } from './PanelSection'
 import { Photo, InspectorField, MetadataSummary, ProjectRef, ColorTag } from '../types'
@@ -50,6 +51,8 @@ type QuickFixControlsProps = {
   onQuickFixChange: (updater: (prev: QuickFixState) => QuickFixState) => void
   onQuickFixGroupReset: (group: QuickFixGroupKey) => void
   onQuickFixGlobalReset: () => void
+  editedCount?: number
+  canReset?: boolean
   onApplyLook?: (look: QuickFixState) => void
   onUseChart?: () => void
   versions?: VersionsOf
@@ -61,6 +64,10 @@ type QuickFixControlsProps = {
   canRedo?: boolean
   onUndo?: () => void
   onRedo?: () => void
+  histogram?: React.ReactNode
+  histogramSwitch?: { on: boolean; onToggle: () => void }
+  onCopyEdits?: () => void
+  onPasteEdits?: () => void
 }
 
 /** Long enough to push the data of the photo out of sight. */
@@ -88,20 +95,6 @@ function Description({ text }: { text: string }) {
       ) : null}
     </div>
   )
-}
-
-/** The arrow keys go from tab to tab, which only one press of Tab reaches together. */
-function moveBetweenTabs(event: React.KeyboardEvent<HTMLElement>) {
-  const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key]
-  if (!step) return
-  // Otherwise they would open the next photo.
-  event.preventDefault()
-  event.stopPropagation()
-  const tabs = [...event.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]')]
-  const at = tabs.indexOf(document.activeElement as HTMLElement)
-  const next = tabs[(at + step + tabs.length) % tabs.length]
-  next.focus()
-  next.click()
 }
 
 export function InspectorPanel({
@@ -337,63 +330,17 @@ export function InspectorPanel({
                   {t('Photo')}
                 </span>
               </div>
-              <div
-                role="tablist"
-                aria-label={t('Photo panel')}
-                onKeyDown={moveBetweenTabs}
-                className="grid auto-cols-fr grid-flow-col rounded-lg bg-[var(--surface-muted,#F3EBDD)] p-1"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTab === 'details'}
-                  aria-controls={RIGHT_PANEL_CONTENT_ID}
-                  id="tab-details"
-                  tabIndex={activeTab === 'details' ? 0 : -1}
-                  onClick={() => setActiveTab('details')}
-                  className={`rounded-md py-1.5 text-xs font-semibold transition-all ${
-                    activeTab === 'details'
-                      ? 'bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)] shadow-sm'
-                      : 'text-[var(--text-muted,#6B645B)] hover:text-[var(--text,#1F1E1B)]'
-                  }`}
-                >
-                  {t('Info')}
-                </button>
-                {filmPanel ? (
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={activeTab === 'film'}
-                    aria-controls={RIGHT_PANEL_CONTENT_ID}
-                    id="tab-film"
-                    tabIndex={activeTab === 'film' ? 0 : -1}
-                    onClick={() => setActiveTab('film')}
-                    className={`rounded-md py-1.5 text-xs font-semibold transition-all ${
-                      activeTab === 'film'
-                        ? 'bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)] shadow-sm'
-                        : 'text-[var(--text-muted,#6B645B)] hover:text-[var(--text,#1F1E1B)]'
-                    }`}
-                  >
-                    {t('Film')}
-                  </button>
-                ) : null}
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTab === 'quick-fix'}
-                  aria-controls={RIGHT_PANEL_CONTENT_ID}
-                  id="tab-quick-fix"
-                  tabIndex={activeTab === 'quick-fix' ? 0 : -1}
-                  onClick={() => setActiveTab('quick-fix')}
-                  className={`rounded-md py-1.5 text-xs font-semibold transition-all ${
-                    activeTab === 'quick-fix'
-                      ? 'bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)] shadow-sm'
-                      : 'text-[var(--text-muted,#6B645B)] hover:text-[var(--text,#1F1E1B)]'
-                  }`}
-                >
-                  {t('Edit')}
-                </button>
-              </div>
+              <Tabs
+                label={t('Photo panel')}
+                panelId={RIGHT_PANEL_CONTENT_ID}
+                tabs={[
+                  { value: 'details', label: t('Info') },
+                  ...(filmPanel ? [{ value: 'film' as const, label: t('Film') }] : []),
+                  { value: 'quick-fix', label: t('Edit') },
+                ]}
+                value={activeTab}
+                onChange={setActiveTab}
+              />
             </header>
           ) : null}
           <div id={RIGHT_PANEL_CONTENT_ID} className="flex min-h-0 flex-1 flex-col">
@@ -509,12 +456,18 @@ export function InspectorPanel({
                 previewBusy={quickFixControls?.previewBusy ?? false}
                 onLiveStateChange={handleLiveQuickFixState}
                 onAdjustingChange={quickFixControls?.onAdjustingChange}
+                editedCount={quickFixControls?.editedCount}
+                canReset={quickFixControls?.canReset}
                 applyToSelection={quickFixControls?.applyToSelection}
                 onApplyToSelectionChange={quickFixControls?.onApplyToSelectionChange}
                 canUndo={quickFixControls?.canUndo}
                 canRedo={quickFixControls?.canRedo}
                 onUndo={quickFixControls?.onUndo}
                 onRedo={quickFixControls?.onRedo}
+                histogram={quickFixControls?.histogram}
+                histogramSwitch={quickFixControls?.histogramSwitch}
+                onCopyEdits={quickFixControls?.onCopyEdits}
+                onPasteEdits={quickFixControls?.onPasteEdits}
               />
             )}
           </div>

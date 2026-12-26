@@ -20,7 +20,9 @@ import { useThumbRender } from '../worker/useThumbRender'
 import { COLOR_MAP, developedPreview } from '../utils'
 import { FilmEditsContext, finishedThumb, useFilmThumb } from '../film/filmThumb'
 import { profilePreviewUrl } from '../../../shared/api/profiles'
-import type { CropDraft } from '../cropUtils'
+import { finishedSize, type CropDraft } from '../cropUtils'
+import { tellShownPixels } from '../shownPixels'
+import { coversPhotos, isTyping } from '../../../shared/keyboard'
 import BrokenPhoto from '../../../components/BrokenPhoto'
 import { RawPlaceholderFrame } from '../../../components/RawPlaceholder'
 import PendingPhoto from '../../../components/PendingPhoto'
@@ -548,6 +550,7 @@ export function DetailView({
   /** The photo without edits is the scan of the film, not the developed photo. */
   compareScan?: boolean
   aids?: PhotoAids
+  /** Without it, the histogram is not on the photo. */
   onToggleAid?: (aid: keyof PhotoAids) => void
 }) {
   const singleTap = useSingleTap(() => onPhotoOnlyChange?.(!photoOnly))
@@ -618,15 +621,16 @@ export function DetailView({
   const [containerSize, setContainerSize] = useState({ width: 0, height: 0 })
   const [pan, setPan] = useState({ x: 0, y: 0 })
   const [isDragging, setIsDragging] = useState(false)
-  // Far enough to see the real pixels of the photo.
+  const finished = finishedSize(assetDimensions, quickFixState?.crop)
+  /** Every pixel of the photo is one of the screen. Null while the size is not known. */
   const realZoom =
-    assetDimensions?.width && assetDimensions.height && containerSize.width && containerSize.height
-      ? Math.max(
-          assetDimensions.width / containerSize.width,
-          assetDimensions.height / containerSize.height
-        ) / window.devicePixelRatio
-      : 1
-  const maxZoom = Math.max(usualMaxZoom, realZoom)
+    finished && containerSize.width && containerSize.height
+      ? Math.max(finished.width / containerSize.width, finished.height / containerSize.height) /
+        window.devicePixelRatio
+      : null
+  const maxZoom = Math.max(usualMaxZoom, realZoom ?? 1)
+  /** Where a double click and `Z` lead, unless the photo is zoomed already. */
+  const closeZoom = realZoom && realZoom > minZoom * 1.05 ? realZoom : 2.5
   const clampZoomValue = useCallback(
     (value: number) => {
       if (!Number.isFinite(value)) return minZoom
@@ -832,6 +836,7 @@ export function DetailView({
   const pinchPointersRef = useRef(new Map<number, { x: number; y: number }>())
   const pinchRef = useRef<{ distance: number; zoom: number; middle: Point } | null>(null)
   const [pinching, setPinching] = useState(false)
+  const byMouse = useRef(false)
   const lastTapRef = useRef({ time: 0, x: 0, y: 0 })
   const touchStartRef = useRef<Point>({ x: 0, y: 0 })
   const fingers = () => {
@@ -878,12 +883,28 @@ export function DetailView({
     const last = lastTapRef.current
     if (tap.time - last.time < DOUBLE_TAP_MS && distance(last) < 40) {
       lastTapRef.current = { time: 0, x: 0, y: 0 }
-      zoomTo(zoomValue > minZoom ? minZoom : 2.5, tap)
+      zoomTo(zoomValue > minZoom ? minZoom : closeZoom, tap)
     } else {
       lastTapRef.current = tap
       singleTap.tapped()
     }
   }
+
+  useEffect(() => {
+    if (!onZoomChange || cropModeActive || !cur || cur.type === 'VIDEO') return
+    const pressKey = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return
+      if (isTyping(event.target) || coversPhotos()) return
+      const now = zoomRef.current
+      if (event.key === '+' || event.key === '=') zoomTo(now * zoomStep)
+      else if (event.key === '-') zoomTo(now / zoomStep)
+      else if (event.key === 'z') zoomTo(now > minZoom + 0.001 ? minZoom : closeZoom)
+      else return
+      event.preventDefault()
+    }
+    window.addEventListener('keydown', pressKey)
+    return () => window.removeEventListener('keydown', pressKey)
+  }, [closeZoom, cropModeActive, cur, minZoom, onZoomChange, zoomStep, zoomTo])
 
   const interactionCursor =
     cropModeActive || zoomValue <= 1 ? 'default' : isDragging ? 'grabbing' : 'grab'
@@ -968,8 +989,13 @@ export function DetailView({
     rendered?.image ?? null,
     // Until the first render is there, the pixels would be those of the original.
     quickFixPayload ? null : developedSrc,
-    (aidsShown && Boolean(aids?.histogram)) || Boolean(local?.showFaint)
+    (aidsShown && (editing || Boolean(aids?.histogram || aids?.clipping))) ||
+      Boolean(local?.showFaint)
   )
+  useEffect(() => {
+    tellShownPixels(cur && aidsShown && editing ? { image: shownPixels } : null)
+  }, [aidsShown, cur, editing, shownPixels])
+  useEffect(() => () => tellShownPixels(null), [])
 
   const detailImage = useMemo(() => {
     if (!cur) return null
@@ -1142,7 +1168,16 @@ export function DetailView({
                         ? 'none'
                         : 'auto',
                   }}
+                  onDoubleClick={(event) => {
+                    // A finger has a double tap of its own.
+                    if (!byMouse.current || working || cropModeActive) return
+                    zoomTo(zoomValue > minZoom ? minZoom : closeZoom, {
+                      x: event.clientX,
+                      y: event.clientY,
+                    })
+                  }}
                   onPointerDown={(event) => {
+                    byMouse.current = event.pointerType !== 'touch'
                     handleTouchDown(event)
                     if (pinchRef.current) return
                     handlePointerDown(event)
@@ -1295,6 +1330,7 @@ export function DetailView({
                 aids={aids}
                 onToggle={onToggleAid}
                 compact={compact}
+                withButton={!(compact && editing)}
               />
             ) : null}
             {compact || cropModeActive || !onZoomChange ? null : (
@@ -1302,6 +1338,8 @@ export function DetailView({
                 zoom={zoomValue}
                 minZoom={minZoom}
                 maxZoom={maxZoom}
+                realZoom={realZoom}
+                closeZoom={closeZoom}
                 step={zoomStep}
                 onZoom={(next) => zoomTo(next)}
                 visible={visiblePart}

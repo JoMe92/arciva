@@ -55,7 +55,7 @@ function valueShownAs(wanted: number, min: number, max: number, format: (value: 
 }
 
 /** The value of a slider, which a click turns into a field. */
-function ValueField({
+export function ValueField({
   label,
   text,
   signed,
@@ -125,6 +125,33 @@ function ValueField({
   )
 }
 
+export function ResetIcon({ className = 'h-4 w-4' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5" />
+    </svg>
+  )
+}
+
+/** With Shift, an arrow key moves a slider ten steps, with Alt a tenth of one. */
+const ARROWS: Record<string, number> = {
+  ArrowRight: 1,
+  ArrowUp: 1,
+  ArrowLeft: -1,
+  ArrowDown: -1,
+}
+/** Whole numbers, except for what was set with Alt. */
+const digitsOf = (position: number) => (Number.isInteger(Number(position.toFixed(1))) ? 0 : 1)
+
 export function SliderControl({
   label,
   value,
@@ -147,13 +174,23 @@ export function SliderControl({
   const valueAt = (at: number) =>
     Number((zero + (at / 100) * (at < 0 ? zero - min : max - zero)).toFixed(4))
   const low = centered ? -100 : 0
-  const text = format ? format(value) : centered ? formatSigned(position) : position.toFixed(0)
+  const text = format
+    ? format(value)
+    : centered
+      ? formatSigned(position, digitsOf(position))
+      : fixed(position, digitsOf(position))
   const changed = Math.abs(value - initial) > 1e-3
 
   const enteredValue = (shown: number) =>
     format
       ? Number(valueShownAs(shown, min, max, format).toFixed(4))
       : valueAt(Math.max(low, Math.min(shown, 100)))
+
+  const step = (100 - low) / (steps ?? 100 - low)
+  const moveTo = (at: number) => onChange(valueAt(Math.max(low, Math.min(at, 100))))
+  /** Where the slider and the pointer were when Alt was pressed while dragging. */
+  const fine = useRef<{ position: number; pointer: number } | null>(null)
+  const altHeld = useRef(false)
 
   const percent = (at: number) => `${(100 * (at - low)) / (100 - low)}%`
   const from = percent(Math.min(position, 0))
@@ -175,18 +212,7 @@ export function SliderControl({
               title={t('Reset')}
               className="touch-compact flex h-full items-center rounded-full px-2 text-text-muted hover:bg-[var(--surface-muted,#F3EBDD)]"
             >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className="h-3.5 w-3.5"
-                aria-hidden="true"
-              >
-                <path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5" />
-              </svg>
+              <ResetIcon className="h-3.5 w-3.5" />
             </button>
           ) : null}
           <ValueField
@@ -210,11 +236,29 @@ export function SliderControl({
           type="range"
           min={low}
           max={100}
-          step={(100 - low) / (steps ?? 100 - low)}
+          step={step}
           value={position}
           disabled={disabled}
-          onChange={(event) => onChange(valueAt(Number(event.target.value)))}
+          onChange={(event) => {
+            const pointer = Number(event.target.value)
+            if (!altHeld.current) {
+              fine.current = null
+              return moveTo(pointer)
+            }
+            fine.current ??= { position, pointer }
+            moveTo(fine.current.position + (pointer - fine.current.pointer) / 10)
+          }}
           onDoubleClick={() => onChange(initial)}
+          onPointerMove={(event) => {
+            altHeld.current = event.altKey && event.buttons > 0
+          }}
+          onKeyDown={(event) => {
+            altHeld.current = false
+            const direction = ARROWS[event.key]
+            if (!direction || !(event.shiftKey || event.altKey)) return
+            event.preventDefault()
+            moveTo(position + direction * step * (event.shiftKey ? 10 : 0.1))
+          }}
           aria-label={label}
           aria-valuetext={text}
           data-testid={testId}
@@ -225,6 +269,8 @@ export function SliderControl({
           {...events}
           onPointerUp={(event) => {
             events.onPointerUp?.(event)
+            altHeld.current = false
+            fine.current = null
             // Afterwards, the arrow keys belong to the photos again and do not change this
             // value unnoticed. Whoever comes with the Tab key keeps them.
             event.currentTarget.blur()

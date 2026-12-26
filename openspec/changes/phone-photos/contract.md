@@ -63,14 +63,17 @@ All ways to begin an upload take these optional fields. An older server ignores 
 
 | Field | Content |
 | --- | --- |
-| `asset_id` | The ID that the phone gave the photo. A wish: the answer names the ID that counts, in the field it has today |
+| `asset_id` | The ID that the phone gave the photo. A wish: the server names the ID that counts, see below |
 | `marks` | `{rating, color_label, flag, at}` for the photo in the project of the upload. `flag` is `picked`, `rejected` or `none`, `at` the time of the change. Without a project it is ignored. If the photo already has marks there, both are merged like the changes of two devices |
 | `edits_follow` | `true` sets `assets.edits_pending`. The first edits that are saved for the photo, in any project, clear it. Also if they are empty |
 
 - Same `asset_id` and same checksum again: the same photo and a new token.
-- `asset_id` is taken by another account, or by a photo with another checksum: a new ID. Nothing in the answer says why.
-- The account has the checksum already: the ID of that photo.
-- A photo in the trash or deleted for good behaves as today. The wish changes nothing about it.
+- A new ID, and nothing in the answer says why: the ID is taken by another account or by a photo with another checksum, a photo with this ID was deleted for good or merged into another one, or `sha256` is missing. The server never gives an ID of such a photo again, because files of it may still be removed. So the app always sends the checksum.
+- **When the ID counts:** not at the begin of an upload. If the account has the file already (`known`), the ID in that answer only stands for the upload. What counts is `existing_id` in the answer of `POST /v1/uploads/begin`, or `asset_id` in the answer of `POST /v1/uploads/complete`. Before that, the app does not change its own.
+- **The ID can still change later:** the server merges a photo with another one that shows the same picture in a different file. Changes for the old ID are then answered with `gone`. The app asks `POST /v1/uploads/check` with the checksum before it believes that. The answer names the photo that counts.
+- A photo in the trash behaves as today. The wish changes nothing about it.
+- Marks meet those of the server by their time. A mark that the server does not have is added even if it is older, unless the user has taken all marks away there.
+- `edits_follow` that is missing or `false` never clears the note. If the app drops edits that it has announced, it sends empty ones.
 
 ### App, plugin `ArcivaLibrary`
 
@@ -90,9 +93,18 @@ One SQLite file, whose tables the app makes and upgrades, as the backup reads so
 | Call | Effect |
 | --- | --- |
 | `run({steps: [{sql, values}]})` | All steps in one transaction, or none. Answer: `{results: [{rows: [...], changed: 1}]}`. Only `SELECT`, `INSERT`, `UPDATE`, `DELETE` and `WITH`, one statement each |
-| `refresh()` | Compares the rows of the current scope with the gallery, for the albums of the rules. Finds moved files again, makes rows for new ones, marks missing ones as `gone`. Answer: `{added, gone, back, replaced}` |
+| `refresh()` | Compares the rows of the current scope with the gallery, for the albums of the rules. Finds moved files again, makes rows for new ones, marks missing ones as `gone`. Answer: `{added, gone, back, replaced, left}`. After 20 seconds it stops, and `left` says how many files are still to be read: call it again until that is 0. `gone` is certain only when `left` is 0, and after a new list of media of Android only with the second call |
 | `checksum({ids})` | Reads the files and stores `sha256`. Answer: `{ids: {id: sha256}}` |
-| `status()` | `{version, scope, photos, waiting, gone}` |
+| `status()` | `{version, scope, photos, waiting, gone, broken}`. `broken`: a file that could not be read was put aside, and the library is new. `gone` leaves out photos that the server has |
+
+- `run` fails with the code `refused` (not one of these statements), `full`, `storage` or `failed`.
+- Rows are objects with the names of the columns. Long lists are read in pages.
+- Android 8 has SQLite 3.18: no `ON CONFLICT … DO UPDATE`, no `RETURNING`, no window functions.
+- `run` sees the rows of all scopes. The interface limits each statement to its scope, and keeps the library of another account hidden.
+- One file of the gallery has one row in `places`, in the library that is used now. If another library is used again, `refresh()` finds its files again.
+- If the server names an ID that a photo of another scope has, the row keeps its own ID.
+- After `photoId`, the interface writes nothing with the old ID. A list in `dataJson` can name a photo twice after two rows became one.
+- `album` is the ID of the album, as in the rules.
 
 Events: `photoId` with `{from, to}` after the ID of a photo has changed in all tables, and `changed` after the app itself has changed rows.
 

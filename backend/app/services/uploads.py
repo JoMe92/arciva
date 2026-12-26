@@ -7,15 +7,17 @@ import hashlib
 import hmac
 import logging
 import secrets
-from collections.abc import AsyncIterator, Mapping, Sequence
+from collections.abc import AsyncIterator, Collection, Mapping, Sequence
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, NamedTuple
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from fastapi import HTTPException
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm.exc import StaleDataError
 from starlette.requests import ClientDisconnect
 
 from .. import models, schemas
@@ -23,8 +25,10 @@ from ..imaging import sha256_file
 from ..files import replace_patiently
 from ..storage import PosixStorage
 from ..utils.assets import detect_asset_format
+from . import device_changes
 from .dedup import adopt_duplicate_asset, find_content_key
 from .folders import remember_folder
+from .links import link_asset_to_project
 from .pairing import pair_photos
 from .known_files import FileState, check_files
 from .metadata_states import new_state
@@ -33,6 +37,8 @@ from .storage_space import room_for
 logger = logging.getLogger("arciva.uploads")
 
 INCLUDE_DELETED = {"include_deleted": True}
+#: To begin uploads, if several requests want the same IDs.
+ATTEMPTS = 3
 
 
 class UploadError(Exception):
@@ -70,13 +76,18 @@ async def _refuse_too_much(
     user_id: UUID,
     files: Sequence[schemas.UploadInitIn],
     existing: Mapping[str, UUID | None],
+    going_on: Collection[int],
 ) -> dict[int, HTTPException]:
     """Why files do not fit, by their place in the list.
 
     What is announced takes its space at once. If all files were announced although only
     some fit, each of them would find the space of the others taken, and none arrived.
     """
-    new = [at for at, info in enumerate(files) if info.sha256 not in existing]
+    new = [
+        at
+        for at, info in enumerate(files)
+        if info.sha256 not in existing and at not in going_on
+    ]
     if not new:
         return {}
     try:
@@ -93,6 +104,59 @@ async def _refuse_too_much(
     return refused
 
 
+class _Wishes(NamedTuple):
+    """What becomes of the IDs that a phone gave its photos, by place in the list."""
+
+    # Nobody has them, so the photos get them.
+    free: dict[int, UUID]
+    # The same photo was announced before, and its upload goes on.
+    going_on: dict[int, OpenUpload]
+
+
+async def _look_at_wishes(
+    db: AsyncSession, user_id: UUID, files: Sequence[schemas.UploadInitIn]
+) -> _Wishes:
+    """All other wishes get a new ID, and nobody learns why."""
+    places: dict[UUID, int] = {}
+    for at, info in enumerate(files):
+        if info.asset_id:
+            places.setdefault(info.asset_id, at)
+    if not places:
+        return _Wishes({}, {})
+    # Of all accounts. Nothing but the ID is read, and the answer never has it.
+    taken = set(
+        await db.scalars(
+            select(models.Asset.id).where(models.Asset.id.in_(places)),
+            execution_options=INCLUDE_DELETED,
+        )
+    )
+    taken |= set(
+        await db.scalars(
+            select(models.DeletedPhoto.id).where(models.DeletedPhoto.id.in_(places))
+        )
+    )
+    going_on = {}
+    if taken:
+        rows = await db.execute(
+            select(models.Upload, models.Asset)
+            .join(models.Asset, models.Asset.id == models.Upload.asset_id)
+            .where(
+                models.Asset.id.in_(taken),
+                models.Asset.user_id == user_id,
+                models.Asset.status == models.AssetStatus.UPLOADING,
+            )
+            # It may end at this moment.
+            .with_for_update(of=models.Upload)
+        )
+        for upload, asset in rows:
+            at = places[asset.id]
+            same = upload.sha256 and upload.sha256 == files[at].sha256
+            if same and asset.size_bytes == files[at].size_bytes:
+                going_on[at] = OpenUpload(upload, asset)
+    free = {at: id_ for id_, at in places.items() if id_ not in taken}
+    return _Wishes(free, going_on)
+
+
 async def begin(
     db: AsyncSession,
     storage: PosixStorage,
@@ -105,20 +169,49 @@ async def begin(
 
     Files without space get an error in it. It is raised if that is so for all of them.
     """
+    for attempt in range(ATTEMPTS):
+        try:
+            return await _begin(db, storage, user_id, files, project_id)
+        except (IntegrityError, StaleDataError):
+            # Another request took the same ID at the same time, or ended the upload.
+            await db.rollback()
+            if attempt == ATTEMPTS - 1 or not any(info.asset_id for info in files):
+                raise
+    raise AssertionError("unreachable")
+
+
+async def _begin(
+    db: AsyncSession,
+    storage: PosixStorage,
+    user_id: UUID,
+    files: Sequence[schemas.UploadInitIn],
+    project_id: UUID | None,
+) -> list[Begun | HTTPException]:
+    # First: an upload that ends right afterwards is then found by its checksum.
+    wishes = await _look_at_wishes(db, user_id, files)
     checksums = [info.sha256 for info in files if info.sha256]
+    checked = await check_files(db, storage, user_id, checksums)
     existing = {
         known.sha256: known.asset_id
-        for known in await check_files(db, storage, user_id, checksums)
+        for known in checked
         # Somebody who imports a photo from the trash wants it back.
         if known.state in (FileState.PRESENT, FileState.TRASHED)
     }
-    refused = await _refuse_too_much(db, user_id, files, existing)
+    new = {known.sha256 for known in checked if known.state == FileState.NEW}
+    refused = await _refuse_too_much(db, user_id, files, existing, wishes.going_on)
     if len(refused) == len(files):
         raise refused[0]
-    accepted = [info for at, info in enumerate(files) if at not in refused]
 
-    assets = [
-        models.Asset(
+    fresh: dict[int, models.Asset] = {}
+    for at, info in enumerate(files):
+        if at in refused or at in wishes.going_on:
+            continue
+        # If the account has the file, this photo only stands in for it until the
+        # upload is complete, and must not take the ID. Without a checksum, nobody can
+        # tell. IDs of deleted photos are not free either, see `DeletedPhoto`.
+        wish = wishes.free.get(at) if info.sha256 in new else None
+        fresh[at] = models.Asset(
+            id=wish or uuid4(),
             user_id=user_id,
             original_filename=info.filename,
             mime=info.mime,
@@ -127,43 +220,74 @@ async def begin(
             format=detect_asset_format(info.filename, info.mime) or "UNKNOWN",
             # If the account has the file already, that photo stays and keeps its own.
             source=info.source,
+            edits_pending=info.edits_follow or None,
         )
-        for info in accepted
-    ]
-    db.add_all(assets)
+    db.add_all(fresh.values())
     await db.flush()
+    for asset in fresh.values():
+        if asset.id in wishes.free.values():
+            # A photo that was deleted for good may have left files, even of another
+            # account.
+            storage.remove_temp(asset.id)
+            storage.remove_edit_images(asset.id)
     if project_id:
         links = [
             models.ProjectAsset(
                 project_id=project_id, asset_id=asset.id, user_id=user_id
             )
-            for asset in assets
+            for asset in fresh.values()
         ]
         db.add_all(links)
         await db.flush()
         db.add_all(new_state(link) for link in links)
 
-    begun = []
-    for info, asset in zip(accepted, assets, strict=True):
-        if folder := remember_folder(asset, info.folder):
-            db.add(folder)
+    begun: dict[int, Begun] = {}
+    for at, info in enumerate(files):
+        if at in refused:
+            continue
         token = secrets.token_urlsafe(24)
-        upload = models.Upload(
-            asset_id=asset.id,
-            token_hash=_hash_token(token),
-            sha256=info.sha256,
-            duplicate_id=existing.get(info.sha256) if info.sha256 else None,
-        )
-        db.add(upload)
-        begun.append(Begun(token, upload, asset))
+        known = existing.get(info.sha256) if info.sha256 else None
+        if at in wishes.going_on:
+            upload, asset = wishes.going_on[at]
+            upload.token_hash = _hash_token(token)
+            # Meanwhile, the file may have come from another device.
+            upload.duplicate_id = known or upload.duplicate_id
+            asset.source = asset.source or info.source
+            if info.edits_follow:
+                asset.edits_pending = True
+            if project_id:
+                await link_asset_to_project(
+                    db, project_id=project_id, asset=asset, user_id=user_id
+                )
+        else:
+            asset = fresh[at]
+            upload = models.Upload(
+                asset_id=asset.id,
+                token_hash=_hash_token(token),
+                sha256=info.sha256,
+                duplicate_id=known,
+            )
+            db.add(upload)
+        if folder := remember_folder(asset, info.folder):
+            await db.merge(folder)
+        begun[at] = Begun(token, upload, asset)
     await db.commit()
     if project_id:
+        await _merge_marks(
+            db,
+            user_id,
+            project_id,
+            [
+                (files[at], one.asset.id, one.upload.duplicate_id)
+                for at, one in begun.items()
+            ],
+        )
         try:
-            await pair_photos(db, [asset.id for asset in assets], project_id)
+            await pair_photos(db, [one.asset.id for one in begun.values()], project_id)
         except SQLAlchemyError:
             # The worker does it again when the files are there.
             logger.exception("upload begin: project=%s not matched", project_id)
-    for _, upload, asset in begun:
+    for _, upload, asset in begun.values():
         logger.info(
             "upload begin: asset=%s project=%s size=%s mime=%s known=%s",
             asset.id,
@@ -172,8 +296,73 @@ async def begin(
             asset.mime,
             upload.duplicate_id,
         )
-    answers = iter(begun)
-    return [refused.get(at) or next(answers) for at in range(len(files))]
+    return [refused.get(at) or begun[at] for at in range(len(files))]
+
+
+async def _merge_marks(
+    db: AsyncSession,
+    user_id: UUID,
+    project_id: UUID,
+    photos: Sequence[tuple[schemas.UploadInitIn, UUID, UUID | None]],
+) -> None:
+    """Store the marks of the phone, unless the server got later ones meanwhile.
+
+    A photo stands in for the one that the account has, if there is one. Their marks are
+    merged when the upload is complete. Only if the phone knows that photo by its ID, it
+    repeats what it said before, and the time alone decides.
+    """
+    marked = [photo for photo in photos if photo[0].marks]
+    direct = {
+        existing: info.marks
+        for info, _, existing in marked
+        if existing and existing == info.asset_id
+    }
+    done = await _send_marks(db, user_id, project_id, direct)
+    others = {
+        asset_id: info.marks
+        for info, asset_id, existing in marked
+        # The request may have the same file twice, with different IDs and marks.
+        if not (existing in done and existing == info.asset_id)
+    }
+    await _send_marks(db, user_id, project_id, others)
+
+
+async def _send_marks(
+    db: AsyncSession,
+    user_id: UUID,
+    project_id: UUID,
+    marks: Mapping[UUID, schemas.UploadMarks],
+) -> set[UUID]:
+    """Returns the photos that are in the project."""
+    if not marks:
+        return set()
+    merged = await device_changes.merge(
+        db,
+        user_id,
+        schemas.DeviceChanges(
+            device="Phone",
+            sent_at=datetime.now(timezone.utc),
+            photos=[
+                schemas.PhotoChange(
+                    project_id=project_id,
+                    asset_id=asset_id,
+                    marks=schemas.MarksChange(
+                        changed_at=one.at,
+                        # Says nothing about what the server had, so an earlier change
+                        # never replaces a later one.
+                        base=schemas.PhotoMarks(),
+                        now=schemas.PhotoMarks(
+                            rating=one.rating,
+                            color_label=one.color_label,
+                            flag=one.flag,
+                        ),
+                    ),
+                )
+                for asset_id, one in marks.items()
+            ],
+        ),
+    )
+    return {photo.asset_id for photo in merged if photo.result == "saved"}
 
 
 async def find(db: AsyncSession, asset_id: UUID, user_id: UUID) -> OpenUpload | None:
@@ -355,6 +544,7 @@ async def finish(
 ) -> models.Asset | None:
     """End the upload. Returns the photo that has the file already, if there is one."""
     upload, asset = found
+    asset_id = asset.id
     existing = None
     if upload.duplicate_id:
         existing = await db.get(
@@ -364,7 +554,9 @@ async def finish(
         await adopt_duplicate_asset(
             db, duplicate_asset=asset, existing_asset=existing, storage=storage
         )
-        logger.info("upload finished: asset=%s existing=%s", asset.id, existing.id)
+        # What arrived before another device sent the same file.
+        storage.remove_temp(asset_id)
+        logger.info("upload finished: asset=%s existing=%s", asset_id, existing.id)
         return existing
     # The photo is processed in the same transaction.
     await db.execute(delete(models.Upload).where(models.Upload.asset_id == asset.id))

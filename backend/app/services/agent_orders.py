@@ -594,6 +594,9 @@ async def _work_on_batch(
                     )
             row.state = result
             results.append(((str(row.asset_id), str(row.project_id)), result))
+        await quick_fixes.edits_arrived(
+            db, [row.asset_id for row in batch if row.state == State.CHANGED]
+        )
         moved = order.numbers.copy()
         for _, result in results:
             order.move(State.WAITING, result)

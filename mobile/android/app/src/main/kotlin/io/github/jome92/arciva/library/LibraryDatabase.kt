@@ -1,0 +1,173 @@
+package io.github.jome92.arciva.library
+
+import android.content.Context
+import android.database.DatabaseErrorHandler
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteException
+import android.database.sqlite.SQLiteOpenHelper
+import androidx.annotation.VisibleForTesting
+import java.io.File
+
+/**
+ * The file of the local library. For edits that no server has, it is the only copy.
+ *
+ * It writes ahead (WAL), so that the interface can read while a backup writes. With
+ * `synchronous=FULL`, what was confirmed is on the disk. A break in the middle of a transaction
+ * leaves the rows as they were before it.
+ *
+ * Android 8 brings SQLite 3.18, so there is no `ON CONFLICT … DO UPDATE` and no `RETURNING`.
+ */
+class LibraryDatabase @VisibleForTesting constructor(
+    context: Context,
+    name: String = NAME,
+    /** One for each version after the first. They only ever grow. */
+    private val upgrades: List<(SQLiteDatabase) -> Unit> = UPGRADES,
+) : SQLiteOpenHelper(context, name, null, 1 + upgrades.size, KeepBroken()) {
+    init {
+        setWriteAheadLoggingEnabled(true)
+    }
+
+    override fun onConfigure(db: SQLiteDatabase) = db.execSQL("PRAGMA synchronous = FULL")
+
+    /** Android makes and upgrades the tables in one transaction, so a break leaves the old version. */
+    override fun onCreate(db: SQLiteDatabase) {
+        FIRST.forEach(db::execSQL)
+        onUpgrade(db, 1, 1 + upgrades.size)
+    }
+
+    override fun onUpgrade(db: SQLiteDatabase, from: Int, to: Int) =
+        upgrades.subList(from - 1, to - 1).forEach { it(db) }
+
+    /** Android would delete a file that it cannot read. Somebody may still get the edits out of it. */
+    private class KeepBroken : DatabaseErrorHandler {
+        override fun onCorruption(db: SQLiteDatabase) {
+            val file = File(db.path)
+            try {
+                // If it was only about to be opened, Android goes on with the same object.
+                if (db.isOpen) db.close()
+            } catch (_: SQLiteException) {
+                // It is broken, after all.
+            }
+            val time = System.currentTimeMillis()
+            for (end in listOf("", "-wal", "-shm")) {
+                File(file.path + end).takeIf(File::exists)?.renameTo(File("${file.path}$BROKEN$time$end"))
+            }
+        }
+    }
+
+    companion object {
+        const val NAME = "library.db"
+        private const val BROKEN = ".broken-"
+
+        private val UPGRADES = emptyList<(SQLiteDatabase) -> Unit>()
+
+        /** Version 1. Never change it: whoever has it gets only the steps after it. */
+        private val FIRST = listOf(
+            """CREATE TABLE facts (
+                scope TEXT NOT NULL,
+                name TEXT NOT NULL,
+                value TEXT,
+                PRIMARY KEY (scope, name)
+            )""",
+            """CREATE TABLE photos (
+                id TEXT NOT NULL PRIMARY KEY,
+                scope TEXT NOT NULL,
+                state TEXT NOT NULL,
+                sha256 TEXT,
+                name TEXT,
+                type TEXT,
+                size INTEGER,
+                width INTEGER,
+                height INTEGER,
+                taken INTEGER,
+                added INTEGER,
+                album TEXT,
+                kind TEXT,
+                rule TEXT,
+                replacedBy TEXT,
+                onServer INTEGER NOT NULL DEFAULT 0
+            )""",
+            "CREATE INDEX photosByTime ON photos (scope, state, taken)",
+            "CREATE INDEX photosByContent ON photos (scope, sha256)",
+            "CREATE INDEX photosReplaced ON photos (replacedBy) WHERE replacedBy IS NOT NULL",
+            """CREATE TABLE places (
+                photo TEXT NOT NULL,
+                volume TEXT NOT NULL,
+                mediaId INTEGER NOT NULL,
+                folder TEXT,
+                name TEXT,
+                size INTEGER,
+                taken INTEGER,
+                version TEXT,
+                PRIMARY KEY (volume, mediaId)
+            )""",
+            "CREATE INDEX placesOfPhoto ON places (photo)",
+            """CREATE TABLE projects (
+                id TEXT NOT NULL PRIMARY KEY,
+                scope TEXT NOT NULL,
+                title TEXT,
+                dataJson TEXT,
+                createdAt INTEGER,
+                updatedAt INTEGER,
+                confirmed INTEGER NOT NULL DEFAULT 0,
+                gone INTEGER NOT NULL DEFAULT 0
+            )""",
+            "CREATE INDEX projectsOfScope ON projects (scope)",
+            """CREATE TABLE inProjects (
+                project TEXT NOT NULL,
+                photo TEXT NOT NULL,
+                rating INTEGER,
+                label TEXT,
+                flag TEXT,
+                editsJson TEXT,
+                addedAt INTEGER,
+                updatedAt INTEGER,
+                PRIMARY KEY (project, photo)
+            )""",
+            "CREATE INDEX projectsOfPhoto ON inProjects (photo)",
+            """CREATE TABLE changes (
+                id TEXT NOT NULL PRIMARY KEY,
+                scope TEXT NOT NULL,
+                kind TEXT NOT NULL,
+                project TEXT,
+                photo TEXT,
+                dataJson TEXT,
+                at INTEGER
+            )""",
+            "CREATE INDEX changesInOrder ON changes (scope, at)",
+            "CREATE INDEX changesOfPhoto ON changes (photo)",
+        )
+
+        @Volatile
+        private var opened: LibraryDatabase? = null
+
+        fun of(context: Context) = opened ?: synchronized(this) {
+            opened ?: LibraryDatabase(context.applicationContext).also { opened = it }
+        }
+
+        /** Files that could not be read any more, and were put aside. */
+        fun broken(context: Context): Int =
+            context.getDatabasePath(NAME).run { parentFile?.list { _, file -> file.startsWith(name + BROKEN) && !file.endsWith("-wal") && !file.endsWith("-shm") } }?.size ?: 0
+    }
+}
+
+/**
+ * All of it, or nothing. If the phone is full, SQLite may have taken it back already. The second
+ * error, that there is no transaction any more, must not hide the first one.
+ */
+inline fun <T> SQLiteDatabase.inTransaction(action: () -> T): T {
+    beginTransaction()
+    var complete = false
+    try {
+        val result = action()
+        setTransactionSuccessful()
+        complete = true
+        return result
+    } finally {
+        try {
+            endTransaction()
+        } catch (error: SQLiteException) {
+            if (complete) throw error
+        }
+    }
+}

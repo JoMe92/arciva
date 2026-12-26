@@ -3,6 +3,7 @@ package io.github.jome92.arciva.phone
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.database.sqlite.SQLiteException
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
@@ -28,6 +29,8 @@ import io.github.jome92.arciva.backup.Entry
 import io.github.jome92.arciva.backup.PhoneMedia
 import io.github.jome92.arciva.backup.PhonePhoto
 import io.github.jome92.arciva.backup.networkOf
+import io.github.jome92.arciva.library.LibraryDatabase
+import io.github.jome92.arciva.library.LibraryStore
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
@@ -126,18 +129,25 @@ class PhonePlugin : Plugin() {
             return call.reject("This does not work on this phone.")
         }
         if (deletion != null) return call.reject("Android is still asking about other photos.")
+        val changes = try {
+            LibraryStore(LibraryDatabase.of(context)).waiting()
+        } catch (_: SQLiteException) {
+            return call.reject("The phone cannot say which photos have changes that wait. Nothing was deleted.")
+        }
         val found = try {
             val api = ArcivaApi(origin, WebCookies(origin)) { Server.check(context, origin) }
             if (api.account() != account) return call.reject("The backup belongs to another account.")
             val log = log(account)
-            SpaceOnPhone<PhonePhoto>(api) { log.checksum(it)?.sha256 }
-                .find(backedUp(account, call.getInt("days") ?: 0), AT_ONCE)
+            val space = SpaceOnPhone<PhonePhoto>(api, { log.checksum(it)?.sha256 }) { photo, sha256, assetId ->
+                photo.spot in changes.spots || sha256 in changes.checksums || assetId in changes.photos
+            }
+            space.find(backedUp(account, call.getInt("days") ?: 0), AT_ONCE)
         } catch (error: ApiError) {
             return call.reject(error.message)
         } catch (_: IOException) {
             return call.reject("The server does not answer. Nothing was deleted.")
         }
-        val answer = JSObject().put("kept", found.kept).put("more", found.more)
+        val answer = JSObject().put("kept", found.kept).put("withChanges", found.withChanges).put("more", found.more)
         delete(Deletion(call, found.safe, answer))
     }
 

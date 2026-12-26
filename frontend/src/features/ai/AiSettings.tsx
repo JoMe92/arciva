@@ -7,12 +7,10 @@ import { AI_KEY, useAi } from './useAi'
 import { t } from '../../shared/i18n'
 import { LOCALE } from '../../shared/language'
 import { countPhotos as photos } from '../../shared/countPhotos'
+import Section from '../../components/Section'
+import StateSign from '../../components/StateSign'
 
-const muted = 'text-[13px] text-[var(--text-muted,#6B645B)]'
-const primary =
-  'inline-flex h-11 items-center rounded-full bg-[var(--primary,#A56A4A)] px-5 text-[14px] text-[var(--primary-contrast,#FFFFFF)] hover:bg-[var(--primary-strong,#8D5336)] disabled:opacity-50'
-const secondary =
-  'inline-flex h-11 items-center rounded-full border border-[var(--border,#E1D3B9)] px-5 text-[14px] disabled:opacity-50'
+const muted = 'text-footnote text-text-muted'
 
 /** While somebody signs in or watches the progress, nobody wants to wait for the page. */
 const checkOften = (state: AiState | undefined) =>
@@ -33,37 +31,46 @@ export default function AiSettings() {
 
   return (
     <>
-      <section className="space-y-3">
-        <h3 className="text-[15px] font-semibold">{t('AI')}</h3>
-        <p className={muted}>
-          {t(
-            'Describes every imported photo, turns it upright and suggests a rating, which you can take over or ignore. You can then search for what photos show, and tell an assistant what to do.'
-          )}
-        </p>
+      <Section
+        title={t('AI')}
+        hint={t(
+          'Describes every imported photo, turns it upright and suggests a rating, which you can take over or ignore. You can then search for what photos show, and tell an assistant what to do.'
+        )}
+      >
         {!state ? null : !state.installed ? (
           <p className={muted}>
             {t('{program} is not installed on the server. This page continues once it is.', {
               program: state.program,
             })}
           </p>
-        ) : !state.signed_in ? (
-          <SignIn program={state.program} command={state.sign_in_command ?? ''} />
-        ) : !state.enabled ? (
-          <>
-            <p className="text-[13px]">
-              <Dot /> {t('Signed in to {program}.', { program: state.program })}
-            </p>
-            <button
-              type="button"
-              className={primary}
-              disabled={busy}
-              onClick={() => onOff.mutate(true)}
-            >
-              {t('Turn on')}
-            </button>
-          </>
         ) : (
-          <Progress state={state} />
+          <>
+            {state.signed_in ? null : (
+              <SignIn program={state.program} command={state.sign_in_command ?? ''} />
+            )}
+            {/* Turning it on takes a sign-in first, so it is a button and not a switch. */}
+            {state.signed_in || state.enabled ? (
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  className="btn btn--secondary"
+                  disabled={busy}
+                  onClick={() => onOff.mutate(!state.enabled)}
+                >
+                  {state.enabled ? t('Turn off AI') : t('Turn on AI')}
+                </button>
+                <StateSign
+                  word={state.enabled ? t('On') : t('Off')}
+                  tone={state.enabled ? 'good' : 'quiet'}
+                />
+              </div>
+            ) : null}
+            {!state.signed_in ? null : state.enabled ? (
+              <Progress state={state} />
+            ) : (
+              <p className={muted}>{t('Signed in to {program}.', { program: state.program })}</p>
+            )}
+          </>
         )}
         {/* Also while it is on: before more photos are analyzed, it matters most. */}
         {state?.installed && state.signed_in ? (
@@ -79,81 +86,59 @@ export default function AiSettings() {
                 )}
           </p>
         ) : null}
-        {state?.enabled ? (
-          <div className="flex flex-wrap gap-2">
-            {state.signed_in && state.new + state.failed > 0 ? (
-              <button
-                type="button"
-                className={secondary}
-                disabled={busy}
-                onClick={() => library.mutate()}
-              >
-                {t('Analyze {value} from before', { value: photos(state.new + state.failed) })}
-              </button>
-            ) : null}
-            {state.signed_in && state.unexplained > 0 ? (
-              <button
-                type="button"
-                className={secondary}
-                disabled={busy}
-                title={t('An earlier version kept no reasons. Your own stars stay.')}
-                onClick={() => again.mutate()}
-              >
-                {t('Judge {value} again, with reasons', { value: photos(state.unexplained) })}
-              </button>
-            ) : null}
+        {state?.enabled && state.signed_in && state.new + state.failed > 0 ? (
+          <button
+            type="button"
+            className="btn btn--secondary"
+            disabled={busy}
+            onClick={() => library.mutate()}
+          >
+            {t('Analyze {value} from before', { value: photos(state.new + state.failed) })}
+          </button>
+        ) : null}
+        {state?.enabled && state.signed_in && state.unexplained > 0 ? (
+          <div className="space-y-1">
             <button
               type="button"
-              className={secondary}
+              className="btn btn--secondary"
               disabled={busy}
-              onClick={() => onOff.mutate(false)}
+              onClick={() => again.mutate()}
             >
-              {t('Turn off')}
+              {t('Judge {value} again, with reasons', { value: photos(state.unexplained) })}
             </button>
+            <p className={muted}>{t('An earlier version kept no reasons. Your own stars stay.')}</p>
           </div>
         ) : null}
         {failure ? (
-          <p role="alert" className="text-[13px] text-[var(--danger,#C73A37)]">
+          <p role="alert" className="field-error">
             {failure.message}
           </p>
         ) : null}
-      </section>
+      </Section>
       {state?.enabled ? <SearchSettings /> : null}
     </>
   )
 }
 
-const Dot = () => (
-  <span
-    aria-hidden="true"
-    className="mr-1 inline-block h-2 w-2 rounded-full bg-[var(--river-700,#2C5B58)]"
-  />
-)
-
 function Progress({ state }: { state: AiState }) {
   const total = state.waiting + state.done
   return (
     <div className="space-y-2">
-      <p role="status" className="text-[13px]">
-        {state.waiting ? (
-          t('{done} of {total} analyzed', {
-            done: state.done.toLocaleString(LOCALE),
-            total: photos(total),
-          })
-        ) : (
-          <>
-            <Dot />{' '}
-            {state.done
-              ? t('On. {value} analyzed.', { value: photos(state.done) })
-              : t('On. New photos are analyzed on import.')}
-          </>
-        )}
+      <p role="status" className="text-footnote">
+        {state.waiting
+          ? t('{done} of {total} analyzed', {
+              done: state.done.toLocaleString(LOCALE),
+              total: photos(total),
+            })
+          : state.done
+            ? t('{value} analyzed.', { value: photos(state.done) })
+            : t('New photos are analyzed on import.')}
       </p>
       {state.waiting ? (
         <progress aria-label={t('Analyzed photos')} max={total} value={state.done} />
       ) : null}
       {state.problem ? (
-        <p className="text-[13px] text-[var(--warning-text,#92400E)]">
+        <p role="status" className="message message--warning">
           {withReset(state.problem, state.resets_at)}
           {state.waiting ? ` ${t('Photos wait and continue by themselves.')}` : ''}
         </p>

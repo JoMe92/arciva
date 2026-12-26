@@ -2,20 +2,25 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../features/auth/AuthContext'
 import { changeNetworkAccess, fetchNetworkAccess, type NetworkScope } from '../shared/api/network'
 import { t } from '../shared/i18n'
+import OptionCards, { type OptionCard } from './OptionCards'
+import Section from './Section'
 
 const KEY = ['network-access']
 
-const CHOICES: { scope: NetworkScope | null; name: string; hint: string }[] = [
-  { scope: null, name: t('Only this computer'), hint: t('Other devices cannot open Arciva.') },
+/** The radio buttons need a text for "nobody else". */
+const OFF = 'off'
+
+const CHOICES: OptionCard<NetworkScope | typeof OFF>[] = [
+  { value: OFF, title: t('Only this computer'), text: t('Other devices cannot open Arciva.') },
   {
-    scope: 'tailscale',
-    name: t('My devices with Tailscale'),
-    hint: t('Encrypted, also on the way. Needs the free app Tailscale on both devices.'),
+    value: 'tailscale',
+    title: t('My devices with Tailscale'),
+    text: t('Encrypted, also on the way. Needs the free app Tailscale on both devices.'),
   },
   {
-    scope: 'home',
-    name: t('This home network'),
-    hint: t(
+    value: 'home',
+    title: t('This home network'),
+    text: t(
       'Not encrypted: others in this network can read your password and your photos. Arciva closes as soon as this computer is in another network.'
     ),
   },
@@ -31,32 +36,25 @@ export default function NetworkSettings() {
     onSuccess: (state) => queryClient.setQueryData(KEY, state),
   })
   if (!data?.available || !user?.is_owner) return null
-  const chosen = data.enabled ? data.scope : null
+  const chosen = data.enabled ? (data.scope ?? OFF) : OFF
   return (
-    <section className="space-y-3 border-t border-border pt-5">
-      <h3 className="text-[15px] font-semibold">{t('Phone and other devices')}</h3>
-      <fieldset disabled={change.isPending} className="space-y-1">
-        <legend className="field-hint mb-2">{t('Who can open Arciva while it runs here')}</legend>
-        {CHOICES.map(({ scope, name, hint }) => (
-          <label key={name} className="flex min-h-control items-start gap-3 py-1.5 text-body">
-            <input
-              type="radio"
-              name="network-scope"
-              checked={chosen === scope}
-              onChange={() => change.mutate(scope)}
-              className="mt-1 h-4 w-4 shrink-0 accent-primary"
-            />
-            <span>
-              {name}
-              <span className="field-hint block">{hint}</span>
-            </span>
-          </label>
-        ))}
-      </fieldset>
+    <Section
+      title={t('Phone and other devices')}
+      hint={t('Who can open Arciva while it runs here')}
+    >
+      <OptionCards
+        legend={t('Who can open Arciva while it runs here')}
+        legendHidden
+        name="network-scope"
+        options={CHOICES}
+        value={chosen}
+        disabled={change.isPending}
+        onChange={(scope) => change.mutate(scope === OFF ? null : scope)}
+      />
       {data.enabled ? (
         data.urls.length ? (
           <div className="space-y-1">
-            <p className="field-hint">
+            <p className="text-footnote text-text-muted">
               {t('Open this address in the browser of the other device, and log in:')}
             </p>
             {data.urls.map((url) => (
@@ -80,6 +78,6 @@ export default function NetworkSettings() {
           {change.error.message}
         </p>
       ) : null}
-    </section>
+    </Section>
   )
 }

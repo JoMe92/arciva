@@ -1,13 +1,12 @@
 import type { Catalog } from '../../shared/api/moves'
+import Disclosure from '../../components/Disclosure'
+import Section from '../../components/Section'
 import { countLabel } from '../hub/utils'
-import { ChevronRightIcon } from '../workspace/components/icons'
 import { leftLabel } from './apps'
 import { fromServer, t } from '../../shared/i18n'
-import { LOCALE } from '../../shared/language'
+import { formatNumber, formatPercent } from '../../shared/format'
 
 const SHOWN_FOLDERS = 5
-
-const number = (value: number) => value.toLocaleString(LOCALE)
 
 /** How far the catalog is read, and what is in it. */
 export default function CatalogCard({
@@ -21,35 +20,38 @@ export default function CatalogCard({
   wantsPhotos: boolean
 }) {
   if (sent === null && !catalog) return null
-  const box =
-    'rounded-2xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] p-4 text-sm'
   if (sent !== null || catalog?.state === 'reading') {
-    const percent = Math.floor((sent ?? 1) * 100)
+    const share = sent ?? 1
+    const sending = share < 1
     return (
-      <section role="status" className={box}>
+      <div role="status" className="space-y-2 rounded-card border border-border bg-surface p-4">
         <p className="font-semibold">
-          {sent !== null && percent < 100
-            ? t('Sending the catalog, {percent}%', { percent })
-            : t('Reading the catalog…')}
+          {sending ? t('Sending the catalog…') : t('Reading the catalog…')}
         </p>
-        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--sand-100,#F3EBDD)]">
+        {sending ? (
+          <>
+            <progress aria-label={t('Sent of the catalog')} value={share} />
+            <p className="text-footnote tabular-nums text-text-muted">{formatPercent(share)}</p>
+          </>
+        ) : (
           <div
-            className="h-full rounded-full bg-[var(--primary,#A56A4A)] transition-[width]"
-            style={{ width: `${percent}%` }}
+            role="progressbar"
+            aria-label={t('Reading the catalog…')}
+            className="progress-unknown"
           />
-        </div>
-        <p className="mt-2 text-[var(--text-muted,#6B645B)]">
+        )}
+        <p className="text-text-muted">
           {t(
             'A large catalog takes a few minutes. You can choose the folder with your photos already.'
           )}
         </p>
-      </section>
+      </div>
     )
   }
   if (!catalog) return null
   if (catalog.state === 'failed' || !catalog.summary)
     return (
-      <p role="alert" className="text-sm text-[var(--danger,#C73A37)]">
+      <p role="alert" className="message message--danger">
         {catalog.name}: {fromServer(catalog.problem ?? 'The catalog could not be read.')}
       </p>
     )
@@ -66,38 +68,30 @@ export default function CatalogCard({
   ]
   const left = Object.entries(summary.left)
   return (
-    <section className={box} aria-label={t('Catalog')}>
-      <h2 className="break-words text-base font-semibold">
-        {catalog.name}: {countLabel(summary.photos)}
-      </h2>
-      <dl className="mt-2 grid grid-cols-2 gap-x-6 gap-y-1 sm:grid-cols-3">
+    <Section page title={`${catalog.name}: ${countLabel(summary.photos)}`}>
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-1 sm:grid-cols-3">
         {facts.map(([label, value]) => (
           <div key={label} className="flex justify-between gap-2">
             <dt className="text-[var(--text-muted,#6B645B)]">{label}</dt>
-            <dd className="font-semibold">{number(value)}</dd>
+            <dd className="font-semibold">{formatNumber(value)}</dd>
           </div>
         ))}
       </dl>
       {left.length ? (
-        <details className="group mt-2">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 font-semibold">
-            <ChevronRightIcon
-              className="h-4 w-4 transition-transform group-open:rotate-90"
-              aria-hidden="true"
-            />
-            {t('What stays behind')}
-          </summary>
-          <ul className="space-y-0.5 text-[var(--text-muted,#6B645B)]">
-            {left.map(([key, count]) => (
-              <li key={key}>
-                {leftLabel(key)}: {number(count)}
-              </li>
-            ))}
-          </ul>
-        </details>
+        <div>
+          <Disclosure title={t('What stays behind')}>
+            <ul className="space-y-0.5 text-text-muted">
+              {left.map(([key, count]) => (
+                <li key={key}>
+                  {leftLabel(key)}: {formatNumber(count)}
+                </li>
+              ))}
+            </ul>
+          </Disclosure>
+        </div>
       ) : null}
       {wantsPhotos ? (
-        <div className="mt-3 rounded-xl bg-[var(--sand-100,#F3EBDD)] p-3">
+        <div className="rounded-card border border-border bg-surface p-4">
           <p className="font-semibold">{t('Now choose the folder with the photos.')}</p>
           {summary.folders.length ? (
             <>
@@ -105,7 +99,7 @@ export default function CatalogCard({
               <ul>
                 {summary.folders.slice(0, SHOWN_FOLDERS).map(({ path, photos }) => (
                   <li key={path} className="break-all">
-                    {path} ({number(photos)})
+                    {path} ({formatNumber(photos)})
                   </li>
                 ))}
               </ul>
@@ -113,6 +107,6 @@ export default function CatalogCard({
           ) : null}
         </div>
       ) : null}
-    </section>
+    </Section>
   )
 }

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router-dom'
 import { AppHeader, BottomNav } from '../components/AppNav'
 import EmptyState from '../components/EmptyState'
+import Loading from '../components/Loading'
 import NoticeBar from '../components/NoticeBar'
 import PageTitle from '../components/PageTitle'
 import { sizeLabel } from '../features/creations/document'
@@ -87,14 +88,16 @@ export default function Creations() {
               <p role="alert">
                 {t('Could not load the drafts. {message}', { message: query.error.message })}
               </p>
-              <button type="button" onClick={() => query.refetch()} className="btn btn--plain">
+              <button
+                type="button"
+                onClick={() => query.refetch()}
+                className="btn btn--secondary mt-2"
+              >
                 {t('Try again')}
               </button>
             </div>
           ) : !query.data ? (
-            <p role="status" className="p-6 text-center text-sm">
-              {t('Loading the drafts…')}
-            </p>
+            <Loading>{t('Loading the drafts…')}</Loading>
           ) : !query.data.length ? (
             <div className="m-auto">
               <EmptyState

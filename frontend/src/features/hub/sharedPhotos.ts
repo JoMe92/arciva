@@ -1,4 +1,5 @@
 import { callNative, hasPlugin } from '../../shared/native'
+import { loadFile } from '../../shared/api/files'
 
 /** The same name as in `public/share-target.js`. */
 const CACHE_NAME = 'arciva-shared'
@@ -32,7 +33,7 @@ async function loadFromApp(): Promise<SharedPhotos> {
   const loaded: SharedPhoto[] = []
   // One after another, because some phones have little memory.
   for (const { key, name, type } of photos) {
-    const response = await fetch(`/_phone/shared/${key}`)
+    const response = await loadFile(`/_phone/shared/${key}`)
     if (response.ok) loaded.push({ key, file: new File([await response.blob()], name, { type }) })
   }
   return { photos: loaded, missing: failed + photos.length - loaded.length }

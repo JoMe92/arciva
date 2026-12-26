@@ -1,4 +1,4 @@
-import type { ImageHubAsset } from './hub'
+import type { ImageHubAsset, ImageHubAssetFilters } from './hub'
 import { request } from './request'
 
 export type SimilarShot = {
@@ -19,4 +19,8 @@ export type SimilarPhotos = {
   total: number
 }
 
-export const fetchSimilarPhotos = () => request<SimilarPhotos>('/v1/image-hub/similar')
+export const similarPath = (source?: ImageHubAssetFilters['source']) =>
+  `/v1/image-hub/similar${source ? `?source=${source}` : ''}`
+
+export const fetchSimilarPhotos = (source?: ImageHubAssetFilters['source']) =>
+  request<SimilarPhotos>(similarPath(source))

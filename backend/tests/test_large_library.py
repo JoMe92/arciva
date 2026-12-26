@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 import numpy as np
 import pytest
 import pytest_asyncio
-from sqlalchemy import delete, insert, select, text
+from sqlalchemy import delete, insert, select, text, update
 
 from backend.app import models
 from backend.app.services import pairing, photo_analysis, statistics
@@ -149,6 +149,39 @@ async def test_other_orders(client, library, filters):
     assert added == sorted(added, reverse=True)
     answer = await client.get("/v1/image-hub/assets", params={"sort": "best"})
     assert answer.status_code == 422
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("sort", ["newest", "oldest", "added", "name"])
+async def test_orders_with_and_without_phone_photos(
+    client, library, TestSessionLocal, sort
+):
+    photos = library["photos"]
+    # One has no capture date, and one belongs to another account.
+    phone = [photos[0], photos[7], photos[31]]
+    marked = [photo.id for photo in (*phone, library["foreign"])]
+    async with TestSessionLocal() as db:
+        await db.execute(
+            update(models.Asset)
+            .where(models.Asset.id.in_(marked))
+            .values(source="phone")
+        )
+        await db.commit()
+    everything = [photo["asset_id"] for photo in await _all(client, sort=sort)]
+    assert len(everything) == 38
+    from_phone = {str(photo.id) for photo in phone}
+    for source, count in (("phone", 3), ("not-phone", 35)):
+        params = {"sort": sort, "filters": json.dumps({"source": source})}
+        # The order of all photos, without those that the filter leaves out.
+        expected = [
+            id_ for id_ in everything if (id_ in from_phone) == (source == "phone")
+        ]
+        assert len(expected) == count
+        assert [p["asset_id"] for p in await _all(client, **params)] == expected
+        compact = await _compact(client, **params)
+        assert (compact["total"], compact["ids"]) == (count, expected)
+        rest = await _compact(client, cursor="2", **params)
+        assert rest["ids"] == expected[2:]
 
 
 @pytest.mark.asyncio
@@ -308,7 +341,7 @@ async def test_statistics_are_gathered_once_the_library_has_grown(
     async with TestSessionLocal() as db:
         rows = await db.execute(text("SELECT idx, stat FROM sqlite_stat1"))
         known = dict(tuple(row) for row in rows)
-        assert known["ix_assets_listed"].startswith("41 ")
+        assert known["ix_assets_listed_source"].startswith("41 ")
         # Nothing to do until there are many more photos.
         assert not await statistics.refresh()
         setting = await db.scalar(

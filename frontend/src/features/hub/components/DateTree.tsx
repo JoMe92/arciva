@@ -7,9 +7,8 @@ import {
 } from '../../../shared/api/hub'
 import { ChevronRightIcon } from '../../workspace/components/icons'
 import { localizedMonthLabel } from '../../workspace/utils'
-import { formatCount } from '../utils'
+import { formatCount, formatDate, formatMonthYear } from '../../../shared/format'
 import { t } from '../../../shared/i18n'
-import { LOCALE } from '../../../shared/language'
 
 type DateSelection = { year?: number; month?: number; day?: number }
 
@@ -34,11 +33,8 @@ const labelOf = ({ year, month, day }: DateSelection) => {
 /** With its month and year, for the title and those who do not see the tree. */
 const fullLabel = ({ year, month, day }: DateSelection) => {
   if (!month) return String(year)
-  return new Date(year!, month - 1, day ?? 1).toLocaleDateString(LOCALE, {
-    day: day ? 'numeric' : undefined,
-    month: 'long',
-    year: 'numeric',
-  })
+  const date = new Date(year!, month - 1, day ?? 1)
+  return day ? formatDate(date) : formatMonthYear(date)
 }
 
 /** Years, months, days. */
@@ -101,7 +97,7 @@ function DateList({
           type="button"
           disabled={isFetching}
           onClick={() => void refetch()}
-          className="btn btn--plain"
+          className="btn btn--secondary btn--compact"
         >
           {t('Try again')}
         </button>

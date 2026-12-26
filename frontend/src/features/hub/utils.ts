@@ -9,7 +9,7 @@ import type {
 } from '../../shared/api/hub'
 import { changedPhoto, isUnknown } from './lightPhotos'
 import type { HubFilterState, HubTile, ImgType } from './types'
-import { LOCALE, fixed } from '../../shared/language'
+import { formatCount, formatDate, formatMonthYear } from '../../shared/format'
 import { t } from '../../shared/i18n'
 import { countPhotos } from '../../shared/countPhotos'
 
@@ -21,10 +21,8 @@ export function createDefaultFilters(): HubFilterState {
   }
 }
 
-export function formatCount(count: number) {
-  if (count >= 1000) return `${fixed(count / 1000, 1)}k`
-  return String(count)
-}
+/** Moved: `shared/format.ts`. Import it from there in new code. */
+export { formatCount }
 
 export const countLabel = countPhotos
 
@@ -50,6 +48,7 @@ export function buildFilters(
   if (filters.dateTo) payload.dateTo = filters.dateTo
   if (filters.aiPicks) payload.aiPicks = true
   if (filters.origin) payload.origin = filters.origin
+  if (filters.source) payload.source = filters.source
   if (filters.area) payload.area = filters.area
   if (searchTerm.trim()) payload.search = searchTerm.trim()
   return Object.keys(payload).length ? payload : undefined
@@ -72,6 +71,7 @@ export function filtersOfAlbum(album: ImageHubAssetFilters): HubFilterState {
     dateTo: album.dateTo,
     aiPicks: album.aiPicks,
     origin: album.origin,
+    source: album.source,
     area: album.area,
   }
 }
@@ -222,18 +222,10 @@ export function photosNotInProject(tile: HubTile, projectId?: string | null): Im
   )
 }
 
-export const TILE_DATE_FORMAT = new Intl.DateTimeFormat(LOCALE, {
-  year: 'numeric',
-  month: 'short',
-  day: 'numeric',
-})
-
-const MONTH_FORMAT = new Intl.DateTimeFormat(LOCALE, { year: 'numeric', month: 'long' })
-
 /** Capture date, or the import date for photos without one. */
-export function photoDateLabel(asset: ImageHubAsset, format = TILE_DATE_FORMAT): string {
-  const date = captureTime(asset.taken_at) ?? asset.created_at
-  return date ? format.format(new Date(date)) : t('Unknown date')
-}
+export const photoDate = (asset: ImageHubAsset) => captureTime(asset.taken_at) ?? asset.created_at
 
-export const photoMonthLabel = (asset: ImageHubAsset) => photoDateLabel(asset, MONTH_FORMAT)
+export function photoDateLabel(asset: ImageHubAsset): string {
+  const date = photoDate(asset)
+  return date ? formatDate(date) : t('Unknown date')
+}

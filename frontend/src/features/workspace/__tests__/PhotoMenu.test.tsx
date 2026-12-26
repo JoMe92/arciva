@@ -6,23 +6,32 @@ import { buildPhotoMenu } from '../PhotoMenu'
 describe('the menu of a photo', () => {
   it('only has what can be done now, in groups', () => {
     const onRemove = vi.fn()
-    const items = buildPhotoMenu({
-      photoOnly: false,
-      onEdit: vi.fn(),
-      onInfo: vi.fn(),
-      onPasteEdits: vi.fn(),
-      stack: { open: false },
-      onRemove,
-    })
+    const onToProject = vi.fn()
+    const items = buildPhotoMenu(
+      {
+        photoOnly: false,
+        onEdit: vi.fn(),
+        onInfo: vi.fn(),
+        onPasteEdits: vi.fn(),
+        stack: { open: false },
+        onToProject,
+        onRemove,
+      },
+      3
+    )
     expect(items.map(({ label, separated }) => [label, separated])).toEqual([
       ['Edit', true],
       ['Info', false],
       ['Paste edits', true],
+      ['Add to project…', true],
+      ['New project from 3 photos…', false],
       ['Remove from project', true],
       ['Move to trash', false],
     ])
     items.at(-1)!.onSelect()
     expect(onRemove).toHaveBeenCalledWith('trash')
+    items.at(-3)!.onSelect()
+    expect(onToProject).toHaveBeenCalledWith(true)
   })
 
   it('rates the photos, and takes the same rating away', () => {

@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type { ImageHubAssetFilters } from '../../../shared/api/hub'
 import { deleteAlbum, saveAlbum, type SmartAlbum } from '../../../shared/api/smartAlbums'
 import { ALBUMS_KEY } from '../utils'
+import DeleteQuestion from '../../../components/DeleteQuestion'
 import { t } from '../../../shared/i18n'
 
 /** Saved filters: opens them, and saves those that are set. */
@@ -36,14 +37,15 @@ export default function SmartAlbums({
     onSuccess: refresh,
     onSettled: () => setDeleting(null),
   })
+  const asking = Boolean(active && deleting === active.id)
   const trimmed = name?.trim() ?? ''
   const failed = save.error ?? remove.error
 
   if (!albums.length && !filters) return null
   return (
     <div
-      // One row on a phone, however many there are. Saving one needs the whole width.
-      className={`flex w-full flex-shrink-0 items-center gap-2 ${name === null && !failed ? 'overflow-x-auto [scrollbar-width:none] lg:flex-wrap' : 'flex-wrap'}`}
+      // One row on a phone, however many there are. Saving and deleting need the whole width.
+      className={`flex w-full flex-shrink-0 items-center gap-2 ${name === null && !asking && !failed ? 'overflow-x-auto [scrollbar-width:none] lg:flex-wrap' : 'flex-wrap'}`}
     >
       {albums.length ? (
         <div role="group" aria-label={t('Albums')} className="contents">
@@ -61,25 +63,19 @@ export default function SmartAlbums({
         </div>
       ) : null}
       {active ? (
-        deleting === active.id ? (
-          <>
-            <button
-              type="button"
-              autoFocus
-              disabled={remove.isPending}
-              onClick={() => remove.mutate(active.id)}
-              className="btn btn--danger btn--compact"
-            >
-              {t('Delete “{name}”', { name: active.name })}
-            </button>
-            <button
-              type="button"
-              onClick={() => setDeleting(null)}
-              className="btn btn--plain btn--compact"
-            >
-              {t('Keep')}
-            </button>
-          </>
+        asking ? (
+          <DeleteQuestion
+            deleteLabel={t('Delete album')}
+            deleteName={t('Delete “{name}”', { name: active.name })}
+            busy={remove.isPending}
+            onDelete={() => remove.mutate(active.id)}
+            onKeep={() => setDeleting(null)}
+            className="w-full"
+          >
+            {t('The album “{name}” will be deleted for good. Its photos stay.', {
+              name: active.name,
+            })}
+          </DeleteQuestion>
         ) : (
           <button
             type="button"
@@ -114,18 +110,18 @@ export default function SmartAlbums({
             className="field min-w-0 flex-1 lg:w-56"
           />
           <button
-            type="submit"
-            disabled={!trimmed || save.isPending}
-            className="btn btn--primary btn--compact"
-          >
-            {albums.some((album) => album.name === trimmed) ? t('Replace') : t('Save')}
-          </button>
-          <button
             type="button"
             onClick={() => setName(null)}
             className="btn btn--plain btn--compact"
           >
             {t('Cancel')}
+          </button>
+          <button
+            type="submit"
+            disabled={!trimmed || save.isPending}
+            className="btn btn--secondary btn--compact"
+          >
+            {albums.some((album) => album.name === trimmed) ? t('Replace') : t('Save')}
           </button>
         </form>
       ) : null}

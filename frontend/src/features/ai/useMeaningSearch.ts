@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { searchByMeaning } from '../../shared/api/ai'
 import type { RequestError } from '../../shared/api/request'
+import type { SourceFilter } from '../../shared/sourceFilter'
 import { withReset } from './limitReset'
 import { useAi } from './useAi'
 import { fromServer } from '../../shared/i18n'
@@ -21,7 +22,12 @@ const PAUSE_MS = 600
  * Search for what photos show. It starts when asked to, or by itself when no photo has the
  * words. The latter only if it is free, or the user allows it.
  */
-export function useMeaningSearch(search: string, projectId?: string, wordsFound = true) {
+export function useMeaningSearch(
+  search: string,
+  projectId?: string,
+  wordsFound = true,
+  source?: SourceFilter
+) {
   const { data: ai } = useAi()
   const [asked, setAsked] = useState('')
   const [without, setWithout] = useState<string[]>([])
@@ -29,8 +35,8 @@ export function useMeaningSearch(search: string, projectId?: string, wordsFound 
   // Typing on goes back to the search for words.
   const active = Boolean(question) && question === asked
   const { data, error, fetchStatus, refetch } = useQuery({
-    queryKey: ['ai-search', projectId, asked, without],
-    queryFn: () => searchByMeaning(asked, projectId, without),
+    queryKey: ['ai-search', projectId, asked, without, source],
+    queryFn: () => searchByMeaning(asked, projectId, without, source),
     enabled: active,
     // Without one of the conditions, the others stay in their place until the answer is here.
     placeholderData: without.length ? keepPreviousData : undefined,

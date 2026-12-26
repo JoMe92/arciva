@@ -4,7 +4,7 @@ import { clippedParts, countTones, highestTone, tonePath, type PhotoTones } from
 import type { PhotoAids } from '../usePhotoAids'
 import { CheckIcon } from './icons'
 import { t } from '../../../shared/i18n'
-import { fixed } from '../../../shared/language'
+import { formatPercent } from '../../../shared/format'
 
 /** Enough for the curves and the warning. */
 const EDGE = 1200
@@ -34,10 +34,10 @@ export function useShownPixels(
 
 const percent = (part: number) =>
   part === 0
-    ? '0 %'
+    ? formatPercent(0)
     : part < 0.001
-      ? `< ${fixed(0.1, 1)} %`
-      : `${fixed(part * 100, part < 0.1 ? 1 : 0)} %`
+      ? `< ${formatPercent(0.001, 1)}`
+      : formatPercent(part, part < 0.1 ? 1 : 0)
 
 const CHANNELS = [
   { name: 'red', color: '#ff5a4f' },

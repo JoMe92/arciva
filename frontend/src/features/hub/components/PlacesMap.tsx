@@ -2,9 +2,10 @@ import { useEffect, useRef } from 'react'
 import L from 'leaflet'
 import type { MapArea, PhotoPlaces } from '../../../shared/api/hub'
 import { groupPlaces } from '../photoMap'
-import { countLabel, formatCount } from '../utils'
+import { countLabel } from '../utils'
 import { areaOf, PLACE_ZOOM, useMap } from './useMap'
 import { t } from '../../../shared/i18n'
+import { formatCount } from '../../../shared/format'
 
 export type MapView = { latitude: number; longitude: number; zoom: number }
 

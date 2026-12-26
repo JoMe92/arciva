@@ -48,6 +48,7 @@
 **Who sets it.** Only the backup of the app, for files from the gallery of the phone. It sends `source: "phone"` with the start of the upload. These do not set it:
 
 - memory cards and drives, also if their files were copied to the phone first,
+- pictures that Arciva itself has saved on the phone,
 - photos that other apps share with Arciva,
 - "From this device" in the import dialog, where a user may pick files of a camera.
 
@@ -121,6 +122,12 @@ Rule
 
 **Other servers and accounts.** What a server has confirmed is kept per server and account, as the log of the backup already is: that a project was created, which photos have arrived, which were marked, and the answer about the AI. After a server is disconnected, rules and library stay and are "not connected". On another server the rules are shown again and start after the user has confirmed them.
 
+**What the log cannot know.** The log is on the phone. After a new installation it is empty, and the server is asked by checksum. Photos in the trash or deleted for good stay away then as well. But the server does not remember that a photo was only taken out of a project, so a rule on a new phone puts it back there.
+
+**Pictures that Arciva saves on the phone** (`Pictures/Arciva` and `Movies/Arciva`) can be of any camera. If their album has a rule, they are backed up, but without `source`, like copies of cards. Otherwise "Without phone photos" would hide the export of a photo of a camera.
+
+**A restart of the phone** keeps runs that are planned. A photo that was taken a few seconds before it may have no run yet. It is sent with the next new photo, when the app opens, or with the look at all albums every 6 hours.
+
 **Permissions.** If the user allows only selected photos (Android 14 and later), the backup stays off, as today. In a store, the access to all photos has to be declared, and a gallery with a backup fits what Google allows.
 
 **Imports by hand.** "From this device" in a project on the phone needs the open app today. It should use the same queue, with the network choice of the project. This is its own task (2.7), because the picker of Android gives other addresses than the gallery.
@@ -192,7 +199,7 @@ With a server, a photo of the phone is in the local library until the server has
 
 - The begin of an upload sends the ID of the phone. The answer always names the ID that counts.
 - If it differs, the local library changes its rows, its projects and its waiting changes to the new ID in one step, and tells the interface, so that open lists and the editor follow.
-- Starting again with the same ID gives the same upload and a new token. An ID that another account has is refused, and the phone makes a new one.
+- Starting again with the same ID gives the same upload and a new token. If an ID is taken, by another account or by a photo with other content, the server makes a new one and names it in the answer. So the phone has one case to handle, not two, and learns nothing about others.
 - **The ID belongs to the content.** If another app changes the file in the gallery, its checksum is new: it gets a new row and a new ID. The old row keeps its state, and the app asks whether the edits go over to the new picture.
 - Several photos of the gallery with the same content become one photo on the server. On the phone their rows become one row with several places in the gallery, as soon as the checksum shows it and at the latest when the server names the ID. Their changes are merged as for two devices.
 
@@ -213,7 +220,7 @@ With a server, a photo of the phone is in the local library until the server has
 
 ### Without a server
 
-The first page offers two ways: **"Use Arciva on this phone"** and "Connect with a server". The app starts with the camera album, and others can be added, as the backup does. The interface gets an address of its own, which stays the same when a server is connected later, because the storage of a WebView belongs to one address ([research.md](research.md#10-storage-of-a-webview-on-android)).
+The first page offers two ways: **"Use Arciva on this phone"** and "Connect with a server". The app starts with the camera album, and others can be added, as the backup does. Without a server, the interface has the address `https://arciva.invalid`, as before the choice of a server today. When a server is connected, it gets the address of the server: Android does not give an app the content of requests that change something, so the page has to send them itself ([ADR-0018](../../../docs/architecture/adrs/ADR-0018-local-library.md)). The storage of the WebView starts empty then. So nothing of the library may be in it, and settings of the interface such as light or dark are carried over.
 
 | Works on the phone alone | Needs a server |
 | --- | --- |
@@ -239,6 +246,11 @@ The first page offers two ways: **"Use Arciva on this phone"** and "Connect with
 1. The user logs in. The library of the phone now belongs to this account.
 2. The user sets the rules of the backup. Photos are sent with their IDs, projects are created with theirs, changes follow. Sending a project twice changes nothing, which the server already guarantees.
 3. Until a photo has arrived, it is "On phone", as above. Nothing has to be done at once, and nothing is asked twice.
+
+**The change of the address**, in this order: first everything is in the SQLite file and confirmed, then the address of the server is saved, then the page is loaded again. If the app ends in between, the next start finds the old state or the new one, never half of both.
+
+- **Settings of the interface** move along: every key in the storage of the page, except those that belong to an account and those that are caches. A new key has to be put in one of these groups, or a test fails.
+- **If the login fails**, its page leads back to "Use Arciva on this phone", with the library as it was. Only a successful login ties the library to the account.
 
 Photos that no rule covers stay on the phone only, with their changes. The page "This phone" counts them.
 
@@ -509,12 +521,13 @@ Each can be changed until its part is built.
 | 9 | AI for phone photos | Asked once, off at first, and screenshots and documents are left out unless the user includes them | They show accounts, chats and codes |
 | 10 | Who sends changes while the app is closed | Nobody. The background run sends files. Changes are sent by the interface when the app is open | Otherwise the protocol of changes would exist twice, in TypeScript and in Kotlin |
 | 11 | Tiny pictures | ThumbHash: about 25 bytes, MIT, with Rust and JavaScript code of its author | Keeps the shape and colours of the photo |
+| 12 | Address of the interface | `arciva.invalid` without a server, that of the server with one. Changed while building: at first it should stay the same | Android does not pass on the content of requests that change something, and a foreign address would need CORS on every server |
 
 ## What is still open
 
 The concept was read against the code of the app, the server and the interface, and once more for ways to lose data. A second reader tried to refute each finding, and what he called right only in part was taken over as far as he agreed. The facts of Android were looked up ([research.md](research.md#facts-of-android)).
 
-- **Nothing was built or tried on a device.** The checks on the Redmi A3 are tasks 2.8, 4.12, 6.10 and 9.3.
+- **Mobile data was only tried as a metered Wi-Fi**, and no backup of more than 6 hours (task 2.8). The other checks on the Redmi A3 are tasks 4.12, 6.10 and 9.3.
 - **The sizes of the pictures and lists** are estimates (task 6.1). So are the megabytes that "Load" names.
 - **Whether the model of the look** tells document, note and photo apart is not measured (task 7.1).
 - **The limit for a suggested X** is not measured (task 8.2).

@@ -8,6 +8,8 @@ const BASE = process.env.ARCIVA_URL || 'http://127.0.0.1:8000'
 const { ARCIVA_EMAIL, ARCIVA_PASSWORD, ARCIVA_PROJECT_ID } = process.env
 const OUT = path.resolve(process.argv[2] || 'ux-audit-output')
 const ONLY = process.argv[3] ? process.argv[3].split(',') : null
+// A Raspberry Pi needs many seconds for the first page. A step that waits longer has failed.
+const WAIT_MS = Number(process.env.ARCIVA_WAIT_MS) || 20000
 if (!ARCIVA_EMAIL || !ARCIVA_PASSWORD || !ARCIVA_PROJECT_ID) {
   console.error('Set ARCIVA_EMAIL, ARCIVA_PASSWORD and ARCIVA_PROJECT_ID.')
   process.exit(2)
@@ -62,7 +64,7 @@ async function walk(browser, name, options) {
   fs.mkdirSync(dir, { recursive: true })
   const context = await browser.newContext(options)
   const page = await context.newPage()
-  page.setDefaultTimeout(3000)
+  page.setDefaultTimeout(WAIT_MS)
   const report = []
   page.on('pageerror', (e) => report.push(`PAGEERROR ${e.message.slice(0, 200)}`))
   page.on('response', (r) => {
@@ -101,8 +103,8 @@ async function walk(browser, name, options) {
   await page.goto(BASE)
   await go('projects-new', () => tap(button(/new project|create/i).first()))
   await escape()
-  await go('hub', async () => {
-    await page.goto(`${BASE}/hub`)
+  await go('library', async () => {
+    await page.goto(`${BASE}/library`)
     await page.waitForTimeout(1200)
   })
 
@@ -123,7 +125,8 @@ async function walk(browser, name, options) {
       await tap(button(/^Select /).nth(1))
       await tap(button(/^Select /).nth(2))
     })
-    await go('export', () => tap(button('Export', nav)))
+    // While photos are selected, the bar of actions stands in place of the navigation.
+    await go('export', () => tap(page.getByRole('button', { name: 'Export', exact: true }).last()))
     await escape()
     await tap(button(/close/i).first()).catch(() => {})
     await tap(button('Done')).catch(() => {})
@@ -137,7 +140,6 @@ async function walk(browser, name, options) {
     }
     await go('info', () => tap(button('Info', nav)))
     await go('project', () => tap(button('Project', nav)))
-    await go('import', () => tap(button('Import Photos')))
     await page.goto(`${BASE}/projects/${ARCIVA_PROJECT_ID}`)
     await page.waitForTimeout(1200)
     // The back gesture must return to the grid instead of leaving the project.
@@ -153,21 +155,26 @@ async function walk(browser, name, options) {
       await page.waitForTimeout(300)
       if (!(await button(/^Open /).count())) throw new Error('back left the grid')
     })
-    await go('canvas', async () => {
+    // On a phone, importing starts above the grid.
+    await go('import', () => tap(page.getByRole('button', { name: 'Import', exact: true })))
+    await escape()
+    await tap(button(/close/i).first()).catch(() => {})
+    await go('social-image', async () => {
       await tap(button(/^Open /).first())
       await tap(button('More actions'))
-      await tap(page.getByRole('menuitem', { name: /canvas/i }))
+      await tap(page.getByRole('menuitem', { name: /social media image/i }))
     })
   } else {
     await go('detail', () => page.getByTestId('topbar-view-detail').click())
-    await go('quick-fix', () => page.getByRole('tab', { name: 'Quick Fix' }).click())
+    await go('edit', () => page.getByRole('tab', { name: 'Edit' }).click())
     await go('export', () => page.getByTestId('topbar-export').click())
     await tap(button(/close/i).first()).catch(() => {})
     await go('import', async () => {
       // Narrow desktops start with the project panel collapsed.
       const expand = button(/expand .*panel/i).first()
-      if (!(await button('Import Photos').isVisible()) && (await expand.count())) await expand.click()
-      await button('Import Photos').click()
+      const start = button(/^import photos/i).first()
+      if (!(await start.isVisible()) && (await expand.count())) await expand.click()
+      await start.click()
     })
   }
   fs.writeFileSync(path.join(dir, 'report.txt'), report.join('\n') + '\n')
@@ -177,6 +184,7 @@ async function walk(browser, name, options) {
 ;(async () => {
   const browser = await chromium.launch({ args: ['--disable-dev-shm-usage', '--disable-gpu'] })
   const entries = Object.entries(DEVICES).filter(([name]) => !ONLY || ONLY.includes(name))
-  await Promise.all(entries.map(([name, options]) => walk(browser, name, options)))
+  // One after the other: several browsers at once make a small machine miss its waits.
+  for (const [name, options] of entries) await walk(browser, name, options)
   await browser.close()
 })()

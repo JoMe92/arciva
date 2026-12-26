@@ -1,4 +1,4 @@
-/** How much the state asks for: none, attention, or that all is well. */
+/** How much a state asks for: nothing, nothing but it rests, or a look. */
 export type Tone = 'good' | 'quiet' | 'warning'
 
 /** A word with a dot. The dot is only for those who look at many of them. */

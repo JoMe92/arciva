@@ -242,3 +242,15 @@ async def test_no_search_holds_a_connection_while_an_ai_thinks(
         done, ai.may_answer = ai.may_answer, asyncio.Event()
         done.set()
     assert {(await search).status_code for search in searches} == {200}
+
+
+@pytest.mark.asyncio
+async def test_the_source_belongs_to_the_question(client, ai, question):
+    ai.may_answer.set()
+    assert (await _ask(client, question)).json()["photos"] == [question["photo"]]
+    # Not the answer from before, and no candidate is left to ask about.
+    phone = await _ask(client, question, source="phone")
+    assert phone.json()["photos"] == []
+    others = await _ask(client, question, source="not-phone")
+    assert others.json()["photos"] == [question["photo"]]
+    assert ai.asked == 2

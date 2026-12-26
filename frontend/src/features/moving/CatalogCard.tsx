@@ -1,6 +1,6 @@
 import type { Catalog } from '../../shared/api/moves'
+import Disclosure from '../../components/Disclosure'
 import { countLabel } from '../hub/utils'
-import { ChevronRightIcon } from '../workspace/components/icons'
 import { leftLabel } from './apps'
 import { fromServer, t } from '../../shared/i18n'
 import { formatNumber, formatPercent } from '../../shared/format'
@@ -20,7 +20,7 @@ export default function CatalogCard({
 }) {
   if (sent === null && !catalog) return null
   const box =
-    'rounded-2xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] p-4 text-sm'
+    'rounded-card border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] p-4 text-sm'
   if (sent !== null || catalog?.state === 'reading') {
     const share = sent ?? 1
     return (
@@ -77,22 +77,17 @@ export default function CatalogCard({
         ))}
       </dl>
       {left.length ? (
-        <details className="group mt-2">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 font-semibold">
-            <ChevronRightIcon
-              className="h-4 w-4 transition-transform group-open:rotate-90"
-              aria-hidden="true"
-            />
-            {t('What stays behind')}
-          </summary>
-          <ul className="space-y-0.5 text-[var(--text-muted,#6B645B)]">
-            {left.map(([key, count]) => (
-              <li key={key}>
-                {leftLabel(key)}: {formatNumber(count)}
-              </li>
-            ))}
-          </ul>
-        </details>
+        <div className="mt-3">
+          <Disclosure title={t('What stays behind')}>
+            <ul className="space-y-0.5 text-text-muted">
+              {left.map(([key, count]) => (
+                <li key={key}>
+                  {leftLabel(key)}: {formatNumber(count)}
+                </li>
+              ))}
+            </ul>
+          </Disclosure>
+        </div>
       ) : null}
       {wantsPhotos ? (
         <div className="mt-3 rounded-xl bg-[var(--sand-100,#F3EBDD)] p-3">

@@ -4,6 +4,8 @@ import ActiveFilters from '../components/ActiveFilters'
 import Disclosure from '../components/Disclosure'
 import DeleteQuestion from '../components/DeleteQuestion'
 import EmptyState from '../components/EmptyState'
+import Field from '../components/Field'
+import HelpLink from '../components/HelpLink'
 import List, { ListRow } from '../components/List'
 import NoticeBar from '../components/NoticeBar'
 import OptionCards from '../components/OptionCards'
@@ -258,41 +260,40 @@ function Buttons() {
 function Fields() {
   return (
     <div className="grid gap-4 lg:grid-cols-2">
-      <label className="field-label">
-        Project name
-        <input className="field" placeholder="For example, Summer 2026" />
-      </label>
-      <div>
-        <label className="field-label">
-          Long edge
-          <input
-            className="field"
-            defaultValue="12"
-            aria-invalid="true"
-            aria-describedby="edge-error"
-          />
-        </label>
-        <p id="edge-error" className="field-error">
-          Enter a number from 256 to 8000.
-        </p>
-      </div>
-      <label className="field-label">
-        Format
-        <select className="field">
-          <option>JPEG</option>
-          <option>TIFF</option>
-        </select>
-      </label>
-      <label className="field-label">
-        Description
-        <textarea className="field resize-none" rows={2} />
-      </label>
+      <Field label="Project name">
+        {(field) => <input {...field} placeholder="For example, Summer 2026" />}
+      </Field>
+      <Field label="Long edge" hint="In pixels." error="Enter a number from 256 to 8000.">
+        {(field) => <input {...field} defaultValue="12" inputMode="numeric" />}
+      </Field>
+      <Field label="Format">
+        {(field) => (
+          <select {...field}>
+            <option>JPEG</option>
+            <option>TIFF</option>
+          </select>
+        )}
+      </Field>
+      <Field label="Description">
+        {(field) => <textarea {...field} className="field resize-none" rows={2} />}
+      </Field>
       <input
         type="search"
         aria-label="Search photos"
         className="field field--search"
         placeholder="Search name, camera, May 2024…"
       />
+      <p className="text-body">
+        A link in a sentence: <HelpLink to="homeStorage">Read how</HelpLink>
+      </p>
+      <p className="message message--danger">
+        What is wrong with the whole form stands above its buttons.
+      </p>
+      <div>
+        <HelpLink to="homeStorage" button>
+          A link that stands alone
+        </HelpLink>
+      </div>
     </div>
   )
 }
@@ -466,6 +467,38 @@ function Sections() {
           <ListRow title="Safari on iPhone" detail="This device" />
         </List>
         <List empty="An empty list is a sentence in the same box." />
+        <Section
+          page
+          title="On a page"
+          hint="The title is larger, and the one action stands beside it."
+          side={
+            <button type="button" className="btn btn--secondary">
+              Connect a computer
+            </button>
+          }
+        >
+          <List label="Projects">
+            <ListRow
+              title="Summer"
+              onOpen={nothing}
+              media={<span className="h-10 w-10 rounded-tile bg-surface-muted" />}
+            />
+            <ListRow
+              title="Winter"
+              detail="The photos are in it already"
+              onOpen={nothing}
+              disabled
+            />
+            <ListRow
+              title="Evening"
+              detail="Anna · 3:20"
+              choice={
+                <input type="radio" name="gallery-row" defaultChecked className="accent-primary" />
+              }
+              actions={[{ key: 'delete', label: 'Delete', danger: true, onSelect: nothing }]}
+            />
+          </List>
+        </Section>
       </div>
     </div>
   )
@@ -645,7 +678,7 @@ export default function Gallery() {
         <Part title="Buttons" rules="BTN-1 to BTN-13, MENU-1 to MENU-11">
           <Buttons />
         </Part>
-        <Part title="Fields" rules="FORM-1 to FORM-4">
+        <Part title="Fields" rules="FORM-1 to FORM-4, FORM-15, FORM-16">
           <Fields />
         </Part>
         <Part title="One of several" rules="FORM-4, FORM-5, FORM-9">

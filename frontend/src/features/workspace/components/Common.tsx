@@ -77,7 +77,7 @@ export function OverlayDialog({
       : 'flex items-center justify-center bg-black/20 px-4 py-8'
   const panelClass = compact
     ? 'sheet-in max-h-[85dvh] w-full max-w-xl rounded-t-3xl text-[14px]'
-    : `w-full ${maxWidthClass} rounded-2xl text-[12px] ${anchored ? 'absolute' : 'max-h-full'}`
+    : `w-full ${maxWidthClass} rounded-card text-[12px] ${anchored ? 'absolute' : 'max-h-full'}`
 
   return createPortal(
     <div

@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react'
+import Field from '../Field'
 import ModalShell from './ModalShell'
 import type { Project } from '../../features/projects/types'
 import { rich, count, t } from '../../shared/i18n'
@@ -49,7 +50,7 @@ const DeleteModalContent: React.FC<Omit<DeleteModalProps, 'open'> & { project: P
       }
     >
       <div className="space-y-4">
-        <div className="rounded-lg border border-[var(--danger-border,#F7C9C9)] bg-[var(--danger-surface,#FDF2F2)] px-3 py-2 text-[12px] text-[var(--danger,#C73A37)]">
+        <div className="message message--danger">
           <p className="font-medium">{t('This action cannot be undone.')}</p>
           <p>
             {rich(
@@ -59,22 +60,22 @@ const DeleteModalContent: React.FC<Omit<DeleteModalProps, 'open'> & { project: P
             )}
           </p>
         </div>
-        <div className="space-y-2">
-          <label className="block text-[12px] font-medium text-[var(--text,#1F1E1B)]">
-            {rich(
-              'Type <0>“{normalizedTitle}”</0> to confirm',
-              [<span className="font-semibold" />],
-              { normalizedTitle }
-            )}
-          </label>
-          <input
-            value={confirmation}
-            onChange={(e) => setConfirmation(e.target.value)}
-            disabled={busy}
-            placeholder={normalizedTitle}
-            className="w-full rounded-lg border border-[var(--border,#E1D3B9)] px-3 py-2 text-[13px] outline-none focus-visible:border-[var(--danger-border,#F7C9C9)] focus-visible:ring-1 focus-visible:ring-[var(--danger-border,#F7C9C9)]"
-          />
-        </div>
+        <Field
+          label={rich('Type <0>“{normalizedTitle}”</0> to confirm', [<strong />], {
+            normalizedTitle,
+          })}
+        >
+          {(field) => (
+            <input
+              {...field}
+              value={confirmation}
+              onChange={(e) => setConfirmation(e.target.value)}
+              disabled={busy}
+              autoComplete="off"
+              placeholder={normalizedTitle}
+            />
+          )}
+        </Field>
         <fieldset className="space-y-2">
           <legend className="text-[12px] font-medium text-[var(--text,#1F1E1B)]">
             {t('Photos of this project')}
@@ -119,9 +120,9 @@ const DeleteModalContent: React.FC<Omit<DeleteModalProps, 'open'> & { project: P
           </label>
         </fieldset>
         {error && (
-          <div className="rounded-lg border border-[var(--danger-border,#F7C9C9)] bg-[var(--danger-surface,#FDF2F2)] px-3 py-2 text-[12px] text-[var(--danger,#C73A37)]">
+          <p role="alert" className="message message--danger">
             {error}
-          </div>
+          </p>
         )}
       </div>
     </ModalShell>

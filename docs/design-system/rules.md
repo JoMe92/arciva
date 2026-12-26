@@ -96,8 +96,8 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | LAY-12 | On a phone, a header has at most three round buttons. Everything else is in the menu, which is last | [Header](components.md#header) | Eye |
 | LAY-13 | A page works in half of a screen of 1280 px, beside the assistant | [Assistant](components.md#assistant) | Eye |
 | LAY-14 | A page fits at 360, 390, 844×390, 1024 and 1440 px, and with text at 200 % | [Checklist](README.md#checklist) | Audit |
-| LAY-15 | A section of a dialog or card is `Section.tsx`: the title, one sentence directly below it, then the controls as wide as the section. A line and 24 px stand above every section but the first, and a section in a section is a subtitle without a line | [Section](components.md#section) | `settingsForms.test.ts`, `formBlocks.test.tsx` |
-| LAY-16 | What opens and closes is `PanelSection.tsx` in a panel beside a photo and `Disclosure.tsx` everywhere else: a box with the arrow on the left, at least 44 px high | [Panel](components.md#panel) | `settingsForms.test.ts`, `formBlocks.test.tsx` |
+| LAY-15 | A section of a page, dialog, card or panel is `Section.tsx`: the title, `h2` in `text-title2` on a page and else `h3` in `text-subhead`, one sentence directly below it, then the controls as wide as the section. A line and 24 px stand above every section but the first, except on a page, and a section in a section is a subtitle without a line | [Section](components.md#section) | `settingsForms.test.ts`, `formBlocks.test.tsx`, `structure.test.ts` |
+| LAY-16 | What opens and closes is `PanelSection.tsx` in a panel beside a photo and `Disclosure.tsx` everywhere else: a box with the arrow on the left, at least 44 px high | [Panel](components.md#panel) | `settingsForms.test.ts`, `formBlocks.test.tsx`, `structure.test.ts` |
 
 ## Navigation
 
@@ -321,7 +321,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | No. | Rule | More | Check |
 | --- | --- | --- | --- |
 | FORM-1 | Every field has a visible label above it. The placeholder is only an example | [Fields](components.md#fields) | Eye |
-| FORM-2 | An error is below its field and says what to do. After submitting, the field gets the focus | [Fields](components.md#fields) | Eye |
+| FORM-2 | An error is below its field and says what to do. After submitting, the field gets the focus. An error of the whole form is a `.message--danger` above the buttons | [Fields](components.md#fields) | `fieldBlocks.test.tsx`, `structure.test.ts` |
 | FORM-3 | A field sets `type`, `autocomplete` and `enterkeyhint`, so that a phone shows the right keyboard | [Fields](components.md#fields) | Eye |
 | FORM-4 | One of many is chosen with the `select` of the browser | [Fields](components.md#fields) | Eye |
 | FORM-5 | Segments are for 2 to 4 choices with short names, and one is always chosen | [Segments](components.md#segments) | Eye |
@@ -332,6 +332,8 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | FORM-10 | Above every list that is filtered stands how many entries are left, each filter to remove, and "Clear all" | [Active filters](components.md#active-filters) | Eye |
 | FORM-11 | What the browser draws has its look in `components.css`, without a class | [What browsers draw](foundations.md#what-browsers-draw) | `rules.test.ts` |
 | FORM-12 | What takes steps to turn on, such as a password or a sign-in, is a button with verb and object, not a switch. `StateSign.tsx` beside it says "On" or "Off" | [Checkbox and switch](components.md#checkbox-and-switch) | `accounts.test.tsx`, `ai.test.tsx` |
+| FORM-15 | A field is `Field.tsx`: the label above, then the control, a hint, and an error, connected for screen readers. Only a search field, `.field--search`, may do without the label | [Fields](components.md#fields) | `fieldBlocks.test.tsx`, `structure.test.ts` |
+| FORM-16 | A link to the guide is `HelpLink.tsx`, and its address is in `shared/help.ts`. What somebody needs to go on is not behind a link | [Link to the guide](components.md#link-to-the-guide) | `fieldBlocks.test.tsx`, `structure.test.ts` |
 
 ## Lists, cards and tiles
 
@@ -342,7 +344,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | LIST-3 | A card has a line and no shadow. There is no card in a card | [Cards and tiles](components.md#cards-and-tiles) | Eye |
 | LIST-4 | A table is only for wide screens. On a phone its rows become a list | [Lists and data](components.md#lists-and-data) | Eye |
 | LIST-5 | How a list is sorted is visible beside it, not hidden in the filters | [Lists and data](components.md#lists-and-data) | `photoFinder.test.tsx` |
-| LIST-6 | A list of things is `List.tsx`: one box with a line between the rows, the title of a row bold and its second line muted. One action of a row is a quiet button at its right end; more than one are a menu ⋮ there. An empty list is a sentence in the same box | [Lists and data](components.md#lists-and-data) | `formBlocks.test.tsx`, `accounts.test.tsx` |
+| LIST-6 | A list of things is `List.tsx`: one box with a line between the rows, the title of a row bold and its second line muted. One action of a row is a quiet button at its right end; more than one are a menu ⋮ there. A row that leads on is tapped as a whole and has an arrow. An empty list is a sentence in the same box | [Lists and data](components.md#lists-and-data) | `formBlocks.test.tsx`, `accounts.test.tsx`, `structure.test.ts` |
 
 ## Colours
 
@@ -375,7 +377,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 
 | No. | Rule | More | Check |
 | --- | --- | --- | --- |
-| SHAPE-1 | A radius is one of the tokens: pill, dialog, card, item, tile. What is inside has a smaller one than what is around it | [Shapes](foundations.md#shapes) | Eye |
+| SHAPE-1 | A radius is one of the tokens: pill, dialog, card, item, tile. What is inside has a smaller one than what is around it | [Shapes](foundations.md#shapes) | `structure.test.ts` |
 | SHAPE-2 | A line separates what lies on the page. Only what floats above it has a shadow, one of three | [Levels](foundations.md#levels) | Eye |
 | SHAPE-3 | What lies above what is said with a token, never with a number | [Levels](foundations.md#levels) | `rules.test.ts` |
 

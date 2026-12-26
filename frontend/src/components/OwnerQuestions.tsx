@@ -7,6 +7,7 @@ import {
   OWNER_QUESTIONS_KEY,
   UPDATE_CHECK_KEY,
 } from '../shared/api/settings'
+import HelpLink from './HelpLink'
 import { PageNotice } from './PageNotices'
 import { t } from '../shared/i18n'
 
@@ -105,14 +106,9 @@ function OpenFolders({ folders }: { folders: string[] }) {
       title={t('Other people of this computer can open your photos')}
       onClose={close}
       actions={
-        <a
-          href="https://github.com/JoMe92/arciva/blob/main/docs/desktop.md#folders-that-others-can-open"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="btn btn--secondary btn--compact"
-        >
+        <HelpLink to="openFolders" button>
           {t('How to close the folder')}
-        </a>
+        </HelpLink>
       }
     >
       <span className="break-words">

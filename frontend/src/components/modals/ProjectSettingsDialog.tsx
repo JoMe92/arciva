@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import Section from '../Section'
 import ModalShell from './ModalShell'
 import ProjectFields from './ProjectFields'
 import { createDraft, finishDraft, type ProjectDraft } from './projectDraft'
@@ -161,7 +162,6 @@ function ProjectSettingsContent({
           event.preventDefault()
           void saveThen(onClose)
         }}
-        className="space-y-4"
       >
         <ProjectFields
           draft={draft}
@@ -169,17 +169,9 @@ function ProjectSettingsContent({
           existingTags={existingTags}
           titleError={titleError}
         />
-        {submitError !== null ? (
-          <p role="alert" className="text-[13px] text-[var(--danger,#C73A37)]">
-            {t('The project could not be saved. {submitError}', { submitError })}
-          </p>
-        ) : null}
         {previews.length ? (
-          <section role="group" aria-label={t('Cover')}>
-            <p className="mb-1 text-[13px] font-medium" aria-hidden="true">
-              {t('Cover')}
-            </p>
-            <div className="flex gap-2 overflow-x-auto p-1">
+          <Section title={t('Cover')}>
+            <div role="group" aria-label={t('Cover')} className="flex gap-2 overflow-x-auto p-1">
               {previews.map(({ assetId, url, srcSet }, index) => (
                 <button
                   key={assetId ?? url}
@@ -205,19 +197,24 @@ function ProjectSettingsContent({
                 </button>
               ))}
             </div>
-          </section>
+          </Section>
         ) : null}
         {project.source === 'api' ? (
-          <section aria-label={t('Backup')} className="border-t border-border pt-4">
+          <Section
+            title={t('Backup')}
+            hint={t(
+              'One file with the photos, ratings, edits and versions of this project. Restore it under New project, here or in another Arciva.'
+            )}
+          >
             <a href={backupUrl(project.id)} download className="btn btn--secondary">
               {t('Download a backup')}
             </a>
-            <p className="field-hint">
-              {t(
-                'One file with the photos, ratings, edits and versions of this project. Restore it under New project, here or in another Arciva.'
-              )}
-            </p>
-          </section>
+          </Section>
+        ) : null}
+        {submitError !== null ? (
+          <p role="alert" className="message message--danger mt-6">
+            {t('The project could not be saved. {submitError}', { submitError })}
+          </p>
         ) : null}
       </form>
     </ModalShell>

@@ -1,5 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { signupState } from '../../shared/api/auth'
+import Disclosure from '../../components/Disclosure'
+import Field from '../../components/Field'
+import HelpLink from '../../components/HelpLink'
 import { MIN_PASSWORD_LENGTH } from './AccountForm'
 import { disconnectServer, isNative, serverOrigin } from '../../shared/native'
 import { useAuth } from './AuthContext'
@@ -12,8 +15,6 @@ type AuthMode = 'login' | 'signup'
 const CODE_NEEDED = 428
 /** While there is no account, only a wrong setup code is refused like this. */
 const REFUSED = 403
-const FORGOTTEN_HELP =
-  'https://github.com/JoMe92/arciva/blob/main/docs/self-hosting.md#accounts-and-passwords'
 
 /** Whether others in the network could read the password on its way. */
 function isReadable({ protocol, hostname }: Location): boolean {
@@ -94,9 +95,9 @@ export const AuthGate: React.FC = () => {
       <form
         ref={formRef}
         onSubmit={handleSubmit}
-        className="w-full max-w-md rounded-3xl short:max-w-2xl short:px-5 short:py-3 border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]/92 p-6 shadow-[0_20px_60px_rgba(31,30,27,0.16)] backdrop-blur"
+        className="w-full max-w-md space-y-4 rounded-3xl short:space-y-2 short:max-w-2xl short:px-5 short:py-3 border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]/92 p-6 shadow-[0_20px_60px_rgba(31,30,27,0.16)] backdrop-blur"
       >
-        <div className="mb-4 short:mb-2">
+        <div>
           <h1 className="text-xl font-semibold tracking-tight">{heading}</h1>
           <p className="text-sm text-[var(--text-muted,#6B645B)] short:hidden">
             {mode === 'login'
@@ -106,86 +107,93 @@ export const AuthGate: React.FC = () => {
                 )}
           </p>
         </div>
-        <div className="short:grid short:grid-cols-2 short:gap-4">
-          <label className="mb-4 block text-sm font-medium text-[var(--text-muted,#6B645B)]">
-            {t('Email')}
-            <input
-              data-testid="login-email"
-              type="email"
-              name="email"
-              autoComplete="username"
-              autoCapitalize="none"
-              enterKeyHint="next"
-              autoFocus={hasKeyboard()}
-              required
-              className="mt-1 w-full rounded-2xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-3 py-2.5 text-[var(--text,#1F1E1B)] outline-none focus-visible:border-[var(--text,#1F1E1B)]"
-            />
-          </label>
-          <label className="mb-4 block text-sm font-medium text-[var(--text-muted,#6B645B)]">
-            {mode === 'signup'
-              ? t('Password (at least {MIN_PASSWORD_LENGTH} characters)', { MIN_PASSWORD_LENGTH })
-              : t('Password')}
-            <span className="relative mt-1 block">
+        <div className="space-y-4 short:grid short:grid-cols-2 short:gap-4 short:space-y-0">
+          <Field label={t('Email')}>
+            {(field) => (
               <input
-                ref={passwordRef}
-                data-testid="login-password"
-                type={passwordShown ? 'text' : 'password'}
-                name="password"
-                minLength={mode === 'signup' ? MIN_PASSWORD_LENGTH : undefined}
-                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                {...field}
+                data-testid="login-email"
+                type="email"
+                name="email"
+                autoComplete="username"
+                autoCapitalize="none"
+                enterKeyHint="next"
+                autoFocus={hasKeyboard()}
+                required
+              />
+            )}
+          </Field>
+          <Field
+            label={
+              mode === 'signup'
+                ? t('Password (at least {MIN_PASSWORD_LENGTH} characters)', { MIN_PASSWORD_LENGTH })
+                : t('Password')
+            }
+          >
+            {(field) => (
+              <span className="relative block">
+                <input
+                  {...field}
+                  ref={passwordRef}
+                  data-testid="login-password"
+                  type={passwordShown ? 'text' : 'password'}
+                  name="password"
+                  minLength={mode === 'signup' ? MIN_PASSWORD_LENGTH : undefined}
+                  autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  enterKeyHint="go"
+                  required
+                  className="field pr-24"
+                />
+                <button
+                  type="button"
+                  aria-label={passwordShown ? t('Hide password') : t('Show password')}
+                  onClick={() => setPasswordShown((shown) => !shown)}
+                  className="absolute inset-y-0 right-0 rounded-card px-4 text-footnote text-text-muted hover:text-text"
+                >
+                  {passwordShown ? t('Hide') : t('Show')}
+                </button>
+              </span>
+            )}
+          </Field>
+        </div>
+        {codeAsked || setupCodeNeeded ? (
+          <Field
+            label={codeAsked ? t('Code of your authenticator app') : t('Setup code')}
+            hint={
+              codeAsked
+                ? t('Without your phone, use one of your recovery codes.')
+                : t('It is in the log of the server, so that nobody else can set it up.')
+            }
+          >
+            {(field) => (
+              <input
+                {...field}
+                // Asked for only now, so it is what the user does next.
+                autoFocus={codeAsked}
+                name="code"
+                autoComplete={codeAsked ? 'one-time-code' : 'off'}
                 autoCapitalize="none"
                 spellCheck={false}
                 enterKeyHint="go"
+                maxLength={100}
                 required
-                className="w-full rounded-2xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] py-2.5 pl-3 pr-16 text-[var(--text,#1F1E1B)] outline-none focus-visible:border-[var(--text,#1F1E1B)]"
               />
-              <button
-                type="button"
-                aria-label={passwordShown ? t('Hide password') : t('Show password')}
-                onClick={() => setPasswordShown((shown) => !shown)}
-                className="absolute inset-y-0 right-0 rounded-2xl px-3.5 text-[13px] hover:text-[var(--text,#1F1E1B)]"
-              >
-                {passwordShown ? t('Hide') : t('Show')}
-              </button>
-            </span>
-          </label>
-        </div>
-        {codeAsked || setupCodeNeeded ? (
-          <label className="field-label mb-4">
-            {codeAsked ? t('Code of your authenticator app') : t('Setup code')}
-            <input
-              // Asked for only now, so it is what the user does next.
-              autoFocus={codeAsked}
-              name="code"
-              autoComplete={codeAsked ? 'one-time-code' : 'off'}
-              autoCapitalize="none"
-              spellCheck={false}
-              enterKeyHint="go"
-              maxLength={100}
-              required
-              className="field"
-            />
-            <span className="field-hint">
-              {codeAsked
-                ? t('Without your phone, use one of your recovery codes.')
-                : t('It is in the log of the server, so that nobody else can set it up.')}
-            </span>
-          </label>
+            )}
+          </Field>
         ) : null}
         {isReadable(window.location) ? (
-          <p className="message message--warning mb-4">
+          <p className="message message--warning">
             {t(
               'This connection is not encrypted. Others in this network can read your password and see your photos.'
             )}
           </p>
         ) : null}
         {error ? (
-          <div
-            role="alert"
-            className="mb-4 rounded-2xl border border-[var(--danger-border,#F7C9C9)] bg-[var(--danger-surface,#FDF2F2)] px-3 py-2 text-sm text-[var(--danger,#C73A37)]"
-          >
+          <p role="alert" className="message message--danger">
             {error}
-          </div>
+          </p>
         ) : null}
         <button
           data-testid="login-submit"
@@ -200,30 +208,20 @@ export const AuthGate: React.FC = () => {
             : actionLabel}
         </button>
         {mode === 'login' ? (
-          <details className="mt-3 text-[13px]">
-            <summary className="flex min-h-11 cursor-pointer items-center justify-center">
-              {t('Forgot your password?')}
-            </summary>
-            <p className="field-hint">
+          <Disclosure title={t('Forgot your password?')}>
+            <p>
               {rich(
                 'Arciva sends no emails. Ask the owner of this server: under Settings, Accounts of this server, the owner can set a new password for you. If you are the owner, <0>set it on the server</0>.',
-                [
-                  <a
-                    href={FORGOTTEN_HELP}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="underline"
-                  />,
-                ]
+                [<HelpLink to="forgottenPassword" />]
               )}
             </p>
-          </details>
+          </Disclosure>
         ) : null}
         {isNative() ? (
           <button
             type="button"
             onClick={() => void disconnectServer()}
-            className="mt-2 inline-flex min-h-11 w-full items-center justify-center break-all text-[13px] text-[var(--text-muted,#6B645B)] hover:text-[var(--text,#1F1E1B)]"
+            className="inline-flex min-h-11 w-full items-center justify-center break-all text-[13px] text-[var(--text-muted,#6B645B)] hover:text-[var(--text,#1F1E1B)]"
           >
             {t('{host} · Change server', { host: new URL(serverOrigin()).host })}
           </button>

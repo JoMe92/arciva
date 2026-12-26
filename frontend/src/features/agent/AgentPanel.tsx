@@ -7,6 +7,7 @@ import {
   type AgentPlace,
   type AgentTurn,
 } from '../../shared/api/agent'
+import Disclosure from '../../components/Disclosure'
 import { withBase } from '../../shared/api/base'
 import { useBack } from '../../shared/back'
 import { useCompactLayout } from '../../shared/hooks/useCompactLayout'
@@ -480,7 +481,7 @@ function Welcome({
             type="button"
             disabled={disabled}
             onClick={() => onPick(request)}
-            className="min-h-11 rounded-2xl border border-[var(--border,#E1D3B9)] px-4 py-2 text-left text-[14px] hover:border-[var(--ai,#2C5B58)] disabled:opacity-50 lg:min-h-9 lg:text-[13px]"
+            className="min-h-11 rounded-card border border-[var(--border,#E1D3B9)] px-4 py-2 text-left text-[14px] hover:border-[var(--ai,#2C5B58)] disabled:opacity-50 lg:min-h-9 lg:text-[13px]"
           >
             {request}
           </button>
@@ -635,11 +636,10 @@ function Turn({
 /** From the collection of the application. The assistant cannot add a link. */
 function Sources({ sources }: { sources: AgentTurn['sources'] }) {
   return (
-    <details>
-      <summary className={`w-fit cursor-pointer py-1 ${muted}`}>
-        {t('Checked: {value}', { value: sources.map(({ title }) => title).join(', ') })}
-      </summary>
-      <ul className={`space-y-1 pt-1 ${muted}`}>
+    <Disclosure
+      title={t('Checked: {value}', { value: sources.map(({ title }) => title).join(', ') })}
+    >
+      <ul className={`space-y-1 ${muted}`}>
         {sources.flatMap(({ title, urls }) =>
           urls.map((url) => (
             <li key={title + url} className="truncate">
@@ -650,7 +650,7 @@ function Sources({ sources }: { sources: AgentTurn['sources'] }) {
           ))
         )}
       </ul>
-    </details>
+    </Disclosure>
   )
 }
 
@@ -722,14 +722,7 @@ function Steps({ turn }: { turn: AgentTurn }) {
     )
   }
   if (!steps.length) return null
-  return (
-    <details>
-      <summary className={`w-fit cursor-pointer py-1 ${muted}`}>
-        {count(steps.length, '{n} step', '{n} steps')}
-      </summary>
-      <div className="pt-1">{list}</div>
-    </details>
-  )
+  return <Disclosure title={count(steps.length, '{n} step', '{n} steps')}>{list}</Disclosure>
 }
 
 function Question({
@@ -774,7 +767,7 @@ const Card = ({ label, children }: { label: string; children: ReactNode }) => (
   <div
     role="group"
     aria-label={label}
-    className="space-y-3 rounded-2xl border border-[var(--warning-border,#F1C27D)] bg-[var(--warning-surface,#FFF7ED)] p-3"
+    className="space-y-3 rounded-card border border-[var(--warning-border,#F1C27D)] bg-[var(--warning-surface,#FFF7ED)] p-3"
   >
     <p className="text-[14px] font-semibold [overflow-wrap:anywhere]">{label}</p>
     {children}

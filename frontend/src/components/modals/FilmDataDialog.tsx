@@ -1,7 +1,9 @@
-import { useId, useState, type FormEvent, type HTMLAttributes } from 'react'
+import { useId, useState, type FormEvent, type HTMLAttributes, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { getAsset } from '../../shared/api/assets'
 import { listFilmData, type FilmData, type FilmDataChange } from '../../shared/api/hub'
+import Field from '../Field'
+import Section from '../Section'
 import ModalShell from './ModalShell'
 import { t } from '../../shared/i18n'
 import { countPhotos } from '../../shared/countPhotos'
@@ -175,37 +177,42 @@ function FilmDataForm({ photoIds, onChange, onClose, before }: Props & { before:
     }
   }
   const input = (name: keyof Fields, example: string) => ({
-    className: 'field',
     value: fields[name],
     placeholder: single || name === 'first_frame' ? example : t('Unchanged'),
     onChange: (event: { target: { value: string } }) =>
       setFields((now) => ({ ...now, [name]: event.target.value })),
   })
-  const group = (title: string, list: FieldInfo[]) => (
-    <fieldset className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-      <legend className="mb-2 text-sm font-semibold">{title}</legend>
-      {list.map(({ name, label, example, ...limits }) => {
-        const options = [...new Set([...(known?.[name] ?? []), ...(COMMON[name] ?? [])])]
-        return (
-          <label key={name} className="field-label">
-            {label}
-            <input
-              {...input(name, example)}
-              {...limits}
-              autoComplete="off"
-              list={options.length ? `${id}-${name}` : undefined}
-            />
-            {options.length ? (
-              <datalist id={`${id}-${name}`}>
-                {options.map((option) => (
-                  <option key={option} value={option} />
-                ))}
-              </datalist>
-            ) : null}
-          </label>
-        )
-      })}
-    </fieldset>
+  const group = (title: string, list: FieldInfo[], more?: ReactNode) => (
+    <Section title={title}>
+      <div role="group" aria-label={title} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        {list.map(({ name, label, example, ...limits }) => {
+          const options = [...new Set([...(known?.[name] ?? []), ...(COMMON[name] ?? [])])]
+          return (
+            <Field key={name} label={label}>
+              {(field) => (
+                <>
+                  <input
+                    {...field}
+                    {...input(name, example)}
+                    {...limits}
+                    autoComplete="off"
+                    list={options.length ? `${id}-${name}` : undefined}
+                  />
+                  {options.length ? (
+                    <datalist id={`${id}-${name}`}>
+                      {options.map((option) => (
+                        <option key={option} value={option} />
+                      ))}
+                    </datalist>
+                  ) : null}
+                </>
+              )}
+            </Field>
+          )
+        })}
+        {more}
+      </div>
+    </Section>
   )
 
   return (
@@ -218,19 +225,28 @@ function FilmDataForm({ photoIds, onChange, onClose, before }: Props & { before:
       primaryLabel={busy ? t('Saving…') : t('Save')}
       primaryDisabled={busy || !changed}
     >
-      <form id={FORM_ID} onSubmit={submit} className="space-y-6">
-        {group(t('Film'), FILM)}
-        <label className="field-label">
-          {single ? t('Frame', undefined, 'number') : t('Number the frames, beginning with')}
-          <input
-            {...input(single ? 'frame' : 'first_frame', single ? '12' : '1')}
-            inputMode="numeric"
-            maxLength={6}
-          />
-        </label>
+      <form id={FORM_ID} onSubmit={submit}>
+        {group(
+          t('Film'),
+          FILM,
+          <Field
+            label={
+              single ? t('Frame', undefined, 'number') : t('Number the frames, beginning with')
+            }
+          >
+            {(field) => (
+              <input
+                {...field}
+                {...input(single ? 'frame' : 'first_frame', single ? '12' : '1')}
+                inputMode="numeric"
+                maxLength={6}
+              />
+            )}
+          </Field>
+        )}
         {group(t('Camera'), EXPOSURE)}
         {group(t('Lab and scan'), LAB)}
-        <p className="field-hint">
+        <p className="mt-6 text-footnote text-text-muted">
           {single
             ? t(
                 'The original files are not changed. The search finds this data, and exports contain it.'
@@ -240,7 +256,7 @@ function FilmDataForm({ photoIds, onChange, onClose, before }: Props & { before:
               )}
         </p>
         {error ? (
-          <p role="alert" className="field-error">
+          <p role="alert" className="message message--danger mt-4">
             {error}
           </p>
         ) : null}

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import List, { ListItem } from '../../components/List'
 import ModalShell from '../../components/modals/ModalShell'
 import {
   changeHelping,
@@ -209,32 +210,33 @@ function Connected({ data, onEnded }: { data: Helping; onEnded: (knows: boolean)
           {t('Last problem: {problem}', { problem: fromServer(data.problem) })}
         </p>
       ) : null}
-      <div className="divide-y divide-border border-y border-border">
+      <List bare>
         {switches.map(({ key, name, text, checked }) => (
-          <label
-            key={key}
-            className="flex min-h-control cursor-pointer items-center justify-between gap-4 py-2 text-body"
-          >
-            <span>
-              {name}
-              <span className="field-hint block">{text}</span>
-            </span>
-            <input
-              type="checkbox"
-              role="switch"
-              className="switch"
-              disabled={change.isPending}
-              checked={checked}
-              onChange={(event) => change.mutate({ [key]: event.target.checked })}
-            />
-          </label>
+          <ListItem key={key}>
+            <label className="flex min-h-control cursor-pointer items-center justify-between gap-4 py-2 text-body">
+              <span>
+                {name}
+                <span className="field-hint block">{text}</span>
+              </span>
+              <input
+                type="checkbox"
+                role="switch"
+                className="switch"
+                disabled={change.isPending}
+                checked={checked}
+                onChange={(event) => change.mutate({ [key]: event.target.checked })}
+              />
+            </label>
+          </ListItem>
         ))}
-        <HelpingHours
-          hours={wanted.hours === undefined ? data.hours : wanted.hours}
-          disabled={change.isPending}
-          onChange={(hours) => change.mutate({ hours })}
-        />
-      </div>
+        <ListItem>
+          <HelpingHours
+            hours={wanted.hours === undefined ? data.hours : wanted.hours}
+            disabled={change.isPending}
+            onChange={(hours) => change.mutate({ hours })}
+          />
+        </ListItem>
+      </List>
       {change.error ? (
         <p role="alert" className="field-error">
           {change.error.message}

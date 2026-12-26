@@ -107,6 +107,13 @@ What did not fit in the interface, which rule it breaks, and what keeps it from 
 | D103 | Medium | The "×" of every dialog was built by hand, and so were the round buttons of the assistant, the comparison, the video and the arrows back | BTN-2, BTN-8 · [Button](components.md#button) | `buttonsAndDialogs.test.ts` |
 | D104 | Low | "Delete" stood left of "Keep" or "Keep it", "Cancel" and "Done" did the same in two dialogs, and "Only look" did what "×" does | DLG-6, BTN-13, BTN-12 · [Dialog](components.md#dialog) | `DeleteQuestion.test.tsx`, `buttonsAndDialogs.test.ts` |
 | D105 | Medium | The round button was outside of the layer of the components, so `.wide-bar` did not work: the three dots of a header were 44 px high beside buttons of 36 px. News, notices and the state of the AI had a "×" of their own | BTN-2, BTN-7 · [Button](components.md#button) | `buttonsAndDialogs.test.ts` |
+| D114 | Medium | Fields and their labels were built by hand: the login had two looks in one form, the name of a project three, and the field that confirms deleting a project had a label that was not connected to it | FORM-15, FORM-1 · [Fields](components.md#fields) | `structure.test.ts` |
+| D115 | Medium | What is wrong with a form was red text in several sizes and boxes built by hand, also in the login, when connecting to a server and when deleting a project, where screen readers did not hear it | FORM-2, FB-8 · [Fields](components.md#fields) | `structure.test.ts` |
+| D116 | Medium | What opens and closes had an arrow on the left, on the right, or none: the reasons for a rating, the steps and sources of the assistant, the login, the catalog of another app, a new project | LAY-16 · [Panel](components.md#panel) | `structure.test.ts` |
+| D117 | Medium | Lists outside of the settings had four kinds of boxes, four classes for the second line and five forms of being empty: color profiles, the import queue, work, damaged photos, music, projects to choose | LIST-6 · [Lists and data](components.md#lists-and-data) | `structure.test.ts` |
+| D118 | Medium | The title of a section outside of the settings had seven forms, and "Connect a computer" and "New film profile" were filled buttons in a section | LAY-15, BTN-11 · [Section](components.md#section) | `structure.test.ts` |
+| D119 | Low | Links to the guide were written in four files, with addresses in three places and three ways to hide where Arciva runs | FORM-16 · [Link to the guide](components.md#link-to-the-guide) | `structure.test.ts` |
+| D120 | Low | The radius of a card had two names, `rounded-2xl` and `rounded-card`. 17 places are left, in files that others change | SHAPE-1 · [Shapes](foundations.md#shapes) | `structure.test.ts` |
 
 ## Limits
 

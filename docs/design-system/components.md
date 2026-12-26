@@ -29,11 +29,12 @@ All of them have a visible focus, a pressed state and a disabled state. Keep the
 | turn on something that works at once | [Switch](#checkbox-and-switch) |
 | turn on something that takes steps | A [button](#checkbox-and-switch) with its [state](#sign-of-a-state) beside it |
 | set a value on a scale | [Slider](#slider) |
-| write | [Field](#fields) |
+| write | [Field](#fields), built with `Field.tsx` |
+| read more about it | [Link to the guide](#link-to-the-guide) |
 | go somewhere else | [Navigation](#navigation), or a link. Never a button that looks like an action |
 | answer or fill in before it goes on | [Dialog](#dialog) |
 | know what happened and decide about it later | [News above the page](#news-above-the-page) |
-| find the parts of a dialog or card | [Section](#section), and [jump marks](#navigation) above many of them |
+| find the parts of a page, dialog or card | [Section](#section), and [jump marks](#navigation) above many of them |
 | see things of one kind, and act on one of them | [List](#lists-and-data) |
 | open what is needed rarely | [Disclosure](#panel) |
 
@@ -81,20 +82,24 @@ All of them have a visible focus, a pressed state and a disabled state. Keep the
 
 ## Fields
 
-`.field` for `input`, `select` and `textarea`, with `.field-label`, `.field-hint` and `.field-error`. `.field--search` is the pill for searching.
+`Field.tsx` for everything that is written or chosen from a selection list. From top to bottom: the label, the control, a hint, an error. It sets `.field-label`, `.field`, `.field-hint` and `.field-error`, and connects them for screen readers with `aria-describedby` and `aria-invalid`.
 
-```html
-<label class="field-label">
-  Long edge
-  <input class="field" aria-invalid="true" aria-describedby="edge-error" />
-</label>
-<p id="edge-error" class="field-error">Enter a number from 256 to 8000.</p>
+```tsx
+<Field label={t('Long edge')} hint={t('In pixels.')} error={error}>
+  {(field) => <input {...field} inputMode="numeric" />}
+</Field>
 ```
 
-- Every field has a visible label above it. The placeholder is only an example. A search field may have an `aria-label` instead.
-- The error is below the field and says what to do. The field has `aria-invalid`, and after submitting it gets the focus.
+- Every field has a visible label above it. The placeholder is only an example.
+- The error of one field is below it and says what to do. After submitting, the field gets the focus.
+- What is wrong with the whole form, such as an answer of the server, is a `.message--danger` with `role="alert"`, the last thing above the buttons.
+- **Searching** is `.field field--search`, a pill. It may have an `aria-label` instead of a label.
 - Set `type`, `autocomplete` and `enterkeyhint`, so that the phone shows the right keyboard.
 - Use the `select` of the browser. On a phone it is better than anything of our own.
+
+## Link to the guide
+
+`HelpLink.tsx` leads to a page of the guide. The addresses are in `GUIDES` in `shared/help.ts` and nowhere else, so that a page that moves is changed in one place. In a sentence it is underlined; where it stands alone, such as in news above the page, it is a `button`. It opens beside Arciva and does not tell the website where Arciva runs. What somebody has to know to go on stands on the page itself, not behind the link.
 
 ## Segments
 
@@ -213,13 +218,15 @@ Both are a sheet at the bottom on a phone. [When to use a dialog](patterns.md#di
 
 ## Section
 
-`Section.tsx` for a part of a dialog or a card that has a title, such as every part of the settings. It always has the same structure, in this order:
+`Section.tsx` for a part of a page, a dialog, a card or a panel that has a title, such as every part of the settings. It always has the same structure, in this order:
 
-1. The title, an `h3` in `text-subhead`.
+1. The title, an `h3` in `text-subhead`. On a page it is `page`: an `h2` in `text-title2`.
 2. One sentence directly below the title, which says what the section is for, in `text-footnote text-text-muted`. It never stands below a control.
 3. The controls, each in the form of its action, as wide as the section.
 
-Above every section but the first of its group stand a line and 24 px. A `Section.tsx` inside another one is a subtitle: an `h4` in `text-body font-semibold`, without a line. What explains a single control stands at that control: as the second line of a switch or an option card, or as `.field-hint` below a field. An explanation is never only in a `title`, which a phone does not show.
+The one action of a section, or a value that sums it up, is its `side`, at the right end of the title.
+
+Above every section but the first of its group stand a line and 24 px. On a page there is no line, because the boxes in the sections separate them already: the page sets 32 px between them (`gap-8`). A `Section.tsx` inside another one is a subtitle: one level lower, in `text-body font-semibold`, without a line. What explains a single control stands at that control: as the second line of a switch or an option card, or as `.field-hint` below a field. An explanation is never only in a `title`, which a phone does not show.
 
 A state is `StateSign.tsx`, an error `.field-error`, a problem that the user can solve `.message--warning`, and news a plain `.message`. None of them is a sentence in a colour of its own.
 
@@ -283,9 +290,12 @@ A long task has one fixed place, in the header of every page, and what it shows 
 ## Lists and data
 
 - **List:** `List.tsx` is one box, `rounded-card` with a line, and a line between its rows. A list without rows is its `empty` sentence in the same box, in `text-body text-text-muted`. Inside another box, such as a `Disclosure.tsx`, it is `bare`: there is no card in a card.
-- **Row:** `ListRow` in `List.tsx`, at least 44 px high, title in `text-body font-semibold`, below it `text-caption text-text-muted`, a `.badge` beside the title. A row that leads somewhere can be tapped as a whole, and gets `--surface-hover`.
+- **Row:** `ListRow` in `List.tsx`, at least 44 px high, title in `text-body font-semibold`, below it `text-caption text-text-muted`, a `.badge` beside the title. A small picture before the title is `media`.
+- **Row that can be tapped:** as a whole, with `--surface-hover`. `to` leads to a page and `onOpen` does something, such as choosing a project and going on; both have an arrow at the right end. `choice` is a radio button before the title, where one of the rows is chosen. If a row cannot be tapped, its second line says why.
 - **Action of a row:** exactly one is a button at the right end, `btn btn--plain btn--compact` or `btn btn--danger-plain btn--compact`. More than one are a [menu](#menu) ⋮ at the right end, named "Actions for …", with deleting last and a trash can. `ListRow` decides this from the number of `actions`. A form that an action opens stands in the row, below its title.
 - **Switches in a list:** `ListItem` with a `SwitchRow.tsx`, for things that are turned on one by one, such as the albums of a backup.
+- **More than fits at once:** "Show more" is a `btn btn--plain` below the list.
+- **Not a list:** what has settings and a state of its own, such as a computer that helps, is a [card](#cards-and-tiles). Its empty state is the `empty` sentence of a `List.tsx`.
 - **Tree:** `FolderTree.tsx` for folders in folders. The arrow opens a folder, its name shows the photos. Each level is 16 px further in.
 - **Name and value:** `KeyDataGrid.tsx`.
 - **Table:** a real `table` with `th`, only on wide screens. On a phone the rows become a list.

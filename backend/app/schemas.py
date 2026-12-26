@@ -3238,6 +3238,8 @@ class GalleryOut(BaseModel):
     selection_sent_at: Optional[UtcDatetime]
     #: It was sent, and the owner has not looked at it.
     selection_new: bool
+    #: How many visitors of the gallery host have chosen photos but not sent them.
+    still_choosing: int = 0
     #: How many photos visitors have chosen.
     chosen: int
     on_host: bool = False

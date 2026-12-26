@@ -139,6 +139,23 @@ describe('Galleries', () => {
     expect(screen.getByLabelText('Link')).toHaveValue(onHost.link)
   })
 
+  it('says when visitors of the internet have sent their selection', async () => {
+    const sent = {
+      on_host: true,
+      link: 'x',
+      published: true,
+      selection: true,
+      chosen: 2,
+      selection_sent_at: '2026-12-24T13:00:00Z',
+    }
+    show([gallery(sent), gallery({ id: 'two', ...sent, still_choosing: 1 })])
+    const [all, some] = await screen.findAllByRole('listitem')
+    expect(all).toHaveTextContent('2 photos selected. The selection was sent on')
+    expect(all).not.toHaveTextContent('so far')
+    expect(some).toHaveTextContent('1 visitor is still choosing.')
+    expect(some).toHaveTextContent('2 selected so far')
+  })
+
   it('says when visitors do not see the gallery', async () => {
     show([
       gallery({ on_host: true, link: null }),

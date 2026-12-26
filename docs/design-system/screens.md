@@ -57,7 +57,7 @@ One kind of thing has one place. This table is the first thing to check when a c
 | Stars, pick, reject, colour label | Below the photo and below the grid | Below the photo; below the grid while choosing | SCREEN-5 |
 | Zoom | On the photo, bottom right | Pinch and double tap | SCREEN-6 |
 | Before and after | On the photo, top right | The same | SCREEN-6 |
-| Histogram | On the photo, bottom left | On the photo, top left | SCREEN-6 |
+| Histogram | Above the tools while "Edit" is open, else on the photo, bottom left | On the photo, top left, with a switch beside undo | SCREEN-6 |
 | Which photo of how many | Below the photo | In the header, under the title | SCREEN-7 |
 | Info and Edit of a photo | Tabs of the panel on the right | Parts of the navigation; the photo stays above | SCREEN-8 |
 | What just happened, with "Undo" | Bottom of the content | Above the navigation | FB-6 |
@@ -124,7 +124,7 @@ Desktop, open photo                           Phone, grid          Phone, open p
 - **Right panel "Photo"** (`InspectorPanel.tsx`): the tabs "Info" and "Edit". On a phone they are parts of the navigation, and the photo stays visible above the panel, or beside it on a phone on its side (SCREEN-8).
 - **Both panels** can be collapsed to a rail and made wider or narrower with the line between them, also with the keyboard. What the user chose is kept (SCREEN-9). Beside the assistant they make room, so that the photo keeps its width.
 - **Below the photos** (`CullingBar` in `MobileComponents.tsx`): stars, pick, reject and colour label, and on a desktop which photo of how many and the menu "Actions".
-- **On the photo:** zoom at the bottom right, before and after at the top right, the histogram at the bottom left. Nothing else.
+- **On the photo:** zoom at the bottom right, before and after at the top right, the histogram at the bottom left, or above the tools while "Edit" is open. Nothing else.
 - **While choosing on a phone**, `SelectionBar.tsx` takes the place of the navigation: "Edit", "Export", "More", and removing last.
 - **"Only the photo"** (F, or a tap on a phone) hides every region but the photo.
 - **While cropping**, the controls of the crop take the place of the bar below the photo, and on a phone of the panel.

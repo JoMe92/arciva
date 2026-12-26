@@ -40,7 +40,7 @@ None of these is ever the only way (INPUT-1). What a hover shows is always there
 | | Mouse | Finger | Keys |
 | --- | --- | --- | --- |
 | Next and previous photo | Arrows beside the photo or over the strip; a click in the strip | Swipe to the side; a tap in the strip | ← → |
-| Zoom | Wheel, at the place of the pointer; buttons on the photo; double click: closer, or back to the whole photo | Pinch, at the place of the fingers; tap twice | + − 0 |
+| Zoom | Wheel, at the place of the pointer; buttons on the photo; double click: 100 %, or back to the whole photo | Pinch, at the place of the fingers; tap twice | + −, and in a project Z like the double click; elsewhere 0 for the whole photo |
 | Move a photo that is zoomed | Drag | Drag | |
 | Only the photo | Button beside the zoom | One tap | F |
 | Without the edits | Hold the button on the photo | Hold the button | Hold B |
@@ -89,7 +89,8 @@ On a desktop every tool is a section that opens and closes (`PanelSection.tsx`).
 | Drag | The photo follows at once (EDIT-2). Letting go is one step for undo (EDIT-5) |
 | Click on the value | The value becomes a field. Enter saves, Escape leaves it as it was, a number that is too large becomes the largest (EDIT-4) |
 | Double click on the slider, or the reset beside the value | Back to where it started (EDIT-3) |
-| Tab, then arrow keys | One step |
+| Tab, then arrow keys | One step, with Shift ten, with Alt a tenth |
+| Hold Alt while dragging | The slider follows ten times slower |
 
 - A value that was changed is bold, and has its reset beside it (EDIT-3).
 - A scale with a middle rests there, and shows its value with a sign: "+0.35" (EDIT-1).

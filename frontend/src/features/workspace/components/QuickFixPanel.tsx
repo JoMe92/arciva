@@ -42,6 +42,7 @@ import { useRemembered } from '../../../shared/hooks/useRemembered'
 import { formatSigned, SliderControl } from './QuickFixSlider'
 import { QuickFixHSL } from './QuickFixHSL'
 import { QuickFixCurves } from './QuickFixCurves'
+import { HistogramIcon } from './PhotoTonesPanel'
 import { QuickFixSplitToning } from './QuickFixSplitToning'
 import { BlackWhiteTool, ColorGradingTool, LevelsTool, PointColorTool } from './ToneTools'
 import { LayersTool } from './LayersTool'
@@ -103,6 +104,10 @@ type QuickFixPanelProps = {
   canRedo?: boolean
   onUndo?: () => void
   onRedo?: () => void
+  /** How bright the photo is, above the tools. */
+  histogram?: React.ReactNode
+  /** Shows it on the photo instead, which leaves the room to the tools of a phone. */
+  histogramSwitch?: { on: boolean; onToggle: () => void }
   /** Undefined if there is nothing to copy or to paste. */
   onCopyEdits?: () => void
   onPasteEdits?: () => void
@@ -139,6 +144,8 @@ function QuickFixPanelComponent({
   canRedo,
   onUndo,
   onRedo,
+  histogram,
+  histogramSwitch,
   onCopyEdits,
   onPasteEdits,
 }: QuickFixPanelProps) {
@@ -164,8 +171,11 @@ function QuickFixPanelComponent({
   // The sliders act on the chosen layer. What concerns the whole photo is gray then, and is not
   // in the bar of a phone, which has no room for it.
   const onLayer = layerId !== null
+  // Color grading does the same and more. Photos that were toned with it can still change it.
+  const splitToned = !isQuickFixGroupDefault(focusLayer(quickFix, layerId), 'splitToning')
   const offered = TOOLS.filter(
     ({ title, group }) =>
+      (group !== 'splitToning' || splitToned) &&
       (group !== 'profile' || hasProfiles) &&
       (group !== 'film' || film) &&
       (title !== t('Looks') || onApplyLook) &&
@@ -260,7 +270,8 @@ function QuickFixPanelComponent({
     clearCommitTimeout()
     commitTimeoutRef.current = window.setTimeout(() => {
       commitTimeoutRef.current = null
-      commitLiveState(activePointerRef.current === null)
+      // A drag is one step to undo, also with a rest on the way.
+      if (activePointerRef.current === null) commitLiveState(true)
     }, 350)
   }, [clearCommitTimeout, commitLiveState, controlsDisabled])
 
@@ -290,7 +301,7 @@ function QuickFixPanelComponent({
   }
 
   const handleSliderPointerDown = useCallback(
-    (event: React.PointerEvent<HTMLElement>) => {
+    (event: React.PointerEvent<Element>) => {
       if (controlsDisabled) return
       activePointerRef.current = event.pointerId
       try {
@@ -303,7 +314,7 @@ function QuickFixPanelComponent({
   )
 
   const releasePointer = useCallback(
-    (event?: React.PointerEvent<HTMLElement>) => {
+    (event?: React.PointerEvent<Element>) => {
       const pointerId = event?.pointerId
       if (typeof pointerId === 'number' && activePointerRef.current !== pointerId) return
       const target = event?.currentTarget
@@ -365,8 +376,8 @@ function QuickFixPanelComponent({
 
   const sliderEvents = {
     onPointerDown: handleSliderPointerDown,
-    onPointerUp: (event: React.PointerEvent<HTMLElement>) => releasePointer(event),
-    onPointerCancel: (event: React.PointerEvent<HTMLElement>) => releasePointer(event),
+    onPointerUp: (event: React.PointerEvent<Element>) => releasePointer(event),
+    onPointerCancel: (event: React.PointerEvent<Element>) => releasePointer(event),
     onBlur: handleSliderBlur,
   }
 
@@ -387,6 +398,18 @@ function QuickFixPanelComponent({
   const historyButtons =
     compact && (onUndo || onRedo) ? (
       <div className="flex items-center gap-1 border-l border-border pl-1">
+        {histogramSwitch ? (
+          <button
+            type="button"
+            aria-pressed={histogramSwitch.on}
+            onClick={histogramSwitch.onToggle}
+            aria-label={t('Histogram')}
+            title={t('Histogram')}
+            className="icon-button border-transparent bg-transparent aria-pressed:bg-surface-muted"
+          >
+            <HistogramIcon />
+          </button>
+        ) : null}
         <button
           type="button"
           disabled={!canUndo}
@@ -487,9 +510,9 @@ function QuickFixPanelComponent({
           <SliderControl
             label={t('Exposure')}
             value={displayedState.exposure.exposure}
-            min={-2}
-            max={2}
-            steps={80}
+            min={-4}
+            max={4}
+            steps={160}
             format={(value) => `${formatSigned(value, 2)} EV`}
             disabled={controlsDisabled}
             onChange={(value) =>
@@ -928,7 +951,7 @@ function QuickFixPanelComponent({
           <SliderControl
             label={t('Clarity')}
             value={displayedState.detail.clarity}
-            min={0}
+            min={-1}
             max={1}
             disabled={controlsDisabled}
             onChange={(value) =>
@@ -1137,7 +1160,8 @@ function QuickFixPanelComponent({
             value={displayedState.vignette.roundness}
             min={-1}
             max={1}
-            initial={0.5}
+            // Zero for the unedited photo, although the renderer counts from another place.
+            center={0.5}
             disabled={controlsDisabled}
             onChange={(value) =>
               updateLiveState((prev) => ({
@@ -1291,6 +1315,7 @@ function QuickFixPanelComponent({
           }}
           busy={previewBusy}
         />
+        {histogram}
         {layersTool && !disableMessage ? (
           // It stays in sight, so that nobody changes the whole photo by mistake.
           <div className="max-h-[60%] flex-shrink-0 overflow-y-auto border-b border-border-strong bg-surface-subtle px-4 py-2">

@@ -154,6 +154,7 @@ import {
 import { acceptRatings, getSuggestions, takeBackRatings } from '../../shared/api/ai'
 import { useOpenPhotoPlace } from './useOpenPhotoPlace'
 import { usePhotoAids } from './usePhotoAids'
+import { HistogramBar } from './components/PhotoTonesPanel'
 import ExportDialog from './ExportDialog'
 import { exportOnDevice } from './deviceExport'
 import { MergeDialog } from './MergeDialog'
@@ -250,10 +251,6 @@ const RIGHT_PANEL_MIN_VIEWPORT = 1180
 type CompactNavState = { panel: MobileWorkspacePanel; photoOpen: boolean }
 const COMPACT_ROOT: CompactNavState = { panel: 'photos', photoOpen: false }
 
-function clampDetailZoom(value: number): number {
-  if (!Number.isFinite(value)) return DETAIL_MIN_ZOOM
-  return Math.min(DETAIL_MAX_ZOOM, Math.max(DETAIL_MIN_ZOOM, value))
-}
 const DATE_KEY_DELIM = '__'
 const UNKNOWN_VALUE = 'unknown'
 
@@ -3220,6 +3217,26 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const comparable =
     photoInWork && !cropping && (hasLook(currentQuickFixState) || Boolean(currentFilm))
   const aidsOffered = photoInWork && !cropping && Boolean(currentPhoto)
+  /** Above the tools there is room for the histogram, so it does not cover the photo. */
+  const histogramInPanel =
+    !isMobileLayout &&
+    activeInspectorTab === 'quick-fix' &&
+    !rightPanelCollapsed &&
+    !photoOnlyWanted
+  const histogramAid = histogramInPanel ? 'panel' : 'histogram'
+  const histogramControls = {
+    histogram:
+      aidsOffered && aids.panel ? (
+        <HistogramBar
+          facts={photoFacts.find(({ label }) => label === t('Exposure'))?.value}
+          marked={aids.clipping}
+          onMark={() => toggleAid('clipping')}
+        />
+      ) : null,
+    histogramSwitch: aidsOffered
+      ? { on: aids.histogram, onToggle: () => toggleAid('histogram') }
+      : undefined,
+  }
   // In the grid of a phone the photo to copy from is the selected one.
   const copySourceId =
     view === 'grid' && selectedPhotoIds.size === 1
@@ -3368,8 +3385,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     onRemove: actionCount > 0 && !cropping ? () => handleRemovePhotos('project') : undefined,
     onCompare: comparable ? setComparing : undefined,
     onSplit: comparable ? () => setSplit((prev) => !prev) : undefined,
-    onHistogram: aidsOffered ? () => toggleAid('histogram') : undefined,
-    onClipping: aidsOffered && aids.histogram ? () => toggleAid('clipping') : undefined,
+    onHistogram: aidsOffered ? () => toggleAid(histogramAid) : undefined,
+    onClipping: aidsOffered && aids[histogramAid] ? () => toggleAid('clipping') : undefined,
     onTurn: actionCount > 0 && !cropping ? turnSelection : undefined,
     onCompareSelected: compareSelected,
     onSlideshow: startSlideshow,
@@ -3487,8 +3504,12 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         cropDraft={cropping ? cropDraft : null}
         onCropDraftChange={setCropDraft}
         split={split && comparable && !comparing && !photoOnly}
-        aids={aids}
-        onToggleAid={toggleAid}
+        aids={{
+          histogram: aids.histogram && !histogramInPanel,
+          panel: aids.panel,
+          clipping: aids.clipping && aids[histogramAid],
+        }}
+        onToggleAid={histogramInPanel ? undefined : toggleAid}
       />
       {photoOnly ? (
         <div className="safe-top absolute right-2 top-2 z-20">
@@ -3600,6 +3621,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       mode="mobile"
       quickFixControls={{
         ...quickFixControls,
+        ...histogramControls,
         onCopyEdits: canCopyEdits ? copyEdits : undefined,
         onPasteEdits: canPasteEdits ? pasteEdits : undefined,
       }}
@@ -4112,6 +4134,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                 metadataError={metadataErrorMessage}
                 quickFixControls={{
                   ...quickFixControls,
+                  ...histogramControls,
                   onCopyEdits: canCopyEdits ? copyEdits : undefined,
                   onPasteEdits: canPasteEdits ? pasteEdits : undefined,
                 }}

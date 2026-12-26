@@ -117,6 +117,7 @@ All of them have a visible focus, a pressed state and a disabled state. Keep the
 
 - With `labelled`, its label stands above it like that of a field. Leave it out only where a title directly above says the same.
 - With `disabled`, nothing can be chosen while something runs. An option can be `disabled` on its own; a `.field-hint` below then says why.
+- With `changed`, an option has a dot: something in it differs from its start (P6).
 - With `onPhoto`, it has the colours of `.btn--photo`, for the controls of a slideshow.
 - The same choice has the same names in the same order: whether a photo is cut is always "Whole photo", "Fill".
 
@@ -154,7 +155,7 @@ For one choice of 3 to 6 that needs a second line, for example the purpose in `E
 
 ## Slider
 
-`SliderControl` in `QuickFixSlider.tsx` for every value on a scale: edits, the margin of a print, the volume of music. No other element has an `input` of the type `range`. The label is on the left and the value on the right. Values with a middle start there. A changed value is bold and resets with a click on it; a double click on the slider does the same.
+`SliderControl` in `QuickFixSlider.tsx` for every value on a scale: edits, the margin of a print, the volume of music. No other element has an `input` of the type `range`. The label is on the left and the value on the right. Values with a middle start there. A click on the value makes it a field for a number. A changed value is bold, with a button beside it that resets it; a double click on the slider does the same. With Shift, an arrow key moves ten steps, with Alt a tenth of one.
 
 - The photo changes while the slider moves, but only the end is one step for undo.
 - Give the value a unit where there is one, through `format`.
@@ -354,7 +355,7 @@ A long task has one fixed place, in the header of every page, and what it shows 
 
 - `ZoomControls.tsx` at the bottom right, `CompareButton.tsx` at the top right, on `--photo-control`.
 - `VideoPlayer.tsx` takes the place of the photo for videos, with the controls of the browser. If it does not know the format, it offers the download.
-- `PhotoTonesPanel.tsx` at the bottom left, on a phone at the top left: the histogram.
+- `PhotoTonesPanel.tsx` at the bottom left, on a phone at the top left: the histogram. While the tools for editing are beside the photo, `HistogramBar` shows it above them instead.
 - `StackBadge` in `Views.tsx`: the number of photos in a stack. In a grid it is a button of full touch size, in the film strip only a sign.
 - `SplitView.tsx`: the line between before and after.
 - `Stage.tsx` in `features/creations`: a page with photos and texts that can be moved, with round handles at the corners of the chosen one, and thin lines in `--primary` where it snaps.

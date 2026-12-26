@@ -86,6 +86,7 @@ What did not fit in the interface, which rule it breaks, and what keeps it from 
 | D47 | High | The layers were a group between the others: whoever scrolled to a slider did not see whether it changed a layer or the whole photo, and a second click on a layer led to the whole photo without a word | EDIT-7 · [Panel](components.md#panel) | `LayersTool.test.tsx` |
 | D49 | Low | The rule for round buttons of 36 px in a header never worked, because a style outside of the layers overruled it | BTN-7 · [Button](components.md#button) | `designSystem.test.ts` |
 | D50 | High | The edit panel had up to 20 tools below each other, on a phone 20 names in a row to swipe. Undo and "Reset all" scrolled away, and copying edits said nothing | EDIT-7, EDIT-8 · [Tabs](components.md#tabs) | `QuickFixPanel.test.tsx` |
+| D59 | Medium | A click anywhere in the field of a curve set a point there, and the photo jumped. Only a double click deleted it, and nothing said so | EDIT-5, KEY-1 · [Slider](components.md#slider) | `CurveEditor.test.tsx` |
 | D82 | High | The 18 sections of the settings had no shared element: two classes for the title, six forms of a subtitle, five classes for the sentence, which stood above, below or inside the control, and five ways to separate them | LAY-15 · [Section](components.md#section) | `settingsForms.test.ts` |
 | D83 | High | Turning something on in the settings was a switch, a pair of buttons or a checkbox that worked at once. The explanation stood in three places, and the row was 384 px wide in some sections, so the switch stood in the middle | FORM-8, FORM-12 · [Checkbox and switch](components.md#checkbox-and-switch) | `settingsForms.test.ts` |
 | D84 | High | A choice with a second line was bare radio buttons in the settings ("Phone and other devices", "Search by meaning"), and option cards had no component and no example | FORM-9 · [Option cards](components.md#option-cards) | `formBlocks.test.tsx` |
@@ -136,6 +137,7 @@ What did not fit in the interface, which rule it breaks, and what keeps it from 
 | D130 | Medium | "Filters" and "Keyboard shortcuts" did not take the focus, and did not give it back | DLG-7 · [Dialog](components.md#dialog) | `together.test.tsx` |
 | D131 | Medium | The export had its own option cards, fields, bar, buttons, sliders and lists with two to four choices, and deleted a preset without asking | FORM-5, FORM-9, FORM-14, FB-3, UNDO-2 · [Option cards](components.md#option-cards) | `together.test.tsx`, `ExportDialog.test.tsx`, `choices.test.ts` |
 | D132 | Low | The new page for visitors of a gallery had filled buttons as a filter, labels and errors of its own, "chosen" instead of "selected", dates of its own and a loading text at the top | FORM-6, FORM-15, FB-14, SEL-8, WORD-11 · [Field](components.md#fields) | `structure.test.ts`, `states.test.ts`, `formats.test.ts` |
+| D133 | Low | Zoom counted from the size of the window, so nobody could see a photo at 100 % on purpose | INPUT-4 · [Controls on photos](components.md#controls-on-photos) | `ZoomControls.test.tsx` |
 
 ## Limits
 

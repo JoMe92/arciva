@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import { t } from '../shared/i18n'
 
 type SegmentedChoiceProps<T extends string> = {
   /** Name of the group. Without one, a legend around it has to say it. */
@@ -6,7 +7,8 @@ type SegmentedChoiceProps<T extends string> = {
   /** Shows the label above, as that of a field. */
   labelled?: boolean
   name: string
-  options: { value: T; label: string; disabled?: boolean }[]
+  /** `changed` marks what differs from its start. */
+  options: { value: T; label: string; disabled?: boolean; changed?: boolean }[]
   value: T
   disabled?: boolean
   /** On a photo or the dark ground around it, with the colours of `.btn--photo`. */
@@ -48,7 +50,7 @@ export default function SegmentedChoice<T extends string>({
       aria-disabled={disabled || undefined}
       className={`${look.group} rounded-full`}
     >
-      {options.map(({ value, label: text, disabled: off = false }) => (
+      {options.map(({ value, label: text, disabled: off = false, changed }) => (
         <label
           key={value}
           className={`flex h-control cursor-pointer items-center justify-center rounded-full text-center text-body leading-tight has-disabled:cursor-default has-disabled:opacity-50 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus ${look.choice}`}
@@ -63,6 +65,14 @@ export default function SegmentedChoice<T extends string>({
             className="sr-only"
           />
           {text}
+          {changed ? ' ' : null}
+          {changed ? (
+            <span
+              role="img"
+              aria-label={t('changed')}
+              className="ml-1 h-1.5 w-1.5 rounded-full bg-current"
+            />
+          ) : null}
         </label>
       ))}
     </div>

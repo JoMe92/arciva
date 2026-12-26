@@ -5,10 +5,12 @@ import tempfile
 import sys
 from pathlib import Path as _P
 
+import asyncpg
 import pytest
 import pytest_asyncio
 from httpx import AsyncClient, ASGITransport
 from pydantic import SecretStr
+from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import (
     create_async_engine,
     async_sessionmaker,
@@ -23,8 +25,43 @@ if _REPO_ROOT not in sys.path:
 # A folder for each run, so that two checkouts can be tested at the same time.
 _OWN_FOLDER = tempfile.TemporaryDirectory(prefix="arciva-tests-")
 _DEFAULT_DB_PATH = Path(_OWN_FOLDER.name) / "app.db"
+#: The name of this process if pytest-xdist runs the tests in several.
+_WORKER = os.environ.get("PYTEST_XDIST_WORKER", "")
+if _WORKER:
+    # Without this, all of them would get those that the first process has set.
+    del os.environ["APP_DB_PATH"], os.environ["APP_MEDIA_ROOT"]
 os.environ.setdefault("APP_DB_PATH", str(_DEFAULT_DB_PATH))
 os.environ.setdefault("APP_MEDIA_ROOT", str(Path(_OWN_FOLDER.name) / "media"))
+
+
+def _database_of_this_worker(address: str) -> str:
+    """An empty PostgreSQL database next to the given one: the tests delete tables."""
+    url = make_url(address)
+    name = f"{url.database}_{_WORKER}"
+
+    async def create() -> None:
+        connection = await asyncpg.connect(
+            host=url.host,
+            port=url.port or 5432,
+            user=url.username,
+            password=url.password,
+            database=url.database,
+        )
+        try:
+            await connection.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
+            # Another worker may copy the usual template at the same moment.
+            await connection.execute(f'CREATE DATABASE "{name}" TEMPLATE template0')
+        finally:
+            await connection.close()
+
+    asyncio.run(create())
+    return url.set(database=name).render_as_string(hide_password=False)
+
+
+if _WORKER:
+    for _variable in ("TEST_DATABASE_URL", "TEST_POSTGRESQL_URL"):
+        if os.environ.get(_variable):
+            os.environ[_variable] = _database_of_this_worker(os.environ[_variable])
 
 #: An empty PostgreSQL database, in which the tests may delete everything. Without it,
 #: they use SQLite.

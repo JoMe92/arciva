@@ -115,7 +115,7 @@ SQLite chooses an index by its statistics. The worker looks every hour and after
 
 ## Change a dependency
 
-`requirements.txt` holds the exact version and checksum of every package, so that nobody can slip in another one. Change `requirements.in` and make it again with [uv](https://docs.astral.sh/uv/). The first lines of the file contain the command, which is the same for `packaging/`. Dependabot does this for updates.
+`requirements.txt` holds the exact version and checksum of every package, so that nobody can slip in another one. Change `requirements.in` and make it again with [uv](https://docs.astral.sh/uv/). The first lines of the file contain the command, which is the same for `packaging/`. `requirements-tests.txt` has what only the tests need. Dependabot does this for updates.
 
 ## Test
 
@@ -127,6 +127,16 @@ The tests need neither Redis nor PostgreSQL. Two variables name an **empty Postg
 
 - `TEST_DATABASE_URL`: all tests use it instead of SQLite.
 - `TEST_POSTGRESQL_URL`: only the tests of the database schema use it, next to SQLite.
+
+CI runs the tests in several processes, which you can do as well, if the computer has enough memory:
+
+```bash
+pip install --require-hashes -r backend/requirements-tests.txt
+pytest -q -n auto --dist loadfile -m "not alone" backend
+pytest -q -m alone backend
+```
+
+Each process has its own folder and, with PostgreSQL, its own database next to the given one. All tests of a file run in the same process. Mark a test with `@pytest.mark.alone` if it fails when the computer is busy, for example because something has to happen within a second. A test must not use a fixed port or file outside of `tmp_path`.
 
 CI runs all tests with both databases. Where they need different SQL, use the expressions in `backend/app/sql.py`, and do not ask for the name of the database.
 

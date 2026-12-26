@@ -1617,9 +1617,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const sortedByDate =
     photosComplete && !finder.ranks && (photoOrder === 'newest' || photoOrder === 'oldest')
   // It names what the photos do not share: the time, if all are of one day.
+  // A chosen year or month still has several days.
+  const dayChosen = Boolean(selectedDateKey && normalizedDay)
   const dateScale = useMemo(
-    () => (!sortedByDate ? null : selectedDayKey ? 'time' : scaleOf(visible.map(photoDate))),
-    [sortedByDate, selectedDayKey, visible]
+    () => (!sortedByDate ? null : dayChosen ? 'time' : scaleOf(visible.map(photoDate))),
+    [sortedByDate, dayChosen, visible]
   )
 
   const selectedPhotos = useMemo(() => {

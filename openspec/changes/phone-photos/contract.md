@@ -119,6 +119,7 @@ Of the content of `changes`, the app only reads `times` of `phone-marks`, for th
 
 | Table | What the interface puts there |
 | --- | --- |
+| `facts` | `library.<other scope>` with `apart` (the user began empty, the other library stays locked) or `taken` (it was taken over). Without a row, the user is still asked |
 | `projects` | A project made on the phone: `confirmed` 0, and a change `project`. The project of a rule: `confirmed` 0, and no change, because the backup makes it. A project of the server that a photo of the phone is in: `confirmed` 1. `gone` 1 when the server does not list it any more, or when the rule says `projectGone`. `dataJson`: `{client, note, tags, archived}` |
 | `inProjects` | **The app makes no rows here.** After each look at the gallery, the interface puts the photos of a rule into its project. `rating`, `label` and `flag` are empty until the user sets them, and `none` or 0 after they are taken away. `editsJson`: `{"quick_fix": {…}}`, or `{}` if the user has taken away all edits |
 

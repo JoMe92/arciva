@@ -16,6 +16,7 @@ import {
   newDocument,
 } from './document'
 import { pageSeconds } from './videoLength'
+import { LeftOutNote } from '../phone/PhoneNotes'
 import { t } from '../../shared/i18n'
 import { countPages, countPhotos } from '../../shared/countPhotos'
 
@@ -55,12 +56,15 @@ const usualPerPage = (kind: Kind, photos: number) =>
 /** Starts a draft with the chosen photos, and opens it. */
 export default function NewCreationDialog({
   photos: chosen,
+  leftOut = 0,
   projectId,
   title: suggestedTitle,
   kind: wantedKind = 'pages',
   onClose,
 }: {
   photos: ChosenPhoto[]
+  /** Photos that the server does not have yet. */
+  leftOut?: number
   /** The project whose edits the photos have. */
   projectId: string | null
   title: string
@@ -131,6 +135,7 @@ export default function NewCreationDialog({
         }}
         className="space-y-4"
       >
+        <LeftOutNote number={leftOut} />
         <SegmentedChoice
           label={t('What it becomes')}
           name="creation-kind"

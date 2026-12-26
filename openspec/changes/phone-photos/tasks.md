@@ -46,26 +46,23 @@ Each part can be released on its own. Parts 1 to 7 need no AI. Parts 4 and 5 nee
 - [x] 4.2 Move the calls of `fetch` outside `shared/api/` into it
 - [x] 4.4 Plugin that keeps rows in a SQLite file of the app, for Android. Survives a full phone and a restart in the middle of a write
 - [x] 4.5 Local library: photos of the chosen albums with an ID from the phone, their stars, flags, labels and edits
-- [ ] 4.6 Photos of the phone open in the large view and in the editor, with pictures from the app. Editing needs Android 10 or later, and older phones say so
+- [x] 4.6 Photos of the phone open in the large view and in the editor, with pictures from the app. Editing needs Android 10 or later, and older phones say so
 - [x] 4.7 Projects on the phone, and photos of the phone in projects of the server
 - [x] 4.8 The upload brings the ID of the phone. Changes follow after the original, and are merged if the server had the file
 - [ ] 4.9 "Free up space" leaves photos whose changes wait. "This phone" says how many changes wait, and the notification of the backup says that changes wait
+  - Done: the photos that stay, and both on "This phone". Open: the notification
 - [x] 4.10 The same tests ask the local library and the real server, and compare the answers
 - [ ] 4.13 A row finds its file again after a move, a rebuilt list of media and on a new phone. It gets its checksum at the latest with its first change
 - [x] 4.14 Address for the decoded photo of the gallery, up to the limit of pixels, also for HEIC
-- [ ] 4.15 Films in the local library: rated and flagged, opened in the gallery
-- [ ] 4.16 The ID of the phone as a wish: the answer names the ID that counts, the local library follows in one step and tells the interface. Same ID again, ID of another account, two rows with the same content
-  - Done: rows, requests and the outbox follow. Open: open lists, the selection and the editor, with `onPhotoId`
-- [ ] 4.17 A file whose content changed gets a new row and ID, and the app asks about its edits
+- [x] 4.15 Films in the local library: rated and flagged, opened in the gallery
+- [x] 4.16 The ID of the phone as a wish: the answer names the ID that counts, the local library follows in one step and tells the interface. Same ID again, ID of another account, two rows with the same content
+- [x] 4.17 A file whose content changed gets a new row and ID, and the app asks about its edits
 - [x] 4.18 All waiting changes in the SQLite file, per server and account. The update carries the old ones over first
 - [x] 4.19 The upload carries stars, flag, label and "edits follow". The server keeps `assets.edits_pending` and clears it when the first edits arrive
-- [ ] 4.20 The requests of the first step, about 30, and what is hidden. Lists of server and phone merged, with tests for a filtered list and for pages across both
-  - Done: the answers, the merged lists and their tests. Open: hiding in the interface, with `canDo` and `phone_left_out`
-- [ ] 4.21 "Photos that are gone" on "This phone". Nothing is dropped by time
-- [ ] 4.22 States "In the trash of Arciva" and "Deleted in Arciva" for photos of the phone
-  - Done: such photos leave the lists, their changes stay and are named with the reason. Open: showing them
-- [ ] 4.23 The library remembers server and account. Another server: empty library, or take over with new IDs. Another account: empty library
-  - Done: libraries by server and account, and taking one over. Open: the question to the user
+- [x] 4.20 The requests of the first step, about 30, and what is hidden. Lists of server and phone merged, with tests for a filtered list and for pages across both
+- [x] 4.21 "Photos that are gone" on "This phone". Nothing is dropped by time
+- [x] 4.22 States "In the trash of Arciva" and "Deleted in Arciva" for photos of the phone
+- [x] 4.23 The library remembers server and account. Another server: empty library, or take over with new IDs. Another account: empty library
 - [x] 4.24 After the upload, the interface puts a photo into every project it has on the phone, and sends the changes of each project
 - [x] 4.25 Changes of a photo whose project was deleted wait on the phone, and "gone" drops none of them
 - [x] 4.11 Tests: restart with waiting changes, photo deleted or moved in the gallery, same file from a computer, second account

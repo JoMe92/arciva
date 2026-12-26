@@ -201,7 +201,7 @@ With a server, a photo of the phone is in the local library until the server has
 - The begin of an upload sends the ID of the phone. The answer always names the ID that counts.
 - If it differs, the local library changes its rows, its projects and its waiting changes to the new ID in one step, and tells the interface, so that open lists and the editor follow.
 - Starting again with the same ID gives the same upload and a new token. If an ID is taken, by another account or by a photo with other content, the server makes a new one and names it in the answer. So the phone has one case to handle, not two, and learns nothing about others.
-- **The ID belongs to the content.** If another app changes the file in the gallery, its checksum is new: it gets a new row and a new ID. The old row keeps its state, and the app asks whether the edits go over to the new picture.
+- **The ID belongs to the content.** If another app changes the file in the gallery, its checksum is new: it gets a new row and a new ID. The old row keeps its state, and the app asks once whether the edits go over to the new picture. It asks only for photos that no server has and that have stars, edits or a project: if the server has the old picture, both stay as two photos. Where the new picture has stars or edits already, these count. One answer counts for all photos that are asked about.
 - Several photos of the gallery with the same content become one photo on the server. On the phone their rows become one row with several places in the gallery, as soon as the checksum shows it and at the latest when the server names the ID. Their changes are merged as for two devices.
 
 **One store for changes.** All waiting changes are kept in the SQLite file of the app, also those for photos of the server, per server and account. Today they are in the storage of the WebView, which is gone when the address changes. The system may also empty it, which is not confirmed (see [research.md](research.md#10-storage-of-a-webview-on-android)). The update carries the old ones over before anything else. "Free up space" and "delete from the phone" ask this one store, and leave every photo that has a waiting change.
@@ -220,7 +220,7 @@ With a server, a photo of the phone is in the local library until the server has
 
 - **Gone from the gallery.** The photo disappears from the timeline and from its projects. Its changes are never dropped because time has passed. They are dropped when the user removes the photo in Arciva, or confirms the list "Photos that are gone" on "This phone". So they are still there if the photo comes back, for example after a move between folders. While the permission is missing, a drive is absent or Android rebuilds its list of media, nothing counts as gone.
 - **How a row finds its file again.** The ID that Android gives a photo can change: after a move to another drive, after Android has rebuilt its list, and always on another phone. So a row keeps the drive, this ID, folder, name, size, the time the photo was taken, and the checksum. A file is looked for by its ID, then by name, size and time, then by checksum. On a new phone, on which the saved file of the edits was read, only the checksum counts. A row gets its checksum at the latest with its first change, so that no edit is without one.
-- **Deleted in Arciva before.** A photo of the phone whose file the account has in the trash or has deleted gets the state "In the trash of Arciva" or "Deleted in Arciva". It is counted on "This phone", keeps its changes, and has two actions: import it on purpose, or remove it from Arciva.
+- **Deleted in Arciva before.** A photo of the phone whose file the account has in the trash or has deleted gets the state "In the trash of Arciva" or "Deleted in Arciva". It is counted on "This phone", keeps its changes, and has two actions: get it back, or remove its changes. A photo in the trash is restored there. One that was deleted is chosen under "Import photos" in a project, because the import by hand sends every file.
 - **Changed by another app.** The file gets a new row and a new ID, see above.
 
 ### Without a server
@@ -275,6 +275,7 @@ Photos that no rule covers stay on the phone only, with their changes. The page 
 
 - Only the same account on the same server takes it over without a question.
 - For another server the app asks: start with an empty library, while the old one is kept apart and locked, or take over the photos with new IDs for photos and projects.
+- The answer is kept with the library in the app, not in the page. After "Begin empty", "This phone" still offers to take the old one over. The old library itself stays as it was in both cases.
 - Another account on the same server starts with an empty library, and the old one is kept apart and locked. It sees no photo, project or change of it.
 
 **Logging out** asks what happens with the library of the phone: it stays on the phone without an account, or it is removed from Arciva. Staying is the first choice, because it is the only copy of the edits. What was kept of the server is removed in both cases, as today.

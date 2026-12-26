@@ -27,6 +27,8 @@ export type ProjectPreviewImageApi = {
   medium_url?: string | null
   grid_url?: string | null
   order: number
+  /** Only this phone has it, so it cannot be chosen as the cover. */
+  on_phone?: boolean
   width: number | null
   height: number | null
 }

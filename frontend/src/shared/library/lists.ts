@@ -325,6 +325,8 @@ function textOf(values: Uint8Array | Uint32Array | Float64Array): string {
 
 const KINDS = { JPEG: 0, RAW: 1, VIDEO: 2 }
 const IMPORT_DATE = 4
+/** Only the phone has it. The list of a server never says this. */
+const ON_PHONE = 8
 export const NO_PHOTOS: CompactPhotoList = {
   total: 0,
   count: 0,
@@ -421,7 +423,7 @@ export async function compactPhotos(
     for (let index = 0; index < 16; index += 1)
       nextIds[place * 16 + index] = parseInt(hex.slice(index * 2, index * 2 + 2), 16)
     nextTimes[place] = Date.parse(wallTime(item.taken ?? 0))
-    nextKinds[place] = KINDS[typeOf(item)]
+    nextKinds[place] = KINDS[typeOf(item)] | ON_PHONE
     if (members.has(item.id)) nextMembers.push(place)
   })
   const moved = (text: string) =>

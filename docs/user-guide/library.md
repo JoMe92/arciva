@@ -17,6 +17,8 @@ As long as a search or a filter is active, a bar above the photos says so. It na
 
 Photos that the [backup of the app](phone.md#back-up-the-photos-of-the-phone) sent have a small phone on their picture, and **From: Phone** in their details. The filter **Phone photos** shows all photos, those **Without phone photos**, or **Only phone photos**. It also works on the map and for similar photos. The device remembers your choice, and the bar above the photos names it. You can also search for "phone".
 
+In the app for Android, a photo with **On phone** is not on the server yet. You can already rate and edit it in a project, see [Photos that only the phone has](phone.md#photos-that-only-the-phone-has). A search or a filter that only the server can answer leaves these photos out, and a line above the photos says so.
+
 If a photo is marked wrongly, or not marked at all, select it and choose **From the phone** or **Not from the phone** under **More**. **Undo** takes it back.
 
 ### Smart albums

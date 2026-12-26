@@ -47,7 +47,8 @@ beforeEach(() => {
   server = new FakeServer()
   server.project(P)
 })
-afterEach(() => {
+afterEach(async () => {
+  await closeLast()
   phone.remove()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
@@ -132,7 +133,7 @@ describe('lists of server and phone', () => {
       )
       expect(found).toEqual(all.slice(offset).map((id) => idOf(id.slice(0, 8))))
       expect([...bytes(body.kinds)]).toEqual(
-        all.slice(offset).map((_, index) => ((index + offset) % 3 === 1 ? 0 : 1))
+        all.slice(offset).map((_, index) => ((index + offset) % 3 === 1 ? 8 : 1))
       )
       expect([...new Uint32Array(bytes(body.members).buffer)]).toEqual(
         all.slice(offset).map((_, index) => index)
@@ -502,13 +503,19 @@ describe('whose library it is', () => {
     server.photo(ONE, JUNE)
     phone.uploaded(ONE)
     const real = fetch
+    // The first one may be asked again before it goes on.
     let goOn: (() => void) | undefined
+    const mayGoOn = new Promise<void>((done) => (goOn = done))
+    let waits = false
     vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
-      if (/assets:link/.test(url)) await new Promise<void>((done) => (goOn = done))
+      if (/assets:link/.test(url)) {
+        waits = true
+        await mayGoOn
+      }
       return real(url, init)
     })
     const sending = sendLibrary()
-    await vi.waitFor(() => expect(goOn).toBeTruthy())
+    await vi.waitFor(() => expect(waits).toBe(true))
     await closeLibrary()
     goOn!()
     await sending

@@ -16,7 +16,7 @@ from test_agent_tools import chat  # noqa: F401
 from test_image_pipeline import add_photo  # noqa: F401
 from test_photo_analysis import analysis, claude, import_photo  # noqa: F401
 from test_project_backup import second_account  # noqa: F401
-from test_turning import _photo
+from test_object_tools import _with_preview
 
 USER = uuid.UUID("12345678-1234-5678-1234-567812345678")
 PHONE = {"source": "phone", "kind": "photo", "kind_by": "model"}
@@ -73,7 +73,7 @@ def phone_photo(add_photo, TestSessionLocal):  # noqa: F811
     """A photo with a file, as the backup of a phone sent it."""
 
     async def _add(name="p.jpg", **values):
-        asset = await add_photo(_photo(), name)
+        asset = await _with_preview(add_photo, name=name)
         async with TestSessionLocal() as db:
             await db.execute(
                 update(models.Asset)
@@ -114,7 +114,7 @@ async def test_nothing_of_a_phone_is_sent_before_the_user_allows_it(
 ):
     assert switched_on["phone"] == "no"
     photo = await phone_photo()
-    camera = (await add_photo(_photo())).id
+    camera = (await _with_preview(add_photo)).id
     for again in (False, True):
         await _describe(client, photo, camera, again=again)
         while await analysis.analyze_waiting({}):
@@ -279,7 +279,7 @@ async def test_photos_of_a_phone_wait_behind_all_others(
     now = datetime.now(timezone.utc)
     old = await phone_photo(taken_at=now - timedelta(days=9))
     new = await phone_photo(taken_at=now)
-    camera = (await add_photo(_photo())).id
+    camera = (await _with_preview(add_photo)).id
     for id_ in (old, new, camera):
         await _describe(client, id_)
     order = []
@@ -298,7 +298,7 @@ async def test_the_assistant_only_sees_what_is_allowed(
 ):
     call = await chat()
     photo, other = await phone_photo(), await phone_photo()
-    camera = (await add_photo(_photo())).id
+    camera = (await _with_preview(add_photo)).id
 
     async def look(*ids):
         return getattr(await call("look", photos=call.n(*ids)), "type", "text")

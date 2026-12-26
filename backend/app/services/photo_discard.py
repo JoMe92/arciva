@@ -11,6 +11,7 @@ from uuid import UUID
 
 from sqlalchemy import ColumnElement, and_, exists, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from .. import models, schemas
 from . import recognition_settings, thing_kinds
@@ -42,9 +43,11 @@ def worth_of(analysis: models.PhotoAnalysis) -> Worth | None:
 async def suggested(db: AsyncSession, user_id: UUID) -> ColumnElement[bool]:
     """A condition on ``Asset``. It reads what is known now, so that a name for a person,
     a star or edits of the phone end a suggestion at once."""
-    asset, analysis = models.Asset, models.PhotoAnalysis
-    link, state = models.ProjectAsset, models.MetadataState
-    thing, subject = models.PhotoThing, models.Subject
+    asset = models.Asset
+    # Names of their own, as most lists ask for some of these tables, too.
+    analysis = aliased(models.PhotoAnalysis)
+    link, state = aliased(models.ProjectAsset), aliased(models.MetadataState)
+    thing, subject = aliased(models.PhotoThing), aliased(models.Subject)
     reason = analysis.details["discard"]["reason"].as_string()
     accident = reason == "accident"
     # A contract looks dull and is important.

@@ -29,3 +29,18 @@ it.each(examples.map((example) => [example.name, example] as const))(
     })
   }
 )
+
+it('keeps colors inside of black and white, however strong they become', () => {
+  const film: FilmState = {
+    ...examples.find((example) => example.film.kind === 'slide')!.film,
+    ...{ black: [0, 0, 0], white: [1, 1, 1], brightness: 0, contrast: 0, blacks: 0, whites: 0 },
+    ...{ temperature: 0, tint: 0, saturation: 2, paper: null },
+  }
+  const pixels = [
+    [255, 0, 0, 255],
+    [0, 255, 255, 255],
+    [0, 0, 0, 255],
+    [255, 255, 255, 255],
+  ]
+  expect([...developFilm(Uint8Array.from(pixels.flat()), film)]).toEqual(pixels.flat())
+})

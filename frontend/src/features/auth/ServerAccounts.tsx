@@ -118,7 +118,7 @@ function Accounts() {
           finish(t('{email} and all of its photos are being deleted.', { email: account.email }))
         }}
       >
-        <p className="message message--danger">
+        <p className="message message--warning">
           {t('This deletes the account with all of its photos, {value}. It cannot be undone.', {
             value: formatBytes(account.used_bytes),
           })}

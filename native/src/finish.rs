@@ -1,7 +1,7 @@
 //! The last steps of an export: sharpening for the output, and a watermark.
 
 use crate::photo::Rendered;
-use fast_image_resize::{images::Image, PixelType, ResizeOptions, Resizer};
+use fast_image_resize::{images::Image, images::ImageRef, PixelType, ResizeOptions, Resizer};
 use rayon::prelude::*;
 
 /// Weaker differences are noise more often than detail.
@@ -104,7 +104,7 @@ pub fn stamp(photo: &mut Rendered, mark: &Mark) -> Result<(), String> {
         side(mark.height, photo.height),
     );
 
-    let source = Image::from_vec_u8(mark.width, mark.height, mark.mask.clone(), PixelType::U8)
+    let source = ImageRef::new(mark.width, mark.height, &mark.mask, PixelType::U8)
         .map_err(|e| e.to_string())?;
     let mut mask = Image::new(width, height, PixelType::U8);
     Resizer::new()

@@ -604,6 +604,12 @@ class UploadInitIn(BaseModel):
     sha256: Optional[Sha256] = None
 
 
+class ServerFeatures(BaseModel):
+    """What this server can do. An app that is newer hides what is missing here."""
+
+    features: list[str]
+
+
 class UploadInitOut(BaseModel):
     asset_id: UUID
     upload_token: str
@@ -778,6 +784,12 @@ class AssetListItem(BaseModel):
     exported: bool = False
     # Quarters of a full turn that the photo was turned. Edits are for the turned photo.
     turn: int = 0
+    # "phone" for photos that the backup of a phone sent.
+    source: Optional[str] = None
+    # Of a photo of a phone: photo, screenshot, document, note or received.
+    kind: Optional[str] = None
+    # A ThumbHash as text, shown until the picture is there.
+    placeholder: Optional[str] = None
 
 
 class StackedPhotos(BaseModel):
@@ -1678,6 +1690,12 @@ class HubAsset(BaseModel):
     label: ColorLabel = ColorLabel.NONE
     projects: List[HubAssetProjectRef] = Field(default_factory=list)
     pair_asset_id: Optional[UUID] = None  # Legacy/Internal use
+    # "phone" for photos that the backup of a phone sent.
+    source: Optional[str] = None
+    # Of a photo of a phone: photo, screenshot, document, note or received.
+    kind: Optional[str] = None
+    # A ThumbHash as text, shown until the picture is there.
+    placeholder: Optional[str] = None
 
 
 class HubProjectSummary(BaseModel):

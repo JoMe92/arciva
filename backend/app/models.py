@@ -212,7 +212,7 @@ class ColorLabel(str, enum.Enum):
 FILE_NAME_LENGTH = 300
 FILE_NAME = f"lower(substr(original_filename, 1, {FILE_NAME_LENGTH}))"
 #: SQLite is told to read these, see `_photos_query` in services/assets.py.
-LISTED_ASSETS = "ix_assets_row"
+LISTED_ASSETS = "ix_assets_row_source"
 LISTED_LINKS = "ix_project_assets_listed"
 BROKEN_ASSETS = "ix_assets_broken"
 UNEXPLAINED_ANALYSES = "ix_photo_analyses_unexplained"
@@ -240,7 +240,7 @@ class Asset(Base):
         # Everything that finds and sorts the photos of the library. The rows themselves
         # are large, so a library of 300,000 photos is read from here only.
         Index(
-            "ix_assets_listed",
+            "ix_assets_listed_source",
             "user_id",
             "status",
             "trashed_at",
@@ -248,10 +248,12 @@ class Asset(Base):
             "created_at",
             "id",
             "format",
+            "source",
+            "kind",
         ),
         # The same for the search. PostgreSQL cannot index texts of any length.
         Index(
-            "ix_assets_search",
+            "ix_assets_search_source",
             "user_id",
             "status",
             "trashed_at",
@@ -260,6 +262,8 @@ class Asset(Base):
             "id",
             "search_terms",
             "original_filename",
+            "source",
+            "kind",
             info={"dialect": "sqlite"},
         ).ddl_if(dialect="sqlite"),
         # A row of the list of a project, see `_LIST_COLUMNS` in services/assets.py. The
@@ -278,6 +282,9 @@ class Asset(Base):
             "height",
             "turn",
             "developed",
+            "source",
+            "kind",
+            "placeholder",
             info={"dialect": "sqlite"},
         ).ddl_if(dialect="sqlite"),
         # Files of one shot have the same name, see services/pairing.py.
@@ -296,13 +303,15 @@ class Asset(Base):
         # For everything that starts with the photos of a project: whether each of them
         # is shown, and its place in the order of the library.
         Index(
-            "ix_assets_dated",
+            "ix_assets_dated_source",
             "id",
             "user_id",
             "status",
             "trashed_at",
             "taken_at",
             "created_at",
+            "source",
+            "kind",
         ),
         Index("ix_assets_camera", "user_id", "status", "trashed_at", "camera"),
         Index("ix_assets_lens", "user_id", "status", "trashed_at", "lens"),
@@ -432,6 +441,19 @@ class Asset(Base):
         String(64), nullable=True, unique=False
     )
     reference_count: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    # "phone" if the backup of a phone sent it, "not-phone" if a user took that back.
+    # NULL means that nobody has said. The filter `origin` is something else.
+    source: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)
+    # What a photo of a phone shows: photo, screenshot, document, note or received.
+    kind: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)
+    # Who said so: rule, model, ai or user. Nothing replaces what the user said.
+    kind_by: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)
+    # The user wants to keep it, so that no analysis suggests to delete it.
+    keep: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True)
+    # True until the edits that the phone has announced with the upload are here.
+    edits_pending: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True)
+    # A ThumbHash as text, for a blurred tile while the picture is not loaded.
+    placeholder: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
     # Set while the photo is in the trash.
     trashed_at: Mapped[Optional[datetime]] = mapped_column(
         DateTime(timezone=True), nullable=True
@@ -615,7 +637,7 @@ class ProjectAsset(Base):
             sqlite_where=text(CHOSEN),
             postgresql_where=text(CHOSEN),
         ),
-        # All photos of a project in the order in which `ix_assets_row` has them, so that
+        # All photos of a project in the order in which `ix_assets_row_source` has them, so that
         # a hard disk reads both from the start to the end.
         Index(
             LISTED_LINKS,
@@ -1157,6 +1179,9 @@ class PhotoAnalysis(Base):
     # What the score is based on, see photo_suggestions.opinion_of. Technique,
     # composition and subject have 0 to 100 each. Earlier versions kept only these.
     details: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON, nullable=True)
+    # Whether the owner would miss a photo of a phone, from 0 to 100. The reason is in
+    # the details.
+    discard: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     # Quarters of a full turn, clockwise.
     turned: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     error: Mapped[Optional[str]] = mapped_column(Text, nullable=True)

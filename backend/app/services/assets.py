@@ -143,6 +143,9 @@ def serialize_asset_item(
         metadata_state=schemas.PhotoEdits(edits=edits) if edits else None,
         exported=exported,
         turn=asset.turn or 0,
+        source=asset.source,
+        kind=asset.kind,
+        placeholder=asset.placeholder,
     )
 
 
@@ -156,7 +159,7 @@ _LIST_COLUMNS = (
         "asset",
         models.Asset,
         "id sha256 status taken_at original_filename metadata_warnings created_at"
-        " width height turn developed",
+        " width height turn developed source kind placeholder",
     ),
     _bundle(
         "link", models.ProjectAsset, "id project_id asset_id is_preview preview_order"
@@ -240,7 +243,7 @@ _RAW_COLUMNS = (
         "rating color_label picked rejected edits source_project_id",
     ),
     is_exported().label("exported"),
-    *raw_columns(models.Asset, "developed"),
+    *raw_columns(models.Asset, "developed source kind placeholder"),
 )
 
 

@@ -213,3 +213,37 @@ def test_sealed_secrets_need_the_same_key(monkeypatch):
     monkeypatch.setattr(sealed, "get_settings", lambda: other)
     assert sealed.unseal(box) is None
     assert sealed.unseal(None) is None
+
+
+@pytest.mark.asyncio
+async def test_lists_of_an_earlier_version_learn_about_phones(tmp_path):
+    engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'app.db'}")
+    columns = ("source", "kind", "kind_by", "keep", "edits_pending", "placeholder")
+    replaced = ("listed", "search", "row", "dated")
+    try:
+        await ensure_base_schema(engine)
+        async with engine.begin() as conn:
+            for name in replaced:
+                await conn.execute(text(f"DROP INDEX ix_assets_{name}_source"))
+                await conn.execute(
+                    text(f"CREATE INDEX ix_assets_{name} ON assets (id)")
+                )
+            for name in columns:
+                await conn.execute(text(f"ALTER TABLE assets DROP COLUMN {name}"))
+            await conn.execute(text("ALTER TABLE photo_analyses DROP COLUMN discard"))
+
+        # API and worker both do this, one after the other.
+        await ensure_base_schema(engine)
+        await ensure_base_schema(engine)
+
+        async with engine.connect() as conn:
+            rows = await conn.execute(text("PRAGMA table_info('assets')"))
+            assert {row[1] for row in rows} >= set(columns)
+            rows = await conn.execute(text("PRAGMA table_info('photo_analyses')"))
+            assert "discard" in {row[1] for row in rows}
+            rows = await conn.execute(text("PRAGMA index_list('assets')"))
+            indexes = {row[1] for row in rows}
+            assert indexes >= {f"ix_assets_{name}_source" for name in replaced}
+            assert not indexes & {f"ix_assets_{name}" for name in replaced}
+    finally:
+        await engine.dispose()

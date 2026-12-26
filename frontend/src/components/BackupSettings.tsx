@@ -65,7 +65,7 @@ export default function BackupSettings() {
     },
     ...save,
   })
-  const run = useMutation({ mutationFn: runBackup, ...save })
+  const run = useMutation({ mutationFn: () => runBackup(), ...save })
   if (!data) {
     return error ? (
       <p role="alert" className="field-error">

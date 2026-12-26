@@ -18,7 +18,7 @@ export default function PhonePhotoDialog({
   const queryClient = useQueryClient()
   const open = useMutation({ mutationFn: () => openInGallery(photo.id) })
   const backUp = useMutation({
-    mutationFn: runBackup,
+    mutationFn: () => runBackup(),
     onSuccess: (status) => {
       queryClient.setQueryData(BACKUP_KEY, status)
       onClose()

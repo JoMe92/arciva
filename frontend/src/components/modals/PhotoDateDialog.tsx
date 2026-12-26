@@ -3,21 +3,21 @@ import type { PhotoDatesChange } from '../../shared/api/hub'
 import { captureTime } from '../../shared/captureTime'
 import SegmentedChoice from '../SegmentedChoice'
 import ModalShell from './ModalShell'
-import { LOCALE } from '../../shared/language'
 import { t } from '../../shared/i18n'
 import { countPhotos } from '../../shared/countPhotos'
+import { formatDateTime } from '../../shared/format'
 
 const FORM_ID = 'photo-date-form'
-const FIELD =
-  'h-11 w-full min-w-0 rounded-[14px] border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-3 text-[14px]'
-const HINT = 'text-[13px] text-[var(--text-muted,#6B645B)]'
-const DATE = new Intl.DateTimeFormat(LOCALE, { dateStyle: 'medium', timeStyle: 'short' })
 
 type Way = 'set' | 'move' | 'file'
 const WAYS: { value: Way; label: string }[] = [
   { value: 'set', label: t('Set') },
   { value: 'move', label: t('Move') },
   { value: 'file', label: t('From file') },
+]
+const DIRECTIONS = [
+  { value: 'later', label: t('Later') },
+  { value: 'earlier', label: t('Earlier') },
 ]
 const UNITS = [
   { name: 'days', label: t('Days'), seconds: 86400, max: 100000 },
@@ -96,8 +96,8 @@ export default function PhotoDateDialog({
         {way === 'set' ? (
           <>
             <div className="grid max-w-sm grid-cols-[3fr_2fr] gap-3">
-              <label className="space-y-1 text-[13px]">
-                <span>{t('Date')}</span>
+              <label className="field-label min-w-0">
+                {t('Date')}
                 <input
                   type="date"
                   required
@@ -105,39 +105,36 @@ export default function PhotoDateDialog({
                   max="9998-12-31"
                   value={day}
                   onChange={(event) => setDay(event.target.value)}
-                  className={FIELD}
+                  className="field"
                 />
               </label>
-              <label className="space-y-1 text-[13px]">
-                <span>{t('Time')}</span>
+              <label className="field-label min-w-0">
+                {t('Time')}
                 <input
                   type="time"
                   required
                   value={time}
                   onChange={(event) => setTime(event.target.value)}
-                  className={FIELD}
+                  className="field"
                 />
               </label>
             </div>
-            {count > 1 ? <p className={HINT}>{t('All photos get the same date.')}</p> : null}
+            {count > 1 ? <p className="field-hint">{t('All photos get the same date.')}</p> : null}
           </>
         ) : way === 'move' ? (
           <>
-            <div className="grid max-w-sm grid-cols-2 gap-3 sm:max-w-none sm:grid-cols-4 short:max-w-none short:grid-cols-4">
-              <label className="space-y-1 text-[13px]">
-                <span>{t('Direction')}</span>
-                <select
-                  value={earlier ? 'earlier' : 'later'}
-                  onChange={(event) => setEarlier(event.target.value === 'earlier')}
-                  className={FIELD}
-                >
-                  <option value="later">{t('Later')}</option>
-                  <option value="earlier">{t('Earlier')}</option>
-                </select>
-              </label>
+            <SegmentedChoice
+              label={t('Direction')}
+              labelled
+              name="photo-date-direction"
+              options={DIRECTIONS}
+              value={earlier ? 'earlier' : 'later'}
+              onChange={(value) => setEarlier(value === 'earlier')}
+            />
+            <div className="grid max-w-sm grid-cols-3 gap-3">
               {UNITS.map(({ name, label, max }) => (
-                <label key={name} className="space-y-1 text-[13px]">
-                  <span>{label}</span>
+                <label key={name} className="field-label min-w-0">
+                  {label}
                   <input
                     type="number"
                     inputMode="numeric"
@@ -148,30 +145,32 @@ export default function PhotoDateDialog({
                     onChange={(event) =>
                       setSpan({ ...span, [name]: Math.trunc(Number(event.target.value)) || 0 })
                     }
-                    className={FIELD}
+                    className="field"
                   />
                 </label>
               ))}
             </div>
-            <p className={HINT} aria-live="polite">
+            <p className="field-hint" aria-live="polite">
               {known && seconds
                 ? t('{value} becomes {value2}.', {
-                    value: DATE.format(new Date(known)),
+                    value: formatDateTime(known),
                     value2: moved(known, seconds),
                   })
                 : t('For a camera whose clock was wrong. The photos keep their distances.')}
             </p>
           </>
         ) : (
-          <p className={HINT}>
+          <p className="field-hint">
             {t(
               'Takes the date that the camera or the scanner stored in the file. If there is none, the capture date is unknown again.'
             )}
           </p>
         )}
-        <p className={HINT}>{t('The original files are not changed. Exports get the new date.')}</p>
+        <p className="field-hint">
+          {t('The original files are not changed. Exports get the new date.')}
+        </p>
         {error ? (
-          <p role="alert" className="text-[13px] text-[var(--danger,#C73A37)]">
+          <p role="alert" className="field-error">
             {error}
           </p>
         ) : null}
@@ -185,5 +184,5 @@ function moved(date: string, seconds: number): string {
   const time = new Date(new Date(`${date}Z`).getTime() + seconds * 1000)
   return Number.isNaN(time.getTime())
     ? t('another date')
-    : DATE.format(new Date(time.toISOString().replace('Z', '')))
+    : formatDateTime(time.toISOString().replace('Z', ''))
 }

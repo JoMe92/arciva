@@ -157,8 +157,9 @@ describe('CreationEditor', () => {
 
   it('changes white space, and adds a page', async () => {
     open()
-    fireEvent.change(await screen.findByLabelText(/White space around/), {
-      target: { value: '10' },
+    // A third of the way, as it ends at 30 %.
+    fireEvent.change(await screen.findByRole('slider', { name: /White space around/ }), {
+      target: { value: String(100 / 3) },
     })
     fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'New page' }))

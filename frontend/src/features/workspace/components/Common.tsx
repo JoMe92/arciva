@@ -261,11 +261,8 @@ export function NoResults({
             {say('Search by meaning')}
           </button>
         ) : null}
-        <button
-          onClick={onReset}
-          className="mt-1 px-3 py-2 rounded-md border border-[var(--border,#E1D3B9)] text-xs"
-        >
-          {say('Reset filters')}
+        <button type="button" onClick={onReset} className="btn btn--plain">
+          {say('Clear filters')}
         </button>
       </div>
     </div>

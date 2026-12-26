@@ -65,7 +65,7 @@ describe('Slideshow', () => {
 
   it('remembers the time for each photo', () => {
     const { unmount } = start()
-    fireEvent.change(screen.getByLabelText('Time for each photo'), { target: { value: '10' } })
+    fireEvent.click(screen.getByRole('radio', { name: '10 s' }))
     unmount()
     start()
     wait(9000)

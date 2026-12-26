@@ -26,6 +26,7 @@ import {
 import { droppedFiles, pathOf } from '../shared/droppedFiles'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import { isTouchDevice } from '../shared/photoFiles'
+import { formatDate } from '../shared/format'
 import { LOCALE } from '../shared/language'
 import { rich, count, t } from '../shared/i18n'
 
@@ -33,9 +34,9 @@ import { rich, count, t } from '../shared/i18n'
 const MANY_FOLDERS = 50
 const READING_POLL_MS = 1000
 
-const button = 'h-11 rounded-full border px-5 text-sm font-semibold disabled:opacity-60'
-const mainButton = `${button} border-transparent bg-[var(--primary,#A56A4A)] text-[var(--primary-contrast,#FFFFFF)] hover:bg-[var(--primary-strong,#8D5336)]`
-const otherButton = `${button} border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] hover:border-[var(--text-muted,#6B645B)]`
+// Each step of the page has one action that leads on.
+const mainButton = 'btn btn--primary'
+const otherButton = 'btn btn--secondary'
 const card =
   'rounded-2xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] p-4 text-sm'
 const muted = 'text-[var(--text-muted,#6B645B)]'
@@ -132,6 +133,8 @@ export default function Switch() {
   }, [user, welcome])
 
   const planShown = Boolean(plan)
+  // Only one step leads on at a time: choosing the files, bringing them, leaving the page.
+  const choosing = !planShown && !started
   useEffect(() => {
     // It is below the catalog, where nobody would look for it.
     if (planShown) planRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'end' })
@@ -235,7 +238,7 @@ export default function Switch() {
                     <button
                       type="button"
                       onClick={() => chooseApp(entry)}
-                      className="min-h-14 w-full rounded-2xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-4 text-left text-sm font-semibold hover:border-[var(--text-muted,#6B645B)]"
+                      className="btn btn--secondary min-h-14 w-full justify-start rounded-card text-left"
                     >
                       {entry.name}
                     </button>
@@ -263,7 +266,7 @@ export default function Switch() {
                   <button
                     type="button"
                     onClick={() => chooseApp(null)}
-                    className="-my-2 h-11 px-2 text-[13px] font-semibold underline"
+                    className="btn btn--plain btn--compact -my-2"
                   >
                     {t('Other app')}
                   </button>
@@ -305,7 +308,7 @@ export default function Switch() {
                       type="button"
                       disabled={sent !== null}
                       onClick={() => catalogInput.current?.click()}
-                      className={ready ? otherButton : mainButton}
+                      className={choosing && !ready ? mainButton : otherButton}
                     >
                       {catalogId ? t('Choose another catalog') : t('Choose catalog')}
                     </button>
@@ -313,7 +316,9 @@ export default function Switch() {
                   <button
                     type="button"
                     onClick={() => folderInput.current?.click()}
-                    className={otherApp.catalog && !ready ? otherButton : mainButton}
+                    className={
+                      choosing && !(otherApp.catalog && !ready) ? mainButton : otherButton
+                    }
                   >
                     {t('Choose folder with photos')}
                   </button>
@@ -365,7 +370,7 @@ export default function Switch() {
                         onClick={() => setCatalogId(entry.id)}
                         className={otherButton}
                       >
-                        {entry.name}, {new Date(entry.created_at).toLocaleDateString(LOCALE)}
+                        {entry.name}, {formatDate(entry.created_at)}
                       </button>
                     ))}
                   </div>
@@ -501,13 +506,9 @@ export default function Switch() {
                       [<Link to="/library" className="underline" />]
                     )}
                   </p>
-                  <button
-                    type="button"
-                    onClick={() => navigate('/')}
-                    className={`${mainButton} mt-3`}
-                  >
+                  <Link to="/" className={`${planShown ? otherButton : mainButton} mt-3`}>
                     {t('Go to the projects')}
-                  </button>
+                  </Link>
                 </section>
               ) : null}
             </>

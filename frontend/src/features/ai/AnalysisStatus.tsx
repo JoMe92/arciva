@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useProgressSlot } from '../hub/progressSlot'
 import ProgressButton from '../hub/components/ProgressButton'
+import { CloseIcon } from '../workspace/components/icons'
 import { countLabel } from '../hub/utils'
 import { t } from '../../shared/i18n'
 import { LOCALE } from '../../shared/language'
@@ -49,10 +50,11 @@ export default function AnalysisStatus({ waiting }: { waiting: number }) {
           <button
             type="button"
             aria-label={t('Hide AI analysis')}
+            title={t('Hide AI analysis')}
             onClick={() => setOpen(false)}
-            className="h-11 w-11 flex-shrink-0 text-lg"
+            className="icon-button icon-button--plain"
           >
-            ×
+            <CloseIcon className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
       ) : null}

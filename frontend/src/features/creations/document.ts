@@ -10,6 +10,7 @@ import type {
 } from '../../shared/api/creations'
 import { collagePlaces } from '../workspace/socialCanvas'
 import { t } from '../../shared/i18n'
+import { formatDuration, formatSize } from '../../shared/format'
 
 export type Format = CreationSize & {
   id: string
@@ -86,6 +87,8 @@ export type Spacing = {
   gap: number
 }
 export const NORMAL_SPACING: Spacing = { border: 0.05, gap: 0.025 }
+/** Of music. Leaves room for the sound of the videos. */
+export const USUAL_VOLUME = 0.8
 const NO_SPACING: Spacing = { border: 0, gap: 0 }
 
 export const NEW_FILM: CreationFilm = { seconds: 4, transition: 'fade', motion: true }
@@ -103,11 +106,8 @@ export const secondsOf = (page: CreationPage, film: CreationFilm) => page.second
 export const filmLength = (pages: CreationPage[], film: CreationFilm) =>
   pages.reduce((sum, page) => sum + secondsOf(page, film), 0)
 
-/** Like "1:05". */
-export const timeLabel = (seconds: number) => {
-  const whole = Math.round(seconds)
-  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`
-}
+/** Like "1:05". Moved: `formatDuration` in `shared/format.ts`. */
+export const timeLabel = formatDuration
 
 /** The space that the photos of a page have, or the usual one if they lie freely. */
 export function spacingOf({ items }: CreationPage, { width, height }: CreationSize): Spacing {
@@ -453,7 +453,7 @@ export const photoIdsOf = (pages: CreationPage[]) => [
 
 /** How a size is shown: paper in centimetres, screens in pixels. */
 export const sizeLabel = ({ width, height, unit }: CreationSize) =>
-  unit === 'mm' ? `${width / 10} × ${height / 10} cm` : `${width} × ${height} px`
+  unit === 'mm' ? formatSize(width / 10, height / 10, 'cm') : formatSize(width, height, 'px')
 
 /** Equal content, whatever order the fields have. The server writes null for what is not set. */
 export const sameContent = (a: unknown, b: unknown): boolean => {

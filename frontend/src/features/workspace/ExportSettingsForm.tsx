@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import type { ExportSharpening, WatermarkPlace } from '../../shared/api/exports'
 import { hasQuality, type ExportSettingsSnapshot } from './exportPresets'
+import { formatPercent } from '../../shared/format'
 import { t } from '../../shared/i18n'
 
 const MIN_LONG_EDGE = 256
@@ -277,8 +278,8 @@ export function ExportSettingsForm({
             </select>
           </Field>
           <Field
-            label={t('Width of the watermark: {value} %', {
-              value: Math.round(watermark.size * 100),
+            label={t('Width of the watermark: {value}', {
+              value: formatPercent(watermark.size),
             })}
           >
             <input
@@ -292,8 +293,8 @@ export function ExportSettingsForm({
             />
           </Field>
           <Field
-            label={t('Opacity of the watermark: {value} %', {
-              value: Math.round(watermark.opacity * 100),
+            label={t('Opacity of the watermark: {value}', {
+              value: formatPercent(watermark.opacity),
             })}
           >
             <input

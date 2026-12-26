@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import OptionCards from '../../../components/OptionCards'
 import SegmentedChoice from '../../../components/SegmentedChoice'
 import ModalShell from '../../../components/modals/ModalShell'
 import { triggerBrowserDownload } from '../../../shared/downloads'
@@ -17,9 +18,11 @@ import {
   MAX_COLLAGE,
   SOCIAL_TEMPLATES,
 } from '../socialCanvas'
+import { SliderControl } from '../components/QuickFixSlider'
 import { ChevronLeftIcon, ChevronRightIcon } from '../components/icons'
 import type { Photo } from '../types'
 import { t } from '../../../shared/i18n'
+import { formatNumber, formatPercent, formatSize } from '../../../shared/format'
 
 const BACKGROUNDS = [
   { color: '#ffffff', name: t('White') },
@@ -27,6 +30,19 @@ const BACKGROUNDS = [
   { color: '#1f1e1b', name: t('Charcoal') },
   { color: '#000000', name: t('Black') },
 ]
+
+const FORMATS = SOCIAL_TEMPLATES.map(({ id, label, description }) => ({
+  value: id,
+  title: label,
+  text: description,
+}))
+const FILL = [
+  { value: 'whole', label: t('Whole photo') },
+  { value: 'fill', label: t('Fill') },
+]
+
+/** The photos of a collage need a little space between them. */
+const COLLAGE_BORDER = 0.04
 
 type Props = {
   onClose: () => void
@@ -200,11 +216,11 @@ export function SocialMediaExportModal({ onClose, ...props }: Props) {
 
   const saveLabel = sharing ? t('Share or save') : t('Download')
   const primaryLabel = busy
-    ? t('{made} of {length}…', { made, length: photos.length })
+    ? t('{made} of {length}…', { made: formatNumber(made), length: formatNumber(photos.length) })
     : several && !collage && !series
       ? sharing
-        ? t('Create {length} images', { length: photos.length })
-        : t('Download {length} images', { length: photos.length })
+        ? t('Create {length} images', { length: formatNumber(photos.length) })
+        : t('Download {length} images', { length: formatNumber(photos.length) })
       : saveLabel
 
   return createPortal(
@@ -217,7 +233,7 @@ export function SocialMediaExportModal({ onClose, ...props }: Props) {
     >
       <div className="flex flex-col gap-3 short:flex-row sm:flex-row sm:gap-4">
         <div
-          className={`relative flex min-w-0 flex-none items-center justify-center rounded-2xl bg-[var(--surface-subtle,#FBF7EF)] p-2 short:sticky short:top-0 short:h-[44dvh] short:flex-1 short:self-start sm:h-[50dvh] sm:flex-1 ${several ? 'h-[22dvh]' : 'h-[30dvh]'}`}
+          className={`sticky top-0 z-10 flex min-w-0 flex-none items-center justify-center rounded-2xl shadow-[0_0_0_8px_var(--surface)] bg-[var(--surface-subtle,#FBF7EF)] p-2 short:h-[44dvh] short:flex-1 short:self-start sm:h-[50dvh] sm:flex-1 sm:self-start ${several ? 'h-[22dvh]' : 'h-[30dvh]'}`}
         >
           {problem ? (
             <p role="alert" className="text-center text-[13px]">
@@ -252,7 +268,7 @@ export function SocialMediaExportModal({ onClose, ...props }: Props) {
           />
           {size && !problem ? (
             <span className="badge badge--photo pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 tabular-nums">
-              {t('{width} × {height} px', { width: size.width, height: size.height })}
+              {formatSize(size.width, size.height, 'px')}
             </span>
           ) : null}
           {several && !collage ? (
@@ -281,78 +297,67 @@ export function SocialMediaExportModal({ onClose, ...props }: Props) {
           ) : null}
         </div>
 
-        <div className="flex flex-none flex-col gap-3 short:w-80 short:gap-2 sm:w-56 sm:gap-4">
+        <div className="flex flex-none flex-col gap-3 short:w-80 short:gap-2 sm:w-68 sm:gap-4">
           {several ? (
-            <label className="field-label">
-              {t('{length} photos', { length: photos.length })}
-              <select
+            <div>
+              <SegmentedChoice
+                label={t('{length} photos', { length: photos.length })}
+                labelled
+                name="several"
+                options={[
+                  { value: 'series', label: t('One image each') },
+                  { value: 'collage', label: t('Collage'), disabled: photos.length > MAX_COLLAGE },
+                ]}
                 value={collage ? 'collage' : 'series'}
-                onChange={(event) => {
-                  const chosen = event.target.value === 'collage'
+                disabled={busy}
+                onChange={(value) => {
+                  const chosen = value === 'collage'
                   setProblem(null)
                   setCollage(chosen)
-                  if (chosen && !border) setBorder(0.04)
+                  if (chosen && !border) setBorder(COLLAGE_BORDER)
                 }}
-                disabled={busy}
-                className="field"
-              >
-                <option value="series">{t('An image for each photo')}</option>
-                <option value="collage" disabled={photos.length > MAX_COLLAGE}>
-                  {photos.length > MAX_COLLAGE
-                    ? t('One collage (up to {MAX_COLLAGE} photos)', { MAX_COLLAGE })
-                    : t('One collage')}
-                </option>
-              </select>
-            </label>
-          ) : null}
-          <fieldset className="grid grid-cols-5 gap-1.5 sm:grid-cols-3 short:grid-cols-5">
-            <legend className="mb-1.5 text-[13px] font-medium short:sr-only">{t('Format')}</legend>
-            {SOCIAL_TEMPLATES.map((item) => (
-              <label
-                key={item.id}
-                className="flex min-h-12 cursor-pointer flex-col items-center justify-center rounded-xl border border-[var(--border,#E1D3B9)] px-1 py-1.5 text-center has-checked:border-[var(--primary,#A56A4A)] has-checked:bg-[var(--surface-subtle,#FBF7EF)] has-focus-visible:outline has-focus-visible:outline-2 has-focus-visible:outline-focus"
-              >
-                <input
-                  type="radio"
-                  name="format"
-                  className="sr-only"
-                  checked={item.id === template.id}
-                  onChange={() => setTemplate(item)}
-                  disabled={busy}
-                />
-                <span className="text-[12px] font-semibold">{item.label}</span>
-                <span className="text-[11px] text-[var(--text-muted,#6B645B)]">
-                  {item.description}
-                </span>
-              </label>
-            ))}
-          </fieldset>
-
-          {collage ? null : (
-            <SegmentedChoice
-              label={t('Photo in the format')}
-              name="whole"
-              options={[
-                { value: 'whole', label: t('Whole photo') },
-                { value: 'fill', label: t('Fill') },
-              ]}
-              value={whole ? 'whole' : 'fill'}
-              onChange={(value) => setWhole(value === 'whole')}
-            />
-          )}
-          {movable ? (
-            <label className="field-label">
-              {t('Section, or drag the photo')}
-              <input
-                type="range"
-                min={0}
-                max={100}
-                value={Math.round(section * 100)}
-                onChange={(event) => keep(Number(event.target.value) / 100)}
-                disabled={busy}
-                className="h-control w-full accent-primary"
               />
-            </label>
+              {photos.length > MAX_COLLAGE ? (
+                <p className="field-hint">
+                  {t('A collage has up to {MAX_COLLAGE} photos.', { MAX_COLLAGE })}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+          <OptionCards
+            legend={t('Format')}
+            name="format"
+            options={FORMATS}
+            value={template.id}
+            disabled={busy}
+            dense
+            onChange={(id) => setTemplate(SOCIAL_TEMPLATES.find((item) => item.id === id)!)}
+          />
+
+          <SegmentedChoice
+            label={t('Photo in its place')}
+            labelled
+            name="whole"
+            options={FILL}
+            value={(collage ? fill : !whole) ? 'fill' : 'whole'}
+            disabled={busy}
+            onChange={(value) =>
+              collage ? setFill(value === 'fill') : setWhole(value === 'whole')
+            }
+          />
+          {movable ? (
+            <div className="touch-panel">
+              <SliderControl
+                label={t('Section')}
+                value={section}
+                min={0}
+                max={1}
+                center={0.5}
+                disabled={busy}
+                onChange={keep}
+              />
+              <p className="field-hint">{t('Or drag the photo.')}</p>
+            </div>
           ) : null}
 
           {/* Nothing of it is seen if the photo fills everything. */}
@@ -386,29 +391,19 @@ export function SocialMediaExportModal({ onClose, ...props }: Props) {
             </fieldset>
           )}
 
-          <label className="field-label">
-            {t('Border: {value} %', { value: Math.round(border * 100) })}
-            <input
-              type="range"
+          <div className="touch-panel">
+            <SliderControl
+              label={t('Border')}
+              value={border}
               min={0}
-              max={15}
-              value={Math.round(border * 100)}
-              onChange={(event) => setBorder(Number(event.target.value) / 100)}
+              max={0.15}
+              steps={15}
+              initial={collage ? COLLAGE_BORDER : 0}
+              format={formatPercent}
               disabled={busy}
-              className="h-control w-full accent-primary"
+              onChange={(value) => setBorder(Math.round(value * 100) / 100)}
             />
-          </label>
-          {collage ? (
-            <label className="flex min-h-control items-center gap-2.5 text-body">
-              <input
-                type="checkbox"
-                checked={fill}
-                onChange={(event) => setFill(event.target.checked)}
-                className="accent-primary"
-              />
-              {t('Fill the space, and cut the edges off')}
-            </label>
-          ) : null}
+          </div>
         </div>
       </div>
     </ModalShell>,

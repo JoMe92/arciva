@@ -10,6 +10,7 @@ import type { PhotoSource } from '../worker/client'
 import type { ModelAnswer, ModelJob, ModelRequest } from './modelWorker'
 import ModelWorker from './modelWorker?worker'
 import { t } from '../../../shared/i18n'
+import { formatPercent } from '../../../shared/format'
 
 /** What takes long, to be shown. */
 export type Report = (text: string | null) => void
@@ -79,7 +80,7 @@ function runInWorker<T>(job: ModelJob, report: Report): Promise<T> {
         wait()
         report(
           data.done < 1
-            ? t('Loading the model, {value} %', { value: Math.floor(data.done * 100) })
+            ? t('Loading the model, {value}', { value: formatPercent(data.done) })
             : null
         )
       } else if (data.type === 'result') finish(() => resolve(data.result as T))

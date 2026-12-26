@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { count as countOf, t } from '../../shared/i18n'
+import { timeLeft } from '../../shared/format'
 
 type Sample = { at: number; left: number }
 
@@ -23,17 +23,6 @@ export function secondsLeft(samples: Sample[]): number | null {
   return ((last.at - first.at) / (first.left - last.left)) * (last.left / 1000)
 }
 
-export function timeLabel(seconds: number): string {
-  if (seconds < 60) return t('less than a minute left')
-  const minutes = Math.ceil(seconds / 60)
-  if (minutes < 90) {
-    // More exact numbers would only pretend to know.
-    const rounded = minutes > 20 ? 5 * Math.round(minutes / 5) : minutes
-    return countOf(rounded, 'about {n} minute left', 'about {n} minutes left')
-  }
-  return t('about {value} hours left', { value: Math.round(minutes / 60) })
-}
-
 /** How long the rest takes at the pace of the last two minutes. Null until it is known. */
 export function useTimeLeft(task: string | null, left: number, at: number): string | null {
   const [measured, setMeasured] = useState<{ task: string | null; samples: Sample[] }>({
@@ -44,5 +33,5 @@ export function useTimeLeft(task: string | null, left: number, at: number): stri
   const samples = task && at ? addSample(earlier, { at, left }) : earlier
   if (measured.task !== task || samples !== earlier) setMeasured({ task, samples })
   const seconds = secondsLeft(samples)
-  return task && seconds !== null ? timeLabel(seconds) : null
+  return task && seconds !== null ? timeLeft(seconds) : null
 }

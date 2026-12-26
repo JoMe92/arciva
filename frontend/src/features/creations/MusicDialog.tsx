@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import DeleteQuestion from '../../components/DeleteQuestion'
 import ModalShell from '../../components/modals/ModalShell'
 import {
   deleteSound,
@@ -11,6 +12,7 @@ import {
   type Sound,
 } from '../../shared/api/sounds'
 import { timeLabel } from './document'
+import { formatPercent } from '../../shared/format'
 import { t } from '../../shared/i18n'
 
 export const SOUNDS_KEY = ['sounds']
@@ -80,7 +82,7 @@ export default function MusicDialog({
           className="btn btn--secondary"
         >
           {upload.isPending
-            ? t('Uploading, {value} %', { value: Math.round(sent * 100) })
+            ? t('Uploading, {value}', { value: formatPercent(sent) })
             : t('Upload music')}
         </button>
         {error ? (
@@ -133,35 +135,16 @@ export default function MusicDialog({
           </fieldset>
         ) : null}
         {deleting ? (
-          <div
-            // Below a long list, nobody would see the question.
-            ref={(element) => element?.scrollIntoView?.({ block: 'nearest' })}
-            role="alert"
-            className="message message--warning space-y-2"
+          <DeleteQuestion
+            deleteLabel={t('Delete the music')}
+            busy={remove.isPending}
+            onDelete={() => remove.mutate(deleting)}
+            onKeep={() => setDeleting(null)}
           >
-            <p>
-              {t('Delete “{title}”? Films that use it need other music then.', {
-                title: deleting.title,
-              })}
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => remove.mutate(deleting)}
-                disabled={remove.isPending}
-                className="btn btn--danger btn--compact"
-              >
-                {t('Delete the music')}
-              </button>
-              <button
-                type="button"
-                onClick={() => setDeleting(null)}
-                className="btn btn--plain btn--compact"
-              >
-                {t('Keep it')}
-              </button>
-            </div>
-          </div>
+            {t('Delete “{title}”? Films that use it need other music then.', {
+              title: deleting.title,
+            })}
+          </DeleteQuestion>
         ) : null}
         {choice ? (
           <audio

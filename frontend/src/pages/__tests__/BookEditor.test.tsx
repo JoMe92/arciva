@@ -106,7 +106,7 @@ it('shows all pages, and moves them', async () => {
 it('exports with more paper for the printer', async () => {
   show(null, '/creations/one')
   fireEvent.click(await screen.findByRole('button', { name: 'Export' }))
-  fireEvent.change(screen.getByLabelText(/Extra paper/), { target: { value: '3' } })
+  fireEvent.click(screen.getByRole('radio', { name: '3 mm' }))
   fireEvent.click(screen.getAllByRole('button', { name: 'Export' }).at(-1)!)
   await waitFor(() => expect(api.exportCreation).toHaveBeenCalled())
   expect(vi.mocked(api.exportCreation).mock.calls[0][1]).toEqual({ format: 'PDF', bleed: 3 })

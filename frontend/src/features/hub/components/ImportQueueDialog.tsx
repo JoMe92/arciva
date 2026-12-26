@@ -15,6 +15,7 @@ import {
 import { haltText, useServerQueue } from '../importProgress'
 import { countLabel } from '../utils'
 import ImportBar from './ImportBar'
+import { formatPercent } from '../../../shared/format'
 import { t } from '../../../shared/i18n'
 import { LOCALE } from '../../../shared/language'
 
@@ -76,21 +77,17 @@ export default function ImportQueueDialog({ onClose }: { onClose: () => void }) 
           </button>
         ) : null
       }
+      done
       footerRight={
-        <>
-          {running ? (
-            <button
-              type="button"
-              onClick={halt ? resumeImport : pauseImport}
-              className={`btn ${halt ? 'btn--primary' : 'btn--secondary'}`}
-            >
-              {halt ? t('Go on') : t('Pause')}
-            </button>
-          ) : null}
-          <button type="button" onClick={onClose} className="btn btn--secondary">
-            {t('Close')}
+        running ? (
+          <button
+            type="button"
+            onClick={halt ? resumeImport : pauseImport}
+            className={`btn ${halt ? 'btn--primary' : 'btn--secondary'}`}
+          >
+            {halt ? t('Go on') : t('Pause')}
           </button>
-        </>
+        ) : null
       }
     >
       <div className="space-y-5">
@@ -150,7 +147,9 @@ export default function ImportQueueDialog({ onClose }: { onClose: () => void }) 
                 <li key={key} className="px-3 py-2">
                   <div className="flex justify-between gap-3 text-body">
                     <span className="min-w-0 truncate">{name}</span>
-                    <span className="flex-shrink-0 tabular-nums text-text-muted">{percent} %</span>
+                    <span className="flex-shrink-0 tabular-nums text-text-muted">
+                      {formatPercent(percent / 100)}
+                    </span>
                   </div>
                   <ImportBar percent={percent} label={name} />
                 </li>

@@ -7,6 +7,7 @@ import {
   type Development,
 } from '../../../shared/api/profiles'
 import { t } from '../../../shared/i18n'
+import { formatNumber } from '../../../shared/format'
 
 const headingClasses = 'mb-2 text-xs font-medium text-[var(--text-muted,#6B645B)]'
 const noteClasses = 'text-xs text-[var(--text-muted,#6B645B)]'
@@ -174,7 +175,7 @@ export function ProfileTool({
             onClick={() => setAllShown(true)}
             className="btn btn--secondary btn--compact w-full"
           >
-            {t('Show {length} from other cameras', { length: newer.length })}
+            {t('Show {length} from other cameras', { length: formatNumber(newer.length) })}
           </button>
         )
       ) : null}

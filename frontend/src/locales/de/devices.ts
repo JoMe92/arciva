@@ -167,7 +167,6 @@ const texts: Texts = {
   'The other Arciva did not answer. Remove this computer there as well.':
     'Das andere Arciva hat nicht geantwortet. Entferne diesen Computer auch dort.',
   // features/devices/HelperCard.tsx
-  'More for {name}': 'Mehr zu {name}',
   'Remove…': 'Entfernen…',
   '{inWork} in work, {done} done today': '{inWork} in Arbeit, {done} heute erledigt',
   '{inWork} in work, none done today': '{inWork} in Arbeit, heute noch nichts erledigt',
@@ -177,17 +176,19 @@ const texts: Texts = {
   'Sent. If it wakes, it appears here within a few minutes.':
     'Signal gesendet. Wacht er auf, erscheint er hier in den nächsten Minuten.',
   'Last failure: {problem}': 'Letzter Fehler: {problem}',
-  'Wake it when there is much to do<0>From 20 photos on, if it sleeps. Its network card has to allow it.</0>':
-    'Bei viel Arbeit aufwecken<0>Ab 20 Fotos, falls er schläft. Seine Netzwerkkarte muss das unterstützen.</0>',
-  'Pause<0>It finishes what it has begun, and gets nothing new.</0>':
-    'Pause<0>Er macht fertig, was er angefangen hat, und bekommt nichts Neues.</0>',
+  'Wake it when there is much to do': 'Bei viel Arbeit aufwecken',
+  'From 20 photos on, if it sleeps. Its network card has to allow it.':
+    'Ab 20 Fotos, falls er schläft. Seine Netzwerkkarte muss das unterstützen.',
+  'It finishes what it has begun, and gets nothing new.':
+    'Er macht fertig, was er angefangen hat, und bekommt nichts Neues.',
   'Rename computer': 'Computer umbenennen',
   'Remove {name}?': '{name} entfernen?',
   'It cannot open photos of this server any more. What it has in work is done by another computer. No photo is lost, and you can connect it again with a new code.':
     'Er kann dann keine Fotos dieses Servers mehr öffnen. Was er gerade in Arbeit hat, übernimmt ein anderer Computer. Es geht kein Foto verloren, und mit einem neuen Code kannst du ihn wieder verbinden.',
   // features/devices/HelpingHours.tsx
-  'Only at certain hours<0>Leaves the computer to you for the rest of the day. The server does the work itself then.</0>':
-    'Nur zu bestimmten Zeiten<0>Den Rest des Tages hast du den Computer für dich. Dann macht der Server die Arbeit selbst.</0>',
+  'Only at certain hours': 'Nur zu bestimmten Zeiten',
+  'Leaves the computer to you for the rest of the day. The server does the work itself then.':
+    'Den Rest des Tages hast du den Computer für dich. Dann macht der Server die Arbeit selbst.',
   Until: 'Bis',
   // features/devices/HomeStorage.tsx
   'Storage at home': 'Speicher zu Hause',
@@ -201,12 +202,12 @@ const texts: Texts = {
     'Auf diesem Server ist weniger als ein Fünftel des Speicherplatzes frei. Originale werden hier entfernt, sobald sie zu Hause sind.',
   'Less than a fifth of the disk of this server is free. Originals could be kept only at home.':
     'Auf diesem Server ist weniger als ein Fünftel des Speicherplatzes frei. Du könntest die Originale nur zu Hause aufbewahren.',
-  'Keep originals only at home<0>They leave this server a day after they have arrived at home, and come back when somebody needs them.</0>':
-    'Originale nur zu Hause aufbewahren<0>Einen Tag nachdem sie zu Hause angekommen sind, werden sie von diesem Server entfernt. Braucht sie jemand, kommen sie zurück.</0>',
-  'Keep originals only at home<0>{value} are on their way back to this server.</0>':
-    'Originale nur zu Hause aufbewahren<0>Auf dem Weg zurück zu diesem Server: {value}.</0>',
-  'Keep originals only at home<0>Now this server has them too. That is safer, but needs the space twice.</0>':
-    'Originale nur zu Hause aufbewahren<0>Im Moment liegen sie auch auf diesem Server. Das ist sicherer, braucht aber doppelt so viel Platz.</0>',
+  'Keep originals only at home': 'Originale nur zu Hause aufbewahren',
+  'They leave this server a day after they have arrived at home, and come back when somebody needs them.':
+    'Einen Tag nachdem sie zu Hause angekommen sind, werden sie von diesem Server entfernt. Braucht sie jemand, kommen sie zurück.',
+  '{value} are on their way back to this server.': 'Auf dem Weg zurück zu diesem Server: {value}.',
+  'Now this server has them too. That is safer, but needs the space twice.':
+    'Im Moment liegen sie auch auf diesem Server. Das ist sicherer, braucht aber doppelt so viel Platz.',
   'Keep originals only at home?': 'Originale nur zu Hause aufbewahren?',
   'Keep only at home': 'Nur zu Hause aufbewahren',
   'The library, search, ratings and editing go on as before. Full size, exports and downloads have to fetch each photo from home first, and do not work while the storage is off.':
@@ -245,7 +246,6 @@ const texts: Texts = {
     'Er bekommt dann keine Fotos und Sicherungen dieses Servers mehr. Alle Dateien zu Hause bleiben dort.',
   // features/devices/TakenOverNotice.tsx
   'Another computer has taken over': 'Ein anderer Computer hat übernommen',
-  'Only look': 'Nur ansehen',
   'This is the earlier server. You can still look at photos here, but it accepts no changes. Open Arciva at its new address.':
     'Das ist der frühere Server. Du kannst hier noch Fotos ansehen, aber nichts mehr ändern. Öffne Arciva unter der neuen Adresse.',
   // features/devices/WorkList.tsx
@@ -261,8 +261,9 @@ const texts: Texts = {
   '{value} could not be done. The photos themselves are safe.':
     'Fehlgeschlagen: {value}. Den Fotos selbst ist nichts passiert.',
   Work: 'Arbeit',
-  'The server works as well while others help<0>Off keeps it fast for looking at photos. It always takes over when no other computer is ready.</0>':
-    'Der Server arbeitet mit, während andere helfen<0>Ausgeschaltet bleibt er schnell beim Ansehen von Fotos. Ist kein anderer Computer bereit, übernimmt er immer.</0>',
+  'The server works as well while others help': 'Der Server arbeitet mit, während andere helfen',
+  'Off keeps it fast for looking at photos. It always takes over when no other computer is ready.':
+    'Ausgeschaltet bleibt er schnell beim Ansehen von Fotos. Ist kein anderer Computer bereit, übernimmt er immer.',
   // features/devices/words.ts
   'Develop RAW photos': 'RAW-Fotos entwickeln',
   'After an import, the picture of the camera is replaced by the developed photo.':
@@ -303,8 +304,6 @@ const texts: Texts = {
     'Mehrere Fotos nacheinander sind fehlgeschlagen. Bald gibt es einen neuen Versuch.',
   Windows: 'Windows',
   Linux: 'Linux',
-  'about a minute left': 'noch etwa eine Minute',
-  'about {minutes} minutes left': 'noch etwa {minutes} Minuten',
   'There is nothing to do at the moment.': 'Gerade gibt es nichts zu tun.',
   'Somebody has paused this computer there.': 'Dort hat jemand diesen Computer pausiert.',
   'Several photos failed one after the other. It goes on soon.':

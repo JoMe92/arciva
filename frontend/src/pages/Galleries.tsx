@@ -231,6 +231,7 @@ export default function Galleries() {
               onClose={() => setDeleting(null)}
               closeDisabled={remove.isPending}
               onPrimary={() => remove.mutate(deleting)}
+              danger
               primaryLabel={remove.isPending ? t('Deleting…') : t('Delete gallery')}
               primaryDisabled={remove.isPending}
             >

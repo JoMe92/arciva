@@ -10,6 +10,7 @@ import {
   type Language,
 } from '../shared/language'
 import { sendNow } from '../shared/saving/outbox'
+import Section from './Section'
 import SegmentedChoice from './SegmentedChoice'
 
 const OPTIONS: { value: Language | 'device'; label: string }[] = [
@@ -36,8 +37,10 @@ export default function LanguageSettings() {
     window.location.reload()
   }
   return (
-    <section className="space-y-3">
-      <h3 className="text-[15px] font-semibold">{t('Language')}</h3>
+    <Section
+      title={t('Language')}
+      hint={t('Counts on this device. “Automatic” follows the browser.')}
+    >
       <SegmentedChoice
         label={t('Language')}
         name="language"
@@ -45,12 +48,11 @@ export default function LanguageSettings() {
         value={chosen}
         onChange={(language) => void choose(language)}
       />
-      <p className="field-hint">{t('Counts on this device. “Automatic” follows the browser.')}</p>
       {problem ? (
         <p role="alert" className="field-error">
           {t('Try again when all photos and changes are on the server.')}
         </p>
       ) : null}
-    </section>
+    </Section>
   )
 }

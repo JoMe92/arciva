@@ -11,7 +11,9 @@ import {
   type CropDraft,
 } from '../cropUtils'
 import { t } from '../../../shared/i18n'
-import { fixed } from '../../../shared/language'
+import { formatSigned, SliderControl } from './QuickFixSlider'
+
+const degrees = (angle: number) => `${formatSigned(angle, 1)}°`
 
 type CropControlsProps = {
   draft: CropDraft
@@ -21,9 +23,6 @@ type CropControlsProps = {
   /** Beside the photo instead of below it. */
   side?: boolean
 }
-
-const BUTTON =
-  'h-11 rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-4 text-[13px] font-semibold disabled:opacity-40'
 
 /** Width and height of an own ratio. The frame follows while they are typed. */
 function OwnRatio({ draft, onChange }: Pick<CropControlsProps, 'draft' | 'onChange'>) {
@@ -62,7 +61,6 @@ function OwnRatio({ draft, onChange }: Pick<CropControlsProps, 'draft' | 'onChan
 export function CropControls({ draft, onChange, onCancel, onDone, side }: CropControlsProps) {
   const { angle, ratio, ratioId } = draft
   const [turns, setTurns] = useState(0)
-  const setAngle = (next: number) => onChange({ ...draft, angle: next })
   return (
     <section
       aria-label={t('Crop')}
@@ -84,10 +82,8 @@ export function CropControls({ draft, onChange, onCancel, onDone, side }: CropCo
               type="button"
               aria-pressed={ratioId === id}
               onClick={() => onChange(chooseRatio(draft, id))}
-              className={`h-11 flex-shrink-0 rounded-full border px-2.5 text-[13px] font-semibold ${
-                ratioId === id
-                  ? 'border-[var(--text,#1F1E1B)] bg-[var(--sand-100,#F3EBDD)]'
-                  : 'border-[var(--border,#E1D3B9)]'
+              className={`btn btn--secondary px-3 ${
+                ratioId === id ? 'border-text bg-surface-muted' : ''
               }`}
             >
               {ratioLabel(label, draft)}
@@ -103,7 +99,7 @@ export function CropControls({ draft, onChange, onCancel, onDone, side }: CropCo
             setTurns((count) => count + 1)
             onChange(turnFrame(draft))
           }}
-          className={`${BUTTON} w-11 flex-shrink-0 !px-0`}
+          className="icon-button"
         >
           <svg
             viewBox="0 0 24 24"
@@ -111,7 +107,7 @@ export function CropControls({ draft, onChange, onCancel, onDone, side }: CropCo
             stroke="currentColor"
             strokeWidth="1.6"
             strokeLinejoin="round"
-            className="mx-auto h-5 w-5"
+            className="h-5 w-5"
             aria-hidden="true"
           >
             <rect x="3" y="11" width="18" height="10" rx="1" />
@@ -123,36 +119,30 @@ export function CropControls({ draft, onChange, onCancel, onDone, side }: CropCo
         // Turning the frame swaps the numbers, and another photo has its own.
         <OwnRatio key={`${draft.assetId} ${turns}`} draft={draft} onChange={onChange} />
       ) : null}
-      <label className={`flex items-center gap-3 text-[13px] ${side ? '' : 'lg:w-[640px]'}`}>
-        <span className="font-semibold">{t('Angle')}</span>
-        <input
-          type="range"
+      <div className={side ? '' : 'lg:w-[640px]'}>
+        <SliderControl
+          label={t('Angle')}
+          value={angle}
           min={-MAX_CROP_ANGLE}
           max={MAX_CROP_ANGLE}
-          step={0.1}
-          value={angle}
-          onChange={(event) => setAngle(Number(event.target.value))}
-          onDoubleClick={() => setAngle(0)}
-          className="h-1.5 min-w-0 flex-1 cursor-pointer appearance-none rounded-full bg-[var(--border,#EDE1C6)] accent-[var(--focus-ring,#1A73E8)]"
+          steps={MAX_CROP_ANGLE * 20}
+          format={degrees}
+          disabled={false}
+          onChange={(next) => onChange({ ...draft, angle: Math.round(next * 10) / 10 })}
         />
-        <span className="w-12 text-right tabular-nums">{fixed(angle, 1)}°</span>
-      </label>
+      </div>
       <div className={`flex items-center gap-2 ${side ? '' : 'lg:w-[640px]'}`}>
-        <button type="button" onClick={onCancel} className={BUTTON}>
+        <button type="button" onClick={onCancel} className="btn btn--secondary">
           {t('Cancel')}
         </button>
         <button
           type="button"
           onClick={() => onChange(resetCropDraft(draft))}
-          className={`${BUTTON} mx-auto`}
+          className="btn btn--plain mx-auto"
         >
           {t('Reset')}
         </button>
-        <button
-          type="button"
-          onClick={onDone}
-          className="h-11 rounded-full bg-[var(--primary,#A56A4A)] px-6 text-[13px] font-semibold text-[var(--primary-contrast,#FFFFFF)]"
-        >
+        <button type="button" onClick={onDone} className="btn btn--primary">
           {t('Done')}
         </button>
       </div>

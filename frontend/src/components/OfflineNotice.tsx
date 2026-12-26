@@ -74,7 +74,7 @@ export default function OfflineNotice() {
   return (
     <div
       role="status"
-      className="pointer-events-none fixed inset-x-4 bottom-[calc(4.75rem+var(--safe-bottom))] z-(--layer-popover) mx-auto w-fit max-w-full rounded-2xl border border-border bg-surface px-4 py-1.5 text-center text-footnote text-text shadow-lg short:bottom-3 lg:bottom-4"
+      className="pointer-events-none fixed inset-x-4 bottom-[calc(4.75rem+var(--safe-bottom))] z-(--layer-popover) mx-auto w-fit max-w-full rounded-card border border-border bg-surface px-4 py-1.5 text-center text-footnote text-text shadow-lg short:bottom-3 lg:bottom-4"
     >
       {waiting
         ? t('No connection. Your changes are sent later.')

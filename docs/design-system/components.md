@@ -160,7 +160,7 @@ For one choice that needs a second line, for example the purpose in `ExportDialo
 
 ## Header
 
-One line, on a desktop with the pages of the library as a second one: back or logo on the left, then the title, actions on the right. On a phone at most two or three round buttons, everything else is in the menu, which is always last. The title names the page or the project, not the app, and is never cut to a few letters: if there is little room, buttons lose their words first (`useNarrowPage`).
+One line, on a desktop with the pages of the library as a second one: back or logo on the left, then the title, actions on the right. On a phone at most two or three round buttons, everything else is in the menu, which is always last. The title names the page or the project, not the app, and is never cut to a few letters: if there is little room, buttons lose their words first (`useNarrowPage`, `usePageFrom`). Where there is room, each has its word, except the menu.
 
 ## Action bar
 

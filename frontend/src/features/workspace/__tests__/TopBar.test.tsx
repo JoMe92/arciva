@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render as renderPlain, screen } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { vi } from 'vitest'
+import { AI_KEY } from '../../ai/useAi'
 import { TopBar } from '../components/TopBar'
 import { type WorkspaceFilterControls } from '../types'
 import { ThemeProvider } from '../../../shared/theme'
@@ -76,6 +77,35 @@ const baseProps = {
 
 describe('TopBar layout', () => {
   beforeEach(mockMatchMedia)
+
+  const bar = (
+    <ThemeProvider>
+      <TopBar {...baseProps} view="grid" layout="desktop" />
+    </ThemeProvider>
+  )
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it.each([
+    [1440, 'Assistant', 'Export3'],
+    [1280, '', 'Export3'],
+  ])('has words where there is room for the name of the project (%s px)', (width, ...words) => {
+    vi.stubGlobal('innerWidth', width)
+    client.setQueryData(AI_KEY, { installed: true, enabled: true })
+    render(bar)
+    expect(
+      [/^Assistant/, /^Export/].map((name) => screen.getByRole('button', { name }).textContent)
+    ).toEqual(words)
+    expect(screen.getByText('Export')).not.toHaveClass('sr-only')
+    client.removeQueries({ queryKey: AI_KEY })
+  })
+
+  it('keeps the name of the project rather than words', () => {
+    vi.stubGlobal('innerWidth', 1024)
+    render(bar)
+    expect(screen.getByText('Export')).toHaveClass('sr-only')
+  })
 
   it('offers the size control only in the grid', () => {
     const { rerender } = render(

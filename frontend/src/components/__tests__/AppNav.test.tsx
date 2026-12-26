@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, expect, it, vi } from 'vitest'
+import { AI_KEY } from '../../features/ai/useAi'
 import type { Gallery } from '../../shared/api/galleries'
 import { ThemeProvider } from '../../shared/theme'
 import { AppHeader, BottomNav } from '../AppNav'
@@ -13,12 +14,13 @@ vi.mock('../../shared/hooks/useCompactLayout', async (original) => ({
 }))
 vi.mock('../../features/auth/AuthContext', () => ({ useAuth: () => ({ logout: vi.fn() }) }))
 
-function show(path: string, news: boolean[] = []) {
+function show(path: string, news: boolean[] = [], enabled = false) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   client.setQueryData(
     ['galleries'],
     news.map((selection_new) => ({ selection_new }) as Gallery)
   )
+  client.setQueryData(AI_KEY, { installed: true, enabled })
   render(
     <ThemeProvider>
       <QueryClientProvider client={client}>
@@ -67,4 +69,21 @@ it.each([false, true])('tells about a selection that has arrived (phone: %s)', (
   mocks.compact = compact
   show('/', [true, false, true])
   expect(screen.getByRole('link', { name: 'Library, 2 new selections' })).toBeInTheDocument()
+})
+
+it.each([false, true])('has a word on each button where there is room (AI: %s)', (enabled) => {
+  show('/library', [], enabled)
+  const words = within(screen.getByRole('banner'))
+    .getAllByRole('button')
+    .filter((button) => button.title !== 'More actions')
+    .map((button) => button.textContent)
+  expect(words).toEqual(['Assistant', 'Settings'])
+})
+
+it('has the settings in the menu of a phone', () => {
+  mocks.compact = true
+  show('/library')
+  expect(screen.queryByRole('button', { name: 'Settings' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+  expect(screen.getByRole('menuitem', { name: 'Settings' })).toBeInTheDocument()
 })

@@ -191,8 +191,6 @@ const texts: Texts = {
   // components/PhotoWarnings.tsx
   'Trying again…': 'Neuer Versuch…',
   'Try again': 'Erneut versuchen',
-  // components/ProjectSettingsButton.tsx
-  'Open application settings': 'Einstellungen der App öffnen',
   // components/ProjectTile.tsx
   'Open {title}': '{title} öffnen',
   'Edit {title}': '{title} bearbeiten',

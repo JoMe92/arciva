@@ -54,7 +54,7 @@ Inside a project on a computer, the date filter, **Import** and **Overview** are
 
 ## Menu
 
-The menu **⋮** at the top right leads to this guide and to **Log out**. On a phone, the settings are there as well.
+The menu **⋮** at the top right leads to this guide and to **Log out**. **Settings** is the button beside it, and on a phone it is in the menu as well.
 
 ## Settings
 

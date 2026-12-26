@@ -138,10 +138,10 @@ class PhonePlugin : Plugin() {
             val api = ArcivaApi(origin, WebCookies(origin)) { Server.check(context, origin) }
             if (api.account() != account) return call.reject("The backup belongs to another account.")
             val log = log(account)
-            SpaceOnPhone<PhonePhoto>(api, { log.checksum(it)?.sha256 }) { photo, sha256, assetId ->
+            val space = SpaceOnPhone<PhonePhoto>(api, { log.checksum(it)?.sha256 }) { photo, sha256, assetId ->
                 photo.spot in changes.spots || sha256 in changes.checksums || assetId in changes.photos
             }
-                .find(backedUp(account, call.getInt("days") ?: 0), AT_ONCE)
+            space.find(backedUp(account, call.getInt("days") ?: 0), AT_ONCE)
         } catch (error: ApiError) {
             return call.reject(error.message)
         } catch (_: IOException) {

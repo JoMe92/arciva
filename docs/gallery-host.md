@@ -67,6 +67,8 @@ The container starts as root to take over a new volume, and gives up all rights 
 
 ## Publish your own build
 
+> **Before you deploy:** `fly deploy` takes the key away from the gallery host, each time. Visitors still see the galleries, but Arciva cannot publish, change or **delete** anything there, and gets no feedback. So connect it again right afterwards under **Settings → Sharing** with the same name, and have a token ready. Galleries and feedback stay.
+
 [`deploy/fly.gallery-host.toml`](../deploy/fly.gallery-host.toml) has the same settings, for [flyctl](https://fly.io/docs/flyctl/install/). The name has to be free at Fly.io:
 
 ```bash
@@ -75,4 +77,4 @@ fly apps create my-gallery --org personal   # only the first time
 fly deploy . -c deploy/fly.gallery-host.toml -a my-gallery --ha=false
 ```
 
-`--ha=false` matters: two machines would have two volumes with different galleries. Then connect it under **Settings → Sharing** with its name. If Fly.io cannot load the image of your version, Arciva keeps the one that runs.
+`--ha=false` matters: two machines would have two volumes with different galleries. Now connect it under **Settings → Sharing** with its name, also after an update. If Fly.io cannot load the image of your version, Arciva keeps the one that runs.

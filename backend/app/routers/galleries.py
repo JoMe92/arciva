@@ -62,6 +62,19 @@ def _chosen_there(gallery: models.Gallery) -> int:
     return len({mark["number"] for mark in marks if mark["chosen"]})
 
 
+def _sent_there(gallery: models.Gallery) -> tuple[str | None, int]:
+    """When a visitor of the gallery host has sent a selection last, and how many
+    have chosen photos but not sent them."""
+    feedback = gallery.feedback or {}
+    visitors = feedback.get("visitors", [])
+    waiting = {visitor["id"] for visitor in visitors if not visitor["sent_at"]}
+    choosing = {
+        mark["visitor_id"] for mark in feedback.get("marks", []) if mark["chosen"]
+    }
+    sent = [visitor["sent_at"] for visitor in visitors if visitor["sent_at"]]
+    return max(sent, default=None), len(waiting & choosing)
+
+
 def _out(
     gallery: models.Gallery, chosen: int = 0, host: str | None = None
 ) -> schemas.GalleryOut:
@@ -69,6 +82,9 @@ def _out(
     comments = (gallery.feedback or {}).get("comments", [])
     removed = sum(bool(photo.get("removed")) for photo in gallery.photos)
     on_host = bool(gallery.on_host)
+    sent_at, choosing = (
+        _sent_there(gallery) if on_host else (gallery.selection_sent_at, 0)
+    )
     return schemas.GalleryOut(
         on_host=on_host,
         link=f"{host}/g/{token}" if on_host and host and token else None,
@@ -99,7 +115,8 @@ def _out(
         last_viewed_at=gallery.last_viewed_at,
         selection=bool(gallery.selection),
         selection_limit=gallery.selection_limit,
-        selection_sent_at=gallery.selection_sent_at,
+        selection_sent_at=sent_at,
+        still_choosing=choosing,
         selection_new=_is_new(gallery) or bool(gallery.feedback_new),
         chosen=_chosen_there(gallery) if on_host else chosen,
         first_photos=[
@@ -549,11 +566,9 @@ def _selection_there(
     """What any visitor of the gallery host has chosen."""
     feedback = gallery.feedback or {}
     chosen = {mark["number"] for mark in feedback.get("marks", []) if mark["chosen"]}
-    visitors = feedback.get("visitors", [])
-    sent = [visitor["sent_at"] for visitor in visitors if visitor["sent_at"]]
     return schemas.GallerySelectionOut(
         project_id=project_id,
-        sent_at=max(sent, default=None),
+        sent_at=_sent_there(gallery)[0],
         message="",
         photos=[
             schemas.GalleryChosenPhoto(

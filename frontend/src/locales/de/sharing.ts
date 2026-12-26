@@ -97,6 +97,10 @@ export default {
   'Update photos': 'Fotos aktualisieren',
   'Use the selection': 'Auswahl verwenden',
   'selection sent on {value}': 'Auswahl geschickt am {value}',
+  'A selection was sent on {value}. {n} visitor is still choosing.':
+    'Eine Auswahl wurde am {value} geschickt. {n} Besucher wählt noch aus.',
+  'A selection was sent on {value}. {n} visitors are still choosing.':
+    'Eine Auswahl wurde am {value} geschickt. {n} Besucher wählen noch aus.',
   'selection not sent yet': 'Auswahl noch nicht geschickt',
   '{n} photo selected': '{n} Foto ausgewählt',
   '{n} photos selected': '{n} Fotos ausgewählt',

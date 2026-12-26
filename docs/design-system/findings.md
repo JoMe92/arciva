@@ -160,6 +160,7 @@ What did not fit in the interface, which rule it breaks, and what keeps it from 
 | D172 | Medium | In the library, the photo covered the border of a selected tile. On a phone only the tick was left | SEL-4 · [Selection](components.md#selection) | `states.test.ts` |
 | D173 | Medium | In the filmstrip, a selected photo looked like the one that is shown, without a tick. In the grid of a project on a phone it had the tick but no border | SEL-4 · [Selection](components.md#selection) | `states.test.ts` |
 | D174 | Medium | When a page, a list or a part of a panel could not be loaded, it said so in seven forms: a red message, plain text in the middle or at the side, an empty page, the error of a field. Half of them had no "Try again" | FB-16 · [Message](components.md#message) | `loadFailed.test.tsx` |
+| D175 | Medium | On every open photo of a project, the round button that shows the original lay over the one for before and after, because it was a `.btn` without its width | BTN-2 · [Button](components.md#button) | `CompareButton.test.tsx` |
 
 ## Limits
 

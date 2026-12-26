@@ -23,20 +23,25 @@ export default function CatalogCard({
     'rounded-2xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] p-4 text-sm'
   if (sent !== null || catalog?.state === 'reading') {
     const share = sent ?? 1
+    const sending = share < 1
     return (
-      <section role="status" className={box}>
+      <section role="status" className={`${box} space-y-2`}>
         <p className="font-semibold">
-          {sent !== null && share < 1
-            ? t('Sending the catalog, {percent}', { percent: formatPercent(share) })
-            : t('Reading the catalog…')}
+          {sending ? t('Sending the catalog…') : t('Reading the catalog…')}
         </p>
-        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--sand-100,#F3EBDD)]">
+        {sending ? (
+          <>
+            <progress aria-label={t('Sent of the catalog')} value={share} />
+            <p className="text-footnote tabular-nums text-text-muted">{formatPercent(share)}</p>
+          </>
+        ) : (
           <div
-            className="h-full rounded-full bg-[var(--primary,#A56A4A)] transition-[width]"
-            style={{ width: `${Math.floor(share * 100)}%` }}
+            role="progressbar"
+            aria-label={t('Reading the catalog…')}
+            className="progress-unknown"
           />
-        </div>
-        <p className="mt-2 text-[var(--text-muted,#6B645B)]">
+        )}
+        <p className="text-text-muted">
           {t(
             'A large catalog takes a few minutes. You can choose the folder with your photos already.'
           )}

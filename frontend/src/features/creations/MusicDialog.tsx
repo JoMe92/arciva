@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import DeleteQuestion from '../../components/DeleteQuestion'
 import ModalShell from '../../components/modals/ModalShell'
+import Loading from '../../components/Loading'
 import {
   deleteSound,
   fetchSounds,
@@ -89,7 +90,7 @@ export default function MusicDialog({
             {error.message}
           </p>
         ) : null}
-        {sounds.isPending ? <p role="status">{t('Loading the music…')}</p> : null}
+        {sounds.isPending ? <Loading>{t('Loading the music…')}</Loading> : null}
         {sounds.data?.length === 0 ? (
           <p className="field-hint">
             {t(

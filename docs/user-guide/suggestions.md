@@ -38,7 +38,7 @@ Automatic corrections do not know what you intended. A silhouette or a foggy mor
 
 ![Groups of similar photos, one photo in each marked as suggested](images/similar.webp "Nothing is removed until you choose it.")
 
-Open a photo to look closely. **Mark the others** marks all photos of a group but the suggested one. **Move to trash** then moves all marked photos to the trash, where you can restore them.
+Open a photo to look closely. **Mark the others** selects all photos of a group but the suggested one. **Move to trash** then moves all selected photos to the trash, where you can restore them.
 
 ## Photos that lie on their side
 
@@ -55,7 +55,7 @@ Arciva can find out what is in your photos, and in which others the same person,
 
 **Find a kind.** Search for `bicycle`, `dog` or `car`, also in German, or choose **Filters → In the photo**. Several kinds mean that all of them are in the photo.
 
-**Find the same one.** Open a photo and choose **Info**. Below **In this photo** are the people and things that were found. Tap one, then **Where else?**. The result is in two parts: **Probably the same** and **Similar**. Choose photos and say **The same** or **Not the same**. Each answer makes the next results better, because the same car looks different from the front and from the side.
+**Find the same one.** Open a photo and choose **Info**. Below **In this photo** are the people and things that were found. Tap one, then **Where else?**. The result is in two parts: **Probably the same** and **Similar**. Select photos and say **The same** or **Not the same**. Each answer makes the next results better, because the same car looks different from the front and from the side.
 
 ![A window with a thing from a photo and the button Where else](images/things.webp "A thing that was found in a photo")
 

@@ -535,7 +535,15 @@
   .badge--ai {
     border: 1px dashed var(--ai);
     background-color: transparent;
+    /* The line counts as well, so that it is as high as the others. */
+    padding: 0.0625rem 0.375rem;
     color: var(--ai);
+  }
+
+  .badge--ai.badge--photo {
+    border-color: var(--on-photo);
+    background-color: var(--photo-control);
+    color: var(--on-photo);
   }
 
   /* The map draws its markers and names itself, so it needs classes. */

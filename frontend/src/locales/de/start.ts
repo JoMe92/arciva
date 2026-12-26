@@ -233,6 +233,9 @@ const texts: Texts = {
     'Ein Rechtsklick auf ein Foto, ein Projekt oder die Seite zeigt, was du damit machen kannst. Mit Umschalt erscheint das Menü des Browsers.',
   // components/Splash.tsx
   'Loading…': 'Wird geladen…',
+  'Loading the film data…': 'Filmdaten werden geladen…',
+  'Loading the place…': 'Ort wird geladen…',
+  'Loading the texts…': 'Texte werden geladen…',
   // components/StorageSettings.tsx
   Storage: 'Speicher',
   'Used storage': 'Belegter Speicher',

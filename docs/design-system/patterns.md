@@ -19,7 +19,7 @@ How elements work together. [Screens](screens.md) says what is where, [Interacti
 - **Frame of a page:** content that scrolls lies in `.page`, which has the width and the edges, and begins with `PageTitle.tsx`. Never set a width, an edge or the size of a title yourself. `.page--reading` keeps texts and forms narrow. A page that fills the screen, such as the map, has its `h1` as `sr-only`.
 - **Where am I:** every page belongs to a place of the navigation, which marks it. The pages of the library are in `libraryPages.ts`, and the title of a page is its name there, on a phone as well.
 - **Way back:** the navigation stays on a desktop; a phone has the arrow back instead of the logo.
-- **Empty or loading:** in the middle of the free room (`m-auto`), below the title.
+- **Empty or loading:** in the middle of the free room (`m-auto`), below the title: `EmptyState.tsx` and `Loading.tsx`. The page needs `min-h-full` for it.
 - Fixed bars use `.safe-top`, `.safe-bottom` and `.safe-x`, so that nothing lies under the notch or the home indicator. Elsewhere, `var(--safe-top)`, `--safe-right`, `--safe-bottom` and `--safe-left` say how much room is needed, not `env(safe-area-inset-top)`: the app for Android sets them itself.
 - Nothing scrolls sideways, except strips that are made for it.
 - The most important action on a phone is in reach of the thumb, at the bottom.
@@ -42,8 +42,9 @@ There is only one dialog at a time. It does not open by itself, and never when t
 - **Desktop:** a click chooses, Ctrl adds, Shift chooses a range, Ctrl + A all.
 - **Right-click:** a photo outside of the selection is chosen first, one of the selection keeps it. In the library, where choosing is a mode, the menu is for the photo alone.
 - **Phone:** "Select" or holding a photo starts, a tap chooses, "Done" ends. The photos stay where they are.
-- Chosen photos have a border in `--primary` and a tick, not only a colour.
-- The number is always visible and is read out (`aria-live="polite"`).
+- Selected photos have a border in `--primary` and the tick of `SelectMark.tsx`, not only a colour.
+- The word is "selected", and the number is "12 selected". It is always visible and is read out (`aria-live="polite"`).
+- **Similar photos** has the same mark. That it means the trash there, the bar with "Move to trash" says. Its button "Mark the others" keeps the name that the [specification](../../openspec/specs/photo-library/spec.md) gives it.
 - Actions say what they work on: "Export 12 photos". Without a choice they are not there, or disabled.
 
 ## Deleting and undoing
@@ -139,6 +140,7 @@ Who sends a message trusts that it arrives, and goes on. Arciva works the same w
 | Selection (what a client has chosen) | Choices, feedback |
 | Clear filters, and "Clear all" in the bar of the active filters | Reset filters |
 | Keep (in a question before deleting) | Keep it, No |
+| Selected, "12 selected" | Marked, chosen |
 
 ## Dates and numbers
 

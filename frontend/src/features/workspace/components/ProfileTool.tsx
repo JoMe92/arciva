@@ -129,9 +129,7 @@ export function ProfileTool({
             className="absolute inset-0 h-full w-full object-cover"
           />
           {used ? (
-            <span className="absolute left-1 top-1 rounded bg-black/65 px-1.5 py-0.5 text-[11px] font-semibold text-white">
-              {t('In camera')}
-            </span>
+            <span className="badge badge--photo absolute left-1 top-1">{t('In camera')}</span>
           ) : null}
         </span>
         <span className="block truncate px-2 py-1.5 text-[12px] font-semibold text-[var(--text,#1F1E1B)]">

@@ -92,7 +92,7 @@ const OWN: Record<string, [count: number, why: string]> = {
   ],
   'pages/People.tsx': [1, 'the tile of a person'],
   'pages/SharedGallery.tsx': [2, 'the tile of a photo and its mark for choosing'],
-  'pages/Similar.tsx': [2, 'the tile of a photo and its mark for the trash'],
+  'pages/Similar.tsx': [2, 'the tile of a photo and its mark for selecting'],
 }
 
 const SHARED = /\b(btn|icon-button|chip|nav-link|color-swatch)\b/
@@ -137,9 +137,7 @@ describe('buttons', () => {
     const found = Object.fromEntries(
       FILES.map((path) => [path, ownButtons(path)]).filter(([, count]) => count)
     )
-    const allowed = Object.fromEntries(
-      Object.entries(OWN).map(([path, [count]]) => [path, count])
-    )
+    const allowed = Object.fromEntries(Object.entries(OWN).map(([path, [count]]) => [path, count]))
     expect(found).toEqual(allowed)
     expect(Object.values(OWN).every(([, why]) => why.length > 10)).toBe(true)
   })
@@ -161,7 +159,9 @@ describe('buttons', () => {
     const [, layer] = CSS['/src/design-system/components.css'].split('@layer components {')
     const round = layer.slice(0, layer.search(/^}/m))
     expect(round).toMatch(/\n {2}\.icon-button \{/)
-    expect(round.indexOf('\n  .icon-button {')).toBeLessThan(round.indexOf('.wide-bar .icon-button {'))
+    expect(round.indexOf('\n  .icon-button {')).toBeLessThan(
+      round.indexOf('.wide-bar .icon-button {')
+    )
   })
 
   it('are never filled in a card or in a panel beside the page (BTN-1)', () => {
@@ -206,8 +206,9 @@ describe('buttons', () => {
     expect(filled).toEqual(['components/modals/ModalShell.tsx'])
     for (const path of ['pages/Galleries.tsx', 'components/FreeSpaceDialog.tsx'])
       expect(source(path)).toMatch(/\n +danger\n/)
-    const trash = source('pages/Similar.tsx').match(/<button[^>]*>\s*\{busy \?[^}]*Move to trash/)
-    expect(trash?.[0]).toMatch(/btn btn--danger-plain/)
+    // `SelectedPhotos.tsx` draws what is `danger` without filling it.
+    expect(source('pages/Similar.tsx')).toMatch(/Move to trash'\),[^}]*\bdanger: true/)
+    expect(source('components/SelectedPhotos.tsx')).toContain("danger ? 'btn--danger-plain'")
   })
 
   it('empty the filters quietly, and do not call it "Reset filters" (D100, D68)', () => {
@@ -217,8 +218,8 @@ describe('buttons', () => {
     expect(source('components/ActiveFilters.tsx')).toMatch(
       /className="btn btn--plain btn--compact whitespace-nowrap"\s*>\s*\{t\('Clear all'\)/
     )
-    expect(source('features/workspace/components/Common.tsx')).toMatch(
-      /className="btn btn--plain">\s*\{say\('Clear filters'\)/
+    expect(source('components/NoResults.tsx')).toMatch(
+      /className="btn btn--plain">\s*\{t\('Clear filters'\)/
     )
   })
 })

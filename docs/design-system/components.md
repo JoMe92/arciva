@@ -20,7 +20,7 @@ All of them have a visible focus, a pressed state and a disabled state. Keep the
 | leave a dialog that saves itself | "Done" alone, in the [dialog](#dialog) |
 | leave a view that fills the window | The arrow at the top left, or "Close" where it plays: [Dialog](#dialog) |
 | answer [news above the page](#news-above-the-page) | `.btn--secondary`, never filled |
-| do something with chosen photos | [Action bar](#action-bar) |
+| do something with chosen photos | [Action bar](#action-bar), on a page without a mode for selecting [`SelectedPhotos.tsx`](#selection) |
 | choose 1 of 2 to 4 with short names | [Segments](#segments) |
 | choose 1 of 3 to 6 that need a second line | [Option cards](#option-cards) |
 | choose 1 of many | [Selection list](#fields) |
@@ -32,6 +32,13 @@ All of them have a visible focus, a pressed state and a disabled state. Keep the
 | go somewhere else | [Navigation](#navigation), or a link. Never a button that looks like an action |
 | answer or fill in before it goes on | [Dialog](#dialog) |
 | know what happened and decide about it later | [News above the page](#news-above-the-page) |
+| know whether something is on, off, connected or waiting | [Sign of a state](#sign-of-a-state) |
+| read a short fact about a row, a tile or a photo | [Badge](#badge) |
+| wait for work of known length | `<progress>` with the numbers below it: [Progress](#progress) |
+| wait for work of unknown length | A word with "…", or `.progress-unknown`: [Progress](#progress) |
+| wait for a page or a list | Grey shapes of the content, or `Loading.tsx`: [Progress](#progress) |
+| know what an empty page is for | `EmptyState.tsx`: [Empty page](#empty-page) |
+| get photos back that the filters hide | `NoResults.tsx`: [Empty page](#empty-page) |
 
 ## Button
 
@@ -179,7 +186,9 @@ One line, on a desktop with the pages of the library as a second one: back or lo
 
 ## Selection
 
-`SelectMark.tsx` has the circle that says whether a photo is selected, white with `--primary` and a check mark. `SelectButton` is the same circle as a button for wide screens, where a click on the photo does something else: it appears below the mouse, and always for selected photos and on touch screens. Selected tiles also have a frame in `--primary`.
+`SelectMark.tsx` has the circle that says whether a photo is selected, white with `--primary` and a check mark. `SelectButton` is the same circle as a button for wide screens, where a click on the photo does something else: it appears below the mouse, and always for selected photos and on touch screens. Selected tiles also have a frame in `--primary` (`ring-2 ring-primary`), and are not paler than the others.
+
+`SelectedPhotos.tsx` is for pages where a photo can be selected at any time, such as **Similar photos** and **Where else?**. On a desktop, `SelectedAtTop` holds the top of the page in place while the photos scroll, with the number beside the actions. On a phone, `SelectedAtBottom` takes the place of the navigation: the number, and the [action bar](#action-bar) below it. What moves photos to the trash is last and not filled.
 
 ## Dialog
 
@@ -223,9 +232,10 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 
 ## Progress
 
-- **Known length:** a bar, 6 px high, with the numbers in words: "12 of 40 photos". `progress` without any class, or a `div` with `role="progressbar"` and its values.
+- **Known length:** what happens in words, below it `<progress>` without any class, and below that "12 of 40" in `text-footnote text-text-muted`, or the share if there is nothing to count. Never without a `value`: it would look empty. When the length is no longer known, `.progress-unknown` takes its place.
 - **Unknown length:** a word with `role="status"`: "Loading photos…". The assistant uses `.agent-thinking`. If it can take longer than some seconds, add a number that rises, such as the files found so far, and a `div` with `.progress-unknown` and `role="progressbar"`: see `ReadingFiles.tsx`.
-- **Content that arrives:** grey shapes of the same size, such as `ProjectTileSkeleton` in `ProjectTile.tsx` and `PhotoGridSkeleton` in `LoadingPhotos.tsx`.
+- **A page or list that loads:** `Loading.tsx`, one sentence that names what is loading: "Loading the galleries…". It is muted and in the middle of the free room, also in a dialog.
+- **Content that arrives:** where its shape is known, grey shapes of the same size, instead of the sentence, such as `ProjectTileSkeleton` in `ProjectTile.tsx` and `PhotoGridSkeleton` in `LoadingPhotos.tsx`.
 - **Part of a list:** `LoadingNotice` in `LoadingPhotos.tsx` says how much is there, and numbers that can still grow end with "so far".
 - There is no spinner.
 
@@ -235,11 +245,11 @@ A long task has one fixed place, in the header of every page, and what it shows 
 
 ## Empty page
 
-`EmptyState.tsx`: icon, title, one sentence what the page is for, and the first step. No search and no filters. When filters hide everything, `NoResults` in `Common.tsx` offers to reset them. While a [search by meaning](../user-guide/suggestions.md#search-by-meaning) runs or after it failed, `MeaningSearchState.tsx` takes the place of the photos.
+`EmptyState.tsx`: icon, title, one sentence what the page is for, and the first step. No search and no filters. When filters hide everything, `NoResults.tsx` offers "Clear filters". While a [search by meaning](../user-guide/suggestions.md#search-by-meaning) runs or after it failed, `MeaningSearchState.tsx` takes the place of the photos.
 
 ## Badge
 
-`.badge` for a number or a short fact, `.badge--photo` on a photo (RAW), `.badge--ai` for a suggestion. `.badge--news` for what has arrived and nobody has looked at. A badge cannot be clicked. A dot without a number only says that there is news, and the button says it in its `aria-label`.
+`.badge` for a number or a short fact, `.badge--photo` on a photo (RAW), `.badge--ai` for a suggestion. `.badge--news` for what has arrived and nobody has looked at. A number at a button is `CountBadge` in `Common.tsx`. One badge has one of these forms, and is never put together from single classes. A state that changes, such as on or off, is a [sign](#sign-of-a-state). A badge cannot be clicked. A dot without a number only says that there is news, and the button says it in its `aria-label`.
 
 ## Sign of a state
 

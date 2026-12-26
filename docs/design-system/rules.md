@@ -148,10 +148,11 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | SEL-1 | On a desktop a click chooses, Ctrl adds, Shift chooses a range, Ctrl + A all | [Choosing](patterns.md#choosing) | Eye |
 | SEL-2 | A right-click on a photo outside of the selection chooses it first. On one of the selection it keeps the selection | [Choosing](patterns.md#choosing) | Eye |
 | SEL-3 | On a phone, "Select" or holding a photo starts choosing, a tap chooses, "Done" ends. The photos stay where they are | [Choosing](patterns.md#choosing) | Eye |
-| SEL-4 | A chosen photo has a border and a tick, not only a colour | [Selection](components.md#selection) | Eye |
-| SEL-5 | The number of chosen photos is always visible and is read out | [Choosing](patterns.md#choosing) | Eye |
+| SEL-4 | A selected photo has a border in `--primary` and the tick of `SelectMark.tsx`, not only a colour | [Selection](components.md#selection) | `states.test.ts` |
+| SEL-5 | The number of chosen photos is always visible and is read out | [Choosing](patterns.md#choosing) | `SelectedPhotos.test.tsx`, Eye |
 | SEL-6 | An action says what it works on: "Export 12 photos". Without a choice it is not there, or disabled | [Choosing](patterns.md#choosing) | Eye |
 | SEL-7 | Actions for chosen photos are 3 to 5 with icon and name, deleting is last, and everything else is in **More** before deleting | [Action bar](components.md#action-bar) | `Library.test.tsx` |
+| SEL-8 | The word is "selected", and the number is written "12 selected", on every page and also for a visitor. Not "marked" and not "chosen" | [Choosing](patterns.md#choosing) | `states.test.ts` |
 
 ## Dialogs
 
@@ -185,7 +186,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | --- | --- | --- | --- |
 | FB-1 | Every press is visible at once, below 100 ms | [Feedback](patterns.md#feedback) | Eye |
 | FB-2 | What takes longer than about a second shows progress. What takes longer than about ten can be cancelled or goes on in the background | [Feedback](patterns.md#feedback) | Eye |
-| FB-3 | Progress of known length is a bar with the numbers in words. Of unknown length it is a word, and a number that rises if it takes longer than some seconds. There is no spinner | [Progress](components.md#progress) | Eye |
+| FB-3 | Progress of known length is a bar, `<progress>`, with the numbers below it. Of unknown length it is a word, and a number that rises if it takes longer than some seconds. There is no spinner | [Progress](components.md#progress) | `states.test.ts` |
 | FB-4 | Content that arrives has its room before it is there, as a quiet shape of the same size. Nothing jumps | [Progress](components.md#progress) | Eye |
 | FB-5 | A long task has one fixed place, in the header of every page, so that the user can go on. What it shows there covers no control | [Progress](components.md#progress) | Eye |
 | FB-6 | A notice is one sentence at the bottom about what just happened. It leaves by itself, and never holds the only way to something important | [Notice](components.md#notice) | Eye |
@@ -194,8 +195,10 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | FB-9 | What waits for an answer stands above the page, takes its height from the page, covers nothing, and can always be closed | [News above the page](components.md#news-above-the-page) | Eye |
 | FB-10 | News that somebody else has caused is announced where the user is, on every page, until it was looked at | [Feedback](patterns.md#feedback) | `AppNav.test.tsx` |
 | FB-11 | The alerts of the browser are not used | [Feedback](patterns.md#feedback) | `rules.test.ts` |
-| FB-12 | An empty page has an icon, a title, one sentence what it is for, and the first step. When filters hide everything, it offers to reset them | [Empty page](components.md#empty-page) | Eye |
+| FB-12 | An empty page has an icon, a title, one sentence what it is for, and the first step. When filters hide everything, `NoResults.tsx` offers "Clear filters" | [Empty page](components.md#empty-page) | `states.test.ts`, Eye |
 | FB-13 | What only hides something that goes on says so in words, and never looks like the control that stops it | [Progress](components.md#progress) | Eye |
+| FB-14 | A page or list that loads shows grey shapes of its content where they are known. Otherwise it is one sentence, "Loading the galleries…", from `Loading.tsx`, in the place of the content | [Progress](components.md#progress) | `states.test.ts` |
+| FB-15 | A short fact is a `.badge`: plain on the page, `--photo` on a photo, `--ai` for a suggestion, `--news` for what nobody has looked at. A number at a button is `CountBadge`. Whether something is on, off or connected is a `StateSign` | [Badge](components.md#badge) | `states.test.ts` |
 
 ## Sending and saving
 

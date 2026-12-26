@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { AppHeader, BottomNav } from '../components/AppNav'
+import EmptyState from '../components/EmptyState'
+import Loading from '../components/Loading'
 import ProjectPicker from '../features/hub/components/ProjectPicker'
 import { importPhotos } from '../features/hub/importPhotos'
 import {
@@ -10,6 +12,7 @@ import {
   type SharedPhoto,
 } from '../features/hub/sharedPhotos'
 import { countLabel } from '../features/hub/utils'
+import { ImportIcon } from '../features/workspace/components/icons'
 import { createProject } from '../shared/api/projects'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import { t, count as countOf } from '../shared/i18n'
@@ -110,19 +113,23 @@ export default function Share() {
     <div className="app-screen flex flex-col bg-[var(--surface-subtle,#FBF7EF)] text-[var(--text,#1F1E1B)]">
       <AppHeader title={t('Import')} />
       <main className="safe-x min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex max-w-xl flex-col gap-4 p-4">
+        <div className="mx-auto flex min-h-full max-w-xl flex-col gap-4 p-4">
           {photos === null ? (
-            <p role="status" className="py-10 text-center text-sm text-text-muted">
-              {t('Getting the photos…')}
-            </p>
+            <Loading>{t('Loading the photos…')}</Loading>
           ) : !photos.length ? (
-            <p className="py-10 text-center text-sm text-[var(--text-muted,#6B645B)]">
-              {missing
-                ? missingLabel(missing)
-                : t(
-                    'There are no shared photos. Choose photos in the gallery of your phone and share them with Arciva.'
-                  )}
-            </p>
+            <div className="m-auto">
+              <EmptyState
+                icon={<ImportIcon />}
+                title={t('No shared photos')}
+                action={{ label: t('To the library'), onSelect: () => navigate('/library') }}
+              >
+                {missing
+                  ? missingLabel(missing)
+                  : t(
+                      'Select photos in the gallery of your phone and share them with Arciva. They appear here.'
+                    )}
+              </EmptyState>
+            </div>
           ) : (
             <>
               <div className="flex items-center justify-between gap-3">
@@ -151,17 +158,19 @@ export default function Share() {
                 </p>
               ) : null}
               {progress ? (
-                <div role="status" className="flex flex-col gap-2 text-sm font-semibold">
-                  {t('Importing {done} of {total}…', {
-                    done: formatNumber(progress.done),
-                    total: formatNumber(progress.total),
-                  })}
-                  <div className="h-2 overflow-hidden rounded-full bg-[var(--sand-100,#F3EBDD)]">
-                    <div
-                      className="h-full bg-[var(--primary,#A56A4A)] transition-all"
-                      style={{ width: `${(progress.done / progress.total) * 100}%` }}
-                    />
-                  </div>
+                <div role="status" className="space-y-1.5">
+                  <p className="text-body font-semibold">{t('Importing the photos…')}</p>
+                  <progress
+                    aria-label={t('Imported photos')}
+                    max={progress.total}
+                    value={progress.done}
+                  />
+                  <p className="text-footnote tabular-nums text-text-muted">
+                    {t('{value} of {length}', {
+                      value: formatNumber(progress.done),
+                      length: formatNumber(progress.total),
+                    })}
+                  </p>
                 </div>
               ) : (
                 <ProjectPicker

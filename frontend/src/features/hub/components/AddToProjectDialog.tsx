@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import ModalShell from '../../../components/modals/ModalShell'
+import Loading from '../../../components/Loading'
 import { linkAssetsToProject } from '../../../shared/api/assets'
 import { createProject, type ProjectApiResponse } from '../../../shared/api/projects'
 import { getImageHubSettings } from '../../../shared/api/settings'
@@ -88,9 +89,7 @@ export default function AddToProjectDialog({ tiles, onAdded, onClose }: AddToPro
         </p>
       ) : null}
       {busy ? (
-        <p role="status" className="py-6 text-center text-sm font-semibold">
-          {t('Adding {value}…', { value: countLabel(tiles.length) })}
-        </p>
+        <Loading>{t('Adding {value}…', { value: countLabel(tiles.length) })}</Loading>
       ) : (
         <ProjectPicker
           onPick={(project) => void add(async () => project)}

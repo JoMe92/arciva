@@ -284,7 +284,7 @@ export function Slideshow({
         <p
           className={`safe-top pointer-events-none absolute inset-x-0 top-0 z-10 text-center transition-opacity ${controls ? '' : 'opacity-0'}`}
         >
-          <span className="mt-4 inline-block rounded-full bg-photo-control px-3 py-1 text-xs tabular-nums">
+          <span className="badge badge--photo mt-4 tabular-nums">
             {complete
               ? t('{value} of {count}', { value: index + 1, count })
               : t('{value} of {count} so far', { value: index + 1, count })}

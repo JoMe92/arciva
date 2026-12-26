@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import ModalShell from '../../components/modals/ModalShell'
+import Loading from '../../components/Loading'
 import { linkAssetsToProject, updateAssetInteractions } from '../../shared/api/assets'
 import { requireBase } from '../../shared/api/base'
 import { fetchSelection, reopenSelection, type Gallery } from '../../shared/api/galleries'
@@ -75,7 +76,7 @@ export function GallerySelectionDialog({
     >
       {!selection ? (
         query.error ? null : (
-          <p role="status">{t('Loading the selection…')}</p>
+          <Loading>{t('Loading the selection…')}</Loading>
         )
       ) : (
         <div className="space-y-4">

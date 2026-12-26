@@ -236,21 +236,19 @@ const texts: Texts = {
     'Noch in keinem Projekt und deshalb nicht bewertet: {without_project}.',
   // features/galleries/Choosing.tsx
   'Your selection was sent. Thank you.': 'Deine Auswahl wurde gesendet. Vielen Dank.',
-  '<0>{chosen} of {limit}</0> chosen, {value} more than agreed':
-    '<0>{chosen} von {limit}</0> ausgewählt, {value} mehr als vereinbart',
-  '<0>{chosen} of {limit}</0> chosen': '<0>{chosen} von {limit}</0> ausgewählt',
-  '<0>{chosen}</0> chosen, {value} more than agreed':
-    '<0>{chosen}</0> ausgewählt, {value} mehr als vereinbart',
-  '<0>{chosen}</0> chosen': '<0>{chosen}</0> ausgewählt',
+  '<0>{value} of {limit}</0> selected, {more} more than agreed':
+    '<0>{value} von {limit}</0> ausgewählt, {more} mehr als vereinbart',
+  '<0>{value} of {limit}</0> selected': '<0>{value} von {limit}</0> ausgewählt',
+  '<0>{value}</0> selected': '<0>{value}</0> ausgewählt',
   'Send selection': 'Auswahl senden',
-  'Send {n} chosen photo': '{n} ausgewähltes Foto senden',
-  'Send {n} chosen photos': '{n} ausgewählte Fotos senden',
+  'Send {n} selected photo': '{n} ausgewähltes Foto senden',
+  'Send {n} selected photos': '{n} ausgewählte Fotos senden',
   'Afterwards, the selection cannot be changed, unless the person who shared the photos allows it again.':
     'Danach lässt sich die Auswahl nur noch ändern, wenn die Person, die die Fotos geteilt hat, es wieder erlaubt.',
   'Message (optional)': 'Nachricht (optional)',
   'Note about this photo': 'Notiz zu diesem Foto',
+  Selected: 'Ausgewählt',
   Chosen: 'Ausgewählt',
-  Choose: 'Auswählen',
   'Change note': 'Notiz ändern',
   'Add note': 'Notiz hinzufügen',
   // features/galleries/GalleryFields.tsx
@@ -317,7 +315,8 @@ const texts: Texts = {
   'A gallery can have up to {MAX_PHOTOS} photos. Select fewer.':
     'Eine Galerie kann bis zu {MAX_PHOTOS} Fotos enthalten. Wähle weniger aus.',
   // features/moving/CatalogCard.tsx
-  'Sending the catalog, {percent}': 'Katalog wird gesendet, {percent}',
+  'Sending the catalog…': 'Katalog wird gesendet…',
+  'Sent of the catalog': 'Vom Katalog gesendet',
   'Reading the catalog…': 'Katalog wird gelesen…',
   'A large catalog takes a few minutes. You can choose the folder with your photos already.':
     'Ein großer Katalog dauert ein paar Minuten. Du kannst schon den Ordner mit deinen Fotos auswählen.',

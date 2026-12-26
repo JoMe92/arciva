@@ -2,12 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useQuery } from '@tanstack/react-query'
 import ZoomablePhoto from '../features/hub/components/ZoomablePhoto'
+import Loading from '../components/Loading'
+import { SelectMark } from '../components/SelectMark'
 import { PhotoChoice, SelectionBar, useChoosing } from '../features/galleries/Choosing'
-import {
-  CheckIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-} from '../features/workspace/components/icons'
+import { ChevronLeftIcon, ChevronRightIcon } from '../features/workspace/components/icons'
 import {
   enterSharedGallery,
   fetchSharedGallery,
@@ -42,7 +40,7 @@ export default function SharedGallery({ token }: { token: string }) {
     return (
       <main className="app-screen flex flex-col items-center justify-center gap-2 bg-surface-subtle p-6 text-center text-text">
         {!query.error ? (
-          <p role="status">{t('Loading the photos…')}</p>
+          <Loading>{t('Loading the photos…')}</Loading>
         ) : gone ? (
           <>
             <h1 className="text-lg font-semibold">{t('This gallery is not available')}</h1>
@@ -105,7 +103,7 @@ export default function SharedGallery({ token }: { token: string }) {
                     type="button"
                     onClick={() => setOpen(index)}
                     aria-label={t('Open photo {value}', { value: index + 1 })}
-                    className="block h-full w-full overflow-hidden rounded-md bg-sand-100"
+                    className={`block h-full w-full overflow-hidden rounded-md bg-sand-100 ${chosen ? 'ring-2 ring-primary' : ''}`}
                   >
                     <img
                       src={sharedPhotoUrl(token, number, 'thumb')}
@@ -118,20 +116,16 @@ export default function SharedGallery({ token }: { token: string }) {
                     <button
                       type="button"
                       aria-pressed={chosen}
-                      aria-label={t('Choose photo {value}', { value: index + 1 })}
+                      aria-label={t('Select photo {value}', { value: index + 1 })}
                       disabled={gallery.selection_sent}
                       onClick={() => void change(photo, { chosen: !chosen })}
-                      className="absolute right-0 top-0 flex h-control w-control items-center justify-center"
+                      className="absolute right-0 top-0 flex h-control w-control items-start justify-end p-1.5"
                     >
-                      <span
-                        className={`flex h-7 w-7 items-center justify-center rounded-full border-2 border-white shadow ${chosen ? 'bg-primary text-primary-contrast' : 'bg-black/30'}`}
-                      >
-                        {chosen ? <CheckIcon className="h-4 w-4" aria-hidden="true" /> : null}
-                      </span>
+                      <SelectMark selected={chosen} />
                     </button>
                   ) : null}
                   {note ? (
-                    <span className="pointer-events-none absolute bottom-1.5 left-1.5 max-w-[90%] truncate rounded-full bg-photo-control px-2 py-0.5 text-xs text-white">
+                    <span className="badge badge--photo pointer-events-none absolute bottom-1.5 left-1.5 block max-w-[90%] truncate">
                       {note}
                     </span>
                   ) : null}
@@ -302,7 +296,7 @@ function Viewer({
           >
             <ChevronLeftIcon className="h-5 w-5" aria-hidden="true" />
           </button>
-          <span className="rounded-full bg-photo-control px-3 py-1 text-xs tabular-nums">
+          <span className="badge badge--photo tabular-nums">
             {t('{value} of {length}', { value: index + 1, length: photos.length })}
           </span>
           <span className="flex-1" />

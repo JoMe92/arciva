@@ -2,6 +2,7 @@ import { useId, useState, type FormEvent, type HTMLAttributes } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { getAsset } from '../../shared/api/assets'
 import { listFilmData, type FilmData, type FilmDataChange } from '../../shared/api/hub'
+import Loading from '../Loading'
 import ModalShell from './ModalShell'
 import { t } from '../../shared/i18n'
 import { countPhotos } from '../../shared/countPhotos'
@@ -139,9 +140,7 @@ export default function FilmDataDialog(props: Props) {
           {t('The film data of the photo could not be loaded.')}
         </p>
       ) : (
-        <p role="status" className="field-hint">
-          {t('Loading…')}
-        </p>
+        <Loading>{t('Loading the film data…')}</Loading>
       )}
     </ModalShell>
   )

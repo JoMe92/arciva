@@ -12,7 +12,9 @@ vi.mock('../../shared/hooks/useCompactLayout', async (original) => ({
   ...(await original<object>()),
   useCompactLayout: () => ({ compact: mocks.compact, short: false }),
 }))
-vi.mock('../../features/auth/AuthContext', () => ({ useAuth: () => ({ logout: vi.fn() }) }))
+vi.mock('../../features/auth/AuthContext', () => ({
+  useAuth: () => ({ user: { email: 'jo@example.com' }, logout: vi.fn() }),
+}))
 
 function show(path: string, news: boolean[] = [], enabled = false) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -86,4 +88,10 @@ it('has the settings in the menu of a phone', () => {
   expect(screen.queryByRole('button', { name: 'Settings' })).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
   expect(screen.getByRole('menuitem', { name: 'Settings' })).toBeInTheDocument()
+})
+
+it('says which account "Log out" ends', () => {
+  show('/')
+  fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+  expect(screen.getByRole('menuitem', { name: 'Log out' })).toHaveTextContent('jo@example.com')
 })

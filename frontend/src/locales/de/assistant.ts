@@ -81,8 +81,6 @@ const texts: Texts = {
   // features/agent/AgentPhotos.tsx
   'Show {more} more photos': '{more} weitere Fotos anzeigen',
   'Open {name}': '{name} öffnen',
-  // features/agent/AskBar.tsx
-  'Ask something or hand over a task…': 'Frage stellen oder Aufgabe geben…',
   // features/agent/Pointer.tsx
   'Press {name}': 'Drücke auf „{name}“',
   // features/agent/ResizeHandle.tsx

@@ -5,6 +5,7 @@ import AppMenu from '../components/AppMenu'
 import OfflineNotice from '../components/OfflineNotice'
 import NewVersion from '../components/NewVersion'
 import OwnerQuestions from '../components/OwnerQuestions'
+import PageBoundary from '../components/PageBoundary'
 import { PageNotices } from '../components/PageNotices'
 import PwaInstallPrompt from '../components/PwaInstallPrompt'
 import NewDeviceNotice from '../features/auth/NewDeviceNotice'
@@ -51,30 +52,32 @@ const AppRoutes: React.FC = () => (
       <OwnerQuestions />
       <NewVersion />
     </PageNotices>
-    <Suspense fallback={<div className="app-screen" />}>
-      <Routes>
-        <Route path="/" element={<ProjectIndex key="projects" />} />
-        <Route path="/archive" element={<ProjectIndex key="archive" archiveMode />} />
-        <Route path="/projects/:id" element={<ProjectWorkspace />} />
-        <Route path="/library" element={<Library />} />
-        <Route path="/share" element={<Share />} />
-        <Route path="/trash" element={<Trash />} />
-        <Route path="/similar" element={<Similar />} />
-        <Route path="/people" element={<People />} />
-        <Route path="/where-else/:thingId" element={<WhereElse />} />
-        <Route path="/map" element={<PhotoMap />} />
-        <Route path="/switch" element={<Switch />} />
-        <Route path="/devices" element={<Devices />} />
-        <Route path="/galleries" element={<Galleries />} />
-        <Route path="/creations" element={<Creations />} />
-        <Route path="/creations/:id" element={<CreationEditor />} />
-        <Route path="/color-profiles" element={<ColorProfiles />} />
-        <Route path="/color-profiles/film/:id" element={<FilmProfile />} />
-        <Route path="/hub" element={<Navigate to="/library" replace />} />
-        {/* fallback */}
-        <Route path="*" element={<NotFound />} />
-      </Routes>
-    </Suspense>
+    <PageBoundary>
+      <Suspense fallback={<div className="app-screen" />}>
+        <Routes>
+          <Route path="/" element={<ProjectIndex key="projects" />} />
+          <Route path="/archive" element={<ProjectIndex key="archive" archiveMode />} />
+          <Route path="/projects/:id" element={<ProjectWorkspace />} />
+          <Route path="/library" element={<Library />} />
+          <Route path="/share" element={<Share />} />
+          <Route path="/trash" element={<Trash />} />
+          <Route path="/similar" element={<Similar />} />
+          <Route path="/people" element={<People />} />
+          <Route path="/where-else/:thingId" element={<WhereElse />} />
+          <Route path="/map" element={<PhotoMap />} />
+          <Route path="/switch" element={<Switch />} />
+          <Route path="/devices" element={<Devices />} />
+          <Route path="/galleries" element={<Galleries />} />
+          <Route path="/creations" element={<Creations />} />
+          <Route path="/creations/:id" element={<CreationEditor />} />
+          <Route path="/color-profiles" element={<ColorProfiles />} />
+          <Route path="/color-profiles/film/:id" element={<FilmProfile />} />
+          <Route path="/hub" element={<Navigate to="/library" replace />} />
+          {/* fallback */}
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+      </Suspense>
+    </PageBoundary>
     <Agent />
     <SharedIntoApp />
     <AppMenu />

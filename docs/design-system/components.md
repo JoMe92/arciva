@@ -136,6 +136,7 @@ For one choice that needs a second line, for example the purpose in `ExportDialo
 - An entry that cannot be used now is left out. The [specification](../../openspec/specs/adaptive-layout/spec.md) demands this, although Apple shows it disabled.
 - An entry that opens a dialog to enter more ends with "…".
 - Something that is on or off is an entry with `checked`.
+- `hint` is a second line in small letters, such as the account that "Log out" ends.
 - An entry with a key names it in `shortcut`, but only if the key works at this moment.
 - No menus in menus. With more than about 12 entries, look for a better place. A project has three: **Share** in the header makes something out of the photos, **Actions** beside the number of selected photos changes them, and **⋮** has the project and the application. `shareItems` and `photoItems` have the entries of the first two, also for phones.
 

@@ -30,7 +30,7 @@ export default function ProjectPicker({
   unavailable,
 }: ProjectPickerProps) {
   const [title, setTitle] = useState('')
-  const { data, error } = useQuery({ queryKey: ['projects'], queryFn: listProjects })
+  const { data, error, refetch } = useQuery({ queryKey: ['projects'], queryFn: listProjects })
   const [wanted, setWanted] = useState('')
   const all = data?.filter((project) => !project.archived) ?? []
   const needle = wanted.trim().toLowerCase()
@@ -62,9 +62,12 @@ export default function ProjectPicker({
         </button>
       </form>
       {error && !data ? (
-        <p role="alert" className="text-sm text-[var(--danger,#C73A37)]">
-          {t('Could not load the projects. {message}', { message: error.message })}
-        </p>
+        <div role="alert" className="text-body text-danger">
+          <p>{t('Could not load the projects. {message}', { message: error.message })}</p>
+          <button type="button" onClick={() => void refetch()} className="btn btn--secondary mt-2">
+            {t('Try again')}
+          </button>
+        </div>
       ) : null}
       {all.length > MANY_PROJECTS ? (
         <input

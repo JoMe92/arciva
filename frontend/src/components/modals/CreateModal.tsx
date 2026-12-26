@@ -26,11 +26,12 @@ function CreateModalContent({
 }: Omit<CreateModalProps, 'open'>) {
   const [draft, setDraft] = useState(createDraft)
   const [titleError, setTitleError] = useState<string | null>(null)
+  const [restoring, setRestoring] = useState(false)
   const formId = useId()
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault()
-    if (busy) return
+    if (busy || restoring) return
     const { title, desc, client, tags } = finishDraft(draft)
     if (title) onCreate(title, desc, client, tags)
     else setTitleError(t('Project name is required.'))
@@ -40,9 +41,27 @@ function CreateModalContent({
     <ModalShell
       title={t('New project')}
       onClose={onClose}
-      formId={formId}
-      primaryLabel={busy ? t('Creating…') : t('Create project')}
-      primaryDisabled={busy}
+      closeDisabled={restoring}
+      footerRight={
+        <>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={restoring}
+            className="btn btn--secondary"
+          >
+            {t('Cancel')}
+          </button>
+          <button
+            type="submit"
+            form={formId}
+            disabled={busy || restoring}
+            className="btn btn--primary"
+          >
+            {busy ? t('Creating…') : t('Create project')}
+          </button>
+        </>
+      }
     >
       <form id={formId} noValidate onSubmit={submit} className="space-y-4">
         <ProjectFields
@@ -61,8 +80,8 @@ function CreateModalContent({
           </p>
         ) : null}
       </form>
-      <div className="mt-6">
-        <RestoreBackup onRestored={onRestored} />
+      <div className="mt-6 border-t border-border pt-4">
+        <RestoreBackup onRestored={onRestored} onBusyChange={setRestoring} />
       </div>
     </ModalShell>
   )

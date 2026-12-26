@@ -130,7 +130,7 @@ export function BottomNav({ className = '' }: { className?: string }) {
 export function AppHeader({ title, children }: { title: string; children?: React.ReactNode }) {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [logoutProblem, setLogoutProblem] = useState<Notice | null>(null)
-  const { logout } = useAuth()
+  const { user, logout } = useAuth()
   const { compact } = useCompactLayout()
   const narrow = useNarrowPage()
   const pages = usePages()
@@ -221,6 +221,7 @@ export function AppHeader({ title, children }: { title: string; children?: React
                 key: 'logout',
                 separated: true,
                 label: t('Log out'),
+                hint: user?.email,
                 icon: <LogoutIcon className="h-4 w-4" />,
                 onSelect: () => {
                   logout().catch(({ message }: Error) =>

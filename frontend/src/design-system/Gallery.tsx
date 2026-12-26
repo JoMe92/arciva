@@ -313,7 +313,7 @@ function Photos() {
         <ProjectTile
           project={{ id: '1', title: 'Summer 2026', client: 'Family', assetCount: 128 } as Project}
           onOpen={nothing}
-          onEdit={nothing}
+          menuItems={[]}
         />
         <ProjectTileSkeleton />
         <div className="col-span-2 overflow-hidden rounded-card border border-border">

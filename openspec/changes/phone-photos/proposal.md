@@ -53,6 +53,6 @@ Every part is of use without the ones after it.
 
 | Document | Content |
 | --- | --- |
-| [design.md](design.md) | What exists, decisions, data, protocol, open questions |
+| [design.md](design.md) | What exists, decisions, data, protocol, and what is not checked yet |
 | [research.md](research.md) | Ways to work without a server, what others do, sources |
 | [tasks.md](tasks.md) | Order of work |

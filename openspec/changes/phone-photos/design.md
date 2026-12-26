@@ -348,13 +348,56 @@ Every request is limited to the account. Tests use a second account: its phone p
 - **Which phone** a photo comes from. One column more, once somebody backs up two phones into one account.
 - **Reading the text of documents** to search in it. The description of the AI already contains readable text.
 
-## Open questions
+## Decisions
 
-1. Is "without phone photos" the start of the library on a computer? Recommended: no, see above.
-2. One project for all phone photos, or one per year? The rule allows only one. A project with 30,000 photos works, a smart album per year gives the view.
-3. May a photo in the trash be deleted from the phone at once, or only after the trash was emptied?
-4. Should the suggested X also exist for photos of a camera, by request for a project? Not planned.
-5. Is "Changes and lists" the right start for mobile data, and 500 MB the right first limit?
-6. Is step 2, the announced photo, wanted? It shows photos on other devices whose original nobody but the phone has.
-7. After a logout: does the library of the phone stay, or is it asked each time? Recommended: asked, with "stays" as the first choice.
-8. Does the app without a server start with all photos of the camera, or does the user choose albums first? Recommended: the camera, as the backup does.
+These were open, and are decided now. Each can be changed until its part is built.
+
+| # | Question | Decision | Why |
+| --- | --- | --- | --- |
+| 1 | Does the library start without phone photos? | No. The filter is one tap, is remembered on each device, and a smart album keeps it | A hidden default makes photos seem lost |
+| 2 | One project for all phone photos, or one per year? | One per rule. Years are smart albums | A rule stays simple, and 30,000 photos in a project work |
+| 3 | When may a trashed photo leave the phone? | Only after it is deleted for good on the server | "Restore" must never leave a photo that exists nowhere |
+| 4 | Suggested X for photos of a camera? | No | A strict judge is right for snapshots, and wrong for work |
+| 5 | Mobile data at the start | "Changes and lists". A limit for pictures is off until the user sets one, and then starts at 500 MB | Nobody is surprised by a bill |
+| 6 | Announced photos | Not in this change. Step 1 only: changes follow the original | It is a new state on every device. Later, as a change of its own |
+| 7 | Logout with a library on the phone | The app asks. "Stays on this phone" is the first choice | It is the only copy of the edits |
+| 8 | Start without a server | The camera album, others can be added | As the backup does |
+| 9 | AI for phone photos | Asked once, off at first, and screenshots and documents are left out unless the user includes them | They show accounts, chats and codes |
+| 10 | Who sends changes while the app is closed | Nobody. The background run sends files. Changes are sent by the interface when the app is open | Otherwise the protocol of changes would exist twice, in TypeScript and in Kotlin |
+| 11 | Tiny pictures | ThumbHash: about 25 bytes, MIT, with Rust and JavaScript code of its author | Keeps the shape and colours of the photo |
+
+## What the check changed
+
+The concept was read against the code of the app, and the facts of Android were looked up ([research.md](research.md#facts-of-android)). This replaces what is written above where both differ.
+
+**A rule is not an import that somebody asked for.** Today `Sender` sends every file that has a project, whatever the server says about its checksum. That is right for a memory card, and wrong for a rule: a photo in the trash would come back. So `Sender` gets two cases. For a rule: a new file is sent into the project, a present one is only put into the project without its bytes, and trashed or deleted ones are finished without sending.
+
+**A rule counts for all photos of its albums**, from `from` on, also for those the server already has. The log keeps the project of each file. A file whose rule names another project waits again, and is only put into that project. Nothing is taken out of a project by a rule.
+
+**Two runs instead of one.** A waiting run keeps the condition it was planned with. So there are two: `backup` on networks that are not metered, for everything, and `backup-mobile` on any network, only for files of rules with mobile data. The second one is planned again whenever such a file is added. Before each file it checks that the network is still allowed and the limit of the month is not reached. "Metered" is not the same as mobile: a Wi-Fi network can be metered, and the rules follow what Android says.
+
+**Long backups.** With the target Android 15, work in the foreground of the kind "data sync" may run 6 hours a day while the app is in the background. With 10 Mbit/s that is about 27 GB. Uploads already continue per file. New: the first backup of a rule, which the user starts and watches, runs as a transfer that the user started (Android 14 and later). The page says that a large first backup takes several days, or one evening with the app open.
+
+**Saving has three places, not one.** `OfflineServer` only sees what the page reads: lists and pictures. So: (1) `OfflineServer` holds back pictures, (2) the interface asks the app for the state before it sends or loads something large itself, such as an upload by hand, a film or a download, (3) `Sender` for the backup. The counter of the month reads the mobile bytes of the app from Android (`NetworkStatsManager`, for the own app without a permission), so nothing is missed.
+
+**A project is created once.** The rule remembers that its project was created. After that, a project the server does not know was deleted by the user: the rule is paused, and its photos go to the library.
+
+**How a row finds its file.** The ID that Android gives a photo changes after a move to another drive, after its list of media is rebuilt, and on another phone. So a row of the local library keeps the drive, this ID, folder, name, size, the time it was taken, and the checksum once it is known. A photo that is gone is looked for by name, size and time, then by checksum. A restored library on a new phone matches by checksum only.
+
+**What is tied to an account today** and has to work without one: the pictures of the gallery (`/_phone/`), the list of the photos of the phone, the log with its checksums, copies of memory cards, and photos that other apps share. They get the owner "this phone" until a server is connected.
+
+**Pictures in full size.** The app serves pictures of the gallery with 64 to 2048 px, and whole files only for JPEG, PNG, WebP and GIF. Editing and exporting a HEIC photo of the phone needs a new address that gives the decoded photo by its ID of the phone, with a limit of pixels and without an account.
+
+**Photos from before.** The log does not know whether a file came from the gallery or from a memory card. Marked are only entries whose file still exists outside the folder of card copies. The rest can be marked by hand. From now on the log keeps where a file came from.
+
+**Films** are in the timeline and in projects, can be rated and flagged, and open in the gallery. They are not edited. They get the origin, and screen recordings the kind screenshot. In Saving, a film of the server is only played after a tap that names its size.
+
+**Permissions.** If the user allows only selected photos (Android 14 and later), the app without a server shows these and offers to allow all. The backup stays off, as today. Before Android 11 nothing is deleted from the phone, and the app says so. Deleting asks once for up to 2,000 photos. In a store, the access to all photos has to be declared, and a gallery with a backup fits what Google allows.
+
+**RAW files of phones.** Android decodes DNG, and gives the picture inside the file if there is one. No official page says from which version, so task 5.2 stays.
+
+**The backup of Android** takes up to 25 MB for an app, every night on Wi-Fi, and does not count against the storage of the user at Google. The file of the library is in it. Pictures the app has made are kept where the backup leaves them out.
+
+## What is not checked
+
+The check was stopped by the time that was given. Done: the facts of Android, and the reading of the app for Android. **Not done:** the readings of the server, of the interface and of the loss of data, and the second look that tries to refute each finding. The findings above about the app were confirmed by hand for `Sender`, the plan of runs and the creation of projects, the others not. Task 0.1 finishes this before part 1 starts.

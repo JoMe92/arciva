@@ -1,5 +1,8 @@
 Each part can be released on its own. Parts 1 to 7 need no AI. Parts 4 and 5 need no server.
 
+## 0. Before the first part
+- [ ] 0.1 Finish the check of the concept: server, interface, loss of data, and a second look at every finding. Correct design.md
+
 ## 1. Origin and filter
 - [ ] 1.1 Columns `assets.origin` and its index, in `models.py` and `ADDED_COLUMNS`
 - [ ] 1.2 Uploads take `origin` and `album`. A file that is already there keeps its origin
@@ -17,6 +20,10 @@ Each part can be released on its own. Parts 1 to 7 need no AI. Parts 4 and 5 nee
 - [ ] 2.3 `BackupSchedule`: plan by the rules, send on a metered network only what its rule allows
 - [ ] 2.4 Interface: rules with albums, project, network and "only new photos from today"
 - [ ] 2.5 "Photos of this phone" in the menu of a project and when one is created
+- [ ] 2.9 `Sender`: a rule sends new files, puts present ones into the project without their bytes, and leaves trashed and deleted ones
+- [ ] 2.10 Two runs, `backup` and `backup-mobile`. The rule remembers that its project was created
+- [ ] 2.11 The first backup of a rule as a transfer that the user started, on Android 14 and later. Stop in time at the limit of 6 hours
+- [ ] 2.12 A rule counts for photos the server already has. The log keeps the project and where a file came from
 - [ ] 2.6 Tests: two rules with different networks, change of the network during a file, album moved to another rule, other account
 - [ ] 2.7 "From this device" uses the queue of the backup
 - [ ] 2.8 Checked on the Redmi A3: Wi-Fi off and on, app closed, a day with mobile data only
@@ -38,6 +45,9 @@ Each part can be released on its own. Parts 1 to 7 need no AI. Parts 4 and 5 nee
 - [ ] 4.8 The upload brings the ID of the phone. Changes follow after the original, and are merged if the server had the file
 - [ ] 4.9 "Free up space" leaves photos whose changes wait. "This phone" says how many changes wait
 - [ ] 4.10 The same tests ask the local library and the real server, and compare the answers
+- [ ] 4.13 A row finds its file again after a move, a rebuilt list of media and on a new phone
+- [ ] 4.14 Address for the decoded photo of the gallery in full size, also for HEIC
+- [ ] 4.15 Films in the local library: rated and flagged, opened in the gallery
 - [ ] 4.11 Tests: restart with waiting changes, photo deleted or moved in the gallery, same file from a computer, second account
 - [ ] 4.12 Checked on the Redmi A3 with 50,000 photos in the gallery
 
@@ -47,9 +57,11 @@ Each part can be released on its own. Parts 1 to 7 need no AI. Parts 4 and 5 nee
 - [ ] 5.3 Timeline, filters by stars, flags, labels and date, saved looks, export and share, all from the local library
 - [ ] 5.4 Memory cards without a server: copied to the phone, into a project of the phone
 - [ ] 5.5 Remove from Arciva, and delete from the phone as a second question
+- [ ] 5.12 Pictures of the gallery, the list of photos, the log, card copies and shared photos work with the owner "this phone"
+- [ ] 5.13 Only selected photos allowed: show these, offer to allow all
 - [ ] 5.6 Everything that needs a server is hidden or says so
 - [ ] 5.7 "Connect with a server": login, the library gets the account, rules of the backup, projects and changes follow
-- [ ] 5.8 Logout: decide open question 7, and build it
+- [ ] 5.8 Logout asks what happens with the library of the phone
 - [ ] 5.9 Save the edits as a file and read them again. Try the backup of Android with the file of the library
 - [ ] 5.10 Tests: a week without a server and then one, a server that already has half of the photos, two phones into one account
 - [ ] 5.11 User guide: both ways to start, and what each can do
@@ -59,10 +71,10 @@ Each part can be released on its own. Parts 1 to 7 need no AI. Parts 4 and 5 nee
 - [ ] 6.2 `assets.placeholder`, made at the import and for photos from before, part of the lists with a default for older servers
 - [ ] 6.3 The app knows whether the network is metered, also with the "Data Saver" of Android
 - [ ] 6.4 `OfflineServer`: state Saving, which lets changes and lists through and answers pictures from the phone
-- [ ] 6.5 Choice for mobile data, counter of the month, fall back at the limit
+- [ ] 6.5 Choice for mobile data, counter of the month from the numbers of Android, fall back at the limit
+- [ ] 6.11 The interface asks the app before an upload by hand, a film or a download
 - [ ] 6.6 Blurred tiles with a cloud, the row above the photos, "Load" with the megabytes, filter "Only on this phone", counts in the list of projects
 - [ ] 6.7 An opened photo starts with 1024 px in Saving. "Keep small" for projects
-- [ ] 6.8 Decide open question 6. If yes: announce photos with a small picture, and the state "Original still on the phone" on all devices
 - [ ] 6.9 Tests: change of the network during work, limit reached, older server, second account
 - [ ] 6.10 Checked on the Redmi A3 with a SIM card: a day on mobile data, megabytes compared with the counter of Android
 
@@ -86,7 +98,6 @@ Each part can be released on its own. Parts 1 to 7 need no AI. Parts 4 and 5 nee
 - [ ] 8.10 Tests: second account, RAW and JPEG, rated photo loses the suggestion, trash and undo
 
 ## 9. Delete from the phone
-- [ ] 9.1 Decide open question 3
 - [ ] 9.2 "Also what I deleted in Arciva" in "Free up space", for Android
 - [ ] 9.3 Checked on the Redmi A3
 

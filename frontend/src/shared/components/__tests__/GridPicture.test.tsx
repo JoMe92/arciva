@@ -1,4 +1,4 @@
-import { act, fireEvent, render } from '@testing-library/react'
+import { act, fireEvent, render, waitFor } from '@testing-library/react'
 import { PassingContext } from '../../hooks/useFastScroll'
 import { GridPicture } from '../GridPicture'
 
@@ -85,13 +85,13 @@ it('loads what is nearest to the screen next, and nothing for tiles that are gon
 
   const [one, two, three] = first.querySelectorAll('img')
   await arrive(one)
-  expect(seen.img).toHaveAttribute('src', '/seen.jpg')
+  await waitFor(() => expect(seen.img).toHaveAttribute('src', '/seen.jpg'))
   expect(ahead.img).not.toHaveAttribute('src')
   // A photo that does not come makes room as well.
   await act(async () => void fireEvent.error(two))
-  expect(ahead.img).toHaveAttribute('src', '/ahead.jpg')
+  await waitFor(() => expect(ahead.img).toHaveAttribute('src', '/ahead.jpg'))
   expect(behind.img).not.toHaveAttribute('src')
   await arrive(three)
-  expect(behind.img).toHaveAttribute('src', '/behind.jpg')
+  await waitFor(() => expect(behind.img).toHaveAttribute('src', '/behind.jpg'))
   expect(gone.img).not.toHaveAttribute('src')
 })

@@ -1,17 +1,19 @@
 /**
  * Browsers open six connections to a server that speaks HTTP/1.1, as Arciva does itself.
+ * Two more images wait in the browser, so that no connection idles until the next frame.
  * Behind a proxy with a newer protocol, more images on their way hide the distance.
  */
 function mostAtOnce() {
   const [page] = performance.getEntriesByType?.('navigation') ?? []
   const protocol = (page as PerformanceNavigationTiming | undefined)?.nextHopProtocol
-  return protocol === 'http/1.1' ? 6 : 24
+  return protocol === 'http/1.1' ? 8 : 24
 }
 /** Only for images whose events are lost. They must not hold up all others for ever. */
 const LOST_MS = 30_000
 
 const waiting = new Map<HTMLImageElement, () => void>()
 let loading = 0
+let planned = false
 
 /** How far an image is from the screen, in pixels. */
 function distance(image: HTMLImageElement) {
@@ -29,7 +31,13 @@ function begin(image: HTMLImageElement) {
     ended = true
     clearTimeout(timer)
     loading -= 1
-    loadNext()
+    // Measuring the distances after each image would calculate the layout again each time.
+    if (planned || !waiting.size) return
+    planned = true
+    requestAnimationFrame(() => {
+      planned = false
+      loadNext()
+    })
   }
   const timer = setTimeout(end, LOST_MS)
   // They also come when the tile is gone: what the server has begun ends up in the cache.

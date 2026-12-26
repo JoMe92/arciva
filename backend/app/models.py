@@ -1208,7 +1208,12 @@ class PhotoScan(Base):
     __table_args__ = (
         Index("ix_photo_scans_waiting", "status", "queued_at"),
         Index(
-            "ix_photo_scans_state", "user_id", "status", "with_things", "with_people"
+            "ix_photo_scans_look",
+            "user_id",
+            "status",
+            "with_things",
+            "with_people",
+            "people_look",
         ),
     )
 
@@ -1233,6 +1238,8 @@ class PhotoScan(Base):
     # What was looked for, as the user turns both on separately.
     with_things: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     with_people: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    # In which way people were looked for, see `photo_scan.PEOPLE_LOOK`.
+    people_look: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     # The other file of a RAW and JPEG pair, which has the things of both.
     same_as: Mapped[Optional[uuid.UUID]] = mapped_column(
         ForeignKey("assets.id", ondelete="CASCADE"), nullable=True, index=True

@@ -34,7 +34,6 @@ export type Ask = (query: URLSearchParams) => Promise<Response>
 type Spot = { time: number; id: string }
 
 const NEWEST = 'photos.taken DESC, photos.id'
-const COMPACT_ROWS = 5_000
 
 const count = async (lib: Library, { where, values }: Choice) =>
   (await lib.one<{ n: number }>(`SELECT count(*) AS n FROM photos WHERE ${where}`, ...values))?.n ??
@@ -345,17 +344,16 @@ export async function compactPhotos(
     server = (await answer.json()) as CompactPhotoList
   }
   const { order, more } = orderOf(query)
-  const phones: PhotoRow[] = []
-  for (;;) {
-    const page = await photoPage(
-      lib,
-      { ...choice, order, values: [...choice.values, ...more] },
-      COMPACT_ROWS,
-      start + phones.length
+  // Only what the list needs, as there can be tens of thousands.
+  type Short = Pick<PhotoRow, 'id' | 'taken' | 'name' | 'type'>
+  const phones = (
+    await lib.allRows<Short>(
+      `SELECT photos.id, photos.taken, photos.name, photos.type FROM photos
+       WHERE ${choice.where} ORDER BY ${order}`,
+      ...choice.values,
+      ...more
     )
-    for (const row of page) phones.push(row)
-    if (page.length < COMPACT_ROWS) break
-  }
+  ).slice(start)
   phones.forEach(({ id }) => lib.seen.add(id))
 
   const times = new Float64Array(bytesOf(server.times).buffer)

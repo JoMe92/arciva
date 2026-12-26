@@ -26,7 +26,7 @@ async function start(account = 'account') {
       method,
       body: body === undefined ? undefined : JSON.stringify(body),
     })
-     
+
     return {
       status: answer.status,
       body: answer.status === 204 ? null : ((await answer.json()) as any),
@@ -104,6 +104,34 @@ describe('lists of server and phone', () => {
       )
     // Few questions, however many photos there are.
     expect(server.asked('GET', /image-hub\/assets$/).length).toBeLessThan(30)
+  })
+
+  it('has both in the short list of all photos', async () => {
+    const all = many(60)
+    ruled()
+    const { ask } = await start()
+    const bytes = (text: string) => Uint8Array.from(atob(text), (char) => char.charCodeAt(0))
+    for (const offset of [0, 25]) {
+      const { body } = await ask(
+        `/v1/image-hub/assets/compact?mode=all&cursor=${offset}&member_of=${P}`
+      )
+      expect(body).toMatchObject({ total: 60, count: 60 - offset })
+      const ids = bytes(body.ids)
+      const found = Array.from({ length: body.count }, (_, place) =>
+        idOf(
+          (ids[place * 16] * 65536 + ids[place * 16 + 1] * 256 + ids[place * 16 + 2])
+            .toString(16)
+            .padStart(6, '0') + '00'
+        )
+      )
+      expect(found).toEqual(all.slice(offset).map((id) => idOf(id.slice(0, 8))))
+      expect([...bytes(body.kinds)]).toEqual(
+        all.slice(offset).map((_, index) => ((index + offset) % 3 === 1 ? 0 : 1))
+      )
+      expect([...new Uint32Array(bytes(body.members).buffer)]).toEqual(
+        all.slice(offset).map((_, index) => index)
+      )
+    }
   })
 
   it('applies stars and dates to photos of the phone as well', async () => {
@@ -314,6 +342,45 @@ describe('changes of photos of the phone', () => {
     await sendLibrary()
     expect(server.versions).toEqual([{ photo: ONE, name: 'Warm one' }])
     expect(changes()).toEqual([])
+  })
+})
+
+describe('changes of the outbox', () => {
+  it('of photos of the phone do not wait for a connection', async () => {
+    phone.photo({ id: ONE, rule: 'camera' })
+    server.photo(TWO, JUNE, { project: P })
+    ruled()
+    const { ask, box } = await start()
+    box.noteServerPhotos(P, (await ask(`/v1/projects/${P}/assets?sort=newest`)).body)
+    server.offline = true
+    box.queueMarks(P, [TWO], { rating: 2 })
+    expect(await box.sendNow()).toBe(false)
+    box.queueMarks(P, [ONE], { rating: 4 })
+    await box.sendNow()
+    expect(box.outboxState().waiting).toBe(1)
+    expect(phone.rows('SELECT rating FROM inProjects')).toEqual([{ rating: 4 }])
+    await vi.waitFor(
+      () => expect(changes().map(({ kind }) => kind)).toEqual(['marks', 'phone-marks']),
+      5000
+    )
+  })
+
+  it('are not dropped if the server says "gone" about a photo of the library', async () => {
+    phone.photo({ id: ONE, onServer: true })
+    const { ask, sendLibrary, waitingChanges } = await start()
+    const time = new Date().toISOString()
+    const marks = { changed_at: time, base: { rating: 0 }, now: { rating: 4 } }
+    const photos = [{ project_id: P, asset_id: ONE, marks }]
+    const { body } = await ask('/v1/device-changes', 'POST', {
+      device: 'Phone',
+      sent_at: time,
+      photos,
+    })
+    expect(body).toEqual([{ project_id: P, asset_id: ONE, result: 'saved', version: null }])
+    server.photo(TWO, JUNE, { project: P, sha: `sha-${ONE}` })
+    await sendLibrary()
+    expect(server.marks(P, TWO)?.rating).toBe(4)
+    expect(await waitingChanges()).toEqual([])
   })
 })
 

@@ -192,7 +192,6 @@ async function projectsOfPhoto({ lib, ids: [id] }: Question): Promise<Response |
       last_modified: utcTime(updatedAt),
       preview_image_url: null,
       last_updated_label: null,
-      is_current_project: false,
     }))
   )
 }

@@ -228,13 +228,15 @@ const notLinked = (ids: string[]) =>
  * change waits here from now on: `sync` finds out what has happened to them.
  */
 async function keepLinks(lib: Library, project: string, ids: readonly string[], at: number) {
-  await lib.write(
-    parts(ids).map((part) => ({
+  await lib.write([
+    // The next list of projects brings its title.
+    knownProject(lib, project, '', at, true),
+    ...parts(ids).map((part) => ({
       sql: `INSERT OR IGNORE INTO inProjects (project, photo, addedAt, updatedAt)
             SELECT ?, id, ?, ? FROM photos WHERE scope = ? AND id IN (${places(part)})`,
       values: [project, at, at, lib.scope, ...part],
-    }))
-  )
+    })),
+  ])
 }
 
 /** `POST /v1/projects/{id}/assets/interactions:apply` */

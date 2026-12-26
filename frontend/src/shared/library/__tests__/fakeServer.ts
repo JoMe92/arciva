@@ -81,7 +81,7 @@ export class FakeServer {
     method: string,
     path: string,
     query: URLSearchParams,
-     
+
     body: any
   ): [number, unknown] | null {
     const ok = (content: unknown): [number, unknown] => [200, content]
@@ -110,6 +110,7 @@ export class FakeServer {
         })
       )
     if (path === '/v1/image-hub/assets') return ok(this.page(query))
+    if (path === '/v1/image-hub/assets/compact') return ok(this.compact(query))
     if (path === '/v1/image-hub/changes')
       return ok({
         until: `${this.calls.length}`,
@@ -183,6 +184,31 @@ export class FakeServer {
       return ok({ id: 'v', ...body })
     }
     return null
+  }
+
+  /** Every photo is a RAW file, so that a test sees which ones are of the server. */
+  private compact(query: URLSearchParams) {
+    query.set('limit', '1000')
+    const { assets, total } = this.page(query)
+    const text = (values: Uint8Array | Float64Array | Uint32Array) =>
+      btoa(String.fromCharCode(...new Uint8Array(values.buffer)))
+    const bytes = assets.flatMap(({ asset_id }) =>
+      (asset_id.replaceAll('-', '').match(/../g) ?? []).map((two) => parseInt(two, 16))
+    )
+    const project = this.projects.get(query.get('member_of') ?? '')
+    const members = assets.flatMap(({ asset_id }, place) =>
+      project?.photos.has(asset_id) ? [place] : []
+    )
+    return {
+      total,
+      count: assets.length,
+      ids: text(new Uint8Array(bytes)),
+      times: text(new Float64Array(assets.map(({ taken_at }) => Date.parse(taken_at)))),
+      kinds: text(new Uint8Array(assets.map(() => 1))),
+      paired: '',
+      pairs: '',
+      members: text(new Uint32Array(members)),
+    }
   }
 
   private page(query: URLSearchParams) {

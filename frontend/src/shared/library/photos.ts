@@ -172,7 +172,7 @@ export function detail(photo: PhotoRow, link?: LinkRow): AssetDetail {
     taken_at: wallTime(photo.taken ?? 0),
     storage_uri: null,
     sha256: photo.sha256,
-    reference_count: link ? 1 : 0,
+    reference_count: 1,
     queued_at: null,
     processing_started_at: null,
     completed_at: null,

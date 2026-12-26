@@ -53,7 +53,7 @@ async function coversOf(lib: Library, project: string, limit: number) {
   const rows = await lib.rows<Pick<LinkedRow, 'id' | 'width' | 'height'>>(
     `SELECT photos.id, photos.width, photos.height ${FROM_LINKS}
      WHERE ${IN_PROJECT} AND coalesce(link.flag, '') <> 'rejected'
-     ORDER BY link.flag = 'picked' DESC, link.addedAt DESC, photos.id LIMIT ?`,
+     ORDER BY coalesce(link.flag, '') = 'picked' DESC, link.addedAt DESC, photos.id LIMIT ?`,
     lib.scope,
     project,
     limit
@@ -101,13 +101,14 @@ async function withPhones(lib: Library, project: ProjectApiResponse, covers: num
   }
 }
 
+/** As on the server, the files of a pair are two photos until the user wants something else. */
 export const pairsStacked = async (lib: Library) =>
   (
     await lib.one<{ value: string }>(
       "SELECT value FROM facts WHERE scope = ? AND name = 'pairs'",
       lib.scope
     )
-  )?.value !== 'false'
+  )?.value === 'true'
 
 const confirm = (lib: Library, { id, title }: Pick<ProjectApiResponse, 'id' | 'title'>): Step => ({
   sql: 'UPDATE projects SET confirmed = 1, gone = 0, title = ? WHERE scope = ? AND id = ?',

@@ -84,6 +84,7 @@ Who sends a message trusts that it arrives, and goes on. Arciva works the same w
 - Around a photo there is nothing bright or colourful, and nothing covers it without need.
 - "Only the photo" (F) hides all controls. Arrow keys, or a swipe on a phone, go to the next one.
 - While a sharper version loads, the small one stays visible. Nothing jumps: the room is reserved.
+- In a grid, the best placeholder is the one nobody sees: load ahead where the user is heading, and stop loading what has left the grid. [What a tile shows until then](components.md#progress)
 - Zoom follows the finger or the pointer.
 - "Hold to show the original" compares with the photo before the edits.
 

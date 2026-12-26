@@ -90,6 +90,7 @@ body {
   --placeholder-bg-beige: #f3ebdd;
   /* Without a colour, which would change how the photo is seen. */
   --photo-ground: #808080;
+  --photo-place: #e7ddcb;
   --placeholder-bg-start: #fbf7ef;
   --placeholder-bg-stop: #eadfcb;
   --placeholder-motif-bar: #4a463f;
@@ -158,6 +159,7 @@ body {
   --stone-trail-mark-dot-medium: #d7c5a6;
   --stone-trail-mark-dot-small: #f4e7d3;
   --stone-trail-mark-text: #f4e7d3;
+  --photo-place: #3a332d;
   --placeholder-bg-beige: #2e2823;
   --placeholder-bg-start: #1f1e1b;
   --placeholder-bg-stop: #3a332c;

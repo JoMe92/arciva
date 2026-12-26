@@ -4,6 +4,7 @@ import ActiveFilters from '../components/ActiveFilters'
 import EmptyState from '../components/EmptyState'
 import NoticeBar from '../components/NoticeBar'
 import { OverflowMenu } from '../components/OverflowMenu'
+import { PhotoPlace } from '../shared/components/GridPicture'
 import ProjectTile, { ProjectTileSkeleton } from '../components/ProjectTile'
 import SegmentedChoice from '../components/SegmentedChoice'
 import StoneTrailLogo from '../components/StoneTrailLogo'
@@ -316,6 +317,11 @@ function Photos() {
           onEdit={nothing}
         />
         <ProjectTileSkeleton />
+        {[1.5, 0.75].map((ratio) => (
+          <div key={ratio} className="relative aspect-square border border-border bg-surface-muted">
+            <PhotoPlace ratio={ratio} />
+          </div>
+        ))}
         <div className="col-span-2 overflow-hidden rounded-card border border-border">
           <CullingBar
             value={culling}

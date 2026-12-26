@@ -11,6 +11,8 @@ import { withBase } from '../shared/api/base'
 import { gridSrcSet } from '../shared/api/gridImages'
 import { fetchSimilarPhotos, type SimilarGroup } from '../shared/api/similar'
 import { moveToTrash, restoreFromTrash } from '../shared/api/trash'
+import SourceSelect from '../components/SourceSelect'
+import { useSourceFilter } from '../shared/hooks/useSourceFilter'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import SimilarIcon from '../shared/icons/SimilarIcon'
 import TrashIcon from '../shared/icons/TrashIcon'
@@ -35,9 +37,10 @@ export default function Similar() {
     failed?: boolean
     undoIds?: string[]
   } | null>(null)
+  const { can, source, choose } = useSourceFilter()
   const query = useQuery({
-    queryKey: ['imagehub-similar'],
-    queryFn: fetchSimilarPhotos,
+    queryKey: ['imagehub-similar', source],
+    queryFn: () => fetchSimilarPhotos(source),
     refetchOnWindowFocus: false,
   })
   const groups = useMemo(() => query.data?.groups ?? [], [query.data])
@@ -108,6 +111,12 @@ export default function Similar() {
       <main className="safe-x min-h-0 flex-1 overflow-y-auto">
         <div className="page flex min-h-full flex-col gap-4">
           <PageTitle>{t('Similar photos')}</PageTitle>
+          {can ? (
+            <label className="flex items-center gap-2 text-[13px]">
+              <span className="font-medium">{t('Phone photos')}</span>
+              <SourceSelect value={source} onChange={choose} className="field w-auto" />
+            </label>
+          ) : null}
           {query.error ? (
             <div className="m-auto text-center text-sm">
               <p role="alert">

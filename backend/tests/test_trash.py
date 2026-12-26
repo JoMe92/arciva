@@ -285,8 +285,8 @@ async def test_earlier_database(tmp_path):
     async with engine.begin() as conn:
         await conn.run_sync(models.Base.metadata.create_all)
         names = (
-            "listed row search dated trashed camera lens changed developed undeveloped "
-            "places"
+            "listed_source row_source search_source dated_source camera_source "
+            "lens_source places_source trashed changed developed undeveloped"
         )
         for index in names.split():
             await conn.execute(text(f"DROP INDEX ix_assets_{index}"))
@@ -323,7 +323,7 @@ async def test_earlier_database(tmp_path):
         await conn.execute(select(models.Asset.__table__))
         indexes = "SELECT name FROM sqlite_master WHERE type = 'index'"
         known = set(await conn.scalars(text(indexes)))
-        assert "ix_assets_listed" in known
+        assert "ix_assets_listed_source" in known
         # Others contain it.
         assert "ix_assets_user_id" not in known
         assert (await conn.execute(text("PRAGMA foreign_key_check"))).all() == []

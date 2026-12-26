@@ -16,9 +16,12 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
+import io.github.jome92.arciva.backup.BackupQueue
 import io.github.jome92.arciva.backup.BackupSchedule
 import io.github.jome92.arciva.backup.BackupSettings
+import io.github.jome92.arciva.backup.BackupTransfer
 import io.github.jome92.arciva.backup.PhoneMedia
+import io.github.jome92.arciva.backup.Rule
 import io.github.jome92.arciva.phone.PhonePictures
 import java.io.File
 import java.security.KeyPair
@@ -432,10 +435,9 @@ class AppTest {
             assertNotNull("not in the gallery", found.get(30, TimeUnit.SECONDS))
             signedIn = true
             Server.save(context, origin)
-            BackupSettings(context).mobileData = true
             open()
             waitFor("page of the server", "location.origin", "\"$origin\"")
-            val status = await("Capacitor.nativePromise('ArcivaBackup', 'change', {enabled: true}).then(x => x.enabled)")
+            val status = await("Capacitor.nativePromise('ArcivaBackup', 'change', {enabled: true, mobileData: true}).then(x => x.enabled)")
             assertEquals("ok:true", status)
 
             // The interface can show it, also before the server has it.
@@ -453,6 +455,7 @@ class AppTest {
             val number = announced.indexOfFirst { it.getString("filename") == target.substringAfterLast('/') }
             assertTrue("not announced: $announced", number >= 0)
             assertEquals("DCIM/Camera", announced[number].getString("folder"))
+            assertEquals("phone", announced[number].getString("source"))
             assertArrayEquals(photo.readBytes(), arrived[number])
 
             // Without a connection, an export uses the file that became this photo of the server.
@@ -467,6 +470,29 @@ class AppTest {
             val again = await("Capacitor.nativePromise('ArcivaBackup', 'status', {}).then(x => x.photos - x.done)")
             assertEquals("ok:0", again)
             assertEquals(sent, arrived.size)
+            val rule = "Capacitor.nativePromise('ArcivaBackup', 'status', {}).then(x => x.rules[0])"
+            assertEquals("ok:first 0 null true", await("$rule.then(r => r.id + ' ' + r.waiting + ' ' + r.waitsFor + ' ' + (r.lastAt > 0))"))
+
+            // What the user starts comes at once. Android tells about new photos only later.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                val second = "/storage/emulated/0/DCIM/Camera/transfer-test-${System.currentTimeMillis()}.jpg"
+                photo.appendBytes(byteArrayOf(1, 2, 3))
+                shell("cp ${photo.path} $second")
+                try {
+                    val shown = CompletableFuture<Uri?>()
+                    MediaScannerConnection.scanFile(context, arrayOf(second), null) { _, uri -> shown.complete(uri) }
+                    assertNotNull("not in the gallery", shown.get(30, TimeUnit.SECONDS))
+                    val before = settings.completedAt
+                    var started = false
+                    instrumentation.runOnMainSync { started = BackupTransfer.start(context, settings.rules.single(), 1_000) }
+                    assertTrue("Android refused the transfer", started)
+                    val until = System.currentTimeMillis() + 25_000
+                    while (settings.completedAt == before && System.currentTimeMillis() < until) Thread.sleep(100)
+                    assertTrue("$announced", announced.any { it.getString("filename") == second.substringAfterLast('/') })
+                } finally {
+                    shell("rm $second")
+                }
+            }
             val call = { method: String, answer: String ->
                 await("Capacitor.nativePromise('ArcivaPhone', '$method', {days: 0}).then(x => $answer)")
             }
@@ -476,7 +502,8 @@ class AppTest {
             assertEquals("ok:0 true", call("free", "x.deleted + ' ' + (x.kept > 0)"))
             assertTrue(shell("ls $target").contains("backup-test"))
         } finally {
-            BackupSettings(context).account = null
+            BackupSettings(context).disconnect()
+            BackupSettings(context).rules = emptyList()
             BackupSchedule.update(context)
             shell("rm $target")
         }
@@ -496,7 +523,7 @@ class AppTest {
         try {
             signedIn = true
             Server.save(context, origin)
-            BackupSettings(context).mobileData = true
+            BackupSettings(context).rules = listOf(Rule("first", null, null, null, mobileData = true, from = null))
             open()
             waitFor("page of the server", "location.origin", "\"$origin\"")
             for ((project, copy) in listOf("7" to true, "8" to false)) {
@@ -519,11 +546,12 @@ class AppTest {
         } finally {
             TestCard.root(context).deleteRecursively()
             BackupSettings(context).forgetImports()
+            BackupSettings(context).rules = emptyList()
             BackupSchedule.update(context)
             context.contentResolver.delete(
                 MediaStore.Files.getContentUri("external"),
                 "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?",
-                arrayOf("${PhoneMedia.IMPORTS}/$title%"),
+                arrayOf("${BackupQueue.IMPORTS}/$title%"),
             )
         }
     }

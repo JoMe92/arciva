@@ -8,10 +8,16 @@ The library shows all photos of your account, whether or not they are in a proje
 
 - **Source:** all photos, the photos of a project, a date, or the [folders](importing.md#a-whole-folder) they were imported from.
 - **Search:** name, folder, camera, date, or what was [found in the photo](suggestions.md#people-and-things), also combined, for example `fujifilm may 2024`. Months also work in German, and accents do not matter: `umlaut` finds `Ümläut`. Every word must fit, but words like `a`, `on` or `auf` do not count, and `women` also finds `woman`.
-- **Filters:** file type, originals or [exports](importing.md#originals-and-exports), stars, colour label, camera, lens, a period of time, and [who or what is in the photo](suggestions.md#people-and-things).
+- **Filters:** file type, originals or [exports](importing.md#originals-and-exports), with, without or only [photos of your phone](#photos-of-your-phone), stars, colour label, camera, lens, a period of time, and [who or what is in the photo](suggestions.md#people-and-things).
 - **View:** grid or list. Drag the handle at the edge of a long list to jump to a date.
 
 As long as a search or a filter is active, a bar above the photos says so. It names every filter and how many photos are left. Tap a filter to remove only that one, or **Clear all** to see everything again. On a phone on its side, tap **×** next to the filter button instead.
+
+### Photos of your phone
+
+Photos that the [backup of the app](phone.md#back-up-the-photos-of-the-phone) sent have a small phone on their picture, and **From: Phone** in their details. The filter **Phone photos** shows all photos, those **Without phone photos**, or **Only phone photos**. It also works on the map and for similar photos. The device remembers your choice, and the bar above the photos names it. You can also search for "phone".
+
+If a photo is marked wrongly, or not marked at all, select it and choose **From the phone** or **Not from the phone** under **More**. **Undo** takes it back.
 
 ### Smart albums
 

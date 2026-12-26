@@ -29,7 +29,7 @@ export class LightPhoto implements ImageHubAsset {
   constructor(
     readonly asset_id: string,
     private readonly time: number,
-    private readonly kind: number,
+    private readonly bits: number,
     readonly pair_id: string | null,
     /** Only says whether the photo is in the project that photos are chosen for. */
     readonly projects: ImageHubAsset['projects']
@@ -39,13 +39,13 @@ export class LightPhoto implements ImageHubAsset {
     return ''
   }
   get type() {
-    return KINDS[this.kind & 3]
+    return KINDS[this.bits & 3]
   }
   get taken_at() {
-    return this.kind & IMPORT_DATE ? null : new Date(this.time).toISOString()
+    return this.bits & IMPORT_DATE ? null : new Date(this.time).toISOString()
   }
   get created_at() {
-    return this.kind & IMPORT_DATE ? new Date(this.time).toISOString() : null
+    return this.bits & IMPORT_DATE ? new Date(this.time).toISOString() : null
   }
   get is_paired() {
     return this.pair_id !== null
@@ -53,7 +53,7 @@ export class LightPhoto implements ImageHubAsset {
 
   /** Another object, so that whoever shows the photo notices. */
   withDetails(details: ImageHubAsset): LightPhoto {
-    const photo = new LightPhoto(this.asset_id, this.time, this.kind, this.pair_id, this.projects)
+    const photo = new LightPhoto(this.asset_id, this.time, this.bits, this.pair_id, this.projects)
     photo.details = details
     return photo
   }

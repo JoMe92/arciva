@@ -1,3 +1,4 @@
+import type { PhotoSource } from './photoSource'
 import type { FilmData } from './hub'
 import { requireBase, withBase } from './base'
 import { isKept, read } from './early'
@@ -42,6 +43,9 @@ export type AssetListItem = {
   metadata_state?: Pick<MetadataState, 'edits'> | null
   /** Imported from a folder for finished photos, so it is no original. */
   exported?: boolean
+  /** Missing if the server is older, or if nobody has said. */
+  source?: PhotoSource
+  kind?: string | null
   /** Quarters of a full turn. Edits are for the turned photo. */
   turn?: number
 }
@@ -94,6 +98,8 @@ export type AssetDetail = {
   /** Where the file was when it was imported. */
   folders?: string[]
   exported?: boolean
+  source?: PhotoSource
+  kind?: string | null
   /** From the phone. The list of the project may know newer edits. */
   kept?: boolean
 }

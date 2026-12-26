@@ -11,6 +11,8 @@ import { fetchImageHubAssets, fetchPhotoPlaces, type MapArea } from '../shared/a
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import { useKeptView } from '../shared/hooks/useKeptView'
 import MapIcon from '../shared/icons/MapIcon'
+import { useSourceFilter } from '../shared/hooks/useSourceFilter'
+import SourceSelect from '../components/SourceSelect'
 import { t } from '../shared/i18n'
 
 /** The library shows the rest. */
@@ -26,11 +28,17 @@ export default function PhotoMap() {
   useEffect(() => {
     readViewRef.current = () => visible?.view ?? last
   })
-  const places = useQuery({ queryKey: ['imagehub-places'], queryFn: fetchPhotoPlaces })
+  const { can, source, choose } = useSourceFilter()
+  const places = useQuery({
+    // Without a filter, the dialog for places has the same answer.
+    queryKey: source ? ['imagehub-places', source] : ['imagehub-places'],
+    queryFn: () => fetchPhotoPlaces(source),
+    placeholderData: keepPreviousData,
+  })
   const area = useDebouncedValue(visible?.area, 250)
   const photos = useQuery({
-    queryKey: ['imagehub-area', area],
-    queryFn: () => fetchImageHubAssets({ mode: 'all', limit: PHOTOS, filters: { area } }),
+    queryKey: ['imagehub-area', area, source],
+    queryFn: () => fetchImageHubAssets({ mode: 'all', limit: PHOTOS, filters: { area, source } }),
     enabled: Boolean(area),
     placeholderData: keepPreviousData,
   })
@@ -54,7 +62,7 @@ export default function PhotoMap() {
           <p role="status" className="m-auto text-sm text-[var(--text-muted,#6B645B)]">
             {t('Loading the map…')}
           </p>
-        ) : !places.data.places.length ? (
+        ) : !places.data.places.length && !source ? (
           <div className="m-auto">
             <EmptyState
               icon={<MapIcon />}
@@ -80,11 +88,25 @@ export default function PhotoMap() {
                   {photos.data ? t('{value} here', { value: countLabel(total) }) : t('Photos here')}
                 </h2>
                 {total && area ? (
-                  <Link to="/library" state={{ area }} className="btn btn--secondary btn--compact">
+                  <Link
+                    to="/library"
+                    state={{ area, source }}
+                    className="btn btn--secondary btn--compact"
+                  >
                     {t('Show in library')}
                   </Link>
                 ) : null}
               </div>
+              {can ? (
+                <div className="flex-shrink-0 px-3 pb-2 lg:px-4">
+                  <SourceSelect
+                    label={t('Phone photos')}
+                    value={source}
+                    onChange={choose}
+                    className="field w-full"
+                  />
+                </div>
+              ) : null}
               <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3 lg:px-4">
                 {photos.error ? (
                   <p role="alert" className="text-sm">
@@ -103,7 +125,9 @@ export default function PhotoMap() {
                           viewMode="grid"
                           compact
                           // The library opens the photo, with everything that can be done.
-                          onClick={() => navigate('/library', { state: { area, photo: tile.id } })}
+                          onClick={() =>
+                            navigate('/library', { state: { area, source, photo: tile.id } })
+                          }
                         />
                       </div>
                     ))}

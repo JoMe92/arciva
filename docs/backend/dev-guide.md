@@ -57,7 +57,7 @@ There is no migration tool. `ensure_base_schema()` in `backend/app/schema_utils.
 - **New column:** add it to `models.py` **and** to `ADDED_COLUMNS` in `schema_utils.py`. Otherwise it only exists in new databases.
 - **Other changes:** write a repair step in `schema_utils.py` that can run repeatedly and works with both PostgreSQL and SQLite.
 
-The list of a project is read from two indexes that have all its columns, `ix_assets_row` and `ix_project_assets_listed`. A new column of the list belongs there, too. A test fails otherwise. See [ADR-0014](../architecture/adrs/ADR-0014-lean-photo-list.md).
+The list of a project is read from two indexes that have all its columns, `ix_assets_row_source` and `ix_project_assets_listed`. A new column of the list belongs there, too. A test fails otherwise. See [ADR-0014](../architecture/adrs/ADR-0014-lean-photo-list.md).
 
 The SQL files in `backend/migrations/` are history and are not run.
 

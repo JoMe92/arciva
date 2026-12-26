@@ -45,10 +45,11 @@ class ServerPlugin : Plugin() {
     @PluginMethod
     fun disconnect(call: PluginCall) {
         // The photos are for this server. Another one gets them only if the user wants it.
-        BackupSettings(context).account = null
+        // The rules stay, and wait until the user confirms them.
+        BackupSettings(context).disconnect()
         BackupSettings(context).forgetImports()
-        BackupSchedule.update(context)
         Server.save(context, null)
+        BackupSchedule.update(context)
         Offline.forgetAll(context)
         call.resolve()
         openAgain()

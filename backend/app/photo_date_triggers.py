@@ -106,7 +106,7 @@ def fill(conn: Connection) -> None:
     date, source = _POSTGRESQL_DATE, "assets"
     if conn.dialect.name == "sqlite":
         # The table itself is read much slower, see `LISTED_ASSETS` in models.py.
-        date, source = _SQLITE_DATE, "assets INDEXED BY ix_assets_row"
+        date, source = _SQLITE_DATE, "assets INDEXED BY ix_assets_row_source"
     conn.exec_driver_sql(
         f"UPDATE project_assets SET photo_date = "
         f"(SELECT {date} FROM {source} WHERE assets.id = project_assets.asset_id)"

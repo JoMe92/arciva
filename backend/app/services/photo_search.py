@@ -33,6 +33,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
 from ..constants import VIDEO_FORMATS
+from ..schemas import PhotoSource
 from ..sql import as_stored, joined
 from . import (
     picture_search,
@@ -43,6 +44,7 @@ from . import (
 )
 from .assistants import NotReady
 from .photo_index import PHOTO_DATE, photo_description
+from .photo_source import source_condition
 from .photo_words import VERSION, Key, Prepared, rank
 from .search_conditions import Condition
 from .search_choosers import Chooser, ServiceChooser, chooser_of, substitute_of
@@ -477,6 +479,7 @@ async def find_photos(
     *,
     without: Collection[str] = (),
     may_ask: bool = True,
+    source: PhotoSource | None = None,
 ) -> Found:
     """`without` has conditions the user took back. Unless a model may be asked, only the
     look of the photos counts, and nothing leaves this computer.
@@ -491,6 +494,9 @@ async def find_photos(
         without=without,
     )
     limits = [condition.applies for condition in asked.conditions]
+    if source:
+        # Before candidates are chosen, or the photos left out would take their places.
+        limits.append(source_condition(source))
     where = [*limits, _in_project(project_id)] if project_id else limits
     if not asked.idea:
         ids = await _all_with(db, user_id, where)

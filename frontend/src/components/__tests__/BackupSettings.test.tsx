@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it } from 'vitest'
+import { MemoryRouter } from 'react-router-dom'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import BackupSettings from '../BackupSettings'
@@ -42,7 +43,9 @@ const show = () =>
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
-      <BackupSettings />
+      <MemoryRouter>
+        <BackupSettings />
+      </MemoryRouter>
     </QueryClientProvider>
   )
 
@@ -94,4 +97,14 @@ it('shows what is going on and what went wrong', async () => {
   expect(screen.getByText(/You were logged out/)).toBeInTheDocument()
   expect(screen.getByText(/film\.mp4: The file is larger/)).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Back up now' })).toBeDisabled()
+})
+
+it('only leads to the page if the app knows rules', async () => {
+  Object.assign(status, { enabled: true, rules: [] })
+  show()
+  expect(await screen.findByRole('link', { name: 'Open “This phone”' })).toHaveAttribute(
+    'href',
+    '/this-phone'
+  )
+  expect(screen.queryByRole('switch')).toBeNull()
 })

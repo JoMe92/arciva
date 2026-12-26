@@ -27,6 +27,7 @@ const ProjectWorkspace = lazy(pages.workspace)
 const Library = lazy(pages.library)
 const Share = lazy(pages.share)
 const Trash = lazy(pages.trash)
+const ThisPhone = lazy(pages.thisPhone)
 const Similar = lazy(pages.similar)
 const People = lazy(pages.people)
 const WhereElse = lazy(pages.whereElse)
@@ -59,6 +60,7 @@ const AppRoutes: React.FC = () => (
         <Route path="/library" element={<Library />} />
         <Route path="/share" element={<Share />} />
         <Route path="/trash" element={<Trash />} />
+        <Route path="/this-phone" element={<ThisPhone />} />
         <Route path="/similar" element={<Similar />} />
         <Route path="/people" element={<People />} />
         <Route path="/where-else/:thingId" element={<WhereElse />} />

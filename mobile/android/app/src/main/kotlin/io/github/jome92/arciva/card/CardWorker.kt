@@ -17,6 +17,7 @@ import io.github.jome92.arciva.backup.BackupDatabase
 import io.github.jome92.arciva.backup.BackupLog
 import io.github.jome92.arciva.backup.BackupSchedule
 import io.github.jome92.arciva.backup.BackupSettings
+import io.github.jome92.arciva.backup.Entry
 import io.github.jome92.arciva.backup.LongWorker
 import io.github.jome92.arciva.backup.Sender
 import io.github.jome92.arciva.backup.SourceFile
@@ -78,14 +79,14 @@ class CardWorker(context: Context, parameters: WorkerParameters) :
         for (file in files) {
             if (isStopped) return false
             val folder = listOfNotNull(card.folder, file.folder).joinToString("/")
-            val entry = entries[file.key]?.takeIf { it.version == file.version && it.state == BackupLog.DONE }
+            val entry = entries[file.key]?.takeIf { it.version == file.version && it.state == Entry.DONE }
             if (entry == null && !copies.has(file, folder)) {
                 try {
                     if (!copies.copy(file, folder, file.modified) { count.show(file, it) }) return false
                 } catch (error: UnreadableFile) {
                     // One bad file, or somebody has pulled out the card.
                     if (!isThere(card)) throw CardGone()
-                    log.fail(file, "The file cannot be read.")
+                    log.fail(file, "The file cannot be read.", tooLarge = false)
                     settings.addFailure(file.name, "The file cannot be read.")
                     count.finish(file)
                     continue
@@ -109,7 +110,7 @@ class CardWorker(context: Context, parameters: WorkerParameters) :
         val entries = log.entries()
         val count = Count(files)
         val (done, waiting) = files.partition {
-            entries[it.key]?.run { version == it.version && state == BackupLog.DONE } ?: false
+            entries[it.key]?.run { version == it.version && state == Entry.DONE } ?: false
         }
         done.forEach(count::finish)
         val sender = Sender(api, log, ::isStopped, onFinished = { file, reason ->

@@ -16,6 +16,9 @@ const controls = (changes: Partial<WorkspaceFilterControls> = {}, finder = {}) =
     setShowVideos: vi.fn(),
     showExports: true,
     setShowExports: vi.fn(),
+    source: undefined,
+    setSource: vi.fn(),
+    hasPhonePhotos: false,
     onlyPicked: false,
     setOnlyPicked: vi.fn(),
     hideRejected: true,
@@ -50,6 +53,7 @@ describe('activeFilters', () => {
         showRAW: false,
         showVideos: false,
         showExports: false,
+        source: 'not-phone',
         onlyPicked: true,
         hideRejected: false,
         dateFilterActive: true,
@@ -67,6 +71,7 @@ describe('activeFilters', () => {
       'Without RAW',
       'Without videos',
       'Without exports',
+      'Without phone photos',
       'Picks only',
       'With rejects',
       'X-T5',
@@ -81,6 +86,7 @@ describe('activeFilters', () => {
     expect(all.setShowRAW).toHaveBeenCalledWith(true)
     expect(all.setShowVideos).toHaveBeenCalledWith(true)
     expect(all.setShowExports).toHaveBeenCalledWith(true)
+    expect(all.setSource).toHaveBeenCalledWith(undefined)
     expect(all.setOnlyPicked).toHaveBeenCalledWith(false)
     expect(all.setHideRejected).toHaveBeenCalledWith(true)
     expect(all.finder.setCamera).toHaveBeenCalledWith('')

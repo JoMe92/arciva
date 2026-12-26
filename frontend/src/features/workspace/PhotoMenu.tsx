@@ -1,3 +1,4 @@
+import { PhoneIcon } from '../../shared/icons/PhoneIcon'
 import ContextMenu from '../../components/ContextMenu'
 import type { MenuItem } from '../../components/MenuEntries'
 import type { MenuPlace } from '../../components/menuPlace'
@@ -40,6 +41,10 @@ type PhotoActions = {
   stack: { onStack?: () => void; onUnstack?: () => void; onToggle?: () => void; open: boolean }
   onChangeDate?: () => void
   onChangePlace?: () => void
+  /** Marks the photos as from the phone, or takes the mark away. Missing if the server cannot. */
+  onToggleSource?: () => void
+  /** All of them are marked. */
+  fromPhone?: boolean
   onChangeTexts?: () => void
   onChangeFilmData?: () => void
   onExport?: () => void
@@ -161,6 +166,12 @@ export function buildPhotoMenu(actions: PhotoActions): MenuItem[] {
         label: t('Change place'),
         icon: <MapIcon className={ICON} />,
         onSelect: actions.onChangePlace,
+      },
+      {
+        key: 'source',
+        label: actions.fromPhone ? t('Not from the phone') : t('From the phone'),
+        icon: <PhoneIcon className={ICON} />,
+        onSelect: actions.onToggleSource,
       },
       {
         key: 'texts',

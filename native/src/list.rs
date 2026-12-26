@@ -63,6 +63,12 @@ pub struct Row {
     /// 0 while a RAW photo is shown with the picture of the camera.
     #[pyo3(item(23))]
     developed: Option<u8>,
+    #[pyo3(item(24))]
+    source: Option<String>,
+    #[pyo3(item(25))]
+    kind: Option<String>,
+    #[pyo3(item(26))]
+    placeholder: Option<String>,
 }
 
 /// Where the images of a photo are, and what they are called there and in URLs.
@@ -132,6 +138,12 @@ struct Photo<'a> {
     metadata_state: Option<Edits<'a>>,
     exported: bool,
     turn: u8,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    source: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    kind: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    placeholder: Option<&'a str>,
 }
 
 /// SQLite keeps ids without dashes.
@@ -296,6 +308,9 @@ fn photo<'a>(row: &'a Row, images: &Images) -> Photo<'a> {
         metadata_state: row.edits.as_deref().and_then(edits),
         exported: row.exported == Some(1),
         turn: row.turn.unwrap_or(0),
+        source: row.source.as_deref(),
+        kind: row.kind.as_deref(),
+        placeholder: row.placeholder.as_deref(),
         id,
     }
 }
@@ -337,6 +352,12 @@ pub struct LibraryRow {
     exported: Option<u8>,
     #[pyo3(item(13))]
     broken: Option<u8>,
+    #[pyo3(item(14))]
+    source: Option<String>,
+    #[pyo3(item(15))]
+    kind: Option<String>,
+    #[pyo3(item(16))]
+    placeholder: Option<String>,
 }
 
 /// A photo in a project. The order is that of `_LINK_COLUMNS` in `services/library.py`.
@@ -433,6 +454,12 @@ struct LibraryPhoto<'a> {
     rating: i64,
     label: String,
     projects: Vec<ProjectRef<'a>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    source: Option<&'a str>,
+    #[serde(rename = "kind", skip_serializing_if = "Option::is_none")]
+    phone_kind: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    placeholder: Option<&'a str>,
 }
 
 fn project_ref(link: &LinkRow) -> ProjectRef<'_> {
@@ -519,6 +546,9 @@ fn library_photo<'a>(
         rating: state.map_or(0, |state| state.rating),
         label: state.map_or_else(|| "None".into(), |state| state.color_label.clone()),
         projects,
+        source: row.source.as_deref(),
+        phone_kind: row.kind.as_deref(),
+        placeholder: row.placeholder.as_deref(),
     }
 }
 

@@ -65,7 +65,14 @@ ADDED_COLUMNS = {
         "longitude",
         "developed",
         "changed_at",
+        "source",
+        "kind",
+        "kind_by",
+        "keep",
+        "edits_pending",
+        "placeholder",
     ),
+    "photo_analyses": ("discard",),
     "project_assets": (
         "is_preview",
         "preview_order",
@@ -86,6 +93,13 @@ REPLACED_INDEXES = (
     "ix_assets_library",
     "ix_assets_shown",
     "ix_assets_user_id",
+    "ix_assets_listed",
+    "ix_assets_search",
+    "ix_assets_row",
+    "ix_assets_dated",
+    "ix_assets_camera",
+    "ix_assets_lens",
+    "ix_assets_places",
     "ix_project_assets_user_id",
     "ix_photo_analyses_user_id",
     "ix_photo_scans_user_id",
@@ -193,14 +207,15 @@ def _add_missing_indexes(conn: Connection) -> None:
             conn.execute(CreateIndex(index, if_not_exists=True))
 
 
-def _measure_new_indexes(conn: Connection) -> None:
+def _measure_new_indexes(conn: Connection) -> bool:
     """Complete the statistics that `services/statistics.py` gathered earlier.
 
     SQLite believes that an index without them finds a few rows, prefers it to all
-    others, and so reads the photos of an account one by one.
+    others, and so reads the photos of an account one by one. Returns whether there
+    were new ones.
     """
     if conn.dialect.name != "sqlite" or not inspect(conn).has_table("sqlite_stat1"):
-        return
+        return False
     # Tables without any statistics had no rows then. They wait for the next time.
     names = conn.scalars(
         text(
@@ -211,6 +226,7 @@ def _measure_new_indexes(conn: Connection) -> None:
     ).all()
     for name in names:
         conn.execute(text(f'ANALYZE "{name}"'))
+    return bool(names)
 
 
 def _repair_references(conn: Connection) -> None:
@@ -255,8 +271,13 @@ async def _create_base_schema(engine: AsyncEngine) -> None:
         if await conn.run_sync(photo_date_triggers.create_missing):
             await conn.run_sync(photo_date_triggers.fill)
         await conn.run_sync(photo_word_triggers.create_missing)
-        await conn.run_sync(_measure_new_indexes)
+        measured = await conn.run_sync(_measure_new_indexes)
         await conn.run_sync(_repair_references)
+    if measured:
+        # New indexes of a large library are hundreds of megabytes in the log. Until
+        # SQLite has moved them into the database, lists take a third longer.
+        async with engine.connect() as conn:
+            await conn.exec_driver_sql("PRAGMA wal_checkpoint(TRUNCATE)")
     logger.info("ensure_base_schema: base schema ready on %s", engine.url)
 
 

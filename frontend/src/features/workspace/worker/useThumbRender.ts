@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { needsPlainValues } from '../film/develop'
 import { renderPixels, type QuickFixAdjustments } from './client'
+import { loadFile } from '../../../shared/api/files'
 
 type Job = {
   assetId: string
@@ -55,7 +56,7 @@ const sourceOf = ({ url, adjustments }: Pick<Job, 'url' | 'adjustments'>) =>
 
 async function readPixels(source: string): Promise<ImageData> {
   const [url, plain] = source.split('#')
-  const response = await fetch(url, { credentials: 'include' })
+  const response = await loadFile(url)
   if (!response.ok) throw new Error(`Failed to fetch image (${response.status})`)
   const bitmap = await createImageBitmap(await response.blob(), {
     colorSpaceConversion: plain ? 'none' : 'default',

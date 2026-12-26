@@ -5,6 +5,7 @@ import worldMapUrl from '../../../assets/world-map.json?url'
 import type { MapArea, PhotoPlaces } from '../../../shared/api/hub'
 import { clampArea, visibleTowns, type Town } from '../photoMap'
 import { t } from '../../../shared/i18n'
+import { loadFile } from '../../../shared/api/files'
 
 export type WorldMap = {
   land: L.LatLngTuple[][][]
@@ -101,7 +102,7 @@ export const areaOf = (map: L.Map): MapArea => {
 }
 
 export async function fetchWorldMap(signal?: AbortSignal): Promise<WorldMap> {
-  const answer = await fetch(worldMapUrl, { signal })
+  const answer = await loadFile(worldMapUrl, { signal })
   if (!answer.ok) throw new Error(String(answer.status))
   return answer.json()
 }

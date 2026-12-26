@@ -9,6 +9,9 @@ import java.io.IOException
 import java.io.InputStream
 import java.security.MessageDigest
 
+/** Where a file came from. `SAVED` are pictures that Arciva itself put into the gallery. */
+enum class FileOrigin { GALLERY, CARD, SHARED, PICKED, SAVED }
+
 /** A file of this device, wherever it is. */
 interface SourceFile {
     /** Names the file on this device. */
@@ -22,6 +25,14 @@ interface SourceFile {
 
     /** The project that the user has chosen for it. */
     val project: String? get() = null
+
+    /** The rule of the backup that sends it. Without one, somebody has asked for this file. */
+    val rule: String? get() = null
+
+    val origin: FileOrigin
+
+    /** The user wants it there, whatever has happened to it on the server. */
+    val asked: Boolean get() = rule == null && project != null
 
     /** About the size. The file itself says it exactly. */
     val size: Long
@@ -38,9 +49,9 @@ interface SentLog {
     fun upload(file: SourceFile): OpenUpload?
     fun keepUpload(file: SourceFile, upload: OpenUpload)
 
-    /** The server has the file, or the user has deleted it there. */
-    fun finish(file: SourceFile)
-    fun fail(file: SourceFile, reason: String)
+    /** The server has the file, or the user has deleted it there. `project` is where it was put. */
+    fun finish(file: SourceFile, project: String?)
+    fun fail(file: SourceFile, reason: String, tooLarge: Boolean)
 }
 
 /** Brings files to the server that it does not know yet. */
@@ -48,6 +59,8 @@ class Sender(
     private val api: ArcivaApi,
     private val log: SentLog,
     private val stopped: () -> Boolean = { false },
+    /** Needed for files of rules. */
+    private val projects: Projects? = null,
     /** The server has the file, or the reason why it does not get it. */
     private val onFinished: (file: SourceFile, reason: String?) -> Unit = { _, _ -> },
     private val onProgress: (file: SourceFile, sent: Long) -> Unit = { _, _ -> },
@@ -64,14 +77,25 @@ class Sender(
                 val checksums = batch.mapNotNull { file -> attempt(file) { checksum(file) }?.let { file to it } }
                 if (checksums.isEmpty()) continue
                 val states = api.check(checksums.map { it.second.sha256 }.distinct())
-                for ((file, checksum) in checksums) {
+                val (there, others) = checksums.partition { (file, checksum) ->
+                    file.rule != null && states[checksum.sha256]?.state == ArcivaApi.PRESENT
+                }
+                // Quick, so these do not wait for the large files.
+                link(there.map { (file, checksum) -> file to states[checksum.sha256]!!.assetId })
+                val sent = mutableSetOf<String>()
+                for ((file, checksum) in others) {
                     checkStopped()
-                    // Only new files. The others are there, or the user has deleted them on purpose.
-                    // For a project, it is an import that somebody has asked for.
-                    if (states[checksum.sha256] == "new" || file.project != null) {
-                        attempt(file) { upload(file, checksum) }
-                    } else {
-                        finish(file)
+                    when {
+                        // An import that somebody has asked for.
+                        file.asked -> attempt(file) { upload(file, checksum) }
+                        // The others are there, or the user has deleted them on purpose.
+                        states[checksum.sha256]?.state != ArcivaApi.NEW -> finish(file, target(file))
+                        // The same photo in two albums.
+                        file.rule != null && checksum.sha256 in sent -> attempt(file) { lookAgain(file, checksum) }
+                        else -> attempt(file) {
+                            upload(file, checksum)
+                            sent += checksum.sha256
+                        }
                     }
                 }
             }
@@ -105,17 +129,17 @@ class Sender(
         null
     } catch (error: ApiError) {
         if (error.status !in FAULT_OF_THE_FILE) throw error
-        fail(file, error.message.orEmpty())
+        fail(file, error.message.orEmpty(), tooLarge = error.status == 413)
         null
     }
 
-    private fun finish(file: SourceFile) {
-        log.finish(file)
+    private fun finish(file: SourceFile, project: String?) {
+        log.finish(file, project)
         onFinished(file, null)
     }
 
-    private fun fail(file: SourceFile, reason: String) {
-        log.fail(file, reason)
+    private fun fail(file: SourceFile, reason: String, tooLarge: Boolean = false) {
+        log.fail(file, reason, tooLarge)
         onFinished(file, reason)
     }
 
@@ -152,12 +176,17 @@ class Sender(
         }
         if (upload == null) {
             upload = begin(file, checksum)
+            // Somebody else has brought it since the question. It may be in the trash already,
+            // and to complete it would bring it back.
+            if (upload.known && !file.asked) return lookAgain(file, checksum)
             log.keepUpload(file, upload)
             received = ArcivaApi.Received(0, upload.known)
         }
+        // After a break, the answer that would say so is lost.
+        var known = received.complete
         if (!received.complete) {
             try {
-                sendRest(file, upload, received.bytes, checksum.size)
+                known = sendRest(file, upload, received.bytes, checksum.size)
             } catch (error: ApiError) {
                 if (error.status != 409) throw error
                 // The server was still busy with what arrived before a break. The next run asks it
@@ -165,23 +194,82 @@ class Sender(
                 throw IOException(error)
             }
         }
+        // To complete it would take the photo out of the trash.
+        if (known && !file.asked && isRemoved(checksum)) return finish(file, target(file))
         api.complete(upload)
-        finish(file)
+        finish(file, upload.project)
     }
 
+    private fun isRemoved(checksum: Checksum) =
+        api.check(listOf(checksum.sha256))[checksum.sha256]?.state in setOf(ArcivaApi.TRASHED, ArcivaApi.DELETED)
+
+    /** The project for a file. Null as well if the one of its rule was deleted. */
+    private fun target(file: SourceFile) =
+        file.project?.takeUnless { file.rule != null && projects?.isGone(it) == true }
+
     private fun begin(file: SourceFile, checksum: Checksum): OpenUpload {
+        val source = "phone".takeIf { file.origin == FileOrigin.GALLERY }
         fun begin(project: String?) =
-            api.begin(file.name, file.type, file.folder, checksum.size, checksum.sha256, project)
+            api.begin(file.name, file.type, file.folder, checksum.size, checksum.sha256, project, source)
+        val project = target(file)
         return try {
-            begin(file.project)
+            begin(project)
         } catch (error: ApiError) {
-            if (error.status != 404 || file.project == null) throw error
+            if (error.status != 404 || project == null) throw error
             // Somebody has deleted the project. The photo is safe in the library.
+            if (file.rule != null) projects?.keepGone(project)
             begin(null)
         }
     }
 
-    private fun sendRest(file: SourceFile, upload: OpenUpload, offset: Long, size: Long) {
+    /** For a file that arrived while this run was busy with others. */
+    private fun lookAgain(file: SourceFile, checksum: Checksum) {
+        val now = api.check(listOf(checksum.sha256))[checksum.sha256]
+        when (now?.state) {
+            ArcivaApi.PRESENT -> link(listOf(file to now.assetId))
+            ArcivaApi.TRASHED, ArcivaApi.DELETED -> finish(file, target(file))
+            // Its upload has only begun. The next run knows more.
+            else -> throw IOException("The file is sent by another device.")
+        }
+    }
+
+    /** Puts photos that the server has into the projects of their rules, without their bytes. */
+    private fun link(files: List<Pair<SourceFile, String?>>) {
+        for ((project, photos) in files.groupBy { target(it.first) }) {
+            checkStopped()
+            if (project == null) {
+                photos.forEach { finish(it.first, null) }
+                continue
+            }
+            try {
+                link(project, photos)
+            } catch (error: ApiError) {
+                if (error.status !in FAULT_OF_THE_FILE + 404) throw error
+                // One of them is the reason.
+                for (photo in photos) attempt(photo.first) { link(project, listOf(photo)) }
+            }
+        }
+    }
+
+    private fun link(project: String, photos: List<Pair<SourceFile, String?>>) {
+        val put = try {
+            api.link(project, photos.mapNotNull { it.second }.distinct())
+            project
+        } catch (error: ApiError) {
+            if (error.status != 404) throw error
+            if (api.hasProject(project)) {
+                if (photos.size > 1) throw error
+                // The photo was deleted since the question.
+                project
+            } else {
+                projects?.keepGone(project)
+                null
+            }
+        }
+        photos.forEach { finish(it.first, put) }
+    }
+
+    private fun sendRest(file: SourceFile, upload: OpenUpload, offset: Long, size: Long): Boolean =
         readFile { file.open() }.use { stream ->
             readFile { skip(stream, offset) }
             var sent = offset
@@ -192,7 +280,6 @@ class Sender(
                 onProgress(file, sent)
             }
         }
-    }
 
     private fun skip(stream: InputStream, bytes: Long) {
         var left = bytes

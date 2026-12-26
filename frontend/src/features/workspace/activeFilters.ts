@@ -1,4 +1,5 @@
 import type { ActiveFilter } from '../../components/ActiveFilters'
+import { sourceLabelOf } from '../../components/SourceSelect'
 import { ratingLabel } from '../../shared/ratingLabel'
 import type { WorkspaceFilterControls } from './types'
 import { t } from '../../shared/i18n'
@@ -22,6 +23,7 @@ export function activeFilters(controls: WorkspaceFilterControls): ActiveFilter[]
   if (!controls.showRAW) add(t('Without RAW'), () => controls.setShowRAW(true))
   if (!controls.showVideos) add(t('Without videos'), () => controls.setShowVideos(true))
   if (!controls.showExports) add(t('Without exports'), () => controls.setShowExports(true))
+  if (controls.source) add(sourceLabelOf(controls.source), () => controls.setSource(undefined))
   if (controls.onlyPicked) add(t('Picks only'), () => controls.setOnlyPicked(false))
   if (!controls.hideRejected) add(t('With rejects'), () => controls.setHideRejected(true))
   if (finder.camera) add(finder.camera, () => finder.setCamera(''))

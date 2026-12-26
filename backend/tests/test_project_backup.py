@@ -205,6 +205,60 @@ async def test_moves_to_another_account(
 
 
 @pytest.mark.asyncio
+async def test_source_and_kind_move_too(
+    client, project, second_account, TestSessionLocal
+):
+    base, first, second, _ = project
+    values = {"source": "phone", "kind": "document", "kind_by": "user"}
+    async with TestSessionLocal() as db:
+        for photo, new in ((first, values), (second, {"source": "not-phone"})):
+            asset = await db.get(models.Asset, photo.id)
+            for name, value in new.items():
+                setattr(asset, name, value)
+        await db.commit()
+    data = (await _download(client, base)).content
+
+    async def moved(content):
+        with second_account():
+            answer = await _restore(client, content)
+        assert answer.status_code == 201, answer.text
+        async with TestSessionLocal() as db:
+            photos = await _photos(db, answer.json()["id"])
+        return [
+            tuple(getattr(photos[name][1], value) for value in values)
+            for name in ("größe.jpg", "b.jpg")
+        ]
+
+    def as_before(manifest):
+        for photo in manifest["photos"]:
+            for name in values:
+                del photo[name]
+
+    both = [("phone", "document", "user"), ("not-phone", None, None)]
+    assert await moved(data) == both
+    # The photos are there by now, and keep what they have.
+    assert await moved(_changed(data, as_before)) == both
+
+
+@pytest.mark.asyncio
+async def test_backups_of_earlier_versions_have_no_source(
+    client, project, second_account, TestSessionLocal
+):
+    def as_before(manifest):
+        for photo in manifest["photos"]:
+            for name in ("source", "kind", "kind_by"):
+                del photo[name]
+
+    data = _changed((await _download(client, project[0])).content, as_before)
+    with second_account():
+        answer = await _restore(client, data)
+    assert answer.status_code == 201, answer.text
+    async with TestSessionLocal() as db:
+        for _, asset, _ in (await _photos(db, answer.json()["id"])).values():
+            assert (asset.source, asset.kind, asset.kind_by) == (None, None, None)
+
+
+@pytest.mark.asyncio
 async def test_uses_photos_that_are_already_there(
     client, project, queued, TestSessionLocal
 ):
@@ -284,6 +338,9 @@ async def test_refuses_other_files_and_leaves_nothing(
         "newer": _changed(data, lambda m: m.update(version=2)),
         "other format": _changed(data, lambda m: m.update(format="x")),
         "wrong rating": _changed(data, lambda m: m["photos"][0].update(rating=9)),
+        "wrong source": _changed(data, lambda m: m["photos"][0].update(source="tv")),
+        "wrong kind": _changed(data, lambda m: m["photos"][0].update(kind="x" * 99)),
+        "wrong judge": _changed(data, lambda m: m["photos"][0].update(kind_by="me")),
         "photo missing": _changed(data, skip=["photos/00002"]),
         "same photo twice": _changed(data, twice),
         "one photo many times": _changed(data, many_times),

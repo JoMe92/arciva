@@ -1,38 +1,33 @@
 package io.github.jome92.arciva.backup
 
-import android.annotation.SuppressLint
-import android.app.Notification
-import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import androidx.annotation.StringRes
-import androidx.core.app.NotificationChannelCompat
-import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.edit
 import androidx.work.ForegroundInfo
+import androidx.work.WorkInfo
 import androidx.work.Worker
 import androidx.work.WorkerParameters
-import io.github.jome92.arciva.MainActivity
-import io.github.jome92.arciva.R
 import java.util.concurrent.ExecutionException
 
 /** Work that can take hours, with a notification that says how far it is. */
 abstract class LongWorker(
     context: Context,
     parameters: WorkerParameters,
-    @param:StringRes private val title: Int,
+    @StringRes title: Int,
     private val notificationId: Int,
 ) : Worker(context, parameters) {
-    private var shownAt = 0L
+    private val notification = ProgressNotification(context, title, notificationId)
 
     /**
      * Without it, Android stops the work after ten minutes. It does not allow it if the app is
      * closed. Then the work goes on in parts.
      */
     protected fun showInForeground() {
-        val notification = notification(null)
+        // Android would refuse it. The work goes on in parts until somebody opens the app.
+        if (isTimeUp(applicationContext)) return
+        val notification = this.notification.make(null)
         val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             ForegroundInfo(notificationId, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         } else {
@@ -45,38 +40,33 @@ abstract class LongWorker(
         }
     }
 
-    // Without the permission, Android just does not show it.
-    @SuppressLint("MissingPermission")
-    protected fun showProgress(progress: String) {
-        val now = System.currentTimeMillis()
-        if (now - shownAt < 1_000) return
-        shownAt = now
-        NotificationManagerCompat.from(applicationContext).notify(notificationId, notification(progress))
-    }
+    protected fun showProgress(progress: String) = notification.show(progress)
 
-    private fun notification(progress: String?): Notification {
-        NotificationManagerCompat.from(applicationContext).createNotificationChannel(
-            NotificationChannelCompat.Builder(CHANNEL, NotificationManagerCompat.IMPORTANCE_LOW)
-                .setName(applicationContext.getString(R.string.backup_channel))
-                .build(),
-        )
-        val open = PendingIntent.getActivity(
-            applicationContext,
-            0,
-            Intent(applicationContext, MainActivity::class.java),
-            PendingIntent.FLAG_IMMUTABLE,
-        )
-        return NotificationCompat.Builder(applicationContext, CHANNEL)
-            .setSmallIcon(R.drawable.ic_backup)
-            .setContentTitle(applicationContext.getString(title))
-            .setContentText(progress)
-            .setContentIntent(open)
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .build()
+    /**
+     * Since Android 15, such work may take 6 hours a day while the app is closed. The files are
+     * not to blame: the run ends like every one that was stopped, and goes on where it was.
+     */
+    override fun onStopped() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        if (stopReason == WorkInfo.STOP_REASON_FOREGROUND_SERVICE_TIMEOUT) {
+            limits(applicationContext).edit { putLong(TIME_UP, System.currentTimeMillis()) }
+        }
     }
 
     companion object {
-        private const val CHANNEL = "backup"
+        private const val TIME_UP = "time-up"
+        private const val DAY_MS = 24 * 60 * 60 * 1000L
+
+        private fun limits(context: Context) = context.getSharedPreferences("work", Context.MODE_PRIVATE)
+
+        private fun isTimeUp(context: Context): Boolean {
+            val since = System.currentTimeMillis() - limits(context).getLong(TIME_UP, 0)
+            return since in 0 until DAY_MS
+        }
+
+        /** The time of Android starts again when somebody opens the app. */
+        fun appIsOpen(context: Context) {
+            if (limits(context).contains(TIME_UP)) limits(context).edit { remove(TIME_UP) }
+        }
     }
 }

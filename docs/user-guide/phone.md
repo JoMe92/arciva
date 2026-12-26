@@ -51,6 +51,8 @@ You can also begin at a project: choose **Photos of this phone** in its menu **â
 
 **This phone** shows for each rule how many photos are backed up, how many wait and why, and which ones could not be sent. It also counts photos that belong to no rule, and files that are larger than your server accepts. A first backup of many photos takes several days, or one evening if you leave Arciva open.
 
+You may swipe Arciva away from the list of recent apps, and the backup goes on. Only **Force stop** in the settings of Android ends it, until you open Arciva again.
+
 - Photos you delete in Arciva stay on the phone, and are not sent again.
 - If you delete the project of a rule, new photos go to your library, and the rule asks for another project.
 - If you take a photo out of a project and later set up a new phone with the same photos and a rule for this project, the photo is put into it again.

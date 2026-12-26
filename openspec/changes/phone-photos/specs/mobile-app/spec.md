@@ -27,6 +27,21 @@ The app SHALL let a user choose, for groups of albums, the project the photos go
 - **WHEN** a photo of the phone belongs to a rule without a project
 - **THEN** it can be looked at, and the app offers to give the rule a project to rate and edit it
 
+### Requirement: Backup without the app
+New photos SHALL be sent while the app is closed, whether the user has swiped it away or Android has ended it. A start of the app in the background without new photos MUST NOT start a run of the backup. The network and the account of the rules SHALL count as always.
+
+#### Scenario: Swiped away
+- **WHEN** a user swipes the app away and then takes a photo
+- **THEN** it is sent without opening the app
+
+#### Scenario: Wi-Fi comes later
+- **WHEN** the photo was taken without Wi-Fi, and the rule does not allow mobile data
+- **THEN** it is sent once there is Wi-Fi
+
+#### Scenario: Force stop
+- **WHEN** a user stops the app in the settings of Android
+- **THEN** nothing is sent until somebody opens it
+
 ### Requirement: State of the backup
 The app SHALL show for each rule how many photos are backed up, wait and failed, why photos wait, and when the last one arrived.
 

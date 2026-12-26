@@ -32,6 +32,7 @@ Turn it on in the settings of Arciva. **Rules** say which albums go into which p
 | `BackupWorker.kt`, `BackupTransfer.kt` | How Android starts it |
 | `Turn.kt` | Lets only one run send at a time |
 | `BackupSchedule.kt` | Runs after new photos, every six hours, and when the app opens |
+| `CatchUp.kt` | Finds new photos at each start of the process |
 
 What a rule does with a file depends on what the server has of it:
 
@@ -43,6 +44,7 @@ What a rule does with a file depends on what the server has of it:
 
 - **Projects:** the backup creates a project once for each server and account. If the server does not know it later, the user has deleted it. The photos then go into the library, and the status says `projectGone`. A file whose rule names another project waits again and is only put there.
 - **Networks:** a run of `WorkManager` keeps the network that it was planned with. So `backup` sends everything on networks that are not metered, and `backup-mobile` sends only files of rules with mobile data, on any network. If the network becomes metered, `backup` stops after the next part of the file and goes on later. Copies of cards follow the first rule.
+- **Start of the process:** if a new photo starts the process, WorkManager often plans all work anew and cancels the job of the photo. This happens after the app was swiped away, but also after Android ended it. So `ArcivaApplication` compares the newest change of the gallery with the one that the last complete run has seen, and plans a run if there is a newer one. It first waits until WorkManager is done. After **Force stop** in the settings of Android, nothing runs until somebody opens the app.
 - **Long backups:** since Android 14, `run({rule})` starts a transfer of the user (`BackupTransfer.kt`), which goes first. Other work may take 6 hours a day while the app is closed (Android 15). Then it goes on in parts of ten minutes until somebody opens the app.
 - **Photos from the phone:** only files of the gallery are sent with `source: "phone"`. Once for each server, the app also names the photos it sent before, if the server knows `photo-source`.
 - **Another server or account:** each account has its own rules (`RuleOwners.kt`), and only one backup is on. The interface hears only what belongs to the account that uses the app. Who has no rules yet is offered the albums of the last ones, without their projects. The rules wait until the user confirms them. Only turning the backup on takes it from another account; a change of the own rules never does. Rules from a build that did not note whose they are stay with the account that has the backup. Their projects are in doubt: the next run never creates them, and if this account does not have one, the photos go into its library, and the rule asks for a project.

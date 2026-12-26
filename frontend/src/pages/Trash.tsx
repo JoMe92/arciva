@@ -170,7 +170,7 @@ export default function Trash() {
                 gap={compact ? 4 : 12}
                 onScrollMetrics={handleScrollMetrics}
                 itemKey={(tile) => tile.id}
-                renderItem={(tile, _index, _passing, width) => (
+                renderItem={(tile, _index, width) => (
                   <AssetTile
                     tile={tile}
                     viewMode="grid"

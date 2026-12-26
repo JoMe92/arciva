@@ -63,6 +63,7 @@ import ProjectList from './components/ProjectList'
 import DateTree from './components/DateTree'
 import FolderTree from './components/FolderTree'
 import VirtualizedAssetGrid from './components/VirtualizedAssetGrid'
+import { useMayLoad } from '../../shared/hooks/useFastScroll'
 import { useHomeWaiting } from '../../shared/hooks/useHomeWaiting'
 import AssetTile from './components/AssetTile'
 import type { ProjectApiResponse } from '../../shared/api/projects'
@@ -254,7 +255,7 @@ function LoadedTile({
   /** One set for all tiles, as each one would ask the server for it again. */
   notAtHome?: ReadonlySet<string>
 }) {
-  const known = useKnownTile(tile, { projectId, passing: props.passing })
+  const known = useKnownTile(tile, { projectId, passing: !useMayLoad() })
   const goesHome = [tile.primary, tile.secondary].some(
     (photo) => photo && notAtHome?.has(photo.asset_id)
   )
@@ -1655,12 +1656,11 @@ export default function ImageHubBrowser({
                   openIndex={shownTile ? timeline.indexOf(shownTile) : -1}
                   gap={viewMode === 'list' ? 8 : compact ? 4 : 12}
                   itemKey={(tile) => tile.id}
-                  renderItem={(tile, _, passing, width) => (
+                  renderItem={(tile, _, width) => (
                     <LoadedTile
                       projectId={source.projectId}
                       tile={tile}
                       notAtHome={notAtHome}
-                      passing={passing}
                       viewMode={viewMode}
                       compact={compact}
                       width={compact ? Math.round(width) : undefined}

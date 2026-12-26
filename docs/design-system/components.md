@@ -207,6 +207,7 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 - **Known length:** a bar, 6 px high, with the numbers in words: "12 of 40 photos". `progress` without any class, or a `div` with `role="progressbar"` and its values.
 - **Unknown length:** a word with `role="status"`: "Loading photos…". The assistant uses `.agent-thinking`. If it can take longer than some seconds, add a number that rises, such as the files found so far, and a `div` with `.progress-unknown` and `role="progressbar"`: see `ReadingFiles.tsx`.
 - **Content that arrives:** grey shapes of the same size, such as `ProjectTileSkeleton` in `ProjectTile.tsx` and `PhotoGridSkeleton` in `LoadingPhotos.tsx`.
+- **A photo in a grid:** `GridPicture.tsx`, with `.photo-place` until the photo can be painted: a quiet area in the shape of the photo, or of the whole tile if the photo fills it. No shimmer: hundreds of tiles would move at once. What comes from the cache appears at once, everything else fades in. A photo whose picture does not exist yet shows `PendingPhoto.tsx` instead.
 - **Part of a list:** `LoadingNotice` in `LoadingPhotos.tsx` says how much is there, and numbers that can still grow end with "so far".
 - There is no spinner.
 

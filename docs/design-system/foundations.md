@@ -29,6 +29,7 @@ Choose by meaning, never by look. The dark theme then works on its own.
 | `--ai` | [Everything the AI suggests](patterns.md#suggestions-of-the-ai), nothing else |
 | `--focus` | Focus ring |
 | `--on-photo`, `--photo-control`, `--photo-backdrop` | [On photos](#on-photos) |
+| `--photo-place` | Where a photo is about to appear |
 | `--backdrop` | Behind dialogs |
 
 **Not in new code:** `--sand-100`, `--river-500` and the other tokens named after a colour, and `--focus-ring`, which is too pale in the light theme. `--stone-trail-mark-surface`, `--placeholder-bg-beige` and their relatives belong to the logo and to the pictures of empty projects.

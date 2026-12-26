@@ -2,7 +2,7 @@ import React, { useCallback, useImperativeHandle, useLayoutEffect, useRef, useSt
 import { createPortal } from 'react-dom'
 import ScrollTimeline from '../../hub/components/ScrollTimeline'
 import { GridCell, type RenderCell } from '../../../shared/components/GridCell'
-import { useFastScroll } from '../../../shared/hooks/useFastScroll'
+import { PassingContext, useFastScroll } from '../../../shared/hooks/useFastScroll'
 import { newPlace, type GridPlace } from '../../../shared/gridPlace'
 import { useKeepPlace } from '../../../shared/hooks/useKeepPlace'
 import { usePinchColumns } from '../../../shared/hooks/usePinchColumns'
@@ -154,16 +154,17 @@ export function PhotoGridLayout<Item>({
         minHeight: rows * stride - gap + 2 * padding,
       }}
     >
-      {items.slice(start * columns, end * columns).map((item, index) => (
-        <GridCell
-          key={itemKey(item)}
-          item={item}
-          index={start * columns + index}
-          passing={passing}
-          width={tile}
-          render={children}
-        />
-      ))}
+      <PassingContext value={passing}>
+        {items.slice(start * columns, end * columns).map((item, index) => (
+          <GridCell
+            key={itemKey(item)}
+            item={item}
+            index={start * columns + index}
+            width={tile}
+            render={children}
+          />
+        ))}
+      </PassingContext>
       {dateLabel && scroller?.parentElement
         ? createPortal(
             <ScrollTimeline scroller={scroller} labelAt={labelAt} />,

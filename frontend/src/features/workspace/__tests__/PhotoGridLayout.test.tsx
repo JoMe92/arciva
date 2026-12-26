@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { createRef } from 'react'
+import { useMayLoad } from '../../../shared/hooks/useFastScroll'
 import { PhotoGridLayout, type GridHandle } from '../components/PhotoGridLayout'
 
 const items = Array.from({ length: 5000 }, (_, index) => index)
@@ -28,6 +29,8 @@ it('creates only the tiles near the screen', () => {
   expect(tiles()[0]).toBeGreaterThan(4500)
 })
 
+const Tile = ({ item }: { item: number }) => <button>{useMayLoad() ? item : 'passing'}</button>
+
 it('shows no photos while passing them, and a handle with the date if there is one', () => {
   vi.useFakeTimers()
   render(
@@ -41,7 +44,7 @@ it('shows no photos while passing them, and a handle with the date if there is o
           padding={0}
           dateLabel={(item) => `Row ${item}`}
         >
-          {(item, _, passing) => <button>{passing ? 'passing' : item}</button>}
+          {(item) => <Tile item={item} />}
         </PhotoGridLayout>
       </div>
     </div>

@@ -105,3 +105,29 @@ A photo SHALL be labelled with the format of its file, in the grid as in the det
 #### Scenario: Other formats than JPEG
 - **WHEN** a project contains a PNG, a TIFF and a WebP file
 - **THEN** their labels say PNG, TIFF and WebP
+
+### Requirement: Photos that are loading
+While its image loads, a photo in the grid of a project, in the library and in the film strip SHALL show a quiet area without movement at its place. If a grid shows photos whole and their size is known, the area SHALL have the shape of the photo. The tile MUST NOT change its size when the image arrives. An image that the browser had already SHALL appear without a transition, and any other one SHALL fade in, unless the system asks for reduced motion.
+
+#### Scenario: Scroll on
+- **WHEN** a user scrolls through a project of 10,000 photos
+- **THEN** the images are requested before their tiles are on the screen, most of them where the user is heading
+
+#### Scenario: Slow network
+- **WHEN** a landscape photo in a project comes on the screen before its image has arrived
+- **THEN** its tile shows an area in landscape format, and the image fades in at the same place
+
+#### Scenario: Scroll back
+- **WHEN** a user returns to photos that were on the screen a moment ago
+- **THEN** they are there without fading in
+
+### Requirement: Only images that are still needed
+The system SHALL stop loading the image of a tile that has left the grid. While a grid moves too fast to look at photos, it SHALL NOT request images of new tiles, and images that are on the screen SHALL stay.
+
+#### Scenario: Pull the handle
+- **WHEN** a user pulls the handle for dates across thousands of photos and lets go
+- **THEN** the photos there are the next to load, and none of those on the way
+
+#### Scenario: Slower again
+- **WHEN** a fast movement slows down
+- **THEN** the grid requests images before it stands still

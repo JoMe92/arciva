@@ -480,6 +480,21 @@
     color: var(--on-photo);
   }
 
+  /* Lies on the image of `GridPicture.tsx` until that can be painted. */
+  .photo-place {
+    position: absolute;
+    background-color: var(--photo-place);
+    pointer-events: none;
+  }
+
+  img[data-there]:not(.invisible) + .photo-place {
+    opacity: 0;
+  }
+
+  img[data-there='late']:not(.invisible) + .photo-place {
+    transition: opacity var(--duration-medium);
+  }
+
   .badge--ai {
     border: 1px dashed var(--ai);
     background-color: transparent;

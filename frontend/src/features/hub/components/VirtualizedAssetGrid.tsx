@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { HubViewMode, VirtualMetrics } from '../types'
-import { useFastScroll } from '../../../shared/hooks/useFastScroll'
+import { PassingContext, useFastScroll } from '../../../shared/hooks/useFastScroll'
 import { useKeepPlace } from '../../../shared/hooks/useKeepPlace'
 import { usePinchColumns } from '../../../shared/hooks/usePinchColumns'
 import { useVisibleRange } from '../../../shared/hooks/useVisibleRange'
@@ -139,16 +139,17 @@ export default function VirtualizedAssetGrid<T>({
               gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
             }}
           >
-            {visible.map((item, index) => (
-              <GridCell
-                key={itemKey(item)}
-                item={item}
-                index={start * columns + index}
-                passing={passing}
-                width={actualColumnWidth}
-                render={renderItem}
-              />
-            ))}
+            <PassingContext value={passing}>
+              {visible.map((item, index) => (
+                <GridCell
+                  key={itemKey(item)}
+                  item={item}
+                  index={start * columns + index}
+                  width={actualColumnWidth}
+                  render={renderItem}
+                />
+              ))}
+            </PassingContext>
           </div>
         </div>
       </div>

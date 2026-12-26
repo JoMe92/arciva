@@ -26,6 +26,7 @@ import Stage from '../features/creations/Stage'
 import { openDraft, useDraft, type SaveState } from '../features/creations/useDraft'
 import PageOverview from '../features/creations/PageOverview'
 import { usePictures } from '../features/creations/usePictures'
+import { ProgressSlot } from '../features/hub/progressSlot'
 import { pageSeconds } from '../features/creations/videoLength'
 import MusicDialog, { SOUNDS_KEY } from '../features/creations/MusicDialog'
 import { ChevronLeftIcon, ChevronRightIcon } from '../features/workspace/components/icons'
@@ -334,6 +335,8 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
           <span role="status" className="field-hint hidden flex-none px-1 sm:block lg:mr-auto">
             {SAVE_LABELS[draft.saveState]}
           </span>
+          {/* A phone upright has no room for it beside the title. The other pages show it. */}
+          {beside ? <ProgressSlot /> : null}
           <AgentButton compact={compact || narrow} />
           <button
             type="button"

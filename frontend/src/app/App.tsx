@@ -17,6 +17,7 @@ import { LibraryUpdates } from '../features/hub/libraryUpdates'
 import CardStatus from '../features/hub/components/CardStatus'
 import DamagedPhotosNotice from '../features/hub/components/DamagedPhotosNotice'
 import SharedIntoApp from '../features/hub/SharedIntoApp'
+import ImportNotice from '../features/hub/components/ImportNotice'
 import ImportStatus from '../features/hub/components/ImportStatus'
 import Splash from '../components/Splash'
 import { pages, sharedToken } from './pages'
@@ -47,6 +48,7 @@ const AppRoutes: React.FC = () => (
     <PageNotices>
       <NewDeviceNotice />
       <TakenOverNotice />
+      <ImportNotice />
       <DamagedPhotosNotice />
       <OwnerQuestions />
       <NewVersion />

@@ -168,10 +168,10 @@ const texts: Texts = {
   'Uploaded photos': 'Hochgeladene Fotos',
   '{done} of {total} uploaded': '{done} von {total} hochgeladen',
   '{value} of {value2}': '{value} von {value2}',
-  'The first photos appear here in a moment. You can go on working, but keep this page open until all are uploaded.':
-    'Die ersten Fotos erscheinen gleich hier. Du kannst weiterarbeiten, aber lass diese Seite geöffnet, bis alle hochgeladen sind.',
-  'Everything is uploaded. The photos appear here one after another.':
-    'Alles ist hochgeladen. Die Fotos erscheinen hier nach und nach.',
+  'The first photos appear here in a moment. You can go on working, but keep Arciva open until all are imported.':
+    'Die ersten Fotos erscheinen gleich hier. Du kannst weiterarbeiten, aber lass Arciva geöffnet, bis alle importiert sind.',
+  'All photos have arrived. They appear here one after another.':
+    'Alle Fotos sind angekommen. Sie erscheinen hier nach und nach.',
   'Show queue': 'Warteschlange anzeigen',
   // features/hub/components/ImportQueueDialog.tsx
   Pause: 'Pause',
@@ -183,16 +183,16 @@ const texts: Texts = {
   'Stop import': 'Import stoppen',
   '1. Upload': '1. Hochladen',
   '{value} of {value2} · {value3} of {value4}': '{value} von {value2} · {value3} von {value4}',
-  '{value} waiting. Keep this page open until all are uploaded.':
-    '{value} in der Warteschlange. Lass diese Seite geöffnet, bis alle hochgeladen sind.',
-  'You can close this page.': 'Du kannst diese Seite schließen.',
+  '{value} waiting. Keep Arciva open until all are uploaded.':
+    '{value} in der Warteschlange. Lass Arciva geöffnet, bis alle hochgeladen sind.',
+  'All have arrived.': 'Alle sind angekommen.',
   'Nothing is being uploaded from this window.':
     'Aus diesem Fenster wird gerade nichts hochgeladen.',
   '2. Prepare on the server': '2. Auf dem Server vorbereiten',
   '{value} waiting': '{value} in der Warteschlange',
   'Nothing is waiting.': 'Die Warteschlange ist leer.',
-  'The server reads each photo and makes its previews. This goes on when the page is closed.':
-    'Der Server liest jedes Foto und erstellt die Vorschau. Das läuft weiter, auch wenn die Seite geschlossen ist.',
+  'The server reads each photo and makes its previews. Nothing is lost if you close Arciva.':
+    'Der Server liest jedes Foto und erstellt die Vorschau. Wenn du Arciva schließt, geht nichts verloren.',
   Now: 'Jetzt',
   'Next: {next} and {value} more': 'Als Nächstes: {next} und {value} weitere',
   'Next: {next}': 'Als Nächstes: {next}',
@@ -215,22 +215,23 @@ const texts: Texts = {
   'All were already in your library': 'Alle waren schon in deiner Mediathek',
   '{n} of them was already in your library': '{n} davon war schon in deiner Mediathek',
   '{n} of them were already in your library': '{n} davon waren schon in deiner Mediathek',
-  'Keep this page open until all photos are uploaded.':
-    'Lass diese Seite geöffnet, bis alle Fotos hochgeladen sind.',
+  'You can go on working: the import continues while this is closed. Only keep Arciva open until all photos are imported.':
+    'Du kannst weiterarbeiten: Der Import läuft weiter, auch wenn diese Karte zu ist. Lass nur Arciva geöffnet, bis alle Fotos importiert sind.',
   'The storage with the originals is not connected. Your photos are safe and continue once it is back.':
     'Der Speicher mit den Originalen ist nicht verbunden. Deine Fotos sind sicher, und es geht weiter, sobald er wieder da ist.',
   'The server is not processing photos at the moment. They are safe and continue once it runs again.':
     'Der Server verarbeitet gerade keine Fotos. Sie sind sicher, und es geht weiter, sobald er wieder läuft.',
-  'Another window or device is still uploading. Keep it open there.':
-    'Ein anderes Fenster oder Gerät lädt noch hoch. Lass Arciva dort geöffnet.',
-  'Everything is uploaded. The photos appear one after another, and you can close this page.':
-    'Alles ist hochgeladen. Die Fotos erscheinen nach und nach, und du kannst diese Seite schließen.',
+  'Another window or device is still importing. Keep Arciva open there.':
+    'Ein anderes Fenster oder Gerät importiert noch. Lass Arciva dort geöffnet.',
+  'All photos have arrived and appear one after another. You can go on working. Nothing is lost if you close Arciva.':
+    'Alle Fotos sind angekommen und erscheinen nach und nach. Du kannst weiterarbeiten. Wenn du Arciva schließt, geht nichts verloren.',
   'The AI now describes them and suggests stars.':
     'Die KI beschreibt sie jetzt und schlägt Sterne vor.',
   Import: 'Import',
   'Prepared photos': 'Vorbereitete Fotos',
-  'Hide import': 'Import ausblenden',
-  'Close import': 'Import schließen',
+  'Do not import': 'Nicht importieren',
+  imported: 'importiert',
+  'Ready ¦ photos': 'Fertig',
   'and {value} more': 'und {value} weitere',
   waiting: 'wartend',
   paused: 'pausiert',

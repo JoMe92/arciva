@@ -477,6 +477,9 @@ export default function ImportDialog({
                 </button>
               ) : null}
             </div>
+            <p className="mb-3 text-footnote text-text-muted">
+              {t('Keep Arciva open until all photos are imported.')}
+            </p>
             {folders.length > 1 ? (
               <ul aria-label={t('Folders')} className="rounded-card border border-border">
                 {folders.map((folder) => (

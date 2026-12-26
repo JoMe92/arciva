@@ -63,6 +63,8 @@ const texts: Texts = {
   'Color label': 'Farbmarkierung',
   '{tag} label': 'Farbmarkierung {tag}',
   // features/workspace/components/ImportDialog.tsx
+  'Keep Arciva open until all photos are imported.':
+    'Lass Arciva geöffnet, bis alle Fotos importiert sind.',
   'Show more ({hidden} left)': 'Mehr anzeigen (noch {hidden})',
   'Photos in {name}': 'Fotos in {name}',
   'The folder could not be read. Drop it here instead.':

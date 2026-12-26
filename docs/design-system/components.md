@@ -26,6 +26,7 @@ All of them have a visible focus, a pressed state and a disabled state. Keep the
 | go somewhere else | [Navigation](#navigation), or a link. Never a button that looks like an action |
 | answer or fill in before it goes on | [Dialog](#dialog) |
 | know what happened and decide about it later | [News above the page](#news-above-the-page) |
+| see more about what a button in the header shows | [Popover](#popover) |
 
 ## Button
 
@@ -184,6 +185,15 @@ Both are a sheet at the bottom on a phone. [When to use a dialog](patterns.md#di
 - Forms use `formId`, so that Enter sends them.
 - Confirming needs only a sentence and two buttons. To delete a project, its name is typed.
 
+## Popover
+
+`Popover.tsx`, with `.popover`: more about what its button shows, such as the ring of an import. It hangs below the button and points at it, on a phone as well.
+
+- It opens on request only, never by itself.
+- Escape and a press beside it close it, and the focus goes back to its button. When the page changes, it is closed.
+- It has no "×": closing it changes nothing. If it is about work that goes on, a sentence in it says so.
+- What ends or gives up something is a button with a verb: "Stop import", "Do not import".
+
 ## Notice
 
 `NoticeBar.tsx`: one sentence at the bottom about what just happened, usually with "Undo". It leaves after 6 seconds, or 12 with an action, and waits while the pointer or the focus is on it. A failure (`failed`) has a sign in front, stays until it is closed, and offers "Try again" if that can help. Undoing the step with `Ctrl+Z` closes it as well. It never holds the only way to something important.
@@ -210,7 +220,15 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 - **Part of a list:** `LoadingNotice` in `LoadingPhotos.tsx` says how much is there, and numbers that can still grow end with "so far".
 - There is no spinner.
 
-`ImportStatus.tsx` shows a long task on every page, so that the user can go on. `AnalysisStatus.tsx` does the same for the AI, once the photos themselves are ready. Both use `ProgressButton.tsx` in the header, and only one of them is there at a time. `ImportQueueDialog.tsx` has all details of an import, and `ImportProgress.tsx` takes the place of an empty page while its first photos are on their way.
+**A long task** goes on while the user does something else. Its one place is the ring in the header, `ProgressButton.tsx`:
+
+- It is in the header of every page, in `ProgressSlot`, and says how much is left. Only a draft on an upright phone has no room for it. Its middle shows whether the task runs, is paused, is done or needs help.
+- More about it is in its [popover](#popover). Nothing about it lies over the page by itself.
+- What the user has to know or do, such as photos that failed, is also [news above the page](#news-above-the-page): `ImportNotice.tsx`. Closing the news leaves it in the ring.
+- **Hiding never looks like ending.** An "×" beside something that runs could mean both.
+- Write "Keep Arciva open", not "this page": it can also be a program with a window of its own.
+
+`ImportStatus.tsx` is the ring of an import. `AnalysisStatus.tsx` is the one of the AI, once the photos themselves are ready, so there is only one at a time. `ImportQueueDialog.tsx` has all details of an import, and `ImportProgress.tsx` takes the place of an empty page while its first photos are on their way.
 
 ## Empty page
 

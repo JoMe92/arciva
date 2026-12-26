@@ -140,7 +140,7 @@ export default function Similar() {
                   <section
                     key={ids[0]}
                     aria-label={`${countLabel(ids.length)}, ${photoDateLabel(group.shots[0].asset)}`}
-                    className="rounded-2xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] p-3"
+                    className="rounded-card border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] p-3"
                   >
                     <div className="mb-2 flex items-center gap-2">
                       <h2 className="min-w-0 flex-1 text-sm font-semibold">

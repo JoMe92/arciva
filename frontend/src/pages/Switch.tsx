@@ -38,7 +38,7 @@ const READING_POLL_MS = 1000
 const mainButton = 'btn btn--primary'
 const otherButton = 'btn btn--secondary'
 const card =
-  'rounded-2xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] p-4 text-sm'
+  'rounded-card border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] p-4 text-sm'
 const muted = 'text-[var(--text-muted,#6B645B)]'
 
 function Check({
@@ -296,7 +296,7 @@ export default function Switch() {
                     .then(takeFiles)
                     .finally(() => setLooking(false))
                 }}
-                className={`flex flex-col items-center gap-3 rounded-2xl border-2 border-dashed p-5 text-center text-sm ${
+                className={`flex flex-col items-center gap-3 rounded-card border-2 border-dashed p-5 text-center text-sm ${
                   dragActive
                     ? 'border-[var(--primary,#A56A4A)] bg-[var(--sand-100,#F3EBDD)]'
                     : 'border-[var(--border,#E1D3B9)]'
@@ -316,9 +316,7 @@ export default function Switch() {
                   <button
                     type="button"
                     onClick={() => folderInput.current?.click()}
-                    className={
-                      choosing && !(otherApp.catalog && !ready) ? mainButton : otherButton
-                    }
+                    className={choosing && !(otherApp.catalog && !ready) ? mainButton : otherButton}
                   >
                     {t('Choose folder with photos')}
                   </button>

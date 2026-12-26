@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import List, { ListItem } from '../../components/List'
 import ModalShell from '../../components/modals/ModalShell'
 import SwitchRow from '../../components/SwitchRow'
 import {
@@ -210,23 +211,26 @@ function Connected({ data, onEnded }: { data: Helping; onEnded: (knows: boolean)
           {t('Last problem: {problem}', { problem: fromServer(data.problem) })}
         </p>
       ) : null}
-      <div className="divide-y divide-border border-y border-border">
+      <List bare>
         {switches.map(({ key, name, text, checked }) => (
-          <SwitchRow
-            key={key}
-            label={name}
-            hint={text}
-            checked={checked}
-            disabled={change.isPending}
-            onChange={(on) => change.mutate({ [key]: on })}
-          />
+          <ListItem key={key}>
+            <SwitchRow
+              label={name}
+              hint={text}
+              checked={checked}
+              disabled={change.isPending}
+              onChange={(on) => change.mutate({ [key]: on })}
+            />
+          </ListItem>
         ))}
-        <HelpingHours
-          hours={wanted.hours === undefined ? data.hours : wanted.hours}
-          disabled={change.isPending}
-          onChange={(hours) => change.mutate({ hours })}
-        />
-      </div>
+        <ListItem>
+          <HelpingHours
+            hours={wanted.hours === undefined ? data.hours : wanted.hours}
+            disabled={change.isPending}
+            onChange={(hours) => change.mutate({ hours })}
+          />
+        </ListItem>
+      </List>
       {change.error ? (
         <p role="alert" className="field-error">
           {change.error.message}

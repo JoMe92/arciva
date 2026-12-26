@@ -1,4 +1,5 @@
 import { useId, useState } from 'react'
+import Section from '../../components/Section'
 import SegmentedChoice from '../../components/SegmentedChoice'
 import SwitchRow from '../../components/SwitchRow'
 import { SliderControl } from '../workspace/components/QuickFixSlider'
@@ -323,15 +324,14 @@ export function ItemPanel({
   onDone: () => void
 }) {
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-body font-semibold">
-          {item.type === 'text' ? t('Text') : video ? t('Video') : t('Photo')}
-        </h2>
+    <Section
+      title={item.type === 'text' ? t('Text') : video ? t('Video') : t('Photo')}
+      side={
         <button type="button" onClick={onDone} className="btn btn--plain btn--compact">
           {t('Done')}
         </button>
-      </div>
+      }
+    >
       {item.type === 'photo' ? (
         <PhotoFields item={item} video={video} onChange={onChange} />
       ) : (
@@ -359,7 +359,7 @@ export function ItemPanel({
           {t('Remove')}
         </button>
       </div>
-    </div>
+    </Section>
   )
 }
 
@@ -392,11 +392,10 @@ export function FilmPanel({
   const own = pages[current].seconds ?? null
   const [least, most] = FILM_SECONDS
   return (
-    <div className="space-y-4 border-b border-border pb-4">
-      <h2 className="flex justify-between gap-2 text-body font-semibold">
-        <span>{t('Film')}</span>
-        <span className="tabular-nums">{timeLabel(length)}</span>
-      </h2>
+    <Section
+      title={t('Film')}
+      side={<span className="text-body tabular-nums">{timeLabel(length)}</span>}
+    >
       {length > MAX_FILM_MINUTES * 60 ? (
         <p role="alert" className="field-error">
           {t('Up to {MAX_FILM_MINUTES} minutes are possible.', { MAX_FILM_MINUTES })}
@@ -496,7 +495,7 @@ export function FilmPanel({
           {t('Add music')}
         </button>
       )}
-    </div>
+    </Section>
   )
 }
 
@@ -531,8 +530,7 @@ export function PagePanel({
   const [least, most] = SIZE_LIMITS[size.unit]
   const photos = page.items.filter(({ type }) => type === 'photo').length
   return (
-    <div className="space-y-4">
-      <h2 className="text-body font-semibold">{t('Page')}</h2>
+    <Section title={t('Page')}>
       {photos ? (
         <div className="touch-panel space-y-2">
           <SliderControl
@@ -620,6 +618,6 @@ export function PagePanel({
           onChange={onSafeShown}
         />
       ) : null}
-    </div>
+    </Section>
   )
 }

@@ -12,6 +12,7 @@ import SignIn from './SignIn'
 import { AI_KEY } from './useAi'
 import { fromServer, rich, t } from '../../shared/i18n'
 import { LOCALE } from '../../shared/language'
+import DeleteQuestion from '../../components/DeleteQuestion'
 import OptionCards, { type OptionCard } from '../../components/OptionCards'
 import Section from '../../components/Section'
 import SwitchRow from '../../components/SwitchRow'
@@ -135,31 +136,17 @@ export default function SearchSettings() {
             ) : null}
             {removing ? (
               // It cannot be brought back: the key is never shown again.
-              <div role="alert" className="message message--warning space-y-2">
-                <p>
-                  {t(
-                    'Remove the key? Searches then work without {service}, and it cannot be shown again.',
-                    { service: state.service }
-                  )}
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    className="btn btn--secondary btn--compact"
-                    onClick={() => setRemoving(false)}
-                  >
-                    {t('Keep')}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn--danger-plain btn--compact"
-                    disabled={busy}
-                    onClick={() => remove.mutate()}
-                  >
-                    {t('Remove key')}
-                  </button>
-                </div>
-              </div>
+              <DeleteQuestion
+                deleteLabel={t('Remove key')}
+                busy={busy}
+                onDelete={() => remove.mutate()}
+                onKeep={() => setRemoving(false)}
+              >
+                {t(
+                  'Remove the key? Searches then work without {service}, and it cannot be shown again.',
+                  { service: state.service }
+                )}
+              </DeleteQuestion>
             ) : (
               <div className="flex flex-wrap gap-2">
                 <button

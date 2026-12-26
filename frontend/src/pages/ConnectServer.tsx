@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import Field from '../components/Field'
 import AuthPage from '../features/auth/AuthPage'
 import { connectServer } from '../shared/native'
 import { t } from '../shared/i18n'
@@ -27,41 +28,37 @@ export default function ConnectServer() {
     <AuthPage>
       <form
         onSubmit={submit}
-        className="w-full max-w-md rounded-3xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]/92 p-6 shadow-[0_20px_60px_rgba(31,30,27,0.16)] backdrop-blur short:px-5 short:py-3"
+        className="w-full max-w-md space-y-4 rounded-3xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]/92 p-6 shadow-[0_20px_60px_rgba(31,30,27,0.16)] backdrop-blur short:px-5 short:py-3"
       >
-        <h1 className="text-xl font-semibold tracking-tight">{t('Connect with your server')}</h1>
-        <p className="mb-4 text-sm text-[var(--text-muted,#6B645B)] short:mb-2">
-          {t('Enter the address that opens Arciva in a browser.')}
-        </p>
-        <label className="mb-4 block text-sm font-medium text-[var(--text-muted,#6B645B)]">
-          {t('Address')}
-          <input
-            name="address"
-            type="text"
-            inputMode="url"
-            autoComplete="url"
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            enterKeyHint="go"
-            placeholder="photos.example.com"
-            required
-            className="mt-1 w-full rounded-2xl border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-3 py-2.5 text-[var(--text,#1F1E1B)] outline-none focus-visible:border-[var(--text,#1F1E1B)]"
-          />
-        </label>
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight">{t('Connect with your server')}</h1>
+          <p className="text-sm text-[var(--text-muted,#6B645B)]">
+            {t('Enter the address that opens Arciva in a browser.')}
+          </p>
+        </div>
+        <Field label={t('Address')}>
+          {(field) => (
+            <input
+              {...field}
+              name="address"
+              type="text"
+              inputMode="url"
+              autoComplete="url"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              enterKeyHint="go"
+              placeholder="photos.example.com"
+              required
+            />
+          )}
+        </Field>
         {error ? (
-          <div
-            role="alert"
-            className="mb-4 rounded-2xl border border-[var(--danger-border,#F7C9C9)] bg-[var(--danger-surface,#FDF2F2)] px-3 py-2 text-sm text-[var(--danger,#C73A37)]"
-          >
+          <p role="alert" className="message message--danger">
             {error}
-          </div>
+          </p>
         ) : null}
-        <button
-          type="submit"
-          disabled={connecting}
-          className="btn btn--primary w-full"
-        >
+        <button type="submit" disabled={connecting} className="btn btn--primary w-full">
           {connecting ? t('Connecting…') : t('Connect')}
         </button>
       </form>

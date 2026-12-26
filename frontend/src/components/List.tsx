@@ -1,4 +1,6 @@
 import { Children, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
+import { ChevronRightIcon } from '../features/workspace/components/icons'
 import { OverflowMenu, type OverflowMenuItem } from './OverflowMenu'
 import { t } from '../shared/i18n'
 
@@ -51,6 +53,10 @@ export function ListItem({ children }: { children: ReactNode }) {
   return <li className="px-4">{children}</li>
 }
 
+/** The part of a row that is tapped as a whole. Its corners follow those of the box. */
+const PRESSED =
+  'flex min-h-control min-w-0 flex-1 items-center gap-3 px-4 py-2 text-left -outline-offset-2 hover:bg-surface-hover disabled:opacity-60 disabled:hover:bg-transparent in-[li:first-child]:rounded-t-card in-[li:last-child]:rounded-b-card'
+
 /**
  * One thing of a list. One action is a quiet button at the right end; more
  * than one are a menu there, so that every row looks the same.
@@ -60,6 +66,11 @@ export function ListRow({
   name,
   badges,
   detail,
+  media,
+  to,
+  onOpen,
+  choice,
+  disabled = false,
   actions = [],
   children,
 }: {
@@ -70,6 +81,16 @@ export function ListRow({
   badges?: ReactNode
   /** The second line. */
   detail?: ReactNode
+  /** A small picture before the title. */
+  media?: ReactNode
+  /** The page that the row leads to. Give a row only one of `to`, `onOpen` and `choice`. */
+  to?: string
+  /** What a tap on the row does, for example choose this project and go on. */
+  onOpen?: () => void
+  /** A radio button before the title, if one of the rows is chosen. The row is its label. */
+  choice?: ReactNode
+  /** For `onOpen`. The second line says why. */
+  disabled?: boolean
   actions?: RowAction[]
   /** What belongs to this row for a moment, such as a form. */
   children?: ReactNode
@@ -86,16 +107,43 @@ export function ListRow({
       separated: danger,
       onSelect,
     }))
+  const text = (
+    <>
+      {choice}
+      {media}
+      <span className="min-w-0 flex-1">
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-body font-semibold">
+          <span className="min-w-0 break-words">{title}</span>
+          {badges}
+        </span>
+        {detail ? (
+          <span className="block break-words text-caption text-text-muted">{detail}</span>
+        ) : null}
+      </span>
+      {to || onOpen ? (
+        <ChevronRightIcon className="h-4 w-4 shrink-0 text-text-muted" aria-hidden="true" />
+      ) : null}
+    </>
+  )
+  const pressed = Boolean(to || onOpen || choice)
   return (
-    <li className="px-4 py-2">
-      <div className="flex min-h-control items-center gap-3">
-        <div className="min-w-0 flex-1">
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-body font-semibold">
-            <span className="min-w-0 break-words">{title}</span>
-            {badges}
-          </p>
-          {detail ? <p className="break-words text-caption text-text-muted">{detail}</p> : null}
-        </div>
+    <li className={pressed ? '' : 'px-4 py-2'}>
+      <div
+        className={`flex min-h-control items-center gap-3 ${pressed && actions.length ? 'pr-2' : ''}`}
+      >
+        {to ? (
+          <Link to={to} className={PRESSED}>
+            {text}
+          </Link>
+        ) : onOpen ? (
+          <button type="button" onClick={onOpen} disabled={disabled} className={PRESSED}>
+            {text}
+          </button>
+        ) : choice ? (
+          <label className={`${PRESSED} cursor-pointer`}>{text}</label>
+        ) : (
+          text
+        )}
         {actions.length === 1 ? (
           <button
             type="button"
@@ -115,7 +163,7 @@ export function ListRow({
           />
         ) : null}
       </div>
-      {children ? <div className="pb-2 pt-1">{children}</div> : null}
+      {children ? <div className={`pb-2 pt-1 ${pressed ? 'px-4' : ''}`}>{children}</div> : null}
     </li>
   )
 }

@@ -32,6 +32,7 @@ const FILES = [
   'components/modals/ProjectFields.tsx',
   'components/modals/ProjectSettingsDialog.tsx',
   'features/agent/AgentPanel.tsx',
+  'features/ai/SearchSettings.tsx',
   'features/auth/NewDeviceNotice.tsx',
   'features/creations/FilmPreview.tsx',
   'features/creations/MusicDialog.tsx',
@@ -67,14 +68,12 @@ const FILES = [
  * become smaller: whoever adds a button takes a shared class.
  */
 const OWN: Record<string, [count: number, why: string]> = {
-  'components/modals/ProjectFields.tsx': [1, 'the row that opens more fields'],
   'components/modals/ProjectSettingsDialog.tsx': [1, 'the pictures to choose the cover from'],
   'features/agent/AgentPanel.tsx': [
     4,
     'send and stop, which are filled circles in the field; the cross on an attached picture of 64 px; the examples, which are sentences of several lines',
   ],
   'features/creations/PageOverview.tsx': [1, 'the picture of a page'],
-  'features/hub/components/ProjectPicker.tsx': [2, 'the rows of the list of projects'],
   'features/hub/components/SimilarViewer.tsx': [
     2,
     'the mark for the trash, which is the way of choosing of this page, and the small pictures of the group',
@@ -207,6 +206,18 @@ describe('buttons', () => {
     expect(trash?.[0]).toMatch(/btn btn--danger-plain/)
   })
 
+  it('ask in place with DeleteQuestion before something is gone for good (BTN-13)', () => {
+    for (const path of [
+      'features/ai/SearchSettings.tsx',
+      'features/creations/MusicDialog.tsx',
+      'features/workspace/components/LooksTool.tsx',
+      'features/workspace/components/VersionsTool.tsx',
+    ]) {
+      expect(source(path), path).toContain('<DeleteQuestion')
+      expect(source(path), path).not.toMatch(/\{t\('Keep'\)\}/)
+    }
+  })
+
   it('empty the filters quietly, and do not call it "Reset filters" (D100, D68)', () => {
     const old = Object.entries(SOURCES).filter(([, text]) => text.includes("'Reset filters'"))
     expect(old.map(([path]) => path)).toEqual([])
@@ -253,11 +264,12 @@ describe('dialogs', () => {
   it('name the menu of a row after the row, and delete with the bin (MENU-11, MENU-1)', () => {
     const names = Object.entries(SOURCES).filter(([, text]) => /'More for \{name\}'/.test(text))
     expect(names.map(([path]) => path)).toEqual([])
-    for (const path of [
-      'features/devices/HelperCard.tsx',
-      'features/devices/StorageCard.tsx',
-      'pages/ColorProfiles.tsx',
-    ]) {
+    // `ListRow` names the menu, and gives deleting a group of its own.
+    expect(source('components/List.tsx')).toMatch(/label=\{t\('Actions for \{name\}'/)
+    expect(source('pages/ColorProfiles.tsx')).toMatch(
+      /label: t\('Delete…'\),\s*danger: true,\s*icon: <TrashIcon/
+    )
+    for (const path of ['features/devices/HelperCard.tsx', 'features/devices/StorageCard.tsx']) {
       expect(source(path)).toMatch(/label=\{t\('Actions for \{name\}'/)
       expect(source(path)).toMatch(
         /label: t\('(Remove|Delete)…'\),\s*separated: true,\s*icon: <TrashIcon/

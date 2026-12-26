@@ -1187,6 +1187,11 @@ def test_damaged_backups_do_not_count(vault):
     assert not kept.all() and not part.exists()
 
 
+# Not random: every process that runs a part of the tests has to know them by one name.
+_ID = "5e581508-9a7a-4cb5-b304-a9e9868023c7"
+_OTHER_ID = "e325f1d6-a93a-4056-9390-2ac64bca1d07"
+
+
 @pytest.mark.parametrize(
     "name, path",
     [
@@ -1194,13 +1199,13 @@ def test_damaged_backups_do_not_count(vault):
         ("2026-01-01T000000Z", "2026-01-02T000000Z/about.json"),
         ("2026-01-01T000000Z", "2026-01-01T000000Z/run.sh"),
         ("2026-01-01T000000Z", "edits/../../a.jpg"),
-        ("2026-01-01T000000Z", f"edits/{uuid.uuid4()}/../x"),
-        ("2026-01-01T000000Z", f"edits/{uuid.uuid4()}/.hidden"),
+        ("2026-01-01T000000Z", f"edits/{_ID}/../x"),
+        ("2026-01-01T000000Z", f"edits/{_ID}/.hidden"),
         ("2026-01-01T000000Z", f"lookup-tables/{'0' * 64}.sh"),
         ("2026-01-01T000000Z", f"lookup-tables/../{'0' * 64}.lut"),
-        ("2026-01-01T000000Z", f"sounds/{uuid.uuid4()}.mp3"),
-        ("2026-01-01T000000Z", f"sounds/{uuid.uuid4()}/{uuid.uuid4()}.sh"),
-        ("2026-01-01T000000Z", f"sounds/{'-' * 36}/{uuid.uuid4()}.mp3"),
+        ("2026-01-01T000000Z", f"sounds/{_ID}.mp3"),
+        ("2026-01-01T000000Z", f"sounds/{_ID}/{_OTHER_ID}.sh"),
+        ("2026-01-01T000000Z", f"sounds/{'-' * 36}/{_ID}.mp3"),
         ("2026-01-01T000000Z", "/etc/passwd"),
     ],
 )

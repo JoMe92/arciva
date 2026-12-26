@@ -71,6 +71,24 @@ class MobileDataTest {
     }
 
     @Test
+    fun `the amount of the month counts with the Data Saver too`() {
+        data.choose(Choice.PICTURES, 100 * MB)
+        network = NetworkNow(connected = true, metered = true, saver = true)
+        assertEquals(State.SAVING to "saver", state())
+        assertEquals(false, data.isUsedUp)
+        data.addPicture(100 * MB)
+        assertEquals(State.SAVING to "month", state())
+        assertEquals(true, data.isUsedUp)
+        // Somebody who allows it for a while has been told so before.
+        data.allow(15, null)
+        assertEquals(false, data.isUsedUp)
+        data.allow(null, null)
+        // Without an amount, there is nothing to use up.
+        data.choose(Choice.LISTS, null)
+        assertEquals(false, data.isUsedUp)
+    }
+
+    @Test
     fun `goes on after the phone was started again`() {
         data.look()
         counted += 5 * MB

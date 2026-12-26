@@ -97,13 +97,19 @@ export const useMissing = (paths: readonly string[]) =>
     holdsBack() ? paths.reduce((sum, path) => sum + (isHere(path) === false ? 1 : 0), 0) : 0
   )
 
-/** Loads what is missing of these, whatever it costs. Returns how many did not come. */
+/**
+ * Loads what is missing of these: exactly those that `useMissing` counts. Ends when the amount of the
+ * month is reached, which the app then says itself. Returns how many failed.
+ */
 export async function loadMissing(paths: readonly string[]): Promise<number> {
-  const missing = paths.filter((path) => here.get(path) !== true)
+  const missing = paths.filter((path) => here.get(path) === false)
   let failed = 0
   for (let start = 0; start < missing.length; start += AT_ONCE) {
     const part = missing.slice(start, start + AT_ONCE)
-    failed += (await loadPictures(part)).failed
+    const answer = await loadPictures(part)
+    failed += answer.failed
+    // The next part would be a new wish for the app, and go on beyond the amount.
+    if (answer.skipped) break
   }
   return failed
 }

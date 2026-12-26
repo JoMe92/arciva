@@ -60,6 +60,10 @@ On a metered network, the app SHALL send changes and ask for lists, and SHALL lo
 - **WHEN** the amount for the month is used up
 - **THEN** the app loads no more pictures on mobile data, sends no originals, and says so
 
+#### Scenario: Limit while a project is loaded
+- **WHEN** a user loads the pictures of a project, and the amount for the month is reached on the way
+- **THEN** the app loads no more of them, and says that the amount is used up
+
 #### Scenario: Data Saver of Android
 - **WHEN** the phone restricts data for apps in the background
 - **THEN** the app behaves as if only changes and lists were allowed, unless mobile data is forbidden altogether

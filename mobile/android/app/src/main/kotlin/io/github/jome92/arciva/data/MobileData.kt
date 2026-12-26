@@ -75,11 +75,11 @@ class MobileData(
         !now.metered -> State.FULL to null
         memory.choice == Choice.NOTHING -> State.NONE to "choice"
         isAllowed -> State.FULL to null
+        memory.choice == Choice.PICTURES && memory.total >= memory.limit -> State.SAVING to "month"
         now.saver -> State.SAVING to "saver"
         memory.choice == Choice.EVERYTHING -> State.FULL to null
         memory.choice == Choice.LISTS -> State.SAVING to "metered"
-        memory.total < memory.limit -> State.FULL to null
-        else -> State.SAVING to "month"
+        else -> State.FULL to null
     }
 
     /** The network, a setting or the time has changed. Tells the interface if it makes a difference. */
@@ -124,6 +124,9 @@ class MobileData(
             else -> null
         }
     }
+
+    /** Whether the user has set an amount for the month, and it is reached. */
+    val isUsedUp get() = status().reason == "month"
 
     /** The user wants nothing at all to cross a network that costs money. */
     val isForbidden get() = memory.choice == Choice.NOTHING

@@ -95,7 +95,7 @@ Open a project, and choose **Keep on this phone** in its menu **⋮**. Leave Arc
 On the way, Arciva sends your stars, edits and other changes and loads the lists, which are small. It loads pictures only if you want them:
 
 - A photo whose picture is not on the phone is shown **blurred, with a cloud**. It is safe on your server.
-- The line above the photos says how many these are. **Load these** loads what is on the screen, or the whole project, and says before about how much it is. **Allow for 15 minutes** and **Allow for this project** load everything for a while. **Only on this phone** hides all others.
+- The line above the photos says how many these are. **Load these** loads what is on the screen, or the whole project, and says before about how much it is. It stops when your amount for the month is reached. **Allow for 15 minutes** and **Allow for this project** load everything for a while. **Only on this phone** hides all others.
 - An open photo starts with the largest picture that is on the phone. To judge the sharpness and to edit, load the large one.
 - Before a video, an import by hand or a download, Arciva asks you.
 

@@ -72,9 +72,12 @@ export const picturesHere = (paths: string[]) => call<{ here: boolean[] }>('here
 /** The photos whose smallest picture is on this phone, and how many each project has of them. */
 export const fetchPhotosHere = () =>
   call<{ ids: string[]; projects: Record<string, number> }>('photos')
-/** Loads pictures because the user asks for them, also with mobile data. */
+/**
+ * Loads pictures because the user asks for them, also with mobile data. `skipped` were left out,
+ * because the amount of the month was reached on the way.
+ */
 export const loadPictures = (paths: string[]) =>
-  call<{ loaded: number; failed: number }>('load', { paths })
+  call<{ loaded: number; failed: number; skipped: number }>('load', { paths })
 
 /** The answers from now on belong to this account. */
 export async function keepFor(account: string) {

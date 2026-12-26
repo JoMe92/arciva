@@ -182,7 +182,7 @@ Of the content of `changes`, the app only reads `times` of `phone-marks`, for th
 | `here({paths})` | `{here: [true, false, …]}` in the same order: which of these pictures are on this phone. `paths` are the addresses from the lists, at most 1,000 at once |
 | `keep({…, small})` | As before. `small` says that `pictures` has only the small ones, and comes back in `projects` of the status |
 | `photos()` | `{ids, projects}`: the photos whose smallest picture is on this phone, and for each project whose list the app has kept how many of them it has. For the filter "Only on this phone" and the list of projects, which do not know the addresses of all pictures |
-| `load({paths})` | Loads these pictures because the user asked for them, also in `saving`, not with `nothing`. Answers `{loaded, failed}` when it is done. They count for the month |
+| `load({paths})` | Loads these pictures because the user asked for them, also in `saving`, not with `nothing`. Answers `{loaded, failed, skipped}` when it is done. They count for the month, and if its amount is reached on the way, the rest is `skipped`. If it was used up before, the user has seen that and asks all the same |
 
 Event of the window `arciva:data` with `data`, whenever `state`, `reason`, `network` or `allowed` changes. Event `arciva:pictures` with `{paths}` after pictures came to the phone, at most once a second. The app may forget old pictures at its start only, so `here` stays right while the page is open.
 
@@ -194,7 +194,7 @@ Event of the window `arciva:data` with `data`, whenever `state`, `reason`, `netw
 4. Allowed for a while: `full`.
 5. `everything`: `full`, unless the Data Saver is on: then `saving`, `saver`.
 6. `lists`: `saving`, `metered`.
-7. `pictures`: `full` while `used.total` is below the amount, then `saving`, `month`. With the Data Saver `saving`, `saver`.
+7. `pictures`: `full` while `used.total` is below the amount, then `saving`, `month`. With the Data Saver `saving`, `saver`, until the amount is used up.
 
 In `saving`, the app answers a picture that is here, and one that is not with status 503 at once, without a question to the server. A developed picture of a RAW file that is here is used without asking whether there is a newer one. "Keep on this phone" waits in `saving` and goes on by itself in `full`.
 

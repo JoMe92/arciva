@@ -42,7 +42,7 @@ beforeEach(() => {
     if (method === 'here')
       return { here: options.paths.map((path: string) => path === '/v1/a.jpg') }
     if (method === 'may') return { allowed: options.bytes < 100, reason: 'metered' }
-    if (method === 'load') return { loaded: options.paths.length, failed: 0 }
+    if (method === 'load') return { loaded: options.paths.length, failed: 0, skipped: 0 }
   })
 })
 afterEach(resetMobileData)
@@ -88,6 +88,20 @@ describe('pictures with mobile data', () => {
     expect(await loadMissing(paths)).toBe(0)
     expect(callNative).toHaveBeenCalledWith('ArcivaOffline', 'load', { paths: [paths[1]] })
   })
+})
+
+it('ends at the amount of the month, also with many pictures', async () => {
+  const many = Array.from({ length: 2_500 }, (_, index) => `/v1/${index}.jpg`)
+  noteMobileData(saving)
+  const { result } = renderHook(() => useMissing(many))
+  await waitFor(() => expect(result.current).toBe(2_500))
+  const loads = () => callNative.mock.calls.filter(([, method]) => method === 'load')
+  expect(await loadMissing(many)).toBe(0)
+  expect(loads()).toHaveLength(3)
+  callNative.mockClear()
+  callNative.mockResolvedValue({ loaded: 300, failed: 2, skipped: 698 })
+  expect(await loadMissing(many)).toBe(2)
+  expect(loads()).toHaveLength(1)
 })
 
 describe('the question before something large', () => {

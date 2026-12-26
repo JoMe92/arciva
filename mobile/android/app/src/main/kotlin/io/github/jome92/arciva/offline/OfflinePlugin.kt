@@ -168,20 +168,32 @@ class OfflinePlugin : Plugin() {
         call.resolve(JSObject().put("ids", JSArray(here)).put("projects", projects))
     }
 
-    /** Pictures that the user asks for, also if they cost mobile data. */
+    /**
+     * Pictures that the user asks for, also if they cost mobile data. The amount of the month ends it
+     * on the way. If it was used up before, the user has seen that and wants them all the same.
+     */
     @PluginMethod
     fun load(call: PluginCall) {
         val paths = call.getArray("paths")?.toList<String>().orEmpty().distinct().take(MOST_PATHS)
         val loaded = AtomicInteger()
         val left = AtomicInteger(paths.size)
-        fun answer() = call.resolve(JSObject().put("loaded", loaded.get()).put("failed", paths.size - loaded.get()))
+        val failed = AtomicInteger()
+        val data = PhoneData.of(context)
+        val wasUsedUp = data.isUsedUp
+        fun answer() {
+            // Says at once that the month is used up, if this has done it.
+            data.look()
+            val skipped = paths.size - loaded.get() - failed.get()
+            call.resolve(JSObject().put("loaded", loaded.get()).put("failed", failed.get()).put("skipped", skipped))
+        }
         if (paths.isEmpty()) return answer()
         for (path in paths) {
             asked.execute {
                 try {
-                    if (Offline.server?.load(path, asked = true) == true) loaded.incrementAndGet()
+                    if (!wasUsedUp && data.isUsedUp) return@execute
+                    (if (Offline.server?.load(path, asked = true) == true) loaded else failed).incrementAndGet()
                 } catch (_: IOException) {
-                    // It counts as failed.
+                    failed.incrementAndGet()
                 } finally {
                     if (left.decrementAndGet() == 0) answer()
                 }

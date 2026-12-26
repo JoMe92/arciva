@@ -35,7 +35,7 @@ beforeEach(() => {
   callNative.mockReset()
   callNative.mockImplementation(async (_plugin, method, options) => {
     if (method === 'here') return { here: options.paths.map((path: string) => here.has(path)) }
-    if (method === 'load') return { loaded: 1, failed: 1 }
+    if (method === 'load') return { loaded: 0, failed: 1, skipped: 0 }
     if (method === 'allow')
       data = options.project
         ? { ...saving, state: 'full', reason: null, allowed: { until: null, project: 'one' } }

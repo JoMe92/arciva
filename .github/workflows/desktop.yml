@@ -129,9 +129,7 @@ jobs:
             export EXIFTOOL_PATH="perl $PWD/packaging/tools/exiftool/exiftool"
           fi
           if [ "$ALL_TESTS" = true ]; then
-            # On Windows, the first starts of exiftool still get in each other's way.
-            processes=$([ "$RUNNER_OS" = Windows ] && echo 0 || echo auto)
-            python -m pytest -q --durations=15 -n "$processes" --dist loadfile \
+            python -m pytest -q --durations=15 -n auto --dist loadfile \
               -m "not alone" backend
             python -m pytest -q -m alone backend
           else

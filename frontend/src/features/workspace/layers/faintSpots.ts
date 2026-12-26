@@ -40,10 +40,13 @@ export function faintSpots({ data, width, height }: ImageData): ImageData {
   const detail = blurred(light, width, height, Math.max(1, Math.round(long / 600)))
   const area = blurred(light, width, height, Math.max(3, Math.round(long / 45)))
   const result = new ImageData(width, height)
+  const pixels = result.data
   for (let at = 0; at < light.length; at++) {
     const value = 150 + STRENGTH * (detail[at] - area[at])
-    result.data.fill(value, at * 4, at * 4 + 3)
-    result.data[at * 4 + 3] = 255
+    pixels[at * 4] = value
+    pixels[at * 4 + 1] = value
+    pixels[at * 4 + 2] = value
+    pixels[at * 4 + 3] = 255
   }
   return result
 }

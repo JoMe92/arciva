@@ -1,10 +1,23 @@
-import type { SourceFilter } from '../shared/sourceFilter'
+import type { PhotoKind } from '../shared/api/photoKind'
+import { useServerCan } from '../shared/hooks/useServerCan'
+import { kindIn, type SourceFilter } from '../shared/sourceFilter'
 import { t } from '../shared/i18n'
 
-export const sourceLabelOf = (source: SourceFilter) =>
-  source === 'phone' ? t('Only phone photos') : t('Without phone photos')
+const KINDS = (): [PhotoKind, string][] => [
+  ['photo', t('Only photos taken with the phone')],
+  ['screenshot', t('Only screenshots')],
+  ['document', t('Only documents')],
+  ['note', t('Only notes')],
+  ['received', t('Only received pictures')],
+]
 
-/** Whether photos of the backup of a phone are shown. */
+export function sourceLabelOf(source: SourceFilter) {
+  const kind = kindIn(source)
+  if (kind) return new Map(KINDS()).get(kind)!
+  return source === 'phone' ? t('Only phone photos') : t('Without phone photos')
+}
+
+/** Whether photos of the backup of a phone are shown, and which kind of them. */
 export default function SourceSelect({
   value,
   onChange,
@@ -17,6 +30,7 @@ export default function SourceSelect({
   /** Only if no text beside it says what it is. */
   label?: string
 }) {
+  const canKinds = useServerCan('photo-kinds')
   return (
     <select
       aria-label={label}
@@ -27,6 +41,13 @@ export default function SourceSelect({
       <option value="">{t('With phone photos')}</option>
       <option value="not-phone">{sourceLabelOf('not-phone')}</option>
       <option value="phone">{sourceLabelOf('phone')}</option>
+      {canKinds || kindIn(value)
+        ? KINDS().map(([kind, name]) => (
+            <option key={kind} value={`phone:${kind}`}>
+              {name}
+            </option>
+          ))
+        : null}
     </select>
   )
 }

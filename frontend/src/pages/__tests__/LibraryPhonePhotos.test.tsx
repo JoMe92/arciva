@@ -39,7 +39,9 @@ beforeEach(() => {
         const filters = JSON.parse(url.searchParams.get('filters') ?? 'null')
         lists.push(filters)
         const assets = Object.entries(sources)
-          .filter(([, source]) => !filters?.source || (filters.source === 'phone') === !!source)
+          .filter(
+            ([, source]) => !filters?.source || filters.source.startsWith('phone') === !!source
+          )
           .filter(([id]) => !filters?.ids || filters.ids.includes(id))
           .map(([id, source]) => ({
             asset_id: id,
@@ -111,4 +113,25 @@ it('offers and names nothing that an older server does not know', async () => {
   await openFilters()
   expect(screen.queryByLabelText('Phone photos')).toBeNull()
   expect(screen.queryByText('Without phone photos')).toBeNull()
+})
+
+it('filters by one kind, but starts with the last choice about all of them', async () => {
+  features = ['photo-source', 'photo-kinds']
+  open()
+  await tile('mobile')
+  await openFilters()
+  fireEvent.change(await screen.findByLabelText('Phone photos'), {
+    target: { value: 'phone:document' },
+  })
+  await waitFor(() => expect(lists.at(-1)).toEqual({ source: 'phone:document' }))
+  expect(await screen.findByRole('button', { name: /Only documents/ })).toBeInTheDocument()
+  expect(rememberedSource()).toBeUndefined()
+})
+
+it('offers no kinds that an older server does not know', async () => {
+  open()
+  await tile('mobile')
+  await openFilters()
+  await screen.findByLabelText('Phone photos')
+  expect(screen.queryByRole('option', { name: 'Only documents' })).toBeNull()
 })

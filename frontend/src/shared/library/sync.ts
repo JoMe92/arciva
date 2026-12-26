@@ -171,7 +171,10 @@ class Sending {
       // The server had it already, and answers with what it was.
       if (differs)
         accepted(
-          await this.ask(`/v1/projects/${row.id}`, 'PATCH', { ...wanted, archived: Boolean(archived) })
+          await this.ask(`/v1/projects/${row.id}`, 'PATCH', {
+            ...wanted,
+            archived: Boolean(archived),
+          })
         )
       await lib.write([
         {

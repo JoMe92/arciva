@@ -16,6 +16,9 @@ import { useAuth } from './AuthContext'
 import { formatTime } from './formatTime'
 import SecurityEvents from './SecurityEvents'
 import { t } from '../../shared/i18n'
+import List, { ListRow } from '../../components/List'
+import Section from '../../components/Section'
+import TrashIcon from '../../shared/icons/TrashIcon'
 
 type Change = { kind: 'add' } | { kind: 'password' | 'lock' | 'delete'; account: Account }
 
@@ -126,75 +129,67 @@ function Accounts() {
   }
 
   return (
-    <section className="space-y-3 border-t border-border pt-5">
-      <h3 className="text-[15px] font-semibold">{t('Accounts of this server')}</h3>
-      <p className="field-hint">
-        {t(
-          'Only you can see this, because you set up the server. Every account has a library of its own, which nobody else sees.'
-        )}
-      </p>
+    <Section
+      title={t('Accounts of this server')}
+      hint={t(
+        'Only you can see this, because you set up the server. Every account has a library of its own, which nobody else sees.'
+      )}
+    >
       {error ? (
         <p role="alert" className="field-error">
           {error.message}
         </p>
       ) : null}
-      <ul className="divide-y divide-border rounded-2xl border border-border">
-        {data?.map((account) => (
-          <li key={account.id} className="space-y-2 px-4 py-3">
-            <div>
-              <p className="break-words text-body">
-                {account.email}{' '}
-                {account.is_owner ? <span className="badge">{t('You')}</span> : null}
-                {account.locked ? <span className="badge">{t('Locked')}</span> : null}
-              </p>
-              <p className="field-hint">
-                {[
-                  formatBytes(account.used_bytes),
-                  account.second_factor ? t('second factor on') : t('no second factor'),
-                  account.last_seen_at
-                    ? t('last used {value}', { value: formatTime(account.last_seen_at) })
-                    : t('not logged in'),
-                ].join(' · ')}
-              </p>
-            </div>
-            {account.is_owner ? null : change?.kind !== 'add' &&
-              change?.account.id === account.id ? (
-              form(change)
-            ) : (
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  aria-label={t('Set password of {email}', { email: account.email })}
-                  onClick={() => start({ kind: 'password', account })}
-                  className="btn btn--secondary"
-                >
-                  {t('Set password')}
-                </button>
-                <button
-                  type="button"
-                  aria-label={
-                    account.locked
-                      ? t('Unlock {email}', { email: account.email })
-                      : t('Lock {email}', { email: account.email })
-                  }
-                  onClick={() => start({ kind: 'lock', account })}
-                  className="btn btn--secondary"
-                >
-                  {account.locked ? t('Unlock') : t('Lock')}
-                </button>
-                <button
-                  type="button"
-                  aria-label={t('Delete {email}', { email: account.email })}
-                  onClick={() => start({ kind: 'delete', account })}
-                  className="btn btn--danger-plain"
-                >
-                  {t('Delete')}
-                </button>
-              </div>
-            )}
-          </li>
-        ))}
-      </ul>
+      <List label={t('Accounts of this server')}>
+        {data?.map((account) => {
+          const changed = change?.kind !== 'add' && change?.account.id === account.id
+          return (
+            <ListRow
+              key={account.id}
+              title={account.email}
+              badges={
+                <>
+                  {account.is_owner ? <span className="badge">{t('You')}</span> : null}
+                  {account.locked ? <span className="badge">{t('Locked')}</span> : null}
+                </>
+              }
+              detail={[
+                formatBytes(account.used_bytes),
+                account.second_factor ? t('second factor on') : t('no second factor'),
+                account.last_seen_at
+                  ? t('last used {value}', { value: formatTime(account.last_seen_at) })
+                  : t('not logged in'),
+              ].join(' · ')}
+              // Each of them asks for the own password first, hence the dots.
+              actions={
+                account.is_owner || changed
+                  ? []
+                  : [
+                      {
+                        key: 'password',
+                        label: t('Set password…'),
+                        onSelect: () => start({ kind: 'password', account }),
+                      },
+                      {
+                        key: 'lock',
+                        label: account.locked ? t('Unlock account…') : t('Lock account…'),
+                        onSelect: () => start({ kind: 'lock', account }),
+                      },
+                      {
+                        key: 'delete',
+                        label: t('Delete account…'),
+                        icon: <TrashIcon />,
+                        danger: true,
+                        onSelect: () => start({ kind: 'delete', account }),
+                      },
+                    ]
+              }
+            >
+              {changed ? form(change) : null}
+            </ListRow>
+          )
+        })}
+      </List>
       {change?.kind === 'add' ? (
         <AccountForm
           action={t('Add account')}
@@ -214,7 +209,7 @@ function Accounts() {
         </AccountForm>
       ) : (
         <button type="button" onClick={() => start({ kind: 'add' })} className="btn btn--secondary">
-          {t('Add account')}
+          {t('Add account…')}
         </button>
       )}
       {done ? (
@@ -227,6 +222,6 @@ function Accounts() {
         everybody
         load={() => fetchEvents(true)}
       />
-    </section>
+    </Section>
   )
 }

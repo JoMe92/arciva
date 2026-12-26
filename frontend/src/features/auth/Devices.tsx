@@ -10,6 +10,8 @@ import {
 import { useAuth } from './AuthContext'
 import { formatTime } from './formatTime'
 import { fromServer, t } from '../../shared/i18n'
+import List, { ListRow } from '../../components/List'
+import Section from '../../components/Section'
 
 /** The server writes "Firefox on Windows", or what it knows of it. */
 function nameOf(device: string) {
@@ -38,43 +40,40 @@ export default function Devices({ titled = true }: { titled?: boolean }) {
     )
   }, [unseen, noteChange])
 
-  return (
-    <div className="space-y-3">
-      {titled ? <h4 className="text-body font-semibold">{t('Devices')}</h4> : null}
-      <p className="field-hint">
-        {t(
-          'Your account is logged in on these devices. If you do not know one, log it out and change your password.'
-        )}
-      </p>
-      <ul className="divide-y divide-border rounded-2xl border border-border bg-surface">
+  const hint = t(
+    'Your account is logged in on these devices. If you do not know one, log it out and change your password.'
+  )
+  const content = (
+    <>
+      <List label={t('Phones and browsers')}>
         {data?.map((device) => (
-          <li key={device.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2">
-            <div className="min-w-0 flex-1 basis-48">
-              <p className="break-words text-body">
-                {nameOf(device.name)}{' '}
-                {device.new ? <span className="badge">{t('New')}</span> : null}
-              </p>
-              <p className="field-hint">
-                {device.current
-                  ? t('This device')
-                  : t('Last used {value}', { value: formatTime(device.last_seen_at) })}
-                {device.ip_address ? ` · ${device.ip_address}` : ''}
-              </p>
-            </div>
-            {device.current ? null : (
-              <button
-                type="button"
-                disabled={one.isPending}
-                onClick={() => one.mutate(device.id)}
-                aria-label={t('Log out {name}', { name: nameOf(device.name) })}
-                className="btn btn--danger-plain"
-              >
-                {t('Log out')}
-              </button>
-            )}
-          </li>
+          <ListRow
+            key={device.id}
+            title={nameOf(device.name)}
+            badges={device.new ? <span className="badge badge--news">{t('New')}</span> : null}
+            detail={
+              (device.current
+                ? t('This device')
+                : t('Last used {value}', { value: formatTime(device.last_seen_at) })) +
+              (device.ip_address ? ` · ${device.ip_address}` : '')
+            }
+            actions={
+              device.current
+                ? []
+                : [
+                    {
+                      key: 'log-out',
+                      label: t('Log out'),
+                      ariaLabel: t('Log out {name}', { name: nameOf(device.name) }),
+                      danger: true,
+                      disabled: one.isPending,
+                      onSelect: () => one.mutate(device.id),
+                    },
+                  ]
+            }
+          />
         ))}
-      </ul>
+      </List>
       {(data?.length ?? 0) > 1 ? (
         <button
           type="button"
@@ -90,6 +89,17 @@ export default function Devices({ titled = true }: { titled?: boolean }) {
           {problem.message}
         </p>
       ) : null}
+    </>
+  )
+  // A page or a dialog that is only about the devices has the title already.
+  return titled ? (
+    <Section title={t('Phones and browsers')} hint={hint}>
+      {content}
+    </Section>
+  ) : (
+    <div className="space-y-3">
+      <p className="text-footnote text-text-muted">{hint}</p>
+      {content}
     </div>
   )
 }

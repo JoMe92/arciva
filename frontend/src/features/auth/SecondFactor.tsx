@@ -4,6 +4,8 @@ import { prepareSecondFactor, turnOffSecondFactor, turnOnSecondFactor } from '..
 import AccountForm, { Field, OwnPassword } from './AccountForm'
 import { useAuth } from './AuthContext'
 import { rich, t } from '../../shared/i18n'
+import Section from '../../components/Section'
+import StateSign from '../../components/StateSign'
 
 type Step =
   | { name: 'idle' | 'start' | 'off' }
@@ -35,10 +37,14 @@ export default function SecondFactor({ onDone }: { onDone?: () => void }) {
     void queryClient.invalidateQueries({ queryKey: ['auth'] })
   }
   const on = user?.second_factor
+  // Where the server demands it, this is the one thing to do on the page.
+  const main = Boolean(onDone)
 
   return (
-    <div className="space-y-3">
-      <h4 className="text-body font-semibold">{t('Second factor')}</h4>
+    <Section
+      title={t('Second factor')}
+      hint={t('A code from an app on your phone, so that a stolen password is not enough.')}
+    >
       {step.name === 'codes' ? (
         <div className="space-y-3">
           <p className="message message--warning">
@@ -54,14 +60,19 @@ export default function SecondFactor({ onDone }: { onDone?: () => void }) {
               <li key={code}>{code}</li>
             ))}
           </ul>
-          <button type="button" onClick={onDone ?? cancel} className="btn btn--primary">
+          <button
+            type="button"
+            onClick={onDone ?? cancel}
+            className={`btn ${main ? 'btn--primary' : 'btn--secondary'}`}
+          >
             {t('I have kept them')}
           </button>
         </div>
       ) : step.name === 'scan' ? (
         <AccountForm
           key="scan"
-          action={t('Turn on')}
+          main={main}
+          action={t('Turn on second factor')}
           onCancel={cancel}
           onSubmit={async (data) => {
             const { codes } = await turnOnSecondFactor(String(data.get('code')))
@@ -92,6 +103,7 @@ export default function SecondFactor({ onDone }: { onDone?: () => void }) {
       ) : step.name === 'start' ? (
         <AccountForm
           key="start"
+          main={main}
           action={t('Continue')}
           onCancel={cancel}
           onSubmit={async (data) => {
@@ -104,7 +116,7 @@ export default function SecondFactor({ onDone }: { onDone?: () => void }) {
       ) : step.name === 'off' ? (
         <AccountForm
           key="off"
-          action={t('Turn off')}
+          action={t('Turn off second factor')}
           danger
           onCancel={cancel}
           onSubmit={async (data) => {
@@ -120,21 +132,18 @@ export default function SecondFactor({ onDone }: { onDone?: () => void }) {
           <CodeField label={t('Code of the app, or a recovery code')} />
         </AccountForm>
       ) : (
-        <>
-          <p className="field-hint">
-            {on
-              ? t('On. Each login asks for a code of your authenticator app.')
-              : t('Off. With it, somebody who learns your password still cannot log in.')}
-          </p>
+        // Turning it on takes steps, so it is a button, and the state stands beside it.
+        <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
             onClick={() => setStep({ name: on ? 'off' : 'start' })}
             className="btn btn--secondary"
           >
-            {on ? t('Turn off second factor') : t('Turn on second factor')}
+            {on ? t('Turn off second factor…') : t('Turn on second factor…')}
           </button>
-        </>
+          <StateSign word={on ? t('On') : t('Off')} tone={on ? 'good' : 'quiet'} />
+        </div>
       )}
-    </div>
+    </Section>
   )
 }

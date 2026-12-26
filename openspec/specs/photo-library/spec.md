@@ -63,7 +63,7 @@ The library SHALL offer projects, dates, a search and filters to narrow down the
 - **THEN** the photos of that project are shown
 
 ### Requirement: Order
-The library SHALL offer the same orders as a project: newest first, oldest first, last added first, and by file name. Without a choice, the newest photos SHALL come first, and in the photos of a project those that were added last. The order SHALL count for all photos of the list, also those that are not loaded yet. The results of a search by meaning keep their own order. Photos that are only on the phone have nothing but a date, so they SHALL appear only while the newest photos come first.
+The library SHALL offer the same orders as a project, unless the server is older and cannot sort: newest first, oldest first, last added first, and by file name. Without a choice, the newest photos SHALL come first, and in the photos of a project those that were added last. The order SHALL count for all photos of the list, also those that are not loaded yet. The results of a search by meaning keep their own order. Photos that are only on the phone have nothing but a date, so they SHALL appear only while the newest photos come first.
 
 #### Scenario: File name
 - **WHEN** a user sorts a library with 9,000 photos by file name
@@ -100,7 +100,11 @@ The library SHALL offer the folders the photos were imported from as a tree. A f
 - **THEN** no photo that is marked as an export is shown
 
 ### Requirement: Smart albums
-A user SHALL be able to save a search with filters under a name, open it and delete it. An album SHALL show the photos that match when it is opened. Albums belong to the user and MUST NOT be visible to others. They SHALL be in sight above the photos, without opening the filters, except on screens lower than 500 px.
+A user SHALL be able to save a search with filters under a name, open it and delete it. An album SHALL show the photos that match when it is opened. Albums belong to the user and MUST NOT be visible to others. On wide screens, they SHALL be in sight above the photos without opening the filters. On phones, they SHALL be there while the filters are open or something is searched or filtered, so that the controls take no third row otherwise; on screens lower than 500 px, only while the filters are open.
+
+#### Scenario: Albums on a phone
+- **WHEN** a user with albums opens the library on a phone upright, and nothing is searched or filtered
+- **THEN** the controls above the photos take two rows, and the albums appear with "Filters"
 
 #### Scenario: New photo
 - **WHEN** a photo that matches an album is imported after the album was saved

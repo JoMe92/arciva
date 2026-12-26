@@ -7,7 +7,9 @@ that let the container in, so the program itself has to do that once.
 
 from __future__ import annotations
 
+import contextlib
 import ctypes
+import logging
 import os
 import subprocess
 import sys
@@ -17,6 +19,8 @@ from collections.abc import Callable
 from ctypes import wintypes
 from pathlib import Path
 from typing import Any, BinaryIO, Iterator, TypeVar
+
+logger = logging.getLogger("arciva.decoding")
 
 #: The container of the process that reads photos.
 PHOTOS = "Arciva.Photos"
@@ -31,12 +35,19 @@ _USE_HANDLES = 0x100
 _SAME_ACCESS = 0x2
 _FOREVER = 0xFFFFFFFF
 _STILL_RUNS = 0x102
+_IS_FREE, _WAS_LEFT = 0x0, 0x80
+#: Letting a container in takes up to a minute, and several processes may wait for it.
+_LET_IN_SECONDS = 300
 
 _ATTEMPTS = 5
 _PAUSE_SECONDS = 0.1
 
 _HANDLE = wintypes.HANDLE
 _POINTER = ctypes.c_void_p
+
+
+class NoRights(OSError):
+    """The container was not let into the folders of the program."""
 
 
 class _Startup(ctypes.Structure):
@@ -92,6 +103,8 @@ def _kernel() -> Any:
         "kernel32",
         {
             "GetCurrentProcess": (_HANDLE, []),
+            "CreateMutexW": (_HANDLE, [_POINTER, yes, text]),
+            "ReleaseMutex": (yes, [_HANDLE]),
             "TerminateProcess": (yes, [_HANDLE, wintypes.UINT]),
             "WaitForSingleObject": (number, [_HANDLE, number]),
             "CloseHandle": (yes, [_HANDLE]),
@@ -270,15 +283,55 @@ def program_folders() -> dict[Path, bool]:
     }
 
 
+def _is_let_in(container: str, folder: Path) -> bool:
+    return bool({container, _ALL_CONTAINERS} & set(_let_in(folder)))
+
+
 #: Containers and folders that were looked at since the start.
 _open: set[tuple[str, Path]] = set()
 
 
+@contextlib.contextmanager
+def _one_at_a_time() -> Iterator[None]:
+    """Among all processes of the user. If one of them ends in between, the next goes on:
+    whoever comes later looks for itself what is missing."""
+    kernel = _kernel()
+    mutex = kernel.CreateMutexW(None, False, "Local\\Arciva.Folders")
+    check(mutex, "mutex")
+    try:
+        state = kernel.WaitForSingleObject(mutex, _LET_IN_SECONDS * 1000)
+        if state not in (_IS_FREE, _WAS_LEFT):
+            logger.error(
+                "Another process of Arciva has been changing the rights of its folders "
+                "for %d seconds. Photos are not read until it has finished.",
+                _LET_IN_SECONDS,
+            )
+            raise NoRights(f"cannot let the container in: state {state:#x}")
+        try:
+            yield
+        finally:
+            kernel.ReleaseMutex(mutex)
+    finally:
+        kernel.CloseHandle(mutex)
+
+
 def _open_folders(container: str, folders: dict[Path, bool]) -> None:
+    missing = {
+        folder: with_content
+        for folder, with_content in folders.items()
+        if (container, folder) not in _open
+    }
+    if not missing:
+        return
+    # icacls reads the list of a folder and all its files, and writes it with one more.
+    # Of two at the same time, one would take away what the other has just added.
+    with _one_at_a_time():
+        _let_container_in(container, missing)
+
+
+def _let_container_in(container: str, folders: dict[Path, bool]) -> None:
     for folder, with_content in folders.items():
-        if (container, folder) in _open:
-            continue
-        if not {container, _ALL_CONTAINERS} & set(_let_in(folder)):
+        if not _is_let_in(container, folder):
             rights = f"*{container}:{'(OI)(CI)' if with_content else ''}(RX)"
             program = Path(os.environ["SYSTEMROOT"], "System32", "icacls.exe")
             done = subprocess.run(
@@ -290,6 +343,9 @@ def _open_folders(container: str, folders: dict[Path, bool]) -> None:
             )
             if done.returncode:
                 raise OSError(f"cannot let the container read {folder}")
+            if not _is_let_in(container, folder):
+                logger.error("Windows did not keep the right to read %s", folder)
+                raise NoRights(f"the container still cannot read {folder}")
         _open.add((container, folder))
 
 

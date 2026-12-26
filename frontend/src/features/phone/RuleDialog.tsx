@@ -107,6 +107,8 @@ export default function RuleDialog({
     )
   }
   const takenBy = (album: BackupAlbum) => others.find(({ id }) => id === album.rule)
+  // The first own rule turns the backup on, and only one account can have it.
+  const takesOver = status.othersBackup && !rule && (status.offer || !status.rules?.length)
   const error = missing ?? save.error?.message ?? permission.error?.message
   return (
     <ModalShell
@@ -118,6 +120,13 @@ export default function RuleDialog({
       primaryDisabled={save.isPending}
     >
       <form id={form} noValidate onSubmit={submit} className="space-y-5">
+        {takesOver ? (
+          <p className="message">
+            {t(
+              'Another account backs up this phone at the moment. With this rule, you turn on the backup for your account, and theirs waits until they turn it on again.'
+            )}
+          </p>
+        ) : null}
         {albums.length ? (
           <fieldset>
             <legend className="field-label mb-1">{t('Albums')}</legend>

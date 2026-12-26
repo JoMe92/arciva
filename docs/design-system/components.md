@@ -46,6 +46,7 @@ All of them have a visible focus, a pressed state and a disabled state. Keep the
 | wait for work of known length | `<progress>` with the numbers below it: [Progress](#progress) |
 | wait for work of unknown length | A word with "…", or `.progress-unknown`: [Progress](#progress) |
 | wait for a page or a list | Grey shapes of the content, or `Loading.tsx`: [Progress](#progress) |
+| know that content could not be loaded | `LoadFailed.tsx`: [Message](#message) |
 | know what an empty page is for | `EmptyState.tsx`: [Empty page](#empty-page) |
 | get photos back that the filters hide | `NoResults.tsx`: [Empty page](#empty-page) |
 
@@ -131,7 +132,7 @@ Tabs change what a panel shows ("Info", "Edit"), segments change how it is shown
 
 ## Chip
 
-`.chip` turns a tag or a filter on and off. It is a `button` with `aria-pressed`, which also gives it the chosen look. Chips wrap into more rows, with 8 px between them. A chip never starts an action; that is a compact button, `btn btn--secondary btn--compact`, such as a town that was found or a saved version.
+`.chip` turns a tag or a filter on and off. It is a `button` with `aria-pressed`, which also gives it the chosen look. Chips wrap into more rows, with 8 px between them. In a filter, a rating is a row of chips and a color a row of `.color-swatch`; in the bar of the library, which has no room for them, both are a `select`. A chip never starts an action; that is a compact button, `btn btn--secondary btn--compact`, such as a town that was found or a saved version.
 
 ## Active filters
 
@@ -229,7 +230,7 @@ One line, on a desktop with the pages of the library as a second one: back or lo
 
 ## Selection
 
-`SelectMark.tsx` has the circle that says whether a photo is selected, white with `--primary` and a check mark. `SelectButton` is the same circle as a button for wide screens, where a click on the photo does something else: it appears below the mouse, and always for selected photos and on touch screens. With `row`, it stands at the end of a row of a list. Selected tiles also have a frame in `--primary` (`ring-2 ring-primary`), and are not paler than the others.
+`SelectMark.tsx` has the circle that says whether a photo is selected, white with `--primary` and a check mark. `SelectButton` is the same circle as a button for wide screens, where a click on the photo does something else: it appears below the mouse, and always for selected photos and on touch screens. With `row`, it stands at the end of a row of a list. Selected tiles also have a frame in `--primary` (`ring-2 ring-primary`), and are not paler than the others. The frame lies above the photo. In the filmstrip, the photo that is shown has a border in `--text` around it, which is not the frame of a selected one; it can have both.
 
 `SelectedPhotos.tsx` is for pages where a photo can be selected at any time, such as **Similar photos** and **Where else?**. On a desktop, `SelectedAtTop` holds the top of the page in place while the photos scroll, with the number beside the actions. On a phone, `SelectedAtBottom` takes the place of the navigation: the number, and the [action bar](#action-bar) below it. What moves photos to the trash is last and not filled.
 
@@ -298,6 +299,8 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 ## Message
 
 `.message` stays where it belongs: in a form, dialog or panel. `.message--danger`, `.message--warning` and `.message--success` change the colours. An error has `role="alert"`, news has `role="status"`. The text itself says what kind it is, not only the colour.
+
+**Content that could not be loaded:** `LoadFailed.tsx`, in the place of the content, whether it is a page, a list or a part of a panel. One sentence says what is missing, and "Try again" is always beside it, or below it where there is no room. `.field-error` is only for what the user has just done or written.
 
 ## Progress
 
@@ -375,13 +378,14 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 
 ## Panel
 
-`PanelSection.tsx`: a section that opens and closes, separated by a line, for the panels beside a photo. The button has `aria-expanded`. In a dialog, on a page and in the settings, `Disclosure.tsx` does the same: a `details` in a box, `rounded-card` with a line, the arrow on the left, at least 44 px high, closed at first. Use it for what is needed rarely. A `details` without it is not used.
+`PanelSection.tsx`: a section that opens and closes, separated by a line, for the panels beside a photo. The arrow is on the left, and the button has `aria-expanded`. `QuickFixGroup.tsx` is the same for a tool for editing, with room on the right for its eye, its reset and "Auto". In a dialog, on a page and in the settings, `Disclosure.tsx` does the same: a `details` in a box, `rounded-card` with a line, the arrow on the left, at least 44 px high, closed at first. Use it for what is needed rarely. A `details` without it is not used.
 
 ## Stack of layers
 
 `LayersTool.tsx`, pinned above the tools of the edit panel. A header with the actions that always work, the opacity of the chosen layer, the list, and below it the tools for its mask (`MaskTools.tsx`).
 
 - A click only chooses. What brings the user back to the whole photo is a row of its own.
+- The tick of a row shows and hides the layer at once. It is the only checkbox in the tools for editing that is not a `SwitchRow`: a switch in every row would leave no room for the name.
 - A row is sorted by its handle, with the arrow keys on it, or in its menu. Its name is changed with a double click or in the menu.
 - What cannot change a layer stays in its place in gray and says why (`wholePhotoOnly` of `QuickFixGroup`). What can has an edge in `--primary`.
 

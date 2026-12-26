@@ -14,6 +14,7 @@ import { countPhotos as photos } from '../../shared/countPhotos'
 import Section from '../../components/Section'
 import StateSign, { type Tone } from '../../components/StateSign'
 import SwitchRow from '../../components/SwitchRow'
+import LoadFailed from '../../components/LoadFailed'
 
 const CHOICES = [
   {
@@ -45,7 +46,7 @@ const sign = ({ problem, waiting }: RecognitionState): { word: string; tone: Ton
 
 /** Turns on what the server finds in photos on its own, without sending them anywhere. */
 export default function RecognitionSettings() {
-  const { data: state, error } = useRecognition(true)
+  const { data: state, error, refetch } = useRecognition(true)
   const queryClient = useQueryClient()
   const [leaving, setLeaving] = useState<Key | null>(null)
   const act = useMutation({
@@ -61,7 +62,7 @@ export default function RecognitionSettings() {
     const { things, people } = state
     act.mutate(() => switchRecognition({ things, people, [key]: on }))
   }
-  const failure = act.error ?? (state ? null : error)
+  const failure = act.error
   const total = state ? state.waiting + state.done : 0
   const older = state ? state.new + state.failed : 0
 
@@ -160,6 +161,7 @@ export default function RecognitionSettings() {
           ) : null}
         </div>
       ) : null}
+      {error && !state ? <LoadFailed onRetry={refetch}>{error.message}</LoadFailed> : null}
       {failure ? (
         <p role="alert" className="field-error">
           {failure.message}

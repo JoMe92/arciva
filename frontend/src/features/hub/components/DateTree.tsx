@@ -9,6 +9,7 @@ import { ChevronRightIcon } from '../../workspace/components/icons'
 import { localizedMonthLabel } from '../../workspace/utils'
 import { formatCount, formatDate, formatMonthYear } from '../../../shared/format'
 import { t } from '../../../shared/i18n'
+import LoadFailed from '../../../components/LoadFailed'
 
 type DateSelection = { year?: number; month?: number; day?: number }
 
@@ -88,20 +89,17 @@ function DateList({
   const [toggled, setToggled] = useState<Record<string, boolean>>({})
   const note = 'px-9 py-2 text-caption text-text-muted'
 
-  if (isLoading) return <p className={note}>{t('Loading dates…')}</p>
+  if (isLoading)
+    return (
+      <p role="status" className={note}>
+        {t('Loading dates…')}
+      </p>
+    )
   if (error)
     return (
-      <div role="alert" className={note}>
-        <p>{t('The dates could not be loaded. {message}', { message: error.message })}</p>
-        <button
-          type="button"
-          disabled={isFetching}
-          onClick={() => void refetch()}
-          className="btn btn--secondary btn--compact"
-        >
-          {t('Try again')}
-        </button>
-      </div>
+      <LoadFailed onRetry={refetch} busy={isFetching} className="m-4">
+        {t('The dates could not be loaded. {message}', { message: error.message })}
+      </LoadFailed>
     )
   if (!buckets?.length) return <p className={note}>{t('No dates found')}</p>
 

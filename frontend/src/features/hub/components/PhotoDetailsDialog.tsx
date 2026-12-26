@@ -11,6 +11,7 @@ import KeyDataGrid from '../../workspace/components/KeyDataGrid'
 import PhotoWarnings from '../../../components/PhotoWarnings'
 import { buildMetadataRows, buildPhotoFacts, isInWork } from '../../workspace/photoFacts'
 import { t } from '../../../shared/i18n'
+import LoadFailed from '../../../components/LoadFailed'
 
 type PhotoDetailsDialogProps = {
   photo: ImageHubAsset
@@ -33,7 +34,7 @@ export default function PhotoDetailsDialog({
   analogTools,
   onClose,
 }: PhotoDetailsDialogProps) {
-  const { data, error } = useQuery({
+  const { data, error, refetch } = useQuery({
     queryKey: ['asset-detail', photo.asset_id],
     queryFn: () => getAsset(photo.asset_id),
     refetchInterval: ({ state }) => (isInWork(state.data?.status) ? 4000 : false),
@@ -74,9 +75,9 @@ export default function PhotoDetailsDialog({
           ) : null}
         </div>
         {error ? (
-          <p role="alert" className="field-error">
+          <LoadFailed onRetry={refetch}>
             {t('The data of the file could not be loaded.')}
-          </p>
+          </LoadFailed>
         ) : null}
         {rows.length ? (
           <Disclosure title={t('All data of the file')}>

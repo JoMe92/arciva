@@ -8,11 +8,12 @@ import {
 } from './icons'
 import { InspectorRailButton, RailDivider } from './Buttons'
 import { DateTreeMonthNode, DateTreeYearNode, DateTreeNode, ProjectOverviewData } from '../types'
-import { PROJECT_DATE_FORMAT } from '../utils'
 import { PanelSection } from './PanelSection'
-import { formatNumber } from '../../../shared/format'
-import { LOCALE } from '../../../shared/language'
+import Field from '../../../components/Field'
+import Loading from '../../../components/Loading'
+import { formatDate, formatNumber } from '../../../shared/format'
 import { t as say } from '../../../shared/i18n'
+import LoadFailed from '../../../components/LoadFailed'
 const LEFT_PANEL_ID = 'workspace-sidebar'
 const LEFT_PANEL_CONTENT_ID = `${LEFT_PANEL_ID}-content`
 const LEFT_OVERVIEW_SECTION_ID = `${LEFT_PANEL_ID}-overview`
@@ -173,13 +174,13 @@ export function Sidebar({
       >
         <div className={panelShellClass}>
           {!isMobilePanel ? (
-            <header className="flex flex-none items-center gap-3 border-b border-[var(--border,#EDE1C6)] px-3 py-2">
+            <header className="wide-bar flex flex-none items-center gap-3 border-b border-[var(--border,#EDE1C6)] px-3 py-2">
               <button
                 type="button"
                 aria-label={say('Collapse sidebar')}
                 aria-controls={LEFT_PANEL_CONTENT_ID}
                 onClick={onCollapse}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border,#EDE1C6)] text-[var(--text,#1F1E1B)] transition hover:border-[var(--text,#1F1E1B)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                className="icon-button"
               >
                 <ChevronLeftIcon className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -200,7 +201,7 @@ export function Sidebar({
               onToggle={() => setDateSectionOpen((open) => !open)}
             >
               {photosLoading ? (
-                <p className="mb-1 text-xs text-text-muted">
+                <p role="status" className="mb-1 text-xs text-text-muted">
                   {dateTree.length ? say('Only the photos loaded so far') : say('Loading dates…')}
                 </p>
               ) : null}
@@ -278,20 +279,11 @@ export function Sidebar({
                   updateError={projectOverviewError}
                 />
               ) : onReloadProject ? (
-                <div role="alert" className="space-y-2 text-footnote">
-                  <p>{say('The project details could not be loaded.')}</p>
-                  <button
-                    type="button"
-                    onClick={onReloadProject}
-                    className="btn btn--secondary btn--compact"
-                  >
-                    {say('Try again')}
-                  </button>
-                </div>
+                <LoadFailed onRetry={onReloadProject}>
+                  {say('The project details could not be loaded.')}
+                </LoadFailed>
               ) : (
-                <p className="text-sm text-[var(--text-muted,#6B645B)]">
-                  {say('Loading project details…')}
-                </p>
+                <Loading>{say('Loading project details…')}</Loading>
               )}
             </PanelSection>
 
@@ -312,7 +304,7 @@ export function Sidebar({
                     type="button"
                     onClick={onOpenImport}
                     data-testid="nav-import-action"
-                    className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-contrast shadow-sm transition hover:bg-(--primary-strong) focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                    className="btn btn--secondary btn--compact w-full"
                   >
                     <ImportIcon className="h-4 w-4" aria-hidden="true" />
                     {say('Import photos')}
@@ -556,50 +548,48 @@ function ProjectOverviewDetails({
     if (!data.createdAt) return '—'
     const parsed = new Date(data.createdAt)
     if (Number.isNaN(parsed.getTime())) return '—'
-    return PROJECT_DATE_FORMAT
-      ? PROJECT_DATE_FORMAT.format(parsed)
-      : parsed.toLocaleDateString(LOCALE)
+    return formatDate(parsed)
   }, [data.createdAt])
 
   return (
     <div className="space-y-4 text-sm">
-      <label className="block text-xs text-[var(--text-muted,#6B645B)]">
-        {say('Project name')}
-        <input
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          onBlur={handleNameBlur}
-          onKeyDown={handleNameKeyDown}
-          disabled={renamePending}
-          className="mt-1 w-full rounded-full border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-4 py-2 text-sm font-semibold text-[var(--text,#1F1E1B)] focus:outline-none focus:ring-2 focus:ring-focus"
-        />
-        {renameError ? (
-          <span className="mt-1 block text-[11px] text-[var(--danger,#C73A37)]">{renameError}</span>
-        ) : null}
-      </label>
-      <label className="block text-xs text-[var(--text-muted,#6B645B)]">
-        {say('Description')}
-        <textarea
-          value={description}
-          onChange={(event) => setDescription(event.target.value)}
-          onBlur={handleDescriptionBlur}
-          disabled={updatePending}
-          rows={2}
-          className="mt-1 w-full rounded-[16px] border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-4 py-2 text-sm text-[var(--text,#1F1E1B)] focus:outline-none focus:ring-2 focus:ring-focus"
-        />
-      </label>
-      <label className="block text-xs text-[var(--text-muted,#6B645B)]">
-        {say('Client')}
-        <input
-          value={client}
-          onChange={(event) => setClient(event.target.value)}
-          onBlur={handleClientBlur}
-          disabled={updatePending}
-          className="mt-1 w-full rounded-full border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-4 py-2 text-sm text-[var(--text,#1F1E1B)] focus:outline-none focus:ring-2 focus:ring-focus"
-        />
-      </label>
+      <Field label={say('Project name')} error={renameError}>
+        {(field) => (
+          <input
+            {...field}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            onBlur={handleNameBlur}
+            onKeyDown={handleNameKeyDown}
+            disabled={renamePending}
+          />
+        )}
+      </Field>
+      <Field label={say('Description')}>
+        {(field) => (
+          <textarea
+            {...field}
+            value={description}
+            onChange={(event) => setDescription(event.target.value)}
+            onBlur={handleDescriptionBlur}
+            disabled={updatePending}
+            rows={2}
+          />
+        )}
+      </Field>
+      <Field label={say('Client')}>
+        {(field) => (
+          <input
+            {...field}
+            value={client}
+            onChange={(event) => setClient(event.target.value)}
+            onBlur={handleClientBlur}
+            disabled={updatePending}
+          />
+        )}
+      </Field>
       <div>
-        <p className="text-xs text-[var(--text-muted,#6B645B)]">{say('Tags')}</p>
+        <p className="field-label">{say('Tags')}</p>
         <div className="mt-2 flex flex-wrap gap-2">
           {tags.length ? (
             tags.map((tag) => (
@@ -609,7 +599,7 @@ function ProjectOverviewDetails({
                 onClick={() => handleRemoveTag(tag)}
                 disabled={updatePending}
                 aria-label={say('Remove tag {tag}', { tag })}
-                className="inline-flex items-center gap-1 rounded-full border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-3 py-0.5 text-[11px] text-[var(--text,#1F1E1B)] transition hover:border-[var(--text,#1F1E1B)]"
+                className="btn btn--secondary btn--compact"
               >
                 <span>{tag}</span>
                 <span aria-hidden="true">×</span>
@@ -630,14 +620,15 @@ function ProjectOverviewDetails({
               }
             }}
             disabled={updatePending}
+            aria-label={say('Add tag')}
             placeholder={say('Add tag')}
-            className="h-9 min-w-0 flex-1 rounded-full border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-3 text-[12px] text-[var(--text,#1F1E1B)] focus:outline-none focus:ring-2 focus:ring-focus"
+            className="field field--compact min-w-0 flex-1"
           />
           <button
             type="button"
             onClick={handleAddTag}
             disabled={updatePending}
-            className="inline-flex h-9 flex-none items-center rounded-full border border-[var(--border,#EDE1C6)] px-4 text-[12px] font-semibold text-[var(--text,#1F1E1B)]"
+            className="btn btn--secondary btn--compact"
           >
             {say('Add')}
           </button>
@@ -647,7 +638,7 @@ function ProjectOverviewDetails({
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-wide">{say('Files')}</p>
           <p className="mt-1 text-base font-semibold text-[var(--text,#1F1E1B)]">
-            {data.assetCount.toLocaleString(LOCALE)}
+            {formatNumber(data.assetCount)}
           </p>
         </div>
         <div>

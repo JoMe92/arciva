@@ -8,8 +8,7 @@ const texts: Texts = {
   '{name} (as applied)': '{name} (wie angewendet)',
   'White balance from a color chart': 'Weißabgleich aus einer Farbtafel',
   'Use a color chart…': 'Farbtafel verwenden…',
-  'Your calibrations could not be loaded. For a photo that shows a ColorChecker Classic. <0>Manage color profiles</0>':
-    'Deine Kalibrierungen konnten nicht geladen werden. Für ein Foto, auf dem ein ColorChecker Classic zu sehen ist. <0>Farbprofile verwalten</0>',
+  'Your calibrations could not be loaded.': 'Deine Kalibrierungen konnten nicht geladen werden.',
   'For a photo that shows a ColorChecker Classic. <0>Manage color profiles</0>':
     'Für ein Foto, auf dem ein ColorChecker Classic zu sehen ist. <0>Farbprofile verwalten</0>',
   // features/color/ChartDialog.tsx

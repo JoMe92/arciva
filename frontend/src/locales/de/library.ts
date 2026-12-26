@@ -290,7 +290,7 @@ const texts: Texts = {
   'Delete album': 'Album löschen',
   'The album “{name}” will be deleted for good. Its photos stay.':
     'Das Album „{name}“ wird endgültig gelöscht. Seine Fotos bleiben.',
-  'Save as album': 'Als Album speichern',
+  'Save as album…': 'Als Album speichern…',
   'Name of the album': 'Name des Albums',
   Replace: 'Ersetzen',
   'The album could not be changed. {message}': 'Das Album konnte nicht geändert werden. {message}',
@@ -601,8 +601,6 @@ const texts: Texts = {
   'Delete project…': 'Projekt löschen…',
   'Archived projects are hidden from the start page. Their photos stay in the library.':
     'Archivierte Projekte erscheinen nicht auf der Startseite. Ihre Fotos bleiben in der Mediathek.',
-  'Could not load projects from server: {value}':
-    'Die Projekte konnten nicht vom Server geladen werden: {value}',
   'No projects match your current filters.': 'Keine Projekte passen zu deinen Filtern.',
   'The archive is empty': 'Das Archiv ist leer',
   'Archive projects that are done. They leave the start page and keep their photos. Open the menu of a project on the start page and choose Archive.':
@@ -828,6 +826,12 @@ const texts: Texts = {
     'Wähle Alben dieses Handys. Neue Fotos und Videos kommen dann von selbst zu Arciva, auch wenn die App geschlossen ist.',
   'The rules wait. Turn the backup on to use them with this server and this account.':
     'Die Regeln warten. Schalte die Sicherung ein, um sie mit diesem Server und diesem Konto zu verwenden.',
+  'Another account backs up this phone at the moment. If you turn on the backup for your account, theirs waits until they turn it on again.':
+    'Ein anderes Konto sichert dieses Handy gerade. Wenn du die Sicherung für dein Konto einschaltest, wartet die andere, bis sie dort wieder eingeschaltet wird.',
+  'Another account backs up this phone at the moment. With this rule, you turn on the backup for your account, and theirs waits until they turn it on again.':
+    'Ein anderes Konto sichert dieses Handy gerade. Mit dieser Regel schaltest du die Sicherung für dein Konto ein, und die andere wartet, bis sie dort wieder eingeschaltet wird.',
+  'Update the app to see and change the rules of the backup here.':
+    'Aktualisiere die App, um die Regeln der Sicherung hier zu sehen und zu ändern.',
   'Sending now': 'Wird gerade gesendet',
   '{photos} on this phone belong to no rule and are not backed up.':
     '{photos} auf diesem Handy gehören zu keiner Regel und werden nicht gesichert.',

@@ -16,6 +16,7 @@ import {
 import { timeLabel } from './document'
 import { formatPercent } from '../../shared/format'
 import { t } from '../../shared/i18n'
+import LoadFailed from '../../components/LoadFailed'
 
 export const SOUNDS_KEY = ['sounds']
 
@@ -53,7 +54,7 @@ export default function MusicDialog({
     },
   })
   const choice = sounds.data?.find(({ id }) => id === chosen)
-  const error = upload.error ?? remove.error ?? sounds.error
+  const error = upload.error ?? remove.error
   return createPortal(
     <ModalShell
       title={t('Music')}
@@ -87,6 +88,9 @@ export default function MusicDialog({
             ? t('Uploading, {value}', { value: formatPercent(sent) })
             : t('Upload music')}
         </button>
+        {sounds.error ? (
+          <LoadFailed onRetry={() => sounds.refetch()}>{sounds.error.message}</LoadFailed>
+        ) : null}
         {error ? (
           <p role="alert" className="field-error">
             {error.message}

@@ -18,6 +18,7 @@ import { TABLES_KEY } from './colorValues'
 import { TABLE_FILES, useTableImport } from './useTableImport'
 import { t } from '../../shared/i18n'
 import { formatPercent } from '../../shared/format'
+import LoadFailed from '../../components/LoadFailed'
 
 /** Each small picture needs its table, which takes time and memory. */
 const MOST_PICTURES = 12
@@ -64,7 +65,11 @@ export function TableTool({
 }) {
   const queryClient = useQueryClient()
   const { lut } = state
-  const { data: tables, isError } = useQuery({
+  const {
+    data: tables,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: TABLES_KEY,
     queryFn: fetchLookupTables,
   })
@@ -119,13 +124,7 @@ export function TableTool({
     )
   }
 
-  const error =
-    files.error ??
-    (save.isError
-      ? save.error.message
-      : isError
-        ? t('Your lookup tables could not be loaded.')
-        : null)
+  const error = files.error ?? (save.isError ? save.error.message : null)
   return (
     <div className="space-y-4 text-text">
       {shown.length ? (
@@ -207,6 +206,9 @@ export function TableTool({
             {t('Tones and colors only: no crop, layers, sharpness, grain or vignette.')}
           </p>
         </form>
+      ) : null}
+      {isError ? (
+        <LoadFailed onRetry={refetch}>{t('Your lookup tables could not be loaded.')}</LoadFailed>
       ) : null}
       {error ? (
         <p role="alert" className="field-error">

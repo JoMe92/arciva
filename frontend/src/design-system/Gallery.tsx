@@ -9,6 +9,7 @@ import Field from '../components/Field'
 import HelpLink from '../components/HelpLink'
 import List, { ListRow } from '../components/List'
 import Loading from '../components/Loading'
+import LoadFailed from '../components/LoadFailed'
 import NoResults from '../components/NoResults'
 import NoticeBar from '../components/NoticeBar'
 import OptionCards from '../components/OptionCards'
@@ -659,10 +660,13 @@ function Messages({ onNotice }: { onNotice: () => void }) {
         <p className="message">Only this computer can open Arciva.</p>
         <p className="message message--success">All photos are in your library.</p>
         <p className="message message--warning">The disk is almost full.</p>
-        <p className="message message--danger">
-          Could not load the photos. The server does not answer.
-        </p>
+        <p className="message message--danger">The photo could not be saved.</p>
       </div>
+      <Case when="Content that could not be loaded">
+        <LoadFailed onRetry={() => {}}>
+          Could not load the photos. The server does not answer.
+        </LoadFailed>
+      </Case>
       <div className="grid gap-4 lg:grid-cols-2">
         <Case when="Known length: a bar, with the numbers in words">
           <p className="text-body font-semibold">Importing the photos…</p>

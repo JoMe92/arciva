@@ -1763,6 +1763,15 @@ for _name in ("rating", "color_label", "picked", "rejected"):
 event.listen(MetadataState.edits, "set", _note_time("edited_at"))
 
 
+#: Made once, as almost every query of the application needs them.
+_ONLY_PRESENT = (
+    with_loader_criteria(Asset, Asset.trashed_at.is_(None), include_aliases=True),
+    with_loader_criteria(
+        ProjectAsset, ProjectAsset.removed_at.is_(None), include_aliases=True
+    ),
+)
+
+
 @event.listens_for(Session, "do_orm_execute")
 def _hide_deleted(state: ORMExecuteState) -> None:
     """Leave out photos in the trash and links of removed photos in every select.
@@ -1774,11 +1783,4 @@ def _hide_deleted(state: ORMExecuteState) -> None:
         and not state.is_column_load
         and not state.execution_options.get("include_deleted")
     ):
-        state.statement = state.statement.options(
-            with_loader_criteria(
-                Asset, Asset.trashed_at.is_(None), include_aliases=True
-            ),
-            with_loader_criteria(
-                ProjectAsset, ProjectAsset.removed_at.is_(None), include_aliases=True
-            ),
-        )
+        state.statement = state.statement.options(*_ONLY_PRESENT)

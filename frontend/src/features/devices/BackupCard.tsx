@@ -7,6 +7,7 @@ import StateSign, { type Tone } from '../../components/StateSign'
 import { photos } from './words'
 import { fromServer, t } from '../../shared/i18n'
 import { formatBytes, formatDateTime, formatNumber } from '../../shared/format'
+import LoadFailed from '../../components/LoadFailed'
 
 function signOf(backup: Backup): { word: string; tone: Tone } {
   if (backup.running) return { word: t('Running'), tone: 'good' }
@@ -42,7 +43,7 @@ function rhythm(hours: number) {
 /** Whether another computer could take over, and what would be lost. */
 export default function BackupCard() {
   const queryClient = useQueryClient()
-  const { data, error } = useQuery({
+  const { data, error, refetch } = useQuery({
     queryKey: BACKUP_KEY,
     queryFn: fetchBackup,
     refetchInterval: (query) => (query.state.data?.running ? 3_000 : 30_000),
@@ -125,9 +126,9 @@ export default function BackupCard() {
           ) : null}
         </div>
       ) : error ? (
-        <p role="alert" className="field-error">
+        <LoadFailed onRetry={refetch}>
           {t('Could not load the backup. {message}', { message: error.message })}
-        </p>
+        </LoadFailed>
       ) : (
         <Loading>{t('Loading the backup…')}</Loading>
       )}

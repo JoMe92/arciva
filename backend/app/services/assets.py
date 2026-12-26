@@ -13,7 +13,7 @@ from sqlalchemy.orm import Bundle
 from .. import models, photo_owner, schemas
 from ..originals import OriginalsUnavailable
 from ..sql import as_stored, by_bytes
-from ..storage import PosixStorage
+from ..storage import PosixStorage, has_content
 from ..imaging import capture_date, read_exif
 from .photo_index import (
     index_photo,
@@ -467,6 +467,29 @@ def write_metadata_cache(
         logger.warning("metadata_cache_write_failed asset=%s", asset.id, exc_info=True)
 
 
+#: Earlier versions could note both while a photo was imported, although it is fine.
+_FROM_A_RESERVED_NAME = frozenset({"EXIFTOOL_ERROR", "EXIF_PIL_LOAD_FAILED"})
+
+
+def _without_false_warnings(warnings: list[str]) -> list[str]:
+    """For a photo that exiftool has read. One of the two alone may be true."""
+    if not _FROM_A_RESERVED_NAME.issubset(warnings):
+        return warnings
+    return [w for w in warnings if w not in _FROM_A_RESERVED_NAME]
+
+
+def _drop_false_warnings(asset: models.Asset) -> bool:
+    """Whether there were any. exiftool has read the photo if its own tags are there."""
+    warnings = warnings_from_text(asset.metadata_warnings)
+    right = _without_false_warnings(warnings)
+    if len(right) == len(warnings) or not any(
+        tag.startswith("ExifTool:") for tag in asset.metadata_json or {}
+    ):
+        return False
+    asset.metadata_warnings = "\n".join(right) or None
+    return True
+
+
 async def ensure_asset_metadata_populated(
     asset: models.Asset,
     db: AsyncSession,
@@ -503,7 +526,11 @@ async def ensure_asset_metadata_populated(
 
     # Many photos have no capture date, so a missing one is no reason to look again.
     if asset.metadata_json and asset.width and asset.height:
-        if not cache_payload:
+        is_corrected = _drop_false_warnings(asset)
+        if is_corrected:
+            await db.commit()
+            await db.refresh(asset)
+        if is_corrected or not cache_payload:
             write_metadata_cache(
                 storage,
                 asset,
@@ -524,7 +551,8 @@ async def ensure_asset_metadata_populated(
             candidate = None
         except OriginalsUnavailable:
             return
-        if candidate and candidate.exists():
+        # While a photo is imported, there may only be an empty file with its name.
+        if candidate and has_content(candidate):
             source_path = candidate
 
     if source_path is None and asset.sha256:
@@ -542,7 +570,7 @@ async def ensure_asset_metadata_populated(
             ext = f".{ext}"
         if asset.sha256:
             candidate = storage.originals / f"{asset.sha256}{ext or ''}"
-            if candidate.exists():
+            if has_content(candidate):
                 source_path = candidate
 
     if source_path is None or not source_path.exists():
@@ -582,7 +610,9 @@ async def ensure_asset_metadata_populated(
 
     if metadata:
         existing = [
-            w for w in existing if w not in {"EXIFTOOL_NOT_INSTALLED", "EXIF_ERROR"}
+            w
+            for w in _without_false_warnings(existing)
+            if w not in {"EXIFTOOL_NOT_INSTALLED", "EXIF_ERROR"}
         ]
 
     combined = list(existing)

@@ -15,6 +15,7 @@ import {
 } from '../shared/api/galleries'
 import { trapTab } from '../shared/trapTab'
 import { count as countOf, t } from '../shared/i18n'
+import LoadFailed from '../components/LoadFailed'
 
 /** What visitors with a link see. It knows nothing about accounts. */
 export default function SharedGallery({ token }: { token: string }) {
@@ -51,16 +52,7 @@ export default function SharedGallery({ token }: { token: string }) {
             </p>
           </>
         ) : (
-          <>
-            <p role="alert">{t('Could not load the photos.')}</p>
-            <button
-              type="button"
-              onClick={() => void query.refetch()}
-              className="btn btn--secondary"
-            >
-              {t('Try again')}
-            </button>
-          </>
+          <LoadFailed onRetry={() => query.refetch()}>{t('Could not load the photos.')}</LoadFailed>
         )}
       </main>
     )

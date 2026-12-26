@@ -19,6 +19,7 @@ import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import { PhoneIcon } from '../shared/icons/PhoneIcon'
 import { hasPlugin } from '../shared/native'
 import { t } from '../shared/i18n'
+import LoadFailed from '../components/LoadFailed'
 
 const SHOWN = 20
 
@@ -33,9 +34,24 @@ function Rules({ status }: { status: BackupStatus }) {
   const problem =
     status.enabled && status.problem ? (problems()[status.problem] ?? status.problem) : null
   const { sending } = status
+  // An app from before does not say whose rules these are.
+  if (status.account === undefined && status.enabled && !rules.length)
+    return (
+      <p className="message">
+        {t('Update the app to see and change the rules of the backup here.')}
+      </p>
+    )
+  const others = status.othersBackup ? (
+    <p className="message">
+      {t(
+        'Another account backs up this phone at the moment. If you turn on the backup for your account, theirs waits until they turn it on again.'
+      )}
+    </p>
+  ) : null
   if (!rules.length)
     return (
-      <div className="m-auto">
+      <div className="m-auto space-y-4">
+        {others}
         <EmptyState
           icon={<PhoneIcon />}
           title={t('No backup yet')}
@@ -64,11 +80,15 @@ function Rules({ status }: { status: BackupStatus }) {
           }
         />
       </div>
-      {status.enabled ? null : (
-        <p className="message">
-          {t('The rules wait. Turn the backup on to use them with this server and this account.')}
-        </p>
-      )}
+      {status.enabled
+        ? null
+        : (others ?? (
+            <p className="message">
+              {t(
+                'The rules wait. Turn the backup on to use them with this server and this account.'
+              )}
+            </p>
+          ))}
       {problem ? <p className="message message--warning">{problem}</p> : null}
       {change.error ? (
         <p role="alert" className="field-error">
@@ -164,12 +184,7 @@ export default function ThisPhone() {
               <SimpleBackup data={data} />
             )
           ) : error ? (
-            <div className="m-auto text-center text-body">
-              <p role="alert">{error.message}</p>
-              <button type="button" onClick={() => void refetch()} className="btn btn--secondary">
-                {t('Try again')}
-              </button>
-            </div>
+            <LoadFailed onRetry={refetch}>{error.message}</LoadFailed>
           ) : (
             <Loading>{t('Loading the backup…')}</Loading>
           )}

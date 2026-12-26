@@ -6,6 +6,7 @@ import { formatTime } from './formatTime'
 import { t } from '../../shared/i18n'
 import Disclosure from '../../components/Disclosure'
 import List, { ListRow } from '../../components/List'
+import LoadFailed from '../../components/LoadFailed'
 
 const NAMES: Record<string, string> = {
   server_set_up: t('Server set up'),
@@ -42,7 +43,7 @@ export default function SecurityEvents({
   everybody?: boolean
 }) {
   const [open, setOpen] = useState(false)
-  const { data, error } = useQuery({
+  const { data, error, refetch } = useQuery({
     queryKey: ['auth', 'events', everybody],
     queryFn: load,
     enabled: open,
@@ -51,9 +52,7 @@ export default function SecurityEvents({
   return (
     <Disclosure title={title} onToggle={setOpen}>
       {!open ? null : error ? (
-        <p role="alert" className="field-error">
-          {error.message}
-        </p>
+        <LoadFailed onRetry={refetch}>{error.message}</LoadFailed>
       ) : !data ? (
         <Loading>{t('Loading the activity…')}</Loading>
       ) : (

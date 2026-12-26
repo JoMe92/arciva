@@ -1,3 +1,4 @@
+import Loading from '../../components/Loading'
 import ViewSegments from '../../components/ViewSegments'
 import { useTellAgent } from '../agent/agentStore'
 import AnalysisPaused from '../ai/AnalysisPaused'
@@ -143,6 +144,7 @@ import { useServerCan } from '../../shared/hooks/useServerCan'
 import { usePhotoSource } from '../../shared/hooks/usePhotoSource'
 import { PhoneIcon } from '../../shared/icons/PhoneIcon'
 import SourceSelect, { sourceLabelOf } from '../../components/SourceSelect'
+import LoadFailed from '../../components/LoadFailed'
 
 /** A function, as the choice can change while the app is open. */
 const startPath = () => libraryStartPath(rememberedFilters())
@@ -259,8 +261,7 @@ type AskedPhotos = {
 
 /** What most people want with selected photos. The rest is in the menu, as on a phone. */
 const WIDE_ACTIONS = new Set(['ai', 'add', 'export', 'share-gallery', 'trash'])
-const BAR_BUTTON =
-  'inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-semibold hover:bg-surface-hover'
+const BAR_BUTTON = 'btn btn--compact whitespace-nowrap px-3'
 
 const allFromPhone = (list: HubTile[]) => list.every(({ primary }) => primary.source === 'phone')
 
@@ -310,7 +311,9 @@ export default function ImageHubBrowser({
   const [folder, setFolder] = useState<string | undefined>(last?.folder)
   const [sort, setSort] = useState<PhotoOrder | undefined>(last?.sort)
   const usualOrder: PhotoOrder = tab === 'project' ? 'added' : 'newest'
-  const order = sort ?? usualOrder
+  const canSort = useServerCan('library-order')
+  // An older server ignores the order, and the page must not name it then.
+  const order = (canSort === false ? undefined : sort) ?? usualOrder
   const place = useRef<GridPlace>(last?.place ?? newPlace())
   const [sourceOpen, setSourceOpen] = useState(false)
   const [filtersOpen, setFiltersOpen] = useState(false)
@@ -983,7 +986,7 @@ export default function ImageHubBrowser({
       key={key}
       type="button"
       onClick={onSelect}
-      className={`${BAR_BUTTON} ${danger ? 'text-danger' : ''}`}
+      className={`${BAR_BUTTON} ${danger ? 'btn--danger-plain' : 'btn--plain'}`}
     >
       {icon}
       {label}
@@ -1208,9 +1211,10 @@ export default function ImageHubBrowser({
       : t('Photos of {day}', { day: formatDay(new Date().toISOString()) }))
 
   // The best results of a search by meaning come first.
-  const sortSelect = listed ? null : (
-    <SortSelect finder={{ order, setOrder: setSort }} compact={compact} />
-  )
+  const sortSelect =
+    listed || !canSort ? null : (
+      <SortSelect finder={{ order, setOrder: setSort }} compact={compact} />
+    )
   const viewSwitch = (
     <ViewSegments
       label={t('View')}
@@ -1255,7 +1259,7 @@ export default function ImageHubBrowser({
           type="button"
           onClick={pickAll}
           disabled={!pickAll || pickedTiles.length === tiles.length}
-          className="inline-flex h-11 items-center rounded-full px-3 text-[13px] font-semibold hover:bg-[var(--surface-hover,#F4EBDD)] disabled:opacity-40 lg:h-9"
+          className="btn btn--plain btn--compact whitespace-nowrap px-3 max-lg:min-h-control"
         >
           {t('Select all')}
         </button>
@@ -1265,7 +1269,7 @@ export default function ImageHubBrowser({
           type="button"
           onClick={allSelected ? () => onSelect?.(selectable, false) : pickAll}
           disabled={!allSelected && !pickAll}
-          className="inline-flex h-11 items-center whitespace-nowrap rounded-full px-3 text-[13px] font-semibold hover:bg-[var(--surface-hover,#F4EBDD)] disabled:opacity-40 lg:h-9"
+          className="btn btn--plain btn--compact whitespace-nowrap px-3 max-lg:min-h-control"
         >
           {allSelected ? t('Select none') : t('Select all')}
         </button>
@@ -1279,7 +1283,7 @@ export default function ImageHubBrowser({
             label={t('More actions for the selected photos')}
             items={pickedActions.filter(({ key }) => !WIDE_ACTIONS.has(key))}
             trigger={{
-              className: BAR_BUTTON,
+              className: `${BAR_BUTTON} btn--plain`,
               content: (
                 <>
                   <MoreIcon className="h-5 w-5" aria-hidden="true" />
@@ -1299,7 +1303,7 @@ export default function ImageHubBrowser({
             if (picked) setPicked(null)
             else startPicking()
           }}
-          className="inline-flex h-11 min-w-[64px] items-center justify-end rounded-full pl-3 pr-1 text-[13px] font-semibold lg:h-9"
+          className="btn btn--plain btn--compact whitespace-nowrap px-3 max-lg:min-h-control"
         >
           {picked ? t('Done') : t('Select')}
         </button>
@@ -1307,8 +1311,7 @@ export default function ImageHubBrowser({
     </div>
   )
 
-  const fieldClass =
-    'rounded-lg border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-2 py-1 max-lg:w-full'
+  const fieldClass = 'field field--compact lg:w-auto'
 
   const message = (content: React.ReactNode) => (
     <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-sm text-[var(--text-muted,#6B645B)]">
@@ -1363,7 +1366,7 @@ export default function ImageHubBrowser({
             aria-label={t('Search photos')}
             title={mode === 'page' ? t('Search photos (/)') : undefined}
             // Too wide for the first row of a phone.
-            className="h-11 min-w-[120px] flex-1 rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-4 text-sm max-sm:basis-3/5 lg:h-10"
+            className="field field--search min-w-[120px] flex-1 max-sm:basis-3/5 lg:min-h-control-compact lg:py-1.5"
             placeholder={t('Search name, camera, May 2024…')}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
@@ -1378,10 +1381,8 @@ export default function ImageHubBrowser({
             aria-label={filterCount ? t('Filters ({filterCount})', { filterCount }) : t('Filters')}
             aria-expanded={filtersOpen}
             onClick={() => setFiltersOpen((open) => !open)}
-            className={`inline-flex h-11 items-center gap-2 rounded-full border px-4 text-[13px] font-semibold lg:h-10 ${
-              filterCount
-                ? 'border-primary bg-surface-muted'
-                : `bg-surface ${filtersOpen ? 'border-text' : 'border-border'}`
+            className={`btn btn--secondary btn--compact max-lg:min-h-control ${
+              filterCount ? 'border-primary bg-surface-muted' : filtersOpen ? 'border-text' : ''
             }`}
           >
             <FilterIcon className="h-4 w-4" aria-hidden="true" />
@@ -1396,7 +1397,8 @@ export default function ImageHubBrowser({
           {short && compact && filterCount ? <ClearFiltersButton onClear={clearAll} /> : null}
         </div>
 
-        {libraryEmpty || (short && compact && !filtersOpen) ? null : (
+        {libraryEmpty || (compact && !filtersOpen && (short || !filtersPayload)) ? null : (
+          // On a phone, they would be a third row above the photos while nothing is filtered.
           <SmartAlbums
             albums={albums}
             active={activeAlbum}
@@ -1435,8 +1437,8 @@ export default function ImageHubBrowser({
 
         {filtersOpen && !libraryEmpty ? (
           <div className="touch-panel grid grid-cols-2 items-end gap-2 text-[13px] short:grid-cols-4 lg:flex lg:flex-wrap lg:items-center lg:gap-x-4">
-            {compact ? viewSwitch : null}
-            <div className="flex items-center gap-1 lg:gap-2">
+            {compact ? <div className="col-span-2">{viewSwitch}</div> : null}
+            <div className="col-span-2 flex items-center gap-2">
               <span className="sr-only font-medium lg:not-sr-only">{t('Type')}</span>
               {(['JPEG', 'RAW', 'VIDEO'] as const).map((type) => {
                 const active = filters.types.has(type)
@@ -1452,7 +1454,7 @@ export default function ImageHubBrowser({
                         return { ...prev, types }
                       })
                     }
-                    className={`rounded-full border px-3 py-1 ${active ? 'border-[var(--text,#1F1E1B)] bg-[var(--sand-100,#F3EBDD)]' : 'border-[var(--border,#E1D3B9)]'}`}
+                    className="chip"
                   >
                     {type === 'VIDEO' ? t('Video') : type}
                   </button>
@@ -1464,7 +1466,7 @@ export default function ImageHubBrowser({
                 type="button"
                 onClick={() => setFilters((prev) => ({ ...prev, area: undefined }))}
                 aria-label={t('Remove the area on the map')}
-                className="col-span-2 inline-flex items-center gap-1 justify-self-start whitespace-nowrap rounded-full border border-[var(--primary,#A56A4A)] bg-[var(--sand-100,#F3EBDD)] px-3 py-1"
+                className="btn btn--secondary btn--compact col-span-2 justify-self-start"
               >
                 <MapIcon className="h-4 w-4" />
                 {t('Area on the map')} <span aria-hidden="true">×</span>
@@ -1476,7 +1478,7 @@ export default function ImageHubBrowser({
                 aria-pressed={Boolean(filters.aiPicks)}
                 title={t('The best of the whole library, as the AI sees it')}
                 onClick={() => setFilters((prev) => ({ ...prev, aiPicks: !prev.aiPicks }))}
-                className={`col-span-2 inline-flex items-center gap-1 justify-self-start whitespace-nowrap rounded-full border border-dashed px-3 py-1 text-[var(--ai,#2C5B58)] ${filters.aiPicks ? 'border-[var(--ai,#2C5B58)] bg-[var(--sand-100,#F3EBDD)]' : 'border-[var(--border,#E1D3B9)]'}`}
+                className="chip col-span-2 justify-self-start not-aria-pressed:border-dashed not-aria-pressed:border-ai not-aria-pressed:text-ai"
               >
                 <SparkIcon />
                 {t('AI picks')}
@@ -1624,17 +1626,17 @@ export default function ImageHubBrowser({
                     onChange={(event) =>
                       setFilters((prev) => ({ ...prev, [key]: event.target.value || undefined }))
                     }
-                    className={`${fieldClass} min-h-11 lg:min-h-0`}
+                    className={`${fieldClass} max-lg:min-h-control`}
                   />
                 </label>
               ))}
             </div>
-            <div className="col-span-full flex items-center justify-end gap-2 empty:hidden">
+            <div className="col-span-full flex flex-wrap items-center justify-end gap-2 empty:hidden">
               {filterCount ? (
                 <button
                   type="button"
                   onClick={clearFilters}
-                  className="px-2 font-semibold underline"
+                  className="btn btn--plain btn--compact"
                 >
                   {t('Clear filters')}
                 </button>
@@ -1643,7 +1645,7 @@ export default function ImageHubBrowser({
                 <button
                   type="button"
                   onClick={() => setFiltersOpen(false)}
-                  className="rounded-full bg-[var(--text,#1F1E1B)] px-4 font-semibold text-[var(--surface,#FFFFFF)]"
+                  className="btn btn--primary"
                 >
                   {unanswered || (assetQuery.isFetching && !tiles.length)
                     ? t('Show photos')
@@ -1728,7 +1730,7 @@ export default function ImageHubBrowser({
                       setSourceOpen(filtersOpen || !sourceOpen)
                       setFiltersOpen(false)
                     }}
-                    className="flex h-11 min-w-0 items-center gap-2 font-semibold"
+                    className="btn btn--plain min-w-0 shrink px-0"
                   >
                     <span className="truncate">{sourceLabel}</span>
                     <ChevronRightIcon
@@ -1756,23 +1758,16 @@ export default function ImageHubBrowser({
                 <MeaningSearchState meaning={meaning} />
               ) : assetQuery.error && !tiles.length ? (
                 message(
-                  <>
-                    <p role="alert">
-                      {t('Could not load the photos. {message}', {
-                        message: assetQuery.error.message,
-                      })}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => assetQuery.refetch()}
-                      className="btn btn--secondary btn--compact"
-                    >
-                      {t('Try again')}
-                    </button>
-                  </>
+                  <LoadFailed onRetry={() => assetQuery.refetch()}>
+                    {t('Could not load the photos. {message}', {
+                      message: assetQuery.error.message,
+                    })}
+                  </LoadFailed>
                 )
               ) : loading ? (
-                message(t('Loading photos…'))
+                <div className="flex h-full">
+                  <Loading>{t('Loading photos…')}</Loading>
+                </div>
               ) : timeline.length ? (
                 <VirtualizedAssetGrid
                   // A new source starts at the top.
@@ -1846,11 +1841,7 @@ export default function ImageHubBrowser({
                         {t('Search by meaning')}
                       </button>
                     ) : null}
-                    <button
-                      type="button"
-                      onClick={clearAll}
-                      className="h-11 px-3 font-semibold underline"
-                    >
+                    <button type="button" onClick={clearAll} className="btn btn--plain">
                       {t('Show all photos')}
                     </button>
                   </>
@@ -1875,17 +1866,9 @@ export default function ImageHubBrowser({
               )}
             </div>
             {loadingStopped && tiles.length ? (
-              <div role="alert" className="flex items-center justify-between gap-3 px-3 text-sm">
-                <span>{t('Older photos could not be loaded.')}</span>
-                <button
-                  type="button"
-                  disabled={isFetching}
-                  onClick={fetchOlder}
-                  className="btn btn--secondary btn--compact"
-                >
-                  {isFetching ? t('Loading…') : t('Try again')}
-                </button>
-              </div>
+              <LoadFailed onRetry={fetchOlder} busy={isFetching} className="mx-3">
+                {t('Older photos could not be loaded.')}
+              </LoadFailed>
             ) : null}
           </section>
         </div>

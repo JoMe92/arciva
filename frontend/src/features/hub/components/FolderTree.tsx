@@ -9,6 +9,7 @@ import {
 import { ChevronRightIcon } from '../../workspace/components/icons'
 import { t } from '../../../shared/i18n'
 import { formatCount } from '../../../shared/format'
+import LoadFailed from '../../../components/LoadFailed'
 
 const parentOf = (path: string) => path.split('/').slice(0, -1).join('/')
 const nameOf = (path: string) => path.split('/').pop() ?? path
@@ -32,12 +33,9 @@ export default function FolderTree({ filtersPayload, selected, onSelect }: Folde
   if (isLoading) return <Loading>{t('Loading the folders…')}</Loading>
   if (error)
     return (
-      <div role="alert" className={note}>
-        <p>{t('The folders could not be loaded. {message}', { message: error.message })}</p>
-        <button type="button" onClick={() => void refetch()} className="btn btn--secondary mt-2">
-          {t('Try again')}
-        </button>
-      </div>
+      <LoadFailed onRetry={refetch} className="m-4">
+        {t('The folders could not be loaded. {message}', { message: error.message })}
+      </LoadFailed>
     )
   if (!data?.length)
     return (

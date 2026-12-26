@@ -18,6 +18,7 @@ import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import LinkIcon from '../shared/icons/LinkIcon'
 import { count, t } from '../shared/i18n'
 import { countPhotos } from '../shared/countPhotos'
+import LoadFailed from '../components/LoadFailed'
 
 function describe(gallery: Gallery): string {
   const photos = countPhotos(gallery.total)
@@ -36,7 +37,7 @@ function describe(gallery: Gallery): string {
     gallery.has_password ? t('with password') : null,
     gallery.downloads ? t('with downloads') : null,
     views,
-    gallery.selection && !gallery.selection_sent_at
+    gallery.selection && (!gallery.selection_sent_at || gallery.still_choosing)
       ? t('{chosen} selected so far', { chosen: gallery.chosen })
       : null,
   ]
@@ -101,18 +102,9 @@ export default function Galleries() {
         <div className="page page--reading flex min-h-full flex-col gap-3">
           <PageTitle>{t('Shared galleries')}</PageTitle>
           {query.error ? (
-            <div className="p-6 text-center text-sm">
-              <p role="alert">
-                {t('Could not load the galleries. {message}', { message: query.error.message })}
-              </p>
-              <button
-                type="button"
-                onClick={() => query.refetch()}
-                className="btn btn--secondary mt-2"
-              >
-                {t('Try again')}
-              </button>
-            </div>
+            <LoadFailed onRetry={() => query.refetch()}>
+              {t('Could not load the galleries. {message}', { message: query.error.message })}
+            </LoadFailed>
           ) : !query.data ? (
             <Loading>{t('Loading the galleries…')}</Loading>
           ) : !query.data.length ? (
@@ -151,7 +143,16 @@ export default function Galleries() {
                     </div>
                     <Strip gallery={gallery} />
                     <GalleryState gallery={gallery} />
-                    {gallery.selection_sent_at ? (
+                    {gallery.selection_sent_at && gallery.still_choosing ? (
+                      <p className="message">
+                        {count(
+                          gallery.still_choosing,
+                          'A selection was sent on {value}. {n} visitor is still choosing.',
+                          'A selection was sent on {value}. {n} visitors are still choosing.',
+                          { value: formatDay(gallery.selection_sent_at) }
+                        )}
+                      </p>
+                    ) : gallery.selection_sent_at ? (
                       <p className="message message--success">
                         {count(
                           gallery.chosen,

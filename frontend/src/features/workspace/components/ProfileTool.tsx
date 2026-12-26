@@ -9,6 +9,7 @@ import {
 } from '../../../shared/api/profiles'
 import { t } from '../../../shared/i18n'
 import { formatNumber } from '../../../shared/format'
+import LoadFailed from '../../../components/LoadFailed'
 
 const headingClasses = 'mb-2 text-xs font-medium text-[var(--text-muted,#6B645B)]'
 const noteClasses = 'text-xs text-[var(--text-muted,#6B645B)]'
@@ -57,7 +58,7 @@ export function ProfileTool({
     const timer = setTimeout(() => setSettled(true), SETTLED_MS)
     return () => clearTimeout(timer)
   }, [])
-  const { data, isError } = useQuery({
+  const { data, isError, refetch } = useQuery({
     enabled: settled,
     queryKey: ['photo-profiles', photo.id],
     queryFn: ({ signal }) => fetchPhotoProfiles(photo.id, signal),
@@ -66,11 +67,7 @@ export function ProfileTool({
   const [allShown, setAllShown] = useState(false)
 
   if (isError) {
-    return (
-      <p role="alert" className="field-error">
-        {t('The profiles could not be loaded.')}
-      </p>
-    )
+    return <LoadFailed onRetry={refetch}>{t('The profiles could not be loaded.')}</LoadFailed>
   }
   if (!data) return <Loading>{t('Loading the profiles…')}</Loading>
   if (!data.available) {

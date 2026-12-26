@@ -18,6 +18,7 @@ from backend.app.storage import PosixStorage
 
 from test_agent_orders import EDIT, FOUR_STARS, chat, library  # noqa: F401
 from test_broken_uploads import space_left  # noqa: F401
+from test_moving_formats import XMP
 
 USER = uuid.UUID("12345678-1234-5678-1234-567812345678")
 BRIGHT = {"exposure": {"exposure": 0.5}}
@@ -692,6 +693,50 @@ def worker_photo(monkeypatch, TestSessionLocal):
         return announced
 
     return process
+
+
+@pytest.mark.asyncio
+async def test_edits_of_a_restored_project_count(
+    client, phone, announced, worker_photo, TestSessionLocal
+):
+    asset_id, project = await worker_photo(announced)
+    url = f"/v1/projects/{project}"
+
+    async def restore():
+        backup = await client.get(f"{url}/backup.zip")
+        assert backup.status_code == 200, backup.text
+        answer = await client.post("/v1/projects/backups", content=backup.content)
+        assert answer.status_code == 201, answer.text
+
+    await restore()
+    assert await phone.pending(asset_id)
+    await client.patch(f"{url}/assets/{asset_id}/quick-fix", json=BRIGHT)
+    async with TestSessionLocal() as db:
+        (await db.get(models.Asset, uuid.UUID(asset_id))).edits_pending = True
+        await db.commit()
+    await restore()
+    assert not await phone.pending(asset_id)
+
+
+@pytest.mark.asyncio
+async def test_edits_of_another_program_count(client, phone, announced, worker_photo):
+    asset_id, _ = await worker_photo(announced)
+    storage = PosixStorage.from_env()
+    original = storage.path_from_key((await phone.asset(asset_id)).storage_uri)
+    data = original.read_bytes()
+    begun = await phone.init(_info(data))
+    record = await client.put(
+        f"/v1/moves/uploads/{begun['asset_id']}",
+        json={
+            "app": "lightroom",
+            "folder": "Oslo",
+            "sidecars": [{"name": "PXL_1.xmp", "text": XMP}],
+        },
+        headers={"X-Upload-Token": begun["upload_token"]},
+    )
+    assert record.is_success, record.text
+    assert await phone.end(begun, data) == asset_id
+    assert not await phone.pending(asset_id)
 
 
 @pytest.mark.asyncio

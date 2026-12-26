@@ -1,13 +1,25 @@
 # Design system
 
-How the interface of Arciva looks and behaves. Read this before you build or change an element.
+How the interface of Arciva looks and behaves. Read this before you build or change an element, and name its rules when you review one.
 
 | Page | Answers |
 | --- | --- |
-| [Foundations](foundations.md) | Which colour, text style, distance, shape, shadow, motion or icon? |
-| [Components](components.md) | Which element for which purpose, and how is it built? |
+| [Rules](rules.md) | Which rule is meant? Every rule in one sentence, with a number to cite |
+| [Screens](screens.md) | What is where on every screen, on a phone and on a desktop? |
+| [Interactions](interactions.md) | What do a click, a tap, a drag and a key do, on a photo, a slider, a layer? |
 | [Patterns](patterns.md) | How do elements work together: layout, dialogs, selection, undo, photos, AI, wording? |
+| [Components](components.md) | Which element for which purpose, and how is it built? |
+| [Foundations](foundations.md) | Which colour, text style, distance, shape, shadow, motion or icon? |
+| [Reviewing](reviewing.md) | How is the interface checked, and how is a finding written? |
 | [Findings](findings.md) | What went wrong before, what is still open, and what keeps it from coming back? |
+
+The first three say what Arciva wants to be like to use. The next three say how that is built. The last two keep it that way.
+
+## Citing a rule
+
+Every rule has a number in [Rules](rules.md), such as BTN-1 or SAVE-3. Name it in a review, a pull request or a finding: "two filled buttons in the header of the trash, breaks BTN-1". Then nobody has to argue about taste, and the next person finds the reason. If something is wrong and no rule fits, the rule is missing: [add it](#when-you-find-something).
+
+## Seeing it
 
 To see every element with the real code, in both themes, start the development server and open <http://localhost:5173/design-system.html>. The page needs no API and no login, and is not part of a build.
 
@@ -61,12 +73,14 @@ Arciva is a web app on every system, not a copy of an Apple app. Therefore these
 - [ ] Was tried without a connection and with a slow one: nothing is lost, and the message helps
 - [ ] Does not repeat one of the [findings](findings.md)
 
+Every line stands for rules with a number. A [short review](reviewing.md#two-kinds) of a pull request goes through this list, and names the number where something does not fit.
+
 ## When you find something
 
 Whoever notices that something looks or behaves differently than here, in a review, in use or in the code:
 
-1. Enter it in the [findings](findings.md), also if it is repaired at once.
-2. Ask which rule would have prevented it. If there is none, add it to [Patterns](patterns.md), [Components](components.md) or [Foundations](foundations.md).
+1. Enter it in the [findings](findings.md), also if it is repaired at once, with the number of the [rule](rules.md) it breaks.
+2. If no rule would have prevented it, add one: a row with the next free number in [Rules](rules.md), and the explanation on the page it belongs to.
 3. Repair it at the source: the component, class or base style that all places use.
 4. Add a guard: a test that fails when it comes back. If a computer cannot see it, add a line to the checklist above.
 
@@ -74,4 +88,6 @@ Whoever notices that something looks or behaves differently than here, in a revi
 
 Values are in [index.css](../../frontend/src/index.css) (colours), [tokens.css](../../frontend/src/design-system/tokens.css) (everything else) and [components.css](../../frontend/src/design-system/components.css) (classes). Change them there, and in the same pull request these pages and the gallery.
 
-Two tests guard it. `rules.test.ts` counts what is [not allowed any more](findings.md#limits). `designSystem.test.ts` fails when a pair of colours in [colors.ts](../../frontend/src/design-system/colors.ts) is too pale in one of the themes, or when these pages name a token, class or component that does not exist.
+A rule is changed in [Rules](rules.md) and on the page that explains it, in the same pull request. Its number stays. A rule that is given up moves to the end of the list with the reason, and its number is never used again: old reviews and findings still name it.
+
+Three tests guard it. `rules.test.ts` counts what is [not allowed any more](findings.md#limits). `designSystem.test.ts` fails when a pair of colours in [colors.ts](../../frontend/src/design-system/colors.ts) is too pale in one of the themes, or when these pages name a token, class or component that does not exist. `ruleNumbers.test.ts` fails when a number is used twice, when a page or a finding names a rule that does not exist, when a link leads to a title that is gone, or when a finding has no rule.

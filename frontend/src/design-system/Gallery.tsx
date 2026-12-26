@@ -53,12 +53,26 @@ const nothing = () => {}
 const colorOf = (name: string) =>
   getComputedStyle(document.documentElement).getPropertyValue(name).trim()
 
-function Part({ title, children }: { title: string; children: ReactNode }) {
+/** A part of the gallery, with the numbers of its rules in docs/design-system/rules.md. */
+function Part({ title, rules, children }: { title: string; rules: string; children: ReactNode }) {
   return (
     <section className="space-y-4 rounded-card border border-border bg-surface p-4 lg:p-6">
-      <h2 className="text-title2">{title}</h2>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+        <h2 className="text-title2">{title}</h2>
+        <p className="text-caption text-text-muted">Rules {rules}</p>
+      </div>
       {children}
     </section>
+  )
+}
+
+/** Which form a choice has, with the case it is for. */
+function Case({ when, children }: { when: string; children: ReactNode }) {
+  return (
+    <div className="space-y-2">
+      <p className="text-footnote text-text-muted">{when}</p>
+      {children}
+    </div>
   )
 }
 
@@ -257,6 +271,67 @@ function Choices() {
   )
 }
 
+const PURPOSES = [
+  ['web', 'For the web', 'JPEG, 2048 px, without the place'],
+  ['print', 'For printing', 'TIFF in full size'],
+  ['archive', 'For the archive', 'The original with its edits'],
+] as const
+
+/** One of several: the same choice never has two forms. */
+function OneOfSeveral() {
+  const [view, setView] = useState('grid')
+  const [purpose, setPurpose] = useState('web')
+  return (
+    <div className="grid gap-6 lg:grid-cols-3">
+      <Case when="2 to 4 with short names: segments">
+        <SegmentedChoice
+          label="View"
+          name="gallery-view"
+          options={[
+            { value: 'grid', label: 'Grid' },
+            { value: 'list', label: 'List' },
+          ]}
+          value={view}
+          onChange={setView}
+        />
+      </Case>
+      <Case when="3 to 6 that need a second line: option cards">
+        <fieldset className="grid gap-2">
+          <legend className="sr-only">Purpose</legend>
+          {PURPOSES.map(([value, label, hint]) => (
+            <label
+              key={value}
+              className="flex min-h-control cursor-pointer items-start gap-2.5 rounded-card border border-border px-3 py-2.5 has-checked:border-primary has-checked:bg-surface-subtle has-focus-visible:outline-2 has-focus-visible:outline-focus"
+            >
+              <input
+                type="radio"
+                name="gallery-purpose"
+                className="mt-0.5 accent-primary"
+                checked={purpose === value}
+                onChange={() => setPurpose(value)}
+              />
+              <span>
+                <span className="block text-body font-semibold">{label}</span>
+                <span className="block text-caption text-text-muted">{hint}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+      </Case>
+      <Case when="One of many: the list of the browser">
+        <label className="field-label">
+          Camera
+          <select className="field">
+            <option>All cameras</option>
+            <option>X-E3</option>
+            <option>X-T5</option>
+          </select>
+        </label>
+      </Case>
+    </div>
+  )
+}
+
 function Messages({ onNotice }: { onNotice: () => void }) {
   return (
     <>
@@ -268,7 +343,18 @@ function Messages({ onNotice }: { onNotice: () => void }) {
           Could not load the photos. The server does not answer.
         </p>
       </div>
-      <progress aria-label="Imported photos" max={10} value={6} />
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Case when="Known length: a bar, with the numbers in words">
+          <p className="text-body">6 of 10 photos</p>
+          <progress aria-label="Imported photos" max={10} value={6} />
+        </Case>
+        <Case when="Unknown length: a word, and a number that rises">
+          <p role="status" className="text-body">
+            Reading the folder… 1,204 files found
+          </p>
+          <div role="progressbar" aria-label="Reading the folder" className="progress-unknown" />
+        </Case>
+      </div>
       <Row>
         <span className="badge">12</span>
         <span className="rounded-tile bg-[var(--accent)] p-2">
@@ -391,7 +477,11 @@ export default function Gallery() {
       </header>
       <main className="mx-auto max-w-6xl space-y-4 p-3 lg:space-y-6 lg:p-6">
         <h1 className="text-title">Design system</h1>
-        <Part title="Text">
+        <p className="max-w-3xl text-body text-text-muted">
+          Every element, drawn by the code of the application. The numbers lead to the rules in
+          docs/design-system/rules.md: name them in a review.
+        </p>
+        <Part title="Text" rules="TEXT-1 to TEXT-4">
           <ul className="space-y-2">
             {TEXT_STYLES.map(([style, name, use]) => (
               <li key={style} className="flex flex-wrap items-baseline gap-x-4">
@@ -403,22 +493,25 @@ export default function Gallery() {
             ))}
           </ul>
         </Part>
-        <Part title="Buttons">
+        <Part title="Buttons" rules="BTN-1 to BTN-10, MENU-1 to MENU-10">
           <Buttons />
         </Part>
-        <Part title="Fields">
+        <Part title="Fields" rules="FORM-1 to FORM-4">
           <Fields />
         </Part>
-        <Part title="Choices">
+        <Part title="One of several" rules="FORM-4, FORM-5, FORM-9">
+          <OneOfSeveral />
+        </Part>
+        <Part title="Choices" rules="FORM-5 to FORM-10">
           <Choices />
         </Part>
-        <Part title="Messages">
+        <Part title="Messages" rules="FB-3 to FB-12">
           <Messages onNotice={() => setNotice({ message: '3 photos moved to the trash.' })} />
         </Part>
-        <Part title="Photos and editing">
+        <Part title="Photos and editing" rules="PHOTO-6, PHOTO-8, EDIT-1 to EDIT-4">
           <Photos />
         </Part>
-        <Part title="Dialogs and bars">
+        <Part title="Dialogs and bars" rules="DLG-5 to DLG-8, SEL-7">
           <Row>
             <button type="button" className="btn btn--secondary" onClick={() => setDialog('modal')}>
               Open a dialog
@@ -459,7 +552,7 @@ export default function Gallery() {
             ]}
           />
         </Part>
-        <Part title="Shapes and shadows">
+        <Part title="Shapes and shadows" rules="SHAPE-1 to SHAPE-3">
           <Row>
             <span className="rounded-tile border border-border p-4 text-caption">tile</span>
             <span className="rounded-item border border-border p-4 text-caption">item</span>
@@ -470,7 +563,7 @@ export default function Gallery() {
             <span className="rounded-card p-4 text-caption shadow-dialog">dialog</span>
           </Row>
         </Part>
-        <Part title="Colors">
+        <Part title="Colors" rules="COL-1 to COL-5, KEY-8">
           <Colors />
         </Part>
       </main>

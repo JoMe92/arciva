@@ -165,6 +165,10 @@ const texts: Texts = {
     'Keine Verbindung. Deine Änderungen werden später gesendet.',
   'No connection. You see what is on this phone.':
     'Keine Verbindung. Du siehst, was auf diesem Handy ist.',
+  'Opens only with the server': 'Öffnet sich nur mit dem Server',
+  // components/PlaceSign.tsx
+  'opens only with the server': 'öffnet sich nur mit dem Server',
+  'opens without a connection': 'öffnet sich ohne Verbindung',
   // components/OriginalsSettings.tsx
   'This folder is not prepared yet. Run the command from the documentation on the server.':
     'Dieser Ordner ist noch nicht vorbereitet. Führe auf dem Server den Befehl aus der Dokumentation aus.',

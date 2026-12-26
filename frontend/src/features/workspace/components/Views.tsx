@@ -23,6 +23,8 @@ import { FilmEditsContext, finishedThumb, useFilmThumb } from '../film/filmThumb
 import { profilePreviewUrl } from '../../../shared/api/profiles'
 import type { CropDraft } from '../cropUtils'
 import BrokenPhoto from '../../../components/BrokenPhoto'
+import PlaceSign, { placeText } from '../../../components/PlaceSign'
+import { usePhotoPlaces, type PhotoPlace } from '../../../shared/photoPlaces'
 import { RawPlaceholderFrame } from '../../../components/RawPlaceholder'
 import PendingPhoto from '../../../components/PendingPhoto'
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, StackIcon } from './icons'
@@ -95,6 +97,17 @@ export function GridView({
   handle?: React.RefObject<GridHandle | null>
 }) {
   const thumbSize = useThumbSize()
+  const fileOf = useCallback(
+    (photo: Photo) =>
+      isBroken(photo)
+        ? undefined
+        : // Films are never kept.
+          photo.type === 'VIDEO'
+          ? null
+          : (developedPreview(photo, adjustmentsOf?.(photo.id)) ?? undefined),
+    [adjustmentsOf]
+  )
+  const placeOf = usePhotoPlaces(items, fileOf)
   if (compact) {
     return (
       <PhotoGridLayout
@@ -123,6 +136,7 @@ export function GridView({
                   ? t('Select {name}', { name: p.name || t('photo') })
                   : t('Open {title}', { title: p.name || t('photo') }),
                 problemOf(p),
+                placeText(placeOf(p)),
               ]
                 .filter(Boolean)
                 .join(', ')}
@@ -145,7 +159,7 @@ export function GridView({
                   {typeLabel(p)}
                 </span>
               ) : null}
-              <CompactThumbBadges photo={p} />
+              <CompactThumbBadges photo={p} place={placeOf(p)} />
               {selecting ? (
                 <span className="absolute right-1.5 top-1.5">
                   <SelectMark selected={selected} />
@@ -211,7 +225,12 @@ export function GridView({
                 })
               }
               onDoubleClick={() => onOpen(idx)}
-              aria-label={t('Open {value}', { value: p.name || t('photo') })}
+              aria-label={[
+                t('Open {value}', { value: p.name || t('photo') }),
+                placeText(placeOf(p)),
+              ]
+                .filter(Boolean)
+                .join(', ')}
             >
               {passing ? null : (
                 <GridImage
@@ -223,7 +242,7 @@ export function GridView({
                 />
               )}
             </button>
-            <ThumbContent p={p} />
+            <ThumbContent p={p} place={placeOf(p)} />
             <StackButton
               photo={p}
               onToggle={onToggleStack}
@@ -425,16 +444,18 @@ const NO_ADJUSTMENTS = {}
 const sizeForCrop = (sizes: string, state: QuickFixState | null | undefined) =>
   `${Math.round(parseInt(sizes, 10) / (state?.crop.rect?.width ?? 1))}px`
 
-function CompactThumbBadges({ photo }: { photo: Photo }) {
+function CompactThumbBadges({ photo, place }: { photo: Photo; place?: PhotoPlace }) {
   const suggestion = openSuggestion(photo, useContext(SuggestionsContext))
-  const fromPhone = photo.source === 'phone'
+  // Two phones on one photo would only confuse.
+  const fromPhone = photo.source === 'phone' && !place
   if (
     !photo.rating &&
     !photo.picked &&
     photo.tag === 'None' &&
     !photo.hasEdits &&
     !suggestion &&
-    !fromPhone
+    !fromPhone &&
+    !place
   )
     return null
   return (
@@ -448,6 +469,7 @@ function CompactThumbBadges({ photo }: { photo: Photo }) {
       <SuggestionBadge suggestion={suggestion} onPhoto />
       {photo.picked ? <CheckIcon className="h-3.5 w-3.5" aria-label={t('Picked')} /> : null}
       {photo.hasEdits ? <span title={t('Has adjustments')}>±</span> : null}
+      {place ? <PlaceSign place={place} /> : null}
       {fromPhone ? <PhoneIcon className="h-3.5 w-3.5" aria-label={t('From the phone')} /> : null}
       {photo.tag !== 'None' ? (
         <span
@@ -1476,7 +1498,7 @@ export function DetailView({
   )
 }
 
-export function ThumbContent({ p }: { p: Photo }) {
+export function ThumbContent({ p, place }: { p: Photo; place?: PhotoPlace }) {
   return (
     <div className="pointer-events-none absolute top-1 left-1 flex items-center gap-1 text-[11px]">
       {/* Most photos are JPEG files, so only the others are named. */}
@@ -1491,6 +1513,11 @@ export function ThumbContent({ p }: { p: Photo }) {
           title={t('Has adjustments')}
         >
           ±
+        </span>
+      ) : null}
+      {place ? (
+        <span className="badge badge--photo">
+          <PlaceSign place={place} />
         </span>
       ) : null}
     </div>

@@ -4,11 +4,13 @@ import { withBase } from '../../../shared/api/base'
 import type { ImageHubAsset } from '../../../shared/api/hub'
 import { openSuggestion, SuggestionBadge } from '../../ai/suggestions'
 import BrokenPhoto from '../../../components/BrokenPhoto'
+import PlaceSign, { placeText } from '../../../components/PlaceSign'
 import { SelectButton, SelectMark } from '../../../components/SelectMark'
 import type { HubTile, HubViewMode } from '../types'
 import { GoesHomeIcon } from '../../../shared/icons/GoesHomeIcon'
 import { PhoneIcon } from '../../../shared/icons/PhoneIcon'
 import { photoDateLabel } from '../utils'
+import type { PhotoPlace } from '../../../shared/photoPlaces'
 import { pictureFormat } from '../../../shared/photoFiles'
 import { t, count } from '../../../shared/i18n'
 
@@ -24,6 +26,8 @@ type AssetTileProps = {
   passing?: boolean
   /** Not yet on the storage at home, so only this server has it. */
   goesHome?: boolean
+  /** Without a connection: whether it opens from this phone. */
+  place?: PhotoPlace
   /** Width in the grid, to load a photo that is sharp enough. */
   width?: number
   onClick: (event: React.MouseEvent) => void
@@ -107,6 +111,7 @@ export default function AssetTile({
   disabled,
   passing,
   goesHome,
+  place,
   width = compact ? 128 : 256,
   onClick,
   onSelect,
@@ -134,10 +139,16 @@ export default function AssetTile({
 
   const badge = 'rounded-full bg-black/70 px-2 py-0.5 text-[11px] font-semibold text-white'
   const typeBadge =
-    type === 'JPEG' && !goesHome && !fromPhone ? null : (
+    type === 'JPEG' && !goesHome && !fromPhone && !place ? null : (
       <span className="absolute left-1.5 top-1.5 flex gap-1">
         {type === 'JPEG' ? null : <span className={badge}>{type}</span>}
-        {fromPhone ? (
+        {place ? (
+          <span className={`${badge} flex items-center`}>
+            <PlaceSign place={place} />
+          </span>
+        ) : null}
+        {/* Two phones on one photo would only confuse. */}
+        {fromPhone && !place ? (
           <span className={`${badge} flex items-center`} title={t('From the phone')}>
             <PhoneIcon className="h-3.5 w-3.5" />
           </span>
@@ -175,7 +186,7 @@ export default function AssetTile({
       onContextMenu={onContextMenu}
       disabled={disabled}
       aria-pressed={selected}
-      aria-label={`${name}, ${date}${primary.type === 'VIDEO' ? t(', video') : ''}${primary.exported ? t(', export') : ''}${primary.broken ? t(', could not be read') : ''}${tile.phone ? t(', only on this phone') : ''}${fromPhone ? t(', from the phone') : ''}${goesHome ? t(', not at home yet') : ''}${disabled ? t(', already in this project') : ''}`}
+      aria-label={`${name}, ${date}${primary.type === 'VIDEO' ? t(', video') : ''}${primary.exported ? t(', export') : ''}${primary.broken ? t(', could not be read') : ''}${tile.phone ? t(', only on this phone') : ''}${fromPhone ? t(', from the phone') : ''}${goesHome ? t(', not at home yet') : ''}${place ? `, ${placeText(place)}` : ''}${disabled ? t(', already in this project') : ''}`}
       className={`relative flex h-full w-full min-w-0 overflow-hidden text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed ${
         list
           ? 'items-center gap-3 rounded-lg border bg-[var(--surface,#FFFFFF)] px-3'
@@ -208,6 +219,7 @@ export default function AssetTile({
               {fromPhone ? ` · ${t('From the phone')}` : null}
             </span>
           </span>
+          {place ? <PlaceSign place={place} className="h-5 w-5 text-text-muted" /> : null}
           <span className="hidden w-28 text-xs text-[var(--text-muted,#6B645B)] md:block">
             {primary.width && primary.height ? `${primary.width} × ${primary.height}` : ''}
           </span>

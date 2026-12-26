@@ -184,9 +184,9 @@ async def sort_photos(
 ) -> int:
     """Find the kind of these photos of a phone, as far as it can be told by now.
 
-    The look only decides about photos that no rule knows: a screenshot of a letter
-    stays a screenshot. What the AI or the user said stays as it is. It is not committed.
-    Returns how many have another kind than before.
+    A screenshot of a letter stays a screenshot, but a letter that somebody has sent is a
+    document. Once the model has looked, it is the one who said so. What the AI or the
+    user said stays as it is. It is not committed. Returns how many have another kind than before.
     """
     asset = models.Asset
     changed = 0
@@ -229,7 +229,8 @@ async def sort_photos(
                 row.camera,
             )
             now[row.id] = Kind(ruled or PHOTO, "rule")
-            if ruled is None and (row.format or "").upper() not in VIDEO_FORMATS:
+            film = (row.format or "").upper() in VIDEO_FORMATS
+            if ruled != SCREENSHOT and not film:
                 unknown.append(row.id)
         if unknown:
             looks = (
@@ -237,9 +238,10 @@ async def sort_photos(
             ).all()
             if looks:
                 kinds = by_look(subjects.as_rows([look.vector for look in looks]))
-                now |= {
-                    look.id: Kind(kind, "model") for look, kind in zip(looks, kinds)
-                }
+                for look, kind in zip(looks, kinds):
+                    if now[look.id].kind == RECEIVED and kind != "document":
+                        kind = RECEIVED
+                    now[look.id] = Kind(kind, "model")
         groups: dict[Kind, list[UUID]] = {}
         for row in rows:
             if Kind(row.kind, row.kind_by) != now[row.id]:

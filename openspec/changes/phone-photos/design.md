@@ -385,7 +385,7 @@ A phone screen is 1,080 to 1,344 px wide. So:
 | `note` | Shot to remember something for a short time: price tag, parking place, label, serial number | Model of the look |
 | `received` | Picture from a messenger, a download, a meme | Album such as "WhatsApp Images", "Telegram", "Download", no camera in the metadata |
 
-`assets.kind_by` says who found it: `rule`, `model`, `ai` or `user`. A later source replaces an earlier one in this order, and nothing replaces the user. One exception: the model only decides where no rule fits. The picture of a letter on the screen is a screenshot, whatever the model sees in it.
+`assets.kind_by` says who found it: `rule`, `model`, `ai` or `user`. A later source replaces an earlier one in this order, and nothing replaces the user. Two exceptions: the picture of a letter on the screen is a screenshot, whatever the model sees in it. And of a received picture the model only says whether it is a document. Once it has looked, `kind_by` is `model`, also if the kind stays as it was. So the AI functions know which photos nobody has looked at yet.
 
 A rule that finds nothing stores `photo`. So an empty kind means that nobody has looked, as with photos from before. The user can have these sorted with a button, and can also take back a change by hand: Arciva then finds the kind out again.
 

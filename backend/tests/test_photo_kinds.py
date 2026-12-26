@@ -136,7 +136,7 @@ async def test_the_import_sorts_photos_of_a_phone(
 
 @pytest.mark.asyncio
 async def test_the_recognition_finds_documents(
-    client, scan, seen, kind_of  # noqa: F811
+    client, scan, seen, kind_of, monkeypatch  # noqa: F811
 ):
     await _switch(client)
 
@@ -151,6 +151,11 @@ async def test_the_recognition_finds_documents(
     # The picture of a letter on the screen is still a screenshot.
     ruled = {"name": "Screenshot_1.jpg", "source": "phone"}
     assert await look(DOCUMENT, **ruled) == ("screenshot", "rule")
+    # Somebody has sent a letter, or something else.
+    received = {**phone, "kind": "received"}
+    monkeypatch.setattr(photo_kinds, "by_rule", lambda *_: "received")
+    assert await look(DOCUMENT, **received) == ("document", "model")
+    assert await look(PHOTO, **received) == ("received", "model")
     for by in ("ai", "user"):
         said = {"source": "phone", "kind": "note", "kind_by": by}
         assert await look(DOCUMENT, **said) == ("note", by)

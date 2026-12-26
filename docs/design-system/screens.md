@@ -162,11 +162,15 @@ Desktop                                                    Phone
 | Comparing, `CompareDialog.tsx` | Back, top left | Each photo has its own stars, pick and reject |
 | Slideshow, `Slideshow.tsx` | "Close", among the controls | Bottom centre. They leave while it plays |
 | Editor of a collage, `CreationEditor.tsx` | Back, top left | Header: title, state of saving, "Export", menu. Panel at the right, or below on a phone |
-| Shared gallery for a visitor, `SharedGallery.tsx` | "Close", top right | No header of the app, no navigation. A bar at the bottom while choosing |
+| Similar photos, `SimilarViewer.tsx` | Back, top left | Top: name, position, the mark for the trash. Bottom: the shots of the group |
+| Shared gallery for a visitor, `SharedGallery.tsx` | Back, top left | No header of the app, no navigation. A bar at the bottom while choosing |
+| Preview of a film, `FilmPreview.tsx` | "Close", among the controls | Bottom: "Play", position, "Close" |
+
+The way out follows DLG-11: a view that is opened from a grid goes back with an arrow at the top left, which is `.icon-button`, and on a photo also `.icon-button--photo`. What plays by itself ends with "Close" among its controls, as `.btn--photo`. A project is no such view: it keeps its frame, and changes between "Grid" and "Detail" in the header.
 
 ## Dialogs
 
-A dialog is `ModalShell.tsx`: title and "×", content that scrolls, and a footer with "Cancel" at the left of the action. On a phone it is a sheet at the bottom ([Dialog](components.md#dialog)).
+A dialog is `ModalShell.tsx`: title and "×", content that scrolls, and a footer with "Cancel" at the left of the action, or with "Done" alone where it saves by itself (DLG-10). On a phone it is a sheet at the bottom ([Dialog](components.md#dialog)).
 
 - **Settings**, `GeneralSettingsDialog.tsx`: one page with the parts "General", "Account", "AI", "Photos" and "Server", and `SectionNav.tsx` above it, which leads to them. A part consists of sections with a title, one sentence, and the controls. The footer only has "Close", because every change counts at once.
 - **Settings of a project**, `ProjectSettingsDialog.tsx`: name, description, client, tags, cover and backup. It saves by itself and says so in the footer, beside "Done". Archiving and deleting are at the left of the footer.
@@ -185,5 +189,5 @@ Here the screens differ, and no rule says which one is right. Each is an open [f
 | Filters | A popover or sheet in a project, a block above the photos in the library and on the page of projects | D62 |
 | Search, order, size of tiles | A field in the library, but inside the filters elsewhere. Only a project can be sorted. The size is a slider in a project and fixed in the library | D62 |
 | Beginning to choose | "Select" in the library, nothing on a desktop in a project, a tap in the trash | D63 |
-| Leaving an open photo, and the next one | Four places for the way out, four for the arrows | D64 |
+| The next photo | Four places for the arrows | D64 |
 | Importing | Header in the library, left panel in a project, only the empty page on the page of projects | D66 |

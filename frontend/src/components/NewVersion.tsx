@@ -16,7 +16,7 @@ export default function NewVersion() {
       closeLabel={t('Later')}
       onClose={() => setLater(true)}
       actions={
-        <button type="button" onClick={load} className="btn btn--primary btn--compact">
+        <button type="button" onClick={load} className="btn btn--secondary btn--compact">
           {t('Load it')}
         </button>
       }

@@ -273,6 +273,7 @@ const texts: Texts = {
   Destination: 'Ziel',
   // features/hub/components/SimilarViewer.tsx
   'Back to the groups': 'Zurück zu den Gruppen',
+  'Back to the gallery': 'Zurück zur Galerie',
   '{value} of {length} · Suggested': '{value} von {length} · Vorschlag',
   '{value} of {length}': '{value} von {length}',
   'Move to the trash (X)': 'In den Papierkorb legen (X)',

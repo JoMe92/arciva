@@ -12,8 +12,7 @@ type VideoPlayerProps = {
   onNext?: () => void
 }
 
-const step =
-  'absolute top-1/2 flex h-control w-control -translate-y-1/2 items-center justify-center rounded-full bg-(--photo-control) text-(--on-photo)'
+const step = 'icon-button icon-button--photo absolute top-1/2 -translate-y-1/2'
 
 /** Plays the original of a video, or offers it if the browser does not know its format. */
 export default function VideoPlayer({

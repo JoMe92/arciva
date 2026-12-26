@@ -139,7 +139,7 @@ export default function ProjectFields({
                 type="button"
                 onClick={addTag}
                 disabled={!newTag.trim()}
-                className="h-11 rounded-full border border-[var(--border,#E1D3B9)] px-5 text-[13px] font-semibold hover:border-[var(--text,#1F1E1B)] disabled:opacity-40"
+                className="btn btn--secondary"
               >
                 {t('Add')}
               </button>

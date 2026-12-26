@@ -101,11 +101,7 @@ export function PrintDialog({
         title={t('Ready to print')}
         subtitle={countPages(pages)}
         onClose={onClose}
-        footerRight={
-          <button type="button" onClick={onClose} className="btn btn--secondary">
-            {t('Done')}
-          </button>
-        }
+        done
       >
         <SkippedPhotos names={skipped} />
         <p className="text-body">

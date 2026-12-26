@@ -375,7 +375,9 @@ export function InspectorPanel({
                       </p>
                     ) : null}
                     {metadataError ? (
-                      <p className="text-xs text-[var(--danger,#C73A37)]">{metadataError}</p>
+                      <p role="alert" className="message message--danger">
+                        {metadataError}
+                      </p>
                     ) : null}
                     {warnings}
                   </div>

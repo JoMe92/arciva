@@ -7,6 +7,7 @@ import { ComputerIcon, DriveIcon, ServerIcon } from './icons'
 import StateSign from './StateSign'
 import { STORAGE_STATES, type Tone } from './words'
 import { t } from '../../shared/i18n'
+import { formatNumber } from '../../shared/format'
 
 type Part = {
   Icon: ComponentType<SVGProps<SVGSVGElement>>
@@ -19,7 +20,9 @@ type Part = {
 function helpersPart({ helpers }: DevicesOverview): Omit<Part, 'Icon' | 'role'> {
   const there = helpers.filter(({ state }) => state === 'working' || state === 'ready')
   const name =
-    helpers.length === 1 ? helpers[0].name : t('{length} computers', { length: helpers.length })
+    helpers.length === 1
+      ? helpers[0].name
+      : t('{length} computers', { length: formatNumber(helpers.length) })
   if (!helpers.length) return { name: t('None yet'), word: t('Not connected'), tone: 'quiet' }
   if (!there.length) return { name, word: t('None is ready'), tone: 'quiet' }
   const busy = there.some(({ state }) => state === 'working')

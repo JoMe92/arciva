@@ -1,7 +1,7 @@
 package io.github.jome92.arciva.card
 
+import io.github.jome92.arciva.backup.BackupQueue
 import io.github.jome92.arciva.backup.ImportFolder
-import io.github.jome92.arciva.backup.PhoneMedia
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -27,8 +27,8 @@ class CardTest {
     @Test
     fun copiesFindTheirProject() {
         val imports = listOf(ImportFolder("DCIM/Arciva/Party", "me", "7", null))
-        assertEquals("7", PhoneMedia.importOf("DCIM/Arciva/Party/100_FUJI", imports)?.project)
-        assertNull(PhoneMedia.importOf("DCIM/Arciva/Party 2", imports))
-        assertNull(PhoneMedia.importOf(null, imports))
+        assertEquals("7", BackupQueue.importOf("DCIM/Arciva/Party/100_FUJI", imports)?.project)
+        assertNull(BackupQueue.importOf("DCIM/Arciva/Party 2", imports))
+        assertNull(BackupQueue.importOf(null, imports))
     }
 }

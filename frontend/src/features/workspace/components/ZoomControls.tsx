@@ -1,5 +1,6 @@
 import type { PointerEvent, ReactNode } from 'react'
 import { MinusIcon, PlusIcon } from './icons'
+import { formatPercent } from '../../../shared/format'
 import { t } from '../../../shared/i18n'
 import { fixed } from '../../../shared/language'
 
@@ -49,7 +50,10 @@ export function ZoomControls({
     const box = event.currentTarget.getBoundingClientRect()
     onMove((event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height)
   }
-  const closeName = realZoom === closeZoom ? t('Show at 100 %') : t('Look closely')
+  const closeName =
+    realZoom === closeZoom
+      ? t('Show at {percent}', { percent: formatPercent(1) })
+      : t('Look closely')
   const percent = (value: number) => `${value * 100}%`
   return (
     <div className="absolute bottom-3 right-3 z-20 flex flex-col items-end gap-2">
@@ -101,11 +105,7 @@ export function ZoomControls({
           onClick={() => onZoom(zoomed ? minZoom : closeZoom)}
           className={`${button} min-w-14 tabular-nums`}
         >
-          {realZoom
-            ? `${Math.round((100 * zoom) / realZoom)} %`
-            : zoomed
-              ? `${fixed(zoom, 1)}×`
-              : t('Fit')}
+          {realZoom ? formatPercent(zoom / realZoom) : zoomed ? `${fixed(zoom, 1)}×` : t('Fit')}
         </button>
         <button
           type="button"

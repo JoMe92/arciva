@@ -1,3 +1,4 @@
+import SwitchRow from '../../../components/SwitchRow'
 import MirrorIcon from '../../../components/MirrorIcon'
 import TurnIcon from '../../../components/TurnIcon'
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -452,16 +453,11 @@ function QuickFixPanelComponent({
       {!disableMessage && selectionCount > 1 ? (
         <div className={compact ? 'px-1' : 'px-4 py-1'}>
           {onApplyToSelectionChange ? (
-            <label className="flex min-h-9 items-center justify-between gap-2 text-xs font-medium text-text pointer-coarse:min-h-11">
-              {t('Edit all {selectionCount} selected photos', { selectionCount })}
-              <input
-                type="checkbox"
-                role="switch"
-                className="switch"
-                checked={applyToSelection}
-                onChange={(e) => onApplyToSelectionChange(e.target.checked)}
-              />
-            </label>
+            <SwitchRow
+              label={t('Edit all {selectionCount} selected photos', { selectionCount })}
+              checked={applyToSelection}
+              onChange={onApplyToSelectionChange}
+            />
           ) : null}
           <p role="status" className="text-caption text-text-muted">
             {several

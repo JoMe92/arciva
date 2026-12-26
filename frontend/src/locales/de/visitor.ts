@@ -11,8 +11,8 @@ const texts: Texts = {
   Name: 'Name',
   'Others with this link see it beside your comments. No account is needed.':
     'Andere mit diesem Link sehen ihn neben deinen Kommentaren. Ein Konto brauchst du nicht.',
-  'Send {n} chosen photo': '{n} ausgewähltes Foto senden',
-  'Send {n} chosen photos': '{n} ausgewählte Fotos senden',
+  'Send {n} selected photo': '{n} ausgewähltes Foto senden',
+  'Send {n} selected photos': '{n} ausgewählte Fotos senden',
   'Sending…': 'Wird gesendet…',
   Send: 'Senden',
   'Afterwards, your selection cannot be changed, unless the photographer allows it again. Comments stay possible.':
@@ -35,8 +35,8 @@ const texts: Texts = {
   'Place marked': 'Stelle markiert',
   'Remove the mark': 'Markierung entfernen',
   'Send comment': 'Kommentar senden',
-  Chosen: 'Ausgewählt',
-  Choose: 'Auswählen',
+  Selected: 'Ausgewählt',
+  Select: 'Auswählen',
   'Photo {value} of {length}': 'Foto {value} von {length}',
   'Photo {value}': 'Foto {value}',
   '{value} of {length}': '{value} von {length}',
@@ -76,7 +76,7 @@ const texts: Texts = {
   'available until {date}': 'verfügbar bis {date}',
   'Download all photos': 'Alle Fotos herunterladen',
   'Which photos': 'Welche Fotos',
-  'Nothing chosen yet. Tap the circle on a photo.':
+  'Nothing selected yet. Tap the circle on a photo.':
     'Noch nichts ausgewählt. Tippe auf den Kreis an einem Foto.',
   'No photo has a comment yet.': 'Noch kein Foto hat einen Kommentar.',
   'About the whole gallery': 'Zur ganzen Galerie',
@@ -85,12 +85,12 @@ const texts: Texts = {
   Privacy: 'Datenschutz',
   'Shared with Arciva': 'Geteilt mit Arciva',
   'Send selection': 'Auswahl senden',
-  '<0>{chosen}</0> chosen': '<0>{chosen}</0> ausgewählt',
-  '<0>{chosen} of {limit}</0> chosen': '<0>{chosen} von {limit}</0> ausgewählt',
-  '<0>{chosen} of {limit}</0> chosen, {value} more than agreed':
+  '<0>{chosen}</0> selected': '<0>{chosen}</0> ausgewählt',
+  '<0>{chosen} of {limit}</0> selected': '<0>{chosen} von {limit}</0> ausgewählt',
+  '<0>{chosen} of {limit}</0> selected, {value} more than agreed':
     '<0>{chosen} von {limit}</0> ausgewählt, {value} mehr als vereinbart',
   'Open photo {value}': 'Foto {value} öffnen',
-  'Choose photo {value}': 'Foto {value} auswählen',
+  'Select photo {value}': 'Foto {value} auswählen',
   'That was too often. Please wait a moment.': 'Das war zu oft. Bitte warte einen Moment.',
   'That is not possible any more. Load the page again.': 'Das geht nicht mehr. Lade die Seite neu.',
   'That did not work. Please try again.': 'Das hat nicht geklappt. Bitte versuche es noch einmal.',
@@ -98,6 +98,7 @@ const texts: Texts = {
   Cancel: 'Abbrechen',
   'Close {title}': '{title} schließen',
   'Close dialog': 'Dialog schließen',
+  Done: 'Fertig',
   'The preview is not ready yet.': 'Die Vorschau ist noch nicht fertig.',
 }
 export default texts

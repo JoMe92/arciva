@@ -17,7 +17,6 @@ const texts: Texts = {
     'Kein Foto enthält diese Wörter. Die Suche nach Bedeutung achtet darauf, was auf den Fotos zu sehen ist.',
   'Your filters hide all photos. Try lowering the minimum rating or clearing the color/type filters.':
     'Deine Filter blenden alle Fotos aus. Verringere die Mindestbewertung oder entferne die Filter für Farbe und Dateityp.',
-  'Reset filters': 'Filter zurücksetzen',
   // features/workspace/components/CompareButton.tsx
   'Hold to show the original': 'Gedrückt halten, um das Original zu sehen',
   'Hold to show the original (B)': 'Gedrückt halten, um das Original zu sehen (B)',
@@ -32,7 +31,7 @@ const texts: Texts = {
   'Zoom out': 'Verkleinern',
   'Zoom out (−)': 'Verkleinern (−)',
   'Fit the photo (Z)': 'Ganzes Foto zeigen (Z)',
-  'Show at 100 %': 'Mit 100 % zeigen',
+  'Show at {percent}': 'Mit {percent} zeigen',
   'Look closely': 'Genau ansehen',
   '{action} (Z)': '{action} (Z)',
   'Zoom out (-)': 'Verkleinern (-)',
@@ -217,6 +216,7 @@ const texts: Texts = {
   'Your looks could not be loaded.': 'Deine Looks konnten nicht geladen werden.',
   'Your looks': 'Deine Looks',
   'Delete {name} for good': '{name} endgültig löschen',
+  '“{name}” will be deleted for good.': '„{name}“ wird endgültig gelöscht.',
   'Built-in looks': 'Mitgelieferte Looks',
   'Built in': 'Mitgeliefert',
   'Looks by the assistant': 'Looks vom Assistenten',
@@ -282,7 +282,7 @@ const texts: Texts = {
   approximated: 'angenähert',
   'Arciva Standard': 'Arciva Standard',
   'The profiles could not be loaded.': 'Die Profile konnten nicht geladen werden.',
-  'Loading profiles…': 'Profile werden geladen…',
+  'Loading the profiles…': 'Profile werden geladen…',
   'This RAW file cannot be developed. You see and edit the picture the camera made.':
     'Diese RAW-Datei kann nicht entwickelt werden. Du siehst und bearbeitest das Bild, das die Kamera erzeugt hat.',
   'set in the camera': 'in der Kamera eingestellt',

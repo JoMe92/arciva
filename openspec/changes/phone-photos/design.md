@@ -1,0 +1,521 @@
+# Photos of the phone
+
+## In short
+
+- A photo knows **where it comes from**. "Phone" is a property of the photo, not a keyword that a user could lose by editing texts. In the data it is called `source`, because `origin` already means original or export.
+- A photo of a phone has a **kind**: photo, screenshot, document, note or received. Rules and the model of the search by the look find it on the server, and nothing leaves it. With the AI functions and the consent, the AI may also set or correct it.
+- The AI adds a **suggested X**, as it already suggests stars and picks. It is strict for phone photos only, and only after the user has allowed the AI for them.
+- The **backup has rules**: albums → project → network. Two background runs send the files: one on networks that are not metered, one for the rules that allow mobile data.
+- On mobile data the app is **saving**: changes and lists cross the network, pictures only if the user asks. Photos without a picture on the phone stay visible as blurred tiles.
+- The phone gets a **local library**: photos of the gallery, projects and changes, kept on the phone. With it, photos can be edited before their backup, and the app works **with no server at all**. A server can be connected later, and nothing is lost.
+- **Stars and edits need a project**, as everywhere in Arciva. A rule without a project only backs up.
+- **Changes are sent while the app is open.** Stars, flag and label travel with the upload of the photo, so a photo that arrives at night has them at once.
+- **Nothing is dropped by time.** Changes of a photo that is gone from the gallery stay until the user removes them.
+- All of it builds on what exists: checksums, uploads that continue, the log of the backup, the reject flag, the trash, known files, the filters of the library.
+
+## What exists, and what it is used for
+
+| Exists | Used for | What the check showed |
+| --- | --- | --- |
+| Backup with `WorkManager`, albums, `BackupLog` per file | Rules, state per file | A waiting run keeps the condition it was planned with. So two runs are needed |
+| Card imports send into a project through the same `Sender` (`SourceFile.project`), and create a missing project with the ID from the phone | Project of a rule | `Sender` sends every file that has a project, whatever the server says about its checksum. Right for a card, wrong for a rule |
+| `folder` in `UploadInitIn`, sent by the backup | Album, as a hint for the kind | |
+| Flag `rejected`, shown as X | What a suggested deletion becomes | |
+| Stars, flags, labels and edits | Work with photos of the phone | They belong to a photo in a project, not to a photo. The library has neither ratings nor an editor. A change for a photo without a project is answered with "gone", and the interface then drops it |
+| Suggested stars and picks from `photo_analyses.score` | Pattern for the suggested X | |
+| Model for the search by the look (`LOOK_MODEL`), turns words and pictures into vectors | Kinds without the AI | It belongs to the recognition of things, which is off at first. It runs after the photo waits for the AI, or never |
+| Similar photos with "Keep the best" | Copies of the same shot | |
+| Trash, and deleted files stay known | Deleted photos do not come back with the next backup | Only if a rule does not send like a card import |
+| "Free up space" with a check of each checksum, which answers `trashed` or `deleted` | Delete from the phone | |
+| Filters as JSON, also in smart albums | Filter by source and kind | The key `origin` is taken: it means original or export, and the server refuses other values. The map and the facets take no filters today. The list of a project is filtered in the browser |
+| Lists that are read from indexes with all their columns ([ADR-0014](../../../docs/architecture/adrs/ADR-0014-lean-photo-list.md)) | The filter in large libraries | An index only for phone photos does not help "without phone photos" |
+| IDs of photos | Changes before the backup | The server makes the ID today, and for a file the account already has, it answers with the photo that exists |
+| Outbox of the interface for waiting changes | Changes before the backup | It is in the storage of the WebView, which is gone when the address changes. The system may also empty it (not confirmed, see [research.md](research.md#10-storage-of-a-webview-on-android)) |
+| `OfflineServer`, which answers from the phone when there is no connection | Saving data | It only sees what the page reads: lists and pictures. Not uploads by hand, films or downloads |
+| The app serves photos of the gallery, and the renderer of the interface edits and exports | Pictures of the local library | Only 64 to 2048 px, and whole files only for JPEG, PNG, WebP and GIF. HEIC needs a new address. Before Android 10 the system only gives a small picture of a photo |
+| Everything in JSON ends in `send` in `shared/api/send.ts` | The local library | 7 calls of `fetch` are outside `shared/api/` and have to move |
+
+## Source
+
+`assets.source` is `phone`, `not-phone` or empty. Empty means that nobody has said. `not-phone` is only set by hand. On the screen `phone` reads "From the phone". It is a column and not a keyword, because:
+
+- filters over 300,000 photos need an index,
+- keywords are written to files and exports, and a user can remove them,
+- it has to stay true when texts are edited.
+
+**The name.** `origin` is taken: it means original or export, in the filters, in smart albums and on the screen, and the server refuses other values. So the new property is called **`source`**, as the column and as the key of the filter. `origin` stays what it is.
+
+**Who sets it.** Only the backup of the app, for files from the gallery of the phone. It sends `source: "phone"` with the start of the upload. These do not set it:
+
+- memory cards and drives, also if their files were copied to the phone first,
+- photos that other apps share with Arciva,
+- "From this device" in the import dialog, where a user may pick files of a camera.
+
+**A file that is already there.** If the server has the file from a computer, the source stays as it is. The first arrival decides.
+
+**Photos from before.** The app knows from its log what it has backed up. After the update it sends these once for each server, each with the ID of the photo and the checksum, and the server marks the photos. Marked are only entries of the log for which the phone itself began the upload, and whose file still exists outside the folder of card copies. A file that a computer brought first stays unmarked. The rest can be marked by hand. From now on the log keeps where a file came from.
+
+**By hand.** A user can set or remove the source for selected photos. A removed source is stored as `not-phone`. Then neither the backup nor the marking of photos from before changes it again.
+
+**Shown** as a small phone sign on the tile and as "From: Phone" in the details. The search finds these photos with "Handyfoto", "phone" and "Handy". The source is not written into files or exports.
+
+**RAW and JPEG.** Phones with RAW make both files. Both get the source, as both come from the backup.
+
+**Films** get the source as well.
+
+**The archive of a project** carries source, kind, who set the kind and "keep", so that a restored project is not unmarked.
+
+## Filter
+
+The filters of the library get **From the phone**, with the key `source`: all, without phone photos, only phone photos. It can be combined with the filter `origin`. It counts everywhere the filters count: library, map, smart albums, the photos of a project, the search by words, meaning and look.
+
+**Where it has to be built:** the filters of the library and of smart albums, the map and the facets (which take no filters today), the similar photos, the search by meaning and look before its candidates are limited, and the list of a project, which is filtered in the browser.
+
+**Older servers.** The app sends the new key only to a server that says it knows it.
+
+A filter that hides photos has to stay visible. The existing row above the photos names it ("Without phone photos") and removes it with one tap.
+
+The library does not start without phone photos: a hidden default makes photos seem lost. The filter is one tap, each device remembers it, and a smart album "Without phone photos" keeps it.
+
+**Indexes.** The lists are read from indexes that hold all their columns ([ADR-0014](../../../docs/architecture/adrs/ADR-0014-lean-photo-list.md)). An index only for phone photos does not help "without phone photos", the large case. So `source` and `kind` go into the indexes of the lists, under new names with the old ones replaced, and the rows that Rust builds grow by both. The placeholder of the blurred tile (see [On the way](#what-the-user-sees)) goes into the index of `assets` as well, because a column of the list that is missing in the index makes SQLite read the table again. That is about 40 bytes a photo.
+
+## Rules for the backup
+
+Today: `enabled`, `mobileData`, `albums`. New: a list of rules.
+
+```
+Rule
+  id          made on the phone
+  albums      IDs of albums of the phone; an album belongs to one rule
+  project     ID of a project. Without one the rule only backs up, as today
+  title       name of the project, in case the app has to create it
+  mobileData  whether mobile data may be used
+  from        files that came to the phone before are left out, or none
+```
+
+- The settings of today become the first rule, without a project. It backs up into the library as before.
+- **A rule without a project only backs up.** Its photos can be looked at. To rate and edit them, the user gives the rule a project, and the app offers "Phone photos".
+- **One project per rule.** Years are smart albums. A rule stays simple, and 30,000 photos in a project work.
+- **From a project:** its menu on the phone gets "Photos of this phone", which makes or changes the rule of this project. A new project can get it when it is created.
+- **A project that does not exist yet** is created by the backup with the ID from the phone, as card imports do it. It is created once: the rule remembers, for this server, that its project was created. After that, a project the server does not know was deleted by the user.
+- **A project that was deleted:** the photos still go to the server, into the library, so the backup never stops. Their changes wait on the phone, the rule says so and asks for a project. They follow once the photo is in one.
+- **`from`** lets a user start with today. Otherwise the first backup of a rule sends everything in its albums. It compares the time at which a file came to the phone, not the time it was taken. Otherwise a picture received today with an old date would be left out without a word. "This phone" counts what a rule leaves out.
+
+**A rule is not an import that somebody asked for.** Today `Sender` sends every file that has a project, whatever the server says about its checksum. That is right for a memory card, and wrong for a rule: a photo in the trash would come back. For a rule:
+
+- a new file is sent into the project,
+- a file the server has is only put into the project, without its bytes,
+- a file in the trash or a deleted one is not sent.
+
+**A rule counts for all photos of its albums**, from `from` on, also for those the server already has. The log keeps the project of each file. A file whose rule names another project waits again and is only put into that project, with two short requests a file. Nothing is taken out of a project by a rule.
+
+**Network.** Android cannot give one piece of work two conditions, and a waiting run keeps the condition it was planned with. So there are two runs:
+
+- `backup` on networks that are not metered, for everything.
+- `backup-mobile` on any network, only for files of rules with mobile data. It is planned again whenever such a file is added.
+- "Metered" is not the same as mobile: a Wi-Fi network can be metered, and the rules follow what Android says. On the screen and in this text, "Wi-Fi" stands for a network that is not metered and "mobile data" for a metered one, as Android reports them.
+- If the network changes during a file, the upload stops at the next part and continues later. That exists.
+- What rules send with mobile data is counted for the month (see [On the way](#on-the-way)).
+
+**Long backups.** With the target Android 15, work in the foreground of the kind "data sync" may run 6 hours a day while the app is in the background. With 10 Mbit/s that is about 27 GB. Uploads already continue per file. The first backup of a rule, which the user starts and watches, runs as a transfer that the user started (Android 14 and later). The page says that a large first backup takes several days, or one evening with the app open.
+
+**Other servers and accounts.** What a server has confirmed is kept per server and account, as the log of the backup already is: that a project was created, which photos have arrived, which were marked, and the answer about the AI. After a server is disconnected, rules and library stay and are "not connected". On another server the rules are shown again and start after the user has confirmed them.
+
+**Permissions.** If the user allows only selected photos (Android 14 and later), the backup stays off, as today. In a store, the access to all photos has to be declared, and a gallery with a backup fits what Google allows.
+
+**Imports by hand.** "From this device" in a project on the phone needs the open app today. It should use the same queue, with the network choice of the project. This is its own task (2.7), because the picker of Android gives other addresses than the gallery.
+
+## State of the backup
+
+The backup moves out of the settings to a page "This phone", reachable from the start page. Per rule:
+
+- backed up, waiting, failed, and the size of what waits,
+- why it waits: for Wi-Fi, for the server, for the permission, for another account, for the limit of the month, not connected,
+- when the last photo arrived, and what is sent now,
+- the photos that failed, with the reason and "Try again",
+- what the rule leaves out because of `from`,
+- that the rule has no project, or that its project was deleted and changes wait for one.
+
+The page also says:
+
+- how many changes wait,
+- how many photos no rule covers,
+- the photos that are gone from the gallery, and those that are "In the trash of Arciva" or "Deleted in Arciva" (see [The local library](#photos-that-are-gone-deleted-or-changed)),
+- the files that are too large for the server,
+- that a large first backup takes several days, or one evening with the app open.
+
+`BackupLog` gets the time at which a file was done, its rule, its project and where it came from. The tiles in the library keep "On phone", and say "Waits for Wi-Fi" where that is the reason. Space is freed on the same page.
+
+## The local library
+
+Two wishes need the same thing: to edit a photo before its backup, and to use the app with no server at all. Both mean that the phone itself knows photos, projects and changes. So this is built once, as the **local library**, and the server becomes a place it synchronises with. [research.md](research.md) compares the ways to build it.
+
+### What it is
+
+- **Where it sits.** Everything the interface asks in JSON ends in one function, `send` in `shared/api/send.ts`. There the local library answers for what the phone has, as a server would. Outside `shared/api/` there are 7 calls of `fetch` to move first.
+- **Its data** is a SQLite file of the app, not the storage of the WebView: photos with their ID, checksum and place in the gallery, projects, and stars, flags, labels and edits.
+- **Photos stay in the gallery.** Nothing is copied or changed. An ID made on the phone points to the file. Edits are values, as everywhere in Arciva.
+- **Pictures** never pass TypeScript: they are addresses in the page, which the app answers itself. Today the app serves photos of the gallery with 64 to 2048 px, and whole files only for JPEG, PNG, WebP and GIF. So the local library gives each photo addresses below `/_phone/`, in 256, 512, 1024 and 2048 px and as the decoded photo with a limit of pixels. Editing and export use the renderer of the interface, as kept projects do today.
+- The interface asks once what the place it talks to can do, the same question it asks an older server. What is missing is hidden, not broken.
+
+**What it answers** in the first step, as the meaning of "a photo of the phone can be edited": the user of the phone; projects (list, make with an ID, one, change); the photos of a project in its four orders, their order and their changes; putting photos into a project; stars, flags and labels; edits; one photo and its projects; the lists of the library and what changed in them; saved looks; versions of a photo; the settings that the workspace reads; and empty answers for profiles, lookup tables, suggestions, stacks and processing. These are about 30 of about 119 kinds of requests.
+
+**Hidden in the first step:** "Auto", the analysis of film, zoom beyond the preview, selection of objects, fill, dust, turning, masks and retouching, the export of the server, and developing RAW.
+
+**Masks and retouching** are pictures that the server stores and names. In the first step, the tools for brush, objects and retouching are hidden for photos that the server does not have. Later the local library keeps these pictures as files and sends them before the edits.
+
+**With a server, lists are merged.** The server filters, sorts, pages and counts its photos. Photos of the phone appear in the timeline without filters and in their projects. Filters by stars, flag, label, type and date are also applied to them by the local library. All other filters show photos of the server only, and the row of the filters says so. Without a server, the local library answers all lists alone.
+
+**Films** are in the timeline and in projects, can be rated and flagged, and open in the gallery. They are not edited.
+
+**Old phones.** Editing a photo of the phone needs Android 10 or later, because older versions only give a small picture of it.
+
+### Stars and edits need a project
+
+On the server, stars, flags, labels and edits do not belong to a photo. They belong to a photo in a project, and the library has neither ratings nor an editor. A change for a photo without a project is answered with "gone", and the interface then drops it. So:
+
+- **To rate or edit a photo of the phone, it has to be in a project.** A rule with a project puts its photos there. The app without a server makes the project "Phone photos" for the camera, and the timeline opens a photo in the workspace of its project.
+- A rule without a project only backs up. Its photos can be looked at, and the app offers to give the rule a project.
+- The backup puts a photo into the project of its rule. Every other project that the photo has on the phone is a change: after the upload, the interface puts the photo into these projects as well. That also holds for a photo whose rule has no project and which the user put into a project by hand.
+- The changes of the phone go to the photo in the project they were made in, also if the server has the file in other projects.
+- If the project was deleted, the changes wait on the phone until the photo is in a project again (see [Rules for the backup](#rules-for-the-backup)). An answer "gone" never drops a change of the local library.
+
+### Edit a photo before its backup
+
+With a server, a photo of the phone is in the local library until the server has it:
+
+- In a project it can be rated, flagged and edited at once. The changes are written to the phone at once and survive a restart.
+- The upload brings the ID and the checksum, and the changes follow.
+- If the server has the same file already, from a computer, there is one photo, and the changes are merged as for two devices.
+
+**The ID of a photo.** The server makes the ID of a photo today, and for a file the account already has, it answers with the photo that exists. So the ID of the phone is a wish:
+
+- The begin of an upload sends the ID of the phone. The answer always names the ID that counts.
+- If it differs, the local library changes its rows, its projects and its waiting changes to the new ID in one step, and tells the interface, so that open lists and the editor follow.
+- Starting again with the same ID gives the same upload and a new token. An ID that another account has is refused, and the phone makes a new one.
+- **The ID belongs to the content.** If another app changes the file in the gallery, its checksum is new: it gets a new row and a new ID. The old row keeps its state, and the app asks whether the edits go over to the new picture.
+- Several photos of the gallery with the same content become one photo on the server. On the phone their rows become one row with several places in the gallery, as soon as the checksum shows it and at the latest when the server names the ID. Their changes are merged as for two devices.
+
+**One store for changes.** All waiting changes are kept in the SQLite file of the app, also those for photos of the server, per server and account. Today they are in the storage of the WebView, which is gone when the address changes. The system may also empty it, which is not confirmed (see [research.md](research.md#10-storage-of-a-webview-on-android)). The update carries the old ones over before anything else. "Free up space" and "delete from the phone" ask this one store, and leave every photo that has a waiting change.
+
+**When changes are sent.**
+
+- Nobody sends changes while the app is closed. The background run sends files. Changes for a photo wait until its upload is complete, and the interface sends them when the app is open. Otherwise the protocol of changes would exist twice, in TypeScript and in Kotlin.
+- So the original of a photo can arrive at night without its edits. To keep it safe until then, **the upload itself carries the marks of the phone**: stars, flag, label, and that edits follow. The server stores the marks at once. A photo whose edits follow gets no suggested X until they have arrived.
+- Not in this change, but possible later, as a change of its own: *announced photos.* On mobile data the app sends what is small: checksum, name, date, a picture of 512 px and the changes, about 50 KB a photo. The server shows the photo as "Original still on the phone", on every device. Edits are safe before the original has moved. The original follows on Wi-Fi. `home-storage` knows such a state for originals that have not arrived at home. It is a new state on every device, so it waits.
+
+### Photos that are gone, deleted or changed
+
+- **Gone from the gallery.** The photo disappears from the timeline and from its projects. Its changes are never dropped because time has passed. They are dropped when the user removes the photo in Arciva, or confirms the list "Photos that are gone" on "This phone". So they are still there if the photo comes back, for example after a move between folders. While the permission is missing, a drive is absent or Android rebuilds its list of media, nothing counts as gone.
+- **How a row finds its file again.** The ID that Android gives a photo can change: after a move to another drive, after Android has rebuilt its list, and always on another phone. So a row keeps the drive, this ID, folder, name, size, the time the photo was taken, and the checksum. A file is looked for by its ID, then by name, size and time, then by checksum. On a new phone, on which the saved file of the edits was read, only the checksum counts. A row gets its checksum at the latest with its first change, so that no edit is without one.
+- **Deleted in Arciva before.** A photo of the phone whose file the account has in the trash or has deleted gets the state "In the trash of Arciva" or "Deleted in Arciva". It is counted on "This phone", keeps its changes, and has two actions: import it on purpose, or remove it from Arciva.
+- **Changed by another app.** The file gets a new row and a new ID, see above.
+
+### Without a server
+
+The first page offers two ways: **"Use Arciva on this phone"** and "Connect with a server". The app starts with the camera album, and others can be added, as the backup does. The interface gets an address of its own, which stays the same when a server is connected later, because the storage of a WebView belongs to one address ([research.md](research.md#10-storage-of-a-webview-on-android)).
+
+| Works on the phone alone | Needs a server |
+| --- | --- |
+| Timeline of the chosen albums, with their films | Backup, other devices, the browser |
+| Stars, flags and labels in a project, filters by them, by type and by date | Search by words, meaning and look |
+| The edits of the renderer that the first step does not hide, saved looks, copy and paste of edits | Developing RAW files, camera profiles |
+| Projects, made and filled on the phone | AI functions, recognition of people and things |
+| Export as JPEG with up to 24 megapixels, share, save to the gallery | Merging to HDR and panoramas, making films, photo books |
+| Memory cards, copied to the phone | Shared galleries |
+| Lock of the app | Kinds and suggested deletions, except screenshots by their album |
+
+- **No account.** The library belongs to the phone. The lock of the app protects it. The interface shows only the login without a user today, keeps no changes and imports nothing. So the local library answers as the user "this phone". On the side of the app, the pictures of the gallery, the list of its photos, the log, copies of memory cards and shared photos lose their tie to an account in the same way.
+- **RAW files** show the picture that the camera put inside them, and say that a server develops them. Android decodes DNG, and gives the picture inside the file if there is one. No official page says from which version, so this has to be tried (task 5.2).
+- **Removing a photo** from Arciva leaves it in the gallery. Deleting it from the phone is a second question, which Android asks again.
+- **Only selected photos allowed** (Android 14 and later): the app shows these and offers to allow all.
+- **The only copy of the edits is on the phone.** The settings say so, and offer to save them as a file. They offer it again from time to time, and at the first edit the app says that a lost phone loses the edits.
+- **No backup by Android.** The app has the backup of the system switched off, and it would take nothing above 25 MB. It stays off. The protection of edits without a server is "Save as a file".
+
+### A server later
+
+"Connect with a server" in the settings, at any time:
+
+1. The user logs in. The library of the phone now belongs to this account.
+2. The user sets the rules of the backup. Photos are sent with their IDs, projects are created with theirs, changes follow. Sending a project twice changes nothing, which the server already guarantees.
+3. Until a photo has arrived, it is "On phone", as above. Nothing has to be done at once, and nothing is asked twice.
+
+Photos that no rule covers stay on the phone only, with their changes. The page "This phone" counts them.
+
+**Whose library it is.** The library remembers the server, by its key, and the account it was connected with.
+
+- Only the same account on the same server takes it over without a question.
+- For another server the app asks: start with an empty library, while the old one is kept apart and locked, or take over the photos with new IDs for photos and projects.
+- Another account on the same server starts with an empty library, and the old one is kept apart and locked. It sees no photo, project or change of it.
+
+**Logging out** asks what happens with the library of the phone: it stays on the phone without an account, or it is removed from Arciva. Staying is the first choice, because it is the only copy of the edits. What was kept of the server is removed in both cases, as today.
+
+## On the way
+
+A phone is often on mobile data, and its user may not want to spend it. Today the app knows two states, connected and not. It needs a third.
+
+### Three states of the connection
+
+| State | When | What crosses the network |
+| --- | --- | --- |
+| **Full** | A network that is not metered | Everything |
+| **Saving** | A metered network, and the user chose "Changes and lists", or the amount of the month is used up | Changes and lists. No pictures, unless the user asks for them. Originals only for rules of the backup with mobile data, or if the user asks |
+| **None** | No network, or the server does not answer | Nothing. Exists |
+
+Changes are stars, flags, edits and projects: a few kilobytes. Lists say which photos exist: about 0.2 KB a photo. Both are cheap and keep devices in step, so Saving still sends and asks for them. The interface learns the state as it learns today that the connection is gone.
+
+**Three places, not one.** `OfflineServer` only sees what the page reads: lists and pictures. So Saving is built in three places:
+
+1. `OfflineServer` lets lists and changes through and holds back pictures. They are answered from the phone or with "not here".
+2. The interface asks the app before it sends or loads something large itself, such as an upload by hand, a film, a download or the full size for zoom.
+3. `Sender`, for the backup.
+
+The user chooses in "This phone":
+
+```
+With mobile data
+  ( ) Nothing
+  (•) Changes and lists                    the start
+  ( ) Also pictures, up to [ 500 MB ] a month
+  ( ) Everything
+Used this month: 120 MB of 500 MB
+```
+
+- **The start** is "Changes and lists", so that nobody is surprised by a bill. A limit for pictures is off until the user sets one, and then starts at 500 MB.
+- **The counter.** The app counts its own bytes on metered networks as they go, pictures and uploads apart, and corrects them with the numbers of Android, which come hours late. The limit is checked before each part of a file. A file that is larger than what is left of the month is not started on a metered network, and waits with the reason "limit of the month". At the limit the app falls back to Saving and says so.
+- **Choice and state.** The state follows from the network and the choice. On a metered network: with "Nothing" nothing crosses, also no changes and lists, as in None. With "Changes and lists" it is Saving. With an amount that is not used up, pictures are loaded as in Full. With "Everything" the network counts as Full. The backup follows its rules in every case.
+- The "Data Saver" of Android counts as Saving, unless "Nothing" is chosen.
+- **Rules of the backup with mobile data** (see above) are a choice of their own: their originals are sent on a metered network with every choice but "Nothing". They are counted for the month. If an amount is set and used up, they wait too, and the page says why.
+
+### What the user sees
+
+A photo is in one of these places, and its tile says which:
+
+| Where | Tile | What works without data |
+| --- | --- | --- |
+| Only on the phone | Picture, sign "On phone" | What the local library can, see there |
+| On both | Picture | Everything up to the picture that is on the phone |
+| On the server, picture on the phone | Picture | Look, rate, edit with the preview |
+| On the server, nothing on the phone | **Blurred colours and a cloud** | Rate, flag, move to a project or the trash |
+
+**The blurred tile.** Each photo gets a tiny picture that is part of the list (`assets.placeholder`). It is a ThumbHash: about 25 bytes, under the MIT licence, with Rust and JavaScript code of its author. It keeps the shape and colours of the photo, so the timeline keeps its form, and nobody takes a grey field for a missing photo. The placeholder is only in the pages of `/assets`, not in the compact list of all photos. A tap offers "Load this photo", with its size.
+
+**What is on the phone.** Only the app knows which pictures it has kept. It gets a call that answers, for a list of photos, which sizes are here, and an event when that changes. A photo "has a picture" if the smallest size is here, and its tile asks for exactly that one.
+
+**A row above the photos** says what is missing and what it costs:
+
+> 1,240 photos are on the server only. Pictures are not loaded with mobile data. **Load these 60 · about 3 MB** · **Only on this phone**
+
+- "Load" takes the photos on the screen or the whole project, and names the megabytes before. They are an estimate from the usual sizes, and are shown with "about".
+- "Only on this phone" is a filter: the photos that have a picture on this phone. The interface applies it with the answer of the app, not the server.
+- The list of projects says "320 photos · 40 on this phone".
+- For a while, mobile data can be allowed: "for 15 minutes" or "for this project". It still counts against the month.
+- **Films:** in Saving, a film of the server is only played after a tap that names its size.
+
+### Which size for what
+
+The server has these pictures of every photo. The sizes in kilobytes are estimates and have to be measured (task 6.1).
+
+| Picture | Long edge | About | Used for | 1,000 photos |
+| --- | --- | --- | --- | --- |
+| Placeholder | 32 px, blurred | 0.03 KB | Tile without a picture | 0.03 MB |
+| Grid, small | 256 px | 12 KB | Grid in Saving, 4 and more columns | 12 MB |
+| Grid | 512 px | 40 KB | Grid with 3 columns on a phone | 40 MB |
+| Grid, large | 1024 px | 150 KB | Open photo in Saving, 1 or 2 columns | 150 MB |
+| Preview | 2048 px | 600 KB | Open photo, zoom, editing | 600 MB |
+| Original | all | 5 to 30 MB | Zoom beyond the preview, export in full size | 5 to 30 GB |
+
+A phone screen is 1,080 to 1,344 px wide. So:
+
+- **To browse, 512 px is enough**, 256 px with many columns. A month of 300 photos is 4 to 12 MB.
+- **To judge and edit, 2048 px is right**, and is what the app edits with today. In Saving, an opened photo starts with 1024 px, which fills the screen, and loads 2048 px when the user zooms or edits and allows it.
+- **Originals go over mobile data** only for a rule of the backup that allows it, or if the user asks. Edits are stored as values, not as pixels. The server applies them to the original, so a preview is enough to edit and nothing is lost in quality.
+- **Photos of the phone need no data at all.** The app makes its own pictures from the file in the gallery.
+
+"Keep on this phone" for a project stays the way to prepare a trip: 2048 px of everything, loaded on Wi-Fi. New beside it: **"Keep small"**, with 512 px only, for projects that are just looked at. It is about a fifteenth of the size.
+
+### Nothing gets lost
+
+| Danger | Protection |
+| --- | --- |
+| An original is deleted from the phone before the server has it | Exists: the server confirms each checksum right before. New: not while changes for it wait in the store of the app |
+| Changes stay on the phone and the phone is lost | Stars, flag and label travel with the upload of the photo. Changes for photos of the server are sent while the app is open, on every network unless "Nothing" is chosen for mobile data. Edits of a photo of the phone follow its original, so until then they are only on the phone. "This phone" says how many wait |
+| Two devices change the same photo | Exists: merged, the later one wins, the other one is kept as a version |
+| The app is closed while changes wait | They are in the SQLite file of the app, and are sent when the app is opened the next time. "This phone" and the notification of the backup say that changes wait |
+| The address of the server changes, or the system empties the storage of the WebView (not confirmed) | Waiting changes are not kept there any more |
+| The app is removed while changes wait | Cannot be prevented. The page and the row above the photos say that something waits |
+| A photo is gone from the gallery before its backup | Its changes stay until the user confirms the list "Photos that are gone". Nothing counts as gone while the permission is missing, a drive is absent or Android rebuilds its list |
+| The project of a rule was deleted | The photos go into the library, their changes wait, and "gone" drops none of them |
+| A photo that was deleted in Arciva is still on the phone | A rule does not send it again. It keeps its changes and is counted on "This phone" |
+| A photo arrives at night, without its edits, and looks dull | Its marks come with the upload, and it gets no suggested X until the edits have arrived |
+| Pictures fill the phone | Exists: 2 GB for pictures that were shown, the oldest go first, 500 MB stay free. Kept projects are not removed |
+| A list is old, because Saving asked nothing | Lists are asked for in Saving. With the choice "Nothing", the row says from when the list is |
+
+## Kinds
+
+`assets.kind` for photos with the source phone:
+
+| Kind | What | How it is found without the AI |
+| --- | --- | --- |
+| `photo` | A photograph | The rest |
+| `screenshot` | Picture of the screen, also a screen recording | Album or name "Screenshots", `Screenshot_…`, PNG with the size of a screen and no camera in the metadata |
+| `document` | Paper, letter, receipt, slide, whiteboard | Model of the look |
+| `note` | Shot to remember something for a short time: price tag, parking place, label, serial number | Model of the look, uncertain |
+| `received` | Picture from a messenger, a download, a meme | Album such as "WhatsApp Images", "Telegram", "Download", no camera in the metadata |
+
+`assets.kind_by` says who found it: `rule`, `model`, `ai` or `user`. A later source replaces an earlier one in this order, and nothing replaces the user.
+
+**Model of the look.** The recognition keeps a vector for each photo. The same model turns sentences into vectors. So "a photo of a printed document" and a few more sentences can be compared with each photo, on the server, for nothing. Whether this tells documents and notes apart well enough has to be measured first (task 7.1) with photos made for the test. If not, both stay with the AI.
+
+**Without the AI, kinds need the recognition of things** for documents and notes. It is off at first. Without it and without the AI there are only screenshots and received pictures, by rule, and the app says what would add the rest.
+
+**Films** have a kind by rule only. A screen recording is a screenshot.
+
+**With the AI functions** and the consent for phone photos, the analysis answers the kind in the same request as description and stars. It costs no further request. This is the only way in which a kind is found outside the server.
+
+Kinds are filters of the library as well, and words of the search ("Screenshot", "Dokument").
+
+## Suggested deletions
+
+The AI already says what a photo aims for and gives points. For phone photos it gets one more question: **would the owner miss this photo in a year?** It answers with a number from 0 to 100 and one reason of a fixed list:
+
+| Reason | Example |
+| --- | --- |
+| `accident` | Pocket shot, black, finger, heavily blurred |
+| `copy` | Almost the same as a better shot beside it |
+| `outdated` | Screenshot of a route, a code, a delivery state |
+| `short-lived` | Parking place, shopping list, price tag |
+| `no-content` | Meme, forwarded picture, advertisement |
+
+Stored in `photo_analyses.discard` (the number) and in `details` (reason and sentence). A photo gets a suggested X if the number is under a limit. The limit is chosen so that a wrong suggestion is rare (task 8.2 measures it).
+
+Rules:
+
+- **Only for the source phone.** Photos of a camera are never suggested for deletion. A strict judge is right for snapshots, and wrong for work.
+- **A suggestion is not a reject.** It looks different from the X of the user, as suggested stars do. Filters for rejected photos do not count it. It ends when the user rates, picks, rejects or keeps the photo.
+- **Keep** is a decision of the user, so it belongs to the photo and not to the analysis: `assets.keep`. No analysis touches it, and it counts for both files of a RAW and JPEG pair.
+- **Documents are treated with care.** A contract or a receipt looks dull and is important. A document only gets a suggestion with the reasons `accident` or `copy`. It is sorted by its kind instead, so that the user decides about all of them at once.
+- **People.** A photo that shows a person the user has named is never suggested. If the recognition of people is off, a photo in which a person was found gets no suggested X, except for the reasons `accident` and `copy`.
+- **Edits that follow.** A photo whose upload said that edits follow gets no suggested X until they have arrived. The server keeps this as a mark of the photo (`assets.edits_pending`), and clears it when the first edits for the photo arrive.
+- **Without the AI functions there is no suggested X.** Copies of a shot are found by the similar photos, as today, on request. The view to sort out links there.
+- **RAW and JPEG** have one suggestion, as they have one analysis.
+- **The assistant** can say why a photo has a suggestion, from the reason and the sentence that are stored.
+
+### What the AI may see
+
+Screenshots and documents show accounts, chats and codes. The AI functions were switched on for photos, not for these. So:
+
+- **The consent is a setting of the account on the server**: no, yes, or yes without screenshots and documents. It is off at first.
+- The phone only asks the question, once, at the first rule of a backup. Screenshots and documents are left out unless the user includes them.
+- The server checks the setting in every place that sends photos to the AI, also "analyse all" and "judge again".
+- With "without screenshots and documents", what rules and the model have found to be screenshots and documents has a kind, but no description and no suggestion.
+- **The order.** Today a photo waits for the AI from its import on, and the model of the look runs later or never. So with "without screenshots and documents", a phone photo is only sent once its kind is known. If the model cannot say, because the recognition of things is off, the photo is not sent until the user allows it for all.
+- The note beside the question says who receives the photos, as the AI functions do.
+
+### Limits of the plan
+
+A phone has thousands of photos. The first backup would use the plan for days. So phone photos wait behind all others, and the first backup analyses the newest first. The header says how many wait, as it does today.
+
+## Sort out
+
+A view in the library, reachable from the filters and from the page of the backup:
+
+```
+Sort out phone photos                         1,240 photos · 3.1 GB
+
+  Suggested to delete        212 · 640 MB     [Look at them]
+  Screenshots                388 · 410 MB
+  Documents                  141 · 380 MB
+  Notes                       95 · 210 MB
+  Received                   404 · 1.4 GB
+  Several shots of a scene    57 groups
+```
+
+A group opens as a grid with the existing selection. Each photo shows the reason. The actions are those that exist: move to the trash with "Undo", and new: **Keep**, which ends the suggestion for good. "Select all" and the trash take the whole group in two taps. Screenshots can be narrowed down by age, because old ones are the ones that are outdated.
+
+"Several shots of a scene" leads to the similar photos with "Keep the best", which exist and need no AI.
+
+On a phone the group can also be gone through one by one: swipe up to keep, down for the trash, as the large view already follows the finger.
+
+Photos in the trash are deleted for good as the trash does it today. Their files stay known, so the next backup does not bring them back.
+
+## Delete from the phone
+
+Today "Free up space" keeps a photo on the phone if it is in the trash or deleted on the server. That is right as a protection, and wrong for a user who has just sorted out 600 photos: they stay on the phone and in the backup of Google.
+
+New, as a choice of its own in the same dialog: **"Also what I deleted in Arciva"**.
+
+- The server answers for each checksum `trashed` or `deleted`, which it can already do.
+- Photos in the trash are only offered once the trash was emptied, so that "Restore" never leaves a photo that exists nowhere.
+- Photos with changes of the phone are left out, as "Free up space" leaves every photo that has a waiting change.
+- The dialog says how many these are, and Android asks once more. It asks once for up to 2,000 photos.
+- Before Android 11 nothing is deleted from the phone, and the app says so.
+
+## Data
+
+| Where | New | Why |
+| --- | --- | --- |
+| `assets.source` | `String(16)`: empty, `phone`, or `not-phone` if a user removed it by hand | Filter, sign. Nothing marks a photo again that a user unmarked |
+| `assets.kind` | `String(16)`: `photo`, `screenshot`, `document`, `note`, `received` | Filter, sort out |
+| `assets.kind_by` | `String(16)`: `rule`, `model`, `ai`, `user` | Nothing replaces the user |
+| `assets.keep` | A mark of the user, for both files of a pair | "Keep" ends a suggestion for good, and no analysis touches it |
+| `assets.edits_pending` | A mark, set by an upload that says that edits follow, cleared when the first edits for the photo arrive | No suggested X before the edits are there |
+| `assets.placeholder` | `String(40)`, a ThumbHash as text | Tiles without a picture |
+| `photo_analyses.discard` | `Integer`, 0 to 100. Reason and sentence in `details` | Suggested X |
+| Indexes of the lists | `source` and `kind` in them, and `placeholder` in the index of `assets`, under new names with the old ones replaced. The rows that Rust builds grow by `source` and `kind` | The filter in large libraries, also "without phone photos" |
+| Filters | Key `source` beside `origin`, and the kind | Library, map, facets, smart albums, similar photos, searches, projects |
+| Pages of `/assets` | The placeholder of each photo. Not in the compact list of all photos | Tiles without a picture |
+| Begin of an upload (`UploadInitIn`) | `source`, the ID that the phone gave the photo, stars, flag, label, and that edits follow. The answer names the ID that counts | Source, changes before the backup, marks that arrive with the photo. The album needs no new field: it comes in `folder`, which the backup already sends |
+| Setting of the account | AI for phone photos: no, yes, or yes without screenshots and documents. Off at first | Checked wherever photos are sent to the AI |
+| New request | Mark photos by their ID and checksum as phone photos | Photos from before |
+| Server | An answer that says what it can do, also that it knows `source` | The interface hides the rest, also for the local library |
+| Archive of a project | Source, kind, who set the kind, "keep" | A restored project is not unmarked |
+| `BackupSettings` of the app | A list of rules instead of `enabled`, `mobileData` and `albums`. Each has `id`, `albums`, `project`, `title`, `mobileData` and `from` | Rules for the backup |
+| `BackupLog` of the app | Rule, project, time and where each file came from | State, rules, photos from before |
+| App | SQLite file of the local library, with a plugin for rows. It holds the server, by its key, and the account, and per server and account: photos with ID, checksum and place in the gallery (drive, ID of Android, folder, name, size, time taken), projects, stars, flags, labels and edits, all waiting changes, and what the server confirmed (project created, photos arrived, photos marked, the answer about the AI) | Photos, projects and changes of the phone, safe from the WebView |
+| App | In the same file, for each photo: its state (here, gone, "In the trash of Arciva", "Deleted in Arciva", or the old row of a file that was changed), and the kind that its album gives without a server | "Photos that are gone", photos that were deleted in Arciva, screenshots without a server |
+| App | File of "Save as a file": the projects and changes of the local library, with the checksum of each photo | The only protection of edits without a server |
+| App | Addresses below `/_phone/` for the pictures of a photo of the gallery | Pictures of the local library |
+| App | Call that answers which sizes of which photos are on the phone, and an event when that changes | Blurred tiles, "Only on this phone" |
+| App | Choice for mobile data, counter of the month, and mobile data that is allowed for a while: until a time or for a project | Saving |
+| App | Per kept project: 2048 px or "Keep small" | Projects that are just looked at |
+| App | Runs `backup` and `backup-mobile`, and per rule and server that its project was created | Network, projects that were deleted |
+
+All columns go into `models.py` and `ADDED_COLUMNS`, for PostgreSQL and SQLite. An older server ignores the new fields of the upload. The app asks the server once what it can do and hides what it cannot, because the app can be newer than the server.
+
+Every request is limited to the account. Tests use a second account: its phone photos are neither marked, filtered nor suggested by the first.
+
+## Not planned here
+
+- **Deleting by itself** after some days. Android asks for every deletion anyway.
+- **Which phone** a photo comes from. One column more, once somebody backs up two phones into one account.
+- **Reading the text of documents** to search in it. The description of the AI already contains readable text.
+- **Announced photos**, whose changes arrive before the original. Later, as a change of its own.
+
+## Decisions
+
+Each can be changed until its part is built.
+
+| # | Question | Decision | Why |
+| --- | --- | --- | --- |
+| 1 | Does the library start without phone photos? | No. The filter is one tap, is remembered on each device, and a smart album keeps it | A hidden default makes photos seem lost |
+| 2 | One project for all phone photos, or one per year? | One per rule. Years are smart albums | A rule stays simple, and 30,000 photos in a project work |
+| 3 | When may a trashed photo leave the phone? | Only after it is deleted for good on the server | "Restore" must never leave a photo that exists nowhere |
+| 4 | Suggested X for photos of a camera? | No | A strict judge is right for snapshots, and wrong for work |
+| 5 | Mobile data at the start | "Changes and lists". A limit for pictures is off until the user sets one, and then starts at 500 MB | Nobody is surprised by a bill |
+| 6 | Announced photos | Not in this change. Changes follow the original | It is a new state on every device. Later, as a change of its own |
+| 7 | Logout with a library on the phone | The app asks. "Stays on this phone" is the first choice | It is the only copy of the edits |
+| 8 | Start without a server | The camera album, others can be added | As the backup does |
+| 9 | AI for phone photos | Asked once, off at first, and screenshots and documents are left out unless the user includes them | They show accounts, chats and codes |
+| 10 | Who sends changes while the app is closed | Nobody. The background run sends files. Changes are sent by the interface when the app is open | Otherwise the protocol of changes would exist twice, in TypeScript and in Kotlin |
+| 11 | Tiny pictures | ThumbHash: about 25 bytes, MIT, with Rust and JavaScript code of its author | Keeps the shape and colours of the photo |
+
+## What is still open
+
+The concept was read against the code of the app, the server and the interface, and once more for ways to lose data. A second reader tried to refute each finding, and what he called right only in part was taken over as far as he agreed. The facts of Android were looked up ([research.md](research.md#facts-of-android)).
+
+- **Nothing was built or tried on a device.** The checks on the Redmi A3 are tasks 2.8, 4.12, 6.10 and 9.3.
+- **The sizes of the pictures and lists** are estimates (task 6.1). So are the megabytes that "Load" names.
+- **Whether the model of the look** tells document, note and photo apart is not measured (task 7.1).
+- **The limit for a suggested X** is not measured (task 8.2).
+- **What Android shows of the RAW files of phones**, and from which version, is not tried (task 5.2).

@@ -75,7 +75,7 @@ ADDED_COLUMNS = {
     ),
     "asset_metadata_states": ("rating_basis", "marked_at", "edited_at"),
     "export_jobs": ("skipped", "home_state"),
-    "photo_scans": ("faces_wait_since",),
+    "photo_scans": ("faces_wait_since", "people_look"),
     "agent_turns": ("memory",),
 }
 
@@ -89,6 +89,7 @@ REPLACED_INDEXES = (
     "ix_project_assets_user_id",
     "ix_photo_analyses_user_id",
     "ix_photo_scans_user_id",
+    "ix_photo_scans_state",
 )
 
 _REPAIRED = "references_repaired"

@@ -785,6 +785,125 @@ async def test_unclear_faces_start_no_group(client, scan, seen, people):
     assert (await client.get("/v1/subjects")).json() == []
 
 
+def test_each_face_belongs_to_one_person(monkeypatch):
+    """Of two people behind each other, only one face can be seen."""
+    front, behind = Found((0.3, 0.2, 0.3, 0.6), "Person", 0.9), Found(
+        (0.35, 0.1, 0.4, 0.65), "Person", 0.8
+    )
+    face = Face((0.4, 0.22, 0.1, 0.12), np.zeros((5, 2), np.float32), 0.95)
+
+    def find_faces(image):
+        if image.width == 800:
+            return [face]
+        # A closer look at the one behind shows the same face again.
+        assert image.width == 320
+        return [face._replace(box=(0.125, 0.31, 0.25, 0.31))]
+
+    monkeypatch.setattr(recognition_models, "find_faces", find_faces)
+    image = Image.new("RGB", (800, 800))
+    people = photo_scan._find_people(image, [behind, front])
+    assert [own for _, own in people] == [None, face]
+
+
+def test_faces_go_to_the_right_people(monkeypatch):
+    """The largest face in the box of a person can be that of a neighbour."""
+    left = Found((0.1, 0.2, 0.4, 0.6), "Person", 0.9)
+    right = Found((0.4, 0.15, 0.4, 0.65), "Person", 0.9)
+    points = np.zeros((5, 2), np.float32)
+    small = Face((0.25, 0.22, 0.1, 0.12), points, 0.9)
+    large = Face((0.42, 0.3, 0.14, 0.16), points, 0.95)
+    large = large._replace(box=(0.4, 0.3, 0.14, 0.16))
+    own = Face((0.55, 0.17, 0.12, 0.14), points, 0.9)
+    monkeypatch.setattr(
+        recognition_models, "find_faces", lambda image: [large, own, small]
+    )
+    people = photo_scan._find_people(Image.new("RGB", (800, 800)), [left, right])
+    assert [face for _, face in people[:2]] == [small, own]
+    # Nobody was found for the third face, so it is a person of its own.
+    assert people[2][1] == large and len(people) == 3
+
+
+def test_small_faces_are_found_in_parts(monkeypatch):
+    """At the right place, once, and not where a part cuts them off."""
+    small, place = (40, 48), (1300, 700)
+
+    def find_faces(image):
+        if image.width == 2048:
+            return []
+        dots = np.argwhere(np.asarray(image)[..., 0] > 200)
+        if not len(dots):
+            return []
+        (top, left), (bottom, right) = dots.min(0), dots.max(0) + 1
+        size = np.array(image.size, np.float32)
+        points = np.full((5, 2), (left, top), np.float32) / size
+        box = (left, top, right - left, bottom - top)
+        box = tuple(float(v) for v in np.array(box) / np.tile(size, 2))
+        return [Face(box, points, 0.9)]
+
+    monkeypatch.setattr(recognition_models, "find_faces", find_faces)
+    image = Image.new("RGB", (2048, 1365))
+    image.paste((255, 255, 255), (*place, place[0] + small[0], place[1] + small[1]))
+    (face,) = recognition_models.find_all_faces(image)
+    whole = np.array(image.size)
+    assert np.allclose(np.array(face.box[:2]) * whole, place, atol=0.1)
+    assert np.allclose(np.array(face.box[2:]) * whole, small, atol=0.1)
+    assert np.allclose(face.points[0] * whole, place, atol=0.1)
+
+
+def test_waiting_faces_join_later():
+    """One is close to nobody until the photos between them are there."""
+    angles = np.radians([0, 5, 10, 55, 100])
+    vectors = np.zeros((5, 128), np.float32)
+    vectors[:, 0], vectors[:, 1] = np.cos(angles), np.sin(angles)
+    ids = [uuid.UUID(int=n + 1) for n in range(5)]
+    anna = uuid.uuid4()
+    owners = [anna.hex] * 3 + [None] * 2
+    photos = [str(n) for n in range(5)]
+    faces = subjects._Faces([i.hex for i in ids], photos, owners, [True] * 5, vectors)
+    # Only the one in the middle is new, and the last one is close to it.
+    scores = vectors @ vectors[4]
+    assert scores[3] >= subjects.JOIN_FACE > scores[:3].max()
+    joined = subjects._find_owners(faces, {}, [ids[3]])
+    assert joined[anna][0] == ids[3]
+    # It is looked at again, but one close face is not enough to join.
+    assert joined == {anna: [ids[3]]}
+    vectors[1:3] = vectors[3]
+    faces = faces._replace(owners=[anna.hex, None, None, None, None])
+    joined = subjects._find_owners(faces, {}, [ids[3]])
+    assert set(joined[anna]) == {ids[1], ids[2], ids[3], ids[4]}
+
+
+@pytest.mark.asyncio
+async def test_older_photos_are_looked_at_in_the_new_way(
+    client, scan, seen, people, TestSessionLocal
+):
+    await _switch(client, people=True)
+    seen.faces = [FACE]
+    photos = [await scan(whose=people[0]) for _ in range(3)]
+    named = (await _things(client, photos[0]))[0]
+    await client.patch(f"/v1/subjects/{named['subject']['id']}", json={"name": "Anna"})
+    async with TestSessionLocal() as db:
+        await db.execute(update(models.PhotoScan).values(people_look=None))
+        await db.commit()
+    assert (await client.get("/v1/recognition")).json()["done"] == 0
+
+    # Now another face is found for the same person, which is not the one of Anna.
+    seen.faces = [FACE._replace(box=(0.8, 0.4, 0.1, 0.1))]
+    seen.whose = people[1]
+    ids = [photo.id for photo in photos]
+    async with TestSessionLocal() as db:
+        assert await photo_scan.queue_photos(db, USER_ID, ids) == 3
+        await db.commit()
+    while await photo_scan.scan_next():
+        pass
+    async with TestSessionLocal() as db:
+        assert await photo_scan.queue_photos(db, USER_ID, ids) == 0
+    assert (await client.get("/v1/recognition")).json()["done"] == 3
+    for photo in photos:
+        for thing in await _things(client, photo):
+            assert (thing["subject"] or {}).get("name") != "Anna"
+
+
 @pytest.mark.asyncio
 async def test_the_face_of_a_dog_is_no_person(client, scan, seen, people):
     await _switch(client, people=True)

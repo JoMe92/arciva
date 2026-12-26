@@ -15,6 +15,7 @@ updates:
   - package-ecosystem: "pip"
     directories:
       - "/backend"
+      - "/backend/share"
       - "/packaging"
       - "/native"
     schedule:

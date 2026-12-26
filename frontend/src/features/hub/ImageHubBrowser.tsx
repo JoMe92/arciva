@@ -1,3 +1,4 @@
+import ViewSegments from '../../components/ViewSegments'
 import { useTellAgent } from '../agent/agentStore'
 import AnalysisPaused from '../ai/AnalysisPaused'
 import MeaningSearchBar from '../ai/MeaningSearchBar'
@@ -9,6 +10,7 @@ import { useMeaningSearch } from '../ai/useMeaningSearch'
 import { acceptRatings, takeBackRatings } from '../../shared/api/ai'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
+  keepPreviousData,
   useInfiniteQuery,
   useQuery,
   useQueryClient,
@@ -125,12 +127,19 @@ import ActiveFilters, {
   type ActiveFilter,
 } from '../../components/ActiveFilters'
 import { useThumbSize } from '../../shared/thumbSize'
+import { formatDate, formatMonthYear, formatNumber } from '../../shared/format'
 import { nameDate, scaleBelow, scaleOf } from '../../shared/dateScale'
 import { LOCALE } from '../../shared/language'
 import { t } from '../../shared/i18n'
 import { colorName } from '../../shared/colorName'
+import { rememberedFilters, rememberSource, type SourceFilter } from '../../shared/sourceFilter'
+import { useServerCan } from '../../shared/hooks/useServerCan'
+import { usePhotoSource } from '../../shared/hooks/usePhotoSource'
+import { PhoneIcon } from '../../shared/icons/PhoneIcon'
+import SourceSelect, { sourceLabelOf } from '../../components/SourceSelect'
 
-const START_PATH = libraryStartPath()
+/** A function, as the choice can change while the app is open. */
+const startPath = () => libraryStartPath(rememberedFilters())
 
 /** The rest follows in larger steps once the first photos are shown. For each of them,
  * the server sorts the whole library. */
@@ -171,53 +180,13 @@ type LibraryView = {
   place: GridPlace
 }
 
-const dayLabel = (day: string) =>
-  new Date(`${day}T00:00`).toLocaleDateString(LOCALE, { dateStyle: 'medium' })
+const dayLabel = (day: string) => formatDate(`${day}T00:00`)
 
 function dateLabel({ year, month, day }: DateSelection): string {
   if (!year) return t('All dates')
   if (!month) return String(year)
-  return new Date(year, month - 1, day ?? 1).toLocaleDateString(LOCALE, {
-    year: 'numeric',
-    month: 'long',
-    day: day ? 'numeric' : undefined,
-  })
-}
-
-function Segmented<T extends string>({
-  label,
-  options,
-  value,
-  onChange,
-}: {
-  label: string
-  options: { value: T; label: string }[]
-  value: T
-  onChange: (value: T) => void
-}) {
-  return (
-    <div
-      role="group"
-      aria-label={label}
-      className="inline-flex rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] p-1 text-[13px] font-semibold"
-    >
-      {options.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          aria-pressed={value === option.value}
-          onClick={() => onChange(option.value)}
-          className={`h-9 rounded-full px-3.5 max-sm:px-2.5 lg:h-8 ${
-            value === option.value
-              ? 'bg-[var(--sand-100,#F3EBDD)] text-[var(--text,#1F1E1B)]'
-              : 'text-[var(--text-muted,#6B645B)]'
-          }`}
-        >
-          {option.label}
-        </button>
-      ))}
-    </div>
-  )
+  const date = new Date(year, month - 1, day ?? 1)
+  return day ? formatDate(date) : formatMonthYear(date)
 }
 
 /** The bar begins with what is used most. The menu has room to keep related actions together. */
@@ -263,12 +232,19 @@ function LoadedTile({
 }
 
 /** What another page wants to see here. */
-type AskedPhotos = { area?: MapArea; subjects?: string[]; alike?: string[] } | null
+type AskedPhotos = {
+  area?: MapArea
+  subjects?: string[]
+  alike?: string[]
+  source?: SourceFilter
+} | null
 
 /** What most people want with selected photos. The rest is in the menu, as on a phone. */
 const WIDE_ACTIONS = new Set(['ai', 'add', 'export', 'share-gallery', 'trash'])
 const BAR_BUTTON =
   'inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-semibold hover:bg-surface-hover'
+
+const allFromPhone = (list: HubTile[]) => list.every(({ primary }) => primary.source === 'phone')
 
 export default function ImageHubBrowser({
   mode,
@@ -288,16 +264,27 @@ export default function ImageHubBrowser({
   // The map asks for the photos of an area, and the page of a person for theirs, and not
   // for what the library showed before.
   const [asked] = useState(() => {
-    const { area, subjects, alike } = (mode === 'page' && (location.state as AskedPhotos)) || {}
-    return area || subjects || alike ? { area, subjects, alike } : undefined
+    const { area, subjects, alike, source } =
+      (mode === 'page' && (location.state as AskedPhotos)) || {}
+    return area || subjects || alike ? { area, subjects, alike, source } : undefined
   })
   const last = asked ? undefined : kept
   const [tab, setTab] = useState<HubBrowserTab>(last?.tab ?? 'all')
   const [viewMode, setViewMode] = useState<HubViewMode>(last?.viewMode ?? 'grid')
   const [search, setSearch] = useState(last?.search ?? '')
-  const [filters, setFilters] = useState<HubFilterState>(
-    () => last?.filters ?? { ...createDefaultFilters(), ...asked }
+  const [chosenFilters, setFilters] = useState<HubFilterState>(
+    () => last?.filters ?? { ...createDefaultFilters(), ...(asked ?? rememberedFilters()) }
   )
+  const canSource = useServerCan('photo-source')
+  // An older server ignores this filter, and the page must not name it then.
+  const filters = useMemo(
+    () => (canSource === false ? { ...chosenFilters, source: undefined } : chosenFilters),
+    [canSource, chosenFilters]
+  )
+  const chooseSource = (source: SourceFilter) => {
+    rememberSource(source)
+    setFilters((prev) => ({ ...prev, source }))
+  }
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(
     last?.selectedProjectId ?? null
   )
@@ -339,7 +326,12 @@ export default function ImageHubBrowser({
 
   // Set below, as the search by meaning decides whether words are searched.
   const [noneFor, setNoneFor] = useState('')
-  const meaning = useMeaningSearch(search, undefined, noneFor !== search.trim() || !noneFor)
+  const meaning = useMeaningSearch(
+    search,
+    undefined,
+    noneFor !== search.trim() || !noneFor,
+    filters.source
+  )
   const { photos: found, unanswered } = meaning
   const alike = filters.alike
   const listed = useMemo(
@@ -360,8 +352,9 @@ export default function ImageHubBrowser({
     return { mode: tab }
   }, [tab, activeProjectId, dateSelection, folder])
   const { data: facets } = useQuery({
-    queryKey: ['imagehub-facets'],
-    queryFn: () => fetchImageHubFacets(),
+    queryKey: ['imagehub-facets', filters.source],
+    queryFn: () => fetchImageHubFacets({ source: filters.source }),
+    placeholderData: keepPreviousData,
     enabled: filtersOpen || Boolean(filters.things?.length),
   })
   const { data: subjects } = useQuery({
@@ -423,7 +416,10 @@ export default function ImageHubBrowser({
   )
   // Photos of the phone have none of what can be filtered.
   const phonePhotos = usePhonePhotos()
-  const mixed = mode === 'page' && tab === 'all' && !filtersPayload && !meaning.active
+  const onlyFromPhone =
+    filtersPayload?.source === 'phone' && Object.keys(filtersPayload).length === 1
+  const mixed =
+    mode === 'page' && tab === 'all' && (!filtersPayload || onlyFromPhone) && !meaning.active
   const timeline = useMemo(
     () =>
       mixed && assetQuery.data
@@ -501,7 +497,7 @@ export default function ImageHubBrowser({
   // Photos picked on the library page.
   const queryClient = useQueryClient()
   // Further pages may have begun after an old first page, so all are loaded again.
-  useNewerAnswer(START_PATH, () => {
+  useNewerAnswer(startPath(), () => {
     void queryClient.invalidateQueries({ queryKey: ['imagehub-assets'] })
   })
   const [picked, setPicked] = useState<Set<string> | null>(null)
@@ -550,7 +546,7 @@ export default function ImageHubBrowser({
           setNotice({
             message: t(
               '{loaded} of {total} are loaded. You can select all of them once the rest is there.',
-              { loaded: tiles.length.toLocaleString(LOCALE), total: countLabel(total) }
+              { loaded: formatNumber(tiles.length), total: countLabel(total) }
             ),
           })
         else if (mode === 'select') onSelect?.(selectable.map(knownTile), true)
@@ -742,6 +738,7 @@ export default function ImageHubBrowser({
     setPlacing(list)
   }
   const changePlaces = usePhotoPlaces({ refresh: refreshAll, notify: notifyStep })
+  const changeSource = usePhotoSource({ refresh: refreshAll, notify: notifyStep })
   const [writing, setWriting] = useState<string[] | null>(null)
   const askForTexts = (list: HubTile[]) => {
     setNotice(null)
@@ -891,6 +888,23 @@ export default function ImageHubBrowser({
       icon: <FilmIcon className="h-5 w-5" />,
       onSelect: () => askForFilmData(list),
     },
+    ...(canSource
+      ? [
+          {
+            key: 'source',
+            more: true,
+            label: allFromPhone(list) ? t('Not from the phone') : t('From the phone'),
+            shortLabel: t('Phone', undefined, 'source'),
+            icon: <PhoneIcon className="h-5 w-5" />,
+            onSelect: () =>
+              void changeSource(
+                list.flatMap((tile) => tile.assetIds),
+                allFromPhone(list) ? 'not-phone' : 'phone',
+                list.length
+              ),
+          },
+        ]
+      : []),
     {
       key: 'trash',
       label: t('Move to trash'),
@@ -1102,6 +1116,11 @@ export default function ImageHubBrowser({
       label: filters.origin === 'original' ? t('Originals only') : t('Exports only'),
       onRemove: () => change({ origin: undefined }),
     })
+  if (filters.source)
+    currentFilters.push({
+      label: sourceLabelOf(filters.source),
+      onRemove: () => chooseSource(undefined),
+    })
   if (alike)
     currentFilters.push({
       label: t('Photos that look alike'),
@@ -1116,9 +1135,13 @@ export default function ImageHubBrowser({
   const typed = search.trim()
   // The button counts only what its panel holds.
   if (typed) currentFilters.unshift({ label: `“${typed}”`, onRemove: () => setSearch('') })
+  const clearFilters = () => {
+    rememberSource(undefined)
+    setFilters(createDefaultFilters())
+  }
   const clearAll = () => {
     setSearch('')
-    setFilters(createDefaultFilters())
+    clearFilters()
   }
   const sourceLabel =
     tab === 'all'
@@ -1130,7 +1153,7 @@ export default function ImageHubBrowser({
           : (activeProject?.name ?? t('Projects'))
 
   const viewSwitch = (
-    <Segmented
+    <ViewSegments
       label={t('View')}
       options={[
         { value: 'grid', label: t('Grid') },
@@ -1262,7 +1285,7 @@ export default function ImageHubBrowser({
             </p>
           ) : null}
           <div className={summaryOnTop && picking ? 'max-md:hidden' : undefined}>
-            <Segmented
+            <ViewSegments
               label={t('Source')}
               options={SOURCES}
               value={tab}
@@ -1343,7 +1366,11 @@ export default function ImageHubBrowser({
               onOpen={(album) => {
                 setTab('all')
                 setSearch(album?.filters.search ?? '')
-                setFilters(album ? filtersOfAlbum(album.filters) : createDefaultFilters())
+                setFilters(
+                  album
+                    ? filtersOfAlbum(album.filters)
+                    : { ...createDefaultFilters(), ...rememberedFilters() }
+                )
               }}
             />
             <div className="flex items-center gap-1 lg:gap-2">
@@ -1445,6 +1472,16 @@ export default function ImageHubBrowser({
                 <option value="export">{t('Exports only')}</option>
               </select>
             </label>
+            {canSource ? (
+              <label className="flex min-w-0 flex-col gap-1 lg:flex-row lg:items-center lg:gap-2">
+                <span className="font-medium">{t('Phone photos')}</span>
+                <SourceSelect
+                  value={filters.source}
+                  onChange={chooseSource}
+                  className={fieldClass}
+                />
+              </label>
+            ) : null}
             {(['camera', 'lens'] as const).map((key) => {
               const options = facets?.[key === 'camera' ? 'cameras' : 'lenses'] ?? []
               // A photo that was just deleted may have been the only one with the chosen value.
@@ -1529,7 +1566,7 @@ export default function ImageHubBrowser({
               {filterCount ? (
                 <button
                   type="button"
-                  onClick={() => setFilters(createDefaultFilters())}
+                  onClick={clearFilters}
                   className="px-2 font-semibold underline"
                 >
                   {t('Clear filters')}
@@ -1660,7 +1697,7 @@ export default function ImageHubBrowser({
                     <button
                       type="button"
                       onClick={() => assetQuery.refetch()}
-                      className="h-11 px-3 font-semibold underline"
+                      className="btn btn--secondary btn--compact"
                     >
                       {t('Try again')}
                     </button>
@@ -1776,7 +1813,7 @@ export default function ImageHubBrowser({
                   type="button"
                   disabled={isFetching}
                   onClick={fetchOlder}
-                  className="h-11 flex-shrink-0 px-3 font-semibold underline disabled:opacity-50"
+                  className="btn btn--secondary btn--compact"
                 >
                   {isFetching ? t('Loading…') : t('Try again')}
                 </button>

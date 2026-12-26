@@ -282,7 +282,7 @@ async def test_statistics_are_gathered_once_the_library_has_grown(
     async with TestSessionLocal() as db:
         rows = await db.execute(text("SELECT idx, stat FROM sqlite_stat1"))
         known = dict(tuple(row) for row in rows)
-        assert known["ix_assets_listed"].startswith("41 ")
+        assert known["ix_assets_listed_source"].startswith("41 ")
         # Nothing to do until there are many more photos.
         assert not await statistics.refresh()
         setting = await db.scalar(

@@ -73,10 +73,10 @@ it('asks for a name once, and only when it is needed', async () => {
   render(<VisitorPage token="secret" />)
   await screen.findByRole('heading', { name: 'Coast' })
   expect(calls).toEqual([['GET', '', undefined]])
-  fireEvent.click(screen.getByRole('button', { name: 'Choose photo 1' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Select photo 1' }))
   await sayName('Jana')
   await screen.findByText('1 of 1')
-  fireEvent.click(screen.getByRole('button', { name: 'Choose photo 2' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Select photo 2' }))
   await screen.findByText(/1 more than agreed/)
   expect(calls.slice(1)).toEqual([
     ['PUT', '/me', { name: 'Jana' }],
@@ -87,11 +87,11 @@ it('asks for a name once, and only when it is needed', async () => {
 
 it('changes nothing without a name', async () => {
   render(<VisitorPage token="secret" />)
-  fireEvent.click(await screen.findByRole('button', { name: 'Choose photo 1' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Select photo 1' }))
   fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   expect(calls).toHaveLength(1)
-  expect(screen.getByRole('button', { name: 'Choose photo 1' })).toHaveAttribute(
+  expect(screen.getByRole('button', { name: 'Select photo 1' })).toHaveAttribute(
     'aria-pressed',
     'false'
   )
@@ -101,7 +101,7 @@ it('takes a mark back that the host refuses', async () => {
   answers['GET '] = () => json({ ...GALLERY, me: { name: 'Jana', sent: false } })
   answers['PUT /marks/1'] = () => json({}, 409)
   render(<VisitorPage token="secret" />)
-  fireEvent.click(await screen.findByRole('button', { name: 'Choose photo 1' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Select photo 1' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('not possible any more')
   expect(screen.getByText('0 of 1')).toBeInTheDocument()
 })

@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { fetchHelpers, HELPERS_KEY, type DevicesOverview } from '../../shared/api/helpers'
 import { useAuth } from '../auth/AuthContext'
+import Section from '../../components/Section'
 import { count, t } from '../../shared/i18n'
 
 function summary({ helpers }: DevicesOverview) {
@@ -30,14 +31,13 @@ export default function DevicesSettings({ onLeave }: { onLeave: () => void }) {
   })
   if (!user?.is_owner) return null
   return (
-    <section className="space-y-3 border-t border-border pt-5">
-      <h3 className="text-subhead">{t('Devices')}</h3>
-      <p className="field-hint">
-        {data ? summary(data) : t('Which computers work for this server.')}
-      </p>
+    <Section
+      title={t('Devices')}
+      hint={data ? summary(data) : t('Which computers work for this server.')}
+    >
       <Link to="/devices" onClick={onLeave} className="btn btn--secondary">
         {t('Show devices')}
       </Link>
-    </section>
+    </Section>
   )
 }

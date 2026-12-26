@@ -17,7 +17,7 @@ const open = (photoIds: string[]) => {
   return onChange
 }
 const type = (label: string, value: string) =>
-  fireEvent.change(screen.getByLabelText(label), { target: { value } })
+  fireEvent.change(screen.getByLabelText(label, { selector: 'input' }), { target: { value } })
 const save = () => fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
 it('sends only what was entered for several photos', async () => {
@@ -40,7 +40,7 @@ it('removes what is emptied for one photo', async () => {
     film: { stock: 'Tri-X', iso: 400, frame: 3 },
   } as AssetDetail)
   const onChange = open(['a'])
-  await screen.findByLabelText('Film')
+  await screen.findByLabelText('Film', { selector: 'input' })
   type('Film', '')
   type('Exposed at ISO', '')
   save()

@@ -164,6 +164,7 @@ async def search(
             body.project_id,
             without=body.without,
             may_ask=enabled,
+            source=body.source,
         )
     except photo_search.NotSwitchedOn as exc:
         raise HTTPException(409, str(exc)) from exc

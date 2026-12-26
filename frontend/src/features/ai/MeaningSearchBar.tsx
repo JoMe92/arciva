@@ -79,7 +79,7 @@ export default function MeaningSearchBar({
             </span>
           ) : null}
           {error || (problem && !pending) ? (
-            <button type="button" onClick={ask} className={button}>
+            <button type="button" onClick={ask} className="btn btn--secondary btn--compact">
               {t('Try again')}
             </button>
           ) : null}

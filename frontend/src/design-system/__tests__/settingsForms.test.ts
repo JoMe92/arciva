@@ -52,8 +52,8 @@ const source = (path: string) => {
 const found = (pattern: RegExp, files = FILES) => files.filter((path) => pattern.test(source(path)))
 
 describe('the settings', () => {
-  it('has 19 sections', () => {
-    expect(SECTIONS).toHaveLength(19)
+  it('has 20 sections', () => {
+    expect(SECTIONS).toHaveLength(20)
   })
 
   it.each(SECTIONS)(

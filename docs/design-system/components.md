@@ -58,7 +58,7 @@ All of them have a visible focus, a pressed state and a disabled state. Keep the
 - Something destructive is never `.btn--primary`, and "Move to trash" is never filled.
 - Only a page and a dialog have a main action. In a section of the settings, a card, a panel or the assistant, every action is `.btn--secondary`: otherwise a view with three sections would have three main actions.
 - In [news above the page](#news-above-the-page), the answer is `.btn--secondary` and a second choice is `.btn--plain`. Neither is filled, because the page below has its main action.
-- What empties the filters of a list is called "Clear filters" everywhere, and is `.btn--plain`.
+- What empties the filters of a list is `.btn--plain`: "Clear all" in the bar of the [active filters](#active-filters), as the specifications name it, and "Clear filters" where nothing is found.
 - The label is a verb: "Create project", "Restore". Not "OK" or "Yes".
 - While it works, the button is disabled and says so: "Creating…".
 - A button that cannot be used says why in its `title`, or in a line beside it.

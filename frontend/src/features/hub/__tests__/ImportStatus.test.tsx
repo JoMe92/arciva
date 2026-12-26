@@ -545,7 +545,7 @@ it('leaves the queue open when the first photos replace the empty page', async (
   expect(screen.getByRole('dialog', { name: 'Import queue' })).toBeInTheDocument()
   rerender(page(false))
   const dialog = within(screen.getByRole('dialog', { name: 'Import queue' }))
-  fireEvent.click(dialog.getByRole('button', { name: 'Close' }))
+  fireEvent.click(dialog.getByRole('button', { name: 'Done' }))
   expect(screen.queryByRole('dialog')).toBeNull()
 })
 

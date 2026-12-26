@@ -173,13 +173,16 @@ describe('buttons', () => {
     expect(trash?.[0]).toMatch(/btn btn--danger-plain/)
   })
 
-  it('have one name for emptying the filters (D68)', () => {
-    const old = Object.entries(SOURCES).flatMap(([path, text]) =>
-      ["'Reset filters'", "'Clear all'", "'Clear all filters'"]
-        .filter((name) => text.includes(name))
-        .map((name) => `${path}: ${name}`)
+  it('empty the filters quietly, and do not call it "Reset filters" (D100, D68)', () => {
+    const old = Object.entries(SOURCES).filter(([, text]) => text.includes("'Reset filters'"))
+    expect(old.map(([path]) => path)).toEqual([])
+    // The specifications `photo-library` and `project-photo-list` name "Clear all".
+    expect(source('components/ActiveFilters.tsx')).toMatch(
+      /className="btn btn--plain btn--compact whitespace-nowrap"\s*>\s*\{t\('Clear all'\)/
     )
-    expect(old).toEqual([])
+    expect(source('features/workspace/components/Common.tsx')).toMatch(
+      /className="btn btn--plain">\s*\{say\('Clear filters'\)/
+    )
   })
 })
 

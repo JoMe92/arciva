@@ -12,6 +12,7 @@ export default function DeleteQuestion({
   busy = false,
   onDelete,
   onKeep,
+  noFocus = false,
   className = '',
 }: {
   /** What is lost, in one sentence. */
@@ -23,12 +24,16 @@ export default function DeleteQuestion({
   busy?: boolean
   onDelete: () => void
   onKeep: () => void
+  /** Only for the gallery, which shows it without a question. */
+  noFocus?: boolean
   className?: string
 }) {
   return (
     <div
       // Below a long list, nobody would see the question.
-      ref={(element) => element?.scrollIntoView?.({ block: 'nearest' })}
+      ref={(element) => {
+        if (!noFocus) element?.scrollIntoView?.({ block: 'nearest' })
+      }}
       role="alert"
       className={`message message--warning space-y-2 ${className}`}
     >
@@ -37,7 +42,7 @@ export default function DeleteQuestion({
         {/* The way out has the focus, so that Enter never deletes. */}
         <button
           type="button"
-          autoFocus
+          autoFocus={!noFocus}
           onClick={onKeep}
           disabled={busy}
           className="btn btn--secondary btn--compact"

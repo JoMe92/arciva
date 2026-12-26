@@ -136,5 +136,5 @@ Who sends a message trusts that it arrives, and goes on. Arciva works the same w
 | Auto | Auto enhance |
 | Edit all (of the selected photos) | Batch |
 | Selection (what a client has chosen) | Choices, feedback |
-| Clear filters | Reset filters, Clear all |
+| Clear filters, and "Clear all" in the bar of the active filters | Reset filters |
 | Keep (in a question before deleting) | Keep it, No |

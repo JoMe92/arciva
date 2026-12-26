@@ -17,11 +17,15 @@ Dialogs, menus and popovers SHALL be fully inside the viewport, and their conten
 - **THEN** the popover is anchored to its button and fully visible
 
 ### Requirement: Overflow menu
-Header actions that do not fit SHALL be available from one overflow menu that closes on Escape, outside tap and after choosing an action.
+Header actions that do not fit SHALL be available from one overflow menu that closes on Escape, outside tap and after choosing an action. On compact screens every such menu SHALL be a sheet at the bottom, like the dialogs.
 
 #### Scenario: Canvas on a phone
 - **WHEN** a photo is selected and the user opens the overflow menu
 - **THEN** the Canvas export can be started
+
+#### Scenario: Menu of the header on a phone
+- **WHEN** a user opens the menu of the header at 390 px width
+- **THEN** its entries are in a sheet at the bottom, over the full width
 
 ### Requirement: Safe areas
 Fixed bars and sheets SHALL keep their controls outside device safe-area insets.

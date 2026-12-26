@@ -198,7 +198,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | FB-12 | An empty page has an icon, a title, one sentence what it is for, and the first step. When filters hide everything, `NoResults.tsx` offers "Clear filters" | [Empty page](components.md#empty-page) | `states.test.ts`, Eye |
 | FB-13 | What only hides something that goes on says so in words, and never looks like the control that stops it | [Progress](components.md#progress) | Eye |
 | FB-14 | A page or list that loads shows grey shapes of its content where they are known. Otherwise it is one sentence, "Loading the galleries…", from `Loading.tsx`, in the place of the content | [Progress](components.md#progress) | `states.test.ts` |
-| FB-15 | A short fact is a `.badge`: plain on the page, `--photo` on a photo, `--ai` for a suggestion, `--news` for what nobody has looked at. A number at a button is `CountBadge`. Whether something is on, off or connected is a `StateSign` | [Badge](components.md#badge) | `states.test.ts` |
+| FB-15 | A short fact is a `.badge`: plain on the page, `.badge--photo` on a photo, `.badge--ai` for a suggestion, `.badge--news` for what nobody has looked at. A number at a button is `CountBadge`. Whether something is on, off or connected is a `StateSign` | [Badge](components.md#badge) | `states.test.ts` |
 
 ## Sending and saving
 

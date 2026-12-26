@@ -11,6 +11,7 @@ import { menuPlace, type MenuPlace } from '../components/menuPlace'
 import { usePageMenu } from '../components/pageMenu'
 import NoticeBar from '../components/NoticeBar'
 import ProjectTile, { ProjectTileSkeleton } from '../components/ProjectTile'
+import { useProjectPlace } from '../features/projects/useProjectPlace'
 import { Project } from '../features/projects/types'
 import { unique, projectFromApi } from '../features/projects/utils'
 import ProjectFilters from '../features/projects/ProjectFilters'
@@ -62,6 +63,10 @@ import {
 } from '../features/workspace/components/icons'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import { count as countOf, t as say } from '../shared/i18n'
+
+function PlacedProjectTile(props: React.ComponentProps<typeof ProjectTile>) {
+  return <ProjectTile {...props} place={useProjectPlace(props.project.id)} />
+}
 
 const countProjects = (number: number) => countOf(number, '{n} project', '{n} projects')
 
@@ -647,7 +652,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
         ) : (
           <div className={TILE_GRID}>
             {filtered.map((project) => (
-              <ProjectTile
+              <PlacedProjectTile
                 key={project.id}
                 project={project}
                 onOpen={onOpen}

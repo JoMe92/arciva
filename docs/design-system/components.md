@@ -344,6 +344,7 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 
 - **Project:** `ProjectTile.tsx`. A tap anywhere opens it, the menu is a button of its own.
 - **Photo:** `AssetTile.tsx`. The photo fills the tile. At the top left is the type, at the bottom left the rating, at the top right the mark for choosing.
+- **Opens without the server?** `PlaceSign.tsx`, only in the app and only without a connection: a cloud for what needs the server, a phone with a check mark for what opens from the phone. `OfflineNotice.tsx` has the words for the cloud. It takes the place of the plain phone, which says where a photo came from.
 - **Photo that could not be read:** `BrokenPhoto.tsx` takes the place of the picture, with a sign and words. Never an empty area: it looks as if the photo were still loading.
 - **Card:** recipe `rounded-card border border-border bg-surface p-4`. No shadow, no card in a card.
 

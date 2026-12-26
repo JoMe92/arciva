@@ -60,7 +60,8 @@ import {
   withProject,
   withTurned,
 } from './utils'
-import { isUnknown, knownTile, unpackPhotos, useKnownTile } from './lightPhotos'
+import { isUnknown, knownTile, unpackPhotos, useIsMissed, useKnownTile } from './lightPhotos'
+import { usePhotoPlace } from '../../shared/photoPlaces'
 import { useDebouncedValue } from './hooks'
 import { refreshLibrary } from './libraryUpdates'
 import ProjectList from './components/ProjectList'
@@ -230,7 +231,12 @@ function LoadedTile({
   const goesHome = [tile.primary, tile.secondary].some(
     (photo) => photo && notAtHome?.has(photo.asset_id)
   )
-  return <AssetTile {...props} tile={known} goesHome={goesHome} />
+  const { type, broken, preview_url } = known.primary
+  const missed = useIsMissed(tile.primary)
+  // Films are never kept, and without its details, a photo cannot be shown.
+  const file = type === 'VIDEO' || missed ? null : (preview_url ?? undefined)
+  const place = usePhotoPlace(tile.phone || broken ? undefined : file)
+  return <AssetTile {...props} tile={known} goesHome={goesHome} place={place} />
 }
 
 /** What another page wants to see here. */

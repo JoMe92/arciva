@@ -43,7 +43,10 @@ const SECTIONS = [
 
 /** A group of settings. `Section` draws the line between them, this one the line above the group. */
 const Part = ({ id, children }: { id: string; children: React.ReactNode }) => (
-  <div id={id} className="scroll-mt-4 border-border not-first:mt-6 not-first:border-t not-first:pt-6">
+  <div
+    id={id}
+    className="scroll-mt-4 border-border not-first:mt-6 not-first:border-t not-first:pt-6"
+  >
     {children}
   </div>
 )

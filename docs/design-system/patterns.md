@@ -33,7 +33,7 @@ A dialog interrupts. Ask first whether it is needed:
 - To show what happened: a [notice](components.md#notice).
 - To show an error: a [message](components.md#message) where it happened.
 - For a task with several steps or much content: a page.
-- For many settings: parts with a row that leads to them, `SectionNav.tsx`. A button that is about one of them opens the dialog there. What is for the whole server is a part of its own, which only its owner sees.
+- For many settings: parts with a row that leads to them, `SectionNav.tsx`, and every part built from `Section.tsx`. As each setting saves itself, the footer has only "Done", as `.btn--secondary`. A button that is about one of them opens the dialog there. What is for the whole server is a part of its own, which only its owner sees.
 
 There is only one dialog at a time. It does not open by itself, and never when the app starts. If closing would lose something that took effort, it is kept or the dialog asks.
 

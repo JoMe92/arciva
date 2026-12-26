@@ -51,15 +51,17 @@ describe('AI', () => {
   it('shows how to sign in until that is done', async () => {
     const { client } = show(<AiSettings />, SIGNED_OUT)
     expect(screen.getByText('claude auth login')).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Turn on' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Turn on AI' })).toBeNull()
     client.setQueryData(AI_KEY, { ...SIGNED_OUT, signed_in: true })
-    expect(await screen.findByRole('button', { name: 'Turn on' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Turn on AI' })).toBeTruthy()
+    // A button, because it takes a sign-in, with the state beside it.
+    expect(screen.getByText('Off').className).toContain('state-sign')
     expect(screen.getByText(/sent to Anthropic/)).toBeTruthy()
   })
 
   it('is switched on, and then does older photos too', async () => {
     const { calls } = show(<AiSettings />, { ...SIGNED_OUT, signed_in: true })
-    fireEvent.click(screen.getByRole('button', { name: 'Turn on' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Turn on AI' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Analyze 3 photos from before' }))
     expect(await screen.findByText('0 of 3 photos analyzed')).toBeTruthy()
     expect(calls[0][0]).toMatch(/^PUT .*\/v1\/ai$/)

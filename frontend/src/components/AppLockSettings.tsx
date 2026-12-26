@@ -39,9 +39,7 @@ export default function AppLockSettings() {
     >
       <SwitchRow
         label={t('Lock Arciva on this phone')}
-        hint={
-          data.possible ? null : t('Set up a screen lock in the settings of this phone first.')
-        }
+        hint={data.possible ? null : t('Set up a screen lock in the settings of this phone first.')}
         error={change.error?.message}
         checked={(change.isPending ? change.variables : data.enabled) ?? false}
         disabled={!data.possible || change.isPending}

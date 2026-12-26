@@ -96,6 +96,8 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | LAY-12 | On a phone, a header has at most three round buttons. Everything else is in the menu, which is last | [Header](components.md#header) | Eye |
 | LAY-13 | A page works in half of a screen of 1280 px, beside the assistant | [Assistant](components.md#assistant) | Eye |
 | LAY-14 | A page fits at 360, 390, 844×390, 1024 and 1440 px, and with text at 200 % | [Checklist](README.md#checklist) | Audit |
+| LAY-15 | A section of a dialog or card is `Section.tsx`: the title, one sentence directly below it, then the controls as wide as the section. A line and 24 px stand above every section but the first, and a section in a section is a subtitle without a line | [Section](components.md#section) | `settingsForms.test.ts`, `formBlocks.test.tsx` |
+| LAY-16 | What opens and closes is `PanelSection.tsx` in a panel beside a photo and `Disclosure.tsx` everywhere else: a box with the arrow on the left, at least 44 px high | [Panel](components.md#panel) | `settingsForms.test.ts`, `formBlocks.test.tsx` |
 
 ## Navigation
 
@@ -107,6 +109,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | NAV-4 | Pages below a place are a second row on a desktop, always all of them and in the same order. On a phone they are in the menu | [Navigation](components.md#navigation) | Eye |
 | NAV-5 | What opens a page is a link. A button never only goes somewhere, and a link never does something | [Button](components.md#button) | Eye |
 | NAV-6 | An address that does not exist says so, and offers a way on | [Feedback](patterns.md#feedback) | `NotFound.test.tsx` |
+| NAV-7 | The parts of a long dialog have jump marks, `SectionNav.tsx`: they scroll to a part and mark the one that is read with `aria-current="true"`. Every part stays on the one page | [Navigation](components.md#navigation) | `GeneralSettingsDialog.test.tsx`, `settingsForms.test.ts` |
 
 ## Buttons
 
@@ -122,6 +125,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | BTN-8 | A button without text has an `aria-label` and the same `title`. An icon alone is enough only for what everybody knows: back, close, more, turn, zoom | [Icons](foundations.md#icons) | Eye |
 | BTN-9 | The chosen button of a group has `aria-pressed` and the chosen look | [Button](components.md#button) | Eye |
 | BTN-10 | The button for filters always has its icon and, where there is room, the word "Filters" | [Button](components.md#button) | Eye |
+| BTN-11 | The action of a section, a card or a panel is never filled, also if it is the most important one there. A form in a section has "Cancel" on the left and the action on its right, and deleting there is quiet red after a warning that asks | [Button](components.md#button) | `settingsForms.test.ts` |
 
 ## Menus
 
@@ -129,7 +133,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | --- | --- | --- | --- |
 | MENU-1 | The most frequent entries come first, related ones form a group, and deleting is in the last group | [Menu](components.md#menu) | Eye |
 | MENU-2 | An entry that cannot be used now is left out. The specification `adaptive-layout` demands this | [Menu](components.md#menu) | Eye |
-| MENU-3 | An entry that opens a dialog to enter more ends with "…" | [Menu](components.md#menu) | Eye |
+| MENU-3 | An entry that opens a dialog or a form to enter more ends with "…", and so does a button that does | [Menu](components.md#menu) | Eye |
 | MENU-4 | An entry names its key, but only if the key works at this moment | [Menu](components.md#menu) | Eye |
 | MENU-5 | There are no menus in menus. A menu with more than about 12 entries looks for a better place | [Menu](components.md#menu) | Eye |
 | MENU-6 | A project has three menus, and every entry is in the one it belongs to: **Share** makes something out of the photos, **Actions** changes the chosen photos, **⋮** has the project and the application | [Menu](components.md#menu) | Eye |
@@ -317,10 +321,11 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | FORM-5 | Segments are for 2 to 4 choices with short names, and one is always chosen | [Segments](components.md#segments) | Eye |
 | FORM-6 | Tabs change what a panel shows, segments change how it is shown | [Tabs](components.md#tabs) | Eye |
 | FORM-7 | A chip turns a tag or a filter on and off. It never starts an action | [Chip](components.md#chip) | Eye |
-| FORM-8 | A checkbox counts when its form is sent. A switch works at once, and is at the right end of its row | [Checkbox and switch](components.md#checkbox-and-switch) | Eye |
-| FORM-9 | A choice that needs a second line is a group of option cards around radio buttons | [Option cards](components.md#option-cards) | Eye |
+| FORM-8 | A checkbox counts when its form is sent. A switch works at once and is `SwitchRow.tsx`: the label on the left, the switch at the right end of the section, what it means as a second line of the same label | [Checkbox and switch](components.md#checkbox-and-switch) | `settingsForms.test.ts`, `formBlocks.test.tsx` |
+| FORM-9 | A choice that needs a second line is `OptionCards.tsx`, a group of option cards around radio buttons. Radio buttons with a second line never stand without a card | [Option cards](components.md#option-cards) | `formBlocks.test.tsx` |
 | FORM-10 | Above every list that is filtered stands how many entries are left, each filter to remove, and "Clear all" | [Active filters](components.md#active-filters) | Eye |
 | FORM-11 | What the browser draws has its look in `components.css`, without a class | [What browsers draw](foundations.md#what-browsers-draw) | `rules.test.ts` |
+| FORM-12 | What takes steps to turn on, such as a password or a sign-in, is a button with verb and object, not a switch. `StateSign.tsx` beside it says "On" or "Off" | [Checkbox and switch](components.md#checkbox-and-switch) | `accounts.test.tsx`, `ai.test.tsx` |
 
 ## Lists, cards and tiles
 
@@ -331,6 +336,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | LIST-3 | A card has a line and no shadow. There is no card in a card | [Cards and tiles](components.md#cards-and-tiles) | Eye |
 | LIST-4 | A table is only for wide screens. On a phone its rows become a list | [Lists and data](components.md#lists-and-data) | Eye |
 | LIST-5 | How a list is sorted is visible beside it, not hidden in the filters | [Lists and data](components.md#lists-and-data) | `photoFinder.test.tsx` |
+| LIST-6 | A list of things is `List.tsx`: one box with a line between the rows, the title of a row bold and its second line muted. One action of a row is a quiet button at its right end; more than one are a menu ⋮ there. An empty list is a sentence in the same box | [Lists and data](components.md#lists-and-data) | `formBlocks.test.tsx`, `accounts.test.tsx` |
 
 ## Colours
 

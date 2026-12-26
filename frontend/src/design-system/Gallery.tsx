@@ -1,15 +1,21 @@
 import { useState, type ReactNode } from 'react'
 import ActionBar from '../components/ActionBar'
 import ActiveFilters from '../components/ActiveFilters'
+import Disclosure from '../components/Disclosure'
 import EmptyState from '../components/EmptyState'
+import List, { ListRow } from '../components/List'
 import NoticeBar from '../components/NoticeBar'
+import OptionCards from '../components/OptionCards'
 import { OverflowMenu } from '../components/OverflowMenu'
 import ProjectTile, { ProjectTileSkeleton } from '../components/ProjectTile'
+import Section from '../components/Section'
+import SectionNav from '../components/SectionNav'
 import SegmentedChoice from '../components/SegmentedChoice'
+import StateSign from '../components/StateSign'
 import StoneTrailLogo from '../components/StoneTrailLogo'
+import SwitchRow from '../components/SwitchRow'
 import ModalShell from '../components/modals/ModalShell'
 import { SuggestionBadge } from '../features/ai/suggestions'
-import StateSign from '../features/devices/StateSign'
 import { SparkIcon } from '../features/ai/SparkIcon'
 import { OverlayDialog } from '../features/workspace/components/Common'
 import KeyDataGrid from '../features/workspace/components/KeyDataGrid'
@@ -253,16 +259,12 @@ function Choices() {
         summary="4 of 23 photos"
         onClear={() => setTags([])}
       />
-      <label className="flex min-h-control max-w-sm items-center justify-between gap-3 text-body">
-        Reachable in this network
-        <input
-          type="checkbox"
-          role="switch"
-          className="switch"
-          checked={on}
-          onChange={(event) => setOn(event.target.checked)}
-        />
-      </label>
+      <SwitchRow
+        label="Reachable in this network"
+        hint="Other devices at home can open Arciva."
+        checked={on}
+        onChange={setOn}
+      />
       <label className="flex min-h-control items-center gap-2.5 text-body">
         <input type="checkbox" defaultChecked className="accent-primary" />
         Include where it was taken
@@ -296,27 +298,14 @@ function OneOfSeveral() {
         />
       </Case>
       <Case when="3 to 6 that need a second line: option cards">
-        <fieldset className="grid gap-2">
-          <legend className="sr-only">Purpose</legend>
-          {PURPOSES.map(([value, label, hint]) => (
-            <label
-              key={value}
-              className="flex min-h-control cursor-pointer items-start gap-2.5 rounded-card border border-border px-3 py-2.5 has-checked:border-primary has-checked:bg-surface-subtle has-focus-visible:outline-2 has-focus-visible:outline-focus"
-            >
-              <input
-                type="radio"
-                name="gallery-purpose"
-                className="mt-0.5 accent-primary"
-                checked={purpose === value}
-                onChange={() => setPurpose(value)}
-              />
-              <span>
-                <span className="block text-body font-semibold">{label}</span>
-                <span className="block text-caption text-text-muted">{hint}</span>
-              </span>
-            </label>
-          ))}
-        </fieldset>
+        <OptionCards
+          legend="Purpose"
+          legendHidden
+          name="gallery-purpose"
+          options={PURPOSES.map(([value, title, text]) => ({ value, title, text }))}
+          value={purpose}
+          onChange={setPurpose}
+        />
       </Case>
       <Case when="One of many: the list of the browser">
         <label className="field-label">
@@ -328,6 +317,78 @@ function OneOfSeveral() {
           </select>
         </label>
       </Case>
+    </div>
+  )
+}
+
+/** A dialog or card with several parts: every part has the same structure. */
+function Sections() {
+  const [updates, setUpdates] = useState(true)
+  return (
+    <div className="grid gap-6 lg:grid-cols-2">
+      <div>
+        <SectionNav
+          label="Parts of the example"
+          sections={[
+            { id: 'gallery-part-general', label: 'General' },
+            { id: 'gallery-part-account', label: 'Account' },
+          ]}
+        />
+        <div id="gallery-part-general" className="pt-4">
+          <Section
+            title="Updates"
+            hint="One sentence below the title says what the section is for."
+          >
+            <SwitchRow
+              label="Look for new versions"
+              hint="Works at once, so it is a switch."
+              checked={updates}
+              onChange={setUpdates}
+            />
+          </Section>
+          <Section title="Account" hint="A line and 24 px stand above every section but the first.">
+            <Section title="Second factor" hint="A section in a section is a subtitle.">
+              <div className="flex flex-wrap items-center gap-3">
+                <button type="button" className="btn btn--secondary">
+                  Turn on second factor…
+                </button>
+                <StateSign word="Off" tone="quiet" />
+              </div>
+            </Section>
+            <Disclosure title="Recent activity">
+              <List empty="Nothing in the last 180 days." />
+            </Disclosure>
+          </Section>
+        </div>
+      </div>
+      <div id="gallery-part-account" className="space-y-3">
+        <List label="Devices">
+          <ListRow
+            title="Firefox on Linux"
+            badges={<span className="badge badge--news">New</span>}
+            detail="Last used today · One action is a quiet button"
+            actions={[{ key: 'out', label: 'Log out', danger: true, onSelect: nothing }]}
+          />
+          <ListRow
+            title="anna@example.com"
+            badges={<span className="badge">Locked</span>}
+            detail="12 GB · More than one action is a menu"
+            actions={[
+              { key: 'password', label: 'Set password…', onSelect: nothing },
+              { key: 'unlock', label: 'Unlock account…', onSelect: nothing },
+              {
+                key: 'delete',
+                label: 'Delete account…',
+                icon: <TrashIcon />,
+                danger: true,
+                onSelect: nothing,
+              },
+            ]}
+          />
+          <ListRow title="Safari on iPhone" detail="This device" />
+        </List>
+        <List empty="An empty list is a sentence in the same box." />
+      </div>
     </div>
   )
 }
@@ -504,6 +565,9 @@ export default function Gallery() {
         </Part>
         <Part title="Choices" rules="FORM-5 to FORM-10">
           <Choices />
+        </Part>
+        <Part title="Sections and lists" rules="LAY-15, LAY-16, NAV-7, BTN-11, FORM-12, LIST-6">
+          <Sections />
         </Part>
         <Part title="Messages" rules="FB-3 to FB-12">
           <Messages onNotice={() => setNotice({ message: '3 photos moved to the trash.' })} />

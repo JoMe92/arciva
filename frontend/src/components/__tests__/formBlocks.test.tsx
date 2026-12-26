@@ -60,7 +60,9 @@ describe('SwitchRow', () => {
   })
 
   it('says below the row what went wrong', () => {
-    render(<SwitchRow label="Look for new versions" error="No connection." checked onChange={vi.fn()} />)
+    render(
+      <SwitchRow label="Look for new versions" error="No connection." checked onChange={vi.fn()} />
+    )
     expect(screen.getByRole('alert')).toHaveClass('field-error')
     expect(screen.getByRole('switch')).toHaveAccessibleDescription('No connection.')
   })
@@ -75,7 +77,13 @@ describe('OptionCards', () => {
   it('is a group of radio buttons, each in a card with a second line', () => {
     const onChange = vi.fn()
     render(
-      <OptionCards legend="Who can open Arciva" name="scope" options={options} value="off" onChange={onChange} />
+      <OptionCards
+        legend="Who can open Arciva"
+        name="scope"
+        options={options}
+        value="off"
+        onChange={onChange}
+      />
     )
     const group = screen.getByRole('group', { name: 'Who can open Arciva' })
     const [first, second] = within(group).getAllByRole('radio')

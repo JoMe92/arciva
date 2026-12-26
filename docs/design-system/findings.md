@@ -23,7 +23,7 @@ What did not fit in the interface, which rule it breaks, and what keeps it from 
 | D36 | Low | Beside the assistant, a project of 1440 px has four columns, and the grid only two photos side by side | LAY-13 · [Layout](patterns.md#layout) |
 | D38 | Low | Outlines of fields and the track of the slider have a contrast of 1.4. A darker line would change the look everywhere, so this is undecided | KEY-8 · [Colours](foundations.md#colours) |
 | D40 | Low | Fields with 8 and 14 px radius in several dialogs | SHAPE-1 · [Fields](components.md#fields) |
-| D41 | Low | Tags are built by hand in `ProjectFields.tsx`, switches in `OverflowMenu.tsx` and `NetworkSettings.tsx`, `CountBadge` twice | BUILD-1 · [Components](components.md) |
+| D41 | Low | Tags are built by hand in `ProjectFields.tsx`, switches in `OverflowMenu.tsx`, `CountBadge` twice | BUILD-1 · [Components](components.md) |
 | D42 | Low | Older colours with a value behind the comma, buttons from single classes, levels as numbers | COL-2, BTN-2, SHAPE-3 · [Limits](#limits) |
 | D43 | Low | In the app for Android, a download that fails shows the alert of the system (`downloads.ts`) | FB-11 · [Feedback](patterns.md#feedback) |
 | D60 | Medium | Settings, the user guide and logging out are a button and a menu on the pages of the app, only a menu in a project, and missing in the editor of a collage. On a phone with an open photo, the guide and logging out are gone | SCREEN-2 · [Where things live](screens.md#where-things-live) |
@@ -83,6 +83,16 @@ What did not fit in the interface, which rule it breaks, and what keeps it from 
 | D39 | Medium | White on `--success` had a contrast of 2.7, on badges and the button for picks | KEY-8 · [Colours](foundations.md#colours) | `designSystem.test.ts` |
 | D44 | Low | On touch screens, the track of a slider ended in points | FORM-11 · [Fields](components.md#fields) | Eye |
 | D45 | High | Without a connection, "Sending…" and "Saving…" stayed, and nobody heard that nothing was sent | SAVE-5 · [Sending and saving](patterns.md#sending-and-saving) | `queryClient.test.tsx` |
+| D82 | High | The 18 sections of the settings had no shared element: two classes for the title, six forms of a subtitle, five classes for the sentence, which stood above, below or inside the control, and five ways to separate them | LAY-15 · [Section](components.md#section) | `settingsForms.test.ts` |
+| D83 | High | Turning something on in the settings was a switch, a pair of buttons or a checkbox that worked at once. The explanation stood in three places, and the row was 384 px wide in some sections, so the switch stood in the middle | FORM-8, FORM-12 · [Checkbox and switch](components.md#checkbox-and-switch) | `settingsForms.test.ts` |
+| D84 | High | A choice with a second line was bare radio buttons in the settings ("Phone and other devices", "Search by meaning"), and option cards had no component and no example | FORM-9 · [Option cards](components.md#option-cards) | `formBlocks.test.tsx` |
+| D85 | High | Lists of the settings: the title of a row not bold, a radius of their own, the action at the right end for devices and as three buttons below the row for accounts | LIST-6, LIST-1 · [Lists and data](components.md#lists-and-data) | `accounts.test.tsx` |
+| D86 | Medium | "Recent activity" was a bare `details` in the settings, and the boxed one lived in a file of the color profiles | LAY-16 · [Panel](components.md#panel) | `settingsForms.test.ts` |
+| D87 | High | "Download" in the settings, "Copy command" and the actions of forms there were filled, beside each other in one dialog. The buttons of the AI were put together from single classes. Forms in a section had the action on the left and "Cancel" on the right | BTN-11, BTN-1, BTN-2 · [Button](components.md#button) | `settingsForms.test.ts` |
+| D88 | High | "Remove key" deleted the key of the search at once, although it cannot be shown again. "Change password", "Add account" and "Delete" opened a form without "…" | UNDO-2, MENU-3 · [Deleting and undoing](patterns.md#deleting-and-undoing) | `searchSettings.test.tsx` |
+| D89 | High | The settings save themselves, and ended with "Close" | SAVE-7 · [Sending and saving](patterns.md#sending-and-saving) | `settingsForms.test.ts` |
+| D90 | Medium | A state in the settings was a sentence ("Off. With it, …"), a dot built by hand, or muted text. Errors and warnings were text in a colour of its own, a new version was a warning, "New" a gray badge, and two explanations were only in a `title` | P6, FB-8, BTN-6 · [Section](components.md#section) | `settingsForms.test.ts` |
+| D91 | Low | The jump marks of the settings were not described, and two sections there were called "Devices" | NAV-7, WORD-7 · [Navigation](components.md#navigation) | `settingsForms.test.ts` |
 
 ## Limits
 

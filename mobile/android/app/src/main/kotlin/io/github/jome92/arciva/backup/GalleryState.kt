@@ -31,7 +31,8 @@ class GalleryState(
 
         private fun isScanning(context: Context): Boolean = try {
             context.contentResolver.query(MediaStore.getMediaScannerUri(), null, null, null, null)
-                ?.use { it.moveToFirst() } ?: false
+                // There is always a row. It names the drive only while Android looks at one.
+                ?.use { it.moveToFirst() && !it.isNull(0) } ?: false
         } catch (_: RuntimeException) {
             // Not every phone answers this.
             false

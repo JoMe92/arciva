@@ -20,6 +20,7 @@ import io.github.jome92.arciva.backup.BackupQueue
 import io.github.jome92.arciva.backup.BackupSchedule
 import io.github.jome92.arciva.backup.BackupSettings
 import io.github.jome92.arciva.backup.BackupTransfer
+import io.github.jome92.arciva.backup.GalleryState
 import io.github.jome92.arciva.backup.PhoneMedia
 import io.github.jome92.arciva.backup.Rule
 import io.github.jome92.arciva.phone.PhonePictures
@@ -580,6 +581,7 @@ class AppTest {
             shell("cp ${turned.path} ${photos["jpg"]}")
             shell("rm ${photos["heic"]}")
             scan()
+            assertFalse("scanning at rest", GalleryState.of(context).scanning)
             assertEquals("ok:1,1", await("$call'refresh', {}).then(a => [a.gone, a.replaced].join())"))
             assertEquals("gone", rows("state", "heic"))
             assertEquals("here", rows("state", "jpg").split(',').minus("old").single())

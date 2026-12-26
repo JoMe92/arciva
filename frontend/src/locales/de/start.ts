@@ -808,6 +808,35 @@ const texts: Texts = {
   'Shift + drag a corner': 'Umschalt + Ecke ziehen',
   'Keep the proportions': 'Seitenverhältnis beibehalten',
   'Undo, with Shift redo': 'Rückgängig machen, mit Umschalt wiederholen',
+  'Enter in the search': 'Eingabe in der Suche',
+  'Search by meaning, if it is ready': 'Nach Bedeutung suchen, wenn das bereit ist',
+  'Open photo in the trash': 'Geöffnetes Foto im Papierkorb',
+  'Delete the selected photos for good, after a question':
+    'Ausgewählte Fotos nach einer Rückfrage endgültig löschen',
+  'Delete the photo for good, after a question': 'Foto nach einer Rückfrage endgültig löschen',
+  'Open photo in the similar photos': 'Geöffnetes Foto bei den ähnlichen Fotos',
+  'X / Delete': 'X / Entf',
+  'Mark for the trash, or remove the mark':
+    'Für den Papierkorb vormerken oder die Vormerkung entfernen',
+  'Close, or show the controls again': 'Schließen oder die Bedienelemente wieder anzeigen',
+  'Shift + Q': 'Umschalt + Q',
+  'Correct all photos automatically (grid)': 'Alle Fotos automatisch korrigieren (Raster)',
+  'Ctrl + S': 'Strg + S',
+  'Save the edits now': 'Bearbeitungen sofort speichern',
+  'Put the tool away': 'Werkzeug weglegen',
+  'Sliders and curves': 'Regler und Kurven',
+  'Move the slider, or the chosen point of a curve':
+    'Regler oder gewählten Punkt einer Kurve bewegen',
+  'Move it ten times as far': 'Zehnmal so weit bewegen',
+  'Alt + arrow keys': 'Alt + Pfeiltasten',
+  'Move the slider by a tenth of a step': 'Regler um einen Zehntelschritt bewegen',
+  'Remove the chosen point of a curve': 'Gewählten Punkt einer Kurve entfernen',
+  'While cropping': 'Beim Zuschneiden',
+  'Move the frame': 'Rahmen verschieben',
+  'Change the size of the frame': 'Größe des Rahmens ändern',
+  'Crop the photo': 'Foto zuschneiden',
+  'Comparing photos': 'Beim Vergleichen',
+  'Pause or play': 'Anhalten oder abspielen',
 }
 
 export default texts

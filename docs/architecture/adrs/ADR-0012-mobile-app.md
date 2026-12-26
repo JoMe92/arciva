@@ -1,6 +1,6 @@
 # ADR-0012: The App for Phones Shows the Web Interface under the Address of the Server
 
-**Status:** Accepted
+**Status:** Changed by [ADR-0018](ADR-0018-local-library.md): also without a server. This part is not built yet
 
 ## Context
 

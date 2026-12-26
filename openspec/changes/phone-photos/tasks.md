@@ -104,9 +104,9 @@ Each part can be released on its own. Parts 1 to 7 need no AI. Parts 4 and 5 nee
 
 ## 7. Kinds
 - [x] 7.1 Measure with test photos whether the model of the look tells document, note and photo apart. Write the result into design.md
-- [ ] 7.3 Rules at the import: screenshot, received
-- [ ] 7.4 Model of the look after the recognition, if 7.1 allows it. Photos from before by request
-- [ ] 7.5 Filter and search words for kinds, change by hand
+- [x] 7.3 Rules at the import: screenshot, received
+- [x] 7.4 Model of the look after the recognition, if 7.1 allows it. Photos from before by request
+- [x] 7.5 Filter and search words for kinds, change by hand
 
 ## 8. Suggested deletions
 - [ ] 8.1 Consent for phone photos as a setting of the account on the server, checked wherever photos are sent to the AI. A photo waits until its kind is known

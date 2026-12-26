@@ -9,11 +9,11 @@ import logging
 from collections.abc import Iterable, Mapping
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, select, update
+from sqlalchemy import ColumnElement, and_, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
-from ..schemas import PhotoSource
+from ..schemas import PhotoSource, SourceFilter
 from .known_files import content_keys
 
 logger = logging.getLogger("arciva.source")
@@ -28,15 +28,35 @@ SEARCH_WORDS = frozenset(
     "phone smartphone handy handyfoto handyfotos handybild handybilder".split()
 )
 
+#: The same for the kinds.
+KIND_WORDS: dict[str, SourceFilter] = {
+    word: kind
+    for kind, words in {
+        "phone:screenshot": "screenshot bildschirmfoto bildschirmaufnahme"
+        " bildschirmaufnahmen",
+        "phone:document": "document dokument dokumente beleg belege quittung"
+        " quittungen receipt",
+        "phone:note": "note notiz notizen",
+    }.items()
+    for word in words.split()
+}
+
 _INCLUDE_DELETED = {"include_deleted": True}
 # SQLite limits the number of values in one statement.
 _BATCH = 500
 
 
-def source_condition(source: PhotoSource) -> ColumnElement[bool]:
+def source_condition(source: SourceFilter) -> ColumnElement[bool]:
     """`not-phone` finds everything else, also photos of which nobody said anything."""
     if source == PHONE:
         return models.Asset.source == PHONE
+    if source == "phone:photo":
+        # Also those nobody has sorted yet.
+        known = or_(models.Asset.kind == "photo", models.Asset.kind.is_(None))
+        return and_(models.Asset.source == PHONE, known)
+    if source != NOT_PHONE:
+        kind = source.removeprefix("phone:")
+        return and_(models.Asset.source == PHONE, models.Asset.kind == kind)
     # A plain comparison would leave out the photos without a value.
     return models.Asset.source.is_distinct_from(PHONE)
 

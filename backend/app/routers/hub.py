@@ -314,7 +314,7 @@ async def _date_buckets(
 @router.get("/facets", response_model=schemas.ImageHubFacets)
 async def list_hub_facets(
     project_id: UUID | None = Query(None),
-    source: schemas.PhotoSource | None = Query(None),
+    source: schemas.SourceFilter | None = Query(None),
     db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ) -> schemas.ImageHubFacets:
@@ -669,7 +669,7 @@ async def list_hub_assets(
 
 @router.get("/places", response_model=schemas.PhotoPlaces)
 async def list_photo_places(
-    source: schemas.PhotoSource | None = Query(None),
+    source: schemas.SourceFilter | None = Query(None),
     db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ) -> schemas.PhotoPlaces:
@@ -691,7 +691,7 @@ async def list_photo_places(
 @router.get("/similar", response_model=schemas.SimilarPhotos)
 async def list_similar_photos(
     limit: int = Query(30, ge=1, le=100),
-    source: schemas.PhotoSource | None = Query(None),
+    source: schemas.SourceFilter | None = Query(None),
     db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ) -> schemas.SimilarPhotos:

@@ -14,7 +14,7 @@ from sqlalchemy import ColumnElement, and_, func, or_, select
 
 from .. import models
 from ..sql import has_word, on_server_clock
-from .photo_source import PHONE, SEARCH_WORDS, source_condition
+from .photo_source import KIND_WORDS, PHONE, SEARCH_WORDS, source_condition
 from .word_forms import is_in, is_short, other_forms, without_fillers
 
 # Capture date, or the import date for photos without one. The first is the time on the
@@ -320,6 +320,8 @@ def search_condition(
             )
         if not SEARCH_WORDS.isdisjoint({word, *others}):
             matches.append(source_condition(PHONE))
+        kinds = {KIND_WORDS[form] for form in {word, *others} if form in KIND_WORDS}
+        matches += [source_condition(kind) for kind in sorted(kinds)]
         if typed in shown:
             matches.append(shown[typed])
         if within := [path for path, name in paths if _names(word, others, name)]:

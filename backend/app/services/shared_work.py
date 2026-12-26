@@ -181,7 +181,7 @@ def _checked_box(box: _Box | None) -> recognition_models.Box | None:
 def _read_seen(answer: dict[str, Any]) -> list[Seen]:
     seen = []
     for one in _LookAnswer.model_validate(answer).seen:
-        kind = thing_kinds.kind_of(one.label) if one.label else photo_scan.WHOLE
+        kind = thing_kinds.kind_of(one.label) if one.label else thing_kinds.WHOLE
         if one.kind != kind:
             raise WrongResult("An unknown kind of thing.")
         seen.append(

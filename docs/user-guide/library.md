@@ -19,6 +19,13 @@ Photos that the [backup of the app](phone.md#back-up-the-photos-of-the-phone) se
 
 If a photo is marked wrongly, or not marked at all, select it and choose **From the phone** or **Not from the phone** under **More**. **Undo** takes it back.
 
+Arciva also sorts these photos into five kinds: photos, screenshots, documents, notes such as a price tag or a parking sign, and pictures you have received. The filter **Phone photos** can show only one of them, for example **Only screenshots**. The search knows the words as well.
+
+- **Screenshots and received pictures** are recognised by their album, their name and their size.
+- **Documents and notes** are recognised by what they look like. For that, turn on **Find animals and things** in the settings under **AI**. Your server does it itself, and sends the photos nowhere.
+- If Arciva was wrong, select the photos and choose **Kind of photo** under **More**. Arciva does not change it again, unless you choose **Let Arciva find it out again**.
+- Photos from before this version are sorted once you choose **Sort them** at the same place in the settings.
+
 ### Smart albums
 
 A search with filters that you need again can be kept: search or set the **Filters**, choose **Save as album** and enter a name. Your albums stand above the filters, on all devices of your account. A tap opens one, a second tap shows all photos again.

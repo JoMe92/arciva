@@ -127,7 +127,7 @@ async def _own_thing(
     db: AsyncSession, thing_id: UUID, user: models.User
 ) -> models.PhotoThing:
     thing = await db.get(models.PhotoThing, thing_id)
-    if thing is None or thing.user_id != user.id or thing.kind == photo_scan.WHOLE:
+    if thing is None or thing.user_id != user.id or thing.kind == thing_kinds.WHOLE:
         raise HTTPException(404, "This was not found in any photo.")
     return thing
 
@@ -209,7 +209,7 @@ async def list_things(
             select(thing).where(
                 thing.asset_id == (holder.asset_id if holder else asset_id),
                 thing.user_id == user.id,
-                thing.kind != photo_scan.WHOLE,
+                thing.kind != thing_kinds.WHOLE,
                 thing.hidden.is_(False),
             )
         )
@@ -233,7 +233,7 @@ async def list_things(
 @router.get("/assets/{asset_id}/alike", response_model=schemas.AlikePhotos)
 async def list_alike(
     asset_id: UUID,
-    source: schemas.PhotoSource | None = Query(None),
+    source: schemas.SourceFilter | None = Query(None),
     db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> schemas.AlikePhotos:

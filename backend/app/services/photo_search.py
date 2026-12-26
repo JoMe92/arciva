@@ -33,7 +33,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
 from ..constants import VIDEO_FORMATS
-from ..schemas import PhotoSource
+from ..schemas import SourceFilter
 from ..sql import as_stored, joined
 from . import (
     picture_search,
@@ -479,7 +479,7 @@ async def find_photos(
     *,
     without: Collection[str] = (),
     may_ask: bool = True,
-    source: PhotoSource | None = None,
+    source: SourceFilter | None = None,
 ) -> Found:
     """`without` has conditions the user took back. Unless a model may be asked, only the
     look of the photos counts, and nothing leaves this computer.

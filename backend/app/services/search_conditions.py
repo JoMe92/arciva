@@ -245,6 +245,12 @@ _FROM_PHONE = re.compile(
     r"(?:(?:the|my|dem|meinem) )?(?:(?:smart)?phone|handy))(?!\w)",
     re.I,
 )
+#: One word alone could be meant for what is in a photo.
+_SCREENSHOTS = re.compile(
+    r"(?<!\w)(?<!no )(?<!not )(?<!without )(?<!ohne )(?<!keine )"
+    r"(?:screenshots|bildschirmfotos)(?!\w)",
+    re.I,
+)
 #: Words that ask for photos, but not for what is in them.
 _EMPTY_WORDS = frozenset(
     """a all alle aller am an and at auf aus bild bilder bitte by das dem den der die
@@ -393,6 +399,10 @@ def read(
         label = "Without phone photos" if left_out else "Phone photos"
         applies = source_condition(NOT_PHONE if left_out else PHONE)
         conditions.append(Condition("phone", label, applies))
+        text = cut(found.span())
+    elif "phone" not in without and (found := _SCREENSHOTS.search(text)):
+        applies = source_condition("phone:screenshot")
+        conditions.append(Condition("phone", "Screenshots", applies))
         text = cut(found.span())
     if "date" not in without and (dated := _read_date(text, today)):
         conditions.append(dated[0])

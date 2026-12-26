@@ -294,6 +294,16 @@ class RatingBasis(BaseModel):
 # Whether the backup of a phone sent a photo, or a user took that mark back.
 PhotoSource = Literal["phone", "not-phone"]
 PhotoKind = Literal["photo", "screenshot", "document", "note", "received"]
+# What lists show: photos of a phone, only those of one kind, or all others.
+SourceFilter = Literal[
+    "phone",
+    "not-phone",
+    "phone:photo",
+    "phone:screenshot",
+    "phone:document",
+    "phone:note",
+    "phone:received",
+]
 # Who said what kind it is.
 KindBy = Literal["rule", "model", "ai", "user"]
 
@@ -303,7 +313,7 @@ class AiQuestion(BaseModel):
     project_id: Optional[UUID] = None
     # Ids of conditions the user took back.
     without: List[str] = Field(default_factory=list, max_length=20)
-    source: Optional[PhotoSource] = None
+    source: Optional[SourceFilter] = None
 
     @field_validator("question", mode="before")
     @classmethod
@@ -2034,6 +2044,28 @@ class SourceChanged(BaseModel):
     before: Dict[UUID, Optional[PhotoSource]]
 
 
+class KindChange(PhotoIds):
+    # Null lets Arciva find it out again.
+    kind: Optional[PhotoKind]
+
+
+class KindBefore(BaseModel):
+    kind: Optional[PhotoKind]
+    by: Optional[KindBy]
+
+
+class KindChanged(BaseModel):
+    # What each photo had, to take the change back.
+    before: Dict[UUID, KindBefore]
+
+
+class KindsState(BaseModel):
+    # Photos of a phone from before there were kinds.
+    unsorted: int
+    # Without the recognition of things, nobody finds documents and notes.
+    finds_documents: bool
+
+
 class TrashDelete(BaseModel):
     asset_ids: List[UUID] = Field(default_factory=list)
     all: bool = False
@@ -3097,7 +3129,7 @@ class LibraryFilters(BaseModel):
     dateTo: Optional[str] = None
     only: Optional[str] = None
     origin: Optional[str] = None
-    source: Optional[PhotoSource] = None
+    source: Optional[SourceFilter] = None
 
 
 class AlbumFilters(BaseModel):
@@ -3129,7 +3161,7 @@ class AlbumFilters(BaseModel):
     dateTo: Optional[date] = None
     aiPicks: Optional[Literal[True]] = None
     origin: Optional[Literal["original", "export"]] = None
-    source: Optional[PhotoSource] = None
+    source: Optional[SourceFilter] = None
     area: Optional[MapArea] = None
 
 

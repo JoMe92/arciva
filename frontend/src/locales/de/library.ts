@@ -822,6 +822,8 @@ const texts: Texts = {
     'Wähle Alben dieses Handys. Neue Fotos und Videos kommen dann von selbst zu Arciva, auch wenn die App geschlossen ist.',
   'The rules wait. Turn the backup on to use them with this server and this account.':
     'Die Regeln warten. Schalte die Sicherung ein, um sie mit diesem Server und diesem Konto zu verwenden.',
+  'Another account has set up the backup of this phone. Turn it on to use its albums with your account.':
+    'Ein anderes Konto hat die Sicherung dieses Telefons eingerichtet. Schalte sie ein, um ihre Alben mit deinem Konto zu verwenden.',
   'Sending now': 'Wird gerade gesendet',
   '{photos} on this phone belong to no rule and are not backed up.':
     '{photos} auf diesem Handy gehören zu keiner Regel und werden nicht gesichert.',

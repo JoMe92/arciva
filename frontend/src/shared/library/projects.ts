@@ -63,6 +63,7 @@ async function coversOf(lib: Library, project: string, limit: number) {
     thumb_url: picture(id, 256),
     medium_url: picture(id, 512),
     grid_url: picture(id, 1024),
+    on_phone: true,
     order,
     width,
     height,

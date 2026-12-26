@@ -1,5 +1,6 @@
 import { send } from '../../shared/api/send'
 import { isNative } from '../../shared/native'
+import { withBase } from '../../shared/api/base'
 import { phoneOriginal } from '../../shared/phone'
 import type { ExportSettingsSnapshot } from './exportPresets'
 import { renderedPayload, type QuickFixState } from './quickFixState'
@@ -45,6 +46,11 @@ export async function toFile(canvas: HTMLCanvasElement, name: string, quality = 
 
 /** In full size if the phone still has the file that was backed up, otherwise from the preview. */
 async function loadLarge(photo: Photo, adjustments: QuickFixState | null, signal: AbortSignal) {
+  if (photo.onPhone) {
+    const pixels = DEVICE_MEGAPIXELS * 1_000_000
+    const whole = withBase(`/_phone/library/${photo.id}?pixels=${pixels}`)!
+    return loadPhoto(photo, adjustments, signal, whole)
+  }
   // Only the server develops RAW files, and the edits are for the turned photo.
   if (photo.type !== 'RAW' && !photo.turn && isNative()) {
     try {
@@ -76,6 +82,8 @@ export async function exportOnDevice(
   // One after another: each photo needs much memory while it is rendered.
   for (const [index, photo] of photos.entries()) {
     try {
+      // There would only be its poster.
+      if (photo.type === 'VIDEO') throw new Error('A video cannot be made here')
       const picture = await load(photo, adjustments[photo.id] ?? null, options.signal)
       const scale = Math.min(1, longest / Math.max(picture.width, picture.height))
       const canvas = document.createElement('canvas')

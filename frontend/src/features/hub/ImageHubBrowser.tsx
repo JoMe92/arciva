@@ -246,6 +246,8 @@ type ImageHubBrowserProps = {
   onSelect?: (tiles: HubTile[], selected: boolean) => void
   /** Called when tiles are loaded. A tile may have gained the second photo of its pair. */
   onTilesLoaded?: (tiles: HubTile[]) => void
+  /** For what a server makes of the photos: those that only the phone has are left out. */
+  serverOnly?: boolean
   /** Photos of this project cannot be selected again. */
   currentProjectId?: string | null
   /** While photos are picked on a phone, their actions replace the navigation. */
@@ -318,6 +320,7 @@ export default function ImageHubBrowser({
   selectedIds,
   onSelect,
   onTilesLoaded,
+  serverOnly = false,
   currentProjectId,
   onPickingChanged,
   onImport,
@@ -478,8 +481,13 @@ export default function ImageHubBrowser({
     staleTime: Infinity,
   })
   const tiles = useMemo(
-    () => groupAssetsByPair(assetQuery.data?.pages.flatMap((page) => page.assets) ?? []),
-    [assetQuery.data]
+    () =>
+      groupAssetsByPair(
+        assetQuery.data?.pages.flatMap(({ assets }) =>
+          serverOnly ? assets.filter((asset) => !asset.on_phone) : assets
+        ) ?? []
+      ),
+    [assetQuery.data, serverOnly]
   )
   // Photos of the phone have none of what can be filtered.
   const phonePhotos = usePhonePhotos()
@@ -498,7 +506,13 @@ export default function ImageHubBrowser({
   useEffect(() => {
     onTilesLoaded?.(tiles)
   }, [onTilesLoaded, tiles])
-  const total = assetQuery.data?.pages[0]?.total ?? 0
+  const total = useMemo(() => {
+    const pages = assetQuery.data?.pages ?? []
+    const leftOut = serverOnly
+      ? pages.flatMap(({ assets }) => assets.filter((asset) => asset.on_phone)).length
+      : 0
+    return (pages[0]?.total ?? 0) - leftOut
+  }, [assetQuery.data, serverOnly])
   const totalLabel = !unanswered
     ? countLabel(total)
     : meaning.pending
@@ -1432,7 +1446,11 @@ export default function ImageHubBrowser({
             onClear={clearAll}
           />
         )}
-        {phoneLeftOut ? (
+        {serverOnly && libraryOpen ? (
+          <p role="status" className="px-2 text-footnote text-text-muted">
+            {t('Photos that only this phone has are left out here. This needs your server.')}
+          </p>
+        ) : phoneLeftOut ? (
           <p role="status" className="px-2 text-footnote text-text-muted">
             {t(
               'Photos that only this phone has are not in this list. Only your server can find them like this.'

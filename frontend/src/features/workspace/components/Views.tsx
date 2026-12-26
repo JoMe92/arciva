@@ -121,6 +121,7 @@ export function GridView({
                 selecting
                   ? t('Select {name}', { name: p.name || t('photo') })
                   : t('Open {title}', { title: p.name || t('photo') }),
+                p.onPhone && t('only on this phone'),
                 problemOf(p),
               ]
                 .filter(Boolean)
@@ -139,9 +140,19 @@ export function GridView({
               )}
               {problemOf(p) ? (
                 <BrokenBadge photo={p} />
-              ) : p.type === 'VIDEO' || p.exported ? (
-                <span className="pointer-events-none badge badge--photo absolute left-1 top-1">
-                  {typeLabel(p)}
+              ) : p.type === 'VIDEO' || p.exported || p.onPhone ? (
+                <span className="pointer-events-none absolute left-1 top-1 flex flex-col items-start gap-1">
+                  {p.type === 'VIDEO' || p.exported ? (
+                    <span className="badge badge--photo">{typeLabel(p)}</span>
+                  ) : null}
+                  {p.onPhone ? (
+                    <span
+                      // Below the circle for selecting, which would cover its end.
+                      className={`badge badge--photo ${selecting && p.type !== 'VIDEO' && !p.exported ? 'mt-7' : ''}`}
+                    >
+                      {t('On phone')}
+                    </span>
+                  ) : null}
                 </span>
               ) : null}
               <CompactThumbBadges photo={p} />
@@ -386,7 +397,7 @@ function GridImage({
     [isVideo, state]
   )
   const isFilm = Boolean(state?.film) && !isVideo
-  const development = photo.type === 'RAW' ? developmentOf(state) : null
+  const development = photo.type === 'RAW' && !photo.onPhone ? developmentOf(state) : null
   const loaded = loadedGridImage(photo)
   const image = useThumbRender(
     photo.id,
@@ -426,7 +437,8 @@ const sizeForCrop = (sizes: string, state: QuickFixState | null | undefined) =>
 
 function CompactThumbBadges({ photo }: { photo: Photo }) {
   const suggestion = openSuggestion(photo, useContext(SuggestionsContext))
-  const fromPhone = photo.source === 'phone'
+  // The sign "On phone" says more.
+  const fromPhone = photo.source === 'phone' && !photo.onPhone
   if (
     !photo.rating &&
     !photo.picked &&
@@ -1071,7 +1083,7 @@ export function DetailView({
     height: scaledHeight,
   }
 
-  const isRaw = cur?.type === 'RAW'
+  const isRaw = cur?.type === 'RAW' && !cur.onPhone
   const sharpAdjustments = useMemo(() => {
     const development = isRaw ? developmentOf(quickFixState) : null
     return development ? { ...quickFixPayload, ...development } : quickFixPayload
@@ -1086,6 +1098,7 @@ export function DetailView({
     enabled:
       !cropModeActive &&
       !adjusting &&
+      !cur?.onPhone &&
       zoomValue > 1 &&
       Math.max(assetDimensions?.width ?? 0, assetDimensions?.height ?? 0) > PREVIEW_LONG_EDGE,
   })
@@ -1128,6 +1141,7 @@ export function DetailView({
               assetId={cur.id}
               name={cur.name}
               poster={cur.previewSrc}
+              onPhone={cur.onPhone}
               onPrevious={compact && canPrev ? () => setIndex(index - 1) : undefined}
               onNext={compact && canNext ? () => setIndex(index + 1) : undefined}
             />
@@ -1484,6 +1498,11 @@ export function ThumbContent({ p }: { p: Photo }) {
           {typeLabel(p)}
         </span>
       )}
+      {p.onPhone ? (
+        <span className="px-1 py-0.5 rounded border border-[var(--border,#E1D3B9)] bg-[var(--surface-frosted,#F8F0E4)]">
+          {t('On phone')}
+        </span>
+      ) : null}
       {p.hasEdits ? (
         <span
           className="px-1 py-0.5 rounded border border-[var(--border,#E1D3B9)] bg-[var(--surface-frosted,#F8F0E4)]"

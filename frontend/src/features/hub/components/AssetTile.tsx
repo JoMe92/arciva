@@ -153,12 +153,7 @@ export default function AssetTile({
     )
 
   const phoneBadge = onlyHere ? (
-    <span
-      className={`absolute rounded-full bg-black/70 px-2 py-0.5 text-[11px] font-semibold text-white ${
-        // The stars have the place at the left.
-        primary.rating ? 'left-auto right-1.5' : 'left-1.5'
-      } ${compact ? 'bottom-1' : 'bottom-[3.75rem]'}`}
-    >
+    <span className={`${badge} absolute left-1.5 ${compact ? 'bottom-1' : 'bottom-[3.75rem]'}`}>
       {tile.phone?.problem
         ? t('Not backed up')
         : tile.phone?.waitsFor === 'wifi'
@@ -229,7 +224,19 @@ export default function AssetTile({
           />
           {typeBadge}
           {phoneBadge}
-          <TileRating asset={primary} className={compact ? 'bottom-1' : 'bottom-[3.75rem]'} />
+          <TileRating
+            asset={primary}
+            className={
+              // Above the sign, which can be as wide as a small tile.
+              onlyHere
+                ? compact
+                  ? 'bottom-7'
+                  : 'bottom-[5.25rem]'
+                : compact
+                  ? 'bottom-1'
+                  : 'bottom-[3.75rem]'
+            }
+          />
           {disabled ? <span className="absolute right-1.5 top-1.5">{addedBadge}</span> : null}
           {compact ? null : (
             <span className="block w-full flex-shrink-0 px-3 py-2">

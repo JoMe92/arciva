@@ -6,6 +6,7 @@ import NoticeBar from '../components/NoticeBar'
 import { OverflowMenu } from '../components/OverflowMenu'
 import ProjectTile, { ProjectTileSkeleton } from '../components/ProjectTile'
 import SegmentedChoice from '../components/SegmentedChoice'
+import Tabs from '../components/Tabs'
 import StoneTrailLogo from '../components/StoneTrailLogo'
 import ModalShell from '../components/modals/ModalShell'
 import { SuggestionBadge } from '../features/ai/suggestions'
@@ -212,6 +213,17 @@ function Choices() {
           { value: 'small', label: 'Small' },
           { value: 'medium', label: 'Medium' },
           { value: 'large', label: 'Large' },
+        ]}
+        value={size}
+        onChange={setSize}
+      />
+      <Tabs
+        label="Parts"
+        panelId="gallery-tabs"
+        tabs={[
+          { value: 'small', label: 'Light' },
+          { value: 'medium', label: 'Color', changed: true },
+          { value: 'large', label: 'Crop' },
         ]}
         value={size}
         onChange={setSize}

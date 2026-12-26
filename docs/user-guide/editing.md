@@ -14,8 +14,8 @@ Edits belong to the project. In another project, the same photo can look differe
 - **Histogram:** press the button at the edge of the photo or `H`. It shows how much of the photo is dark (left) or bright (right), and what part is pure black or white. **Mark in photo** (`J`) shows these places: red where highlights have lost their detail, blue where shadows have.
 - **Enter a value:** click or tap the number next to a slider, type, and press `Enter`. `Esc` keeps the old value.
 - **Reset one value:** press the arrow next to the number. It is there as soon as the value is changed.
-- **Several photos:** select them and switch on **Edit all … selected photos** in the **Edit** tab. Your next changes then apply to all of them, and the line below says to how many. **Reset** at the end of the tab then removes the edits of all these photos, and a message offers **Undo**. In the grid, you see the result on all thumbnails while you move a slider.
-- **Copy edits:** press `C` on the finished photo, select others, and press `V`. Both are also under **Actions** below the photos, on a phone in the menu **⋮**. Crop, geometry and repairs of the other photos stay.
+- **Several photos:** select them and switch on **Edit all … selected photos** in the **Edit** tab. Your next changes then apply to all of them, and the line below says to how many. **Reset** above the tools, on a phone at the end, then removes the edits of all these photos, and a message offers **Undo**. In the grid, you see the result on all thumbnails while you move a slider.
+- **Copy edits:** press `C` on the finished photo, select others, and press `V`. Both are also above the tools and under **Actions** below the photos, on a phone in the menu **⋮**. A message says how many photos have changed and offers **Undo**. Crop, geometry and repairs of the other photos stay.
 - **Copy only some edits:** press `Shift`+`V` instead, or choose **Paste some edits…** in the same place, and tick what you want to transfer, for example only the colours, or the crop as well. All other edits of the photos stay as they are.
 
 Scans of negatives and slides have their own tools, which come before these: see [Film studio](film.md).
@@ -47,7 +47,9 @@ Scans of negatives and slides have their own tools, which come before these: see
 | **Geometry** | Correct leaning lines and the distortion of a lens. |
 | **Versions** | Several developments of the same photo, each with a name. See [Versions of a photo](#versions-of-a-photo). |
 
-The tools you need most are open, the others are closed. Arciva remembers on this device which ones you open or close. A dot beside a name shows that you have changed something there.
+The tools are in six parts: **Light**, **Color**, **Crop**, **Detail**, **Looks**, and **Retouch** (on a phone **Local**, with the layers). Arciva remembers on this device where you were and which tools are open. A dot beside a name shows that you have changed something there.
+
+A tool with changes has two more buttons beside its name: hold the eye to see the photo without this tool, or press the arrow to reset it.
 
 A good order is profile (for RAW photos), crop, exposure, colour, and details last.
 

@@ -210,6 +210,7 @@ import { ProcessingNotice } from './components/ProcessingNotice'
 import NewCreationDialog, { type ChosenPhoto } from '../creations/NewCreationDialog'
 import { SocialMediaExportModal } from './modals/SocialMediaExportModal'
 import { LOCALE } from '../../shared/language'
+import { useRemembered } from '../../shared/hooks/useRemembered'
 import { count, t } from '../../shared/i18n'
 
 const LEFT_MIN_WIDTH = 240
@@ -857,8 +858,13 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   // A project with film usually has nothing else, so each remembers it.
   const filmStudioKey = `workspace:film-studio:${id}`
   const [filmStudio, setFilmStudio] = useState(() => localStorage.getItem(filmStudioKey) === '1')
+  const [lastInspectorTab, setLastInspectorTab] = useRemembered<InspectorTab>(
+    'workspace-panel-tab',
+    ['details', 'quick-fix'],
+    'details'
+  )
   const [activeInspectorTab, setActiveInspectorTab] = useState<InspectorTab>(
-    filmStudio ? 'film' : 'details'
+    filmStudio ? 'film' : lastInspectorTab
   )
   const toggleFilmStudio = useCallback(() => {
     const open = !filmStudio
@@ -867,9 +873,14 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     setFilmStudio(open)
     setActiveInspectorTab((tab) => (open ? 'film' : tab === 'film' ? 'quick-fix' : tab))
   }, [filmStudio, filmStudioKey])
-  const handleInspectorTabChange = useCallback((tab: InspectorTab) => {
-    setActiveInspectorTab(tab)
-  }, [])
+  const handleInspectorTabChange = useCallback(
+    (tab: InspectorTab) => {
+      setActiveInspectorTab(tab)
+      // The film studio has a memory of its own, for each project.
+      if (tab !== 'film') setLastInspectorTab(tab)
+    },
+    [setLastInspectorTab]
+  )
   const steps = useHistory<void>()
   const { push: pushStep, undo: undoStep, redo: redoStep } = steps
   const [notice, setNotice] = useState<(Notice & { step?: HistoryItem<void> }) | null>(null)
@@ -2550,13 +2561,16 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         undoStates[id] = own
         redoStates[id] = next
       }
-      if (!Object.keys(redoStates).length) return
-      pushStep({
+      const changed = Object.keys(redoStates).length
+      if (!changed) return null
+      const step: HistoryItem<void> = {
         description,
         undo: () => restoreQuickFixStates(undoStates),
         redo: () => restoreQuickFixStates(redoStates),
-      })
+      }
+      pushStep(step)
       setQuickFixStates(redoStates)
+      return { step, changed }
     },
     [pushStep, quickFixStateByPhoto, restoreQuickFixStates, setQuickFixStates, turningRef]
   )
@@ -3095,6 +3109,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     if (!canCopyEdits || !copySource) return
     const ratio = photos.find((photo) => photo.id === copySourceId)?.aspectRatio
     setCopiedEdits({ state: cloneQuickFixState(copySource), ratio })
+    setNotice({ message: t('Edits copied.') })
   }
   // Part of the history, so that the back gesture leaves the comparison.
   const comparedIds = (location.state as { compare?: string[] } | null)?.compare
@@ -3168,9 +3183,23 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     open: onlyStacked?.open ?? false,
   }
   const canPasteEdits = actionCount > 0 && hasPortableLook(copiedEdits?.state)
+  /** Nothing in the grid shows how many photos a key has changed. */
+  const sayPasted = (done: ReturnType<typeof transferEdits>) =>
+    setNotice(
+      done
+        ? {
+            message: count(
+              done.changed,
+              'Edits pasted to {n} photo.',
+              'Edits pasted to {n} photos.'
+            ),
+            step: done.step,
+          }
+        : { message: t('The photos have these edits already.') }
+    )
   const pasteEdits = () => {
     if (canPasteEdits && copiedEdits)
-      transferLook(copiedEdits.state, selectedPhotoIds, t('Paste edits'))
+      sayPasted(transferLook(copiedEdits.state, selectedPhotoIds, t('Paste edits')))
   }
   const [pasting, setPasting] = useState<string[] | null>(null)
   const choosePaste =
@@ -3183,13 +3212,15 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const pasteChosen = (groups: ReadonlySet<QuickFixGroupKey>) => {
     if (!copiedEdits || !pasting) return
     const { state, ratio } = copiedEdits
-    transferEdits(pasting, t('Paste edits'), (own, id) => {
-      const next = copyGroups(state, own, groups)
-      if (groups.has('crop')) {
-        next.crop = cropForPhoto(state.crop, ratio, photoById.get(id)?.aspectRatio)
-      }
-      return next
-    })
+    sayPasted(
+      transferEdits(pasting, t('Paste edits'), (own, id) => {
+        const next = copyGroups(state, own, groups)
+        if (groups.has('crop')) {
+          next.crop = cropForPhoto(state.crop, ratio, photoById.get(id)?.aspectRatio)
+        }
+        return next
+      })
+    )
   }
   const showPanel = (tab: InspectorTab) => {
     if (isMobileLayout) {
@@ -3444,7 +3475,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       metadataLoading={metadataLoading}
       metadataError={metadataErrorMessage}
       mode="mobile"
-      quickFixControls={quickFixControls}
+      quickFixControls={{
+        ...quickFixControls,
+        onCopyEdits: canCopyEdits ? copyEdits : undefined,
+        onPasteEdits: canPasteEdits ? pasteEdits : undefined,
+      }}
       filmPanel={filmPanel}
       activeTab={tab}
       onActiveTabChange={handleInspectorTabChange}
@@ -3954,7 +3989,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                 warnings={photoWarnings}
                 metadataLoading={metadataLoading}
                 metadataError={metadataErrorMessage}
-                quickFixControls={quickFixControls}
+                quickFixControls={{
+                  ...quickFixControls,
+                  onCopyEdits: canCopyEdits ? copyEdits : undefined,
+                  onPasteEdits: canPasteEdits ? pasteEdits : undefined,
+                }}
                 filmPanel={filmPanel}
                 activeTab={activeInspectorTab}
                 onActiveTabChange={handleInspectorTabChange}

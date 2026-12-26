@@ -1,10 +1,23 @@
 import React, { createContext, useContext, useState } from 'react'
 import { ChevronRightIcon } from './icons'
+import { ResetIcon } from './QuickFixSlider'
 import { isGroupOpen, rememberGroup } from './openGroups'
+import { holdHandlers } from '../../../shared/hold'
 import { t, inSentence } from '../../../shared/i18n'
 
 /** The title of the only group to show, without a card. Null shows all groups. */
 export const ActiveGroupContext = createContext<string | null>(null)
+
+/** The titles of the groups in the chosen part of the panel. Null shows all. */
+export const ShownGroupsContext = createContext<string[] | null>(null)
+
+/** What can be done with a whole tool. Undefined: not with this one. */
+export type ToolActions = {
+  onReset?: () => void
+  /** Shows the photo without the tool, for as long as it is held. */
+  onHide?: (hidden: boolean) => void
+}
+export const ToolActionsContext = createContext<(title: string) => ToolActions>(() => ({}))
 
 /** Titles of the groups that differ from a photo without edits. */
 export const ChangedGroupsContext = createContext<string[]>([])
@@ -25,6 +38,66 @@ type QuickFixGroupProps = {
   wholePhotoOnly?: boolean
 }
 
+function ToolButtons({ title, changed }: { title: string; changed: boolean }) {
+  const { onReset, onHide } = useContext(ToolActionsContext)(title)
+  const [hidden, setHidden] = useState(false)
+  if (!onReset && !onHide) return null
+  const name = inSentence(title)
+  const button = 'icon-button border-transparent bg-transparent disabled:invisible'
+  return (
+    // Without changes they are hidden, but keep their place: nothing moves while a slider does.
+    <>
+      {onHide ? (
+        <button
+          type="button"
+          disabled={!changed}
+          aria-label={t('Hold to show the photo without {title}', { title: name })}
+          title={t('Hold to show the photo without {title}', { title: name })}
+          aria-pressed={hidden}
+          {...holdHandlers((held) => {
+            if (held === hidden) return
+            setHidden(held)
+            onHide(held)
+          })}
+          className={`${button} touch-none select-none [-webkit-touch-callout:none]`}
+        >
+          <EyeIcon closed={hidden} />
+        </button>
+      ) : null}
+      {onReset ? (
+        <button
+          type="button"
+          disabled={!changed}
+          onClick={onReset}
+          aria-label={t('Reset {label}', { label: name })}
+          title={t('Reset {label}', { label: name })}
+          className={button}
+        >
+          <ResetIcon />
+        </button>
+      ) : null}
+    </>
+  )
+}
+
+function EyeIcon({ closed }: { closed: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="h-4 w-4"
+      aria-hidden="true"
+    >
+      <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" />
+      {closed ? <path d="m4 4 16 16" /> : <circle cx="12" cy="12" r="2.8" />}
+    </svg>
+  )
+}
+
 export function QuickFixGroup({
   name,
   title,
@@ -38,24 +111,35 @@ export function QuickFixGroup({
   const activeGroup = useContext(ActiveGroupContext)
   const changed = useContext(ChangedGroupsContext).includes(title)
   const onLayer = useContext(OnLayerContext)
+  const shown = useContext(ShownGroupsContext)
+  const toolActions = useContext(ToolActionsContext)(title)
   const toggle = () => {
     setOpen(!open)
     rememberGroup(name, !open)
   }
 
+  if (shown && !shown.includes(title)) return null
+
   if (activeGroup !== null) {
     if (activeGroup !== title) return null
+    const hasButtons = Boolean(onAuto || toolActions.onReset || toolActions.onHide)
     return (
       <section aria-label={title}>
-        {onAuto ? (
-          <button
-            type="button"
-            onClick={onAuto}
-            aria-label={t('Auto {title}', { title: inSentence(title) })}
-            className="btn btn--secondary btn--compact mb-2 w-full"
-          >
-            {t('Auto')}
-          </button>
+        {hasButtons ? (
+          <div className="mb-1 flex min-h-11 items-center gap-2">
+            <h3 className="min-w-0 flex-1 truncate text-sm font-semibold">{title}</h3>
+            <ToolButtons title={title} changed={changed} />
+            {onAuto ? (
+              <button
+                type="button"
+                onClick={onAuto}
+                aria-label={t('Auto {title}', { title: inSentence(title) })}
+                className="btn btn--secondary btn--compact"
+              >
+                {t('Auto')}
+              </button>
+            ) : null}
+          </div>
         ) : null}
         {children}
       </section>
@@ -77,7 +161,7 @@ export function QuickFixGroup({
     <section
       className={`flex shrink-0 flex-col border-b border-border ${onLayer ? 'shadow-[inset_3px_0_0_var(--primary)]' : ''}`}
     >
-      <div className="flex items-center gap-3 px-4 py-2">
+      <div className="wide-bar flex items-center gap-1 px-4 py-2">
         <button
           type="button"
           onClick={toggle}
@@ -107,6 +191,7 @@ export function QuickFixGroup({
             )}
           </div>
         </button>
+        <ToolButtons title={title} changed={changed} />
         {onAuto && (
           <button
             type="button"

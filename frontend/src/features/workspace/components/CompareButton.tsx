@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { isDeleteKey, isTyping } from '../../../shared/keyboard'
+import { holdHandlers } from '../../../shared/hold'
 import { t } from '../../../shared/i18n'
 
 /** Shows the original for as long as it is held. */
@@ -19,19 +20,7 @@ export function CompareButton({
       aria-label={t('Hold to show the original')}
       aria-pressed={active}
       title={hasKey ? t('Hold to show the original (B)') : t('Hold to show the original')}
-      onPointerDown={(event) => {
-        event.currentTarget.setPointerCapture?.(event.pointerId)
-        onChange(true)
-      }}
-      onPointerUp={() => onChange(false)}
-      onPointerCancel={() => onChange(false)}
-      onLostPointerCapture={() => onChange(false)}
-      onKeyDown={(event) => {
-        if (event.key === ' ' || event.key === 'Enter') onChange(true)
-      }}
-      onKeyUp={() => onChange(false)}
-      onBlur={() => onChange(false)}
-      onContextMenu={(event) => event.preventDefault()}
+      {...holdHandlers(onChange)}
       className="absolute right-3 top-3 z-20 inline-flex h-11 min-w-11 touch-none select-none items-center justify-center gap-2 rounded-full bg-black/60 px-3 text-[13px] font-semibold text-white [-webkit-touch-callout:none]"
     >
       <svg

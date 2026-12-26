@@ -274,7 +274,7 @@ A phone is often on mobile data, and its user may not want to spend it. Today th
 | **Saving** | A metered network, and the user chose "Changes and lists", or the amount of the month is used up | Changes and lists. No pictures, unless the user asks for them. Originals only for rules of the backup with mobile data, or if the user asks |
 | **None** | No network, or the server does not answer | Nothing. Exists |
 
-Changes are stars, flags, edits and projects: a few kilobytes. Lists say which photos exist: about 0.2 KB a photo. Both are cheap and keep devices in step, so Saving still sends and asks for them. The interface learns the state as it learns today that the connection is gone.
+Changes are stars, flags, edits and projects: a few kilobytes. Lists say which photos exist. Measured with a generated library of 300,000 photos: 0.08 KB a photo in a compressed page of `/assets`, and 0.03 KB in the compact list, which is 1 MB for 30,000 photos. Real names and dates are more different, so 0.1 to 0.2 KB a photo is a careful number for a page, and the placeholder adds about 0.03 KB. Both are cheap and keep devices in step, so Saving still sends and asks for them. The interface learns the state as it learns today that the connection is gone.
 
 **Three places, not one.** `OfflineServer` only sees what the page reads: lists and pictures. So Saving is built in three places:
 

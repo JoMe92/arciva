@@ -85,7 +85,7 @@ Each part can be released on its own. Parts 1 to 7 need no AI. Parts 4 and 5 nee
 - [ ] 5.11 User guide: both ways to start, and what each can do
 
 ## 6. On the way
-- [ ] 6.1 Measure the sizes of the pictures of 1,000 photos, and the size of the lists. Correct the table in design.md
+- [x] 6.1 Measure the sizes of the pictures (of 243 free photos instead of 1,000), and the size of the lists. Correct the table in design.md
 - [ ] 6.2 `assets.placeholder`, made at the import and for photos from before, in the index of `assets`, part of the lists with a default for older servers
 - [ ] 6.3 The app knows whether the network is metered, also with the "Data Saver" of Android
 - [ ] 6.4 `OfflineServer`: state Saving, which lets changes and lists through and answers pictures from the phone

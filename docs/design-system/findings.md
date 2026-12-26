@@ -152,6 +152,7 @@ What did not fit in the interface, which rule it breaks, and what keeps it from 
 | D140 | High | The settings of the search by meaning named the text service twice, as who chooses the photos and with its key, and did not say what works without it. The owner concluded that no search works without a key | AI-8 · [Suggestions of the AI](patterns.md#suggestions-of-the-ai) | `searchSettings.test.tsx` |
 | D165 | High | The card of a running import opened by itself over tabs and buttons, and its "×" did not say whether it hides the card or stops the import. It spoke of a "page" in the desktop application as well | FB-5, FB-13 · [Progress](components.md#progress) | `ImportStatus.test.tsx` |
 | D167 | High | In the desktop application, the browser asked whether an address with numbers may view the files, without a word before or after it | FB-11 · [Progress](components.md#progress) | `ImportDialog.test.tsx`, `test_window_folders.py` |
+| D168 | Low | The number of photos stood without the sign for thousands beside an album in the rules of the phone and beside a date in the project | WORD-11 · [Dates and numbers](patterns.md#dates-and-numbers) | `formats.test.ts` |
 
 ## Limits
 

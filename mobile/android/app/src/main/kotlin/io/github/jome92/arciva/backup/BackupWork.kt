@@ -1,11 +1,17 @@
 package io.github.jome92.arciva.backup
 
 import android.content.Context
+import android.database.sqlite.SQLiteException
 import android.os.SystemClock
+import android.util.Log
 import io.github.jome92.arciva.ApiError
 import io.github.jome92.arciva.ArcivaApi
+import io.github.jome92.arciva.R
 import io.github.jome92.arciva.Server
 import io.github.jome92.arciva.WebCookies
+import io.github.jome92.arciva.library.BackupLibrary
+import io.github.jome92.arciva.library.Library
+import io.github.jome92.arciva.library.LibraryStore
 import java.io.IOException
 
 /** One run of the backup with the settings of this phone. Android starts it in several ways. */
@@ -75,17 +81,21 @@ class BackupWork(
         if (mine && !permitted && !others) return waits(Conditions.NOT_PERMITTED)
         settings.problem = null
 
+        val library = library(account, mine)
+        val waits = library != null && library.hasChanges
         val rules = if (mine && permitted) settings.rules else emptyList()
         fun queue() = files.queue(files.photos(), rules, origin, account).files.sortedByDescending { it.rule != null && it.rule == first }
         if (rules.isNotEmpty() && !log.marked) BackupRun.mark(api, log, files.photos())
+        library?.let { askAgain(api, it) }
         val run = BackupRun(
-            api, log, ::queue, mobile, Metered(context)::now, stopped,
+            api, log, ::queue, mobile, Metered(context)::now, stopped, library?.forBackup,
             onFinished = { file, reason ->
                 if (reason == null) (file.file as? PickedFile)?.let { files.picked.forget(it, log) }
             },
         ) { file, sent, number, of ->
             progress = Progress(file.name, sent, file.size)
-            show("$number / $of")
+            // Only the interface sends them, so somebody has to open the app.
+            show(if (waits) context.getString(R.string.backup_changes_wait, number, of) else "$number / $of")
         }
         if (!run.run()) return End.LATER
         if (mine && !permitted) return waits(Conditions.NOT_PERMITTED)
@@ -95,6 +105,38 @@ class BackupWork(
             settings.completedAt = System.currentTimeMillis()
         }
         return End.DONE
+    }
+
+    /** The local library of this account. The backup also works without it. */
+    private class AccountLibrary(val store: LibraryStore, val scope: String) {
+        val forBackup = BackupLibrary(store, scope)
+        val hasChanges = store.hasChanges(scope)
+    }
+
+    private fun library(account: String, mine: Boolean): AccountLibrary? = try {
+        val library = Library(context)
+        library.scopeOf(account)?.let { scope ->
+            // A photo that was moved since then would not find its marks. Before the interface
+            // has made the first rows, there is nothing to look for.
+            if (mine && library.store.hasPhotos(scope)) library.refresh(scope, account, REFRESH_MS)
+            AccountLibrary(library.store, scope)
+        }
+    } catch (error: SQLiteException) {
+        Log.w("Arciva", "The library cannot be used", error)
+        null
+    }
+
+    /** Once a day about all photos. Some may be in the trash since then, or come back from it. */
+    private fun askAgain(api: ArcivaApi, library: AccountLibrary) {
+        try {
+            val askedAt = library.store.fact(library.scope, ASKED)?.toLongOrNull() ?: 0
+            val all = !mobile && System.currentTimeMillis() - askedAt !in 0 until DAY_MS
+            if (PhoneLibrary.askAgain(api, library.forBackup, all) && all) {
+                library.store.keepFact(library.scope, ASKED, System.currentTimeMillis().toString())
+            }
+        } catch (error: SQLiteException) {
+            Log.w("Arciva", "The library cannot be used", error)
+        }
     }
 
     /** Asks Android only once a second, as it is needed for each part of a file. */
@@ -113,6 +155,10 @@ class BackupWork(
     }
 
     companion object {
+        private const val ASKED = "app.askedAt"
+        private const val DAY_MS = 24 * 60 * 60 * 1000L
+        private const val REFRESH_MS = 5_000L
+
         val turn = Turn()
 
         @Volatile

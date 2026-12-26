@@ -99,7 +99,13 @@ class FakeArciva : Dispatcher() {
     var before: (path: String) -> Unit = {}
     private var number = 0
 
-    private fun photo(sum: String) = "photo-${sum.take(8)}"
+    /** IDs of photos that came with the one of the phone, by their checksum. */
+    val ids = mutableMapOf<String, String>()
+
+    /** IDs that another account has. */
+    val taken = mutableSetOf<String>()
+
+    private fun photo(sum: String) = ids[sum] ?: "photo-${sum.take(8)}"
 
     private fun json(body: JSONObject, status: Int = 200) =
         MockResponse().setResponseCode(status).setBody(body.toString())
@@ -156,9 +162,19 @@ class FakeArciva : Dispatcher() {
                 if (tooLarge) return error(413, "The file is larger than 1 MB.")
                 val file = JSONObject(request.body.readUtf8())
                 announced += file
-                parts["${++number}"] = ByteArray(0)
-                val known = states[file.getString("sha256")] in setOf("present", "trashed")
-                json(JSONObject().put("asset_id", "$number").put("upload_token", "t$number").put("known", known), 201)
+                val sum = file.getString("sha256")
+                val known = states[sum] in setOf("present", "trashed")
+                val wish = file.optString("asset_id").takeIf { "phone-ids" in features && it.isNotEmpty() }
+                val asset = when {
+                    wish == null -> "${++number}"
+                    known -> photo(sum)
+                    // Nothing says why it is another one.
+                    wish in taken || ids.any { it.value == wish && it.key != sum } -> "${++number}"
+                    else -> wish
+                }
+                if (wish != null) ids[sum] = asset
+                parts[asset] = ByteArray(0)
+                json(JSONObject().put("asset_id", asset).put("upload_token", "t$asset").put("known", known), 201)
                     .addHeader("Set-Cookie", "session=1; Path=/")
             }
             path == "/v1/uploads/complete" -> {

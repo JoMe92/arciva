@@ -2,6 +2,7 @@ package io.github.jome92.arciva.backup
 
 import io.github.jome92.arciva.ApiError
 import io.github.jome92.arciva.ArcivaApi
+import io.github.jome92.arciva.KnownFile
 import io.github.jome92.arciva.OpenUpload
 import io.github.jome92.arciva.UnreadableFile
 import io.github.jome92.arciva.readFile
@@ -40,7 +41,28 @@ interface SourceFile {
     fun open(): InputStream
 }
 
-data class Checksum(val sha256: String, val size: Long)
+data class Checksum(val sha256: String, val size: Long) {
+    companion object {
+        /** Reads the whole file. `check` is called before each part, and can end it with an error. */
+        fun of(file: SourceFile, check: () -> Unit = {}): Checksum {
+            val digest = MessageDigest.getInstance("SHA-256")
+            var size = 0L
+            readFile {
+                file.open().use { stream ->
+                    val buffer = ByteArray(ArcivaApi.BUFFER)
+                    while (true) {
+                        check()
+                        val length = stream.read(buffer)
+                        if (length < 0) break
+                        digest.update(buffer, 0, length)
+                        size += length
+                    }
+                }
+            }
+            return Checksum(digest.digest().joinToString("") { "%02x".format(it) }, size)
+        }
+    }
+}
 
 /** What this device knows about its files, so that nothing is read or sent twice. */
 interface SentLog {
@@ -61,11 +83,14 @@ class Sender(
     private val stopped: () -> Boolean = { false },
     /** Needed for files of rules. */
     private val projects: Projects? = null,
+    private val library: PhoneLibrary? = null,
     /** The server has the file, or the reason why it does not get it. */
     private val onFinished: (file: SourceFile, reason: String?) -> Unit = { _, _ -> },
     private val onProgress: (file: SourceFile, sent: Long) -> Unit = { _, _ -> },
 ) {
     private class Stopped : Exception()
+
+    private val takesIds by lazy { PhoneLibrary.PHONE_IDS in api.features() }
 
     /**
      * Returns whether all files were looked at. Throws if the connection breaks or if nobody is
@@ -77,6 +102,9 @@ class Sender(
                 val checksums = batch.mapNotNull { file -> attempt(file) { checksum(file) }?.let { file to it } }
                 if (checksums.isEmpty()) continue
                 val states = api.check(checksums.map { it.second.sha256 }.distinct())
+                for ((file, checksum) in checksums) {
+                    states[checksum.sha256]?.takeIf { it.state != ArcivaApi.NEW }?.let { library?.follow(file, checksum.sha256, it) }
+                }
                 val (there, others) = checksums.partition { (file, checksum) ->
                     file.rule != null && states[checksum.sha256]?.state == ArcivaApi.PRESENT
                 }
@@ -143,23 +171,10 @@ class Sender(
         onFinished(file, reason)
     }
 
-    private fun checksum(file: SourceFile): Checksum = log.checksum(file) ?: run {
-        val digest = MessageDigest.getInstance("SHA-256")
-        var size = 0L
-        readFile {
-            file.open().use { stream ->
-                val buffer = ByteArray(ArcivaApi.BUFFER)
-                while (true) {
-                    checkStopped()
-                    val length = stream.read(buffer)
-                    if (length < 0) break
-                    digest.update(buffer, 0, length)
-                    size += length
-                }
-            }
-        }
-        val sha256 = digest.digest().joinToString("") { "%02x".format(it) }
-        Checksum(sha256, size).also { log.keepChecksum(file, it) }
+    private fun checksum(file: SourceFile): Checksum {
+        val checksum = log.checksum(file) ?: Checksum.of(file, ::checkStopped).also { log.keepChecksum(file, it) }
+        library?.keepChecksum(file, checksum.sha256)
+        return checksum
     }
 
     private fun upload(file: SourceFile, checksum: Checksum) {
@@ -176,6 +191,7 @@ class Sender(
         }
         if (upload == null) {
             upload = begin(file, checksum)
+            library?.named(file, checksum.sha256, upload.assetId)
             // Somebody else has brought it since the question. It may be in the trash already,
             // and to complete it would bring it back.
             if (upload.known && file.rule != null) return lookAgain(file, checksum)
@@ -193,6 +209,7 @@ class Sender(
             }
         }
         api.complete(upload)
+        library?.follow(file, checksum.sha256, KnownFile(ArcivaApi.PRESENT, upload.assetId))
         finish(file, upload.project)
     }
 
@@ -202,8 +219,10 @@ class Sender(
 
     private fun begin(file: SourceFile, checksum: Checksum): OpenUpload {
         val source = "phone".takeIf { file.origin == FileOrigin.GALLERY }
-        fun begin(project: String?) =
-            api.begin(file.name, file.type, file.folder, checksum.size, checksum.sha256, project, source)
+        fun begin(project: String?): OpenUpload {
+            val wish = library?.wish(file, checksum.sha256, project)?.takeIf { takesIds }
+            return api.begin(file.name, file.type, file.folder, checksum.size, checksum.sha256, project, source, wish)
+        }
         val project = target(file)
         return try {
             begin(project)
@@ -218,6 +237,7 @@ class Sender(
     /** For a file that arrived while this run was busy with others. */
     private fun lookAgain(file: SourceFile, checksum: Checksum) {
         val now = api.check(listOf(checksum.sha256))[checksum.sha256]
+        if (now != null && now.state != ArcivaApi.NEW) library?.follow(file, checksum.sha256, now)
         when (now?.state) {
             ArcivaApi.PRESENT -> link(listOf(file to now.assetId))
             ArcivaApi.TRASHED, ArcivaApi.DELETED -> finish(file, target(file))

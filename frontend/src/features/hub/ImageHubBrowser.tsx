@@ -88,6 +88,8 @@ import PhotoDetailsDialog from './components/PhotoDetailsDialog'
 import PhotoViewer from './components/PhotoViewer'
 import PhonePhotoDialog from './components/PhonePhotoDialog'
 import { usePhonePhotos, withPhonePhotos } from './phonePhotos'
+import { suggestsDiscard, useKeepInLibrary } from './discardPhotos'
+import DiscardFilter from './components/DiscardFilter'
 import type { PhonePhoto } from '../../shared/phone'
 import ExportDialog from '../workspace/ExportDialog'
 import { withBase } from '../../shared/api/base'
@@ -284,10 +286,12 @@ type AskedPhotos = {
   subjects?: string[]
   alike?: string[]
   source?: SourceFilter
+  aiDiscards?: boolean
+  dateTo?: string
 } | null
 
 /** What most people want with selected photos. The rest is in the menu, as on a phone. */
-const WIDE_ACTIONS = new Set(['ai', 'add', 'export', 'share-gallery', 'trash'])
+const WIDE_ACTIONS = new Set(['ai', 'add', 'export', 'share-gallery', 'keep', 'trash'])
 const BAR_BUTTON =
   'inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-semibold hover:bg-surface-hover'
 
@@ -309,6 +313,7 @@ const NEEDS_SERVER: Partial<Record<string, ServerAbility>> = {
   'film-data': 'details',
   source: 'details',
   kind: 'details',
+  keep: 'ai',
   trash: 'trash',
 }
 
@@ -339,9 +344,11 @@ export default function ImageHubBrowser({
   // The map asks for the photos of an area, and the page of a person for theirs, and not
   // for what the library showed before.
   const [asked] = useState(() => {
-    const { area, subjects, alike, source } =
+    const { area, subjects, alike, source, aiDiscards, dateTo } =
       (mode === 'page' && (location.state as AskedPhotos)) || {}
-    return area || subjects || alike ? { area, subjects, alike, source } : undefined
+    return area || subjects || alike || source || aiDiscards
+      ? { area, subjects, alike, source, aiDiscards, dateTo }
+      : undefined
   })
   const last = asked ? undefined : kept
   const [tab, setTab] = useState<HubBrowserTab>(last?.tab ?? 'all')
@@ -351,10 +358,15 @@ export default function ImageHubBrowser({
     () => last?.filters ?? { ...createDefaultFilters(), ...(asked ?? rememberedFilters()) }
   )
   const canSource = useServerCan('photo-source')
-  // An older server ignores this filter, and the page must not name it then.
+  const canDiscard = useServerCan('phone-ai')
+  // An older server ignores these filters, and the page must not name them then.
   const filters = useMemo(
-    () => (canSource === false ? { ...chosenFilters, source: undefined } : chosenFilters),
-    [canSource, chosenFilters]
+    () => ({
+      ...chosenFilters,
+      ...(canSource === false && { source: undefined }),
+      ...(canDiscard === false && { aiDiscards: undefined }),
+    }),
+    [canDiscard, canSource, chosenFilters]
   )
   const chooseSource = (source: SourceFilter) => {
     rememberSource(source)
@@ -760,10 +772,13 @@ export default function ImageHubBrowser({
     setPicked(null)
   }
 
-  const trashOpenPhoto = () => {
+  const leaveOpenPhoto = () => {
     const neighbour = tiles[openIndex + 1] ?? tiles[openIndex - 1]
     if (neighbour) showPhoto(neighbour, true)
     else navigate(-1)
+  }
+  const trashOpenPhoto = () => {
+    leaveOpenPhoto()
     void trashTiles([tiles[openIndex]])
   }
 
@@ -837,6 +852,20 @@ export default function ImageHubBrowser({
   const changeSource = usePhotoSource({ refresh: refreshAll, notify: notifyStep })
   const canKinds = useServerCan('photo-kinds')
   const changeKind = usePhotoKind({ refresh: refreshAll, notify: notifyStep })
+  const keepPhotos = useKeepInLibrary(notifyStep)
+  const keepTiles = (kept: HubTile[]) => {
+    setPicked(null)
+    void keepPhotos(
+      kept.flatMap((tile) => tile.assetIds),
+      kept.length
+    )
+  }
+  const keepOpenPhoto = () => {
+    const kept = tiles[openIndex]
+    // Only then it leaves the list, and with it the large view.
+    if (filters.aiDiscards) leaveOpenPhoto()
+    keepTiles([kept])
+  }
   const [sorting, setSorting] = useState<HubTile[] | null>(null)
   const [writing, setWriting] = useState<string[] | null>(null)
   const askForTexts = (list: HubTile[]) => {
@@ -1016,6 +1045,16 @@ export default function ImageHubBrowser({
               setNotice(null)
               setSorting(list)
             },
+          },
+        ]
+      : []),
+    ...(canDiscard && (filters.aiDiscards || list.some(({ primary }) => suggestsDiscard(primary)))
+      ? [
+          {
+            key: 'keep',
+            label: t('Keep'),
+            icon: <CheckIcon className="h-5 w-5" aria-hidden="true" />,
+            onSelect: () => keepTiles(list),
           },
         ]
       : []),
@@ -1232,6 +1271,11 @@ export default function ImageHubBrowser({
     currentFilters.push({ label, onRemove: () => change(without) })
   if (filters.aiPicks)
     currentFilters.push({ label: t('AI picks'), onRemove: () => change({ aiPicks: false }) })
+  if (filters.aiDiscards)
+    currentFilters.push({
+      label: t('Suggested to delete'),
+      onRemove: () => change({ aiDiscards: undefined }),
+    })
   if (filters.origin)
     currentFilters.push({
       label: filters.origin === 'original' ? t('Originals only') : t('Exports only'),
@@ -1560,6 +1604,10 @@ export default function ImageHubBrowser({
                 {t('AI picks')}
               </button>
             ) : null}
+            <DiscardFilter
+              active={Boolean(filters.aiDiscards)}
+              onChange={(aiDiscards) => change({ aiDiscards: aiDiscards || undefined })}
+            />
             <label className="flex min-w-0 flex-col gap-1 lg:flex-row lg:items-center lg:gap-2">
               <span className="font-medium">{t('Rating')}</span>
               <select
@@ -1971,6 +2019,7 @@ export default function ImageHubBrowser({
             onExport={() => askForExport([openTile])}
             onShowDetails={() => setDetailsShown(true)}
             onDelete={trashOpenPhoto}
+            onKeep={canDiscard ? keepOpenPhoto : undefined}
             onClose={() => navigate(-1)}
           />
         ) : null}

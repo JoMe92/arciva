@@ -49,6 +49,7 @@ export function buildFilters(
   if (filters.dateFrom) payload.dateFrom = filters.dateFrom
   if (filters.dateTo) payload.dateTo = filters.dateTo
   if (filters.aiPicks) payload.aiPicks = true
+  if (filters.aiDiscards) payload.aiDiscards = true
   if (filters.origin) payload.origin = filters.origin
   if (filters.source) payload.source = filters.source
   if (filters.area) payload.area = filters.area
@@ -72,6 +73,7 @@ export function filtersOfAlbum(album: ImageHubAssetFilters): HubFilterState {
     dateFrom: album.dateFrom,
     dateTo: album.dateTo,
     aiPicks: album.aiPicks,
+    aiDiscards: album.aiDiscards,
     origin: album.origin,
     source: album.source,
     area: album.area,

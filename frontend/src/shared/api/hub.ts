@@ -50,6 +50,8 @@ export type ImageHubAsset = {
   rating?: number | null
   ai_rating?: number | null
   ai_pick?: boolean
+  /** The AI suggests to delete this phone photo. Missing if the server is older. */
+  ai_discard?: boolean
   label?: ColorLabelValue | null
   projects?: {
     project_id: string
@@ -108,6 +110,8 @@ export type ImageHubAssetFilters = {
   search?: string
   /** Only what the AI finds good enough for a portfolio. */
   aiPicks?: boolean
+  /** Only phone photos that the AI suggests to delete. Only for a server with `phone-ai`. */
+  aiDiscards?: boolean
   /** Finished photos, or all others. */
   origin?: 'original' | 'export'
   /** Photos of a phone, or all others. Only for a server with `photo-source`,
@@ -163,6 +167,7 @@ function serializeFilters(filters?: ImageHubAssetFilters) {
   if (filters.dateTo) payload.dateTo = filters.dateTo
   if (filters.search?.trim()) payload.search = filters.search.trim()
   if (filters.aiPicks) payload.aiPicks = true
+  if (filters.aiDiscards) payload.aiDiscards = true
   if (filters.origin) payload.origin = filters.origin
   if (filters.source) payload.source = filters.source
   if (filters.area) payload.area = filters.area

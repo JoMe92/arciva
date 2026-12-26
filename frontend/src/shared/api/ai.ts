@@ -1,6 +1,9 @@
 import type { ImageHubAssetFilters } from './hub'
 import { request } from './request'
 
+/** What the AI may see of a phone: nothing, all, or all but screenshots and documents. */
+export type PhoneConsent = 'no' | 'photos' | 'yes'
+
 export type AiState = {
   /** "Claude Code" or "Codex". */
   program: string
@@ -29,7 +32,12 @@ export type AiState = {
   failed: number
   /** Judged by an earlier version, which kept no reasons. */
   unexplained: number
+  /** Missing if the server is older, see `phoneConsentOf`. */
+  phone?: PhoneConsent
 }
+
+/** An older server never says it. What it may send, it has not asked for. */
+export const phoneConsentOf = (state: AiState | undefined): PhoneConsent => state?.phone ?? 'no'
 
 const path = '/v1/ai'
 
@@ -39,6 +47,9 @@ export const switchAi = (enabled: boolean) =>
     method: 'PUT',
     body: JSON.stringify({ enabled }),
   })
+/** Only for a server with `phone-ai`. Photos that are allowed now are not sent by themselves. */
+export const allowPhonePhotos = (consent: PhoneConsent) =>
+  request<AiState>(`${path}/phone`, { method: 'PUT', body: JSON.stringify({ consent }) })
 /** Asks for all photos that have no description yet. */
 export const analyzeLibrary = () => request<AiState>(`${path}/photos`, { method: 'POST' })
 
@@ -106,6 +117,21 @@ export type AiOpinion = {
   improve: string[]
   judge: string | null
   judged_at: string | null
+  /** Only for photos of a phone, and missing if the server is older. */
+  worth?: AiWorth | null
+}
+
+export type DiscardReason = 'accident' | 'outdated' | 'short-lived' | 'no-content'
+
+/** Whether the owner still needs a photo of the phone. */
+export type AiWorth = {
+  /** How much it would be missed in a year, from 0 to 100. */
+  missed: number
+  /** A newer server may know more of them. */
+  reason: DiscardReason | (string & {}) | null
+  sentence: string
+  /** The AI suggests to delete it. */
+  suggested: boolean
 }
 export const getOpinion = (assetId: string) => request<AiOpinion>(`${path}/photos/${assetId}`)
 

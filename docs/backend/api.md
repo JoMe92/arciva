@@ -152,6 +152,10 @@ A photo has one of these states: `UPLOADING`, `QUEUED`, `PROCESSING`, `READY`, `
 | `GET`, `PUT /v1/smart-albums`, `DELETE /v1/smart-albums/{id}` | Saved filters of the library |
 | `GET`, `POST /v1/galleries`, `PUT`, `DELETE /v1/galleries/{id}` | Galleries that are shared by link |
 | `GET /v1/shared/{token}`, `…/photos/{number}/{thumb, preview, download}` | What visitors of a gallery see, **without a login** |
+| `GET /v1/galleries/{id}`, `POST …/seen`, `POST …/refresh` | Shared photos with everything visitors said, mark it as seen, and make the copies again with the edits of now |
+| `POST /v1/galleries/{id}/photos`, `DELETE …/photos/{number}`, `GET …/photos/{number}/{thumb, preview}` | Add and remove photos, and the copies that visitors see |
+| `POST /v1/galleries/{id}/comments`, `PUT`, `DELETE …/comments/{id}`, `POST …/visitors/{id}/reopen` | Answers of the owner. Only for galleries on the [gallery host](../gallery-host.md) |
+| `GET`, `PUT`, `DELETE /v1/gallery-host`, `POST /v1/gallery-host/fly` | Connection to the gallery host, only for the owner of the server |
 | `GET /v1/galleries/{id}/selection`, `POST …/selection/reopen` | What visitors chose, and let them change it again after they have sent it |
 | `PUT /v1/shared/{token}/choices/{number}`, `POST …/choices/send` | Visitors choose a photo or write about it, and finish their selection. 403 if the owner did not ask for it, 409 after it was sent. |
 | `POST /v1/shared/{token}/visit` | Enter the password of a gallery. Without it, the answer is 403. |

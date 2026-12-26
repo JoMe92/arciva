@@ -17,6 +17,7 @@ export const pages = {
   switch: () => import('../pages/Switch'),
   devices: () => import('../pages/Devices'),
   galleries: () => import('../pages/Galleries'),
+  gallery: () => import('../pages/GalleryPage'),
   creations: () => import('../pages/Creations'),
   colorProfiles: () => import('../pages/ColorProfiles'),
   filmProfile: () => import('../pages/FilmProfile'),
@@ -67,8 +68,10 @@ export function startPage(pathname: string) {
   } else if (pathname === '/devices') {
     code = pages.devices
   } else if (pathname === '/galleries') {
-    requestEarly('/v1/galleries')
+    requestEarly('/v1/galleries?fresh=true')
     code = pages.galleries
+  } else if (pathname.startsWith('/galleries/')) {
+    code = pages.gallery
   } else if (pathname === '/creations') {
     requestEarly('/v1/creations')
     code = pages.creations

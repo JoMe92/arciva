@@ -1,8 +1,8 @@
 Each part can be released on its own. Part 1 needs no gallery host.
 
-The page of the visitor came first, to look at it: `backend/share` with `python -m backend.share.demo`, and `frontend/src/visitor`. It covers the side of the visitor in 2.1, 2.2, 3.1 to 3.4, 4.2 and 5.1. These items stay open until Arciva can publish to the host.
+The page of the visitor came first, to look at it: `backend/share` with `python -m backend.share.demo`, and `frontend/src/visitor`. It covers the side of the visitor in 2.1, 2.2, 3.1 to 3.4, 4.2 and 5.1. Part 2 came before part 1: Arciva publishes galleries to the host, sets it up at Fly.io, and has a page for each gallery with its photos and all feedback. Photos can be added, removed and updated. Galleries are still public from the start, without a draft, and are listed in the library, not in the project. Galleries at the own address still use the older page with one selection for all. `gallery_photos` and the other tables were not needed: `galleries` has the numbers and the feedback as JSON.
 
-The image and the settings for Fly.io exist, see `docs/gallery-host.md`. Of 2.3, the compose file with Caddy is missing.
+Changed on the way: a key instead of signatures and six words, and whole feedback instead of events, see [design.md](design.md#connection).
 
 ## 0. Before
 - [ ] 0.1 Decide the open questions in [design.md](design.md#open-questions)
@@ -24,12 +24,12 @@ The image and the settings for Fly.io exist, see `docs/gallery-host.md`. Of 2.3,
 - [ ] 2.1 Package `backend/share/`: routes for visitors, rules, store. The server uses it for its own address
 - [ ] 2.2 Second entry of the frontend for visitors. Measure what a visitor loads before and after
 - [ ] 2.3 Mode `gallery-host` and a small image. Compose file with Caddy, without access log
-- [ ] 2.4 Connect: code, keys, six words, disconnect. Settings page
-- [ ] 2.5 Description, missing files, pieces of 8 MB, continue, change in one step
-- [ ] 2.6 Fetch and confirm feedback. Today's selection works through the host
-- [ ] 2.7 End, 90 days without contact, orders that wait while the host is away
+- [x] 2.4 Connect with a key, set up at Fly.io, disconnect. Settings page
+- [x] 2.5 Description, missing files, continue, change in one step
+- [x] 2.6 Fetch and check feedback
+- [x] 2.7 End, 90 days without contact, orders that wait while the host is away
 - [ ] 2.8 Password hash for the host. Measure Argon2 on 1 GB of memory
-- [ ] 2.9 The dialog offers "This server" or the gallery host, and says who can open the link
+- [x] 2.9 The dialog offers "This server" or the gallery host, and says who can open the link
 - [ ] 2.10 Desktop application: publish through the host, continue after sleep
 - [ ] 2.11 Tests with a host that lies: unknown photos, huge texts, old states, repeated events
 - [ ] 2.12 Trial on Fly.io: memory with 256 MB and 1 GB, costs, limit for traffic
@@ -48,7 +48,7 @@ The image and the settings for Fly.io exist, see `docs/gallery-host.md`. Of 2.3,
 - [ ] 3.9 The assistant cannot be ordered by a comment
 
 ## 4. Downloads
-- [ ] 4.1 Full size without metadata
+- [x] 4.1 Full size without metadata
 - [ ] 4.2 ZIP as a stream, that can be continued if possible
 - [ ] 4.3 Watermark
 - [ ] 4.4 Say before publishing how much space and time full size needs

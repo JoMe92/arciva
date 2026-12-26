@@ -8,7 +8,7 @@ import * as api from '../../shared/api/galleries'
 
 vi.mock('../../shared/api/galleries', async (original) => ({
   ...(await original<typeof api>()),
-  fetchGalleries: vi.fn(),
+  fetchFreshGalleries: vi.fn(),
   changeGallery: vi.fn(),
   deleteGallery: vi.fn(),
 }))
@@ -39,7 +39,7 @@ const gallery = (patch: Partial<api.Gallery> = {}): api.Gallery => ({
 })
 
 function show(galleries: api.Gallery[]) {
-  vi.mocked(api.fetchGalleries).mockResolvedValue(galleries)
+  vi.mocked(api.fetchFreshGalleries).mockResolvedValue(galleries)
   render(
     <ThemeProvider>
       <QueryClientProvider client={new QueryClient()}>
@@ -102,6 +102,31 @@ describe('Galleries', () => {
     show([gallery(), gallery({ id: 'two', title: 'Alps', ...sent })])
     expect(await screen.findByRole('button', { name: 'Selection of Alps' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Selection of Norway' })).toBeNull()
+  })
+
+  it('leads to the photos, and tells of news from the internet', async () => {
+    const onHost = {
+      on_host: true,
+      link: 'https://my.fly.dev/#/g/secret',
+      published: true,
+      selection_new: true,
+    }
+    show([gallery(onHost)])
+    expect(
+      await screen.findByRole('link', { name: 'Photos and feedback of Norway' })
+    ).toHaveAttribute('href', '/galleries/one')
+    expect(screen.getByText('New feedback')).toBeInTheDocument()
+    expect(screen.getByText(/on the internet/)).toBeInTheDocument()
+    expect(screen.getByLabelText('Link')).toHaveValue(onHost.link)
+  })
+
+  it('says when visitors do not see the gallery', async () => {
+    show([
+      gallery({ on_host: true, link: null }),
+      gallery({ id: 'two', on_host: true, link: 'x', publish_problem: 'It is full.' }),
+    ])
+    expect(await screen.findByText(/No gallery host is connected/)).toBeInTheDocument()
+    expect(screen.getByText(/It is full. Visitors do not see the latest state/)).toBeInTheDocument()
   })
 
   it('asks before it deletes', async () => {

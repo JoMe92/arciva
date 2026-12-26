@@ -130,7 +130,7 @@ export function GallerySelectionDialog({
               </button>
             </div>
           ) : null}
-          {selection.sent_at ? (
+          {selection.sent_at && !gallery.on_host ? (
             <button
               type="button"
               disabled={busy}

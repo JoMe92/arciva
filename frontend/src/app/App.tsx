@@ -34,6 +34,7 @@ const PhotoMap = lazy(pages.map)
 const Switch = lazy(pages.switch)
 const Devices = lazy(pages.devices)
 const Galleries = lazy(pages.galleries)
+const GalleryPage = lazy(pages.gallery)
 const Creations = lazy(pages.creations)
 const ColorProfiles = lazy(pages.colorProfiles)
 const FilmProfile = lazy(pages.filmProfile)
@@ -66,6 +67,7 @@ const AppRoutes: React.FC = () => (
         <Route path="/switch" element={<Switch />} />
         <Route path="/devices" element={<Devices />} />
         <Route path="/galleries" element={<Galleries />} />
+        <Route path="/galleries/:id" element={<GalleryPage />} />
         <Route path="/creations" element={<Creations />} />
         <Route path="/creations/:id" element={<CreationEditor />} />
         <Route path="/color-profiles" element={<ColorProfiles />} />

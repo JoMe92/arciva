@@ -3079,9 +3079,20 @@ class GalleryIn(BaseModel):
     selection: bool = False
     #: How many the owner expects. Visitors may choose more.
     selection_limit: Optional[int] = Field(default=None, ge=1, le=500)
+    # The rest is only for galleries on the gallery host.
+    text: SeveralLines = Field(default="", max_length=2000)
+    sender: OneLine = Field(default="", max_length=120)
+    stars: bool = False
+    comments_allowed: bool = False
+    #: Downloads are as large as the photo.
+    full_size: bool = False
+    #: The number of the photo at the top. Without it, the first one.
+    cover: Optional[int] = Field(default=None, ge=1)
 
 
 class GalleryCreate(GalleryIn):
+    #: On the gallery host in the internet, instead of the address of this server.
+    on_host: bool = False
     # Without a project, photos have the edits of the project they were added to last.
     project_id: Optional[UUID] = None
     photo_ids: List[UUID] = Field(..., min_length=1, max_length=500)
@@ -3110,6 +3121,99 @@ class GalleryOut(BaseModel):
     selection_new: bool
     #: How many photos visitors have chosen.
     chosen: int
+    on_host: bool = False
+    #: The whole link, if it does not lead to this server.
+    link: Optional[str] = None
+    #: Whether visitors see the present state.
+    published: bool = True
+    publish_problem: Optional[str] = None
+    text: str = ""
+    sender: str = ""
+    stars: bool = False
+    comments_allowed: bool = False
+    full_size: bool = False
+    cover: Optional[int] = None
+    #: How many comments wait for the owner.
+    open_comments: int = 0
+
+
+class GalleryVisitorOut(BaseModel):
+    id: int
+    name: str
+    sent_at: Optional[UtcDatetime]
+    message: str
+    chosen: int
+
+
+class GalleryPhotoOut(BaseModel):
+    number: int
+    asset_id: UUID
+    version: int
+    width: int
+    height: int
+    #: Names of the visitors who chose it. Without a name for those at this server.
+    chosen_by: List[str]
+    note: str = ""
+    #: What visitors gave, with their names.
+    stars: List[tuple[str, int]]
+
+
+class GalleryCommentOut(BaseModel):
+    id: int
+    #: None if it is about the whole gallery.
+    number: Optional[int]
+    text: str
+    shape: Optional[dict[str, Any]]
+    created_at: UtcDatetime
+    done: bool
+    by_owner: bool
+    name: Optional[str]
+
+
+class GalleryDetail(GalleryOut):
+    #: None if the photos were not shared from a project, or it is gone.
+    project_id: Optional[UUID]
+    photos: List[GalleryPhotoOut]
+    visitors: List[GalleryVisitorOut]
+    comments: List[GalleryCommentOut]
+
+
+class GalleryPhotosIn(BaseModel):
+    photo_ids: List[UUID] = Field(..., min_length=1, max_length=500)
+
+
+class GalleryAnswerIn(BaseModel):
+    number: Optional[int] = None
+    text: SeveralLines = Field(..., min_length=1, max_length=2000)
+
+
+class GalleryCommentChange(BaseModel):
+    done: bool
+
+
+class GalleryHostOut(BaseModel):
+    """The small server in the internet that shows galleries."""
+
+    connected: bool
+    address: Optional[str] = None
+    #: Why the last attempt failed.
+    problem: Optional[str] = None
+    reached_at: Optional[UtcDatetime] = None
+    # While Arciva sets one up at Fly.io.
+    setting_up: bool = False
+    step: Optional[Literal["app", "volume", "machine", "start"]] = None
+    setup_error: Optional[str] = None
+
+
+class GalleryHostIn(BaseModel):
+    address: str = Field(..., max_length=300)
+    key: SecretStr = Field(..., min_length=20, max_length=300)
+
+
+class FlySetupIn(BaseModel):
+    token: SecretStr = Field(..., min_length=20, max_length=20_000)
+    name: str = Field(..., max_length=30)
+    organisation: str = Field(default="personal", pattern=r"^[a-z0-9-]{1,60}$")
 
 
 class GalleryPassword(BaseModel):

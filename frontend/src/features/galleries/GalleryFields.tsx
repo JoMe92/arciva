@@ -17,11 +17,14 @@ export function GalleryFields({
   options,
   keptEnd,
   hasPassword = false,
+  onHost = false,
   onChange,
 }: {
   options: GalleryOptions
   /** Whether visitors have to enter one already. */
   hasPassword?: boolean
+  /** The gallery host can do more than this server. */
+  onHost?: boolean
   /** The end that the gallery has already. Undefined for a new one. */
   keptEnd?: string | null
   onChange: (options: GalleryOptions) => void
@@ -39,6 +42,30 @@ export function GalleryFields({
           className="field"
         />
       </label>
+      {onHost ? (
+        <>
+          <label className="field-label">
+            {t('Your name for the visitors (optional)')}
+            <input
+              type="text"
+              value={options.sender ?? ''}
+              maxLength={120}
+              onChange={(event) => onChange({ ...options, sender: event.target.value })}
+              className="field"
+            />
+          </label>
+          <label className="field-label">
+            {t('Text for the visitors (optional)')}
+            <textarea
+              rows={3}
+              value={options.text ?? ''}
+              maxLength={2000}
+              onChange={(event) => onChange({ ...options, text: event.target.value })}
+              className="field"
+            />
+          </label>
+        </>
+      ) : null}
       <label className="field-label">
         {t('The link works')}
         <select
@@ -112,6 +139,26 @@ export function GalleryFields({
         />
         {t('Offer a download button')}
       </label>
+      {onHost && options.downloads ? (
+        <label className="field-label">
+          {t('Size of the downloads')}
+          <select
+            value={options.full_size ? 'full' : 'web'}
+            onChange={({ target }) => onChange({ ...options, full_size: target.value === 'full' })}
+            className="field"
+          >
+            <option value="web">{t('For screens, 2048 pixels')}</option>
+            <option value="full">{t('Full size, for printing')}</option>
+          </select>
+          {options.full_size ? (
+            <span className="field-hint">
+              {t(
+                'Large photos take longer to upload, and need more space on the gallery host. About 60 fit into 1 GB.'
+              )}
+            </span>
+          ) : null}
+        </label>
+      ) : null}
       <label className="flex min-h-control items-center gap-2.5 text-body">
         <input
           type="checkbox"
@@ -136,9 +183,35 @@ export function GalleryFields({
             className="field"
           />
           <span className="field-hint">
-            {t('Visitors see it, but can choose more. They can also write a note for each photo.')}
+            {onHost
+              ? t('Visitors see it, but can choose more.')
+              : t(
+                  'Visitors see it, but can choose more. They can also write a note for each photo.'
+                )}
           </span>
         </label>
+      ) : null}
+      {onHost ? (
+        <>
+          <label className="flex min-h-control items-center gap-2.5 text-body">
+            <input
+              type="checkbox"
+              checked={options.stars ?? false}
+              onChange={(event) => onChange({ ...options, stars: event.target.checked })}
+              className="accent-primary"
+            />
+            {t('Let visitors give stars')}
+          </label>
+          <label className="flex min-h-control items-center gap-2.5 text-body">
+            <input
+              type="checkbox"
+              checked={options.comments_allowed ?? false}
+              onChange={(event) => onChange({ ...options, comments_allowed: event.target.checked })}
+              className="accent-primary"
+            />
+            {t('Let visitors write comments and mark places')}
+          </label>
+        </>
       ) : null}
     </div>
   )

@@ -494,8 +494,6 @@ const texts: Texts = {
     'Wähle Fotos in der Mediathek oder in einem Projekt aus und dann „Galerie teilen“, um sie anderen per Link zu zeigen.',
   'New selection': 'Neue Auswahl',
   '{finished} of {total} photos are ready.': '{finished} von {total} Fotos sind fertig.',
-  'Only {finished} of {total} photos could be prepared. Delete the gallery, and create it again.':
-    'Nur {finished} von {total} Fotos konnten vorbereitet werden. Lösche die Galerie und erstelle sie neu.',
   '{n} photo chosen. The selection was sent on {value}.':
     '{n} Foto ausgewählt. Die Auswahl wurde am {value} gesendet.',
   '{n} photos chosen. The selection was sent on {value}.':

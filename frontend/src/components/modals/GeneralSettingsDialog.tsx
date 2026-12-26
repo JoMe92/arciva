@@ -14,6 +14,7 @@ import AppLockSettings from '../AppLockSettings'
 import BackupSettings from '../BackupSettings'
 import DevicesSettings from '../../features/devices/DevicesSettings'
 import LanguageSettings from '../LanguageSettings'
+import GalleryHostSettings from '../../features/galleries/GalleryHostSettings'
 import DatabaseSettings from '../DatabaseSettings'
 import NetworkSettings from '../NetworkSettings'
 import OriginalsSettings from '../OriginalsSettings'
@@ -37,6 +38,7 @@ const SECTIONS = [
   { id: 'settings-account', label: t('Account') },
   { id: 'settings-ai', label: t('AI') },
   { id: 'settings-photos', label: t('Photos') },
+  { id: 'settings-sharing', label: t('Sharing') },
   { id: 'settings-server', label: t('Server') },
 ]
 
@@ -64,7 +66,9 @@ const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({
 
   if (!open) return null
 
-  const sections = SECTIONS.filter(({ id }) => id !== 'settings-server' || user?.is_owner)
+  const sections = SECTIONS.filter(
+    ({ id }) => !['settings-server', 'settings-sharing'].includes(id) || user?.is_owner
+  )
   return (
     <ModalShell
       title={t('Settings')}
@@ -134,6 +138,11 @@ const GeneralSettingsDialog: React.FC<GeneralSettingsDialogProps> = ({
           </div>
         </section>
       </Part>
+      {user?.is_owner ? (
+        <Part id="settings-sharing">
+          <GalleryHostSettings />
+        </Part>
+      ) : null}
       {user?.is_owner ? (
         <Part id="settings-server">
           <ServerAccounts />

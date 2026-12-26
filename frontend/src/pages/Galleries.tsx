@@ -1,35 +1,27 @@
-import { useCallback, useId, useState } from 'react'
-import { createPortal } from 'react-dom'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from 'react-router-dom'
+import { useCallback, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link, useNavigate } from 'react-router-dom'
 import { AppHeader, BottomNav } from '../components/AppNav'
 import EmptyState from '../components/EmptyState'
-import ModalShell from '../components/modals/ModalShell'
 import NoticeBar from '../components/NoticeBar'
 import PageTitle from '../components/PageTitle'
-import { formatDay, GalleryFields } from '../features/galleries/GalleryFields'
+import { ChangeGalleryDialog } from '../features/galleries/ChangeGalleryDialog'
+import { DeleteGalleryDialog } from '../features/galleries/DeleteGalleryDialog'
+import { formatDay } from '../features/galleries/GalleryFields'
 import { GallerySelectionDialog } from '../features/galleries/GallerySelectionDialog'
 import { GalleryLink, LinkReach } from '../features/galleries/GalleryLink'
-import {
-  changeGallery,
-  deleteGallery,
-  fetchGalleries,
-  type Gallery,
-  type GalleryOptions,
-} from '../shared/api/galleries'
+import { GalleryState, hasEnded } from '../features/galleries/GalleryState'
+import { fetchFreshGalleries, type Gallery } from '../shared/api/galleries'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import LinkIcon from '../shared/icons/LinkIcon'
 import { rich, count, t } from '../shared/i18n'
 import { countPhotos } from '../shared/countPhotos'
 
-const ended = ({ expires_at }: Gallery) =>
-  expires_at !== null && new Date(expires_at).getTime() <= Date.now()
-
 function describe(gallery: Gallery): string {
   const photos = countPhotos(gallery.total)
   const end = !gallery.expires_at
     ? t('no end')
-    : ended(gallery)
+    : hasEnded(gallery)
       ? t('ended on {day}', { day: formatDay(gallery.expires_at) })
       : t('until {keptEnd}', { keptEnd: formatDay(gallery.expires_at) })
   const views = !gallery.views
@@ -37,6 +29,7 @@ function describe(gallery: Gallery): string {
     : count(gallery.views, 'opened once', 'opened {n} times')
   return [
     photos,
+    gallery.on_host ? t('on the internet') : null,
     end,
     gallery.has_password ? t('with password') : null,
     gallery.downloads ? t('with downloads') : null,
@@ -61,24 +54,31 @@ export default function Galleries() {
   const closeNotice = useCallback(() => setNotice(null), [])
   const query = useQuery({
     queryKey: ['galleries'],
-    queryFn: fetchGalleries,
+    queryFn: fetchFreshGalleries,
     refetchInterval: ({ state }) =>
-      state.data?.some(({ status }) => status === 'rendering') ? 1500 : false,
+      state.data?.some(
+        (gallery) =>
+          gallery.status === 'rendering' ||
+          (gallery.link && !gallery.published && !hasEnded(gallery))
+      )
+        ? 1500
+        : state.data?.some(({ on_host }) => on_host)
+          ? 15_000
+          : false,
   })
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['galleries'] })
-  const remove = useMutation({
-    mutationFn: ({ id }: Gallery) => deleteGallery(id),
-    onSuccess: () => {
-      setNotice({ message: t('Gallery deleted. Its link does not work any more.') })
-      setDeleting(null)
-    },
-    onSettled: refresh,
-  })
 
   const actions = (gallery: Gallery) => (
     <>
+      <Link
+        to={`/galleries/${gallery.id}`}
+        aria-label={t('Photos and feedback of {title}', { title: gallery.title })}
+        className="btn btn--secondary"
+      >
+        {t('Photos and feedback')}
+      </Link>
       {/* Also a selection without photos is news, and can have a message. */}
-      {gallery.selection || gallery.chosen || gallery.selection_sent_at ? (
+      {!gallery.on_host && (gallery.selection || gallery.chosen || gallery.selection_sent_at) ? (
         <button
           type="button"
           onClick={() => setSelection(gallery)}
@@ -140,7 +140,7 @@ export default function Galleries() {
             </div>
           ) : (
             <>
-              <LinkReach />
+              {query.data.some(({ on_host }) => !on_host) ? <LinkReach /> : null}
               <ul className="space-y-3">
                 {query.data.map((gallery) => (
                   <li
@@ -149,30 +149,18 @@ export default function Galleries() {
                   >
                     <div>
                       <h2 className="break-words font-semibold">
-                        {gallery.title}
+                        <Link to={`/galleries/${gallery.id}`} className="hover:underline">
+                          {gallery.title}
+                        </Link>
                         {gallery.selection_new ? (
                           <span className="badge badge--news ml-2 align-middle">
-                            {t('New selection')}
+                            {gallery.on_host ? t('New feedback') : t('New selection')}
                           </span>
                         ) : null}
                       </h2>
                       <p className="field-hint">{describe(gallery)}</p>
                     </div>
-                    {gallery.status === 'rendering' ? (
-                      <p role="status" className="field-hint">
-                        {t('{finished} of {total} photos are ready.', {
-                          finished: gallery.finished,
-                          total: gallery.total,
-                        })}
-                      </p>
-                    ) : gallery.status === 'failed' ? (
-                      <p className="message message--danger">
-                        {t(
-                          'Only {finished} of {total} photos could be prepared. Delete the gallery, and create it again.',
-                          { finished: gallery.finished, total: gallery.total }
-                        )}
-                      </p>
-                    ) : null}
+                    <GalleryState gallery={gallery} />
                     {gallery.selection_sent_at ? (
                       <p className="message message--success">
                         {count(
@@ -183,7 +171,7 @@ export default function Galleries() {
                         )}
                       </p>
                     ) : null}
-                    {ended(gallery) ? (
+                    {hasEnded(gallery) ? (
                       <>
                         <p className="message message--warning">
                           {rich(
@@ -193,6 +181,8 @@ export default function Galleries() {
                         </p>
                         <div className="flex flex-wrap gap-2">{actions(gallery)}</div>
                       </>
+                    ) : gallery.on_host && !gallery.link ? (
+                      <div className="flex flex-wrap gap-2">{actions(gallery)}</div>
                     ) : (
                       <GalleryLink gallery={gallery}>{actions(gallery)}</GalleryLink>
                     )}
@@ -214,7 +204,7 @@ export default function Galleries() {
         />
       ) : null}
       {changing ? (
-        <ChangeDialog
+        <ChangeGalleryDialog
           gallery={changing}
           onClose={() => setChanging(null)}
           onChanged={() => {
@@ -223,86 +213,18 @@ export default function Galleries() {
           }}
         />
       ) : null}
-      {deleting
-        ? createPortal(
-            <ModalShell
-              title={t('Delete gallery')}
-              subtitle={deleting.title}
-              onClose={() => setDeleting(null)}
-              closeDisabled={remove.isPending}
-              onPrimary={() => remove.mutate(deleting)}
-              primaryLabel={remove.isPending ? t('Deleting…') : t('Delete gallery')}
-              primaryDisabled={remove.isPending}
-            >
-              <p className="text-body">
-                {t(
-                  'The link stops working at once and cannot be brought back. Your photos stay in the library.'
-                )}
-              </p>
-              {remove.error ? (
-                <p role="alert" className="field-error">
-                  {remove.error.message}
-                </p>
-              ) : null}
-            </ModalShell>,
-            document.body
-          )
-        : null}
+      {deleting ? (
+        <DeleteGalleryDialog
+          gallery={deleting}
+          onClose={() => setDeleting(null)}
+          onDeleted={() => {
+            setNotice({ message: t('Gallery deleted. Its link does not work any more.') })
+            setDeleting(null)
+            void refresh()
+          }}
+        />
+      ) : null}
       {notice ? <NoticeBar notice={notice} onClose={closeNotice} /> : null}
     </div>
-  )
-}
-
-function ChangeDialog({
-  gallery,
-  onClose,
-  onChanged,
-}: {
-  gallery: Gallery
-  onClose: () => void
-  onChanged: () => void
-}) {
-  const formId = useId()
-  const [options, setOptions] = useState<GalleryOptions>({
-    title: gallery.title,
-    downloads: gallery.downloads,
-    expires_at: gallery.expires_at,
-    selection: gallery.selection,
-    selection_limit: gallery.selection_limit,
-  })
-  const change = useMutation({
-    mutationFn: () => changeGallery(gallery.id, { ...options, title: options.title.trim() }),
-    onSuccess: onChanged,
-  })
-  return createPortal(
-    <ModalShell
-      title={t('Change gallery')}
-      onClose={onClose}
-      formId={formId}
-      primaryLabel={change.isPending ? t('Saving…') : t('Save')}
-      primaryDisabled={change.isPending || !options.title.trim()}
-    >
-      <form
-        id={formId}
-        onSubmit={(event) => {
-          event.preventDefault()
-          change.mutate()
-        }}
-        className="space-y-3"
-      >
-        <GalleryFields
-          options={options}
-          keptEnd={gallery.expires_at}
-          hasPassword={gallery.has_password}
-          onChange={setOptions}
-        />
-        {change.error ? (
-          <p role="alert" className="field-error">
-            {change.error.message}
-          </p>
-        ) : null}
-      </form>
-    </ModalShell>,
-    document.body
   )
 }

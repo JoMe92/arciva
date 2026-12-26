@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { CheckIcon, CloseIcon } from '../features/workspace/components/icons'
 import { AreaIcon, ArrowIcon, DrawIcon, PointIcon } from '../shared/icons/FeedbackIcons'
 import { t } from '../shared/i18n'
@@ -21,12 +21,15 @@ export function Comments({
   active,
   onActivate,
   onTakeBack,
+  actions,
 }: {
   comments: Comment[]
   labels?: Map<number, string>
   active?: number | null
   onActivate?: (id: number) => void
-  onTakeBack: (comment: Comment) => Promise<void>
+  onTakeBack?: (comment: Comment) => Promise<void>
+  /** What the photographer can do with a comment. */
+  actions?: (comment: Comment) => ReactNode
 }) {
   const [failed, setFailed] = useState<string | null>(null)
   const activeRef = useRef<HTMLLIElement>(null)
@@ -75,7 +78,8 @@ export function Comments({
                 ) : null}
               </div>
               <p className="mt-2 whitespace-pre-wrap break-words text-body">{comment.text}</p>
-              {comment.mine && !comment.done ? (
+              {actions?.(comment)}
+              {onTakeBack && comment.mine && !comment.done ? (
                 <button
                   type="button"
                   onClick={() =>

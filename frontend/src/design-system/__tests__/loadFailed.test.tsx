@@ -48,4 +48,25 @@ describe('content that could not be loaded (FB-16)', () => {
       'features/workspace/modals/SocialMediaExportModal.tsx': 1,
     })
   })
+
+  it('is not mixed with the error of something that the user has just done', () => {
+    const mixed = Object.entries(SOURCES)
+      .filter(([, text]) => {
+        // What a query calls its error in this file.
+        const names = [
+          ...(/const \{[^}]*\berror\b[^}]*\} = use(Query|Ai|Backup|Recognition)\b/.test(text)
+            ? ['error']
+            : []),
+          ...[...text.matchAll(/const (\w+) = useQuery\b/g)].map(([, name]) => `${name}\\.error`),
+        ]
+        return names.some((name) =>
+          new RegExp(
+            `(\\w\\.error \\?\\? (\\(state \\? null : )?${name}|= ${name} \\?\\? \\w)`
+          ).test(text)
+        )
+      })
+      .map(([path]) => path.replace('/src/', ''))
+    // Both are about loading, and both are tried again.
+    expect(mixed.sort()).toEqual(['pages/ColorProfiles.tsx', 'pages/PhotoMap.tsx'])
+  })
 })

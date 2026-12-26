@@ -21,7 +21,7 @@ export function CompareButton({
       aria-pressed={active}
       title={hasKey ? t('Hold to show the original (B)') : t('Hold to show the original')}
       {...holdHandlers(onChange)}
-      className="absolute right-3 top-3 z-20 inline-flex h-11 min-w-11 touch-none select-none items-center justify-center gap-2 rounded-full bg-black/60 px-3 text-[13px] font-semibold text-white [-webkit-touch-callout:none]"
+      className="absolute right-3 top-3 z-20 btn btn--photo touch-none select-none [-webkit-touch-callout:none]"
     >
       <svg
         viewBox="0 0 24 24"

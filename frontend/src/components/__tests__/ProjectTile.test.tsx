@@ -25,7 +25,7 @@ it('opens the project, and a menu with three dots', () => {
 
   const dots = screen.getByRole('button', { name: 'Actions for Alps' })
   // Its border would touch the one of the tile.
-  expect(dots).toHaveClass('icon-button', 'border-transparent')
+  expect(dots).toHaveClass('icon-button--plain')
   fireEvent.click(dots)
   fireEvent.click(screen.getByRole('menuitem', { name: 'Project settings' }))
   expect(onSelect).toHaveBeenCalledOnce()

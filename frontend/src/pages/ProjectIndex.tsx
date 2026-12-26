@@ -48,6 +48,7 @@ import {
   listProjects,
   updateProject,
   type ProjectApiResponse,
+  type ProjectCreatePayload,
 } from '../shared/api/projects'
 import { updateAssetPreview } from '../shared/api/assets'
 import DeleteModal from '../components/modals/DeleteModal'
@@ -246,24 +247,32 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
     setModalOpen(true)
   }, [])
 
-  const openNewProject = ({ id }: ProjectApiResponse) => {
+  const openNewProject = ({ id }: ProjectApiResponse, phonePhotos = false) => {
     setCreateError(null)
     closeCreateModal()
     setRestoring(false)
     queryClient.invalidateQueries({ queryKey: ['projects'] })
     update(id)
-    navigate(`/projects/${id}`)
+    if (phonePhotos) navigate(`/projects/${id}`, { state: { phonePhotos } })
+    else navigate(`/projects/${id}`)
   }
 
   const createMutation = useMutation({
-    mutationFn: createProject,
-    onSuccess: openNewProject,
+    mutationFn: ({ payload }: { payload: ProjectCreatePayload; phonePhotos: boolean }) =>
+      createProject(payload),
+    onSuccess: (project, { phonePhotos }) => openNewProject(project, phonePhotos),
     onError: (err: unknown) => {
       setCreateError(err instanceof Error ? err.message : '')
     },
   })
 
-  function createProjectHandler(title: string, desc: string, clientName: string, tgs: string[]) {
+  function createProjectHandler(
+    title: string,
+    desc: string,
+    clientName: string,
+    tgs: string[],
+    phonePhotos: boolean
+  ) {
     const payload = {
       title: title || say('Untitled project'),
       client: clientName === 'Unassigned' ? undefined : clientName,
@@ -271,7 +280,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
       tags: tgs,
     }
     setCreateError(null)
-    createMutation.mutate(payload)
+    createMutation.mutate({ payload, phonePhotos })
   }
 
   const onOpen = useCallback(
@@ -434,13 +443,20 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
   const stateBlocks = (
     <>
       {projectsError && (
-        <StateHint
-          message={say('Could not load projects from server: {value}', {
-            value: projectsErrorObj?.message ?? say('Unknown error'),
-          })}
-          actionLabel={say('Try again')}
-          onAction={() => void loadAgain()}
-        />
+        <div role="alert" className="message message--danger mb-4">
+          <p>
+            {say('Could not load projects from server: {value}', {
+              value: projectsErrorObj?.message ?? say('Unknown error'),
+            })}
+          </p>
+          <button
+            type="button"
+            onClick={() => void loadAgain()}
+            className="btn btn--secondary mt-2"
+          >
+            {say('Try again')}
+          </button>
+        </div>
       )}
       {apiProjects && !filtered.length && !checking ? (
         activeFilters.length ? (
@@ -565,7 +581,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
               placeholder={say('Search projects…')}
               title={say('Search projects (/)')}
               data-testid="project-filter-search"
-              className="field min-w-0 flex-1"
+              className="field field--search min-w-0 flex-1"
             />
             <button
               type="button"
@@ -684,7 +700,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
         open={modalOpen}
         onClose={closeCreateModal}
         onCreate={createProjectHandler}
-        onRestored={openNewProject}
+        onRestored={(project) => openNewProject(project)}
         existingTags={allTags}
         busy={createMutation.isPending}
         error={createError}

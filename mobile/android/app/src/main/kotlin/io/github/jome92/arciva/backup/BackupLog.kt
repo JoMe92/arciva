@@ -2,12 +2,16 @@ package io.github.jome92.arciva.backup
 
 import android.content.ContentValues
 import android.content.Context
+import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import androidx.annotation.VisibleForTesting
 import io.github.jome92.arciva.OpenUpload
+import io.github.jome92.arciva.SentPhoto
 
 /** Keeps what the server has of each file, so that a run looks only at what is new. */
-class BackupDatabase private constructor(context: Context) : SQLiteOpenHelper(context, "backup.db", null, 1) {
+class BackupDatabase @VisibleForTesting constructor(context: Context, name: String = "backup.db") :
+    SQLiteOpenHelper(context, name, null, 2) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
             """CREATE TABLE files (
@@ -23,9 +27,49 @@ class BackupDatabase private constructor(context: Context) : SQLiteOpenHelper(co
                 PRIMARY KEY (account, file)
             ) WITHOUT ROWID""",
         )
+        onUpgrade(db, 1, 2)
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, from: Int, to: Int) = Unit
+    /** Android does it in one transaction, so a break leaves the old version. */
+    override fun onUpgrade(db: SQLiteDatabase, from: Int, to: Int) {
+        if (from >= 2) return
+        // Rows from before stay. Nobody knows their project, time and origin any more.
+        for (column in listOf(
+            "project TEXT",
+            "rule TEXT",
+            "done_at INTEGER NOT NULL DEFAULT 0",
+            "origin TEXT",
+            "upload_project TEXT",
+            "too_large INTEGER NOT NULL DEFAULT 0",
+        )) {
+            db.execSQL("ALTER TABLE files ADD COLUMN $column")
+        }
+        // What a server has said, such as that a project was created.
+        db.execSQL(
+            """CREATE TABLE confirmed (
+                account TEXT NOT NULL,
+                what TEXT NOT NULL,
+                id TEXT NOT NULL,
+                PRIMARY KEY (account, what, id)
+            ) WITHOUT ROWID""",
+        )
+        // Files that the user has picked, until the server has them.
+        db.execSQL(
+            """CREATE TABLE picked (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                account TEXT NOT NULL,
+                uri TEXT NOT NULL,
+                copied INTEGER NOT NULL,
+                name TEXT NOT NULL,
+                type TEXT NOT NULL,
+                size INTEGER NOT NULL,
+                project TEXT,
+                title TEXT,
+                mobile INTEGER NOT NULL,
+                picked_at INTEGER NOT NULL
+            )""",
+        )
+    }
 
     companion object {
         @Volatile
@@ -37,17 +81,24 @@ class BackupDatabase private constructor(context: Context) : SQLiteOpenHelper(co
     }
 }
 
-class BackupLog(private val database: BackupDatabase, private val account: String) : SentLog {
-    class Entry(val version: String, val state: String, val reason: String?)
-
+class BackupLog(private val database: BackupDatabase, private val account: String) : BackupMemory {
     private val key = "account = ? AND file = ?"
 
     /** All files that were looked at, by their key. */
-    fun entries(): Map<String, Entry> = database.readableDatabase
-        .query("files", arrayOf("file", "version", "state", "reason"), "account = ?", arrayOf(account), null, null, null)
+    override fun entries(): Map<String, Entry> = database.readableDatabase
+        .query(
+            "files", arrayOf("file", "version", "state", "reason", "project", "done_at", "too_large"),
+            "account = ?", arrayOf(account), null, null, null,
+        )
         .use { row ->
             buildMap {
-                while (row.moveToNext()) put(row.getString(0), Entry(row.getString(1), row.getString(2), row.getString(3)))
+                while (row.moveToNext()) {
+                    val entry = Entry(
+                        row.getString(1), row.getString(2), row.getString(3), row.getString(4), row.getLong(5),
+                        row.getInt(6) != 0,
+                    )
+                    put(row.getString(0), entry)
+                }
             }
         }
 
@@ -55,55 +106,86 @@ class BackupLog(private val database: BackupDatabase, private val account: Strin
     fun fileOf(assetId: String): Pair<String, String>? = database.readableDatabase
         .query(
             "files", arrayOf("file", "version"), "account = ? AND asset_id = ? AND state = ?",
-            arrayOf(account, assetId, DONE), null, null, null,
+            arrayOf(account, assetId, Entry.DONE), null, null, null,
         )
         .use { row -> if (row.moveToFirst()) row.getString(0) to row.getString(1) else null }
 
+    /** Only an upload that this phone began has left the ID of a photo, also in older versions. */
+    override fun sentByPhone(): List<SentFile> = database.readableDatabase
+        .query(
+            "files", arrayOf("file", "version", "asset_id", "sha256"),
+            "account = ? AND state = ? AND asset_id IS NOT NULL AND sha256 IS NOT NULL AND (origin IS NULL OR origin = ?)",
+            arrayOf(account, Entry.DONE, FileOrigin.GALLERY.name), null, null, null,
+        )
+        .use { row ->
+            buildList {
+                while (row.moveToNext()) {
+                    add(SentFile(row.getString(0), row.getString(1), SentPhoto(row.getString(2), row.getString(3))))
+                }
+            }
+        }
+
     /** Tries files again that did not work. */
     fun forgetFailures() {
-        database.writableDatabase.delete("files", "account = ? AND state = ?", arrayOf(account, FAILED))
+        database.writableDatabase.delete("files", "account = ? AND state = ?", arrayOf(account, Entry.FAILED))
+    }
+
+    fun forget(file: SourceFile) {
+        database.writableDatabase.delete("files", key, arrayOf(account, file.key))
     }
 
     override fun checksum(file: SourceFile): Checksum? = read(file, "sha256", "size") { Checksum(it.getString(0), it.getLong(1)) }
 
     override fun keepChecksum(file: SourceFile, checksum: Checksum) {
-        val row = ContentValues().apply {
-            put("account", account)
-            put("file", file.key)
-            put("version", file.version)
+        // An older version of the file is of no use any more.
+        replace(file, Entry.OPEN) {
             put("sha256", checksum.sha256)
             put("size", checksum.size)
-            put("state", OPEN)
         }
-        // An older version of the file is of no use any more.
-        database.writableDatabase.insertWithOnConflict("files", null, row, SQLiteDatabase.CONFLICT_REPLACE)
     }
 
-    override fun upload(file: SourceFile): OpenUpload? =
-        read(file, "asset_id", "token") { OpenUpload(it.getString(0), it.getString(1)) }
+    override fun upload(file: SourceFile): OpenUpload? {
+        val upload = read(file, "asset_id", "token") { OpenUpload(it.getString(0), it.getString(1)) }
+        return upload?.copy(project = read(file, "upload_project") { it.getString(0) })
+    }
 
     override fun keepUpload(file: SourceFile, upload: OpenUpload) = change(file) {
         put("asset_id", upload.assetId)
         put("token", upload.token)
+        put("upload_project", upload.project)
     }
 
-    override fun finish(file: SourceFile) = change(file) {
-        put("state", DONE)
-        putNull("token")
+    override fun finish(file: SourceFile, project: String?) {
+        // Whoever puts an old photo into a project has not backed it up only now.
+        val known = read(file, "state", "done_at") { if (it.getString(0) == Entry.DONE) it.getLong(1) else 0 } ?: 0
+        change(file) {
+            put("state", Entry.DONE)
+            putNull("token")
+            putNull("upload_project")
+            put("project", project)
+            put("rule", file.rule)
+            put("origin", file.origin.name)
+            put("done_at", if (known > 0) known else System.currentTimeMillis())
+        }
     }
 
     /** Without a checksum, for what is only copied. */
-    fun keepDone(file: SourceFile) = replace(file, DONE, null)
+    fun keepDone(file: SourceFile) = replace(file, Entry.DONE) { put("done_at", System.currentTimeMillis()) }
 
-    override fun fail(file: SourceFile, reason: String) = replace(file, FAILED, reason)
+    override fun fail(file: SourceFile, reason: String, tooLarge: Boolean) = replace(file, Entry.FAILED) {
+        put("reason", reason)
+        put("too_large", if (tooLarge) 1 else 0)
+    }
 
-    private fun replace(file: SourceFile, state: String, reason: String?) {
+    private fun replace(file: SourceFile, state: String, values: ContentValues.() -> Unit) {
         val row = ContentValues().apply {
             put("account", account)
             put("file", file.key)
             put("version", file.version)
             put("state", state)
-            put("reason", reason)
+            put("rule", file.rule)
+            put("origin", file.origin.name)
+            values()
         }
         database.writableDatabase.insertWithOnConflict("files", null, row, SQLiteDatabase.CONFLICT_REPLACE)
     }
@@ -112,14 +194,65 @@ class BackupLog(private val database: BackupDatabase, private val account: Strin
         database.writableDatabase.update("files", ContentValues().apply(values), key, arrayOf(account, file.key))
     }
 
-    private fun <T> read(file: SourceFile, vararg columns: String, make: (android.database.Cursor) -> T): T? =
+    private fun <T> read(file: SourceFile, vararg columns: String, make: (Cursor) -> T): T? =
         database.readableDatabase
             .query("files", columns, "$key AND version = ?", arrayOf(account, file.key, file.version), null, null, null)
             .use { row -> if (row.moveToFirst() && columns.indices.none(row::isNull)) make(row) else null }
 
+    private val made by lazy { confirmed(MADE) }
+    private val gone by lazy { confirmed(GONE) }
+
+    override fun isMade(project: String) = project in made
+    override fun isGone(project: String) = project in gone
+
+    override fun keepMade(project: String) {
+        if (made.add(project)) confirm(MADE, project)
+    }
+
+    override fun keepGone(project: String) {
+        if (gone.add(project)) confirm(GONE, project)
+    }
+
+    /** The user has chosen it for a rule, so it counts as new. */
+    fun forgetGone(project: String) {
+        if (!isGone(project)) return
+        for (what in listOf(MADE, GONE)) {
+            database.writableDatabase.delete("confirmed", "account = ? AND what = ? AND id = ?", arrayOf(account, what, project))
+        }
+        made -= project
+        gone -= project
+    }
+
+    override var marked: Boolean
+        get() = confirmed(MARKED).isNotEmpty()
+        set(value) {
+            if (value) {
+                confirm(MARKED, "")
+            } else {
+                database.writableDatabase.delete("confirmed", "account = ? AND what = ?", arrayOf(account, MARKED))
+            }
+        }
+
+    private fun confirmed(what: String): MutableSet<String> = database.readableDatabase
+        .query("confirmed", arrayOf("id"), "account = ? AND what = ?", arrayOf(account, what), null, null, null)
+        .use { row -> buildSet { while (row.moveToNext()) add(row.getString(0)) }.toMutableSet() }
+
+    private fun confirm(what: String, id: String) {
+        val row = ContentValues().apply {
+            put("account", account)
+            put("what", what)
+            put("id", id)
+        }
+        database.writableDatabase.insertWithOnConflict("confirmed", null, row, SQLiteDatabase.CONFLICT_IGNORE)
+    }
+
     companion object {
-        const val OPEN = "open"
-        const val DONE = "done"
-        const val FAILED = "failed"
+        private const val MADE = "project-made"
+        private const val GONE = "project-gone"
+        private const val MARKED = "marked"
+
+        /** The log of one account on one server. */
+        fun of(context: Context, origin: String?, account: String) =
+            BackupLog(BackupDatabase.of(context), "$origin $account")
     }
 }

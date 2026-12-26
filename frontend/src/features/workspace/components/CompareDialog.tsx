@@ -17,7 +17,9 @@ const ZOOM_STEP = 1.5
 
 type Patch = Partial<Pick<Photo, 'rating' | 'picked' | 'rejected'>>
 
-const roundButton =
+const roundButton = 'icon-button icon-button--photo'
+/** Pick and reject carry their colour when they are set, as in `CullingBar`. */
+const flagButton =
   'flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full hover:bg-white/10'
 
 /** Two to four photos at once, all magnified at the same place. */
@@ -89,6 +91,7 @@ export function CompareDialog({
           type="button"
           onClick={onClose}
           aria-label={t('Back to the project')}
+          title={t('Back to the project')}
           className={roundButton}
         >
           <ChevronLeftIcon className="h-5 w-5" aria-hidden="true" />
@@ -112,7 +115,7 @@ export function CompareDialog({
           onClick={() => setView(WHOLE)}
           aria-label={t('Fit the photos')}
           title={t('Fit the photos (0)')}
-          className="h-11 min-w-16 rounded-full text-[13px] font-semibold tabular-nums hover:bg-white/10"
+          className="btn btn--photo min-w-16 px-3 tabular-nums"
         >
           {view.zoom > 1.001 ? `${fixed(view.zoom, 1)}×` : t('Fit')}
         </button>
@@ -166,11 +169,9 @@ export function CompareDialog({
                   onClick={() => onRemove(photo.id)}
                   aria-label={t('Take {name} out of the comparison', { name: photo.name })}
                   title={t('Take out of the comparison')}
-                  className="absolute right-1 top-1 flex h-11 w-11 items-center justify-center"
+                  className={`${roundButton} absolute right-1 top-1`}
                 >
-                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-black/60 hover:bg-black/80">
-                    <CrossIcon className="h-4 w-4" />
-                  </span>
+                  <CrossIcon className="h-5 w-5" />
                 </button>
               </div>
               <div className="flex flex-shrink-0 items-center gap-1 px-2 py-0.5">
@@ -201,7 +202,7 @@ export function CompareDialog({
                     title={t('Pick')}
                     aria-pressed={photo.picked}
                     onClick={() => onChange(photo.id, { picked: !photo.picked })}
-                    className={`${roundButton} ${photo.picked ? 'bg-[#1F7A50] hover:bg-[#1F7A50]' : ''}`}
+                    className={`${flagButton} ${photo.picked ? 'bg-[#1F7A50] hover:bg-[#1F7A50]' : ''}`}
                   >
                     <TickIcon className="h-5 w-5" />
                   </button>
@@ -211,7 +212,7 @@ export function CompareDialog({
                     title={t('Reject')}
                     aria-pressed={photo.rejected}
                     onClick={() => onChange(photo.id, { rejected: !photo.rejected })}
-                    className={`${roundButton} ${photo.rejected ? 'bg-[#B42318] hover:bg-[#B42318]' : ''}`}
+                    className={`${flagButton} ${photo.rejected ? 'bg-[#B42318] hover:bg-[#B42318]' : ''}`}
                   >
                     <CrossIcon className="h-5 w-5" />
                   </button>

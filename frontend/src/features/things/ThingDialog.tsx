@@ -23,7 +23,7 @@ export default function ThingDialog({ thing, onClose }: { thing: Thing; onClose:
   return createPortal(
     // The dialog this one was opened from must not get its keys.
     <div onKeyDown={(event) => event.stopPropagation()}>
-      <ModalShell title={thingName(thing)} onClose={onClose}>
+      <ModalShell title={thingName(thing)} onClose={onClose} done>
         <div className="flex flex-col gap-4 sm:flex-row">
           <img
             src={thingPicture(thing.id)}

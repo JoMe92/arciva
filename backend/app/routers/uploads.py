@@ -12,7 +12,7 @@ from ..middleware import STREAMED
 from ..security import get_current_user
 from ..deps import get_settings
 from ..storage import PosixStorage
-from ..services import jobs, uploads
+from ..services import jobs, photo_source, uploads
 from ..services.known_files import check_files
 from ..utils.projects import ensure_project_access
 
@@ -87,6 +87,21 @@ async def check_uploads(
     storage = PosixStorage.from_env()
     files = await check_files(db, storage, current_user.id, body.checksums)
     return {"files": files}
+
+
+@router.post("/uploads/from-phone", response_model=schemas.PhonePhotosOut)
+async def mark_phone_photos(
+    body: schemas.PhonePhotosIn,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    current_user: models.User = Depends(get_current_user),
+) -> schemas.PhonePhotosOut:
+    """Mark what the app backed up before uploads had a `source`.
+
+    Photos of others, wrong checksums and photos that a user unmarked are left out.
+    """
+    files = {file.asset_id: file.sha256 for file in body.files}
+    marked = await photo_source.mark_from_phone(db, current_user.id, files)
+    return schemas.PhonePhotosOut(marked=marked)
 
 
 @router.post(

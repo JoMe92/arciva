@@ -112,10 +112,10 @@ Use this command even if you already use Claude Code or Codex: Arciva keeps its 
 
 ![The AI section after the sign-in, with the button Turn on](user-guide/images/ai-turn-on.webp "Nothing is sent before you choose Turn on.")
 
-1. Read what is sent, and choose **Turn on**. New photos are analyzed from now on.
+1. Read what is sent, and choose **Turn on AI**. New photos are analyzed from now on.
 2. For photos you already have, choose **Analyze … photos from before**. A large library uses a lot of your plan. If its limit is reached, the photos wait and continue later.
 
-**Assistant** (✦) now appears on every page. **Turn off** stops everything. Each account in Arciva signs in and decides for itself.
+**Assistant** (✦) now appears on every page. **Turn off AI** stops everything. Each account in Arciva signs in and decides for itself.
 
 [Configuration](configuration.md#upright-photos-and-ai) has more settings, for example another model. A key for a [faster search](user-guide/suggestions.md#search-by-meaning) is entered in **Settings → AI**.
 

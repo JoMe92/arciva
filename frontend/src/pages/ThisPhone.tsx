@@ -4,6 +4,7 @@ import { SimpleBackup } from '../components/BackupSettings'
 import EmptyState from '../components/EmptyState'
 import FreeSpaceDialog from '../components/FreeSpaceDialog'
 import PageTitle from '../components/PageTitle'
+import PhoneLeftovers from '../features/phone/PhoneLeftovers'
 import RuleCard from '../features/phone/RuleCard'
 import RuleDialog from '../features/phone/RuleDialog'
 import { problems } from '../features/phone/problems'
@@ -149,11 +150,10 @@ export default function ThisPhone() {
               </EmptyState>
             </div>
           ) : data ? (
-            data.rules ? (
-              <Rules status={data} />
-            ) : (
-              <SimpleBackup data={data} />
-            )
+            <>
+              {data.rules ? <Rules status={data} /> : <SimpleBackup data={data} />}
+              <PhoneLeftovers />
+            </>
           ) : error ? (
             <div className="m-auto text-center text-body">
               <p role="alert">{error.message}</p>

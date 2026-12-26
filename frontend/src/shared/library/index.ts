@@ -156,14 +156,31 @@ export const settleReplaced = (ids: readonly string[], take: boolean) =>
 export const galleryIdOf = (id: string) =>
   withLibrary<string | null>(null, async (_, lib) => (await import('./place')).galleryIdOf(lib, id))
 
-/** Libraries of other servers on this phone. Those of other accounts of this one are not named. */
+/**
+ * Libraries of other servers on this phone. Those of other accounts of this one are not named, and
+ * those that were taken over are not offered again. `apart` if the user has left it where it is.
+ */
 export const otherLibraries = () =>
-  withLibrary<OtherLibrary[]>([], (found, lib) => found.otherLibraries(lib))
+  withLibrary<(OtherLibrary & { apart: boolean })[]>([], async (found, lib) => {
+    const others = await found.otherLibraries(lib)
+    if (!others.length) return []
+    const decided = await (await import('./apart')).decisions(lib)
+    return others
+      .filter(({ scope }) => decided.get(scope) !== 'taken')
+      .map((other) => ({ ...other, apart: decided.has(other.scope) }))
+  })
+
+/** The user begins with an empty library. The other one can still be taken over later. */
+export const leaveLibrary = (scope: string) =>
+  withLibrary<void>(undefined, async (_, lib) => {
+    await (await import('./apart')).decide(lib, scope, 'apart')
+  })
 
 /** Takes over one of `otherLibraries`, with new IDs if needed. The old one stays, and locked. */
 export const takeOverLibrary = (scope: string) =>
   withLibrary<void>(undefined, async (found, lib) => {
     await found.takeOver(lib, scope)
+    await (await import('./apart')).decide(lib, scope, 'taken')
     await found.look()
   })
 

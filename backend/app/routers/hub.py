@@ -41,6 +41,7 @@ from ..services.photo_texts import change_texts
 from ..services.place_changes import change_places
 from ..services.photo_index import PHOTO_DATE, search_condition
 from ..services.photo_places import area_condition, count_places, map_tiles
+from ..services.photo_source import source_condition
 from ..services.photo_suggestions import (
     pick_condition,
     stars_condition,
@@ -234,6 +235,8 @@ async def _filter_conditions(
         if origin not in ("original", "export"):
             raise HTTPException(422, "origin must be original or export")
         conditions.append(origin_condition(origin))
+    if source := data.get("source"):
+        conditions.append(source_condition(source))
 
     if ratings := data.get("ratings"):
         if data.get("ratedBy") == "user":
@@ -311,6 +314,7 @@ async def _date_buckets(
 @router.get("/facets", response_model=schemas.ImageHubFacets)
 async def list_hub_facets(
     project_id: UUID | None = Query(None),
+    source: schemas.PhotoSource | None = Query(None),
     db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ) -> schemas.ImageHubFacets:
@@ -334,6 +338,7 @@ async def list_hub_facets(
         models.Asset.status == models.AssetStatus.READY,
         models.Asset.trashed_at.is_(None),
         *in_project,
+        *([source_condition(source)] if source else []),
     ]
 
     async def values(column) -> list[schemas.ImageHubFacet]:
@@ -568,8 +573,10 @@ class _Source:
         return photos.where(*in_calendar(self.year, self.month, self.day))
 
     @property
-    def is_whole_library(self) -> bool:
-        return not (self.with_links or self.folder or self.filters or self.year) and (
+    def is_read_by_date(self) -> bool:
+        """The whole library, or all of it with or without phone photos."""
+        others = any(name != "source" for name in self.filters)
+        return not (self.with_links or self.folder or others or self.year) and (
             self.month is None and self.day is None
         )
 
@@ -622,7 +629,7 @@ async def list_hub_assets(
     photos = await source.photos(db, current_user.id)
     listed_ids = _listed_ids(data)
     page = {"limit": limit, "offset": source.offset}
-    if source.is_whole_library and not best_first:
+    if source.is_read_by_date and not best_first:
         found = await library_lists.newest_page(db, photos, **page)
     else:
         first: list[ColumnElement] = []
@@ -662,6 +669,7 @@ async def list_hub_assets(
 
 @router.get("/places", response_model=schemas.PhotoPlaces)
 async def list_photo_places(
+    source: schemas.PhotoSource | None = Query(None),
     db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ) -> schemas.PhotoPlaces:
@@ -672,6 +680,7 @@ async def list_photo_places(
             models.Asset.status == models.AssetStatus.READY,
             models.Asset.trashed_at.is_(None),
             models.Asset.latitude.is_not(None),
+            *([source_condition(source)] if source else []),
         )
     )
     return schemas.PhotoPlaces(
@@ -682,12 +691,13 @@ async def list_photo_places(
 @router.get("/similar", response_model=schemas.SimilarPhotos)
 async def list_similar_photos(
     limit: int = Query(30, ge=1, le=100),
+    source: schemas.PhotoSource | None = Query(None),
     db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ) -> schemas.SimilarPhotos:
     """Groups of photos in the library that show nearly the same, the newest first."""
     storage = PosixStorage.from_env()
-    groups = await similar.find_similar(db, current_user.id, storage)
+    groups = await similar.find_similar(db, current_user.id, storage, source)
     shown = groups[:limit]
     ids = [shot.photo.id for group in shown for shot in group.shots]
     refs = await library.project_refs(db, ids, current_user.id)

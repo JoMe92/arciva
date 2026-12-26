@@ -21,6 +21,7 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import db as database
+from ..schemas import PhotoSource
 from . import photo_scan, photo_search, search_settings
 from .photo_search import Found
 
@@ -37,6 +38,7 @@ class Question(NamedTuple):
     text: str
     project_id: UUID | None
     without: frozenset[str]
+    source: PhotoSource | None
     #: Who may read the descriptions, and what is known about the look of the photos.
     settings: Hashable
     #: For "yesterday" and the like.
@@ -98,11 +100,18 @@ async def _search(
     project_id: UUID | None,
     without: frozenset[str],
     may_ask: bool,
+    source: PhotoSource | None,
 ) -> Found:
     # That of the request ends with it.
     async with database.SessionLocal() as db:
         return await photo_search.find_photos(
-            db, user_id, text, project_id, without=without, may_ask=may_ask
+            db,
+            user_id,
+            text,
+            project_id,
+            without=without,
+            may_ask=may_ask,
+            source=source,
         )
 
 
@@ -114,6 +123,7 @@ async def find_photos(
     *,
     without: Collection[str] = (),
     may_ask: bool = True,
+    source: PhotoSource | None = None,
 ) -> Found:
     """Like `photo_search.find_photos`, but the same question is only searched once.
 
@@ -127,11 +137,13 @@ async def find_photos(
         text,
         project_id,
         frozenset(without),
+        source,
         (may_ask, asked, asked.chosen, seen.things, seen.people),
         date.today(),
     )
     # The search can take minutes, and other requests need the connection.
     await db.close()
     return await _answer(
-        question, _search(user_id, text, project_id, question.without, may_ask)
+        question,
+        _search(user_id, text, project_id, question.without, may_ask, source),
     )

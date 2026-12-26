@@ -54,3 +54,46 @@ An unknown value of `waitsFor` is shown as "Waits".
 | `pick({project, title, mobileData})` | The picker of Android. The files wait in the queue of the backup, without `source`. Answer: `{files: 12}`, or `0` if the user went back |
 
 All answer with the new status, except `pick`. `ArcivaPhone.photos` gives each photo two more optional fields: `rule` and `waitsFor`.
+
+## Part 4: the local library
+
+### Server, feature `phone-ids`
+
+All ways to begin an upload take these optional fields. An older server ignores them.
+
+| Field | Content |
+| --- | --- |
+| `asset_id` | The ID that the phone gave the photo. A wish: the answer names the ID that counts, in the field it has today |
+| `marks` | `{rating, color_label, flag, at}` for the photo in the project of the upload. `flag` is `picked`, `rejected` or `none`, `at` the time of the change. Without a project it is ignored. If the photo already has marks there, both are merged like the changes of two devices |
+| `edits_follow` | `true` sets `assets.edits_pending`. The first edits that are saved for the photo, in any project, clear it. Also if they are empty |
+
+- Same `asset_id` and same checksum again: the same photo and a new token.
+- `asset_id` is taken by another account, or by a photo with another checksum: a new ID. Nothing in the answer says why.
+- The account has the checksum already: the ID of that photo.
+- A photo in the trash or deleted for good behaves as today. The wish changes nothing about it.
+
+### App, plugin `ArcivaLibrary`
+
+One SQLite file, whose tables the app makes and upgrades, as the backup reads some of them while the interface is closed. The interface reads and writes rows, and gives them their meaning.
+
+`scope` is the empty text without a server, otherwise `<key of the server> <account>`. Times are milliseconds. Texts with JSON are written `…Json`.
+
+| Table | Columns |
+| --- | --- |
+| `facts` | `scope`, `name`, `value`. Primary key: the first two |
+| `photos` | `id` (primary key), `scope`, `state` (`here`, `gone`, `trashed`, `deleted`, `old`), `sha256`, `name`, `type`, `size`, `width`, `height`, `taken`, `added`, `album`, `kind`, `rule`, `replacedBy`, `onServer` (0 or 1) |
+| `places` | `photo`, `volume`, `mediaId`, `folder`, `name`, `size`, `taken`, `version`. Primary key: `volume`, `mediaId`. A photo can have several |
+| `projects` | `id` (primary key), `scope`, `title`, `dataJson`, `createdAt`, `updatedAt`, `confirmed` (0 or 1), `gone` (0 or 1) |
+| `inProjects` | `project`, `photo`, `rating`, `label`, `flag`, `editsJson`, `addedAt`, `updatedAt`. Primary key: the first two |
+| `changes` | `id` (primary key), `scope`, `kind`, `project`, `photo`, `dataJson`, `at`. All that waits for the server, also for photos of the server |
+
+| Call | Effect |
+| --- | --- |
+| `run({steps: [{sql, values}]})` | All steps in one transaction, or none. Answer: `{results: [{rows: [...], changed: 1}]}`. Only `SELECT`, `INSERT`, `UPDATE`, `DELETE` and `WITH`, one statement each |
+| `refresh()` | Compares the rows of the current scope with the gallery, for the albums of the rules. Finds moved files again, makes rows for new ones, marks missing ones as `gone`. Answer: `{added, gone, back, replaced}` |
+| `checksum({ids})` | Reads the files and stores `sha256`. Answer: `{ids: {id: sha256}}` |
+| `status()` | `{version, scope, photos, waiting, gone}` |
+
+Events: `photoId` with `{from, to}` after the ID of a photo has changed in all tables, and `changed` after the app itself has changed rows.
+
+Pictures: `/_phone/library/<id>?size=256|512|1024|2048`, and `/_phone/library/<id>?pixels=<limit>` for the decoded photo, as JPEG and turned upright.

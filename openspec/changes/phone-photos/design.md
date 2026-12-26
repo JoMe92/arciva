@@ -192,7 +192,7 @@ With a server, a photo of the phone is in the local library until the server has
 
 - The begin of an upload sends the ID of the phone. The answer always names the ID that counts.
 - If it differs, the local library changes its rows, its projects and its waiting changes to the new ID in one step, and tells the interface, so that open lists and the editor follow.
-- Starting again with the same ID gives the same upload and a new token. An ID that another account has is refused, and the phone makes a new one.
+- Starting again with the same ID gives the same upload and a new token. If an ID is taken, by another account or by a photo with other content, the server makes a new one and names it in the answer. So the phone has one case to handle, not two, and learns nothing about others.
 - **The ID belongs to the content.** If another app changes the file in the gallery, its checksum is new: it gets a new row and a new ID. The old row keeps its state, and the app asks whether the edits go over to the new picture.
 - Several photos of the gallery with the same content become one photo on the server. On the phone their rows become one row with several places in the gallery, as soon as the checksum shows it and at the latest when the server names the ID. Their changes are merged as for two devices.
 

@@ -467,14 +467,21 @@ def write_metadata_cache(
         logger.warning("metadata_cache_write_failed asset=%s", asset.id, exc_info=True)
 
 
-#: Earlier versions could note these while a photo was imported, although it is fine.
+#: Earlier versions could note both while a photo was imported, although it is fine.
 _FROM_A_RESERVED_NAME = frozenset({"EXIFTOOL_ERROR", "EXIF_PIL_LOAD_FAILED"})
+
+
+def _without_false_warnings(warnings: list[str]) -> list[str]:
+    """For a photo that exiftool has read. One of the two alone may be true."""
+    if not _FROM_A_RESERVED_NAME.issubset(warnings):
+        return warnings
+    return [w for w in warnings if w not in _FROM_A_RESERVED_NAME]
 
 
 def _drop_false_warnings(asset: models.Asset) -> bool:
     """Whether there were any. exiftool has read the photo if its own tags are there."""
     warnings = warnings_from_text(asset.metadata_warnings)
-    right = [w for w in warnings if w not in _FROM_A_RESERVED_NAME]
+    right = _without_false_warnings(warnings)
     if len(right) == len(warnings) or not any(
         tag.startswith("ExifTool:") for tag in asset.metadata_json or {}
     ):
@@ -604,8 +611,8 @@ async def ensure_asset_metadata_populated(
     if metadata:
         existing = [
             w
-            for w in existing
-            if w not in {"EXIFTOOL_NOT_INSTALLED", "EXIF_ERROR", *_FROM_A_RESERVED_NAME}
+            for w in _without_false_warnings(existing)
+            if w not in {"EXIFTOOL_NOT_INSTALLED", "EXIF_ERROR"}
         ]
 
     combined = list(existing)

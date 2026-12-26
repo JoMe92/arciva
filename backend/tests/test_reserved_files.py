@@ -3,10 +3,12 @@
 import pytest
 
 from backend.app import models
-from backend.app.services import annotations, export_jobs, home_files
+from backend.app.services import annotations, assets, export_jobs, home_files
 from backend.app.services.assets import load_metadata_cache, write_metadata_cache
 from backend.app.storage import PosixStorage
 from backend.tests.test_image_pipeline import _jpeg, add_photo  # noqa: F401
+
+BOTH = ["EXIFTOOL_ERROR", "EXIF_PIL_LOAD_FAILED"]
 
 
 @pytest.fixture
@@ -66,24 +68,27 @@ async def test_nobody_gets_the_empty_file(client, reserved):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    ("metadata", "left"),
+    ("metadata", "warnings", "left"),
     [
         # exiftool has read the photo, so both cannot be true.
-        ({"ExifTool:ExifToolVersion": 13.7}, ["EXIF_UNAVAILABLE"]),
-        # Without its tags, nobody knows.
+        ({"ExifTool:ExifToolVersion": 13.7}, BOTH, ["EXIF_UNAVAILABLE"]),
+        # An empty file causes both. Alone, it tells of a damaged picture.
         (
-            {"Make": "Test"},
-            ["EXIF_UNAVAILABLE", "EXIFTOOL_ERROR", "EXIF_PIL_LOAD_FAILED"],
+            {"ExifTool:ExifToolVersion": 13.7},
+            ["EXIF_PIL_LOAD_FAILED"],
+            ["EXIF_UNAVAILABLE", "EXIF_PIL_LOAD_FAILED"],
         ),
+        # Without its tags, nobody knows.
+        ({"Make": "Test"}, BOTH, ["EXIF_UNAVAILABLE", *BOTH]),
     ],
 )
 async def test_false_warnings_of_earlier_versions_go_away(
-    client, add_photo, TestSessionLocal, metadata, left  # noqa: F811
+    client, add_photo, TestSessionLocal, metadata, warnings, left  # noqa: F811
 ):
     photo = await add_photo(_jpeg())
     storage = PosixStorage.from_env()
     before = storage.place_of(photo.storage_uri).read_bytes()
-    warnings = ["EXIF_UNAVAILABLE", "EXIFTOOL_ERROR", "EXIF_PIL_LOAD_FAILED"]
+    warnings = ["EXIF_UNAVAILABLE", *warnings]
     async with TestSessionLocal() as db:
         asset = await db.get_one(models.Asset, photo.id)
         asset.metadata_json, asset.width, asset.height = metadata, 60, 40
@@ -97,3 +102,22 @@ async def test_false_warnings_of_earlier_versions_go_away(
         assert detail["metadata_warnings"] == left
     assert load_metadata_cache(storage, photo)["warnings"] == left
     assert storage.place_of(photo.storage_uri).read_bytes() == before
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("warnings", "left"), [(BOTH, []), (BOTH[1:], BOTH[1:])], ids=["both", "one"]
+)
+async def test_reading_again_keeps_a_true_warning(
+    client, add_photo, TestSessionLocal, monkeypatch, warnings, left  # noqa: F811
+):
+    read = (None, (60, 40), {"ExifTool:ExifToolVersion": 13.7}, [])
+    monkeypatch.setattr(assets, "read_exif", lambda path: read)
+    photo = await add_photo(_jpeg())
+    async with TestSessionLocal() as db:
+        asset = await db.get_one(models.Asset, photo.id)
+        asset.metadata_json = asset.width = asset.height = None
+        asset.metadata_warnings = "\n".join(warnings)
+        await db.commit()
+    detail = (await client.get(f"/v1/assets/{photo.id}")).json()
+    assert detail["width"] == 60 and detail["metadata_warnings"] == left

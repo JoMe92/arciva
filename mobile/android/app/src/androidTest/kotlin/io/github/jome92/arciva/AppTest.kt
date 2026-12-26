@@ -554,10 +554,12 @@ class AppTest {
             assertEquals("ok: true", await("$call'status', {}).then(a => a.scope + ' ' + (a.version === 1 && a.photos >= 3))"))
 
             // Upright, whatever the file says.
-            for ((address, expected) in listOf("?size=256" to "171x256", "?size=1024" to "683x1024", "?pixels=15000" to "100x150", "?pixels=9000000" to "800x1200")) {
+            for ((address, expected) in listOf("?size=512" to "341x512", "?size=1024" to "683x1024", "?pixels=15000" to "100x150", "?pixels=9000000" to "800x1200")) {
                 assertEquals(address, "image/jpeg $expected", picture(id, address))
                 assertEquals("$address again", "image/jpeg $expected", picture(id, address))
             }
+            // Android has made this one itself, and rounds in its own way.
+            assertTrue(picture(id, "?size=256").matches(Regex("image/jpeg 17[01]x256")))
             for (end in listOf("heic", "dng")) {
                 for (address in listOf("?size=256", "?pixels=9000000")) {
                     assertEquals("$end $address", "image/jpeg 240x160", picture(rows("id", end), address))

@@ -43,7 +43,8 @@ class LibraryDatabase @VisibleForTesting constructor(
         override fun onCorruption(db: SQLiteDatabase) {
             val file = File(db.path)
             try {
-                db.close()
+                // If it was only about to be opened, Android goes on with the same object.
+                if (db.isOpen) db.close()
             } catch (_: SQLiteException) {
                 // It is broken, after all.
             }

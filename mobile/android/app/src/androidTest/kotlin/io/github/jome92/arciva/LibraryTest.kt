@@ -154,14 +154,14 @@ class LibraryTest {
     fun aFullPhoneIsAClearErrorAndLosesNothing() {
         store.keepFact("", "before", "1")
         val db = database.writableDatabase
-        val usual = db.maximumSize
-        db.maximumSize = File(db.path).length() + 40_000
+        // Inside a transaction, it counts for the connection that writes.
+        val usual = db.inTransaction { db.maximumSize.also { db.maximumSize = File(db.path).length() + 100_000 } }
         val steps = (1..200).map { Statement.of("INSERT INTO facts (scope, name, value) VALUES ('', ?, ?)") to listOf<Any?>("$it", "x".repeat(2_000)) }
         assertThrows(SQLiteFullException::class.java) { store.run(steps) }
         assertEquals(1L, count("facts"))
         assertEquals("1", store.fact("", "before"))
         // As soon as there is space, it goes on.
-        db.maximumSize = usual
+        db.inTransaction { db.maximumSize = usual }
         store.run(steps)
         assertEquals(201L, count("facts"))
     }

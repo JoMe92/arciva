@@ -58,7 +58,7 @@ export function MaskTools({ layer, local, disabled, onSlide, sliderEvents }: Mas
       <div
         role="group"
         aria-label={t('Mask tools')}
-        className="wide-bar flex justify-between gap-0.5"
+        className="wide-bar flex justify-between gap-0.5 overflow-x-auto p-0.5"
       >
         {TOOLS.map(({ kind, label, key }) => (
           <button

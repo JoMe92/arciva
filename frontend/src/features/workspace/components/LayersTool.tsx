@@ -55,7 +55,7 @@ export function LayersTool(props: LayersToolProps) {
 
   return (
     <section aria-label={t('Layers')} className="space-y-2 text-text">
-      <div className="wide-bar flex items-center">
+      <div className="wide-bar flex items-center gap-1">
         {compact ? (
           <span className="flex-1" />
         ) : (
@@ -387,13 +387,13 @@ function Stack({
                 ) : null}
               </button>
             )}
-            <span className="wide-bar flex flex-shrink-0">
+            <span className="wide-bar flex flex-shrink-0 px-0.5">
               <OverflowMenu
                 label={t('Actions for {name}', { name })}
                 disabled={disabled}
                 trigger={{
                   content: <MoreIcon className="h-4 w-4" aria-hidden="true" />,
-                  className: 'icon-button',
+                  className: 'icon-button border-transparent bg-transparent',
                 }}
                 items={menuOf(entry, at)}
               />

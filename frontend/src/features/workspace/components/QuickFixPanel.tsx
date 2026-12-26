@@ -54,8 +54,13 @@ import { t } from '../../../shared/i18n'
 import { fixed } from '../../../shared/language'
 
 const TOOLS_ID = 'workspace-edit-tools'
+type ChosenTools = Partial<Record<ToolTab, string>>
 /** The tool of each part that was used last, kept while the panel is closed. */
-const lastTools: Partial<Record<ToolTab, string>> = {}
+let lastTools: ChosenTools = {}
+const withTool = (tab: ToolTab, title: string) => {
+  lastTools = { ...lastTools, [tab]: title }
+  return lastTools
+}
 
 type QuickFixPanelProps = {
   /** One tool at a time, chosen in a bar. For phones. */
@@ -141,7 +146,7 @@ function QuickFixPanelComponent({
     TOOL_TABS.map(({ value }) => value),
     'light'
   )
-  const [chosenTools, setTools] = useState(lastTools)
+  const [chosenTools, setTools] = useState(() => lastTools)
   const hasProfiles = photo?.type === 'RAW'
   // The tool stays chosen for the next RAW photo.
   const layerId = local?.layer?.id ?? null
@@ -164,8 +169,7 @@ function QuickFixPanelComponent({
   const tool = (tools.find(({ title }) => title === chosenTools[tab]) ?? tools[0]).title
   const onAuto = onLayer ? undefined : onAutoPhoto
   const chooseTool = (title: string, button: HTMLElement) => {
-    lastTools[tab] = title
-    setTools({ ...lastTools })
+    setTools(withTool(tab, title))
     button.scrollIntoView?.({ inline: 'center', block: 'nearest', behavior: 'smooth' })
   }
 

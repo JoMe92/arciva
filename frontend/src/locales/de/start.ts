@@ -7,8 +7,6 @@ const texts: Texts = {
   // components/ActiveFilters.tsx
   'Active filters': 'Aktive Filter',
   'Remove filter: {label}': 'Filter entfernen: {label}',
-  'Clear all': 'Alle zurücksetzen',
-  'Clear all filters': 'Alle Filter zurücksetzen',
   // components/AppLockSettings.tsx
   'App lock': 'App-Sperre',
   'Lock Arciva on this phone': 'Arciva auf diesem Handy sperren',

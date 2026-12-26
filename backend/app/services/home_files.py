@@ -21,7 +21,7 @@ from uuid import UUID, uuid4
 
 from ..files import replace_patiently
 from ..originals import OriginalAtHome, OriginalLost, OriginalsUnavailable
-from ..storage import PosixStorage, is_reserved, placeholder
+from ..storage import PosixStorage, has_content, placeholder
 from .annotations import sidecar_path
 
 logger = logging.getLogger("arciva.home")
@@ -201,12 +201,6 @@ def _look(storage: PosixStorage, key: str) -> Path | None:
     return None
 
 
-def _unless_reserved(path: Path | None, also_empty: bool) -> Path | None:
-    if path is None or also_empty or not is_reserved(path):
-        return path
-    return None
-
-
 async def bring(
     storage: PosixStorage,
     key: str | None,
@@ -216,20 +210,22 @@ async def bring(
 ) -> Path | None:
     """The original on this disk. Fetches it from home if it is not here.
 
-    None if there is only a reserved name, as while a photo is imported. With
-    ``also_empty``, that counts as a file, for those who say what is wrong with it.
+    None if it is missing, or if there is only a reserved name, as while a photo is
+    imported. With ``also_empty``, its path comes anyway, for those who say themselves
+    what is wrong with it.
     Raises ValueError like `path_from_key`, OriginalsUnavailable if it does not come,
     and OriginalLost if it never will.
     """
     if not key:
         return None
     if not is_used(storage):
-        return _unless_reserved(storage.path_from_key(key), also_empty)
+        path = storage.path_from_key(key)
+        return path if also_empty or (path and has_content(path)) else None
     end = time.monotonic() + seconds
     while True:
         path = await asyncio.to_thread(_look, storage, key)
         if path is not None:
-            return _unless_reserved(path, also_empty)
+            return path if also_empty or has_content(path) else None
         if time.monotonic() >= end:
             raise OriginalAtHome("This photo is still on its way from home. Try again.")
         await asyncio.sleep(LOOK_SECONDS)

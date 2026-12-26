@@ -57,6 +57,10 @@ async def test_nobody_gets_the_empty_file(client, reserved):
     path = storage.place_of(photo.storage_uri)
     assert await home_files.bring(storage, photo.storage_uri, also_empty=True) == path
 
+    path.unlink()
+    assert await home_files.bring(storage, photo.storage_uri) is None
+    assert await home_files.bring(storage, photo.storage_uri, also_empty=True) == path
+
     path.write_bytes(data)
     assert await home_files.bring(storage, photo.storage_uri) == path
     assert await export_jobs._source_of(photo, storage) == path

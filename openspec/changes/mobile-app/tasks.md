@@ -59,4 +59,5 @@
   - [ ] Checked on a device
 - [ ] 5.4 Stores
   - [x] Signed app for Android with each GitHub release
-  - [ ] Key of the owner, F-Droid or Google Play
+  - [x] Key of the owner
+  - [ ] F-Droid or Google Play

@@ -2,8 +2,9 @@ import React, { useRef, useState } from 'react'
 import { t } from '../../../shared/i18n'
 import { fixed } from '../../../shared/language'
 
+/** Of any element, because the points of a curve are held like a slider. */
 export type SliderEvents = Pick<
-  React.DOMAttributes<HTMLElement>,
+  React.DOMAttributes<Element>,
   'onPointerDown' | 'onPointerUp' | 'onPointerCancel' | 'onBlur'
 >
 

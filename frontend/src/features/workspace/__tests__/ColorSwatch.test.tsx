@@ -1,7 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import german from '../../../locales/de'
-import { setTexts } from '../../../shared/i18n'
 
 it('closes with Escape, which then does nothing else, and with a click beside it', async () => {
   const { ColorSwatch } = await import('../components/Common')
@@ -21,7 +20,9 @@ it('closes with Escape, which then does nothing else, and with a click beside it
 })
 
 it('names the colors in the language of the page', async () => {
-  // The names are read as the page starts.
+  // The names are read as the page starts, so it starts once more.
+  vi.resetModules()
+  const { setTexts } = await import('../../../shared/i18n')
   setTexts(german.texts)
   const { ColorSwatch } = await import('../components/Common')
   const onPick = vi.fn()

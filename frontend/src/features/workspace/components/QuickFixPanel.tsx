@@ -283,7 +283,7 @@ function QuickFixPanelComponent({
   }
 
   const handleSliderPointerDown = useCallback(
-    (event: React.PointerEvent<HTMLElement>) => {
+    (event: React.PointerEvent<Element>) => {
       if (controlsDisabled) return
       activePointerRef.current = event.pointerId
       try {
@@ -296,7 +296,7 @@ function QuickFixPanelComponent({
   )
 
   const releasePointer = useCallback(
-    (event?: React.PointerEvent<HTMLElement>) => {
+    (event?: React.PointerEvent<Element>) => {
       const pointerId = event?.pointerId
       if (typeof pointerId === 'number' && activePointerRef.current !== pointerId) return
       const target = event?.currentTarget
@@ -358,8 +358,8 @@ function QuickFixPanelComponent({
 
   const sliderEvents = {
     onPointerDown: handleSliderPointerDown,
-    onPointerUp: (event: React.PointerEvent<HTMLElement>) => releasePointer(event),
-    onPointerCancel: (event: React.PointerEvent<HTMLElement>) => releasePointer(event),
+    onPointerUp: (event: React.PointerEvent<Element>) => releasePointer(event),
+    onPointerCancel: (event: React.PointerEvent<Element>) => releasePointer(event),
     onBlur: handleSliderBlur,
   }
 

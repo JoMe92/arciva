@@ -73,7 +73,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | SCREEN-3 | What creates something or brings it in, such as "New project" or "Import", is in the header, as its one filled button | [Where things live](screens.md#where-things-live) | Eye |
 | SCREEN-4 | The number of chosen photos and what is done with them stand together: beside the number on a desktop, in a bar that takes the place of the navigation on a phone. The specifications `adaptive-layout` and `mobile-photo-workflow` demand this | [Where things live](screens.md#where-things-live) | Eye |
 | SCREEN-5 | In a project, stars, pick, reject and colour label are below the photo and below the grid | [Project](screens.md#project) | Eye |
-| SCREEN-6 | Controls on a photo have fixed corners: zoom at the bottom right, before and after at the top right, the histogram at the bottom left. Nothing else lies on a photo that is worked on | [Project](screens.md#project) | Eye |
+| SCREEN-6 | Controls on a photo have fixed corners: zoom at the bottom right, before and after at the top right, the histogram at the bottom left, or above the tools while a computer shows them. Nothing else lies on a photo that is worked on | [Project](screens.md#project) | Eye |
 | SCREEN-7 | Which photo of how many is open stands below the photo on a desktop and in the header on a phone, as "4 of 23" | [Where things live](screens.md#where-things-live) | Eye |
 | SCREEN-8 | On a phone, a panel leaves the photo visible, in the same place for every panel: above it, or beside it on a phone on its side | [Project](screens.md#project) | Eye |
 | SCREEN-9 | The panels beside a photo can be collapsed and made wider or narrower, also with the keyboard, and keep what the user chose | [Panels](interactions.md#panels) | Eye |
@@ -154,7 +154,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | SEL-3 | On a phone, "Select" or holding a photo starts choosing, a tap chooses, "Done" ends. The photos stay where they are | [Choosing](patterns.md#choosing) | Eye |
 | SEL-4 | A selected photo has a border in `--primary` and the tick of `SelectMark.tsx`, not only a colour | [Selection](components.md#selection) | `states.test.ts` |
 | SEL-5 | The number of chosen photos is always visible and is read out | [Choosing](patterns.md#choosing) | `SelectedPhotos.test.tsx`, Eye |
-| SEL-6 | An action says what it works on: "Export 12 photos". Without a choice it is not there, or disabled | [Choosing](patterns.md#choosing) | Eye |
+| SEL-6 | An action says what it works on: "Export 12 photos". Without a choice it is not there, or disabled | [Choosing](patterns.md#choosing) | `TopBar.test.tsx`, Eye |
 | SEL-7 | Actions for chosen photos are 3 to 5 with icon and name, deleting is last, and everything else is in **More** before deleting | [Action bar](components.md#action-bar) | `Library.test.tsx` |
 | SEL-8 | The word is "selected", and the number is written "12 selected", on every page and also for a visitor. Not "marked" and not "chosen" | [Choosing](patterns.md#choosing) | `states.test.ts` |
 
@@ -288,6 +288,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | AI-5 | The assistant is in reach on every page, and the photo stays visible beside it | [Suggestions of the AI](patterns.md#suggestions-of-the-ai) | Eye |
 | AI-6 | Without AI, nothing of it is visible, and nothing is missing | [Suggestions of the AI](patterns.md#suggestions-of-the-ai) | Eye |
 | AI-7 | Before the AI works on photos, the interface says where they go, how long it takes and what it uses up | [Suggestions of the AI](patterns.md#suggestions-of-the-ai) | Eye |
+| AI-8 | Settings of the AI first show what works already, and with what. What costs extra comes after that and says that it is optional, what it changes, who bills it and what is sent | [Suggestions of the AI](patterns.md#suggestions-of-the-ai) | `searchSettings.test.tsx` |
 
 ## Keyboard and screen readers
 

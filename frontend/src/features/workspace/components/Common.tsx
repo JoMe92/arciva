@@ -1,4 +1,4 @@
-import React, { useState, useLayoutEffect, useRef } from 'react'
+import React, { useEffect, useState, useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { ColorTag } from '../types'
 import { COLOR_MAP } from '../utils'
@@ -140,8 +140,27 @@ export function ColorSwatch({
 }) {
   const map = COLOR_MAP
   const [open, setOpen] = useState(false)
+  const boxRef = useRef<HTMLDivElement | null>(null)
+  useEffect(() => {
+    if (!open) return
+    const pressKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      // It would also leave the photo.
+      event.stopImmediatePropagation()
+      setOpen(false)
+    }
+    const press = (event: PointerEvent) => {
+      if (!boxRef.current?.contains(event.target as Node)) setOpen(false)
+    }
+    window.addEventListener('keydown', pressKey, { capture: true })
+    window.addEventListener('pointerdown', press, { capture: true })
+    return () => {
+      window.removeEventListener('keydown', pressKey, { capture: true })
+      window.removeEventListener('pointerdown', press, { capture: true })
+    }
+  }, [open])
   return (
-    <div className="relative inline-block">
+    <div ref={boxRef} className="relative inline-block">
       <button
         aria-label={say('Color {value}', { value: colorName(value) })}
         title={say('Color {value}', { value: colorName(value) })}

@@ -50,6 +50,7 @@ export function QuickFixHSL({ state, onChange, disabled, sliderEvents }: QuickFi
         <div role="group" aria-label={t('Color')} className="flex flex-wrap gap-2">
           {CHANNELS.map(({ key, label, color }) => {
             const isActive = activeChannel === key
+            const changed = Object.values(state[key]).some((value) => Math.abs(value) > 1e-3)
             return (
               <button
                 key={key}
@@ -57,11 +58,15 @@ export function QuickFixHSL({ state, onChange, disabled, sliderEvents }: QuickFi
                 onClick={() => setActiveChannel(key)}
                 disabled={disabled}
                 title={label}
-                className="color-swatch"
+                className="color-swatch relative"
                 style={{ backgroundColor: color }}
-                aria-label={label}
+                aria-label={changed ? t('{name}, changed', { name: label }) : label}
                 aria-pressed={isActive}
-              />
+              >
+                {changed ? (
+                  <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full border-2 border-surface bg-text" />
+                ) : null}
+              </button>
             )
           })}
         </div>

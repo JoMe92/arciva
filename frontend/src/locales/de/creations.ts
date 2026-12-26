@@ -112,8 +112,8 @@ const texts: Texts = {
   'Another photo': 'Anderes Foto',
   'Arciva cannot develop this file. Take a RAW photo of a camera that it knows.':
     'Arciva kann diese Datei nicht entwickeln. Nimm ein RAW-Foto von einer Kamera, die Arciva kennt.',
-  'The negative is developed as in the film studio.':
-    'Das Negativ wird wie im Filmstudio entwickelt.',
+  'The negative is developed as in its project.':
+    'Das Negativ wird wie in seinem Projekt entwickelt.',
   // features/color/PhotoPicker.tsx
   'Read the chart': 'Farbtafel lesen',
   'Choose a photo, not a video.': 'Wähle ein Foto, kein Video.',

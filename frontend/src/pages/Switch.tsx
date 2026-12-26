@@ -25,7 +25,9 @@ import {
   sendCatalog,
   type Catalog,
 } from '../shared/api/moves'
-import { droppedFiles, pathOf } from '../shared/droppedFiles'
+import { droppedFiles, pathOf, readWindowFolder } from '../shared/droppedFiles'
+import { chooseWindowFolder } from '../shared/windowFolder'
+import { isInWindow } from '../shared/windowKey'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import { isTouchDevice } from '../shared/photoFiles'
 import { formatDate, formatNumber } from '../shared/format'
@@ -181,6 +183,24 @@ export default function Switch() {
     else if (!found.photos.length) setError(t('There are no photos and no catalogs in it.'))
   }
 
+  const chooseFolder = async () => {
+    if (!isInWindow()) {
+      folderInput.current?.click()
+      return
+    }
+    const mine = attempt.current
+    setError(null)
+    setLooking(true)
+    try {
+      const folder = await chooseWindowFolder()
+      const files = folder && (await readWindowFolder(folder))
+      if (files && mine === attempt.current) takeFiles(files)
+    } catch (reason) {
+      if (mine === attempt.current) setError((reason as Error).message)
+    }
+    setLooking(false)
+  }
+
   const start = () => {
     if (!plan?.photos.length) return
     startMove(plan.photos, queryClient)
@@ -321,7 +341,8 @@ export default function Switch() {
                   ) : null}
                   <button
                     type="button"
-                    onClick={() => folderInput.current?.click()}
+                    disabled={looking}
+                    onClick={() => void chooseFolder()}
                     className={choosing && !(otherApp.catalog && !ready) ? mainButton : otherButton}
                   >
                     {t('Choose folder with photos')}

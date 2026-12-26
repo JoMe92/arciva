@@ -1,3 +1,4 @@
+import { contentOf } from '../windowFolder'
 import { requireBase } from './base'
 import { errorFrom, request } from './request'
 import { t } from '../i18n'
@@ -44,7 +45,11 @@ export const listCatalogs = () => request<Catalog[]>('/v1/moves')
 export const getCatalog = (id: string) => request<Catalog>(`/v1/moves/${id}`)
 
 /** Catalogs can have several GB, so the progress is reported, from 0 to 1. */
-export function sendCatalog(file: File, onProgress: (part: number) => void): Promise<Catalog> {
+export async function sendCatalog(
+  file: File,
+  onProgress: (part: number) => void
+): Promise<Catalog> {
+  const content = await contentOf(file)
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest()
     xhr.open('POST', requireBase(`/v1/moves/catalogs?name=${encodeURIComponent(file.name)}`))
@@ -60,7 +65,7 @@ export function sendCatalog(file: File, onProgress: (part: number) => void): Pro
       }
       reject(await errorFrom(new Response(xhr.responseText, { status: xhr.status })))
     }
-    xhr.send(file)
+    xhr.send(content)
   })
 }
 

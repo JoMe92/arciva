@@ -22,7 +22,7 @@ type FolderTreeProps = {
 
 /** The folders the photos were imported from. */
 export default function FolderTree({ filtersPayload, selected, onSelect }: FolderTreeProps) {
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['imagehub-folders', filtersPayload],
     queryFn: () => fetchImageHubFolders(filtersPayload),
   })
@@ -32,9 +32,12 @@ export default function FolderTree({ filtersPayload, selected, onSelect }: Folde
   if (isLoading) return <Loading>{t('Loading the folders…')}</Loading>
   if (error)
     return (
-      <p className={note}>
-        {t('The folders could not be loaded. {message}', { message: error.message })}
-      </p>
+      <div role="alert" className={note}>
+        <p>{t('The folders could not be loaded. {message}', { message: error.message })}</p>
+        <button type="button" onClick={() => void refetch()} className="btn btn--secondary mt-2">
+          {t('Try again')}
+        </button>
+      </div>
     )
   if (!data?.length)
     return (

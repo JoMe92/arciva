@@ -8,11 +8,13 @@ import {
   type Chooser,
   type SearchState,
 } from '../../shared/api/ai'
+import StateSign, { type Tone } from '../../components/StateSign'
 import SignIn from './SignIn'
-import { AI_KEY } from './useAi'
+import { AI_KEY, useAi } from './useAi'
 import { fromServer, rich, t } from '../../shared/i18n'
-import { LOCALE } from '../../shared/language'
+import { formatNumber } from '../../shared/format'
 import DeleteQuestion from '../../components/DeleteQuestion'
+import List, { ListItem, ListRow } from '../../components/List'
 import OptionCards, { type OptionCard } from '../../components/OptionCards'
 import Section from '../../components/Section'
 import SwitchRow from '../../components/SwitchRow'
@@ -20,11 +22,20 @@ import SwitchRow from '../../components/SwitchRow'
 export const SEARCH_KEY = ['ai-search-settings']
 
 const TENSORX_KEYS = 'https://app.tensorx.ai/dashboard/keys'
+/** The prices in the texts are those of this service. The server can use another one. */
+const WITH_PRICES = 'TensorX'
+const HINT = 'text-caption text-text-muted'
 
 const preparing = (state: SearchState | undefined) =>
   Boolean(state?.key && state.prepare && state.prepared < state.described && !state.problem)
+/** The server compares once 9 of 10 have a vector, see `photo_vectors.nearest`. */
+const enoughPrepared = ({ prepared, described }: SearchState) =>
+  described > 0 && prepared >= 0.9 * described
 
-/** Who prepares and who answers the search by meaning. */
+/**
+ * The ways in which a search by meaning finds photos, and who decides which of them fit.
+ * It has to be plain that none of this needs a key: the key only adds one more way.
+ */
 export default function SearchSettings() {
   const queryClient = useQueryClient()
   const [editing, setEditing] = useState(false)
@@ -42,6 +53,7 @@ export default function SearchSettings() {
       void queryClient.invalidateQueries({ queryKey: AI_KEY })
     },
   }
+  const { data: ai } = useAi()
   const change = useMutation({ mutationFn: changeSearch, ...takeAnswer })
   const remove = useMutation({
     mutationFn: deleteServiceKey,
@@ -50,17 +62,16 @@ export default function SearchSettings() {
   })
   if (!state) return error ? <Failure message={error.message} /> : null
 
+  const { service } = state
   const busy = change.isPending || remove.isPending
   const failure = change.error ?? remove.error
   const waitingFor = state.programs.find(({ id, signed_in }) => id === signingIn && !signed_in)
-  const choices: OptionCard<Chooser>[] = [
+  const withoutPlan = t('Your plan is only used if {service} gives no answer.', { service })
+  const choices: (OptionCard<Chooser> & { ready: boolean })[] = [
     ...state.programs.map(({ id, name, installed, signed_in }) => ({
       value: id as Chooser,
       title: name,
-      disabled: !signed_in,
-      text: installed
-        ? t('Uses your plan, which photos and the assistant need as well.')
-        : t('Not installed on the server.'),
+      ready: signed_in,
       side:
         installed && !signed_in && signingIn !== id ? (
           <button
@@ -72,107 +83,232 @@ export default function SearchSettings() {
             {t('Sign in')}
           </button>
         ) : null,
+      text: !installed
+        ? t('Not installed on the server.')
+        : name === ai?.program
+          ? t('Uses your plan, which photos and the assistant need as well.')
+          : t('Uses your plan for {name}.', { name }),
     })),
     {
       value: 'service',
-      title: state.service,
-      disabled: !state.key,
-      text: state.key ? t('Each search is billed there.') : t('Needs a key.'),
+      title: service,
+      ready: Boolean(state.key),
+      text: !state.key
+        ? t('Needs a key, see step 1.')
+        : state.key === 'own'
+          ? `${
+              service === WITH_PRICES
+                ? t('{service} bills about 1 US cent per search (December 2026).', { service })
+                : t('{service} bills each search.', { service })
+            } ${withoutPlan}`
+          : `${t('With the key of this server.')} ${withoutPlan}`,
     },
   ]
+  const chosen = choices.find(({ value }) => value === state.chooser)
+  const chooser = chosen?.title ?? service
+  const status: { word: string; tone: Tone } = !chosen?.ready
+    ? { word: t('{chooser} is not ready, see step 2.', { chooser }), tone: 'warning' }
+    : state.described
+      ? { word: t('Ready, with {chooser}', { chooser }), tone: 'good' }
+      : { word: t('No photo has a description yet'), tone: 'quiet' }
+  // Until then, the chosen program still makes the search words.
+  const compares = Boolean(state.key && state.prepare && !state.problem && enoughPrepared(state))
+  const looks: Record<NonNullable<SearchState['look']>, { word: string; tone: Tone }> = {
+    on: { word: t('On'), tone: 'good' },
+    waiting: { word: t('Not ready yet'), tone: 'quiet' },
+    off: { word: t('Off'), tone: 'quiet' },
+  }
+
+  const comparison = t('Comparison by {service}', { service })
+  const aboutComparison = (
+    <>
+      {state.key ? null : `${t('Optional: searches work without it.')} `}
+      {state.chooser === 'service'
+        ? t(
+            '{service} compares the meaning of your question with every description, in place of search words.',
+            { service }
+          )
+        : t(
+            '{service} compares the meaning of your question with every description. With more than {count} of them, {chooser} is then asked once per search instead of twice.',
+            { service, chooser, count: state.candidates }
+          )}
+      <span className="mt-1 block">
+        {state.key === 'server'
+          ? null
+          : `${
+              service === WITH_PRICES
+                ? t(
+                    '{service} bills you about 7 US cents once for 10,000 photos, and next to nothing per search (December 2026).',
+                    { service }
+                  )
+                : t('{service} bills you for it.', { service })
+            } `}
+        {t('Descriptions and questions are sent there, never photos.')}
+      </span>
+    </>
+  )
+  const key = (
+    <div className="space-y-3">
+      {state.problem ? (
+        <p role="status" className="message message--warning">
+          {t('{problem} Until then, searches work without it.', {
+            problem: fromServer(state.problem),
+          })}
+        </p>
+      ) : null}
+      {editing ? (
+        <KeyForm state={state} onDone={() => setEditing(false)} takeAnswer={takeAnswer} />
+      ) : (
+        <>
+          <KeyStatus state={state} />
+          {removing ? (
+            // It cannot be brought back: the key is never shown again.
+            <DeleteQuestion
+              deleteLabel={t('Remove key')}
+              busy={busy}
+              onDelete={() => remove.mutate()}
+              onKeep={() => setRemoving(false)}
+            >
+              {t(
+                'Remove the key? Searches then work without {service}, and it cannot be shown again.',
+                { service }
+              )}
+            </DeleteQuestion>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                className="btn btn--secondary"
+                disabled={busy}
+                onClick={() => setEditing(true)}
+              >
+                {state.key === 'own' ? t('Replace key…') : t('Add {service} key…', { service })}
+              </button>
+              {state.key === 'own' ? (
+                <button
+                  type="button"
+                  className="btn btn--danger-plain"
+                  disabled={busy}
+                  onClick={() => setRemoving(true)}
+                >
+                  {t('Remove key…')}
+                </button>
+              ) : null}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  )
 
   return (
     <Section
       title={t('Search by meaning')}
-      hint={t('Finds photos by their descriptions. No photo is sent for a search.')}
+      hint={t('A search has two steps. Neither needs a key, and no photo is sent for it.')}
     >
-      <OptionCards
-        legend={t('Who chooses the photos')}
-        name="search-chooser"
-        options={choices}
-        value={state.chooser}
-        disabled={busy}
-        onChange={(chooser) => change.mutate({ chooser })}
-      />
-      {waitingFor ? (
-        <SignIn program={waitingFor.name} command={waitingFor.sign_in_command ?? ''} />
-      ) : null}
+      <StateSign {...status} />
       <Section
-        title={t('Faster search with {service}', { service: state.service })}
-        hint={t(
-          'Optional. With your own key, {service} finds the candidates, so the program above has less to do. {service} bills you for it.',
-          { service: state.service }
-        )}
+        title={t('1. Find candidates')}
+        hint={
+          state.described && state.described <= state.candidates
+            ? t(
+                'Up to {count} descriptions are all read in step 2. Only with more of them, the {count} that fit best are picked first.',
+                { count: state.candidates }
+              )
+            : t('Picks up to {count} photos that could fit. All ways that are on count together.', {
+                count: state.candidates,
+              })
+        }
       >
-        {state.problem ? (
-          <p role="status" className="message message--warning">
-            {t('{problem} Until then, searches work without it.', {
-              problem: fromServer(state.problem),
-            })}
-          </p>
-        ) : null}
-        {editing ? (
-          <KeyForm state={state} onDone={() => setEditing(false)} takeAnswer={takeAnswer} />
-        ) : (
-          <>
-            <KeyStatus state={state} />
-            {state.key ? (
+        <List label={t('1. Find candidates')}>
+          <ListRow
+            title={t('Search words')}
+            badges={
+              state.described && chosen?.ready ? (
+                <StateSign word={t('On')} tone="good" />
+              ) : (
+                <StateSign word={t('Not ready yet')} tone="quiet" />
+              )
+            }
+            detail={
+              compares
+                ? t('The words of your question are looked up in the descriptions.')
+                : t(
+                    'With more than {count} described photos, {chooser} is asked first, to turn your question into search words.',
+                    { count: state.candidates, chooser }
+                  )
+            }
+          />
+          {state.look ? (
+            <ListRow
+              title={t('Look of the photos')}
+              badges={<StateSign {...looks[state.look]} />}
+              detail={
+                <>
+                  {t(
+                    'Compared on your server, free and without sending anything. Also finds photos without a description.'
+                  )}
+                  {state.look === 'off'
+                    ? ` ${t('You can turn it on below, with {name}.', {
+                        name: t('“{name}”', { name: t('Find animals and things') }),
+                      })}`
+                    : null}
+                  {state.look === 'waiting'
+                    ? ` ${t('It starts by itself, once the server has loaded its model and looked at photos.')}`
+                    : null}
+                </>
+              }
+            />
+          ) : null}
+          {state.key ? (
+            <ListItem>
               <SwitchRow
-                label={t('Prepare searches with {service}', { service: state.service })}
-                hint={t('Descriptions and questions are sent there, never photos.')}
+                label={<span className="font-semibold">{comparison}</span>}
+                hint={aboutComparison}
                 checked={state.prepare}
                 disabled={busy}
                 onChange={(prepare) => change.mutate({ prepare })}
               />
-            ) : null}
-            {state.key && state.chooser === 'service' ? (
-              <SwitchRow
-                label={t('Search by itself')}
-                hint={t('When no photo has the words you typed. Each time is billed.')}
-                checked={state.by_itself}
-                disabled={busy}
-                onChange={(by_itself) => change.mutate({ by_itself })}
-              />
-            ) : null}
-            {removing ? (
-              // It cannot be brought back: the key is never shown again.
-              <DeleteQuestion
-                deleteLabel={t('Remove key')}
-                busy={busy}
-                onDelete={() => remove.mutate()}
-                onKeep={() => setRemoving(false)}
-              >
-                {t(
-                  'Remove the key? Searches then work without {service}, and it cannot be shown again.',
-                  { service: state.service }
-                )}
-              </DeleteQuestion>
-            ) : (
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  className="btn btn--secondary"
-                  disabled={busy}
-                  onClick={() => setEditing(true)}
-                >
-                  {state.key === 'own'
-                    ? t('Replace key…')
-                    : t('Add {service} key…', { service: state.service })}
-                </button>
-                {state.key === 'own' ? (
-                  <button
-                    type="button"
-                    className="btn btn--danger-plain"
-                    disabled={busy}
-                    onClick={() => setRemoving(true)}
-                  >
-                    {t('Remove key…')}
-                  </button>
-                ) : null}
-              </div>
-            )}
-          </>
+              <div className="pb-3 pt-1">{key}</div>
+            </ListItem>
+          ) : (
+            <ListRow
+              title={comparison}
+              badges={<StateSign word={t('Off')} tone="quiet" />}
+              detail={aboutComparison}
+            >
+              {key}
+            </ListRow>
+          )}
+        </List>
+      </Section>
+      <Section
+        title={t('2. Choose the photos')}
+        hint={t(
+          'An AI reads description, date and stars of the candidates and decides which photos fit.'
         )}
+      >
+        <OptionCards
+          legend={t('2. Choose the photos')}
+          legendHidden
+          name="search-chooser"
+          options={choices.map(({ ready, ...choice }) => ({ ...choice, disabled: !ready }))}
+          value={state.chooser}
+          disabled={busy}
+          onChange={(next) => change.mutate({ chooser: next })}
+        />
+        {waitingFor ? (
+          <SignIn program={waitingFor.name} command={waitingFor.sign_in_command ?? ''} />
+        ) : null}
+        {state.key && state.chooser === 'service' ? (
+          <SwitchRow
+            label={t('Search by itself')}
+            hint={t('When no photo has the words you typed. Each time is billed.')}
+            checked={state.by_itself}
+            disabled={busy}
+            onChange={(by_itself) => change.mutate({ by_itself })}
+          />
+        ) : null}
       </Section>
       {failure ? <Failure message={failure.message} /> : null}
     </Section>
@@ -204,8 +340,8 @@ function KeyStatus({ state }: { state: SearchState }) {
         <>
           <p role="status">
             {t('{prepared} of {described} descriptions prepared', {
-              prepared: state.prepared.toLocaleString(LOCALE),
-              described: state.described.toLocaleString(LOCALE),
+              prepared: formatNumber(state.prepared),
+              described: formatNumber(state.described),
             })}
           </p>
           <progress
@@ -213,6 +349,11 @@ function KeyStatus({ state }: { state: SearchState }) {
             max={state.described}
             value={state.prepared}
           />
+          {enoughPrepared(state) ? null : (
+            <p className={HINT}>
+              {t('Until nearly all are prepared, searches work as without a key.')}
+            </p>
+          )}
         </>
       ) : null}
     </div>
@@ -287,7 +428,7 @@ function KeyForm({
         {state.described
           ? t(
               'After saving, {described} descriptions are sent to {service} once, and later those of new photos.',
-              { described: state.described.toLocaleString(LOCALE), service: state.service }
+              { described: formatNumber(state.described), service: state.service }
             )
           : t('After saving, the descriptions of your photos are sent to {service}.', {
               service: state.service,

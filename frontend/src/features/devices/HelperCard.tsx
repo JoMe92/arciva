@@ -12,7 +12,7 @@ import {
   type WorkKind,
 } from '../../shared/api/helpers'
 import { ComputerIcon } from './icons'
-import StateSign from './StateSign'
+import StateSign from '../../components/StateSign'
 import { explain, KINDS, photos, stateOf, systemName } from './words'
 import TrashIcon from '../../shared/icons/TrashIcon'
 import { fromServer, t } from '../../shared/i18n'

@@ -31,6 +31,8 @@ export const TOOL_TABS: { value: ToolTab; label: string }[] = [
  * and in each of them the first tool is the most frequent one.
  */
 export const TOOLS: EditTool[] = [
+  // All others build on it. It is offered only to those who work with film.
+  { tab: 'light', group: 'film', title: t('Film development'), label: t('Film') },
   { tab: 'light', group: 'exposure', title: t('Exposure'), label: t('Exposure') },
   { tab: 'light', group: 'levels', title: t('Levels'), label: t('Levels') },
   { tab: 'light', group: 'curves', title: t('Curves'), label: t('Curves') },
@@ -65,3 +67,14 @@ export const isToolChanged = (state: QuickFixState, group: QuickFixGroupKey) =>
 
 /** What cannot be taken away from the photo while it is shown. */
 export const NOT_HIDDEN: readonly QuickFixGroupKey[] = ['crop', 'layers']
+
+/** Under which the device remembers the part. */
+export const TAB_KEY = 'workspace-edit-tab'
+
+type ChosenTools = Partial<Record<ToolTab, string>>
+let chosenTools: ChosenTools = {}
+/** The tool of each part that was used last on a phone, kept while the panel is closed. */
+export const lastTools = () => chosenTools
+export function rememberTool(tab: ToolTab, title: string) {
+  chosenTools = { ...chosenTools, [tab]: title }
+}

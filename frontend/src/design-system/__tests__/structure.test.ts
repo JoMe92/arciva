@@ -57,7 +57,6 @@ describe('fields (FORM-15)', () => {
       'features/workspace/components/QuickFixSlider.tsx': 1,
       'features/workspace/components/Sidebar.tsx': 4,
       'features/workspace/components/TopBar.tsx': 1,
-      'pages/ProjectIndex.tsx': 2,
     })
   })
 
@@ -170,9 +169,7 @@ describe('the radius of a card (SHAPE-1)', () => {
   it('is called rounded-card, not rounded-2xl', () => {
     expectNoMoreThan(found(/\brounded-2xl\b/g), {
       // Others change these files. Replace the word there afterwards.
-      'features/hub/components/ImportStatus.tsx': 1,
       'features/workspace/components/ImportDialog.tsx': 3,
-      'pages/ProjectIndex.tsx': 7,
     })
   })
 })

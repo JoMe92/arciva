@@ -93,6 +93,12 @@ class OfflineServer(
         }
     }
 
+    /** Whether there is an answer to this without the server. */
+    fun has(path: String): Boolean {
+        val kind = kindOf(path) ?: return false
+        return owner.account?.let(owner::store)?.has(kind, path) == true
+    }
+
     /** Brings the lists of a project up to date, after something was changed in it. */
     fun refresh(prefix: String) {
         val store = owner.account?.let(owner::store) ?: return

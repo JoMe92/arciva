@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 
-/* Keeps D134 of docs/design-system/findings.md from coming back. */
+/* Keeps D169 of docs/design-system/findings.md from coming back. */
 
 const SOURCES = import.meta.glob<string>('/src/features/workspace/components/*.tsx', {
   query: '?raw',
@@ -18,7 +18,7 @@ it('chooses with the shared parts in the tools for editing (FORM-5, FORM-6)', ()
   expect(source('MaskTools')).toMatch(/<SegmentedChoice[^>]*\slabel=\{t\('Tapping'\)\}/)
   expect(source('QuickFixPanel')).toMatch(/<SegmentedChoice[^>]*\slabel=\{t\('Size'\)\}/)
   expect(source('QuickFixCurves')).toContain('<ViewSegments')
-  expect(source('QuickFixHSL')).toContain('className="color-swatch"')
+  expect(source('QuickFixHSL')).toContain('className="color-swatch')
 })
 
 it('has no text that is a button without its class (BTN-2)', () => {

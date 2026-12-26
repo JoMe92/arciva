@@ -29,6 +29,11 @@ const texts: Texts = {
   'Back to the project': 'Zurück zum Projekt',
   'Compare {length} photos': '{length} Fotos vergleichen',
   'Zoom out': 'Verkleinern',
+  'Zoom out (−)': 'Verkleinern (−)',
+  'Fit the photo (Z)': 'Ganzes Foto zeigen (Z)',
+  'Show at {percent}': 'Mit {percent} zeigen',
+  'Look closely': 'Genau ansehen',
+  '{action} (Z)': '{action} (Z)',
   'Zoom out (-)': 'Verkleinern (-)',
   'Fit the photos': 'Fotos einpassen',
   'Fit the photos (0)': 'Fotos einpassen (0)',
@@ -62,6 +67,8 @@ const texts: Texts = {
   'Color label': 'Farbmarkierung',
   '{tag} label': 'Farbmarkierung {tag}',
   // features/workspace/components/ImportDialog.tsx
+  'Keep Arciva open until all photos are imported.':
+    'Lass Arciva geöffnet, bis alle Fotos importiert sind.',
   'Show more ({hidden} left)': 'Mehr anzeigen (noch {hidden})',
   'Photos in {name}': 'Fotos in {name}',
   'The folder could not be read. Drop it here instead.':
@@ -71,9 +78,12 @@ const texts: Texts = {
   'The browser cannot open this folder. Drop it here instead.':
     'Der Browser kann diesen Ordner nicht öffnen. Zieh ihn stattdessen hierher.',
   'Add more': 'Mehr hinzufügen',
+  'Where the photos come from': 'Woher die Fotos kommen',
   'From this device': 'Von diesem Gerät',
   'Choose photos and videos to upload': 'Fotos und Videos zum Hochladen auswählen',
   'A whole folder': 'Ein ganzer Ordner',
+  'With all folders in it. The browser then asks whether this page may view the files, as Arciva looks for the photos in them.':
+    'Mit allen Unterordnern. Der Browser fragt danach, ob diese Seite die Dateien ansehen darf, weil Arciva darin nach Fotos sucht.',
   'With all folders in it, such as a year with its months':
     'Mit allen Unterordnern, etwa ein Jahr mit seinen Monaten',
   'Memory card or drive': 'Speicherkarte oder Laufwerk',
@@ -119,7 +129,6 @@ const texts: Texts = {
   'Photo panel': 'Fotobereich',
   'Collapse photo panel': 'Fotobereich einklappen',
   Tools: 'Werkzeuge',
-  'Fine-tune': 'Feinschliff',
   'Key data': 'Eckdaten',
   'Loading details…': 'Details werden geladen…',
   'Select a photo from the gallery to inspect its details.':
@@ -252,6 +261,15 @@ const texts: Texts = {
   // features/workspace/components/PhotoTonesPanel.tsx
   'Histogram, from dark to bright': 'Histogramm, von dunkel nach hell',
   'Histogram (H)': 'Histogramm (H)',
+  Histogram: 'Histogramm',
+  // features/workspace/components/CurveEditor.tsx
+  Curve: 'Kurve',
+  Input: 'Eingang',
+  Output: 'Ausgang',
+  'Delete point': 'Punkt löschen',
+  'Point {number}: {input} becomes {output}': 'Punkt {number}: aus {input} wird {output}',
+  'Press on the line to add a point.': 'Drücke auf die Linie, um einen Punkt zu setzen.',
+  '{name}, changed': '{name}, geändert',
   'Brightness of the photo': 'Helligkeit des Fotos',
   'Black {word}': 'Schwarz {word}',
   'White {word}': 'Weiß {word}',
@@ -405,7 +423,12 @@ const texts: Texts = {
   // features/workspace/components/ReadingFiles.tsx
   'Reading the folder…': 'Ordner wird gelesen…',
   'Waiting for the browser…': 'Warten auf den Browser…',
-  'Reading the folder': 'Ordner wird gelesen',
+  'Waiting for the folder…': 'Warten auf den Ordner…',
+  'Choose it in the window that has opened.': 'Wähle ihn in dem Fenster, das aufgegangen ist.',
+  'Choose a folder. The browser then asks whether this page may view the files.':
+    'Wähle einen Ordner. Der Browser fragt danach, ob diese Seite die Dateien ansehen darf.',
+  'Agree to it: Arciva only looks for photos and videos in this folder, and nothing is imported before you say so.':
+    'Stimme zu: Arciva sucht nur Fotos und Videos in diesem Ordner, und nichts wird importiert, bevor du es sagst.',
   '{n} file found': '{n} Datei gefunden',
   '{n} files found': '{n} Dateien gefunden',
   'Nothing is imported yet. Next, you see all folders and choose what you want.':
@@ -532,17 +555,17 @@ const texts: Texts = {
   'Back to projects': 'Zurück zu den Projekten',
   'Picks only': 'Nur behaltene',
   'Filters, {filterCount} active': 'Filter, {filterCount} aktiv',
-  'Film studio': 'Filmstudio',
+  'Analog photography': 'Analoge Fotografie',
+  'Develop film scans': 'Filmscans entwickeln',
   'Undo last edit': 'Letzte Bearbeitung rückgängig machen',
   'Compare {selectedCount} photos': '{selectedCount} Fotos vergleichen',
-  'Slideshow of {selectedCount} photos': 'Diashow mit {selectedCount} Fotos',
+  'Slideshow of {n} photo': 'Diashow mit {n} Foto',
+  'Slideshow of {n} photos': 'Diashow mit {n} Fotos',
   'Stack RAW pairs': 'RAW-Paare stapeln',
   'Next photo after rating': 'Nach dem Bewerten weiter',
   'Rename project': 'Projekt umbenennen',
   Breadcrumb: 'Navigationspfad',
   'Thumbnail size': 'Größe der Vorschaubilder',
-  'Film studio: develop scans of negatives and slides (N)':
-    'Filmstudio: Scans von Negativen und Dias entwickeln (N)',
   'Compare the selected photos (Shift + C)': 'Ausgewählte Fotos vergleichen (Umschalt + C)',
   'Automatic corrections': 'Automatische Korrekturen',
   'Export {n} photo': '{n} Foto exportieren',
@@ -614,12 +637,15 @@ const texts: Texts = {
   'Dissolve stack': 'Stapel auflösen',
   'Ctrl + Shift + G': 'Strg + Umschalt + G',
   'Remove from project': 'Aus dem Projekt entfernen',
-  'Print {selectedCount} photos': '{selectedCount} Fotos drucken',
-  'Share gallery of {selectedCount} photos': 'Galerie mit {selectedCount} Fotos teilen',
+  'Print {n} photo': '{n} Foto drucken',
+  'Print {n} photos': '{n} Fotos drucken',
+  'Share gallery of {n} photo': 'Galerie mit {n} Foto teilen',
+  'Share gallery of {n} photos': 'Galerie mit {n} Fotos teilen',
   'Paste edits to {selectedCount} photos': 'Bearbeitung in {selectedCount} Fotos einfügen',
   'Stack {selectedCount} photos': '{selectedCount} Fotos stapeln',
   'Put on top of the stack': 'Oben auf den Stapel legen',
-  'Add to project…': 'Zu Projekt hinzufügen…',
+  'Add this photo to project…': 'Dieses Foto zu Projekt hinzufügen…',
+  'Add {n} photos to project…': '{n} Fotos zu Projekt hinzufügen…',
   'New project from this photo…': 'Neues Projekt aus diesem Foto…',
   'New project from {n} photos…': 'Neues Projekt aus {n} Fotos…',
 }

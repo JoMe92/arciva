@@ -179,6 +179,7 @@ For one choice of 3 to 6 that needs a second line, for example the purpose in `E
 - An entry that cannot be used now is left out. The [specification](../../openspec/specs/adaptive-layout/spec.md) demands this, although Apple shows it disabled.
 - An entry that opens a dialog to enter more ends with "…".
 - Something that is on or off is an entry with `checked`.
+- `hint` is a second line in small letters, such as the account that "Log out" ends.
 - An entry with a key names it in `shortcut`, but only if the key works at this moment.
 - The three dots always open a menu, never a dialog. Their button is `.icon-button`, which `OverflowMenu.tsx` brings. On a page it is called "More actions", at a row or a tile "Actions for {name}".
 - An entry that deletes or removes is the last one, and has `TrashIcon`.

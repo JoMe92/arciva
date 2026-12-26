@@ -209,8 +209,19 @@ const texts: Texts = {
   'Trying again…': 'Neuer Versuch…',
   // components/ProjectTile.tsx
   'Open {title}': '{title} öffnen',
+  'Actions for {title}': 'Aktionen für {title}',
   'Edit {title}': '{title} bearbeiten',
   'Project settings': 'Projekteinstellungen',
+  // components/PageBoundary.tsx
+  'This page could not be shown': 'Diese Seite konnte nicht angezeigt werden',
+  Reload: 'Neu laden',
+  'Something in Arciva went wrong. What you had saved is still there.':
+    'In Arciva ist ein Fehler aufgetreten. Was gespeichert war, ist noch da.',
+  // components/InstallSettings.tsx
+  'Arciva gets its own icon and its own window, without the bars of the browser.':
+    'Arciva bekommt ein eigenes Symbol und ein eigenes Fenster, ohne die Leisten des Browsers.',
+  // components/modals/RestoreDialog.tsx
+  'Restore a backup': 'Sicherung wiederherstellen',
   // components/PwaInstallPrompt.tsx
   'To install Arciva on iOS, open the Share menu in Safari and pick “Add to Home Screen”.':
     'Um Arciva auf iOS zu installieren, tippe in Safari auf „Teilen“ und dann auf „Zum Home-Bildschirm“.',
@@ -418,7 +429,6 @@ const texts: Texts = {
   Add: 'Hinzufügen',
   // components/modals/ProjectSettingsDialog.tsx
   'Archive ¦ put away': 'Archivieren',
-  'Edit — {title}': '{title} bearbeiten',
   'Discard changes': 'Änderungen verwerfen',
   Unarchive: 'Aus dem Archiv holen',
   'Delete…': 'Löschen…',

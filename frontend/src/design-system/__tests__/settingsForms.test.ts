@@ -15,6 +15,7 @@ const SECTIONS: [string, string][] = [
   ['components/LanguageSettings.tsx', 'Language'],
   ['components/AnalogSettings.tsx', 'Analog photography'],
   ['components/AppLockSettings.tsx', 'App lock'],
+  ['components/InstallSettings.tsx', 'Install Arciva'],
   ['components/PairSettings.tsx', 'RAW and JPEG'],
   ['features/auth/AccountSettings.tsx', 'Account'],
   ['features/ai/AiSettings.tsx', 'AI'],

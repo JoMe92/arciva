@@ -53,6 +53,20 @@ Tiles SHALL load the smallest available image that looks sharp on the screen.
 - **WHEN** the start page is opened on a phone with two tiles per row and three pixels per point
 - **THEN** the covers are loaded with 512 px
 
+### Requirement: One broken page
+If a page cannot be shown, the application SHALL say so and offer to load it again, and the other pages SHALL still work.
+
+#### Scenario: Mistake on the map
+- **WHEN** the map fails while it is drawn
+- **THEN** a message replaces it, and the projects are one tap away
+
+### Requirement: Offer to install
+Where the browser can install the application, it SHALL offer that once. After "Not now", the offer MUST NOT come back by itself, and SHALL stay in the settings.
+
+#### Scenario: Next visit
+- **WHEN** a user chose "Not now" and opens the application again
+- **THEN** no offer is shown, and the general settings have a button to install it
+
 ### Requirement: New versions are announced
 When the browser has a new version but still shows the old one, the app SHALL say so and offer to load it. It SHALL NOT reload by itself, and SHALL NOT ask while photos are uploaded.
 

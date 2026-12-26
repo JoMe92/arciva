@@ -70,9 +70,9 @@ One kind of thing has one place. This table is the first thing to check when a c
 ```text
 Desktop                                              Phone
 ┌──────────────────────────────────────────────────┐ ┌────────────────────┐
-│ ◍ Projects Library Archive   ◔ Filters [New] ✦ ⚙ ⋮│ │ ◍ Projects  ⚲ ＋ ✦ ⋮│
+│ ◍ Projects Library Archive     ◔ [New] ▾ ✦ ⚙ ⋮   │ │ ◍ Projects    ＋ ✦ ⋮│
 ├──────────────────────────────────────────────────┤ ├────────────────────┤
-│ Ask the assistant…                               │ │ Ask the assistant… │
+│ Search projects…  Filters                        │ │ Search…  Filters   │
 │ active filters                                   │ │ active filters     │
 │ Projects                              12 projects│ │ ▢ ▢                │
 │ ▢ ▢ ▢ ▢ ▢                                        │ │ ▢ ▢                │
@@ -81,8 +81,9 @@ Desktop                                              Phone
                                                      └────────────────────┘
 ```
 
-- Header: "Filters", then "New project", which is filled. The archive has no "New project".
-- A tile opens its project with a tap anywhere. Its menu and a right-click lead to the settings of the project, archiving and deleting.
+- Header: "New project", which is filled, and beside it a menu with "Import photos" and "Restore a backup…". On a phone, all three are in the menu behind "+". The archive has none of them.
+- Below the header: the search, which the key / leads to, and "Filters", which opens a popover, on a phone a sheet.
+- A tile opens its project with a tap anywhere. Its menu ⋮ and a right-click have the same entries: open, settings of the project, archive, backup and delete.
 - "New project" also has the key N. An empty page offers "Create project" and "Import photos".
 
 ## Project
@@ -186,8 +187,8 @@ Here the screens differ, and no rule says which one is right. Each is an open [f
 
 | What | How it differs | Finding |
 | --- | --- | --- |
-| Filters | A popover or sheet in a project, a block above the photos in the library and on the page of projects | D62 |
-| Search, order, size of tiles | A field in the library, but inside the filters elsewhere. Only a project can be sorted. The size is a slider in a project and fixed in the library | D62 |
+| Filters | A popover or sheet in a project, and on the page of projects, a block above the photos in the library | D62 |
+| Search, order, size of tiles | A field in the library and on the page of projects, but inside the filters in a project. Only a project can be sorted. The size is a slider in a project and fixed in the library | D62 |
 | Beginning to choose | "Select" in the library, nothing on a desktop in a project, a tap in the trash | D63 |
 | The next photo | Four places for the arrows | D64 |
-| Importing | Header in the library, left panel in a project, only the empty page on the page of projects | D66 |
+| Importing | Header in the library, left panel in a project, the menu beside "New project" on the page of projects | D66 |

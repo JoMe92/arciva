@@ -1603,6 +1603,7 @@ export default function ImageHubBrowser({
                   projects={projects}
                   isLoading={projectQuery.isLoading}
                   error={projectQuery.error}
+                  onRetry={() => void projectQuery.refetch()}
                   activeProjectId={activeProjectId}
                   onSelectProject={(id) => {
                     setSelectedProjectId(id)

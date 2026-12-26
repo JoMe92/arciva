@@ -20,12 +20,15 @@ import io.github.jome92.arciva.ApiError
 import io.github.jome92.arciva.ArcivaApi
 import io.github.jome92.arciva.Server
 import io.github.jome92.arciva.WebCookies
-import io.github.jome92.arciva.backup.BackupDatabase
+import io.github.jome92.arciva.backup.BackupFiles
 import io.github.jome92.arciva.backup.BackupLog
 import io.github.jome92.arciva.backup.BackupSettings
-import io.github.jome92.arciva.backup.BackupWorker
+import io.github.jome92.arciva.backup.Conditions
+import io.github.jome92.arciva.backup.Entry
 import io.github.jome92.arciva.backup.PhoneMedia
 import io.github.jome92.arciva.backup.PhonePhoto
+import io.github.jome92.arciva.backup.networkOf
+import io.github.jome92.arciva.offline.Offline
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
@@ -49,21 +52,30 @@ class PhonePlugin : Plugin() {
         }
     }
 
-    private fun log(account: String) = BackupLog(BackupDatabase.of(context), "${Server.saved(context)} $account")
+    private fun log(account: String) = BackupLog.of(context, Server.saved(context), account)
+
+    /** Whose backup it is. Null if somebody else uses the app, who hears nothing about it. */
+    private val account get() = settings.account?.takeIf { it == Offline.owner?.account }
+
+    /** The backup as the account sees it that uses the app. */
+    private fun backup(files: BackupFiles) = files.of(Offline.owner?.account, Server.saved(context))
 
     /** What the server does not have yet. Only while the backup is on, which knows what is there. */
     @PluginMethod
     fun photos(call: PluginCall) {
         val answer = JSObject()
-        val media = PhoneMedia(context)
-        val account = settings.account
-        if (account == null || !media.isPermitted()) return call.resolve(answer.put("photos", JSArray()))
-        val entries = log(account).entries()
-        val photos = BackupWorker.wanted(media, settings, account).mapNotNull { photo ->
-            val entry = entries[photo.key]?.takeIf { it.version == photo.version }
-            if (entry?.state == BackupLog.DONE) return@mapNotNull null
+        val files = BackupFiles(context, settings)
+        val account = account
+        if (account == null || !files.media.isPermitted()) return call.resolve(answer.put("photos", JSArray()))
+        val backup = backup(files)
+        val conditions = Conditions(connected = true, permitted = true, backup.seen.problem, networkOf(context))
+        val photos = backup.missing.mapNotNull { (queued, entry) ->
+            // Files that the user has picked are not photos of the gallery.
+            val photo = queued.file as? PhonePhoto ?: return@mapNotNull null
+            val waiting = if (entry?.state == Entry.FAILED) 0 else 1
             JSObject().put("id", PhonePictures.idOf(photo.uri)).put("name", photo.name).put("type", photo.type)
                 .put("taken", photo.taken).put("size", photo.size).put("problem", entry?.reason)
+                .put("rule", queued.rule).put("waitsFor", conditions.waitsFor(queued.mobileData, waiting))
         }
         call.resolve(answer.put("account", account).put("photos", JSArray(photos)))
     }
@@ -86,7 +98,7 @@ class PhonePlugin : Plugin() {
     /** How much space the photos take that were backed up and are older than `days`. */
     @PluginMethod
     fun backedUp(call: PluginCall) {
-        val photos = settings.account?.let { backedUp(it, call.getInt("days") ?: 0) }.orEmpty()
+        val photos = backedUp(call.getInt("days") ?: 0)
         call.resolve(
             JSObject()
                 .put("possible", Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
@@ -95,15 +107,11 @@ class PhonePlugin : Plugin() {
         )
     }
 
-    private fun backedUp(account: String, days: Int): List<PhonePhoto> {
-        val media = PhoneMedia(context)
-        if (!media.isPermitted()) return emptyList()
-        val entries = log(account).entries()
+    private fun backedUp(days: Int): List<PhonePhoto> {
+        val files = BackupFiles(context, settings)
+        if (!files.media.isPermitted()) return emptyList()
         val limit = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(days.toLong())
-        return media.photos().filter { photo ->
-            val entry = entries[photo.key]
-            photo.taken <= limit && entry?.state == BackupLog.DONE && entry.version == photo.version
-        }
+        return backup(files).backedUp.filter { it.taken <= limit }
     }
 
     /**
@@ -113,7 +121,7 @@ class PhonePlugin : Plugin() {
     @PluginMethod
     fun free(call: PluginCall) {
         val origin = Server.saved(context)
-        val account = settings.account
+        val account = account
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || origin == null || account == null) {
             return call.reject("This does not work on this phone.")
         }
@@ -123,7 +131,7 @@ class PhonePlugin : Plugin() {
             if (api.account() != account) return call.reject("The backup belongs to another account.")
             val log = log(account)
             SpaceOnPhone<PhonePhoto>(api) { log.checksum(it)?.sha256 }
-                .find(backedUp(account, call.getInt("days") ?: 0), AT_ONCE)
+                .find(backedUp(call.getInt("days") ?: 0), AT_ONCE)
         } catch (error: ApiError) {
             return call.reject(error.message)
         } catch (_: IOException) {

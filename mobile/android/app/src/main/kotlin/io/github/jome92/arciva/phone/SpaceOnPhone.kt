@@ -27,7 +27,7 @@ class SpaceOnPhone<T : Any>(
             for ((photo, sha256) in batch.zip(checksums)) {
                 if (safe.size >= limit) break
                 looked++
-                if (sha256 != null && states[sha256] == PRESENT) safe += photo else kept++
+                if (sha256 != null && states[sha256]?.state == ArcivaApi.PRESENT) safe += photo else kept++
             }
         }
         return Found(safe, kept, more = looked < photos.size)
@@ -35,6 +35,5 @@ class SpaceOnPhone<T : Any>(
 
     private companion object {
         const val BATCH = 200
-        const val PRESENT = "present"
     }
 }

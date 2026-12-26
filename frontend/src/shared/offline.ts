@@ -31,6 +31,9 @@ const call = <T = void>(method: string, options: object = {}) =>
 
 export const OFFLINE_KEY = ['offline']
 export const fetchOffline = () => call<OfflineStatus>('status')
+/** Those of these addresses that the phone can answer without the server. */
+export const keptOf = async (paths: string[]) =>
+  (await call<{ here: string[] }>('has', { paths })).here
 export const forgetProject = (project: string) => call<OfflineStatus>('forget', { project })
 
 /** The answers from now on belong to this account. */

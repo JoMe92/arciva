@@ -24,7 +24,7 @@ import { LightPhoto } from './lightPhotos'
 type Pages = InfiniteData<ImageHubAssetsPage>
 type Source = Pick<
   FetchImageHubAssetsParams,
-  'mode' | 'projectId' | 'year' | 'month' | 'day' | 'folder'
+  'mode' | 'projectId' | 'year' | 'month' | 'day' | 'folder' | 'sort'
 >
 
 /** More are loaded faster with the whole list. */
@@ -163,9 +163,10 @@ export async function updateLists(queryClient: QueryClient, ids: string[]): Prom
       const wanted = only ? ids.filter((id) => only.has(id)) : ids
       if (!wanted.length) return true
       const found = await load(wanted, source, filters)
-      const ordered = source.mode !== 'project' || !hasLightPhotos(before)
-      if (!ordered && !allListed(before, found)) {
-        // Only the server knows their place among photos without a date of being added.
+      const ordered = !source.sort && (source.mode !== 'project' || !hasLightPhotos(before))
+      // Another date leads to another place.
+      if (!ordered && (source.sort === 'oldest' || !allListed(before, found))) {
+        // Only the server knows their place in another order, or among photos without a date of being added.
         void queryClient.invalidateQueries({ queryKey: list.queryKey, exact: true })
         return true
       }

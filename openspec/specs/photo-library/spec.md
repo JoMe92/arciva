@@ -62,6 +62,21 @@ The library SHALL offer projects, dates, a search and filters to narrow down the
 - **WHEN** a user searches for a project name
 - **THEN** the photos of that project are shown
 
+### Requirement: Order
+The library SHALL offer the same orders as a project, unless the server is older and cannot sort: newest first, oldest first, last added first, and by file name. Without a choice, the newest photos SHALL come first, and in the photos of a project those that were added last. The order SHALL count for all photos of the list, also those that are not loaded yet. The results of a search by meaning keep their own order. Photos that are only on the phone have nothing but a date, so they SHALL appear only while the newest photos come first.
+
+#### Scenario: File name
+- **WHEN** a user sorts a library with 9,000 photos by file name
+- **THEN** the first photo is the one whose name comes first among all 9,000
+
+#### Scenario: Without phone photos
+- **WHEN** a user leaves out the photos of the phone and sorts by file name
+- **THEN** all other photos of the account are listed by name, and none of the phone
+
+#### Scenario: Coming back
+- **WHEN** a user leaves the library and comes back within a few minutes
+- **THEN** the photos have the same order as before
+
 ### Requirement: Active filters stay visible
 As long as a search or filter narrows down the library, it SHALL say so above the photos, name each filter and the number of photos, and offer to remove one filter or all at once, without opening the filters. An open filter panel shows this itself. On screens lower than 500 px, the marked filter button and a button beside it that removes all filters SHALL take the place of this row.
 
@@ -85,7 +100,11 @@ The library SHALL offer the folders the photos were imported from as a tree. A f
 - **THEN** no photo that is marked as an export is shown
 
 ### Requirement: Smart albums
-A user SHALL be able to save a search with filters under a name, open it and delete it. An album SHALL show the photos that match when it is opened. Albums belong to the user and MUST NOT be visible to others.
+A user SHALL be able to save a search with filters under a name, open it and delete it. An album SHALL show the photos that match when it is opened. Albums belong to the user and MUST NOT be visible to others. On wide screens, they SHALL be in sight above the photos without opening the filters. On phones, they SHALL be there while the filters are open or something is searched or filtered, so that the controls take no third row otherwise; on screens lower than 500 px, only while the filters are open.
+
+#### Scenario: Albums on a phone
+- **WHEN** a user with albums opens the library on a phone upright, and nothing is searched or filtered
+- **THEN** the controls above the photos take two rows, and the albums appear with "Filters"
 
 #### Scenario: New photo
 - **WHEN** a photo that matches an album is imported after the album was saved
@@ -253,11 +272,39 @@ An open list SHALL ask for the photos that changed instead of loading itself aga
 - **THEN** it does not ask, and catches up when it is shown again
 
 ### Requirement: Jump to a date
-When a list sorted by date is much longer than the screen, the library SHALL show the month of the photos while scrolling, and SHALL offer a handle that leads to any position in the list.
+When a list sorted by date is much longer than the screen, the library SHALL offer a handle that leads to any position in the list, and that names the date of the photos while scrolling. The handle SHALL name the next finer unit below what all photos of the list share, so that it does not repeat the title of the list: month and year for photos of several years, the month for photos of one year, weekday and day for photos of one month, and the time for photos of one day. A chosen year, month or day SHALL decide this at once, whatever photos are in it. Without one, the dates of all photos of the list SHALL decide once the whole list is loaded; until then, the handle SHALL name month and year. To a screen reader, the handle SHALL name the complete date. The handle SHALL lie beside the scrollbar, not on it.
 
 #### Scenario: Old photo on a phone
-- **WHEN** a user drags the handle to the end of a library with 5,000 photos
-- **THEN** the oldest photos and their month are shown
+- **WHEN** a user drags the handle to the end of a library with 5,000 photos of several years
+- **THEN** the oldest photos and their month and year are shown
+
+#### Scenario: Year chosen
+- **WHEN** a user has chosen the year 2026 and scrolls
+- **THEN** the handle names the month, such as "August"
+
+#### Scenario: Month chosen
+- **WHEN** a user has chosen August 2026 and scrolls
+- **THEN** the handle names weekday and day, such as "Tue 18"
+
+#### Scenario: Day chosen
+- **WHEN** a user has chosen 18 August 2026 and scrolls
+- **THEN** the handle names the time, such as "14:10"
+
+#### Scenario: All photos of one day
+- **WHEN** all photos of a list were taken on one day, such as those of a folder or of a search, and the list is loaded
+- **THEN** the handle names the time
+
+#### Scenario: Older photos still load
+- **WHEN** no date is chosen and older photos of the list are still loading
+- **THEN** the handle names month and year
+
+#### Scenario: Screen reader
+- **WHEN** the handle shows "14:10" and a screen reader reads it
+- **THEN** it says the complete date, such as "18 August 2026, 14:10"
+
+#### Scenario: Scrollbar
+- **WHEN** the list has a scrollbar of its own, as on a desktop
+- **THEN** the handle lies beside it, and both can be dragged
 
 #### Scenario: Photos at the destination
 - **WHEN** a user drags the handle across half of the library within a second
@@ -337,7 +384,7 @@ The library SHALL add selected photos, and an open photo, to an existing or a ne
 
 #### Scenario: Selected photos
 - **WHEN** a user selects photos, chooses "Add to project" and picks a project
-- **THEN** the photos are in the project, and a message names it and leads to it
+- **THEN** the photos are in the project, and a message names it, leads to it and offers to undo it
 
 #### Scenario: New project
 - **WHEN** a user enters the name of a new project instead
@@ -461,6 +508,14 @@ The library SHALL lead to a page that shows groups of photos that show nearly th
 #### Scenario: Keep the best
 - **WHEN** a user chooses "Mark the others" and moves the marked photos to the trash
 - **THEN** only the suggested photo stays, and one step brings the others back
+
+#### Scenario: All of them stay
+- **WHEN** a user chooses "Keep all" for a group
+- **THEN** the group does not appear again until another photo joins it, on every device, and one step brings it back
+
+#### Scenario: Many groups
+- **WHEN** there are more groups than are shown
+- **THEN** a button shows more of them, without finishing the first ones
 
 #### Scenario: Nothing similar
 - **WHEN** no photos are similar

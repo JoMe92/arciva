@@ -51,7 +51,7 @@ The API reloads after a change. **The worker does not:** restart the stack after
 
 ## Look at the page for visitors
 
-`backend/share` is the gallery host: a small server of its own for the [galleries for clients](../../openspec/changes/client-galleries/proposal.md). It never imports `backend/app`. Arciva cannot publish to it yet. To look at its page, use a folder of JPEG files:
+`backend/share` is the gallery host: a small server of its own for the [galleries for clients](../../openspec/changes/client-galleries/proposal.md). It never imports `backend/app`. Arciva publishes to it with `services/gallery_host.py`, and `tests/test_share_from_arciva.py` runs both together. To look at its page without Arciva, use a folder of JPEG files:
 
 ```bash
 pnpm --filter ./frontend build:gallery
@@ -59,6 +59,15 @@ python -m backend.share.demo PHOTOS DATA frontend/dist-gallery --port 8330
 ```
 
 The links are printed, and saved in `DATA/links.txt`. Texts, names and answers are made up.
+
+To publish from your Arciva to a gallery host on the same computer:
+
+```bash
+export GALLERY_DATA=DATA GALLERY_PAGES=frontend/dist-gallery PORT=8330
+GALLERY_KEY_SHA256=$(printf %s "a key for testing" | sha256sum | cut -d' ' -f1) python -m backend.share
+```
+
+Then enter `http://localhost:8330` and the key under **Settings → Sharing → Another server**.
 
 ## Change the database
 
@@ -68,7 +77,7 @@ There is no migration tool. `ensure_base_schema()` in `backend/app/schema_utils.
 - **New column:** add it to `models.py` **and** to `ADDED_COLUMNS` in `schema_utils.py`. Otherwise it only exists in new databases.
 - **Other changes:** write a repair step in `schema_utils.py` that can run repeatedly and works with both PostgreSQL and SQLite.
 
-The list of a project is read from two indexes that have all its columns, `ix_assets_row` and `ix_project_assets_listed`. A new column of the list belongs there, too. A test fails otherwise. See [ADR-0014](../architecture/adrs/ADR-0014-lean-photo-list.md).
+The list of a project is read from two indexes that have all its columns, `ix_assets_row_source` and `ix_project_assets_listed`. A new column of the list belongs there, too. A test fails otherwise. See [ADR-0014](../architecture/adrs/ADR-0014-lean-photo-list.md).
 
 The SQL files in `backend/migrations/` are history and are not run.
 

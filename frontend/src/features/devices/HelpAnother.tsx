@@ -1,6 +1,9 @@
+import Section from '../../components/Section'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import List, { ListItem } from '../../components/List'
 import ModalShell from '../../components/modals/ModalShell'
+import SwitchRow from '../../components/SwitchRow'
 import {
   changeHelping,
   fetchHelping,
@@ -11,7 +14,7 @@ import {
 } from '../../shared/api/helpers'
 import { readConnectLink } from './connectLink'
 import HelpingHours from './HelpingHours'
-import StateSign from './StateSign'
+import StateSign from '../../components/StateSign'
 import { HELPING_STATES, photos } from './words'
 import { fromServer, rich, t } from '../../shared/i18n'
 
@@ -98,7 +101,7 @@ function ConnectForm({ data }: { data: Helping }) {
           {connect.error.message}
         </p>
       ) : null}
-      <button type="submit" className="btn btn--primary" disabled={connect.isPending}>
+      <button type="submit" className="btn btn--secondary" disabled={connect.isPending}>
         {connect.isPending ? t('Connecting…') : t('Connect')}
       </button>
     </form>
@@ -209,32 +212,26 @@ function Connected({ data, onEnded }: { data: Helping; onEnded: (knows: boolean)
           {t('Last problem: {problem}', { problem: fromServer(data.problem) })}
         </p>
       ) : null}
-      <div className="divide-y divide-border border-y border-border">
+      <List bare>
         {switches.map(({ key, name, text, checked }) => (
-          <label
-            key={key}
-            className="flex min-h-control cursor-pointer items-center justify-between gap-4 py-2 text-body"
-          >
-            <span>
-              {name}
-              <span className="field-hint block">{text}</span>
-            </span>
-            <input
-              type="checkbox"
-              role="switch"
-              className="switch"
-              disabled={change.isPending}
+          <ListItem key={key}>
+            <SwitchRow
+              label={name}
+              hint={text}
               checked={checked}
-              onChange={(event) => change.mutate({ [key]: event.target.checked })}
+              disabled={change.isPending}
+              onChange={(on) => change.mutate({ [key]: on })}
             />
-          </label>
+          </ListItem>
         ))}
-        <HelpingHours
-          hours={wanted.hours === undefined ? data.hours : wanted.hours}
-          disabled={change.isPending}
-          onChange={(hours) => change.mutate({ hours })}
-        />
-      </div>
+        <ListItem>
+          <HelpingHours
+            hours={wanted.hours === undefined ? data.hours : wanted.hours}
+            disabled={change.isPending}
+            onChange={(hours) => change.mutate({ hours })}
+          />
+        </ListItem>
+      </List>
       {change.error ? (
         <p role="alert" className="field-error">
           {change.error.message}
@@ -279,8 +276,7 @@ export default function HelpAnother() {
   })
   if (!data?.available) return null
   return (
-    <section className="space-y-3">
-      <h2 className="text-title2">{t('Help another Arciva')}</h2>
+    <Section page title={t('Help another Arciva')}>
       <div className="space-y-4 rounded-card border border-border bg-surface p-4">
         {data.removed ? (
           <p role="status" className="message">
@@ -298,6 +294,6 @@ export default function HelpAnother() {
           <ConnectForm data={data} />
         )}
       </div>
-    </section>
+    </Section>
   )
 }

@@ -12,7 +12,7 @@ const shown = new Set<string>()
  * Where a photo will be: a quiet area in its shape. Needs a parent with a position, which
  * must be a square if there is a `ratio`. Without one, the area fills the parent.
  */
-export function PhotoPlace({ ratio }: { ratio?: number | null }) {
+export function PhotoArea({ ratio }: { ratio?: number | null }) {
   const edge = ratio ? `${50 * (1 - Math.min(ratio, 1 / ratio))}%` : 0
   return (
     <span
@@ -79,7 +79,7 @@ export function GridPicture({ ratio, covered, ...image }: GridPictureProps) {
           else show()
         }}
       />
-      {covered ? null : <PhotoPlace ratio={ratio} />}
+      {covered ? null : <PhotoArea ratio={ratio} />}
     </>
   )
 }

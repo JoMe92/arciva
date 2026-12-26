@@ -101,7 +101,7 @@ class SecurityHeadersMiddleware:
     def __init__(self, app: ASGIApp, settings: Settings) -> None:
         self.app = app
         self._secure = settings.app_env.lower() == "prod"
-        self._headers = {
+        headers = {
             "X-Content-Type-Options": "nosniff",
             "X-Frame-Options": "DENY",
             # Servers of maps want to know which website asks, but not which page.
@@ -109,6 +109,11 @@ class SecurityHeadersMiddleware:
             "Permissions-Policy": "camera=(), microphone=(), payment=(), usb=()",
             "Content-Security-Policy": content_security_policy(settings.map_tiles_url),
         }
+        # As they are sent, so that nothing has to be converted for each answer.
+        self._headers = [
+            (name.lower().encode("latin-1"), value.encode("latin-1"))
+            for name, value in headers.items()
+        ]
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
@@ -124,10 +129,12 @@ class SecurityHeadersMiddleware:
 
         async def send_with_headers(message: Message) -> None:
             if message["type"] == "http.response.start":
-                headers = MutableHeaders(scope=message)
-                for name, value in self._headers.items():
-                    headers.setdefault(name, value)
+                own = message.get("headers", ())
+                known = {name.lower() for name, _ in own}
+                more = (h for h in self._headers if h[0] not in known)
+                message["headers"] = [*own, *more]
                 if is_https:
+                    headers = MutableHeaders(scope=message)
                     headers.setdefault("Cross-Origin-Opener-Policy", "same-origin")
                 if is_https and remember_https:
                     headers.setdefault("Strict-Transport-Security", "max-age=2592000")

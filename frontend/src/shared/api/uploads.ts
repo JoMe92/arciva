@@ -3,6 +3,7 @@ import { requireBase } from './base'
 import { errorFrom, request } from './request'
 import { send } from './send'
 import { fromServer, t } from '../i18n'
+import { placeOf } from '../windowFolder'
 
 export type InitUploadPayload = {
   filename: string
@@ -155,6 +156,8 @@ export async function putUpload(
   offset = 0,
   finish = false
 ): Promise<PutUploadResponse> {
+  const place = placeOf(file)
+  if (place) return takeFromWindow(assetId, file.size, place, token, onProgress, offset, finish)
   if (!sendsInParts()) return putPart(assetId, file, token, onProgress, offset, finish)
   let start = offset
   for (; start + PART_BYTES < file.size; start += PART_BYTES) {
@@ -163,6 +166,37 @@ export async function putUpload(
     onProgress?.(start + PART_BYTES)
   }
   return putPart(assetId, file, token, onProgress, start, finish, true)
+}
+
+/** Small enough to see how far a video is, and that a pause does not take long. */
+const COPIED_BYTES = 64 * 1024 * 1024
+
+/** The server on this computer takes the file from the folder itself. */
+async function takeFromWindow(
+  assetId: string,
+  size: number,
+  place: { folder: string; path: string },
+  token: string,
+  onProgress: ((sent: number) => void) | undefined,
+  offset: number,
+  finish: boolean
+): Promise<PutUploadResponse> {
+  for (let start = offset; ; start += COPIED_BYTES) {
+    const last = start + COPIED_BYTES >= size
+    const answer = await request<PutUploadResponse>(`/v1/uploads/${assetId}/from-window`, {
+      method: 'POST',
+      headers: { 'X-Upload-Token': token },
+      body: JSON.stringify({
+        ...place,
+        offset: start,
+        // The rest without a limit, so that the server sees a file that has grown.
+        length: last ? undefined : COPIED_BYTES,
+        finish: finish && last,
+      }),
+    })
+    onProgress?.(answer.bytes)
+    if (last) return answer
+  }
 }
 
 function putPart(

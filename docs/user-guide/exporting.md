@@ -54,8 +54,8 @@ In a project, choose **Share** at the top and then **Print**. On a phone, it is 
 - **Paper:** A3, A4, A5, US Letter, 10 × 15 cm or 13 × 18 cm, portrait or landscape.
 - **Photos per page:** 1 to 20, with the margin and the space between them that you choose. Many printers cannot print closer to the edge than 3 to 5 mm.
 - **Below each photo:** nothing, its file name or its title.
+- **Photo in its place:** **Whole photo** shows all of it, with white around it. **Fill** leaves no white, but cuts the edges off.
 - **Turn photos to use the paper better:** an upright photo on wide paper is turned, and the other way round.
-- **Fill the space:** no white around the photos, but their edges are cut off.
 
 In the print window of your device, choose **Actual size** or 100 %. The PDF has 300 dpi, contains your edits, and is sharpened for paper. The small preview shows the photos without edits.
 
@@ -65,35 +65,59 @@ Show photos to others by passing on a link. They need no account and no app, onl
 
 1. Select photos in a project, or in the library. In a project, all shown photos are shared unless you select several.
 2. Choose **Share gallery**: in a project under **Share** at the top, in the library above the photos, on a phone under **More**.
-3. Give the gallery a title. Choose how long the link works, whether it needs a password, and whether visitors get a download button.
+3. Check the title, which visitors see. Choose how long the link works, whether it needs a password, and what visitors may do.
 4. Choose **Create link**, and send it. You need not wait until all photos are ready.
 
 **Everybody with the link can see the photos,** also people it was passed on to. They see nothing else:
 
-- Visitors get copies with your edits, at most 2048 pixels wide or high. The copies contain no place, no camera data and no file names. Later edits do not change them.
+- Visitors get copies with your edits, at most 2048 pixels wide or high. The copies contain no place, no camera data and no file names. Later edits do not change them until you choose **Update photos**.
 - Without the download button, visitors can still save what their browser shows, as on every website.
 - Photos that you move to the trash disappear from the gallery too.
 - With a password, visitors see nothing before they enter it. It needs at least 8 characters and must not be easy to guess. Send it in another way than the link, for example by phone.
 
 ![A shared gallery with chosen photos](images/gallery.webp "What a visitor sees")
 
-**Library → Shared galleries** lists all your galleries. There you copy a link again, change the title, the end or the password, or delete a gallery. You also see how often each was opened and when last. A deleted link stops working at once.
+### Where visitors find it
 
-### Let visitors choose photos
+| Choice | Who can open the link |
+| --- | --- |
+| **On this server** | Whoever can reach your Arciva. In your home network or with Tailscale, that is only you and your own people. |
+| **On the internet** | Everybody with a browser, also while your server is off. Arciva sends copies to a small server on the internet, the [gallery host](../gallery-host.md). |
 
-A client or friend can mark the photos they want, for example for prints or a photo book.
+For **On the internet**, the owner of the server connects a gallery host once under **Settings → Sharing**. With an account at Fly.io, Arciva sets it up itself: paste a token, choose a name, done. Without visitors it costs about 15 cents a month. **Nobody reaches your Arciva from there.**
 
-1. Turn on **Let visitors choose photos** when you share the gallery, or later with **Change**. If you want, enter how many photos they should choose. They see the number, but can choose more.
-2. Visitors tap the circle on a photo, or **Choose** in the large view. With **Add note**, they write a wish for a photo.
-3. With **Send selection**, they tell you that they are done. Afterwards, nothing changes any more.
+Only galleries on the internet have a text and your name for visitors, stars, comments, marked places and downloads in full size.
 
-When a selection arrives, a number appears at **Library**, until you have looked at it. Under **Library → Shared galleries**, open **Selection**. There you see the chosen photos and all notes. **Mark as picks in the project** marks them in the project you shared them from, and **Make a new project** collects them in one of their own. **Let visitors change it again** opens a sent selection.
+### Manage your galleries
 
-All visitors of a link share one selection. If several people should choose on their own, share a gallery with each of them.
+**Library → Shared galleries** lists all your galleries with their first photos, and says how often each was opened. **Copy link** is beside each. The menu opens the gallery as visitors see it, sends the link to another app, changes the gallery or deletes it. Tap the title or the photos to see:
 
-A link only opens where Arciva can be reached. If your server is only in your home network, visitors must be in it too. To share with others, Arciva needs an address on the internet, see [HTTPS](../configuration.md#https). In the desktop application, only the devices that you [let in](../desktop.md#phone-and-other-devices) can open it, so export the photos and send them instead.
+- **which photos you share**, and which of them visitors have selected, rated or commented
+- the link, with the same menu as in the list
+- **Change gallery** for the title, the end, the password and what visitors may do
+- **Update photos**, which shows the photos with the edits they have now. Link and comments stay
+- **Delete gallery**. The link stops working at once, on the internet within a minute if the gallery host can be reached
 
-If you run a reverse proxy, its log contains the full links. Arciva leaves the secret part out of its own log.
+Tap a photo to see it as visitors do, with everything they said. There you can answer, mark a comment as done, make it the cover, or remove it from the gallery. It stays in your library.
+
+To add photos, select them in the project or the library, choose **Share gallery**, and then this gallery instead of a new one.
+
+### What visitors can say
+
+Turn on what you want when you share the gallery, or later with **Change gallery** in its menu.
+
+- **Choose photos:** for example for prints or a photo book. You can enter how many photos you expect. Visitors see the number, but can choose more. With **Send selection**, they tell you that they are done, and then nothing changes until you let them change it again.
+- **Stars:** one to five for each photo.
+- **Comments:** on a photo or on the whole gallery. Visitors can mark the place they mean.
+
+On the internet, visitors enter a name first, and **each has a selection of their own**. On your own server, all visitors of a link share one selection, and write notes instead of comments.
+
+When something new arrives, a number appears at **Library**, until you have looked at it. **Use the selection** marks the selected photos as picks in the project you shared them from, or collects them in a new project. Stars and comments of visitors never change your own.
+
+### Good to know
+
+- With **On this server**, visitors must be able to reach your server, see [HTTPS](../configuration.md#https). In the desktop application, only the devices that you [let in](../desktop.md#phone-and-other-devices) can.
+- If you run a reverse proxy, its log contains the full links. Arciva leaves the secret part out of its own log.
 
 ## Social media image
 
@@ -101,8 +125,8 @@ In a project, choose **Share** at the top and then **Social media image**, or fi
 
 If several photos are selected, choose between:
 
-- **An image for each photo**, all in the same format, for example for a post with several pages. The files are numbered in the order of the photos.
-- **One collage** of up to 9 photos. Arciva arranges them in rows so that they are as large as possible. **Fill the space, and cut the edges off** makes them all fill their places.
+- **One image each**, all in the same format, for example for a post with several pages. The files are numbered in the order of the photos.
+- **Collage** of up to 9 photos. Arciva arranges them in rows so that they are as large as possible. **Fill** makes them all fill their places, and cuts their edges off.
 
 ![The window Social media image](images/social.webp "The photo stays complete.")
 

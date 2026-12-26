@@ -13,6 +13,8 @@ export type MenuItem = {
   checked?: boolean
   /** The key that does the same, such as `Shift + V`. Only if it works at this moment. */
   shortcut?: string
+  /** A second line in small letters, such as the account that "Log out" ends. */
+  hint?: string
 }
 
 const ENTRIES = 'button:not(:disabled)'
@@ -92,6 +94,7 @@ export default function MenuEntries({
         role={item.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
         aria-checked={item.checked}
         aria-keyshortcuts={item.shortcut?.replace(/ /g, '').replace('Ctrl', 'Control')}
+        aria-description={item.hint}
         data-menu-label={item.label}
         disabled={item.disabled}
         onClick={() => {
@@ -108,7 +111,17 @@ export default function MenuEntries({
             {item.icon}
           </span>
         ) : null}
-        <span className="min-w-0 flex-1 break-words">{item.label}</span>
+        <span className="min-w-0 flex-1 break-words">
+          {item.label}
+          {item.hint ? (
+            <span
+              aria-hidden="true"
+              className="block truncate text-caption font-normal text-text-muted"
+            >
+              {item.hint}
+            </span>
+          ) : null}
+        </span>
         {item.shortcut ? (
           <span
             aria-hidden="true"
@@ -118,14 +131,7 @@ export default function MenuEntries({
           </span>
         ) : null}
         {item.checked !== undefined ? (
-          <span
-            aria-hidden="true"
-            className={`relative h-5 w-9 flex-shrink-0 rounded-full transition-colors ${item.checked ? 'bg-[var(--primary,#A56A4A)]' : 'bg-[var(--border-strong,#C8BFAF)]'}`}
-          >
-            <span
-              className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-[left] ${item.checked ? 'left-[18px]' : 'left-0.5'}`}
-            />
-          </span>
+          <span aria-hidden="true" className={`switch ${item.checked ? 'switch--on' : ''}`} />
         ) : null}
       </button>
     </Fragment>

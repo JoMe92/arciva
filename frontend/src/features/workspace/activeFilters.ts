@@ -1,4 +1,5 @@
 import type { ActiveFilter } from '../../components/ActiveFilters'
+import { sourceLabelOf } from '../../components/SourceSelect'
 import { ratingLabel } from '../../shared/ratingLabel'
 import type { WorkspaceFilterControls } from './types'
 import { t } from '../../shared/i18n'
@@ -12,7 +13,7 @@ export function activeFilters(controls: WorkspaceFilterControls): ActiveFilter[]
   const add = (label: string, onRemove: () => void) => active.push({ label, onRemove })
   if (search) add(t('“{search}”', { search }), () => finder.setSearch(''))
   if (controls.dateFilterActive)
-    add(controls.selectedDayLabel ?? t('Date'), controls.clearDateFilter)
+    add(controls.selectedDateLabel ?? t('Date'), controls.clearDateFilter)
   if (controls.minStars) add(ratingLabel(controls.minStars), () => controls.setMinStars(0))
   if (controls.filterColor !== 'Any')
     add(controls.filterColor === 'None' ? t('No color') : colorName(controls.filterColor), () =>
@@ -22,6 +23,7 @@ export function activeFilters(controls: WorkspaceFilterControls): ActiveFilter[]
   if (!controls.showRAW) add(t('Without RAW'), () => controls.setShowRAW(true))
   if (!controls.showVideos) add(t('Without videos'), () => controls.setShowVideos(true))
   if (!controls.showExports) add(t('Without exports'), () => controls.setShowExports(true))
+  if (controls.source) add(sourceLabelOf(controls.source), () => controls.setSource(undefined))
   if (controls.onlyPicked) add(t('Picks only'), () => controls.setOnlyPicked(false))
   if (!controls.hideRejected) add(t('With rejects'), () => controls.setHideRejected(true))
   if (finder.camera) add(finder.camera, () => finder.setCamera(''))

@@ -3,6 +3,7 @@ import type { QuickFixState } from '../quickFixState'
 import type { PhotoSource, QuickFixAdjustments } from '../worker/client'
 import { brushRadius, extendStroke, startStroke, strokePath } from './brush'
 import { isDust, middleOf } from './dust'
+import { isReversed } from './layerState'
 import { MaskShade } from './MaskShade'
 import type { PhotoMap } from './photoMap'
 import type { LinearMask, MaskPart, Position, RadialMask, RetouchStep, Stroke } from './types'
@@ -27,7 +28,7 @@ type OverlayProps = {
   adjusting: boolean
 }
 
-/** The tool of the panel on the photo itself: handles, the brush, and the mask in red. */
+/** The tool of the panel on the photo itself: handles, the brush, and the mask in color. */
 export function PhotoToolOverlay(props: OverlayProps) {
   const { width, height, map, state, adjustments, source, local, adjusting } = props
   const { tool } = local
@@ -43,7 +44,12 @@ export function PhotoToolOverlay(props: OverlayProps) {
   return (
     <div className="absolute inset-0" data-testid="photo-tool">
       {local.showMask && layer && adjustments && !adjusting ? (
-        <MaskShade source={source} adjustments={adjustments} index={layerIndex} />
+        <MaskShade
+          source={source}
+          adjustments={adjustments}
+          index={layerIndex}
+          color={local.display.color}
+        />
       ) : null}
       {part?.type === 'brush' || (retouching && !removing) ? (
         <BrushArea {...props} part={part} />
@@ -374,6 +380,8 @@ function BrushArea({
   const longEdge = map.longEdge(width)
   const mask = part?.type === 'brush' && tool?.type === 'mask' ? { part, index: tool.part } : null
   const erase = Boolean(mask) && local.erase
+  /** In a part that takes away, the stroke of the eraser adds to what is taken away. */
+  const erasing = mask ? erase !== isReversed(mask.part) : false
 
   const placeOf = (event: React.PointerEvent<HTMLElement>) => {
     const box = event.currentTarget.getBoundingClientRect()
@@ -417,7 +425,7 @@ function BrushArea({
           if (event.pointerType === 'touch' && !event.isPrimary) return
           event.currentTarget.setPointerCapture(event.pointerId)
           moveCursor(event)
-          const stroke = startStroke(brush, erase, placeOf(event))
+          const stroke = startStroke(brush, erasing, placeOf(event))
           strokeRef.current = { id: event.pointerId, stroke }
           show(stroke)
         }}

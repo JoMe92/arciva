@@ -1,3 +1,4 @@
+import Loading from '../../../components/Loading'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
@@ -6,8 +7,9 @@ import {
   type ImageHubFolder,
 } from '../../../shared/api/hub'
 import { ChevronRightIcon } from '../../workspace/components/icons'
-import { formatCount } from '../utils'
 import { t } from '../../../shared/i18n'
+import { formatCount } from '../../../shared/format'
+import LoadFailed from '../../../components/LoadFailed'
 
 const parentOf = (path: string) => path.split('/').slice(0, -1).join('/')
 const nameOf = (path: string) => path.split('/').pop() ?? path
@@ -21,19 +23,19 @@ type FolderTreeProps = {
 
 /** The folders the photos were imported from. */
 export default function FolderTree({ filtersPayload, selected, onSelect }: FolderTreeProps) {
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['imagehub-folders', filtersPayload],
     queryFn: () => fetchImageHubFolders(filtersPayload),
   })
   const [toggled, setToggled] = useState<Record<string, boolean>>({})
   const note = 'p-4 text-caption text-text-muted'
 
-  if (isLoading) return <p className={note}>{t('Loading folders…')}</p>
+  if (isLoading) return <Loading>{t('Loading the folders…')}</Loading>
   if (error)
     return (
-      <p className={note}>
+      <LoadFailed onRetry={refetch} className="m-4">
         {t('The folders could not be loaded. {message}', { message: error.message })}
-      </p>
+      </LoadFailed>
     )
   if (!data?.length)
     return (

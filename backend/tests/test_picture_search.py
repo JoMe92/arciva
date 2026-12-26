@@ -120,6 +120,31 @@ async def test_photos_of_another_account_stay_hidden(
 
 
 @pytest.mark.asyncio
+async def test_the_settings_say_whether_the_look_is_compared(
+    client, claude, scan, words, as_other, monkeypatch  # noqa: F811
+):
+    async def look():
+        return (await client.get("/v1/ai/search/settings")).json()["look"]
+
+    assert await look() == "off"
+    await _switch(client)
+    assert await look() == "waiting"
+    await _shown_as(scan, 0.2, "best.jpg")
+    assert await look() == "on"
+    monkeypatch.setattr(recognition_models, "can_read_words", lambda: False)
+    assert await look() == "waiting"
+
+    monkeypatch.setattr(recognition_models, "can_read_words", lambda: True)
+    as_other()
+    assert await look() == "off"
+    # The photos of the first account do not count for the second.
+    await _switch(client)
+    assert await look() == "waiting"
+    # The fixture only clears the first account, and later tests look at all of them.
+    await _switch(client, things=False)
+
+
+@pytest.mark.asyncio
 async def test_a_date_limits_the_photos(client, scan, words):  # noqa: F811
     await _switch(client)
     old = await _shown_as(
@@ -277,3 +302,20 @@ def test_limits_fit():
     # The library asks for these photos with an address, which must not be too long.
     assert max(photo_search.MAX_FILTERED, photo_search.MAX_RESULTS) * 45 < 7500
     assert 0 < picture_search.MIN_CLOSENESS < picture_search.MIN_ALIKE < 1
+
+
+@pytest.mark.asyncio
+async def test_photos_of_a_phone_can_be_left_out(client, scan, words):  # noqa: F811
+    await _switch(client)
+    phone = await _shown_as(scan, 1, "phone.jpg", source="phone")
+    other = await _shown_as(scan, 0.9, "other.jpg")
+    both = {"phone": [str(phone.id)], "not-phone": [str(other.id)]}
+    for source, expected in both.items():
+        answer = await _search(client, "red bicycle", source=source)
+        assert answer["photos"] == expected
+        # The photo itself stays, whatever it is.
+        alike = await client.get(
+            f"/v1/assets/{phone.id}/alike", params={"source": source}
+        )
+        others = [id_ for id_ in expected if id_ != str(phone.id)]
+        assert alike.json()["photos"] == [str(phone.id), *others]

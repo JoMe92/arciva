@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router-dom'
 import { AppHeader, BottomNav } from '../components/AppNav'
 import EmptyState from '../components/EmptyState'
+import Loading from '../components/Loading'
 import NoticeBar from '../components/NoticeBar'
 import PageTitle from '../components/PageTitle'
 import { sizeLabel } from '../features/creations/document'
@@ -18,6 +19,7 @@ import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import CollageIcon from '../shared/icons/CollageIcon'
 import { t } from '../shared/i18n'
 import { countPages, countPhotos } from '../shared/countPhotos'
+import LoadFailed from '../components/LoadFailed'
 
 function describe({ kind, size, page_count, photo_count }: CreationSummary): string {
   return [
@@ -83,18 +85,11 @@ export default function Creations() {
         <div className="page flex min-h-full flex-col gap-3">
           <PageTitle>{t('Collages')}</PageTitle>
           {query.error ? (
-            <div className="p-6 text-center text-sm">
-              <p role="alert">
-                {t('Could not load the drafts. {message}', { message: query.error.message })}
-              </p>
-              <button type="button" onClick={() => query.refetch()} className="btn btn--plain">
-                {t('Try again')}
-              </button>
-            </div>
+            <LoadFailed onRetry={() => query.refetch()}>
+              {t('Could not load the drafts. {message}', { message: query.error.message })}
+            </LoadFailed>
           ) : !query.data ? (
-            <p role="status" className="p-6 text-center text-sm">
-              {t('Loading the drafts…')}
-            </p>
+            <Loading>{t('Loading the drafts…')}</Loading>
           ) : !query.data.length ? (
             <div className="m-auto">
               <EmptyState

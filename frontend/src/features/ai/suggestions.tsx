@@ -39,11 +39,7 @@ export function SuggestionBadge({
       role="img"
       aria-label={suggestionLabel(suggestion)}
       title={suggestionLabel(suggestion)}
-      className={`inline-flex items-center gap-0.5 rounded-full border border-dashed px-1 leading-[14px] ${
-        onPhoto
-          ? 'border-white/70 text-white'
-          : 'border-[var(--ai,#2C5B58)] text-[var(--ai,#2C5B58)]'
-      }`}
+      className={`badge badge--ai ${onPhoto ? 'badge--photo' : ''}`}
     >
       <SparkIcon className="h-2.5 w-2.5" />
       {suggestion.rating}

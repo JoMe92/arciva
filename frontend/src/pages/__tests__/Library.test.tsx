@@ -1,5 +1,5 @@
 import React from 'react'
-import { act, render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -16,10 +16,12 @@ import {
   turnLibraryPhotos,
 } from '../../shared/api/hub'
 import { NEWER_ANSWER } from '../../shared/api/early'
+import { fetchFeatures } from '../../shared/api/features'
+import { fetchAlbums } from '../../shared/api/smartAlbums'
 import { linkAssetsToProject } from '../../shared/api/assets'
 import { createProject, listProjects } from '../../shared/api/projects'
 import { getImageHubSettings } from '../../shared/api/settings'
-import { moveToTrash, restoreFromTrash } from '../../shared/api/trash'
+import { moveToTrash, removeFromProject, restoreFromTrash } from '../../shared/api/trash'
 import type { ImageHubAsset } from '../../shared/api/hub'
 import { ThemeProvider } from '../../shared/theme'
 import { LibraryUpdates } from '../../features/hub/libraryUpdates'
@@ -37,6 +39,12 @@ vi.mock('../../shared/api/hub', () => ({
   turnLibraryPhotos: vi.fn(),
 }))
 
+vi.mock('../../shared/api/features', () => ({ fetchFeatures: vi.fn() }))
+vi.mock('../../shared/api/smartAlbums', () => ({
+  fetchAlbums: vi.fn(),
+  saveAlbum: vi.fn(),
+  deleteAlbum: vi.fn(),
+}))
 vi.mock('../../shared/api/uploads', () => ({
   beginUploads: vi.fn(async () => [{ upload: { assetId: 'new', uploadToken: 'token' } }]),
   initDirectUpload: vi.fn(async () => ({ assetId: 'new', uploadToken: 'token' })),
@@ -47,7 +55,11 @@ vi.mock('../../shared/api/processing', async (original) => ({
   ...(await original<object>()),
   fetchProcessingState: vi.fn(async () => ({ running: true, waiting: 0, originals: 'connected' })),
 }))
-vi.mock('../../shared/api/trash', () => ({ moveToTrash: vi.fn(), restoreFromTrash: vi.fn() }))
+vi.mock('../../shared/api/trash', () => ({
+  moveToTrash: vi.fn(),
+  removeFromProject: vi.fn(),
+  restoreFromTrash: vi.fn(),
+}))
 vi.mock('../../shared/api/assets', () => ({
   linkAssetsToProject: vi.fn(async () => ({ items: [] })),
 }))
@@ -112,6 +124,8 @@ const tile = (name: string) => screen.findByRole('button', { name: new RegExp(`^
 describe('Library', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.mocked(fetchFeatures).mockResolvedValue(['photo-source', 'library-order'])
+    vi.mocked(fetchAlbums).mockResolvedValue([])
     vi.mocked(fetchLibraryChanges).mockReset().mockResolvedValue(NO_CHANGES)
     vi.mocked(fetchImageHubProjects).mockResolvedValue({
       projects: [
@@ -267,6 +281,70 @@ describe('Library', () => {
     )
   })
 
+  it('sorts all photos, and has one place for the date', async () => {
+    renderLibrary()
+    await tile('one')
+    fireEvent.change(await screen.findByRole('combobox', { name: 'Sort' }), {
+      target: { value: 'name' },
+    })
+    await waitFor(() =>
+      expect(fetchAssets).toHaveBeenLastCalledWith(
+        expect.objectContaining({ mode: 'all', sort: 'name' })
+      )
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
+    expect(screen.getByLabelText('From')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Dates' }))
+    expect(screen.queryByLabelText('From')).not.toBeInTheDocument()
+    // The photos of a project begin with those that were added last.
+    fireEvent.click(screen.getByRole('button', { name: 'Projects' }))
+    fireEvent.change(screen.getByRole('combobox', { name: 'Sort' }), { target: { value: 'added' } })
+    await waitFor(() =>
+      expect(fetchAssets.mock.lastCall![0]).toMatchObject({ mode: 'project', projectId: 'p1' })
+    )
+    expect(fetchAssets.mock.lastCall![0]).not.toHaveProperty('sort')
+  })
+
+  it('offers no order that an older server would ignore', async () => {
+    vi.mocked(fetchFeatures).mockResolvedValue(['photo-source'])
+    renderLibrary()
+    await tile('one')
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
+    // The answer about the features is there.
+    expect(await screen.findByLabelText('Phone photos')).toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'Sort' })).toBeNull()
+  })
+
+  it.each([
+    ['desktop', 1280, 800, true],
+    ['phone', 360, 640, false],
+  ])('has the albums above the photos on a %s', async (_, width, height, always) => {
+    const { innerWidth, innerHeight } = window
+    Object.assign(window, { innerWidth: width, innerHeight: height })
+    vi.mocked(fetchAlbums).mockResolvedValue([
+      { id: 'a1', name: 'Best RAW', filters: { types: ['RAW'] } },
+    ])
+    try {
+      renderLibrary()
+      await tile('one')
+      await waitFor(() => expect(fetchAlbums).toHaveBeenCalled())
+      // Long enough for the answer to be on the page.
+      await screen.findByRole('combobox', { name: 'Sort' })
+      const album = () => screen.queryByRole('button', { name: 'Best RAW' })
+      expect(Boolean(album())).toBe(always)
+      if (always) return
+      fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
+      fireEvent.click(await screen.findByRole('button', { name: 'Best RAW' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Filters (1)' }))
+      // The open one can be closed again without the filters.
+      expect(album()).toHaveAttribute('aria-pressed', 'true')
+      fireEvent.click(album()!)
+      await waitFor(() => expect(album()).toBeNull())
+    } finally {
+      Object.assign(window, { innerWidth, innerHeight })
+    }
+  })
+
   it('shows photos of a whole year', async () => {
     renderLibrary()
     fireEvent.click(await screen.findByRole('button', { name: 'Dates' }))
@@ -277,6 +355,74 @@ describe('Library', () => {
       )
     )
     expect(await tile('one')).toBeInTheDocument()
+  })
+
+  it('names in the handle what the chosen date leaves open', async () => {
+    // A list of twenty screens, so that it has a handle.
+    const height = vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(10000)
+    const view = vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(500)
+    const taken = (id: string, at: string) => ({ ...photo(id), taken_at: at })
+    fetchAssets.mockImplementation(async ({ year, month, day, cursor }) => {
+      // Older photos never arrive: what is chosen has to be enough.
+      if (cursor) return new Promise(() => {})
+      const bucket = { key: `${year}-${month}-${day}`, year: 2026, label: '', asset_count: 9 }
+      return {
+        assets: [taken('one', '2026-08-18T10:00:00'), taken('two', '2026-08-18T09:00:00')],
+        total: 9000,
+        // The year is loaded completely. That all its photos are of one day changes nothing:
+        // "10:00" below the title "2026" would say too little.
+        next_cursor: year && !month ? null : 'older',
+        buckets: [
+          month ? { ...bucket, month: 8, day: 18 } : year ? { ...bucket, month: 8 } : bucket,
+        ],
+      }
+    })
+    renderLibrary()
+    const handle = () => screen.findByRole('slider', { name: 'Go to date' })
+    await tile('one')
+    expect(await handle()).toHaveTextContent(/^August 2026$/)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dates' }))
+    expect(await handle()).toHaveTextContent(/^August 2026$/)
+    const tree = screen.getByRole('complementary')
+    fireEvent.click(await within(tree).findByText('2026'))
+    await waitFor(async () => expect(await handle()).toHaveTextContent(/^August$/))
+    expect(await handle()).toHaveAttribute('aria-valuetext', 'August 2026')
+
+    fireEvent.click(await within(tree).findByText('August'))
+    await waitFor(async () => expect(await handle()).toHaveTextContent(/^(Tue 18|18 Tue)$/))
+    expect((await handle()).getAttribute('aria-valuetext')).toMatch(/18.*2026/)
+
+    fireEvent.click(await within(tree).findByText('18'))
+    await waitFor(async () => expect(await handle()).toHaveTextContent(/^10:00/))
+    expect((await handle()).getAttribute('aria-valuetext')).toMatch(/August.*2026, 10:00/)
+    height.mockRestore()
+    view.mockRestore()
+  })
+
+  it('names the time in the handle when all photos of a list are of one day', async () => {
+    const height = vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(10000)
+    const view = vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(500)
+    const taken = (id: string, at: string) => ({ ...photo(id), taken_at: at })
+    const first = [taken('one', '2026-08-18T10:00:00'), taken('two', '2026-08-18T09:00:00')]
+    let older: (page: Awaited<ReturnType<typeof fetchImageHubAssets>>) => void = () => {}
+    fetchAssets.mockImplementation(({ cursor }) =>
+      cursor
+        ? new Promise((resolve) => (older = resolve))
+        : Promise.resolve({ assets: first, total: 3, next_cursor: 'older', buckets: [] })
+    )
+    renderLibrary()
+    const handle = () => screen.findByRole('slider', { name: 'Go to date' })
+    await tile('one')
+    // The oldest photo is not there yet, and may be of another year.
+    expect(await handle()).toHaveTextContent(/^August 2026$/)
+    await waitFor(() => expect(fetchAssets).toHaveBeenCalledTimes(2))
+    await act(async () =>
+      older({ assets: [taken('three', '2026-08-18T07:00:00')], total: 3, next_cursor: null })
+    )
+    await waitFor(async () => expect(await handle()).toHaveTextContent(/^10:00/))
+    height.mockRestore()
+    view.mockRestore()
   })
 
   it('keeps the photos and stops asking when older ones cannot be loaded', async () => {
@@ -372,7 +518,16 @@ describe('Library', () => {
       inheritLatest: true,
     })
     expect(fetchAssets).toHaveBeenCalledTimes(calls)
-    fireEvent.click(screen.getByRole('button', { name: 'Open' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(removeFromProject).toHaveBeenCalledWith('Coast', ['one']))
+    expect(await screen.findByText('The photos are no longer in Coast.')).toBeInTheDocument()
+
+    // The selection ended when the photo was added.
+    fireEvent.click(screen.getByRole('button', { name: 'Select' }))
+    fireEvent.click(await tile('one'))
+    fireEvent.click(screen.getByRole('button', { name: 'Add to project' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Coast' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Open' }))
     expect(await screen.findByText('Workspace')).toBeInTheDocument()
   })
 
@@ -466,11 +621,14 @@ describe('Library', () => {
     renderLibrary()
     fireEvent.click(await tile('one'))
     const viewer = await screen.findByRole('dialog')
-    const header = screen.getByRole('button', { name: 'Turn left' }).parentElement
+    const header = screen.getByRole('button', { name: 'Back to the library' }).parentElement
+    expect(screen.getByRole('button', { name: 'Turn left' })).toBeInTheDocument()
     fireEvent.keyDown(viewer, { key: 'f' })
     expect(header).toHaveClass('hidden')
+    expect(screen.queryByRole('button', { name: 'Turn left' })).toBeNull()
     fireEvent.keyDown(viewer, { key: 'f' })
     expect(header).not.toHaveClass('hidden')
+    expect(screen.getByRole('button', { name: 'Turn left' })).toBeInTheDocument()
   })
 
   it('shows an imported photo as soon as the server has processed it', async () => {

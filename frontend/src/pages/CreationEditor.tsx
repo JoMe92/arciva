@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import Loading from '../components/Loading'
 import { OverflowMenu } from '../components/OverflowMenu'
 import { AgentButton } from '../features/agent/Agent'
 import { useNarrowPage } from '../features/agent/agentSize'
@@ -18,6 +19,7 @@ import {
   spacingOf,
   type Ratios,
   type Spacing,
+  USUAL_VOLUME,
 } from '../features/creations/document'
 import ExportCreationDialog from '../features/creations/ExportCreationDialog'
 import FilmPreview from '../features/creations/FilmPreview'
@@ -26,6 +28,7 @@ import Stage from '../features/creations/Stage'
 import { openDraft, useDraft, type SaveState } from '../features/creations/useDraft'
 import PageOverview from '../features/creations/PageOverview'
 import { usePictures } from '../features/creations/usePictures'
+import { ProgressSlot } from '../features/hub/progressSlot'
 import { pageSeconds } from '../features/creations/videoLength'
 import MusicDialog, { SOUNDS_KEY } from '../features/creations/MusicDialog'
 import { ChevronLeftIcon, ChevronRightIcon } from '../features/workspace/components/icons'
@@ -41,9 +44,7 @@ import { fetchSounds } from '../shared/api/sounds'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import { isTyping } from '../shared/keyboard'
 import { t } from '../shared/i18n'
-
-/** Leaves room for the sound of the videos. */
-const USUAL_VOLUME = 0.8
+import LoadFailed from '../components/LoadFailed'
 
 const SAVE_LABELS: Record<SaveState, string> = {
   saved: t('Saved'),
@@ -76,18 +77,15 @@ export default function CreationEditor() {
     <div className="app-screen flex flex-col items-center justify-center gap-3 bg-surface-subtle p-6 text-center text-sm text-text">
       {query.error ? (
         <>
-          <p role="alert">
+          <LoadFailed onRetry={() => query.refetch()}>
             {t('Could not open the draft. {message}', { message: query.error.message })}
-          </p>
-          <button type="button" onClick={() => query.refetch()} className="btn btn--secondary">
-            {t('Try again')}
-          </button>
+          </LoadFailed>
           <Link to="/creations" className="btn btn--plain">
             {t('To all drafts')}
           </Link>
         </>
       ) : (
-        <p role="status">{t('Opening the draft…')}</p>
+        <Loading>{t('Loading the draft…')}</Loading>
       )}
     </div>
   )
@@ -334,6 +332,8 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
           <span role="status" className="field-hint hidden flex-none px-1 sm:block lg:mr-auto">
             {SAVE_LABELS[draft.saveState]}
           </span>
+          {/* A phone upright has no room for it beside the title. The other pages show it. */}
+          {beside ? <ProgressSlot /> : null}
           <AgentButton compact={compact || narrow} />
           <button
             type="button"

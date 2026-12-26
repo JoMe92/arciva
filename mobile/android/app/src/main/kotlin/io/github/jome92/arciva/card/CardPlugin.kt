@@ -16,6 +16,7 @@ import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.ActivityCallback
 import com.getcapacitor.annotation.CapacitorPlugin
 import io.github.jome92.arciva.backup.BackupSettings
+import io.github.jome92.arciva.offline.Offline
 import java.io.IOException
 
 /** Imports photos from memory cards and drives that are connected with the phone. */
@@ -63,6 +64,9 @@ class CardPlugin : Plugin() {
     fun start(call: PluginCall) {
         val tree = call.getString("tree") ?: return call.reject("No folder is chosen.")
         val account = call.getString("account") ?: return call.reject("Nobody is logged in.")
+        // The answer would be empty, as for everybody who has not started the import.
+        val viewer = Offline.owner?.account ?: return call.reject("Nobody is logged in.")
+        if (viewer != account) return call.reject("Somebody else is logged in now.")
         if (isRunning()) return call.reject("Another import is still running.")
         val title = call.getString("title")
         val name = call.getString("name") ?: "Card"
@@ -124,7 +128,8 @@ class CardPlugin : Plugin() {
         .any { it.state == WorkInfo.State.RUNNING }
 
     private fun status(): JSObject {
-        val card = settings.current ?: return JSObject()
+        // Whoever else logs in on this phone does not hear about it.
+        val card = settings.current?.takeIf { it.account == Offline.owner?.account } ?: return JSObject()
         val answer = JSObject()
             .put("name", card.name)
             .put("copy", card.copy)

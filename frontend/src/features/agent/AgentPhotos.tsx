@@ -6,7 +6,7 @@ import { withBase } from '../../shared/api/base'
 import { useCompactLayout } from '../../shared/hooks/useCompactLayout'
 import { uncoverPage } from './agentSize'
 import { t } from '../../shared/i18n'
-import { LOCALE } from '../../shared/language'
+import { formatNumber } from '../../shared/format'
 
 const SHOWN = 6
 const IN_A_ROW = 3
@@ -61,7 +61,7 @@ function Thumb({ photo, more }: { photo: AgentPhoto; more: number }) {
       {url ? <img src={url} alt="" className="h-full w-full object-cover" /> : null}
       {more ? (
         <span className="absolute inset-0 flex items-center justify-center bg-black/55 text-[15px] font-semibold text-white">
-          +{more.toLocaleString(LOCALE)}
+          +{formatNumber(more)}
         </span>
       ) : null}
     </button>

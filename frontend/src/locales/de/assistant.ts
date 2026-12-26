@@ -7,6 +7,9 @@ const texts: Texts = {
   Assistant: 'Assistent',
   'Set up the assistant': 'Assistenten einrichten',
   // features/agent/AgentPanel.tsx
+  'Start a new chat?': 'Neuen Chat beginnen?',
+  'This conversation is deleted, and with it the buttons that undo what the assistant changed. The changes stay.':
+    'Diese Unterhaltung wird gelöscht, und mit ihr die Knöpfe, die Änderungen des Assistenten rückgängig machen. Die Änderungen bleiben.',
   '{n} steps': '{n} Schritte',
   '{n} step': '{n} Schritt',
   'Make these photos a bit brighter': 'Mach diese Fotos etwas heller',
@@ -76,8 +79,6 @@ const texts: Texts = {
   // features/agent/AgentPhotos.tsx
   'Show {more} more photos': '{more} weitere Fotos anzeigen',
   'Open {name}': '{name} öffnen',
-  // features/agent/AskBar.tsx
-  'Ask something or hand over a task…': 'Frage stellen oder Aufgabe geben…',
   // features/agent/Pointer.tsx
   'Press {name}': 'Drücke auf „{name}“',
   // features/agent/ResizeHandle.tsx
@@ -102,23 +103,24 @@ const texts: Texts = {
     'Eine frühere Version hat keine Begründungen gespeichert. Deine eigenen Sterne bleiben.',
   'Judge {value} again, with reasons': '{value} neu beurteilen, mit Begründung',
   '{done} of {total} analyzed': '{done} von {total} analysiert',
-  'On. {value} analyzed.': 'Eingeschaltet. {value} analysiert.',
-  'On. New photos are analyzed on import.':
-    'Eingeschaltet. Neue Fotos werden beim Import analysiert.',
+  'Turn off AI': 'KI ausschalten',
+  'Turn on AI': 'KI einschalten',
+  On: 'An',
+  '{value} analyzed.': '{value} analysiert.',
+  'New photos are analyzed on import.': 'Neue Fotos werden beim Import analysiert.',
   'Analyzed photos': 'Analysierte Fotos',
   'Photos wait and continue by themselves.': 'Die Fotos warten, danach geht es von selbst weiter.',
   '{value} could not be analyzed.': 'Analyse fehlgeschlagen: {value}.',
   // features/ai/AnalysisPaused.tsx
-  '{waiting} photo waits for the AI. {value}': '{waiting} Foto wartet auf die KI. {value}',
-  '{waiting} photos wait for the AI. {value}': '{waiting} Fotos warten auf die KI. {value}',
+  '{n} photo waits for the AI. {value}': '{n} Foto wartet auf die KI. {value}',
+  '{n} photos wait for the AI. {value}': '{n} Fotos warten auf die KI. {value}',
   'AI settings': 'KI-Einstellungen',
   // features/ai/AnalysisStatus.tsx
   'The AI looks at {waiting}': 'Die KI sieht sich {waiting} an',
   'AI {waiting}': 'KI {waiting}',
   'AI analysis': 'KI-Analyse',
-  'Descriptions, keywords and suggested stars appear one after another. You can go on working or close this page.':
-    'Beschreibungen, Stichwörter und vorgeschlagene Sterne erscheinen nach und nach. Du kannst weiterarbeiten oder diese Seite schließen.',
-  'Hide AI analysis': 'KI-Analyse ausblenden',
+  'Descriptions, keywords and suggested stars appear one after another. You can go on working. Nothing is lost if you close Arciva.':
+    'Beschreibungen, Stichwörter und vorgeschlagene Sterne erscheinen nach und nach. Du kannst weiterarbeiten. Wenn du Arciva schließt, geht nichts verloren.',
   // features/ai/MeaningSearchBar.tsx
   'Looking for photos that fit…': 'Passende Fotos werden gesucht…',
   'Best matches first': 'Beste Treffer zuerst',
@@ -150,7 +152,7 @@ const texts: Texts = {
   'Why {n} star?': 'Warum {n} Stern?',
   'Why {n} stars?': 'Warum {n} Sterne?',
   '{score} of 100': '{score} von 100',
-  'Counts {value} % of the score': 'Macht {value} % der Punktzahl aus',
+  'Counts {value} of the score': 'Macht {value} der Punktzahl aus',
   'Could make it better': 'Das könnte es verbessern',
   'An earlier version judged this photo and kept no reasons.':
     'Eine frühere Version hat dieses Foto beurteilt und keine Begründung gespeichert.',
@@ -167,32 +169,72 @@ const texts: Texts = {
     'Beurteilt von {judge}. Nur ein Vorschlag: Es zählt deine eigene Bewertung.',
   // features/ai/SearchSettings.tsx
   'Your key ends in <0>{end}</0>.': 'Dein Schlüssel endet auf <0>{end}</0>.',
+  'Your plan is only used if {service} gives no answer.':
+    'Dein Tarif wird nur gebraucht, wenn {service} nicht antwortet.',
   'Uses your plan, which photos and the assistant need as well.':
     'Nutzt deinen Tarif, den auch die Fotos und der Assistent brauchen.',
+  'Uses your plan for {name}.': 'Nutzt deinen Tarif bei {name}.',
   'Not installed on the server.': 'Auf dem Server nicht installiert.',
-  'Each search is billed there.': 'Jede Suche wird dort berechnet.',
-  'Needs a key.': 'Braucht einen Schlüssel.',
-  'Finds photos by their descriptions. No photo is sent for a search.':
-    'Findet Fotos anhand ihrer Beschreibung. Für eine Suche wird kein Foto verschickt.',
-  'Who chooses the photos': 'Wer die Fotos auswählt',
-  'Sign in to {name}': 'Bei {name} anmelden',
-  'Sign in': 'Anmelden',
-  'Faster search with {service}': 'Schneller suchen mit {service}',
+  'Needs a key, see step 1.': 'Braucht einen Schlüssel, siehe Schritt 1.',
+  '{service} bills about 1 US cent per search (December 2026).':
+    '{service} berechnet etwa 1 US-Cent pro Suche (Dezember 2026).',
+  '{service} bills each search.': '{service} berechnet jede Suche.',
+  'With the key of this server.': 'Mit dem Schlüssel dieses Servers.',
+  '{chooser} is not ready, see step 2.': '{chooser} ist nicht bereit, siehe Schritt 2.',
+  'Ready, with {chooser}': 'Bereit, mit {chooser}',
+  'No photo has a description yet': 'Noch kein Foto hat eine Beschreibung',
+  'Not ready yet': 'Noch nicht bereit',
+  'A search has two steps. Neither needs a key, and no photo is sent for it.':
+    'Eine Suche hat zwei Schritte. Keiner braucht einen Schlüssel, und kein Foto wird dafür verschickt.',
+  '1. Find candidates': '1. Vorauswahl treffen',
+  'Picks up to {count} photos that could fit. All ways that are on count together.':
+    'Sucht bis zu {count} Fotos heraus, die passen könnten. Alle eingeschalteten Wege zählen zusammen.',
+  'Up to {count} descriptions are all read in step 2. Only with more of them, the {count} that fit best are picked first.':
+    'Bis zu {count} Beschreibungen werden in Schritt 2 alle gelesen. Erst bei mehr werden vorher die {count} herausgesucht, die am besten passen.',
+  'Search words': 'Suchwörter',
+  'The words of your question are looked up in the descriptions.':
+    'Die Wörter deiner Frage werden in den Beschreibungen gesucht.',
+  'With more than {count} described photos, {chooser} is asked first, to turn your question into search words.':
+    'Bei mehr als {count} beschriebenen Fotos wird zuerst {chooser} gefragt und macht aus deiner Frage Suchwörter.',
+  'Look of the photos': 'Aussehen der Fotos',
+  'Compared on your server, free and without sending anything. Also finds photos without a description.':
+    'Wird auf deinem Server verglichen, kostenlos und ohne etwas zu verschicken. Findet auch Fotos ohne Beschreibung.',
+  'You can turn it on below, with {name}.': 'Einschalten kannst du es weiter unten mit {name}.',
+  'It starts by itself, once the server has loaded its model and looked at photos.':
+    'Es beginnt von selbst, sobald der Server sein Modell geladen und Fotos angesehen hat.',
+  'Comparison by {service}': 'Vergleich durch {service}',
+  'Optional: searches work without it.': 'Optional: Die Suche geht auch ohne.',
+  '{service} compares the meaning of your question with every description, in place of search words.':
+    '{service} vergleicht die Bedeutung deiner Frage mit jeder Beschreibung, anstelle von Suchwörtern.',
+  '{service} compares the meaning of your question with every description. With more than {count} of them, {chooser} is then asked once per search instead of twice.':
+    '{service} vergleicht die Bedeutung deiner Frage mit jeder Beschreibung. Bei mehr als {count} davon wird {chooser} dann pro Suche einmal statt zweimal gefragt.',
+  '{service} bills you about 7 US cents once for 10,000 photos, and next to nothing per search (December 2026).':
+    '{service} berechnet dir einmalig etwa 7 US-Cent für 10.000 Fotos und pro Suche fast nichts (Dezember 2026).',
+  '{service} bills you for it.': '{service} stellt dir das in Rechnung.',
+  'Descriptions and questions are sent there, never photos.':
+    'Beschreibungen und Fragen werden dorthin geschickt, aber nie Fotos.',
   '{problem} Until then, searches work without it.':
     '{problem} Bis dahin geht die Suche auch ohne.',
-  'Prepare searches with {service}<0>Descriptions and questions are sent there, never photos.</0>':
-    'Suche mit {service} vorbereiten<0>Beschreibungen und Fragen werden dorthin geschickt, aber nie Fotos.</0>',
-  'Search by itself<0>When no photo has the words you typed. Each time is billed.</0>':
-    'Automatisch suchen<0>Wenn zu keinem Foto die eingegebenen Wörter passen. Jedes Mal wird berechnet.</0>',
-  'Replace key': 'Schlüssel ersetzen',
-  'Add {service} key': '{service}-Schlüssel hinzufügen',
+  'Search by itself': 'Automatisch suchen',
+  'When no photo has the words you typed. Each time is billed.':
+    'Wenn zu keinem Foto die eingegebenen Wörter passen. Jedes Mal wird berechnet.',
+  'Remove the key? Searches then work without {service}, and it cannot be shown again.':
+    'Schlüssel entfernen? Die Suche läuft dann ohne {service}, und er lässt sich nicht wieder anzeigen.',
+  'Replace key…': 'Schlüssel ersetzen…',
+  'Add {service} key…': '{service}-Schlüssel hinzufügen…',
+  'Remove key…': 'Schlüssel entfernen…',
   'Remove key': 'Schlüssel entfernen',
-  'Optional. With your own key, {service} finds the candidates, so the program above has less to do. {service} bills you for it.':
-    'Optional. Mit deinem eigenen Schlüssel trifft {service} die Vorauswahl, und das Programm oben hat weniger zu tun. {service} stellt dir das in Rechnung.',
+  '2. Choose the photos': '2. Fotos auswählen',
+  'An AI reads description, date and stars of the candidates and decides which photos fit.':
+    'Eine KI liest Beschreibung, Datum und Sterne der Vorauswahl und entscheidet, welche Fotos passen.',
+  'Sign in to {name}': 'Bei {name} anmelden',
+  'Sign in': 'Anmelden',
   'The key is provided by this server.': 'Den Schlüssel stellt dieser Server bereit.',
   '{prepared} of {described} descriptions prepared':
     '{prepared} von {described} Beschreibungen vorbereitet',
   'Prepared descriptions': 'Vorbereitete Beschreibungen',
+  'Until nearly all are prepared, searches work as without a key.':
+    'Bis fast alle vorbereitet sind, läuft die Suche wie ohne Schlüssel.',
   'This connection is not encrypted. Others in the network could read the key. Open Arciva with HTTPS or on the computer it runs on.':
     'Diese Verbindung ist nicht verschlüsselt. Andere im Netzwerk könnten den Schlüssel mitlesen. Öffne Arciva über HTTPS oder auf dem Computer, auf dem es läuft.',
   '{service} key': '{service}-Schlüssel',
@@ -233,8 +275,10 @@ const texts: Texts = {
   '{without_project} must be added to a project before a rating.':
     'Noch in keinem Projekt und deshalb nicht bewertet: {without_project}.',
   // features/galleries/Choosing.tsx
-  '<0>{chosen}</0> chosen, {value} more than agreed':
-    '<0>{chosen}</0> ausgewählt, {value} mehr als vereinbart',
+  '<0>{value} of {limit}</0> selected, {more} more than agreed':
+    '<0>{value} von {limit}</0> ausgewählt, {more} mehr als vereinbart',
+  '<0>{value} of {limit}</0> selected': '<0>{value} von {limit}</0> ausgewählt',
+  '<0>{value}</0> selected': '<0>{value}</0> ausgewählt',
   'Afterwards, the selection cannot be changed, unless the person who shared the photos allows it again.':
     'Danach lässt sich die Auswahl nur noch ändern, wenn die Person, die die Fotos geteilt hat, es wieder erlaubt.',
   'Note about this photo': 'Notiz zu diesem Foto',
@@ -259,6 +303,7 @@ const texts: Texts = {
   'Visitors see it, but can choose more. They can also write a note for each photo.':
     'Besucher sehen die Anzahl, können aber mehr auswählen. Sie können auch zu jedem Foto eine Notiz schreiben.',
   // features/galleries/GalleryLink.tsx
+  'Send to…': 'Senden an…',
   'Links from here only work on this computer. Open Arciva at an address that others can reach, and copy the link there.':
     'Links von hier funktionieren nur auf diesem Computer. Öffne Arciva unter einer Adresse, die andere erreichen, und kopiere den Link dort.',
   'Everybody with the link can see the photos, unless you set a password. Others can only open it if they can reach {host}.':
@@ -270,31 +315,30 @@ const texts: Texts = {
   // features/galleries/GallerySelectionDialog.tsx
   '{value} marked as picks in the project.': 'Im Projekt als „Behalten“ markiert: {value}.',
   '{title}: selection': '{title}: Auswahl',
-  'The project “{title}” has the chosen photos.':
+  'The project “{title}” has the selected photos.':
     'Die ausgewählten Fotos sind im Projekt „{title}“.',
   'Visitors can change their selection again.': 'Besucher können ihre Auswahl wieder ändern.',
   'Selection of the visitors': 'Auswahl der Besucher',
+  'Loading the backup…': 'Sicherung wird geladen…',
   'Loading the selection…': 'Auswahl wird geladen…',
-  '{value} chosen of {selection_limit} expected. The visitors have sent their selection.':
+  '{value} selected of {selection_limit} expected. The visitors have sent their selection.':
     '{value} ausgewählt, {selection_limit} erwartet. Die Besucher haben ihre Auswahl gesendet.',
-  '{value} chosen of {selection_limit} expected. The visitors have not sent their selection yet, so it can still change.':
+  '{value} selected of {selection_limit} expected. The visitors have not sent their selection yet, so it can still change.':
     '{value} ausgewählt, {selection_limit} erwartet. Die Besucher haben ihre Auswahl noch nicht gesendet, sie kann sich also noch ändern.',
-  '{value} chosen. The visitors have sent their selection.':
+  '{value} selected. The visitors have sent their selection.':
     '{value} ausgewählt. Die Besucher haben ihre Auswahl gesendet.',
-  '{value} chosen. The visitors have not sent their selection yet, so it can still change.':
+  '{value} selected. The visitors have not sent their selection yet, so it can still change.':
     '{value} ausgewählt. Die Besucher haben ihre Auswahl noch nicht gesendet, sie kann sich also noch ändern.',
   'Mark as picks in the project': 'Im Projekt als „Behalten“ markieren',
   'Make a new project': 'Neues Projekt erstellen',
   'Let visitors change it again': 'Änderungen wieder erlauben',
-  'Chosen photos and notes': 'Ausgewählte Fotos und Notizen',
+  'Selected photos and notes': 'Ausgewählte Fotos und Notizen',
   'Photo {number}': 'Foto {number}',
-  'Not chosen': 'Nicht ausgewählt',
+  'Not selected': 'Nicht ausgewählt',
   // features/galleries/ShareGalleryDialog.tsx
   'Gallery shared': 'Galerie geteilt',
   '{finished} of {total} photos are ready. You can close this window.':
     '{finished} von {total} Fotos sind fertig. Du kannst dieses Fenster schließen.',
-  'Not all photos could be prepared. Delete the gallery, and create it again.':
-    'Nicht alle Fotos konnten vorbereitet werden. Lösche die Galerie und erstelle sie noch einmal.',
   'You find all galleries in the library, under <0>Shared galleries</0>.':
     'Alle Galerien findest du in der Mediathek unter <0>Geteilte Galerien</0>.',
   'Share {count}': '{count} teilen',
@@ -304,7 +348,8 @@ const texts: Texts = {
   'A gallery can have up to {MAX_PHOTOS} photos. Select fewer.':
     'Eine Galerie kann bis zu {MAX_PHOTOS} Fotos enthalten. Wähle weniger aus.',
   // features/moving/CatalogCard.tsx
-  'Sending the catalog, {percent}%': 'Katalog wird gesendet, {percent} %',
+  'Sending the catalog…': 'Katalog wird gesendet…',
+  'Sent of the catalog': 'Vom Katalog gesendet',
   'Reading the catalog…': 'Katalog wird gelesen…',
   'A large catalog takes a few minutes. You can choose the folder with your photos already.':
     'Ein großer Katalog dauert ein paar Minuten. Du kannst schon den Ordner mit deinen Fotos auswählen.',

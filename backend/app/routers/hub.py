@@ -26,6 +26,7 @@ from ..services import (
     subjects,
     upright,
 )
+from ..services.assets import PhotoOrder, by_bytes
 from ..services.derivatives import derivative_urls
 from ..services.folders import (
     count_folders,
@@ -41,6 +42,7 @@ from ..services.photo_texts import change_texts
 from ..services.place_changes import change_places
 from ..services.photo_index import PHOTO_DATE, search_condition
 from ..services.photo_places import area_condition, count_places, map_tiles
+from ..services.photo_source import source_condition
 from ..services.photo_suggestions import (
     pick_condition,
     stars_condition,
@@ -234,6 +236,8 @@ async def _filter_conditions(
         if origin not in ("original", "export"):
             raise HTTPException(422, "origin must be original or export")
         conditions.append(origin_condition(origin))
+    if source := data.get("source"):
+        conditions.append(source_condition(source))
 
     if ratings := data.get("ratings"):
         if data.get("ratedBy") == "user":
@@ -311,6 +315,7 @@ async def _date_buckets(
 @router.get("/facets", response_model=schemas.ImageHubFacets)
 async def list_hub_facets(
     project_id: UUID | None = Query(None),
+    source: schemas.PhotoSource | None = Query(None),
     db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ) -> schemas.ImageHubFacets:
@@ -334,6 +339,7 @@ async def list_hub_facets(
         models.Asset.status == models.AssetStatus.READY,
         models.Asset.trashed_at.is_(None),
         *in_project,
+        *([source_condition(source)] if source else []),
     ]
 
     async def values(column) -> list[schemas.ImageHubFacet]:
@@ -548,12 +554,19 @@ class _Source:
             le=schemas.MAX_ROWS,
             description="`next_cursor` of the last page",
         ),
+        sort: PhotoOrder | None = Query(
+            None,
+            description="Without it, a project has the last added photos first, and"
+            " everything else the newest",
+        ),
     ) -> None:
         self.mode, self.project_id = mode, project_id
         self.year, self.month, self.day = year, month, day
         self.folder = folder
         self.filters = _filter_values(filters)
         self.offset = cursor
+        default = "added" if mode == "project" else "newest"
+        self.order: PhotoOrder = sort or default
         # Joining them takes most of the time in a large library.
         self.with_links = bool(
             project_id or mode == "project" or _needs_links(self.filters)
@@ -568,21 +581,35 @@ class _Source:
         return photos.where(*in_calendar(self.year, self.month, self.day))
 
     @property
-    def is_whole_library(self) -> bool:
-        return not (self.with_links or self.folder or self.filters or self.year) and (
-            self.month is None and self.day is None
-        )
+    def is_read_by_date(self) -> bool:
+        """The whole library, or all of it with or without phone photos, the newest
+        first. The indexes have no other order."""
+        others = any(name != "source" for name in self.filters)
+        dated = self.year or self.month or self.day
+        narrowed = self.with_links or self.folder or others or dated
+        return self.order == "newest" and not narrowed
+
+    def _order(self) -> tuple[ColumnElement, bool]:
+        """What the photos are sorted by, and whether the highest value comes first."""
+        if self.order == "name":
+            return by_bytes(func.lower(models.Asset.original_filename)), False
+        if self.order == "added":
+            if self.mode == "project":
+                return models.ProjectAsset.added_at, True
+            return models.Asset.created_at, True
+        return PHOTO_DATE, self.order == "newest"
 
     def sorted(self, photos: Select, *first: ColumnElement) -> Select:
-        """The newest photos first, unless something else comes before that. A photo in
+        """In the chosen order, unless something else comes before that. A photo in
         several projects is listed once."""
-        order = models.ProjectAsset.added_at if self.mode == "project" else PHOTO_DATE
+        order, highest_first = self._order()
+        if self.with_links:
+            order = func.max(order)
+            photos = photos.group_by(models.Asset.id)
+        order = order.desc() if highest_first else order.asc()
         if self.with_links:
             # Photos without a project have no date in one.
-            order = func.max(order).desc().nulls_last()
-            photos = photos.group_by(models.Asset.id)
-        else:
-            order = order.desc()
+            order = order.nulls_last()
         return photos.order_by(*first, order, models.Asset.id)
 
 
@@ -622,7 +649,7 @@ async def list_hub_assets(
     photos = await source.photos(db, current_user.id)
     listed_ids = _listed_ids(data)
     page = {"limit": limit, "offset": source.offset}
-    if source.is_whole_library and not best_first:
+    if source.is_read_by_date and not best_first:
         found = await library_lists.newest_page(db, photos, **page)
     else:
         first: list[ColumnElement] = []
@@ -662,6 +689,7 @@ async def list_hub_assets(
 
 @router.get("/places", response_model=schemas.PhotoPlaces)
 async def list_photo_places(
+    source: schemas.PhotoSource | None = Query(None),
     db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ) -> schemas.PhotoPlaces:
@@ -672,6 +700,7 @@ async def list_photo_places(
             models.Asset.status == models.AssetStatus.READY,
             models.Asset.trashed_at.is_(None),
             models.Asset.latitude.is_not(None),
+            *([source_condition(source)] if source else []),
         )
     )
     return schemas.PhotoPlaces(
@@ -681,13 +710,14 @@ async def list_photo_places(
 
 @router.get("/similar", response_model=schemas.SimilarPhotos)
 async def list_similar_photos(
-    limit: int = Query(30, ge=1, le=100),
+    limit: int = Query(30, ge=1, le=1000),
+    source: schemas.PhotoSource | None = Query(None),
     db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ) -> schemas.SimilarPhotos:
     """Groups of photos in the library that show nearly the same, the newest first."""
     storage = PosixStorage.from_env()
-    groups = await similar.find_similar(db, current_user.id, storage)
+    groups = await similar.find_similar(db, current_user.id, storage, source)
     shown = groups[:limit]
     ids = [shot.photo.id for group in shown for shot in group.shots]
     refs = await library.project_refs(db, ids, current_user.id)
@@ -711,6 +741,16 @@ async def list_similar_photos(
             for group in shown
         ],
     )
+
+
+@router.post("/similar/keep", status_code=204)
+async def keep_similar_photos(
+    body: schemas.KeepSimilar,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    current_user: models.User = Depends(get_current_user),
+) -> None:
+    """Hides a group whose photos all stay, or brings it back."""
+    await similar.keep_all(db, current_user.id, body.asset_ids, body.kept)
 
 
 @router.get("/asset-status", response_model=schemas.ImageHubAssetStatus)

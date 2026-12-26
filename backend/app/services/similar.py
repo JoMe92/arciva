@@ -7,18 +7,20 @@ from dataclasses import dataclass, field
 from datetime import timezone
 from pathlib import PurePath
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import arciva_imaging
-from sqlalchemy import case, func, select
+from sqlalchemy import case, delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
-from ..storage import PosixStorage
 from ..constants import VIDEO_FORMATS
+from ..schemas import PhotoSource
+from ..storage import PosixStorage
 from .derivatives import THUMB_VARIANT, file_variant
 from .folders import origin_condition
 from .photo_index import PHOTO_DATE
+from .photo_source import source_condition
 
 #: What the photos show, by the content of the file. About 200 bytes each.
 _looks: dict[str, bytes | None] = {}
@@ -98,8 +100,34 @@ def _group(shots: list[Shot], storage: PosixStorage) -> list[SimilarGroup]:
     return found
 
 
+def _is_kept(group: SimilarGroup, marks: dict[UUID, UUID]) -> bool:
+    """Whether the user has decided to keep exactly these photos."""
+    found = {marks.get(id_) for shot in group.shots for id_ in shot.asset_ids}
+    return len(found) == 1 and None not in found
+
+
+async def keep_all(
+    db: AsyncSession, user_id: UUID, asset_ids: list[UUID], kept: bool
+) -> None:
+    """Leave out the group of these photos from now on, or show it again."""
+    asset, mark = models.Asset, models.KeptSimilar
+    own = list(
+        await db.scalars(
+            select(asset.id).where(asset.id.in_(asset_ids), asset.user_id == user_id)
+        )
+    )
+    await db.execute(delete(mark).where(mark.asset_id.in_(own)))
+    if kept:
+        group_id = uuid4()
+        db.add_all(mark(asset_id=id_, group_id=group_id) for id_ in own)
+    await db.commit()
+
+
 async def find_similar(
-    db: AsyncSession, user_id: UUID, storage: PosixStorage
+    db: AsyncSession,
+    user_id: UUID,
+    storage: PosixStorage,
+    source: PhotoSource | None = None,
 ) -> list[SimilarGroup]:
     """The newest groups first, and the shots of each in the order they were taken."""
     asset, state = models.Asset, models.MetadataState
@@ -125,11 +153,22 @@ async def find_similar(
             asset.format.not_in(VIDEO_FORMATS),
             # An export looks like its original, which must not go to the trash for it.
             origin_condition("original"),
+            *([source_condition(source)] if source else []),
         )
         .group_by(asset.id)
         .order_by(PHOTO_DATE, asset.original_filename)
     )
     shots = _collect_shots(list(rows))
     groups = await asyncio.to_thread(_group, shots, storage)
+    kept = models.KeptSimilar
+    marks = {
+        asset_id: group_id
+        for asset_id, group_id in await db.execute(
+            select(kept.asset_id, kept.group_id)
+            .join(asset, asset.id == kept.asset_id)
+            .where(asset.user_id == user_id)
+        )
+    }
+    groups = [group for group in groups if not _is_kept(group, marks)]
     order = {id(shot): index for index, shot in enumerate(shots)}
     return sorted(groups, key=lambda group: -order[id(group.shots[-1])])

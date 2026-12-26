@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { LOCALE } from '../../../shared/language'
 import { t } from '../../../shared/i18n'
+import { formatNumber } from '../../../shared/format'
 
 /** Most lists are complete before anybody could read a message about it. */
 const PATIENCE_MS = 400
@@ -14,7 +14,7 @@ export function LoadingNotice({ loaded, total }: { loaded: number; total?: numbe
     return () => window.clearTimeout(timer)
   }, [])
   if (!late) return null
-  const all = total && total > loaded ? total.toLocaleString(LOCALE) : null
+  const all = total && total > loaded ? formatNumber(total) : null
   return (
     <div
       role="status"
@@ -24,9 +24,9 @@ export function LoadingNotice({ loaded, total }: { loaded: number; total?: numbe
         {!loaded
           ? t('Loading photos…')
           : all
-            ? t('{loaded} of {all} files loaded…', { loaded: loaded.toLocaleString(LOCALE), all })
+            ? t('{loaded} of {all} files loaded…', { loaded: formatNumber(loaded), all })
             : t('{loaded} files loaded, more are coming…', {
-                loaded: loaded.toLocaleString(LOCALE),
+                loaded: formatNumber(loaded),
               })}
       </p>
     </div>

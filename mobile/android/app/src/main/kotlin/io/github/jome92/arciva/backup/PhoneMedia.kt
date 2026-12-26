@@ -25,10 +25,12 @@ class PhonePhoto(
     modified: Long,
     /** In milliseconds. */
     val taken: Long,
-    val albumId: String,
+    override val added: Long,
+    override val albumId: String,
     val albumName: String,
-    override val project: String? = null,
-) : SourceFile {
+) : GalleryFile {
+    override val isCamera = BackupQueue.isCamera(folder, albumName)
+    override val origin = if (BackupQueue.isCardCopy(folder)) FileOrigin.CARD else FileOrigin.GALLERY
     override val key = uri.toString()
     override val version = "$size-$modified"
 
@@ -57,7 +59,7 @@ class PhoneMedia(private val context: Context) {
     }
 
     /** The newest first. Without files that other apps are still writing. */
-    fun photos(imports: List<ImportFolder> = emptyList()): List<PhonePhoto> {
+    fun photos(): List<PhonePhoto> {
         val withPath = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
         val columns = listOfNotNull(
             FileColumns._ID,
@@ -69,6 +71,7 @@ class PhoneMedia(private val context: Context) {
             BUCKET_ID,
             BUCKET_NAME,
             DATE_TAKEN,
+            MediaColumns.DATE_ADDED,
             MediaColumns.RELATIVE_PATH.takeIf { withPath },
         )
         val photos = mutableListOf<PhonePhoto>()
@@ -77,7 +80,7 @@ class PhoneMedia(private val context: Context) {
             columns.toTypedArray(),
             // Android does not know every RAW format as an image.
             "(${FileColumns.MEDIA_TYPE} IN (?, ?)" +
-                (if (withPath) " OR ${MediaColumns.RELATIVE_PATH} LIKE '$IMPORTS/%'" else "") +
+                (if (withPath) " OR ${MediaColumns.RELATIVE_PATH} LIKE '${BackupQueue.IMPORTS}/%'" else "") +
                 ") AND ${MediaColumns.SIZE} > 0",
             arrayOf("${FileColumns.MEDIA_TYPE_IMAGE}", "${FileColumns.MEDIA_TYPE_VIDEO}"),
             "${MediaColumns.DATE_ADDED} DESC",
@@ -90,7 +93,7 @@ class PhoneMedia(private val context: Context) {
                     else -> MediaStore.Files.getContentUri("external")
                 }
                 val album = row.getString(7) ?: "Phone"
-                val folder = if (withPath) row.getString(9)?.trim('/')?.ifEmpty { null } else album
+                val folder = if (withPath) row.getString(10)?.trim('/')?.ifEmpty { null } else album
                 photos += PhonePhoto(
                     context,
                     ContentUris.withAppendedId(collection, row.getLong(0)),
@@ -101,9 +104,9 @@ class PhoneMedia(private val context: Context) {
                     modified = row.getLong(5),
                     // A picture without a date in it, such as a screenshot, has only that of the file.
                     taken = if (row.isNull(8)) row.getLong(5) * 1_000 else row.getLong(8),
+                    added = row.getLong(9) * 1_000,
                     albumId = row.getString(6) ?: "",
                     albumName = album,
-                    project = importOf(folder, imports)?.project,
                 )
             }
         }
@@ -111,12 +114,6 @@ class PhoneMedia(private val context: Context) {
     }
 
     companion object {
-        /** Here is what was copied from memory cards. */
-        const val IMPORTS = "DCIM/Arciva"
-
-        fun importOf(folder: String?, imports: List<ImportFolder>) =
-            folder?.let { imports.firstOrNull { import -> folder == import.path || folder.startsWith("${import.path}/") } }
-
         // Older versions of Android have these columns as well, only without a name for them.
         private const val DATE_TAKEN = "datetaken"
         private const val BUCKET_ID = "bucket_id"
@@ -135,12 +132,5 @@ class PhoneMedia(private val context: Context) {
             )
             else -> listOf(Manifest.permission.READ_EXTERNAL_STORAGE)
         }
-
-        /** The photos of the chosen albums, or those of the camera if nothing was chosen yet. */
-        fun chosen(photos: List<PhonePhoto>, albums: Set<String>?): List<PhonePhoto> =
-            photos.filter { if (albums == null) isCamera(it.folder, it.albumName) else it.albumId in albums }
-
-        fun isCamera(folder: String?, album: String) =
-            folder == "DCIM/Camera" || (folder == album && album == "Camera")
     }
 }

@@ -1,0 +1,124 @@
+package io.github.jome92.arciva.backup
+
+/** A file in the gallery of the phone. */
+interface GalleryFile : SourceFile {
+    val albumId: String
+    val isCamera: Boolean
+
+    /** When it came to the phone, in milliseconds. A picture received today can be years old. */
+    val added: Long
+}
+
+/** Photos of a card that were copied to the phone, and the project they belong to. */
+class ImportFolder(val path: String, val account: String, val project: String?, val title: String?)
+
+/** A file of this phone, and what should happen with it. */
+class Queued(
+    val file: SourceFile,
+    override val rule: String?,
+    override val project: String?,
+    /** The name of the project, in case the server does not know it yet. */
+    val title: String?,
+    /** Whether it may be sent on a metered network. */
+    val mobileData: Boolean,
+    override val asked: Boolean,
+) : SourceFile by file
+
+/** Finds out which files the backup should send, and where they belong. */
+class BackupQueue(
+    val files: List<Queued>,
+    /** For each rule, how many photos came to the phone too early for it. */
+    val leftOut: Map<String, Int>,
+    /** Photos that no rule covers. */
+    val uncovered: Int,
+) {
+    companion object {
+        /** Here is what was copied from memory cards. */
+        const val IMPORTS = "DCIM/Arciva"
+
+        /** `importsMobile` says whether copies of cards may be sent on a metered network. */
+        fun of(
+            photos: List<GalleryFile>,
+            rules: List<Rule>,
+            imports: List<ImportFolder> = emptyList(),
+            importsMobile: Boolean = false,
+            picked: List<Queued> = emptyList(),
+        ): BackupQueue {
+            val leftOut = mutableMapOf<String, Int>()
+            var uncovered = 0
+            val files = photos.mapNotNull { photo ->
+                // Somebody has asked for the import of a card. That counts more than a rule.
+                val copied = importOf(photo.folder, imports)
+                if (copied != null) {
+                    return@mapNotNull Queued(
+                        photo, null, copied.project, copied.title, importsMobile, asked = copied.project != null,
+                    )
+                }
+                val rule = BackupRules.of(rules, photo.albumId, photo.isCamera)
+                when {
+                    rule == null -> {
+                        uncovered++
+                        null
+                    }
+                    rule.leavesOut(photo.added) -> {
+                        leftOut.merge(rule.id, 1, Int::plus)
+                        null
+                    }
+                    else -> Queued(photo, rule.id, rule.project, rule.title, rule.mobileData, asked = false)
+                }
+            }
+            return BackupQueue(files + picked, leftOut, uncovered)
+        }
+
+        fun importOf(folder: String?, imports: List<ImportFolder>) =
+            folder?.let { imports.firstOrNull { import -> it.isIn(import.path) } }
+
+        fun isCardCopy(folder: String?) = folder?.isIn(IMPORTS) ?: false
+
+        private fun String.isIn(path: String) = this == path || startsWith("$path/")
+
+        fun isCamera(folder: String?, album: String) =
+            folder == "DCIM/Camera" || (folder == album && album == "Camera")
+
+        /**
+         * Whether something is left to do: the file was not sent, or its rule names another project
+         * since then. A file that failed waits until the user tries it again.
+         */
+        fun isWaiting(file: Queued, entry: Entry?, projects: Projects): Boolean {
+            if (entry == null || entry.version != file.version || entry.state == Entry.OPEN) return true
+            if (entry.state == Entry.FAILED || file.rule == null) return false
+            val project = file.project?.takeUnless(projects::isGone)
+            return project != null && entry.project != project
+        }
+    }
+}
+
+/** What the phone remembers of a file, for one server and account. */
+class Entry(
+    val version: String,
+    val state: String,
+    val reason: String? = null,
+    /** Where the file was put. */
+    val project: String? = null,
+    /** In milliseconds. 0 if an older version of the app has sent it. */
+    val doneAt: Long = 0,
+    /** Over the limit of the server. */
+    val tooLarge: Boolean = false,
+) {
+    companion object {
+        const val OPEN = "open"
+        const val DONE = "done"
+        const val FAILED = "failed"
+    }
+}
+
+/** What one server has said about the projects of one account. */
+interface Projects {
+    /** The server has it, or had it. It is never created twice, or a deleted one would come back. */
+    fun isMade(project: String): Boolean
+    fun keepMade(project: String)
+
+    /** The user has deleted it. */
+    fun isGone(project: String): Boolean
+    fun keepGone(project: String)
+}

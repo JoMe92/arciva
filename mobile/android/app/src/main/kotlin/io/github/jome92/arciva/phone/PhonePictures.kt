@@ -13,7 +13,6 @@ import android.util.LruCache
 import android.util.Size
 import android.webkit.WebResourceResponse
 import io.github.jome92.arciva.Server
-import io.github.jome92.arciva.backup.BackupDatabase
 import io.github.jome92.arciva.backup.BackupLog
 import io.github.jome92.arciva.backup.BackupSettings
 import io.github.jome92.arciva.backup.PhonePhoto
@@ -67,7 +66,7 @@ class PhonePictures(private val context: Context) {
         val account = BackupSettings(context).account ?: throw FileNotFoundException()
         // Somebody else may use the app at the moment.
         if (Offline.owner?.account != account) throw FileNotFoundException()
-        val log = BackupLog(BackupDatabase.of(context), "${Server.saved(context)} $account")
+        val log = BackupLog.of(context, Server.saved(context), account)
         val (key, version) = log.fileOf(asset) ?: throw FileNotFoundException()
         val photo = Uri.parse(key)
         if (versionOf(photo) != version) throw FileNotFoundException()

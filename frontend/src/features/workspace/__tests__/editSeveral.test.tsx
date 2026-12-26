@@ -30,12 +30,12 @@ it('resets only the open photo, or says how many', async () => {
   const all = screen.getByRole('switch', { name: 'Edit all 3 selected photos' })
   fireEvent.click(all)
   expect(await screen.findByText('Changes apply only to the open photo.')).toBeInTheDocument()
-  expect(screen.getByText('Reset removes all edits of this photo.')).toBeInTheDocument()
+  expect(screen.getByTitle('Reset removes all edits of this photo.')).toBeInTheDocument()
 
   fireEvent.click(all)
   fireEvent.click(await screen.findByRole('button', { name: 'Reset 3 photos' }))
   expect(await screen.findByText('Edits of 3 photos removed.')).toBeInTheDocument()
-  expect(screen.getByText('These photos have no edits.')).toBeInTheDocument()
+  expect(screen.getByTitle('These photos have no edits.')).toBeInTheDocument()
 
   const [undo] = screen.getAllByRole('button', { name: 'Undo' }).filter((b) => b.textContent)
   fireEvent.click(undo)

@@ -84,6 +84,7 @@ it('keeps a layer chosen until the photo is', () => {
   choose('Sky')
   expect(now.local.layer?.name).toBe('Sky')
   // The tools of the photo stay in their place, and say why they do nothing.
+  fireEvent.click(screen.getByRole('tab', { name: 'Detail' }))
   const vignette = screen.getByRole('region', { name: 'Vignette' })
   expect(vignette).toHaveTextContent('Only for the whole photo')
   expect(within(vignette).queryByRole('button')).not.toBeInTheDocument()

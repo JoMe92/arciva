@@ -66,6 +66,7 @@ export default function Tabs<T extends string>({
           className="tab"
         >
           {tab.label}
+          {tab.changed ? ' ' : null}
           {tab.changed ? (
             <span
               role="img"

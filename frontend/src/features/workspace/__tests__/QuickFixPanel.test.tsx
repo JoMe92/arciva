@@ -94,6 +94,8 @@ describe('QuickFixPanel', () => {
   it.each([true, false])('sets a tool to what suits the photo (compact: %s)', (compact) => {
     const onAuto = vi.fn()
     renderPanel(compact, onAuto)
+    // The bar of a phone still has the tool that was used last.
+    if (compact) fireEvent.click(screen.getByRole('button', { name: 'Exposure' }))
     fireEvent.click(screen.getByRole('button', { name: 'Auto exposure' }))
     openTab('Color')
     fireEvent.click(screen.getByRole('button', { name: 'Auto color' }))

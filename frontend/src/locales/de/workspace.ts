@@ -155,7 +155,6 @@ const texts: Texts = {
   'Invert mask': 'Maske umkehren',
   'Clear mask': 'Maske leeren',
   'Double-click to rename': 'Doppelklick zum Umbenennen',
-  'Actions for {name}': 'Aktionen für {name}',
   'Move {name}': '{name} verschieben',
   'Drag, or use the arrow keys': 'Ziehen, oder die Pfeiltasten nehmen',
   Layers: 'Ebenen',

@@ -185,6 +185,7 @@ On the server, stars, flags, labels and edits do not belong to a photo. They bel
 - A rule without a project only backs up. Its photos can be looked at, and the app offers to give the rule a project.
 - The backup puts a photo into the project of its rule. Every other project that the photo has on the phone is a change: after the upload, the interface puts the photo into these projects as well. That also holds for a photo whose rule has no project and which the user put into a project by hand.
 - The changes of the phone go to the photo in the project they were made in, also if the server has the file in other projects.
+- If the rule changes before the photo is sent, photos with stars or edits stay in the project in which they were made, and go into the one of the new rule as well. The interface puts them there after the upload. Photos without changes follow the rule.
 - If the project was deleted, the changes wait on the phone until the photo is in a project again (see [Rules for the backup](#rules-for-the-backup)). An answer "gone" never drops a change of the local library.
 
 ### Edit a photo before its backup
@@ -207,6 +208,10 @@ With a server, a photo of the phone is in the local library until the server has
 
 **When changes are sent.**
 
+- Each star, flag and label keeps the time at which it was set. So a new star does not make an old flag new as well, which would replace what another device has said meanwhile.
+- Of a project, only the values that the user has changed on the phone are sent.
+- Nothing is sent before the server has confirmed whose login it is.
+- Changes that the server does not take wait, with the reason. They are tried again after the user has changed the photo, or at most once a minute while the backup changes something.
 - Nobody sends changes while the app is closed. The background run sends files. Changes for a photo wait until its upload is complete, and the interface sends them when the app is open. Otherwise the protocol of changes would exist twice, in TypeScript and in Kotlin.
 - So the original of a photo can arrive at night without its edits. To keep it safe until then, **the upload itself carries the marks of the phone**: stars, flag, label, and that edits follow. The server stores the marks at once. A photo whose edits follow gets no suggested X until they have arrived.
 - Not in this change, but possible later, as a change of its own: *announced photos.* On mobile data the app sends what is small: checksum, name, date, a picture of 512 px and the changes, about 50 KB a photo. The server shows the photo as "Original still on the phone", on every device. Edits are safe before the original has moved. The original follows on Wi-Fi. `home-storage` knows such a state for originals that have not arrived at home. It is a new state on every device, so it waits.
@@ -256,6 +261,8 @@ The first page offers two ways: **"Use Arciva on this phone"** and "Connect with
 1. The user logs in. The library of the phone now belongs to this account.
 2. The user sets the rules of the backup. Photos are sent with their IDs, projects are created with theirs, changes follow. Sending a project twice changes nothing, which the server already guarantees.
 3. Until a photo has arrived, it is "On phone", as above. Nothing has to be done at once, and nothing is asked twice.
+
+If a library cannot simply go over to the account, because the account has one already or it belongs to another server, its rows are copied. The app remembers this. It offers the same library again only if something in it is newer, and then copies only that, into the same projects.
 
 **The change of the address**, in this order: first everything is in the SQLite file and confirmed, then the address of the server is saved, then the page is loaded again. If the app ends in between, the next start finds the old state or the new one, never half of both.
 

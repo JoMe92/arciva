@@ -37,22 +37,21 @@ function use(lib: Library | null) {
   answerNow = lib && answerOf(lib)
 }
 
-const accountOf = (scope: string) => scope.slice(scope.lastIndexOf(' ') + 1)
-
 /**
  * Opens the library that the app names. With `account`, only if it belongs to it: nobody sees
  * the photos and changes of another account.
  */
 export async function open(account?: string): Promise<boolean> {
   const { scope } = await status()
-  if (scope === null || (account !== undefined && scope !== '' && accountOf(scope) !== account)) {
+  const lib = scope === null ? null : new Library(scope)
+  if (!lib || (account !== undefined && !lib.alone && lib.account !== account)) {
     if (current) forgetEarlyAnswers()
     use(null)
     return false
   }
   if (current?.scope !== scope) {
     if (current) forgetEarlyAnswers()
-    use(new Library(scope))
+    use(lib)
   }
   return true
 }
@@ -85,13 +84,36 @@ export function look(): Promise<void> {
 const NOTE_MS = 1_000
 let noting: ReturnType<typeof setTimeout> | undefined
 
+/**
+ * A backup says with each photo that something is different. Changes that could not be sent are
+ * not tried again each time, as they cost requests, but once more later.
+ */
+const RELEASE_MS = 60_000
+const released = new WeakMap<Library, { at: number; next?: ReturnType<typeof setTimeout> }>()
+
+function releaseHeld(lib: Library) {
+  if (!lib.held.size) return
+  const last = released.get(lib)
+  const wait = last ? last.at + RELEASE_MS - Date.now() : 0
+  if (wait <= 0) {
+    clearTimeout(last?.next)
+    released.set(lib, { at: Date.now() })
+    lib.held.clear()
+  } else if (!last!.next)
+    last!.next = setTimeout(() => {
+      last!.next = undefined
+      releaseHeld(lib)
+      syncSoon(lib)
+    }, wait)
+}
+
 /** The app has changed rows, for example after an upload. There can be many in a row. */
 export function outsideChange() {
   noting ??= setTimeout(() => {
     noting = undefined
     const lib = current
     if (!lib) return
-    lib.held.clear()
+    releaseHeld(lib)
     noteOutside(lib).catch((error) => console.error('Changed photos are not known', error))
     syncSoon(lib)
   }, NOTE_MS)

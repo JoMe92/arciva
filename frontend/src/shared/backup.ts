@@ -57,6 +57,8 @@ export type BackupRule = RuleChoice & {
 
 export type BackupStatus = {
   enabled: boolean
+  /** Whose rules these are. Null until somebody has confirmed them. Missing in an older app. */
+  account?: string | null
   mobileData: boolean
   /** Whether the app may read the photos of the phone. Without it, the rest is missing. */
   permitted: boolean

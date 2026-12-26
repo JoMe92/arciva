@@ -380,7 +380,10 @@ describe('Library', () => {
     await waitFor(() => expect(removeFromProject).toHaveBeenCalledWith('Coast', ['one']))
     expect(await screen.findByText('The photos are no longer in Coast.')).toBeInTheDocument()
 
-    fireEvent.click(open)
+    // The selection ended when the photo was added.
+    fireEvent.click(screen.getByRole('button', { name: 'Select' }))
+    fireEvent.click(await tile('one'))
+    fireEvent.click(screen.getByRole('button', { name: 'Add to project' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Coast' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Open' }))
     expect(await screen.findByText('Workspace')).toBeInTheDocument()

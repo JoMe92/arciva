@@ -7,4 +7,6 @@ does not find it, or gets no answer at all from an older server, hides what need
 FEATURES: tuple[str, ...] = (
     # `source` of photos: with an upload, by hand, for photos from before, as a filter.
     "photo-source",
+    # `sort` of `/v1/image-hub/assets` and `/assets/compact`.
+    "library-order",
 )

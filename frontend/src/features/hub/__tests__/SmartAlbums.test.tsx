@@ -42,12 +42,12 @@ describe('smart albums', () => {
     const onOpen = show({})
     fireEvent.click(screen.getByRole('button', { name: 'Best RAW' }))
     expect(onOpen).toHaveBeenLastCalledWith(best)
-    expect(screen.queryByRole('button', { name: 'Save as album' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Save as album…' })).toBeNull()
   })
 
   it('saves the filters under a name', async () => {
     show({ filters: { ratings: [5] } })
-    fireEvent.click(screen.getByRole('button', { name: 'Save as album' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save as album…' }))
     const input = screen.getByRole('textbox', { name: 'Name of the album' })
     fireEvent.change(input, { target: { value: 'Best RAW' } })
     expect(screen.getByRole('button', { name: 'Replace' })).toBeEnabled()

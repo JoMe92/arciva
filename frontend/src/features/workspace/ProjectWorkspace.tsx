@@ -11,6 +11,7 @@ import {
   assetThumbUrl,
   assetPreviewUrl,
   getAsset,
+  linkAssetsToProject,
   listAssetProjects,
   type AssetListItem,
   type ProjectChanges,
@@ -54,6 +55,7 @@ import {
   type DateTreeYearNode,
   type DateTreeMonthNode,
   type DateTreeDayNode,
+  type DateTreeNode,
   type GridSelectOptions,
   type MobileWorkspacePanel,
   type WorkspaceFilterControls,
@@ -177,6 +179,7 @@ import {
 import { useOutboxEvents } from '../../shared/saving/useOutbox'
 import { captureTime } from '../../shared/captureTime'
 import { countLabel } from '../hub/utils'
+import { countPhotos } from '../../shared/countPhotos'
 import MeaningSearchState from '../ai/MeaningSearchState'
 import {
   moveToTrash,
@@ -189,6 +192,7 @@ import SettingsDialog from '../../components/modals/SettingsDialog'
 import SortSelect, { SortProblem } from './components/SortSelect'
 import SelectionBar from './components/SelectionBar'
 import type { PhotoActions } from './components/photoActions'
+import ToProjectDialog, { type ToProjectOptions } from './components/ToProjectDialog'
 import type { MergeKind } from '../../shared/api/photoMerges'
 import { gridSrcSet as buildGridSrcSet } from '../../shared/api/gridImages'
 import { withBase } from '../../shared/api/base'
@@ -251,6 +255,7 @@ function clampDetailZoom(value: number): number {
 const DATE_KEY_DELIM = '__'
 const UNKNOWN_VALUE = 'unknown'
 const MONTH_FORMATTER = new Intl.DateTimeFormat(LOCALE, { month: 'long' })
+const MONTH_OF_YEAR = new Intl.DateTimeFormat(LOCALE, { month: 'long', year: 'numeric' })
 
 function localizedMonthLabel(monthValue: string) {
   if (monthValue === UNKNOWN_VALUE) return t('Unknown month')
@@ -306,9 +311,23 @@ type DayBuilder = {
 
 type DateTreeBuildResult = {
   years: DateTreeYearNode[]
-  dayNodeMap: Map<string, DateTreeDayNode>
+  /** What a filter by a year, a month or a day is called, by the key of the date. */
+  dateLabels: Map<string, string>
+  /** The key of the day of each photo. */
   photoKeyMap: Map<string, string>
 }
+
+/** "August 2026", because the month alone does not say which year is shown. */
+function monthOfYearLabel(year: string, month: string) {
+  const known = year !== UNKNOWN_VALUE && month !== UNKNOWN_VALUE
+  return known
+    ? MONTH_OF_YEAR.format(new Date(Number(year), Number(month) - 1, 1))
+    : localizedMonthLabel(month)
+}
+
+/** The key of a year or a month is the start of the keys of its days. */
+const inDate = (dayKey: string | undefined, dateKey: string) =>
+  dayKey === dateKey || Boolean(dayKey?.startsWith(dateKey + DATE_KEY_DELIM))
 
 function makeMonthKey(year: string, month: string) {
   return `${year}${DATE_KEY_DELIM}${month}`
@@ -424,7 +443,7 @@ function buildDateTree(items: Photo[]): DateTreeBuildResult {
     dayBuilder.count += 1
   })
 
-  const dayNodeMap = new Map<string, DateTreeDayNode>()
+  const dateLabels = new Map<string, string>()
 
   const years: DateTreeYearNode[] = Array.from(yearMap.values())
     .sort((a, b) => b.sortValue - a.sortValue || a.label.localeCompare(b.label))
@@ -445,7 +464,7 @@ function buildDateTree(items: Photo[]): DateTreeBuildResult {
                 parentYearId: dayBuilder.parentYearId,
                 parentMonthId: dayBuilder.parentMonthId,
               }
-              dayNodeMap.set(node.id, node)
+              dateLabels.set(node.id, node.label)
               return node
             })
 
@@ -458,6 +477,7 @@ function buildDateTree(items: Photo[]): DateTreeBuildResult {
             parentYearId: monthBuilder.parentYearId,
             days,
           }
+          dateLabels.set(monthNode.id, monthOfYearLabel(monthNode.year, monthNode.month))
 
           return monthNode
         })
@@ -469,11 +489,12 @@ function buildDateTree(items: Photo[]): DateTreeBuildResult {
         year: yearBuilder.year,
         months,
       }
+      dateLabels.set(yearNode.id, yearNode.label)
 
       return yearNode
     })
 
-  return { years, dayNodeMap, photoKeyMap }
+  return { years, dateLabels, photoKeyMap }
 }
 
 function normalizeYearParam(value: string | null): string | null {
@@ -1442,7 +1463,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   // Of what the grid shows, where a RAW file and its JPEG can be one photo.
   const {
     years: dateTree,
-    dayNodeMap,
+    dateLabels,
     photoKeyMap,
   } = useMemo(() => buildDateTree(displayPhotos), [displayPhotos])
 
@@ -1454,43 +1475,44 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const normalizedMonth = useMemo(() => normalizeMonthParam(rawMonth), [rawMonth])
   const normalizedDay = useMemo(() => normalizeDayParam(rawDay), [rawDay])
 
+  // A year, a month of it, or a day of that month.
   const maybeSelectedKey = useMemo(() => {
-    if (!normalizedYear || !normalizedMonth || !normalizedDay) return null
+    if (!normalizedYear) return null
+    if (!normalizedMonth) return normalizedDay ? null : normalizedYear
+    if (!normalizedDay) return makeMonthKey(normalizedYear, normalizedMonth)
     return makeDayKey(normalizedYear, normalizedMonth, normalizedDay)
   }, [normalizedYear, normalizedMonth, normalizedDay])
 
   useEffect(() => {
     if (!maybeSelectedKey || !photosComplete) return
-    if (dayNodeMap.has(maybeSelectedKey)) return
+    if (dateLabels.has(maybeSelectedKey)) return
     const next = new URLSearchParams(searchParams)
     next.delete('year')
     next.delete('month')
     next.delete('day')
     setSearchParams(next, { replace: true })
-  }, [maybeSelectedKey, dayNodeMap, photosComplete, searchParams, setSearchParams])
+  }, [maybeSelectedKey, dateLabels, photosComplete, searchParams, setSearchParams])
 
   // Until all photos are there, its photos may still come.
-  const selectedDayKey =
-    maybeSelectedKey && (dayNodeMap.has(maybeSelectedKey) || !photosComplete)
+  const selectedDateKey =
+    maybeSelectedKey && (dateLabels.has(maybeSelectedKey) || !photosComplete)
       ? maybeSelectedKey
       : null
-  const selectedDayNode = (selectedDayKey && dayNodeMap.get(selectedDayKey)) || null
 
-  const handleDaySelect = useCallback(
-    (day: DateTreeDayNode) => {
+  const handleDateSelect = useCallback(
+    (date: DateTreeNode) => {
       const next = new URLSearchParams(searchParams)
-      if (selectedDayKey === day.id) {
-        next.delete('year')
-        next.delete('month')
-        next.delete('day')
-      } else {
-        next.set('year', day.year)
-        next.set('month', day.month)
-        next.set('day', day.day)
+      next.delete('year')
+      next.delete('month')
+      next.delete('day')
+      if (selectedDateKey !== date.id) {
+        next.set('year', date.year)
+        if (date.month) next.set('month', date.month)
+        if (date.month && date.day) next.set('day', date.day)
       }
       setSearchParams(next, { replace: true })
     },
-    [searchParams, selectedDayKey, setSearchParams]
+    [searchParams, selectedDateKey, setSearchParams]
   )
 
   const clearDateFilter = useCallback(() => {
@@ -1540,7 +1562,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         !(p.isStacked && p.pairedAssetId && matches.has(p.pairedAssetId))
       )
         return false
-      const dateMatch = !selectedDayKey || photoKeyMap.get(p.id) === selectedDayKey
+      const dateMatch = !selectedDateKey || inDate(photoKeyMap.get(p.id), selectedDateKey)
       const typeOk =
         stackPairsEnabled && p.pairId && p.pairedAssetId
           ? showJPEG || showRAW
@@ -1567,7 +1589,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     displayPhotos,
     matches,
     ranks,
-    selectedDayKey,
+    selectedDateKey,
     photoKeyMap,
     showJPEG,
     showRAW,
@@ -1796,8 +1818,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     setOnlyPicked,
     hideRejected,
     setHideRejected,
-    selectedDayLabel: selectedDayNode ? selectedDayNode.label : selectedDayKey,
-    dateFilterActive: Boolean(selectedDayKey),
+    selectedDateLabel: selectedDateKey && (dateLabels.get(selectedDateKey) ?? selectedDateKey),
+    dateFilterActive: Boolean(selectedDateKey),
     clearDateFilter,
     finder,
     resultCount: finder.meaning.unanswered ? null : visible.length,
@@ -2706,11 +2728,16 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     },
     [applyToSelection, currentAssetId, fileIdsOf, selectedPhotos, turn, visible]
   )
-  /** Takes the selected photos out of the project, or out of all of them. */
-  const handleRemovePhotos = (target: 'project' | 'trash') => {
-    if (!id) return
-    const ids = fileIdsOf(selectedPhotos)
-    if (!ids.length) return
+  /**
+   * Takes photos out of the project, or out of all of them, which one step takes back.
+   * Answers what to tell the user, and whether it worked.
+   */
+  const removePhotos = (
+    from: string,
+    ids: string[],
+    target: 'project' | 'trash',
+    message: string
+  ) => {
     const fail = async (error: unknown) => {
       const reason = error instanceof Error ? error.message : ''
       setNotice({
@@ -2731,35 +2758,79 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       try {
         // Edits that are not saved yet belong to the photos in case they come back.
         await sendNow()
-        await (target === 'trash' ? moveToTrash(ids) : removeFromProject(id, ids))
+        await (target === 'trash' ? moveToTrash(ids) : removeFromProject(from, ids))
         await refreshAssets()
         refreshOthers()
+        return true
       } catch (error) {
         await fail(error)
+        return false
       }
     }
     const restore = async () => {
       try {
-        await (target === 'trash' ? restoreFromTrash(ids) : restoreToProject(id, ids))
+        await (target === 'trash' ? restoreFromTrash(ids) : restoreToProject(from, ids))
         await refreshAssets()
         refreshOthers()
       } catch (error) {
         await fail(error)
       }
     }
-    const step = { description: t('Remove photos'), undo: restore, redo: remove }
+    const step = { description: t('Remove photos'), undo: restore, redo: () => void remove() }
     pushStep(step)
-    setNotice({
-      message:
-        target === 'trash'
-          ? t('{value} moved to the trash.', { value: countLabel(ids.length) })
-          : t('{value} removed from “{projectName}”. Still in the library.', {
-              value: countLabel(ids.length),
-              projectName,
-            }),
-      step,
+    return { notice: { message, step }, removed: remove() }
+  }
+  /** Takes the selected photos out of the project, or out of all of them. */
+  const handleRemovePhotos = (target: 'project' | 'trash') => {
+    if (!id) return
+    const ids = fileIdsOf(selectedPhotos)
+    if (!ids.length) return
+    const message =
+      target === 'trash'
+        ? t('{value} moved to the trash.', { value: countLabel(ids.length) })
+        : t('{value} removed from “{projectName}”. Still in the library.', {
+            value: countLabel(ids.length),
+            projectName,
+          })
+    setNotice(removePhotos(id, ids, target, message).notice)
+  }
+  // The photos that go to another project: as the grid counts them, and their files.
+  const [toProject, setToProject] = useState<{
+    count: number
+    ids: string[]
+    create: boolean
+  } | null>(null)
+  // Said once the dialog is gone, which would lie under it.
+  const movedNotice = useRef<ReturnType<typeof removePhotos>['notice'] | null>(null)
+  const askForProject = (create: boolean) => {
+    const ids = fileIdsOf(selectedPhotos)
+    if (!ids.length) return
+    setNotice(null)
+    movedNotice.current = null
+    setToProject({ count: selectedPhotos.length, ids, create })
+  }
+  const sendToProject = async (target: ProjectApiResponse, { keep, move }: ToProjectOptions) => {
+    if (!id || !toProject) return { added: 0, moved: false }
+    const { ids, count } = toProject
+    // Edits that are not saved yet go with the photos.
+    await sendNow()
+    const { linked } = await linkAssetsToProject(target.id, {
+      assetIds: ids,
+      inheritance: keep ? Object.fromEntries(ids.map((photoId) => [photoId, id])) : undefined,
     })
-    void remove()
+    void queryClient.invalidateQueries({
+      predicate: ({ queryKey }) => /^(imagehub-|projects$)/.test(String(queryKey[0])),
+    })
+    if (!move) return { added: linked, moved: false }
+    const { notice: said, removed } = removePhotos(
+      id,
+      ids,
+      'project',
+      t('{value} moved to “{name}”.', { value: countPhotos(count), name: target.title })
+    )
+    const moved = await removed
+    movedNotice.current = moved ? said : null
+    return { added: linked, moved }
   }
   const withSuggestion = (list: Photo[]) =>
     list.filter((photo) => openSuggestion(photo, suggestions))
@@ -3451,6 +3522,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     onCopyEdits: canCopyEdits ? copyEdits : undefined,
     onPasteEdits: canPasteEdits ? pasteEdits : undefined,
     onPasteChosen: choosePaste,
+    onToProject: actionCount > 0 && !cropping ? askForProject : undefined,
     onRemove: actionCount > 0 && !cropping ? handleRemovePhotos : undefined,
     onTurn: actionCount > 0 && !cropping ? turnSelection : undefined,
     onUpright: actionCount > 0 && !cropping ? uprightSelection : undefined,
@@ -3710,10 +3782,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                     projectOverviewPending={projectInfoMutation.isPending}
                     projectOverviewError={projectInfoErrorMessage}
                     onOpenImport={() => setImportOpen(true)}
-                    onSelectDay={handleDaySelect}
-                    selectedDayKey={selectedDayKey}
-                    selectedDay={selectedDayNode}
-                    onClearDateFilter={clearDateFilter}
+                    onSelectDate={handleDateSelect}
+                    selectedDateKey={selectedDateKey}
                     collapsed={false}
                     onCollapse={() => {}}
                     onExpand={() => {}}
@@ -3804,10 +3874,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                 projectOverviewPending={projectInfoMutation.isPending}
                 projectOverviewError={projectInfoErrorMessage}
                 onOpenImport={() => setImportOpen(true)}
-                onSelectDay={handleDaySelect}
-                selectedDayKey={selectedDayKey}
-                selectedDay={selectedDayNode}
-                onClearDateFilter={clearDateFilter}
+                onSelectDate={handleDateSelect}
+                selectedDateKey={selectedDateKey}
                 collapsed={leftPanelCollapsed}
                 onCollapse={() => setLeftPanelCollapsed(true)}
                 onExpand={() => setLeftPanelCollapsed(false)}
@@ -3953,9 +4021,28 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
               onChangeTexts: () => askForTexts(selectedPhotos),
               onChangeFilmData: () => askForFilmData(selectedPhotos),
               onExport: () => setExportDialogOpen(true),
+              onToProject: askForProject,
               onRemove: handleRemovePhotos,
             }}
             onClose={closeMenu}
+          />
+        ) : null}
+        {toProject && id ? (
+          <ToProjectDialog
+            count={toProject.count}
+            sourceId={id}
+            sourceName={projectName}
+            create={toProject.create}
+            onSend={sendToProject}
+            onOpenProject={(project) => {
+              setToProject(null)
+              navigate(`/projects/${project.id}`)
+            }}
+            onClose={() => {
+              setToProject(null)
+              if (movedNotice.current) setNotice(movedNotice.current)
+              movedNotice.current = null
+            }}
           />
         ) : null}
         {importOpen && id ? (

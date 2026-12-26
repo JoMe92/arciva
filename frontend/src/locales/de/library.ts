@@ -271,6 +271,7 @@ const texts: Texts = {
   'Name of a new project': 'Name eines neuen Projekts',
   'Could not load the projects. {message}': 'Die Projekte konnten nicht geladen werden. {message}',
   Destination: 'Ziel',
+  'New project…': 'Neues Projekt…',
   // features/hub/components/SimilarViewer.tsx
   'Back to the groups': 'Zurück zu den Gruppen',
   '{value} of {length} · Suggested': '{value} von {length} · Vorschlag',

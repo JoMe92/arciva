@@ -7,7 +7,7 @@ import {
   ChevronLeftIcon,
 } from './icons'
 import { InspectorRailButton, RailDivider } from './Buttons'
-import { DateTreeYearNode, DateTreeDayNode, ProjectOverviewData } from '../types'
+import { DateTreeMonthNode, DateTreeYearNode, DateTreeNode, ProjectOverviewData } from '../types'
 import { PROJECT_DATE_FORMAT } from '../utils'
 import { PanelSection } from './PanelSection'
 import { LOCALE } from '../../../shared/language'
@@ -32,10 +32,8 @@ export function Sidebar({
   projectOverviewPending,
   projectOverviewError,
   onOpenImport,
-  onSelectDay,
-  selectedDayKey,
-  selectedDay,
-  onClearDateFilter,
+  onSelectDate,
+  selectedDateKey,
   collapsed,
   onCollapse,
   onExpand,
@@ -58,10 +56,9 @@ export function Sidebar({
   projectOverviewPending?: boolean
   projectOverviewError?: string | null
   onOpenImport: () => void
-  onSelectDay: (day: DateTreeDayNode) => void
-  selectedDayKey: string | null
-  selectedDay: DateTreeDayNode | null
-  onClearDateFilter: () => void
+  /** Shows the photos of a year, a month or a day. The chosen one again shows all. */
+  onSelectDate: (date: DateTreeNode) => void
+  selectedDateKey: string | null
   collapsed: boolean
   onCollapse: () => void
   onExpand: () => void
@@ -143,7 +140,22 @@ export function Sidebar({
     ? 'flex flex-1 min-h-0 flex-col pb-4'
     : 'flex flex-1 min-h-0 flex-col overflow-y-auto'
 
-  const hasDateFilter = !!selectedDayKey
+  const hasDateFilter = !!selectedDateKey
+
+  // The chosen date is visible once, also after loading the page. Closing it stays possible.
+  const [shownDate, setShownDate] = useState<string | null>(null)
+  if (shownDate !== selectedDateKey) {
+    const year = dateTree.find(
+      ({ id, months }) =>
+        id === selectedDateKey || months.some((month) => holdsDate(month, selectedDateKey))
+    )
+    const month = year?.months.find((month) => holdsDate(month, selectedDateKey))
+    // Its photos may still be on their way, and then it is shown when they are there.
+    if (year || !selectedDateKey) setShownDate(selectedDateKey)
+    if (year && !expandedYears.has(year.id)) setExpandedYears(new Set(expandedYears).add(year.id))
+    if (month && !expandedMonths.has(month.id))
+      setExpandedMonths(new Set(expandedMonths).add(month.id))
+  }
 
   return (
     <aside
@@ -193,80 +205,51 @@ export function Sidebar({
               ) : null}
               {dateTree.length ? (
                 <ul className="space-y-1">
-                  {dateTree.map((yearNode) => {
-                    const isYearExpanded = expandedYears.has(yearNode.id)
-                    return (
-                      <li key={yearNode.id}>
-                        <button
-                          type="button"
-                          onClick={() => toggleYear(yearNode.id)}
-                          aria-expanded={isYearExpanded}
-                          className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-sm font-medium text-[var(--text,#1F1E1B)] hover:bg-[var(--surface-subtle,#FBF7EF)]"
-                        >
-                          <ChevronRightIcon
-                            className={`h-3 w-3 text-[var(--text-muted,#6B645B)] transition-transform ${isYearExpanded ? 'rotate-90' : ''}`}
-                            aria-hidden="true"
-                          />
-                          <span>{yearNode.year}</span>
-                          <span className="ml-auto text-xs text-[var(--text-muted,#6B645B)]">
-                            {yearNode.count}
-                          </span>
-                        </button>
-                        {isYearExpanded ? (
-                          <ul className="ml-4 mt-1 space-y-1 border-l border-[var(--border,#EDE1C6)] pl-2">
-                            {yearNode.months.map((monthNode) => {
-                              const isMonthExpanded = expandedMonths.has(monthNode.id)
-                              return (
-                                <li key={monthNode.id}>
-                                  <button
-                                    type="button"
-                                    onClick={() => toggleMonth(monthNode.id)}
-                                    aria-expanded={isMonthExpanded}
-                                    className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-xs font-medium text-[var(--text,#1F1E1B)] hover:bg-[var(--surface-subtle,#FBF7EF)]"
-                                  >
-                                    <ChevronRightIcon
-                                      className={`h-3 w-3 text-[var(--text-muted,#6B645B)] transition-transform ${isMonthExpanded ? 'rotate-90' : ''}`}
-                                      aria-hidden="true"
-                                    />
-                                    <span>{monthNode.label}</span>
-                                    <span className="ml-auto text-[11px] text-[var(--text-muted,#6B645B)]">
-                                      {monthNode.count}
-                                    </span>
-                                  </button>
-                                  {isMonthExpanded ? (
-                                    <ul className="ml-4 mt-1 space-y-0.5 border-l border-[var(--border,#EDE1C6)] pl-2">
-                                      {monthNode.days.map((dayNode) => {
-                                        const isSelected = selectedDayKey === dayNode.id
-                                        return (
-                                          <li key={dayNode.id}>
-                                            <button
-                                              type="button"
-                                              onClick={() => onSelectDay(dayNode)}
-                                              aria-current={isSelected ? 'date' : undefined}
-                                              className={`flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-xs transition ${
-                                                isSelected
-                                                  ? 'bg-[var(--river-100,#E3F2F4)] font-semibold text-[var(--river-700,#2F5F62)]'
-                                                  : 'text-[var(--text,#1F1E1B)] hover:bg-[var(--surface-subtle,#FBF7EF)]'
-                                              }`}
-                                            >
-                                              <span>{dayNode.label}</span>
-                                              <span className="ml-auto text-[11px] opacity-70">
-                                                {dayNode.count}
-                                              </span>
-                                            </button>
-                                          </li>
-                                        )
-                                      })}
-                                    </ul>
-                                  ) : null}
-                                </li>
-                              )
-                            })}
-                          </ul>
-                        ) : null}
-                      </li>
-                    )
-                  })}
+                  {dateTree.map((yearNode) => (
+                    <li key={yearNode.id}>
+                      <DateRow
+                        label={yearNode.label}
+                        count={yearNode.count}
+                        level="year"
+                        selected={selectedDateKey === yearNode.id}
+                        expanded={expandedYears.has(yearNode.id)}
+                        onToggle={() => toggleYear(yearNode.id)}
+                        onSelect={() => onSelectDate(yearNode)}
+                      />
+                      {expandedYears.has(yearNode.id) ? (
+                        <ul className="ml-4 mt-1 space-y-1 border-l border-[var(--border,#EDE1C6)] pl-2">
+                          {yearNode.months.map((monthNode) => (
+                            <li key={monthNode.id}>
+                              <DateRow
+                                label={monthNode.label}
+                                count={monthNode.count}
+                                level="month"
+                                selected={selectedDateKey === monthNode.id}
+                                expanded={expandedMonths.has(monthNode.id)}
+                                onToggle={() => toggleMonth(monthNode.id)}
+                                onSelect={() => onSelectDate(monthNode)}
+                              />
+                              {expandedMonths.has(monthNode.id) ? (
+                                <ul className="ml-4 mt-1 space-y-0.5 border-l border-[var(--border,#EDE1C6)] pl-2">
+                                  {monthNode.days.map((dayNode) => (
+                                    <li key={dayNode.id}>
+                                      <DateRow
+                                        label={dayNode.label}
+                                        count={dayNode.count}
+                                        level="day"
+                                        selected={selectedDateKey === dayNode.id}
+                                        onSelect={() => onSelectDate(dayNode)}
+                                      />
+                                    </li>
+                                  ))}
+                                </ul>
+                              ) : null}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : null}
+                    </li>
+                  ))}
                 </ul>
               ) : photosLoading ? null : (
                 <p className="text-xs text-[var(--text-muted,#6B645B)]">
@@ -389,6 +372,70 @@ export function Sidebar({
         </div>
       ) : null}
     </aside>
+  )
+}
+
+/** Whether a date is this month or one of its days. */
+const holdsDate = ({ id, days }: DateTreeMonthNode, date: string | null) =>
+  id === date || days.some((day) => day.id === date)
+
+const DATE_ROW_TEXT = { year: 'text-sm', month: 'text-xs', day: 'text-xs' }
+
+/** The name shows the photos of this time, the arrow what it consists of. */
+function DateRow({
+  label,
+  count,
+  level,
+  selected,
+  expanded = false,
+  onToggle,
+  onSelect,
+}: {
+  label: string
+  count: number
+  level: 'year' | 'month' | 'day'
+  selected: boolean
+  expanded?: boolean
+  /** Not for a day, which has nothing below it. */
+  onToggle?: () => void
+  onSelect: () => void
+}) {
+  return (
+    <div
+      className={`flex items-stretch rounded-md transition ${DATE_ROW_TEXT[level]} ${
+        selected
+          ? 'bg-[var(--river-100,#E3F2F4)] font-semibold text-[var(--river-700,#2F5F62)]'
+          : `text-[var(--text,#1F1E1B)] hover:bg-[var(--surface-subtle,#FBF7EF)] ${level === 'day' ? '' : 'font-medium'}`
+      }`}
+    >
+      {onToggle ? (
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={expanded}
+          aria-label={
+            level === 'year'
+              ? say('Months of {label}', { label })
+              : say('Days of {label}', { label })
+          }
+          className="flex w-7 flex-none items-center justify-center rounded-md pointer-coarse:w-11"
+        >
+          <ChevronRightIcon
+            className={`h-3 w-3 text-[var(--text-muted,#6B645B)] transition-transform ${expanded ? 'rotate-90' : ''}`}
+            aria-hidden="true"
+          />
+        </button>
+      ) : null}
+      <button
+        type="button"
+        onClick={onSelect}
+        aria-current={selected ? 'date' : undefined}
+        className={`flex min-w-0 flex-1 items-center gap-2 rounded-md py-1 pr-2 text-left pointer-coarse:min-h-11 ${onToggle ? '' : 'pl-2'}`}
+      >
+        <span className="truncate">{label}</span>
+        <span className="ml-auto text-[11px] font-normal opacity-70">{count}</span>
+      </button>
+    </div>
   )
 }
 

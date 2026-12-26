@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { ChevronRightIcon } from '../../workspace/components/icons'
+import { ChevronRightIcon, PlusIcon } from '../../workspace/components/icons'
 import { withBase } from '../../../shared/api/base'
 import { listProjects, type ProjectApiResponse } from '../../../shared/api/projects'
 import { t } from '../../../shared/i18n'
@@ -10,7 +10,10 @@ const rowClass =
 
 type ProjectPickerProps = {
   onPick: (project: ProjectApiResponse) => void
-  onCreate: (title: string) => void
+  /** Creates a project that has only a name. */
+  onCreate?: (title: string) => void
+  /** Leads to the fields of a new project instead. */
+  onNew?: () => void
   /** Offers to go on without a project. */
   onNone?: () => void
   noneLabel?: string
@@ -22,6 +25,7 @@ type ProjectPickerProps = {
 export default function ProjectPicker({
   onPick,
   onCreate,
+  onNew,
   onNone,
   noneLabel,
   unavailable,
@@ -32,29 +36,37 @@ export default function ProjectPicker({
 
   return (
     <div className="flex flex-col gap-4">
-      <form
-        className="flex gap-2"
-        onSubmit={(event) => {
-          event.preventDefault()
-          const name = title.trim()
-          if (name) onCreate(name)
-        }}
-      >
-        <input
-          value={title}
-          onChange={(event) => setTitle(event.target.value)}
-          aria-label={t('Name of a new project')}
-          placeholder={t('New project')}
-          className="h-11 min-w-0 flex-1 rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-4 text-base lg:text-sm"
-        />
-        <button
-          type="submit"
-          disabled={!title.trim()}
-          className="h-11 rounded-full bg-[var(--primary,#A56A4A)] px-5 text-[13px] font-semibold text-[var(--primary-contrast,#FFFFFF)] disabled:opacity-45"
-        >
-          {t('Create')}
+      {onNew ? (
+        <button type="button" onClick={onNew} className="btn btn--secondary self-start">
+          <PlusIcon className="h-4 w-4" aria-hidden="true" />
+          {t('New project…')}
         </button>
-      </form>
+      ) : null}
+      {onCreate ? (
+        <form
+          className="flex gap-2"
+          onSubmit={(event) => {
+            event.preventDefault()
+            const name = title.trim()
+            if (name) onCreate(name)
+          }}
+        >
+          <input
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+            aria-label={t('Name of a new project')}
+            placeholder={t('New project')}
+            className="h-11 min-w-0 flex-1 rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-4 text-base lg:text-sm"
+          />
+          <button
+            type="submit"
+            disabled={!title.trim()}
+            className="h-11 rounded-full bg-[var(--primary,#A56A4A)] px-5 text-[13px] font-semibold text-[var(--primary-contrast,#FFFFFF)] disabled:opacity-45"
+          >
+            {t('Create')}
+          </button>
+        </form>
+      ) : null}
       {error && !data ? (
         <p role="alert" className="text-sm text-[var(--danger,#C73A37)]">
           {t('Could not load the projects. {message}', { message: error.message })}

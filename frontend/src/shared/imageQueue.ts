@@ -1,13 +1,21 @@
 /**
+ * How the server is reached, once it has answered. The page itself does not tell, because
+ * the service worker or the app may have it.
+ */
+let protocol = ''
+if (typeof PerformanceObserver !== 'undefined')
+  new PerformanceObserver((list) => {
+    for (const entry of list.getEntries() as PerformanceResourceTiming[])
+      if (entry.initiatorType !== 'link' && entry.nextHopProtocol) protocol = entry.nextHopProtocol
+  }).observe({ type: 'resource', buffered: true })
+
+/**
  * Browsers open six connections to a server that speaks HTTP/1.1, as Arciva does itself.
  * Two more images wait in the browser, so that no connection idles until the next frame.
  * Behind a proxy with a newer protocol, more images on their way hide the distance.
  */
-function mostAtOnce() {
-  const [page] = performance.getEntriesByType?.('navigation') ?? []
-  const protocol = (page as PerformanceNavigationTiming | undefined)?.nextHopProtocol
-  return protocol === 'http/1.1' ? 8 : 24
-}
+const mostAtOnce = () => (protocol === 'http/1.1' ? 8 : 24)
+
 /** Only for images whose events are lost. They must not hold up all others for ever. */
 const LOST_MS = 30_000
 
@@ -63,4 +71,10 @@ export function loadNext() {
 export function queueImage(image: HTMLImageElement, start: () => void): () => void {
   waiting.set(image, start)
   return () => void waiting.delete(image)
+}
+
+/** For tests, where no image ever arrives. */
+export function forgetImages() {
+  waiting.clear()
+  loading = 0
 }

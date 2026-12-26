@@ -4,8 +4,8 @@ import type { DevicesOverview } from '../../shared/api/helpers'
 import { fetchHomeStorage, HOME_KEY } from '../../shared/api/homeStorage'
 import { fetchOriginalsPlace } from '../../shared/api/processing'
 import { ComputerIcon, DriveIcon, ServerIcon } from './icons'
-import StateSign from './StateSign'
-import { STORAGE_STATES, type Tone } from './words'
+import StateSign, { type Tone } from '../../components/StateSign'
+import { STORAGE_STATES } from './words'
 import { t } from '../../shared/i18n'
 
 type Part = {

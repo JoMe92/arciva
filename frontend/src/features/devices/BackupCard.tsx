@@ -3,8 +3,8 @@ import { BACKUP_KEY, backUpNow, fetchBackup, type Backup } from '../../shared/ap
 import { fetchHomeStorage, HOME_KEY, type StorageAgent } from '../../shared/api/homeStorage'
 import { formatBytes } from '../../shared/formatBytes'
 import { formatTime } from '../auth/formatTime'
-import StateSign from './StateSign'
-import { photos, type Tone } from './words'
+import StateSign, { type Tone } from '../../components/StateSign'
+import { photos } from './words'
 import { fromServer, t } from '../../shared/i18n'
 
 function signOf(backup: Backup): { word: string; tone: Tone } {

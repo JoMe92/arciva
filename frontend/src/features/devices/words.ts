@@ -1,5 +1,6 @@
 import type { Helper, HelperState, Helping, WorkKind } from '../../shared/api/helpers'
 import type { StorageState } from '../../shared/api/homeStorage'
+import type { Tone } from '../../components/StateSign'
 import { formatTime } from '../auth/formatTime'
 import { t } from '../../shared/i18n'
 import { LOCALE } from '../../shared/language'
@@ -23,9 +24,6 @@ export const KINDS: Record<WorkKind, { name: string; hint: string }> = {
     hint: t('Each film, HDR photo or panorama is one piece of work.'),
   },
 }
-
-/** How much the state asks for: none, attention, or that all is well. */
-export type Tone = 'good' | 'quiet' | 'warning'
 
 /** The storage at home, on its card and in the overview. */
 export const STORAGE_STATES: Record<StorageState, { word: string; tone: Tone; hint?: string }> = {

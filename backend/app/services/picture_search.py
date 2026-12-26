@@ -10,7 +10,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Sequence
-from typing import NamedTuple
+from typing import Literal, NamedTuple
 from uuid import UUID
 
 import numpy as np
@@ -34,6 +34,9 @@ MIN_ALIKE = 0.7
 _CHUNK = 4000
 #: How long the model stays in memory after a search.
 KEEP_SECONDS = 300
+
+#: Not yet: the files of the model are loading, or no photo was looked at so far.
+LookState = Literal["on", "waiting", "off"]
 
 _release: asyncio.TimerHandle | None = None
 
@@ -75,6 +78,14 @@ async def is_ready(db: AsyncSession, user_id: UUID) -> bool:
     if not (await photo_scan.load_settings(db, user_id)).things:
         return False
     return (await db.execute(_looks(user_id).limit(1))).first() is not None
+
+
+async def state(db: AsyncSession, user_id: UUID) -> LookState:
+    """For the settings, which tell apart what is off and what only takes time."""
+    if await is_ready(db, user_id):
+        return "on"
+    things = (await photo_scan.load_settings(db, user_id)).things
+    return "waiting" if things else "off"
 
 
 async def _compare(

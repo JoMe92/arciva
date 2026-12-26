@@ -210,6 +210,29 @@ Each account SHALL choose, apart from each other, whether a text service prepare
 - **WHEN** Claude Code chooses the photos and the limit of its plan is reached
 - **THEN** the search says so, and the paid service is not asked instead
 
+### Requirement: Settings explain the search
+The settings of the search by meaning SHALL say whether a search by description is ready and with what, SHALL say that it needs no key, and SHALL show its two steps apart from each other: the ways in which candidates are found, each with whether it is on for the account, and who chooses the photos. The ways SHALL be the search words that the chosen program or service makes from the question, the look of the photos, and the comparison of the meaning by the text service. For the look, the settings SHALL tell apart that it is compared, that the server is not ready for it yet, and that the user has not turned it on, and SHALL say where to turn it on. For the comparison by the text service, the settings SHALL say that it is optional, that it saves the request for search words if there are more descriptions than the AI reads, that the service bills it, and what is sent there. For each choice of who chooses the photos, they SHALL say who pays for it.
+
+#### Scenario: No key
+- **WHEN** a user without a key opens the settings
+- **THEN** the search words are shown as on, the look as on if it is compared, and the comparison by the text service as off and optional
+
+#### Scenario: The chosen program is signed out
+- **WHEN** the program that chooses the photos is not signed in any more
+- **THEN** the settings say that it is not ready, and do not show the search words as on
+
+#### Scenario: Look not turned on
+- **WHEN** a user has not turned on the recognition of things
+- **THEN** the look is shown as off, with the name of the switch that turns it on
+
+#### Scenario: Descriptions are still prepared
+- **WHEN** a user has a key and the text service has not prepared nearly all descriptions yet
+- **THEN** the settings show how many are prepared, and say that searches work as without a key until then
+
+#### Scenario: Older server
+- **WHEN** the app is newer than its server, which does not say whether the look is compared
+- **THEN** the settings leave the look out instead of guessing
+
 ### Requirement: Own key for the text service
 Users SHALL be able to enter, replace and remove a key in the settings. It SHALL be tried before it is saved, stored encrypted, used only for their account, and never be sent back or written to a log; only its last four characters SHALL be shown. The settings SHALL warn if the connection is not encrypted, and SHALL say why the service refuses a key. An own key SHALL replace that of the server. The address of the service SHALL only be set by the server. No restart SHALL be needed.
 

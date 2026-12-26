@@ -117,7 +117,7 @@ Use this command even if you already use Claude Code or Codex: Arciva keeps its 
 
 **Assistant** (✦) now appears on every page. **Turn off** stops everything. Each account in Arciva signs in and decides for itself.
 
-[Configuration](configuration.md#upright-photos-and-ai) has more settings, for example another model. A key for a [faster search](user-guide/suggestions.md#search-by-meaning) is entered in **Settings → AI**.
+[Configuration](configuration.md#upright-photos-and-ai) has more settings, for example another model. The search by meaning needs nothing else. A key for TensorX is optional: it [saves one request per search](user-guide/suggestions.md#search-by-meaning), and is entered in **Settings → AI**.
 
 ## If something does not work
 

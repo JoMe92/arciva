@@ -89,6 +89,7 @@ async def test_own_key_is_encrypted_and_never_sent_back(
     caplog.set_level(logging.DEBUG)
     before = (await client.get(SETTINGS)).json()
     assert (before["key"], before["chooser"]) == (None, "claude")
+    assert before["candidates"] == photo_search.CANDIDATES
 
     response = await client.put(KEY, json={"key": f" {OWN_KEY}\n"})
     state = response.json()

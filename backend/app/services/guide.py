@@ -227,10 +227,16 @@ TOPICS: dict[str, Topic] = {
     "ai": Topic(
         "Settings, AI. When on, each imported photo is described, turned upright and "
         "gets suggested stars, shown apart from the user's own until taken over with "
-        "“Use AI ratings”. A small version of each photo goes to the provider and counts "
-        "towards the user's plan. “Analyze” does the same for older photos. “Search by "
-        "meaning” there: who chooses the photos (Claude Code, Codex or TensorX), and an "
-        "own TensorX key, which is billed there.",
+        "“Use AI ratings”. A small version of each photo goes to the provider and "
+        "counts towards the user's plan. “Analyze” does the same for older photos. "
+        "“Search by meaning” there shows the two steps of a search, and neither needs "
+        "a key. “1. Find candidates” lists the ways and whether each is on: “Search "
+        "words”, which the chosen program makes from the question; the “Look of the "
+        "photos”, compared on the server while “Find animals and things” is on; and, "
+        "only with an own key, a comparison of the meaning by TensorX, which TensorX "
+        "bills and which saves the request for search words that more than 120 "
+        "described photos need. “2. Choose the photos”: Claude Code or Codex with the "
+        "user's plan, or TensorX with the key, billed per search.",
         "settings",
         section="ai",
     ),

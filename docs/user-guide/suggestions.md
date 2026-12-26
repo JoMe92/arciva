@@ -130,19 +130,30 @@ If only the look is available, it answers alone, and a search starts by itself w
 
 **Date, stars and names** in your question are conditions: "Anna am Strand, Sommer 2024" or "sunset last year with 4 stars". Each is shown below the search. If one was misread, tap it to search without it. Arciva understands them in English and German, for example `June 2024`, `24.12.2023`, `before 2020`, `letzten Sommer`, `last 7 days`, `mindestens 3 Sterne`, and the names from [People and things](#people-and-things). Seasons are those of the northern half of the earth. Conditions are read on your server, and are not sent as part of the question. A question with nothing but conditions, such as "photos from June 2024", asks no AI at all.
 
-A search by description has two steps, and in **Settings → AI → Search by meaning** you decide who does them:
+**Settings → AI → Search by meaning** says whether the search is ready, and with what. A search by description has two steps, and neither needs a key.
 
-1. **Find candidates.** Without anything else, the program below turns your question into search words. With a key for [TensorX](https://tensorx.ai/), that service compares the meaning of your question with all descriptions instead.
-2. **Choose the photos.** Claude Code, Codex or TensorX reads up to 120 descriptions and decides which photos fit.
+![The settings of the search by meaning, with the ways to find candidates and the choice of who chooses the photos](images/ai-search-settings.webp "Each way says whether it is on. Here, the search works with Claude Code and the look of the photos, without a key.")
+
+**1. Find candidates.** If more than 120 photos have a description, Arciva first picks the 120 that could fit, in every way that is on:
+
+| Way | What happens | On with |
+| --- | --- | --- |
+| **Search words** | Claude Code or Codex turns your question into search words, and Arciva looks for them in the descriptions | [The AI](#switch-on-the-ai) |
+| **Look of the photos** | Your server compares the question with what the photos look like. Nothing is sent, and it costs nothing | **Find animals and things** |
+| **Comparison by TensorX** | [TensorX](https://tensorx.ai/) compares the meaning of your question with every description | A key of your own |
+
+With up to 120 descriptions, this step is not needed: all of them are read in step 2. The look of the photos also finds those without a description.
+
+**2. Choose the photos.** An AI reads description, date and stars of the candidates and decides which photos fit. You choose which one:
 
 | Who chooses | What it costs |
 | --- | --- |
-| Claude Code or Codex | A part of your plan, which photos and the assistant need as well |
-| TensorX | About one US cent per search, in December 2026 |
+| Claude Code or Codex | A part of your plan for it. Photos and the assistant need the plan of the program that your server uses as well |
+| TensorX | About one US cent per search, in December 2026. Your plan is only used if TensorX gives no answer |
 
-Finding candidates with TensorX costs much less: about 7 US cents once for the descriptions of 10,000 photos, and next to nothing per search. **Search by itself** starts a search when no photo has the words you typed. It is only available if TensorX chooses.
+**What a key for TensorX changes.** The search works without one. With a key, TensorX compares meanings in step 1, so Claude Code or Codex no longer has to make search words: with more than 120 descriptions, it is asked once per search instead of twice. With fewer, a key changes nothing in step 1. This costs about 7 US cents once for the descriptions of 10,000 photos, and next to nothing per search. Whether it also finds better photos has not been measured. Only with a key can TensorX also choose the photos in step 2, and only then is there **Search by itself**, which starts a search when no photo has the words you typed.
 
-**Add a key:** create one only for Arciva in your account at TensorX, with a spend limit if it is offered there. Then choose **Add TensorX key**. Arciva tries it, stores it encrypted and never shows it again. TensorX receives descriptions, dates, ratings and your questions, never photos. **Remove key** stops this. If the key no longer works, the settings say so, and searches go on without it.
+**Add a key:** create one only for Arciva in your account at TensorX, with a spend limit if it is offered there. Then choose **Add TensorX key**. Arciva tries it, stores it encrypted and never shows it again. TensorX receives descriptions, dates, ratings and your questions, never photos. Until nearly all descriptions are prepared there, searches work as without a key. The switch beside **Comparison by TensorX** stops the comparison and keeps the key, and **Remove key** removes it. If the key no longer works, the settings say so, and searches go on without it.
 
 ![Four photos of waterfalls found by meaning](images/ai-search.webp "\"Tosendes Wasser\" is German for roaring water.")
 

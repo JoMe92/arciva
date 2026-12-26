@@ -26,6 +26,9 @@ const LIBRARY: ShortcutSection = {
   title: t('Library'),
   keys: [
     ['/', t('Search the photos')],
+    [t('Arrow keys'), t('Move between photos')],
+    [t('Shift + arrow keys'), t('Select more photos in the grid')],
+    [t('Space'), t('Select the photo with the frame')],
     [t('Ctrl + A'), t('Select all photos')],
     ['L', t('Add the selected photos to a project')],
     ['E', t('Export the selected photos')],

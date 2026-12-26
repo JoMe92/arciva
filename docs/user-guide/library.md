@@ -25,7 +25,7 @@ If you come back within a few minutes, the library is as you left it.
 
 ## Work with several photos
 
-Click the circle at the top right of a photo, which appears below the mouse, and then more photos. Or choose **Select** first, on a phone as well, and then tap the photos or **Select all**. `Ctrl` with a click also selects. The most common actions are above the photos, on a phone at the bottom, and all others under **More**. You can then:
+Click the circle at the top right of a photo, which appears below the mouse, and then more photos. Or choose **Select** first, on a phone as well, and then tap the photos or **Select all**. `Ctrl` with a click also selects, and `Shift` with a click selects all photos on the way from the last one. The most common actions are above the photos, on a phone at the bottom, and all others under **More**. You can then:
 
 - **Add to project**, an existing or a new one
 - **Export**
@@ -102,6 +102,8 @@ Exported photos contain the place only [if you want it](exporting.md).
 Photos in the trash do not appear in projects, in the library or in exports.
 
 ![The trash with two photos](images/trash.webp "Select photos to restore them.")
+
+Click a photo to see it large before you decide. Select several the same way as in the library.
 
 - **Restore** puts them back, also into their projects and with their edits.
 - **Delete for good** and **Empty trash** cannot be undone.

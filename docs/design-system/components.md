@@ -164,11 +164,13 @@ One line, on a desktop with the pages of the library as a second one: back or lo
 
 ## Action bar
 
-`ActionBar.tsx` takes the place of the navigation while photos are chosen on a phone. 3 to 5 actions with icon and short name, deleting is last. The full name is the `aria-label`. Everything else gets `more` and is in the menu **More**, before deleting. On a desktop, the actions of the library are above the photos by the same rule, with icon and full name: at most five and **More**.
+`ActionBar.tsx` takes the place of the navigation while photos are chosen on a phone. 3 to 5 actions with icon and short name, deleting is last. The full name is the `aria-label`. Everything else gets `more` and is in the menu **More**, before deleting. On a desktop, the actions of the library are above the photos by the same rule, with icon and full name: at most five and **More**. With `onPhoto`, the bar stands in the dark frame of an open photo, and a line keeps deleting apart.
 
 ## Selection
 
-`SelectMark.tsx` has the circle that says whether a photo is selected, white with `--primary` and a check mark. `SelectButton` is the same circle as a button for wide screens, where a click on the photo does something else: it appears below the mouse, and always for selected photos and on touch screens. Selected tiles also have a frame in `--primary`.
+`SelectMark.tsx` has the circle that says whether a photo is selected, white with `--primary` and a check mark. `SelectButton` is the same circle as a button for wide screens, where a click on the photo does something else: it appears below the mouse, and always for selected photos and on touch screens. With `row`, it stands at the end of a row of a list. Selected tiles also have a frame in `--primary`.
+
+Selecting works the same in the library and the trash: a click opens a photo, and the circle, `Ctrl`, `Shift` or **Select** begin a selection, in which a click selects. On a phone, a long press does it, and the actions are in the bar at the bottom. **Similar photos** is another task: there, every photo has a button that marks it for the trash, because the photos are compared and not collected.
 
 ## Dialog
 
@@ -242,7 +244,8 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 ## Lists and data
 
 - **Row:** at least 44 px high, title in `text-body font-semibold`, below it `text-caption text-text-muted`. The whole row can be tapped, and gets `--surface-hover`.
-- **Tree:** `FolderTree.tsx` for folders in folders. The arrow opens a folder, its name shows the photos. Each level is 16 px further in.
+- **Tree:** `FolderTree.tsx` for folders in folders. The arrow opens a folder, its name shows the photos. Each level is 16 px further in. `DateTree.tsx` looks the same, for years, months and days that are loaded once they are opened.
+- **Long grid:** `VirtualizedAssetGrid.tsx`. The Tab key stops at one photo, the arrow keys, Home and End move from there, and with `onKeySelect`, Space and Shift select (`useGridFocus.ts`).
 - **Name and value:** `KeyDataGrid.tsx`.
 - **Table:** a real `table` with `th`, only on wide screens. On a phone the rows become a list.
 

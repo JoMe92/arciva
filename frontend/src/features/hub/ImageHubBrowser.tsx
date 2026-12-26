@@ -435,7 +435,11 @@ export default function ImageHubBrowser({
     onTilesLoaded?.(tiles)
   }, [onTilesLoaded, tiles])
   const total = assetQuery.data?.pages[0]?.total ?? 0
-  const totalLabel = !unanswered ? countLabel(total) : meaning.pending ? t('Searching…') : t('No answer')
+  const totalLabel = !unanswered
+    ? countLabel(total)
+    : meaning.pending
+      ? t('Searching…')
+      : t('No answer')
   const words = debouncedSearch.trim()
   const none =
     Boolean(words && !meaning.active && assetQuery.data) &&
@@ -524,7 +528,6 @@ export default function ImageHubBrowser({
   )
   useEffect(() => onPickingChanged?.(picking), [onPickingChanged, picking])
   useBack(picking && mode === 'page', () => setPicked(null))
-  // Photos that are still loading would be missing without a notice.
   const selectable = useMemo(
     () =>
       mode === 'select'
@@ -532,13 +535,20 @@ export default function ImageHubBrowser({
         : tiles,
     [currentProjectId, mode, tiles]
   )
-  const pickAll =
-    selectable.length && !hasNextPage
-      ? () => {
-          if (mode === 'select') onSelect?.(selectable.map(knownTile), true)
-          else setPicked(new Set(tiles.map((tile) => tile.id)))
-        }
-      : undefined
+  const pickAll = selectable.length
+    ? () => {
+        // Those that are still loading would be missing, and nobody would know.
+        if (hasNextPage)
+          setNotice({
+            message: t(
+              '{loaded} of {total} are loaded. You can select all of them once the rest is there.',
+              { loaded: tiles.length.toLocaleString(LOCALE), total: countLabel(total) }
+            ),
+          })
+        else if (mode === 'select') onSelect?.(selectable.map(knownTile), true)
+        else setPicked(new Set(tiles.map((tile) => tile.id)))
+      }
+    : undefined
   const allSelected = useMemo(
     () =>
       mode === 'select' &&
@@ -566,6 +576,16 @@ export default function ImageHubBrowser({
       } else if (!next.delete(tile.id)) next.add(tile.id)
       return next
     })
+  }
+
+  /** With the keyboard: the photo with the focus, or all on the way from another one. */
+  const keyPick = (tile: HubTile, from?: HubTile) => {
+    if (tile.phone || from?.phone) return
+    const isPicked = (id: string) =>
+      Boolean(mode === 'select' ? selectedIds?.has(id) : picked?.has(id))
+    if (from && !isPicked(from.id)) pick(from, false)
+    if (from) lastPickedRef.current = from.id
+    pick(tile, Boolean(from))
   }
 
   const refreshAll = useCallback(
@@ -1020,7 +1040,8 @@ export default function ImageHubBrowser({
       : {}
   )
   useEditShortcuts({
-    onSelectAll: pickAll,
+    // Without photos as well, or the browser would mark the text of the page.
+    onSelectAll: pickAll ?? (() => undefined),
     inDialog: mode === 'select',
     onTurn: pickedTiles.length
       ? (quarters) => ifNotTooMany(pickedTiles, () => turnTiles(pickedTiles, quarters))()
@@ -1676,8 +1697,14 @@ export default function ImageHubBrowser({
                       }
                       onClick={(event) => {
                         if (tile.phone) setPhonePhoto(tile.phone)
-                        // Ctrl selects in every grid, without a button before.
-                        else if (mode === 'select' || picked || event.ctrlKey || event.metaKey)
+                        // Ctrl and Shift select in every grid, without a button before.
+                        else if (
+                          mode === 'select' ||
+                          picked ||
+                          event.ctrlKey ||
+                          event.metaKey ||
+                          event.shiftKey
+                        )
                           pick(tile, event.shiftKey)
                         else showPhoto(tile)
                       }}
@@ -1690,6 +1717,7 @@ export default function ImageHubBrowser({
                     />
                   )}
                   onScrollMetrics={handleScrollMetrics}
+                  onKeySelect={keyPick}
                   dateLabel={
                     tab === 'project' ? undefined : (tile) => photoMonthLabel(tile.primary)
                   }
@@ -1759,6 +1787,8 @@ export default function ImageHubBrowser({
             onAdd={() => setAdding([openTile])}
             onTurn={(quarters) => turnTiles([openTile], quarters)}
             onChangeDate={() => askForDate([openTile])}
+            onChangePlace={() => askForPlace([openTile])}
+            onChangeTexts={() => askForTexts([openTile])}
             onExport={() => askForExport([openTile])}
             onShowDetails={() => setDetailsShown(true)}
             onDelete={trashOpenPhoto}

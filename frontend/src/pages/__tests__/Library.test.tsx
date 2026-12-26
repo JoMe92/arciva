@@ -466,11 +466,14 @@ describe('Library', () => {
     renderLibrary()
     fireEvent.click(await tile('one'))
     const viewer = await screen.findByRole('dialog')
-    const header = screen.getByRole('button', { name: 'Turn left' }).parentElement
+    const header = screen.getByRole('button', { name: 'Back to the library' }).parentElement
+    expect(screen.getByRole('button', { name: 'Turn left' })).toBeInTheDocument()
     fireEvent.keyDown(viewer, { key: 'f' })
     expect(header).toHaveClass('hidden')
+    expect(screen.queryByRole('button', { name: 'Turn left' })).toBeNull()
     fireEvent.keyDown(viewer, { key: 'f' })
     expect(header).not.toHaveClass('hidden')
+    expect(screen.getByRole('button', { name: 'Turn left' })).toBeInTheDocument()
   })
 
   it('shows an imported photo as soon as the server has processed it', async () => {

@@ -29,4 +29,16 @@ export default tseslint.config(
             "react-hooks/preserve-manual-memoization": "off",
         },
     },
+    {
+        // The local library of the app answers there, see ADR-0018.
+        files: ["src/**/*.{ts,tsx}"],
+        // The page for visitors of a gallery is not part of the app.
+        ignores: ["src/shared/api/**", "src/visitor/**", "**/__tests__/**", "**/*.test.*"],
+        rules: {
+            "no-restricted-globals": [
+                "error",
+                { name: "fetch", message: "Use src/shared/api: request() or loadFile()." },
+            ],
+        },
+    },
 );

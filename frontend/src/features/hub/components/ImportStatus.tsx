@@ -13,8 +13,8 @@ import { AI_KEY, useAi } from '../../ai/useAi'
 import ImportBar from './ImportBar'
 import ImportQueueDialog from './ImportQueueDialog'
 import ProgressButton, { type ProgressSign } from './ProgressButton'
+import { formatNumber } from '../../../shared/format'
 import { count, t } from '../../../shared/i18n'
-import { LOCALE } from '../../../shared/language'
 
 const READY_VISIBLE_MS = 8000
 
@@ -104,15 +104,15 @@ function ImportRing() {
   const elsewhere = !uploading && (server?.uploading ?? 0) > 0
   const title = {
     sending: halt
-      ? t('Import paused, {left} left', { left: left.toLocaleString(LOCALE) })
+      ? t('Import paused, {left} left', { left: formatNumber(left) })
       : t('Importing {value} of {total}', {
-          value: Math.min(done + failed.length + 1, total).toLocaleString(LOCALE),
-          total: total.toLocaleString(LOCALE),
+          value: formatNumber(Math.min(done + failed.length + 1, total)),
+          total: formatNumber(total),
         }),
     failed: t('{value} not imported', { value: countLabel(failed.length) }),
     preparing: stopped
       ? t('{value} waiting', { value: countLabel(waiting) })
-      : t('Preparing photos, {waiting} left', { waiting: waiting.toLocaleString(LOCALE) }),
+      : t('Preparing photos, {waiting} left', { waiting: formatNumber(waiting) }),
     done: t('{value} imported', { value: countLabel(done) }),
     ready: t('All photos are ready'),
   }[phase]
@@ -157,22 +157,22 @@ function ImportRing() {
 
   const looks: Record<Phase, { text?: string; unit: string; sign: ProgressSign }> = {
     sending: {
-      text: left.toLocaleString(LOCALE),
+      text: formatNumber(left),
       unit: halt ? t('paused') : t('left'),
       // Without an answer of the server or space on it, something is wrong.
       sign: halt ? (halt.by === 'user' ? 'paused' : 'trouble') : 'running',
     },
     preparing: {
-      text: waiting.toLocaleString(LOCALE),
+      text: formatNumber(waiting),
       unit: stopped ? t('waiting') : t('left'),
       sign: stopped ? 'trouble' : 'running',
     },
     failed: {
-      text: failed.length.toLocaleString(LOCALE),
+      text: formatNumber(failed.length),
       unit: t('not imported'),
       sign: 'trouble',
     },
-    done: { text: done.toLocaleString(LOCALE), unit: t('imported'), sign: 'done' },
+    done: { text: formatNumber(done), unit: t('imported'), sign: 'done' },
     // On a phone, the check mark leaves the room to the title.
     ready: { unit: t('Ready', undefined, 'photos'), sign: 'done' },
   }
@@ -207,13 +207,17 @@ function ImportRing() {
             <button
               type="button"
               onClick={() => retryImport(queryClient)}
-              className="btn btn--primary btn--compact"
+              className="btn btn--secondary btn--compact"
             >
               {t('Try again')}
             </button>
           ) : null}
           {halt ? (
-            <button type="button" onClick={resumeImport} className="btn btn--primary btn--compact">
+            <button
+              type="button"
+              onClick={resumeImport}
+              className="btn btn--secondary btn--compact"
+            >
               {t('Go on')}
             </button>
           ) : null}
@@ -223,7 +227,7 @@ function ImportRing() {
               close()
               showQueue(true)
             }}
-            className="btn btn--secondary btn--compact"
+            className={`btn btn--compact ${phase === 'failed' || halt ? 'btn--plain' : 'btn--secondary'}`}
           >
             {t('Show queue')}
           </button>

@@ -4,7 +4,7 @@ import { useProgressSlot } from '../hub/progressSlot'
 import ProgressButton from '../hub/components/ProgressButton'
 import { countLabel } from '../hub/utils'
 import { t } from '../../shared/i18n'
-import { LOCALE } from '../../shared/language'
+import { formatNumber } from '../../shared/format'
 
 /** Says in the header that the AI still looks at photos, whose stars and texts appear later. */
 export default function AnalysisStatus({ waiting }: { waiting: number }) {
@@ -18,7 +18,7 @@ export default function AnalysisStatus({ waiting }: { waiting: number }) {
   return createPortal(
     <ProgressButton
       percent={Math.floor((100 * (most - waiting)) / Math.max(most, 1))}
-      text={t('AI {waiting}', { waiting: waiting.toLocaleString(LOCALE) })}
+      text={t('AI {waiting}', { waiting: formatNumber(waiting) })}
       unit={t('left')}
       label={title}
       name={t('AI analysis')}

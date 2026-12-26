@@ -26,9 +26,8 @@ export default function NewDeviceNotice() {
     return createPortal(
       <ModalShell
         title={t('Devices')}
-        primaryLabel={t('Done')}
-        onPrimary={stopLooking}
         onClose={stopLooking}
+        done
       >
         <Devices titled={false} />
       </ModalShell>,
@@ -57,14 +56,14 @@ export default function NewDeviceNotice() {
           <button
             type="button"
             onClick={() => setLooking(true)}
-            className="btn btn--secondary btn--compact"
+            className="btn btn--plain btn--compact"
           >
             {t('Look at the devices')}
           </button>
           <button
             type="button"
             onClick={() => void dismiss()}
-            className="btn btn--primary btn--compact"
+            className="btn btn--secondary btn--compact"
           >
             {t('That was me')}
           </button>

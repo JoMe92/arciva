@@ -26,7 +26,7 @@ beforeEach(() => vi.mocked(fetchOriginalsPlace).mockReset())
 it('shows the folder', async () => {
   show(NAS)
   expect(await screen.findByText('/mnt/nas/photos')).toBeTruthy()
-  expect(screen.getByText('Connected.')).toBeTruthy()
+  expect(screen.getByText('Connected')).toBeTruthy()
 })
 
 it('says what works while the drive is gone', async () => {

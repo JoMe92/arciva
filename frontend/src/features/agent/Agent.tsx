@@ -88,7 +88,7 @@ export function AgentButton({
         onClick={() => setAgentSettings(true, 'ai')}
         aria-label={t('Set up the assistant')}
         title={t('Set up the assistant')}
-        className={compact ? 'icon-button text-text-muted' : 'btn btn--secondary btn--compact'}
+        className={compact ? 'icon-button' : 'btn btn--secondary btn--compact'}
       >
         <SparkIcon className={compact ? 'h-5 w-5' : 'h-4 w-4'} />
         {compact ? null : t('Assistant')}

@@ -7,7 +7,7 @@ export function cssVar(name: string, fallback: string) {
 import { profilePreviewUrl } from '../../shared/api/profiles'
 import { developmentOf, type QuickFixState } from './quickFixState'
 import { ColorTag, type Photo } from './types'
-import { LOCALE } from '../../shared/language'
+import { formatDate, formatMonth } from '../../shared/format'
 
 /** The preview of a photo as its RAW file is developed, before all other edits. */
 export const developedPreview = (photo: Photo, state: QuickFixState | null | undefined) =>
@@ -44,12 +44,13 @@ export const COLOR_MAP: Record<ColorTag, string> = {
   Purple: '#C084FC',
 }
 
-export const PROJECT_DATE_FORMAT =
-  typeof Intl !== 'undefined' ? new Intl.DateTimeFormat(LOCALE, { dateStyle: 'medium' }) : null
-
-export function localizedMonthLabel(date: Date): string {
-  return date.toLocaleString(LOCALE, { month: 'long' })
+/** Moved: `formatDate` in `shared/format.ts`. Kept for the panel of a project. */
+export const PROJECT_DATE_FORMAT: { format: (date: Date) => string } | null = {
+  format: formatDate,
 }
+
+/** Moved: `formatMonth` in `shared/format.ts`. Kept for the tree of dates. */
+export const localizedMonthLabel = (date: Date): string => formatMonth(date)
 
 export function makeMonthKey(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`

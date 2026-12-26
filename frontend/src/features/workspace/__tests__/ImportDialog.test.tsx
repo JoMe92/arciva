@@ -179,11 +179,13 @@ it('begins with a folder that was dropped on the page', async () => {
   }
   const data = { files: [], items: [{ webkitGetAsEntry: () => entry }] }
   render(
-    <ImportDialog
-      dropped={takeDropped(data as unknown as DataTransfer)}
-      onClose={vi.fn()}
-      onFiles={vi.fn()}
-    />
+    <QueryClientProvider client={new QueryClient()}>
+      <ImportDialog
+        dropped={takeDropped(data as unknown as DataTransfer)}
+        onClose={vi.fn()}
+        onFiles={vi.fn()}
+      />
+    </QueryClientProvider>
   )
   expect(screen.getByText('Reading the folder…')).toBeInTheDocument()
   expect(await screen.findByRole('button', { name: 'Import 1 photo' })).toBeEnabled()
@@ -235,4 +237,27 @@ it('shows only some of thousands of photos at once', () => {
   expect(screen.getAllByRole('button', { pressed: true })).toHaveLength(120)
   fireEvent.click(button('Show more (1,180 left)'))
   expect(screen.getAllByRole('button', { pressed: true })).toHaveLength(360)
+})
+
+it('leaves picked files to the backup if the app knows rules, so that it can be closed', async () => {
+  const calls: [string, object][] = []
+  const app = window as Window & { Capacitor?: unknown }
+  app.Capacitor = {
+    isNativePlatform: () => true,
+    nativePromise: async (_plugin: string, method: string, options: object) => {
+      calls.push([method, options])
+      return method === 'pick'
+        ? { files: 2 }
+        : { enabled: true, rules: [{ project: 'project', mobileData: false }] }
+    },
+  }
+  try {
+    setup()
+    await screen.findByText(/sent also while the app is closed/)
+    fireEvent.click(screen.getByRole('button', { name: /^From this device/ }))
+    expect(await screen.findByText(/^2 photos go to this project as soon as/)).toBeInTheDocument()
+    expect(calls).toContainEqual(['pick', { project: 'project', title: null, mobileData: false }])
+  } finally {
+    delete app.Capacitor
+  }
 })

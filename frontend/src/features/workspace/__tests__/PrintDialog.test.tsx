@@ -45,7 +45,7 @@ describe('PrintDialog', () => {
     expect(screen.getByText('3 pages')).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Photos per page'), { target: { value: '2' } })
     expect(screen.getByText('2 pages')).toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('Below each photo'), { target: { value: 'title' } })
+    fireEvent.click(screen.getByRole('radio', { name: 'Title' }))
     fireEvent.click(create())
     expect(await screen.findByRole('link', { name: 'Open PDF' })).toHaveAttribute(
       'href',
@@ -73,7 +73,7 @@ describe('PrintDialog', () => {
     open()
     fireEvent.change(screen.getByLabelText('Paper'), { target: { value: '10x15' } })
     fireEvent.change(screen.getByLabelText('Photos per page'), { target: { value: '20' } })
-    fireEvent.change(screen.getByLabelText(/^Margin/), { target: { value: '30' } })
+    fireEvent.change(screen.getByRole('slider', { name: 'Margin' }), { target: { value: '100' } })
     expect(screen.getByRole('alert')).toHaveTextContent('There is no room')
     expect(create()).toBeDisabled()
   })
@@ -82,7 +82,7 @@ describe('PrintDialog', () => {
     open(1)
     const image = () => screen.getByRole('img', { name: 'The first page' }).querySelector('image')
     expect(image()?.getAttribute('transform')).toContain('rotate(-90)')
-    fireEvent.change(screen.getByLabelText('Format'), { target: { value: 'landscape' } })
+    fireEvent.click(screen.getByRole('radio', { name: 'Landscape' }))
     expect(image()?.getAttribute('transform')).not.toContain('rotate')
   })
 

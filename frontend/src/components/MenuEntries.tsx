@@ -118,14 +118,7 @@ export default function MenuEntries({
           </span>
         ) : null}
         {item.checked !== undefined ? (
-          <span
-            aria-hidden="true"
-            className={`relative h-5 w-9 flex-shrink-0 rounded-full transition-colors ${item.checked ? 'bg-[var(--primary,#A56A4A)]' : 'bg-[var(--border-strong,#C8BFAF)]'}`}
-          >
-            <span
-              className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-[left] ${item.checked ? 'left-[18px]' : 'left-0.5'}`}
-            />
-          </span>
+          <span aria-hidden="true" className={`switch ${item.checked ? 'switch--on' : ''}`} />
         ) : null}
       </button>
     </Fragment>

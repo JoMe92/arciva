@@ -66,7 +66,7 @@ export default function ImportFromLibrary({
           type="button"
           disabled={busy}
           onClick={onBack}
-          className="h-11 rounded-full border border-[var(--border,#E1D3B9)] px-5 text-[14px]"
+          className="btn btn--secondary"
         >
           {t('Back')}
         </button>
@@ -76,7 +76,7 @@ export default function ImportFromLibrary({
           type="button"
           disabled={busy || !photos.length || (inProjects && settingsPending)}
           onClick={() => void add()}
-          className="h-11 rounded-full bg-[var(--primary,#A56A4A)] px-5 text-[14px] font-semibold text-[var(--primary-contrast,#FFFFFF)] disabled:opacity-50"
+          className="btn btn--primary"
         >
           {busy
             ? t('Adding…')
@@ -103,7 +103,7 @@ export default function ImportFromLibrary({
           </label>
         ) : null}
         {error !== null ? (
-          <p role="alert" className="text-sm text-[var(--danger,#C73A37)]">
+          <p role="alert" className="message message--danger">
             {t('Could not add the photos. {error}', { error })}
           </p>
         ) : null}

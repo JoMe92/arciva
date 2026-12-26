@@ -3,8 +3,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { matchPath, useLocation } from 'react-router-dom'
 import { PageNotice } from '../../../components/PageNotices'
 import { useHomeWaiting } from '../../../shared/hooks/useHomeWaiting'
+import { formatNumber } from '../../../shared/format'
 import { t } from '../../../shared/i18n'
-import { LOCALE } from '../../../shared/language'
 import { useDamagedPhotos } from '../damagedPhotos'
 import { resumeImport, retryImport, useImport, type Halt } from '../importPhotos'
 import { haltText, namesOf, showQueue } from '../importProgress'
@@ -84,7 +84,7 @@ export default function ImportNotice() {
           problem === 'failed'
             ? t('{value} not imported', { value: countLabel(failed.length) })
             : t('Import paused, {left} left', {
-                left: (total - done - failed.length).toLocaleString(LOCALE),
+                left: formatNumber(total - done - failed.length),
               })
         }
         onClose={() => setClosed(problem)}

@@ -32,6 +32,10 @@ export function nextIndex(key: string, from: number, { count, columns }: Grid): 
   }
 }
 
+const scrollTo = (scroller: HTMLElement, top: number) => {
+  scroller.scrollTop = top
+}
+
 /**
  * The focus in a long grid. The Tab key stops at one photo only, and not at each of thousands,
  * and the returned function moves the focus to another one, also if it is not on the page yet.
@@ -77,9 +81,9 @@ export function useGridFocus(
       currentRef.current = index
       wantedRef.current = index
       const top = Math.floor(index / columns) * stride
-      if (top < scroller.scrollTop) scroller.scrollTop = top
+      if (top < scroller.scrollTop) scrollTo(scroller, top)
       else if (top + stride > scroller.scrollTop + scroller.clientHeight)
-        scroller.scrollTop = top + stride - scroller.clientHeight
+        scrollTo(scroller, top + stride - scroller.clientHeight)
       update()
     },
     [columns, count, scroller, stride, update]

@@ -9,7 +9,7 @@ The gallery host has copies of the shared photos without place and camera data, 
 Costs in December 2026, after the [prices of Fly.io](https://fly.io/docs/about/pricing/): $0.15 a month for the volume of 1 GB, about $2.50 if the machine never sleeps, and $0.02 for each GB that visitors load. It sleeps while nobody looks.
 
 1. Create an account at [fly.io](https://fly.io) with a second factor, and add credit or a way to pay. Whoever has the account has the gallery host.
-2. Create a token under [Access Tokens](https://fly.io/user/personal_access_tokens), and copy it.
+2. Create a token under [Access Tokens](https://fly.io/user/personal_access_tokens), and copy it. For an application that exists already, a token for this application alone is enough and safer: in the dashboard under **Tokens** of the application, or `fly tokens create deploy -a my-gallery -x 1h`.
 3. In Arciva, open **Settings → Sharing**. Paste the token, choose a name for the address, and choose **Connect with Fly.io**. This is only possible for the owner of the server, and takes a few minutes.
 4. Delete the token at Fly.io. Arciva does not keep it.
 

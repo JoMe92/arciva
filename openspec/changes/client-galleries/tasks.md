@@ -7,7 +7,7 @@ Changed on the way: a key instead of signatures and six words, and whole feedbac
 ## 0. Before
 - [ ] 0.1 Decide the open questions in [design.md](design.md#open-questions)
 - [ ] 0.2 Merge #463, which changes galleries
-- [ ] 0.3 Decision record: galleries on a host of their own
+- [x] 0.3 Decision record: galleries on a host of their own
 
 ## 1. Galleries in the project
 - [ ] 1.1 Table `gallery_photos` with stable numbers. Move `galleries.photos` over, on PostgreSQL and SQLite, and keep files and links
@@ -32,7 +32,7 @@ Changed on the way: a key instead of signatures and six words, and whole feedbac
 - [x] 2.9 The dialog offers "This server" or the gallery host, and says who can open the link
 - [ ] 2.10 Desktop application: publish through the host, continue after sleep
 - [ ] 2.11 Tests with a host that lies: unknown photos, huge texts, old states, repeated events
-- [ ] 2.12 Trial on Fly.io: memory with 256 MB and 1 GB, costs, limit for traffic
+- [x] 2.12 Trial on Fly.io: memory with 256 MB and 1 GB, costs, limit for traffic
 - [ ] 2.14 Samples through the public link, and one button to take everything offline
 - [ ] 2.13 Instructions: rented server, updates, removing it again
 

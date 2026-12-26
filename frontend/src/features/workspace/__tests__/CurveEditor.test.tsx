@@ -67,6 +67,22 @@ it('shows the values of the chosen point, takes numbers, and deletes it', () => 
   expect(latest.current).toEqual(STRAIGHT)
 })
 
+it('lets a finger scroll beside the line, without losing the chosen point', () => {
+  const { at } = show([STRAIGHT[0], { x: 0.5, y: 0.6 }, STRAIGHT[1]])
+  fireEvent.focus(screen.getByRole('button', { name: /^Point 2/ }))
+  const beside = new MouseEvent('pointerdown', { bubbles: true, clientX: 180, clientY: 180 })
+  Object.defineProperty(beside, 'pointerType', { value: 'touch' })
+  const curve = screen.getByRole('group', { name: 'Curve' })
+  fireEvent(curve, beside)
+  expect(screen.getByRole('button', { name: 'Delete point' })).toBeInTheDocument()
+  // `fireEvent` returns false if the browser may not scroll.
+  expect(fireEvent.touchMove(curve)).toBe(true)
+  at('pointerdown', 100, 80)
+  expect(fireEvent.touchMove(curve)).toBe(false)
+  at('pointerup', 100, 80)
+  expect(fireEvent.touchMove(curve)).toBe(true)
+})
+
 it('keeps the keys of a point away from the photos', () => {
   const onKeyDown = vi.fn()
   window.addEventListener('keydown', onKeyDown)

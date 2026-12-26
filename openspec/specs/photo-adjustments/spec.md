@@ -255,6 +255,10 @@ A point SHALL only be added on the line of a curve, where it does not change the
 - **WHEN** a user presses on the line and drags
 - **THEN** a new point follows, and one undo takes it back
 
+#### Scenario: Scroll on a phone
+- **WHEN** a user swipes up beside the line of the curve
+- **THEN** the tools scroll to its numbers, and the chosen point stays chosen
+
 ### Requirement: Enter a value
 The value of a slider SHALL be editable as a number. A number outside the range SHALL be set to its nearest end.
 

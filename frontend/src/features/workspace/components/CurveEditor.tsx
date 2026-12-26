@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import type { CurvePoint } from '../quickFixState'
 import { tonePath, type PhotoTones } from '../photoTones'
 import { isDeleteKey } from '../../../shared/keyboard'
@@ -49,6 +49,17 @@ export function CurveEditor({
   const [chosen, setChosen] = useState<number | null>(null)
   /** From the pointer to the point it holds, so that the point does not jump. */
   const held = useRef<{ x: number; y: number } | null>(null)
+  const field = useRef<SVGSVGElement | null>(null)
+  useEffect(() => {
+    // A finger moves the point it holds, and scrolls the tools beside the line. Not
+    // `onTouchMove`, which cannot keep the browser from scrolling.
+    const element = field.current
+    const keep = (event: TouchEvent) => {
+      if (held.current) event.preventDefault()
+    }
+    element?.addEventListener('touchmove', keep, { passive: false })
+    return () => element?.removeEventListener('touchmove', keep)
+  }, [])
   const points = useMemo(() => [...unsorted].sort((a, b) => a.x - b.x), [unsorted])
   const point = chosen === null ? undefined : points[chosen]
   const isEnd = chosen === 0 || chosen === points.length - 1
@@ -83,7 +94,8 @@ export function CurveEditor({
     const index = points.findIndex((entry) => entry.x > x)
     const room = index > 0 && x - points[index - 1].x > GAP && points[index].x - x > GAP
     if (!room || Math.abs(line - y) * height > reach) {
-      setChosen(null)
+      // A finger may only scroll to the numbers of the chosen point.
+      if (event.pointerType !== 'touch') setChosen(null)
       return
     }
     // On the line, so that the photo does not change before the point is moved.
@@ -121,10 +133,11 @@ export function CurveEditor({
     <div>
       <div className="relative aspect-square w-full select-none rounded-field bg-surface-muted p-2">
         <svg
+          ref={field}
           viewBox={`0 0 ${BOX} ${BOX}`}
           role="group"
           aria-label={t('Curve')}
-          className="h-full w-full touch-none overflow-visible"
+          className="h-full w-full touch-pan-y overflow-visible"
           onPointerDown={take}
           onPointerMove={move}
           onPointerUp={(event) => {
@@ -196,7 +209,7 @@ export function CurveEditor({
           ))}
         </svg>
       </div>
-      <div className="flex min-h-10 items-center gap-2 text-caption">
+      <div className="flex min-h-10 items-center gap-2 text-caption pointer-coarse:min-h-11">
         {point && chosen !== null ? (
           <>
             {isEnd ? (

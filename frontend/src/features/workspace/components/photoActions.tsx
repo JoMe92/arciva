@@ -1,3 +1,4 @@
+import { PhoneIcon } from '../../../shared/icons/PhoneIcon'
 import type { MergeKind } from '../../../shared/api/photoMerges'
 import type { MenuItem } from '../../../components/MenuEntries'
 import TurnIcon from '../../../components/TurnIcon'
@@ -38,6 +39,10 @@ export type PhotoActions = {
   onUpright?: () => void
   onChangeDate?: () => void
   onChangePlace?: () => void
+  /** Marks the photos as from the phone, or takes the mark away. Missing if the server cannot. */
+  onToggleSource?: () => void
+  /** All of them are marked. */
+  fromPhone?: boolean
   onChangeTexts?: () => void
   onChangeFilmData?: () => void
   /** Makes one photo out of the selected ones. */
@@ -121,6 +126,8 @@ export function photoItems({
   onUpright,
   onChangeDate,
   onChangePlace,
+  onToggleSource,
+  fromPhone,
   onChangeTexts,
   onChangeFilmData,
   onMerge,
@@ -185,6 +192,16 @@ export function photoItems({
       onSelect: () => onChangePlace?.(),
       disabled: !onChangePlace,
     },
+    ...(onToggleSource
+      ? [
+          {
+            key: 'source',
+            label: fromPhone ? t('Not from the phone') : t('From the phone'),
+            icon: <PhoneIcon className="h-5 w-5" />,
+            onSelect: onToggleSource,
+          },
+        ]
+      : []),
     {
       key: 'texts',
       label: t('Title and keywords'),

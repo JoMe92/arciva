@@ -7,6 +7,7 @@ import BrokenPhoto from '../../../components/BrokenPhoto'
 import { SelectButton, SelectMark } from '../../../components/SelectMark'
 import type { HubTile, HubViewMode } from '../types'
 import { GoesHomeIcon } from '../../../shared/icons/GoesHomeIcon'
+import { PhoneIcon } from '../../../shared/icons/PhoneIcon'
 import { photoDateLabel } from '../utils'
 import { pictureFormat } from '../../../shared/photoFiles'
 import { t, count } from '../../../shared/i18n'
@@ -129,12 +130,18 @@ export default function AssetTile({
             : primary.type
   const selectable = selected !== undefined && !disabled
   const list = viewMode === 'list'
+  const fromPhone = primary.source === 'phone'
 
   const badge = 'rounded-full bg-black/70 px-2 py-0.5 text-[11px] font-semibold text-white'
   const typeBadge =
-    type === 'JPEG' && !goesHome ? null : (
+    type === 'JPEG' && !goesHome && !fromPhone ? null : (
       <span className="absolute left-1.5 top-1.5 flex gap-1">
         {type === 'JPEG' ? null : <span className={badge}>{type}</span>}
+        {fromPhone ? (
+          <span className={`${badge} flex items-center`} title={t('From the phone')}>
+            <PhoneIcon className="h-3.5 w-3.5" />
+          </span>
+        ) : null}
         {goesHome ? (
           <span className={`${badge} flex items-center`} title={t('On its way home')}>
             <GoesHomeIcon className="h-3.5 w-3.5" />
@@ -164,7 +171,7 @@ export default function AssetTile({
       onContextMenu={onContextMenu}
       disabled={disabled}
       aria-pressed={selected}
-      aria-label={`${name}, ${date}${primary.type === 'VIDEO' ? t(', video') : ''}${primary.exported ? t(', export') : ''}${primary.broken ? t(', could not be read') : ''}${tile.phone ? t(', only on this phone') : ''}${goesHome ? t(', not at home yet') : ''}${disabled ? t(', already in this project') : ''}`}
+      aria-label={`${name}, ${date}${primary.type === 'VIDEO' ? t(', video') : ''}${primary.exported ? t(', export') : ''}${primary.broken ? t(', could not be read') : ''}${tile.phone ? t(', only on this phone') : ''}${fromPhone ? t(', from the phone') : ''}${goesHome ? t(', not at home yet') : ''}${disabled ? t(', already in this project') : ''}`}
       className={`relative flex h-full w-full min-w-0 overflow-hidden text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed ${
         list
           ? 'items-center gap-3 rounded-lg border bg-[var(--surface,#FFFFFF)] px-3'
@@ -189,6 +196,7 @@ export default function AssetTile({
             </span>
             <span className="block truncate text-xs text-[var(--text-muted,#6B645B)]">
               {date} · {tile.phone ? t('Only on this phone') : type}
+              {fromPhone ? ` · ${t('From the phone')}` : null}
             </span>
           </span>
           <span className="hidden w-28 text-xs text-[var(--text-muted,#6B645B)] md:block">

@@ -776,6 +776,19 @@ const texts: Texts = {
   'The same': 'Dasselbe',
   'Select {filename}': '{filename} auswählen',
   'Show {filename}': '{filename} anzeigen',
+  // Photos of a phone
+  'Phone photos': 'Handyfotos',
+  'With phone photos': 'Mit Handyfotos',
+  'Without phone photos': 'Ohne Handyfotos',
+  'Only phone photos': 'Nur Handyfotos',
+  'From the phone': 'Vom Handy',
+  'Not from the phone': 'Nicht vom Handy',
+  ', from the phone': ', vom Handy',
+  'From ¦ source': 'Kommt von',
+  'Phone ¦ source': 'Handy',
+  '{count} marked as from the phone.': '{count} als „Vom Handy“ markiert.',
+  '{count} no longer marked as from the phone.': '{count} nicht mehr als „Vom Handy“ markiert.',
+  'The marks are as before.': 'Die Markierungen sind wie vorher.',
 }
 
 export default texts

@@ -116,6 +116,9 @@ import { isTyping } from '../../shared/keyboard'
 import PhotoMenu from './PhotoMenu'
 import { photoMonth, usePhotoFinder } from './photoFinder'
 import { usePhotoDates } from '../../shared/hooks/usePhotoDates'
+import { usePhotoSource } from '../../shared/hooks/usePhotoSource'
+import { useServerCan } from '../../shared/hooks/useServerCan'
+import type { SourceFilter } from '../../shared/sourceFilter'
 import { usePhotoPlaces } from '../../shared/hooks/usePhotoPlaces'
 import { usePhotoTexts } from '../../shared/hooks/usePhotoTexts'
 import { useFilmData } from '../../shared/hooks/useFilmData'
@@ -568,6 +571,8 @@ export function mapAssetToPhoto(item: AssetListItem, existing?: Photo): Photo {
         ? item.preview_order
         : (existing?.previewOrder ?? null),
     exported: item.exported ?? existing?.exported ?? false,
+    // Null is an answer too: somebody took the mark back.
+    source: item.source === undefined ? existing?.source : item.source,
     metadataWarnings: Array.isArray(item.metadata_warnings)
       ? item.metadata_warnings
       : (existing?.metadataWarnings ?? []),
@@ -1138,6 +1143,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const [showRAW, setShowRAW] = useState(true)
   const [showVideos, setShowVideos] = useState(true)
   const [showExports, setShowExports] = useState(true)
+  const [source, setSource] = useState<SourceFilter>()
   const [minStars, setMinStars] = useState<0 | 1 | 2 | 3 | 4 | 5>(0)
   const [onlyPicked, setOnlyPicked] = useState(false)
   const [hideRejected, setHideRejected] = useState(true)
@@ -1550,6 +1556,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
               ? showRAW
               : showJPEG
       if (p.exported && !showExports) return false
+      if (source && (p.source === 'phone') !== (source === 'phone')) return false
       const ratingOk = shownStars(p, suggestions) >= minStars
       const pickOk = !onlyPicked || p.picked
       const rejectOk = !hideRejected || !p.rejected
@@ -1573,6 +1580,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     showRAW,
     showVideos,
     showExports,
+    source,
     minStars,
     suggestions,
     onlyPicked,
@@ -1779,6 +1787,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
 
   /** Follows every number of photos until all of them are known. */
   const soFar = photosComplete ? '' : ` ${t('so far')}`
+  const hasPhonePhotos = useMemo(() => photos.some((p) => p.source === 'phone'), [photos])
   const filterControls: WorkspaceFilterControls = {
     minStars,
     setMinStars,
@@ -1792,6 +1801,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     setShowVideos,
     showExports,
     setShowExports,
+    source,
+    setSource,
+    hasPhonePhotos,
     onlyPicked,
     setOnlyPicked,
     hideRejected,
@@ -2819,6 +2831,24 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     notify: setNotice,
     pushStep,
   })
+  const canSource = useServerCan('photo-source')
+  const changeSource = usePhotoSource({
+    refresh: refreshAfterDates,
+    notify: setNotice,
+    pushStep,
+  })
+  const allFromPhone =
+    selectedPhotos.length > 0 && selectedPhotos.every((photo) => photo.source === 'phone')
+  const toggleSource = canSource
+    ? () =>
+        void changeSource(
+          selectedPhotos.flatMap(({ id, pairedAssetId, isStacked }) =>
+            isStacked && pairedAssetId ? [id, pairedAssetId] : [id]
+          ),
+          allFromPhone ? 'not-phone' : 'phone',
+          selectedPhotos.length
+        )
+    : undefined
   const [placing, setPlacing] = useState<Photo[] | null>(null)
   const askForPlace = (list: Photo[]) => {
     setNotice(null)
@@ -3456,6 +3486,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     onUpright: actionCount > 0 && !cropping ? uprightSelection : undefined,
     onChangeDate: actionCount > 0 && !cropping ? () => askForDate(selectedPhotos) : undefined,
     onChangePlace: actionCount > 0 && !cropping ? () => askForPlace(selectedPhotos) : undefined,
+    onToggleSource: actionCount > 0 && !cropping ? toggleSource : undefined,
+    fromPhone: allFromPhone,
     onChangeTexts: actionCount > 0 && !cropping ? () => askForTexts(selectedPhotos) : undefined,
     onChangeFilmData:
       actionCount > 0 && !cropping ? () => askForFilmData(selectedPhotos) : undefined,
@@ -3950,6 +3982,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
               stack: stackActions,
               onChangeDate: () => askForDate(selectedPhotos),
               onChangePlace: () => askForPlace(selectedPhotos),
+              onToggleSource: toggleSource,
+              fromPhone: allFromPhone,
               onChangeTexts: () => askForTexts(selectedPhotos),
               onChangeFilmData: () => askForFilmData(selectedPhotos),
               onExport: () => setExportDialogOpen(true),

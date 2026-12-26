@@ -143,9 +143,15 @@ export type SearchAnswer = {
   problem: string | null
 }
 /** Photos that fit what the question means, without the conditions the user took back. */
-export const searchByMeaning = (question: string, projectId?: string, without: string[] = []) =>
+export const searchByMeaning = (
+  question: string,
+  projectId?: string,
+  without: string[] = [],
+  source?: 'phone' | 'not-phone'
+) =>
   post<SearchAnswer>('search', {
     question,
     project_id: projectId,
     without: without.length ? without : undefined,
+    source,
   })

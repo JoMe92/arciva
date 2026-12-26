@@ -152,6 +152,10 @@ export function buildPhotoFacts(
     [t('File type'), fileType(detail?.original_filename ?? photo.name, photo.type)],
     [t('Folder'), detail?.folders?.join(', ') || null],
     [t('Origin'), detail?.exported ? t('Export, not the original') : null],
+    [
+      t('From', undefined, 'source'),
+      detail?.source === 'phone' ? t('Phone', undefined, 'source') : null,
+    ],
     [t('File size'), detail ? formatBytes(detail.size_bytes) : null],
     [t('Keywords'), detail?.keywords?.join(', ') || null],
     [t('Copyright'), detail?.copyright || null],

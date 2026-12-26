@@ -57,7 +57,8 @@ describe('rules of the design system', () => {
     [
       'requests without the words for a missing connection',
       /(?<![\w.`])fetch\(/g,
-      (path: string) => /shared\/api\/(?!send)/.test(path),
+      // Files are loaded by the editor and its workers, which say themselves what failed.
+      (path: string) => /shared\/api\/(?!send|files)/.test(path),
     ],
     [
       'alerts of the browser',

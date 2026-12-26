@@ -38,6 +38,8 @@ A way that works well: go through all photos once and only press `P` or `X`. The
 
 As long as a search or a filter is active, a bar above the photos says so. It names every filter and how many photos are left. Tap a filter to remove only that one, or **Clear all** to see everything again. On a phone on its side, tap **×** next to the filter button instead.
 
+If the project has photos from the backup of a phone, you can also show only them, or leave them out.
+
 The filter by stars also counts the stars [the AI suggests](suggestions.md#descriptions-and-suggested-ratings) for photos you have not rated yet.
 
 **Hide rejects** is switched on at first, so rejected photos disappear from the grid. Switch it off to see them again. The grid says how many are hidden, and **Show** brings them back.

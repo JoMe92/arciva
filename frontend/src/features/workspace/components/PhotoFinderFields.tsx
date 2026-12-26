@@ -24,7 +24,7 @@ export default function PhotoFinderFields({ finder }: { finder: PhotoFinder }) {
   const { projectId } = finder
   const { data: facets } = useQuery({
     queryKey: ['project-facets', projectId],
-    queryFn: () => fetchImageHubFacets(projectId),
+    queryFn: () => fetchImageHubFacets({ projectId }),
     enabled: Boolean(projectId),
   })
   const choices = [

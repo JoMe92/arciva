@@ -1,3 +1,4 @@
+import SourceSelect from '../../../components/SourceSelect'
 import React, { useState, useRef, useEffect, useCallback, useLayoutEffect } from 'react'
 import { ProgressSlot } from '../../hub/progressSlot'
 import TurnIcon from '../../../components/TurnIcon'
@@ -831,6 +832,14 @@ export function FiltersDialog({
             />
             {t('Exports')}
           </label>
+          {controls.hasPhonePhotos || controls.source ? (
+            <SourceSelect
+              label={t('Phone photos')}
+              value={controls.source}
+              onChange={controls.setSource}
+              className="min-h-11 rounded-full border border-border bg-surface px-4 lg:min-h-9"
+            />
+          ) : null}
           <label className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--border,#E1D3B9)] px-4 lg:min-h-9">
             <input
               type="checkbox"

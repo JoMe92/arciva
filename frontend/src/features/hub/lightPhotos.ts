@@ -91,25 +91,35 @@ function bytesOf(text: string): Uint8Array<ArrayBuffer> {
   return bytes
 }
 
-const HEX = Array.from({ length: 256 }, (_, byte) => byte.toString(16).padStart(2, '0'))
+const ID_LENGTH = 36
+const HEX = new TextEncoder().encode('0123456789abcdef')
 
-function idAt(bytes: Uint8Array, position: number): string {
-  let id = ''
-  for (let index = 0; index < 16; index += 1) {
-    if (index === 4 || index === 6 || index === 8 || index === 10) id += '-'
-    id += HEX[bytes[position * 16 + index]]
+/**
+ * All ids, one after the other, in a single text. A library can have hundreds of thousands,
+ * and putting each together from its parts takes several times as long as cutting it out.
+ */
+function idsOf(bytes: Uint8Array): (position: number) => string {
+  const count = Math.floor(bytes.length / 16)
+  const letters = new Uint8Array(count * ID_LENGTH)
+  let to = 0
+  for (let from = 0; from < count * 16; from += 1) {
+    const index = from & 15
+    if (index === 4 || index === 6 || index === 8 || index === 10) letters[to++] = 45 // -
+    letters[to++] = HEX[bytes[from] >> 4]
+    letters[to++] = HEX[bytes[from] & 15]
   }
-  return id
+  const text = new TextDecoder().decode(letters)
+  return (position) => text.slice(position * ID_LENGTH, (position + 1) * ID_LENGTH)
 }
 
 export function unpackPhotos(list: CompactPhotoList, memberOf?: string | null): LightPhoto[] {
-  const ids = bytesOf(list.ids)
+  const idAt = idsOf(bytesOf(list.ids))
   const times = new Float64Array(bytesOf(list.times).buffer)
   const kinds = bytesOf(list.kinds)
-  const pairIds = bytesOf(list.pairs)
+  const pairIdAt = idsOf(bytesOf(list.pairs))
   const pairs = new Map<number, string>()
   new Uint32Array(bytesOf(list.paired).buffer).forEach((position, index) =>
-    pairs.set(position, idAt(pairIds, index))
+    pairs.set(position, pairIdAt(index))
   )
   const members = new Set(new Uint32Array(bytesOf(list.members).buffer))
   const membership = memberOf ? [{ project_id: memberOf, title: '', linked_at: '' }] : undefined
@@ -117,7 +127,7 @@ export function unpackPhotos(list: CompactPhotoList, memberOf?: string | null): 
     { length: list.count },
     (_, position) =>
       new LightPhoto(
-        idAt(ids, position),
+        idAt(position),
         times[position],
         kinds[position],
         pairs.get(position) ?? null,

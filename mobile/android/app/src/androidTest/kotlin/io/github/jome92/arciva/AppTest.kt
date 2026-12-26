@@ -167,6 +167,20 @@ class AppTest {
         throw AssertionError("$what: expected $expected, but got $last. Page: ${run("document.body.innerText")}")
     }
 
+    /** Android gives keys to the window with the focus, which comes later than the page. */
+    private fun waitForFocus() {
+        val end = System.currentTimeMillis() + 60_000
+        var focus = false
+        while (!focus && System.currentTimeMillis() < end) {
+            instrumentation.runOnMainSync {
+                focus = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
+                    .any { it is MainActivity && it.hasWindowFocus() }
+            }
+            if (!focus) Thread.sleep(250)
+        }
+        assertTrue("The app has no focus", focus)
+    }
+
     /** Waits for a promise, which evaluateJavascript cannot do. */
     private fun await(promise: String): String {
         run("window.answer = null; ($promise).then(x => window.answer = 'ok:' + x, e => window.answer = 'error:' + e.message)")
@@ -316,6 +330,7 @@ class AppTest {
                 document.body.append(dialog)
             })()""",
         )
+        waitForFocus()
         shell("input keyevent KEYCODE_BACK")
         waitFor("closed dialog", "document.querySelector('[role=dialog]') === null")
         // Then there is nothing left, and only an app in front answers.

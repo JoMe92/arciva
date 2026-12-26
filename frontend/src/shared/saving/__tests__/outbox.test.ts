@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Entry } from '../outbox'
 
 const api = vi.hoisted(() => ({ saveManyEdits: vi.fn(), updateAssetInteractions: vi.fn() }))
 vi.mock('../../api/assets', () => api)
@@ -204,5 +205,79 @@ describe('outbox', () => {
     box.queueMarks('p', ['a'], { picked: true })
     box.queueMarks('p', ['a'], { rejected: true })
     expect(box.waitingMarks('p', 'a')).toEqual({ picked: false, rejected: true })
+  })
+
+  it('puts together what several pages have kept of a photo', async () => {
+    const mark = (at: number, marks: object, base?: object) => [
+      { kind: 'marks', projectId: 'p', assetId: 'a', at, marks, base },
+    ]
+    localStorage.setItem('arciva:unsaved:u:2', JSON.stringify(mark(20, { rejected: true })))
+    localStorage.setItem(
+      'arciva:unsaved:u:1',
+      JSON.stringify(mark(10, { rating: 5 }, { rating: 1 }))
+    )
+    const box = await load()
+    api.updateAssetInteractions.mockRejectedValue(failure())
+    sendDeviceChanges.mockRejectedValue(failure())
+    box.openOutbox('u')
+    expect(box.waitingMarks('p', 'a')).toEqual({ rating: 5, rejected: true, picked: false })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(sendDeviceChanges.mock.lastCall![1][0].marks.base).toEqual({ rating: 1 })
+  })
+})
+
+describe('the outbox in the file of the app', () => {
+  /** A file that takes a while. */
+  function file() {
+    const kept = new Map<string, Entry>()
+    const keyOf = ({ kind, projectId, assetId }: Entry) => `${kind}/${projectId}/${assetId}`
+    return {
+      kept,
+      failing: false,
+      open: async () => [...kept.values()],
+      async save(changed: Entry[], removed: Entry[]) {
+        await new Promise((done) => setTimeout(done, 30))
+        if (this.failing) throw new Error('full')
+        removed.forEach((entry) => kept.delete(keyOf(entry)))
+        changed.forEach((entry) => kept.set(keyOf(entry), entry))
+      },
+    }
+  }
+
+  it.each([[false], [true]])(
+    'gets a change that was made while another one was written, after the end of the session: %s',
+    async (failing) => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      const box = await load()
+      api.updateAssetInteractions.mockRejectedValue(failure())
+      const app = file()
+      await box.openOutbox('u', app)
+      box.queueMarks('p', ['a'], { rating: 5 })
+      await vi.advanceTimersByTimeAsync(5)
+      box.queueMarks('p', ['b'], { rating: 4 })
+      app.failing = failing
+      const closed = box.openOutbox(null)
+      expect(box.outboxState().waiting).toBe(0)
+      await vi.advanceTimersByTimeAsync(200)
+      await closed
+      const inBrowser = Object.values(localStorage).flatMap((text) => JSON.parse(text) as Entry[])
+      expect((failing ? inBrowser : [...app.kept.values()]).map(({ assetId }) => assetId)).toEqual([
+        'a',
+        'b',
+      ])
+    }
+  )
+
+  it('is only read again after that', async () => {
+    const box = await load()
+    api.updateAssetInteractions.mockRejectedValue(failure())
+    const app = file()
+    await box.openOutbox('u', app)
+    box.queueMarks('p', ['a'], { rating: 5 })
+    void box.openOutbox(null)
+    const again = box.openOutbox('u', app)
+    await vi.advanceTimersByTimeAsync(200)
+    await again
+    expect(box.waitingMarks('p', 'a')).toEqual({ rating: 5 })
   })
 })

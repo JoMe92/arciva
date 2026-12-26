@@ -71,6 +71,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useNewerAnswer('/auth/me', () => {
     authApi.me().then(
       async (current) => {
+        // The app ended in the middle of a login. What it kept is that of the account before.
+        if (user?.id !== current.id) await keepFor(current.id)
         await openLibrary(current.id)
         if (user && user.id !== current.id) queryClient.clear()
         setUser(current)

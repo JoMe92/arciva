@@ -51,7 +51,7 @@ describe('QuickFixPanel', () => {
 
   it.each([true, false])('has six parts at most, in the same order (compact: %s)', (compact) => {
     renderPanel(compact, undefined, { onApplyLook: vi.fn(), local: LOCAL })
-    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent?.trim())).toEqual([
       'Light',
       'Color',
       'Crop',
@@ -98,8 +98,10 @@ describe('QuickFixPanel', () => {
     if (compact) fireEvent.click(screen.getByRole('button', { name: 'Exposure' }))
     fireEvent.click(screen.getByRole('button', { name: 'Auto exposure' }))
     openTab('Color')
+    if (compact) fireEvent.click(screen.getByRole('button', { name: 'Color' }))
     fireEvent.click(screen.getByRole('button', { name: 'Auto color' }))
     openTab('Crop')
+    if (compact) fireEvent.click(screen.getByRole('button', { name: 'Crop' }))
     fireEvent.click(screen.getByRole('button', { name: 'Straighten' }))
     expect(onAuto.mock.calls).toEqual([['auto_exposure'], ['auto_white_balance'], ['auto_crop']])
   })

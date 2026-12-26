@@ -202,7 +202,7 @@ function QuickFixPanelComponent({
     return {
       onReset: () => {
         if (onLayer) handleQuickFixValueChange((prev) => withoutTool(prev, group))
-        else groupsOf(group).forEach(onPhotoGroupReset)
+        else for (const key of groupsOf(group)) onPhotoGroupReset(key)
       },
       // The photo itself does not change, only what is shown of it.
       onHide:
@@ -1311,6 +1311,7 @@ function QuickFixPanelComponent({
               }`}
             >
               {label}
+              {changedTitles.includes(title) ? ' ' : null}
               {changedTitles.includes(title) ? (
                 <span
                   role="img"

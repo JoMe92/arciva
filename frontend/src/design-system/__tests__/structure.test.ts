@@ -170,7 +170,6 @@ describe('the radius of a card (SHAPE-1)', () => {
   it('is called rounded-card, not rounded-2xl', () => {
     expectNoMoreThan(found(/\brounded-2xl\b/g), {
       // Others change these files. Replace the word there afterwards.
-      'features/hub/components/ImportStatus.tsx': 1,
       'features/workspace/components/ImportDialog.tsx': 3,
       'pages/ProjectIndex.tsx': 7,
     })

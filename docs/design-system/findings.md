@@ -17,7 +17,6 @@ What did not fit in the interface, which rule it breaks, and what keeps it from 
 | D29 | Medium | What is chosen among segments looks different in settings (filled), in a bar (sand) and in tabs (white) | FORM-5 · [Segments](components.md#segments) |
 | D30 | Medium | An open photo looks different in the library (black, own buttons) and in a project (gray, panels) | PHOTO-9 · [Photos](patterns.md#photos) |
 | D31 | Medium | "Analyze 729 photos from before" does not say how long it takes and how much of the plan it uses | AI-7 · [Suggestions of the AI](patterns.md#suggestions-of-the-ai) |
-| D32 | Low | An import on a phone ends without a word: the number in the header only disappears | FB-2 · [Feedback](patterns.md#feedback) |
 | D33 | Low | "Comparing your photos…" shows no progress | FB-3 · [Progress](components.md#progress) |
 | D34 | Low | With a suggestion of the AI, the stars on a phone are 32 px wide, and the bar gets a second row | SPACE-2 · [Distances](foundations.md#distances) |
 | D36 | Low | Beside the assistant, a project of 1440 px has four columns, and the grid only two photos side by side | LAY-13 · [Layout](patterns.md#layout) |
@@ -26,7 +25,7 @@ What did not fit in the interface, which rule it breaks, and what keeps it from 
 | D42 | Low | Older colours with a value behind the comma, buttons from single classes, levels as numbers | COL-2, BTN-2, SHAPE-3 · [Limits](#limits) |
 | D43 | Low | In the app for Android, a download that fails shows the alert of the system (`downloads.ts`) | FB-11 · [Feedback](patterns.md#feedback) |
 | D60 | Medium | Settings, the user guide and logging out are in a menu on the pages of the app and in a project, with a button for the settings where there is room, and missing in the editor of a collage. On a phone with an open photo, the guide and logging out are gone | SCREEN-2 · [Where things live](screens.md#where-things-live) |
-| D61 | Low | In the editor of a collage, "Export" stands behind the assistant, and the progress of an import has no place in the header | SCREEN-1 · [The frame](screens.md#the-frame) |
+| D61 | Low | In the editor of a collage, "Export" stands behind the assistant, and on an upright phone the progress of an import has no place in the header | SCREEN-1 · [The frame](screens.md#the-frame) |
 | D62 | Medium | Filters are a popover in a project and a block above the photos in the library and on the page of projects. The search is a field in the library and inside the filters elsewhere. Only a project can be sorted, and the size of tiles is a slider there and fixed in the library | LAY-9 · [Not decided yet](screens.md#not-decided-yet) |
 | D63 | Medium | Choosing begins with "Select" in the library, with nothing to see in a project on a desktop, and with a tap in the trash. The number of chosen photos has four places. The trash keeps the navigation | SCREEN-4, SEL-7, BUILD-1 · [Where things live](screens.md#where-things-live) |
 | D64 | Medium | The arrows to the next photo have four places, and "4 of 23" is "4 / 23" in the library | SCREEN-7, PHOTO-9 · [Views that fill the window](screens.md#views-that-fill-the-window) |
@@ -46,6 +45,7 @@ What did not fit in the interface, which rule it breaks, and what keeps it from 
 | D79 | Medium | While a tool is on, the arrow keys go to the next photo and end it. A tool stays on when its section is closed, and Escape then ends something that is not in sight. The marks of repairs are 28 and 18 px | EDIT-9, INPUT-6, INPUT-9 · [Tools on the photo](interactions.md#tools-on-the-photo) |
 | D80 | Medium | The layers are the 15th of 20 tools and closed. Showing the mask has no key. The brush has no keys for its size, its soft edge or erasing | LAYER-1, LAYER-4, LAYER-5 · [Layers and masks](interactions.md#layers-and-masks) |
 | D81 | Low | The list of keys behind `?` and the user guide differ: some keys are only in the guide, and the keys for a new project, for lines and for handles are in neither | KEY-5 · [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) |
+| D166 | High | In the desktop application, closing the window ends a running import without asking. A browser asks | DLG-4 · [Dialogs](patterns.md#dialogs) |
 
 ## Repaired
 
@@ -77,6 +77,7 @@ What did not fit in the interface, which rule it breaks, and what keeps it from 
 | D24 | Low | Collages had another title on a phone than on a desktop, and the page for switching had two | LAY-4 · [Layout](patterns.md#layout) | `rules.test.ts` |
 | D25 | High | The settings were one page of 12 sections, 2,800 px long, and mixed what is for the user with what is for the whole server | DLG-9 · [Dialogs](patterns.md#dialogs) | `GeneralSettingsDialog.test.tsx` |
 | D28 | Medium | Selected photos in the library: 12 actions of the same weight in a row, some without a verb ("Left") | SEL-7, BTN-4 · [Action bar](components.md#action-bar) | `Library.test.tsx` |
+| D32 | Low | An import on a phone ended without a word: the number in the header only disappeared | FB-2 · [Progress](components.md#progress) | `ImportStatus.test.tsx` |
 | D35 | Low | Cropping had no format for posts and stories: 4:5 and 9:16 only appeared after "5:4" and "Turn frame" | WORD-7 · [Wording](patterns.md#wording) | `cropUtils.test.ts` |
 | D37 | Low | An address that does not exist led to the projects without a word | NAV-6 · [Feedback](patterns.md#feedback) | `NotFound.test.tsx` |
 | D39 | Medium | White on `--success` had a contrast of 2.7, on badges and the button for picks | KEY-8 · [Colours](foundations.md#colours) | `designSystem.test.ts` |
@@ -126,7 +127,7 @@ What did not fit in the interface, which rule it breaks, and what keeps it from 
 | D117 | Medium | Lists outside of the settings had four kinds of boxes, four classes for the second line and five forms of being empty: color profiles, the import queue, work, damaged photos, music, projects to choose | LIST-6 · [Lists and data](components.md#lists-and-data) | `structure.test.ts` |
 | D118 | Medium | The title of a section outside of the settings had seven forms, and "Connect a computer" and "New film profile" were filled buttons in a section | LAY-15, BTN-11 · [Section](components.md#section) | `structure.test.ts` |
 | D119 | Low | Links to the guide were written in four files, with addresses in three places and three ways to hide where Arciva runs | FORM-16 · [Link to the guide](components.md#link-to-the-guide) | `structure.test.ts` |
-| D120 | Low | The radius of a card had two names, `rounded-2xl` and `rounded-card`. 11 places are left, in files that others change | SHAPE-1 · [Shapes](foundations.md#shapes) | `structure.test.ts` |
+| D120 | Low | The radius of a card had two names, `rounded-2xl` and `rounded-card`. 10 places are left, in files that others change | SHAPE-1 · [Shapes](foundations.md#shapes) | `structure.test.ts` |
 | D121 | Low | Badges were built by hand: the dark one on a photo in seven places with four sizes and two shapes, the one of the AI beside `.badge--ai`, which nobody used, and `CountBadge` twice | FB-15, BUILD-1 · [Badge](components.md#badge) | `states.test.ts` |
 | D122 | Medium | Bars for progress in four looks, two of them silent for screen readers. While a backup was unpacked, the bar looked empty | FB-3 · [Progress](components.md#progress) | `states.test.ts` |
 | D123 | Medium | "Loading…" was at the top, in the middle or on the left, muted or not, and some of it did not say what is loading | FB-14, LAY-10 · [Progress](components.md#progress) | `states.test.ts` |
@@ -140,6 +141,7 @@ What did not fit in the interface, which rule it breaks, and what keeps it from 
 | D131 | Medium | The export had its own option cards, fields, bar, buttons, sliders and lists with two to four choices, and deleted a preset without asking | FORM-5, FORM-9, FORM-14, FB-3, UNDO-2 · [Option cards](components.md#option-cards) | `together.test.tsx`, `ExportDialog.test.tsx`, `choices.test.ts` |
 | D132 | Low | The new page for visitors of a gallery had filled buttons as a filter, labels and errors of its own, "chosen" instead of "selected", dates of its own and a loading text at the top | FORM-6, FORM-15, FB-14, SEL-8, WORD-11 · [Field](components.md#fields) | `structure.test.ts`, `states.test.ts`, `formats.test.ts` |
 | D133 | Low | Zoom counted from the size of the window, so nobody could see a photo at 100 % on purpose | INPUT-4 · [Controls on photos](components.md#controls-on-photos) | `ZoomControls.test.tsx` |
+| D165 | High | The card of a running import opened by itself over tabs and buttons, and its "×" did not say whether it hides the card or stops the import. It spoke of a "page" in the desktop application as well | FB-5, FB-13 · [Progress](components.md#progress) | `ImportStatus.test.tsx` |
 
 ## Limits
 

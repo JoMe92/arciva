@@ -118,9 +118,8 @@ const texts: Texts = {
   'The AI looks at {waiting}': 'Die KI sieht sich {waiting} an',
   'AI {waiting}': 'KI {waiting}',
   'AI analysis': 'KI-Analyse',
-  'Descriptions, keywords and suggested stars appear one after another. You can go on working or close this page.':
-    'Beschreibungen, Stichwörter und vorgeschlagene Sterne erscheinen nach und nach. Du kannst weiterarbeiten oder diese Seite schließen.',
-  'Hide AI analysis': 'KI-Analyse ausblenden',
+  'Descriptions, keywords and suggested stars appear one after another. You can go on working. Nothing is lost if you close Arciva.':
+    'Beschreibungen, Stichwörter und vorgeschlagene Sterne erscheinen nach und nach. Du kannst weiterarbeiten. Wenn du Arciva schließt, geht nichts verloren.',
   // features/ai/MeaningSearchBar.tsx
   'Looking for photos that fit…': 'Passende Fotos werden gesucht…',
   'Best matches first': 'Beste Treffer zuerst',

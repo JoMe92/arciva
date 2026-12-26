@@ -39,3 +39,15 @@ export const haltText = ({ by, reason }: Halt) =>
       : t('{value} The other photos wait until you go on.', {
           value: reason ?? t('The server takes no more photos.'),
         })
+
+const SHOWN_NAMES = 3
+
+/** The first ones of those that failed. */
+export const namesOf = (failed: { name: string }[]) => {
+  const names = failed
+    .slice(0, SHOWN_NAMES)
+    .map(({ name }) => name)
+    .join(', ')
+  const more = failed.length - SHOWN_NAMES
+  return more > 0 ? `${names} ${t('and {value} more', { value: more })}` : names
+}

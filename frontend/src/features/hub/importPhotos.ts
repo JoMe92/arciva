@@ -295,9 +295,24 @@ function publish() {
   keepAwake(running && (!halt || halt.by === 'connection'))
   if (wasRunning && state && !running) {
     void client?.invalidateQueries({ queryKey: ['projects'] })
-    if (!state.failed.length) hideTimer = setTimeout(forgetImport, DONE_VISIBLE_MS)
+    hideSoon()
   }
   listeners.forEach((listener) => listener())
+}
+
+/** Somebody reads how it ended. */
+let resultHeld = false
+
+function hideSoon() {
+  clearTimeout(hideTimer)
+  if (resultHeld || !state || state.running || state.failed.length) return
+  hideTimer = setTimeout(forgetImport, DONE_VISIBLE_MS)
+}
+
+/** A finished import is forgotten after some seconds, but not while its details are open. */
+export function holdResult(held: boolean) {
+  resultHeld = held
+  hideSoon()
 }
 
 const failures = new Set<Item>()

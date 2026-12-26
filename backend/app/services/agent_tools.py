@@ -955,9 +955,9 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         """Develop photos with sliders. Everything not given stays as it is. For a single
         photo the answer has the finished picture, so no other look is needed.
 
-        exposure: -2 to 2 stops, 0.3 is a little brighter. contrast: 0.2 to 2, neutral 1.
-        Others: -1 to 1, neutral 0; clarity, dehaze and sharpen only 0 to 1. temperature
-        above 0 is warmer. saturation -1 is black and white.
+        exposure: -4 to 4 stops, 0.3 is a little brighter. contrast: 0.2 to 2, neutral 1.
+        Others: -1 to 1, neutral 0; dehaze and sharpen only 0 to 1. temperature above 0
+        is warmer. saturation -1 is black and white.
 
         relative: adds the values to those each photo has now. Use it for "a bit
         brighter", and for several photos.

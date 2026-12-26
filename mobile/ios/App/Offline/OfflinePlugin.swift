@@ -14,6 +14,10 @@ final class OfflinePlugin: Plugin {
         switch method {
         case "status":
             return status()
+        case "has":
+            // Those of the addresses that can be shown without a connection.
+            let paths = options["paths"] as? [String] ?? []
+            return ["here": paths.filter { Offline.shared.server?.has($0) == true }]
         case "use":
             // Somebody has logged in.
             Offline.shared.owner?.account = options["account"] as? String

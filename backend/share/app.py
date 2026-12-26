@@ -15,7 +15,7 @@ from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, Respons
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import archive, rules
+from . import archive, publish, rules
 from .store import Store, fingerprint, now
 
 _HEADERS = {
@@ -172,6 +172,10 @@ def visit(
 def read(request: Request, gallery: Gallery = Depends(_open_gallery)) -> dict[str, Any]:
     me = gallery.visitor
     with _store(request).open() as db:
+        db.execute(
+            "UPDATE galleries SET views = views + 1, last_viewed_at = ? WHERE id = ?",
+            (now(), gallery.id),
+        )
         photos = _own_marks(db, gallery)
         comments = db.execute(
             "SELECT comments.*, visitors.name FROM comments"
@@ -278,6 +282,7 @@ def mark(
             " SET chosen = excluded.chosen, stars = excluded.stars",
             (gallery.visitor["id"], number, body.chosen, body.stars),
         )
+        _store(request).note_feedback(db, gallery.id)
 
 
 @router.post("/send", status_code=204)
@@ -293,6 +298,7 @@ def send(
             "UPDATE visitors SET sent_at = ?, message = ? WHERE id = ?",
             (now(), body.message, gallery.visitor["id"]),
         )
+        _store(request).note_feedback(db, gallery.id)
 
 
 @router.post("/comments", status_code=201)
@@ -325,6 +331,7 @@ def comment(
                 now(),
             ),
         ).lastrowid
+        _store(request).note_feedback(db, gallery.id)
         row = db.execute(
             "SELECT comments.*, visitors.name FROM comments"
             " JOIN visitors ON visitors.id = visitor_id WHERE comments.id = ?",
@@ -344,6 +351,7 @@ def take_back(
         )
         if not found.rowcount:
             raise HTTPException(404, "This comment does not exist.")
+        _store(request).note_feedback(db, gallery.id)
 
 
 def _download_size(gallery: Gallery) -> str:
@@ -423,22 +431,26 @@ def _is_own_page(request: Request) -> bool:
     return origin is None or urlsplit(origin).netloc == request.headers.get("Host")
 
 
-def create_app(folder: Path, pages: Path) -> FastAPI:
+def create_app(folder: Path, pages: Path, home_key: str | None = None) -> FastAPI:
+    """`home_key` is the SHA-256 of the key with which Arciva may publish."""
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     app.state.store = Store(folder)
     app.state.limits = rules.Limits()
+    app.state.home_key = home_key
+    publish.forget_ended(app.state.store)
 
     @app.middleware("http")
     async def guard(request: Request, call_next):
         response: Response | None = None
         if request.method not in ("GET", "HEAD"):
             length = request.headers.get("Content-Length", "")
+            most = publish.limit_of(request.url.path, request.method)
             if not _is_own_page(request):
                 response = Response("Not from this page.", 403)
             elif "Transfer-Encoding" in request.headers:
                 response = Response("The length is missing.", 411)
             elif length and (
-                not length.isdigit() or int(length) > rules.MAX_BODY_BYTES
+                not length.isdigit() or int(length) > (most or rules.MAX_BODY_BYTES)
             ):
                 response = Response("This is too much.", 413)
         if response is None:
@@ -450,10 +462,11 @@ def create_app(folder: Path, pages: Path) -> FastAPI:
         return response
 
     app.include_router(router)
+    app.include_router(publish.router)
 
     @app.get("/health")
     def health() -> dict[str, str]:
-        return {"status": "ok"}
+        return {"status": "ok", "kind": "arciva-gallery-host"}
 
     @app.get("/robots.txt")
     def robots() -> Response:

@@ -2,6 +2,8 @@
 
     GALLERY_DATA             Folder for galleries and feedback, /data
     GALLERY_PAGES            Folder with the built pages, /app/pages
+    GALLERY_KEY_SHA256       SHA-256 of the key with which Arciva publishes. Without it,
+                             nobody can
     GALLERY_ADDRESS_HEADER   Header in which the proxy names the visitor, for example
                              Fly-Client-IP. Only if nobody can go around the proxy
     GALLERY_GB_A_DAY         What may be sent on one day (UTC), 2
@@ -38,7 +40,11 @@ def main() -> None:
     folder = Path(os.environ.get("GALLERY_DATA", "/data"))
     folder.mkdir(parents=True, exist_ok=True)
     _give_up_rights(folder)
-    app = create_app(folder, Path(os.environ.get("GALLERY_PAGES", "/app/pages")))
+    app = create_app(
+        folder,
+        Path(os.environ.get("GALLERY_PAGES", "/app/pages")),
+        os.environ.get("GALLERY_KEY_SHA256", "").strip().lower() or None,
+    )
     limit = float(os.environ.get("GALLERY_GB_A_DAY", "2"))
     served = TrafficLimit(app, app.state.store, int(limit * 1000**3))
     header = os.environ.get("GALLERY_ADDRESS_HEADER", "").strip()

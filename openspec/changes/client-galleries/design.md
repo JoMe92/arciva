@@ -58,7 +58,7 @@ German name: "Galerie". What the client chooses is the "Auswahl".
 The strongest argument for a tunnel is that nothing is stored elsewhere. But most tunnels end the encryption at the provider, which then sees the same photos. Details are in [research.md](research.md).
 
 ```
- Client's browser ──HTTPS──▶ Gallery host ◀──signed requests, HTTPS── Arciva at home
+ Client's browser ──HTTPS──▶ Gallery host ◀──HTTPS, with a key───── Arciva at home
                              copies, feedback                         library, originals
 ```
 
@@ -104,12 +104,17 @@ The same description can be sent any number of times. So an interrupted upload c
 
 | Step | How |
 | --- | --- |
-| First contact | The gallery host prints a code for one use when it starts. The owner of the server enters address and code. Both make keys, and the owner compares six words |
-| Each request | Signed as for the storage at home. The gallery host stores only the public key. Its answers are signed too |
-| Desired state | `PUT` of the description with a rising `revision`. An older one is refused |
-| Feedback | The gallery host numbers all events. The server asks for "everything after 812" and waits up to 20 seconds. It confirms after storing, and only then events are removed |
-| Answers | The server sends comments of the owner like the rest of the state |
-| Several servers | One gallery host can serve several servers. Each key sees only its own galleries |
+| First contact | At Fly.io, Arciva creates the gallery host itself with a token of the user, which it uses once and never stores. Elsewhere, the owner enters address and key |
+| Each request | HTTPS with a key of 256 random bits. The gallery host stores only its SHA-256, and Arciva stores the key encrypted |
+| Desired state | `PUT` of the description. Only one conversation runs at a time, so an older state cannot overtake a newer one. Nothing is queued: Arciva compares the digest of the description with the one that was accepted last |
+| Feedback | A counter for each gallery. If it differs, the server fetches everything that visitors said, checks it, and replaces its copy |
+| When | What changes at home is sent within 30 seconds. Feedback is fetched when the owner looks, otherwise every 30 minutes, so that the machine at Fly.io can sleep |
+| Answers | Orders of their own. The feedback is fetched again afterwards |
+| Several servers | Each says who it is, and sees only its own galleries. They share one key, so they have to trust each other |
+
+**Why not signatures and six words, as first planned?** They protect against somebody between both sides, or against a host that shows recorded requests to others. HTTPS covers the first. For the second, the host would have to be taken over already, and then it can change everything anyway. A key that Arciva makes itself during the setup needs no comparison by the user.
+
+**Why whole feedback instead of numbered events?** It is small, a few kB for a gallery. Repeating is harmless, and nothing can be lost between two confirmations.
 
 **The end works without the home.** The gallery host checks the end with each request, and deletes files and feedback of ended galleries. Feedback that was not fetched is kept for 30 days without being shown to visitors.
 
@@ -121,9 +126,9 @@ The same description can be sent any number of times. So an interrupted upload c
 | --- | --- |
 | Home is off | Visitors notice nothing. Feedback waits |
 | Gallery host is off | Visitors see nothing. The server tries again, and the gallery shows since when |
-| Delete while it is off | The gallery is marked "Still public until the gallery host answers". The order is repeated |
+| Delete while it is off | The order is repeated until the host answers. "Disconnect" says when galleries stay public |
 | Gallery host is lost | A new one is connected and filled. Links stay if its name stays. Feedback that was not fetched is lost, normally of the last minute |
-| Key of the server is lost | Disconnect on the gallery host, connect again |
+| Key of the server is lost | Set it up again with the same name. Galleries stay |
 
 ## Feedback
 
@@ -199,7 +204,7 @@ Several events within 15 minutes become one notice.
 | Question | Recommendation |
 | --- | --- |
 | Gallery or album as the name? | Gallery, see above |
-| Where should the first gallery host run? | Decided: Fly.io, region Frankfurt. The container stays able to run on any server. Which account and domain is open |
+| Where should the first gallery host run? | Decided: Fly.io, region Frankfurt, with a free address, in the account of the user. The container stays able to run on any server |
 | Do visitors see each other's comments? | Yes, with a switch. Couples and teams decide together |
 | 90 days without contact, then offline? | Yes, as a setting of the gallery host |
 | Encryption that the gallery host cannot open? | Not now. It would cost ZIP on the server and embedding, and the page itself comes from the same host |

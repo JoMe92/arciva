@@ -13,7 +13,7 @@ A user SHALL be able to download a project as one ZIP file with its originals, r
 - **THEN** no backup is made, and the message names the photo
 
 ### Requirement: Restore as a new project
-A user SHALL be able to restore a backup. It SHALL become a new project of this user, and other projects and the settings of the account MUST NOT change.
+A user SHALL be able to restore a backup. It SHALL become a new project of this user, and other projects and the settings of the account MUST NOT change. The start page SHALL offer it beside "New project". The dialog MUST NOT close while the backup is sent or unpacked, unless the user stops it.
 
 #### Scenario: Another account
 - **WHEN** a backup is restored in another account or on another server

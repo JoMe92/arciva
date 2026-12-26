@@ -57,7 +57,7 @@ All functions at a glance, with a picture and a link to the details. New here? B
 
 - **Crop, straighten and turn.** [Tools](editing.md#tools)
 - **Light and colour:** exposure, contrast, highlights, shadows, white balance, saturation, levels, curves, HSL, single colours, black and white, colour grading and split toning.
-- **Develop scans of film:** invert negatives, find the picture, choose a profile, and add camera and film. [Film studio](film.md)
+- **Develop scans of film:** invert negatives, find the picture, choose a profile, and add camera and film. The tools for it can be switched on and off. [Analog photography](film.md)
 - **Detail and effects:** sharpening, noise reduction, colour fringes, texture, clarity, dehaze, grain, vignette and geometry.
 
 ![The tool Curves](images/tool-curves.webp "Curves") ![The tool HSL](images/tool-hsl.webp "HSL") ![The tool for colour grading](images/tool-grading.webp "Colour grading")
@@ -94,7 +94,7 @@ Optional, with your own Claude or ChatGPT subscription. [Set up the AI](../ai-se
 
 ![A project with suggested ratings and the button Use AI ratings](images/ai-ratings.webp "Suggestions have a dashed border.")
 
-- **Search by meaning**, in your own words and language. [Search by meaning](suggestions.md#search-by-meaning)
+- **Search by meaning**, in your own words and language. It needs no key: the settings show in which ways your photos are found. [Search by meaning](suggestions.md#search-by-meaning)
 
 ![Four photos of waterfalls found by meaning](images/ai-search.webp "\"Tosendes Wasser\" is German for roaring water.")
 

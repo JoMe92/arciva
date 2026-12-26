@@ -13,6 +13,7 @@ vi.mock('../../../shared/native', async (original) => ({
 import { noteMobileData, resetMobileData } from '../../../shared/mobileData'
 import MissingPicture from '../MissingPicture'
 import SavingRow from '../SavingRow'
+import { useAllowedProject } from '../useAllowedProject'
 
 const saving: MobileDataStatus = {
   network: 'metered',
@@ -70,7 +71,11 @@ it('says how many are missing, and loads them when asked', async () => {
 
 it('takes the permission for a project back when somebody leaves it', async () => {
   noteMobileData(saving)
-  const { unmount } = show(row())
+  const Page = () => {
+    useAllowedProject('one')
+    return row()
+  }
+  const { unmount } = show(<Page />)
   fireEvent.click(await screen.findByRole('button', { name: 'Allow for this project' }))
   await waitFor(() => expect(screen.queryByRole('group')).toBeNull())
   expect(callNative).toHaveBeenCalledWith('ArcivaOffline', 'allow', { project: 'one' })

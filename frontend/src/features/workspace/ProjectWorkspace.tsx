@@ -171,6 +171,7 @@ import { usePhotoStacks } from './usePhotoStacks'
 import { useKeptProject } from './useKeptProject'
 import MissingPicture, { useBestPicture } from '../phone/MissingPicture'
 import SavingRow from '../phone/SavingRow'
+import { useAllowedProject } from '../phone/useAllowedProject'
 import { usePhotosHere } from '../phone/usePhotosHere'
 import { isConnected, subscribeConnection } from '../../shared/offline'
 import { warmUpRenderer } from './worker/client'
@@ -1565,6 +1566,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   // Of the app for phones, not of the server.
   const [onlyHere, setOnlyHere] = useState(false)
   const photosHere = usePhotosHere(onlyHere)
+  useAllowedProject(id)
   const resetFilters = useCallback(() => {
     resetFinder()
     setMinStars(0)

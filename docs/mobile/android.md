@@ -125,6 +125,19 @@ The app keeps the lists and pictures that it gets from the server, and answers w
 - Pictures and lookup tables are asked for only once, because their address names their version. A RAW photo with a camera profile is an exception: the server is asked first, as an update of Arciva may develop it in another way.
 - The login of the last session counts. After a logout, nothing is left on the phone, and an answer that comes later is not kept. If the login ends, nothing is shown until the next one.
 
+## Mobile data
+
+On a metered network, the app is *saving*: lists and changes go through, and a picture that is not on the phone is answered with status 503 at once, without a question to the server. The interface then shows the tiny blurred picture that comes with the list (`assets.placeholder`, a [ThumbHash](https://github.com/evanw/thumbhash)).
+
+| File in `mobile/android/…/data/` | Task |
+| --- | --- |
+| `MobileData.kt` | Decides between `full`, `saving` and `none`, and counts the month. Without Android, so that it can be tested |
+| `PhoneData.kt` | Asks Android for the network, the Data Saver and the bytes of the app, and keeps the choice of the user |
+
+- **The month** counts all bytes of the app on metered networks, from the numbers of Android. The provider may count differently.
+- **The backup** asks for the month before each part of a file. A file that does not fit waits for Wi-Fi.
+- **The interface** knows the state from `status().data` of the plugin `ArcivaOffline`, and which pictures are here from `here` and `photos`, see `frontend/src/shared/mobileData.ts`. In a browser and with an older app, everything is loaded as before.
+
 ## Memory cards and drives
 
 Connect the card or drive, open the import, and choose "Memory card or drive". Android then asks for a folder. The root of an SD card cannot be chosen since Android 11, so choose `DCIM`. The code is in `mobile/android/…/card/`:

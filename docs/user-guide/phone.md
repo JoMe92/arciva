@@ -90,6 +90,19 @@ Good to know:
 
 Open a project, and choose **Keep on this phone** in its menu **⋮**. Leave Arciva open until everything is loaded. Without a connection, you can then look at the photos, rate and edit them, and export them as JPEG. Your changes are sent when the server is back.
 
+### Save mobile data
+
+On the way, Arciva sends your stars, edits and other changes and loads the lists, which are small. It loads pictures only if you want them:
+
+- A photo whose picture is not on the phone is shown **blurred, with a cloud**. It is safe on your server.
+- The line above the photos says how many these are. **Load these** loads what is on the screen, or the whole project, and says before about how much it is. **Allow for 15 minutes** and **Allow for this project** load everything for a while. **Only on this phone** hides all others.
+- An open photo starts with the largest picture that is on the phone. To judge the sharpness and to edit, load the large one.
+- Before a video, an import by hand or a download, Arciva asks you.
+
+Under **This phone → With mobile data**, you choose what is loaded: **Nothing**, **Changes and lists** (as at first), **Also pictures, up to an amount** a month, or **Everything**. It also shows how much Arciva has used this month. The rules of the backup have their own choice, and what they send counts too. A metered Wi-Fi counts as mobile data.
+
+Before a trip, load a project on Wi-Fi with **Keep on this phone**, or with **Keep small on this phone** if you only want to look at it. That needs about a thirteenth of the space.
+
 ### Import a memory card
 
 Connect the card or drive to the phone, open **Import** in a project, and choose **Memory card or drive**. Android asks for a folder. On an SD card, choose `DCIM`. With **Copy to this phone first**, you can take the card out after the copies are made. Nothing on the card is changed.

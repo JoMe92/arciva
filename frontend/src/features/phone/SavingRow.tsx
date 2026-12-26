@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { formatBytes } from '../../shared/formatBytes'
 import { count, t } from '../../shared/i18n'
@@ -40,12 +40,6 @@ export default function SavingRow({
   const missing = useMissing(paths)
   const [loading, setLoading] = useState(false)
   const [failed, setFailed] = useState(0)
-  const allowed = data?.allowed?.project
-  // It counts for this project only, so it ends when somebody leaves it.
-  useEffect(() => {
-    if (!project || allowed !== project) return
-    return () => void changeMobileData(allowMobileData({})).catch(console.error)
-  }, [allowed, project])
   const queryClient = useQueryClient()
   const lacking = onlyOnServer ?? missing
   const connected = data?.state === 'saving'

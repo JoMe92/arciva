@@ -1,6 +1,7 @@
 import { developFilm, needsPlainValues } from '../film/develop'
 import type { FilmState } from '../film/types'
 import { t } from '../../../shared/i18n'
+import { loadFile } from '../../../shared/api/files'
 
 type Loaded = { key: string; image: Promise<ImageData> }
 let last: Loaded | null = null
@@ -30,7 +31,7 @@ export function photoPixels(
 
 /** With `plain`, the values are those in the file, whatever its color profile says. */
 export async function loadPixels(url: string, edge: number, plain = false): Promise<ImageData> {
-  const response = await fetch(url, { credentials: 'include' })
+  const response = await loadFile(url)
   if (!response.ok)
     throw new Error(t('Failed to fetch image ({status})', { status: response.status }))
   const colorSpaceConversion = plain ? 'none' : 'default'

@@ -1,0 +1,181 @@
+import { describe, expect, it } from 'vitest'
+
+/* Keeps D107 to D113 of docs/design-system/findings.md from coming back:
+   one form for a choice, for turning something on, and for a value on a scale. */
+
+const SOURCES = import.meta.glob<string>(['/src/**/*.tsx', '!/src/**/__tests__/**'], {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+})
+const CSS = Object.values(
+  import.meta.glob<string>('/src/design-system/components.css', {
+    query: '?raw',
+    import: 'default',
+    eager: true,
+  })
+)[0]
+const source = (path: string) => {
+  const text = SOURCES[`/src/${path}`]
+  if (text === undefined) throw new Error(`${path} is gone: take it out of this test`)
+  return text
+}
+
+/** The files whose choices were repaired, each with its selection lists. Everything
+ * else that they offer has at most four choices, or needs a second line. */
+const LISTS: Record<string, [count: number, why: string]> = {
+  'components/FreeSpaceDialog.tsx': [0, ''],
+  'components/modals/DeleteModal.tsx': [0, ''],
+  'components/modals/PhotoDateDialog.tsx': [0, ''],
+  'components/modals/PhotoPlaceDialog.tsx': [0, ''],
+  'components/modals/ProjectFields.tsx': [0, ''],
+  'features/color/NewFilmDialog.tsx': [0, ''],
+  'features/creations/ExportCreationDialog.tsx': [0, ''],
+  'features/creations/NewCreationDialog.tsx': [2, 'the formats, and up to 8 numbers of photos'],
+  'features/creations/Panel.tsx': [1, 'the formats'],
+  'features/workspace/MergeDialog.tsx': [0, ''],
+  'features/workspace/PrintDialog.tsx': [2, '6 papers and 7 numbers of photos'],
+  'features/workspace/components/CropControls.tsx': [0, ''],
+  'features/workspace/components/ImportFromCard.tsx': [0, ''],
+  'features/workspace/components/PhotoFinderFields.tsx': [1, 'the cameras and lenses'],
+  'features/workspace/components/Slideshow.tsx': [0, ''],
+  'features/workspace/components/VersionsTool.tsx': [0, ''],
+  'features/workspace/modals/SocialMediaExportModal.tsx': [0, ''],
+}
+
+/** Every opening tag of this name, also when an arrow function in it has a ">". */
+function tags(text: string, name: string): string[] {
+  return [...text.matchAll(new RegExp(`<${name}\\b`, 'g'))].map(({ index }) => {
+    let depth = 0
+    let end = index
+    for (; end < text.length; end++) {
+      if (text[end] === '{') depth++
+      else if (text[end] === '}') depth--
+      else if (text[end] === '>' && depth === 0) break
+    }
+    return text.slice(index, end)
+  })
+}
+
+/** How often each file has it. The numbers may only become smaller. */
+function counts(find: (text: string) => number): Record<string, number> {
+  return Object.fromEntries(
+    Object.entries(SOURCES)
+      .map(([path, text]) => [path.replace('/src/', ''), find(text)] as const)
+      .filter(([, count]) => count > 0)
+  )
+}
+const above = (found: Record<string, number>, allowed: Record<string, number>) =>
+  Object.entries(found)
+    .filter(([path, count]) => count > (allowed[path] ?? 0))
+    .map(([path, count]) => `${path}: ${count} instead of ${allowed[path] ?? 0}`)
+const inputs = (kind: string) => (text: string) =>
+  tags(text, 'input').filter((tag) => tag.includes(kind)).length
+
+describe('one of several', () => {
+  it('is a selection list only where there are more than four', () => {
+    const wrong = Object.entries(LISTS)
+      .map(([path, [allowed]]) => [path, tags(source(path), 'select').length, allowed] as const)
+      .filter(([, count, allowed]) => count > allowed)
+    expect(wrong).toEqual([])
+  })
+
+  it('has no radio buttons but those of the shared elements', () => {
+    expect(
+      above(counts(inputs('type="radio"')), {
+        'components/OptionCards.tsx': 1,
+        'components/SegmentedChoice.tsx': 1,
+        // The rows of a list: a piece of music has its own data.
+        'features/creations/MusicDialog.tsx': 1,
+        // Left over, until the dialog for exports is rebuilt.
+        'features/workspace/ExportDialog.tsx': 1,
+      })
+    ).toEqual([])
+  })
+
+  it('asks for the whole photo or a filled place in one form and one order', () => {
+    const fills = Object.entries(SOURCES).filter(([, text]) =>
+      /value: 'fill', label: t\('Fill'\)/.test(text)
+    )
+    expect(fills.length).toBeGreaterThan(3)
+    const wrong = fills.filter(
+      ([, text]) => text.indexOf("t('Whole photo')") > text.indexOf("t('Fill')")
+    )
+    expect(wrong.map(([path]) => path)).toEqual([])
+    expect(
+      Object.keys(counts((text) => (text.match(/t\(\s*'Fill the [^']*edges/g) ?? []).length))
+    ).toEqual([])
+  })
+
+  it('has the look of a field where it is a list', () => {
+    const wrong = Object.keys(LISTS).flatMap((path) =>
+      tags(source(path), 'select')
+        .filter((tag) => !/className="[^"]*\bfield\b/.test(tag))
+        .map(() => path)
+    )
+    expect(wrong).toEqual([])
+    const bare = [
+      'components/modals/PhotoDateDialog.tsx',
+      'features/workspace/components/PhotoFinderFields.tsx',
+    ].flatMap((path) =>
+      tags(source(path), 'input').filter((tag) => !/className="field\b/.test(tag))
+    )
+    expect(bare).toEqual([])
+    expect(CSS).toContain('.field--compact {')
+  })
+})
+
+describe('any of several', () => {
+  it('is a chip only where it turns something on and off', () => {
+    const wrong = Object.entries(SOURCES).flatMap(([path, text]) =>
+      [...tags(text, 'button'), ...tags(text, 'a'), ...tags(text, 'Link')]
+        .filter((tag) => /className=[^>]*["'`\s]chip["'`\s]/.test(tag))
+        .filter((tag) => !tag.includes('aria-pressed'))
+        .map(() => path)
+    )
+    expect(wrong).toEqual([])
+    // These start something.
+    for (const path of [
+      'components/modals/PhotoPlaceDialog.tsx',
+      'features/workspace/components/VersionsTool.tsx',
+    ])
+      expect(source(path)).not.toMatch(/["'`\s]chip["'`\s]/)
+    expect(source('components/modals/ProjectFields.tsx')).toContain('className="chip"')
+  })
+})
+
+describe('on and off', () => {
+  it('is a switch only in its row', () => {
+    expect(
+      above(counts(inputs('role="switch"')), {
+        'components/SwitchRow.tsx': 1,
+        // Left over in the panel for edits: "Show faint spots".
+        'features/workspace/components/RetouchTool.tsx': 1,
+      })
+    ).toEqual([])
+  })
+
+  it('is a checkbox in one size where a dialog sends it', () => {
+    const wrong = Object.keys(LISTS).flatMap((path) =>
+      tags(source(path), 'input')
+        .filter((tag) => tag.includes('type="checkbox"'))
+        .filter((tag) => !tag.includes('className="accent-primary"'))
+        .map(() => path)
+    )
+    expect(wrong).toEqual([])
+    expect(source('features/workspace/components/ImportFromCard.tsx')).not.toContain('SwitchRow')
+  })
+})
+
+describe('a value on a scale', () => {
+  it('is the shared slider', () => {
+    expect(
+      above(counts(inputs('type="range"')), {
+        'features/workspace/components/QuickFixSlider.tsx': 1,
+        // Left over: the size of the tiles, and the watermark of an export.
+        'features/workspace/components/TopBar.tsx': 1,
+        'features/workspace/ExportSettingsForm.tsx': 2,
+      })
+    ).toEqual([])
+  })
+})

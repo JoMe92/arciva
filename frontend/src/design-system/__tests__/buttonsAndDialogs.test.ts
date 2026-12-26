@@ -67,10 +67,7 @@ const FILES = [
  * become smaller: whoever adds a button takes a shared class.
  */
 const OWN: Record<string, [count: number, why: string]> = {
-  'components/modals/ProjectFields.tsx': [
-    2,
-    'the tags, which are chips of their own (D41), and the row that opens more fields',
-  ],
+  'components/modals/ProjectFields.tsx': [1, 'the row that opens more fields'],
   'components/modals/ProjectSettingsDialog.tsx': [1, 'the pictures to choose the cover from'],
   'features/agent/AgentPanel.tsx': [
     4,
@@ -137,9 +134,7 @@ describe('buttons', () => {
     const found = Object.fromEntries(
       FILES.map((path) => [path, ownButtons(path)]).filter(([, count]) => count)
     )
-    const allowed = Object.fromEntries(
-      Object.entries(OWN).map(([path, [count]]) => [path, count])
-    )
+    const allowed = Object.fromEntries(Object.entries(OWN).map(([path, [count]]) => [path, count]))
     expect(found).toEqual(allowed)
     expect(Object.values(OWN).every(([, why]) => why.length > 10)).toBe(true)
   })
@@ -161,7 +156,9 @@ describe('buttons', () => {
     const [, layer] = CSS['/src/design-system/components.css'].split('@layer components {')
     const round = layer.slice(0, layer.search(/^}/m))
     expect(round).toMatch(/\n {2}\.icon-button \{/)
-    expect(round.indexOf('\n  .icon-button {')).toBeLessThan(round.indexOf('.wide-bar .icon-button {'))
+    expect(round.indexOf('\n  .icon-button {')).toBeLessThan(
+      round.indexOf('.wide-bar .icon-button {')
+    )
   })
 
   it('are never filled in a card or in a panel beside the page (BTN-1)', () => {

@@ -279,8 +279,21 @@ function Fields() {
       <label className="field-label">
         Format
         <select className="field">
-          <option>JPEG</option>
-          <option>TIFF</option>
+          <option>4:5 for social media</option>
+          <option>1:1 for social media</option>
+          <option>10 × 15 cm</option>
+          <option>A4, portrait</option>
+          <option>A4, landscape</option>
+        </select>
+      </label>
+      <label className="field-label">
+        Lens, in a bar or a panel for the mouse
+        <select className="field field--compact">
+          <option>All lenses</option>
+          <option>23 mm F2</option>
+          <option>35 mm F1.4</option>
+          <option>56 mm F1.2</option>
+          <option>90 mm F2</option>
         </select>
       </label>
       <label className="field-label">
@@ -361,6 +374,8 @@ const PURPOSES = [
 function OneOfSeveral() {
   const [view, setView] = useState('grid')
   const [purpose, setPurpose] = useState('web')
+  const [seconds, setSeconds] = useState('5 s')
+  const [format, setFormat] = useState('4:5')
   return (
     <div className="grid gap-6 lg:grid-cols-3">
       <Case when="2 to 4 with short names: segments">
@@ -374,6 +389,40 @@ function OneOfSeveral() {
           value={view}
           onChange={setView}
         />
+        <SegmentedChoice
+          label="With a label above, and one that is not possible now"
+          labelled
+          name="gallery-several"
+          options={[
+            { value: 'series', label: 'One image each' },
+            { value: 'collage', label: 'Collage', disabled: true },
+          ]}
+          value="series"
+          onChange={() => {}}
+        />
+        <SegmentedChoice
+          label="Disabled while something runs"
+          labelled
+          name="gallery-running"
+          options={[
+            { value: 'jpeg', label: 'JPEG' },
+            { value: 'png', label: 'PNG' },
+            { value: 'pdf', label: 'PDF' },
+          ]}
+          value="png"
+          disabled
+          onChange={() => {}}
+        />
+        <div className="rounded-card bg-photo-backdrop p-3">
+          <SegmentedChoice
+            label="Time for each photo"
+            name="gallery-seconds"
+            options={['3 s', '5 s', '10 s', '20 s'].map((value) => ({ value, label: value }))}
+            value={seconds}
+            onPhoto
+            onChange={setSeconds}
+          />
+        </div>
       </Case>
       <Case when="3 to 6 that need a second line: option cards">
         <OptionCards
@@ -383,6 +432,18 @@ function OneOfSeveral() {
           options={PURPOSES.map(([value, title, text]) => ({ value, title, text }))}
           value={purpose}
           onChange={setPurpose}
+        />
+        <OptionCards
+          legend="Format, in a narrow column"
+          name="gallery-format"
+          options={[
+            { value: '4:5', title: 'Portrait', text: '4:5' },
+            { value: '1:1', title: 'Square', text: '1:1' },
+            { value: '9:16', title: 'Story', text: '9:16' },
+          ]}
+          value={format}
+          dense
+          onChange={setFormat}
         />
       </Case>
       <Case when="One of many: the list of the browser">
@@ -651,7 +712,7 @@ export default function Gallery() {
         <Part title="One of several" rules="FORM-4, FORM-5, FORM-9">
           <OneOfSeveral />
         </Part>
-        <Part title="Choices" rules="FORM-5 to FORM-10">
+        <Part title="Choices" rules="FORM-5 to FORM-10, FORM-13">
           <Choices />
         </Part>
         <Part title="Sections and lists" rules="LAY-15, LAY-16, NAV-7, BTN-11, FORM-12, LIST-6">
@@ -660,7 +721,7 @@ export default function Gallery() {
         <Part title="Messages" rules="FB-3 to FB-12">
           <Messages onNotice={() => setNotice({ message: '3 photos moved to the trash.' })} />
         </Part>
-        <Part title="Photos and editing" rules="PHOTO-6, PHOTO-8, EDIT-1 to EDIT-4">
+        <Part title="Photos and editing" rules="PHOTO-6, PHOTO-8, EDIT-1 to EDIT-4, FORM-14">
           <Photos />
         </Part>
         <Part title="Dialogs and bars" rules="DLG-5 to DLG-8, DLG-10, SEL-7">

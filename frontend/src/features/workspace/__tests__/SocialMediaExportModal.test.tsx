@@ -84,10 +84,10 @@ describe('SocialMediaExportModal', () => {
     open(2)
     const save = await button('Download 2 images')
     expect(screen.getByText('300 × 375 px')).toBeInTheDocument()
-    expect(screen.queryByLabelText(/^Section/)).toBeNull()
+    expect(screen.queryByRole('slider', { name: 'Section' })).toBeNull()
     fireEvent.click(screen.getByRole('radio', { name: 'Fill' }))
     expect(screen.getByText('160 × 200 px')).toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText(/^Section/), { target: { value: '100' } })
+    fireEvent.change(screen.getByRole('slider', { name: 'Section' }), { target: { value: '100' } })
     expect(drawImage.mock.lastCall?.slice(1, 5)).toEqual([140, 0, 160, 200])
     drawImage.mockClear()
     fireEvent.click(save)
@@ -99,12 +99,12 @@ describe('SocialMediaExportModal', () => {
   it('makes one collage', async () => {
     open(4)
     await button('Download 4 images')
-    fireEvent.change(screen.getByLabelText('4 photos'), { target: { value: 'collage' } })
-    expect(screen.getByText('Border: 4%')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('radio', { name: 'Collage' }))
+    expect(screen.getByRole('slider', { name: 'Border' })).toHaveAttribute('aria-valuetext', '4%')
     const save = await button('Download')
     expect(screen.getByRole('img', { name: /Collage of 4 photos/ })).toBeInTheDocument()
     expect(drawImage.mock.calls.slice(-4).every((call) => call.length === 5)).toBe(true)
-    fireEvent.click(screen.getByLabelText('Fill the space, and cut the edges off'))
+    fireEvent.click(screen.getByRole('radio', { name: 'Fill' }))
     expect(drawImage.mock.calls.slice(-4).every((call) => call.length === 9)).toBe(true)
     fireEvent.click(save)
     await waitFor(() => expect(names()).toEqual(['hill-0-collage-portrait.jpg']))
@@ -113,7 +113,8 @@ describe('SocialMediaExportModal', () => {
   it('offers no collage of too many photos', async () => {
     open(10)
     await button('Download 10 images')
-    expect(screen.getByRole('option', { name: /One collage/ })).toBeDisabled()
+    expect(screen.getByRole('radio', { name: 'Collage' })).toBeDisabled()
+    expect(screen.getByText('A collage has up to 9 photos.')).toBeInTheDocument()
   })
 
   it('shares a series with a second tap, because making it takes too long', async () => {
@@ -128,7 +129,7 @@ describe('SocialMediaExportModal', () => {
     expect(download).not.toHaveBeenCalled()
 
     // Other settings need new images.
-    fireEvent.change(screen.getByLabelText(/^Border/), { target: { value: '10' } })
+    fireEvent.change(screen.getByRole('slider', { name: 'Border' }), { target: { value: '60' } })
     expect(screen.getByRole('button', { name: 'Create 2 images' })).toBeInTheDocument()
   })
 })

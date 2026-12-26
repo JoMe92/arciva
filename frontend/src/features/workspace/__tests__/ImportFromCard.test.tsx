@@ -59,7 +59,7 @@ it('copies a card to the phone for a new project', async () => {
   const onClose = setup()
   openCard()
   fireEvent.change(await screen.findByLabelText(/New project/), { target: { value: ' Party ' } })
-  fireEvent.click(screen.getByRole('switch', { name: 'Copy to this phone first' }))
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Copy to this phone first' }))
   fireEvent.click(await importAll())
   expect(await screen.findByText('Copying 1 of 640')).toBeInTheDocument()
   expect(onClose).toHaveBeenCalled()

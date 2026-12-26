@@ -54,8 +54,8 @@ In a project, choose **Share** at the top and then **Print**. On a phone, it is 
 - **Paper:** A3, A4, A5, US Letter, 10 × 15 cm or 13 × 18 cm, portrait or landscape.
 - **Photos per page:** 1 to 20, with the margin and the space between them that you choose. Many printers cannot print closer to the edge than 3 to 5 mm.
 - **Below each photo:** nothing, its file name or its title.
+- **Photo in its place:** **Whole photo** shows all of it, with white around it. **Fill** leaves no white, but cuts the edges off.
 - **Turn photos to use the paper better:** an upright photo on wide paper is turned, and the other way round.
-- **Fill the space:** no white around the photos, but their edges are cut off.
 
 In the print window of your device, choose **Actual size** or 100 %. The PDF has 300 dpi, contains your edits, and is sharpened for paper. The small preview shows the photos without edits.
 
@@ -101,8 +101,8 @@ In a project, choose **Share** at the top and then **Social media image**, or fi
 
 If several photos are selected, choose between:
 
-- **An image for each photo**, all in the same format, for example for a post with several pages. The files are numbered in the order of the photos.
-- **One collage** of up to 9 photos. Arciva arranges them in rows so that they are as large as possible. **Fill the space, and cut the edges off** makes them all fill their places.
+- **One image each**, all in the same format, for example for a post with several pages. The files are numbered in the order of the photos.
+- **Collage** of up to 9 photos. Arciva arranges them in rows so that they are as large as possible. **Fill** makes them all fill their places, and cuts their edges off.
 
 ![The window Social media image](images/social.webp "The photo stays complete.")
 

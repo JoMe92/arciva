@@ -22,10 +22,11 @@ All of them have a visible focus, a pressed state and a disabled state. Keep the
 | answer [news above the page](#news-above-the-page) | `.btn--secondary`, never filled |
 | do something with chosen photos | [Action bar](#action-bar) |
 | choose 1 of 2 to 4 with short names | [Segments](#segments) |
-| choose 1 of 3 to 6 that need a second line | [Option cards](#option-cards) |
-| choose 1 of many | [Selection list](#fields) |
+| choose 1 of 3 to 6 that need a second line, or have long names | [Option cards](#option-cards) |
+| choose 1 of 5 or more short values | [Selection list](#fields) |
 | see and remove what narrows a list | [Active filters](#active-filters) |
 | choose any of several | [Chips](#chip), or [checkboxes](#checkbox-and-switch) in a form |
+| turn on something that counts when the dialog is sent | [Checkbox](#checkbox-and-switch) |
 | turn on something that works at once | [Switch](#checkbox-and-switch) |
 | turn on something that takes steps | A [button](#checkbox-and-switch) with its [state](#sign-of-a-state) beside it |
 | set a value on a scale | [Slider](#slider) |
@@ -94,11 +95,17 @@ All of them have a visible focus, a pressed state and a disabled state. Keep the
 - Every field has a visible label above it. The placeholder is only an example. A search field may have an `aria-label` instead.
 - The error is below the field and says what to do. The field has `aria-invalid`, and after submitting it gets the focus.
 - Set `type`, `autocomplete` and `enterkeyhint`, so that the phone shows the right keyboard.
-- Use the `select` of the browser. On a phone it is better than anything of our own.
+- For 5 or more short values, use the `select` of the browser. On a phone it is better than anything of our own. Fewer are [segments](#segments), which show all of them without a click.
+- In a bar or a panel for the mouse, such as the filters of a project, a field has `.field--compact`: 36 px high, and 44 px on a touch screen. In dialogs and settings, fields keep their full height.
 
 ## Segments
 
-`SegmentedChoice.tsx` for settings: 2 to 4 choices with short names of similar length, one is always chosen. For more, use a selection list.
+`SegmentedChoice.tsx` in settings, dialogs and panels: 2 to 4 choices with short names of similar length, one is always chosen. For more, use a selection list, and for long names [option cards](#option-cards).
+
+- With `labelled`, its label stands above it like that of a field. Leave it out only where a title directly above says the same.
+- With `disabled`, nothing can be chosen while something runs. An option can be `disabled` on its own; a `.field-hint` below then says why.
+- With `onPhoto`, it has the colours of `.btn--photo`, for the controls of a slideshow.
+- The same choice has the same names in the same order: whether a photo is cut is always "Whole photo", "Fill".
 
 To switch a view in a bar ("Grid", "List"), segments are quieter: `Segmented` in `ImageHubBrowser.tsx`, where the chosen one has the ground `--surface-muted`.
 
@@ -108,7 +115,7 @@ Tabs change what a panel shows ("Info", "Edit"), segments change how it is shown
 
 ## Chip
 
-`.chip` turns a tag or a filter on and off. It is a `button` with `aria-pressed`, which also gives it the chosen look. Chips wrap into more rows, with 8 px between them. A chip never starts an action; that is a compact button.
+`.chip` turns a tag or a filter on and off. It is a `button` with `aria-pressed`, which also gives it the chosen look. Chips wrap into more rows, with 8 px between them. A chip never starts an action; that is a compact button, `btn btn--secondary btn--compact`, such as a town that was found or a saved version.
 
 ## Active filters
 
@@ -121,23 +128,24 @@ Tabs change what a panel shows ("Info", "Edit"), segments change how it is shown
 
 ## Checkbox and switch
 
-- **Checkbox** (`accent-primary`) in forms: it counts when the form is sent.
-- **Switch** in settings: it works at once and without another step. `SwitchRow.tsx` is the only way to build one: the label on the left, `.switch` at the right end of the section, and what it means as a second line below the label. An error stands below the row as `.field-error`.
+- **Checkbox** (`accent-primary`, in its one size) in forms: it counts when the form is sent, also if a preview already shows what it does.
+- **Switch** in settings, cards and panels: it works at once and without another step. `SwitchRow.tsx` is the only way to build one: the label on the left, `.switch` at the right end of the section, and what it means as a second line below the label. An error stands below the row as `.field-error`.
 - **Button instead of a switch:** if turning on takes steps, such as a password or a sign-in, it is a button with verb and object, "Turn on second factor…", and `StateSign.tsx` beside it says "On" or "Off".
 
 The whole row is the `label` and at least 44 px high, so a tap on the second line counts as well. The label names what is on, not the state: "Reachable in this network", not "Network is off". The second line is the description of the switch for screen readers, not a part of its name.
 
 ## Option cards
 
-For one choice of 3 to 6 that needs a second line, for example the purpose in `ExportDialog.tsx`. The same kind of choice has the same form everywhere. The gallery shows the three forms side by side, under "One of several". `OptionCards.tsx` builds them: a `fieldset` with a `legend`; every card is a `label` around a radio button, `rounded-card border border-border`, chosen with `has-checked:border-primary has-checked:bg-surface-subtle`, with a title and a second line. A button that belongs to one choice, such as "Sign in", is `side` of its card. Radio buttons with a second line and without a card are not a form of their own.
+For one choice of 3 to 6 that needs a second line, for example the purpose in `ExportDialog.tsx`, or whose names are too long for segments. A question with two answers that each need a sentence, such as what happens to the photos of a deleted project, has the same form. The same kind of choice has the same form everywhere. The gallery shows the three forms side by side, under "One of several". `OptionCards.tsx` builds them: a `fieldset` with a `legend`; every card is a `label` around a radio button, `rounded-card border border-border`, chosen with `has-checked:border-primary has-checked:bg-surface-subtle`, with a title and a second line. A button that belongs to one choice, such as "Sign in", is `side` of its card. With `dense`, two stand beside each other, for titles of one word in a narrow column. Radio buttons with a second line and without a card are not a form of their own.
 
 ## Slider
 
-`SliderControl` in `QuickFixSlider.tsx` for edits. The label is on the left and the value on the right. Values with a middle start there. A changed value is bold and resets with a click on it; a double click on the slider does the same.
+`SliderControl` in `QuickFixSlider.tsx` for every value on a scale: edits, the margin of a print, the volume of music. No other element has an `input` of the type `range`. The label is on the left and the value on the right. Values with a middle start there. A changed value is bold and resets with a click on it; a double click on the slider does the same.
 
 - The photo changes while the slider moves, but only the end is one step for undo.
 - Give the value a unit where there is one, through `format`.
-- On touch screens the area is 44 px high; the panel has the class `.touch-panel`.
+- On touch screens the area is 44 px high; the panel has the class `.touch-panel`, and in a dialog a `div` around the sliders.
+- In a form, `initial` is the usual value, to which it resets, and `onChange` rounds to what can be saved.
 
 ## Color wheel and swatch
 

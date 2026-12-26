@@ -323,15 +323,17 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | FORM-1 | Every field has a visible label above it. The placeholder is only an example | [Fields](components.md#fields) | Eye |
 | FORM-2 | An error is below its field and says what to do. After submitting, the field gets the focus | [Fields](components.md#fields) | Eye |
 | FORM-3 | A field sets `type`, `autocomplete` and `enterkeyhint`, so that a phone shows the right keyboard | [Fields](components.md#fields) | Eye |
-| FORM-4 | One of many is chosen with the `select` of the browser | [Fields](components.md#fields) | Eye |
-| FORM-5 | Segments are for 2 to 4 choices with short names, and one is always chosen | [Segments](components.md#segments) | Eye |
+| FORM-4 | One of five or more short values is chosen with the `select` of the browser, which has `.field`, in a bar or a panel for the mouse with `.field--compact` | [Fields](components.md#fields) | `choices.test.ts` |
+| FORM-5 | 2 to 4 choices with short names are segments, `SegmentedChoice.tsx`, never a selection list. One is always chosen, and the same choice has the same names in the same order everywhere | [Segments](components.md#segments) | `choices.test.ts`, `SegmentedChoice.test.tsx` |
 | FORM-6 | Tabs change what a panel shows, segments change how it is shown | [Tabs](components.md#tabs) | Eye |
-| FORM-7 | A chip turns a tag or a filter on and off. It never starts an action | [Chip](components.md#chip) | Eye |
-| FORM-8 | A checkbox counts when its form is sent. A switch works at once and is `SwitchRow.tsx`: the label on the left, the switch at the right end of the section, what it means as a second line of the same label | [Checkbox and switch](components.md#checkbox-and-switch) | `settingsForms.test.ts`, `formBlocks.test.tsx` |
-| FORM-9 | A choice that needs a second line is `OptionCards.tsx`, a group of option cards around radio buttons. Radio buttons with a second line never stand without a card | [Option cards](components.md#option-cards) | `formBlocks.test.tsx` |
+| FORM-7 | A chip turns a tag or a filter on and off, and has `aria-pressed`. It never starts an action | [Chip](components.md#chip) | `choices.test.ts` |
+| FORM-8 | A checkbox counts when its form is sent. A switch works at once and is `SwitchRow.tsx`: the label on the left, the switch at the right end of the section, what it means as a second line of the same label | [Checkbox and switch](components.md#checkbox-and-switch) | `settingsForms.test.ts`, `formBlocks.test.tsx`, `choices.test.ts` |
+| FORM-9 | A choice that needs a second line, or names too long for segments, is `OptionCards.tsx`, a group of option cards around radio buttons. Radio buttons with a second line never stand without a card | [Option cards](components.md#option-cards) | `formBlocks.test.tsx`, `choices.test.ts` |
 | FORM-10 | Above every list that is filtered stands how many entries are left, each filter to remove, and "Clear all" | [Active filters](components.md#active-filters) | Eye |
 | FORM-11 | What the browser draws has its look in `components.css`, without a class | [What browsers draw](foundations.md#what-browsers-draw) | `rules.test.ts` |
 | FORM-12 | What takes steps to turn on, such as a password or a sign-in, is a button with verb and object, not a switch. `StateSign.tsx` beside it says "On" or "Off" | [Checkbox and switch](components.md#checkbox-and-switch) | `accounts.test.tsx`, `ai.test.tsx` |
+| FORM-13 | What only counts when a dialog is sent is a checkbox, also if a preview already follows it. It is never a switch | [Checkbox and switch](components.md#checkbox-and-switch) | `choices.test.ts` |
+| FORM-14 | Every value on a scale is `SliderControl`, in a dialog as well as in the panel for edits, with its unit at the value | [Slider](components.md#slider) | `choices.test.ts` |
 
 ## Lists, cards and tiles
 

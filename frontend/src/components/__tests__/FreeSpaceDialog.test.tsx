@@ -54,7 +54,7 @@ it('asks no more after the user has refused', async () => {
   steps = [{ deleted: 0, kept: 0, more: true, cancelled: true }]
   show()
   await screen.findByText(/1,500/)
-  fireEvent.change(screen.getByLabelText('Photos'), { target: { value: '0' } })
+  fireEvent.click(screen.getByRole('radio', { name: 'All' }))
   await screen.findByText(/2,000/)
   fireEvent.click(button())
   expect(await screen.findByText('Nothing was deleted.')).toBeInTheDocument()

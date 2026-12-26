@@ -23,7 +23,7 @@ What did not fit in the interface, which rule it breaks, and what keeps it from 
 | D36 | Low | Beside the assistant, a project of 1440 px has four columns, and the grid only two photos side by side | LAY-13 · [Layout](patterns.md#layout) |
 | D38 | Low | Outlines of fields and the track of the slider have a contrast of 1.4. A darker line would change the look everywhere, so this is undecided | KEY-8 · [Colours](foundations.md#colours) |
 | D40 | Low | Fields with 8 and 14 px radius in several dialogs | SHAPE-1 · [Fields](components.md#fields) |
-| D41 | Low | Tags are built by hand in `ProjectFields.tsx`, switches in `OverflowMenu.tsx`, `CountBadge` twice | BUILD-1 · [Components](components.md) |
+| D41 | Low | Switches are built by hand in the entries of menus (`MenuEntries.tsx`), `CountBadge` twice | BUILD-1 · [Components](components.md) |
 | D42 | Low | Older colours with a value behind the comma, buttons from single classes, levels as numbers | COL-2, BTN-2, SHAPE-3 · [Limits](#limits) |
 | D43 | Low | In the app for Android, a download that fails shows the alert of the system (`downloads.ts`) | FB-11 · [Feedback](patterns.md#feedback) |
 | D60 | Medium | Settings, the user guide and logging out are a button and a menu on the pages of the app, only a menu in a project, and missing in the editor of a collage. On a phone with an open photo, the guide and logging out are gone | SCREEN-2 · [Where things live](screens.md#where-things-live) |
@@ -107,6 +107,13 @@ What did not fit in the interface, which rule it breaks, and what keeps it from 
 | D94 | Medium | Numbers without the sign for thousands, a decimal point in German, percent with and without a space and rounded up or down, "one or many" chosen by hand | WORD-6, WORD-9, WORD-11 · [Dates and numbers](patterns.md#dates-and-numbers) | `formats.test.ts` |
 | D95 | Low | The time that is left in two wordings ("about a minute left" and "less than a minute left"), measures as "6000×4000" and "6000 × 4000" | WORD-11 · [Dates and numbers](patterns.md#dates-and-numbers) | `format.test.ts` |
 | D96 | Low | The walk of `tools/ux-audit` looked for a tab, a button, a menu entry and a page that no longer exist, and waited too short for a slow machine: four steps failed, so the rules with "Audit" were not checked there | LAY-14 · [Checklist](README.md#checklist) | Eye |
+| D107 | Medium | Choices with 2 to 4 short names were selection lists that hide half of them: the format and the caption of a print, the direction of a date, a series or a collage, the extra paper, the time of a slideshow. The shape of a panorama and the age of photos had long names in such a list | FORM-5, FORM-9 · [Segments](components.md#segments) | `choices.test.ts`, `SegmentedChoice.test.tsx` |
+| D108 | Medium | Option cards were built three times: in the social media image, for a new film profile, and when a project is deleted, where nothing showed which one was chosen | FORM-9, BUILD-1 · [Option cards](components.md#option-cards) | `choices.test.ts` |
+| D109 | Low | Whether a photo is shown whole or fills its place was segments in two orders, and a checkbox with two texts | FORM-5, WORD-7 · [Segments](components.md#segments) | `choices.test.ts` |
+| D110 | Medium | Selection lists had a look of their own in the filters of a project, in the dialog for the date and in the slideshow | FORM-4, FORM-11 · [Fields](components.md#fields) | `choices.test.ts` |
+| D111 | Medium | The tags of a project were chips built by hand, and a real chip started something: it chose a town, and applied a version | FORM-7, BUILD-1 · [Chip](components.md#chip) | `choices.test.ts` |
+| D112 | Medium | "Copy to this phone first" was a switch, but only counted with "Import". The rows of switches for computers that help, the storage at home and collages were built in four ways | FORM-8, FORM-13 · [Checkbox and switch](components.md#checkbox-and-switch) | `choices.test.ts` |
+| D113 | Medium | Sliders had three looks. Their value stood in the label, on the right, or nowhere, and could not be typed: print, social media image, collages, cropping | FORM-14, EDIT-1 · [Slider](components.md#slider) | `choices.test.ts` |
 
 ## Limits
 

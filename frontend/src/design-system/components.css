@@ -196,6 +196,18 @@
     border-radius: 9999px;
   }
 
+  /* For bars and panels that are used with a mouse. */
+  .field--compact {
+    min-height: var(--spacing-control-compact);
+    padding: 0.375rem 0.75rem;
+    font-size: var(--text-footnote);
+    line-height: var(--text-footnote--line-height);
+  }
+
+  .field--search.field--compact {
+    padding-inline: 1rem;
+  }
+
   .field[aria-invalid='true'] {
     border-color: var(--danger);
   }
@@ -701,6 +713,7 @@
 
   @media (pointer: coarse) {
     .btn--compact,
+    .field--compact,
     .chip {
       min-height: var(--spacing-control);
     }

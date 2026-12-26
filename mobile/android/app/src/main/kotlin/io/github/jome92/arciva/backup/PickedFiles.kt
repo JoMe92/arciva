@@ -78,11 +78,16 @@ class PickedFiles(private val context: Context) {
     private fun keep(uri: Uri, account: String, rule: Rule): Boolean = try {
         val (shown, size) = resolver
             .query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)
-            ?.use { if (it.moveToFirst()) it.getString(0) to it.getLong(1) else null } ?: (null to 0L)
+            ?.use { row ->
+                // Not every app answers with the columns that it was asked for.
+                val columns = listOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE).map(row::getColumnIndex)
+                if (row.moveToFirst()) columns.map { if (it < 0) null else row.getString(it) } else null
+            } ?: listOf(null, null)
+        val bytes = size?.toLongOrNull() ?: 0
         val name = FilesPlugin.fileName(shown.orEmpty())
         val said = resolver.getType(uri).orEmpty()
         val type = said.takeIf { it.startsWith("image/") || it.startsWith("video/") } ?: MediaKinds.typeOf(name)
-        val copy = if (type == null || mayReadLater(uri)) null else copy(uri, size)
+        val copy = if (type == null || mayReadLater(uri)) null else copy(uri, bytes)
         if (type != null) {
             val row = ContentValues().apply {
                 put("account", account)
@@ -90,7 +95,7 @@ class PickedFiles(private val context: Context) {
                 put("copied", if (copy == null) 0 else 1)
                 put("name", name)
                 put("type", type)
-                put("size", copy?.length() ?: size)
+                put("size", copy?.length() ?: bytes)
                 put("project", rule.project)
                 put("title", rule.title)
                 put("mobile", if (rule.mobileData) 1 else 0)

@@ -1,5 +1,6 @@
 package io.github.jome92.arciva.backup
 
+import android.annotation.SuppressLint
 import android.app.job.JobInfo
 import android.app.job.JobParameters
 import android.app.job.JobScheduler
@@ -16,6 +17,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  * The first backup of a rule, which the user starts and watches. Android gives such a transfer
  * more time than other work: the 6 hours a day do not count for it. Since Android 14.
  */
+// Its numbers have a place of their own, see `jobs`.
+@SuppressLint("SpecifyJobSchedulerIdRange")
 class BackupTransfer : JobService() {
     @Volatile
     private var current = AtomicBoolean(true)
@@ -34,6 +37,9 @@ class BackupTransfer : JobService() {
             if (!turn.takeFirst(stopped::get)) return@Thread
             val end = try {
                 BackupWork(applicationContext, mobile, stopped::get, notification::show, rule).run()
+            } catch (_: RuntimeException) {
+                // Here nobody else catches it, and the app would end.
+                BackupWork.End.LATER
             } finally {
                 BackupSchedule.runMissed(applicationContext, turn.leave())
             }

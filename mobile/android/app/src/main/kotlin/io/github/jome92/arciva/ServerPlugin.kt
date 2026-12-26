@@ -48,8 +48,8 @@ class ServerPlugin : Plugin() {
         // The rules stay, and wait until the user confirms them.
         BackupSettings(context).disconnect()
         BackupSettings(context).forgetImports()
-        BackupSchedule.update(context)
         Server.save(context, null)
+        BackupSchedule.update(context)
         Offline.forgetAll(context)
         call.resolve()
         openAgain()

@@ -469,6 +469,7 @@ class AppTest {
             val sent = arrived.size
             val again = await("Capacitor.nativePromise('ArcivaBackup', 'status', {}).then(x => x.photos - x.done)")
             assertEquals("ok:0", again)
+            assertEquals(sent, arrived.size)
             val rule = "Capacitor.nativePromise('ArcivaBackup', 'status', {}).then(x => x.rules[0])"
             assertEquals("ok:first 0 null true", await("$rule.then(r => r.id + ' ' + r.waiting + ' ' + r.waitsFor + ' ' + (r.lastAt > 0))"))
 
@@ -481,17 +482,17 @@ class AppTest {
                     val shown = CompletableFuture<Uri?>()
                     MediaScannerConnection.scanFile(context, arrayOf(second), null) { _, uri -> shown.complete(uri) }
                     assertNotNull("not in the gallery", shown.get(30, TimeUnit.SECONDS))
+                    val before = settings.completedAt
                     var started = false
                     instrumentation.runOnMainSync { started = BackupTransfer.start(context, settings.rules.single(), 1_000) }
                     assertTrue("Android refused the transfer", started)
                     val until = System.currentTimeMillis() + 25_000
-                    while (arrived.size == sent && System.currentTimeMillis() < until) Thread.sleep(100)
+                    while (settings.completedAt == before && System.currentTimeMillis() < until) Thread.sleep(100)
                     assertTrue("$announced", announced.any { it.getString("filename") == second.substringAfterLast('/') })
                 } finally {
                     shell("rm $second")
                 }
             }
-            assertEquals(sent, arrived.size)
             val call = { method: String, answer: String ->
                 await("Capacitor.nativePromise('ArcivaPhone', '$method', {days: 0}).then(x => $answer)")
             }

@@ -284,7 +284,12 @@ describe('TopBar layout', () => {
     const names = Array.from(screen.getByRole('menu').querySelectorAll('button')).map(
       (item) => item.textContent
     )
-    expect(names).toEqual(['Stack RAW and JPEG pairs', 'Next photo after rating', 'Settings', 'User guide'])
+    expect(names).toEqual([
+      'Stack RAW and JPEG pairs',
+      'Next photo after rating',
+      'Settings',
+      'User guide',
+    ])
   })
 
   it('starts one automatic correction', () => {

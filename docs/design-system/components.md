@@ -1,5 +1,7 @@
 # Components
 
+Which element for which purpose, and how it is built. Every rule here has a number in [Rules](rules.md).
+
 Three kinds, in this order of preference:
 
 1. **React components** in `frontend/src/`, named like `ModalShell.tsx`.
@@ -15,17 +17,21 @@ All of them have a visible focus, a pressed state and a disabled state. Keep the
 | do something | [Button](#button) |
 | do one of many things | [Menu](#menu) |
 | do something with chosen photos | [Action bar](#action-bar) |
-| choose 1 of 2 to 4 | [Segments](#segments) |
-| choose 1 of 3 to 6 that need an explanation | [Option cards](#option-cards) |
+| choose 1 of 2 to 4 with short names | [Segments](#segments) |
+| choose 1 of 3 to 6 that need a second line | [Option cards](#option-cards) |
 | choose 1 of many | [Selection list](#fields) |
 | see and remove what narrows a list | [Active filters](#active-filters) |
 | choose any of several | [Chips](#chip), or [checkboxes](#checkbox-and-switch) in a form |
 | turn on something that works at once | [Switch](#checkbox-and-switch) |
+| turn on something that takes steps | A [button](#checkbox-and-switch) with its [state](#sign-of-a-state) beside it |
 | set a value on a scale | [Slider](#slider) |
 | write | [Field](#fields) |
 | go somewhere else | [Navigation](#navigation), or a link. Never a button that looks like an action |
 | answer or fill in before it goes on | [Dialog](#dialog) |
 | know what happened and decide about it later | [News above the page](#news-above-the-page) |
+| find the parts of a dialog or card | [Section](#section), and [jump marks](#navigation) above many of them |
+| see things of one kind, and act on one of them | [List](#lists-and-data) |
+| open what is needed rarely | [Disclosure](#panel) |
 
 ## Button
 
@@ -56,6 +62,9 @@ All of them have a visible focus, a pressed state and a disabled state. Keep the
 - Always set `type="button"`, or it submits the form.
 - Never put a button together from single classes. A button of a group that is chosen has `aria-pressed` and `border-text bg-surface-muted`.
 - Labels keep their verb, also when there is little room: "Turn left", not "Left".
+- The action of a [section](#section), a card or a panel is `.btn--secondary`, also if it is the most important one there: only the main action of the page or the dialog is filled. In a section, deleting is `.btn--danger-plain`, after a `.message--warning` that asks, with "Keep" on its left.
+- A form in a section has the order of a dialog: "Cancel" on the left, the action on its right.
+- A button that opens a form or a dialog to enter more ends with "…", like an entry of a menu.
 
 **Icon button:** `.icon-button`, 44 px and round, with a 20 px icon, an `aria-label` and a `title`. In a header for the mouse, `.wide-bar` makes all of them 36 px, as high as the other buttons there.
 
@@ -106,13 +115,14 @@ Tabs change what a panel shows ("Info", "Edit"), segments change how it is shown
 ## Checkbox and switch
 
 - **Checkbox** (`accent-primary`) in forms: it counts when the form is sent.
-- **Switch** (`.switch` on `input` with `type="checkbox"` and `role="switch"`) in settings: it works at once. It is at the right end of its row.
+- **Switch** in settings: it works at once and without another step. `SwitchRow.tsx` is the only way to build one: the label on the left, `.switch` at the right end of the section, and what it means as a second line below the label. An error stands below the row as `.field-error`.
+- **Button instead of a switch:** if turning on takes steps, such as a password or a sign-in, it is a button with verb and object, "Turn on second factor…", and `StateSign.tsx` beside it says "On" or "Off".
 
-The whole row is the `label` and at least 44 px high. The label names what is on, not the state: "Reachable in this network", not "Network is off".
+The whole row is the `label` and at least 44 px high, so a tap on the second line counts as well. The label names what is on, not the state: "Reachable in this network", not "Network is off". The second line is the description of the switch for screen readers, not a part of its name.
 
 ## Option cards
 
-For one choice that needs a second line, for example the purpose in `ExportDialog.tsx`. A `fieldset` with a `legend`; every card is a `label` around a radio button, `rounded-card border border-border`, chosen with `has-checked:border-primary has-checked:bg-surface-subtle`.
+For one choice of 3 to 6 that needs a second line, for example the purpose in `ExportDialog.tsx`. The same kind of choice has the same form everywhere. The gallery shows the three forms side by side, under "One of several". `OptionCards.tsx` builds them: a `fieldset` with a `legend`; every card is a `label` around a radio button, `rounded-card border border-border`, chosen with `has-checked:border-primary has-checked:bg-surface-subtle`, with a title and a second line. A button that belongs to one choice, such as "Sign in", is `side` of its card. Radio buttons with a second line and without a card are not a form of their own.
 
 ## Slider
 
@@ -155,7 +165,7 @@ For one choice that needs a second line, for example the purpose in `ExportDialo
 - 3 to 5 places, always the same, each with icon and word. They change the place and never do anything else.
 - The current one has `aria-current="page"`, the ground `--surface-muted` and `--text`: `.nav-link`.
 - Pages below a place are a second row under the header on a desktop, always all of them and in the same order (`libraryPages.ts`). On a phone they are in the menu.
-- Parts of a long dialog: `SectionNav.tsx`, above the content that scrolls.
+- **Jump marks** for the parts of a long dialog: `SectionNav.tsx`, above the content that scrolls. They look like the navigation, but only scroll: all parts stay below each other on one page. The part that is read has `aria-current="true"`, never `"page"`.
 - Desktop: in the header. Phone: at the bottom. Phone on its side: on the left.
 
 ## Header
@@ -184,6 +194,18 @@ Both are a sheet at the bottom on a phone. [When to use a dialog](patterns.md#di
 - Forms use `formId`, so that Enter sends them.
 - Confirming needs only a sentence and two buttons. To delete a project, its name is typed.
 
+## Section
+
+`Section.tsx` for a part of a dialog or a card that has a title, such as every part of the settings. It always has the same structure, in this order:
+
+1. The title, an `h3` in `text-subhead`.
+2. One sentence directly below the title, which says what the section is for, in `text-footnote text-text-muted`. It never stands below a control.
+3. The controls, each in the form of its action, as wide as the section.
+
+Above every section but the first of its group stand a line and 24 px. A `Section.tsx` inside another one is a subtitle: an `h4` in `text-body font-semibold`, without a line. What explains a single control stands at that control: as the second line of a switch or an option card, or as `.field-hint` below a field. An explanation is never only in a `title`, which a phone does not show.
+
+A state is `StateSign.tsx`, an error `.field-error`, a problem that the user can solve `.message--warning`, and news a plain `.message`. None of them is a sentence in a colour of its own.
+
 ## Notice
 
 `NoticeBar.tsx`: one sentence at the bottom about what just happened, usually with "Undo". It leaves after 6 seconds, or 12 with an action, and waits while the pointer or the focus is on it. A failure (`failed`) has a sign in front, stays until it is closed, and offers "Try again" if that can help. Undoing the step with `Ctrl+Z` closes it as well. It never holds the only way to something important.
@@ -210,6 +232,8 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 - **Part of a list:** `LoadingNotice` in `LoadingPhotos.tsx` says how much is there, and numbers that can still grow end with "so far".
 - There is no spinner.
 
+A long task has one fixed place, in the header of every page, and what it shows there covers no control. What only hides it says so in words, and never looks like the control that stops it.
+
 `ImportStatus.tsx` shows a long task on every page, so that the user can go on. `AnalysisStatus.tsx` does the same for the AI, once the photos themselves are ready. Both use `ProgressButton.tsx` in the header, and only one of them is there at a time. `ImportQueueDialog.tsx` has all details of an import, and `ImportProgress.tsx` takes the place of an empty page while its first photos are on their way.
 
 ## Empty page
@@ -222,7 +246,7 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 
 ## Sign of a state
 
-`StateSign.tsx` for something that is watched, such as a computer that helps: a word with a small mark in front of it. The tone says how much it asks for: `good` is a green circle, `quiet` a hollow one, and `warning` a yellow diamond. The marks differ in shape, and the word alone is enough. Next to a warning stands a sentence that says what helps.
+`StateSign.tsx` for something that is watched, such as a computer that helps: a word with a small mark in front of it. The tone says how much it asks for: `good` is a green circle, `quiet` a hollow one, and `warning` a yellow diamond. The marks differ in shape, and the word alone is enough. Next to a warning stands a sentence that says what helps. It is also the state of a function that a button turns on: "On" is `good`, "Off" is `quiet`, and these are the only two words for it.
 
 ## Map of devices
 
@@ -241,14 +265,18 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 
 ## Lists and data
 
-- **Row:** at least 44 px high, title in `text-body font-semibold`, below it `text-caption text-text-muted`. The whole row can be tapped, and gets `--surface-hover`.
+- **List:** `List.tsx` is one box, `rounded-card` with a line, and a line between its rows. A list without rows is its `empty` sentence in the same box, in `text-body text-text-muted`. Inside another box, such as a `Disclosure.tsx`, it is `bare`: there is no card in a card.
+- **Row:** `ListRow` in `List.tsx`, at least 44 px high, title in `text-body font-semibold`, below it `text-caption text-text-muted`, a `.badge` beside the title. A row that leads somewhere can be tapped as a whole, and gets `--surface-hover`.
+- **Action of a row:** exactly one is a button at the right end, `btn btn--plain btn--compact` or `btn btn--danger-plain btn--compact`. More than one are a [menu](#menu) ⋮ at the right end, named "Actions for …", with deleting last and a trash can. `ListRow` decides this from the number of `actions`. A form that an action opens stands in the row, below its title.
+- **Switches in a list:** `ListItem` with a `SwitchRow.tsx`, for things that are turned on one by one, such as the albums of a backup.
 - **Tree:** `FolderTree.tsx` for folders in folders. The arrow opens a folder, its name shows the photos. Each level is 16 px further in.
 - **Name and value:** `KeyDataGrid.tsx`.
 - **Table:** a real `table` with `th`, only on wide screens. On a phone the rows become a list.
+- **Order:** how a list is sorted is visible beside it, not hidden in the filters.
 
 ## Panel
 
-`PanelSection.tsx`: a section that opens and closes, separated by a line, for the panels beside a photo. The button has `aria-expanded`. In dialogs, `details` with `rounded-card` does the same; `summary` gets its arrow by itself. Use it for what is needed rarely.
+`PanelSection.tsx`: a section that opens and closes, separated by a line, for the panels beside a photo. The button has `aria-expanded`. In a dialog, on a page and in the settings, `Disclosure.tsx` does the same: a `details` in a box, `rounded-card` with a line, the arrow on the left, at least 44 px high, closed at first. Use it for what is needed rarely. A `details` without it is not used.
 
 ## Assistant
 

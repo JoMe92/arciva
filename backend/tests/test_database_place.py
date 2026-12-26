@@ -193,6 +193,14 @@ def test_the_window_refuses_folders_at_once(data_dir, name):
     assert place.state()["next_folder"] is None
 
 
+def test_the_window_knows_the_own_home(data_dir, tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    place = _place(data_dir)
+    place.choose("~/fast")
+    assert place.state()["next_folder"] == str(tmp_path / "fast")
+
+
 def test_the_window_refuses_network_drives(data_dir, tmp_path, monkeypatch):
     monkeypatch.setattr(database, "is_on_network", lambda _folder: True)
     with pytest.raises(PlaceError, match="network drive"):

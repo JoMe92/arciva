@@ -255,11 +255,10 @@ class DatabasePlace:
     def choose(self, name: str | None) -> None:
         """For the next start, or None to leave it where it is."""
         if name is not None:
-            try:
-                folder = Path(name.strip()).expanduser()
-            except RuntimeError:
-                # The home of an account that does not exist.
-                folder = Path()
+            folder = Path(name.strip())
+            if folder.parts[:1] == ("~",):
+                # Not that of another account. Windows makes one up.
+                folder = folder.expanduser()
             if not folder.is_absolute() or "\0" in name:
                 raise PlaceError("Enter the whole path of the folder.")
             _check(self._data_dir, folder)

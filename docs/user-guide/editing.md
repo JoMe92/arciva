@@ -71,22 +71,28 @@ For a post or a story, turn the frame with the button at the end of the list: th
 
 A layer has its own exposure, colours, levels, curves, HSL, point colours, black and white, colour grading, split toning and details, and applies them only where its mask is. A photo can have up to 16 layers.
 
-1. Open **Layers** and choose **Add layer**.
-2. Choose where the layer applies:
+On a computer, the layers are at the top of **Edit** and stay there while you scroll. On a phone, they are the tool **Layers**.
 
-| Mask | What it covers |
+1. Press **+**. This makes a layer that applies nowhere yet, and the brush is ready. The arrow beside it has two other ways to begin: a layer that is filled, and **Tap an object**.
+2. Paint on the photo, or choose another tool for the mask:
+
+| Tool | What it covers |
 | --- | --- |
-| **Object** | What you tap in the photo, such as a person or a car. Tap again to add places, or choose **Take away**. **Smaller** and **Larger** switch between a part and the whole. |
-| **Brush** | What you paint. **Erase** takes it away again. |
+| **Brush** | What you paint. |
+| **Eraser** | Takes it away again. On a filled layer or a gradient, it makes a hole. |
 | **Linear gradient** | One side of the photo with a soft change, good for the sky. |
 | **Radial gradient** | An ellipse, good for faces. |
 | **Brightness** | Only dark, medium or bright places. |
 | **Color** | All places with the colour that you tap. |
-| **Whole photo** | Everything. |
+| **Object** | What you tap in the photo, such as a person or a car. Tap again to add places, or choose **Take away**. **Smaller** and **Larger** switch between a part and the whole. |
 
-3. Use the other tools as usual. While **Editing** shows the name of a layer, they change only this layer. **Whole photo** leads back.
+3. Use the other tools as usual. They change only the chosen layer. Those with a coloured edge work on it, and the gray ones are only for the whole photo. **Photo**, below the layers, leads back to the whole photo.
 
-**Show in red** shows where the layer applies. With **Add**, **Subtract** and **Intersect** a mask can have several parts, for example a gradient for the sky without the tree in front of it. The opacity makes a whole layer weaker, and the eye hides it.
+In the list, the layer on top lies on the others. The check mark shows or hides a layer, the small picture is its mask, and a dot says that it changes something. Drag a layer by its dots to move it, and double-click its name to change it. **⋮** has the rest: duplicate, invert or clear the mask, copy the mask of another layer, delete.
+
+The button with the ellipse, or `M`, decides when you see the mask: always, only while you change it, or never. Choose another colour there if red is hard to see on the photo.
+
+Under **Mask parts**, a mask can have several parts with **Add area**, **Subtract** and **Intersect**, for example a gradient for the sky without the tree in front of it. The opacity makes a whole layer weaker. [Keys for layers](shortcuts.md#in-a-project)
 
 ## Retouch: remove, heal, clone and dust
 

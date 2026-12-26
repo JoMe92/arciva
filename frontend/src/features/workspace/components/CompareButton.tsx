@@ -6,16 +6,19 @@ import { t } from '../../../shared/i18n'
 export function CompareButton({
   active,
   onChange,
+  hasKey = true,
 }: {
   active: boolean
   onChange: (active: boolean) => void
+  /** With a layer, the key belongs to the brush. */
+  hasKey?: boolean
 }) {
   return (
     <button
       type="button"
       aria-label={t('Hold to show the original')}
       aria-pressed={active}
-      title={t('Hold to show the original (B)')}
+      title={hasKey ? t('Hold to show the original (B)') : t('Hold to show the original')}
       onPointerDown={(event) => {
         event.currentTarget.setPointerCapture?.(event.pointerId)
         onChange(true)

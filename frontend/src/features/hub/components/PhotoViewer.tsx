@@ -30,6 +30,7 @@ import ZoomablePhoto, { type ZoomHandle } from './ZoomablePhoto'
 import { useKnownTile } from '../lightPhotos'
 import type { HubTile } from '../types'
 import { photoDateLabel } from '../utils'
+import { formatNumber, formatSize } from '../../../shared/format'
 import { t } from '../../../shared/i18n'
 
 const neighbour = (tile: HubTile | undefined) => {
@@ -264,14 +265,14 @@ export default function PhotoViewer({
     remove,
   ]
 
-  const position = `${index + 1} / ${total}`
+  const position = `${formatNumber(index + 1)} / ${formatNumber(total)}`
   const placeholder = withBase(photo.grid_url ?? photo.thumb_url)
   const preview = withBase(photo.preview_url)
   // Compact screens are swiped, and have no room to spare. Without controls there are the keys.
   // Beside the chat there is no room for words.
   const small = compact || narrow
   const buttonClass = `btn btn--photo ${small ? 'w-control px-0' : ''}`
-  const stepButton = `absolute top-1/2 h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-white hover:bg-black/70 disabled:opacity-30 ${(compact && !isVideo) || photoOnly ? 'hidden' : 'flex'}`
+  const stepButton = `icon-button icon-button--photo absolute top-1/2 -translate-y-1/2 ${(compact && !isVideo) || photoOnly ? 'hidden' : ''}`
 
   return createPortal(
     <div
@@ -291,7 +292,8 @@ export default function PhotoViewer({
           type="button"
           onClick={onClose}
           aria-label={backLabel}
-          className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full hover:bg-white/10"
+          title={backLabel}
+          className="icon-button icon-button--photo"
         >
           <ChevronLeftIcon className="h-5 w-5" aria-hidden="true" />
         </button>
@@ -299,8 +301,10 @@ export default function PhotoViewer({
           <h2 className="truncate text-sm font-semibold">{photo.original_filename}</h2>
           <p className="truncate text-[11px] text-white/70 sm:text-xs">
             {photoDateLabel(photo)}
-            {compact ? ` · ${index + 1}/${total}` : ''}
-            {!compact && photo.width && photo.height ? ` · ${photo.width} × ${photo.height}` : ''}
+            {compact ? ` · ${position}` : ''}
+            {!compact && photo.width && photo.height
+              ? ` · ${formatSize(photo.width, photo.height)}`
+              : ''}
           </p>
         </div>
         {compact ? null : (
@@ -327,7 +331,6 @@ export default function PhotoViewer({
               ))}
         {!compact && facts.length ? (
           <OverflowMenu
-            label={t('More')}
             items={facts}
             trigger={{
               className: buttonClass,
@@ -404,6 +407,7 @@ export default function PhotoViewer({
           onClick={() => step(-1)}
           disabled={!hasPrevious}
           aria-label={t('Previous photo')}
+          title={t('Previous photo (←)')}
           className={`${stepButton} left-3`}
         >
           <ChevronLeftIcon className="h-6 w-6" aria-hidden="true" />
@@ -413,6 +417,7 @@ export default function PhotoViewer({
           onClick={() => step(1)}
           disabled={!hasNext}
           aria-label={t('Next photo')}
+          title={t('Next photo (→)')}
           className={`${stepButton} right-3`}
         >
           <ChevronRightIcon className="h-6 w-6" aria-hidden="true" />
@@ -434,7 +439,7 @@ export default function PhotoViewer({
             type="button"
             onClick={onAdd}
             title={t('Add to project (L)')}
-            className="flex h-11 flex-shrink-0 items-center gap-2 rounded-full border border-white/40 px-4 text-sm font-medium hover:bg-white/10"
+            className="btn btn--photo border-white/40"
           >
             <FolderPlusIcon className="h-4 w-4" aria-hidden="true" />
             {t('Add to project')}
@@ -446,7 +451,7 @@ export default function PhotoViewer({
                 onClick={() => onTurn(3)}
                 aria-label={t('Turn left')}
                 title={t('Turn left (Shift + R)')}
-                className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full border border-white/40 hover:bg-white/10"
+                className="icon-button icon-button--photo border-white/40"
               >
                 <TurnIcon left className="h-5 w-5" />
               </button>
@@ -455,7 +460,7 @@ export default function PhotoViewer({
                 onClick={() => onTurn(1)}
                 aria-label={t('Turn right')}
                 title={t('Turn right (R)')}
-                className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full border border-white/40 hover:bg-white/10"
+                className="icon-button icon-button--photo border-white/40"
               >
                 <TurnIcon className="h-5 w-5" />
               </button>
@@ -465,7 +470,7 @@ export default function PhotoViewer({
             <Link
               key={project.project_id}
               to={`/projects/${project.project_id}`}
-              className="flex h-11 max-w-full flex-shrink-0 items-center gap-2 rounded-full bg-white/10 px-4 text-sm font-medium hover:bg-white/20"
+              className="btn btn--photo max-w-full bg-white/10 hover:bg-white/20"
             >
               <FolderIcon className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
               <span className="truncate">{project.title}</span>

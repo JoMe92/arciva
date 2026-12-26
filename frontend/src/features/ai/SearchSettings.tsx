@@ -12,6 +12,10 @@ import SignIn from './SignIn'
 import { AI_KEY } from './useAi'
 import { fromServer, rich, t } from '../../shared/i18n'
 import { LOCALE } from '../../shared/language'
+import DeleteQuestion from '../../components/DeleteQuestion'
+import OptionCards, { type OptionCard } from '../../components/OptionCards'
+import Section from '../../components/Section'
+import SwitchRow from '../../components/SwitchRow'
 
 export const SEARCH_KEY = ['ai-search-settings']
 
@@ -24,6 +28,7 @@ const preparing = (state: SearchState | undefined) =>
 export default function SearchSettings() {
   const queryClient = useQueryClient()
   const [editing, setEditing] = useState(false)
+  const [removing, setRemoving] = useState(false)
   const [signingIn, setSigningIn] = useState<Chooser | null>(null)
   const { data: state, error } = useQuery({
     queryKey: SEARCH_KEY,
@@ -38,77 +43,67 @@ export default function SearchSettings() {
     },
   }
   const change = useMutation({ mutationFn: changeSearch, ...takeAnswer })
-  const remove = useMutation({ mutationFn: deleteServiceKey, ...takeAnswer })
+  const remove = useMutation({
+    mutationFn: deleteServiceKey,
+    ...takeAnswer,
+    onSettled: () => setRemoving(false),
+  })
   if (!state) return error ? <Failure message={error.message} /> : null
 
   const busy = change.isPending || remove.isPending
   const failure = change.error ?? remove.error
   const waitingFor = state.programs.find(({ id, signed_in }) => id === signingIn && !signed_in)
-  const choices = [
+  const choices: OptionCard<Chooser>[] = [
     ...state.programs.map(({ id, name, installed, signed_in }) => ({
-      id: id as Chooser,
-      name,
-      ready: signed_in,
-      canSignIn: installed && !signed_in,
-      hint: installed
+      value: id as Chooser,
+      title: name,
+      disabled: !signed_in,
+      text: installed
         ? t('Uses your plan, which photos and the assistant need as well.')
         : t('Not installed on the server.'),
+      side:
+        installed && !signed_in && signingIn !== id ? (
+          <button
+            type="button"
+            className="btn btn--secondary btn--compact"
+            aria-label={t('Sign in to {name}', { name })}
+            onClick={() => setSigningIn(id as Chooser)}
+          >
+            {t('Sign in')}
+          </button>
+        ) : null,
     })),
     {
-      id: 'service' as Chooser,
-      name: state.service,
-      ready: Boolean(state.key),
-      canSignIn: false,
-      hint: state.key ? t('Each search is billed there.') : t('Needs a key.'),
+      value: 'service',
+      title: state.service,
+      disabled: !state.key,
+      text: state.key ? t('Each search is billed there.') : t('Needs a key.'),
     },
   ]
 
   return (
-    <section className="mt-6 space-y-4 border-t border-border pt-5">
-      <div className="space-y-1">
-        <h3 className="text-subhead">{t('Search by meaning')}</h3>
-        <p className="text-footnote text-text-muted">
-          {t('Finds photos by their descriptions. No photo is sent for a search.')}
-        </p>
-      </div>
-      <fieldset disabled={busy} className="space-y-1">
-        <legend className="field-label mb-1">{t('Who chooses the photos')}</legend>
-        {choices.map(({ id, name, ready, canSignIn, hint }) => (
-          <div key={id} className="flex flex-wrap items-center gap-x-3">
-            <label className="flex min-h-control min-w-0 flex-1 items-start gap-3 py-1.5 text-body">
-              <input
-                type="radio"
-                name="search-chooser"
-                checked={state.chooser === id}
-                disabled={!ready}
-                onChange={() => change.mutate({ chooser: id })}
-                className="mt-1 h-4 w-4 shrink-0 accent-primary"
-              />
-              <span>
-                {name}
-                <span className="field-hint block">{hint}</span>
-              </span>
-            </label>
-            {canSignIn && signingIn !== id ? (
-              <button
-                type="button"
-                className="btn btn--secondary btn--compact"
-                aria-label={t('Sign in to {name}', { name })}
-                onClick={() => setSigningIn(id)}
-              >
-                {t('Sign in')}
-              </button>
-            ) : null}
-          </div>
-        ))}
-      </fieldset>
+    <Section
+      title={t('Search by meaning')}
+      hint={t('Finds photos by their descriptions. No photo is sent for a search.')}
+    >
+      <OptionCards
+        legend={t('Who chooses the photos')}
+        name="search-chooser"
+        options={choices}
+        value={state.chooser}
+        disabled={busy}
+        onChange={(chooser) => change.mutate({ chooser })}
+      />
       {waitingFor ? (
         <SignIn program={waitingFor.name} command={waitingFor.sign_in_command ?? ''} />
       ) : null}
-      <div className="space-y-3">
-        <h4 className="field-label">
-          {t('Faster search with {service}', { service: state.service })}
-        </h4>
+      <Section
+        title={t('Faster search with {service}', { service: state.service })}
+        hint={t(
+          'Optional. With your own key, {service} finds the candidates, so the program above has less to do. {service} bills you for it.',
+          { service: state.service }
+        )}
+      >
         {state.problem ? (
           <p role="status" className="message message--warning">
             {t('{problem} Until then, searches work without it.', {
@@ -122,69 +117,65 @@ export default function SearchSettings() {
           <>
             <KeyStatus state={state} />
             {state.key ? (
-              <label className="flex min-h-control items-center justify-between gap-3 text-body">
-                <span>
-                  {rich(
-                    'Prepare searches with {service}<0>Descriptions and questions are sent there, never photos.</0>',
-                    [<span className="field-hint block" />],
-                    { service: state.service }
-                  )}
-                </span>
-                <input
-                  type="checkbox"
-                  role="switch"
-                  className="switch"
-                  checked={state.prepare}
-                  disabled={busy}
-                  onChange={(event) => change.mutate({ prepare: event.target.checked })}
-                />
-              </label>
+              <SwitchRow
+                label={t('Prepare searches with {service}', { service: state.service })}
+                hint={t('Descriptions and questions are sent there, never photos.')}
+                checked={state.prepare}
+                disabled={busy}
+                onChange={(prepare) => change.mutate({ prepare })}
+              />
             ) : null}
             {state.key && state.chooser === 'service' ? (
-              <label className="flex min-h-control items-center justify-between gap-3 text-body">
-                <span>
-                  {rich(
-                    'Search by itself<0>When no photo has the words you typed. Each time is billed.</0>',
-                    [<span className="field-hint block" />]
-                  )}
-                </span>
-                <input
-                  type="checkbox"
-                  role="switch"
-                  className="switch"
-                  checked={state.by_itself}
-                  disabled={busy}
-                  onChange={(event) => change.mutate({ by_itself: event.target.checked })}
-                />
-              </label>
-            ) : null}
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                className="btn btn--secondary"
+              <SwitchRow
+                label={t('Search by itself')}
+                hint={t('When no photo has the words you typed. Each time is billed.')}
+                checked={state.by_itself}
                 disabled={busy}
-                onClick={() => setEditing(true)}
+                onChange={(by_itself) => change.mutate({ by_itself })}
+              />
+            ) : null}
+            {removing ? (
+              // It cannot be brought back: the key is never shown again.
+              <DeleteQuestion
+                deleteLabel={t('Remove key')}
+                busy={busy}
+                onDelete={() => remove.mutate()}
+                onKeep={() => setRemoving(false)}
               >
-                {state.key === 'own'
-                  ? t('Replace key')
-                  : t('Add {service} key', { service: state.service })}
-              </button>
-              {state.key === 'own' ? (
+                {t(
+                  'Remove the key? Searches then work without {service}, and it cannot be shown again.',
+                  { service: state.service }
+                )}
+              </DeleteQuestion>
+            ) : (
+              <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
-                  className="btn btn--danger-plain"
+                  className="btn btn--secondary"
                   disabled={busy}
-                  onClick={() => remove.mutate()}
+                  onClick={() => setEditing(true)}
                 >
-                  {t('Remove key')}
+                  {state.key === 'own'
+                    ? t('Replace key…')
+                    : t('Add {service} key…', { service: state.service })}
                 </button>
-              ) : null}
-            </div>
+                {state.key === 'own' ? (
+                  <button
+                    type="button"
+                    className="btn btn--danger-plain"
+                    disabled={busy}
+                    onClick={() => setRemoving(true)}
+                  >
+                    {t('Remove key…')}
+                  </button>
+                ) : null}
+              </div>
+            )}
           </>
         )}
-      </div>
+      </Section>
       {failure ? <Failure message={failure.message} /> : null}
-    </section>
+    </Section>
   )
 }
 
@@ -195,15 +186,7 @@ const Failure = ({ message }: { message: string }) => (
 )
 
 function KeyStatus({ state }: { state: SearchState }) {
-  if (!state.key)
-    return (
-      <p className="text-footnote text-text-muted">
-        {t(
-          'Optional. With your own key, {service} finds the candidates, so the program above has less to do. {service} bills you for it.',
-          { service: state.service }
-        )}
-      </p>
-    )
+  if (!state.key) return null
   return (
     <div className="space-y-2 text-footnote">
       <p>
@@ -311,11 +294,15 @@ function KeyForm({
             })}
       </p>
       <div className="flex flex-wrap gap-2">
-        <button type="submit" className="btn btn--primary" disabled={!key.trim() || save.isPending}>
-          {save.isPending ? t('Checking…') : t('Check and save')}
-        </button>
         <button type="button" className="btn btn--secondary" onClick={onDone}>
           {t('Cancel')}
+        </button>
+        <button
+          type="submit"
+          className="btn btn--secondary"
+          disabled={!key.trim() || save.isPending}
+        >
+          {save.isPending ? t('Checking…') : t('Check and save')}
         </button>
       </div>
     </form>

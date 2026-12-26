@@ -16,6 +16,7 @@ import CompareWords from './CompareWords'
 import { DriveIcon } from './icons'
 import StateSign from './StateSign'
 import { photos, STORAGE_STATES, systemName } from './words'
+import TrashIcon from '../../shared/icons/TrashIcon'
 import { rich, t } from '../../shared/i18n'
 
 const TWO_DAYS_MS = 2 * 24 * 3600_000
@@ -66,7 +67,7 @@ export default function StorageCard({
           </p>
         </div>
         <OverflowMenu
-          label={t('More for {name}', { name: agent.name })}
+          label={t('Actions for {name}', { name: agent.name })}
           items={[
             { key: 'rename', label: t('Rename…'), onSelect: () => setDialog('rename') },
             ...(isNew
@@ -77,13 +78,14 @@ export default function StorageCard({
               key: 'remove',
               label: t('Remove…'),
               separated: true,
+              icon: <TrashIcon className="h-5 w-5" />,
               onSelect: () => setDialog('remove'),
             },
           ]}
         />
       </div>
       {isNew ? (
-        <button type="button" className="btn btn--primary mt-3" onClick={() => setDialog('words')}>
+        <button type="button" className="btn btn--secondary mt-3" onClick={() => setDialog('words')}>
           {t('Compare the words')}
         </button>
       ) : (

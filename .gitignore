@@ -9,6 +9,7 @@ yarn-error.log*
 # Vite / Builds & caches
 dist/
 dev-dist/
+dist-gallery/
 .vite/
 .parcel-cache/
 .turbo/

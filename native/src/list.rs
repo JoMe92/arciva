@@ -3,12 +3,16 @@
 //! Both can have thousands of photos. Building an object for each of them and looking
 //! into their folders one after the other takes a second in Python.
 
+use crate::folders;
 use rayon::prelude::*;
 use serde::Serialize;
 use serde_json::value::RawValue;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::ffi::OsString;
 use std::path::PathBuf;
+
+/// Few enough that all cores finish at the same time.
+const ROWS_PER_PART: usize = 32;
 
 /// One row of the database, with ids and times as SQLite stores them. The order is that
 /// of `_RAW_COLUMNS` in `services/assets.py`.
@@ -63,6 +67,12 @@ pub struct Row {
     /// 0 while a RAW photo is shown with the picture of the camera.
     #[pyo3(item(23))]
     developed: Option<u8>,
+    #[pyo3(item(24))]
+    source: Option<String>,
+    #[pyo3(item(25))]
+    kind: Option<String>,
+    #[pyo3(item(26))]
+    placeholder: Option<String>,
 }
 
 /// Where the images of a photo are, and what they are called there and in URLs.
@@ -132,6 +142,12 @@ struct Photo<'a> {
     metadata_state: Option<Edits<'a>>,
     exported: bool,
     turn: u8,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    source: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    kind: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    placeholder: Option<&'a str>,
 }
 
 /// SQLite keeps ids without dashes.
@@ -183,12 +199,11 @@ fn edits(json: &str) -> Option<Edits<'_>> {
 }
 
 impl Images {
-    fn files(&self, sha256: &str) -> HashSet<OsString> {
+    /// The names of the files in the folders of a photo, one list for each root.
+    fn files(&self, sha256: &str) -> Vec<folders::Names> {
         self.roots
             .iter()
-            .filter_map(|root| std::fs::read_dir(root.join(sha256)).ok())
-            .flatten()
-            .filter_map(|entry| Some(entry.ok()?.file_name()))
+            .map(|root| folders::names(root.join(sha256).into_os_string()))
             .collect()
     }
 
@@ -216,8 +231,15 @@ impl Images {
             } else {
                 format!("{variant}{mark}.r{turn}")
             };
+            let is_it = |file: &OsString| {
+                let file = file.as_encoded_bytes();
+                file.strip_suffix(b".jpg") == Some(name.as_bytes())
+            };
+            // A handful, so looking at each is faster than building a set.
             files
-                .contains(&OsString::from(format!("{name}.jpg")))
+                .iter()
+                .flat_map(|names| names.iter())
+                .any(is_it)
                 .then(|| format!("/v1/assets/{id}/{path}?v={version}-{name}"))
         };
         let derivative = |variant: &str| url(&format!("derivatives/{variant}"), variant);
@@ -296,13 +318,41 @@ fn photo<'a>(row: &'a Row, images: &Images) -> Photo<'a> {
         metadata_state: row.edits.as_deref().and_then(edits),
         exported: row.exported == Some(1),
         turn: row.turn.unwrap_or(0),
+        source: row.source.as_deref(),
+        kind: row.kind.as_deref(),
+        placeholder: row.placeholder.as_deref(),
         id,
     }
 }
 
+/// A JSON array with one entry per row. All cores write a part of it.
+fn json_of<'a, R: Sync, T: Serialize>(
+    rows: &'a [R],
+    entry: impl Fn(&'a R) -> T + Sync,
+) -> Result<Vec<u8>, String> {
+    let parts = rows
+        .par_chunks(ROWS_PER_PART)
+        .map(|rows| {
+            let mut json = Vec::new();
+            for row in rows {
+                json.push(b',');
+                serde_json::to_writer(&mut json, &entry(row)).map_err(|e| e.to_string())?;
+            }
+            Ok(json)
+        })
+        .collect::<Result<Vec<_>, String>>()?;
+    let mut json = parts.concat();
+    // The first entry has no comma before it.
+    match json.first_mut() {
+        Some(first) => *first = b'[',
+        None => json.push(b'['),
+    }
+    json.push(b']');
+    Ok(json)
+}
+
 pub fn to_json(rows: &[Row], images: &Images) -> Result<Vec<u8>, String> {
-    let photos: Vec<_> = rows.par_iter().map(|row| photo(row, images)).collect();
-    serde_json::to_vec(&photos).map_err(|e| e.to_string())
+    json_of(rows, |row| photo(row, images))
 }
 
 /// One photo of the library. The order is that of `_HUB_COLUMNS` in
@@ -337,6 +387,12 @@ pub struct LibraryRow {
     exported: Option<u8>,
     #[pyo3(item(13))]
     broken: Option<u8>,
+    #[pyo3(item(14))]
+    source: Option<String>,
+    #[pyo3(item(15))]
+    kind: Option<String>,
+    #[pyo3(item(16))]
+    placeholder: Option<String>,
 }
 
 /// A photo in a project. The order is that of `_LINK_COLUMNS` in `services/library.py`.
@@ -433,6 +489,12 @@ struct LibraryPhoto<'a> {
     rating: i64,
     label: String,
     projects: Vec<ProjectRef<'a>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    source: Option<&'a str>,
+    #[serde(rename = "kind", skip_serializing_if = "Option::is_none")]
+    phone_kind: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    placeholder: Option<&'a str>,
 }
 
 fn project_ref(link: &LinkRow) -> ProjectRef<'_> {
@@ -519,6 +581,9 @@ fn library_photo<'a>(
         rating: state.map_or(0, |state| state.rating),
         label: state.map_or_else(|| "None".into(), |state| state.color_label.clone()),
         projects,
+        source: row.source.as_deref(),
+        phone_kind: row.kind.as_deref(),
+        placeholder: row.placeholder.as_deref(),
     }
 }
 
@@ -536,14 +601,10 @@ pub fn library_json(
     for link in links {
         by_photo.entry(&link.asset_id).or_default().push(link);
     }
-    let photos: Vec<_> = rows
-        .par_iter()
-        .map(|row| {
-            let links = by_photo.get(row.id.as_str());
-            library_photo(row, links.map_or(&[], Vec::as_slice), images, within, pairs)
-        })
-        .collect();
-    serde_json::to_vec(&photos).map_err(|e| e.to_string())
+    json_of(rows, |row| {
+        let links = by_photo.get(row.id.as_str());
+        library_photo(row, links.map_or(&[], Vec::as_slice), images, within, pairs)
+    })
 }
 
 #[cfg(test)]
@@ -556,6 +617,15 @@ mod tests {
         assert_eq!(stem(".jpg"), Some(".jpg"));
         assert_eq!(stem("name."), Some("name."));
         assert_eq!(stem(" .jpg"), None);
+    }
+
+    #[test]
+    fn parts_become_one_array() {
+        for count in [0, 1, ROWS_PER_PART, 2 * ROWS_PER_PART + 1] {
+            let rows: Vec<usize> = (0..count).collect();
+            let json = json_of(&rows, |row| row).unwrap();
+            assert_eq!(json, serde_json::to_vec(&rows).unwrap());
+        }
     }
 
     #[test]

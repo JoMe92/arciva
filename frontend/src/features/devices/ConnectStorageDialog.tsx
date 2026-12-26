@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
+import HelpLink from '../../components/HelpLink'
 import ModalShell from '../../components/modals/ModalShell'
 import { createStorageCode, type StorageAgent } from '../../shared/api/homeStorage'
 import { useNow } from '../../shared/hooks/useNow'
@@ -8,7 +9,6 @@ import CompareWords from './CompareWords'
 import { rich, count, t } from '../../shared/i18n'
 
 const LOOK_MS = 10_000
-const GUIDE = 'https://github.com/JoMe92/arciva/blob/main/docs/home-storage.md'
 
 /** Shows what to type at home, and asks for the words once the storage is there. */
 export default function ConnectStorageDialog({
@@ -90,7 +90,7 @@ export default function ConnectStorageDialog({
         <li>
           {rich(
             'Install Arciva on the NAS, or on a computer that reaches its folder. <0>Read how</0>',
-            [<a href={GUIDE} target="_blank" rel="noreferrer" className="underline" />]
+            [<HelpLink to="homeStorage" />]
           )}
         </li>
         <li>

@@ -9,6 +9,7 @@ import ContextMenu from '../components/ContextMenu'
 import { menuPlace, type MenuPlace } from '../components/menuPlace'
 import NoticeBar from '../components/NoticeBar'
 import EmptyState from '../components/EmptyState'
+import Loading from '../components/Loading'
 import TrashIcon from '../shared/icons/TrashIcon'
 import ModalShell from '../components/modals/ModalShell'
 import AssetTile from '../features/hub/components/AssetTile'
@@ -21,6 +22,7 @@ import { useBack } from '../shared/back'
 import { useEditShortcuts } from '../features/workspace/components/CompareButton'
 import { useShortcuts } from '../shared/hooks/useShortcuts'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
+import { formatNumber } from '../shared/format'
 import { useThumbSize } from '../shared/thumbSize'
 import { t } from '../shared/i18n'
 
@@ -164,7 +166,7 @@ export default function Trash() {
               <PageTitle
                 hint={
                   picking
-                    ? t('{value} selected', { value: pickedTiles.length })
+                    ? t('{value} selected', { value: formatNumber(pickedTiles.length) })
                     : total && days
                       ? t('{total}. Deleted for good after {days} days.', {
                           total: countLabel(total),
@@ -217,14 +219,16 @@ export default function Trash() {
                   <button
                     type="button"
                     onClick={() => query.refetch()}
-                    className="h-11 px-3 font-semibold underline"
+                    className="btn btn--secondary btn--compact"
                   >
                     {t('Try again')}
                   </button>
                 </>
               )
             ) : query.isLoading ? (
-              message(t('Loading photos…'))
+              <div className="flex h-full">
+                <Loading>{t('Loading photos…')}</Loading>
+              </div>
             ) : tiles.length ? (
               <VirtualizedAssetGrid
                 items={tiles}

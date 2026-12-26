@@ -129,6 +129,15 @@ async def turn_photos(
             # The original of a video is shown, which stays as it is.
             if asset is None or videos.supports(asset.original_filename):
                 continue
+            # First, like everybody who changes these and the photo at the same time.
+            await db.execute(
+                select(models.MetadataState.id)
+                .join(models.ProjectAsset)
+                .where(models.ProjectAsset.asset_id == asset_id)
+                .order_by(models.MetadataState.id)
+                .with_for_update(of=models.MetadataState),
+                execution_options={"include_deleted": True},
+            )
             asset.turn = ((asset.turn or 0) + quarters) % 4
             if quarters % 2:
                 asset.width, asset.height = asset.height, asset.width

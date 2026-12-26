@@ -11,7 +11,7 @@ from io import BytesIO
 import pytest
 import pytest_asyncio
 from PIL import Image
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from backend.app import models
 from backend.app.services import jobs, trash, turning, uploads
@@ -622,15 +622,81 @@ async def test_a_known_photo_comes_into_the_project_with_its_marks(phone):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("minutes, stars", [(-60, 0), (60, 5)])
-async def test_marks_that_were_taken_away_do_not_come_back(phone, minutes, stars):
+async def test_marks_that_were_taken_away_do_not_come_back(
+    phone, TestSessionLocal, minutes, stars
+):
     data = _photo()
     project = await phone.project()
     computer = await phone.send(data, project=project)
+    async with TestSessionLocal() as db:
+        # Else, the change would belong to the moment in which the photo came.
+        day = timedelta(days=1)
+        await db.execute(
+            update(models.MetadataState).values(
+                created_at=(
+                    models.MetadataState.created_at - day
+                    if db.bind.dialect.name == "postgresql"
+                    else datetime.now(timezone.utc) - day
+                )
+            )
+        )
+        await db.commit()
     await phone.rate(computer, project, rating=2)
     await phone.rate(computer, project, rating=0)
     marks = _marks(5, minutes=minutes)
     assert await phone.send(data, _id(), project, marks=marks) == computer
     assert await phone.marks(computer, project) == (stars, "None", "none")
+
+
+@pytest.mark.asyncio
+async def test_an_untouched_photo_of_an_older_version_takes_marks(
+    phone, TestSessionLocal
+):
+    data = _photo()
+    project = await phone.project()
+    computer = await phone.send(data, project=project)
+    async with TestSessionLocal() as db:
+        # Up to version 0.52.0, each photo had this time from the start.
+        await db.execute(
+            update(models.MetadataState).values(marked_at=datetime.now(timezone.utc))
+        )
+        await db.commit()
+    marks = _marks(4, minutes=-60)
+    assert await phone.send(data, _id(), project, marks=marks) == computer
+    assert await phone.marks(computer, project) == (4, "None", "none")
+
+
+@pytest.mark.asyncio
+async def test_a_restored_project_says_when_marks_were_given(
+    client, announced, worker_photo, TestSessionLocal
+):
+    _, project = await worker_photo(announced)
+    backup = await client.get(f"/v1/projects/{project}/backup.zip")
+    answer = await client.post("/v1/projects/backups", content=backup.content)
+    assert answer.status_code == 201, answer.text
+    async with TestSessionLocal() as db:
+        [state] = await db.scalars(
+            select(models.MetadataState)
+            .join(models.ProjectAsset)
+            .where(models.ProjectAsset.project_id == uuid.UUID(answer.json()["id"]))
+        )
+        assert state.marked_at is None
+
+
+@pytest.mark.asyncio
+async def test_a_pair_keeps_the_time_of_its_marks(phone):
+    """The RAW file comes later than a change that the phone sends even later."""
+    project = await phone.project()
+    jpeg, raw = _photo(), _photo()
+    first = await phone.send(
+        jpeg, _id(), project, filename="a.jpg", marks=_marks(2, minutes=-120)
+    )
+    second = await phone.send(raw, _id(), project, filename="a.dng")
+    await phone.send(
+        jpeg, _id(), project, filename="a.jpg", marks=_marks(5, minutes=-60)
+    )
+    assert await phone.marks(first, project) == (5, "None", "none")
+    assert await phone.marks(second, project) == (5, "None", "none")
 
 
 @pytest.mark.asyncio

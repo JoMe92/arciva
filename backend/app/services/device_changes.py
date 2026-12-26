@@ -8,7 +8,7 @@ the later one counts. Edits that lose are kept as a version of the photo.
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from itertools import count
 from typing import Any, NamedTuple
 from uuid import UUID
@@ -258,6 +258,18 @@ Marked = tuple[models.Asset, models.MetadataState]
 MAX_PHOTOS = 200
 
 
+#: Between the two times of a new row, one of the server and one of the database.
+_SAME_MOMENT = timedelta(seconds=5)
+
+
+def _was_touched(state: models.MetadataState) -> bool:
+    """Whether somebody has changed the marks since the photo is in the project."""
+    if not state.marked_at:
+        return False
+    # Up to version 0.52.0, each photo got this time when it came into a project.
+    return _utc(state.marked_at) - _utc(state.created_at) > _SAME_MOMENT
+
+
 async def take_over_marks(
     db: AsyncSession,
     asset: models.Asset,
@@ -275,7 +287,7 @@ async def take_over_marks(
     state = (await _locked_states(db, [link]))[link.id]
     # A mark that this photo does not have is added, also if it is older. But if the
     # user has taken all marks away here, older ones do not come back.
-    cleared = state.marked_at and not has_rating(state)
+    cleared = _was_touched(state) and not has_rating(state)
     change = schemas.MarksChange(
         changed_at=_times(other).marked,
         base=(

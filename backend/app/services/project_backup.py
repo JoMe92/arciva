@@ -43,6 +43,7 @@ from ..utils.assets import detect_asset_format
 from . import edit_images, home_files, jobs, lookup_tables, quick_fixes
 from .dedup import find_content_key
 from .folders import remember_folder
+from .metadata_states import has_rating
 from .pairing import sync_project_pairs
 from .originals_archive import Member
 from .trash import INCLUDE_DELETED, UPLOAD_TIME
@@ -628,23 +629,25 @@ async def restore(
             await db.flush()
             quarters = (asset.turn or 0) - (photo.turn or 0)
             _keep_images(storage, asset.id, item.images)
-            db.add(
-                models.MetadataState(
-                    link_id=link.id,
-                    rating=photo.rating,
-                    rating_basis=(
-                        photo.rating_basis
-                        and {
-                            **photo.rating_basis.model_dump(mode="json"),
-                            "rating": photo.rating,
-                        }
-                    ),
-                    color_label=photo.color_label,
-                    picked=photo.picked,
-                    rejected=photo.rejected,
-                    edits=_turned(photo.adjustments, quarters),
-                )
+            state = models.MetadataState(
+                link_id=link.id,
+                rating=photo.rating,
+                rating_basis=(
+                    photo.rating_basis
+                    and {
+                        **photo.rating_basis.model_dump(mode="json"),
+                        "rating": photo.rating,
+                    }
+                ),
+                color_label=photo.color_label,
+                picked=photo.picked,
+                rejected=photo.rejected,
+                edits=_turned(photo.adjustments, quarters),
             )
+            if not has_rating(state):
+                # Set by the values above. Nobody has taken marks away here.
+                state.marked_at = None
+            db.add(state)
             db.add_all(
                 models.EditVersion(
                     link_id=link.id,

@@ -214,7 +214,7 @@ it('goes on after the upload until the server has prepared all photos', async ()
   })
   await act(async () => void (await client.refetchQueries()))
   expect(await screen.findByText('Preparing photos, 1 left')).toBeInTheDocument()
-  expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '75')
+  expect(screen.getByRole('progressbar')).toHaveValue(75)
 
   await act(async () => forgetImport())
   vi.mocked(fetchProcessingState).mockResolvedValue({
@@ -545,7 +545,7 @@ it('leaves the queue open when the first photos replace the empty page', async (
   expect(screen.getByRole('dialog', { name: 'Import queue' })).toBeInTheDocument()
   rerender(page(false))
   const dialog = within(screen.getByRole('dialog', { name: 'Import queue' }))
-  fireEvent.click(dialog.getByRole('button', { name: 'Close' }))
+  fireEvent.click(dialog.getByRole('button', { name: 'Done' }))
   expect(screen.queryByRole('dialog')).toBeNull()
 })
 

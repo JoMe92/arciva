@@ -1,4 +1,5 @@
 import React from 'react'
+import { CloseIcon } from '../features/workspace/components/icons'
 import { t } from '../shared/i18n'
 
 type DialogHeaderProps = {
@@ -48,14 +49,11 @@ export function DialogHeader({
           type="button"
           onClick={onClose}
           disabled={closeDisabled}
-          className={`inline-flex h-11 w-11 items-center justify-center rounded-full border text-lg leading-none ${
-            closeDisabled
-              ? 'cursor-not-allowed border-[var(--border,#E1D3B9)] text-[var(--text-muted,#6B645B)] opacity-70'
-              : 'border-[var(--border,#E1D3B9)] text-[var(--text,#1F1E1B)] hover:border-[var(--text,#1F1E1B)]'
-          }`}
+          className="icon-button"
           aria-label={closeLabel}
+          title={closeLabel}
         >
-          ×
+          <CloseIcon className="h-5 w-5" aria-hidden="true" />
         </button>
       </div>
     </header>

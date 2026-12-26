@@ -219,7 +219,7 @@ import { ProcessingNotice } from './components/ProcessingNotice'
 import NewCreationDialog, { type ChosenPhoto } from '../creations/NewCreationDialog'
 import { SocialMediaExportModal } from './modals/SocialMediaExportModal'
 import { nameDate, scaleOf } from '../../shared/dateScale'
-import { LOCALE } from '../../shared/language'
+import { formatDate, formatMonth, formatMonthYear } from '../../shared/format'
 import { useRemembered } from '../../shared/hooks/useRemembered'
 import { count, t } from '../../shared/i18n'
 
@@ -256,15 +256,13 @@ function clampDetailZoom(value: number): number {
 }
 const DATE_KEY_DELIM = '__'
 const UNKNOWN_VALUE = 'unknown'
-const MONTH_FORMATTER = new Intl.DateTimeFormat(LOCALE, { month: 'long' })
-const MONTH_OF_YEAR = new Intl.DateTimeFormat(LOCALE, { month: 'long', year: 'numeric' })
 
 function localizedMonthLabel(monthValue: string) {
   if (monthValue === UNKNOWN_VALUE) return t('Unknown month')
   const monthNumber = Number(monthValue)
   if (!Number.isFinite(monthNumber) || monthNumber < 1 || monthNumber > 12)
     return t('Unknown month')
-  return MONTH_FORMATTER.format(new Date(2000, monthNumber - 1, 1))
+  return formatMonth(new Date(2000, monthNumber - 1, 1))
 }
 
 type DateParts = {
@@ -323,7 +321,7 @@ type DateTreeBuildResult = {
 function monthOfYearLabel(year: string, month: string) {
   const known = year !== UNKNOWN_VALUE && month !== UNKNOWN_VALUE
   return known
-    ? MONTH_OF_YEAR.format(new Date(Number(year), Number(month) - 1, 1))
+    ? formatMonthYear(new Date(Number(year), Number(month) - 1, 1))
     : localizedMonthLabel(month)
 }
 
@@ -370,7 +368,7 @@ function datePartsOf(candidate: string): DateParts {
   const dayLabel =
     yearValue === UNKNOWN_VALUE || monthValue === UNKNOWN_VALUE || dayValue === UNKNOWN_VALUE
       ? t('Unknown day')
-      : `${yearValue}-${monthValue}-${dayValue}`
+      : formatDate(parsed)
 
   return {
     yearValue,
@@ -3867,7 +3865,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             <span className="flex-1 py-2 pl-4">{t('Older photos could not be loaded.')}</span>
             <button
               type="button"
-              className="h-11 px-4 font-semibold underline"
+              className="btn btn--secondary btn--compact"
               onClick={() => refreshAssets()}
             >
               {t('Try again')}

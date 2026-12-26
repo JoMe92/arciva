@@ -359,9 +359,9 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 - **Not a list:** what has settings and a state of its own, such as a computer that helps, is a [card](#cards-and-tiles). Its empty state is the `empty` sentence of a `List.tsx`.
 - **Tree:** `FolderTree.tsx` for folders in folders. The arrow opens a folder, its name shows the photos. Each level is 16 px further in. `DateTree.tsx` looks the same, for years, months and days that are loaded once they are opened.
 - **Long grid:** `VirtualizedAssetGrid.tsx`. The Tab key stops at one photo, the arrow keys, Home and End move from there, and with `onKeySelect`, Space and Shift select (`useGridFocus.ts`).
+- **Order:** how a list is sorted is visible beside it, not hidden in the filters. For photos, `SortSelect.tsx` has the same four orders in a project and in the library.
 - **Name and value:** `KeyDataGrid.tsx`.
 - **Table:** a real `table` with `th`, only on wide screens. On a phone the rows become a list.
-- **Order:** how a list is sorted is visible beside it, not hidden in the filters.
 
 ## Date handle
 

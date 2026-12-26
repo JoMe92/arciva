@@ -288,6 +288,8 @@ const texts: Texts = {
   Keep: 'Behalten',
   'The photos stay': 'Die Fotos bleiben',
   'Delete album': 'Album löschen',
+  'The album “{name}” will be deleted for good. Its photos stay.':
+    'Das Album „{name}“ wird endgültig gelöscht. Seine Fotos bleiben.',
   'Save as album': 'Als Album speichern',
   'Name of the album': 'Name des Albums',
   Replace: 'Ersetzen',

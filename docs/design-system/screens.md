@@ -188,7 +188,7 @@ Here the screens differ, and no rule says which one is right. Each is an open [f
 | What | How it differs | Finding |
 | --- | --- | --- |
 | Filters | A popover or sheet in a project, and on the page of projects, a block above the photos in the library | D62 |
-| Search, order, size of tiles | A field in the library and on the page of projects, but inside the filters in a project. Only a project can be sorted. The size is a slider in a project and fixed in the library | D62 |
+| Search, size of tiles | A field in the library and on the page of projects, but inside the filters in a project. The size is a slider in a project and fixed in the library | D62 |
 | Beginning to choose | "Select" in the library and the trash, nothing on a desktop in a project | D63 |
 | The next photo | Four places for the arrows | D64 |
 | Importing | Header in the library, left panel in a project, the menu beside "New project" on the page of projects | D66 |

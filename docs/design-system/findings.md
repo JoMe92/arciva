@@ -60,6 +60,9 @@ What did not fit in the interface, which rule it breaks, and what keeps it from 
 | D39 | Medium | White on `--success` had a contrast of 2.7, on badges and the button for picks | [Colours](foundations.md#colours) | `designSystem.test.ts` |
 | D44 | Low | On touch screens, the track of a slider ended in points | [Fields](components.md#fields) | Eye |
 | D45 | High | Without a connection, "Sending…" and "Saving…" stayed, and nobody heard that nothing was sent | [Sending and saving](patterns.md#sending-and-saving) | `queryClient.test.tsx` |
+| D51 | High | The grid of the library had no arrow keys, the dates beside it could not be opened with the keyboard, and `Ctrl`+`A` marked the text of the page while photos were loading | [Long grid](components.md#lists-and-data) | `VirtualizedAssetGrid.test.tsx` |
+| D52 | High | A click on a photo in the trash selected it, so that nobody could look at it before deleting it for good. In the library, an open photo on a phone had only icons, with the trash beside the export | [Selection](components.md#selection) | `Trash.test.tsx` |
+| D53 | Medium | The library could not be sorted, saved albums were hidden among the filters, and the period could be chosen twice while browsing by date | [Lists and data](components.md#lists-and-data) | `Library.test.tsx` |
 
 ## Limits
 

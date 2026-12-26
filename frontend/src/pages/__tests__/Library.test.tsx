@@ -267,6 +267,28 @@ describe('Library', () => {
     )
   })
 
+  it('sorts all photos, and has one place for the date', async () => {
+    renderLibrary()
+    await tile('one')
+    fireEvent.change(screen.getByRole('combobox', { name: 'Sort' }), { target: { value: 'name' } })
+    await waitFor(() =>
+      expect(fetchAssets).toHaveBeenLastCalledWith(
+        expect.objectContaining({ mode: 'all', sort: 'name' })
+      )
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }))
+    expect(screen.getByLabelText('From')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Dates' }))
+    expect(screen.queryByLabelText('From')).not.toBeInTheDocument()
+    // The photos of a project begin with those that were added last.
+    fireEvent.click(screen.getByRole('button', { name: 'Projects' }))
+    fireEvent.change(screen.getByRole('combobox', { name: 'Sort' }), { target: { value: 'added' } })
+    await waitFor(() =>
+      expect(fetchAssets.mock.lastCall![0]).toMatchObject({ mode: 'project', projectId: 'p1' })
+    )
+    expect(fetchAssets.mock.lastCall![0]).not.toHaveProperty('sort')
+  })
+
   it('shows photos of a whole year', async () => {
     renderLibrary()
     fireEvent.click(await screen.findByRole('button', { name: 'Dates' }))
@@ -466,11 +488,14 @@ describe('Library', () => {
     renderLibrary()
     fireEvent.click(await tile('one'))
     const viewer = await screen.findByRole('dialog')
-    const header = screen.getByRole('button', { name: 'Turn left' }).parentElement
+    const header = screen.getByRole('button', { name: 'Back to the library' }).parentElement
+    expect(screen.getByRole('button', { name: 'Turn left' })).toBeInTheDocument()
     fireEvent.keyDown(viewer, { key: 'f' })
     expect(header).toHaveClass('hidden')
+    expect(screen.queryByRole('button', { name: 'Turn left' })).toBeNull()
     fireEvent.keyDown(viewer, { key: 'f' })
     expect(header).not.toHaveClass('hidden')
+    expect(screen.getByRole('button', { name: 'Turn left' })).toBeInTheDocument()
   })
 
   it('shows an imported photo as soon as the server has processed it', async () => {

@@ -742,6 +742,8 @@ const texts: Texts = {
   'Switch to the grid view': 'Zur Rasteransicht wechseln',
   'Open detail view': 'Detailansicht öffnen',
   'Arrow keys': 'Pfeiltasten',
+  Space: 'Leertaste',
+  'Select the photo with the frame': 'Das Foto mit dem Rahmen auswählen',
   'Home / End': 'Pos1 / Ende',
   'First and last photo': 'Erstes und letztes Foto',
   'Shift + arrow keys': 'Umschalt + Pfeiltasten',

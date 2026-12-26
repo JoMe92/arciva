@@ -1,195 +1,160 @@
-import React, { useState } from 'react'
+import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { fetchImageHubAssets, type ImageHubDateBucket } from '../../../shared/api/hub'
-import { ChevronRightIcon, FolderIcon, CalendarIcon } from '../../workspace/components/icons'
+import {
+  fetchImageHubAssets,
+  type ImageHubAssetFilters,
+  type ImageHubDateBucket,
+} from '../../../shared/api/hub'
+import { ChevronRightIcon } from '../../workspace/components/icons'
 import { localizedMonthLabel } from '../../workspace/utils'
 import { formatCount } from '../utils'
 import { t } from '../../../shared/i18n'
+import { LOCALE } from '../../../shared/language'
+
+type DateSelection = { year?: number; month?: number; day?: number }
 
 type DateTreeProps = {
-  filtersPayload: any
-  selection: { year?: number; month?: number; day?: number }
-  onSelect: (next: { year?: number; month?: number; day?: number }) => void
+  filtersPayload?: ImageHubAssetFilters
+  selection: DateSelection
+  onSelect: (next: DateSelection) => void
 }
 
-export default function DateTree({ filtersPayload, selection, onSelect }: DateTreeProps) {
-  const {
-    data: years,
-    isLoading,
-    error,
-  } = useQuery({
-    queryKey: ['imagehub-tree-years', filtersPayload],
-    queryFn: async () => {
-      const res = await fetchImageHubAssets({
-        mode: 'date',
-        limit: 0,
-        filters: filtersPayload,
-      })
-      return res.buckets ?? []
-    },
+/** The date of a year, a month or a day in the tree. */
+const dateOf = ({ year, month, day }: ImageHubDateBucket): DateSelection => ({
+  year,
+  ...(month ? { month } : {}),
+  ...(day ? { day } : {}),
+})
+
+const labelOf = ({ year, month, day }: DateSelection) => {
+  if (day) return String(day)
+  return month ? localizedMonthLabel(new Date(year!, month - 1)) : String(year)
+}
+
+/** With its month and year, for the title and those who do not see the tree. */
+const fullLabel = ({ year, month, day }: DateSelection) => {
+  if (!month) return String(year)
+  return new Date(year!, month - 1, day ?? 1).toLocaleDateString(LOCALE, {
+    day: day ? 'numeric' : undefined,
+    month: 'long',
+    year: 'numeric',
   })
+}
 
-  if (isLoading)
-    return <div className="p-4 text-xs text-[var(--text-muted,#6B645B)]">{t('Loading dates…')}</div>
-  if (error)
-    return (
-      <div className="p-4 text-xs text-[var(--danger,#C73A37)]">{t('Failed to load dates')}</div>
-    )
-  if (!years?.length)
-    return <div className="p-4 text-xs text-[var(--text-muted,#6B645B)]">{t('No dates found')}</div>
+/** Years, months, days. */
+const DAYS = 2
+const ROW = 'flex items-center pr-3 text-body hover:bg-surface-hover'
+const CHOSEN = 'bg-surface-muted font-semibold'
 
+/** Years with their months and days, each loaded once it is opened. */
+export default function DateTree(props: DateTreeProps) {
+  const { selection, onSelect } = props
   return (
-    <ul className="flex flex-col">
-      <li>
-        <button
-          type="button"
-          onClick={() => onSelect({})}
-          className={`w-full px-8 py-2.5 text-left text-sm hover:bg-[var(--sand-50,#FBF7EF)] lg:py-1.5 ${selection.year ? '' : 'bg-[var(--sand-100,#F3EBDD)] font-semibold'}`}
-        >
-          {t('All dates')}
-        </button>
-      </li>
-      {years.map((bucket) => (
-        <DateTreeNode
-          key={bucket.key}
-          bucket={bucket}
-          level="year"
-          filtersPayload={filtersPayload}
-          selection={selection}
-          onSelect={onSelect}
-        />
-      ))}
-    </ul>
+    <>
+      <button
+        type="button"
+        aria-current={selection.year ? undefined : 'true'}
+        onClick={() => onSelect({})}
+        className={`h-control w-full flex-shrink-0 px-9 text-left text-body hover:bg-surface-hover lg:h-control-compact ${selection.year ? '' : CHOSEN}`}
+      >
+        {t('All dates')}
+      </button>
+      <DateList {...props} within={{}} depth={0} />
+    </>
   )
 }
 
-type DateTreeNodeProps = {
-  bucket: ImageHubDateBucket
-  level: 'year' | 'month' | 'day'
-  filtersPayload: any
-  selection: { year?: number; month?: number; day?: number }
-  onSelect: (next: { year?: number; month?: number; day?: number }) => void
-}
-
-function DateTreeNode({ bucket, level, filtersPayload, selection, onSelect }: DateTreeNodeProps) {
-  const [expanded, setExpanded] = useState(false)
-
-  // Determine if this node is active based on selection
-  const isActive =
-    (level === 'year' && selection.year === bucket.year && !selection.month) ||
-    (level === 'month' &&
-      selection.year === bucket.year &&
-      selection.month === bucket.month &&
-      !selection.day) ||
-    (level === 'day' &&
-      selection.year === bucket.year &&
-      selection.month === bucket.month &&
-      selection.day === bucket.day)
-
-  // Auto-expand if a child is selected
-  // (This works for initial load too if we check selection against bucket)
-  React.useEffect(() => {
-    if (level === 'year' && selection.year === bucket.year) setExpanded(true)
-    if (level === 'month' && selection.year === bucket.year && selection.month === bucket.month)
-      setExpanded(true)
-  }, [selection, level, bucket])
-
-  const isLeaf = level === 'day'
-
-  const handleToggle = (e: React.MouseEvent) => {
-    e.stopPropagation()
-    setExpanded(!expanded)
-  }
-
-  const handleSelect = () => {
-    if (level === 'year') onSelect({ year: bucket.year })
-    else if (level === 'month') onSelect({ year: bucket.year, month: bucket.month! })
-    else if (level === 'day')
-      onSelect({ year: bucket.year, month: bucket.month!, day: bucket.day! })
-  }
-
-  // Prepare children query
-  const shouldFetchChildren = expanded && !isLeaf
-  const nextLevel = level === 'year' ? 'month' : 'day'
-  const queryKey = ['imagehub-tree-children', level, bucket.year, bucket.month, filtersPayload]
-
-  const { data: children, isLoading } = useQuery({
-    queryKey,
-    enabled: shouldFetchChildren,
+function DateList({
+  within,
+  depth,
+  ...props
+}: DateTreeProps & { within: DateSelection; depth: number }) {
+  const { filtersPayload, selection, onSelect } = props
+  const {
+    data: buckets,
+    isLoading,
+    isFetching,
+    error,
+    refetch,
+  } = useQuery({
+    queryKey: ['imagehub-tree', within.year, within.month, filtersPayload],
     queryFn: async () => {
-      const res = await fetchImageHubAssets({
+      const page = await fetchImageHubAssets({
         mode: 'date',
-        year: bucket.year,
-        month: level === 'month' ? bucket.month! : undefined,
+        year: within.year,
+        month: within.month,
         limit: 0,
         filters: filtersPayload,
       })
-      return res.buckets ?? []
+      return page.buckets ?? []
     },
   })
+  const [toggled, setToggled] = useState<Record<string, boolean>>({})
+  const note = 'px-9 py-2 text-caption text-text-muted'
 
-  const label =
-    level === 'year'
-      ? String(bucket.year)
-      : level === 'month'
-        ? localizedMonthLabel(new Date(bucket.year, bucket.month! - 1))
-        : String(bucket.day)
+  if (isLoading) return <p className={note}>{t('Loading dates…')}</p>
+  if (error)
+    return (
+      <div role="alert" className={note}>
+        <p>{t('The dates could not be loaded. {message}', { message: error.message })}</p>
+        <button
+          type="button"
+          disabled={isFetching}
+          onClick={() => void refetch()}
+          className="btn btn--plain"
+        >
+          {t('Try again')}
+        </button>
+      </div>
+    )
+  if (!buckets?.length) return <p className={note}>{t('No dates found')}</p>
 
   return (
-    <li className="select-none">
-      <div
-        className={`flex cursor-pointer items-center gap-1 px-3 py-2.5 text-sm lg:py-1.5 transition-colors hover:bg-[var(--sand-50,#FBF7EF)] ${
-          isActive
-            ? 'bg-[var(--sand-100,#F3EBDD)] font-semibold text-[var(--text,#1F1E1B)]'
-            : 'text-[var(--text,#1F1E1B)]'
-        }`}
-        onClick={handleSelect}
-        style={{ paddingLeft: level === 'year' ? 12 : level === 'month' ? 28 : 44 }}
-      >
-        {!isLeaf ? (
-          <button
-            type="button"
-            onClick={handleToggle}
-            className={`flex h-4 w-4 shrink-0 items-center justify-center rounded transition-transform ${expanded ? 'rotate-90' : ''}`}
-          >
-            <ChevronRightIcon className="h-3 w-3 text-[var(--text-muted,#6B645B)]" />
-          </button>
-        ) : (
-          <span className="w-4" />
-        )}
-
-        <span className="flex-1 truncate">{label}</span>
-        <span className="text-xs text-[var(--text-muted,#6B645B)]">
-          {formatCount(bucket.asset_count)}
-        </span>
-      </div>
-
-      {expanded && !isLeaf && (
-        <div>
-          {isLoading ? (
-            <div className="py-1 pl-12 text-xs text-[var(--text-muted,#6B645B)]">
-              {t('Loading…')}
+    <ul>
+      {buckets.map((bucket) => {
+        const date = dateOf(bucket)
+        const leaf = depth === DAYS
+        const inside =
+          selection.year === date.year && (!date.month || selection.month === date.month)
+        const chosen = inside && selection.month === date.month && selection.day === date.day
+        // The way to the chosen date is open.
+        const open = toggled[bucket.key] ?? inside
+        return (
+          <li key={bucket.key}>
+            <div className={`${ROW} ${chosen ? CHOSEN : ''}`} style={{ paddingLeft: depth * 16 }}>
+              {leaf ? (
+                <span className="w-9 flex-shrink-0" />
+              ) : (
+                <button
+                  type="button"
+                  aria-expanded={open}
+                  aria-label={t('Dates in {name}', { name: fullLabel(date) })}
+                  onClick={() => setToggled({ ...toggled, [bucket.key]: !open })}
+                  className="flex h-control w-9 flex-shrink-0 items-center justify-center lg:h-control-compact"
+                >
+                  <ChevronRightIcon
+                    className={`h-3 w-3 transition-transform ${open ? 'rotate-90' : ''}`}
+                    aria-hidden="true"
+                  />
+                </button>
+              )}
+              <button
+                type="button"
+                aria-current={chosen ? 'true' : undefined}
+                title={fullLabel(date)}
+                onClick={() => onSelect(date)}
+                className="flex h-control min-w-0 flex-1 items-center gap-2 text-left lg:h-control-compact"
+              >
+                <span className="truncate">{labelOf(date)}</span>
+                <span className="ml-auto flex-shrink-0 text-caption font-normal text-text-muted">
+                  {formatCount(bucket.asset_count)}
+                </span>
+              </button>
             </div>
-          ) : children?.length ? (
-            <ul className="flex flex-col">
-              {children.map((child) => (
-                <DateTreeNode
-                  key={child.key}
-                  bucket={child}
-                  level={nextLevel}
-                  filtersPayload={filtersPayload}
-                  selection={selection}
-                  onSelect={onSelect}
-                />
-              ))}
-            </ul>
-          ) : (
-            <div className="py-1 pl-12 text-xs text-[var(--text-muted,#6B645B)]">
-              {t('No items')}
-            </div>
-          )}
-        </div>
-      )}
-    </li>
+            {open && !leaf ? <DateList {...props} within={date} depth={depth + 1} /> : null}
+          </li>
+        )
+      })}
+    </ul>
   )
 }

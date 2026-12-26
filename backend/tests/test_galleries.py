@@ -208,6 +208,7 @@ async def test_second_account(client, add_photo, stranger):  # noqa: F811
         assert (await client.get("/v1/galleries")).json() == []
         assert (await client.put(mine, json={"title": "x"})).status_code == 404
         assert (await client.delete(mine)).status_code == 404
+        assert (await client.get(f"{mine}/photos/1/thumb")).status_code == 404
         body = {"title": "x", "photo_ids": [str(asset.id)]}
         assert (await client.post("/v1/galleries", json=body)).status_code == 400
         body["project_id"] = str(add_photo.project_id)
@@ -215,6 +216,9 @@ async def test_second_account(client, add_photo, stranger):  # noqa: F811
     # Other tests make galleries in the same second, so the order is not certain.
     titles = {g["id"]: g["title"] for g in (await client.get("/v1/galleries")).json()}
     assert titles[gallery["id"]] == "Norway"
+    thumb = await client.get(f"{mine}/photos/1/thumb")
+    assert thumb.headers["content-type"] == "image/jpeg"
+    assert (await client.get(f"{mine}/photos/2/thumb")).status_code == 404
 
 
 @pytest.mark.asyncio

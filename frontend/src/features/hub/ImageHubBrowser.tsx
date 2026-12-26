@@ -35,6 +35,7 @@ import type { ColorLabelValue } from '../../shared/api/assets'
 import CollageIcon from '../../shared/icons/CollageIcon'
 import LinkIcon from '../../shared/icons/LinkIcon'
 import NewCreationDialog, { type ChosenPhoto } from '../creations/NewCreationDialog'
+import { formatDay } from '../galleries/GalleryFields'
 import { ShareGalleryDialog } from '../galleries/ShareGalleryDialog'
 import FilmIcon from '../../shared/icons/FilmIcon'
 import MapIcon from '../../shared/icons/MapIcon'
@@ -81,7 +82,7 @@ import LibraryIcon from '../../shared/icons/LibraryIcon'
 import TurnIcon from '../../components/TurnIcon'
 import UprightIcon from '../../components/UprightIcon'
 import TrashIcon from '../../shared/icons/TrashIcon'
-import { moveToTrash, restoreFromTrash } from '../../shared/api/trash'
+import { moveToTrash, removeFromProject, restoreFromTrash } from '../../shared/api/trash'
 import AddToProjectDialog from './components/AddToProjectDialog'
 import PhotoDetailsDialog from './components/PhotoDetailsDialog'
 import PhotoViewer from './components/PhotoViewer'
@@ -508,6 +509,7 @@ export default function ImageHubBrowser({
     /** Shown as "Undo" unless it has another label. */
     action?: () => void
     actionLabel?: string
+    second?: { label: string; onSelect: () => void }
     failed?: boolean
   } | null>(null)
   const [adding, setAdding] = useState<HubTile[] | null>(null)
@@ -641,6 +643,22 @@ export default function ImageHubBrowser({
     refreshAll(ids)
   }
 
+  /** Undoes adding photos to a project. */
+  const takeOut = async (project: ProjectApiResponse, assetIds: string[]) => {
+    try {
+      await removeFromProject(project.id, assetIds)
+      setNotice({ message: t('The photos are no longer in {title}.', { title: project.title }) })
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : ''
+      setNotice({
+        message: t('Could not take the photos out again. {reason}', { reason }).trim(),
+        failed: true,
+      })
+    }
+    for (const key of ['imagehub-assets', 'imagehub-projects', 'projects', 'project'])
+      void queryClient.invalidateQueries({ queryKey: [key] })
+  }
+
   const showAdded = (project: ProjectApiResponse, assetIds: string[], newPairs: boolean) => {
     const ids = new Set(assetIds)
     queryClient.setQueriesData<InfiniteData<ImageHubAssetsPage>>(
@@ -658,8 +676,8 @@ export default function ImageHubBrowser({
     const count = adding?.length ?? 0
     setNotice({
       message: t('{count} added to {title}.', { count: countLabel(count), title: project.title }),
-      action: () => navigate(`/projects/${project.id}`),
-      actionLabel: t('Open'),
+      action: () => void takeOut(project, assetIds),
+      second: { label: t('Open'), onSelect: () => navigate(`/projects/${project.id}`) },
     })
     setAdding(null)
     setPicked(null)
@@ -1157,6 +1175,13 @@ export default function ImageHubBrowser({
         : tab === 'folder'
           ? (folder?.split('/').join(' / ') ?? t('All folders'))
           : (activeProject?.name ?? t('Projects'))
+
+  // What visitors read. The name of a folder or a filter is not meant for them.
+  const galleryTitle =
+    activeAlbum?.name ??
+    (tab === 'project' && activeProject
+      ? activeProject.name
+      : t('Photos of {day}', { day: formatDay(new Date().toISOString()) }))
 
   const viewSwitch = (
     <ViewSegments
@@ -1871,6 +1896,7 @@ export default function ImageHubBrowser({
             onClose={closeNotice}
             actionLabel={notice.actionLabel}
             onUndo={notice.action}
+            second={notice.second}
           />
         ) : null}
         {detailsShown && openTile ? (
@@ -1920,7 +1946,7 @@ export default function ImageHubBrowser({
           <ShareGalleryDialog
             photoIds={sharing}
             projectId={null}
-            title=""
+            title={galleryTitle}
             onClose={() => setSharing(null)}
           />
         ) : null}

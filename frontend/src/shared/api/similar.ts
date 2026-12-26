@@ -19,8 +19,18 @@ export type SimilarPhotos = {
   total: number
 }
 
-export const similarPath = (source?: ImageHubAssetFilters['source']) =>
-  `/v1/image-hub/similar${source ? `?source=${source}` : ''}`
+/** Groups in the first answer, and how many more each time. */
+export const SIMILAR_GROUPS = 30
 
-export const fetchSimilarPhotos = (source?: ImageHubAssetFilters['source']) =>
-  request<SimilarPhotos>(similarPath(source))
+export const similarPath = (source?: ImageHubAssetFilters['source'], limit = SIMILAR_GROUPS) =>
+  `/v1/image-hub/similar?limit=${limit}${source ? `&source=${source}` : ''}`
+
+export const fetchSimilarPhotos = (source?: ImageHubAssetFilters['source'], limit?: number) =>
+  request<SimilarPhotos>(similarPath(source, limit))
+
+/** Leaves out a group whose photos all stay, or shows it again. With the RAW files. */
+export const keepSimilarPhotos = (assetIds: string[], kept: boolean) =>
+  request<void>('/v1/image-hub/similar/keep', {
+    method: 'POST',
+    body: JSON.stringify({ asset_ids: assetIds, kept }),
+  })

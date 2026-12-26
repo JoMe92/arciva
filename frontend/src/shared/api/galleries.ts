@@ -86,6 +86,10 @@ export const reopenSelection = (id: string) =>
 /** The address that is passed on. */
 export const galleryLink = ({ token }: Pick<Gallery, 'token'>) => `${serverOrigin()}/g/${token}`
 
+/** A small picture for the owner, also when the link has ended. */
+export const galleryThumbUrl = (id: string, number: number) =>
+  requireBase(`${PATH}/${id}/photos/${number}/thumb`)
+
 const sharedPath = (token: string) => `/v1/shared/${encodeURIComponent(token)}`
 
 /** For visitors. Fails with status 403 if the gallery asks for a password. */

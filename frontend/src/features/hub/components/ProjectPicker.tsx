@@ -7,6 +7,9 @@ import { withBase } from '../../../shared/api/base'
 import { listProjects, type ProjectApiResponse } from '../../../shared/api/projects'
 import { t } from '../../../shared/i18n'
 
+/** Fewer projects are found faster by looking. */
+const MANY_PROJECTS = 10
+
 type ProjectPickerProps = {
   onPick: (project: ProjectApiResponse) => void
   /** Creates a project that has only a name. */
@@ -31,7 +34,10 @@ export default function ProjectPicker({
 }: ProjectPickerProps) {
   const [title, setTitle] = useState('')
   const { data, error, refetch } = useQuery({ queryKey: ['projects'], queryFn: listProjects })
-  const projects = data?.filter((project) => !project.archived) ?? []
+  const [wanted, setWanted] = useState('')
+  const all = data?.filter((project) => !project.archived) ?? []
+  const needle = wanted.trim().toLowerCase()
+  const projects = all.filter(({ title }) => title.toLowerCase().includes(needle))
 
   return (
     <div className="flex flex-col gap-4">
@@ -78,6 +84,17 @@ export default function ProjectPicker({
           </button>
         </div>
       ) : null}
+      {all.length > MANY_PROJECTS ? (
+        <input
+          type="search"
+          value={wanted}
+          onChange={(event) => setWanted(event.target.value)}
+          aria-label={t('Search projects…')}
+          placeholder={t('Search projects…')}
+          className="field field--search w-full"
+        />
+      ) : null}
+      {needle && !projects.length ? <p className="field-hint">{t('No projects found.')}</p> : null}
       {onNone || projects.length ? (
         <List label={t('Destination')}>
           {onNone ? <ListRow title={noneLabel} onOpen={onNone} /> : null}

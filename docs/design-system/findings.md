@@ -131,6 +131,7 @@ What did not fit in the interface, which rule it breaks, and what keeps it from 
 | D129 | Medium | "Try again" was a plain button, an underlined word, a filled button and a button of its own, depending on the page | BTN-2, FB-7 · [Button](components.md#button) | `together.test.tsx` |
 | D130 | Medium | "Filters" and "Keyboard shortcuts" did not take the focus, and did not give it back | DLG-7 · [Dialog](components.md#dialog) | `together.test.tsx` |
 | D131 | Medium | The export had its own option cards, fields, bar, buttons, sliders and lists with two to four choices, and deleted a preset without asking | FORM-5, FORM-9, FORM-14, FB-3, UNDO-2 · [Option cards](components.md#option-cards) | `together.test.tsx`, `ExportDialog.test.tsx`, `choices.test.ts` |
+| D132 | Low | The new page for visitors of a gallery had filled buttons as a filter, labels and errors of its own, "chosen" instead of "selected", dates of its own and a loading text at the top | FORM-6, FORM-15, FB-14, SEL-8, WORD-11 · [Field](components.md#fields) | `structure.test.ts`, `states.test.ts`, `formats.test.ts` |
 
 ## Limits
 

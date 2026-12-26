@@ -69,6 +69,8 @@ describe('fields (FORM-15)', () => {
     'features/hub/components/ProjectPicker.tsx',
     'pages/ColorProfiles.tsx',
     'pages/ConnectServer.tsx',
+    'visitor/Dialogs.tsx',
+    'visitor/VisitorPage.tsx',
   ])('are built with Field in %s', (path) => {
     expect(source(path)).toContain('<Field')
     // The label is part of the element, so nobody forgets to connect it.

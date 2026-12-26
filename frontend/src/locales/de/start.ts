@@ -93,7 +93,6 @@ const texts: Texts = {
   // components/BrokenPhoto.tsx
   'Could not be read': 'Nicht lesbar',
   // components/DialogHeader.tsx
-  'Close dialog': 'Dialog schließen',
   // components/ErrorBoundary.tsx
   'Something went wrong while loading this panel. Close it and try again.':
     'Beim Laden dieses Bereichs ist etwas schiefgegangen. Schließe ihn und versuche es noch einmal.',
@@ -101,7 +100,6 @@ const texts: Texts = {
   'Older than a year': 'Älter als ein Jahr',
   'Older than 3 months': 'Älter als 3 Monate',
   'Older than 30 days': 'Älter als 30 Tage',
-  All: 'Alle',
   '1 photo or video': '1 Foto oder Video',
   '{count} photos and videos': '{count} Fotos und Videos',
   'Deleting…': 'Wird gelöscht…',
@@ -205,7 +203,6 @@ const texts: Texts = {
   'The picture of this photo is being prepared.': 'Dieses Foto wird gerade vorbereitet.',
   // components/PhotoWarnings.tsx
   'Trying again…': 'Neuer Versuch…',
-  'Try again': 'Erneut versuchen',
   // components/ProjectTile.tsx
   'Open {title}': '{title} öffnen',
   'Edit {title}': '{title} bearbeiten',
@@ -277,8 +274,6 @@ const texts: Texts = {
   'The project could not be created. {error}': 'Das Projekt konnte nicht erstellt werden. {error}',
   // components/modals/DeleteModal.tsx
   'Delete project': 'Projekt löschen',
-  '{n} photo': '{n} Foto',
-  '{n} photos': '{n} Fotos',
   'This action cannot be undone.': 'Das lässt sich nicht rückgängig machen.',
   'The ratings, edits and versions that the photos have in <0>{title}</0> are lost. The original photos stay, unless you choose otherwise below.':
     'Die Bewertungen, Bearbeitungen und Versionen, die die Fotos in <0>{title}</0> haben, gehen verloren. Die Originale bleiben, wenn du unten nichts anderes auswählst.',
@@ -337,14 +332,10 @@ const texts: Texts = {
   'Download all originals': 'Alle Originale herunterladen',
   'One ZIP archive with every photo of the library as it was imported, in a folder for each day. Your adjustments are not in it.':
     'Ein ZIP-Archiv mit allen Fotos der Mediathek, so wie sie importiert wurden, mit einem Ordner für jeden Tag. Deine Bearbeitungen sind nicht dabei.',
-  Download: 'Herunterladen',
   '{n} photo, {value}': '{n} Foto, {value}',
   '{n} photos, {value}': '{n} Fotos, {value}',
   'There are no photos yet.': 'Es gibt noch keine Fotos.',
   // components/modals/ModalShell.tsx
-  Close: 'Schließen',
-  Cancel: 'Abbrechen',
-  'Close {title}': '{title} schließen',
   // components/modals/PhotoDateDialog.tsx
   Set: 'Festlegen',
   Move: 'Verschieben',
@@ -425,7 +416,6 @@ const texts: Texts = {
   'Archive ¦ put away': 'Archivieren',
   'Edit — {title}': '{title} bearbeiten',
   'Discard changes': 'Änderungen verwerfen',
-  Done: 'Fertig',
   Unarchive: 'Aus dem Archiv holen',
   'Delete…': 'Löschen…',
   'The project could not be saved. {submitError}':
@@ -474,7 +464,6 @@ const texts: Texts = {
   Email: 'E-Mail',
   'Password (at least {MIN_PASSWORD_LENGTH} characters)':
     'Passwort (mindestens {MIN_PASSWORD_LENGTH} Zeichen)',
-  Password: 'Passwort',
   'Hide password': 'Passwort ausblenden',
   'Show password': 'Passwort anzeigen',
   Hide: 'Ausblenden',
@@ -519,7 +508,6 @@ const texts: Texts = {
   'Was that you? If not, log it out and change your password.':
     'Warst du das? Wenn nicht, melde das Gerät ab und ändere dein Passwort.',
   // features/auth/SecondFactor.tsx
-  Continue: 'Weiter',
   'Second factor': 'Zweiter Faktor',
   'Keep these codes in a safe place, but not on your phone. Each one lets you log in once if you lose the phone. They are not shown again.':
     'Bewahre diese Codes an einem sicheren Ort auf, aber nicht auf deinem Handy. Mit jedem kannst du dich einmal anmelden, wenn du das Handy verlierst. Sie werden nicht noch einmal angezeigt.',
@@ -590,7 +578,6 @@ const texts: Texts = {
   'Accounts of this server': 'Konten dieses Servers',
   'Only you can see this, because you set up the server. Every account has a library of its own, which nobody else sees.':
     'Nur du siehst das, weil du den Server eingerichtet hast. Jedes Konto hat seine eigene Mediathek, die niemand sonst sieht.',
-  You: 'Du',
   Locked: 'Gesperrt',
   'second factor on': 'zweiter Faktor an',
   'no second factor': 'kein zweiter Faktor',
@@ -637,8 +624,6 @@ const texts: Texts = {
   Purple: 'Lila',
   Any: 'Alle',
   // shared/components/VideoPlayer.tsx
-  'Previous photo': 'Vorheriges Foto',
-  'Next photo': 'Nächstes Foto',
   'This browser cannot play the format of this video.':
     'Dieser Browser kann das Format dieses Videos nicht abspielen.',
   'Download the video': 'Video herunterladen',

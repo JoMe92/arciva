@@ -178,6 +178,9 @@ describe('selected photos', () => {
       'features/galleries/Choosing.tsx',
       'features/hub/components/SimilarViewer.tsx',
       'pages/Galleries.tsx',
+      'visitor/Dialogs.tsx',
+      'visitor/Viewer.tsx',
+      'visitor/VisitorPage.tsx',
     ])
       expect(old[path], path).toBeUndefined()
     // Photos that are marked as picks: that is a rating, not a selection.

@@ -153,13 +153,13 @@ Desktop                                                    Phone
 - Header: "Import", filled.
 - Above the photos: where they come from ("All", "Projects", "Dates", "Folders"), the search, the view, and the filters. With "Projects", "Dates" or "Folders", a list of them stands at the left on a desktop and above the photos on a phone.
 - Choosing begins with "Select". The number of chosen photos stands in the row of the title; on a phone `ActionBar.tsx` takes the place of the navigation.
-- An open photo (`PhotoViewer.tsx`) fills the window: back at the top left, then its name, which photo of how many, the assistant, "Info", "Export" and "Move to trash"; below the photo "Add to project", turning, and the projects it is in.
+- An open photo (`PhotoViewer.tsx`) fills the window: back at the top left, then its name, which photo of how many, the assistant, "Info", "Export" and "Move to trash"; below the photo "Add to project", turning, and the projects it is in. On a phone, the actions are in `ActionBar.tsx` below the photo, each with a word, and the rest is in its menu **More**. The trash opens its photos in the same view, with only "Restore" and "Delete for good".
 
 ## Views that fill the window
 
 | View | Way out | Controls |
 | --- | --- | --- |
-| Open photo of the library, `PhotoViewer.tsx` | Back, top left | Top: name, position, actions. Bottom: projects |
+| Open photo of the library or the trash, `PhotoViewer.tsx` | Back, top left | Top: name, position, actions. Bottom: projects, on a phone the actions |
 | Comparing, `CompareDialog.tsx` | Back, top left | Each photo has its own stars, pick and reject |
 | Slideshow, `Slideshow.tsx` | "Close", among the controls | Bottom centre. They leave while it plays |
 | Editor of a collage, `CreationEditor.tsx` | Back, top left | Header: title, state of saving, "Export", menu. Panel at the right, or below on a phone |
@@ -189,6 +189,6 @@ Here the screens differ, and no rule says which one is right. Each is an open [f
 | --- | --- | --- |
 | Filters | A popover or sheet in a project, and on the page of projects, a block above the photos in the library | D62 |
 | Search, order, size of tiles | A field in the library and on the page of projects, but inside the filters in a project. Only a project can be sorted. The size is a slider in a project and fixed in the library | D62 |
-| Beginning to choose | "Select" in the library, nothing on a desktop in a project, a tap in the trash | D63 |
+| Beginning to choose | "Select" in the library and the trash, nothing on a desktop in a project | D63 |
 | The next photo | Four places for the arrows | D64 |
 | Importing | Header in the library, left panel in a project, the menu beside "New project" on the page of projects | D66 |

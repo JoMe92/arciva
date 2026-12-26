@@ -82,7 +82,7 @@ describe('rules of the design system', () => {
   it.each([
     ['colors with a value behind the comma', 564, () => total(found(/\[var\(--[\w-]+,\s*#/g))],
     ['levels as numbers', 17, () => total(found(/\bz-\[\d+\]/g))],
-    ['buttons from single classes', 39, ownButtons],
+    ['buttons from single classes', 36, ownButtons],
   ])('has not more %s than before', (_, limit, count) => {
     expect(count()).toBeLessThanOrEqual(limit)
   })

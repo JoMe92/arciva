@@ -33,7 +33,7 @@ None of these is ever the only way (INPUT-1). What a hover shows is always there
 
 - This is the grid of a project, as the specifications `photo-grid`, `keyboard-shortcuts`, `context-menus` and `mobile-photo-workflow` describe it (INPUT-2, INPUT-3, SEL-1 to SEL-3).
 - A photo cannot be dragged. Nothing in Arciva is moved by dragging a tile.
-- In the library, a click opens the photo and "Select" begins to choose. Whether both grids should work the same is [not decided](#not-decided-yet).
+- In the library and the trash, a click opens the photo and "Select" begins to choose. Whether both grids should work the same is [not decided](#not-decided-yet).
 
 ## An open photo
 
@@ -162,7 +162,7 @@ Here the same movement does different things, and no rule says which one is righ
 
 | What | How it differs | Finding |
 | --- | --- | --- |
-| A click on a photo in a grid | Chooses it in a project on a desktop, opens it in the library, chooses it in the trash | D73 |
+| A click on a photo in a grid | Chooses it in a project on a desktop, opens it in the library and the trash | D73 |
 | Shift + click without a choice | Chooses a range in a project, opens the photo in the library | D73 |
 | Escape with chosen photos | Ends choosing in the library, does nothing in a project | D73 |
 | Delete | Takes a photo out of the project in a project, moves it to the trash in the library | D73 |

@@ -246,6 +246,7 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 - **Row:** at least 44 px high, title in `text-body font-semibold`, below it `text-caption text-text-muted`. The whole row can be tapped, and gets `--surface-hover`.
 - **Tree:** `FolderTree.tsx` for folders in folders. The arrow opens a folder, its name shows the photos. Each level is 16 px further in. `DateTree.tsx` looks the same, for years, months and days that are loaded once they are opened.
 - **Long grid:** `VirtualizedAssetGrid.tsx`. The Tab key stops at one photo, the arrow keys, Home and End move from there, and with `onKeySelect`, Space and Shift select (`useGridFocus.ts`).
+- **Order:** `SortSelect.tsx`, the same four orders in a project and in the library. It stands above the photos and not among the filters, as it hides none of them.
 - **Name and value:** `KeyDataGrid.tsx`.
 - **Table:** a real `table` with `th`, only on wide screens. On a phone the rows become a list.
 

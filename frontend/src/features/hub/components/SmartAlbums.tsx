@@ -41,7 +41,10 @@ export default function SmartAlbums({
 
   if (!albums.length && !filters) return null
   return (
-    <div className="col-span-full flex w-full flex-wrap items-center gap-2">
+    <div
+      // One row on a phone, however many there are. Saving one needs the whole width.
+      className={`flex w-full flex-shrink-0 items-center gap-2 ${name === null && !failed ? 'overflow-x-auto [scrollbar-width:none] lg:flex-wrap' : 'flex-wrap'}`}
+    >
       {albums.length ? (
         <div role="group" aria-label={t('Albums')} className="contents">
           {albums.map((album) => (
@@ -50,7 +53,7 @@ export default function SmartAlbums({
               type="button"
               aria-pressed={album.id === active?.id}
               onClick={() => onOpen(album.id === active?.id ? undefined : album)}
-              className="chip max-w-full"
+              className="chip max-w-60 flex-shrink-0"
             >
               <span className="truncate">{album.name}</span>
             </button>

@@ -62,6 +62,17 @@ The library SHALL offer projects, dates, a search and filters to narrow down the
 - **WHEN** a user searches for a project name
 - **THEN** the photos of that project are shown
 
+### Requirement: Order
+The library SHALL offer the same orders as a project: newest first, oldest first, last added first, and by file name. Without a choice, the newest photos SHALL come first, and in the photos of a project those that were added last. The order SHALL count for all photos of the list, also those that are not loaded yet. The results of a search by meaning keep their own order.
+
+#### Scenario: File name
+- **WHEN** a user sorts a library with 9,000 photos by file name
+- **THEN** the first photo is the one whose name comes first among all 9,000
+
+#### Scenario: Coming back
+- **WHEN** a user leaves the library and comes back within a few minutes
+- **THEN** the photos have the same order as before
+
 ### Requirement: Active filters stay visible
 As long as a search or filter narrows down the library, it SHALL say so above the photos, name each filter and the number of photos, and offer to remove one filter or all at once, without opening the filters. An open filter panel shows this itself. On screens lower than 500 px, the marked filter button and a button beside it that removes all filters SHALL take the place of this row.
 
@@ -85,7 +96,7 @@ The library SHALL offer the folders the photos were imported from as a tree. A f
 - **THEN** no photo that is marked as an export is shown
 
 ### Requirement: Smart albums
-A user SHALL be able to save a search with filters under a name, open it and delete it. An album SHALL show the photos that match when it is opened. Albums belong to the user and MUST NOT be visible to others.
+A user SHALL be able to save a search with filters under a name, open it and delete it. An album SHALL show the photos that match when it is opened. Albums belong to the user and MUST NOT be visible to others. They SHALL be in sight above the photos, without opening the filters, except on screens lower than 500 px.
 
 #### Scenario: New photo
 - **WHEN** a photo that matches an album is imported after the album was saved

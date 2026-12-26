@@ -39,6 +39,8 @@ import { fetchAlbums } from '../../shared/api/smartAlbums'
 import { fetchSubjects } from '../../shared/api/things'
 import { SUBJECTS_KEY } from '../things/keys'
 import { shownFilters } from '../things/shownFilters'
+import type { PhotoOrder } from '../../shared/api/assets'
+import SortSelect from '../workspace/components/SortSelect'
 import SmartAlbums from './components/SmartAlbums'
 import type { HubBrowserTab, HubFilterState, HubTile, HubViewMode, VirtualMetrics } from './types'
 import {
@@ -167,6 +169,8 @@ type LibraryView = {
   selectedProjectId: string | null
   dateSelection: DateSelection
   folder?: string
+  /** Undefined for the usual one of the source. */
+  sort?: PhotoOrder
   place: GridPlace
 }
 
@@ -302,6 +306,9 @@ export default function ImageHubBrowser({
   )
   const [dateSelection, setDateSelection] = useState<DateSelection>(last?.dateSelection ?? {})
   const [folder, setFolder] = useState<string | undefined>(last?.folder)
+  const [sort, setSort] = useState<PhotoOrder | undefined>(last?.sort)
+  const usualOrder: PhotoOrder = tab === 'project' ? 'added' : 'newest'
+  const order = sort ?? usualOrder
   const place = useRef<GridPlace>(last?.place ?? newPlace())
   const [sourceOpen, setSourceOpen] = useState(false)
   const [filtersOpen, setFiltersOpen] = useState(false)
@@ -317,6 +324,7 @@ export default function ImageHubBrowser({
       selectedProjectId,
       dateSelection,
       folder,
+      sort,
       place: place.current,
     })
   })
@@ -353,11 +361,12 @@ export default function ImageHubBrowser({
     [filters, debouncedSearch, listed, meaning.active]
   )
   const source = useMemo(() => {
-    if (tab === 'project') return { mode: tab, projectId: activeProjectId ?? undefined }
-    if (tab === 'date') return { mode: tab, ...dateSelection }
-    if (tab === 'folder') return { mode: tab, folder }
-    return { mode: tab }
-  }, [tab, activeProjectId, dateSelection, folder])
+    const other = order === usualOrder ? {} : { sort: order }
+    if (tab === 'project') return { mode: tab, projectId: activeProjectId ?? undefined, ...other }
+    if (tab === 'date') return { mode: tab, ...dateSelection, ...other }
+    if (tab === 'folder') return { mode: tab, folder, ...other }
+    return { mode: tab, ...other }
+  }, [tab, activeProjectId, dateSelection, folder, order, usualOrder])
   const { data: facets } = useQuery({
     queryKey: ['imagehub-facets'],
     queryFn: () => fetchImageHubFacets(),
@@ -373,7 +382,6 @@ export default function ImageHubBrowser({
   const { data: albums = [] } = useQuery({
     queryKey: ALBUMS_KEY,
     queryFn: fetchAlbums,
-    enabled: filtersOpen || Boolean(albumFilters),
   })
   const activeAlbum = albumFilters
     ? albums.find((album) => sameFilters(album.filters, albumFilters))
@@ -420,9 +428,10 @@ export default function ImageHubBrowser({
     () => groupAssetsByPair(assetQuery.data?.pages.flatMap((page) => page.assets) ?? []),
     [assetQuery.data]
   )
-  // Photos of the phone have none of what can be filtered.
+  // Photos of the phone have none of what can be filtered, and only a date to be sorted by.
   const phonePhotos = usePhonePhotos()
-  const mixed = mode === 'page' && tab === 'all' && !filtersPayload && !meaning.active
+  const mixed =
+    mode === 'page' && tab === 'all' && order === 'newest' && !filtersPayload && !meaning.active
   const timeline = useMemo(
     () =>
       mixed && assetQuery.data
@@ -1121,6 +1130,10 @@ export default function ImageHubBrowser({
           ? (folder?.split('/').join(' / ') ?? t('All folders'))
           : (activeProject?.name ?? t('Projects'))
 
+  // The best results of a search by meaning come first.
+  const sortSelect = listed ? null : (
+    <SortSelect finder={{ order, setOrder: setSort }} compact={compact} />
+  )
   const viewSwitch = (
     <Segmented
       label={t('View')}
@@ -1282,6 +1295,7 @@ export default function ImageHubBrowser({
             }}
           />
           {compact ? null : viewSwitch}
+          {sortSelect}
           <button
             type="button"
             aria-label={filterCount ? t('Filters ({filterCount})', { filterCount }) : t('Filters')}
@@ -1304,6 +1318,19 @@ export default function ImageHubBrowser({
           </button>
           {short && compact && filterCount ? <ClearFiltersButton onClear={clearAll} /> : null}
         </div>
+
+        {libraryEmpty || (short && compact && !filtersOpen) ? null : (
+          <SmartAlbums
+            albums={albums}
+            active={activeAlbum}
+            filters={albumFilters}
+            onOpen={(album) => {
+              setTab('all')
+              setSearch(album?.filters.search ?? '')
+              setFilters(album ? filtersOfAlbum(album.filters) : createDefaultFilters())
+            }}
+          />
+        )}
 
         {libraryEmpty || unanswered ? null : (
           <MeaningSearchBar meaning={meaning} className="px-2 lg:-mt-2" />
@@ -1328,16 +1355,6 @@ export default function ImageHubBrowser({
         {filtersOpen && !libraryEmpty ? (
           <div className="touch-panel grid grid-cols-2 items-end gap-2 text-[13px] short:grid-cols-4 lg:flex lg:flex-wrap lg:items-center lg:gap-x-4">
             {compact ? viewSwitch : null}
-            <SmartAlbums
-              albums={albums}
-              active={activeAlbum}
-              filters={albumFilters}
-              onOpen={(album) => {
-                setTab('all')
-                setSearch(album?.filters.search ?? '')
-                setFilters(album ? filtersOfAlbum(album.filters) : createDefaultFilters())
-              }}
-            />
             <div className="flex items-center gap-1 lg:gap-2">
               <span className="sr-only font-medium lg:not-sr-only">{t('Type')}</span>
               {(['JPEG', 'RAW', 'VIDEO'] as const).map((type) => {
@@ -1500,7 +1517,11 @@ export default function ImageHubBrowser({
               </div>
             ))}
             <div className="contents lg:flex lg:gap-4">
-              {(['dateFrom', 'dateTo'] as const).map((key) => (
+              {/* The dates beside the photos are the place for it, unless a period is set. */}
+              {(tab === 'date' && !filters.dateFrom && !filters.dateTo
+                ? []
+                : (['dateFrom', 'dateTo'] as const)
+              ).map((key) => (
                 <label
                   key={key}
                   className="flex min-w-0 flex-col gap-1 lg:flex-row lg:items-center lg:gap-2"
@@ -1719,7 +1740,9 @@ export default function ImageHubBrowser({
                   onScrollMetrics={handleScrollMetrics}
                   onKeySelect={keyPick}
                   dateLabel={
-                    tab === 'project' ? undefined : (tile) => photoMonthLabel(tile.primary)
+                    order === 'newest' || order === 'oldest'
+                      ? (tile) => photoMonthLabel(tile.primary)
+                      : undefined
                   }
                 />
               ) : filtersPayload ? (

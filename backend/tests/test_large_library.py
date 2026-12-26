@@ -126,6 +126,30 @@ async def test_pages_of_the_whole_library_are_in_one_order(client, library):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("filters", [None, {"origin": "original"}, {"only": "without_project"}])
+async def test_other_orders(client, library, filters):
+    params = {"filters": json.dumps(filters)} if filters else {}
+    newest = [photo["asset_id"] for photo in await _all(client, **params)]
+
+    async def listed(sort: str) -> list[dict]:
+        photos = await _all(client, sort=sort, **params)
+        ids = [photo["asset_id"] for photo in photos]
+        # The same photos, none of them of another account, and the same long list.
+        assert sorted(ids) == sorted(newest) and len(ids) == 38
+        assert (await _compact(client, sort=sort, **params))["ids"] == ids
+        return photos
+
+    dates = [p.get("taken_at") or p["created_at"] for p in await listed("oldest")]
+    assert [date[:10] for date in dates] == sorted(date[:10] for date in dates)
+    names = [photo["original_filename"].lower() for photo in await listed("name")]
+    assert names == sorted(names)
+    added = [photo["created_at"][:10] for photo in await listed("added")]
+    assert added == sorted(added, reverse=True)
+    answer = await client.get("/v1/image-hub/assets", params={"sort": "best"})
+    assert answer.status_code == 422
+
+
+@pytest.mark.asyncio
 async def test_the_assistant_gets_all_photos(library, TestSessionLocal):
     # More than both databases take as single values.
     many = 33_000

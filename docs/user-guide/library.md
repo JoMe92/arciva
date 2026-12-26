@@ -9,13 +9,14 @@ The library shows all photos of your account, whether or not they are in a proje
 - **Source:** all photos, the photos of a project, a date, or the [folders](importing.md#a-whole-folder) they were imported from.
 - **Search:** name, folder, camera, date, or what was [found in the photo](suggestions.md#people-and-things), also combined, for example `fujifilm may 2024`. Months also work in German, and accents do not matter: `umlaut` finds `Ümläut`. Every word must fit, but words like `a`, `on` or `auf` do not count, and `women` also finds `woman`.
 - **Filters:** file type, originals or [exports](importing.md#originals-and-exports), stars, colour label, camera, lens, a period of time, and [who or what is in the photo](suggestions.md#people-and-things).
-- **View:** grid or list. Drag the handle at the edge of a long list to jump to a date.
+- **Order:** newest or oldest first, last added first, or by file name. Photos that are only on your phone appear among the others while the newest are first. A search by meaning always has the best results first.
+- **View:** grid or list, on a phone in the **Filters**. Drag the handle at the edge of a long list to jump to a date.
 
 As long as a search or a filter is active, a bar above the photos says so. It names every filter and how many photos are left. Tap a filter to remove only that one, or **Clear all** to see everything again. On a phone on its side, tap **×** next to the filter button instead.
 
 ### Smart albums
 
-A search with filters that you need again can be kept: search or set the **Filters**, choose **Save as album** and enter a name. Your albums stand above the filters, on all devices of your account. A tap opens one, a second tap shows all photos again.
+A search with filters that you need again can be kept: search or set the **Filters**, choose **Save as album** and enter a name. Your albums stand in a row above the photos, on all devices of your account. A tap opens one, a second tap shows all photos again.
 
 An album is not a copy. It always shows the photos that match now, so new ones appear by themselves, for example all RAW photos of one camera with four stars and up. To change it, open it, change the filters and save them under the same name. **Delete album** removes only the album, never photos.
 

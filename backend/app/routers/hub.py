@@ -26,6 +26,7 @@ from ..services import (
     subjects,
     upright,
 )
+from ..services.assets import PhotoOrder, by_bytes
 from ..services.derivatives import derivative_urls
 from ..services.folders import (
     count_folders,
@@ -548,12 +549,19 @@ class _Source:
             le=schemas.MAX_ROWS,
             description="`next_cursor` of the last page",
         ),
+        sort: PhotoOrder | None = Query(
+            None,
+            description="Without it, a project has the last added photos first, and"
+            " everything else the newest",
+        ),
     ) -> None:
         self.mode, self.project_id = mode, project_id
         self.year, self.month, self.day = year, month, day
         self.folder = folder
         self.filters = _filter_values(filters)
         self.offset = cursor
+        default = "added" if mode == "project" else "newest"
+        self.order: PhotoOrder = sort or default
         # Joining them takes most of the time in a large library.
         self.with_links = bool(
             project_id or mode == "project" or _needs_links(self.filters)
@@ -573,16 +581,27 @@ class _Source:
             self.month is None and self.day is None
         )
 
+    def _order(self) -> tuple[ColumnElement, bool]:
+        """What the photos are sorted by, and whether the highest value comes first."""
+        if self.order == "name":
+            return by_bytes(func.lower(models.Asset.original_filename)), False
+        if self.order == "added":
+            if self.mode == "project":
+                return models.ProjectAsset.added_at, True
+            return models.Asset.created_at, True
+        return PHOTO_DATE, self.order == "newest"
+
     def sorted(self, photos: Select, *first: ColumnElement) -> Select:
-        """The newest photos first, unless something else comes before that. A photo in
+        """In the chosen order, unless something else comes before that. A photo in
         several projects is listed once."""
-        order = models.ProjectAsset.added_at if self.mode == "project" else PHOTO_DATE
+        order, highest_first = self._order()
+        if self.with_links:
+            order = func.max(order)
+            photos = photos.group_by(models.Asset.id)
+        order = order.desc() if highest_first else order.asc()
         if self.with_links:
             # Photos without a project have no date in one.
-            order = func.max(order).desc().nulls_last()
-            photos = photos.group_by(models.Asset.id)
-        else:
-            order = order.desc()
+            order = order.nulls_last()
         return photos.order_by(*first, order, models.Asset.id)
 
 
@@ -622,7 +641,7 @@ async def list_hub_assets(
     photos = await source.photos(db, current_user.id)
     listed_ids = _listed_ids(data)
     page = {"limit": limit, "offset": source.offset}
-    if source.is_whole_library and not best_first:
+    if source.is_whole_library and source.order == "newest" and not best_first:
         found = await library_lists.newest_page(db, photos, **page)
     else:
         first: list[ColumnElement] = []

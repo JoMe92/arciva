@@ -102,6 +102,11 @@ it('shows which photos are shared, and what visitors said', async () => {
   fireEvent.click(photos.getByRole('button', { name: 'With comments 1' }))
   expect(photos.getAllByRole('button', { name: /^Photo/ })).toHaveLength(1)
   expect(section('About the whole gallery').getByText('Very nice')).toBeInTheDocument()
+  // The same menu as in the list.
+  fireEvent.click(screen.getByRole('button', { name: 'Actions for Norway' }))
+  expect(screen.getByRole('menuitem', { name: 'Change gallery…' })).toBeInTheDocument()
+  expect(screen.getByRole('menuitem', { name: 'Delete gallery…' })).toBeInTheDocument()
+  fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
   await waitFor(() => expect(api.markGallerySeen).toHaveBeenCalledWith('one'))
   fireEvent.click(section('Visitors').getByRole('button', { name: 'Let them change it again' }))
   await waitFor(() => expect(api.reopenForVisitor).toHaveBeenCalledWith('one', 7))

@@ -52,6 +52,8 @@ export type Gallery = Omit<GalleryOptions, 'password'> & {
   published?: boolean
   publish_problem?: string | null
   open_comments?: number
+  /** Those at the beginning, to find the gallery by looking. */
+  first_photos?: Pick<GalleryPhoto, 'number' | 'version'>[]
 }
 
 export type GalleryPhoto = {
@@ -144,7 +146,7 @@ export const deleteGalleryComment = (id: string, comment: number) =>
 export const reopenForVisitor = (id: string, visitor: number) =>
   change(`${id}/visitors/${visitor}/reopen`, 'POST')
 
-/** The copy that visitors see. */
+/** The copy that visitors see, for the owner also when the link has ended. */
 export const galleryPhotoUrl = (
   id: string,
   { number, version }: Pick<GalleryPhoto, 'number' | 'version'>,

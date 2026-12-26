@@ -174,6 +174,7 @@ async def test_change_what_is_shared(
         (3, str(third.id)),
     ]
     assert (detail["total"], detail["finished"]) == (2, 2)
+    assert [photo["number"] for photo in detail["first_photos"]] == [2, 3]
     assert (await visitor.get(f"{path}/photos/1/preview")).status_code == 404
     assert (await visitor.get(f"{path}/photos/3/preview")).status_code == 200
     folder = connected.state.store.folder_of(gallery["id"].replace("-", ""))

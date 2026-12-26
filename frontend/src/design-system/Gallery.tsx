@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import ActionBar from '../components/ActionBar'
+import ActionList from '../components/ActionList'
 import ActiveFilters from '../components/ActiveFilters'
 import Disclosure from '../components/Disclosure'
 import DeleteQuestion from '../components/DeleteQuestion'
@@ -12,6 +13,7 @@ import NoResults from '../components/NoResults'
 import NoticeBar from '../components/NoticeBar'
 import OptionCards from '../components/OptionCards'
 import { OverflowMenu } from '../components/OverflowMenu'
+import ProgressState from '../components/ProgressState'
 import ProjectTile, { ProjectTileSkeleton } from '../components/ProjectTile'
 import Section from '../components/Section'
 import SectionNav from '../components/SectionNav'
@@ -24,6 +26,8 @@ import StoneTrailLogo from '../components/StoneTrailLogo'
 import SwitchRow from '../components/SwitchRow'
 import ModalShell from '../components/modals/ModalShell'
 import { SuggestionBadge } from '../features/ai/suggestions'
+import ProgressButton, { type ProgressSign } from '../features/hub/components/ProgressButton'
+import ImportBar from '../features/hub/components/ImportBar'
 import ScrollTimeline from '../features/hub/components/ScrollTimeline'
 import { SparkIcon } from '../features/ai/SparkIcon'
 import { CountBadge, OverlayDialog } from '../features/workspace/components/Common'
@@ -58,6 +62,8 @@ import {
   timeLeft,
 } from '../shared/format'
 import { nameDate } from '../shared/dateScale'
+import LibraryIcon from '../shared/icons/LibraryIcon'
+import PhotosIcon from '../shared/icons/PhotosIcon'
 import SettingsIcon from '../shared/icons/SettingsIcon'
 import TrashIcon from '../shared/icons/TrashIcon'
 import { useTheme, type ThemePreference } from '../shared/theme'
@@ -73,6 +79,13 @@ const TEXT_STYLES = [
   ['text-caption', 'Caption', 'Second line of a tile'],
   ['text-caption2', 'Caption 2', 'Navigation, badges'],
 ] as const
+
+const RINGS: { sign: ProgressSign; text: string; unit: string }[] = [
+  { sign: 'running', text: '28', unit: 'left' },
+  { sign: 'paused', text: '28', unit: 'paused' },
+  { sign: 'trouble', text: '2', unit: 'not imported' },
+  { sign: 'done', text: '40', unit: 'imported' },
+]
 
 const THEMES: { value: ThemePreference; label: string }[] = [
   { value: 'system', label: 'System' },
@@ -384,6 +397,55 @@ function Choices() {
   )
 }
 
+function WaysToGoOn() {
+  const [over, setOver] = useState(false)
+  return (
+    <div className="grid gap-4 lg:grid-cols-2">
+      <ActionList
+        label="Where the photos come from"
+        actions={[
+          {
+            key: 'device',
+            icon: <PhotosIcon />,
+            title: 'From this device',
+            hint: 'Choose photos and videos to upload',
+          },
+          {
+            key: 'folder',
+            icon: <FolderIcon />,
+            title: 'A whole folder',
+            hint: 'With all folders in it',
+          },
+          {
+            key: 'library',
+            icon: <LibraryIcon />,
+            title: 'From the library',
+            hint: 'Cannot be used now',
+            disabled: true,
+          },
+        ]}
+        onSelect={nothing}
+      />
+      <div
+        className="drop-area min-h-20"
+        data-over={over || undefined}
+        onDragOver={(event) => {
+          event.preventDefault()
+          setOver(true)
+        }}
+        onDragLeave={() => setOver(false)}
+        onDrop={(event) => {
+          event.preventDefault()
+          setOver(false)
+        }}
+      >
+        <ImportIcon aria-hidden="true" />
+        {over ? 'Drop to add the photos' : 'Drop photos, videos or folders here'}
+      </div>
+    </div>
+  )
+}
+
 const PURPOSES = [
   ['web', 'For the web', 'JPEG, 2048 px, without the place'],
   ['print', 'For printing', 'TIFF in full size'],
@@ -613,6 +675,27 @@ function Messages({ onNotice }: { onNotice: () => void }) {
           </p>
           <div role="progressbar" aria-label="Reading the folder" className="progress-unknown" />
         </Case>
+        <Case when="Work that fills an empty page or dialog">
+          <ProgressState
+            icon={<FolderIcon />}
+            title="Reading the folder…"
+            bar={
+              <div
+                role="progressbar"
+                aria-label="Reading the folder"
+                className="progress-unknown my-1"
+              />
+            }
+            facts={
+              <>
+                <span>1,204 files found</span>
+                <span>2026/05</span>
+              </>
+            }
+          >
+            <p className="text-body text-text-muted">Nothing is imported yet.</p>
+          </ProgressState>
+        </Case>
         <Case when="A page or list loads: one sentence where the content will be">
           <Loading>Loading the galleries…</Loading>
         </Case>
@@ -705,7 +788,7 @@ function Photos() {
         <ProjectTile
           project={{ id: '1', title: 'Summer 2026', client: 'Family', assetCount: 128 } as Project}
           onOpen={nothing}
-          onEdit={nothing}
+          menuItems={[]}
         />
         <ProjectTileSkeleton />
         <div className="col-span-2 overflow-hidden rounded-card border border-border">
@@ -822,6 +905,9 @@ export default function Gallery() {
         <Part title="Choices" rules="FORM-5 to FORM-10, FORM-13">
           <Choices />
         </Part>
+        <Part title="Ways to go on" rules="BUILD-1">
+          <WaysToGoOn />
+        </Part>
         <Part title="Sections and lists" rules="LAY-15, LAY-16, NAV-7, BTN-11, FORM-12, LIST-6">
           <Sections />
         </Part>
@@ -846,6 +932,31 @@ export default function Gallery() {
             <button type="button" className="btn btn--secondary" onClick={() => setDialog('done')}>
               Open a dialog that saves itself
             </button>
+          </Row>
+          <Row>
+            {RINGS.map(({ sign, text, unit }) => (
+              <ProgressButton
+                key={sign}
+                sign={sign}
+                percent={sign === 'done' ? 100 : 30}
+                text={text}
+                unit={unit}
+                label={`${text} photos ${unit}`}
+                name="Import"
+              >
+                {() => (
+                  <div className="space-y-1">
+                    <p className="text-subhead">
+                      {text} photos {unit}
+                    </p>
+                    <ImportBar percent={30} label="Uploaded photos" />
+                    <p className="text-caption text-text-muted">
+                      The import continues while this is closed.
+                    </p>
+                  </div>
+                )}
+              </ProgressButton>
+            ))}
           </Row>
           <ActionBar
             rail={false}

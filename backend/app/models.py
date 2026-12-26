@@ -123,6 +123,8 @@ class User(Base):
     )
     #: When the user last looked at the list of devices.
     devices_seen_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    #: Whether the interface offers the tools for scans of film.
+    analog_tools: Mapped[Optional[bool]] = mapped_column(Boolean, default=False)
 
 
 class UserSession(Base):
@@ -692,6 +694,19 @@ class PhotoMerge(Base):
     # That of a panorama, chosen by the photos if empty.
     shape: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)
     source_ids: Mapped[list[str]] = mapped_column(JSON, nullable=False)
+
+
+class KeptSimilar(Base):
+    """The user looked at a group of similar photos, and keeps all of them."""
+
+    __tablename__ = "kept_similar"
+
+    asset_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("assets.id", ondelete="CASCADE"), primary_key=True
+    )
+    # The same for all photos of the group. A photo that joins them later has none,
+    # so the group is shown again.
+    group_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
 
 
 class Derivative(Base):

@@ -10,12 +10,13 @@ import { ChangeGalleryDialog } from '../features/galleries/ChangeGalleryDialog'
 import { DeleteGalleryDialog } from '../features/galleries/DeleteGalleryDialog'
 import { formatDay } from '../features/galleries/GalleryFields'
 import { GallerySelectionDialog } from '../features/galleries/GallerySelectionDialog'
-import { GalleryLink, LinkReach } from '../features/galleries/GalleryLink'
+import { GalleryActions } from '../features/galleries/GalleryActions'
+import { LinkReach } from '../features/galleries/GalleryLink'
 import { GalleryState, hasEnded } from '../features/galleries/GalleryState'
-import { fetchFreshGalleries, type Gallery } from '../shared/api/galleries'
+import { fetchFreshGalleries, galleryPhotoUrl, type Gallery } from '../shared/api/galleries'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import LinkIcon from '../shared/icons/LinkIcon'
-import { rich, count, t } from '../shared/i18n'
+import { count, t } from '../shared/i18n'
 import { countPhotos } from '../shared/countPhotos'
 
 function describe(gallery: Gallery): string {
@@ -43,6 +44,30 @@ function describe(gallery: Gallery): string {
     .join(' · ')
 }
 
+/** The first photos, so that a gallery is found by looking. The title is the same link. */
+const Strip = ({ gallery }: { gallery: Gallery }) =>
+  gallery.first_photos?.length ? (
+    <Link
+      to={`/galleries/${gallery.id}`}
+      tabIndex={-1}
+      aria-hidden="true"
+      className="flex h-16 gap-1 overflow-hidden rounded-item"
+    >
+      {gallery.first_photos.map((photo) => (
+        <img
+          key={photo.number}
+          src={galleryPhotoUrl(gallery.id, photo, 'thumb')}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          // A photo that went to the trash is no longer in the gallery.
+          onError={({ currentTarget }) => currentTarget.classList.add('hidden')}
+          className="h-full w-auto"
+        />
+      ))}
+    </Link>
+  ) : null
+
 /** All galleries that the user has shared by link. */
 export default function Galleries() {
   const { compact } = useCompactLayout()
@@ -68,45 +93,6 @@ export default function Galleries() {
           : false,
   })
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['galleries'] })
-
-  const actions = (gallery: Gallery) => (
-    <>
-      <Link
-        to={`/galleries/${gallery.id}`}
-        aria-label={t('Photos and feedback of {title}', { title: gallery.title })}
-        className="btn btn--secondary"
-      >
-        {t('Photos and feedback')}
-      </Link>
-      {/* Also a selection without photos is news, and can have a message. */}
-      {!gallery.on_host && (gallery.selection || gallery.chosen || gallery.selection_sent_at) ? (
-        <button
-          type="button"
-          onClick={() => setSelection(gallery)}
-          aria-label={t('Selection of {title}', { title: gallery.title })}
-          className="btn btn--secondary"
-        >
-          {t('Selection')}
-        </button>
-      ) : null}
-      <button
-        type="button"
-        onClick={() => setChanging(gallery)}
-        aria-label={t('Change {title}', { title: gallery.title })}
-        className="btn btn--secondary"
-      >
-        {t('Change')}
-      </button>
-      <button
-        type="button"
-        onClick={() => setDeleting(gallery)}
-        aria-label={t('Delete {title}', { title: gallery.title })}
-        className="btn btn--danger-plain"
-      >
-        {t('Delete')}
-      </button>
-    </>
-  )
 
   return (
     <div className="app-screen flex flex-col bg-surface-subtle text-text">
@@ -163,6 +149,7 @@ export default function Galleries() {
                       </h2>
                       <p className="field-hint">{describe(gallery)}</p>
                     </div>
+                    <Strip gallery={gallery} />
                     <GalleryState gallery={gallery} />
                     {gallery.selection_sent_at ? (
                       <p className="message message--success">
@@ -174,21 +161,24 @@ export default function Galleries() {
                         )}
                       </p>
                     ) : null}
-                    {hasEnded(gallery) ? (
-                      <>
-                        <p className="message message--warning">
-                          {rich(
-                            'The link does not work any more. Choose <0>Change</0> to open it again.',
-                            [<strong />]
-                          )}
-                        </p>
-                        <div className="flex flex-wrap gap-2">{actions(gallery)}</div>
-                      </>
-                    ) : gallery.on_host && !gallery.link ? (
-                      <div className="flex flex-wrap gap-2">{actions(gallery)}</div>
-                    ) : (
-                      <GalleryLink gallery={gallery}>{actions(gallery)}</GalleryLink>
-                    )}
+                    <GalleryActions
+                      gallery={gallery}
+                      onChange={() => setChanging(gallery)}
+                      onDelete={() => setDeleting(gallery)}
+                    >
+                      {/* Also a selection without photos is news, and can have a message. */}
+                      {!gallery.on_host &&
+                      (gallery.selection || gallery.chosen || gallery.selection_sent_at) ? (
+                        <button
+                          type="button"
+                          onClick={() => setSelection(gallery)}
+                          aria-label={t('Selection of {title}', { title: gallery.title })}
+                          className="btn btn--secondary"
+                        >
+                          {t('Selection')}
+                        </button>
+                      ) : null}
+                    </GalleryActions>
                   </li>
                 ))}
               </ul>

@@ -111,15 +111,18 @@ TOPICS: dict[str, Topic] = {
         (_PHOTOS, "Copy edits"),
     ),
     "film": Topic(
-        "“Film studio” above the photos of a project (on phones in “More actions”) is a "
-        "mode for scans of negatives and slides. “Develop all” turns negatives into "
-        "photos and crops them to the picture. The tab “Film” has “Development "
-        "profile”, “Brightness”, “Contrast”, “Temperature”, “Find frame” and “Remove "
-        "dust”. “Pick black” takes the film base from the clear edge if colors are off. "
-        "“Film data” adds film, camera, lens, exposure and frame numbers to the "
-        "selected photos. The scans themselves do not change.",
+        "Scans of negatives and slides: switch on “Analog photography” in “More "
+        "actions” or in the settings, it is off for digital photographers. Then “Film "
+        "development” is the first tool under “Edit” of a photo in a project. “Develop "
+        "photo” turns a negative into a photo and crops it to the picture. For a whole "
+        "roll, select the photos and choose “Auto” (on phones “More actions”), “Develop "
+        "film scans”. “Development profile” changes the look, and “Adjust print and "
+        "film base” has “Brightness”, “Contrast”, “Temperature” and “Pick black”, which "
+        "takes the film base from the clear edge if colors are off. “Find frame” is "
+        "under “Crop & Align”. “Film data” adds film, camera, lens, exposure and frame "
+        "numbers to the selected photos. The scans themselves do not change.",
         "project",
-        ("Film studio",),
+        ("More actions", "Analog photography"),
     ),
     "looks": Topic(
         "Open a photo in a project, “Edit”, “Looks”: built-in looks, your own saved ones, "
@@ -227,10 +230,16 @@ TOPICS: dict[str, Topic] = {
     "ai": Topic(
         "Settings, AI. When on, each imported photo is described, turned upright and "
         "gets suggested stars, shown apart from the user's own until taken over with "
-        "“Use AI ratings”. A small version of each photo goes to the provider and counts "
-        "towards the user's plan. “Analyze” does the same for older photos. “Search by "
-        "meaning” there: who chooses the photos (Claude Code, Codex or TensorX), and an "
-        "own TensorX key, which is billed there.",
+        "“Use AI ratings”. A small version of each photo goes to the provider and "
+        "counts towards the user's plan. “Analyze” does the same for older photos. "
+        "“Search by meaning” there shows the two steps of a search, and neither needs "
+        "a key. “1. Find candidates” lists the ways and whether each is on: “Search "
+        "words”, which the chosen program makes from the question; the “Look of the "
+        "photos”, compared on the server while “Find animals and things” is on; and, "
+        "only with an own key, a comparison of the meaning by TensorX, which TensorX "
+        "bills and which saves the request for search words that more than 120 "
+        "described photos need. “2. Choose the photos”: Claude Code or Codex with the "
+        "user's plan, or TensorX with the key, billed per search.",
         "settings",
         section="ai",
     ),

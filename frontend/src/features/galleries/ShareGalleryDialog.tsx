@@ -85,7 +85,7 @@ export function ShareGalleryDialog({
     return createPortal(
       <ModalShell title={t('Gallery shared')} subtitle={gallery.title} onClose={onClose} done>
         <div className="space-y-4">
-          <GalleryLink gallery={gallery} main />
+          <GalleryLink gallery={gallery} />
           <LinkReach onHost={gallery.on_host} />
           {gallery.status === 'rendering' ? (
             <div>

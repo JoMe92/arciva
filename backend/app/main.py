@@ -64,6 +64,7 @@ from .routers import (
     storage_space,
     storage_work,
     things,
+    window_folders,
 )
 from .routers.galleries import PRIVATE_PAGE
 from .logging_utils import setup_logging
@@ -335,6 +336,7 @@ def create_app() -> FastAPI:
     app.include_router(agent.router)
     app.include_router(network.router)
     app.include_router(database_place.router)
+    app.include_router(window_folders.router)
     app.include_router(helpers.router)
     app.include_router(backups.router)
     app.include_router(helper_work.router)

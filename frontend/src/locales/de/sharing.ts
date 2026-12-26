@@ -90,13 +90,9 @@ export default {
   // The list and the page of a gallery
   'on the internet': 'im Internet',
   'at the address of this server': 'unter der Adresse dieses Servers',
-  'Photos and feedback': 'Fotos und Rückmeldungen',
-  'Photos and feedback of {title}': 'Fotos und Rückmeldungen zu {title}',
   'New feedback': 'Neue Rückmeldung',
   'All shared galleries': 'Alle geteilten Galerien',
   'Loading the gallery…': 'Galerie wird geladen…',
-  'The link does not work any more. Choose “Change” to open it again.':
-    'Der Link funktioniert nicht mehr. Mit „Ändern“ öffnest du ihn wieder.',
   'Shows the photos with the edits they have now': 'Zeigt die Fotos mit ihrer jetzigen Bearbeitung',
   'Update photos': 'Fotos aktualisieren',
   'Use the selection': 'Auswahl verwenden',

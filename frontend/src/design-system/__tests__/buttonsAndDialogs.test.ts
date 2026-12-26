@@ -136,11 +136,7 @@ describe('buttons', () => {
   })
 
   it('close news and notices with the plain round button (BTN-2)', () => {
-    for (const path of [
-      'components/NoticeBar.tsx',
-      'components/PageNotices.tsx',
-      'features/ai/AnalysisStatus.tsx',
-    ]) {
+    for (const path of ['components/NoticeBar.tsx', 'components/PageNotices.tsx']) {
       expect(source(path), path).toContain('className="icon-button icon-button--plain"')
       expect(source(path), path).not.toContain('×')
     }

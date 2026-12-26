@@ -79,6 +79,12 @@ class UserOut(BaseModel):
     second_factor: bool = False
     # The server requires one, so nothing else works before it is set up.
     second_factor_missing: bool = False
+    # Whether the interface offers the tools for scans of film.
+    analog_tools: bool = False
+
+
+class MeChange(BaseModel):
+    analog_tools: bool
 
 
 class MeOut(UserOut):
@@ -237,6 +243,10 @@ class AiSearchState(BaseModel):
     chooser: Literal["claude", "codex", "service"]
     programs: List[AiProgram]
     by_itself: bool
+    # Whether the look of the photos is compared as well, on the server itself.
+    look: Literal["on", "waiting", "off"]
+    # How many descriptions are read for one question at most.
+    candidates: int
 
 
 class AiSearchChange(BaseModel):
@@ -1052,6 +1062,43 @@ class DatabasePlaceChange(BaseModel):
     folder: Optional[str] = Field(default=None, min_length=1, max_length=1000)
 
 
+class WindowFolderOut(BaseModel):
+    # Both None if the dialog was closed without a folder.
+    id: Optional[str] = None
+    name: Optional[str] = None
+
+
+class WindowFile(BaseModel):
+    folder: str = Field(max_length=100)
+    # From the chosen folder on, with "/" on every system. Empty for the folder itself.
+    path: str = Field(default="", max_length=4000)
+
+
+class WindowFolderFile(BaseModel):
+    name: str
+    # None if the file cannot be read.
+    size: Optional[int] = None
+    modified: int
+
+
+class WindowFolderContent(BaseModel):
+    files: List[WindowFolderFile]
+    folders: List[str]
+
+
+class WindowFileChecksum(BaseModel):
+    sha256: str
+
+
+class WindowUpload(WindowFile):
+    # Where to go on after a break.
+    offset: Optional[int] = Field(default=None, ge=0)
+    # Only so much of it, so that the page can say how far a long video is.
+    length: Optional[int] = Field(default=None, gt=0)
+    # Process the photo at once, without another request.
+    finish: bool = False
+
+
 class PhotosToCheck(BaseModel):
     # Each one takes up to a few seconds.
     asset_ids: List[UUID] = Field(min_length=1, max_length=8)
@@ -1777,6 +1824,14 @@ class SimilarPhotos(BaseModel):
     groups: List[SimilarPhotosGroup]
     #: Including the groups that are not in this answer.
     total: int
+
+
+class KeepSimilar(BaseModel):
+    """All files of a group, also the RAW files."""
+
+    asset_ids: List[UUID] = Field(..., min_length=2, max_length=1000)
+    #: False shows the group again.
+    kept: bool = True
 
 
 class ImageHubFacet(BaseModel):
@@ -3157,6 +3212,11 @@ class GalleryCreate(GalleryIn):
     photo_ids: List[UUID] = Field(..., min_length=1, max_length=500)
 
 
+class GalleryFirstPhoto(BaseModel):
+    number: int
+    version: int
+
+
 class GalleryOut(BaseModel):
     id: UUID
     title: str
@@ -3194,6 +3254,8 @@ class GalleryOut(BaseModel):
     cover: Optional[int] = None
     #: How many comments wait for the owner.
     open_comments: int = 0
+    #: So that the owner finds a gallery by looking.
+    first_photos: List[GalleryFirstPhoto] = []
 
 
 class GalleryVisitorOut(BaseModel):

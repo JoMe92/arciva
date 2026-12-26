@@ -121,6 +121,10 @@ const texts: Texts = {
     '{value} bleibt, weil der Server es nicht mehr hat oder Android es nicht erlaubt.',
   '{value} stay, because the server does not have them any more, or Android does not allow it.':
     '{value} bleiben, weil der Server sie nicht mehr hat oder Android es nicht erlaubt.',
+  // components/AnalogSettings.tsx
+  'Show the tools for film': 'Werkzeuge für Film zeigen',
+  'Develops scans of negatives and slides, and adds film and camera. Counts on all your devices. Developed photos stay as they are.':
+    'Entwickelt Scans von Negativen und Dias und ergänzt Film und Kamera. Gilt auf allen deinen Geräten. Entwickelte Fotos bleiben, wie sie sind.',
   // components/LanguageSettings.tsx
   'Counts on this device. “Automatic” follows the browser.':
     'Gilt auf diesem Gerät. „Automatisch“ richtet sich nach dem Browser.',
@@ -166,6 +170,10 @@ const texts: Texts = {
     'Keine Verbindung. Deine Änderungen werden später gesendet.',
   'No connection. You see what is on this phone.':
     'Keine Verbindung. Du siehst, was auf diesem Handy ist.',
+  'Opens only with the server': 'Öffnet sich nur mit dem Server',
+  // components/PlaceSign.tsx
+  'opens only with the server': 'öffnet sich nur mit dem Server',
+  'opens without a connection': 'öffnet sich ohne Verbindung',
   // components/OriginalsSettings.tsx
   'This folder is not prepared yet. Run the command from the documentation on the server.':
     'Dieser Ordner ist noch nicht vorbereitet. Führe auf dem Server den Befehl aus der Dokumentation aus.',
@@ -205,8 +213,19 @@ const texts: Texts = {
   'Trying again…': 'Neuer Versuch…',
   // components/ProjectTile.tsx
   'Open {title}': '{title} öffnen',
+  'Actions for {title}': 'Aktionen für {title}',
   'Edit {title}': '{title} bearbeiten',
   'Project settings': 'Projekteinstellungen',
+  // components/PageBoundary.tsx
+  'This page could not be shown': 'Diese Seite konnte nicht angezeigt werden',
+  Reload: 'Neu laden',
+  'Something in Arciva went wrong. What you had saved is still there.':
+    'In Arciva ist ein Fehler aufgetreten. Was gespeichert war, ist noch da.',
+  // components/InstallSettings.tsx
+  'Arciva gets its own icon and its own window, without the bars of the browser.':
+    'Arciva bekommt ein eigenes Symbol und ein eigenes Fenster, ohne die Leisten des Browsers.',
+  // components/modals/RestoreDialog.tsx
+  'Restore a backup': 'Sicherung wiederherstellen',
   // components/PwaInstallPrompt.tsx
   'To install Arciva on iOS, open the Share menu in Safari and pick “Add to Home Screen”.':
     'Um Arciva auf iOS zu installieren, tippe in Safari auf „Teilen“ und dann auf „Zum Home-Bildschirm“.',
@@ -414,7 +433,6 @@ const texts: Texts = {
   Add: 'Hinzufügen',
   // components/modals/ProjectSettingsDialog.tsx
   'Archive ¦ put away': 'Archivieren',
-  'Edit — {title}': '{title} bearbeiten',
   'Discard changes': 'Änderungen verwerfen',
   Unarchive: 'Aus dem Archiv holen',
   'Delete…': 'Löschen…',
@@ -734,6 +752,8 @@ const texts: Texts = {
   'Move between photos': 'Zwischen Fotos wechseln',
   'Zoom in, zoom out, fit': 'Vergrößern, verkleinern, einpassen',
   'Show only the photo': 'Nur das Foto anzeigen',
+  'Show every pixel, and back to the whole photo': 'Jedes Pixel zeigen und zurück zum ganzen Foto',
+  'Zoom in, zoom out': 'Vergrößern, verkleinern',
   'Add to a project': 'Zu einem Projekt hinzufügen',
   'Turn right or left': 'Nach rechts oder links drehen',
   'Move to the trash': 'In den Papierkorb legen',
@@ -741,6 +761,8 @@ const texts: Texts = {
   'Switch to the grid view': 'Zur Rasteransicht wechseln',
   'Open detail view': 'Detailansicht öffnen',
   'Arrow keys': 'Pfeiltasten',
+  Space: 'Leertaste',
+  'Select the photo with the frame': 'Das Foto mit dem Rahmen auswählen',
   'Home / End': 'Pos1 / Ende',
   'First and last photo': 'Erstes und letztes Foto',
   'Shift + arrow keys': 'Umschalt + Pfeiltasten',
@@ -766,7 +788,7 @@ const texts: Texts = {
     'Ausgewählte Fotos stapeln, mit Umschalt den Stapel auflösen',
   'Open or close the stack': 'Stapel öffnen oder schließen',
   'Edit the photo': 'Foto bearbeiten',
-  'Open or leave the film studio': 'Filmstudio öffnen oder verlassen',
+  'Open the development of film': 'Filmentwicklung öffnen',
   'Copy edits and paste them to the selection':
     'Bearbeitungen kopieren und in die Auswahl einfügen',
   'Choose which edits to paste': 'Bearbeitungen zum Einfügen auswählen',

@@ -7,6 +7,9 @@ const texts: Texts = {
   Assistant: 'Assistent',
   'Set up the assistant': 'Assistenten einrichten',
   // features/agent/AgentPanel.tsx
+  'Start a new chat?': 'Neuen Chat beginnen?',
+  'This conversation is deleted, and with it the buttons that undo what the assistant changed. The changes stay.':
+    'Diese Unterhaltung wird gelöscht, und mit ihr die Knöpfe, die Änderungen des Assistenten rückgängig machen. Die Änderungen bleiben.',
   '{n} steps': '{n} Schritte',
   '{n} step': '{n} Schritt',
   'Make these photos a bit brighter': 'Mach diese Fotos etwas heller',
@@ -76,8 +79,6 @@ const texts: Texts = {
   // features/agent/AgentPhotos.tsx
   'Show {more} more photos': '{more} weitere Fotos anzeigen',
   'Open {name}': '{name} öffnen',
-  // features/agent/AskBar.tsx
-  'Ask something or hand over a task…': 'Frage stellen oder Aufgabe geben…',
   // features/agent/Pointer.tsx
   'Press {name}': 'Drücke auf „{name}“',
   // features/agent/ResizeHandle.tsx
@@ -118,9 +119,8 @@ const texts: Texts = {
   'The AI looks at {waiting}': 'Die KI sieht sich {waiting} an',
   'AI {waiting}': 'KI {waiting}',
   'AI analysis': 'KI-Analyse',
-  'Descriptions, keywords and suggested stars appear one after another. You can go on working or close this page.':
-    'Beschreibungen, Stichwörter und vorgeschlagene Sterne erscheinen nach und nach. Du kannst weiterarbeiten oder diese Seite schließen.',
-  'Hide AI analysis': 'KI-Analyse ausblenden',
+  'Descriptions, keywords and suggested stars appear one after another. You can go on working. Nothing is lost if you close Arciva.':
+    'Beschreibungen, Stichwörter und vorgeschlagene Sterne erscheinen nach und nach. Du kannst weiterarbeiten. Wenn du Arciva schließt, geht nichts verloren.',
   // features/ai/MeaningSearchBar.tsx
   'Looking for photos that fit…': 'Passende Fotos werden gesucht…',
   'Best matches first': 'Beste Treffer zuerst',
@@ -169,22 +169,52 @@ const texts: Texts = {
     'Beurteilt von {judge}. Nur ein Vorschlag: Es zählt deine eigene Bewertung.',
   // features/ai/SearchSettings.tsx
   'Your key ends in <0>{end}</0>.': 'Dein Schlüssel endet auf <0>{end}</0>.',
+  'Your plan is only used if {service} gives no answer.':
+    'Dein Tarif wird nur gebraucht, wenn {service} nicht antwortet.',
   'Uses your plan, which photos and the assistant need as well.':
     'Nutzt deinen Tarif, den auch die Fotos und der Assistent brauchen.',
+  'Uses your plan for {name}.': 'Nutzt deinen Tarif bei {name}.',
   'Not installed on the server.': 'Auf dem Server nicht installiert.',
-  'Each search is billed there.': 'Jede Suche wird dort berechnet.',
-  'Needs a key.': 'Braucht einen Schlüssel.',
-  'Finds photos by their descriptions. No photo is sent for a search.':
-    'Findet Fotos anhand ihrer Beschreibung. Für eine Suche wird kein Foto verschickt.',
-  'Who chooses the photos': 'Wer die Fotos auswählt',
-  'Sign in to {name}': 'Bei {name} anmelden',
-  'Sign in': 'Anmelden',
-  'Faster search with {service}': 'Schneller suchen mit {service}',
-  '{problem} Until then, searches work without it.':
-    '{problem} Bis dahin geht die Suche auch ohne.',
-  'Prepare searches with {service}': 'Suche mit {service} vorbereiten',
+  'Needs a key, see step 1.': 'Braucht einen Schlüssel, siehe Schritt 1.',
+  '{service} bills about 1 US cent per search (December 2026).':
+    '{service} berechnet etwa 1 US-Cent pro Suche (Dezember 2026).',
+  '{service} bills each search.': '{service} berechnet jede Suche.',
+  'With the key of this server.': 'Mit dem Schlüssel dieses Servers.',
+  '{chooser} is not ready, see step 2.': '{chooser} ist nicht bereit, siehe Schritt 2.',
+  'Ready, with {chooser}': 'Bereit, mit {chooser}',
+  'No photo has a description yet': 'Noch kein Foto hat eine Beschreibung',
+  'Not ready yet': 'Noch nicht bereit',
+  'A search has two steps. Neither needs a key, and no photo is sent for it.':
+    'Eine Suche hat zwei Schritte. Keiner braucht einen Schlüssel, und kein Foto wird dafür verschickt.',
+  '1. Find candidates': '1. Vorauswahl treffen',
+  'Picks up to {count} photos that could fit. All ways that are on count together.':
+    'Sucht bis zu {count} Fotos heraus, die passen könnten. Alle eingeschalteten Wege zählen zusammen.',
+  'Up to {count} descriptions are all read in step 2. Only with more of them, the {count} that fit best are picked first.':
+    'Bis zu {count} Beschreibungen werden in Schritt 2 alle gelesen. Erst bei mehr werden vorher die {count} herausgesucht, die am besten passen.',
+  'Search words': 'Suchwörter',
+  'The words of your question are looked up in the descriptions.':
+    'Die Wörter deiner Frage werden in den Beschreibungen gesucht.',
+  'With more than {count} described photos, {chooser} is asked first, to turn your question into search words.':
+    'Bei mehr als {count} beschriebenen Fotos wird zuerst {chooser} gefragt und macht aus deiner Frage Suchwörter.',
+  'Look of the photos': 'Aussehen der Fotos',
+  'Compared on your server, free and without sending anything. Also finds photos without a description.':
+    'Wird auf deinem Server verglichen, kostenlos und ohne etwas zu verschicken. Findet auch Fotos ohne Beschreibung.',
+  'You can turn it on below, with {name}.': 'Einschalten kannst du es weiter unten mit {name}.',
+  'It starts by itself, once the server has loaded its model and looked at photos.':
+    'Es beginnt von selbst, sobald der Server sein Modell geladen und Fotos angesehen hat.',
+  'Comparison by {service}': 'Vergleich durch {service}',
+  'Optional: searches work without it.': 'Optional: Die Suche geht auch ohne.',
+  '{service} compares the meaning of your question with every description, in place of search words.':
+    '{service} vergleicht die Bedeutung deiner Frage mit jeder Beschreibung, anstelle von Suchwörtern.',
+  '{service} compares the meaning of your question with every description. With more than {count} of them, {chooser} is then asked once per search instead of twice.':
+    '{service} vergleicht die Bedeutung deiner Frage mit jeder Beschreibung. Bei mehr als {count} davon wird {chooser} dann pro Suche einmal statt zweimal gefragt.',
+  '{service} bills you about 7 US cents once for 10,000 photos, and next to nothing per search (December 2026).':
+    '{service} berechnet dir einmalig etwa 7 US-Cent für 10.000 Fotos und pro Suche fast nichts (Dezember 2026).',
+  '{service} bills you for it.': '{service} stellt dir das in Rechnung.',
   'Descriptions and questions are sent there, never photos.':
     'Beschreibungen und Fragen werden dorthin geschickt, aber nie Fotos.',
+  '{problem} Until then, searches work without it.':
+    '{problem} Bis dahin geht die Suche auch ohne.',
   'Search by itself': 'Automatisch suchen',
   'When no photo has the words you typed. Each time is billed.':
     'Wenn zu keinem Foto die eingegebenen Wörter passen. Jedes Mal wird berechnet.',
@@ -194,12 +224,17 @@ const texts: Texts = {
   'Add {service} key…': '{service}-Schlüssel hinzufügen…',
   'Remove key…': 'Schlüssel entfernen…',
   'Remove key': 'Schlüssel entfernen',
-  'Optional. With your own key, {service} finds the candidates, so the program above has less to do. {service} bills you for it.':
-    'Optional. Mit deinem eigenen Schlüssel trifft {service} die Vorauswahl, und das Programm oben hat weniger zu tun. {service} stellt dir das in Rechnung.',
+  '2. Choose the photos': '2. Fotos auswählen',
+  'An AI reads description, date and stars of the candidates and decides which photos fit.':
+    'Eine KI liest Beschreibung, Datum und Sterne der Vorauswahl und entscheidet, welche Fotos passen.',
+  'Sign in to {name}': 'Bei {name} anmelden',
+  'Sign in': 'Anmelden',
   'The key is provided by this server.': 'Den Schlüssel stellt dieser Server bereit.',
   '{prepared} of {described} descriptions prepared':
     '{prepared} von {described} Beschreibungen vorbereitet',
   'Prepared descriptions': 'Vorbereitete Beschreibungen',
+  'Until nearly all are prepared, searches work as without a key.':
+    'Bis fast alle vorbereitet sind, läuft die Suche wie ohne Schlüssel.',
   'This connection is not encrypted. Others in the network could read the key. Open Arciva with HTTPS or on the computer it runs on.':
     'Diese Verbindung ist nicht verschlüsselt. Andere im Netzwerk könnten den Schlüssel mitlesen. Öffne Arciva über HTTPS oder auf dem Computer, auf dem es läuft.',
   '{service} key': '{service}-Schlüssel',
@@ -268,6 +303,7 @@ const texts: Texts = {
   'Visitors see it, but can choose more. They can also write a note for each photo.':
     'Besucher sehen die Anzahl, können aber mehr auswählen. Sie können auch zu jedem Foto eine Notiz schreiben.',
   // features/galleries/GalleryLink.tsx
+  'Send to…': 'Senden an…',
   'Links from here only work on this computer. Open Arciva at an address that others can reach, and copy the link there.':
     'Links von hier funktionieren nur auf diesem Computer. Öffne Arciva unter einer Adresse, die andere erreichen, und kopiere den Link dort.',
   'Everybody with the link can see the photos, unless you set a password. Others can only open it if they can reach {host}.':

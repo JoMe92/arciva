@@ -39,7 +39,7 @@ A gallery SHALL contain its own copies of the photos, with the edits they had wh
 - **THEN** the gallery still shows the photo as it was, until the owner updates it. Link and comments stay
 
 ### Requirement: The owner stays in control
-The owner SHALL see all own galleries with their links and their photos, SHALL be able to add and remove photos, and SHALL be able to change title, end, password and downloads, and to delete a gallery. The owner SHALL see how often a gallery was opened and when last. The link SHALL stop working at once when the gallery is deleted or has ended, also for single photos.
+The owner SHALL see all own galleries with their first photos and their links, SHALL be able to open each to see all its photos, to add and remove photos, and SHALL be able to change title, end, password and downloads, and to delete a gallery. The owner SHALL see how often a gallery was opened and when last. The link SHALL stop working at once when the gallery is deleted or has ended, also for single photos.
 
 #### Scenario: Delete
 - **WHEN** the owner deletes a gallery

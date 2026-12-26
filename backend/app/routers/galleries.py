@@ -6,6 +6,7 @@ import asyncio
 import hashlib
 import secrets
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from typing import Literal
 from uuid import UUID
 
@@ -38,6 +39,8 @@ router = APIRouter(prefix="/v1/galleries", tags=["galleries"])
 public_router = APIRouter(prefix="/v1/shared/{token}", tags=["shared galleries"])
 
 MAX_GALLERIES = 100
+#: In the list of the owner.
+FIRST_PHOTOS = 8
 USUAL_TIME = timedelta(days=30)
 #: How long a visitor may look around before the password is asked again.
 VISIT_SECONDS = 24 * 60 * 60
@@ -99,6 +102,11 @@ def _out(
         selection_sent_at=gallery.selection_sent_at,
         selection_new=_is_new(gallery) or bool(gallery.feedback_new),
         chosen=_chosen_there(gallery) if on_host else chosen,
+        first_photos=[
+            {"number": number, "version": photo.get("version", 1)}
+            for number, photo in enumerate(gallery.photos, start=1)
+            if not photo.get("removed")
+        ][:FIRST_PHOTOS],
     )
 
 
@@ -225,6 +233,24 @@ async def create_gallery(
     galleries.announce(gallery.id)
     background_tasks.add_task(galleries.render, gallery.id, body.project_id, photo_ids)
     return _out(gallery, host=host)
+
+
+def _photo(
+    request: Request,
+    path: Path,
+    size: str,
+    headers: dict[str, str] | None = None,
+    name: str | None = None,
+) -> Response:
+    """Browsers ask each time, so that a deleted gallery is gone at once."""
+    headers = {
+        **(headers or {}),
+        "Cache-Control": "private, no-cache",
+        "ETag": f'"{path.stat().st_mtime_ns:x}-{size}"',
+    }
+    if request.headers.get("if-none-match") == headers["ETag"]:
+        return Response(status_code=304, headers=headers)
+    return FileResponse(path, media_type="image/jpeg", headers=headers, filename=name)
 
 
 def _take_options(gallery: models.Gallery, body: schemas.GalleryIn) -> None:
@@ -383,16 +409,17 @@ async def seen(
 
 @router.get("/{gallery_id}/photos/{number}/{size}")
 async def own_photo(
+    request: Request,
     number: int,
     size: Literal["thumb", "preview"],
     gallery: models.Gallery = Depends(_own_gallery),
+    db: AsyncSession = Depends(get_db, scope="function"),
 ) -> Response:
-    """The copy that visitors see, for the owner."""
+    """The copy that visitors see. Neither a password nor the end of the link matter."""
     path = galleries.file(PosixStorage.from_env(), gallery.id, number, size)
-    if not path.is_file():
+    if number not in await galleries.visible_photos(db, gallery) or not path.is_file():
         raise HTTPException(404, "Photo not found")
-    headers = {"Cache-Control": "private, no-cache"}
-    return FileResponse(path, media_type="image/jpeg", headers=headers)
+    return _photo(request, path, size)
 
 
 @router.post("/{gallery_id}/photos", status_code=204)
@@ -780,14 +807,6 @@ async def shared_photo(
     photos = await galleries.visible_photos(db, gallery)
     if number not in photos or not path.is_file():
         raise HTTPException(404, "Photo not found")
-    # Browsers ask each time, so that a deleted gallery is gone at once.
-    headers = {
-        **PRIVATE_PAGE,
-        "Cache-Control": "private, no-cache",
-        "ETag": f'"{path.stat().st_mtime_ns:x}-{size}"',
-    }
-    if request.headers.get("if-none-match") == headers["ETag"]:
-        return Response(status_code=304, headers=headers)
     title = file_stem(f"{gallery.title.replace('/', '-')}.x")
     name = f"{title}-{number:03}.jpg" if download else None
-    return FileResponse(path, media_type="image/jpeg", headers=headers, filename=name)
+    return _photo(request, path, size, PRIVATE_PAGE, name)

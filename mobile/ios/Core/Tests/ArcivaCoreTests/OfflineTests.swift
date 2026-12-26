@@ -278,6 +278,22 @@ final class OfflineTests: XCTestCase {
         await check("\(project)/assets?sort=newest", #"200 ["second"]"#)
     }
 
+    func testSaysWhatCanBeShownWithoutAConnection() async {
+        await get("/auth/me")
+        await get(picture)
+        await get("\(project)/assets?sort=newest")
+        isThere = false
+        for path in [picture, "\(project)/assets?sort=newest"] { XCTAssertTrue(offline.has(path), path) }
+        for path in [developed, "\(picture)-2", "\(project)/assets?sort=oldest", "/v1/assets/\(photo)/video"] {
+            XCTAssertFalse(offline.has(path), path)
+        }
+        // Somebody else does not learn what the first one has seen.
+        owner.account = "other"
+        XCTAssertFalse(offline.has(picture))
+        owner.account = nil
+        XCTAssertFalse(offline.has(picture))
+    }
+
     func testWhatCanBeKept() {
         for path in [
             "/v1/image-hub/changes?since=1", "\(project)/assets/changes", "/v1/export-jobs/\(photo)",

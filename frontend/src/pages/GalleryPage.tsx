@@ -8,7 +8,8 @@ import PageTitle from '../components/PageTitle'
 import { ChangeGalleryDialog } from '../features/galleries/ChangeGalleryDialog'
 import { DeleteGalleryDialog } from '../features/galleries/DeleteGalleryDialog'
 import { formatDay } from '../features/galleries/GalleryFields'
-import { GalleryLink, LinkReach } from '../features/galleries/GalleryLink'
+import { GalleryActions } from '../features/galleries/GalleryActions'
+import { LinkReach } from '../features/galleries/GalleryLink'
 import { GalleryPhotoDialog } from '../features/galleries/GalleryPhotoDialog'
 import { GallerySelectionDialog } from '../features/galleries/GallerySelectionDialog'
 import { GalleryState, hasEnded } from '../features/galleries/GalleryState'
@@ -128,41 +129,34 @@ function Open({ gallery }: { gallery: GalleryDetail }) {
     <>
       <PageTitle hint={facts.filter(Boolean).join(' · ')}>{gallery.title}</PageTitle>
       <GalleryState gallery={gallery} />
-      {hasEnded(gallery) ? (
-        <p className="message message--warning">
-          {t('The link does not work any more. Choose “Change” to open it again.')}
-        </p>
-      ) : !gallery.on_host || gallery.link ? (
-        <div className="max-w-2xl space-y-1">
-          <GalleryLink gallery={gallery} main />
-          <LinkReach onHost={gallery.on_host} />
-        </div>
-      ) : null}
-      <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={() => setDialog('change')} className="btn btn--secondary">
-          {t('Change')}
-        </button>
-        <button
-          type="button"
-          disabled={work.busy || gallery.status === 'rendering'}
-          onClick={work.refresh}
-          title={t('Shows the photos with the edits they have now')}
-          className="btn btn--secondary"
+      <div className="max-w-2xl space-y-2">
+        <GalleryActions
+          gallery={gallery}
+          onChange={() => setDialog('change')}
+          onDelete={() => setDialog('delete')}
         >
-          {t('Update photos')}
-        </button>
-        {gallery.photos.some(fits.chosen) || gallery.selection_sent_at ? (
           <button
             type="button"
-            onClick={() => setDialog('selection')}
+            disabled={work.busy || gallery.status === 'rendering'}
+            onClick={work.refresh}
+            title={t('Shows the photos with the edits they have now')}
             className="btn btn--secondary"
           >
-            {t('Use the selection')}
+            {t('Update photos')}
           </button>
+          {gallery.photos.some(fits.chosen) || gallery.selection_sent_at ? (
+            <button
+              type="button"
+              onClick={() => setDialog('selection')}
+              className="btn btn--secondary"
+            >
+              {t('Use the selection')}
+            </button>
+          ) : null}
+        </GalleryActions>
+        {!hasEnded(gallery) && (!gallery.on_host || gallery.link) ? (
+          <LinkReach onHost={gallery.on_host} />
         ) : null}
-        <button type="button" onClick={() => setDialog('delete')} className="btn btn--danger-plain">
-          {t('Delete')}
-        </button>
       </div>
       {work.error ? (
         <p role="alert" className="message message--danger">

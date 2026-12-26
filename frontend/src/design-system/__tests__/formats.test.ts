@@ -34,19 +34,17 @@ const total = (places: string[]) =>
  * What is left is in files that others changed at the same time. Lower the number when
  * you repair some, never raise it:
  *
- * features/hub/components/ImportStatus.tsx 5 ·
  * features/hub/ImageHubBrowser.tsx 2 · features/ai/SearchSettings.tsx 3 ·
  * features/workspace/components/ImportDialog.tsx 3 ·
  * features/workspace/components/Sidebar.tsx 2 · components/FreeSpaceDialog.tsx 1 ·
- * features/ai/AiSettings.tsx 1 · features/ai/AnalysisStatus.tsx 1 ·
- * features/hub/components/ImportQueueDialog.tsx 1 ·
+ * features/ai/AiSettings.tsx 1 ·
  * features/things/RecognitionSettings.tsx 1.
  * shared/droppedFiles.ts 1 sorts names and writes nothing, and shared/dateScale.ts 1 names
  * the date in the handle of a long list.
  */
 it('writes no more dates and numbers by itself than before', () => {
   const places = found(/toLocale(Date|Time)?String\(|\bIntl\.\w+\(/)
-  expect(total(places), places.join('\n')).toBeLessThanOrEqual(21)
+  expect(total(places), places.join('\n')).toBeLessThanOrEqual(15)
 })
 
 /*
@@ -68,4 +66,9 @@ it('writes no percent signs into a text', () => {
 /* "{percent} %" in the markup and `${…} %` in a text. In a template without a space, it is CSS. */
 it('writes no percent signs beside a value', () => {
   expect(found(/\} %|\)\}%/, /`[^`]*\}%/)).toEqual([])
+})
+
+/* Without `formatNumber`, 1234 has no sign for the thousands. */
+it('writes no number of photos as it is', () => {
+  expect(found(/>\{([\w.]+\.)?(count|photos|total)\}</)).toEqual([])
 })

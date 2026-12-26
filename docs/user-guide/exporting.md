@@ -65,7 +65,7 @@ Show photos to others by passing on a link. They need no account and no app, onl
 
 1. Select photos in a project, or in the library. In a project, all shown photos are shared unless you select several.
 2. Choose **Share gallery**: in a project under **Share** at the top, in the library above the photos, on a phone under **More**.
-3. Give the gallery a title. Choose how long the link works, whether it needs a password, and what visitors may do.
+3. Check the title, which visitors see. Choose how long the link works, whether it needs a password, and what visitors may do.
 4. Choose **Create link**, and send it. You need not wait until all photos are ready.
 
 **Everybody with the link can see the photos,** also people it was passed on to. They see nothing else:
@@ -90,11 +90,11 @@ Only galleries on the internet have a text and your name for visitors, stars, co
 
 ### Manage your galleries
 
-**Library → Shared galleries** lists all your galleries, and says how often each was opened. Open one to see:
+**Library → Shared galleries** lists all your galleries with their first photos, and says how often each was opened. **Copy link** is beside each. The menu opens the gallery as visitors see it, sends the link to another app, changes the gallery or deletes it. Tap the title or the photos to see:
 
 - **which photos you share**, and which of them visitors have selected, rated or commented
-- the link, to copy or open it
-- **Change** for the title, the end, the password and what visitors may do
+- the link, with the same menu as in the list
+- **Change gallery** for the title, the end, the password and what visitors may do
 - **Update photos**, which shows the photos with the edits they have now. Link and comments stay
 - **Delete gallery**. The link stops working at once, on the internet within a minute if the gallery host can be reached
 
@@ -104,7 +104,7 @@ To add photos, select them in the project or the library, choose **Share gallery
 
 ### What visitors can say
 
-Turn on what you want when you share the gallery, or later with **Change**.
+Turn on what you want when you share the gallery, or later with **Change gallery** in its menu.
 
 - **Choose photos:** for example for prints or a photo book. You can enter how many photos you expect. Visitors see the number, but can choose more. With **Send selection**, they tell you that they are done, and then nothing changes until you let them change it again.
 - **Stars:** one to five for each photo.

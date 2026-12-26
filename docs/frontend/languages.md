@@ -15,11 +15,13 @@ Write it in English, where it is used, and pass it through `src/shared/i18n.ts`.
 | An English word with two meanings | `t('Open', undefined, 'state')` |
 | What the server said | `fromServer(sentence)` |
 | A label in the middle of a sentence | `inSentence(label)`: lower case in English only |
-| A number with decimals | `fixed(value, 1)` from `shared/language.ts` |
+| A number with decimals | `formatDecimal(value, 1)` from `shared/format.ts` |
+| A date, a number, a size, a share, a duration | the function of `shared/format.ts`, see [Dates and numbers](../design-system/patterns.md#dates-and-numbers) |
 
 - **Write whole sentences.** Never put one together from parts, as another language has another order.
 - The text must be a literal, not a variable. Otherwise the test does not find it.
-- Dates and numbers use `LOCALE`.
+- Dates and numbers are written by `shared/format.ts`, which uses `LOCALE`. Do not call `Intl` or `toLocale…` elsewhere.
+- "%" is not part of a text: `formatPercent` writes it as the language does.
 - Do not translate what users wrote, names of products, and values that are compared or sent to the server.
 
 ## Add the German text

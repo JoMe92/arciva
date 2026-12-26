@@ -1,5 +1,7 @@
 # Components
 
+Which element for which purpose, and how it is built. Every rule here has a number in [Rules](rules.md).
+
 Three kinds, in this order of preference:
 
 1. **React components** in `frontend/src/`, named like `ModalShell.tsx`.
@@ -15,8 +17,8 @@ All of them have a visible focus, a pressed state and a disabled state. Keep the
 | do something | [Button](#button) |
 | do one of many things | [Menu](#menu) |
 | do something with chosen photos | [Action bar](#action-bar) |
-| choose 1 of 2 to 4 | [Segments](#segments) |
-| choose 1 of 3 to 6 that need an explanation | [Option cards](#option-cards) |
+| choose 1 of 2 to 4 with short names | [Segments](#segments) |
+| choose 1 of 3 to 6 that need a second line | [Option cards](#option-cards) |
 | choose 1 of many | [Selection list](#fields) |
 | see and remove what narrows a list | [Active filters](#active-filters) |
 | choose any of several | [Chips](#chip), or [checkboxes](#checkbox-and-switch) in a form |
@@ -112,7 +114,7 @@ The whole row is the `label` and at least 44 px high. The label names what is on
 
 ## Option cards
 
-For one choice that needs a second line, for example the purpose in `ExportDialog.tsx`. A `fieldset` with a `legend`; every card is a `label` around a radio button, `rounded-card border border-border`, chosen with `has-checked:border-primary has-checked:bg-surface-subtle`.
+For one choice of 3 to 6 that needs a second line, for example the purpose in `ExportDialog.tsx`. The same kind of choice has the same form everywhere. The gallery shows the three forms side by side, under "One of several". A `fieldset` with a `legend`; every card is a `label` around a radio button, `rounded-card border border-border`, chosen with `has-checked:border-primary has-checked:bg-surface-subtle`.
 
 ## Slider
 
@@ -210,6 +212,8 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 - **Part of a list:** `LoadingNotice` in `LoadingPhotos.tsx` says how much is there, and numbers that can still grow end with "so far".
 - There is no spinner.
 
+A long task has one fixed place, in the header of every page, and what it shows there covers no control. What only hides it says so in words, and never looks like the control that stops it.
+
 `ImportStatus.tsx` shows a long task on every page, so that the user can go on. `AnalysisStatus.tsx` does the same for the AI, once the photos themselves are ready. Both use `ProgressButton.tsx` in the header, and only one of them is there at a time. `ImportQueueDialog.tsx` has all details of an import, and `ImportProgress.tsx` takes the place of an empty page while its first photos are on their way.
 
 ## Empty page
@@ -245,6 +249,7 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 - **Tree:** `FolderTree.tsx` for folders in folders. The arrow opens a folder, its name shows the photos. Each level is 16 px further in.
 - **Name and value:** `KeyDataGrid.tsx`.
 - **Table:** a real `table` with `th`, only on wide screens. On a phone the rows become a list.
+- **Order:** how a list is sorted is visible beside it, not hidden in the filters.
 
 ## Panel
 

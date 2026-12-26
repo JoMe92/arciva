@@ -15,6 +15,7 @@ import {
   createDefaultQuickFixState,
   type QuickFixState,
 } from '../quickFixState'
+import { formatPercent } from '../../../shared/format'
 import { t } from '../../../shared/i18n'
 
 const LOOKS_KEY = ['looks']
@@ -185,7 +186,7 @@ export function LooksTool({
           max={1}
           initial={1}
           steps={100 * (1 - LEAST_STRENGTH)}
-          format={(value) => `${Math.round(100 * value)} %`}
+          format={(value) => formatPercent(value)}
           disabled={disabled}
           onChange={(value) =>
             onSlide((prev) =>

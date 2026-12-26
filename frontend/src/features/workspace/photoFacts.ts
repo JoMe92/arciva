@@ -3,7 +3,13 @@ import type { FilmData } from '../../shared/api/hub'
 import { captureTime } from '../../shared/captureTime'
 import { extensionOf, pictureFormat } from '../../shared/photoFiles'
 import type { InspectorField, Photo } from './types'
-import { LOCALE, fixed } from '../../shared/language'
+import {
+  formatBytes,
+  formatDateTime,
+  formatDecimal,
+  formatRounded,
+  formatSize,
+} from '../../shared/format'
 import { t } from '../../shared/i18n'
 
 /** What the badge of a photo says. */
@@ -45,32 +51,12 @@ function toNumber(value: unknown): number | null {
   return Number.isFinite(number) && number > 0 ? number : null
 }
 
-const rounded = (value: number, decimals: number) =>
-  value.toLocaleString(LOCALE, { maximumFractionDigits: decimals, useGrouping: false })
+/** Null where the photo has no date, so that the line is left out. */
+const moment = (source: string | null | undefined) =>
+  source && !Number.isNaN(new Date(source).getTime()) ? formatDateTime(source) : null
 
-export function formatDate(source: string | null | undefined): string | null {
-  if (!source) return null
-  const parsed = new Date(source)
-  if (Number.isNaN(parsed.getTime())) return null
-  return new Intl.DateTimeFormat(LOCALE, {
-    year: 'numeric',
-    month: 'short',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(parsed)
-}
-
-export function formatBytes(size: number): string {
-  if (!Number.isFinite(size) || size < 0) return '—'
-  const units = ['B', 'KB', 'MB', 'GB']
-  let unit = 0
-  while (size >= 1024 && unit < units.length - 1) {
-    size /= 1024
-    unit += 1
-  }
-  return `${fixed(size, size >= 10 || unit === 0 ? 0 : 1)} ${units[unit]}`
-}
+/** Moved: `shared/format.ts` writes every size. Import it from there in new code. */
+export { formatBytes }
 
 function formatExposure(metadata: Metadata, film?: FilmData | null): string | null {
   const aperture = toNumber(
@@ -84,10 +70,11 @@ function formatExposure(metadata: Metadata, film?: FilmData | null): string | nu
   )
   const focal = toNumber(pick(metadata, ['focallength']))
   const parts = [
-    aperture && `f/${rounded(aperture, 1)}`,
-    shutter && (shutter < 0.3 ? `1/${Math.round(1 / shutter)} s` : `${rounded(shutter, 1)} s`),
+    aperture && `f/${formatRounded(aperture, 1)}`,
+    shutter &&
+      (shutter < 0.3 ? `1/${Math.round(1 / shutter)} s` : `${formatRounded(shutter, 1)} s`),
     iso && `ISO ${Math.round(iso)}`,
-    focal && `${rounded(focal, focal < 10 ? 1 : 0)} mm`,
+    focal && `${formatRounded(focal, focal < 10 ? 1 : 0)} mm`,
   ].filter(Boolean)
   // A value and its unit stay on one line.
   return parts.length ? parts.map((part) => String(part).replace(' ', '\u00a0')).join(' · ') : null
@@ -106,7 +93,7 @@ function fileType(name: string, type: string) {
 function formatPlace({ latitude, longitude }: AssetDetail): string {
   if (latitude == null || longitude == null) return t('Unknown')
   const part = (value: number, [positive, negative]: string) =>
-    `${Math.abs(value).toFixed(4)}°\u00a0${value < 0 ? negative : positive}`
+    `${formatDecimal(Math.abs(value), 4)}°\u00a0${value < 0 ? negative : positive}`
   return `${part(latitude, 'NS')}, ${part(longitude, 'EW')}`
 }
 
@@ -132,7 +119,7 @@ export function buildPhotoFacts(
     [
       t('Capture date'),
       // Not the date in the file, which may be corrected.
-      formatDate(detail ? captureTime(detail.taken_at) : photo.capturedAt) ?? t('Unknown'),
+      moment(detail ? captureTime(detail.taken_at) : photo.capturedAt) ?? t('Unknown'),
     ],
     [t('Place'), detail ? formatPlace(detail) : null],
     [t('Camera'), film?.camera || asText(pick(metadata, ['model', 'cameramodelname']))],
@@ -147,7 +134,10 @@ export function buildPhotoFacts(
     [t('Development'), film?.process || null],
     [t('Lab'), film?.lab || null],
     [t('Scanner'), film?.scanner || null],
-    [t('Dimensions'), detail?.width && detail.height ? `${detail.width}×${detail.height}` : null],
+    [
+      t('Dimensions'),
+      detail?.width && detail.height ? formatSize(detail.width, detail.height) : null,
+    ],
     [t('File name'), detail?.original_filename ?? photo.name],
     [t('File type'), fileType(detail?.original_filename ?? photo.name, photo.type)],
     [t('Folder'), detail?.folders?.join(', ') || null],
@@ -155,14 +145,14 @@ export function buildPhotoFacts(
     [t('File size'), detail ? formatBytes(detail.size_bytes) : null],
     [t('Keywords'), detail?.keywords?.join(', ') || null],
     [t('Copyright'), detail?.copyright || null],
-    [t('Import date'), formatDate(photo.importedAt)],
+    [t('Import date'), moment(photo.importedAt)],
   ]
   return facts.flatMap(([label, value]) => (value ? [{ label, value }] : []))
 }
 
 function formatValue(value: unknown): string {
   if (Array.isArray(value)) return value.map(formatValue).join(', ')
-  if (typeof value === 'number') return rounded(value, 4)
+  if (typeof value === 'number') return formatRounded(value, 4)
   if (typeof value === 'boolean') return value ? t('Yes') : t('No')
   if (typeof value === 'object' && value) return JSON.stringify(value)
   return String(value).trim()

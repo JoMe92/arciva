@@ -181,7 +181,7 @@ it('exports one file and tells how far it is', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Export' }))
   expect(screen.getByRole('radio', { name: 'Film (MP4)' })).toBeChecked()
   fireEvent.click(screen.getAllByRole('button', { name: 'Export' }).at(-1)!)
-  expect(await screen.findByRole('button', { name: 'Making the film, 62 %' })).toBeDisabled()
+  expect(await screen.findByRole('button', { name: 'Making the film, 62%' })).toBeDisabled()
   finish()
   await waitFor(() => expect(triggerBrowserDownload).toHaveBeenCalledWith('/film', 'Summer.mp4'))
   expect(vi.mocked(api.exportCreation).mock.calls[0][1]).toEqual({ format: 'MP4' })

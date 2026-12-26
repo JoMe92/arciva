@@ -3,6 +3,7 @@ import { countLabel } from '../features/hub/utils'
 import { sendNow } from '../shared/saving/outbox'
 import { useOutbox } from '../shared/saving/useOutbox'
 import { t } from '../shared/i18n'
+import { formatNumber } from '../shared/format'
 
 /**
  * Whether the changes of the user have arrived on the server, always in the same place.
@@ -26,7 +27,7 @@ export default function SaveStatus({ compact = false }: { compact?: boolean }) {
         <span aria-hidden="true" className="h-2 w-2 rounded-full bg-current" />
         <span role="status">
           <span className="sr-only">{`${why}. `}</span>
-          {compact ? t('{waiting} unsaved', { waiting }) : what}
+          {compact ? t('{waiting} unsaved', { waiting: formatNumber(waiting) }) : what}
         </span>
         <span className={compact ? 'sr-only' : 'underline'}>{t('Try again')}</span>
       </button>

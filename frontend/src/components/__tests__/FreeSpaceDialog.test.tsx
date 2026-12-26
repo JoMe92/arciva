@@ -40,7 +40,7 @@ it('deletes as many as it says, in steps', async () => {
     { deleted: 498, kept: 2, more: false },
   ]
   show()
-  expect(await screen.findByText(/1,500 photos and videos, 3.00 GB/)).toBeInTheDocument()
+  expect(await screen.findByText(/1,500 photos and videos, 3 GB/)).toBeInTheDocument()
   fireEvent.click(button())
   expect(await screen.findByText(/1,498 photos and videos deleted/)).toBeInTheDocument()
   expect(screen.getByText(/2 photos and videos stay/)).toBeInTheDocument()

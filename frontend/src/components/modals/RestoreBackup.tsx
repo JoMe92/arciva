@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { restoreBackup } from '../../shared/api/backups'
 import type { ProjectApiResponse } from '../../shared/api/projects'
 import { t } from '../../shared/i18n'
+import { formatPercent } from '../../shared/format'
 
 /** Makes a new project of a backup. */
 export default function RestoreBackup({
@@ -55,7 +56,7 @@ export default function RestoreBackup({
           <div className="flex items-center justify-between gap-3">
             <p className="field-hint">
               {sent < 1
-                ? t('Sending the backup: {value} %', { value: Math.floor(sent * 100) })
+                ? t('Sending the backup: {value}', { value: formatPercent(sent) })
                 : t('Unpacking…')}
             </p>
             {sent < 1 ? (

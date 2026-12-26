@@ -13,6 +13,7 @@ import { countLabel } from '../features/hub/utils'
 import { createProject } from '../shared/api/projects'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import { t, count as countOf } from '../shared/i18n'
+import { formatNumber } from '../shared/format'
 
 const SHOWN_PHOTOS = 12
 
@@ -152,8 +153,8 @@ export default function Share() {
               {progress ? (
                 <div role="status" className="flex flex-col gap-2 text-sm font-semibold">
                   {t('Importing {done} of {total}…', {
-                    done: progress.done,
-                    total: progress.total,
+                    done: formatNumber(progress.done),
+                    total: formatNumber(progress.total),
                   })}
                   <div className="h-2 overflow-hidden rounded-full bg-[var(--sand-100,#F3EBDD)]">
                     <div

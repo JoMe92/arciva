@@ -17,6 +17,7 @@ import {
 import { TABLES_KEY } from './colorValues'
 import { TABLE_FILES, useTableImport } from './useTableImport'
 import { t } from '../../shared/i18n'
+import { formatPercent } from '../../shared/format'
 
 /** Each small picture needs its table, which takes time and memory. */
 const MOST_PICTURES = 12
@@ -146,7 +147,7 @@ export function TableTool({
           max={1}
           initial={1}
           steps={100}
-          format={(value) => `${Math.round(100 * value)} %`}
+          format={(value) => formatPercent(value)}
           disabled={disabled}
           onChange={(intensity) =>
             onSlide((prev) => (prev.lut ? { ...prev, lut: { ...prev.lut, intensity } } : prev))

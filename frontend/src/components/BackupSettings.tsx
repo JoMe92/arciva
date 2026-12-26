@@ -11,6 +11,7 @@ import {
 } from '../shared/backup'
 import { hasPlugin, isApple } from '../shared/native'
 import FreeSpaceDialog from './FreeSpaceDialog'
+import { formatPercent } from '../shared/format'
 import { t } from '../shared/i18n'
 import { countPhotos as photos } from '../shared/countPhotos'
 
@@ -146,7 +147,7 @@ export default function BackupSettings() {
               {data.sending ? (
                 <p className="truncate text-caption text-text-muted">
                   {data.sending.name} ·{' '}
-                  {Math.floor((100 * data.sending.sent) / Math.max(data.sending.size, 1))}%
+                  {formatPercent(data.sending.sent / Math.max(data.sending.size, 1))}
                 </p>
               ) : null}
             </div>

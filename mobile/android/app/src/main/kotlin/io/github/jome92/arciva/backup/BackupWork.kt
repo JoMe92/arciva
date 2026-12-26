@@ -77,6 +77,10 @@ class BackupWork(
 
         val rules = if (mine && permitted) settings.rules else emptyList()
         fun queue() = files.queue(files.photos(), rules, origin, account).files.sortedByDescending { it.rule != null && it.rule == first }
+        if (rules.isNotEmpty() && settings.doubted.isNotEmpty()) {
+            BackupRun.doubt(log, settings.doubted)
+            settings.trust()
+        }
         if (rules.isNotEmpty() && !log.marked) BackupRun.mark(api, log, files.photos())
         val run = BackupRun(
             api, log, ::queue, mobile, Metered(context)::now, stopped,

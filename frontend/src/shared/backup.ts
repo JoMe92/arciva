@@ -61,6 +61,8 @@ export type BackupStatus = {
   account?: string | null
   /** Somebody else backs up this phone. Turning the backup on takes their place. */
   othersBackup?: boolean
+  /** The rules are only the albums of somebody else. The first own rule turns the backup on. */
+  offer?: boolean
   mobileData: boolean
   /** Whether the app may read the photos of the phone. Without it, the rest is missing. */
   permitted: boolean

@@ -139,7 +139,7 @@ class BackupUpgradeTest {
 
         // Somebody else sees the albums, and turns the backup on.
         assertEquals(listOf(first.copy(project = null, title = null)), settings.rulesFor("you"))
-        assertFalse(settings.isOwner("you"))
+        assertNull(settings.seenBy("you").problem)
         settings.connect("you")
         assertEquals(listOf(first.copy(project = null, title = null)), settings.rules)
         assertNull(settings.problem)

@@ -6,6 +6,7 @@ import RuleDialog from '../RuleDialog'
 import { useBackup } from '../useBackup'
 
 let user = 'first'
+let answer: BackupStatus
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ user: { id: user } }) }))
 
 const app = window as Window & { Capacitor?: unknown }
@@ -18,7 +19,8 @@ const status = {
 } as BackupStatus
 
 beforeEach(() => {
-  app.Capacitor = { isNativePlatform: () => true, nativePromise: async () => status }
+  answer = status
+  app.Capacitor = { isNativePlatform: () => true, nativePromise: async () => answer }
 })
 afterEach(() => {
   delete app.Capacitor
@@ -58,4 +60,42 @@ it('names no project of another account, also not when its album is chosen', asy
   fireEvent.click(album)
   fireEvent.click(album)
   expect(dialog.queryByText(/Everyday/)).toBeNull()
+})
+
+const takesOver = /^Another account backs up this phone.*With this rule/
+// What a newer app says to the second account while the first one backs up this phone.
+const offered: BackupStatus = {
+  ...status,
+  enabled: false,
+  account: null,
+  othersBackup: true,
+  offer: true,
+  rules: [{ ...status.rules![0], project: null, title: null }],
+}
+
+it.each([
+  ['with albums on offer', offered],
+  ['without rules', { ...offered, offer: false, rules: [] }],
+])('says before saving that the first rule takes over the backup, %s', async (_, given) => {
+  user = 'second'
+  answer = given
+  expect((await show()).getByText(takesOver)).toBeInTheDocument()
+})
+
+it.each([
+  ['nobody else has the backup', { ...offered, othersBackup: false }],
+  ['the own rules only wait', { ...offered, offer: false }],
+])('does not say so if %s', async (_, given) => {
+  user = 'second'
+  answer = given
+  expect((await show()).queryByText(takesOver)).toBeNull()
+})
+
+it('changes an offered rule without a word about the backup, which stays as it is', () => {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <RuleDialog status={offered} rule={offered.rules![0]} onClose={() => {}} />
+    </QueryClientProvider>
+  )
+  expect(screen.queryByText(takesOver)).toBeNull()
 })

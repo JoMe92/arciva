@@ -139,6 +139,31 @@ class BackupRunTest {
         assertEquals("the photo is in the library", 1, arciva.stored.size)
     }
 
+    /** An older version may have taken the rule over from somebody else who has used this phone. */
+    @Test
+    fun aProjectOfAnotherAccountGetsNoPhotosAndIsNotCreated() {
+        for ((name, isOnServer) in listOf("of-others" to true, "never-made" to false)) {
+            log = Log()
+            photos.clear()
+            photos += listOf(GalleryPhoto("$name.jpg"), GalleryPhoto("$name-known.jpg"), GalleryPhoto("$name-chat.jpg", "chats"))
+            state(photos[1], "present")
+            rules = listOf(
+                Rule("r", null, name, "Party", mobileData = false, from = null),
+                Rule("c", setOf("chats"), "7", "Mine", mobileData = false, from = null),
+            )
+            BackupRun.doubt(log, setOf(name, "7"))
+            assertTrue(run())
+            assertTrue("$name $isOnServer", arciva.created.isEmpty())
+            // The rule asks for another project, and the photos are in the library of who is logged in.
+            assertEquals(setOf(name), log.gone)
+            assertEquals(listOf(null, null, "7"), photos.map { log.project(it.key) })
+            assertEquals(listOf("/v1/uploads/init", "/v1/projects/7/uploads/init"), arciva.paths)
+            assertTrue(arciva.linked.none { it.startsWith(name) })
+            assertTrue(log.failed.isEmpty())
+            arciva.paths.clear()
+        }
+    }
+
     @Test
     fun theSamePhotoInTwoAlbumsGoesIntoBothProjects() {
         arciva.projects += "8"

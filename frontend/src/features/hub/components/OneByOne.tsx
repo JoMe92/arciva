@@ -16,11 +16,7 @@ import { useNarrowPage } from '../../agent/agentSize'
 import { useAgentOpen, useTellAgent } from '../../agent/agentStore'
 import { DiscardNote } from '../../ai/discard'
 import { UndoIcon } from '../../workspace/components/EditActions'
-import {
-  CheckIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-} from '../../workspace/components/icons'
+import { CheckIcon, ChevronLeftIcon, ChevronRightIcon } from '../../workspace/components/icons'
 import { suggestsDiscard } from '../discardPhotos'
 import type { HubTile } from '../types'
 import { useOneByOne } from '../useOneByOne'
@@ -58,10 +54,7 @@ export default function OneByOne({
     useOneByOne(filters, notify)
   const { decide, undo, step } = actions
   const photo = current?.primary
-  useTellAgent(
-    photo ? { photo_id: photo.asset_id, label: photo.original_filename } : null,
-    'over'
-  )
+  useTellAgent(photo ? { photo_id: photo.asset_id, label: photo.original_filename } : null, 'over')
 
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null

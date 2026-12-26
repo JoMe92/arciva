@@ -30,8 +30,7 @@ const texts: Texts = {
 
   // features/ai/discard.tsx
   'AI suggests to delete it': 'KI schlägt vor, es zu löschen',
-  'Arciva does not suggest to delete it any more.':
-    'Arciva schlägt nicht mehr vor, es zu löschen.',
+  'Arciva does not suggest to delete it any more.': 'Arciva schlägt nicht mehr vor, es zu löschen.',
   'Probably taken by accident': 'Wohl aus Versehen aufgenommen',
   'Probably out of date': 'Wohl veraltet',
   'Was only needed for a short time': 'Wurde nur kurz gebraucht',
@@ -65,8 +64,7 @@ const texts: Texts = {
   // features/hub/useOneByOne.ts
   'The photo is back, as this did not work. {reason}':
     'Das Foto ist wieder da, weil das nicht geklappt hat. {reason}',
-  'This could not be undone. {reason}':
-    'Das konnte nicht rückgängig gemacht werden. {reason}',
+  'This could not be undone. {reason}': 'Das konnte nicht rückgängig gemacht werden. {reason}',
 
   // features/phone/SortOutLink.tsx
   '{count} from your phone in Arciva, {size}.': '{count} von deinem Handy in Arciva, {size}.',

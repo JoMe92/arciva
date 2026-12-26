@@ -44,8 +44,7 @@ function oneYearAgo() {
   day.setFullYear(day.getFullYear() - 1)
   return `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`
 }
-const sizeOf = ({ photos, bytes }: SortOutGroup) =>
-  `${countPhotos(photos)} · ${formatBytes(bytes)}`
+const sizeOf = ({ photos, bytes }: SortOutGroup) => `${countPhotos(photos)} · ${formatBytes(bytes)}`
 
 function Card({
   title,

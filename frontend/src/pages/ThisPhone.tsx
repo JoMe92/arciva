@@ -76,7 +76,9 @@ function Rules({ status }: { status: BackupStatus }) {
             ? t(
                 'Another account has set up the backup of this phone. Turn it on to use its albums with your account.'
               )
-            : t('The rules wait. Turn the backup on to use them with this server and this account.')}
+            : t(
+                'The rules wait. Turn the backup on to use them with this server and this account.'
+              )}
         </p>
       )}
       {problem ? <p className="message message--warning">{problem}</p> : null}

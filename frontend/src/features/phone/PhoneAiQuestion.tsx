@@ -10,13 +10,7 @@ import { AI_KEY, useAi } from '../ai/useAi'
 import { useAuth } from '../auth/AuthContext'
 import { endPhoneAiQuestion, rememberAsked, useAiQuestionWanted, wasAsked } from './aiQuestion'
 
-function Question({
-  company,
-  onClose,
-}: {
-  company: string
-  onClose: () => void
-}) {
+function Question({ company, onClose }: { company: string; onClose: () => void }) {
   const form = useId()
   const queryClient = useQueryClient()
   const [value, setValue] = useState<PhoneConsent>('no')
@@ -52,7 +46,9 @@ function Question({
           onChange={setValue}
           disabled={save.isPending}
         />
-        <p className="field-hint">{t('You can change this at any time in the settings, under AI.')}</p>
+        <p className="field-hint">
+          {t('You can change this at any time in the settings, under AI.')}
+        </p>
         {save.error ? (
           <p role="alert" className="field-error">
             {save.error.message}

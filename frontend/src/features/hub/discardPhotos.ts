@@ -1,10 +1,6 @@
 import { useCallback } from 'react'
 import { useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query'
-import type {
-  ImageHubAsset,
-  ImageHubAssetFilters,
-  ImageHubAssetsPage,
-} from '../../shared/api/hub'
+import type { ImageHubAsset, ImageHubAssetFilters, ImageHubAssetsPage } from '../../shared/api/hub'
 import { useKeepPhotos } from '../../shared/hooks/useKeepPhotos'
 import { openDiscard } from '../ai/discard'
 import { refreshLibrary } from './libraryUpdates'

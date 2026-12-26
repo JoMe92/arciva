@@ -384,7 +384,7 @@ async def test_another_computer_takes_over(servers):
     new.use()
     [backup] = backups.found_in(drive / backups.FOLDER)
     result = await backup_restore.restore(backup, new.engine, tell=lambda _: None)
-    assert result == (1, 1, 1, ["lost.jpg"])
+    assert result == (1, 1, 1, ["lost.jpg"], {"anna@example.com": 1})
     assert new.state() == LocationState.CONNECTED
     assert (new.storage.edit_images(photo.id) / "mask.png").read_bytes() == b"mask"
     assert new.storage.lookup_table("0" * 64).read_bytes() == b"table"
@@ -683,7 +683,7 @@ async def test_a_backup_from_a_raspberry_pi(servers):
     new.use()
     [backup] = backups.found_in(drive / backups.FOLDER)
     result = await backup_restore.restore(backup, new.engine, tell=lambda _: None)
-    assert result == (0, 0, 0, [])
+    assert result == (0, 0, 0, [], {})
     assert new.state() == LocationState.CONNECTED
     async with new.session() as db:
         [photo] = await db.scalars(select(models.Asset))

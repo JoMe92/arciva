@@ -166,11 +166,11 @@ def _new_photo(
 
 
 async def compare(
-    db: AsyncSession, storage: PosixStorage, known: ai_consent.Remembered | None
+    db: AsyncSession, storage: PosixStorage, before: ai_consent.Remembered | None
 ) -> Compared:
     """Photos that came or moved after the backup are on the drive, but not known.
 
-    `known` is what the server knew that was replaced. Changes no file. Commits what it
+    `before` is what the server knew that was replaced. Changes no file. Commits what it
     finds.
     """
     on_drive = await asyncio.to_thread(_photos_on_drive, storage.originals)
@@ -210,7 +210,7 @@ async def compare(
             continue
         # Its row is lost, so nobody can tell any more whether a phone sent it. On a new
         # computer, the account could have got its first phone after the backup.
-        was_here = known is not None and user_id in known.users
+        was_here = before is not None and user_id in before.users
         doubt = not was_here or await ai_consent.has_phone(db, user_id)
         db.add(_new_photo(user_id, key, file, UNKNOWN if doubt else None))
         added += 1

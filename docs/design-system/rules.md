@@ -1,0 +1,397 @@
+# Rules
+
+Every rule of the design system in one sentence, with a number. Use the number wherever a rule is meant: in a review, a pull request, a finding, a comment in the code.
+
+> The header of the trash has two filled buttons. Breaks BTN-1.
+
+- The pages behind **More** explain a rule and show how it is built. If a page and this list say different things, that is a [finding](findings.md).
+- **Check** says what notices a breach. A name such as `rules.test.ts` is a test that fails. *Audit* is the walk of [tools/ux-audit](../../tools/ux-audit/README.md), which measures every page on four screens. *Eye* means that only a person can see it: these are the rules a [review](reviewing.md) has to look at.
+- A number is never used again. A rule that is given up moves to [the end](#given-up). A new rule gets the next free number of its letters.
+- The [specifications](../../openspec/specs) come before these rules. A rule that repeats a specification names it.
+
+| Letters | About | Page |
+| --- | --- | --- |
+| P | [Principles](#principles) | [README](README.md#principles) |
+| BUILD | [Building an element](#building-an-element) | [README](README.md#building-an-element) |
+| SCREEN | [Screens](#screens): what is where | [Screens](screens.md) |
+| LAY | [Frame of a page](#frame-of-a-page) | [Patterns](patterns.md#layout) |
+| NAV | [Navigation](#navigation) | [Components](components.md#navigation) |
+| BTN | [Buttons](#buttons) | [Components](components.md#button) |
+| MENU | [Menus](#menus) | [Components](components.md#menu) |
+| SEL | [Choosing photos](#choosing-photos) | [Patterns](patterns.md#choosing) |
+| DLG | [Dialogs](#dialogs) | [Patterns](patterns.md#dialogs) |
+| UNDO | [Deleting and undoing](#deleting-and-undoing) | [Patterns](patterns.md#deleting-and-undoing) |
+| FB | [Feedback](#feedback) | [Patterns](patterns.md#feedback) |
+| SAVE | [Sending and saving](#sending-and-saving) | [Patterns](patterns.md#sending-and-saving) |
+| PHOTO | [Photos](#photos) | [Patterns](patterns.md#photos) |
+| INPUT | [Mouse, finger and keys](#mouse-finger-and-keys) | [Interactions](interactions.md) |
+| EDIT | [Editing a photo](#editing-a-photo) | [Interactions](interactions.md#editing) |
+| LAYER | [Layers and masks](#layers-and-masks) | [Interactions](interactions.md#layers-and-masks) |
+| AI | [Suggestions of the AI](#suggestions-of-the-ai) | [Patterns](patterns.md#suggestions-of-the-ai) |
+| KEY | [Keyboard and screen readers](#keyboard-and-screen-readers) | [Patterns](patterns.md#keyboard-and-screen-readers) |
+| WORD | [Wording](#wording) | [Patterns](patterns.md#wording) |
+| FORM | [Fields and choices](#fields-and-choices) | [Components](components.md#fields) |
+| LIST | [Lists, cards and tiles](#lists-cards-and-tiles) | [Components](components.md#lists-and-data) |
+| COL | [Colours](#colours) | [Foundations](foundations.md#colours) |
+| TEXT | [Text](#text) | [Foundations](foundations.md#text) |
+| SPACE | [Distances and sizes](#distances-and-sizes) | [Foundations](foundations.md#distances) |
+| SHAPE | [Shapes and levels](#shapes-and-levels) | [Foundations](foundations.md#shapes) |
+| MOTION | [Motion](#motion) | [Foundations](foundations.md#motion) |
+| ICON | [Icons](#icons) | [Foundations](foundations.md#icons) |
+
+## Principles
+
+Every other rule follows from one of these. If no rule fits what you see, name the principle.
+
+| No. | Rule | More | Check |
+| --- | --- | --- | --- |
+| P1 | The photo comes first. Controls are quiet, and leave when they are not needed | [Principles](README.md#principles) | Eye |
+| P2 | One main action in each view. Everything else is quieter | [Principles](README.md#principles) | Eye |
+| P3 | Phone and desktop are equal: the same names and functions, arranged for thumb or mouse | [Principles](README.md#principles) | Eye |
+| P4 | Undo instead of asking. Only what cannot be undone asks first | [Principles](README.md#principles) | Eye |
+| P5 | The user decides, the AI suggests. Both can always be told apart | [Principles](README.md#principles) | Eye |
+| P6 | Never by colour alone. A state also has a shape, an icon, a word or a weight | [Principles](README.md#principles) | Eye |
+| P7 | It is done when the user has done it. The app takes care that it arrives, and only speaks up when it does not | [Principles](README.md#principles) | Eye |
+| P8 | The user always knows where they are: the same frame on every page, and a way back | [Principles](README.md#principles) | Eye |
+
+## Building an element
+
+| No. | Rule | More | Check |
+| --- | --- | --- | --- |
+| BUILD-1 | What exists as a component or a class is used, and extended if it almost fits. Nothing is built a second time by hand | [Building an element](README.md#building-an-element) | Eye |
+| BUILD-2 | Something new is built from tokens alone: no fixed colours, no own font sizes, no own radii | [Building an element](README.md#building-an-element) | Eye |
+| BUILD-3 | What is used in a second place is a shared component, described on these pages and shown in the gallery | [Building an element](README.md#building-an-element) | Eye |
+| BUILD-4 | An element has all its states: normal, hover, pressed, focus, chosen, disabled, busy, error, empty | [Checklist](README.md#checklist) | Eye |
+| BUILD-5 | These pages only name tokens, classes and components that exist | [Changing the design system](README.md#changing-the-design-system) | `designSystem.test.ts` |
+
+## Screens
+
+| No. | Rule | More | Check |
+| --- | --- | --- | --- |
+| SCREEN-1 | A header has, from left to right: the way back or the logo, the title, the state of the app, the actions of the page, the assistant, and the menu ⋮ last | [The frame](screens.md#the-frame) | Eye |
+| SCREEN-2 | Settings, the user guide and logging out are in the menu ⋮ of every screen that has a header | [Where things live](screens.md#where-things-live) | Eye |
+| SCREEN-3 | What creates something or brings it in, such as "New project" or "Import", is in the header, as its one filled button | [Where things live](screens.md#where-things-live) | Eye |
+| SCREEN-4 | The number of chosen photos and what is done with them stand together: beside the number on a desktop, in a bar that takes the place of the navigation on a phone. The specifications `adaptive-layout` and `mobile-photo-workflow` demand this | [Where things live](screens.md#where-things-live) | Eye |
+| SCREEN-5 | In a project, stars, pick, reject and colour label are below the photo and below the grid | [Project](screens.md#project) | Eye |
+| SCREEN-6 | Controls on a photo have fixed corners: zoom at the bottom right, before and after at the top right, the histogram at the bottom left. Nothing else lies on a photo that is worked on | [Project](screens.md#project) | Eye |
+| SCREEN-7 | Which photo of how many is open stands below the photo on a desktop and in the header on a phone, as "4 of 23" | [Where things live](screens.md#where-things-live) | Eye |
+| SCREEN-8 | On a phone, a panel leaves the photo visible, in the same place for every panel: above it, or beside it on a phone on its side | [Project](screens.md#project) | Eye |
+| SCREEN-9 | The panels beside a photo can be collapsed and made wider or narrower, also with the keyboard, and keep what the user chose | [Panels](interactions.md#panels) | Eye |
+
+## Frame of a page
+
+| No. | Rule | More | Check |
+| --- | --- | --- | --- |
+| LAY-1 | `useCompactLayout` alone decides between phone, phone on its side and desktop. No other widths are invented for it | [Layout](patterns.md#layout) | Eye |
+| LAY-2 | A page is header, content and navigation. Only the content scrolls | [Layout](patterns.md#layout) | Eye |
+| LAY-3 | Content lies in `.page` and begins with `PageTitle.tsx`. No page sets a width, an edge or the size of its title itself | [Layout](patterns.md#layout) | `rules.test.ts` |
+| LAY-4 | Every page belongs to a place of the navigation, which marks it. The title of a page is its name there, on every device | [Layout](patterns.md#layout) | `AppNav.test.tsx`, `rules.test.ts` |
+| LAY-5 | There is always a way back: the navigation on a desktop, the arrow back on a phone | [Layout](patterns.md#layout) | `AppNav.test.tsx` |
+| LAY-6 | Nothing scrolls sideways, except strips that are made for it | [Layout](patterns.md#layout) | Audit |
+| LAY-7 | Nothing lies under the notch or the home indicator | [Layout](patterns.md#layout) | Eye |
+| LAY-8 | The most important action on a phone is at the bottom, in reach of the thumb | [Layout](patterns.md#layout) | Eye |
+| LAY-9 | The same function has the same name, the same icon and the same place in its row on every device and every page | [Layout](patterns.md#layout) | Eye |
+| LAY-10 | What is empty or loading stands in the middle of the free room, below the title | [Layout](patterns.md#layout) | Eye |
+| LAY-11 | A header is one line: back or logo on the left, then the title, actions on the right. The title names the page or the project and is never cut to a few letters; buttons lose their words first | [Header](components.md#header) | Eye |
+| LAY-12 | On a phone, a header has at most three round buttons. Everything else is in the menu, which is last | [Header](components.md#header) | Eye |
+| LAY-13 | A page works in half of a screen of 1280 px, beside the assistant | [Assistant](components.md#assistant) | Eye |
+| LAY-14 | A page fits at 360, 390, 844×390, 1024 and 1440 px, and with text at 200 % | [Checklist](README.md#checklist) | Audit |
+| LAY-15 | A section of a dialog or card is `Section.tsx`: the title, one sentence directly below it, then the controls as wide as the section. A line and 24 px stand above every section but the first, and a section in a section is a subtitle without a line | [Section](components.md#section) | `settingsForms.test.ts`, `formBlocks.test.tsx` |
+| LAY-16 | What opens and closes is `PanelSection.tsx` in a panel beside a photo and `Disclosure.tsx` everywhere else: a box with the arrow on the left, at least 44 px high | [Panel](components.md#panel) | `settingsForms.test.ts`, `formBlocks.test.tsx` |
+
+## Navigation
+
+| No. | Rule | More | Check |
+| --- | --- | --- | --- |
+| NAV-1 | The navigation has 3 to 5 places, always the same, each with icon and word. They change the place and do nothing else | [Navigation](components.md#navigation) | Eye |
+| NAV-2 | The current place is marked for the eye and with `aria-current="page"` | [Navigation](components.md#navigation) | Eye |
+| NAV-3 | The navigation is in the header on a desktop, at the bottom on a phone, and on the left on a phone on its side | [Navigation](components.md#navigation) | Eye |
+| NAV-4 | Pages below a place are a second row on a desktop, always all of them and in the same order. On a phone they are in the menu | [Navigation](components.md#navigation) | Eye |
+| NAV-5 | What opens a page is a link. A button never only goes somewhere, and a link never does something | [Button](components.md#button) | Eye |
+| NAV-6 | An address that does not exist says so, and offers a way on | [Feedback](patterns.md#feedback) | `NotFound.test.tsx` |
+| NAV-7 | The parts of a long dialog have jump marks, `SectionNav.tsx`: they scroll to a part and mark the one that is read with `aria-current="true"`. Every part stays on the one page | [Navigation](components.md#navigation) | `GeneralSettingsDialog.test.tsx`, `settingsForms.test.ts` |
+
+## Buttons
+
+| No. | Rule | More | Check |
+| --- | --- | --- | --- |
+| BTN-1 | A view has at most one filled button, for its main action | [Button](components.md#button) | Eye |
+| BTN-2 | Every button is one of the shared ones, with exactly one role. None is put together from single classes | [Button](components.md#button) | `rules.test.ts` |
+| BTN-3 | Something destructive is never the filled main button. The filled red button is only the last step of deleting for good, in a dialog | [Button](components.md#button) | Eye |
+| BTN-4 | The label is a verb with its object, and keeps the verb when there is little room: "Create project", "Turn left". Not "OK", "Yes" or "Left" | [Button](components.md#button) | Eye |
+| BTN-5 | While it works, a button is disabled and says so: "Creating…" | [Button](components.md#button) | Eye |
+| BTN-6 | A button that cannot be used says why, in its `title` or in a line beside it | [Button](components.md#button) | Eye |
+| BTN-7 | Buttons side by side are equally high: 44 px for fingers and in dialogs, 36 px in bars for a mouse | [Button](components.md#button) | Audit |
+| BTN-8 | A button without text has an `aria-label` and the same `title`. An icon alone is enough only for what everybody knows: back, close, more, turn, zoom | [Icons](foundations.md#icons) | Eye |
+| BTN-9 | The chosen button of a group has `aria-pressed` and the chosen look | [Button](components.md#button) | Eye |
+| BTN-10 | The button for filters always has its icon and, where there is room, the word "Filters" | [Button](components.md#button) | Eye |
+| BTN-11 | The action of a section, a card or a panel is never filled, also if it is the most important one there. A form in a section has "Cancel" on the left and the action on its right, and deleting there is quiet red after a warning that asks | [Button](components.md#button) | `settingsForms.test.ts` |
+
+## Menus
+
+| No. | Rule | More | Check |
+| --- | --- | --- | --- |
+| MENU-1 | The most frequent entries come first, related ones form a group, and deleting is in the last group | [Menu](components.md#menu) | Eye |
+| MENU-2 | An entry that cannot be used now is left out. The specification `adaptive-layout` demands this | [Menu](components.md#menu) | Eye |
+| MENU-3 | An entry that opens a dialog or a form to enter more ends with "…", and so does a button that does | [Menu](components.md#menu) | Eye |
+| MENU-4 | An entry names its key, but only if the key works at this moment | [Menu](components.md#menu) | Eye |
+| MENU-5 | There are no menus in menus. A menu with more than about 12 entries looks for a better place | [Menu](components.md#menu) | Eye |
+| MENU-6 | A project has three menus, and every entry is in the one it belongs to: **Share** makes something out of the photos, **Actions** changes the chosen photos, **⋮** has the project and the application | [Menu](components.md#menu) | Eye |
+| MENU-7 | The menu of a right-click is never the only way: whatever is in it is also in a bar, a menu or a dialog that can be seen | [Menu](components.md#menu) | Eye |
+| MENU-8 | The menu of a right-click is for the whole selection if the photo is part of it, and its title says so | [Menu](components.md#menu) | Eye |
+| MENU-9 | The browser keeps its own menu in fields, on selected text, and with Shift | [Menu](components.md#menu) | Eye |
+| MENU-10 | Every menu is `OverflowMenu.tsx` or `ContextMenu.tsx`, which bring the arrow keys, Escape and the return of the focus | [Menu](components.md#menu) | Eye |
+
+## Choosing photos
+
+| No. | Rule | More | Check |
+| --- | --- | --- | --- |
+| SEL-1 | On a desktop a click chooses, Ctrl adds, Shift chooses a range, Ctrl + A all | [Choosing](patterns.md#choosing) | Eye |
+| SEL-2 | A right-click on a photo outside of the selection chooses it first. On one of the selection it keeps the selection | [Choosing](patterns.md#choosing) | Eye |
+| SEL-3 | On a phone, "Select" or holding a photo starts choosing, a tap chooses, "Done" ends. The photos stay where they are | [Choosing](patterns.md#choosing) | Eye |
+| SEL-4 | A chosen photo has a border and a tick, not only a colour | [Selection](components.md#selection) | Eye |
+| SEL-5 | The number of chosen photos is always visible and is read out | [Choosing](patterns.md#choosing) | Eye |
+| SEL-6 | An action says what it works on: "Export 12 photos". Without a choice it is not there, or disabled | [Choosing](patterns.md#choosing) | Eye |
+| SEL-7 | Actions for chosen photos are 3 to 5 with icon and name, deleting is last, and everything else is in **More** before deleting | [Action bar](components.md#action-bar) | `Library.test.tsx` |
+
+## Dialogs
+
+| No. | Rule | More | Check |
+| --- | --- | --- | --- |
+| DLG-1 | A dialog is only used where nothing quieter fits: a value is changed in place, what happened is a notice, an error stands where it happened, a long task is a page | [Dialogs](patterns.md#dialogs) | Eye |
+| DLG-2 | There is only one dialog at a time | [Dialogs](patterns.md#dialogs) | Eye |
+| DLG-3 | Nothing opens by itself, and nothing when the app starts | [Dialogs](patterns.md#dialogs) | Eye |
+| DLG-4 | If closing would lose something that took effort, it is kept or the dialog asks | [Dialogs](patterns.md#dialogs) | Eye |
+| DLG-5 | A dialog is `ModalShell.tsx` for a task with buttons at the end, or `OverlayDialog` for what is looked up or changed without "Save". Both are a sheet at the bottom on a phone | [Dialog](components.md#dialog) | Eye |
+| DLG-6 | The header has the title and "×". The footer has "Cancel" on the left and the action on its right | [Dialog](components.md#dialog) | Eye |
+| DLG-7 | Escape and "×" close a dialog unless it is busy. The focus goes in, and back to the button that opened it | [Dialog](components.md#dialog) | Eye |
+| DLG-8 | Enter sends the form of a dialog | [Dialog](components.md#dialog) | Eye |
+| DLG-9 | Many settings are parts with a row that leads to them. What is for the whole server is a part of its own, which only its owner sees | [Dialogs](patterns.md#dialogs) | `GeneralSettingsDialog.test.tsx` |
+
+## Deleting and undoing
+
+| No. | Rule | More | Check |
+| --- | --- | --- | --- |
+| UNDO-1 | What can be undone happens at once and offers "Undo": an edit, a rating, the trash | [Deleting and undoing](patterns.md#deleting-and-undoing) | Eye |
+| UNDO-2 | What cannot be undone asks in a dialog that says what is lost | [Deleting and undoing](patterns.md#deleting-and-undoing) | Eye |
+| UNDO-3 | What cannot be undone and is large, such as a project, also asks for its name | [Deleting and undoing](patterns.md#deleting-and-undoing) | Eye |
+| UNDO-4 | "Cancel" is always the way out, and never the highlighted button | [Deleting and undoing](patterns.md#deleting-and-undoing) | Eye |
+| UNDO-5 | `Ctrl+Z` takes back the last step, and closes the notice about it | [Notice](components.md#notice) | Eye |
+
+## Feedback
+
+| No. | Rule | More | Check |
+| --- | --- | --- | --- |
+| FB-1 | Every press is visible at once, below 100 ms | [Feedback](patterns.md#feedback) | Eye |
+| FB-2 | What takes longer than about a second shows progress. What takes longer than about ten can be cancelled or goes on in the background | [Feedback](patterns.md#feedback) | Eye |
+| FB-3 | Progress of known length is a bar with the numbers in words. Of unknown length it is a word, and a number that rises if it takes longer than some seconds. There is no spinner | [Progress](components.md#progress) | Eye |
+| FB-4 | Content that arrives has its room before it is there, as a quiet shape of the same size. Nothing jumps | [Progress](components.md#progress) | Eye |
+| FB-5 | A long task has one fixed place, in the header of every page, so that the user can go on. What it shows there covers no control | [Progress](components.md#progress) | Eye |
+| FB-6 | A notice is one sentence at the bottom about what just happened. It leaves by itself, and never holds the only way to something important | [Notice](components.md#notice) | Eye |
+| FB-7 | A failure has a sign, stays until it is closed, and offers "Try again" if that can help | [Notice](components.md#notice) | `NoticeBar.test.tsx` |
+| FB-8 | A message stays where it belongs: in the form, dialog or panel. Its text says what kind it is, not only its colour | [Message](components.md#message) | Eye |
+| FB-9 | What waits for an answer stands above the page, takes its height from the page, covers nothing, and can always be closed | [News above the page](components.md#news-above-the-page) | Eye |
+| FB-10 | News that somebody else has caused is announced where the user is, on every page, until it was looked at | [Feedback](patterns.md#feedback) | `AppNav.test.tsx` |
+| FB-11 | The alerts of the browser are not used | [Feedback](patterns.md#feedback) | `rules.test.ts` |
+| FB-12 | An empty page has an icon, a title, one sentence what it is for, and the first step. When filters hide everything, it offers to reset them | [Empty page](components.md#empty-page) | Eye |
+| FB-13 | What only hides something that goes on says so in words, and never looks like the control that stops it | [Progress](components.md#progress) | Eye |
+
+## Sending and saving
+
+| No. | Rule | More | Check |
+| --- | --- | --- | --- |
+| SAVE-1 | The result of a press is there at once: the star is set, the message is in the chat, the field is empty | [Sending and saving](patterns.md#sending-and-saving) | `agent.test.tsx` |
+| SAVE-2 | Nobody has to wait for saving. On its way it shows nothing, or a quiet word | [Sending and saving](patterns.md#sending-and-saving) | Eye |
+| SAVE-3 | Nothing is ever lost. After an error, what was written, chosen or selected is still there | [Sending and saving](patterns.md#sending-and-saving) | `Library.test.tsx`, `agent.test.tsx` |
+| SAVE-4 | Nothing fails silently, and nothing only in the console | [Sending and saving](patterns.md#sending-and-saving) | Eye |
+| SAVE-5 | Without a connection, a change fails at once. None waits for the connection by itself | [Sending and saving](patterns.md#sending-and-saving) | `queryClient.test.tsx` |
+| SAVE-6 | An error says in words what did not work, why, and what helps. Never a code alone, never the text of the browser, never blame | [Sending and saving](patterns.md#sending-and-saving) | `send.test.ts`, `rules.test.ts` |
+| SAVE-7 | Changes save themselves. "Save" is only for forms that are sent as a whole; elsewhere the last button is "Done", and the state of saving is visible | [Sending and saving](patterns.md#sending-and-saving) | `ProjectSettingsDialog.test.tsx` |
+| SAVE-8 | The interface waits for the server only with what cannot be taken back, costs money or time, or goes to other people | [Sending and saving](patterns.md#sending-and-saving) | Eye |
+| SAVE-9 | Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the device until the server has them | [State of saving](components.md#state-of-saving) | Eye |
+
+## Photos
+
+| No. | Rule | More | Check |
+| --- | --- | --- | --- |
+| PHOTO-1 | Around a photo there is nothing bright or colourful. The ground of a photo that is edited is a gray without colour | [Photos](patterns.md#photos) | Eye |
+| PHOTO-2 | Nothing covers a photo without need. "Only the photo" (F) hides all controls | [Photos](patterns.md#photos) | Eye |
+| PHOTO-3 | While a sharper version loads, the smaller one stays visible, and its room is reserved | [Photos](patterns.md#photos) | Eye |
+| PHOTO-4 | Text and icons on a photo are white on `--photo-control`. Without it, no text is put on a photo | [On photos](foundations.md#on-photos) | `designSystem.test.ts` |
+| PHOTO-5 | An open photo has square corners | [Shapes](foundations.md#shapes) | Eye |
+| PHOTO-6 | On a tile, the type is at the top left, the rating at the bottom left, and the mark for choosing at the top right | [Cards and tiles](components.md#cards-and-tiles) | Eye |
+| PHOTO-7 | A photo that could not be read shows a sign and words, never an empty area | [Cards and tiles](components.md#cards-and-tiles) | Eye |
+| PHOTO-8 | Stars, pick, reject and colour label stand in this order everywhere | [Controls on photos](components.md#controls-on-photos) | Eye |
+| PHOTO-9 | An open photo looks and works the same wherever it was opened from | [Photos](patterns.md#photos) | Eye |
+| PHOTO-10 | In a strip of photos, the open one is in the middle, so that the next ones can be seen | [Photos](patterns.md#photos) | Eye |
+
+## Mouse, finger and keys
+
+| No. | Rule | More | Check |
+| --- | --- | --- | --- |
+| INPUT-1 | No gesture, hover, right-click or key is the only way to a function. Each also has a button that can be seen | [Three ways in](interactions.md#three-ways-in) | Eye |
+| INPUT-2 | On a phone, a tap on a photo opens it. On a desktop, in a project, a click chooses it and a double click or Enter opens it | [A photo in a grid](interactions.md#a-photo-in-a-grid) | Eye |
+| INPUT-3 | Holding a finger on a photo in a grid begins to choose. It never opens a menu there. The specification `context-menus` demands this | [A photo in a grid](interactions.md#a-photo-in-a-grid) | Eye |
+| INPUT-4 | An open photo answers the same everywhere: wheel and pinch zoom at their place, a drag moves a zoomed photo, a double click or two taps go closer and back, a swipe or the arrow keys lead to the next photo | [An open photo](interactions.md#an-open-photo) | Eye |
+| INPUT-5 | One tap on an open photo hides all controls, and one more brings them back. A computer has the key F and a button for it | [An open photo](interactions.md#an-open-photo) | Eye |
+| INPUT-6 | Escape leaves one thing with each press, the innermost first, and never something the user does not see | [An open photo](interactions.md#an-open-photo) | Eye |
+| INPUT-7 | The keys of a page work wherever the focus is, and do nothing while somebody writes or while a dialog or menu is open | [Keys](interactions.md#keys) | Eye |
+| INPUT-8 | While files are dragged over a page that takes them, the whole page says what a drop will do. There is always a button that does the same | [Files from the computer](interactions.md#files-from-the-computer) | Eye |
+| INPUT-9 | What can be dragged on a photo has a handle of at least 44 px, and can be focused and moved with the arrow keys | [Tools on the photo](interactions.md#tools-on-the-photo) | Eye |
+
+## Editing a photo
+
+| No. | Rule | More | Check |
+| --- | --- | --- | --- |
+| EDIT-1 | A slider has its label on the left and its value on the right. A scale with a middle rests there and shows a sign | [A slider](interactions.md#a-slider) | Eye |
+| EDIT-2 | The photo follows a slider while it moves | [A slider](interactions.md#a-slider) | Eye |
+| EDIT-3 | A changed value is bold and has its reset beside it. A double click on the slider resets it as well | [A slider](interactions.md#a-slider) | Eye |
+| EDIT-4 | A value can be typed: Enter saves, Escape leaves it as it was, and a number outside of the scale becomes its end | [A slider](interactions.md#a-slider) | Eye |
+| EDIT-5 | One movement of a slider is one step for undo, however long it takes | [A slider](interactions.md#a-slider) | Eye |
+| EDIT-6 | After a slider was moved with the mouse or a finger, the keys belong to the photos again. A slider reached with Tab keeps the arrow keys | [Keys](interactions.md#keys) | Eye |
+| EDIT-7 | The tools stand in the order in which a photo is worked on, the same on every device. The first are open, the rare ones closed, and what the user opened stays open. A tool that changed something is marked | [Order](interactions.md#order) | Eye |
+| EDIT-8 | Every tool that sets values can reset them, with "Reset" at its end | [A slider](interactions.md#a-slider) | Eye |
+| EDIT-9 | A tool on the photo is started by a button that stays pressed, shows what the pointer will do, leaves the pointer and the keys nothing else to do meanwhile, and ends with Escape or the same button. Only one is on at a time, and its controls are in sight | [Tools on the photo](interactions.md#tools-on-the-photo) | Eye |
+| EDIT-10 | `Ctrl+Z` takes back the last step, whatever it was, and a notice says what it was | [Undo, copy, compare](interactions.md#undo-copy-compare) | Eye |
+| EDIT-11 | Nothing inside an edit asks before it deletes, because every step can be taken back | [Undo, copy, compare](interactions.md#undo-copy-compare) | Eye |
+| EDIT-12 | Edits can be copied from one photo to all chosen ones, as one step | [Undo, copy, compare](interactions.md#undo-copy-compare) | Eye |
+
+## Layers and masks
+
+| No. | Rule | More | Check |
+| --- | --- | --- | --- |
+| LAYER-1 | The list of layers is in sight while a photo is edited. It is not one closed tool among twenty | [Layers and masks](interactions.md#layers-and-masks) | Eye |
+| LAYER-2 | The list has one row for each layer, the top one first, and "Photo" last. A row shows whether the layer counts, its name and its opacity, and a click on the name chooses it | [Layers and masks](interactions.md#layers-and-masks) | Eye |
+| LAYER-3 | It is always said what the sliders change: the panel names the chosen layer, and one press leads back to the whole photo. What does not work on a layer is not offered there | [Layers and masks](interactions.md#layers-and-masks) | Eye |
+| LAYER-4 | The mask can be seen on the photo while it is made, and can be shown and hidden at any time with one press and with a key | [Layers and masks](interactions.md#layers-and-masks) | Eye |
+| LAYER-5 | Painting and erasing are two states of one brush. Its size and its soft edge can be changed without leaving the photo | [Layers and masks](interactions.md#layers-and-masks) | Eye |
+| LAYER-6 | A new layer is chosen at once, its tool is on, and its mask is shown | [Layers and masks](interactions.md#layers-and-masks) | Eye |
+| LAYER-7 | Layers are edits like all others: saved by themselves, taken back with `Ctrl+Z`, reset, and copied to other photos | [Layers and masks](interactions.md#layers-and-masks) | Eye |
+| LAYER-8 | What a layer cannot have more of is said before the limit is reached | [Layers and masks](interactions.md#layers-and-masks) | Eye |
+
+## Suggestions of the AI
+
+| No. | Rule | More | Check |
+| --- | --- | --- | --- |
+| AI-1 | Everything from the AI has the colour `--ai`, the spark and a dashed border. Nothing else has them | [Suggestions of the AI](patterns.md#suggestions-of-the-ai) | Eye |
+| AI-2 | A suggestion never looks like a rating of the user, and disappears once the user has decided | [Suggestions of the AI](patterns.md#suggestions-of-the-ai) | Eye |
+| AI-3 | The AI changes nothing on its own. "Use" takes a suggestion over, and it can be undone | [Suggestions of the AI](patterns.md#suggestions-of-the-ai) | Eye |
+| AI-4 | A suggestion says why. The reasons are closed at first and open with one press | [Suggestions of the AI](patterns.md#suggestions-of-the-ai) | Eye |
+| AI-5 | The assistant is in reach on every page, and the photo stays visible beside it | [Suggestions of the AI](patterns.md#suggestions-of-the-ai) | Eye |
+| AI-6 | Without AI, nothing of it is visible, and nothing is missing | [Suggestions of the AI](patterns.md#suggestions-of-the-ai) | Eye |
+| AI-7 | Before the AI works on photos, the interface says where they go, how long it takes and what it uses up | [Suggestions of the AI](patterns.md#suggestions-of-the-ai) | Eye |
+
+## Keyboard and screen readers
+
+| No. | Rule | More | Check |
+| --- | --- | --- | --- |
+| KEY-1 | Everything works with the keyboard, in the order in which it is seen | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | Eye |
+| KEY-2 | Escape closes the top level only. Arrow keys move in menus, tabs and grids. Enter confirms | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | Eye |
+| KEY-3 | The focus is always visible, as the ring in `--focus`. It is never removed without a replacement | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | `rules.test.ts` |
+| KEY-4 | The elements of HTML come before `role`. A `div` with `onClick` is not a button | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | Eye |
+| KEY-5 | A shortcut is one letter, does nothing while the user writes, is named in the `title` of its button, and is in the list that `?` shows | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | Eye |
+| KEY-6 | One letter means the same on every page | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | Eye |
+| KEY-7 | Every page has one `h1`. Pictures have an `alt`, which is empty if the name is beside them | [Keyboard and screen readers](patterns.md#keyboard-and-screen-readers) | Eye |
+| KEY-8 | Text has a contrast of 4.5 to 1; icons, marks and the focus ring 3 to 1 | [Colours](foundations.md#colours) | `designSystem.test.ts` |
+| KEY-9 | Everything still works with reduced motion | [Motion](foundations.md#motion) | Eye |
+
+## Wording
+
+| No. | Rule | More | Check |
+| --- | --- | --- | --- |
+| WORD-1 | Texts are short, friendly and without jargon: "Could not save the photo.", not "Asset persistence failed" | [Wording](patterns.md#wording) | Eye |
+| WORD-2 | Every text of the interface is written in English and has a translation. The specification `interface-language` demands this | [Wording](patterns.md#wording) | `texts.test.ts` |
+| WORD-3 | Capitals only at the beginning: "Move to trash" | [Wording](patterns.md#wording) | Eye |
+| WORD-4 | Buttons are verbs. Titles are nouns, or the same words as the button that opened them | [Wording](patterns.md#wording) | Eye |
+| WORD-5 | "…" at the end means: something is still asked, or it is still working | [Wording](patterns.md#wording) | Eye |
+| WORD-6 | Numbers have the right form: "1 photo", "2 photos" | [Wording](patterns.md#wording) | Eye |
+| WORD-7 | One word for one thing, as the list of words says: photo, project, library, edit, info, pick | [Wording](patterns.md#wording) | `words.test.ts`, `rules.test.ts` |
+| WORD-8 | Names are cut, with the full name in the `title`. Messages and buttons are never cut | [Text](foundations.md#text) | Eye |
+| WORD-9 | Dates and numbers are in the language of the interface, not of the browser | [Wording](patterns.md#wording) | `rules.test.ts` |
+| WORD-10 | The label of a switch names what is on, not the state: "Reachable in this network" | [Checkbox and switch](components.md#checkbox-and-switch) | Eye |
+
+## Fields and choices
+
+| No. | Rule | More | Check |
+| --- | --- | --- | --- |
+| FORM-1 | Every field has a visible label above it. The placeholder is only an example | [Fields](components.md#fields) | Eye |
+| FORM-2 | An error is below its field and says what to do. After submitting, the field gets the focus | [Fields](components.md#fields) | Eye |
+| FORM-3 | A field sets `type`, `autocomplete` and `enterkeyhint`, so that a phone shows the right keyboard | [Fields](components.md#fields) | Eye |
+| FORM-4 | One of many is chosen with the `select` of the browser | [Fields](components.md#fields) | Eye |
+| FORM-5 | Segments are for 2 to 4 choices with short names, and one is always chosen | [Segments](components.md#segments) | Eye |
+| FORM-6 | Tabs change what a panel shows, segments change how it is shown | [Tabs](components.md#tabs) | Eye |
+| FORM-7 | A chip turns a tag or a filter on and off. It never starts an action | [Chip](components.md#chip) | Eye |
+| FORM-8 | A checkbox counts when its form is sent. A switch works at once and is `SwitchRow.tsx`: the label on the left, the switch at the right end of the section, what it means as a second line of the same label | [Checkbox and switch](components.md#checkbox-and-switch) | `settingsForms.test.ts`, `formBlocks.test.tsx` |
+| FORM-9 | A choice that needs a second line is `OptionCards.tsx`, a group of option cards around radio buttons. Radio buttons with a second line never stand without a card | [Option cards](components.md#option-cards) | `formBlocks.test.tsx` |
+| FORM-10 | Above every list that is filtered stands how many entries are left, each filter to remove, and "Clear all" | [Active filters](components.md#active-filters) | Eye |
+| FORM-11 | What the browser draws has its look in `components.css`, without a class | [What browsers draw](foundations.md#what-browsers-draw) | `rules.test.ts` |
+| FORM-12 | What takes steps to turn on, such as a password or a sign-in, is a button with verb and object, not a switch. `StateSign.tsx` beside it says "On" or "Off" | [Checkbox and switch](components.md#checkbox-and-switch) | `accounts.test.tsx`, `ai.test.tsx` |
+
+## Lists, cards and tiles
+
+| No. | Rule | More | Check |
+| --- | --- | --- | --- |
+| LIST-1 | A row is at least 44 px high, and the whole row can be tapped | [Lists and data](components.md#lists-and-data) | Audit |
+| LIST-2 | A tap anywhere on a tile opens it. Its menu is a button of its own | [Cards and tiles](components.md#cards-and-tiles) | Eye |
+| LIST-3 | A card has a line and no shadow. There is no card in a card | [Cards and tiles](components.md#cards-and-tiles) | Eye |
+| LIST-4 | A table is only for wide screens. On a phone its rows become a list | [Lists and data](components.md#lists-and-data) | Eye |
+| LIST-5 | How a list is sorted is visible beside it, not hidden in the filters | [Lists and data](components.md#lists-and-data) | `photoFinder.test.tsx` |
+| LIST-6 | A list of things is `List.tsx`: one box with a line between the rows, the title of a row bold and its second line muted. One action of a row is a quiet button at its right end; more than one are a menu ⋮ there. An empty list is a sentence in the same box | [Lists and data](components.md#lists-and-data) | `formBlocks.test.tsx`, `accounts.test.tsx` |
+
+## Colours
+
+| No. | Rule | More | Check |
+| --- | --- | --- | --- |
+| COL-1 | Colours are tokens, chosen by meaning and never by look. Every element works in the light and the dark theme | [Colours](foundations.md#colours) | Eye |
+| COL-2 | A token is written without a value behind the comma: `bg-surface` | [Foundations](foundations.md) | `rules.test.ts` |
+| COL-3 | Tokens named after a colour, and `--focus-ring`, are not used in new code | [Colours](foundations.md#colours) | Eye |
+| COL-4 | A new pair of text and ground is added to `colors.ts` before it is used | [Colours](foundations.md#colours) | `designSystem.test.ts` |
+| COL-5 | The colour labels of photos are data of the user. The interface does not use them | [Colours](foundations.md#colours) | Eye |
+
+## Text
+
+| No. | Rule | More | Check |
+| --- | --- | --- | --- |
+| TEXT-1 | Text has one of the eight styles. Nothing is smaller than 11 px | [Text](foundations.md#text) | `rules.test.ts` |
+| TEXT-2 | Two weights: 400 for reading, 600 for titles and actions. 500 is for labels of fields and chips | [Text](foundations.md#text) | Eye |
+| TEXT-3 | No capitals for emphasis, no italics, no other fonts | [Text](foundations.md#text) | Eye |
+| TEXT-4 | Numbers that change use `tabular-nums`, so that nothing jumps | [Text](foundations.md#text) | Eye |
+
+## Distances and sizes
+
+| No. | Rule | More | Check |
+| --- | --- | --- | --- |
+| SPACE-1 | Distances are multiples of 4 px. 2 and 6 px are only used inside a control | [Distances](foundations.md#distances) | Eye |
+| SPACE-2 | Everything for a finger is at least 44 px high and wide. A control may look smaller if its touch area is large enough | [Distances](foundations.md#distances) | Audit |
+| SPACE-3 | On touch screens the text in fields is 16 px | [Text](foundations.md#text) | Eye |
+
+## Shapes and levels
+
+| No. | Rule | More | Check |
+| --- | --- | --- | --- |
+| SHAPE-1 | A radius is one of the tokens: pill, dialog, card, item, tile. What is inside has a smaller one than what is around it | [Shapes](foundations.md#shapes) | Eye |
+| SHAPE-2 | A line separates what lies on the page. Only what floats above it has a shadow, one of three | [Levels](foundations.md#levels) | Eye |
+| SHAPE-3 | What lies above what is said with a token, never with a number | [Levels](foundations.md#levels) | `rules.test.ts` |
+
+## Motion
+
+| No. | Rule | More | Check |
+| --- | --- | --- | --- |
+| MOTION-1 | Motion shows where something comes from or that something works. It is never decoration | [Motion](foundations.md#motion) | Eye |
+| MOTION-2 | Times come from the tokens, which are 0 with reduced motion. An animation with another time has its own rule for reduced motion | [Motion](foundations.md#motion) | Eye |
+| MOTION-3 | While a finger drags, the element follows it without delay | [Motion](foundations.md#motion) | Eye |
+
+## Icons
+
+| No. | Rule | More | Check |
+| --- | --- | --- | --- |
+| ICON-1 | Icons are drawn in the code as lines in the colour of the text: 24×24, line 1.6, round ends. Filled icons are only for a state | [Icons](foundations.md#icons) | Eye |
+| ICON-2 | One icon has one meaning everywhere. The spark only marks the AI | [Icons](foundations.md#icons) | Eye |
+| ICON-3 | An icon is 20 px in round buttons and navigation, 16 px beside text | [Icons](foundations.md#icons) | Eye |
+| ICON-4 | Beside a text, an icon is hidden from screen readers | [Icons](foundations.md#icons) | Eye |
+
+## Given up
+
+Rules that do not count any more. Their numbers stay taken.
+
+None so far. A row here has the number, what the rule said, and why it does not count any more.

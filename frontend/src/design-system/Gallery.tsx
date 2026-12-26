@@ -1,15 +1,21 @@
 import { useState, type ReactNode } from 'react'
 import ActionBar from '../components/ActionBar'
 import ActiveFilters from '../components/ActiveFilters'
+import Disclosure from '../components/Disclosure'
 import EmptyState from '../components/EmptyState'
+import List, { ListRow } from '../components/List'
 import NoticeBar from '../components/NoticeBar'
+import OptionCards from '../components/OptionCards'
 import { OverflowMenu } from '../components/OverflowMenu'
 import ProjectTile, { ProjectTileSkeleton } from '../components/ProjectTile'
+import Section from '../components/Section'
+import SectionNav from '../components/SectionNav'
 import SegmentedChoice from '../components/SegmentedChoice'
+import StateSign from '../components/StateSign'
 import StoneTrailLogo from '../components/StoneTrailLogo'
+import SwitchRow from '../components/SwitchRow'
 import ModalShell from '../components/modals/ModalShell'
 import { SuggestionBadge } from '../features/ai/suggestions'
-import StateSign from '../features/devices/StateSign'
 import { SparkIcon } from '../features/ai/SparkIcon'
 import { OverlayDialog } from '../features/workspace/components/Common'
 import KeyDataGrid from '../features/workspace/components/KeyDataGrid'
@@ -53,12 +59,26 @@ const nothing = () => {}
 const colorOf = (name: string) =>
   getComputedStyle(document.documentElement).getPropertyValue(name).trim()
 
-function Part({ title, children }: { title: string; children: ReactNode }) {
+/** A part of the gallery, with the numbers of its rules in docs/design-system/rules.md. */
+function Part({ title, rules, children }: { title: string; rules: string; children: ReactNode }) {
   return (
     <section className="space-y-4 rounded-card border border-border bg-surface p-4 lg:p-6">
-      <h2 className="text-title2">{title}</h2>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+        <h2 className="text-title2">{title}</h2>
+        <p className="text-caption text-text-muted">Rules {rules}</p>
+      </div>
       {children}
     </section>
+  )
+}
+
+/** Which form a choice has, with the case it is for. */
+function Case({ when, children }: { when: string; children: ReactNode }) {
+  return (
+    <div className="space-y-2">
+      <p className="text-footnote text-text-muted">{when}</p>
+      {children}
+    </div>
   )
 }
 
@@ -239,21 +259,137 @@ function Choices() {
         summary="4 of 23 photos"
         onClear={() => setTags([])}
       />
-      <label className="flex min-h-control max-w-sm items-center justify-between gap-3 text-body">
-        Reachable in this network
-        <input
-          type="checkbox"
-          role="switch"
-          className="switch"
-          checked={on}
-          onChange={(event) => setOn(event.target.checked)}
-        />
-      </label>
+      <SwitchRow
+        label="Reachable in this network"
+        hint="Other devices at home can open Arciva."
+        checked={on}
+        onChange={setOn}
+      />
       <label className="flex min-h-control items-center gap-2.5 text-body">
         <input type="checkbox" defaultChecked className="accent-primary" />
         Include where it was taken
       </label>
     </>
+  )
+}
+
+const PURPOSES = [
+  ['web', 'For the web', 'JPEG, 2048 px, without the place'],
+  ['print', 'For printing', 'TIFF in full size'],
+  ['archive', 'For the archive', 'The original with its edits'],
+] as const
+
+/** One of several: the same choice never has two forms. */
+function OneOfSeveral() {
+  const [view, setView] = useState('grid')
+  const [purpose, setPurpose] = useState('web')
+  return (
+    <div className="grid gap-6 lg:grid-cols-3">
+      <Case when="2 to 4 with short names: segments">
+        <SegmentedChoice
+          label="View"
+          name="gallery-view"
+          options={[
+            { value: 'grid', label: 'Grid' },
+            { value: 'list', label: 'List' },
+          ]}
+          value={view}
+          onChange={setView}
+        />
+      </Case>
+      <Case when="3 to 6 that need a second line: option cards">
+        <OptionCards
+          legend="Purpose"
+          legendHidden
+          name="gallery-purpose"
+          options={PURPOSES.map(([value, title, text]) => ({ value, title, text }))}
+          value={purpose}
+          onChange={setPurpose}
+        />
+      </Case>
+      <Case when="One of many: the list of the browser">
+        <label className="field-label">
+          Camera
+          <select className="field">
+            <option>All cameras</option>
+            <option>X-E3</option>
+            <option>X-T5</option>
+          </select>
+        </label>
+      </Case>
+    </div>
+  )
+}
+
+/** A dialog or card with several parts: every part has the same structure. */
+function Sections() {
+  const [updates, setUpdates] = useState(true)
+  return (
+    <div className="grid gap-6 lg:grid-cols-2">
+      <div>
+        <SectionNav
+          label="Parts of the example"
+          sections={[
+            { id: 'gallery-part-general', label: 'General' },
+            { id: 'gallery-part-account', label: 'Account' },
+          ]}
+        />
+        <div id="gallery-part-general" className="pt-4">
+          <Section
+            title="Updates"
+            hint="One sentence below the title says what the section is for."
+          >
+            <SwitchRow
+              label="Look for new versions"
+              hint="Works at once, so it is a switch."
+              checked={updates}
+              onChange={setUpdates}
+            />
+          </Section>
+          <Section title="Account" hint="A line and 24 px stand above every section but the first.">
+            <Section title="Second factor" hint="A section in a section is a subtitle.">
+              <div className="flex flex-wrap items-center gap-3">
+                <button type="button" className="btn btn--secondary">
+                  Turn on second factor…
+                </button>
+                <StateSign word="Off" tone="quiet" />
+              </div>
+            </Section>
+            <Disclosure title="Recent activity">
+              <List bare empty="Nothing in the last 180 days." />
+            </Disclosure>
+          </Section>
+        </div>
+      </div>
+      <div id="gallery-part-account" className="space-y-3">
+        <List label="Devices">
+          <ListRow
+            title="Firefox on Linux"
+            badges={<span className="badge badge--news">New</span>}
+            detail="Last used today · One action is a quiet button"
+            actions={[{ key: 'out', label: 'Log out', danger: true, onSelect: nothing }]}
+          />
+          <ListRow
+            title="anna@example.com"
+            badges={<span className="badge">Locked</span>}
+            detail="12 GB · More than one action is a menu"
+            actions={[
+              { key: 'password', label: 'Set password…', onSelect: nothing },
+              { key: 'unlock', label: 'Unlock account…', onSelect: nothing },
+              {
+                key: 'delete',
+                label: 'Delete account…',
+                icon: <TrashIcon />,
+                danger: true,
+                onSelect: nothing,
+              },
+            ]}
+          />
+          <ListRow title="Safari on iPhone" detail="This device" />
+        </List>
+        <List empty="An empty list is a sentence in the same box." />
+      </div>
+    </div>
   )
 }
 
@@ -268,7 +404,18 @@ function Messages({ onNotice }: { onNotice: () => void }) {
           Could not load the photos. The server does not answer.
         </p>
       </div>
-      <progress aria-label="Imported photos" max={10} value={6} />
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Case when="Known length: a bar, with the numbers in words">
+          <p className="text-body">6 of 10 photos</p>
+          <progress aria-label="Imported photos" max={10} value={6} />
+        </Case>
+        <Case when="Unknown length: a word, and a number that rises">
+          <p role="status" className="text-body">
+            Reading the folder… 1,204 files found
+          </p>
+          <div role="progressbar" aria-label="Reading the folder" className="progress-unknown" />
+        </Case>
+      </div>
       <Row>
         <span className="badge">12</span>
         <span className="rounded-tile bg-[var(--accent)] p-2">
@@ -391,7 +538,11 @@ export default function Gallery() {
       </header>
       <main className="mx-auto max-w-6xl space-y-4 p-3 lg:space-y-6 lg:p-6">
         <h1 className="text-title">Design system</h1>
-        <Part title="Text">
+        <p className="max-w-3xl text-body text-text-muted">
+          Every element, drawn by the code of the application. The numbers lead to the rules in
+          docs/design-system/rules.md: name them in a review.
+        </p>
+        <Part title="Text" rules="TEXT-1 to TEXT-4">
           <ul className="space-y-2">
             {TEXT_STYLES.map(([style, name, use]) => (
               <li key={style} className="flex flex-wrap items-baseline gap-x-4">
@@ -403,22 +554,28 @@ export default function Gallery() {
             ))}
           </ul>
         </Part>
-        <Part title="Buttons">
+        <Part title="Buttons" rules="BTN-1 to BTN-10, MENU-1 to MENU-10">
           <Buttons />
         </Part>
-        <Part title="Fields">
+        <Part title="Fields" rules="FORM-1 to FORM-4">
           <Fields />
         </Part>
-        <Part title="Choices">
+        <Part title="One of several" rules="FORM-4, FORM-5, FORM-9">
+          <OneOfSeveral />
+        </Part>
+        <Part title="Choices" rules="FORM-5 to FORM-10">
           <Choices />
         </Part>
-        <Part title="Messages">
+        <Part title="Sections and lists" rules="LAY-15, LAY-16, NAV-7, BTN-11, FORM-12, LIST-6">
+          <Sections />
+        </Part>
+        <Part title="Messages" rules="FB-3 to FB-12">
           <Messages onNotice={() => setNotice({ message: '3 photos moved to the trash.' })} />
         </Part>
-        <Part title="Photos and editing">
+        <Part title="Photos and editing" rules="PHOTO-6, PHOTO-8, EDIT-1 to EDIT-4">
           <Photos />
         </Part>
-        <Part title="Dialogs and bars">
+        <Part title="Dialogs and bars" rules="DLG-5 to DLG-8, SEL-7">
           <Row>
             <button type="button" className="btn btn--secondary" onClick={() => setDialog('modal')}>
               Open a dialog
@@ -459,7 +616,7 @@ export default function Gallery() {
             ]}
           />
         </Part>
-        <Part title="Shapes and shadows">
+        <Part title="Shapes and shadows" rules="SHAPE-1 to SHAPE-3">
           <Row>
             <span className="rounded-tile border border-border p-4 text-caption">tile</span>
             <span className="rounded-item border border-border p-4 text-caption">item</span>
@@ -470,7 +627,7 @@ export default function Gallery() {
             <span className="rounded-card p-4 text-caption shadow-dialog">dialog</span>
           </Row>
         </Part>
-        <Part title="Colors">
+        <Part title="Colors" rules="COL-1 to COL-5, KEY-8">
           <Colors />
         </Part>
       </main>

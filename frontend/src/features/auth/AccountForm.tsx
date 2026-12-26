@@ -31,12 +31,15 @@ export const OwnPassword = (props: { autoFocus?: boolean }) => (
 export default function AccountForm({
   action,
   danger = false,
+  main = false,
   onSubmit,
   onCancel,
   children,
 }: {
   action: string
   danger?: boolean
+  /** On a page where this is the one thing to do. In a section, no button is filled. */
+  main?: boolean
   onSubmit: (data: FormData) => Promise<void>
   onCancel: () => void
   children: ReactNode
@@ -58,23 +61,24 @@ export default function AccountForm({
   }
 
   return (
-    <form onSubmit={submit} className="max-w-sm space-y-3">
+    <form onSubmit={submit} className="space-y-3">
       {children}
       {error ? (
         <p role="alert" className="field-error">
           {error}
         </p>
       ) : null}
+      {/* As in every dialog: the way out on the left, the action on its right. */}
       <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={onCancel} className="btn btn--secondary">
+          {t('Cancel')}
+        </button>
         <button
           type="submit"
           disabled={pending}
-          className={`btn ${danger ? 'btn--danger' : 'btn--primary'}`}
+          className={`btn ${danger ? 'btn--danger-plain' : main ? 'btn--primary' : 'btn--secondary'}`}
         >
           {action}
-        </button>
-        <button type="button" onClick={onCancel} className="btn btn--secondary">
-          {t('Cancel')}
         </button>
       </div>
     </form>

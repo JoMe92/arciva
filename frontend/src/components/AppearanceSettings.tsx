@@ -8,6 +8,7 @@ import {
   type ThumbSize,
 } from '../shared/thumbSize'
 import { setPhotoGround, usePhotoGround, type PhotoGround } from '../shared/photoGround'
+import Section from './Section'
 import SegmentedChoice from './SegmentedChoice'
 import { t } from '../shared/i18n'
 
@@ -37,8 +38,7 @@ export default function AppearanceSettings() {
   const thumbSize = useThumbSize()
   const ground = usePhotoGround()
   return (
-    <section className="space-y-3">
-      <h3 className="text-[15px] font-semibold">{t('Appearance')}</h3>
+    <Section title={t('Appearance')} hint={t('Light or dark. “System” follows this device.')}>
       <SegmentedChoice
         label={t('Appearance')}
         name="appearance"
@@ -46,23 +46,23 @@ export default function AppearanceSettings() {
         value={preference}
         onChange={setPreference}
       />
-      {preference === 'system' ? (
-        <p className="text-[13px] text-[var(--text-muted,#6B645B)]">{t('Follows this device.')}</p>
-      ) : null}
-      <h4 className="pt-1 text-[14px] font-semibold">{t('Around an open photo')}</h4>
-      <SegmentedChoice
-        label={t('Around an open photo')}
-        name="photo-ground"
-        options={GROUNDS}
-        value={ground}
-        onChange={setPhotoGround}
-      />
-      <p className="text-[13px] text-[var(--text-muted,#6B645B)]">
-        {t('A neutral gray, so that you see the colors of the photo as they are.')}
-      </p>
+      <Section
+        title={t('Around an open photo')}
+        hint={t('A neutral gray, so that you see the colors of the photo as they are.')}
+      >
+        <SegmentedChoice
+          label={t('Around an open photo')}
+          name="photo-ground"
+          options={GROUNDS}
+          value={ground}
+          onChange={setPhotoGround}
+        />
+      </Section>
       {compact ? (
-        <>
-          <h4 className="pt-1 text-[14px] font-semibold">{t('Thumbnails')}</h4>
+        <Section
+          title={t('Thumbnails')}
+          hint={t('You can also pinch with two fingers on the photos.')}
+        >
           <SegmentedChoice
             label={t('Thumbnails')}
             name="thumbnails"
@@ -70,11 +70,8 @@ export default function AppearanceSettings() {
             value={namedThumbSize(thumbSize)}
             onChange={(size) => setThumbSize(THUMB_SIZES[size])}
           />
-          <p className="text-[13px] text-[var(--text-muted,#6B645B)]">
-            {t('Or pinch with two fingers on the photos.')}
-          </p>
-        </>
+        </Section>
       ) : null}
-    </section>
+    </Section>
   )
 }

@@ -36,7 +36,7 @@ export default function SignIn({ program, command }: { program: string; command:
         {navigator.clipboard ? (
           <button
             type="button"
-            className="btn btn--primary"
+            className="btn btn--secondary"
             onClick={() =>
               void navigator.clipboard.writeText(command).then(
                 () => setCopied(true),

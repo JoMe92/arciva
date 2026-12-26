@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { fetchStorageSpace } from '../shared/api/storageSpace'
 import { formatBytes } from '../shared/formatBytes'
 import { count, t } from '../shared/i18n'
+import Section from './Section'
 
 const ALMOST_FULL = 10 * 1024 ** 3
 
@@ -14,12 +15,14 @@ export default function StorageSettings() {
     refetchInterval: 10_000,
   })
   return (
-    <section className="space-y-3 border-t border-border pt-5">
-      <h3 className="text-[15px] font-semibold">{t('Storage')}</h3>
+    <Section
+      title={t('Storage')}
+      hint={t('How full the disk of the server is, and how many more photos fit on it.')}
+    >
       {data ? (
         <>
           <progress aria-label={t('Used storage')} max={data.total_bytes} value={data.used_bytes} />
-          <p className="flex flex-wrap justify-between gap-x-4 text-[13px]">
+          <p className="flex flex-wrap justify-between gap-x-4 text-footnote">
             <span>
               {t('{value} of {value2} used', {
                 value: formatBytes(data.used_bytes),
@@ -31,7 +34,7 @@ export default function StorageSettings() {
             </span>
           </p>
           {data.photos_left !== null && data.photo_bytes !== null ? (
-            <p className="text-[13px] text-text-muted">
+            <p className="text-footnote text-text-muted">
               {count(
                 data.photos_left,
                 'Room for about {n} more photo. Your latest ones take {value} each, with previews.',
@@ -51,10 +54,10 @@ export default function StorageSettings() {
           {error.message}
         </p>
       ) : (
-        <p role="status" className="text-[13px] text-text-muted">
+        <p role="status" className="text-footnote text-text-muted">
           {t('Checking the storage…')}
         </p>
       )}
-    </section>
+    </Section>
   )
 }

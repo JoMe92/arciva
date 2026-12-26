@@ -60,7 +60,7 @@ The settings SHALL be reachable from the header of the project overview, library
 - **THEN** it contains the settings
 
 ### Requirement: Know where you are and find help
-The tab of the browser SHALL be named after the open page or project. The menu of every page SHALL lead to the user guide. "Log out" SHALL be an entry of a menu, so that one wrong press does not end the session.
+The tab of the browser SHALL be named after the open page or project. The menu of every page SHALL lead to the user guide. "Log out" SHALL be an entry of a menu, so that one wrong press does not end the session, and SHALL name the account.
 
 #### Scenario: Two projects in two tabs
 - **WHEN** a user opens the projects "Lisbon trip" and "Wedding" in two tabs

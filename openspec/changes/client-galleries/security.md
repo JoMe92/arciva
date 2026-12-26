@@ -22,7 +22,7 @@ What cannot be prevented: a gallery host that was taken over can show visitors a
 | Texts of the page | Client and note of the project |
 | Fingerprint of the link | The link itself, except while a visitor uses it |
 | Hash of the password, made for this host | The hash that the server uses |
-| Public key of the server | A secret that opens the home |
+| SHA-256 of the key of the server | A secret that opens the home |
 | Names, marks and comments until they are fetched, and as long as the gallery shows them | Accounts, library IDs |
 
 ## Measures
@@ -53,21 +53,22 @@ What cannot be prevented: a gallery host that was taken over can show visitors a
 **The program**
 
 - No decoder of photos: it never opens a file, and checks only SHA-256 and size. It runs without root, with a read-only system.
-- A limit for the space of each server, and 1 GB that stays free.
+- 50 MB of the volume stay free for the database.
 - Updates are the task of whoever runs it. Arciva shows when the version of the gallery host is old. Both sides have to understand one version before.
 
 **Files that visitors load**
 
 - Every picture is rendered again from its pixels. What was hidden in an original does not come along.
-- Visitors cannot send files. The gallery host takes files only with the signature of the server, and compares their SHA-256.
+- Visitors cannot send files. The gallery host takes files only with the key of the server, and compares their SHA-256.
 - The server at home never loads a file from the gallery host for use, only text and numbers.
 - **Samples:** Arciva loads some pictures through the public link from time to time and compares their SHA-256. This finds simple changes. A clever attacker can answer Arciva differently than others.
 - **Emergency:** one button takes all galleries offline. A host that was taken over can ignore it, so the instructions say how to stop the application at the provider.
 
 **On Fly.io**
 
-- An organisation of its own, because other applications in the same one reach the machine through the private network and can invent addresses in `Fly-Client-IP`.
-- A second factor for the account, and a token for deploying that is valid for this application only. Whoever has the account has the gallery host.
+- Other applications in the same organisation reach the machine through the private network and can invent addresses in `Fly-Client-IP`. That weakens the limit for wrong passwords, nothing else. The personal organisation is fine if only trusted applications run in it.
+- The token for the setup can do everything in the account. Arciva uses it once, never stores or logs it, and the instructions say to delete it.
+- A second factor for the account. Whoever has the account has the gallery host.
 - HTTPS ends at the proxy of Fly.io. One machine, one volume, region Frankfurt. Caddy is not needed there.
 - A limit for traffic in the program, because every GB costs. Whether Fly.io can stop at a fixed sum was not found out.
 - Before the first real client, somebody independent should read the code.

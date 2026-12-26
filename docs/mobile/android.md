@@ -90,6 +90,7 @@ The app keeps the lists and pictures that it gets from the server, and answers w
 
 - At the start, the list of projects and the library are shown at once with what the phone has kept, while the server is asked. The interface asks for this with the header `X-Arciva-Kept: first`, see `requestKept` in `frontend/src/shared/api/early.ts`. A project waits for the server, because nobody should edit an old state of it.
 - A server that has not answered is asked again after 10 seconds, so pages do not wait for it. A proxy that does not reach Arciva counts as no answer.
+- Without a connection, the interface asks `has` of `OfflinePlugin.kt` which addresses the phone has kept, and marks photos and projects with it, see `frontend/src/shared/photoPlaces.ts`. What counts is the large preview, because a small picture alone is no use when a photo is opened.
 - When the server is back, the waiting edits are sent before anything is loaded again. Otherwise the older edits of the server would show for a moment, and the next change would start from them.
 - Pictures and lookup tables are asked for only once, because their address names their version. A RAW photo with a camera profile is an exception: the server is asked first, as an update of Arciva may develop it in another way.
 - The login of the last session counts. After a logout, nothing is left on the phone, and an answer that comes later is not kept. If the login ends, nothing is shown until the next one.

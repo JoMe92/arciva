@@ -13,9 +13,7 @@ import { InspectorRailButton, RailDivider } from './Buttons'
 import { withChanges } from './ChangeableFacts'
 import { colorName } from '../../../shared/colorName'
 import KeyDataGrid from './KeyDataGrid'
-import SegmentedChoice from '../../../components/SegmentedChoice'
 import Tabs from '../../../components/Tabs'
-import FilmIcon from '../../../shared/icons/FilmIcon'
 import { PanelSection } from './PanelSection'
 import { Photo, InspectorField, MetadataSummary, ProjectRef, ColorTag } from '../types'
 import { COLOR_MAP } from '../utils'
@@ -37,10 +35,14 @@ const RIGHT_METADATA_SECTION_ID = `${RIGHT_PANEL_ID}-metadata`
 
 type RightPanelTarget = 'keyData' | 'projects' | 'metadata'
 
-export type InspectorTab = 'details' | 'film' | 'quick-fix'
+export type InspectorTab = 'details' | 'quick-fix'
 
 type QuickFixControlsProps = {
   photo?: ProfilePhoto | null
+  /** Whether to offer the development of film. */
+  film?: boolean
+  /** Counts how often the user asked for it with its key. */
+  filmAsked?: number
   onStartCrop: () => void
   onTurn: (quarters: 1 | 3) => void
   onMirror: (axis: MirrorAxis) => void
@@ -64,6 +66,8 @@ type QuickFixControlsProps = {
   canRedo?: boolean
   onUndo?: () => void
   onRedo?: () => void
+  histogram?: React.ReactNode
+  histogramSwitch?: { on: boolean; onToggle: () => void }
   onCopyEdits?: () => void
   onPasteEdits?: () => void
 }
@@ -116,7 +120,7 @@ export function InspectorPanel({
   metadataError,
   mode = 'sidebar',
   quickFixControls,
-  filmPanel,
+  onChangeFilmData,
   activeTab: activeTabProp,
   onActiveTabChange,
   onLiveQuickFixChange,
@@ -146,8 +150,8 @@ export function InspectorPanel({
   metadataError: string | null
   mode?: 'sidebar' | 'mobile'
   quickFixControls?: QuickFixControlsProps | null
-  /** The tools of the film studio, while it is open. */
-  filmPanel?: React.ReactNode
+  /** Asks for the film data of the photo, or of all selected ones. */
+  onChangeFilmData?: () => void
   activeTab?: InspectorTab
   onActiveTabChange?: (tab: InspectorTab) => void
   onLiveQuickFixChange?: (state: QuickFixState | null) => void
@@ -333,7 +337,6 @@ export function InspectorPanel({
                 panelId={RIGHT_PANEL_CONTENT_ID}
                 tabs={[
                   { value: 'details', label: t('Info') },
-                  ...(filmPanel ? [{ value: 'film' as const, label: t('Film') }] : []),
                   { value: 'quick-fix', label: t('Edit') },
                 ]}
                 value={activeTab}
@@ -342,20 +345,6 @@ export function InspectorPanel({
             </header>
           ) : null}
           <div id={RIGHT_PANEL_CONTENT_ID} className="flex min-h-0 flex-1 flex-col">
-            {isMobilePanel && filmPanel && activeTab !== 'details' ? (
-              <div className={`shrink-0 pb-2 ${activeTab === 'film' ? 'px-3 pt-3' : ''}`}>
-                <SegmentedChoice
-                  label={t('Tools')}
-                  name="film-studio-tools"
-                  options={[
-                    { value: 'film', label: t('Film') },
-                    { value: 'quick-fix', label: t('Fine-tune') },
-                  ]}
-                  value={activeTab}
-                  onChange={setActiveTab}
-                />
-              </div>
-            ) : null}
             {activeTab === 'details' ? (
               <div className="flex flex-1 min-h-0 flex-col overflow-y-auto overflow-x-hidden">
                 <PanelSection
@@ -385,6 +374,17 @@ export function InspectorPanel({
                   {hasSelection ? (
                     <>
                       <KeyDataGrid rows={keyDataRows} />
+                      {onChangeFilmData ? (
+                        <button
+                          type="button"
+                          onClick={onChangeFilmData}
+                          className="btn btn--secondary btn--compact mt-3 w-full"
+                        >
+                          {selectionCount > 1
+                            ? t('Film data of {selectionCount} photos', { selectionCount })
+                            : t('Change film data')}
+                        </button>
+                      ) : null}
                       {about ? <div className="mt-3">{about}</div> : null}
                     </>
                   ) : (
@@ -432,14 +432,14 @@ export function InspectorPanel({
               <p className="p-3 text-body text-text-muted">
                 {t('Videos can be watched, rated and exported, but not edited.')}
               </p>
-            ) : activeTab === 'film' ? (
-              filmPanel
             ) : (
               <QuickFixPanel
                 compact={isMobilePanel}
                 hasSelection={hasSelection}
                 selectionCount={selectionCount}
                 photo={quickFixControls?.photo}
+                film={quickFixControls?.film}
+                filmAsked={quickFixControls?.filmAsked}
                 onStartCrop={quickFixControls?.onStartCrop ?? (() => {})}
                 onTurn={quickFixControls?.onTurn}
                 onMirror={quickFixControls?.onMirror}
@@ -464,6 +464,8 @@ export function InspectorPanel({
                 canRedo={quickFixControls?.canRedo}
                 onUndo={quickFixControls?.onUndo}
                 onRedo={quickFixControls?.onRedo}
+                histogram={quickFixControls?.histogram}
+                histogramSwitch={quickFixControls?.histogramSwitch}
                 onCopyEdits={quickFixControls?.onCopyEdits}
                 onPasteEdits={quickFixControls?.onPasteEdits}
               />
@@ -480,14 +482,6 @@ export function InspectorPanel({
           {collapsed ? (
             <InspectorRail
               onExpand={onExpand}
-              onFilm={
-                filmPanel
-                  ? () => {
-                      setActiveTab('film')
-                      onExpand()
-                    }
-                  : undefined
-              }
               onKeyData={() => handleRailSelect('keyData')}
               onProjects={otherProjects.length ? () => handleRailSelect('projects') : undefined}
               onMetadata={() => handleRailSelect('metadata')}
@@ -514,13 +508,11 @@ function ColorLabelValue({ value }: { value: ColorTag }) {
 
 function InspectorRail({
   onExpand,
-  onFilm,
   onKeyData,
   onProjects,
   onMetadata,
 }: {
   onExpand: () => void
-  onFilm?: () => void
   onKeyData: () => void
   onProjects?: () => void
   onMetadata: () => void
@@ -540,13 +532,6 @@ function InspectorRail({
         <RailDivider />
       </div>
       <div className="mt-3 flex flex-1 flex-col items-center gap-2">
-        {onFilm ? (
-          <InspectorRailButton
-            icon={<FilmIcon className="h-4 w-4" />}
-            label={t('Film')}
-            onClick={onFilm}
-          />
-        ) : null}
         <InspectorRailButton
           icon={<InfoIcon className="h-4 w-4" />}
           label={t('Key data')}

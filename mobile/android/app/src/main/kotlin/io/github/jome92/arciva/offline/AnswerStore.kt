@@ -47,6 +47,9 @@ class AnswerStore(private val folder: File, private val leastSpace: Long = LEAST
         return File(folder, "${kind.name.lowercase()}/${key.take(2)}/$key")
     }
 
+    /** Unlike `find`, it does not count as used. */
+    fun has(kind: Kind, path: String): Boolean = fileOf(kind, path).isFile
+
     fun find(kind: Kind, path: String): StoredAnswer? {
         val file = fileOf(kind, path)
         val answer = read(file)?.takeIf { it.path == path } ?: return null

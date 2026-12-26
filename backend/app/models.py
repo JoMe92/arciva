@@ -123,6 +123,8 @@ class User(Base):
     )
     #: When the user last looked at the list of devices.
     devices_seen_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    #: Whether the interface offers the tools for scans of film.
+    analog_tools: Mapped[Optional[bool]] = mapped_column(Boolean, default=False)
 
 
 class UserSession(Base):
@@ -694,6 +696,19 @@ class PhotoMerge(Base):
     source_ids: Mapped[list[str]] = mapped_column(JSON, nullable=False)
 
 
+class KeptSimilar(Base):
+    """The user looked at a group of similar photos, and keeps all of them."""
+
+    __tablename__ = "kept_similar"
+
+    asset_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("assets.id", ondelete="CASCADE"), primary_key=True
+    )
+    # The same for all photos of the group. A photo that joins them later has none,
+    # so the group is shown again.
+    group_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
+
+
 class Derivative(Base):
     __tablename__ = "derivatives"
 
@@ -1002,7 +1017,8 @@ class Gallery(Base):
         DateTime(timezone=True), server_default=func.now()
     )
     total: Mapped[int] = mapped_column(Integer, nullable=False)
-    #: The finished copies in their order: asset_id, width, height.
+    #: The finished copies in their order: asset_id, width, height, version, files, and
+    #: removed. The number that visitors know is the place in this list.
     photos: Mapped[list[dict[str, Any]]] = mapped_column(
         JSON().with_variant(JSONB, "postgresql"), nullable=False
     )
@@ -1026,6 +1042,27 @@ class Gallery(Base):
     )
     #: The project the photos were shared from.
     project_id: Mapped[Optional[uuid.UUID]] = mapped_column(GUID)
+    #: On the gallery host in the internet, instead of the address of this server.
+    on_host: Mapped[Optional[bool]] = mapped_column(Boolean, default=False)
+    #: What visitors read there: a greeting, and who shares the photos.
+    text: Mapped[Optional[str]] = mapped_column(Text)
+    sender: Mapped[Optional[str]] = mapped_column(String(120))
+    stars: Mapped[Optional[bool]] = mapped_column(Boolean, default=False)
+    comments_allowed: Mapped[Optional[bool]] = mapped_column(Boolean, default=False)
+    #: Downloads are as large as the photo.
+    full_size: Mapped[Optional[bool]] = mapped_column(Boolean, default=False)
+    #: The number of the photo at the top of the page.
+    cover: Mapped[Optional[int]] = mapped_column(Integer)
+    #: The checksum of the state on the gallery host. Empty: it is not there.
+    published: Mapped[Optional[str]] = mapped_column(String(64))
+    publish_problem: Mapped[Optional[str]] = mapped_column(Text)
+    #: What visitors said there, see services/gallery_host.py.
+    feedback: Mapped[Optional[dict[str, Any]]] = mapped_column(
+        JSON().with_variant(JSONB, "postgresql")
+    )
+    feedback_number: Mapped[Optional[int]] = mapped_column(Integer)
+    #: The owner has not looked at it.
+    feedback_new: Mapped[Optional[bool]] = mapped_column(Boolean, default=False)
 
 
 class GalleryChoice(Base):

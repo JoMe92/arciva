@@ -28,7 +28,7 @@ A project SHALL add its open or selected photos to another project of the user, 
 - **THEN** the project is created with these photos, and the user chooses between opening it and staying
 
 #### Scenario: Existing project
-- **WHEN** a user chooses "Add to project…" and picks a project
+- **WHEN** a user selects 3 photos, chooses "Add 3 photos to project…" and picks a project
 - **THEN** the photos are in both projects
 
 #### Scenario: Move
@@ -76,6 +76,13 @@ Changes in the settings of a project SHALL be saved shortly after they are made 
 #### Scenario: Delete after a new name
 - **WHEN** a user changes the name of a project and chooses "Delete…" in the same dialog
 - **THEN** the name is saved first, and the question before deleting asks for the new name
+
+### Requirement: Menu of a project
+The three dots on the tile of a project SHALL open the same menu as a right-click: open it, its settings, archive, backup and delete.
+
+#### Scenario: Archive on a phone
+- **WHEN** a user taps the three dots of a project and then "Archive"
+- **THEN** the project is in the archive, and a message offers to undo it
 
 ### Requirement: Reachable project settings
 The buttons and tags in the settings of a project SHALL have a touch area at least 44 px high on touch screens.

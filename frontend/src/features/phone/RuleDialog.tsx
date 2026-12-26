@@ -11,7 +11,7 @@ import {
   type BackupStatus,
 } from '../../shared/backup'
 import { newId } from '../../shared/newId'
-import { formatDate } from '../../shared/format'
+import { formatDate, formatNumber } from '../../shared/format'
 import { t } from '../../shared/i18n'
 import { problems } from './problems'
 import { useBackupChange, withPermission } from './useBackup'
@@ -150,7 +150,7 @@ export default function RuleDialog({
                       </span>
                     ) : null}
                   </span>
-                  <span className="text-caption text-text-muted">{album.photos}</span>
+                  <span className="text-caption text-text-muted">{formatNumber(album.photos)}</span>
                 </label>
               )
             })}

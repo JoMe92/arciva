@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { AI_KEY } from '../../../ai/useAi'
@@ -29,6 +29,7 @@ function show() {
           onAdd={vi.fn()}
           onTurn={vi.fn()}
           onChangeDate={vi.fn()}
+          onChangePlace={vi.fn()}
           onExport={vi.fn()}
           onShowDetails={vi.fn()}
           onDelete={vi.fn()}
@@ -37,7 +38,6 @@ function show() {
       </MemoryRouter>
     </QueryClientProvider>
   )
-  return ACTIONS.map((name) => screen.getByRole('button', { name }).textContent)
 }
 
 beforeEach(() => {
@@ -46,10 +46,19 @@ beforeEach(() => {
 
 it('says with words what can be done with the photo', () => {
   mocks.compact = false
-  expect(show()).toEqual(ACTIONS)
+  show()
+  const words = ACTIONS.map((name) => screen.getByRole('button', { name }).textContent)
+  expect(words).toEqual(ACTIONS)
 })
 
-it('has only icons on a phone, where there is no room', () => {
+it('has its actions with words at the bottom of a phone, and the rest in a menu', () => {
   mocks.compact = true
-  expect(show()).toEqual(ACTIONS.map(() => ''))
+  show()
+  const bar = within(screen.getByRole('group', { name: 'Photo' }))
+  const buttons = bar.getAllByRole('button').map((button) => button.textContent)
+  // What removes the photo is not beside what shares it.
+  expect(buttons).toEqual(['Add', 'Info', 'Export', 'More', 'Trash'])
+  fireEvent.click(bar.getByRole('button', { name: 'More actions' }))
+  for (const name of ['Turn left', 'Turn right', 'Change date', 'Change place'])
+    expect(screen.getByRole('menuitem', { name })).toBeInTheDocument()
 })

@@ -61,6 +61,12 @@ You can also begin at a project: choose **Photos of this phone** in its menu **â
 
 Open a project, and choose **Keep on this phone** in its menu **â‹®**. Leave Arciva open until everything is loaded. Without a connection, you can then look at the photos, rate and edit them, and export them as JPEG. Your changes are sent when the server is back.
 
+While there is no connection, a sign on each photo and project says whether it is worth opening:
+
+- **Phone with a check mark:** opens from this phone. For a project, this means all its photos.
+- **Cloud:** opens only with the server. Videos always need it, and so do photos that were backed up from this phone but not opened in Arciva yet. You still find those in the gallery of the phone.
+- **A project without a sign:** some of its photos open. The signs inside show which ones.
+
 ### Import a memory card
 
 Connect the card or drive to the phone, open **Import** in a project, and choose **Memory card or drive**. Android asks for a folder. On an SD card, choose `DCIM`. With **Copy to this phone first**, you can take the card out after the copies are made. Nothing on the card is changed.
@@ -79,7 +85,7 @@ Connect the card or drive to the phone, open **Import** in a project, and choose
 
 Installing requires an `https://` address. If yours starts with `http://`, ask whoever runs the server to set up [an encrypted connection](../installation.md#use-it-from-a-phone-or-another-computer).
 
-- **Android (Chrome):** open Arciva and accept the offer to install it, or choose **Install app** in the browser menu.
+- **Android (Chrome):** open Arciva and accept the offer to install it, or choose **Install app** in the browser menu. After **Not now**, the offer waits in the settings of Arciva under **General**.
 - **iPhone and iPad (Safari):** tap **Share**, then **Add to Home Screen**.
 
 Arciva needs a connection to the server then. Without one, it opens, but does not show new photos.

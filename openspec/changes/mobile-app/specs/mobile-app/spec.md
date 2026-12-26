@@ -153,6 +153,15 @@ The app SHALL import, show, edit and export photos without a connection, and SHA
 - **WHEN** a user opens something without a connection that the phone has not kept
 - **THEN** the app says so, and does not wait for the server
 
+#### Scenario: What opens without the server
+- **WHEN** the server cannot be reached, and a user looks at the library, a project or the list of projects
+- **THEN** a cloud marks each photo that opens only with the server, a phone with a check mark each one that opens from the phone, and the message about the connection explains the cloud
+- **AND** a project has the phone only if all its photos open, the cloud only if it does not open at all, and otherwise no sign
+
+#### Scenario: Signs with a connection
+- **WHEN** the server answers again
+- **THEN** these signs disappear
+
 #### Scenario: Server is back
 - **WHEN** the server answers again
 - **THEN** changes are sent first, then what is shown is brought up to date without a new start, and no edit goes back to an older state meanwhile

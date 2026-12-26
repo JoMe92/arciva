@@ -23,7 +23,7 @@ describe('the menu of a photo', () => {
       ['Edit', true],
       ['Info', false],
       ['Paste edits', true],
-      ['Add to project…', true],
+      ['Add 3 photos to project…', true],
       ['New project from 3 photos…', false],
       ['Remove from project', true],
       ['Move to trash', false],

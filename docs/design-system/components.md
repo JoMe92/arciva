@@ -21,6 +21,7 @@ All of them have a visible focus, a pressed state and a disabled state. Keep the
 | leave a view that fills the window | The arrow at the top left, or "Close" where it plays: [Dialog](#dialog) |
 | answer [news above the page](#news-above-the-page) | `.btn--secondary`, never filled |
 | do something with chosen photos | [Action bar](#action-bar), on a page without a mode for selecting [`SelectedPhotos.tsx`](#selection) |
+| start one of 2 to 5 things that need an explanation | [Action list](#action-list) |
 | choose 1 of 2 to 4 with short names | [Segments](#segments) |
 | choose 1 of 3 to 6 that need a second line, or have long names | [Option cards](#option-cards) |
 | choose 1 of 5 or more short values | [Selection list](#fields) |
@@ -36,6 +37,7 @@ All of them have a visible focus, a pressed state and a disabled state. Keep the
 | answer or fill in before it goes on | [Dialog](#dialog) |
 | go to a date in a long list | [Date handle](#date-handle) |
 | know what happened and decide about it later | [News above the page](#news-above-the-page) |
+| see more about what a button in the header shows | [Popover](#popover) |
 | find the parts of a page, dialog or card | [Section](#section), and [jump marks](#navigation) above many of them |
 | see things of one kind, and act on one of them | [List](#lists-and-data) |
 | open what is needed rarely | [Disclosure](#panel) |
@@ -117,6 +119,7 @@ All of them have a visible focus, a pressed state and a disabled state. Keep the
 
 - With `labelled`, its label stands above it like that of a field. Leave it out only where a title directly above says the same.
 - With `disabled`, nothing can be chosen while something runs. An option can be `disabled` on its own; a `.field-hint` below then says why.
+- With `changed`, an option has a dot: something in it differs from its start (P6).
 - With `onPhoto`, it has the colours of `.btn--photo`, for the controls of a slideshow.
 - The same choice has the same names in the same order: whether a photo is cut is always "Whole photo", "Fill".
 
@@ -152,9 +155,23 @@ The whole row is the `label` and at least 44 px high, so a tap on the second lin
 
 For one choice of 3 to 6 that needs a second line, for example the purpose in `ExportDialog.tsx`, or whose names are too long for segments. A question with two answers that each need a sentence, such as what happens to the photos of a deleted project, has the same form. The same kind of choice has the same form everywhere. The gallery shows the three forms side by side, under "One of several". `OptionCards.tsx` builds them: a `fieldset` with a `legend`; every card is a `label` around a radio button, `rounded-card border border-border`, chosen with `has-checked:border-primary has-checked:bg-surface-subtle`, with a title and a second line. A button that belongs to one choice, such as "Sign in", is `side` of its card. With `dense`, two stand beside each other, for titles of one word in a narrow column. Radio buttons with a second line and without a card are not a form of their own.
 
+They only choose, and nothing opens. What starts something at once is an [action list](#action-list).
+
+## Action list
+
+`ActionList.tsx`, with `.action-list` and `.action-row`: rows with an icon, a title, a second line and an arrow, such as the ways to import photos in `ImportDialog.tsx`. Each row is a button that opens something at once.
+
+- One below the other on every screen, so that two, three or four of them leave no gap.
+- No row looks chosen: under the pointer it only gets `--surface-hover`, and the focus ring lies inside.
+- For one main action and "Cancel", use buttons.
+
+## Drop area
+
+`.drop-area` shows where files can be dropped: a dashed line in `--text-muted`, an icon and a sentence. While files are held above it, it has `data-over`, which fills it, and says what happens: "Drop to add the photos". It is only there with a mouse, and never the only way.
+
 ## Slider
 
-`SliderControl` in `QuickFixSlider.tsx` for every value on a scale: edits, the margin of a print, the volume of music. No other element has an `input` of the type `range`. The label is on the left and the value on the right. Values with a middle start there. A changed value is bold and resets with a click on it; a double click on the slider does the same.
+`SliderControl` in `QuickFixSlider.tsx` for every value on a scale: edits, the margin of a print, the volume of music. No other element has an `input` of the type `range`. The label is on the left and the value on the right. Values with a middle start there. A click on the value makes it a field for a number. A changed value is bold, with a button beside it that resets it; a double click on the slider does the same. With Shift, an arrow key moves ten steps, with Alt a tenth of one.
 
 - The photo changes while the slider moves, but only the end is one step for undo.
 - Give the value a unit where there is one, through `format`.
@@ -171,10 +188,13 @@ For one choice of 3 to 6 that needs a second line, for example the purpose in `E
 
 `OverflowMenu.tsx`, with three dots or a button with a text. It brings the arrow keys, Escape, and the return of the focus.
 
+- On a phone it opens as a sheet at the bottom, with its name above the entries.
+- What takes several photos says how many: "Print 1 photo", "Slideshow of 23 photos".
 - The most frequent entries come first, related ones form a group (`separated`), deleting is in the last group with actions on the photo.
 - An entry that cannot be used now is left out. The [specification](../../openspec/specs/adaptive-layout/spec.md) demands this, although Apple shows it disabled.
 - An entry that opens a dialog to enter more ends with "…".
 - Something that is on or off is an entry with `checked`.
+- `hint` is a second line in small letters, such as the account that "Log out" ends.
 - An entry with a key names it in `shortcut`, but only if the key works at this moment.
 - The three dots always open a menu, never a dialog. Their button is `.icon-button`, which `OverflowMenu.tsx` brings. On a page it is called "More actions", at a row or a tile "Actions for {name}".
 - An entry that deletes or removes is the last one, and has `TrashIcon`.
@@ -205,13 +225,15 @@ One line, on a desktop with the pages of the library as a second one: back or lo
 
 ## Action bar
 
-`ActionBar.tsx` takes the place of the navigation while photos are chosen on a phone. 3 to 5 actions with icon and short name, deleting is last. The full name is the `aria-label`. Everything else gets `more` and is in the menu **More**, before deleting. On a desktop, the actions of the library are above the photos by the same rule, with icon and full name: at most five and **More**.
+`ActionBar.tsx` takes the place of the navigation while photos are chosen on a phone. 3 to 5 actions with icon and short name, deleting is last. The full name is the `aria-label`. Everything else gets `more` and is in the menu **More**, before deleting. On a desktop, the actions of the library are above the photos by the same rule, with icon and full name: at most five and **More**. With `onPhoto`, the bar stands in the dark frame of an open photo, and a line keeps deleting apart.
 
 ## Selection
 
-`SelectMark.tsx` has the circle that says whether a photo is selected, white with `--primary` and a check mark. `SelectButton` is the same circle as a button for wide screens, where a click on the photo does something else: it appears below the mouse, and always for selected photos and on touch screens. Selected tiles also have a frame in `--primary` (`ring-2 ring-primary`), and are not paler than the others.
+`SelectMark.tsx` has the circle that says whether a photo is selected, white with `--primary` and a check mark. `SelectButton` is the same circle as a button for wide screens, where a click on the photo does something else: it appears below the mouse, and always for selected photos and on touch screens. With `row`, it stands at the end of a row of a list. Selected tiles also have a frame in `--primary` (`ring-2 ring-primary`), and are not paler than the others.
 
 `SelectedPhotos.tsx` is for pages where a photo can be selected at any time, such as **Similar photos** and **Where else?**. On a desktop, `SelectedAtTop` holds the top of the page in place while the photos scroll, with the number beside the actions. On a phone, `SelectedAtBottom` takes the place of the navigation: the number, and the [action bar](#action-bar) below it. What moves photos to the trash is last and not filled.
+
+Selecting works the same in the library and the trash: a click opens a photo, and the circle, `Ctrl`, `Shift` or **Select** begin a selection, in which a click selects. On a phone, a long press does it, and the actions are in the bar at the bottom. **Similar photos** is another task: there, every photo always has a button that selects it for the trash, because the photos are compared and not collected.
 
 ## Dialog
 
@@ -228,8 +250,18 @@ Both are a sheet at the bottom on a phone. [When to use a dialog](patterns.md#di
 - **A dialog that only shows something**, such as the info of a photo: `ModalShell` without an action has "Close".
 - The word for not doing it is "Cancel". Two buttons never do the same.
 - Escape and "×" close it, unless it is busy (`closeDisabled`). The focus goes in and back to the button that opened it.
+- A dialog with several views, such as `ImportDialog.tsx`, has `steady`: the same room for each of them, so that it does not jump.
 - Forms use `formId`, so that Enter sends them.
 - Confirming needs only a sentence and two buttons. To delete a project, its name is typed.
+
+## Popover
+
+`Popover.tsx`, with `.popover`: more about what its button shows, such as the ring of an import. It hangs below the button and points at it, on a phone as well.
+
+- It opens on request only, never by itself.
+- Escape and a press beside it close it, and the focus goes back to its button. When the page changes, it is closed.
+- It has no "×": closing it changes nothing. If it is about work that goes on, a sentence in it says so.
+- What ends or gives up something is a button with a verb: "Stop import", "Do not import".
 
 **Question in a panel:** `DeleteQuestion.tsx` asks before something is deleted for good where no dialog fits: a version or a look in the panel beside a photo, a piece of music in the list of a dialog. It is a `.message--warning` with one sentence about what is lost, "Keep" (`.btn--secondary`) on the left, and the deleting on its right as `.btn--danger-plain`. "Keep" has the focus. Filled red stays in the footer of a dialog.
 
@@ -251,7 +283,7 @@ A state is `StateSign.tsx`, an error `.field-error`, a problem that the user can
 
 ## Notice
 
-`NoticeBar.tsx`: one sentence at the bottom about what just happened, usually with "Undo". It leaves after 6 seconds, or 12 with an action, and waits while the pointer or the focus is on it. A failure (`failed`) has a sign in front, stays until it is closed, and offers "Try again" if that can help. Undoing the step with `Ctrl+Z` closes it as well. It never holds the only way to something important.
+`NoticeBar.tsx`: one sentence at the bottom about what just happened, usually with "Undo". It leaves after 6 seconds, or 12 with an action, and waits while the pointer or the focus is on it. A failure (`failed`) has a sign in front, stays until it is closed, and offers "Try again" if that can help. `second` is another thing to do now, such as opening the project that got the photos; "Undo" stays the first one. Undoing the step with `Ctrl+Z` closes it as well. It never holds the only way to something important.
 
 ## News above the page
 
@@ -270,15 +302,23 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 ## Progress
 
 - **Known length:** what happens in words, below it `<progress>` without any class, and below that "12 of 40" in `text-footnote text-text-muted`, or the share if there is nothing to count. Never without a `value`: it would look empty. When the length is no longer known, `.progress-unknown` takes its place.
-- **Unknown length:** a word with `role="status"`: "Loading photos…". The assistant uses `.agent-thinking`. If it can take longer than some seconds, add a number that rises, such as the files found so far, and a `div` with `.progress-unknown` and `role="progressbar"`: see `ReadingFiles.tsx`.
+- **Unknown length:** a word with `role="status"`: "Loading photos…". The assistant uses `.agent-thinking`. If it can take longer than some seconds, add a number that rises, such as the files found so far, and a `div` with `.progress-unknown` and `role="progressbar"`: see `ReadingFiles.tsx`. With reduced motion, it has stripes over the whole length, as a part that stands still looks like "half done".
+- **A question that Arciva does not ask itself**, such as that of the browser before it hands over a folder: say beforehand that it comes and why, and show the same view until it is answered, with **Cancel**. See `ReadingFiles.tsx`.
+- **Work that fills an empty page or dialog:** `ProgressState.tsx`, for both kinds. From top to bottom: icon, what happens (`text-headline`), the bar, the numbers in one line below it (`text-caption`), what comes next (`text-body`), and at most one button. `ImportProgress.tsx` and `ReadingFiles.tsx` use it.
 - **A page or list that loads:** `Loading.tsx`, one sentence that names what is loading: "Loading the galleries…". It is muted and in the middle of the free room, also in a dialog.
 - **Content that arrives:** where its shape is known, grey shapes of the same size, instead of the sentence, such as `ProjectTileSkeleton` in `ProjectTile.tsx` and `PhotoGridSkeleton` in `LoadingPhotos.tsx`.
 - **Part of a list:** `LoadingNotice` in `LoadingPhotos.tsx` says how much is there, and numbers that can still grow end with "so far".
 - There is no spinner.
 
-A long task has one fixed place, in the header of every page, and what it shows there covers no control. What only hides it says so in words, and never looks like the control that stops it.
+**A long task** goes on while the user does something else. Its one place is the ring in the header, `ProgressButton.tsx`:
 
-`ImportStatus.tsx` shows a long task on every page, so that the user can go on. `AnalysisStatus.tsx` does the same for the AI, once the photos themselves are ready. Both use `ProgressButton.tsx` in the header, and only one of them is there at a time. `ImportQueueDialog.tsx` has all details of an import, and `ImportProgress.tsx` takes the place of an empty page while its first photos are on their way.
+- It is in the header of every page, in `ProgressSlot`, and says how much is left. Only a draft on an upright phone has no room for it. Its middle shows whether the task runs, is paused, is done or needs help.
+- More about it is in its [popover](#popover). Nothing about it lies over the page by itself.
+- What the user has to know or do, such as photos that failed, is also [news above the page](#news-above-the-page): `ImportNotice.tsx`. Closing the news leaves it in the ring.
+- **Hiding never looks like ending.** An "×" beside something that runs could mean both.
+- Write "Keep Arciva open", not "this page": it can also be a program with a window of its own.
+
+`ImportStatus.tsx` is the ring of an import. `AnalysisStatus.tsx` is the one of the AI, once the photos themselves are ready, so there is only one at a time. `ImportQueueDialog.tsx` has all details of an import, and `ImportProgress.tsx` takes the place of an empty page while its first photos are on their way.
 
 ## Empty page
 
@@ -290,7 +330,7 @@ A long task has one fixed place, in the header of every page, and what it shows 
 
 ## Sign of a state
 
-`StateSign.tsx` for something that is watched, such as a computer that helps: a word with a small mark in front of it. The tone says how much it asks for: `good` is a green circle, `quiet` a hollow one, and `warning` a yellow diamond. The marks differ in shape, and the word alone is enough. Next to a warning stands a sentence that says what helps. It is also the state of a function that a button turns on: "On" is `good`, "Off" is `quiet`, and these are the only two words for it.
+`StateSign.tsx` for something that is watched, such as a computer that helps or a way in which photos are found: a word with a small mark in front of it. The tone says how much it asks for: `good` is a green circle, `quiet` a hollow one, and `warning` a yellow diamond. The marks differ in shape, and the word alone is enough. Next to a warning stands a sentence that says what helps. It is also the state of a function that a button turns on: "On" is `good`, "Off" is `quiet`, and these are the only two words for it.
 
 ## Map of devices
 
@@ -304,6 +344,7 @@ A long task has one fixed place, in the header of every page, and what it shows 
 
 - **Project:** `ProjectTile.tsx`. A tap anywhere opens it, the menu is a button of its own.
 - **Photo:** `AssetTile.tsx`. The photo fills the tile. At the top left is the type, at the bottom left the rating, at the top right the mark for choosing.
+- **Opens without the server?** `PlaceSign.tsx`, only in the app and only without a connection: a cloud for what needs the server, a phone with a check mark for what opens from the phone. `OfflineNotice.tsx` has the words for the cloud. It takes the place of the plain phone, which says where a photo came from.
 - **Photo that could not be read:** `BrokenPhoto.tsx` takes the place of the picture, with a sign and words. Never an empty area: it looks as if the photo were still loading.
 - **Card:** recipe `rounded-card border border-border bg-surface p-4`. No shadow, no card in a card.
 
@@ -316,10 +357,11 @@ A long task has one fixed place, in the header of every page, and what it shows 
 - **Switches in a list:** `ListItem` with a `SwitchRow.tsx`, for things that are turned on one by one, such as the albums of a backup.
 - **More than fits at once:** "Show more" is a `btn btn--plain` below the list.
 - **Not a list:** what has settings and a state of its own, such as a computer that helps, is a [card](#cards-and-tiles). Its empty state is the `empty` sentence of a `List.tsx`.
-- **Tree:** `FolderTree.tsx` for folders in folders. The arrow opens a folder, its name shows the photos. Each level is 16 px further in.
+- **Tree:** `FolderTree.tsx` for folders in folders. The arrow opens a folder, its name shows the photos. Each level is 16 px further in. `DateTree.tsx` looks the same, for years, months and days that are loaded once they are opened.
+- **Long grid:** `VirtualizedAssetGrid.tsx`. The Tab key stops at one photo, the arrow keys, Home and End move from there, and with `onKeySelect`, Space and Shift select (`useGridFocus.ts`).
+- **Order:** how a list is sorted is visible beside it, not hidden in the filters. For photos, `SortSelect.tsx` has the same four orders in a project and in the library.
 - **Name and value:** `KeyDataGrid.tsx`.
 - **Table:** a real `table` with `th`, only on wide screens. On a phone the rows become a list.
-- **Order:** how a list is sorted is visible beside it, not hidden in the filters.
 
 ## Date handle
 
@@ -354,7 +396,7 @@ A long task has one fixed place, in the header of every page, and what it shows 
 
 - `ZoomControls.tsx` at the bottom right, `CompareButton.tsx` at the top right, on `--photo-control`.
 - `VideoPlayer.tsx` takes the place of the photo for videos, with the controls of the browser. If it does not know the format, it offers the download.
-- `PhotoTonesPanel.tsx` at the bottom left, on a phone at the top left: the histogram.
+- `PhotoTonesPanel.tsx` at the bottom left, on a phone at the top left: the histogram. While the tools for editing are beside the photo, `HistogramBar` shows it above them instead.
 - `StackBadge` in `Views.tsx`: the number of photos in a stack. In a grid it is a button of full touch size, in the film strip only a sign.
 - `SplitView.tsx`: the line between before and after.
 - `Stage.tsx` in `features/creations`: a page with photos and texts that can be moved, with round handles at the corners of the chosen one, and thin lines in `--primary` where it snaps.

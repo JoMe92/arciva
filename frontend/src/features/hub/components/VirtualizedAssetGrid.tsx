@@ -4,6 +4,7 @@ import { useFastScroll } from '../../../shared/hooks/useFastScroll'
 import { useKeepPlace } from '../../../shared/hooks/useKeepPlace'
 import { usePinchColumns } from '../../../shared/hooks/usePinchColumns'
 import { useVisibleRange } from '../../../shared/hooks/useVisibleRange'
+import type { DateName } from '../../../shared/dateScale'
 import { newPlace, type GridPlace } from '../../../shared/gridPlace'
 import { MIN_COLUMNS } from '../../../shared/thumbSize'
 import { GridCell, type RenderCell } from '../../../shared/components/GridCell'
@@ -27,8 +28,8 @@ type VirtualizedGridProps<T> = {
   itemKey: (item: T) => React.Key
   renderItem: RenderCell<T>
   onScrollMetrics?: (metrics: VirtualMetrics) => void
-  /** Date of an item, for lists sorted by date. Long lists then get a handle. */
-  dateLabel?: (item: T) => string
+  /** Name of the date of an item, for lists sorted by date. Long lists then get a handle. */
+  dateLabel?: (item: T) => DateName
 }
 
 const PADDING = 2
@@ -114,7 +115,7 @@ export default function VirtualizedAssetGrid<T>({
   const labelAt = (scrollTop: number) => {
     const row = Math.max(0, Math.floor(scrollTop / rowStride))
     const item = items[Math.min(items.length - 1, row * columns)]
-    return item && dateLabel ? dateLabel(item) : ''
+    return item && dateLabel ? dateLabel(item) : null
   }
 
   return (

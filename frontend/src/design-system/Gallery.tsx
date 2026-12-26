@@ -10,6 +10,7 @@ import StoneTrailLogo from '../components/StoneTrailLogo'
 import ModalShell from '../components/modals/ModalShell'
 import { SuggestionBadge } from '../features/ai/suggestions'
 import StateSign from '../features/devices/StateSign'
+import ScrollTimeline from '../features/hub/components/ScrollTimeline'
 import { SparkIcon } from '../features/ai/SparkIcon'
 import { OverlayDialog } from '../features/workspace/components/Common'
 import KeyDataGrid from '../features/workspace/components/KeyDataGrid'
@@ -26,6 +27,7 @@ import {
 } from '../features/workspace/components/icons'
 import type { ColorTag } from '../features/workspace/types'
 import type { Project } from '../features/projects/types'
+import { nameDate } from '../shared/dateScale'
 import SettingsIcon from '../shared/icons/SettingsIcon'
 import TrashIcon from '../shared/icons/TrashIcon'
 import { useTheme, type ThemePreference } from '../shared/theme'
@@ -298,6 +300,32 @@ function Messages({ onNotice }: { onNotice: () => void }) {
   )
 }
 
+const AUGUST = Array.from({ length: 31 }, (_, day) =>
+  new Date(2026, 7, 31 - day, 14, 10).toISOString()
+)
+
+/** A list of one month, long enough for the handle with the date. */
+function DatedList() {
+  const [scroller, setScroller] = useState<HTMLDivElement | null>(null)
+  return (
+    <div className="relative col-span-2 h-44 overflow-hidden rounded-card border border-border bg-surface">
+      <div ref={setScroller} className="h-full overflow-y-auto">
+        {AUGUST.map((day) => (
+          <p key={day} className="flex h-control items-center px-4 text-body">
+            {nameDate(day, 'day').full}
+          </p>
+        ))}
+      </div>
+      {scroller ? (
+        <ScrollTimeline
+          scroller={scroller}
+          labelAt={(top) => nameDate(AUGUST[Math.min(30, Math.floor(top / 44))], 'day')}
+        />
+      ) : null}
+    </div>
+  )
+}
+
 function Photos() {
   const [culling, setCulling] = useState({
     rating: 3 as 0 | 1 | 2 | 3 | 4 | 5,
@@ -322,6 +350,7 @@ function Photos() {
             onChange={(patch) => setCulling({ ...culling, ...patch } as typeof culling)}
           />
         </div>
+        <DatedList />
         <div className="col-span-2 flex justify-end gap-2 rounded-tile bg-[var(--accent)] p-3">
           <button type="button" className="btn btn--photo">
             Add to project

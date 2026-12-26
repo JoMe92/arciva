@@ -228,12 +228,10 @@ export const TILE_DATE_FORMAT = new Intl.DateTimeFormat(LOCALE, {
   day: 'numeric',
 })
 
-const MONTH_FORMAT = new Intl.DateTimeFormat(LOCALE, { year: 'numeric', month: 'long' })
-
 /** Capture date, or the import date for photos without one. */
+export const photoDate = (asset: ImageHubAsset) => captureTime(asset.taken_at) ?? asset.created_at
+
 export function photoDateLabel(asset: ImageHubAsset, format = TILE_DATE_FORMAT): string {
-  const date = captureTime(asset.taken_at) ?? asset.created_at
+  const date = photoDate(asset)
   return date ? format.format(new Date(date)) : t('Unknown date')
 }
-
-export const photoMonthLabel = (asset: ImageHubAsset) => photoDateLabel(asset, MONTH_FORMAT)

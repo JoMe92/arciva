@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { t } from '../../../shared/i18n'
+import UpDownIcon from '../../../shared/icons/UpDownIcon'
 
+/** The touch area. The pill in it is lower, so that it covers less of the photos. */
 const HANDLE_HEIGHT = 44
 const VISIBLE_MS = 1500
 
@@ -23,12 +25,19 @@ export default function TimelineHandle({
   scrollHeight,
   clientHeight,
   label,
+  valueText,
+  edge = 0,
   onScrollTo,
 }: {
   scrollTop: number
   scrollHeight: number
   clientHeight: number
+  /** As short as the title above the list allows. */
   label: string
+  /** The whole date, for a screen reader. */
+  valueText: string
+  /** Width of the scrollbar, which is dragged as well and must stay free. */
+  edge?: number
   onScrollTo: (scrollTop: number) => void
 }) {
   const trackRef = useRef<HTMLDivElement>(null)
@@ -60,7 +69,11 @@ export default function TimelineHandle({
   }
 
   return (
-    <div ref={trackRef} className="pointer-events-none absolute inset-y-0 right-0 z-10">
+    <div
+      ref={trackRef}
+      style={{ right: edge }}
+      className="pointer-events-none absolute inset-y-0 z-(--layer-raised)"
+    >
       <div
         role="slider"
         tabIndex={0}
@@ -69,7 +82,7 @@ export default function TimelineHandle({
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.round(share * 100)}
-        aria-valuetext={label}
+        aria-valuetext={valueText}
         onKeyDown={(event) => {
           const move = KEYS[event.key]
           if (!move) return
@@ -93,14 +106,19 @@ export default function TimelineHandle({
           height: HANDLE_HEIGHT,
           top: `calc(${share} * (100% - ${HANDLE_HEIGHT}px))`,
         }}
-        className={`absolute right-0 flex cursor-grab touch-none select-none items-center gap-2 whitespace-nowrap rounded-full bg-[var(--text,#1F1E1B)] pl-4 pr-3 text-[13px] font-semibold text-[var(--surface,#FFFFFF)] shadow-lg transition-opacity focus-visible:pointer-events-auto focus-visible:opacity-100 active:cursor-grabbing ${
+        // The ring is drawn around the pill, as the touch area is larger than what is seen.
+        className={`group absolute right-0 flex cursor-grab touch-none select-none items-center pr-2 outline-none transition-opacity duration-(--duration-fast) focus-visible:pointer-events-auto focus-visible:opacity-100 active:cursor-grabbing ${
           visible ? 'pointer-events-auto opacity-100' : 'opacity-0'
         }`}
       >
-        {label}
-        <svg viewBox="0 0 10 16" className="h-4 w-2.5" fill="currentColor" aria-hidden="true">
-          <path d="M5 0l4 6H1zM5 16l4-6H1z" />
-        </svg>
+        <span
+          className={`flex h-control-compact items-center gap-1.5 whitespace-nowrap rounded-full border border-border pl-3 pr-2 text-footnote font-semibold tabular-nums text-text shadow-raised transition-colors duration-(--duration-fast) group-hover:bg-surface-hover group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-focus ${
+            dragging ? 'bg-surface-hover' : 'bg-surface'
+          }`}
+        >
+          {label}
+          <UpDownIcon className="h-4 w-4 text-text-muted" />
+        </span>
       </div>
     </div>
   )

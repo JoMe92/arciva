@@ -114,7 +114,7 @@ import { usePageMenu } from '../../components/pageMenu'
 import { useBack } from '../../shared/back'
 import { isTyping } from '../../shared/keyboard'
 import PhotoMenu from './PhotoMenu'
-import { photoMonth, usePhotoFinder } from './photoFinder'
+import { photoDate, usePhotoFinder } from './photoFinder'
 import { usePhotoDates } from '../../shared/hooks/usePhotoDates'
 import { usePhotoPlaces } from '../../shared/hooks/usePhotoPlaces'
 import { usePhotoTexts } from '../../shared/hooks/usePhotoTexts'
@@ -214,6 +214,7 @@ import { useCompactLayout } from '../../shared/hooks/useCompactLayout'
 import { ProcessingNotice } from './components/ProcessingNotice'
 import NewCreationDialog, { type ChosenPhoto } from '../creations/NewCreationDialog'
 import { SocialMediaExportModal } from './modals/SocialMediaExportModal'
+import { nameDate, scaleOf } from '../../shared/dateScale'
 import { LOCALE } from '../../shared/language'
 import { count, t } from '../../shared/i18n'
 
@@ -1583,6 +1584,14 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const visible = useMemo(
     () => arrangeStacks(filtered, stacks.byPhoto, stacks.open),
     [filtered, stacks.byPhoto, stacks.open]
+  )
+  // The handle would end at the last photo that is loaded.
+  const sortedByDate =
+    photosComplete && !finder.ranks && (photoOrder === 'newest' || photoOrder === 'oldest')
+  // It names what the photos do not share: the time, if all are of one day.
+  const dateScale = useMemo(
+    () => (!sortedByDate ? null : selectedDayKey ? 'time' : scaleOf(visible.map(photoDate))),
+    [sortedByDate, selectedDayKey, visible]
   )
 
   const selectedPhotos = useMemo(() => {
@@ -3579,14 +3588,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             selectedIds={isMobileLayout && selectionEmpty ? undefined : selectedPhotoIds}
             onToggleStack={toggleStack}
             adjustmentsOf={gridAdjustmentsOf}
-            dateLabel={
-              // The handle would end at the last photo that is loaded.
-              photosComplete &&
-              !finder.ranks &&
-              (photoOrder === 'newest' || photoOrder === 'oldest')
-                ? photoMonth
-                : undefined
-            }
+            dateLabel={dateScale ? (photo) => nameDate(photoDate(photo), dateScale) : undefined}
           />
         </div>
       </div>

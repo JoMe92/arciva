@@ -94,10 +94,15 @@ class BackupQueue(
         /**
          * Whether something is left to do: the file was not sent, or its rule names another project
          * since then. A file that failed waits until the user tries it again.
+         *
+         * `missing` are checksums that the server does not have according to the library. If it had
+         * such a file before, it has lost it, for example with a drive, and gets it again.
          */
-        fun isWaiting(file: Queued, entry: Entry?, projects: Projects): Boolean {
+        fun isWaiting(file: Queued, entry: Entry?, projects: Projects, missing: Set<String> = emptySet()): Boolean {
             if (entry == null || entry.version != file.version || entry.state == Entry.OPEN) return true
+            // Without a rule, somebody has asked for this file once, which would undo a later deletion.
             if (entry.state == Entry.FAILED || file.rule == null) return false
+            if (entry.sha256 in missing) return true
             val project = file.project?.takeUnless(projects::isGone)
             return project != null && entry.project != project
         }
@@ -115,6 +120,7 @@ class Entry(
     val doneAt: Long = 0,
     /** Over the limit of the server. */
     val tooLarge: Boolean = false,
+    val sha256: String? = null,
 ) {
     companion object {
         const val OPEN = "open"

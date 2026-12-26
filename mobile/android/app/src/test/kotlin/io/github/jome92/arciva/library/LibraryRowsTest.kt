@@ -20,6 +20,15 @@ class LibraryRowsTest {
     }
 
     @Test
+    fun `an edit does not make old stars newer`() {
+        val edited = MarkRow(rating = 5, label = null, flag = null, edits = "{\"a\":1}", addedAt = 1, updatedAt = 60, markedAt = 10)
+        val marked = MarkRow(rating = 2, label = "Red", flag = null, edits = "{\"a\":2}", addedAt = 1, updatedAt = 30, markedAt = 30)
+        val expected = MarkRow(2, "Red", null, "{\"a\":1}", 1, 60, 10)
+        assertEquals(expected, MarkRow.merge(edited, marked))
+        assertEquals(expected, MarkRow.merge(marked, edited))
+    }
+
+    @Test
     fun `two rows of one photo`() {
         val kept = photo("a", PhotoRow.GONE).copy(onServer = true)
         val merged = PhotoRow.merge(kept, photo("b", rule = "r"))
@@ -34,11 +43,15 @@ class LibraryRowsTest {
 
     @Test
     fun `marks in the words of the server`() {
-        val row = MarkRow(4, "red", "picked", null, 0, 1_766_600_000_000)
+        // Edited later, which says nothing about the marks.
+        val row = MarkRow(4, "red", "picked", null, 0, 1_766_700_000_000, 1_766_600_000_000)
         assertEquals(Marks(4, "Red", "picked", "2025-12-24T18:13:20Z"), Marks.of(row))
+        // What was never set would clear what the server has.
+        assertEquals(Marks(4, null, null, "2025-12-24T18:13:20Z"), Marks.of(row.copy(label = null, flag = null)))
+        assertEquals(Marks(0, null, "rejected", "2025-12-24T18:13:20Z"), Marks.of(row.copy(rating = 0, label = null, flag = "rejected")))
         assertNull(Marks.of(MarkRow(0, "None", "none", "{}", 1, 1)))
         // A server that refused them would refuse the photo as well.
-        assertEquals(Marks(0, "None", "rejected", "1970-01-01T00:00:00Z"), Marks.of(MarkRow(9, "pink", "rejected", null, null, null)))
+        assertEquals(Marks(null, null, "rejected", "1970-01-01T00:00:00Z"), Marks.of(MarkRow(9, "pink", "rejected", null, null, null)))
     }
 
     @Test

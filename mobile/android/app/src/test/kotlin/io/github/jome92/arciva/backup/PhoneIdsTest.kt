@@ -35,7 +35,7 @@ class PhoneIdsTest {
         }
         override fun checksums(all: Boolean): Map<String, String> {
             asked += all
-            return rows.values.filter { it.sha256 != null }.associate { it.id to it.sha256!! }
+            return rows.values.filter { it.sha256 != null && (all || it.state == "here") }.associate { it.id to it.sha256!! }
         }
     }
 
@@ -187,6 +187,29 @@ class PhoneIdsTest {
         arciva.before = { if (it.startsWith("/v1/uploads/$PHONE_ID")) fromAComputer("trashed") }
         run()
         assertEquals("photo-${sum.take(8)}" to "trashed", row.id to row.state)
+    }
+
+    @Test
+    fun `marks that were never set are not mentioned`() {
+        row()
+        library.marks["a.jpg" to "7"] = Marks(4, null, null, "2026-12-26T10:00:00Z")
+        run()
+        assertEquals(setOf("rating", "at"), arciva.announced.single().getJSONObject("marks").keys().asSequence().toSet())
+    }
+
+    @Test
+    fun `a file that the server has lost is sent again, once`() {
+        val row = row()
+        run()
+        assertEquals(1, arciva.stored.size)
+        run()
+        assertEquals(1, arciva.stored.size)
+        // As the interface or the daily question finds out.
+        arciva.states.clear()
+        row.state = "here"
+        run()
+        assertEquals(2, arciva.stored.size)
+        assertEquals(PHONE_ID to "present", row.id to row.state)
     }
 
     @Test

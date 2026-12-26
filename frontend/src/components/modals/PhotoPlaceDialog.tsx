@@ -5,10 +5,11 @@ import { fetchPhotoPlaces, type PhotoPlacesChange, type Place } from '../../shar
 import { captureTime } from '../../shared/captureTime'
 import { joinTracks, readCoordinates, readGpx, type TrackPoint } from '../../shared/gpsTrack'
 import SegmentedChoice from '../SegmentedChoice'
+import Loading from '../Loading'
 import ModalShell from './ModalShell'
-import { LOCALE } from '../../shared/language'
 import { t } from '../../shared/i18n'
 import { countPhotos } from '../../shared/countPhotos'
+import { formatDateTime } from '../../shared/format'
 
 const PlacePicker = lazy(() => import('../../features/hub/components/PlacePicker'))
 // With the map, because both need its towns.
@@ -38,13 +39,9 @@ function offsetLabel(minutes: number) {
 
 const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim()
 const shown = ({ latitude, longitude }: Place) => `${latitude}, ${longitude}`
-const DAY = new Intl.DateTimeFormat(LOCALE, {
-  dateStyle: 'medium',
-  timeStyle: 'short',
-  timeZone: 'UTC',
-})
 /** On the clock of the camera, to compare with the photos. */
-const onClock = ([time]: TrackPoint, offset: number) => DAY.format((time + offset * 60) * 1000)
+const onClock = ([time]: TrackPoint, offset: number) =>
+  formatDateTime((time + offset * 60) * 1000, 'UTC')
 
 type Props = {
   photoIds: string[]
@@ -71,9 +68,7 @@ export default function PhotoPlaceDialog(props: Props) {
   if (places.isPending || (single && detail.isPending))
     return (
       <ModalShell title={t('Place')} onClose={props.onClose}>
-        <p role="status" className="field-hint">
-          {t('Loading…')}
-        </p>
+        <Loading>{t('Loading the place…')}</Loading>
       </ModalShell>
     )
   const { latitude, longitude } = detail.data ?? {}
@@ -282,7 +277,7 @@ function PlaceForm({
             </label>
             {known ? (
               <p className="field-hint">
-                {t('First photo: {value}', { value: DAY.format(new Date(`${known}Z`)) })}
+                {t('First photo: {value}', { value: formatDateTime(`${known}Z`, 'UTC') })}
               </p>
             ) : null}
             <label className="flex min-h-control items-center gap-2.5 text-body">

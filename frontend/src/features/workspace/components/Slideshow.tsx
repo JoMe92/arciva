@@ -231,7 +231,7 @@ export function Slideshow({
                 onClick={() => show(previous)}
                 aria-label={t('Previous photo')}
                 title={t('Previous photo (←)')}
-                className="btn btn--photo w-control px-0"
+                className="icon-button icon-button--photo"
               >
                 <ChevronLeftIcon className="h-5 w-5" aria-hidden="true" />
               </button>
@@ -243,7 +243,7 @@ export function Slideshow({
                 }}
                 aria-label={playing ? t('Pause') : t('Play')}
                 title={playing ? t('Pause (Space)') : t('Play (Space)')}
-                className="btn btn--photo w-control px-0"
+                className="icon-button icon-button--photo"
               >
                 {playing ? (
                   <PauseIcon className="h-5 w-5" aria-hidden="true" />
@@ -256,7 +256,7 @@ export function Slideshow({
                 onClick={() => show(next)}
                 aria-label={t('Next photo')}
                 title={t('Next photo (→)')}
-                className="btn btn--photo w-control px-0"
+                className="icon-button icon-button--photo"
               >
                 <ChevronRightIcon className="h-5 w-5" aria-hidden="true" />
               </button>
@@ -284,7 +284,7 @@ export function Slideshow({
         <p
           className={`safe-top pointer-events-none absolute inset-x-0 top-0 z-10 text-center transition-opacity ${controls ? '' : 'opacity-0'}`}
         >
-          <span className="mt-4 inline-block rounded-full bg-photo-control px-3 py-1 text-xs tabular-nums">
+          <span className="badge badge--photo mt-4 tabular-nums">
             {complete
               ? t('{value} of {count}', { value: index + 1, count })
               : t('{value} of {count} so far', { value: index + 1, count })}

@@ -449,6 +449,58 @@
     outline-offset: -2px;
   }
 
+  /* In the layer, so that `.wide-bar` and utilities such as `max-lg:hidden` work on it. */
+  .icon-button {
+    display: inline-flex;
+    height: 2.75rem;
+    width: 2.75rem;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9999px;
+    border: 1px solid var(--border);
+    background-color: var(--surface);
+    color: var(--text);
+    transition: border-color 120ms ease;
+  }
+
+  .icon-button:hover {
+    border-color: var(--text-muted);
+  }
+
+  .icon-button:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  .icon-button:disabled {
+    opacity: 0.45;
+  }
+
+  /* On a surface that closes with it, such as news and notices. */
+  .icon-button--plain,
+  .icon-button--plain:hover {
+    border-color: transparent;
+    background-color: transparent;
+    color: inherit;
+  }
+
+  .icon-button--photo {
+    border-color: transparent;
+    background-color: var(--photo-control);
+    color: var(--on-photo);
+  }
+
+  .icon-button--photo:is(:hover, :active) {
+    border-color: transparent;
+    background-color: rgb(0 0 0 / 0.75);
+  }
+
+  .icon-button--photo:focus-visible {
+    outline-color: var(--on-photo);
+    outline-offset: -4px;
+  }
+
   /* All controls of a bar for the mouse are equally high, also the round ones. */
   .wide-bar .icon-button {
     width: var(--spacing-control-compact);
@@ -483,7 +535,15 @@
   .badge--ai {
     border: 1px dashed var(--ai);
     background-color: transparent;
+    /* The line counts as well, so that it is as high as the others. */
+    padding: 0.0625rem 0.375rem;
     color: var(--ai);
+  }
+
+  .badge--ai.badge--photo {
+    border-color: var(--on-photo);
+    background-color: var(--photo-control);
+    color: var(--on-photo);
   }
 
   /* The map draws its markers and names itself, so it needs classes. */

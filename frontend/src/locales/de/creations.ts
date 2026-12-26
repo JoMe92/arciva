@@ -191,7 +191,7 @@ const texts: Texts = {
   'Full HD, for phones, televisions and social media. A minute of film can take several minutes.':
     'Full HD, für Handys, Fernseher und soziale Medien. Eine Minute Film zu erstellen kann mehrere Minuten dauern.',
   'The draft is not saved yet.': 'Der Entwurf ist noch nicht gespeichert.',
-  'Making the film, {percent} %': 'Film wird erstellt, {percent} %',
+  'Making the film, {percent}': 'Film wird erstellt, {percent}',
   '{completed} of {total} photos…': '{completed} von {total} Fotos…',
   'Creating the file…': 'Datei wird erstellt…',
   '{value} of {pages} images…': 'Bild {value} von {pages}…',

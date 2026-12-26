@@ -5,6 +5,9 @@ import { AppHeader, BottomNav } from '../components/AppNav'
 import PageTitle from '../components/PageTitle'
 import NoticeBar from '../components/NoticeBar'
 import EmptyState from '../components/EmptyState'
+import Loading from '../components/Loading'
+import { SelectMark } from '../components/SelectMark'
+import { SelectedAtBottom, SelectedAtTop } from '../components/SelectedPhotos'
 import SimilarViewer from '../features/hub/components/SimilarViewer'
 import { countLabel, photoDateLabel } from '../features/hub/utils'
 import { withBase } from '../shared/api/base'
@@ -16,14 +19,11 @@ import SimilarIcon from '../shared/icons/SimilarIcon'
 import TrashIcon from '../shared/icons/TrashIcon'
 import { count, t } from '../shared/i18n'
 
-const buttonClass =
-  'inline-flex h-11 items-center justify-center whitespace-nowrap rounded-full border px-4 text-[13px] font-semibold disabled:opacity-45 lg:h-10'
-
 const idsOf = (group: SimilarGroup) => group.shots.map((shot) => shot.asset.asset_id)
 
 /** Several shots of one scene side by side, to keep the best of them. */
 export default function Similar() {
-  const { compact, short } = useCompactLayout()
+  const { compact } = useCompactLayout()
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const location = useLocation()
@@ -101,13 +101,29 @@ export default function Similar() {
   }
   const closeNotice = useCallback(() => setNotice(null), [])
   const undoIds = notice?.undoIds
+  const picked = {
+    count: leaving.size,
+    disabled: busy,
+    onClear: () => setMarked(new Set()),
+    actions: [
+      {
+        key: 'trash',
+        label: busy ? t('Moving…') : t('Move to trash'),
+        icon: <TrashIcon className="h-5 w-5" />,
+        onSelect: moveMarked,
+        danger: true,
+      },
+    ],
+  }
 
   return (
     <div className="app-screen flex flex-col bg-[var(--surface-subtle,#FBF7EF)] text-[var(--text,#1F1E1B)]">
       <AppHeader title={t('Similar photos')} />
       <main className="safe-x min-h-0 flex-1 overflow-y-auto">
         <div className="page flex min-h-full flex-col gap-4">
-          <PageTitle>{t('Similar photos')}</PageTitle>
+          <SelectedAtTop {...picked}>
+            <PageTitle>{t('Similar photos')}</PageTitle>
+          </SelectedAtTop>
           {query.error ? (
             <div className="m-auto text-center text-sm">
               <p role="alert">
@@ -116,22 +132,20 @@ export default function Similar() {
               <button
                 type="button"
                 onClick={() => query.refetch()}
-                className="h-11 px-3 font-semibold underline"
+                className="btn btn--secondary mt-2"
               >
                 {t('Try again')}
               </button>
             </div>
           ) : query.isLoading ? (
-            <p role="status" className="m-auto text-sm text-[var(--text-muted,#6B645B)]">
-              {t('Comparing your photos…')}
-            </p>
+            <Loading>{t('Comparing your photos…')}</Loading>
           ) : groups.length ? (
             <>
               <p className="text-sm text-[var(--text-muted,#6B645B)]">
                 {count(
                   total,
-                  '1 group of photos that show nearly the same. Open a photo to look closely, and mark what can go.',
-                  '{n} groups of photos that show nearly the same. Open a photo to look closely, and mark what can go.'
+                  '1 group of photos that show nearly the same. Open a photo to look closely, and select what can go.',
+                  '{n} groups of photos that show nearly the same. Open a photo to look closely, and select what can go.'
                 )}
               </p>
               {groups.map((group) => {
@@ -156,10 +170,8 @@ export default function Similar() {
                         type="button"
                         aria-pressed={bestOnly}
                         onClick={() => keepBest(group)}
-                        className={`${buttonClass} ${
-                          bestOnly
-                            ? 'border-[var(--primary,#A56A4A)] bg-[var(--sand-100,#F3EBDD)]'
-                            : 'border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]'
+                        className={`btn btn--secondary btn--compact whitespace-nowrap ${
+                          bestOnly ? 'border-text bg-surface-muted' : ''
                         }`}
                       >
                         {t('Mark the others')}
@@ -171,7 +183,7 @@ export default function Similar() {
                         return (
                           <div
                             key={asset.asset_id}
-                            className="relative aspect-square overflow-hidden rounded-lg bg-[var(--sand-100,#F3EBDD)]"
+                            className={`relative aspect-square overflow-hidden rounded-tile bg-surface-muted ${leaves ? 'ring-2 ring-primary' : ''}`}
                           >
                             <button
                               type="button"
@@ -188,28 +200,22 @@ export default function Similar() {
                                 alt=""
                                 loading="lazy"
                                 decoding="async"
-                                className={`h-full w-full object-cover ${leaves ? 'opacity-35' : ''}`}
+                                className="h-full w-full object-cover"
                               />
                             </button>
                             {asset.asset_id === group.best_asset_id ? (
-                              <span className="pointer-events-none absolute left-1.5 top-1.5 rounded-full bg-black/70 px-2 py-0.5 text-[11px] font-semibold text-white">
+                              <span className="badge badge--photo pointer-events-none absolute bottom-1.5 left-1.5">
                                 {t('Suggested')}
                               </span>
                             ) : null}
                             <button
                               type="button"
                               aria-pressed={leaves}
-                              aria-label={t('Move {original_filename} to the trash', {
-                                original_filename: asset.original_filename,
-                              })}
+                              aria-label={t('Select {name}', { name: asset.original_filename })}
                               onClick={() => toggle(asset.asset_id)}
-                              className="absolute bottom-0 right-0 flex h-11 w-11 items-center justify-center text-white"
+                              className="absolute right-0 top-0 flex h-control w-control items-start justify-end p-1.5 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
                             >
-                              <span
-                                className={`flex h-8 w-8 items-center justify-center rounded-full ${leaves ? 'bg-[#B42318]' : 'bg-black/55'}`}
-                              >
-                                <TrashIcon className="h-4 w-4" />
-                              </span>
+                              <SelectMark selected={leaves} />
                             </button>
                           </div>
                         )
@@ -241,36 +247,8 @@ export default function Similar() {
           )}
         </div>
       </main>
-      {leaving.size ? (
-        <div
-          role="group"
-          aria-label={t('Marked photos')}
-          className="safe-x safe-bottom flex-shrink-0 border-t border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]"
-        >
-          <div className="mx-auto flex max-w-[1800px] items-center gap-2 px-3 py-2 lg:px-6">
-            <p className="min-w-0 flex-1 text-sm font-semibold" aria-live="polite">
-              {t('{size} marked', { size: leaving.size })}
-            </p>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => setMarked(new Set())}
-              className={`${buttonClass} border-[var(--border,#E1D3B9)]`}
-            >
-              {t('Clear')}
-            </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={moveMarked}
-              className={`${buttonClass} border-transparent bg-[var(--primary,#A56A4A)] text-[var(--primary-contrast,#FFFFFF)]`}
-            >
-              {busy ? t('Moving…') : t('Move to trash')}
-            </button>
-          </div>
-        </div>
-      ) : null}
-      {compact && (short || !leaving.size) ? <BottomNav /> : null}
+      <SelectedAtBottom {...picked} />
+      {compact && !leaving.size ? <BottomNav /> : null}
       {openGroup && openId ? (
         <SimilarViewer
           shots={openGroup.shots}

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router-dom'
 import { AppHeader, BottomNav } from '../components/AppNav'
 import EmptyState from '../components/EmptyState'
+import Loading from '../components/Loading'
 import NoticeBar from '../components/NoticeBar'
 import PageTitle from '../components/PageTitle'
 import { sizeLabel } from '../features/creations/document'
@@ -92,9 +93,7 @@ export default function Creations() {
               </button>
             </div>
           ) : !query.data ? (
-            <p role="status" className="p-6 text-center text-sm">
-              {t('Loading the drafts…')}
-            </p>
+            <Loading>{t('Loading the drafts…')}</Loading>
           ) : !query.data.length ? (
             <div className="m-auto">
               <EmptyState

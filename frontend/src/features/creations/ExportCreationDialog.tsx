@@ -7,6 +7,7 @@ import { fetchExportedFile } from '../../shared/api/exports'
 import { triggerBrowserDownload } from '../../shared/downloads'
 import { canShare, prefersSharing } from '../../shared/share'
 import { t } from '../../shared/i18n'
+import { formatNumber, formatPercent } from '../../shared/format'
 
 const FORMATS: { value: CreationFormat; label: string }[] = [
   { value: 'JPEG', label: 'JPEG' },
@@ -74,8 +75,11 @@ export default function ExportCreationDialog({
             onProgress: ({ completed, total, percent = 0 }) =>
               setProgress(
                 format === 'MP4'
-                  ? t('Making the film, {percent} %', { percent })
-                  : t('{completed} of {total} photos…', { completed, total })
+                  ? t('Making the film, {percent}', { percent: formatPercent(percent / 100) })
+                  : t('{completed} of {total} photos…', {
+                      completed: formatNumber(completed),
+                      total: formatNumber(total),
+                    })
               ),
           }
         )
@@ -104,7 +108,9 @@ export default function ExportCreationDialog({
                 onProgress:
                   format === 'MP4'
                     ? ({ percent = 0 }) =>
-                        setProgress(t('Making the film, {percent} %', { percent }))
+                        setProgress(
+                          t('Making the film, {percent}', { percent: formatPercent(percent / 100) })
+                        )
                     : undefined,
               }
             ),
@@ -203,7 +209,7 @@ export default function ExportCreationDialog({
           <p role="status" className="message message--success">
             {files.length === 1
               ? t('The file is ready.')
-              : t('{length} images are ready.', { length: files.length })}
+              : t('{length} images are ready.', { length: formatNumber(files.length) })}
           </p>
         ) : null}
         {error !== null ? (

@@ -1,22 +1,28 @@
 import { useState, type ReactNode } from 'react'
 import ActionBar from '../components/ActionBar'
 import ActiveFilters from '../components/ActiveFilters'
+import DeleteQuestion from '../components/DeleteQuestion'
 import EmptyState from '../components/EmptyState'
+import Loading from '../components/Loading'
+import NoResults from '../components/NoResults'
 import NoticeBar from '../components/NoticeBar'
 import { OverflowMenu } from '../components/OverflowMenu'
 import ProjectTile, { ProjectTileSkeleton } from '../components/ProjectTile'
 import SegmentedChoice from '../components/SegmentedChoice'
+import { SelectMark } from '../components/SelectMark'
 import StoneTrailLogo from '../components/StoneTrailLogo'
 import ModalShell from '../components/modals/ModalShell'
 import { SuggestionBadge } from '../features/ai/suggestions'
 import StateSign from '../features/devices/StateSign'
 import { SparkIcon } from '../features/ai/SparkIcon'
-import { OverlayDialog } from '../features/workspace/components/Common'
+import { CountBadge, OverlayDialog } from '../features/workspace/components/Common'
 import KeyDataGrid from '../features/workspace/components/KeyDataGrid'
 import { CullingBar } from '../features/workspace/components/MobileComponents'
 import { PanelSection } from '../features/workspace/components/PanelSection'
 import { SliderControl } from '../features/workspace/components/QuickFixSlider'
 import {
+  ChevronLeftIcon,
+  CloseIcon,
   ExportIcon,
   FilterIcon,
   FolderIcon,
@@ -26,6 +32,20 @@ import {
 } from '../features/workspace/components/icons'
 import type { ColorTag } from '../features/workspace/types'
 import type { Project } from '../features/projects/types'
+import { countPhotos } from '../shared/countPhotos'
+import {
+  formatBytes,
+  formatCount,
+  formatDate,
+  formatDateTime,
+  formatDecimal,
+  formatDuration,
+  formatMonthYear,
+  formatNumber,
+  formatPercent,
+  formatSize,
+  timeLeft,
+} from '../shared/format'
 import SettingsIcon from '../shared/icons/SettingsIcon'
 import TrashIcon from '../shared/icons/TrashIcon'
 import { useTheme, type ThemePreference } from '../shared/theme'
@@ -48,17 +68,50 @@ const THEMES: { value: ThemePreference; label: string }[] = [
   { value: 'dark', label: 'Dark' },
 ]
 
+/** In the language of whoever looks at the gallery, as in the application. */
+const FORMATS: [string, string][] = [
+  ['formatNumber', formatNumber(1234)],
+  ['countPhotos', countPhotos(1234)],
+  ['formatCount', formatCount(1234)],
+  ['formatDecimal', formatDecimal(2.5, 1)],
+  [
+    'formatBytes',
+    [5.25 * 1024 ** 2, 271 * 1024 ** 3, 1.5 * 1024 ** 4].map(formatBytes).join(' · '),
+  ],
+  ['formatDate', formatDate('2026-12-26T11:33:00')],
+  ['formatDateTime', formatDateTime('2026-12-26T11:33:00')],
+  ['formatMonthYear', formatMonthYear('2026-12-26T11:33:00')],
+  ['formatPercent', formatPercent(0.429)],
+  ['timeLeft', timeLeft(300)],
+  ['formatDuration', formatDuration(65)],
+  ['formatSize', formatSize(6000, 4000)],
+]
+
 const nothing = () => {}
 
 const colorOf = (name: string) =>
   getComputedStyle(document.documentElement).getPropertyValue(name).trim()
 
-function Part({ title, children }: { title: string; children: ReactNode }) {
+/** A part of the gallery, with the numbers of its rules in docs/design-system/rules.md. */
+function Part({ title, rules, children }: { title: string; rules: string; children: ReactNode }) {
   return (
     <section className="space-y-4 rounded-card border border-border bg-surface p-4 lg:p-6">
-      <h2 className="text-title2">{title}</h2>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+        <h2 className="text-title2">{title}</h2>
+        <p className="text-caption text-text-muted">Rules {rules}</p>
+      </div>
       {children}
     </section>
+  )
+}
+
+/** Which form a choice has, with the case it is for. */
+function Case({ when, children }: { when: string; children: ReactNode }) {
+  return (
+    <div className="space-y-2">
+      <p className="text-footnote text-text-muted">{when}</p>
+      {children}
+    </div>
   )
 }
 
@@ -153,6 +206,48 @@ function Buttons() {
           ]}
         />
       </Row>
+      <Case when="On a photo or the dark ground around it: back at the top left, and what plays ends with “Close”">
+        <div className="flex w-fit items-center gap-3 rounded-card bg-photo-backdrop p-3">
+          <button
+            type="button"
+            className="icon-button icon-button--photo"
+            aria-label="Back to the groups"
+            title="Back to the groups"
+          >
+            <ChevronLeftIcon className="h-5 w-5" aria-hidden="true" />
+          </button>
+          <button type="button" className="btn btn--photo">
+            Close
+          </button>
+        </div>
+      </Case>
+      <Case when="The “×” of a notice or of news: round, without a border">
+        <button
+          type="button"
+          className="icon-button icon-button--plain"
+          aria-label="Close message"
+          title="Close message"
+        >
+          <CloseIcon className="h-5 w-5" aria-hidden="true" />
+        </button>
+      </Case>
+      <Case when="News above the page: the answer is outlined, a second choice plain, none is filled">
+        <Row>
+          <button type="button" className="btn btn--plain btn--compact">
+            Look at the devices
+          </button>
+          <button type="button" className="btn btn--secondary btn--compact">
+            That was me
+          </button>
+        </Row>
+      </Case>
+      <Case when="Deleting for good where no dialog asks: in a panel, or in the list of a dialog">
+        <div className="max-w-sm">
+          <DeleteQuestion deleteLabel="Delete" onDelete={nothing} onKeep={nothing} noFocus>
+            “Warm evening” will be deleted for good.
+          </DeleteQuestion>
+        </div>
+      </Case>
     </>
   )
 }
@@ -257,6 +352,67 @@ function Choices() {
   )
 }
 
+const PURPOSES = [
+  ['web', 'For the web', 'JPEG, 2048 px, without the place'],
+  ['print', 'For printing', 'TIFF in full size'],
+  ['archive', 'For the archive', 'The original with its edits'],
+] as const
+
+/** One of several: the same choice never has two forms. */
+function OneOfSeveral() {
+  const [view, setView] = useState('grid')
+  const [purpose, setPurpose] = useState('web')
+  return (
+    <div className="grid gap-6 lg:grid-cols-3">
+      <Case when="2 to 4 with short names: segments">
+        <SegmentedChoice
+          label="View"
+          name="gallery-view"
+          options={[
+            { value: 'grid', label: 'Grid' },
+            { value: 'list', label: 'List' },
+          ]}
+          value={view}
+          onChange={setView}
+        />
+      </Case>
+      <Case when="3 to 6 that need a second line: option cards">
+        <fieldset className="grid gap-2">
+          <legend className="sr-only">Purpose</legend>
+          {PURPOSES.map(([value, label, hint]) => (
+            <label
+              key={value}
+              className="flex min-h-control cursor-pointer items-start gap-2.5 rounded-card border border-border px-3 py-2.5 has-checked:border-primary has-checked:bg-surface-subtle has-focus-visible:outline-2 has-focus-visible:outline-focus"
+            >
+              <input
+                type="radio"
+                name="gallery-purpose"
+                className="mt-0.5 accent-primary"
+                checked={purpose === value}
+                onChange={() => setPurpose(value)}
+              />
+              <span>
+                <span className="block text-body font-semibold">{label}</span>
+                <span className="block text-caption text-text-muted">{hint}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+      </Case>
+      <Case when="One of many: the list of the browser">
+        <label className="field-label">
+          Camera
+          <select className="field">
+            <option>All cameras</option>
+            <option>X-E3</option>
+            <option>X-T5</option>
+          </select>
+        </label>
+      </Case>
+    </div>
+  )
+}
+
 function Messages({ onNotice }: { onNotice: () => void }) {
   return (
     <>
@@ -268,9 +424,41 @@ function Messages({ onNotice }: { onNotice: () => void }) {
           Could not load the photos. The server does not answer.
         </p>
       </div>
-      <progress aria-label="Imported photos" max={10} value={6} />
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Case when="Known length: a bar, with the numbers in words">
+          <p className="text-body font-semibold">Importing the photos…</p>
+          <progress aria-label="Imported photos" max={10} value={6} />
+          <p className="text-footnote text-text-muted">6 of 10</p>
+        </Case>
+        <Case when="Unknown length: a word, and a number that rises">
+          <p role="status" className="text-body">
+            Reading the folder… 1,204 files found
+          </p>
+          <div role="progressbar" aria-label="Reading the folder" className="progress-unknown" />
+        </Case>
+        <Case when="A page or list loads: one sentence where the content will be">
+          <Loading>Loading the galleries…</Loading>
+        </Case>
+        <Case when="Selected: border and tick. Its number is always in sight">
+          <Row>
+            {[true, false].map((selected) => (
+              <span
+                key={String(selected)}
+                className={`relative h-20 w-20 rounded-tile bg-[var(--accent)] ${selected ? 'ring-2 ring-primary' : ''}`}
+              >
+                <span className="absolute right-1.5 top-1.5">
+                  <SelectMark selected={selected} />
+                </span>
+              </span>
+            ))}
+            <p className="text-body font-semibold">1 selected</p>
+          </Row>
+        </Case>
+      </div>
       <Row>
-        <span className="badge">12</span>
+        <CountBadge count={1234} />
+        <span className="badge">You</span>
+        <span className="badge badge--news">New</span>
         <span className="rounded-tile bg-[var(--accent)] p-2">
           <span className="badge badge--photo">RAW</span>
         </span>
@@ -294,6 +482,7 @@ function Messages({ onNotice }: { onNotice: () => void }) {
       >
         A project holds the photos of one occasion.
       </EmptyState>
+      <NoResults onReset={nothing} />
     </>
   )
 }
@@ -370,7 +559,7 @@ function Photos() {
 /** Every element of the design system, drawn by the code of the application. */
 export default function Gallery() {
   const { preference, setPreference } = useTheme()
-  const [dialog, setDialog] = useState<'modal' | 'overlay' | null>(null)
+  const [dialog, setDialog] = useState<'modal' | 'overlay' | 'done' | null>(null)
   const [notice, setNotice] = useState<{ message: string } | null>(null)
   const close = () => setDialog(null)
   return (
@@ -391,7 +580,11 @@ export default function Gallery() {
       </header>
       <main className="mx-auto max-w-6xl space-y-4 p-3 lg:space-y-6 lg:p-6">
         <h1 className="text-title">Design system</h1>
-        <Part title="Text">
+        <p className="max-w-3xl text-body text-text-muted">
+          Every element, drawn by the code of the application. The numbers lead to the rules in
+          docs/design-system/rules.md: name them in a review.
+        </p>
+        <Part title="Text" rules="TEXT-1 to TEXT-4">
           <ul className="space-y-2">
             {TEXT_STYLES.map(([style, name, use]) => (
               <li key={style} className="flex flex-wrap items-baseline gap-x-4">
@@ -403,22 +596,35 @@ export default function Gallery() {
             ))}
           </ul>
         </Part>
-        <Part title="Buttons">
+        <Part title="Dates and numbers" rules="WORD-6, WORD-9, WORD-11">
+          <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-3">
+            {FORMATS.map(([name, value]) => (
+              <div key={name} className="flex items-baseline justify-between gap-3">
+                <dt className="text-caption text-text-muted">{name}</dt>
+                <dd className="text-body tabular-nums">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </Part>
+        <Part title="Buttons" rules="BTN-1 to BTN-13, MENU-1 to MENU-11">
           <Buttons />
         </Part>
-        <Part title="Fields">
+        <Part title="Fields" rules="FORM-1 to FORM-4">
           <Fields />
         </Part>
-        <Part title="Choices">
+        <Part title="One of several" rules="FORM-4, FORM-5, FORM-9">
+          <OneOfSeveral />
+        </Part>
+        <Part title="Choices" rules="FORM-5 to FORM-10">
           <Choices />
         </Part>
-        <Part title="Messages">
+        <Part title="Messages and states" rules="FB-3 to FB-15, SEL-4, SEL-8">
           <Messages onNotice={() => setNotice({ message: '3 photos moved to the trash.' })} />
         </Part>
-        <Part title="Photos and editing">
+        <Part title="Photos and editing" rules="PHOTO-6, PHOTO-8, EDIT-1 to EDIT-4">
           <Photos />
         </Part>
-        <Part title="Dialogs and bars">
+        <Part title="Dialogs and bars" rules="DLG-5 to DLG-8, DLG-10, SEL-7">
           <Row>
             <button type="button" className="btn btn--secondary" onClick={() => setDialog('modal')}>
               Open a dialog
@@ -429,6 +635,9 @@ export default function Gallery() {
               onClick={() => setDialog('overlay')}
             >
               Open a small dialog
+            </button>
+            <button type="button" className="btn btn--secondary" onClick={() => setDialog('done')}>
+              Open a dialog that saves itself
             </button>
           </Row>
           <ActionBar
@@ -459,7 +668,7 @@ export default function Gallery() {
             ]}
           />
         </Part>
-        <Part title="Shapes and shadows">
+        <Part title="Shapes and shadows" rules="SHAPE-1 to SHAPE-3">
           <Row>
             <span className="rounded-tile border border-border p-4 text-caption">tile</span>
             <span className="rounded-item border border-border p-4 text-caption">item</span>
@@ -470,7 +679,7 @@ export default function Gallery() {
             <span className="rounded-card p-4 text-caption shadow-dialog">dialog</span>
           </Row>
         </Part>
-        <Part title="Colors">
+        <Part title="Colors" rules="COL-1 to COL-5, KEY-8">
           <Colors />
         </Part>
       </main>
@@ -480,6 +689,11 @@ export default function Gallery() {
             Project name
             <input className="field" autoFocus />
           </label>
+        </ModalShell>
+      ) : null}
+      {dialog === 'done' ? (
+        <ModalShell title="All pages" onClose={close} done>
+          <p className="text-body">Every change counts at once, so the footer has only “Done”.</p>
         </ModalShell>
       ) : null}
       {dialog === 'overlay' ? (

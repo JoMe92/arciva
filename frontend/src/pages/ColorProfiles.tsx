@@ -7,6 +7,7 @@ import ModalShell from '../components/modals/ModalShell'
 import NoticeBar from '../components/NoticeBar'
 import { OverflowMenu, type OverflowMenuItem } from '../components/OverflowMenu'
 import PageTitle from '../components/PageTitle'
+import Loading from '../components/Loading'
 import { kelvinText, PROFILES_KEY, TABLES_KEY } from '../features/color/colorValues'
 import { NewFilmDialog } from '../features/color/NewFilmDialog'
 import { TABLE_FILES, useTableImport } from '../features/color/useTableImport'
@@ -192,7 +193,7 @@ export default function ColorProfiles() {
     <div className="app-screen flex flex-col bg-surface-subtle text-text">
       <AppHeader title={t('Color profiles')} />
       <main className="safe-x min-h-0 flex-1 overflow-y-auto">
-        <div className="page page--reading flex flex-col gap-4">
+        <div className="page page--reading flex min-h-full flex-col gap-4">
           <PageTitle>{t('Color profiles')}</PageTitle>
           {error ? (
             <div role="alert" className="message message--danger">
@@ -202,9 +203,7 @@ export default function ColorProfiles() {
               </button>
             </div>
           ) : !calibrations || !films || !tables.data ? (
-            <p role="status" className="p-6 text-center text-body">
-              {t('Loading the color profiles…')}
-            </p>
+            <Loading>{t('Loading the color profiles…')}</Loading>
           ) : (
             <>
               <Section

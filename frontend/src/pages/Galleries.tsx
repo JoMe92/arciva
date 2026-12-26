@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { AppHeader, BottomNav } from '../components/AppNav'
 import EmptyState from '../components/EmptyState'
+import Loading from '../components/Loading'
 import ModalShell from '../components/modals/ModalShell'
 import NoticeBar from '../components/NoticeBar'
 import PageTitle from '../components/PageTitle'
@@ -123,9 +124,7 @@ export default function Galleries() {
               </button>
             </div>
           ) : !query.data ? (
-            <p role="status" className="p-6 text-center text-sm">
-              {t('Loading the galleries…')}
-            </p>
+            <Loading>{t('Loading the galleries…')}</Loading>
           ) : !query.data.length ? (
             <div className="m-auto">
               <EmptyState
@@ -231,6 +230,7 @@ export default function Galleries() {
               onClose={() => setDeleting(null)}
               closeDisabled={remove.isPending}
               onPrimary={() => remove.mutate(deleting)}
+              danger
               primaryLabel={remove.isPending ? t('Deleting…') : t('Delete gallery')}
               primaryDisabled={remove.isPending}
             >

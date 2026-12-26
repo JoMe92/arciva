@@ -8,7 +8,7 @@ export default function PendingPhoto({ name, large = false }: { name: string; la
       className={`flex h-full w-full items-center justify-center ${large ? '' : 'bg-surface-muted'}`}
     >
       {large ? (
-        <span className="rounded-full bg-photo-control px-4 py-2 text-footnote text-on-photo">
+        <span className="badge badge--photo text-footnote">
           {t('The picture of this photo is being prepared.')}
         </span>
       ) : null}

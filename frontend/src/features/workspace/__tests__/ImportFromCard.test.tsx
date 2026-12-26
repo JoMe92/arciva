@@ -61,7 +61,7 @@ it('copies a card to the phone for a new project', async () => {
   fireEvent.change(await screen.findByLabelText(/New project/), { target: { value: ' Party ' } })
   fireEvent.click(screen.getByRole('switch', { name: 'Copy to this phone first' }))
   fireEvent.click(await importAll())
-  expect(await screen.findByText('Copying 1 of 640')).toBeInTheDocument()
+  expect(await screen.findByText('Copying the photos…')).toBeInTheDocument()
   expect(onClose).toHaveBeenCalled()
   expect(started()).toMatchObject({
     tree: 'content://card',
@@ -98,7 +98,8 @@ it('goes on after the card was pulled out', async () => {
   setup()
   expect(await screen.findByText(/Put it in again and go on/)).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-  expect(await screen.findByText('Importing 13 of 640')).toBeInTheDocument()
+  expect(await screen.findByText('Importing the photos…')).toBeInTheDocument()
+  expect(screen.getByText('12 of 640')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Stop' }))
   await waitFor(() => expect(screen.queryByLabelText('Import from the card')).toBeNull())
 })

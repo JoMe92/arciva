@@ -60,7 +60,7 @@ function AskAboutUpdates() {
             type="button"
             disabled={answer.isPending}
             onClick={() => answer.mutate(false)}
-            className="btn btn--secondary btn--compact"
+            className="btn btn--plain btn--compact"
           >
             {t('No')}
           </button>
@@ -68,7 +68,7 @@ function AskAboutUpdates() {
             type="button"
             disabled={answer.isPending}
             onClick={() => answer.mutate(true)}
-            className="btn btn--primary btn--compact"
+            className="btn btn--secondary btn--compact"
           >
             {t('Yes, once a day')}
           </button>

@@ -8,6 +8,7 @@ import {
   type SharedGallery,
   type SharedPhoto,
 } from '../../shared/api/galleries'
+import { formatNumber } from '../../shared/format'
 import { rich, count, t } from '../../shared/i18n'
 
 /** Marks photos at once, and takes it back if the server does not accept it. */
@@ -44,7 +45,7 @@ export function useChoosing(token: string) {
   return { change, error }
 }
 
-/** How many photos are chosen, and the way to tell the owner. */
+/** How many photos are selected, and the way to tell the owner. */
 export function SelectionBar({
   token,
   gallery,
@@ -57,6 +58,7 @@ export function SelectionBar({
   const queryClient = useQueryClient()
   const [sending, setSending] = useState(false)
   const chosen = gallery.photos.filter((photo) => photo.chosen).length
+  const value = formatNumber(chosen)
   const limit = gallery.selection_limit
   return (
     <div className="safe-x safe-bottom border-t border-border bg-surface">
@@ -68,19 +70,21 @@ export function SelectionBar({
             ) : (
               <>
                 {limit
-                  ? limit && chosen > limit
+                  ? chosen > limit
                     ? rich(
-                        '<0>{chosen} of {limit}</0> chosen, {value} more than agreed',
+                        '<0>{value} of {limit}</0> selected, {more} more than agreed',
                         [<strong />],
-                        { chosen, limit, value: chosen - limit }
+                        {
+                          value,
+                          limit: formatNumber(limit),
+                          more: formatNumber(chosen - limit),
+                        }
                       )
-                    : rich('<0>{chosen} of {limit}</0> chosen', [<strong />], { chosen, limit })
-                  : limit && chosen > limit
-                    ? rich('<0>{chosen}</0> chosen, {value} more than agreed', [<strong />], {
-                        chosen,
-                        value: chosen - limit,
+                    : rich('<0>{value} of {limit}</0> selected', [<strong />], {
+                        value,
+                        limit: formatNumber(limit),
                       })
-                    : rich('<0>{chosen}</0> chosen', [<strong />], { chosen })}
+                  : rich('<0>{value}</0> selected', [<strong />], { value })}
               </>
             )}
           </p>
@@ -143,7 +147,7 @@ function SendDialog({
   }
   return createPortal(
     <ModalShell
-      title={count(chosen, 'Send {n} chosen photo', 'Send {n} chosen photos')}
+      title={count(chosen, 'Send {n} selected photo', 'Send {n} selected photos')}
       onClose={onClose}
       closeDisabled={pending}
       onPrimary={() => void send()}
@@ -232,7 +236,7 @@ export function PhotoChoice({
       ) : null}
       {locked ? (
         photo.chosen ? (
-          <span className="rounded-full bg-photo-control px-3 py-1 text-xs">{t('Chosen')}</span>
+          <span className="badge badge--photo">{t('Selected')}</span>
         ) : null
       ) : (
         <div className="flex gap-2">
@@ -242,7 +246,7 @@ export function PhotoChoice({
             onClick={() => onChange({ chosen: !photo.chosen })}
             className={photo.chosen ? 'btn btn--primary' : 'btn btn--photo'}
           >
-            {photo.chosen ? t('Chosen') : t('Choose')}
+            {photo.chosen ? t('Selected') : t('Select')}
           </button>
           <button type="button" onClick={() => setNote(photo.note)} className="btn btn--photo">
             {photo.note ? t('Change note') : t('Add note')}

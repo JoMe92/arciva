@@ -171,7 +171,7 @@ describe('ProjectIndex', () => {
     expect(await dialog.findByRole('alert')).toHaveTextContent('The backup is damaged.')
 
     fireEvent.change(dialog.getByLabelText('Backup file'), { target: { files: [file] } })
-    expect(await dialog.findByText('Sending the backup: 50 %')).toBeInTheDocument()
+    expect(await dialog.findByText('Sending the backup: 50%')).toBeInTheDocument()
     expect(dialog.queryByRole('alert')).toBeNull()
     finish(project('p9', 'Coast'))
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/projects/p9'))

@@ -167,7 +167,6 @@ const texts: Texts = {
   'The other Arciva did not answer. Remove this computer there as well.':
     'Das andere Arciva hat nicht geantwortet. Entferne diesen Computer auch dort.',
   // features/devices/HelperCard.tsx
-  'More for {name}': 'Mehr zu {name}',
   'Remove…': 'Entfernen…',
   '{inWork} in work, {done} done today': '{inWork} in Arbeit, {done} heute erledigt',
   '{inWork} in work, none done today': '{inWork} in Arbeit, heute noch nichts erledigt',
@@ -245,7 +244,6 @@ const texts: Texts = {
     'Er bekommt dann keine Fotos und Sicherungen dieses Servers mehr. Alle Dateien zu Hause bleiben dort.',
   // features/devices/TakenOverNotice.tsx
   'Another computer has taken over': 'Ein anderer Computer hat übernommen',
-  'Only look': 'Nur ansehen',
   'This is the earlier server. You can still look at photos here, but it accepts no changes. Open Arciva at its new address.':
     'Das ist der frühere Server. Du kannst hier noch Fotos ansehen, aber nichts mehr ändern. Öffne Arciva unter der neuen Adresse.',
   // features/devices/WorkList.tsx
@@ -303,8 +301,6 @@ const texts: Texts = {
     'Mehrere Fotos nacheinander sind fehlgeschlagen. Bald gibt es einen neuen Versuch.',
   Windows: 'Windows',
   Linux: 'Linux',
-  'about a minute left': 'noch etwa eine Minute',
-  'about {minutes} minutes left': 'noch etwa {minutes} Minuten',
   'There is nothing to do at the moment.': 'Gerade gibt es nichts zu tun.',
   'Somebody has paused this computer there.': 'Dort hat jemand diesen Computer pausiert.',
   'Several photos failed one after the other. It goes on soon.':

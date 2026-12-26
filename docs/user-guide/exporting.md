@@ -84,7 +84,7 @@ Show photos to others by passing on a link. They need no account and no app, onl
 A client or friend can mark the photos they want, for example for prints or a photo book.
 
 1. Turn on **Let visitors choose photos** when you share the gallery, or later with **Change**. If you want, enter how many photos they should choose. They see the number, but can choose more.
-2. Visitors tap the circle on a photo, or **Choose** in the large view. With **Add note**, they write a wish for a photo.
+2. Visitors tap the circle on a photo, or **Select** in the large view. With **Add note**, they write a wish for a photo.
 3. With **Send selection**, they tell you that they are done. Afterwards, nothing changes any more.
 
 When a selection arrives, a number appears at **Library**, until you have looked at it. Under **Library → Shared galleries**, open **Selection**. There you see the chosen photos and all notes. **Mark as picks in the project** marks them in the project you shared them from, and **Make a new project** collects them in one of their own. **Let visitors change it again** opens a sent selection.

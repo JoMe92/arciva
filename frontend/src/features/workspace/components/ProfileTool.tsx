@@ -7,6 +7,7 @@ import {
   type Development,
 } from '../../../shared/api/profiles'
 import { t } from '../../../shared/i18n'
+import { formatNumber } from '../../../shared/format'
 
 const headingClasses = 'mb-2 text-xs font-medium text-[var(--text-muted,#6B645B)]'
 const noteClasses = 'text-xs text-[var(--text-muted,#6B645B)]'
@@ -128,9 +129,7 @@ export function ProfileTool({
             className="absolute inset-0 h-full w-full object-cover"
           />
           {used ? (
-            <span className="absolute left-1 top-1 rounded bg-black/65 px-1.5 py-0.5 text-[11px] font-semibold text-white">
-              {t('In camera')}
-            </span>
+            <span className="badge badge--photo absolute left-1 top-1">{t('In camera')}</span>
           ) : null}
         </span>
         <span className="block truncate px-2 py-1.5 text-[12px] font-semibold text-[var(--text,#1F1E1B)]">
@@ -174,7 +173,7 @@ export function ProfileTool({
             onClick={() => setAllShown(true)}
             className="btn btn--secondary btn--compact w-full"
           >
-            {t('Show {length} from other cameras', { length: newer.length })}
+            {t('Show {length} from other cameras', { length: formatNumber(newer.length) })}
           </button>
         )
       ) : null}

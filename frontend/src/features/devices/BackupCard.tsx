@@ -1,11 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { BACKUP_KEY, backUpNow, fetchBackup, type Backup } from '../../shared/api/backup'
 import { fetchHomeStorage, HOME_KEY, type StorageAgent } from '../../shared/api/homeStorage'
-import { formatBytes } from '../../shared/formatBytes'
-import { formatTime } from '../auth/formatTime'
 import StateSign from './StateSign'
 import { photos, type Tone } from './words'
 import { fromServer, t } from '../../shared/i18n'
+import { formatBytes, formatDateTime, formatNumber } from '../../shared/format'
 
 function signOf(backup: Backup): { word: string; tone: Tone } {
   if (backup.running) return { word: t('Running'), tone: 'good' }
@@ -35,7 +34,7 @@ function rhythm(hours: number) {
   if (hours === 1) return t('A new one is made every hour.')
   return hours === 24
     ? t('A new one is made every night.')
-    : t('A new one is made every {hours} hours.', { hours })
+    : t('A new one is made every {hours} hours.', { hours: formatNumber(hours) })
 }
 
 /** Whether another computer could take over, and what would be lost. */
@@ -62,7 +61,7 @@ export default function BackupCard() {
               <StateSign {...signOf(data)} />
               <p className="text-body font-semibold">
                 {data.made_at
-                  ? t('Last one: {value}', { value: formatTime(data.made_at) })
+                  ? t('Last one: {value}', { value: formatDateTime(data.made_at) })
                   : t('There is no backup yet')}
               </p>
             </div>
@@ -91,7 +90,7 @@ export default function BackupCard() {
             <p className="field-hint">
               {t('{name} has a copy at home, the last one from {value}.', {
                 name: saved.name,
-                value: formatTime(saved.at),
+                value: formatDateTime(saved.at),
               })}
             </p>
           ) : null}

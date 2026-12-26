@@ -6,8 +6,8 @@ import {
   type ImageHubFolder,
 } from '../../../shared/api/hub'
 import { ChevronRightIcon } from '../../workspace/components/icons'
-import { formatCount } from '../utils'
 import { t } from '../../../shared/i18n'
+import { formatCount } from '../../../shared/format'
 
 const parentOf = (path: string) => path.split('/').slice(0, -1).join('/')
 const nameOf = (path: string) => path.split('/').pop() ?? path

@@ -111,8 +111,8 @@ const texts: Texts = {
   'Photos wait and continue by themselves.': 'Die Fotos warten, danach geht es von selbst weiter.',
   '{value} could not be analyzed.': 'Analyse fehlgeschlagen: {value}.',
   // features/ai/AnalysisPaused.tsx
-  '{waiting} photo waits for the AI. {value}': '{waiting} Foto wartet auf die KI. {value}',
-  '{waiting} photos wait for the AI. {value}': '{waiting} Fotos warten auf die KI. {value}',
+  '{n} photo waits for the AI. {value}': '{n} Foto wartet auf die KI. {value}',
+  '{n} photos wait for the AI. {value}': '{n} Fotos warten auf die KI. {value}',
   'AI settings': 'KI-Einstellungen',
   // features/ai/AnalysisStatus.tsx
   'The AI looks at {waiting}': 'Die KI sieht sich {waiting} an',
@@ -152,7 +152,7 @@ const texts: Texts = {
   'Why {n} star?': 'Warum {n} Stern?',
   'Why {n} stars?': 'Warum {n} Sterne?',
   '{score} of 100': '{score} von 100',
-  'Counts {value} % of the score': 'Macht {value} % der Punktzahl aus',
+  'Counts {value} of the score': 'Macht {value} der Punktzahl aus',
   'Could make it better': 'Das könnte es verbessern',
   'An earlier version judged this photo and kept no reasons.':
     'Eine frühere Version hat dieses Foto beurteilt und keine Begründung gespeichert.',
@@ -236,21 +236,19 @@ const texts: Texts = {
     'Noch in keinem Projekt und deshalb nicht bewertet: {without_project}.',
   // features/galleries/Choosing.tsx
   'Your selection was sent. Thank you.': 'Deine Auswahl wurde gesendet. Vielen Dank.',
-  '<0>{chosen} of {limit}</0> chosen, {value} more than agreed':
-    '<0>{chosen} von {limit}</0> ausgewählt, {value} mehr als vereinbart',
-  '<0>{chosen} of {limit}</0> chosen': '<0>{chosen} von {limit}</0> ausgewählt',
-  '<0>{chosen}</0> chosen, {value} more than agreed':
-    '<0>{chosen}</0> ausgewählt, {value} mehr als vereinbart',
-  '<0>{chosen}</0> chosen': '<0>{chosen}</0> ausgewählt',
+  '<0>{value} of {limit}</0> selected, {more} more than agreed':
+    '<0>{value} von {limit}</0> ausgewählt, {more} mehr als vereinbart',
+  '<0>{value} of {limit}</0> selected': '<0>{value} von {limit}</0> ausgewählt',
+  '<0>{value}</0> selected': '<0>{value}</0> ausgewählt',
   'Send selection': 'Auswahl senden',
-  'Send {n} chosen photo': '{n} ausgewähltes Foto senden',
-  'Send {n} chosen photos': '{n} ausgewählte Fotos senden',
+  'Send {n} selected photo': '{n} ausgewähltes Foto senden',
+  'Send {n} selected photos': '{n} ausgewählte Fotos senden',
   'Afterwards, the selection cannot be changed, unless the person who shared the photos allows it again.':
     'Danach lässt sich die Auswahl nur noch ändern, wenn die Person, die die Fotos geteilt hat, es wieder erlaubt.',
   'Message (optional)': 'Nachricht (optional)',
   'Note about this photo': 'Notiz zu diesem Foto',
+  Selected: 'Ausgewählt',
   Chosen: 'Ausgewählt',
-  Choose: 'Auswählen',
   'Change note': 'Notiz ändern',
   'Add note': 'Notiz hinzufügen',
   // features/galleries/GalleryFields.tsx
@@ -317,7 +315,8 @@ const texts: Texts = {
   'A gallery can have up to {MAX_PHOTOS} photos. Select fewer.':
     'Eine Galerie kann bis zu {MAX_PHOTOS} Fotos enthalten. Wähle weniger aus.',
   // features/moving/CatalogCard.tsx
-  'Sending the catalog, {percent}%': 'Katalog wird gesendet, {percent} %',
+  'Sending the catalog…': 'Katalog wird gesendet…',
+  'Sent of the catalog': 'Vom Katalog gesendet',
   'Reading the catalog…': 'Katalog wird gelesen…',
   'A large catalog takes a few minutes. You can choose the folder with your photos already.':
     'Ein großer Katalog dauert ein paar Minuten. Du kannst schon den Ordner mit deinen Fotos auswählen.',

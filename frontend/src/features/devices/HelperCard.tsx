@@ -13,6 +13,7 @@ import {
 import { ComputerIcon } from './icons'
 import StateSign from './StateSign'
 import { explain, KINDS, photos, stateOf, systemName } from './words'
+import TrashIcon from '../../shared/icons/TrashIcon'
 import { fromServer, rich, t } from '../../shared/i18n'
 
 /** One computer that helps, with everything that can be changed about it. */
@@ -57,13 +58,14 @@ export default function HelperCard({
           </p>
         </div>
         <OverflowMenu
-          label={t('More for {name}', { name: helper.name })}
+          label={t('Actions for {name}', { name: helper.name })}
           items={[
             { key: 'rename', label: t('Rename…'), onSelect: () => setDialog('rename') },
             {
               key: 'remove',
               label: t('Remove…'),
               separated: true,
+              icon: <TrashIcon className="h-5 w-5" />,
               onSelect: () => setDialog('remove'),
             },
           ]}

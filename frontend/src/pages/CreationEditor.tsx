@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import Loading from '../components/Loading'
 import { OverflowMenu } from '../components/OverflowMenu'
 import { AgentButton } from '../features/agent/Agent'
 import { useNarrowPage } from '../features/agent/agentSize'
@@ -87,7 +88,7 @@ export default function CreationEditor() {
           </Link>
         </>
       ) : (
-        <p role="status">{t('Opening the draft…')}</p>
+        <Loading>{t('Loading the draft…')}</Loading>
       )}
     </div>
   )

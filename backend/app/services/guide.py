@@ -235,11 +235,11 @@ TOPICS: dict[str, Topic] = {
         section="ai",
     ),
     "settings": Topic(
-        "The gear on the start page, or “More actions”, “Settings”: light or dark, "
+        "“Settings” on the start page, or “More actions”, “Settings”: light or dark, "
         "thumbnail size on phones, “Change password”, “Add account”, AI, “Storage”, "
         "“Download all originals”.",
         "projects",
-        (_MORE, "Open application settings|Settings"),
+        (_MORE, "Settings"),
     ),
     "keyboard": Topic(
         "G grid, D detail, P pick, X reject, 1 to 5 stars, 6 to 0 colors, C and V copy "

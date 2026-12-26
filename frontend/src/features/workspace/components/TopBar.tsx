@@ -24,7 +24,7 @@ import {
 } from './icons'
 import FilmIcon from '../../../shared/icons/FilmIcon'
 import { AgentButton } from '../../agent/Agent'
-import { useNarrowPage, useRoomBesideAgent } from '../../agent/agentSize'
+import { usePageFrom, useRoomBesideAgent } from '../../agent/agentSize'
 import CollageIcon from '../../../shared/icons/CollageIcon'
 import LinkIcon from '../../../shared/icons/LinkIcon'
 import MapIcon from '../../../shared/icons/MapIcon'
@@ -229,8 +229,10 @@ export function TopBar({
     ? t('Filters, {filterCount} active', { filterCount })
     : t('Filters')
   const compact = layout === 'mobile'
-  const narrow = useNarrowPage() && !compact
+  const narrow = !usePageFrom(1180) && !compact
   const room = useRoomBesideAgent()
+  // Before the name of the project is cut to a few letters.
+  const roomy = usePageFrom(1400)
   const canExport = selectedCount > 0
 
   const shares = shareItems(actions)
@@ -657,7 +659,7 @@ export function TopBar({
             }}
           />
         ) : null}
-        <AgentButton compact={narrow} />
+        <AgentButton compact={!roomy} />
         <OverflowMenu items={menuItems} />
       </div>
       {dialogs}

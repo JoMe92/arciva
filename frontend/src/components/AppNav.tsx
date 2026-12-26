@@ -12,7 +12,6 @@ import { ProgressSlot } from '../features/hub/progressSlot'
 import LogoutIcon from '../shared/icons/LogoutIcon'
 import SettingsIcon from '../shared/icons/SettingsIcon'
 import SettingsDialog from './modals/SettingsDialog'
-import ProjectSettingsButton from './ProjectSettingsButton'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import { AgentButton } from '../features/agent/Agent'
 import { useNarrowPage } from '../features/agent/agentSize'
@@ -198,10 +197,15 @@ export function AppHeader({ title, children }: { title: string; children?: React
           {children}
           <AgentButton compact={small} />
           {small ? null : (
-            <ProjectSettingsButton
+            <button
+              type="button"
               onClick={() => setSettingsOpen(true)}
               title={t('Application settings')}
-            />
+              className="btn btn--secondary btn--compact"
+            >
+              <SettingsIcon className="h-4 w-4" aria-hidden="true" />
+              {t('Settings')}
+            </button>
           )}
           <OverflowMenu
             items={[

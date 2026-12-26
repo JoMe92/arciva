@@ -8,6 +8,7 @@ import { isDeleteKey } from '../../../shared/keyboard'
 import { withBase } from '../../../shared/api/base'
 import TurnIcon from '../../../components/TurnIcon'
 import { AgentButton } from '../../agent/Agent'
+import { useNarrowPage } from '../../agent/agentSize'
 import { useAgentOpen } from '../../agent/agentStore'
 import { useCompactLayout } from '../../../shared/hooks/useCompactLayout'
 import TrashIcon from '../../../shared/icons/TrashIcon'
@@ -66,6 +67,7 @@ export default function PhotoViewer({
   const dialogRef = useRef<HTMLDivElement>(null)
   const zoomRef = useRef<ZoomHandle>(null)
   const { compact } = useCompactLayout()
+  const narrow = useNarrowPage()
   const [photoOnlyWanted, setPhotoOnly] = useState(false)
   const navigate = useNavigate()
   const [menuAt, setMenuAt] = useState<MenuPlace | null>(null)
@@ -207,6 +209,10 @@ export default function PhotoViewer({
   const placeholder = withBase(photo.grid_url ?? photo.thumb_url)
   const preview = withBase(photo.preview_url)
   // Compact screens are swiped, and have no room to spare. Without controls there are the keys.
+  // Beside the chat there is no room for words.
+  const small = compact || narrow
+  const buttonClass = `btn btn--photo ${small ? 'w-control px-0' : ''}`
+  const iconClass = small ? 'h-5 w-5' : 'h-4 w-4'
   const stepButton = `absolute top-1/2 h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-white hover:bg-black/70 disabled:opacity-30 ${(compact && !isVideo) || photoOnly ? 'hidden' : 'flex'}`
 
   return createPortal(
@@ -221,7 +227,7 @@ export default function PhotoViewer({
       className={`beside-assistant fixed inset-0 z-[70] flex flex-col text-white outline-none ${photoOnly ? 'bg-black' : 'safe-top safe-bottom safe-x bg-[#161513]'}`}
     >
       <div
-        className={`h-14 flex-shrink-0 items-center px-2 lg:gap-2 ${photoOnly ? 'hidden' : 'flex'}`}
+        className={`h-14 flex-shrink-0 items-center gap-1 px-2 lg:gap-2 ${photoOnly ? 'hidden' : 'flex'}`}
       >
         <button
           type="button"
@@ -249,33 +255,36 @@ export default function PhotoViewer({
         {compact ? null : (
           <span className="flex-shrink-0 px-2 text-xs tabular-nums text-white/70">{position}</span>
         )}
-        <AgentButton onPhoto />
+        <AgentButton onPhoto compact={small} />
         <button
           type="button"
           onClick={onShowDetails}
           aria-label={t('Info')}
           title={t('Info (I)')}
-          className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full hover:bg-white/10"
+          className={buttonClass}
         >
-          <InfoIcon className="h-5 w-5" aria-hidden="true" />
+          <InfoIcon className={iconClass} aria-hidden="true" />
+          {small ? null : t('Info')}
         </button>
         <button
           type="button"
           onClick={onExport}
           aria-label={t('Export')}
           title={t('Export (E)')}
-          className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full hover:bg-white/10"
+          className={buttonClass}
         >
-          <ExportIcon className="h-5 w-5" aria-hidden="true" />
+          <ExportIcon className={iconClass} aria-hidden="true" />
+          {small ? null : t('Export')}
         </button>
         <button
           type="button"
           onClick={onDelete}
           aria-label={t('Move to trash')}
           title={t('Move to trash (Delete)')}
-          className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full hover:bg-white/10"
+          className={buttonClass}
         >
-          <TrashIcon className="h-5 w-5" />
+          <TrashIcon className={iconClass} />
+          {small ? null : t('Move to trash')}
         </button>
       </div>
 
@@ -297,7 +306,7 @@ export default function PhotoViewer({
       >
         {photoOnly ? (
           <div className="safe-top absolute right-2 top-2 z-10">
-            <AgentButton onPhoto />
+            <AgentButton onPhoto compact />
           </div>
         ) : null}
         {isVideo ? (

@@ -68,3 +68,10 @@ export function useNarrowPage(): boolean {
   const room = useRoomBesideAgent()
   return room !== null && room < 1180
 }
+
+/** Whether the page is that wide, beside the chat or without it. */
+export function usePageFrom(width: number): boolean {
+  const room = useRoomBesideAgent()
+  const wide = useSyncExternalStore(subscribe, () => window.innerWidth >= width)
+  return room === null ? wide : room >= width
+}

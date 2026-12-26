@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useCompactLayout } from '../../../shared/hooks/useCompactLayout'
 import { trapTab } from '../../../shared/trapTab'
 import { AgentButton } from '../../agent/Agent'
+import { useNarrowPage } from '../../agent/agentSize'
 import { useAgentOpen, useTellAgent } from '../../agent/agentStore'
 import ZoomablePhoto, { WHOLE } from '../../hub/components/ZoomablePhoto'
 import { quickFixStateToPayload, type QuickFixState } from '../quickFixState'
@@ -59,6 +61,8 @@ export function Slideshow({
   const next = photos[(index + 1) % count]
   const several = count > 1
   const asking = useAgentOpen()
+  const { compact } = useCompactLayout()
+  const narrow = useNarrowPage()
   useTellAgent({ photo_id: current.id, label: current.name }, 'over')
 
   const show = (photo: Photo) => {
@@ -270,7 +274,7 @@ export function Slideshow({
               </select>
             </>
           ) : null}
-          <AgentButton onPhoto />
+          <AgentButton onPhoto compact={compact || narrow} />
           <button type="button" onClick={close} className="btn btn--photo">
             {t('Close')}
           </button>

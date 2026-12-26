@@ -3307,7 +3307,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       />
       {photoOnly ? (
         <div className="safe-top absolute right-2 top-2 z-20">
-          <AgentButton onPhoto />
+          <AgentButton onPhoto compact />
         </div>
       ) : null}
       {comparable && !photoOnly && !comparing ? (

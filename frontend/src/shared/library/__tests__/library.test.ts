@@ -11,12 +11,18 @@ const [ONE, TWO, THREE] = ['1111', '2222', '3333'].map(idOf)
 let phone: FakePhone
 let server: FakeServer
 
+let closeLast = async () => {}
+
 /** The page as after a start of the app. */
 async function start(account = 'account') {
+  // Timers of the page before would still send something.
+  await closeLast()
+  server.account = account
   phone.forgetPage()
   vi.resetModules()
   const library = await import('../index')
   library.startLibrary()
+  closeLast = library.closeLibrary
   const { send, NO_CONNECTION } = await import('../../api/send')
   const box = await import('../../saving/outbox')
   await library.openLibrary(account)
@@ -592,6 +598,39 @@ describe('changes that wait', () => {
     expect(localStorage).toHaveLength(0)
     expect(next.box.waitingMarks(P, THREE)).toEqual({ rating: 1 })
     expect(changes('marks')).toHaveLength(2)
+  })
+
+  it('are put together if the file of the app could not be read once', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    server.photo(TWO, JUNE, { project: P })
+    server.offline = true
+    const first = await start()
+    first.box.noteServerPhotos(P, [{ id: TWO, rating: 1 }] as never)
+    first.box.queueMarks(P, [TWO], { rating: 5 })
+    await vi.waitFor(() => expect(changes('marks')).toHaveLength(1))
+    phone.failure = Object.assign(new Error('storage'), { code: 'storage' })
+    const second = await start().catch(() => null)
+    const box = second?.box ?? (await import('../../saving/outbox'))
+    box.queueMarks(P, [TWO], { picked: true })
+    phone.failure = null
+    const third = await start()
+    expect(third.box.waitingMarks(P, TWO)).toEqual({ rating: 5, picked: true, rejected: false })
+    const rows = phone.rows<{ dataJson: string }>('SELECT dataJson FROM changes')
+    expect(rows.map(({ dataJson }) => JSON.parse(dataJson))).toMatchObject([
+      { marks: { rating: 5, picked: true }, base: { rating: 1 } },
+    ])
+  })
+
+  it('are put together if two photos have become one', async () => {
+    server.offline = true
+    const insert = phone.db.prepare(
+      "INSERT INTO changes (id, scope, kind, project, photo, dataJson, at) VALUES (?, 'server account', 'marks', ?, ?, ?, ?)"
+    )
+    insert.run('1', P, TWO, JSON.stringify({ marks: { rating: 5 } }), 10)
+    insert.run('2', P, TWO, JSON.stringify({ marks: { picked: true } }), 20)
+    const { box } = await start()
+    expect(box.waitingMarks(P, TWO)).toEqual({ rating: 5, picked: true, rejected: false })
+    expect(changes('marks')).toHaveLength(1)
   })
 
   it('belong to their account', async () => {

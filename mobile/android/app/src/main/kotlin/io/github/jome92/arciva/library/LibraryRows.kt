@@ -77,39 +77,60 @@ data class MarkRow(
     val flag: String?,
     val edits: String?,
     val addedAt: Long?,
+    /** Edits move it as well. */
     val updatedAt: Long?,
+    /** When the user set the oldest mark that still waits for the server. Null if none does. */
+    val markedAt: Long? = null,
 ) {
     companion object {
         /** As for two devices: the newer one wins. What it does not say comes from the other. */
         fun merge(one: MarkRow, two: MarkRow): MarkRow {
             val (new, old) = if ((two.updatedAt ?: 0) > (one.updatedAt ?: 0)) two to one else one to two
+            // A photo that was edited later may have the older stars.
+            val (marked, other) = if ((two.markedAt ?: 0) > (one.markedAt ?: 0)) {
+                two to one
+            } else if ((one.markedAt ?: 0) > (two.markedAt ?: 0)) {
+                one to two
+            } else {
+                new to old
+            }
             return MarkRow(
-                new.rating ?: old.rating,
-                new.label ?: old.label,
-                new.flag ?: old.flag,
+                marked.rating ?: other.rating,
+                marked.label ?: other.label,
+                marked.flag ?: other.flag,
                 new.edits ?: old.edits,
                 listOfNotNull(new.addedAt, old.addedAt).minOrNull(),
                 new.updatedAt ?: old.updatedAt,
+                listOfNotNull(new.markedAt, old.markedAt).minOrNull(),
             )
         }
     }
 }
 
-/** What an upload says about the photo in its project, in the words of the server. */
-data class Marks(val rating: Int, val colorLabel: String, val flag: String, val at: String) {
+/**
+ * What an upload says about the photo in its project, in the words of the server. What the user
+ * has never set is null and not sent: the server may have something there.
+ */
+data class Marks(val rating: Int?, val colorLabel: String?, val flag: String?, val at: String) {
     companion object {
         private val LABELS = listOf("None", "Red", "Green", "Blue", "Yellow", "Purple")
         private val FLAGS = setOf("picked", "rejected", "none")
 
-        /** Null if there is nothing to say. What the server would refuse is left out, as the photo counts more. */
+        /**
+         * Null if there is nothing to say. What the server would refuse is left out, as the photo counts more.
+         *
+         * An upload has one time for all marks. It is that of the oldest one, so that none replaces
+         * something newer on the server. The interface sends the later ones with their own time.
+         * Marks that do not wait any more were on the server before, so they are as old as the row.
+         */
         fun of(row: MarkRow): Marks? {
             val marks = Marks(
-                row.rating?.takeIf { it in 0..5 } ?: 0,
-                LABELS.firstOrNull { it.equals(row.label, ignoreCase = true) } ?: "None",
-                row.flag?.takeIf(FLAGS::contains) ?: "none",
-                Instant.ofEpochMilli(row.updatedAt ?: row.addedAt ?: 0).toString(),
+                row.rating?.takeIf { it in 0..5 },
+                LABELS.firstOrNull { it.equals(row.label, ignoreCase = true) },
+                row.flag?.takeIf(FLAGS::contains),
+                Instant.ofEpochMilli(row.markedAt ?: row.addedAt ?: 0).toString(),
             )
-            val isSet = marks.rating > 0 || marks.colorLabel != "None" || marks.flag != "none"
+            val isSet = (marks.rating ?: 0) > 0 || (marks.colorLabel ?: "None") != "None" || (marks.flag ?: "none") != "none"
             return marks.takeIf { isSet }
         }
     }

@@ -1,7 +1,7 @@
-import { fetchBackup, type BackupRule } from '../backup'
+import { fetchBackup, type BackupRule, type BackupStatus } from '../backup'
 import type { Library } from './library'
-import { marks as places, parts, refresh, type Refreshed, type Step } from './rows'
-import { adopt } from './writes'
+import { marks as places, NEW_ID, parts, refresh, type Refreshed, type Step } from './rows'
+import { adopt, DROPPED } from './writes'
 
 /** Brings the rows, the gallery and the rules of the backup together. */
 
@@ -36,9 +36,71 @@ export async function noteOutside(lib: Library): Promise<void> {
   lib.note([...added.map(({ id }) => id), ...moved])
 }
 
+/**
+ * The rules that count for this library. Those of another account or without a confirmation do
+ * nothing here, and nobody else sees their projects. Null if the app does not say it.
+ */
+function rulesFor(lib: Library, status: BackupStatus | null): BackupRule[] | null {
+  if (!status?.rules) return null
+  if (lib.alone) return status.rules
+  if (status.account === undefined) return null
+  return status.account === lib.account ? status.rules : []
+}
+
+/** What the rules were like at the last look, in `facts`. */
+type LastRules = [rule: string, project: string | null, albums: string[]][]
+
+/**
+ * Stars and edits need the photo in their project. If its rule does not lead there any more, the
+ * backup does not put it there. So the interface does it, as for a project that the user has
+ * chosen by hand.
+ */
+function leftBehind(lib: Library, rules: BackupRule[], last: LastRules, now: number): Step[] {
+  const paths = rules
+    .filter(({ project, projectGone }) => project && !projectGone)
+    .map(({ id, project }) => `${id}/${project}`)
+  const before = [...new Set(last.flatMap(([, project]) => project ?? []))]
+  const from = `FROM inProjects i JOIN photos ON photos.id = i.photo
+    JOIN projects p ON p.id = i.project AND p.scope = photos.scope AND p.gone = 0
+    WHERE photos.scope = ? AND photos.state = 'here'
+    AND coalesce(i.rating, i.label, i.flag, i.editsJson) IS NOT NULL
+    AND coalesce(photos.rule, '') || '/' || i.project NOT IN (${places(paths)})
+    AND NOT EXISTS (SELECT 1 FROM changes c WHERE c.scope = photos.scope AND c.kind = 'link'
+                    AND c.project = i.project AND c.photo = photos.id)
+    AND (photos.onServer = 0 OR (i.project IN (${places(before)}) AND EXISTS (
+      SELECT 1 FROM changes c WHERE c.scope = photos.scope AND c.project = i.project
+      AND c.photo = photos.id AND c.kind IN ('phone-marks', 'phone-edits')
+      AND coalesce(c.dataJson, '') NOT LIKE '%"base":%')))`
+  const values = [lib.scope, ...paths, ...before]
+  return [
+    {
+      // Only the backup would have made it. Nothing of it is different from what the server has.
+      sql: `INSERT INTO changes (id, scope, kind, project, dataJson, at)
+            SELECT ${NEW_ID}, scope, 'project', id, '{"changed":[]}', ? FROM projects
+            WHERE scope = ? AND confirmed = 0 AND id IN (SELECT i.project ${from})
+            AND NOT EXISTS (SELECT 1 FROM changes c WHERE c.scope = projects.scope
+                            AND c.kind = 'project' AND c.project = projects.id)`,
+      values: [now, lib.scope, ...values],
+    },
+    {
+      sql: `INSERT INTO changes (id, scope, kind, project, photo, at)
+            SELECT ${NEW_ID}, photos.scope, 'link', i.project, photos.id, ? ${from}`,
+      values: [now, ...values],
+    },
+  ]
+}
+
 /** Puts photos into the project of their rule, as the backup will do it on the server. */
 export async function joinRules(lib: Library, rules: BackupRule[]): Promise<void> {
   const now = Date.now()
+  const fact = await lib.one<{ value: string }>(
+    "SELECT value FROM facts WHERE scope = ? AND name = 'rules'",
+    lib.scope
+  )
+  const present = JSON.stringify(
+    rules.map(({ id, project, albums }) => [id, project, [...(albums ?? [])].sort()])
+  )
+  const isNew = fact?.value !== present
   const steps: Step[] = []
   for (const { id, project, title, projectGone } of rules) {
     if (!project) continue
@@ -67,9 +129,18 @@ export async function joinRules(lib: Library, rules: BackupRule[]): Promise<void
       }
     )
   }
+  // Photos may have been sent between the change of a rule and this look, but not later.
+  const last = isNew ? (JSON.parse(fact?.value ?? '[]') as LastRules) : []
+  steps.push(...leftBehind(lib, rules, last, now))
+  if (isNew)
+    steps.push({
+      sql: "INSERT OR REPLACE INTO facts (scope, name, value) VALUES (?, 'rules', ?)",
+      values: [lib.scope, present],
+    })
   const results = await lib.write(steps)
   if (results.some(({ changed }) => changed)) {
     lib.places.clear()
+    lib.held.clear()
     await adopt(lib)
   }
 }
@@ -96,8 +167,8 @@ export async function lookAtGallery(
     if (!found.left) break
   }
   if (!isOpen()) return all
-  const { rules = [] } = await fetchBackup().catch(() => ({ rules: [] }))
-  await joinRules(lib, rules)
+  const rules = rulesFor(lib, await fetchBackup().catch(() => null))
+  if (rules && isOpen()) await joinRules(lib, rules)
   return all
 }
 
@@ -137,8 +208,12 @@ export async function dropChanges(lib: Library, ids: readonly string[]): Promise
     const announced = `(SELECT id FROM photos WHERE scope = ? AND id IN (${list}) AND state = 'here')`
     await lib.write([
       {
-        sql: `UPDATE changes SET dataJson = '{"drop":true}' WHERE scope = ? AND kind = 'phone-edits'
-              AND photo IN ${announced}`,
+        // What the server has got stays known, for edits that may follow.
+        sql: `UPDATE changes SET dataJson = CASE
+                WHEN dataJson LIKE '${DROPPED}%' THEN dataJson
+                WHEN dataJson LIKE '{"base":%' THEN '${DROPPED},' || substr(dataJson, 2)
+                ELSE '${DROPPED}}' END
+              WHERE scope = ? AND kind = 'phone-edits' AND photo IN ${announced}`,
         values: [lib.scope, lib.scope, ...part],
       },
       {

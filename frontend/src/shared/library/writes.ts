@@ -1,7 +1,7 @@
 import type { AssetListItem, SavedEdits } from '../api/assets'
 import type { MergedPhoto, PhotoChange } from '../api/deviceChanges'
 import type { EditVersion } from '../api/editVersions'
-import type { Library, PhoneKind } from './library'
+import { IdChanges, type Library, type PhoneKind } from './library'
 import {
   adjustmentsOf,
   linkedById,
@@ -15,6 +15,7 @@ import {
 import { askForProject, projectOf } from './projects'
 import { refusal, reply } from './reply'
 import { checksum, marks as places, NEW_ID, parts, type Step, type Value } from './rows'
+import { dataOf, timesOf, type MarkName, type MarkTimes } from './waiting'
 
 /**
  * Stars, flags, labels and edits of photos that the server does not have yet, and photos put into
@@ -55,6 +56,9 @@ const same = (a: unknown, b: unknown): boolean => {
 const jsonOf = (adjustments: Adjustments) =>
   Object.keys(adjustments).length ? JSON.stringify({ quick_fix: adjustments }) : '{}'
 
+/** The start of `dataJson` after `dropChanges`. SQLite of old phones knows no JSON. */
+export const DROPPED = '{"drop":true'
+
 /** Notes that the server has to hear of these photos in the project. */
 export function changeSteps(
   lib: Library,
@@ -65,8 +69,12 @@ export function changeSteps(
 ): Step[] {
   return parts(ids).flatMap((part) => [
     {
-      sql: `UPDATE changes SET at = ? WHERE scope = ? AND kind = ? AND project = ?
-            AND photo IN (${places(part)})`,
+      // Whoever changes the photo again wants the new edits to be sent, see `dropChanges`.
+      sql: `UPDATE changes SET at = ?, dataJson = CASE
+              WHEN dataJson = '${DROPPED}}' THEN NULL
+              WHEN dataJson LIKE '${DROPPED},%' THEN '{' || substr(dataJson, ${DROPPED.length + 2})
+              ELSE dataJson END
+            WHERE scope = ? AND kind = ? AND project = ? AND photo IN (${places(part)})`,
       values: [at, lib.scope, kind, project, ...part],
     },
     {
@@ -94,6 +102,28 @@ const saveSteps = (
           WHERE project = ? AND photo IN (SELECT id FROM photos WHERE scope = ? AND id IN (${places(part)}))`,
     values: [...Object.values(set), at, project, lib.scope, ...part],
   }))
+}
+
+/**
+ * Writes changes of photos in a project. If the app has given one of them another ID since it was
+ * looked for, nothing was written for it, and whoever asked has to ask again.
+ */
+async function writeFor(
+  lib: Library,
+  project: string,
+  ids: readonly string[],
+  steps: Step[]
+): Promise<void> {
+  const counts = parts(ids).map((part) => ({
+    sql: `SELECT count(*) AS n FROM inProjects link JOIN photos ON photos.id = link.photo
+          WHERE photos.scope = ? AND link.project = ? AND photos.id IN (${places(part)})`,
+    values: [lib.scope, project, ...part],
+  }))
+  const results = await lib.write([...steps, ...counts])
+  const found = results
+    .slice(steps.length)
+    .reduce((sum, { rows: [row] }) => sum + ((row as { n: number }).n ?? 0), 0)
+  if (found < new Set(ids).size) throw new IdChanges()
 }
 
 type Split = {
@@ -184,11 +214,73 @@ async function saveMarks(
         })
     }
   }
-  if (Object.keys(set).length) steps.push(...saveSteps(lib, project, ids, set, at))
+  const names = Object.keys(set) as MarkName[]
+  if (names.length) steps.push(...saveSteps(lib, project, ids, set, at))
   if (!steps.length) return
-  await lib.write([...steps, ...changeSteps(lib, 'phone-marks', project, ids, at)])
-  lib.held.clear()
+  if (body.picked != null || body.rejected != null) names.push('flag')
+  await lib.inTurn(async () =>
+    writeFor(lib, project, ids, [
+      ...steps,
+      ...changeSteps(lib, 'phone-marks', project, ids, at),
+      ...(await timeSteps(lib, project, ids, new Set(names), at)),
+    ])
+  )
+  lib.release(project, ids)
   lib.note(ids, false)
+}
+
+/**
+ * Each mark keeps the time at which it was set. Otherwise a new star would make an old pick new as
+ * well, which then replaces what another device has said meanwhile.
+ */
+async function timeSteps(
+  lib: Library,
+  project: string,
+  ids: readonly string[],
+  names: Set<MarkName>,
+  at: number
+): Promise<Step[]> {
+  type Known = { photo: string; dataJson: string | null; at: number }
+  const known = await lib.rowsOf<Known>(
+    ids,
+    `SELECT photo, dataJson, at FROM changes WHERE scope = ? AND kind = 'phone-marks'
+     AND project = ? AND photo IN (IN)`,
+    lib.scope,
+    project
+  )
+  type Data = { times: MarkTimes; base?: object }
+  const byPhoto = new Map<string, Data>(ids.map((id) => [id, { times: {} }]))
+  for (const row of known) {
+    // Two rows of photos that became one.
+    const { times, base } = byPhoto.get(row.photo)!
+    const { base: other } = dataOf<Data>(row.dataJson)
+    byPhoto.set(row.photo, {
+      times: latest(times, timesOf(row)),
+      ...((base || other) && { base: { ...base, ...other } }),
+    })
+  }
+  const alike = new Map<string, string[]>()
+  const now = Object.fromEntries([...names].map((name) => [name, at]))
+  byPhoto.forEach(({ times, ...rest }, id) => {
+    const dataJson = JSON.stringify({ times: { ...times, ...now }, ...rest })
+    const same = alike.get(dataJson)
+    if (same) same.push(id)
+    else alike.set(dataJson, [id])
+  })
+  return [...alike].flatMap(([dataJson, photos]) =>
+    parts(photos).map((part) => ({
+      sql: `UPDATE changes SET dataJson = ? WHERE scope = ? AND kind = 'phone-marks'
+            AND project = ? AND photo IN (${places(part)})`,
+      values: [dataJson, lib.scope, project, ...part],
+    }))
+  )
+}
+
+export function latest(one: MarkTimes, two: MarkTimes): MarkTimes {
+  const all = { ...one }
+  for (const [name, time] of Object.entries(two) as [MarkName, number][])
+    all[name] = Math.max(all[name] ?? 0, time)
+  return all
 }
 
 async function saveEdits(
@@ -198,12 +290,36 @@ async function saveEdits(
   adjustments: Adjustments,
   at: number
 ): Promise<void> {
-  await lib.write([
-    ...saveSteps(lib, project, [id], { editsJson: jsonOf(adjustments) }, at),
-    ...changeSteps(lib, 'phone-edits', project, [id], at),
-  ])
-  lib.held.clear()
+  await writeFor(
+    lib,
+    project,
+    [id],
+    [
+      ...saveSteps(lib, project, [id], { editsJson: jsonOf(adjustments) }, at),
+      ...changeSteps(lib, 'phone-edits', project, [id], at),
+    ]
+  )
+  lib.release(project, [id])
   lib.note([id], false)
+}
+
+/** When the marks and the edits of a photo were changed last. `updatedAt` stands for both. */
+async function changedAt(lib: Library, { project, photo, ...link }: LinkRow) {
+  const rows = await lib.rows<{ kind: string; at: number }>(
+    `SELECT kind, max(at) AS at FROM changes WHERE scope = ? AND project = ? AND photo = ?
+     AND kind IN ('phone-marks', 'phone-edits') GROUP BY kind`,
+    lib.scope,
+    project,
+    photo
+  )
+  const { 'phone-marks': marked, 'phone-edits': edited } = Object.fromEntries(
+    rows.map(({ kind, at }) => [kind, at])
+  ) as Record<string, number | undefined>
+  const row = link.updatedAt ?? 0
+  return {
+    marked: marked ?? ((link.rating ?? link.label ?? link.flag) !== null ? row : 0),
+    edited: edited ?? (link.editsJson !== null ? row : 0),
+  }
 }
 
 const itemsOf = async (lib: Library, project: string, ids: readonly string[]) =>
@@ -305,8 +421,9 @@ export async function applyEdits(
     )
     const next = cleaned({ ...adjustments, ...kept })
     const at = Date.now() - (age ?? 0) * 1000
-    if (age !== undefined && age !== null && !same(next, before) && (link.updatedAt ?? 0) > at)
-      return refuse('The photo was changed on another device meanwhile.')
+    if (age !== undefined && age !== null && !same(next, before))
+      if ((await changedAt(lib, link)).edited > at)
+        return refuse('The photo was changed on another device meanwhile.')
     await saveEdits(lib, project, id, next, at)
     saved.push(id)
   }
@@ -401,7 +518,7 @@ async function mergeOne(
   const link = await linkOf(lib, project, id)
   if (!link) return { ...done, result: 'gone' }
   if (needsImages(edits?.now)) return { ...done, result: 'images_missing' }
-  const known = link.updatedAt ?? 0
+  const { marked, edited: known } = await changedAt(lib, link)
   if (marks) {
     const at = Date.parse(marks.changed_at)
     const now = marksOf(link)
@@ -409,7 +526,7 @@ async function mergeOne(
     const values = Object.entries(marks.now).filter(
       ([name, value]) =>
         always ||
-        at >= known ||
+        at >= marked ||
         (marks.base as Record<string, unknown>)[name] === present[name as keyof typeof present] ||
         value === undefined
     )
@@ -507,8 +624,10 @@ export async function linkPhotos(
     if (from?.editsJson) steps.push(...changeSteps(lib, 'phone-edits', project, [id], now))
   }
   steps.push(...changeSteps(lib, 'link', project, added, now))
-  await lib.write(steps)
-  lib.held.clear()
+  if (added.length) await writeFor(lib, project, added, steps)
+  else await lib.write(steps)
+  lib.held.delete(project)
+  lib.release(project, added)
   await adopt(lib)
   lib.note(added)
   wantChecksums(lib, added)

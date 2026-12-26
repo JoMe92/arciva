@@ -26,6 +26,7 @@ import io.github.jome92.arciva.phone.PhonePictures
 import java.io.File
 import java.security.KeyPair
 import java.security.KeyPairGenerator
+import java.security.MessageDigest
 import java.security.Signature
 import java.util.Base64
 import java.util.concurrent.CompletableFuture
@@ -506,6 +507,88 @@ class AppTest {
             BackupSettings(context).rules = emptyList()
             BackupSchedule.update(context)
             shell("rm $target")
+        }
+    }
+
+    /** Without a server: rows for the camera, their pictures, and what happens to a changed and a deleted file. */
+    @Test
+    fun keepsALibraryOfThePhone() {
+        val file = "library-test-${System.currentTimeMillis()}"
+        val photos = listOf("jpg", "heic", "dng").associateWith { "/storage/emulated/0/DCIM/Camera/$file.$it" }
+        val turned = File(context.externalCacheDir, "$file.jpg")
+        turned.outputStream().use { Bitmap.createBitmap(1200, 800, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.JPEG, 90, it) }
+        ExifInterface(turned).apply {
+            setAttribute(ExifInterface.TAG_ORIENTATION, "${ExifInterface.ORIENTATION_ROTATE_90}")
+            saveAttributes()
+        }
+        shell("mkdir -p /sdcard/DCIM/Camera")
+        for ((end, target) in photos) {
+            val source = File(context.externalCacheDir, "$file.$end")
+            if (end != "jpg") instrumentation.context.assets.open("colors.$end").use { from -> source.outputStream().use(from::copyTo) }
+            shell("cp ${source.path} $target")
+        }
+        for (permission in PhoneMedia.permissions()) {
+            instrumentation.uiAutomation.grantRuntimePermission(context.packageName, permission)
+        }
+        fun scan() {
+            val left = CompletableFuture<Unit>()
+            var number = photos.size
+            MediaScannerConnection.scanFile(context, photos.values.toTypedArray(), null) { _, _ -> if (--number == 0) left.complete(Unit) }
+            left.get(30, TimeUnit.SECONDS)
+        }
+        val call = "Capacitor.nativePromise('ArcivaLibrary', "
+        fun rows(what: String, end: String) =
+            await("$call'run', {steps: [{sql: \"SELECT $what AS x FROM photos WHERE scope = '' AND name = ? ORDER BY added DESC, state = 'old'\", values: ['$file.$end']}]}).then(a => a.results[0].rows.map(r => r.x).join())").removePrefix("ok:")
+        fun picture(id: String, address: String) =
+            await("(async () => { const a = await fetch('/_phone/library/$id$address'); if (a.status !== 200) return a.status; const p = await createImageBitmap(await a.blob(), {imageOrientation: 'none'}); return a.headers.get('content-type') + ' ' + p.width + 'x' + p.height })()").removePrefix("ok:")
+        try {
+            scan()
+            open()
+            waitFor("page without a server", "location.origin", "\"${Server.NONE}\"")
+            // The media list may have been made anew since the last refresh of this device.
+            await("$call'refresh', {})")
+            val refreshed = await("$call'refresh', {}).then(a => [a.gone, a.replaced, a.left].join())")
+            assertTrue(refreshed, refreshed.startsWith("ok:"))
+            val id = rows("id", "jpg")
+            assertEquals("here 800x1200 0", rows("state || ' ' || width || 'x' || height || ' ' || onServer", "jpg"))
+            assertEquals("ok: true", await("$call'status', {}).then(a => a.scope + ' ' + (a.version === 1 && a.photos >= 3))"))
+
+            // Upright, whatever the file says.
+            for ((address, expected) in listOf("?size=256" to "171x256", "?size=1024" to "683x1024", "?pixels=15000" to "100x150", "?pixels=9000000" to "800x1200")) {
+                assertEquals(address, "image/jpeg $expected", picture(id, address))
+                assertEquals("$address again", "image/jpeg $expected", picture(id, address))
+            }
+            for (end in listOf("heic", "dng")) {
+                for (address in listOf("?size=256", "?pixels=9000000")) {
+                    assertEquals("$end $address", "image/jpeg 240x160", picture(rows("id", end), address))
+                }
+            }
+            assertEquals("400", picture(id, "?size=300"))
+            assertEquals("400", picture(id, ""))
+            assertEquals("404", picture("0b6f7f0e-8a51-4c1d-9d3e-2f1c7a9b0001", "?size=256"))
+
+            // The checksum is that of the file as the camera made it.
+            val sum = await("$call'checksum', {ids: ['$id']}).then(a => a.ids['$id'])")
+            assertEquals("ok:" + turned.readBytes().let { MessageDigest.getInstance("SHA-256").digest(it) }.joinToString("") { "%02x".format(it) }, sum)
+            assertTrue(await("$call'run', {steps: [{sql: \"ATTACH 'x' AS x\"}]})").startsWith("error:"))
+
+            // Another app changes one, and somebody deletes another one.
+            run("window.told = 0; Capacitor.addListener('ArcivaLibrary', 'changed', () => window.told++); 1")
+            turned.writeBytes("no photo".toByteArray())
+            shell("cp ${turned.path} ${photos["jpg"]}")
+            shell("rm ${photos["heic"]}")
+            scan()
+            assertEquals("ok:1,1", await("$call'refresh', {}).then(a => [a.gone, a.replaced].join())"))
+            assertEquals("gone", rows("state", "heic"))
+            assertEquals("here", rows("state", "jpg").split(',').minus("old").single())
+            val next = await("$call'run', {steps: [{sql: 'SELECT replacedBy AS x FROM photos WHERE id = ?', values: ['$id']}]}).then(a => a.results[0].rows[0].x)").removePrefix("ok:")
+            assertEquals("no longer this content", "404", picture(id, "?size=256"))
+            assertEquals("cannot be decoded", "415", picture(next, "?pixels=100"))
+            waitFor("event", "window.told > 0")
+        } finally {
+            photos.values.forEach { shell("rm -f $it") }
+            scan()
+            context.externalCacheDir?.listFiles { it -> it.name.startsWith(file) }?.forEach(File::delete)
         }
     }
 

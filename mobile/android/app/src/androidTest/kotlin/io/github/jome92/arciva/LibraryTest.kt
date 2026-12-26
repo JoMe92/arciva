@@ -1,0 +1,340 @@
+package io.github.jome92.arciva
+
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteException
+import android.database.sqlite.SQLiteFullException
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import io.github.jome92.arciva.backup.PhoneLibrary
+import io.github.jome92.arciva.backup.SourceFile
+import io.github.jome92.arciva.backup.FileOrigin
+import io.github.jome92.arciva.library.BackupLibrary
+import io.github.jome92.arciva.library.GalleryCompare
+import io.github.jome92.arciva.library.GalleryItem
+import io.github.jome92.arciva.library.GalleryView
+import io.github.jome92.arciva.library.LibraryDatabase
+import io.github.jome92.arciva.library.LibraryStore
+import io.github.jome92.arciva.library.PhotoRow
+import io.github.jome92.arciva.library.Refused
+import io.github.jome92.arciva.library.Renamed
+import io.github.jome92.arciva.library.Said
+import io.github.jome92.arciva.library.Spot
+import io.github.jome92.arciva.library.Statement
+import io.github.jome92.arciva.library.inTransaction
+import java.io.File
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** The file of the local library, on the SQLite of a phone. */
+@RunWith(AndroidJUnit4::class)
+class LibraryTest {
+    private val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
+    private lateinit var database: LibraryDatabase
+    private lateinit var store: LibraryStore
+
+    @Before
+    fun open() {
+        delete()
+        database = LibraryDatabase(context, NAME)
+        store = LibraryStore(database)
+    }
+
+    @After
+    fun close() {
+        database.close()
+        delete()
+    }
+
+    private fun delete() {
+        context.getDatabasePath(NAME).parentFile?.listFiles { file -> file.name.startsWith("library-test") }?.forEach(File::delete)
+    }
+
+    private fun run(sql: String, vararg values: Any?) = store.run(listOf(Statement.of(sql) to values.toList())).getJSONObject(0)
+    private fun rows(sql: String, vararg values: Any?): JSONArray = run(sql, *values).getJSONArray("rows")
+    private fun one(sql: String, vararg values: Any?): Any = rows(sql, *values).getJSONObject(0).let { it.get(it.keys().next()) }
+    private fun count(table: String) = one("SELECT count(*) FROM $table") as Long
+
+    private fun photo(id: String, scope: String = "", sha256: String? = null, state: String = "here", onServer: Int = 0, added: Int = 1) =
+        run("INSERT INTO photos (id, scope, state, sha256, name, onServer, added) VALUES (?, ?, ?, ?, ?, ?, ?)", id, scope, state, sha256, "$id.jpg", onServer, added)
+
+    private fun mark(photo: String, project: String, rating: Int?, label: String?, edits: String?, at: Long) = run(
+        "INSERT INTO inProjects (project, photo, rating, label, editsJson, addedAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        project, photo, rating, label, edits, at, at,
+    )
+
+    private fun change(id: String, photo: String, scope: String = "", data: String = "{}") =
+        run("INSERT INTO changes (id, scope, kind, project, photo, dataJson, at) VALUES (?, ?, 'rating', 'p', ?, ?, 1)", id, scope, photo, data)
+
+    @Test
+    fun valuesKeepTheirKind() {
+        val answer = run("INSERT INTO photos (id, scope, state, name, size, onServer) VALUES (?, ?, ?, ?, ?, ?)", "a", "", "here", "'; DROP TABLE photos; --", 5_000_000_000L, true)
+        assertEquals(1, answer.getInt("changed"))
+        val row = rows("SELECT name, size, onServer, sha256, 0.5 AS half FROM photos WHERE ? = 1 LIMIT ?", 1, 10).getJSONObject(0)
+        assertEquals("'; DROP TABLE photos; --", row.getString("name"))
+        assertEquals(5_000_000_000L, row.getLong("size"))
+        assertEquals(1, row.getInt("onServer"))
+        assertTrue(row.isNull("sha256"))
+        assertEquals(0.5, row.getDouble("half"), 0.0)
+        assertEquals(2, run("WITH a AS (SELECT 1 AS x UNION SELECT 2) INSERT INTO facts SELECT '', x, x FROM a").getInt("changed"))
+        assertThrows(Refused::class.java) { run("SELECT ?", JSONObject()) }
+    }
+
+    @Test
+    fun allStepsOrNone() {
+        val steps = listOf(
+            Statement.of("INSERT INTO facts (scope, name, value) VALUES ('', 'a', '1')") to emptyList<Any?>(),
+            Statement.of("INSERT INTO nowhere VALUES (1)") to emptyList(),
+        )
+        assertThrows(SQLiteException::class.java) { store.run(steps) }
+        assertEquals(0L, count("facts"))
+        // The connection is fine afterwards.
+        store.keepFact("", "a", "2")
+        assertEquals("2", store.fact("", "a"))
+    }
+
+    @Test
+    fun nothingLeavesTheFile() {
+        val other = File(context.cacheDir, "library-other.db")
+        for (sql in listOf("ATTACH DATABASE '${other.path}' AS x", "VACUUM INTO '${other.path}'", "PRAGMA synchronous = OFF", "SELECT load_extension('x')", "SELECT 1; DROP TABLE photos")) {
+            assertThrows(sql, Refused::class.java) { run(sql) }
+        }
+        assertFalse(other.exists())
+        // Behind the first check, SQLite itself refuses to change the tables.
+        assertThrows(SQLiteException::class.java) { run("DELETE FROM sqlite_master") }
+        assertEquals(0L, count("photos"))
+    }
+
+    @Test
+    fun writesReachTheDiskBeforeTheyAreConfirmed() {
+        val db = database.writableDatabase
+        assertTrue(db.isWriteAheadLoggingEnabled)
+        db.inTransaction {
+            assertEquals("synchronous=FULL", 2L, db.compileStatement("PRAGMA synchronous").use { it.simpleQueryForLong() })
+        }
+    }
+
+    /** What is on the disk while a transaction is open is what a phone finds after a kill. */
+    @Test
+    fun aKillInTheMiddleOfAWriteLeavesTheRowsOfBefore() {
+        store.keepFact("", "before", "1")
+        val file = context.getDatabasePath(NAME)
+        val db = database.writableDatabase
+        db.inTransaction {
+            // More than fits into memory, so that a part of it is written already.
+            db.compileStatement("INSERT INTO facts (scope, name, value) VALUES ('', ?, ?)").use {
+                for (number in 1..30_000) {
+                    it.bindString(1, "$number")
+                    it.bindString(2, "x".repeat(200))
+                    it.executeInsert()
+                }
+            }
+            db.execSQL("DELETE FROM facts WHERE name = 'before'")
+            for (end in listOf("", "-wal", "-shm")) File(file.path + end).copyTo(File("${context.getDatabasePath(KILLED).path}$end"), overwrite = true)
+        }
+        assertTrue("nothing was written yet", File("${context.getDatabasePath(KILLED).path}-wal").length() > 1_000_000)
+        LibraryDatabase(context, KILLED).use { killed ->
+            assertEquals("1", LibraryStore(killed).fact("", "before"))
+            assertEquals(1L, killed.readableDatabase.compileStatement("SELECT count(*) FROM facts").use { it.simpleQueryForLong() })
+            assertTrue(killed.readableDatabase.isDatabaseIntegrityOk)
+        }
+        assertEquals(30_000L, count("facts"))
+    }
+
+    @Test
+    fun aFullPhoneIsAClearErrorAndLosesNothing() {
+        store.keepFact("", "before", "1")
+        val db = database.writableDatabase
+        val usual = db.maximumSize
+        db.maximumSize = File(db.path).length() + 40_000
+        val steps = (1..200).map { Statement.of("INSERT INTO facts (scope, name, value) VALUES ('', ?, ?)") to listOf<Any?>("$it", "x".repeat(2_000)) }
+        assertThrows(SQLiteFullException::class.java) { store.run(steps) }
+        assertEquals(1L, count("facts"))
+        assertEquals("1", store.fact("", "before"))
+        // As soon as there is space, it goes on.
+        db.maximumSize = usual
+        store.run(steps)
+        assertEquals(201L, count("facts"))
+    }
+
+    @Test
+    fun anUpgradeKeepsTheRowsAndABreakTheOldVersion() {
+        photo("a")
+        change("1", "a")
+        database.close()
+        val add = { db: SQLiteDatabase -> db.execSQL("ALTER TABLE photos ADD COLUMN later TEXT") }
+        val fail = { db: SQLiteDatabase ->
+            db.execSQL("DELETE FROM changes")
+            db.execSQL("NOT A STATEMENT")
+        }
+        assertThrows(SQLiteException::class.java) { LibraryDatabase(context, NAME, listOf(add, fail)).use { it.writableDatabase } }
+        LibraryDatabase(context, NAME).use {
+            assertEquals(1, it.readableDatabase.version)
+            assertEquals(1, LibraryStore(it).counts("").waiting)
+        }
+        LibraryDatabase(context, NAME, listOf(add)).use {
+            assertEquals(2, it.writableDatabase.version)
+            it.writableDatabase.execSQL("UPDATE photos SET later = 'x'")
+            assertEquals(listOf(1, 1), LibraryStore(it).counts("").run { listOf(photos, waiting) })
+        }
+        // An older app does not touch what a newer one has made.
+        assertThrows(SQLiteException::class.java) { LibraryDatabase(context, NAME).use { it.readableDatabase } }
+        LibraryDatabase(context, NAME, listOf(add)).use { assertEquals(1, LibraryStore(it).counts("").waiting) }
+    }
+
+    @Test
+    fun aBrokenFileIsPutAside() {
+        photo("a")
+        database.close()
+        val file = context.getDatabasePath(NAME)
+        File(file.path + "-wal").delete()
+        file.writeBytes(ByteArray(8_192) { 7 })
+        LibraryDatabase(context, NAME).use { assertEquals(0, LibraryStore(it).counts("").photos) }
+        assertTrue(file.parentFile!!.list()!!.any { it.startsWith("$NAME.broken-") })
+    }
+
+    @Test
+    fun aNewIdReachesAllTables() {
+        photo(ONE)
+        photo("next", state = "old")
+        run("UPDATE photos SET replacedBy = ? WHERE id = 'next'", ONE)
+        run("INSERT INTO places (photo, volume, mediaId, version) VALUES (?, 'v', 1, '1')", ONE)
+        run("INSERT INTO projects (id, scope, dataJson) VALUES ('p', '', ?)", "{\"order\":[\"$ONE\"]}")
+        mark(ONE, "p", 3, null, null, 1)
+        change("1", ONE, data = "{\"photos\":[\"$ONE\"]}")
+        assertEquals(listOf(Renamed(ONE, TWO)), store.follow("", listOf(Said(ONE, TWO, "here", true))))
+        assertNull(store.photo("", ONE))
+        assertTrue(store.photo("", TWO)!!.onServer)
+        for (sql in listOf("SELECT photo FROM places", "SELECT photo FROM inProjects", "SELECT photo FROM changes", "SELECT replacedBy FROM photos WHERE id = 'next'")) {
+            assertEquals(sql, TWO, one(sql))
+        }
+        assertEquals("{\"photos\":[\"$TWO\"]}", one("SELECT dataJson FROM changes"))
+        assertEquals("{\"order\":[\"$TWO\"]}", one("SELECT dataJson FROM projects"))
+        // Nothing is left to say.
+        assertNull(store.follow("", listOf(Said(TWO, TWO, "here", true))))
+    }
+
+    @Test
+    fun twoRowsBecomeOneAndNoChangeIsLost() {
+        photo(ONE)
+        photo(TWO, state = "gone", onServer = 1)
+        mark(ONE, "p", 5, null, "{\"a\":1}", 20)
+        mark(TWO, "p", 2, "Red", null, 10)
+        mark(ONE, "q", 1, null, null, 5)
+        change("1", ONE)
+        change("2", TWO)
+        run("INSERT INTO places (photo, volume, mediaId) VALUES (?, 'v', 1)", ONE)
+        run("INSERT INTO places (photo, volume, mediaId) VALUES (?, 'v', 2)", TWO)
+        assertEquals(listOf(Renamed(ONE, TWO)), store.follow("", listOf(Said(ONE, TWO, "here", true))))
+        assertEquals(1L, count("photos"))
+        assertEquals("here", one("SELECT state FROM photos"))
+        assertEquals("[{\"project\":\"p\",\"rating\":5,\"label\":\"Red\",\"editsJson\":\"{\\\"a\\\":1}\"},{\"project\":\"q\",\"rating\":1,\"label\":null,\"editsJson\":null}]", rows("SELECT project, rating, label, editsJson FROM inProjects ORDER BY project").toString())
+        assertEquals(2L, one("SELECT count(*) FROM changes WHERE photo = ?", TWO))
+        assertEquals(2L, one("SELECT count(*) FROM places WHERE photo = ?", TWO))
+    }
+
+    @Test
+    fun anotherAccountKeepsItsRows() {
+        photo(ONE)
+        photo(TWO, scope = "key other")
+        change("1", TWO, scope = "key other")
+        assertTrue(store.follow("", listOf(Said(ONE, TWO, "here", true))).orEmpty().isEmpty())
+        assertTrue(store.photo("", ONE)!!.onServer)
+        assertEquals("key other", one("SELECT scope FROM photos WHERE id = ?", TWO))
+        assertNull(store.photo("", TWO))
+        assertTrue(store.placesOf("", TWO).isEmpty())
+        assertEquals(listOf(1, 0), store.counts("").run { listOf(photos, waiting) })
+        // But its files may not leave the phone either.
+        assertEquals(setOf(TWO), store.waiting().photos)
+    }
+
+    @Test
+    fun theSameContentIsOnePhoto() {
+        photo("new", added = 9)
+        photo("sent", sha256 = "s", onServer = 1)
+        photo("else", scope = "other", sha256 = "s")
+        change("1", "new")
+        assertEquals(listOf(Renamed("new", "sent")), store.keepChecksum("", "new", "s"))
+        assertEquals("sent", one("SELECT photo FROM changes"))
+        assertEquals(2L, count("photos"))
+        assertTrue(store.keepChecksum("", "sent", "s").isEmpty())
+    }
+
+    @Test
+    fun aServerThatNowSaysItsKeyKeepsItsLibrary() {
+        photo("a", scope = "https://x me")
+        photo("b", scope = "https://x you")
+        change("1", "a", scope = "https://x me")
+        store.keepFact("https://x me", "n", "v")
+        store.moveScope("https://x me", "key me")
+        assertEquals(listOf(1, 1), store.counts("key me").run { listOf(photos, waiting) })
+        assertEquals("v", store.fact("key me", "n"))
+        assertEquals(1, store.counts("https://x you").photos)
+    }
+
+    private class Sent(override val name: String) : SourceFile {
+        override val key = name
+        override val version = "1"
+        override val type = "image/jpeg"
+        override val folder: String? = null
+        override val origin = FileOrigin.GALLERY
+        override val size = 1L
+        override fun open() = ByteArray(1).inputStream()
+    }
+
+    @Test
+    fun anUploadReadsAndWritesTheRows() {
+        photo(ONE, sha256 = "s")
+        mark(ONE, "p", 4, "Blue", "{\"exposure\":1}", 1_766_600_000_000)
+        val library: PhoneLibrary = BackupLibrary(store, "")
+        val wish = library.wish(Sent("a.jpg"), "s", "p")!!
+        assertEquals(listOf(ONE, 4, "Blue", "none", true), listOf(wish.assetId, wish.marks?.rating, wish.marks?.colorLabel, wish.marks?.flag, wish.editsFollow))
+        assertNull(library.wish(Sent("a.jpg"), "s", "q")!!.marks)
+        assertNull(library.wish(Sent("b.jpg"), "t", "p"))
+        library.named(Sent("a.jpg"), "s", TWO)
+        assertFalse(store.photo("", TWO)!!.onServer)
+        assertEquals(mapOf(TWO to "s"), library.checksums(all = false))
+        library.follow(Sent("a.jpg"), "s", KnownFile("present", TWO))
+        assertTrue(store.photo("", TWO)!!.onServer)
+        assertTrue(library.checksums(all = false).isEmpty())
+        library.follow(mapOf(TWO to KnownFile("trashed", TWO)))
+        assertEquals(PhotoRow.TRASHED to false, store.photo("", TWO)!!.run { state to onServer })
+        library.follow(mapOf(TWO to KnownFile("deleted", null)))
+        assertEquals(PhotoRow.DELETED, store.photo("", TWO)!!.state)
+    }
+
+    @Test
+    fun writesAGalleryOf50000PhotosAtOnce() {
+        val items = (1L..50_000L).map {
+            GalleryItem("$it", Spot("external_primary", it), "DCIM/Camera", "$it.jpg", "image/jpeg", it, "$it-1", it, it, 4, 3, "7", null, "r")
+        }
+        val view = GalleryView(complete = true, stable = true, setOf("external_primary"))
+        fun refresh(items: List<GalleryItem>): Long {
+            val start = System.currentTimeMillis()
+            store.update("") { photos, places, others -> GalleryCompare(items, photos, places, view, emptyMap(), others, LibraryStore::newId).plan() }
+            return System.currentTimeMillis() - start
+        }
+        val first = refresh(items)
+        val nothingNew = refresh(items)
+        val halfGone = refresh(items.drop(25_000))
+        assertEquals(listOf(25_000L, 25_000L), listOf("here", "gone").map { one("SELECT count(*) FROM photos WHERE state = ?", it) })
+        println("50,000 photos: $first ms, $nothingNew ms, $halfGone ms")
+        assertTrue("$first, $nothingNew, $halfGone ms", first < 60_000 && nothingNew < 20_000 && halfGone < 40_000)
+    }
+
+    private companion object {
+        const val NAME = "library-test.db"
+        const val KILLED = "library-test-killed.db"
+        const val ONE = "0b6f7f0e-8a51-4c1d-9d3e-2f1c7a9b0001"
+        const val TWO = "0b6f7f0e-8a51-4c1d-9d3e-2f1c7a9b0002"
+    }
+}

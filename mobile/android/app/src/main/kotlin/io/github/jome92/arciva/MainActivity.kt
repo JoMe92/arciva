@@ -19,6 +19,7 @@ import io.github.jome92.arciva.backup.BackupPlugin
 import io.github.jome92.arciva.backup.BackupSchedule
 import io.github.jome92.arciva.backup.LongWorker
 import io.github.jome92.arciva.card.CardPlugin
+import io.github.jome92.arciva.library.LibraryPlugin
 import io.github.jome92.arciva.lock.AppLock
 import io.github.jome92.arciva.lock.LockPlugin
 import io.github.jome92.arciva.offline.Offline
@@ -123,6 +124,7 @@ class MainActivity : BridgeActivity() {
             BackupPlugin::class.java,
             CardPlugin::class.java,
             PhonePlugin::class.java,
+            LibraryPlugin::class.java,
             OfflinePlugin::class.java,
             LockPlugin::class.java,
             SharePlugin::class.java,

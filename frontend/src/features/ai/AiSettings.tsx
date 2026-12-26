@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { analyzeLibrary, judgeAgain, switchAi, type AiState } from '../../shared/api/ai'
 import { withReset } from './limitReset'
+import PhoneConsent from './PhoneConsent'
 import SearchSettings from './SearchSettings'
 import SignIn from './SignIn'
 import { AI_KEY, useAi } from './useAi'
@@ -79,6 +80,7 @@ export default function AiSettings() {
                 )}
           </p>
         ) : null}
+        {state?.enabled && state.signed_in ? <PhoneConsent state={state} /> : null}
         {state?.enabled ? (
           <div className="flex flex-wrap gap-2">
             {state.signed_in && state.new + state.failed > 0 ? (

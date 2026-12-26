@@ -681,7 +681,7 @@ async def list_photo_places(
 
 @router.get("/similar", response_model=schemas.SimilarPhotos)
 async def list_similar_photos(
-    limit: int = Query(30, ge=1, le=100),
+    limit: int = Query(30, ge=1, le=1000),
     db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ) -> schemas.SimilarPhotos:
@@ -711,6 +711,16 @@ async def list_similar_photos(
             for group in shown
         ],
     )
+
+
+@router.post("/similar/keep", status_code=204)
+async def keep_similar_photos(
+    body: schemas.KeepSimilar,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    current_user: models.User = Depends(get_current_user),
+) -> None:
+    """Hides a group whose photos all stay, or brings it back."""
+    await similar.keep_all(db, current_user.id, body.asset_ids, body.kept)
 
 
 @router.get("/asset-status", response_model=schemas.ImageHubAssetStatus)

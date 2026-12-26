@@ -8,6 +8,9 @@ import { t } from '../../../shared/i18n'
 const rowClass =
   'flex min-h-14 w-full items-center gap-3 px-3 py-2 text-left text-sm font-semibold hover:bg-[var(--surface-hover,#F4EBDD)] disabled:opacity-60 disabled:hover:bg-transparent'
 
+/** Fewer projects are found faster by looking. */
+const MANY_PROJECTS = 10
+
 type ProjectPickerProps = {
   onPick: (project: ProjectApiResponse) => void
   onCreate: (title: string) => void
@@ -28,7 +31,10 @@ export default function ProjectPicker({
 }: ProjectPickerProps) {
   const [title, setTitle] = useState('')
   const { data, error } = useQuery({ queryKey: ['projects'], queryFn: listProjects })
-  const projects = data?.filter((project) => !project.archived) ?? []
+  const [wanted, setWanted] = useState('')
+  const all = data?.filter((project) => !project.archived) ?? []
+  const needle = wanted.trim().toLowerCase()
+  const projects = all.filter(({ title }) => title.toLowerCase().includes(needle))
 
   return (
     <div className="flex flex-col gap-4">
@@ -60,6 +66,17 @@ export default function ProjectPicker({
           {t('Could not load the projects. {message}', { message: error.message })}
         </p>
       ) : null}
+      {all.length > MANY_PROJECTS ? (
+        <input
+          type="search"
+          value={wanted}
+          onChange={(event) => setWanted(event.target.value)}
+          aria-label={t('Search projects…')}
+          placeholder={t('Search projects…')}
+          className="field w-full"
+        />
+      ) : null}
+      {needle && !projects.length ? <p className="field-hint">{t('No projects found.')}</p> : null}
       {onNone || projects.length ? (
         <ul
           aria-label={t('Destination')}

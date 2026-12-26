@@ -193,6 +193,24 @@ async def change_gallery(
     return _out(gallery, sum(choice.chosen for choice in choices.values()))
 
 
+@router.get("/{gallery_id}/photos/{number}/thumb")
+async def gallery_thumb(
+    number: int,
+    gallery: models.Gallery = Depends(_own_gallery),
+    db: AsyncSession = Depends(get_db, scope="function"),
+) -> FileResponse:
+    """For the list of the owner. Neither a password nor the end of the link matter."""
+    path = galleries.file(PosixStorage.from_env(), gallery.id, number, galleries.THUMB)
+    photos = await galleries.visible_photos(db, gallery)
+    if number not in photos or not path.is_file():
+        raise HTTPException(404, "Photo not found")
+    return FileResponse(
+        path,
+        media_type="image/jpeg",
+        headers={"Cache-Control": "private, max-age=3600"},
+    )
+
+
 @router.get("/{gallery_id}/selection", response_model=schemas.GallerySelectionOut)
 async def gallery_selection(
     gallery: models.Gallery = Depends(_own_gallery),

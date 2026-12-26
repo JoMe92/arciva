@@ -7,6 +7,9 @@ const texts: Texts = {
   Assistant: 'Assistent',
   'Set up the assistant': 'Assistenten einrichten',
   // features/agent/AgentPanel.tsx
+  'Start a new chat?': 'Neuen Chat beginnen?',
+  'This conversation is deleted, and with it the buttons that undo what the assistant changed. The changes stay.':
+    'Diese Unterhaltung wird gelöscht, und mit ihr die Knöpfe, die Änderungen des Assistenten rückgängig machen. Die Änderungen bleiben.',
   '{n} steps': '{n} Schritte',
   '{n} step': '{n} Schritt',
   'Make these photos a bit brighter': 'Mach diese Fotos etwas heller',
@@ -272,6 +275,7 @@ const texts: Texts = {
   'Visitors see it, but can choose more. They can also write a note for each photo.':
     'Besucher sehen die Anzahl, können aber mehr auswählen. Sie können auch zu jedem Foto eine Notiz schreiben.',
   // features/galleries/GalleryLink.tsx
+  'Send to…': 'Senden an…',
   'Links from here only work on this computer. Open Arciva at an address that others can reach, and copy the link there.':
     'Links von hier funktionieren nur auf diesem Computer. Öffne Arciva unter einer Adresse, die andere erreichen, und kopiere den Link dort.',
   'Everybody with the link can see the photos, unless you set a password. Others can only open it if they can reach {host}.':

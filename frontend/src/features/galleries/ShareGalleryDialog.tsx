@@ -67,7 +67,7 @@ export function ShareGalleryDialog({
         }
       >
         <div className="space-y-4">
-          <GalleryLink gallery={gallery} main />
+          <GalleryLink gallery={gallery} />
           <LinkReach />
           {gallery.status === 'rendering' ? (
             <div>

@@ -38,6 +38,12 @@ const gallery = (patch: Partial<api.Gallery> = {}): api.Gallery => ({
   ...patch,
 })
 
+/** Opens the menu of a gallery, and chooses from it. */
+const choose = async (title: string, entry: string) => {
+  fireEvent.click(await screen.findByRole('button', { name: `Actions for ${title}` }))
+  fireEvent.click(screen.getByRole('menuitem', { name: entry }))
+}
+
 function show(galleries: api.Gallery[]) {
   vi.mocked(api.fetchGalleries).mockResolvedValue(galleries)
   render(
@@ -61,18 +67,23 @@ describe('Galleries', () => {
       `${window.location.origin}/g/secret`,
     ])
     expect(screen.getByText(/The link does not work any more/)).toBeInTheDocument()
+    // What to do about it is in sight.
+    expect(screen.getByRole('button', { name: 'Change Old' })).toBeInTheDocument()
+    const pictures = [...document.querySelectorAll('li img')].map((img) => img.getAttribute('src'))
+    expect(pictures).toHaveLength(4)
+    expect(pictures[1]).toContain('/v1/galleries/one/photos/2/thumb')
   })
 
   it('keeps the password until it is removed', async () => {
     vi.mocked(api.changeGallery).mockResolvedValue(gallery())
     show([gallery({ has_password: true, views: 3 })])
     expect(await screen.findByText(/with password · opened 3 times/)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Change Norway' }))
+    await choose('Norway', 'Change gallery')
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(api.changeGallery).toHaveBeenCalled())
     expect(vi.mocked(api.changeGallery).mock.calls[0][1].password).toBeUndefined()
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    fireEvent.click(screen.getByRole('button', { name: 'Change Norway' }))
+    await choose('Norway', 'Change gallery')
     fireEvent.click(screen.getByRole('button', { name: 'Change or remove' }))
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(api.changeGallery).toHaveBeenCalledTimes(2))
@@ -82,7 +93,7 @@ describe('Galleries', () => {
   it('keeps the end unless it is changed', async () => {
     vi.mocked(api.changeGallery).mockResolvedValue(gallery())
     show([gallery()])
-    fireEvent.click(await screen.findByRole('button', { name: 'Change Norway' }))
+    await choose('Norway', 'Change gallery')
     const dialog = screen.getByRole('dialog', { name: 'Change gallery' })
     fireEvent.click(within(dialog).getByLabelText('Offer a download button'))
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
@@ -107,7 +118,7 @@ describe('Galleries', () => {
   it('asks before it deletes', async () => {
     vi.mocked(api.deleteGallery).mockResolvedValue()
     show([gallery()])
-    fireEvent.click(await screen.findByRole('button', { name: 'Delete Norway' }))
+    await choose('Norway', 'Delete gallery…')
     expect(api.deleteGallery).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Delete gallery' }))
     await waitFor(() => expect(api.deleteGallery).toHaveBeenCalledWith('one'))

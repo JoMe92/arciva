@@ -19,7 +19,7 @@ import { NEWER_ANSWER } from '../../shared/api/early'
 import { linkAssetsToProject } from '../../shared/api/assets'
 import { createProject, listProjects } from '../../shared/api/projects'
 import { getImageHubSettings } from '../../shared/api/settings'
-import { moveToTrash, restoreFromTrash } from '../../shared/api/trash'
+import { moveToTrash, removeFromProject, restoreFromTrash } from '../../shared/api/trash'
 import type { ImageHubAsset } from '../../shared/api/hub'
 import { ThemeProvider } from '../../shared/theme'
 import { LibraryUpdates } from '../../features/hub/libraryUpdates'
@@ -47,7 +47,11 @@ vi.mock('../../shared/api/processing', async (original) => ({
   ...(await original<object>()),
   fetchProcessingState: vi.fn(async () => ({ running: true, waiting: 0, originals: 'connected' })),
 }))
-vi.mock('../../shared/api/trash', () => ({ moveToTrash: vi.fn(), restoreFromTrash: vi.fn() }))
+vi.mock('../../shared/api/trash', () => ({
+  moveToTrash: vi.fn(),
+  removeFromProject: vi.fn(),
+  restoreFromTrash: vi.fn(),
+}))
 vi.mock('../../shared/api/assets', () => ({
   linkAssetsToProject: vi.fn(async () => ({ items: [] })),
 }))
@@ -372,7 +376,13 @@ describe('Library', () => {
       inheritLatest: true,
     })
     expect(fetchAssets).toHaveBeenCalledTimes(calls)
-    fireEvent.click(screen.getByRole('button', { name: 'Open' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(removeFromProject).toHaveBeenCalledWith('Coast', ['one']))
+    expect(await screen.findByText('The photos are no longer in Coast.')).toBeInTheDocument()
+
+    fireEvent.click(open)
+    fireEvent.click(await screen.findByRole('button', { name: 'Coast' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Open' }))
     expect(await screen.findByText('Workspace')).toBeInTheDocument()
   })
 

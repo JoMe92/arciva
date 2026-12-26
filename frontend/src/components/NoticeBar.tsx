@@ -18,6 +18,7 @@ export default function NoticeBar({
   notice,
   onUndo,
   actionLabel = t('Undo'),
+  second,
   onClose,
 }: {
   /** The time starts again with every new object. */
@@ -25,11 +26,13 @@ export default function NoticeBar({
   onUndo?: () => void
   /** For another action than undo. */
   actionLabel?: string
+  /** Something else to do now, such as opening what was made. */
+  second?: { label: string; onSelect: () => void }
   onClose: () => void
 }) {
   // Nobody is in time while reading or on the way to the button.
   const [held, setHeld] = useState(false)
-  const withAction = Boolean(onUndo)
+  const withAction = Boolean(onUndo || second)
   useEffect(() => {
     if (held || notice.failed) return
     const timer = setTimeout(onClose, withAction ? WITH_ACTION_MS : VISIBLE_MS)
@@ -57,6 +60,18 @@ export default function NoticeBar({
           className="h-11 px-3 font-semibold underline"
         >
           {actionLabel}
+        </button>
+      ) : null}
+      {second ? (
+        <button
+          type="button"
+          onClick={() => {
+            onClose()
+            second.onSelect()
+          }}
+          className="h-11 px-3 font-semibold underline"
+        >
+          {second.label}
         </button>
       ) : null}
       <button

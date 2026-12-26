@@ -2,6 +2,10 @@ import type { Texts } from '../../shared/i18n'
 
 const texts: Texts = {
   // features/hub/ImageHubBrowser.tsx
+  'The photos are no longer in {title}.': 'Die Fotos sind nicht mehr in {title}.',
+  'Could not take the photos out again. {reason}':
+    'Die Fotos konnten nicht wieder herausgenommen werden. {reason}',
+  'Photos of {day}': 'Fotos vom {day}',
   'Search by meaning': 'Nach Bedeutung suchen',
   Video: 'Video',
   Photo: 'Foto',
@@ -508,6 +512,7 @@ const texts: Texts = {
   'The link does not work any more. Choose <0>Change</0> to open it again.':
     'Der Link funktioniert nicht mehr. Mit <0>Ändern</0> kannst du ihn wieder freigeben.',
   'Delete gallery': 'Galerie löschen',
+  'Delete gallery…': 'Galerie löschen…',
   'The link stops working at once and cannot be brought back. Your photos stay in the library.':
     'Der Link funktioniert dann sofort nicht mehr und lässt sich nicht zurückholen. Deine Fotos bleiben in der Mediathek.',
   'Change gallery': 'Galerie ändern',
@@ -660,8 +665,13 @@ const texts: Texts = {
   'Open {original_filename}': '{original_filename} öffnen',
   Suggested: 'Vorschlag',
   'Move {original_filename} to the trash': '{original_filename} in den Papierkorb legen',
-  '{value} more groups appear when these are done.':
-    'Weitere Gruppen ({value}) erscheinen, wenn du mit diesen fertig bist.',
+  'Keep all': 'Alle behalten',
+  'Keep all photos, and do not show this group again':
+    'Alle Fotos behalten und diese Gruppe nicht mehr anzeigen',
+  'This group is done. All of its photos stay.': 'Diese Gruppe ist erledigt. Alle Fotos bleiben.',
+  'Could not save it. {reason}': 'Das konnte nicht gespeichert werden. {reason}',
+  'Show {n} more group': '{n} weitere Gruppe anzeigen',
+  'Show more groups ({n})': 'Weitere Gruppen anzeigen ({n})',
   'No similar photos': 'Keine ähnlichen Fotos',
   'Several shots of one scene appear here, so that you can keep the best of them.':
     'Hier erscheinen mehrere Aufnahmen derselben Szene, damit du die besten davon behalten kannst.',

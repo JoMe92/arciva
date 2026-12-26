@@ -10,6 +10,7 @@ from sqlalchemy import update
 from backend.app import models
 from backend.app.storage import PosixStorage
 
+from test_galleries import stranger  # noqa: F401
 from test_image_pipeline import add_photo  # noqa: F401
 
 
@@ -44,7 +45,9 @@ PHOTOS = [
 
 
 @pytest.mark.asyncio
-async def test_similar_photos(client, add_photo, TestSessionLocal):  # noqa: F811
+async def test_similar_photos(
+    client, add_photo, stranger, TestSessionLocal  # noqa: F811
+):
     storage = PosixStorage.from_env()
     mark = uuid.uuid4().hex[:8]
     ids = {}
@@ -82,6 +85,21 @@ async def test_similar_photos(client, add_photo, TestSessionLocal):  # noqa: F81
     ]
     assert group["shots"][0]["asset"]["thumb_url"]
     assert group["best_asset_id"] == ids["a2.jpg"]
+
+    # A group that stays as it is needs no second look.
+    keep = "/v1/image-hub/similar/keep"
+    everything = [id_ for shot in group["shots"] for id_ in shot["asset_ids"]]
+    with stranger:
+        assert (await client.post(keep, json={"asset_ids": everything})).is_success
+    assert len(await similar()) == 1
+    assert (await client.post(keep, json={"asset_ids": everything[:-1]})).is_success
+    # One photo of it is new.
+    assert len(await similar()) == 1
+    assert (await client.post(keep, json={"asset_ids": everything})).is_success
+    assert await similar() == []
+    back = {"asset_ids": everything, "kept": False}
+    assert (await client.post(keep, json=back)).is_success
+    [group] = await similar()
 
     # What somebody liked is better than a larger file.
     url = f"/v1/projects/{add_photo.project_id}/assets/interactions:apply"

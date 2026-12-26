@@ -652,6 +652,19 @@ class PhotoMerge(Base):
     source_ids: Mapped[list[str]] = mapped_column(JSON, nullable=False)
 
 
+class KeptSimilar(Base):
+    """The user looked at a group of similar photos, and keeps all of them."""
+
+    __tablename__ = "kept_similar"
+
+    asset_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("assets.id", ondelete="CASCADE"), primary_key=True
+    )
+    # The same for all photos of the group. A photo that joins them later has none,
+    # so the group is shown again.
+    group_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
+
+
 class Derivative(Base):
     __tablename__ = "derivatives"
 

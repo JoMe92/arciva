@@ -1,4 +1,4 @@
-import { createContext, useContext, type ReactNode } from 'react'
+import { createContext, useContext, useId, type ReactNode } from 'react'
 
 /** The level of the title around it. A section in a section is one below. */
 const Around = createContext<2 | 3 | null>(null)
@@ -32,18 +32,22 @@ export default function Section({
   page?: boolean
   children?: ReactNode
 }) {
+  const id = useId()
   const around = useContext(Around)
   const look = LOOKS[around ? 'sub' : page ? 'page' : 'part']
   const level = around ? around + 1 : page ? 2 : 3
   const Title = `h${level}` as 'h2' | 'h3' | 'h4'
   const text = (
     <div className={`space-y-1 ${side ? `min-w-0 ${hint ? 'flex-1 basis-60' : 'flex-auto'}` : ''}`}>
-      <Title className={look.title}>{title}</Title>
+      <Title id={id} className={look.title}>
+        {title}
+      </Title>
       {hint ? <p className="text-footnote text-text-muted">{hint}</p> : null}
     </div>
   )
   return (
-    <section className={look.box}>
+    // On a page, the few sections are places that screen readers can jump to.
+    <section aria-labelledby={page ? id : undefined} className={look.box}>
       {side ? (
         <div className="flex flex-wrap items-center justify-between gap-3">
           {text}

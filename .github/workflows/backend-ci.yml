@@ -9,7 +9,7 @@ on:
       - '.github/actions/native-module/**'
       - '.github/workflows/backend-ci.yml'
   push:
-    branches: [ main, develop, ci/faster-checks ]
+    branches: [ main, develop ]
     paths:
       - 'backend/**'
       - 'native/**'

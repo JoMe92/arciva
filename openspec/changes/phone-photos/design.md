@@ -528,7 +528,7 @@ Each can be changed until its part is built.
 The concept was read against the code of the app, the server and the interface, and once more for ways to lose data. A second reader tried to refute each finding, and what he called right only in part was taken over as far as he agreed. The facts of Android were looked up ([research.md](research.md#facts-of-android)).
 
 - **Mobile data was only tried as a metered Wi-Fi**, and no backup of more than 6 hours (task 2.8). The other checks on the Redmi A3 are tasks 4.12, 6.10 and 9.3.
-- **The sizes of the pictures and lists** are estimates (task 6.1). So are the megabytes that "Load" names.
+- **The sizes of the pictures** were measured with free photos of the web, not with those of a phone. The megabytes that "Load" names stay an estimate.
 - **Whether the model of the look** tells document, note and photo apart is not measured (task 7.1).
 - **The limit for a suggested X** is not measured (task 8.2).
 - **What Android shows of the RAW files of phones**, and from which version, is not tried (task 5.2).

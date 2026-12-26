@@ -288,6 +288,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | AI-5 | The assistant is in reach on every page, and the photo stays visible beside it | [Suggestions of the AI](patterns.md#suggestions-of-the-ai) | Eye |
 | AI-6 | Without AI, nothing of it is visible, and nothing is missing | [Suggestions of the AI](patterns.md#suggestions-of-the-ai) | Eye |
 | AI-7 | Before the AI works on photos, the interface says where they go, how long it takes and what it uses up | [Suggestions of the AI](patterns.md#suggestions-of-the-ai) | Eye |
+| AI-8 | Settings of the AI first show what works already, and with what. What costs extra comes after that and says that it is optional, what it changes, who bills it and what is sent | [Suggestions of the AI](patterns.md#suggestions-of-the-ai) | `searchSettings.test.tsx` |
 
 ## Keyboard and screen readers
 

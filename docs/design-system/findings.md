@@ -141,6 +141,7 @@ What did not fit in the interface, which rule it breaks, and what keeps it from 
 | D131 | Medium | The export had its own option cards, fields, bar, buttons, sliders and lists with two to four choices, and deleted a preset without asking | FORM-5, FORM-9, FORM-14, FB-3, UNDO-2 · [Option cards](components.md#option-cards) | `together.test.tsx`, `ExportDialog.test.tsx`, `choices.test.ts` |
 | D132 | Low | The new page for visitors of a gallery had filled buttons as a filter, labels and errors of its own, "chosen" instead of "selected", dates of its own and a loading text at the top | FORM-6, FORM-15, FB-14, SEL-8, WORD-11 · [Field](components.md#fields) | `structure.test.ts`, `states.test.ts`, `formats.test.ts` |
 | D133 | Low | Zoom counted from the size of the window, so nobody could see a photo at 100 % on purpose | INPUT-4 · [Controls on photos](components.md#controls-on-photos) | `ZoomControls.test.tsx` |
+| D140 | High | The settings of the search by meaning named the text service twice, as who chooses the photos and with its key, and did not say what works without it. The owner concluded that no search works without a key | AI-8 · [Suggestions of the AI](patterns.md#suggestions-of-the-ai) | `searchSettings.test.tsx` |
 | D165 | High | The card of a running import opened by itself over tabs and buttons, and its "×" did not say whether it hides the card or stops the import. It spoke of a "page" in the desktop application as well | FB-5, FB-13 · [Progress](components.md#progress) | `ImportStatus.test.tsx` |
 
 ## Limits

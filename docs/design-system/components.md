@@ -309,7 +309,7 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 
 ## Sign of a state
 
-`StateSign.tsx` for something that is watched, such as a computer that helps: a word with a small mark in front of it. The tone says how much it asks for: `good` is a green circle, `quiet` a hollow one, and `warning` a yellow diamond. The marks differ in shape, and the word alone is enough. Next to a warning stands a sentence that says what helps. It is also the state of a function that a button turns on: "On" is `good`, "Off" is `quiet`, and these are the only two words for it.
+`StateSign.tsx` for something that is watched, such as a computer that helps or a way in which photos are found: a word with a small mark in front of it. The tone says how much it asks for: `good` is a green circle, `quiet` a hollow one, and `warning` a yellow diamond. The marks differ in shape, and the word alone is enough. Next to a warning stands a sentence that says what helps. It is also the state of a function that a button turns on: "On" is `good`, "Off" is `quiet`, and these are the only two words for it.
 
 ## Map of devices
 

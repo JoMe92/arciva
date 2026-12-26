@@ -73,19 +73,34 @@ export type SearchState = {
     sign_in_command: string | null
   }[]
   by_itself: boolean
+  /**
+   * Whether the look of the photos is compared as well, on the server itself. Waiting: it
+   * still loads its model, or has looked at no photo yet. An older server does not say.
+   */
+  look: 'on' | 'waiting' | 'off' | null
+  /** How many descriptions are read for one question at most. */
+  candidates: number
 }
 
 const searchPath = `${path}/search/settings`
 const keyPath = `${path}/search/key`
 
-export const getSearch = () => request<SearchState>(searchPath)
+/** The app can be newer than its server, which then says less. */
+const search = (url: string, init?: RequestInit) =>
+  request<SearchState>(url, init).then((state) => ({
+    ...state,
+    look: state.look ?? null,
+    candidates: state.candidates ?? 120,
+  }))
+
+export const getSearch = () => search(searchPath)
 export const changeSearch = (
   changes: Partial<Pick<SearchState, 'prepare' | 'chooser' | 'by_itself'>>
-) => request<SearchState>(searchPath, { method: 'PATCH', body: JSON.stringify(changes) })
+) => search(searchPath, { method: 'PATCH', body: JSON.stringify(changes) })
 /** The server tries the key first, and stores it only if it works. */
 export const saveServiceKey = (key: string) =>
-  request<SearchState>(keyPath, { method: 'PUT', body: JSON.stringify({ key }) })
-export const deleteServiceKey = () => request<SearchState>(keyPath, { method: 'DELETE' })
+  search(keyPath, { method: 'PUT', body: JSON.stringify({ key }) })
+export const deleteServiceKey = () => search(keyPath, { method: 'DELETE' })
 
 /** What a suggested rating is based on. */
 export type AiOpinion = {

@@ -51,6 +51,8 @@ The [desktop application](../desktop.md) runs all of this in one process, with S
 | `project_assets` | Which photo is in which project |
 | `asset_metadata_states` | Stars, label, pick, reject and edits, for each photo **in a project** |
 | `project_asset_pairs` | RAW and JPEG files that belong together |
+| `photo_merges` | From which photos an HDR photo or a panorama is made |
+| `kept_similar` | Groups of similar photos that the user keeps |
 | `derivatives` | Available previews |
 | `edit_versions` | Edits of a photo in a project that were kept under a name |
 | `looks` | Own looks |
@@ -60,11 +62,20 @@ The [desktop application](../desktop.md) runs all of this in one process, with S
 | `moves`, `move_photos` | Catalogs of other apps, and what they know about each photo |
 | `arriving_records` | The same for a photo that is still being processed |
 | `export_jobs` | Exports and their progress |
+| `renderings`, `makings` | Photos of an export, films and merged photos while a helper could make them |
 | `known_files` | Checksums of all files an account has or had, so that they are not sent again |
 | `uploads` | Files that are still arriving |
 | `creations` | Drafts: collages, books and films, with the position of every photo and text |
 | `sounds` | Music for films, with title and length |
 | `galleries` | Galleries that are shared by link, with the secret part of the link |
+| `gallery_choices` | What visitors chose or wrote in a gallery on this server |
+| `photo_analyses`, `photo_vectors`, `photo_words` | What the AI found in a photo, and what the search by meaning needs |
+| `agent_turns`, `agent_orders`, `agent_order_photos` | The chat of the assistant, and its changes of many photos |
+| `photo_scans`, `photo_things`, `thing_vectors`, `thing_refusals`, `subjects` | People, animals and things |
+| `helpers`, `helper_work`, `leases` | Computers that help, how fast they are, and who works on which photo |
+| `storage_agents`, `home_copies` | Storages at home, and which originals they have |
+| `work_troubles`, `work_days` | Work that failed at first, and how much was done each day |
+| `app_settings` | Settings of the server and of accounts |
 
 ```text
 media/
@@ -122,6 +133,14 @@ Optional, for each account, and without any service. A loop in the worker (`back
 ### Helpers
 
 Developing and recognising can also happen on [other computers](../helpers.md). `leases.py` decides who works on which photo and until when, for the worker of the server as well. A helper (`backend/helper/`) asks for work at `/v1/helper` (`backend/app/routers/helper_work.py`), fetches the file, and sends the result back. `shared_work.py` says for each kind of work what waits, what a helper gets, and how its answer is checked and stored. `waking.py` wakes helpers that sleep. While the originals are on another drive, `fresh_originals.py` keeps new RAW photos on the disk of the server until they are developed. All models are opened by `model_sessions.py`, on the processor; only a helper can use its graphics card, after another process has tried it (`backend/helper/graphics.py`). In the desktop application, `backend/desktop/helping.py` starts and ends the helper as a process of its own. See the specification [compute-helpers](../../openspec/specs/compute-helpers/spec.md) and [ADR-0013](adrs/ADR-0013-one-server-with-helpers.md).
+
+### Storage at home
+
+The originals can be on a [storage at home](../home-storage.md) while Arciva runs somewhere else. A program there (`backend/storage_agent/`) asks the server for orders at `/v1/storage`. Orders and answers are signed, because neither side trusts the other blindly. See the specification [home-storage](../../openspec/specs/home-storage/spec.md) and [ADR-0017](adrs/ADR-0017-storage-at-home.md).
+
+### Gallery host
+
+Galleries for clients can be on a [small server of their own](../gallery-host.md) (`backend/share/`), with a page of its own (`frontend/src/visitor/`). Arciva sends it copies of the photos and fetches what visitors said (`backend/app/services/gallery_host.py`). The gallery host never connects to Arciva. See [ADR-0019](adrs/ADR-0019-gallery-host.md).
 
 ### Deleting
 

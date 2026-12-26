@@ -91,6 +91,18 @@ The system SHALL group faces by itself, and SHALL only suggest which photos show
 - **WHEN** the server ends after the faces of a photo were stored, and before they were compared
 - **THEN** they are compared within half an hour after the next start
 
+#### Scenario: One face in front of two people
+- **WHEN** a face lies in the place of two people
+- **THEN** it belongs to the one it fits best, and nobody else in the photo gets it
+
+#### Scenario: Close to a later photo only
+- **WHEN** a face was close to nobody, and a photo joins that connects it to a person
+- **THEN** it joins this person as well, unless the user refused it
+
+#### Scenario: Found in a better way
+- **WHEN** a new version finds people in a better way
+- **THEN** the settings offer to look at the older photos again, and only assignments by the system may change
+
 #### Scenario: Two with one name
 - **WHEN** a user gives a person the name of another person
 - **THEN** both become one

@@ -30,7 +30,7 @@ The question: how can the app for phones work with the photos of the phone alone
 
 ## Where the data lives
 
-The storage of a WebView is a cache: the system may empty it when space is short, and it belongs to one address. If the address changes because a server is connected, it is gone. This is fine for the outbox of today, and wrong for the only copy of somebody's edits.
+The storage of a WebView belongs to one address. If the address changes because a server is connected, it is gone. The system may also empty it when space is short, but this is not confirmed (see [section 10](#10-storage-of-a-webview-on-android)). This is fine for the outbox of today, and wrong for the only copy of somebody's edits.
 
 So the local library keeps its data in a SQLite file of the app, through a small plugin: rows in, rows out. The interface does the thinking, the app does the keeping. The background run of the backup sends files only. Changes are sent by the interface while the app is open, so their protocol exists once.
 

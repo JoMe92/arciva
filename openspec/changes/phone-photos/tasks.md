@@ -1,16 +1,16 @@
-Each part can be released on its own. Parts 1 to 7 need no AI. Parts 4 and 5 need no server.
+Each part can be released on its own. Parts 1 to 7 need no AI. Parts 4 and 5 need no server, apart from the tasks about uploads and about photos of a server: 4.7, 4.8, 4.16, 4.19, 4.20, 4.22, 4.24, 4.25, 5.7 and 5.10.
 
 ## 0. Before the first part
 - [x] 0.1 Check the concept against app, server and interface, and for ways to lose data, with a second look at every finding
-- [ ] 0.2 Bring the first parts of design.md in line with "What the check changed", so that nothing is said twice
 
 ## 1. Origin and filter
-- [ ] 1.1 Column `assets.source` in `models.py` and `ADDED_COLUMNS`. `source` and `kind` in the indexes of the lists, and in the rows that Rust builds
-- [ ] 1.2 Uploads take `source` and `album`. A file that is already there keeps its source
-- [ ] 1.3 The backup of the app sends both for photos of the gallery, not for cards, shared photos or picked files
+- [ ] 1.1 Columns `assets.source`, `assets.kind` and `assets.kind_by` in `models.py` and `ADDED_COLUMNS`. Kinds stay empty until part 7. `source` and `kind` in the indexes of the lists, and in the rows that Rust builds
+- [ ] 1.2 Uploads take `source`, and the album in `folder` as today. A file that is already there keeps its source
+- [ ] 1.3 The backup of the app sends `source` for photos of the gallery, not for cards, shared photos or picked files
 - [ ] 1.4 Request that marks photos from before by ID and checksum. The app sends, once for each server, what it began to upload itself
+- [ ] 1.11 The server says what it can do, and the interface hides the rest
 - [ ] 1.5 Filter `source` beside `origin`, in library, map, facets, smart albums, similar photos, projects and all searches. Named in the row of active filters. Only sent to a server that knows it
-- [ ] 1.10 The archive of a project carries source, kind and "keep"
+- [ ] 1.10 The archive of a project carries source, kind and who set the kind
 - [ ] 1.6 Sign on the tile, "From: Phone" in the details, words for the search
 - [ ] 1.7 Set and remove by hand for selected photos, with undo
 - [ ] 1.8 Tests: second account, RAW and JPEG, older server, library with 300,000 photos
@@ -18,7 +18,7 @@ Each part can be released on its own. Parts 1 to 7 need no AI. Parts 4 and 5 nee
 
 ## 2. Rules for the backup
 - [ ] 2.1 `BackupSettings`: list of rules. The settings of today become the first one
-- [ ] 2.2 `BackupWorker`: each file knows its rule and so its project. Create a missing project, pause a rule whose project was deleted
+- [ ] 2.2 `BackupWorker`: each file knows its rule and so its project. Create a missing project. A rule whose project was deleted sends into the library and asks for a project
 - [ ] 2.3 `BackupSchedule`: plan by the rules, send on a metered network only what its rule allows
 - [ ] 2.4 Interface: rules with albums, project, network and "only new photos from today"
 - [ ] 2.5 "Photos of this phone" in the menu of a project and when one is created
@@ -26,7 +26,7 @@ Each part can be released on its own. Parts 1 to 7 need no AI. Parts 4 and 5 nee
 - [ ] 2.10 Two runs, `backup` and `backup-mobile`. The rule remembers that its project was created
 - [ ] 2.11 The first backup of a rule as a transfer that the user started, on Android 14 and later. Stop in time at the limit of 6 hours
 - [ ] 2.12 A rule counts for photos the server already has. The log keeps the project and where a file came from
-- [ ] 2.13 A rule without a project only backs up. A deleted project: photos into the library, changes wait, the rule asks for a project
+- [ ] 2.13 A rule without a project only backs up. A deleted project: photos into the library, the rule asks for a project
 - [ ] 2.14 `from` compares the time a file came to the phone. "This phone" counts what a rule leaves out
 - [ ] 2.15 What a server confirmed is kept per server and account. Rules are "not connected" without one
 - [ ] 2.6 Tests: photo deleted for good with an empty log and a rule with a project, two rules with different networks, change of the network during a file, album moved to another rule, other account
@@ -35,32 +35,33 @@ Each part can be released on its own. Parts 1 to 7 need no AI. Parts 4 and 5 nee
 
 ## 3. State of the backup
 - [ ] 3.1 `BackupLog` keeps the rule and the time of each file
-- [ ] 3.2 Page "This phone" with the state per rule, reasons for waiting, failed photos, space
+- [ ] 3.2 Page "This phone" with the state per rule, reasons for waiting, failed photos, files that are too large for the server, the number of photos no rule covers, space
 - [ ] 3.3 Tiles say "Waits for Wi-Fi"
 - [ ] 3.4 The settings lead to the page instead of showing the backup
 
 ## 4. The local library
 - [ ] 4.1 Decision record for the local library, and what changes in ADR-0012
 - [ ] 4.2 Move the calls of `fetch` outside `shared/api/` into it
-- [ ] 4.3 The server says what it can do, and the interface hides the rest
 - [ ] 4.4 Plugin that keeps rows in a SQLite file of the app, for Android. Survives a full phone and a restart in the middle of a write
 - [ ] 4.5 Local library: photos of the chosen albums with an ID from the phone, their stars, flags, labels and edits
-- [ ] 4.6 Photos of the phone open in the large view and in the editor, with pictures from the app
+- [ ] 4.6 Photos of the phone open in the large view and in the editor, with pictures from the app. Editing needs Android 10 or later, and older phones say so
 - [ ] 4.7 Projects on the phone, and photos of the phone in projects of the server
 - [ ] 4.8 The upload brings the ID of the phone. Changes follow after the original, and are merged if the server had the file
-- [ ] 4.9 "Free up space" leaves photos whose changes wait. "This phone" says how many changes wait
+- [ ] 4.9 "Free up space" leaves photos whose changes wait. "This phone" says how many changes wait, and the notification of the backup says that changes wait
 - [ ] 4.10 The same tests ask the local library and the real server, and compare the answers
-- [ ] 4.13 A row finds its file again after a move, a rebuilt list of media and on a new phone
-- [ ] 4.14 Address for the decoded photo of the gallery in full size, also for HEIC
+- [ ] 4.13 A row finds its file again after a move, a rebuilt list of media and on a new phone. It gets its checksum at the latest with its first change
+- [ ] 4.14 Address for the decoded photo of the gallery, up to the limit of pixels, also for HEIC
 - [ ] 4.15 Films in the local library: rated and flagged, opened in the gallery
-- [ ] 4.16 The ID of the phone as a wish: the answer names the ID that counts, the local library follows in one step and tells the interface. Same ID again, ID of another account
+- [ ] 4.16 The ID of the phone as a wish: the answer names the ID that counts, the local library follows in one step and tells the interface. Same ID again, ID of another account, two rows with the same content
 - [ ] 4.17 A file whose content changed gets a new row and ID, and the app asks about its edits
 - [ ] 4.18 All waiting changes in the SQLite file, per server and account. The update carries the old ones over first
-- [ ] 4.19 The upload carries stars, flag, label and "edits follow"
+- [ ] 4.19 The upload carries stars, flag, label and "edits follow". The server keeps `assets.edits_pending` and clears it when the first edits arrive
 - [ ] 4.20 The requests of the first step, about 30, and what is hidden. Lists of server and phone merged, with tests for a filtered list and for pages across both
 - [ ] 4.21 "Photos that are gone" on "This phone". Nothing is dropped by time
 - [ ] 4.22 States "In the trash of Arciva" and "Deleted in Arciva" for photos of the phone
-- [ ] 4.23 The library remembers server and account. Another one: empty library, or take over with new IDs
+- [ ] 4.23 The library remembers server and account. Another server: empty library, or take over with new IDs. Another account: empty library
+- [ ] 4.24 After the upload, the interface puts a photo into every project it has on the phone, and sends the changes of each project
+- [ ] 4.25 Changes of a photo whose project was deleted wait on the phone, and "gone" drops none of them
 - [ ] 4.11 Tests: restart with waiting changes, photo deleted or moved in the gallery, same file from a computer, second account
 - [ ] 4.12 Checked on the Redmi A3 with 50,000 photos in the gallery
 
@@ -68,6 +69,7 @@ Each part can be released on its own. Parts 1 to 7 need no AI. Parts 4 and 5 nee
 - [ ] 5.1 First page with "Use Arciva on this phone". The interface gets an address of its own
 - [ ] 5.2 Try the RAW files of phones: what Android shows of them. Write the result into design.md
 - [ ] 5.3 Timeline, filters by stars, flags, labels and date, saved looks, export and share, all from the local library
+- [ ] 5.15 Screenshots by their album, without a server
 - [ ] 5.4 Memory cards without a server: copied to the phone, into a project of the phone
 - [ ] 5.5 Remove from Arciva, and delete from the phone as a second question
 - [ ] 5.12 Pictures of the gallery, the list of photos, the log, card copies and shared photos work with the owner "this phone"
@@ -82,10 +84,11 @@ Each part can be released on its own. Parts 1 to 7 need no AI. Parts 4 and 5 nee
 
 ## 6. On the way
 - [ ] 6.1 Measure the sizes of the pictures of 1,000 photos, and the size of the lists. Correct the table in design.md
-- [ ] 6.2 `assets.placeholder`, made at the import and for photos from before, part of the lists with a default for older servers
+- [ ] 6.2 `assets.placeholder`, made at the import and for photos from before, in the index of `assets`, part of the lists with a default for older servers
 - [ ] 6.3 The app knows whether the network is metered, also with the "Data Saver" of Android
 - [ ] 6.4 `OfflineServer`: state Saving, which lets changes and lists through and answers pictures from the phone
 - [ ] 6.5 Choice for mobile data. The app counts as it goes and corrects with the numbers of Android. Limit before each part of a file, and no file that does not fit into the month
+- [ ] 6.13 Mobile data allowed for a while: "for 15 minutes" or "for this project", counted for the month
 - [ ] 6.12 Call and event of the app: which sizes of which photos are on the phone
 - [ ] 6.11 The interface asks the app before an upload by hand, a film or a download
 - [ ] 6.6 Blurred tiles with a cloud, the row above the photos, "Load" with the megabytes, filter "Only on this phone", counts in the list of projects
@@ -95,23 +98,23 @@ Each part can be released on its own. Parts 1 to 7 need no AI. Parts 4 and 5 nee
 
 ## 7. Kinds
 - [ ] 7.1 Measure with test photos whether the model of the look tells document, note and photo apart. Write the result into design.md
-- [ ] 7.2 Columns `assets.kind` and `kind_by`
 - [ ] 7.3 Rules at the import: screenshot, received
 - [ ] 7.4 Model of the look after the recognition, if 7.1 allows it. Photos from before by request
 - [ ] 7.5 Filter and search words for kinds, change by hand
 
 ## 8. Suggested deletions
 - [ ] 8.1 Consent for phone photos as a setting of the account on the server, checked wherever photos are sent to the AI. A photo waits until its kind is known
-- [ ] 8.11 `assets.keep`, for both files of a pair, untouched by analyses
+- [ ] 8.12 The app asks once about the AI for phone photos, at the first rule of a backup, and sets the setting of the account
+- [ ] 8.11 `assets.keep`, for both files of a pair, untouched by analyses, and carried by the archive of a project
 - [ ] 8.2 The analysis answers kind, number and reason for phone photos. Measure the limit with test photos
 - [ ] 8.3 `photo_analyses.discard`, suggestion in the answers of the API with a default for older servers
 - [ ] 8.4 Suggested X on tiles and in the large view, the reason at the photo, "Keep"
-- [ ] 8.5 Never for documents except accident and copy, never for named people or, without their recognition, for photos with a person, never for other origins
+- [ ] 8.5 Never for documents except accident and copy, never for named people or, without their recognition, for photos with a person, never for other origins, never while edits follow
 - [ ] 8.6 Phone photos wait behind other photos, newest first
 - [ ] 8.7 View "Sort out" with groups, sizes and the existing selection
 - [ ] 8.8 On a phone: one by one with a swipe
 - [ ] 8.9 The assistant can answer why a photo has a suggestion
-- [ ] 8.10 Tests: second account, RAW and JPEG, rated photo loses the suggestion, trash and undo
+- [ ] 8.10 Tests: second account, RAW and JPEG, rated photo loses the suggestion, no suggestion until the edits that follow have arrived, trash and undo
 
 ## 9. Delete from the phone
 - [ ] 9.2 "Also what I deleted in Arciva" in "Free up space", for Android

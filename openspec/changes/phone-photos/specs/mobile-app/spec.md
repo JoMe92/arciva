@@ -4,7 +4,7 @@
 The app SHALL let a user choose, for groups of albums, the project the photos go into and whether mobile data may be used. An album SHALL belong to one rule. A rule SHALL be reachable from its project.
 
 #### Scenario: Two rules
-- **WHEN** the camera goes into "Phone photos" with Wi-Fi only, an album goes into another project with mobile data, and the phone has only mobile data
+- **WHEN** the camera goes into "Phone photos" with Wi-Fi only, an album goes into another project with mobile data, and the phone has only mobile data, which is not forbidden altogether
 - **THEN** the photos of the album are sent, and those of the camera wait
 
 #### Scenario: Wi-Fi is back
@@ -22,6 +22,10 @@ The app SHALL let a user choose, for groups of albums, the project the photos go
 #### Scenario: Update of the app
 - **WHEN** a user had the backup on before rules existed
 - **THEN** it goes on as one rule without a project, with the same albums and network, and the app offers to give it one
+
+#### Scenario: Photo without a project
+- **WHEN** a photo of the phone belongs to a rule without a project
+- **THEN** it can be looked at, and the app offers to give the rule a project to rate and edit it
 
 ### Requirement: State of the backup
 The app SHALL show for each rule how many photos are backed up, wait and failed, why photos wait, and when the last one arrived.
@@ -46,7 +50,7 @@ If the user asks for it, the app SHALL delete photos from the phone that the use
 - **THEN** it stays on the phone
 
 ### Requirement: Saving mobile data
-On a metered network, the app SHALL send changes and ask for lists, and SHALL load pictures and send originals only as far as the user has allowed it: not at all, up to an amount per month, or without a limit. It SHALL count what it uses on metered networks and show it. The user SHALL be able to forbid mobile data altogether.
+On a metered network, the app SHALL send changes and ask for lists, and SHALL load pictures only as far as the user has allowed it: not at all, up to an amount per month, or without a limit. It SHALL send originals on a metered network only for rules of the backup that allow mobile data, or if the user asks. It SHALL count what it uses on metered networks and show it. The user SHALL be able to forbid mobile data altogether, and then nothing SHALL cross a metered network, also not for such rules.
 
 #### Scenario: Stars on the train
 - **WHEN** a user rates photos on mobile data, and only changes and lists are allowed
@@ -58,7 +62,7 @@ On a metered network, the app SHALL send changes and ask for lists, and SHALL lo
 
 #### Scenario: Data Saver of Android
 - **WHEN** the phone restricts data for apps in the background
-- **THEN** the app behaves as if only changes and lists were allowed
+- **THEN** the app behaves as if only changes and lists were allowed, unless mobile data is forbidden altogether
 
 #### Scenario: Wi-Fi
 - **WHEN** the phone reaches a network that is not metered
@@ -77,18 +81,18 @@ A photo that is on the server and has no picture on the phone SHALL stay at its 
 
 #### Scenario: Only on this phone
 - **WHEN** a user chooses to see only what is on this phone
-- **THEN** only photos that can be opened without data are shown, and the filter is named above them
+- **THEN** only photos that have a picture on this phone are shown, and the filter is named above them
 
 #### Scenario: Rate without a picture
 - **WHEN** a user selects blurred tiles and moves them to a project
 - **THEN** it works, as it needs no picture
 
 ### Requirement: Work before the backup
-A photo that is only on the phone SHALL be rated, flagged, edited and put into projects like any other. These changes SHALL be kept on the phone at once, SHALL reach the server with the photo, and SHALL NOT be lost by a restart. The app SHALL NOT delete a photo from the phone while changes for it wait.
+A photo that is only on the phone SHALL be put into projects like any other, and in a project it SHALL be rated, flagged and edited like any other. These changes SHALL be kept on the phone at once and SHALL NOT be lost by a restart. Stars, flag and label SHALL reach the server with the photo, and edits SHALL follow while the app is open. The app SHALL NOT delete a photo from the phone while changes for it wait, and SHALL NOT drop changes because time has passed.
 
 #### Scenario: Edited on the way
-- **WHEN** a user takes a photo without Wi-Fi, edits it and gives it five stars, and the backup sends it at home
-- **THEN** the photo is on the server with the edits and the stars
+- **WHEN** a user takes a photo without Wi-Fi, edits it in its project and gives it five stars, and the backup sends it at home
+- **THEN** the photo is on the server with the stars, and with the edits once the app is open
 
 #### Scenario: Restart
 - **WHEN** the phone restarts before the backup
@@ -102,8 +106,16 @@ A photo that is only on the phone SHALL be rated, flagged, edited and put into p
 - **WHEN** the same file was imported from a computer before the backup of the phone
 - **THEN** there is one photo, with the changes of the phone merged as for two devices
 
+#### Scenario: Photo arrives at night
+- **WHEN** the backup sends a photo with five stars and edits while the app is closed
+- **THEN** the server has the photo with its stars at once, shows no suggested deletion for it, and gets the edits when the app is opened
+
+#### Scenario: Permission taken away
+- **WHEN** the app may not read the photos of the phone any more
+- **THEN** no photo counts as gone, and no change is dropped
+
 ### Requirement: Use without a server
-The app SHALL offer to be used on the phone alone, with no server and no account. It SHALL then show the photos of the chosen albums in a timeline, and let the user rate, flag, edit, export and share them and put them into projects. It SHALL keep all of this on the phone, SHALL NOT change or copy the photos of the gallery, and SHALL NOT send anything anywhere. What needs a server SHALL be hidden or say so.
+The app SHALL offer to be used on the phone alone, with no server and no account. It SHALL then show the photos of the chosen albums in a timeline, and let the user put them into projects, rate, flag and edit them there, and export and share them. It SHALL keep all of this on the phone, SHALL NOT change or copy the photos of the gallery, and SHALL NOT send anything anywhere. What needs a server SHALL be hidden or say so.
 
 #### Scenario: First start
 - **WHEN** a user opens the app for the first time and chooses to use it on this phone
@@ -144,18 +156,6 @@ A user who works without a server SHALL be able to connect one at any time. Phot
 - **WHEN** the connection breaks while photos and changes are sent
 - **THEN** it goes on later, and no project, photo or version exists twice
 
-#### Scenario: Photo arrives at night
-- **WHEN** the backup sends a photo with five stars and edits while the app is closed
-- **THEN** the server has the photo with its stars at once, shows no suggested deletion for it, and gets the edits when the app is opened
-
 #### Scenario: Another account on the phone
 - **WHEN** a user logs out and keeps the library on the phone, and somebody else logs in
 - **THEN** the second account sees nothing of it, and the app offers an empty library
-
-#### Scenario: Photo without a project
-- **WHEN** a photo of the phone belongs to a rule without a project
-- **THEN** it can be looked at, and the app offers to give the rule a project to rate and edit it
-
-#### Scenario: Permission taken away
-- **WHEN** the app may not read the photos of the phone any more
-- **THEN** no photo counts as gone, and no change is dropped

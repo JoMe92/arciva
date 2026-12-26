@@ -103,7 +103,7 @@ export default function ImportFromLibrary({
           </label>
         ) : null}
         {error !== null ? (
-          <p role="alert" className="text-sm text-[var(--danger,#C73A37)]">
+          <p role="alert" className="message message--danger">
             {t('Could not add the photos. {error}', { error })}
           </p>
         ) : null}

@@ -3,6 +3,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { AppHeader, BottomNav } from '../components/AppNav'
 import PageTitle from '../components/PageTitle'
+import Loading from '../components/Loading'
+import Section from '../components/Section'
 import { startMove } from '../features/hub/importPhotos'
 import { countLabel } from '../features/hub/utils'
 import { OTHER_APPS, type OtherApp } from '../features/moving/apps'
@@ -37,9 +39,7 @@ const READING_POLL_MS = 1000
 // Each step of the page has one action that leads on.
 const mainButton = 'btn btn--primary'
 const otherButton = 'btn btn--secondary'
-const card =
-  'rounded-card border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] p-4 text-sm'
-const muted = 'text-[var(--text-muted,#6B645B)]'
+const muted = 'text-text-muted'
 
 function Check({
   checked,
@@ -56,7 +56,7 @@ function Check({
         type="checkbox"
         checked={checked}
         onChange={(event) => onChange(event.target.checked)}
-        className="h-5 w-5 flex-shrink-0 accent-[var(--primary,#A56A4A)]"
+        className="accent-primary"
       />
       <span>{children}</span>
     </label>
@@ -72,7 +72,7 @@ export default function Switch() {
   const welcome = Boolean((useLocation().state as { welcome?: boolean } | null)?.welcome)
   const folderInput = useRef<HTMLInputElement>(null)
   const catalogInput = useRef<HTMLInputElement>(null)
-  const planRef = useRef<HTMLElement>(null)
+  const planRef = useRef<HTMLDivElement>(null)
   const [otherApp, setOtherApp] = useState<OtherApp | null>(null)
   const [chosen, setChosen] = useState<ChosenFiles>(nothingChosen)
   const [catalogId, setCatalogId] = useState<string | null>(null)
@@ -199,7 +199,7 @@ export default function Switch() {
     <div className="app-screen flex flex-col bg-[var(--surface-subtle,#FBF7EF)] text-[var(--text,#1F1E1B)]">
       <AppHeader title={title} />
       <main className="safe-x min-h-0 flex-1 overflow-y-auto">
-        <div className="page page--reading flex flex-col gap-4">
+        <div className="page page--reading flex flex-col gap-8 text-body">
           <PageTitle
             hint={
               welcome
@@ -215,11 +215,11 @@ export default function Switch() {
           {!otherApp ? (
             <>
               {welcome ? (
-                <div className={`${card} flex flex-wrap items-center justify-between gap-3`}>
-                  <div>
-                    <h2 className="text-headline">{t('Start with new photos')}</h2>
-                    <p className={muted}>{t('From your camera, your phone or a folder.')}</p>
-                  </div>
+                <Section
+                  page
+                  title={t('Start with new photos')}
+                  hint={t('From your camera, your phone or a folder.')}
+                >
                   <button
                     type="button"
                     onClick={() => navigate('/', { replace: true })}
@@ -227,61 +227,68 @@ export default function Switch() {
                   >
                     {t('Start')}
                   </button>
-                </div>
+                </Section>
               ) : null}
-              <h2 className="text-headline">
-                {welcome ? t('Or bring photos from another app') : t('Which app do you come from?')}
-              </h2>
-              <ul className="grid gap-2 sm:grid-cols-2">
-                {OTHER_APPS.map((entry) => (
-                  <li key={entry.id}>
-                    <button
-                      type="button"
-                      onClick={() => chooseApp(entry)}
-                      className="btn btn--secondary min-h-14 w-full justify-start rounded-card text-left"
-                    >
-                      {entry.name}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              {welcome ? (
-                <p className={`text-sm ${muted}`}>
-                  {t('You can also do this later: Settings, Switch from another app.')}
-                </p>
-              ) : null}
-              {isTouchDevice() ? (
-                <p className={`text-sm ${muted}`}>
-                  {t(
-                    'This is easier on the computer that has your photos. Open Arciva there and choose Settings, Switch from another app.'
-                  )}
-                </p>
-              ) : null}
+              <Section
+                page
+                title={
+                  welcome ? t('Or bring photos from another app') : t('Which app do you come from?')
+                }
+              >
+                <ul className="grid gap-2 sm:grid-cols-2">
+                  {OTHER_APPS.map((entry) => (
+                    <li key={entry.id}>
+                      <button
+                        type="button"
+                        onClick={() => chooseApp(entry)}
+                        className="btn btn--secondary min-h-14 w-full justify-start rounded-card text-left"
+                      >
+                        {entry.name}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                {welcome ? (
+                  <p className={`text-sm ${muted}`}>
+                    {t('You can also do this later: Settings, Switch from another app.')}
+                  </p>
+                ) : null}
+                {isTouchDevice() ? (
+                  <p className={`text-sm ${muted}`}>
+                    {t(
+                      'This is easier on the computer that has your photos. Open Arciva there and choose Settings, Switch from another app.'
+                    )}
+                  </p>
+                ) : null}
+              </Section>
             </>
           ) : (
             <>
-              <section className={card}>
-                <div className="flex items-center justify-between gap-3">
-                  <h2 className="text-base font-semibold">{otherApp.name}</h2>
+              <Section
+                page
+                title={otherApp.name}
+                side={
                   <button
                     type="button"
                     onClick={() => chooseApp(null)}
-                    className="btn btn--plain btn--compact -my-2"
+                    className="btn btn--secondary btn--compact"
                   >
                     {t('Other app')}
                   </button>
-                </div>
-                <ol className="mt-2 list-decimal space-y-1.5 pl-5">
+                }
+              >
+                <ol className="list-decimal space-y-1.5 pl-7">
                   {otherApp.steps.map((step) => (
                     <li key={step}>{step}</li>
                   ))}
                 </ol>
-                <p className={`mt-3 ${muted}`}>
+                <p className={muted}>
                   <span className="font-semibold">{t('Comes along:')}</span> {otherApp.brings}
                 </p>
-              </section>
+              </Section>
 
-              <section
+              <div
+                role="group"
                 aria-label={t('Files to bring along')}
                 onDragOver={(event) => {
                   event.preventDefault()
@@ -352,15 +359,17 @@ export default function Switch() {
                     if (files.length) takeFiles(files)
                   }}
                 />
-              </section>
+              </div>
 
               {!catalogId && sent === null && known.length ? (
-                <section className={card}>
-                  <h2 className="font-semibold">{t('Go on with a catalog')}</h2>
-                  <p className={muted}>
-                    {t('Arciva has read it before, and leaves out the photos that have arrived.')}
-                  </p>
-                  <div className="mt-2 flex flex-wrap gap-2">
+                <Section
+                  page
+                  title={t('Go on with a catalog')}
+                  hint={t(
+                    'Arciva has read it before, and leaves out the photos that have arrived.'
+                  )}
+                >
+                  <div className="flex flex-wrap gap-2">
                     {known.map((entry) => (
                       <button
                         key={entry.id}
@@ -372,11 +381,11 @@ export default function Switch() {
                       </button>
                     ))}
                   </div>
-                </section>
+                </Section>
               ) : null}
 
               {error ? (
-                <p role="alert" className="text-sm text-[var(--danger,#C73A37)]">
+                <p role="alert" className="message message--danger">
                   {error}
                 </p>
               ) : null}
@@ -387,7 +396,7 @@ export default function Switch() {
               />
 
               {matchError ? (
-                <div role="alert" className={card}>
+                <div role="alert" className="message message--danger">
                   <p>
                     {t('The photos could not be compared with the catalog: {message}', {
                       message: matchError.message,
@@ -403,111 +412,117 @@ export default function Switch() {
                 </div>
               ) : null}
               {chosen.photos.length && ready && !matches && !matchError ? (
-                <p role="status" className={`text-sm ${muted}`}>
+                <Loading>
                   {t('Looking for {value} in the catalog…', {
                     value: countLabel(chosen.photos.length),
                   })}
-                </p>
+                </Loading>
               ) : null}
 
               {plan ? (
-                <section ref={planRef} className={card} aria-label={t('Photos to bring along')}>
-                  <h2 className="text-base font-semibold">
-                    {t('{value} found', { value: countLabel(chosen.photos.length) })}
-                  </h2>
-                  {ready ? (
-                    <ul className={`mt-1 space-y-0.5 ${muted}`}>
-                      <li>
-                        {t('{known} in the catalog', { known: plan.known.toLocaleString(LOCALE) })}
-                      </li>
-                      {plan.arrived ? (
-                        <li>
-                          {t('{arrived} of them are in Arciva already', {
-                            arrived: plan.arrived.toLocaleString(LOCALE),
-                          })}
-                        </li>
-                      ) : null}
-                      {ready.summary && ready.summary.photos > plan.known ? (
-                        <li>
-                          {t('{value} other photos of the catalog are not in this folder', {
-                            value: (ready.summary.photos - plan.known).toLocaleString(LOCALE),
-                          })}
-                        </li>
-                      ) : null}
-                      {plan.unknown ? (
-                        <li>
-                          {t('{unknown} not in the catalog', {
-                            unknown: plan.unknown.toLocaleString(LOCALE),
-                          })}
-                        </li>
-                      ) : null}
-                      {plan.unclear ? (
-                        <li>
-                          {t(
-                            '{unclear} whose name the catalog has several times. Choose the folder above them, so that the folders tell them apart.',
-                            { unclear: plan.unclear.toLocaleString(LOCALE) }
-                          )}
-                        </li>
-                      ) : null}
-                    </ul>
-                  ) : otherApp.catalog ? (
-                    <p className={`mt-1 ${muted}`}>
-                      {t(
-                        'Without the catalog, only what is in the photos and in XMP files comes along.'
-                      )}
-                    </p>
-                  ) : null}
-                  {ready && plan.unknown + plan.unclear > 0 ? (
-                    <Check checked={others} onChange={setOthers}>
-                      {t('Also bring photos without an entry in the catalog')}
-                    </Check>
-                  ) : null}
-                  {!ready && projectFolders ? (
-                    <Check checked={folders} onChange={setFoldersChosen}>
-                      {app === 'google-photos'
-                        ? t('Make a project of each album ({projectFolders})', {
-                            projectFolders: projectFolders.toLocaleString(LOCALE),
-                          })
-                        : t('Make a project of each folder ({projectFolders})', {
-                            projectFolders: projectFolders.toLocaleString(LOCALE),
-                          })}
-                    </Check>
-                  ) : null}
-                  <button
-                    type="button"
-                    disabled={!plan.photos.length}
-                    onClick={start}
-                    className={`${mainButton} mt-3 w-full sm:w-auto`}
+                <div ref={planRef}>
+                  <Section
+                    page
+                    title={t('{value} found', { value: countLabel(chosen.photos.length) })}
                   >
-                    {plan.photos.length
-                      ? t('Bring {value} to Arciva', { value: countLabel(plan.photos.length) })
-                      : t('All photos are here')}
-                  </button>
-                </section>
+                    {ready ? (
+                      <ul className={`space-y-0.5 ${muted}`}>
+                        <li>
+                          {t('{known} in the catalog', {
+                            known: plan.known.toLocaleString(LOCALE),
+                          })}
+                        </li>
+                        {plan.arrived ? (
+                          <li>
+                            {t('{arrived} of them are in Arciva already', {
+                              arrived: plan.arrived.toLocaleString(LOCALE),
+                            })}
+                          </li>
+                        ) : null}
+                        {ready.summary && ready.summary.photos > plan.known ? (
+                          <li>
+                            {t('{value} other photos of the catalog are not in this folder', {
+                              value: (ready.summary.photos - plan.known).toLocaleString(LOCALE),
+                            })}
+                          </li>
+                        ) : null}
+                        {plan.unknown ? (
+                          <li>
+                            {t('{unknown} not in the catalog', {
+                              unknown: plan.unknown.toLocaleString(LOCALE),
+                            })}
+                          </li>
+                        ) : null}
+                        {plan.unclear ? (
+                          <li>
+                            {t(
+                              '{unclear} whose name the catalog has several times. Choose the folder above them, so that the folders tell them apart.',
+                              { unclear: plan.unclear.toLocaleString(LOCALE) }
+                            )}
+                          </li>
+                        ) : null}
+                      </ul>
+                    ) : otherApp.catalog ? (
+                      <p className={muted}>
+                        {t(
+                          'Without the catalog, only what is in the photos and in XMP files comes along.'
+                        )}
+                      </p>
+                    ) : null}
+                    {ready && plan.unknown + plan.unclear > 0 ? (
+                      <Check checked={others} onChange={setOthers}>
+                        {t('Also bring photos without an entry in the catalog')}
+                      </Check>
+                    ) : null}
+                    {!ready && projectFolders ? (
+                      <Check checked={folders} onChange={setFoldersChosen}>
+                        {app === 'google-photos'
+                          ? t('Make a project of each album ({projectFolders})', {
+                              projectFolders: projectFolders.toLocaleString(LOCALE),
+                            })
+                          : t('Make a project of each folder ({projectFolders})', {
+                              projectFolders: projectFolders.toLocaleString(LOCALE),
+                            })}
+                      </Check>
+                    ) : null}
+                    <button
+                      type="button"
+                      disabled={!plan.photos.length}
+                      onClick={start}
+                      className={`${mainButton} w-full sm:w-auto`}
+                    >
+                      {plan.photos.length
+                        ? t('Bring {value} to Arciva', { value: countLabel(plan.photos.length) })
+                        : t('All photos are here')}
+                    </button>
+                  </Section>
+                </div>
               ) : null}
 
               {started ? (
-                <section role="status" className={card}>
-                  <h2 className="text-base font-semibold">
-                    {count(started, '{started} is on the way', '{started} are on the way', {
+                <div role="status">
+                  <Section
+                    page
+                    title={count(started, '{started} is on the way', '{started} are on the way', {
                       started: countLabel(started),
                     })}
-                  </h2>
-                  <p className="mt-1">
-                    {t(
-                      'You can use Arciva in the meantime. Keep this tab open until everything has arrived. If it stops, come back here and choose the same again: photos that are here already are not doubled.'
-                    )}
-                  </p>
-                  <p className={`mt-2 ${muted}`}>
-                    {rich(
-                      'Arciva develops photos in its own way, so edits come close but do not look exactly the same. <0>Open the library</0>',
-                      [<Link to="/library" className="underline" />]
-                    )}
-                  </p>
-                  <Link to="/" className={`${planShown ? otherButton : mainButton} mt-3`}>
-                    {t('Go to the projects')}
-                  </Link>
-                </section>
+                  >
+                    <p>
+                      {t(
+                        'You can use Arciva in the meantime. Keep this tab open until everything has arrived. If it stops, come back here and choose the same again: photos that are here already are not doubled.'
+                      )}
+                    </p>
+                    <p className={muted}>
+                      {rich(
+                        'Arciva develops photos in its own way, so edits come close but do not look exactly the same. <0>Open the library</0>',
+                        [<Link to="/library" className="underline" />]
+                      )}
+                    </p>
+                    <Link to="/" className={`${planShown ? otherButton : mainButton}`}>
+                      {t('Go to the projects')}
+                    </Link>
+                  </Section>
+                </div>
               ) : null}
             </>
           )}

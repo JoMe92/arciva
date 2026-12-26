@@ -83,9 +83,18 @@ describe('fields (FORM-15)', () => {
       'components/modals/ProjectSettingsDialog.tsx',
       'features/ai/RatingReasons.tsx',
       'features/auth/AuthGate.tsx',
+      'features/hub/components/AddToProjectDialog.tsx',
       'features/hub/components/ImportQueueDialog.tsx',
       'features/hub/components/ProjectPicker.tsx',
+      'features/moving/CatalogCard.tsx',
+      'features/workspace/components/ImportFromLibrary.tsx',
+      'features/workspace/components/InspectorPanel.tsx',
+      'features/workspace/components/LooksTool.tsx',
+      'features/workspace/components/RetouchTool.tsx',
+      'features/workspace/components/SortSelect.tsx',
       'pages/ConnectServer.tsx',
+      'pages/Share.tsx',
+      'pages/Switch.tsx',
     ]
     const own = /text-danger\b|text-\[var\(--danger\b|bg-\[var\(--danger-surface/
     // The second choice of the dialog that deletes a project is an option, not an error.
@@ -128,9 +137,11 @@ describe('sections (LAY-15)', () => {
     ['features/devices/HelpAnother.tsx', true],
     ['features/devices/HomeStorage.tsx', true],
     ['features/devices/WorkList.tsx', true],
+    ['features/moving/CatalogCard.tsx', true],
     ['pages/ColorProfiles.tsx', true],
     ['pages/Devices.tsx', true],
     ['pages/People.tsx', true],
+    ['pages/Switch.tsx', true],
     ['pages/WhereElse.tsx', true],
   ])('are built with Section in %s', (path, page) => {
     expect(source(path)).toContain('<Section')

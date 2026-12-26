@@ -164,7 +164,7 @@ export function RetouchTool({
         </p>
       ) : null}
       {local.error ? (
-        <p role="alert" className="text-xs text-[var(--danger,#B42318)]">
+        <p role="alert" className="message message--danger">
           {local.error}
         </p>
       ) : null}

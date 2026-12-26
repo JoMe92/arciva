@@ -153,7 +153,7 @@ export default function Share() {
                 </p>
               ) : null}
               {error ? (
-                <p role="alert" className="text-sm text-[var(--danger,#C73A37)]">
+                <p role="alert" className="message message--danger">
                   {error}
                 </p>
               ) : null}

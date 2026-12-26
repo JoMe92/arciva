@@ -239,7 +239,7 @@ export function LooksTool({
         </form>
       ) : null}
       {failed ? (
-        <p role="alert" className="text-xs text-[var(--danger,#C73A37)]">
+        <p role="alert" className="message message--danger">
           {failed}
         </p>
       ) : null}

@@ -1,5 +1,6 @@
 import type { Catalog } from '../../shared/api/moves'
 import Disclosure from '../../components/Disclosure'
+import Section from '../../components/Section'
 import { countLabel } from '../hub/utils'
 import { leftLabel } from './apps'
 import { fromServer, t } from '../../shared/i18n'
@@ -19,13 +20,11 @@ export default function CatalogCard({
   wantsPhotos: boolean
 }) {
   if (sent === null && !catalog) return null
-  const box =
-    'rounded-card border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] p-4 text-sm'
   if (sent !== null || catalog?.state === 'reading') {
     const share = sent ?? 1
     const sending = share < 1
     return (
-      <section role="status" className={`${box} space-y-2`}>
+      <div role="status" className="space-y-2 rounded-card border border-border bg-surface p-4">
         <p className="font-semibold">
           {sending ? t('Sending the catalog…') : t('Reading the catalog…')}
         </p>
@@ -46,7 +45,7 @@ export default function CatalogCard({
             'A large catalog takes a few minutes. You can choose the folder with your photos already.'
           )}
         </p>
-      </section>
+      </div>
     )
   }
   if (!catalog) return null
@@ -69,11 +68,8 @@ export default function CatalogCard({
   ]
   const left = Object.entries(summary.left)
   return (
-    <section className={box} aria-label={t('Catalog')}>
-      <h2 className="break-words text-base font-semibold">
-        {catalog.name}: {countLabel(summary.photos)}
-      </h2>
-      <dl className="mt-2 grid grid-cols-2 gap-x-6 gap-y-1 sm:grid-cols-3">
+    <Section page title={`${catalog.name}: ${countLabel(summary.photos)}`}>
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-1 sm:grid-cols-3">
         {facts.map(([label, value]) => (
           <div key={label} className="flex justify-between gap-2">
             <dt className="text-[var(--text-muted,#6B645B)]">{label}</dt>
@@ -82,7 +78,7 @@ export default function CatalogCard({
         ))}
       </dl>
       {left.length ? (
-        <div className="mt-3">
+        <div>
           <Disclosure title={t('What stays behind')}>
             <ul className="space-y-0.5 text-text-muted">
               {left.map(([key, count]) => (
@@ -95,7 +91,7 @@ export default function CatalogCard({
         </div>
       ) : null}
       {wantsPhotos ? (
-        <div className="mt-3 rounded-xl bg-[var(--sand-100,#F3EBDD)] p-3">
+        <div className="rounded-card border border-border bg-surface p-4">
           <p className="font-semibold">{t('Now choose the folder with the photos.')}</p>
           {summary.folders.length ? (
             <>
@@ -111,6 +107,6 @@ export default function CatalogCard({
           ) : null}
         </div>
       ) : null}
-    </section>
+    </Section>
   )
 }

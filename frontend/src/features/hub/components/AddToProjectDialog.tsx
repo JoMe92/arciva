@@ -84,7 +84,7 @@ export default function AddToProjectDialog({ tiles, onAdded, onClose }: AddToPro
       }
     >
       {error !== null ? (
-        <p role="alert" className="mb-4 text-sm text-[var(--danger,#C73A37)]">
+        <p role="alert" className="message message--danger mb-4">
           {t('Could not add the photos. {error}', { error })}
         </p>
       ) : null}

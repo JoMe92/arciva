@@ -151,6 +151,10 @@ describe('selected photos', () => {
     }
     // A ring of the button itself would lie below the photo.
     expect(source('features/hub/components/AssetTile.tsx')).toContain('after:ring-inset')
+    // The grid of a phone and the filmstrip, where the photo that is shown looks different.
+    const views = source('features/workspace/components/Views.tsx')
+    expect(views.match(/selected \? SELECTED_FRAME : ''/g)).toHaveLength(2)
+    expect(views).toContain('<SelectMark selected />')
     const marks = places(
       (text) =>
         classLists(text).filter((list) =>

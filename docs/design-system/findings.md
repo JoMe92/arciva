@@ -158,6 +158,7 @@ What did not fit in the interface, which rule it breaks, and what keeps it from 
 | D170 | Medium | In a project, the header had buttons, a field and counters of its own, the filters were checkboxes in pills with "Reset", the project panel had fields without the look of a field and a filled button in a section, and the date of a project had its own form | BTN-2, BTN-11, FORM-7, FORM-15, WORD-11 · [Chip](components.md#chip) | `editPanel.test.ts`, `rules.test.ts`, `formats.test.ts` |
 | D171 | Medium | In the library, the search, the filters, the buttons for choosing and "Load more projects" were built by hand, links were underlined buttons, the badges on photos had two blacks, and the loading text was not announced | BTN-2, FORM-4, FORM-7, FB-14, FB-15 · [Button](components.md#button) | `editPanel.test.ts`, `rules.test.ts`, `states.test.ts` |
 | D172 | Medium | In the library, the photo covered the border of a selected tile. On a phone only the tick was left | SEL-4 · [Selection](components.md#selection) | `states.test.ts` |
+| D173 | Medium | In the filmstrip, a selected photo looked like the one that is shown, without a tick. In the grid of a project on a phone it had the tick but no border | SEL-4 · [Selection](components.md#selection) | `states.test.ts` |
 
 ## Limits
 

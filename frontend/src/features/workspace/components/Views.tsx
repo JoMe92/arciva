@@ -61,6 +61,10 @@ import {
 import { t, count as countOf } from '../../../shared/i18n'
 import { colorName } from '../../../shared/colorName'
 
+/** Above the photo, which would hide a ring of the tile itself. */
+const SELECTED_FRAME =
+  'after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:ring-[3px] after:ring-inset after:ring-primary'
+
 export function GridView({
   items,
   size,
@@ -143,7 +147,7 @@ export function GridView({
                 .filter(Boolean)
                 .join(', ')}
               aria-pressed={selecting ? selected : undefined}
-              className={`relative aspect-square overflow-hidden rounded-md bg-[var(--placeholder-bg-beige,#F3EBDD)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus ${p.rejected ? 'opacity-45' : ''}`}
+              className={`relative aspect-square overflow-hidden rounded-md bg-[var(--placeholder-bg-beige,#F3EBDD)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus ${p.rejected ? 'opacity-45' : ''} ${selected ? SELECTED_FRAME : ''}`}
             >
               {passing ? null : (
                 <GridImage
@@ -1442,6 +1446,8 @@ export function DetailView({
               >
                 {items.slice(strip.start, strip.end).map((p, offset) => {
                   const i = strip.start + offset
+                  // On a phone, the selection only follows the photo that is shown.
+                  const selected = !compact && Boolean(selectedIds?.has(p.id))
                   return (
                     <div
                       key={p.id}
@@ -1462,13 +1468,13 @@ export function DetailView({
                             setIndex(i)
                           }
                         }}
-                        className={`relative overflow-hidden rounded border focus:outline-none focus:ring-2 focus:ring-[var(--sand-200,#EDE1C6)] ${
-                          selectedIds?.has(p.id)
-                            ? 'border-[var(--charcoal-800,#1F1E1B)] shadow-[0_0_0_1px_var(--charcoal-800,#1F1E1B)]'
-                            : i === index
-                              ? 'border-[var(--text,#1F1E1B)]'
-                              : 'border-[var(--border,#E1D3B9)]'
-                        }`}
+                        aria-current={i === index ? 'true' : undefined}
+                        aria-pressed={onSelect && !compact ? selected : undefined}
+                        className={`relative overflow-hidden rounded border focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus ${
+                          i === index
+                            ? 'border-text shadow-[0_0_0_1px_var(--text)]'
+                            : 'border-border'
+                        } ${selected ? SELECTED_FRAME : ''}`}
                         style={{ width: THUMB, height: THUMB }}
                         aria-label={[
                           t('View {name}', { name: p.name }),
@@ -1487,6 +1493,11 @@ export function DetailView({
                           />
                         </div>
                         {problemOf(p) ? <BrokenBadge photo={p} /> : null}
+                        {selected ? (
+                          <span className="absolute bottom-1 right-1">
+                            <SelectMark selected />
+                          </span>
+                        ) : null}
                         {/* Too small for a button of its own: the menu and Shift + S open it. */}
                         {p.stack ? (
                           <span className="absolute right-1 top-1 flex">

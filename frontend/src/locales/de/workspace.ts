@@ -72,6 +72,7 @@ const texts: Texts = {
   'The browser cannot open this folder. Drop it here instead.':
     'Der Browser kann diesen Ordner nicht öffnen. Zieh ihn stattdessen hierher.',
   'Add more': 'Mehr hinzufügen',
+  'Where the photos come from': 'Woher die Fotos kommen',
   'From this device': 'Von diesem Gerät',
   'Choose photos and videos to upload': 'Fotos und Videos zum Hochladen auswählen',
   'A whole folder': 'Ein ganzer Ordner',

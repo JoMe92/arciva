@@ -1,4 +1,7 @@
+import ProgressState from '../../../components/ProgressState'
 import { count, t } from '../../../shared/i18n'
+import { FolderIcon } from './icons'
+
 export type Reading =
   | { by: 'page'; found: number; folder: string }
   /** The browser reads the folder and does not say how far it is. */
@@ -8,27 +11,35 @@ export type Reading =
 export default function ReadingFiles({ reading }: { reading: Reading }) {
   const byPage = reading.by === 'page'
   return (
-    <div className="flex min-h-48 flex-col items-center justify-center gap-2 py-4 text-center">
-      <p role="status" className="text-headline">
-        {byPage ? t('Reading the folder…') : t('Waiting for the browser…')}
-      </p>
-      <div
-        role="progressbar"
-        aria-label={t('Reading the folder')}
-        className="progress-unknown my-1 w-full max-w-xs"
-      />
+    <ProgressState
+      icon={<FolderIcon />}
+      title={byPage ? t('Reading the folder…') : t('Waiting for the browser…')}
+      bar={
+        <div
+          role="progressbar"
+          aria-label={t('Reading the folder')}
+          className="progress-unknown my-1"
+        />
+      }
+      facts={
+        byPage ? (
+          <>
+            <span className="flex-shrink-0">
+              {count(reading.found, '{n} file found', '{n} files found')}
+            </span>
+            <span className="min-w-0 truncate" title={reading.folder}>
+              {reading.folder}
+            </span>
+          </>
+        ) : null
+      }
+    >
       {byPage ? (
-        <>
-          <p className="text-title2 tabular-nums">
-            {count(reading.found, '{n} file found', '{n} files found')}
-          </p>
-          <p className="h-5 w-full truncate text-footnote text-text-muted">{reading.folder}</p>
-          <p className="text-footnote text-text-muted">
-            {t('Nothing is imported yet. Next, you see all folders and choose what you want.')}
-          </p>
-        </>
+        <p className="text-body text-text-muted">
+          {t('Nothing is imported yet. Next, you see all folders and choose what you want.')}
+        </p>
       ) : (
-        <div className="max-w-md space-y-2 text-footnote text-text-muted">
+        <div className="space-y-2 text-body text-text-muted">
           <p>
             {t(
               'Once you have chosen a folder, the browser looks at every file in it. With thousands of photos, this can take a minute or more.'
@@ -42,6 +53,6 @@ export default function ReadingFiles({ reading }: { reading: Reading }) {
           <p>{t('Quicker, and without that question: drop the folder onto this window.')}</p>
         </div>
       )}
-    </div>
+    </ProgressState>
   )
 }

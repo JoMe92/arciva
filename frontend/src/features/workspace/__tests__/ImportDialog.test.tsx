@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { linkAssetsToProject } from '../../../shared/api/assets'
@@ -94,6 +94,29 @@ it('does not offer folders on phones', () => {
   } finally {
     vi.unstubAllGlobals()
   }
+})
+
+it('offers its sources as equal rows that open something, and reacts to files above it', () => {
+  const { onFiles } = setup()
+  const list = screen.getByRole('list', { name: 'Where the photos come from' })
+  const rows = within(list).getAllByRole('button')
+  expect(rows.map((row) => row.querySelector('.text-body')?.textContent)).toEqual([
+    'From this device',
+    'A whole folder',
+    'From the library',
+  ])
+  // One look for all of them, with an icon and a sign that it goes on, and none is chosen.
+  for (const row of rows) {
+    expect(row.className).toBe('action-row')
+    expect(row.querySelectorAll('svg')).toHaveLength(2)
+    expect(row).not.toHaveAttribute('aria-pressed')
+  }
+  const area = screen.getByText('Drop photos, videos or folders here')
+  expect(area).toHaveClass('drop-area')
+  expect(area).not.toHaveAttribute('data-over')
+  fireEvent.dragOver(area, { dataTransfer: { types: ['Files'] } })
+  expect(screen.getByText('Drop to add the photos')).toHaveAttribute('data-over', 'true')
+  expect(onFiles).not.toHaveBeenCalled()
 })
 
 it('adds photos of the library with their edits from other projects', async () => {

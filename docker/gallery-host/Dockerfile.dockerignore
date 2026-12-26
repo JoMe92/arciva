@@ -1,0 +1,6 @@
+*
+!backend/__init__.py
+!backend/share
+**/__pycache__
+backend/share/demo.py
+!frontend/dist-gallery

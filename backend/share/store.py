@@ -63,6 +63,7 @@ CREATE TABLE IF NOT EXISTS comments (
     done INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS comments_of_gallery ON comments (gallery_id, id);
+CREATE TABLE IF NOT EXISTS traffic (day TEXT PRIMARY KEY, bytes INTEGER NOT NULL);
 """
 
 
@@ -103,6 +104,20 @@ class Store:
 
     def file(self, gallery_id: str, number: int, version: int, size: str) -> Path:
         return self.folder / "files" / gallery_id / f"{number}-{version}-{size}.jpg"
+
+    def traffic(self, day: str) -> int:
+        with self.open() as db:
+            row = db.execute("SELECT bytes FROM traffic WHERE day = ?", (day,))
+            return (row.fetchone() or (0,))[0]
+
+    def add_traffic(self, day: str, size: int) -> None:
+        with self.open() as db:
+            db.execute("DELETE FROM traffic WHERE day < date(?, '-60 days')", (day,))
+            db.execute(
+                "INSERT INTO traffic VALUES (?, ?)"
+                " ON CONFLICT (day) DO UPDATE SET bytes = bytes + excluded.bytes",
+                (day, size),
+            )
 
     def add_gallery(
         self,

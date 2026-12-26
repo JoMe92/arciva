@@ -358,6 +358,8 @@ pub struct LibraryRow {
     kind: Option<String>,
     #[pyo3(item(16))]
     placeholder: Option<String>,
+    #[pyo3(item(17))]
+    ai_discard: Option<u8>,
 }
 
 /// A photo in a project. The order is that of `_LINK_COLUMNS` in `services/library.py`.
@@ -451,6 +453,8 @@ struct LibraryPhoto<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     ai_rating: Option<i64>,
     ai_pick: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    ai_discard: bool,
     rating: i64,
     label: String,
     projects: Vec<ProjectRef<'a>>,
@@ -543,6 +547,7 @@ fn library_photo<'a>(
         pair_id: pair_id.map(uuid),
         ai_rating: row.ai_rating,
         ai_pick: row.ai_pick == Some(1),
+        ai_discard: row.ai_discard == Some(1),
         rating: state.map_or(0, |state| state.rating),
         label: state.map_or_else(|| "None".into(), |state| state.color_label.clone()),
         projects,

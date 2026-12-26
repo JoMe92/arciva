@@ -9,6 +9,7 @@ FEATURES: tuple[str, ...] = (
     "photo-source",
     # Kinds of these photos: as a filter, found by request, and by hand.
     "photo-kinds",
+    "phone-ai",
     # Uploads take the ID that a phone gave the photo, its marks, and whether edits
     # follow.
     "phone-ids",

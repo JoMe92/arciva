@@ -417,10 +417,11 @@ The AI already says what a photo aims for and gives points. For phone photos it 
 | Reason | Example |
 | --- | --- |
 | `accident` | Pocket shot, black, finger, heavily blurred |
-| `copy` | Almost the same as a better shot beside it |
 | `outdated` | Screenshot of a route, a code, a delivery state |
 | `short-lived` | Parking place, shopping list, price tag |
 | `no-content` | Meme, forwarded picture, advertisement |
+
+The AI sees one photo at a time, so it cannot say that a photo is a copy of a better one. At first `copy` was a reason, too. Several shots of a scene are found by the similar photos instead, see "Sort out".
 
 Stored in `photo_analyses.discard` (the number) and in `details` (reason and sentence). A photo gets a suggested X if the number is under a limit. The limit is chosen so that a wrong suggestion is rare (task 8.2 measures it).
 
@@ -429,8 +430,8 @@ Rules:
 - **Only for the source phone.** Photos of a camera are never suggested for deletion. A strict judge is right for snapshots, and wrong for work.
 - **A suggestion is not a reject.** It looks different from the X of the user, as suggested stars do. Filters for rejected photos do not count it. It ends when the user rates, picks, rejects or keeps the photo.
 - **Keep** is a decision of the user, so it belongs to the photo and not to the analysis: `assets.keep`. No analysis touches it, and it counts for both files of a RAW and JPEG pair.
-- **Documents are treated with care.** A contract or a receipt looks dull and is important. A document only gets a suggestion with the reasons `accident` or `copy`. It is sorted by its kind instead, so that the user decides about all of them at once.
-- **People.** A photo that shows a person the user has named is never suggested. If the recognition of people is off, a photo in which a person was found gets no suggested X, except for the reasons `accident` and `copy`.
+- **Documents are treated with care.** A contract or a receipt looks dull and is important. A document only gets a suggestion with the reason `accident`. It is sorted by its kind instead, so that the user decides about all of them at once.
+- **People.** A photo that shows a person the user has named is never suggested. If the recognition of people is off, a photo in which a person was found gets no suggested X, except for the reason `accident`.
 - **Edits that follow.** A photo whose upload said that edits follow gets no suggested X until they have arrived. The server keeps this as a mark of the photo (`assets.edits_pending`), and clears it when the first edits for the photo arrive.
 - **Without the AI functions there is no suggested X.** Copies of a shot are found by the similar photos, as today, on request. The view to sort out links there.
 - **RAW and JPEG** have one suggestion, as they have one analysis.
@@ -442,9 +443,11 @@ Screenshots and documents show accounts, chats and codes. The AI functions were 
 
 - **The consent is a setting of the account on the server**: no, yes, or yes without screenshots and documents. It is off at first.
 - The phone only asks the question, once, at the first rule of a backup. Screenshots and documents are left out unless the user includes them.
-- The server checks the setting in every place that sends photos to the AI, also "analyse all" and "judge again".
+- The server checks the setting in every place that sends photos to the AI, also "analyse all" and "judge again", and once more right before a photo is sent. The assistant in the chat only gets pictures that are allowed. It can still change the other ones and read what Arciva knows about them.
+- Whoever takes back a part of the consent takes the photos out of the queue as well. What the AI has said before stays. Photos that are allowed from then on are only sent if the user asks for it, as with photos from before.
+- Both files of a RAW and JPEG pair show the same. If one of them is a screenshot or a document, the other one is not sent either.
 - With "without screenshots and documents", what rules and the model have found to be screenshots and documents has a kind, but no description and no suggestion.
-- **The order.** Today a photo waits for the AI from its import on, and the model of the look runs later or never. So with "without screenshots and documents", a phone photo is only sent once its kind is known. If the model cannot say, because the recognition of things is off, the photo is not sent until the user allows it for all.
+- **The order.** Today a photo waits for the AI from its import on, and the model of the look runs later or never. So with "without screenshots and documents", a phone photo is only sent once its kind is known. If the model cannot say, because the recognition of things is off, the photo is not sent until the user allows it for all. Such photos keep their place in the queue, but no number shows them as waiting. For films, the rules are enough.
 - The note beside the question says who receives the photos, as the AI functions do.
 
 ### Limits of the plan

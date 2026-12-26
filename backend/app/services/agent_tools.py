@@ -44,6 +44,7 @@ from .. import schemas
 from ..imaging import common_jpeg
 from . import (
     agent_orders,
+    ai_consent,
     camera_profiles,
     knowledge,
     look_match,
@@ -150,6 +151,9 @@ class Step(Protocol):
     label: str
 
 
+_PHOTO_PATH = re.compile(r"/v1/assets/([0-9a-fA-F-]{32,36})/")
+
+
 class Turn(Protocol):
     """The answer that is being worked on, see ``agent``."""
 
@@ -189,11 +193,20 @@ class Turn(Protocol):
     async def supersede(self, action: dict[str, Any]) -> None: ...
 
 
-class Api:
-    """The API of Arciva with the errors as sentences."""
+class NotShown(ToolError):
+    """The user has not allowed the AI to see this photo."""
 
-    def __init__(self, client: httpx.AsyncClient) -> None:
+
+class Api:
+    """The API of Arciva with the errors as sentences.
+
+    With ``seen_by``, the assistant sees the pictures, so it only gets those that this
+    user has allowed. Whatever Arciva measures by itself needs no permission.
+    """
+
+    def __init__(self, client: httpx.AsyncClient, seen_by: UUID | None = None) -> None:
         self._client = client
+        self._seen_by = seen_by
 
     async def __call__(self, method: str, path: str, **kwargs: Any) -> httpx.Response:
         response = await self._client.request(method, path, **kwargs)
@@ -203,7 +216,22 @@ class Api:
             except (ValueError, KeyError, TypeError):
                 detail = response.reason_phrase
             raise ToolError(f"Arciva refused this: {detail}")
+        # By what the answer is, so that no address for pictures can be forgotten.
+        if self._seen_by and response.headers.get("content-type", "").startswith(
+            ("image/", "video/")
+        ):
+            await self._check_picture(path)
         return response
+
+    async def _check_picture(self, path: str) -> None:
+        photo = _PHOTO_PATH.match(path)
+        if photo and not await ai_consent.allows_picture(self._seen_by, UUID(photo[1])):
+            raise NotShown(
+                "You may not see this photo of the phone. The user has not allowed it "
+                "for the AI, or it is a screenshot or a document that is left out, or "
+                "nobody knows yet what it shows. It can be changed in the settings, at "
+                "the AI functions. What Arciva knows about it is in photo_details."
+            )
 
     async def json(self, method: str, path: str, **kwargs: Any) -> Any:
         response = await self(method, path, **kwargs)
@@ -375,7 +403,8 @@ class _Server(MCPServer):
 
 
 def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
-    api = Api(client)
+    api = Api(client, turn.user_id)
+    measuring = Api(client)
     server = _Server("arciva", log_level="WARNING")
     tool = server.tool(structured_output=False)
 
@@ -534,6 +563,13 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         jpeg = await asyncio.to_thread(common_jpeg, jpeg)
         return Image(data=jpeg, format="jpeg")
 
+    async def result(photo_id: str, adjustments: _Adjustments | None) -> Image | str:
+        """After a change, which has happened, whether the picture can be seen or not."""
+        try:
+            return await picture(photo_id, adjustments)
+        except NotShown as exc:
+            return str(exc)
+
     async def uncropped(photo_id: str, adjustments: _Adjustments, part: _Part) -> bytes:
         """With a grid, so that places in the photo can be read."""
         x0, y0, x1, y1 = part or (0, 0, 1, 1)
@@ -574,7 +610,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
             stars, suggested = await only_suggested({photo for photo, _ in places})
 
         async def work(order: Order, progress: Callable[[], None]) -> None:
-            await agent_orders.work_off(turn, api, order, progress)
+            await agent_orders.work_off(turn, measuring, order, progress)
 
         order = await turn.carry_out(
             action, {**words, "stars": stars}, places, work, homeless, suggested
@@ -601,7 +637,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         # Spares the assistant another look.
         after = await api.adjustments(*places[0])
         now = f"{summary_of(order)} All adjustments now: {_compact(after)}. The result:"
-        return [now, await picture(places[0][0], after or None)]
+        return [now, await result(places[0][0], after or None)]
 
     async def bulk(
         action: dict[str, Any],
@@ -820,6 +856,13 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         }
         known = {name: value for name, value in opinion.items() if value}
         known["suggested_stars"] = known.pop("rating")
+        if worth := known.pop("worth", None):
+            # Only photos of a phone have this.
+            known["worth_keeping"] = {
+                "missed_in_a_year": f"{worth['missed']} of 100",
+                "suggested_to_delete": worth["suggested"],
+                "reason": worth["sentence"],
+            }
         if not all(part["reason"] for part in parts.values()):
             known["note"] = (
                 "Judged by an earlier version that kept no reasons. Do not guess them. "
@@ -837,7 +880,8 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
     async def photo_details(photo: _Photos, project: str | None = None) -> str:
         """Everything about one photo: file name, full description, camera, size, its stars
         and adjustments in the project, who gave the stars, and ai_rating: the suggested
-        stars with the score, the reasons and what would improve the photo."""
+        stars with the score, the reasons and what would improve the photo, and for photos
+        of a phone, whether and why it is suggested to delete them."""
         photo_id = await one(photo)
         async with turn.step("Read the details of a photo"):
             found = await api.photos([photo_id])
@@ -904,7 +948,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
             if not found:
                 raise ToolError("There is no such photo.")
             if len(ids) > 1:
-                sheet = []
+                sheet, refused = [], None
                 for photo in found:
                     turn.check()
                     id_ = photo["asset_id"]
@@ -912,9 +956,12 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
                         small = (
                             await api("GET", f"/v1/assets/{id_}/thumbs/256")
                         ).content
-                    except ToolError:
+                    except ToolError as exc:
                         small = None
+                        refused = exc if isinstance(exc, NotShown) else refused
                     sheet.append((turn.photos.of(id_), small))
+                if refused and not any(small for _, small in sheet):
+                    raise refused
                 step.label = f"Looked at {count(found)} together"
                 jpeg = await asyncio.to_thread(contact_sheet, sheet)
                 return Image(data=jpeg, format="jpeg")
@@ -1151,7 +1198,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
                 await agent_orders.record(turn, places[0], before, after)
             step.label = done.replace("{}", count(int(after != before)))
             now = f"{step.label}. All adjustments now: {_compact(after)}. The result:"
-            answer: list[Any] = [now, await picture(photo_id, after or None)]
+            answer: list[Any] = [now, await result(photo_id, after or None)]
             if made:
                 try:
                     answer += await mask_view(photo_id, made, None)
@@ -1186,9 +1233,14 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
                 turn.check()
                 step.label = f"Measuring {count(places)} ({done} of {len(places)})"
                 after = await api.adjustments(photo_id, place)
-                finished = await render(photo_id, after or None, 512)
+                try:
+                    finished = await render(photo_id, after or None, 512)
+                except NotShown:
+                    finished = None
                 cells.append((turn.photos.of(photo_id), finished))
             files = {number: file for number, file in cells if file}
+            if len(files) < 2:
+                raise NotShown("The user has not allowed the AI to see these photos.")
             measured = await asyncio.to_thread(series.report, files)
             jpeg = await asyncio.to_thread(contact_sheet, cells)
             step.label = f"Compared {count(places)} side by side"
@@ -1334,7 +1386,10 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         if len(places) == 1:
             photo_id = places[0][0]
             after = await api.adjustments(*places[0])
-            file = await render(photo_id, after)
+            try:
+                file = await render(photo_id, after)
+            except NotShown as exc:
+                return f"{summary_of(order)}\n{about}\n{exc}"
             now = await asyncio.to_thread(look_match.measure, file)
             parts = [summary_of(order), f"All adjustments now: {_compact(after)}"]
             parts += [about, report("Photo now", now)]
@@ -1342,7 +1397,10 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         cells = list(shown[:1])
         for photo_id, place in places[:_SHOWN_RESULTS]:
             after = await api.adjustments(photo_id, place)
-            small = await render(photo_id, after, 256)
+            try:
+                small = await render(photo_id, after, 256)
+            except NotShown:
+                small = None
             cells.append((turn.photos.of(photo_id), small))
         jpeg = await asyncio.to_thread(contact_sheet, cells)
         more = " The first results:" if len(places) > _SHOWN_RESULTS else ""

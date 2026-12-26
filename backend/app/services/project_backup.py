@@ -99,6 +99,7 @@ class SavedPhoto(BaseModel):
     source: schemas.PhotoSource | None = None
     kind: schemas.PhotoKind | None = None
     kind_by: schemas.KindBy | None = None
+    keep: bool | None = None
     is_preview: bool = False
     preview_order: int | None = None
     #: The photo on top of the stack.
@@ -227,6 +228,7 @@ async def collect(
                 "source": photo.source,
                 "kind": photo.kind,
                 "kind_by": photo.kind_by,
+                "keep": photo.keep,
                 "is_preview": row.is_preview,
                 "preview_order": row.preview_order,
                 "stack": str(row.stack_id) if row.stack_id else None,
@@ -551,6 +553,7 @@ async def _asset_for(
         source=photo.source,
         kind=photo.kind,
         kind_by=photo.kind_by if photo.kind else None,
+        keep=photo.keep or None,
     )
     key, existing = await find_content_key(db, asset, item.sha256)
     if existing is None:

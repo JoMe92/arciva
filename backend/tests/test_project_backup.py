@@ -209,7 +209,7 @@ async def test_source_and_kind_move_too(
     client, project, second_account, TestSessionLocal
 ):
     base, first, second, _ = project
-    values = {"source": "phone", "kind": "document", "kind_by": "user"}
+    values = {"source": "phone", "kind": "document", "kind_by": "user", "keep": True}
     async with TestSessionLocal() as db:
         for photo, new in ((first, values), (second, {"source": "not-phone"})):
             asset = await db.get(models.Asset, photo.id)
@@ -234,7 +234,7 @@ async def test_source_and_kind_move_too(
             for name in values:
                 del photo[name]
 
-    both = [("phone", "document", "user"), ("not-phone", None, None)]
+    both = [("phone", "document", "user", True), ("not-phone", None, None, None)]
     assert await moved(data) == both
     # The photos are there by now, and keep what they have.
     assert await moved(_changed(data, as_before)) == both
@@ -246,7 +246,7 @@ async def test_backups_of_earlier_versions_have_no_source(
 ):
     def as_before(manifest):
         for photo in manifest["photos"]:
-            for name in ("source", "kind", "kind_by"):
+            for name in ("source", "kind", "kind_by", "keep"):
                 del photo[name]
 
     data = _changed((await _download(client, project[0])).content, as_before)

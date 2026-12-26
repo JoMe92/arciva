@@ -182,6 +182,10 @@ class SecurityEventOut(BaseModel):
     created_at: UtcDatetime
 
 
+# For the photos of a phone: none, all, or without screenshots and documents.
+PhoneConsent = Literal["no", "photos", "yes"]
+
+
 class AiState(BaseModel):
     # "Claude Code" or "Codex", and who receives the photos.
     program: str
@@ -206,10 +210,16 @@ class AiState(BaseModel):
     failed: int
     # Of those that are done: judged by an earlier version, which kept no reasons.
     unexplained: int
+    # Whether the AI may see the photos of a phone.
+    phone: PhoneConsent
 
 
 class AiSwitch(BaseModel):
     enabled: bool
+
+
+class AiPhone(BaseModel):
+    consent: PhoneConsent
 
 
 class AiProgram(BaseModel):
@@ -266,6 +276,21 @@ class AiOpinionPart(BaseModel):
     reason: Optional[str]
 
 
+# Why the owner of a phone may not need a picture any longer.
+DiscardReason = Literal["accident", "outdated", "short-lived", "no-content"]
+
+
+class AiWorth(BaseModel):
+    """Only for the photos of a phone: whether the owner still needs it."""
+
+    # How much the owner would miss it in a year, from 0 to 100.
+    missed: int
+    reason: Optional[DiscardReason]
+    sentence: str
+    # Arciva suggests to delete it. Whatever the user says about the photo ends that.
+    suggested: bool
+
+
 class AiOpinion(BaseModel):
     """What the suggested rating of a photo is based on."""
 
@@ -280,6 +305,7 @@ class AiOpinion(BaseModel):
     improve: List[str]
     judge: Optional[str]
     judged_at: Optional[UtcDatetime]
+    worth: Optional[AiWorth] = None
 
 
 class RatingBasis(BaseModel):
@@ -946,6 +972,10 @@ class AssetDetail(BaseModel):
     # Suggested, which the user has not decided yet.
     ai_rating: Optional[int] = None
     ai_pick: bool = False
+    # A photo of a phone that the owner will hardly miss.
+    ai_discard: bool = False
+    # The user wants to keep it, so nothing is suggested.
+    keep: bool = False
     rating: int = 0
     color_label: ColorLabel = ColorLabel.NONE
     picked: bool = False
@@ -1754,6 +1784,8 @@ class HubAsset(BaseModel):
     pair_id: Optional[str] = None
     ai_rating: Optional[int] = None
     ai_pick: bool = False
+    # A photo of a phone that the owner will hardly miss.
+    ai_discard: bool = False
     rating: int = 0
     label: ColorLabel = ColorLabel.NONE
     projects: List[HubAssetProjectRef] = Field(default_factory=list)
@@ -2047,6 +2079,29 @@ class SourceChanged(BaseModel):
 class KindChange(PhotoIds):
     # Null lets Arciva find it out again.
     kind: Optional[PhotoKind]
+
+
+class KeepChange(PhotoIds):
+    keep: bool = True
+
+
+class KeepChanged(BaseModel):
+    # Also the other files of pairs. To take the change back.
+    changed: List[UUID]
+
+
+class SortOutGroup(BaseModel):
+    photos: int
+    bytes: int
+
+
+class SortOut(BaseModel):
+    """The photos of a phone, for a tidy-up."""
+
+    everything: SortOutGroup
+    # What the AI suggests to delete, and the photos of each kind.
+    suggested: SortOutGroup
+    kinds: Dict[PhotoKind, SortOutGroup]
 
 
 class KindBefore(BaseModel):
@@ -3160,6 +3215,7 @@ class AlbumFilters(BaseModel):
     dateFrom: Optional[date] = None
     dateTo: Optional[date] = None
     aiPicks: Optional[Literal[True]] = None
+    aiDiscards: Optional[Literal[True]] = None
     origin: Optional[Literal["original", "export"]] = None
     source: Optional[SourceFilter] = None
     area: Optional[MapArea] = None

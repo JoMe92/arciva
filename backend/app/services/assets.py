@@ -24,6 +24,7 @@ from .photo_index import (
     photo_title,
 )
 from .photo_suggestions import load_suggestions
+from . import photo_discard
 from .derivatives import derivative_urls, listed_images
 from .folders import is_exported, load_folders
 
@@ -410,6 +411,7 @@ async def asset_detail(
         longitude=asset.longitude,
         ai_rating=suggestion.rating if suggestion else None,
         ai_pick=bool(suggestion and suggestion.pick),
+        ai_discard=await photo_discard.is_suggested(db, asset),
         rating=rating,
         color_label=color_label,
         picked=picked,
@@ -422,6 +424,7 @@ async def asset_detail(
         exported=bool(folders and folders.exported),
         source=asset.source,
         kind=asset.kind,
+        keep=bool(asset.keep),
         placeholder=asset.placeholder,
     )
 

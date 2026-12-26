@@ -115,7 +115,7 @@ Each part can be released on its own. Parts 1 to 7 need no AI. Parts 4 and 5 nee
 - [ ] 8.2 The analysis answers kind, number and reason for phone photos. Measure the limit with test photos
 - [ ] 8.3 `photo_analyses.discard`, suggestion in the answers of the API with a default for older servers
 - [ ] 8.4 Suggested X on tiles and in the large view, the reason at the photo, "Keep"
-- [ ] 8.5 Never for documents except accident and copy, never for named people or, without their recognition, for photos with a person, never for other origins, never while edits follow
+- [ ] 8.5 Never for documents except accident, never for named people or, without their recognition, for photos with a person, never for other origins, never while edits follow
 - [ ] 8.6 Phone photos wait behind other photos, newest first
 - [ ] 8.7 View "Sort out" with groups, sizes and the existing selection
 - [ ] 8.8 On a phone: one by one with a swipe

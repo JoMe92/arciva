@@ -15,7 +15,17 @@ from typing import NamedTuple
 from uuid import UUID
 
 import numpy as np
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import (
+    ColumnElement,
+    and_,
+    case,
+    func,
+    literal,
+    not_,
+    or_,
+    select,
+    update,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
@@ -257,6 +267,34 @@ async def sort_photos(
                 .execution_options(synchronize_session=False)
             )
     return changed
+
+
+async def said_by_ai(db: AsyncSession, asset: models.Asset, kind: PhotoKind) -> None:
+    """The AI has seen the whole picture, but does not know its album.
+
+    So as for the model, a screenshot by its name stays one, and of what somebody has
+    sent it only finds the documents. It is not committed.
+    """
+    if (asset.format or "").upper() in VIDEO_FORMATS:
+        return
+    photo = models.Asset
+    if kind != "document":
+        received = and_(photo.kind == RECEIVED, photo.kind_by.in_(("rule", "model")))
+        new_kind: ColumnElement[str] = case((received, RECEIVED), else_=kind)
+    else:
+        new_kind = literal(kind)
+    by_name = and_(photo.kind == SCREENSHOT, photo.kind_by == "rule")
+    await db.execute(
+        update(photo)
+        .where(
+            photo.id == asset.id,
+            photo.source == PHONE,
+            or_(photo.kind_by.is_(None), photo.kind_by != "user"),
+            or_(photo.kind.is_(None), not_(by_name)),
+        )
+        .values(kind=new_kind, kind_by="ai")
+        .execution_options(synchronize_session=False)
+    )
 
 
 async def after_look(db: AsyncSession, asset: models.Asset) -> None:

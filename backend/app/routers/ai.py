@@ -14,8 +14,10 @@ from .. import models, schemas
 from ..db import get_db
 from ..security import get_current_user
 from ..services import (
+    ai_consent,
     assistants,
     photo_analysis,
+    photo_discard,
     photo_search,
     picture_search,
     photo_suggestions,
@@ -65,6 +67,7 @@ async def _state(db: AsyncSession, user: models.User) -> schemas.AiState:
         done=done,
         failed=counts.get(models.AnalysisStatus.FAILED, 0),
         unexplained=await photo_analysis.count_unexplained(db, user.id),
+        phone=await ai_consent.load(db, user.id),
     )
 
 
@@ -107,6 +110,19 @@ async def switch(
     return await _state(db, user)
 
 
+@router.put("/phone", response_model=schemas.AiState)
+async def allow_phone_photos(
+    body: schemas.AiPhone,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    user: models.User = Depends(get_current_user),
+) -> schemas.AiState:
+    """Whether the AI may see the photos of a phone. It can be said before the AI
+    functions are switched on."""
+    await photo_analysis.allow_phone(db, user.id, body.consent)
+    await db.commit()
+    return await _state(db, user)
+
+
 @router.post("/photos", response_model=schemas.AiState, status_code=202)
 async def analyze_library(
     body: schemas.AiAnalyze | None = None,
@@ -139,6 +155,8 @@ async def get_opinion(
     )
     if opinion is None:
         raise HTTPException(404, "This photo was not judged yet.")
+    if asset := await db.get(models.Asset, asset_id):
+        opinion.worth = await photo_discard.opinion_on(db, asset, analysis)
     return opinion
 
 

@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any
+from typing import Any, NamedTuple, get_args
 from uuid import UUID
 
+from .. import schemas
 from . import assistants
 
 # English, whatever the language of the user: one language for the files and the search.
@@ -61,7 +62,38 @@ A strong pattern, texture or contrast of shapes can carry a photo without a clas
 subject. You see a reduced copy: never judge the number of pixels, and be careful with \
 fine detail and noise, which it cannot show."""
 
+# Only for the photos of a phone. Those of a camera are never suggested for deletion.
+_PHONE_INSTRUCTIONS = """
+
+This photo comes from the phone of its owner, where many pictures only matter for a \
+moment. So answer three more questions. They are about the owner and not about quality: \
+a dark, crooked photo of friends is worth keeping, and a sharp one of a price tag is not.
+
+kind: What it is. "photo" is a photograph of people, places, food, animals or things. \
+"screenshot" is a picture of a screen made by the device itself. "document" is a photo or \
+scan of paper, a letter, receipt, form, slide or whiteboard. "note" was only taken to \
+remember something for a short time, such as a price tag, a parking place, a label or a \
+serial number. "received" is a picture made to be passed on, such as a meme, a greeting \
+card or an advertisement.
+
+why_delete: What speaks most for deleting it. "accident": taken by mistake, as in a \
+pocket, or black, of a finger, or blurred so much that nothing can be recognised. \
+"outdated": it has done its job, such as a screenshot of a route, a code or a delivery. \
+"short-lived": a parking place, a shopping list, a price tag. "no-content": a meme, a \
+forwarded picture, an advertisement. "nothing" if none of these fits.
+
+delete_reason: One sentence for the owner that says what in this picture decides it, for \
+or against keeping it.
+
+would_miss: From 0 to 100, how much the owner would miss this picture in a year. 0 is a \
+black picture, 20 something that is outdated, 50 an ordinary snapshot, 80 people, a \
+journey or an event, 100 something that cannot be replaced. If you are not sure, or if \
+it may be a proof, a contract or a memory, choose the higher number. It must follow from \
+your reason."""
+
 SCORES = ("technique", "composition", "subject")
+KINDS = get_args(schemas.PhotoKind)
+DISCARD_REASONS = get_args(schemas.DiscardReason)
 # The reasons come before the numbers, so that the numbers follow from them.
 _SCHEMA = {
     "type": "object",
@@ -85,10 +117,35 @@ _SCHEMA = {
         **{name: {"type": "integer"} for name in SCORES},
     },
 }
+_PHONE_SCHEMA = {
+    **_SCHEMA,
+    "required": [
+        *_SCHEMA["required"],
+        *("kind", "why_delete", "delete_reason", "would_miss"),
+    ],
+    "properties": {
+        **_SCHEMA["properties"],
+        "kind": {"type": "string", "enum": [*KINDS]},
+        "why_delete": {"type": "string", "enum": [*DISCARD_REASONS, "nothing"]},
+        "delete_reason": {"type": "string"},
+        "would_miss": {"type": "integer"},
+    },
+}
 _MAX_WORDS = 50
 _MAX_IMPROVE = 3
 #: Of each reason. They are kept in the file, too.
 _MAX_LETTERS = 600
+
+
+class Worth(NamedTuple):
+    """Whether the owner of a phone needs a picture any longer."""
+
+    kind: schemas.PhotoKind
+    #: How much the owner would miss it in a year, from 0 to 100.
+    missed: int
+    #: Why it could go. None if nothing speaks for that.
+    reason: schemas.DiscardReason | None
+    sentence: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -109,19 +166,32 @@ class PhotoOpinion:
     #: Who judged and when, if it was not just now.
     judge: str | None = None
     judged_at: datetime | None = None
+    #: Only for the photos of a phone.
+    worth: Worth | None = None
 
 
 def _line(value: Any) -> str:
     return " ".join(str(value).split())[:_MAX_LETTERS].strip()
 
 
-async def look_at(jpeg: bytes, *, user_id: UUID) -> PhotoOpinion:
+def _worth(answer: dict[str, Any]) -> Worth:
+    kind, reason = answer["kind"], answer["why_delete"]
+    sentence = _line(answer["delete_reason"])
+    if kind not in KINDS or reason not in (*DISCARD_REASONS, "nothing") or not sentence:
+        raise ValueError
+    missed = max(0, min(int(answer["would_miss"]), 100))
+    return Worth(kind, missed, None if reason == "nothing" else reason, sentence)
+
+
+async def look_at(
+    jpeg: bytes, *, user_id: UUID, of_phone: bool = False
+) -> PhotoOpinion:
     """Raises ``NotReady`` or ``ValueError``."""
     answer = await assistants.ask(
         user_id,
-        instructions=_INSTRUCTIONS,
+        instructions=_INSTRUCTIONS + (_PHONE_INSTRUCTIONS if of_phone else ""),
         text="Describe and judge this photo.",
-        schema=_SCHEMA,
+        schema=_PHONE_SCHEMA if of_phone else _SCHEMA,
         jpeg=jpeg,
     )
     try:
@@ -132,6 +202,7 @@ async def look_at(jpeg: bytes, *, user_id: UUID) -> PhotoOpinion:
         reasons = {name: _line(answer["reasons"][name]) for name in SCORES}
         intent = _line(answer["intent"])
         improve = [*filter(None, map(_line, answer["improve"]))][:_MAX_IMPROVE]
+        worth = _worth(answer) if of_phone else None
     except (KeyError, TypeError, ValueError):
         raise ValueError("the answer has the wrong form") from None
     # A number nobody can explain afterwards is of no use.
@@ -146,4 +217,5 @@ async def look_at(jpeg: bytes, *, user_id: UUID) -> PhotoOpinion:
         intent=intent,
         reasons=reasons,
         improve=improve,
+        worth=worth,
     )

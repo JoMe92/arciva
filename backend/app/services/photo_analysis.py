@@ -10,21 +10,32 @@ from datetime import datetime, timezone
 from typing import NamedTuple
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, delete, exists, func, select, text, update
+from sqlalchemy import (
+    ColumnElement,
+    case,
+    delete,
+    exists,
+    func,
+    not_,
+    select,
+    text,
+    update,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .. import models
+from .. import models, schemas
 from ..db import SessionLocal
 from ..deps import get_settings
 from ..sql import one_of
 from ..storage import PosixStorage
-from . import assistants, shown_records
+from . import ai_consent, assistants, photo_discard, photo_kinds, shown_records
 from .annotations import write_photo_metadata
 from .app_settings import get_app_setting, set_app_setting
 from .derivatives import GRID_VARIANT, find_file, find_preview
 from .pairing import find_partner, is_raw
 from .photo_index import DESCRIPTION_TAG, index_photo, photo_description
 from .photo_opinion import PhotoOpinion, look_at
+from .photo_source import PHONE
 from .photo_suggestions import WEIGHTS, opinion_of
 from .shown_records import count_records
 from .turning import turn_photos
@@ -74,6 +85,8 @@ async def queue_photos(
     query = select(models.Asset.id).where(
         models.Asset.user_id == user_id,
         models.Asset.status == models.AssetStatus.READY,
+        # Those of a phone may wait here until their kind is known, see `_next_photos`.
+        ai_consent.may_wait(await ai_consent.load(db, user_id)),
         # Not `not_in`, which reads all photos that were seen for each imported one.
         ~exists().where(
             models.PhotoAnalysis.asset_id == models.Asset.id,
@@ -111,6 +124,7 @@ async def count_unexplained(db: AsyncSession, user_id: UUID) -> int:
         .where(
             analysis.user_id == user_id,
             asset.status == models.AssetStatus.READY,
+            ai_consent.may_see(await ai_consent.load(db, user_id)),
             _unexplained(),
         )
         # Otherwise the text of every analysis is searched.
@@ -143,6 +157,7 @@ async def judge_again(
     ready = select(models.Asset.id).where(
         models.Asset.user_id == user_id,
         models.Asset.status == models.AssetStatus.READY,
+        ai_consent.may_wait(await ai_consent.load(db, user_id)),
     )
     done = await db.execute(
         update(analysis)
@@ -173,30 +188,52 @@ async def queue_imported(db: AsyncSession, asset: models.Asset) -> None:
         await db.commit()
 
 
-async def forget_waiting(db: AsyncSession, user_id: UUID) -> None:
+async def forget_waiting(
+    db: AsyncSession, user_id: UUID, which: ColumnElement[bool] | None = None
+) -> None:
+    """Take photos out of the queue: all, or those of a condition on ``Asset``."""
+    analysis = models.PhotoAnalysis
+    waiting = [
+        analysis.user_id == user_id,
+        analysis.status == models.AnalysisStatus.WAITING,
+    ]
+    if which is not None:
+        waiting.append(
+            analysis.asset_id.in_(
+                select(models.Asset.id)
+                .where(models.Asset.user_id == user_id, which)
+                .execution_options(include_deleted=True)
+            )
+        )
     # Those that wait for a second look keep the result of the first.
     await db.execute(
-        update(models.PhotoAnalysis)
-        .where(
-            models.PhotoAnalysis.user_id == user_id,
-            models.PhotoAnalysis.status == models.AnalysisStatus.WAITING,
-            models.PhotoAnalysis.finished_at.is_not(None),
-        )
+        update(analysis)
+        .where(*waiting, analysis.finished_at.is_not(None))
         .values(status=models.AnalysisStatus.DONE)
         .execution_options(synchronize_session=False)
     )
     await db.execute(
-        delete(models.PhotoAnalysis).where(
-            models.PhotoAnalysis.user_id == user_id,
-            models.PhotoAnalysis.status == models.AnalysisStatus.WAITING,
-        )
+        delete(analysis).where(*waiting).execution_options(synchronize_session=False)
     )
+
+
+async def allow_phone(
+    db: AsyncSession, user_id: UUID, consent: schemas.PhoneConsent
+) -> None:
+    """What the user says about the photos of a phone. It counts at once, also for those
+    that wait. Photos that are allowed from now on are only looked at on request."""
+    await ai_consent.save(db, user_id, consent)
+    await forget_waiting(db, user_id, not_(ai_consent.may_wait(consent)))
 
 
 async def count_photos(
     db: AsyncSession, user_id: UUID
 ) -> dict[models.AnalysisStatus | None, int]:
-    """Photos by the state of their analysis; ``None`` are those without one."""
+    """Photos by the state of their analysis; ``None`` are those without one.
+
+    Photos of a phone that the AI may not see are in none of these numbers, unless it
+    has seen them already.
+    """
     analysis = models.PhotoAnalysis
     found = await count_records(db, user_id, analysis, (analysis.status,))
     counts: dict[models.AnalysisStatus | None, int] = {
@@ -205,7 +242,33 @@ async def count_photos(
     # A photo that arrives between the questions counts next time.
     if new := max(0, await shown_records.count_photos(db, user_id) - found.total()):
         counts[None] = new
+    for status, hidden in (await _count_hidden(db, user_id)).items():
+        counts[status] = max(0, counts.get(status, 0) - hidden)
     return counts
+
+
+async def _count_hidden(
+    db: AsyncSession, user_id: UUID
+) -> dict[models.AnalysisStatus | None, int]:
+    consent = await ai_consent.load(db, user_id)
+    if consent == "yes":
+        return {}
+    analysis, asset = models.PhotoAnalysis, models.Asset
+    rows = await db.execute(
+        select(analysis.status, func.count())
+        .select_from(asset)
+        .outerjoin(analysis, analysis.asset_id == asset.id)
+        .where(
+            asset.user_id == user_id,
+            asset.status == models.AssetStatus.READY,
+            asset.source == PHONE,
+            not_(ai_consent.may_see(consent)),
+        )
+        .group_by(analysis.status)
+    )
+    return {
+        status: count for status, count in rows if status != models.AnalysisStatus.DONE
+    }
 
 
 async def apply_opinion(
@@ -250,6 +313,11 @@ async def apply_opinion(
         "improve": opinion.improve,
         "judge": opinion.judge or assistants.judge(),
     }
+    analysis.discard = None
+    if opinion.worth and asset.source == PHONE:
+        analysis.discard = opinion.worth.missed
+        analysis.details["discard"] = photo_discard.as_details(opinion.worth)
+        await photo_kinds.said_by_ai(db, asset, opinion.worth.kind)
     analysis.turned = turned or analysis.turned or 0
     analysis.error = None
     now = datetime.now(timezone.utc)
@@ -303,6 +371,7 @@ async def _opinion_of_partner(
         improve=details.get("improve") or [],
         judge=details.get("judge"),
         judged_at=known.finished_at,
+        worth=photo_discard.worth_of(known),
     )
 
 
@@ -318,7 +387,8 @@ async def _may_start(
         return None
     if partner and is_raw(asset):
         known = await db.get(models.PhotoAnalysis, partner.id)
-        if known and known.status == models.AnalysisStatus.WAITING:
+        waits = known and known.status == models.AnalysisStatus.WAITING
+        if waits and await ai_consent.allows(db, partner):
             return partner.id
     return asset.id
 
@@ -338,11 +408,21 @@ async def analyze(asset_id: UUID) -> None:
         storage = PosixStorage.from_env()
         file = find_file(asset, GRID_VARIANT, storage) or find_preview(asset, storage)
         opinion = await _opinion_of_partner(db, asset)
+    # Turning takes a moment, and the user may have changed something meanwhile.
+    async with SessionLocal() as db:
+        asset = await db.get(models.Asset, asset_id)
+        if asset is None:
+            return
+        if not await ai_consent.allows(db, asset):
+            await forget_waiting(db, user_id, models.Asset.id == asset_id)
+            await db.commit()
+            return
+        of_phone = asset.source == PHONE
     error = "The photo has no preview."
     if file and not opinion:
         try:
             jpeg = await asyncio.to_thread(file[1].read_bytes)
-            opinion = await look_at(jpeg, user_id=user_id)
+            opinion = await look_at(jpeg, user_id=user_id, of_phone=of_phone)
         except (OSError, ValueError, asyncio.TimeoutError) as exc:
             error = str(exc) or "The answer took too long."
             logger.warning("analyze: asset=%s failed: %s", asset_id, error)
@@ -423,6 +503,8 @@ async def _next_photos(
                 if busy[user_id]:
                     continue
                 free = 1
+            of_phone = models.Asset.source == PHONE
+            consent = await ai_consent.load(db, user_id)
             assets = await db.scalars(
                 select(models.Asset)
                 .join(
@@ -433,8 +515,15 @@ async def _next_photos(
                     _WAITING,
                     models.PhotoAnalysis.user_id == user_id,
                     models.Asset.id.not_in(list(running)),
+                    ai_consent.may_see(consent),
                 )
-                .order_by(models.PhotoAnalysis.attempts, models.PhotoAnalysis.queued_at)
+                # A phone has thousands of photos, and the newest matter most.
+                .order_by(
+                    case((of_phone, 1), else_=0),
+                    models.PhotoAnalysis.attempts,
+                    case((of_phone, models.Asset.taken_at)).desc().nulls_last(),
+                    models.PhotoAnalysis.queued_at,
+                )
                 # The other files of pairs may be among them.
                 .limit(free * 2 + len(running))
             )

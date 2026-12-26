@@ -21,7 +21,7 @@ from uuid import UUID, uuid4
 
 from ..files import replace_patiently
 from ..originals import OriginalAtHome, OriginalLost, OriginalsUnavailable
-from ..storage import PosixStorage, has_content, placeholder
+from ..storage import PosixStorage, is_reserved, placeholder
 from .annotations import sidecar_path
 
 logger = logging.getLogger("arciva.home")
@@ -202,7 +202,7 @@ def _look(storage: PosixStorage, key: str) -> Path | None:
 
 
 def _unless_reserved(path: Path | None, also_empty: bool) -> Path | None:
-    if path is None or also_empty or has_content(path) or not path.exists():
+    if path is None or also_empty or not is_reserved(path):
         return path
     return None
 

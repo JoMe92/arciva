@@ -36,12 +36,22 @@ def _checksum(path: Path) -> str:
     return digest.hexdigest()
 
 
+def _size(path: Path) -> int | None:
+    """None if there is no file."""
+    try:
+        return path.stat().st_size
+    except OSError:
+        return None
+
+
 def has_content(path: Path) -> bool:
     """An empty file only reserves the name for a photo that is on its way."""
-    try:
-        return path.stat().st_size > 0
-    except OSError:
-        return False
+    return bool(_size(path))
+
+
+def is_reserved(path: Path) -> bool:
+    """Whether there is only the name. A missing file is not reserved."""
+    return _size(path) == 0
 
 
 def same_content(first: Path, second: Path) -> bool:

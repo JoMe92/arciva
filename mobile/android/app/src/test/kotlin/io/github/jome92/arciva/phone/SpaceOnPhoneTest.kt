@@ -88,7 +88,7 @@ class SpaceOnPhoneTest {
 
         val both = space().find(photos, 10, deletedToo = true, isOld)
         assertEquals(listOf("old", "gone"), both.safe)
-        assertEquals(1, both.deleted)
+        assertEquals(setOf("gone"), both.lastCopies)
         assertEquals(1, both.inTrash)
         assertEquals(1, both.withChanges)
         assertEquals(2, both.kept)
@@ -100,7 +100,7 @@ class SpaceOnPhoneTest {
 
         val without = space().find(photos, 10, deletedToo = false, isOld)
         assertEquals(listOf("old"), without.safe)
-        assertEquals(0, without.deleted)
+        assertEquals(emptySet<String>(), without.lastCopies)
     }
 
     @Test
@@ -113,7 +113,7 @@ class SpaceOnPhoneTest {
         }
         val found = space().find(listOf("a", "gone", "replaced", "trash", "other"), 10, deletedToo = true)
         assertEquals(listOf("a", "gone"), found.safe)
-        assertEquals(1, found.deleted)
+        assertEquals(setOf("gone"), found.lastCopies)
         assertEquals("the changed one, and one that this account never had", 2, found.kept)
         assertEquals(1, found.inTrash)
         assertEquals("reads nothing that stays anyway", listOf("a", "gone", "replaced"), read)
@@ -136,8 +136,10 @@ class SpaceOnPhoneTest {
         closed += "closed"
         val again = space.again(found)
         assertEquals(listOf("a", "gone"), again.safe)
-        assertEquals(1, again.deleted)
+        assertEquals(setOf("gone"), again.lastCopies)
         assertEquals(6, again.kept)
+        assertEquals(listOf(true, false), listOf(space.isAsBefore("a"), space.isAsBefore("written")))
+        assertFalse("nobody has looked at it", space.isAsBefore("unreadable"))
         assertEquals("reads no file a second time", emptyList<String>(), read)
     }
 

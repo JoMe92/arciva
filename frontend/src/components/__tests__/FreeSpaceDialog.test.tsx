@@ -6,12 +6,14 @@ import FreeSpaceDialog from '../FreeSpaceDialog'
 const app = window as Window & { Capacitor?: unknown }
 let possible: boolean
 let deletedToo: boolean | undefined
+let unasked: number
 let steps: object[]
 let calls: [method: string, options: object][]
 
 beforeEach(() => {
   possible = true
   deletedToo = undefined
+  unasked = 0
   steps = []
   calls = []
   app.Capacitor = {
@@ -25,6 +27,7 @@ beforeEach(() => {
           bytes: 1024 ** 3,
           deleted: 200,
           inTrash: 7,
+          unasked,
         }
       const photos = options.days > 365 ? 0 : options.days ? 1500 : 2000
       return { possible, photos, bytes: 3 * 1024 ** 3, deletedToo }
@@ -89,7 +92,40 @@ it('deletes what was deleted in Arciva only if asked, and also alone', async () 
   fireEvent.click(button())
   expect(await screen.findByText(/200 photos and videos deleted/)).toBeInTheDocument()
   expect(calls.filter(([method]) => method === 'free')).toEqual([
-    ['free', { days: 36500, deleted: true }],
+    ['free', { days: 36500, deleted: true, unasked: 0 }],
+  ])
+})
+
+it('asks itself about last copies that Android does not ask about', async () => {
+  deletedToo = true
+  unasked = 3
+  steps = [
+    { deleted: 150, kept: 0, inTrash: 7, unasked: 2, more: true },
+    { deleted: 50, kept: 0, inTrash: 7, unasked: 1, more: false },
+  ]
+  const free = () => calls.filter(([method]) => method === 'free')
+  show()
+  fireEvent.click(await screen.findByRole('checkbox', { name: /Also what I deleted/ }))
+  await screen.findByText(/200 of them are deleted in Arciva/)
+  expect(screen.queryByText(/Android does not ask/)).not.toBeInTheDocument()
+  fireEvent.click(button())
+  expect(screen.getByRole('alert')).toHaveTextContent('Android does not ask about 3 of them')
+  expect(button()).toBeDisabled()
+  fireEvent.click(screen.getByRole('button', { name: 'Keep' }))
+  expect(screen.queryByText(/Android does not ask/)).not.toBeInTheDocument()
+  expect(free()).toEqual([])
+
+  fireEvent.click(button())
+  // Another choice is another question.
+  fireEvent.click(screen.getByRole('radio', { name: 'None of them' }))
+  expect(await screen.findByText(/^200 photos and videos, 1 GB/)).toBeInTheDocument()
+  expect(screen.queryByText(/Android does not ask/)).not.toBeInTheDocument()
+  fireEvent.click(button())
+  fireEvent.click(screen.getByRole('button', { name: 'Delete for good' }))
+  expect(await screen.findByText(/200 photos and videos deleted/)).toBeInTheDocument()
+  expect(free()).toEqual([
+    ['free', { days: 36500, deleted: true, unasked: 3 }],
+    ['free', { days: 36500, deleted: true, unasked: 1 }],
   ])
 })
 

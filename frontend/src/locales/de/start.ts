@@ -101,8 +101,12 @@ const texts: Texts = {
   'Older than 30 days': 'Älter als 30 Tage',
   'None of them': 'Keine davon',
   'Also what I deleted in Arciva': 'Auch was ich in Arciva gelöscht habe',
-  'Of every age. Photos in the trash stay until you empty it.':
-    'Egal wie alt. Fotos im Papierkorb bleiben, bis du ihn leerst.',
+  'Of every age. Photos in the trash stay until you empty it, or Arciva does so after some time.':
+    'Egal wie alt. Fotos im Papierkorb bleiben, bis du ihn leerst oder Arciva es nach einiger Zeit tut.',
+  'Android does not ask about {value} of them, because it does not know this file as a photo, such as a RAW file. Afterwards, there is no copy any more.':
+    'Nach {value} davon fragt Android nicht, weil es diese Datei nicht als Foto kennt, etwa eine RAW-Datei. Danach gibt es keine Kopie mehr.',
+  'Android does not ask about {value} of them, because it does not know these files as photos, such as RAW files. Afterwards, there is no copy any more.':
+    'Nach {value} davon fragt Android nicht, weil es diese Dateien nicht als Fotos kennt, etwa RAW-Dateien. Danach gibt es keine Kopie mehr.',
   'Asking your server about each photo…': 'Dein Server wird nach jedem Foto gefragt…',
   '{value} of them is deleted in Arciva, and is gone for good afterwards.':
     '{value} davon ist in Arciva gelöscht und danach endgültig weg.',

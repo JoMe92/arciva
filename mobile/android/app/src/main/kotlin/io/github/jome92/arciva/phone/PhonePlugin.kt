@@ -10,7 +10,6 @@ import android.provider.MediaStore
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult
-import androidx.annotation.RequiresApi
 import com.getcapacitor.JSArray
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
@@ -42,7 +41,7 @@ import java.util.concurrent.TimeUnit
 /** The photos of the phone in the interface: those that wait for the backup, and those that can go. */
 @CapacitorPlugin(name = "ArcivaPhone")
 class PhonePlugin : Plugin() {
-    private class Deletion(val call: PluginCall, val photos: List<PhonePhoto>, val answer: JSObject)
+    private class Waiting(val call: PluginCall, val deletion: Deletion<PhonePhoto>, val answer: JSObject)
 
     private val settings by lazy { BackupSettings(context) }
 
@@ -51,18 +50,16 @@ class PhonePlugin : Plugin() {
     private lateinit var question: ActivityResultLauncher<IntentSenderRequest>
 
     @Volatile
-    private var deletion: Deletion? = null
+    private var waiting: Waiting? = null
 
     override fun handleOnDestroy() = asking.shutdown()
 
     override fun load() {
         question = bridge.registerForActivityResult(StartIntentSenderForResult()) { result ->
-            deletion?.let {
-                val allowed = result.resultCode == Activity.RESULT_OK
-                val deleted = it.answer.getInt("deleted") + if (allowed) it.photos.size else 0
-                it.call.resolve(it.answer.put("deleted", deleted).put("cancelled", !allowed))
+            waiting?.let {
+                asking.execute { end(it.call, it.deletion, it.answer, allowed = result.resultCode == Activity.RESULT_OK) }
             }
-            deletion = null
+            waiting = null
         }
     }
 
@@ -139,30 +136,35 @@ class PhonePlugin : Plugin() {
     @PluginMethod
     fun withDeleted(call: PluginCall) = asking.execute {
         val isOld = olderThan(call.getInt("days") ?: 0)
-        val found = find(call, Int.MAX_VALUE, deletedToo = true, isOld, reads = false) ?: return@execute
+        val (_, found) = find(call, Int.MAX_VALUE, deletedToo = true, isOld, reads = false) ?: return@execute
         call.resolve(
             JSObject().put("photos", found.safe.size).put("bytes", found.safe.sumOf(PhonePhoto::size))
-                .put("deleted", found.deleted).put("inTrash", found.inTrash),
+                .put("deleted", found.lastCopies.size).put("inTrash", found.inTrash)
+                .put("unasked", Deletion.unasked(found, ::isKnown).size),
         )
     }
 
     /**
      * Deletes photos that the server has, and with `deleted` also those that the user has deleted
-     * there for good. Android asks the user once more. Call it again as long as the answer says
-     * that there are more.
+     * there for good. Android asks the user once more, but not about files that it does not know as
+     * photos. If the user has agreed to delete the last copies of such files, `unasked` says how
+     * many. Call it again as long as the answer says that there are more.
      */
     @PluginMethod
     fun free(call: PluginCall) = asking.execute {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
             return@execute call.reject("This does not work on this phone.")
         }
-        if (deletion != null) return@execute call.reject("Android is still asking about other photos.")
+        if (waiting != null) return@execute call.reject("Android is still asking about other photos.")
         val deletedToo = call.getBoolean("deleted") ?: false
-        val found = find(call, AT_ONCE, deletedToo, olderThan(call.getInt("days") ?: 0), reads = true)
+        val (space, found) = find(call, AT_ONCE, deletedToo, olderThan(call.getInt("days") ?: 0), reads = true)
             ?: return@execute
-        val answer = JSObject().put("kept", found.kept).put("withChanges", found.withChanges)
-            .put("inTrash", found.inTrash).put("more", found.more)
-        delete(Deletion(call, found.safe, answer))
+        val answer = JSObject().put("withChanges", found.withChanges).put("inTrash", found.inTrash).put("more", found.more)
+        val deletion = Deletion(found, ::isKnown, call.getInt("unasked") ?: 0, space::isAsBefore) { deleteOwn(it.uri) }
+        if (deletion.asked.isEmpty()) return@execute end(call, deletion, answer, allowed = true)
+        val request = MediaStore.createDeleteRequest(context.contentResolver, deletion.asked.map(PhonePhoto::uri))
+        waiting = Waiting(call, deletion, answer)
+        whileOpen { question.launch(IntentSenderRequest.Builder(request).build()) }
     }
 
     /**
@@ -175,7 +177,7 @@ class PhonePlugin : Plugin() {
         deletedToo: Boolean,
         isWanted: (PhonePhoto) -> Boolean,
         reads: Boolean,
-    ): SpaceOnPhone.Found<PhonePhoto>? {
+    ): Pair<SpaceOnPhone<PhonePhoto>, SpaceOnPhone.Found<PhonePhoto>>? {
         val refuse = { reason: String? ->
             call.reject(reason)
             null
@@ -200,9 +202,9 @@ class PhonePlugin : Plugin() {
             )
             // Without the deleted ones, the server hears only about those that are old enough.
             val found = space.find(backedUp().filter { deletedToo || isWanted(it) }, limit, deletedToo, isWanted)
-            if (!reads) return found
+            if (!reads) return space to found
             changes = store.waiting()
-            space.again(found)
+            space to space.again(found)
         } catch (_: SQLiteException) {
             refuse("The phone cannot say which photos have changes that wait. Nothing was deleted.")
         } catch (error: ApiError) {
@@ -221,18 +223,15 @@ class PhonePlugin : Plugin() {
         false
     }
 
-    @RequiresApi(Build.VERSION_CODES.R)
-    private fun delete(wanted: Deletion) {
-        // Android asks only about files that it knows as photos. Others can go if the app made them.
-        val (known, others) = wanted.photos.partition { !PhonePictures.idOf(it.uri).startsWith("file/") }
-        val gone = others.count { deleteOwn(it.uri) }
-        wanted.answer.put("deleted", gone).put("kept", wanted.answer.getInt("kept") + others.size - gone)
-        if (known.isEmpty()) return wanted.call.resolve(wanted.answer)
-        val request = MediaStore.createDeleteRequest(context.contentResolver, known.map(PhonePhoto::uri))
-        deletion = Deletion(wanted.call, known, wanted.answer)
-        whileOpen { question.launch(IntentSenderRequest.Builder(request).build()) }
+    /** Android asks only about files that it knows as photos. */
+    private fun isKnown(photo: PhonePhoto) = !PhonePictures.idOf(photo.uri).startsWith("file/")
+
+    private fun end(call: PluginCall, deletion: Deletion<PhonePhoto>, answer: JSObject, allowed: Boolean) {
+        val ended = deletion.end(allowed)
+        call.resolve(answer.put("deleted", ended.deleted).put("kept", ended.kept).put("unasked", ended.unasked).put("cancelled", !allowed))
     }
 
+    /** Others can go if the app made them. */
     private fun deleteOwn(uri: Uri) = try {
         context.contentResolver.delete(uri, null, null) > 0
     } catch (_: SecurityException) {

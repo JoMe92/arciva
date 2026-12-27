@@ -31,8 +31,8 @@ class SpaceOnPhone<T : Any>(
 
     class Found<T>(
         val safe: List<T>,
-        /** So many of them are nowhere any more afterwards. */
-        val deleted: Int,
+        /** Those of them that are nowhere any more afterwards. */
+        val lastCopies: Set<T>,
         val kept: Int,
         val withChanges: Int,
         /** They can still be restored, so their file has to stay. */
@@ -46,7 +46,7 @@ class SpaceOnPhone<T : Any>(
      */
     fun find(photos: List<T>, limit: Int, deletedToo: Boolean = false, isWanted: (T) -> Boolean = { true }): Found<T> {
         val safe = mutableListOf<T>()
-        var deleted = 0
+        val lastCopies = mutableSetOf<T>()
         var kept = 0
         var withChanges = 0
         var inTrash = 0
@@ -71,12 +71,12 @@ class SpaceOnPhone<T : Any>(
                     else -> {
                         checked[photo] = Checked(sha256, isDeleted, state!!)
                         safe += photo
-                        if (isDeleted) deleted++
+                        if (isDeleted) lastCopies += photo
                     }
                 }
             }
         }
-        return Found(safe, deleted, kept, withChanges, inTrash, more = looked < photos.size)
+        return Found(safe, lastCopies, kept, withChanges, inTrash, more = looked < photos.size)
     }
 
     /**
@@ -90,13 +90,16 @@ class SpaceOnPhone<T : Any>(
             val before = checked.getValue(photo)
             val known = states[before.sha256]
             known?.state == (if (before.isDeleted) ArcivaApi.DELETED else ArcivaApi.PRESENT) &&
-                !hasChanges(photo, before.sha256, known.assetId) && stateOf(photo) == before.state
+                !hasChanges(photo, before.sha256, known.assetId) && isAsBefore(photo)
         }
         return Found(
-            safe, safe.count { checked.getValue(it).isDeleted }, found.kept + found.safe.size - safe.size,
+            safe, safe.filterTo(mutableSetOf()) { checked.getValue(it).isDeleted }, found.kept + found.safe.size - safe.size,
             found.withChanges, found.inTrash, found.more,
         )
     }
+
+    /** Whether nobody has changed the file since `find`. */
+    fun isAsBefore(photo: T) = checked[photo]?.let { it.state == stateOf(photo) } ?: false
 
     private companion object {
         const val BATCH = 200

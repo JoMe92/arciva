@@ -7,6 +7,7 @@ import { BACKED_UP_KEY, fetchBackedUp, fetchWithDeleted, freeSpace } from '../sh
 import ModalShell from './modals/ModalShell'
 import OptionCards from './OptionCards'
 import { count as countOf, t } from '../shared/i18n'
+import DeleteQuestion from './DeleteQuestion'
 import LoadFailed from './LoadFailed'
 
 const AGES = [
@@ -40,6 +41,7 @@ export default function FreeSpaceDialog({ onClose }: { onClose: () => void }) {
   const queryClient = useQueryClient()
   const [days, setDays] = useState(30)
   const [deletedToo, setDeletedToo] = useState(false)
+  const [asking, setAsking] = useState(false)
   const backedUp = useQuery({
     queryKey: [...BACKED_UP_KEY, days],
     queryFn: () => fetchBackedUp(days),
@@ -58,7 +60,7 @@ export default function FreeSpaceDialog({ onClose }: { onClose: () => void }) {
   const [offered, setOffered] = useState(false)
   if (!offered && possible && backedUp.data?.deletedToo) setOffered(true)
   const free = useMutation({
-    mutationFn: () => freeSpace(days, deletedToo),
+    mutationFn: (unasked: number) => freeSpace(days, deletedToo, unasked),
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: BACKED_UP_KEY })
       void queryClient.invalidateQueries({ queryKey: BACKUP_KEY })
@@ -71,10 +73,11 @@ export default function FreeSpaceDialog({ onClose }: { onClose: () => void }) {
       title={t('Free up space')}
       onClose={onClose}
       closeDisabled={free.isPending}
-      onPrimary={() => free.mutate()}
+      // Android asks about all others itself.
+      onPrimary={() => (more?.unasked ? setAsking(true) : free.mutate(0))}
       danger
       primaryLabel={free.isPending ? t('Deleting…') : t('Delete from this phone')}
-      primaryDisabled={!data?.photos || !possible || free.isPending}
+      primaryDisabled={!data?.photos || !possible || free.isPending || asking}
     >
       <div className="space-y-3">
         <p className="text-body">
@@ -93,6 +96,7 @@ export default function FreeSpaceDialog({ onClose }: { onClose: () => void }) {
           disabled={free.isPending}
           onChange={(value) => {
             setDays(Number(value))
+            setAsking(false)
             free.reset()
           }}
         />
@@ -104,6 +108,7 @@ export default function FreeSpaceDialog({ onClose }: { onClose: () => void }) {
               disabled={free.isPending}
               onChange={(event) => {
                 setDeletedToo(event.target.checked)
+                setAsking(false)
                 free.reset()
               }}
               className="accent-primary"
@@ -111,7 +116,9 @@ export default function FreeSpaceDialog({ onClose }: { onClose: () => void }) {
             <span>
               {t('Also what I deleted in Arciva')}
               <span className="block text-caption text-text-muted">
-                {t('Of every age. Photos in the trash stay until you empty it.')}
+                {t(
+                  'Of every age. Photos in the trash stay until you empty it, or Arciva does so after some time.'
+                )}
               </span>
             </span>
           </label>
@@ -138,6 +145,23 @@ export default function FreeSpaceDialog({ onClose }: { onClose: () => void }) {
               { value: formatNumber(more.deleted) }
             )}
           </p>
+        ) : null}
+        {more?.unasked && asking ? (
+          <DeleteQuestion
+            deleteLabel={t('Delete for good')}
+            onDelete={() => {
+              setAsking(false)
+              free.mutate(more.unasked)
+            }}
+            onKeep={() => setAsking(false)}
+          >
+            {countOf(
+              more.unasked,
+              'Android does not ask about {value} of them, because it does not know this file as a photo, such as a RAW file. Afterwards, there is no copy any more.',
+              'Android does not ask about {value} of them, because it does not know these files as photos, such as RAW files. Afterwards, there is no copy any more.',
+              { value: formatNumber(more.unasked) }
+            )}
+          </DeleteQuestion>
         ) : null}
         {more?.inTrash && !result ? <InTrash count={more.inTrash} /> : null}
         {result ? (

@@ -63,7 +63,7 @@ You may swipe Arciva away from the list of recent apps, and the backup goes on. 
 - If you take a photo out of a project and later set up a new phone with the same photos and a rule for this project, the photo is put into it again.
 - After a change to another server, the rules wait until you turn on the backup again, and you have to choose their projects again.
 - Other people can use the app on the same phone, see [Several accounts on one phone](#several-accounts-on-one-phone).
-- **Free up space** deletes photos from the phone that are safely on the server. Arciva checks each one right before. Needs Android 11 or later. With **Also what I deleted in Arciva**, photos also go from the phone that you have deleted in Arciva for good, for example after sorting out, whatever their age. To delete only these, choose **None of them** above. They are nowhere any more afterwards. Photos in the trash of Arciva stay on the phone until you empty it.
+- **Free up space** deletes photos from the phone that are safely on the server. Arciva checks each one right before. Needs Android 11 or later. With **Also what I deleted in Arciva**, photos also go from the phone that you have deleted in Arciva for good, for example after sorting out, whatever their age. To delete only these, choose **None of them** above. They are nowhere any more afterwards. Android asks you once more before anything goes. It does not ask about files that it does not know as photos, often RAW files from a memory card, so Arciva asks about these itself. Photos in the trash of Arciva stay on the phone until you empty it. Arciva also empties it by itself after some time, and then these photos count as deleted for good.
 
 ### Photos that only the phone has
 

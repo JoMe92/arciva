@@ -43,6 +43,8 @@ export type WithDeleted = {
   deleted: number
   /** They stay until the trash is empty. */
   inTrash: number
+  /** So many of the deleted ones are files that Android does not ask about, such as RAW files. */
+  unasked: number
 }
 
 export type Freed = {
@@ -56,6 +58,8 @@ export type Freed = {
   /** Whether there are photos that were not looked at. */
   more: boolean
   cancelled?: boolean
+  /** So many last copies went without a question of Android. Missing in older apps. */
+  unasked?: number
 }
 
 const call = <T>(method: string, options: object = {}) =>
@@ -94,13 +98,16 @@ export const fetchWithDeleted = (days: number) => call<WithDeleted>('withDeleted
 
 /**
  * Deletes photos from the phone that the server has, and if wanted also those that the user has
- * deleted there. Android asks about 1000 at a time.
+ * deleted there. Android asks about 1000 at a time. `unasked` is what the user has agreed to
+ * besides: without it, the app keeps the last copies that Android does not ask about.
  */
-export async function freeSpace(days: number, deleted = false): Promise<Freed> {
+export async function freeSpace(days: number, deleted = false, unasked = 0): Promise<Freed> {
   let gone = 0
+  let agreed = unasked
   for (;;) {
-    const step = await call<Freed>('free', deleted ? { days, deleted } : { days })
+    const step = await call<Freed>('free', deleted ? { days, deleted, unasked: agreed } : { days })
     gone += step.deleted
+    agreed -= step.unasked ?? 0
     // Each step looks at those again that stay.
     if (!step.more || step.cancelled || !step.deleted) return { ...step, deleted: gone }
   }

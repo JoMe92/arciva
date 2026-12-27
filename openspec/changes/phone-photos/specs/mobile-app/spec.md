@@ -64,6 +64,14 @@ If the user asks for it, the app SHALL delete photos from the phone that the use
 - **WHEN** a user has deleted 200 phone photos in Arciva and chooses to delete them from the phone as well
 - **THEN** the app says how many there are and how much space they take, and Android asks once more
 
+#### Scenario: A file that Android does not know as a photo
+- **WHEN** the last copy of such a file would go, such as a RAW file from a memory card
+- **THEN** the app asks about it itself and says that no copy is left, and without a yes it stays
+
+#### Scenario: The user says no to Android
+- **WHEN** Android asks, and the user says no
+- **THEN** nothing is deleted, also no file that Android has not asked about
+
 #### Scenario: Restored
 - **WHEN** a photo was taken out of the trash before
 - **THEN** it stays on the phone

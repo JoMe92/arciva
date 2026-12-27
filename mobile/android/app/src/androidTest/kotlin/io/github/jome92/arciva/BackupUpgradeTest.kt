@@ -89,6 +89,7 @@ class BackupUpgradeTest {
             assertTrue(log.entries()["sent"]!!.doneAt > 0)
             assertEquals(Checksum("aa", 10), log.checksum(Known("sent")))
             assertEquals(listOf("sent" to "10-1"), log.filesOf("photo-1"))
+            log.keepChecksum(Known("copy"), Checksum("aa", 10))
             log.keepUpload(Known("copy"), OpenUpload("photo-1", "t", known = true, project = null))
             log.finish(Known("copy"), null)
             assertEquals(setOf("sent", "copy"), log.filesOf("photo-1").map { it.first }.toSet())

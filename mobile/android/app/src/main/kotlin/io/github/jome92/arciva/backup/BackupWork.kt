@@ -95,7 +95,7 @@ class BackupWork(
             settings.trust()
         }
         if (rules.isNotEmpty() && !log.marked) BackupRun.mark(api, log, files.photos())
-        library?.let { askAgain(api, it) }
+        library?.let { askAgain(api, it, log) }
         val run = BackupRun(
             api, log, ::queue, mobile, Metered(context)::now, stopped, library?.forBackup,
             onFinished = { file, reason ->
@@ -107,6 +107,8 @@ class BackupWork(
             show(if (waits) context.getString(R.string.backup_changes_wait, number, of) else "$number / $of")
         }
         if (!run.run()) return End.LATER
+        // The interface may have written rows meanwhile, for files that were done before.
+        library?.let { askAgain(api, it, log) }
         if (mine && !permitted) return waits(Conditions.NOT_PERMITTED)
         if (!mine) return End.DONE
         val seen = gallery
@@ -121,7 +123,8 @@ class BackupWork(
     }
 
     /** The local library of this account. The backup also works without it. */
-    private class AccountLibrary(val store: LibraryStore, val scope: String) {
+    private class AccountLibrary(val library: Library, val scope: String) {
+        val store = library.store
         val forBackup = BackupLibrary(store, scope)
         val hasChanges = store.hasChanges(scope)
     }
@@ -132,7 +135,7 @@ class BackupWork(
             // A photo that was moved since then would not find its marks. Before the interface
             // has made the first rows, there is nothing to look for.
             if (mine && library.store.hasPhotos(scope)) library.refresh(scope, account, REFRESH_MS)
-            AccountLibrary(library.store, scope)
+            AccountLibrary(library, scope)
         }
     } catch (error: SQLiteException) {
         Log.w("Arciva", "The library cannot be used", error)
@@ -140,8 +143,9 @@ class BackupWork(
     }
 
     /** Once a day about all photos. Some may be in the trash since then, or come back from it. */
-    private fun askAgain(api: ArcivaApi, library: AccountLibrary) {
+    private fun askAgain(api: ArcivaApi, library: AccountLibrary, log: BackupLog) {
         try {
+            library.library.catchUp(library.scope, log)
             val askedAt = library.store.fact(library.scope, ASKED)?.toLongOrNull() ?: 0
             val all = !mobile && System.currentTimeMillis() - askedAt !in 0 until DAY_MS
             if (PhoneLibrary.askAgain(api, library.forBackup, all) && all) {

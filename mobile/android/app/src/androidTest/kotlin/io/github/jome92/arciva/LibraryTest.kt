@@ -10,7 +10,10 @@ import android.os.Build
 import android.provider.MediaStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.jome92.arciva.backup.BackupDatabase
+import io.github.jome92.arciva.backup.BackupLog
 import io.github.jome92.arciva.backup.BackupSettings
+import io.github.jome92.arciva.backup.Checksum
 import io.github.jome92.arciva.backup.GalleryState
 import io.github.jome92.arciva.backup.PhoneLibrary
 import io.github.jome92.arciva.backup.PhoneMedia
@@ -316,9 +319,7 @@ class LibraryTest {
         assertEquals(30L, store.marks(ONE, "p")!!.markedAt)
     }
 
-    private class Sent(override val name: String) : SourceFile {
-        override val key = name
-        override val version = "1"
+    private class Sent(override val name: String, override val key: String = name, override val version: String = "1") : SourceFile {
         override val type = "image/jpeg"
         override val folder: String? = null
         override val origin = FileOrigin.GALLERY
@@ -343,6 +344,45 @@ class LibraryTest {
         assertEquals(PhotoRow.TRASHED to false, store.photo("", TWO)!!.run { state to onServer })
         library.follow(mapOf(TWO to KnownFile("deleted", null)))
         assertEquals(PhotoRow.DELETED, store.photo("", TWO)!!.state)
+    }
+
+    /** The backup can be done with a file before the gallery is read and the photo has a row. */
+    @Test
+    fun aRowThatIsLaterThanTheBackupFindsThePhotoOfTheServer() {
+        fun file(id: Int, version: String = "1") = Sent("$id.jpg", "content://media/external_primary/images/media/$id", version)
+        BackupDatabase(context, "library-test-log.db").use { backup ->
+            val log = BackupLog(backup, "account")
+            val library = Library(context, store)
+            for (id in 1..3) log.keepChecksum(file(id), Checksum("s$id", 1))
+            log.finish(file(1), "p")
+            log.finish(file(3), "p")
+            log.finish(Sent("picked", "picked:4"), "p")
+
+            photo(ONE)
+            place(ONE, 1)
+            mark(ONE, "p", 4, null, "{\"exposure\":1}", 5)
+            change("c", ONE)
+            photo("sending")
+            place("sending", 2)
+            photo("changed")
+            place("changed", 3)
+            run("UPDATE places SET version = '2' WHERE photo = 'changed'")
+            photo("new")
+            place("new", 4)
+            assertTrue(library.catchUp("", log))
+            assertEquals(listOf("s1", "s2", null, null), listOf(ONE, "sending", "changed", "new").map { store.photo("", it)!!.sha256 })
+
+            // So the server is asked about it, and names its photo.
+            val forBackup: PhoneLibrary = BackupLibrary(store, "")
+            assertEquals(mapOf(ONE to "s1", "sending" to "s2"), forBackup.checksums(all = false))
+            forBackup.follow(mapOf(ONE to KnownFile("present", TWO)))
+            assertNull(store.photo("", ONE))
+            assertTrue(store.photo("", TWO)!!.onServer)
+            assertEquals(4, store.marks(TWO, "p")!!.rating)
+            assertEquals(TWO, one("SELECT photo FROM changes"))
+            // Nothing is left that the backup is done with.
+            assertFalse(library.catchUp("", log))
+        }
     }
 
     @Test

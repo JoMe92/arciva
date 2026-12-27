@@ -10,6 +10,7 @@ import io.github.jome92.arciva.backup.BackupRules
 import io.github.jome92.arciva.backup.BackupSettings
 import io.github.jome92.arciva.backup.Checksum
 import io.github.jome92.arciva.backup.GalleryState
+import io.github.jome92.arciva.backup.Known
 import io.github.jome92.arciva.backup.PhoneMedia
 import io.github.jome92.arciva.backup.PhonePhoto
 import io.github.jome92.arciva.backup.Rule
@@ -139,6 +140,34 @@ class Library(private val context: Context, val store: LibraryStore = LibrarySto
         LibraryEvents.renamed(renamed.orEmpty())
         if (!plan.isEmpty) LibraryEvents.changed()
         return Refreshed(plan.added, plan.gone, plan.back, plan.replaced, plan.unread.size, whole = about == null)
+    }
+
+    /**
+     * Gives the rows what the backup has learned about their files. It can be done with a file
+     * before the gallery is read and the photo has a row, and it does not look at that file again.
+     * The photo would be shown twice for ever, as only its checksum finds the one on the server.
+     *
+     * Returns whether the backup is done with photos that still count as only on this phone, so
+     * that it should ask the server about them.
+     */
+    fun catchUp(scope: String, log: BackupLog): Boolean {
+        val unsent = store.unsent(scope)
+        if (unsent.isEmpty()) return false
+        // Android gives each number once, for all drives. Files that were picked have none.
+        val known = HashMap<Long, Known>()
+        for ((file, about) in log.known()) file.substringAfterLast('/').toLongOrNull()?.let { known[it] = about }
+        val checksums = HashMap<String, String>()
+        var done = false
+        for (file in unsent) {
+            val about = known[file.mediaId]?.takeIf { it.version == file.version && it.sha256 != null } ?: continue
+            if (!file.hasChecksum) checksums[file.photo] = about.sha256!!
+            done = done || about.done
+        }
+        if (checksums.isNotEmpty()) {
+            LibraryEvents.renamed(store.keepChecksums(scope, checksums))
+            LibraryEvents.changed()
+        }
+        return done
     }
 
     /** The rules of this library. Others wait until the user confirms them for this account. */

@@ -11,6 +11,9 @@ import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
+import io.github.jome92.arciva.Server
+import io.github.jome92.arciva.backup.BackupLog
+import io.github.jome92.arciva.backup.BackupSchedule
 import io.github.jome92.arciva.offline.Offline
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -32,6 +35,9 @@ class LibraryPlugin : Plugin() {
     private val files = Executors.newSingleThreadExecutor()
     private val later = Handler(Looper.getMainLooper())
     private val told = AtomicBoolean(false)
+
+    /** The library whose old rows were compared with the backup since the app was opened. */
+    private var caughtUp: String? = null
 
     private val listener = object : LibraryEvents.Listener {
         override fun renamed(photo: Renamed) =
@@ -97,9 +103,20 @@ class LibraryPlugin : Plugin() {
 
     private fun scope() = library.scope() ?: throw Refused("Nobody is logged in.")
 
+    /** The rows can be later than the backup, which asks the server about them. */
+    private fun catchUp(scope: String, account: String?) {
+        val origin = Server.saved(context) ?: return
+        if (library.catchUp(scope, BackupLog.of(context, origin, account ?: return))) BackupSchedule.run(context)
+    }
+
     @PluginMethod
     fun refresh(call: PluginCall) = answer(call, files) {
-        val found = library.refresh(scope(), Offline.owner?.account)
+        val scope = scope()
+        val account = Offline.owner?.account
+        val found = library.refresh(scope, account)
+        // Once for what an earlier start has left, then only for new rows.
+        if (found.added > 0 || caughtUp != scope) catchUp(scope, account)
+        caughtUp = scope
         JSObject().put("added", found.added).put("gone", found.gone).put("back", found.back).put("replaced", found.replaced)
             .put("left", found.left)
     }

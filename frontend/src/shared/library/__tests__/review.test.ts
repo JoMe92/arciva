@@ -384,3 +384,28 @@ it('does not wait for the new ID of a photo that was settled', async () => {
   await settleReplaced([ONE], true)
   expect((await ask(...mark(P, [ONE], { rating: 1 }))).status).toBe(404)
 })
+
+describe('a photo that was shown twice', () => {
+  it('brings its stars, edits and projects to the photo of the server', async () => {
+    server.project(P)
+    server.project(Q, 'Album')
+    server.photo(TWO, JUNE, { project: P, sha: `sha-${ONE}` })
+    phone.photo({ id: ONE, rule: 'camera' })
+    phone.rules = [ruleFor(P)]
+    const { ask, sendLibrary } = await start(phone, server)
+    await ask('/v1/projects')
+    const shown = async () => (await ask(`/v1/projects/${P}/assets?sort=newest`)).body
+    expect(await shown()).toHaveLength(2)
+    await ask(...linkTo(Q, [ONE]))
+    await ask(...mark(P, [ONE], { rating: 5 }))
+    await ask(...mark(Q, [ONE], { picked: true }))
+    await ask(...edit(P, ONE, GRAIN))
+    // The backup has compared them.
+    phone.uploaded(ONE, TWO)
+    expect(await sendLibrary()).toBe(true)
+    expect(server.marks(P, TWO)).toMatchObject({ rating: 5, edits: { quick_fix: GRAIN } })
+    expect(server.marks(Q, TWO)).toMatchObject({ flag: 'picked' })
+    expect(await shown()).toHaveLength(1)
+    expect(changes()).toEqual([])
+  })
+})

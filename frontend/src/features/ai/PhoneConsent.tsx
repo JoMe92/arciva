@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   allowPhonePhotos,
   phoneConsentOf,
@@ -10,7 +10,7 @@ import { fetchKindsState } from '../../shared/api/photoKind'
 import { useServerCan } from '../../shared/hooks/useServerCan'
 import { t } from '../../shared/i18n'
 import ConsentChoice from './ConsentChoice'
-import { useTakeAiState } from './useAi'
+import { AI_KEY, useTakeAiState } from './useAi'
 import { useAuth } from '../auth/AuthContext'
 
 const WIDTH: Record<Consent, number> = { no: 0, photos: 1, yes: 2 }
@@ -23,6 +23,7 @@ const WIDTH: Record<Consent, number> = { no: 0, photos: 1, yes: 2 }
 export default function PhoneConsent({ state }: { state: AiState }) {
   const can = useServerCan('phone-ai')
   const { user } = useAuth()
+  const queryClient = useQueryClient()
   const { onMutate, onSuccess } = useTakeAiState()
   const saved = phoneConsentOf(state)
   const [chosen, setChosen] = useState<Consent | null>(null)
@@ -36,6 +37,11 @@ export default function PhoneConsent({ state }: { state: AiState }) {
       onSuccess(answer, change, before)
       setChosen((now) => (now === change.next ? null : now))
     },
+    onError: (_, change) => {
+      // “No” must not be shown while photos are still sent. The answer may only have got lost.
+      if (!change.wider) setChosen((now) => (now === change.next ? null : now))
+      void queryClient.invalidateQueries({ queryKey: AI_KEY })
+    },
   })
   const { data: kinds } = useQuery({
     queryKey: ['photo-kinds'],
@@ -43,6 +49,7 @@ export default function PhoneConsent({ state }: { state: AiState }) {
     enabled: can === true && value === 'photos',
   })
   const unsaved = value !== saved
+  const done = save.isSuccess || (save.isError && saved === save.variables.next)
   const end = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (unsaved) end.current?.scrollIntoView?.({ block: 'nearest' })
@@ -74,7 +81,7 @@ export default function PhoneConsent({ state }: { state: AiState }) {
           >
             {save.isPending ? t('Saving…') : t('Save')}
           </button>
-        ) : save.isSuccess ? (
+        ) : done ? (
           <p role="status" className="message">
             {!save.variables.wider
               ? t('Saved')
@@ -85,9 +92,11 @@ export default function PhoneConsent({ state }: { state: AiState }) {
                 : t('New photos of the phone are analyzed from now on.')}
           </p>
         ) : null}
-        {save.error ? (
+        {save.error && !done ? (
           <p role="alert" className="field-error">
-            {save.error.message}
+            {save.variables.wider === false
+              ? `${t('Nothing has changed, the AI may see as much as before. Please try again.')} ${save.error.message}`
+              : save.error.message}
           </p>
         ) : null}
       </div>

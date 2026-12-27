@@ -7,6 +7,8 @@ const texts: Texts = {
   'The AI can describe and rate the photos of your phone, and suggest which ones you could delete. A small version of each photo is then sent to {company} and counts towards your plan.':
     'Die KI kann die Fotos deines Handys beschreiben und bewerten und vorschlagen, welche du löschen könntest. Eine kleine Version jedes Fotos geht dann an {company} und zählt zu deinem Abo.',
   'Loading the groups…': 'Gruppen werden geladen…',
+  'Nothing has changed, the AI may see as much as before. Please try again.':
+    'Nichts wurde geändert, die KI darf so viel sehen wie vorher. Bitte versuche es noch einmal.',
   'Photos of the phone stay on your server.': 'Fotos vom Handy bleiben auf deinem Server.',
   'Yes, without screenshots and documents': 'Ja, ohne Screenshots und Dokumente',
   'They can show accounts, chats and codes. Arciva finds them on your server.':

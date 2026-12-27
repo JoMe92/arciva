@@ -240,6 +240,30 @@ async def test_a_consent_that_ends_while_the_photo_is_prepared(
 
 
 @pytest.mark.asyncio
+async def test_a_consent_that_ends_while_a_photo_is_sent(
+    client, switched_on, analysis, seen, phone_photo, stored, monkeypatch  # noqa: F811
+):
+    await _allow(client, "yes")
+    photos = [await phone_photo() for _ in range(12)]
+    await _describe(client, *photos)
+    look_at, sent = analysis.look_at, []
+
+    async def ends(jpeg, **values):
+        opinion = await look_at(jpeg, **values)
+        if not sent:
+            await _allow(client, "no")
+            # Several are sent at once, so another one may have been on its way.
+            sent.append(len(seen))
+        return opinion
+
+    monkeypatch.setattr(analysis, "look_at", ends)
+    while await analysis.analyze_waiting({}):
+        pass
+    assert sent[0] == len(seen) < len(photos)
+    assert [(await stored(photo))[1] for photo in photos] == [None] * 12
+
+
+@pytest.mark.asyncio
 async def test_the_other_file_of_a_document_is_not_sent_either(
     client, switched_on, analysis, seen, phone_photo, stored  # noqa: F811
 ):
@@ -530,6 +554,14 @@ async def test_people_are_not_suggested(client, judged, TestSessionLocal):
     assert not await _suggested(client, unclear)
     assert not await _suggested(client, accident)
     await recognise(False)
+
+
+@pytest.mark.asyncio
+async def test_the_assistant_can_say_why(client, judged, chat):  # noqa: F811
+    photo = await judged(GONE)
+    call = await chat()
+    said = await call("photo_details", photo=call.n(photo))
+    assert GONE.sentence in said and "suggested_to_delete" in said
 
 
 @pytest.mark.asyncio

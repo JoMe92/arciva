@@ -555,6 +555,7 @@ class AppTest {
             assertEquals("ok:true", call("backedUp", "x.photos > 0"))
             // This server says that it does not have the file any more, so it must stay on the phone.
             assertEquals("ok:0 true", call("free", "x.deleted + ' ' + (x.kept > 0)"))
+            assertEquals("ok:0 0", call("withDeleted", "x.photos + ' ' + x.deleted"))
             assertTrue(shell("ls $target").contains("backup-test"))
         } finally {
             BackupSettings(context).disconnect()

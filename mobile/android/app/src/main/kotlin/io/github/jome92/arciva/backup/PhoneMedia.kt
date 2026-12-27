@@ -12,10 +12,13 @@ import android.os.Bundle
 import android.provider.MediaStore
 import android.provider.MediaStore.Files.FileColumns
 import android.provider.MediaStore.MediaColumns
+import android.system.ErrnoException
+import android.system.Os
 import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import io.github.jome92.arciva.library.Spot
 import java.io.FileNotFoundException
+import java.io.IOException
 import java.io.InputStream
 
 /** A photo or film in the gallery of the phone. */
@@ -41,6 +44,24 @@ class PhonePhoto(
     override val origin = BackupQueue.originOf(folder)
     override val key = uri.toString()
     override val version = "$size-$modified"
+
+    /**
+     * Another one after each change of the file itself, also if an app sets back its date: Android
+     * writes down the time of the change on its own. Null if it cannot be opened.
+     */
+    @RequiresApi(Build.VERSION_CODES.R)
+    fun state(): String? = try {
+        context.contentResolver.openFileDescriptor(uri, "r")?.use {
+            val file = Os.fstat(it.fileDescriptor)
+            "${file.st_ino} ${file.st_size} ${file.st_mtim} ${file.st_ctim}"
+        }
+    } catch (_: IOException) {
+        null
+    } catch (_: SecurityException) {
+        null
+    } catch (_: ErrnoException) {
+        null
+    }
 
     override fun open(): InputStream {
         // Android removes the place from what apps read, unless they ask for the original.
@@ -206,6 +227,9 @@ class PhoneMedia(context: Context) {
     }
 
     companion object {
+        /** After the app has deleted photos. Android counts new and changed ones only. */
+        fun forget() = all.forget()
+
         /** With 50,000 photos, reading them takes 10 seconds, and the interface asks every few seconds. */
         private val all = Remembered<List<PhonePhoto>>()
 

@@ -1095,7 +1095,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         {amount, radius, threshold, masking: 0 to 1, 1 only for edges}, crop {rotation
         in degrees, aspect_ratio, rect {x, y, width, height} as fractions}, geometry
         {vertical, horizontal: -1 to 1, flipVertical, flipHorizontal}, distortion {k1,
-        k2}.
+        k2}, look {strength: 0 to 1} of the look a photo has as a step of its own.
         profile: the look of the camera, only for RAW photos, such as
         fujifilm-classic-chrome or sony-neutral; a wrong name lists all.
         """
@@ -1532,16 +1532,27 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
                 known = await api.json("GET", "/v1/looks")
                 if save_as.strip().casefold() in {k["name"].casefold() for k in known}:
                     raise ToolError("There is a look with this name already.")
-                body = {"name": save_as, "adjustments": await api.adjustments(*source)}
+                adjustments = await api.adjustments(*source)
+                used = adjustments.get("look")
+                if used:
+                    # A look contains no other one, so its values come into this one.
+                    adjustments = {**used["adjustments"], **adjustments}
+                body = {"name": save_as, "adjustments": adjustments}
                 saved = await api.json("PUT", "/v1/looks", json=body)
                 turn.can_undo(kind="look", name=saved["name"])
+                if used:
+                    return (
+                        f"{step.label}. The photo had a look already. Its values are "
+                        "part of the new one at full strength, except for tools that "
+                        "the photo has settings of its own for."
+                    )
                 return step.label
         if not remove:
             raise ToolError("Give save_as and from_photo, or remove.")
         found = await find_look(remove)
         async with change(f"Removed the look {_quoted(found['name'])}") as step:
             await api("DELETE", f"/v1/looks/{found['id']}")
-            body = {name: found[name] for name in ("name", "adjustments")}
+            body = {name: found[name] for name in ("name", "category", "adjustments")}
             _call(turn, "PUT", "/v1/looks", body)
             return step.label
 
@@ -2304,6 +2315,7 @@ _TOOLS = {
     "colorGrading": "color grading",
     "blackWhite": "black and white",
     "pointColors": "point color",
+    "look": "strength of the look",
 }
 _LABELS = {
     "None": "no color label",

@@ -158,10 +158,19 @@ it('shows the list or the tools of a layer on a phone, which has no room for bot
   choose('Sky')
   expect(screen.queryByRole('list', { name: 'Layers' })).toBeNull()
   expect(tool('Brush')).toBeInTheDocument()
+  // The layer is named above its tools already.
+  expect(screen.queryByText(/^Editing/)).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Back to the layers' }))
   expect(now.local.layer?.name).toBe('Sky')
   choose('Sky')
   expect(tool('Brush')).toBeInTheDocument()
+
+  // Only the panel moves, or the photo would be gone.
+  const page = vi.fn()
+  Element.prototype.scrollIntoView = page
+  fireEvent.click(screen.getByRole('button', { name: 'More' }))
+  expect(screen.getByText('When to show the mask')).toBeInTheDocument()
+  expect(page).not.toHaveBeenCalled()
 })
 
 it('shows and hides the mask with a button in words', () => {

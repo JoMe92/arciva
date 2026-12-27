@@ -38,7 +38,11 @@ export function MaskTools(props: MaskToolsProps) {
   const moreRef = useRef<HTMLDivElement>(null)
   // On a phone, it is below what can be seen.
   useEffect(() => {
-    if (moreShown) moreRef.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' })
+    const more = moreRef.current
+    const panel = more?.closest('.overflow-y-auto')
+    // Only the panel: `scrollIntoView` would also move the page, and the photo out of sight.
+    if (moreShown && more && panel)
+      panel.scrollTop += more.getBoundingClientRect().top - panel.getBoundingClientRect().top
   }, [moreShown])
   const at = local.tool?.type === 'mask' ? local.tool.part : null
   const part = at === null ? undefined : layer.mask[at]
@@ -163,7 +167,7 @@ export function MaskTools(props: MaskToolsProps) {
         </div>
       </div>
       {compact && moreShown ? (
-        <div ref={moreRef} className="scroll-mt-2 pt-2">
+        <div ref={moreRef} className="pt-2">
           {more()}
         </div>
       ) : null}

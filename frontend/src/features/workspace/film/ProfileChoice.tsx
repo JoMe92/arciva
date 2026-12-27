@@ -105,8 +105,11 @@ export function ProfileChoice({
                   <span className="relative block aspect-[3/2] w-full bg-[var(--surface-muted,#F3EBDD)]">
                     <Preview scan={scan} film={printed} />
                   </span>
-                  <span className="line-clamp-2 px-1.5 py-1.5 text-[11px] font-semibold leading-tight text-[var(--text,#1F1E1B)]">
-                    {name}
+                  {/* The space is around the text: inside of it, a third line would be seen. */}
+                  <span className="block px-1.5 py-1.5">
+                    <span className="line-clamp-2 text-[11px] font-semibold leading-tight text-[var(--text,#1F1E1B)]">
+                      {name}
+                    </span>
                   </span>
                 </button>
               ))}

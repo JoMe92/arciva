@@ -159,14 +159,15 @@ export function CropControls({
           {panel.cropped ? t('Change crop') : t('Show the frame on the photo')}
         </button>
       ) : (
-        <div className={`flex items-center gap-2 ${row}`}>
+        // The panel is too narrow for three buttons side by side, so "Reset" gets its own row.
+        <div className={panel ? 'grid grid-cols-2 gap-2' : `flex items-center gap-2 ${row}`}>
           <button type="button" onClick={onCancel} className="btn btn--secondary">
             {t('Cancel')}
           </button>
           <button
             type="button"
             onClick={() => onChange(resetCropDraft(draft))}
-            className="btn btn--plain mx-auto"
+            className={`btn btn--plain ${panel ? 'order-last col-span-2' : 'mx-auto'}`}
           >
             {t('Reset')}
           </button>

@@ -536,6 +536,98 @@ async def test_archives_of_version_0_53_do_not_free_a_photo(
                     there = photos[f"IMG_{name}.dng"][1]
                     assert there.source == source
                     assert await ai_consent.allows(db, there) is sent
+        # The model does not notice that it is a letter.
+        await _allow(client, "photos")
+        ids = [str(photos[f"IMG_{name}.dng"][1].id) for name in ("51", "52")]
+
+        async def says(source):
+            body = {"asset_ids": ids[:1], "source": source}
+            answer = await client.put("/v1/assets/source", json=body)
+            assert answer.status_code == 200, answer.text
+            if source == "phone":
+                values = {"kind": "photo", "kind_by": "model"}
+                await _change(TestSessionLocal, uuid.UUID(ids[0]), **values)
+            async with TestSessionLocal() as db:
+                photo = await db.get(models.Asset, uuid.UUID(ids[0]))
+                return await ai_consent.allows(db, photo)
+
+        assert not await says("phone")
+        await _say(client, ids[0], "photo")
+        async with TestSessionLocal() as db:
+            photo = await db.get(models.Asset, uuid.UUID(ids[0]))
+            assert await ai_consent.allows(db, photo)
+
+
+async def test_a_doubt_ends_when_the_user_says_it_is_not_from_a_phone(
+    client, switched_on, phone_photo, TestSessionLocal  # noqa: F811
+):
+    await _allow(client, "no")
+    photo = await phone_photo(
+        source="unknown", kind=None, kind_by=None, needs_consent="doubt"
+    )
+
+    async def allowed_after(source):
+        body = {"asset_ids": [str(photo)], "source": source}
+        assert (await client.put("/v1/assets/source", json=body)).status_code == 200
+        async with TestSessionLocal() as db:
+            return await ai_consent.allows(db, await db.get(models.Asset, photo))
+
+    assert await allowed_after("not-phone")
+    assert not await allowed_after("unknown")
+    assert not await allowed_after("phone")
+    # What a file demands that is known does not end like this.
+    await _change(TestSessionLocal, photo, needs_consent="yes")
+    assert not await allowed_after("not-phone")
+    # It is not offered for an analysis either.
+    async with TestSessionLocal() as db:
+        await db.execute(
+            delete(models.PhotoAnalysis).where(models.PhotoAnalysis.asset_id == photo)
+        )
+        await db.commit()
+    before = (await client.get("/v1/ai")).json()["new"]
+    await _change(TestSessionLocal, photo, needs_consent=None)
+    assert (await client.get("/v1/ai")).json()["new"] == before + 1
+
+
+@pytest.mark.parametrize("way", ["archive", "duplicate"])
+async def test_what_the_user_said_can_be_taken_back_after_a_move(
+    client,
+    switched_on,  # noqa: F811
+    phone_photo,  # noqa: F811
+    TestSessionLocal,
+    way,
+):
+    await _allow(client, "photos")
+    raw = await phone_photo("IMG_61.dng", needs_consent="yes")
+    await _say(client, raw, "photo")
+    if way == "duplicate":
+        there = await phone_photo("IMG_62.dng", kind_by="user")
+        async with TestSessionLocal() as db:
+            await adopt_duplicate_asset(
+                db,
+                duplicate_asset=await db.get(models.Asset, raw),
+                existing_asset=await db.get(models.Asset, there),
+                storage=PosixStorage.from_env(),
+            )
+    else:
+        created = await client.post("/v1/projects", json={"title": "Moves"})
+        base = f"/v1/projects/{created.json()['id']}"
+        await client.post(f"{base}/assets:link", json={"asset_ids": [str(raw)]})
+        data = (await _download(client, base)).content
+        # As in another account, which does not have the photo.
+        await _purge(TestSessionLocal, raw)
+        answer = await _restore(client, data)
+        async with TestSessionLocal() as db:
+            there = (await _photos(db, answer.json()["id"]))["IMG_61.dng"][1].id
+
+    async def allowed():
+        async with TestSessionLocal() as db:
+            return await ai_consent.allows(db, await db.get(models.Asset, there))
+
+    assert await allowed()
+    await _say(client, there, None)
+    await _change(TestSessionLocal, there, kind="photo", kind_by="model")
+    assert not await allowed()
 
 
 async def test_an_account_without_a_phone_keeps_what_a_moved_photo_demands(

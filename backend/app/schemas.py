@@ -190,6 +190,8 @@ class SecurityEventOut(BaseModel):
 
 # For the photos of a phone: none, all, or without screenshots and documents.
 PhoneConsent = Literal["no", "photos", "yes"]
+# What a photo itself demands, see `ai_consent`.
+Needs = Literal["no", "photos", "said", "doubt", "yes"]
 
 
 class AiState(BaseModel):

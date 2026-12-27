@@ -24,7 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from .. import models
 from ..constants import PHOTO_EXTENSIONS
 from ..imaging import sha256_file
-from ..schemas import PhotoSource
+from ..schemas import Needs, PhotoSource
 from ..storage import ORIGINALS_KEY, PosixStorage, copy_checked
 from ..utils.assets import detect_asset_format
 from ..version import VERSION
@@ -148,7 +148,11 @@ def _same_name(key: str) -> str:
 
 
 def _new_photo(
-    user_id: UUID, key: str, file: Path, source: PhotoSource | None
+    user_id: UUID,
+    key: str,
+    file: Path,
+    source: PhotoSource | None,
+    needs: Needs | None,
 ) -> models.Asset:
     mime = mimetypes.guess_type(file.name)[0] or "application/octet-stream"
     return models.Asset(
@@ -159,6 +163,7 @@ def _new_photo(
         format=detect_asset_format(file.name, mime),
         storage_uri=key,
         source=source,
+        needs_consent=needs,
         # The worker reads it like a photo that is processed again.
         status=models.AssetStatus.QUEUED,
         queued_at=datetime.now(timezone.utc),
@@ -193,6 +198,7 @@ async def compare(
     )
     added = found_again = unknown = 0
     in_doubt: Counter[UUID] = Counter()
+    needed = before.needs_of_files() if before else {}
     for key in sorted(names.values()):
         file = on_drive[key]
         user_id = folders.get(Path(key).parts[1])
@@ -212,7 +218,9 @@ async def compare(
         # computer, the account could have got its first phone after the backup.
         was_here = before is not None and user_id in before.users
         doubt = not was_here or await ai_consent.has_phone(db, user_id)
-        db.add(_new_photo(user_id, key, file, UNKNOWN if doubt else None))
+        source = UNKNOWN if doubt else None
+        needs = needed.get((user_id, key))
+        db.add(_new_photo(user_id, key, file, source, needs))
         added += 1
         if doubt:
             in_doubt[user_id] += 1

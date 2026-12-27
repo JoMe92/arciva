@@ -9,11 +9,11 @@ import logging
 from collections.abc import Iterable, Mapping
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, and_, func, not_, or_, select, update
+from sqlalchemy import ColumnElement, and_, case, func, not_, null, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
-from ..schemas import PhotoSource, SourceFilter
+from ..schemas import Needs, PhotoSource, SourceFilter
 from .known_files import content_keys
 
 logger = logging.getLogger("arciva.source")
@@ -24,6 +24,9 @@ NOT_PHONE: PhotoSource = "not-phone"
 #: Found again without what the database knew, in an account with photos of a phone. Lists
 #: treat it as a photo of a camera, but the AI does not see it without being allowed to.
 UNKNOWN: PhotoSource = "unknown"
+#: In `needs_consent`, see `ai_consent`: the AI needs "yes", until the user says that the
+#: photo is not from a phone.
+DOUBT: Needs = "doubt"
 NO_PAPERS: SourceFilter = "no-screenshots-or-documents"
 
 #: Without accents and in lower case, as the search compares. It adds the plurals of
@@ -112,6 +115,16 @@ async def mark_from_phone(
     return marked
 
 
+def _needs_after(source: PhotoSource | None) -> ColumnElement[str]:
+    needs = models.Asset.needs_consent
+    if source == NOT_PHONE:
+        return case((needs == DOUBT, null()), else_=needs)
+    if source == UNKNOWN:
+        # Only undo says this.
+        return func.coalesce(needs, DOUBT)
+    return needs
+
+
 async def set_source(
     db: AsyncSession,
     user_id: UUID,
@@ -137,7 +150,7 @@ async def set_source(
             .where(
                 asset.id.in_([id_ for id_, value in known.items() if value != source])
             )
-            .values(source=source)
+            .values(source=source, needs_consent=_needs_after(source))
             .execution_options(synchronize_session=False)
         )
         before |= known

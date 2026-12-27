@@ -82,7 +82,9 @@ async def adopt_duplicate_asset(
     )
     if duplicate_asset.edits_pending:
         existing_asset.edits_pending = True
-    await ai_consent.demand(db, existing_asset, ai_consent.demand_of(duplicate_asset))
+    await ai_consent.demand(
+        db, existing_asset, ai_consent.as_needs(duplicate_asset.needs_consent)
+    )
     # Importing a photo again takes it out of the trash.
     existing_asset.trashed_at = None
     link_rows = (

@@ -475,7 +475,8 @@ class Asset(Base):
     keep: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True)
     # The AI needs at least this answer, "photos" or "yes", because of another file of the
     # shot or a source of the merged photo that is gone by now. "said" was "yes" before the
-    # user said what this photo shows. See `ai_consent`.
+    # user said what this photo shows, and "doubt" is "yes" until the user says that it is
+    # not from a phone. See `ai_consent`.
     needs_consent: Mapped[Optional[str]] = mapped_column(String(8), nullable=True)
     # True until the edits that the phone has announced with the upload are here.
     edits_pending: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True)

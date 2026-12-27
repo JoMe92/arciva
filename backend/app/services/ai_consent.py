@@ -30,10 +30,10 @@ from sqlalchemy.orm import aliased
 from .. import db as database
 from .. import models
 from ..constants import VIDEO_FORMATS
-from ..schemas import PhoneConsent, PhotoKind
+from ..schemas import Needs, PhoneConsent, PhotoKind
 from .app_settings import get_app_setting, set_app_setting
 from .pairing import find_files_of_shot, same_shot
-from .photo_source import PHONE, UNKNOWN
+from .photo_source import DOUBT, PHONE, UNKNOWN
 
 #: Apart from the other settings of the analysis. The worker stores those, and could
 #: bring back an old answer.
@@ -42,7 +42,10 @@ PREFIX = "photo_analysis_phone"
 _HAD_PHONE = "had_phone_photos"
 _LEFT_OUT = ("screenshot", "document")
 #: In `needs_consent`: it was "yes", and the user has said since then what the photo shows.
-SAID = "said"
+SAID: Needs = "said"
+#: What can be in `needs_consent`, the least first. "said" only counts together with a kind
+#: of the user, so it has to stay as it is wherever the photo goes.
+_NEEDS: tuple[Needs, ...] = ("no", "photos", SAID, DOUBT, "yes")
 # SQLite limits the number of values in one statement.
 _BATCH = 500
 _WITH_REMOVED = {"include_deleted": True}
@@ -78,23 +81,13 @@ def _enough(consent: PhoneConsent) -> ColumnElement[bool]:
     return or_(needs.in_(("no", "photos")), said)
 
 
-def demand_of(asset: models.Asset) -> PhoneConsent:
-    """What the photo has noted, see `_enough`."""
-    needs = asset.needs_consent
-    if needs == SAID:
-        said = asset.kind_by == "user" and asset.kind not in (None, *_LEFT_OUT)
-        return "photos" if said else "yes"
-    if not needs or needs == "no":
-        return "no"
-    return "photos" if needs == "photos" else "yes"
-
-
 def after_kind(kind: PhotoKind | None, *, undone: bool) -> ColumnElement[str]:
     """`needs_consent` of a photo once the user has said what it shows. Taking that back
     also takes back what it had allowed."""
     needs = models.Asset.needs_consent
     looked = kind is not None and kind not in _LEFT_OUT and not undone
-    return case((needs.in_(("yes", SAID)), SAID if looked else "yes"), else_=needs)
+    strict = needs.in_(("yes", SAID, DOUBT))
+    return case((strict, SAID if looked else "yes"), else_=needs)
 
 
 def may_wait(consent: PhoneConsent) -> ColumnElement[bool]:
@@ -213,25 +206,29 @@ async def _least(db: AsyncSession, asset: models.Asset, rule: Rule) -> PhoneCons
 
 async def demanded_by_others(
     db: AsyncSession, photos: Sequence[models.Asset]
-) -> dict[UUID, PhoneConsent]:
+) -> dict[UUID, Needs]:
     """What must go along if photos leave without the files that protect them here.
 
     What a photo says about itself is not part of it: the user can still correct that.
     """
     if not photos or not await has_phone(db, photos[0].user_id):
         return {}
-    found: dict[UUID, PhoneConsent] = {
-        photo.id: demand_of(photo) for photo in photos if photo.needs_consent
-    }
+    found = {photo.id: as_needs(photo.needs_consent) for photo in photos}
+    found = {id_: needs for id_, needs in found.items() if needs != "no"}
     depends = await _that_depend(db, photos[0].user_id, [photo.id for photo in photos])
     for photo in photos:
         if photo.id not in depends:
             continue
         rule = may_wait if photo.source == PHONE else may_see
         needs = await _least(db, photo, rule)
-        if needs != "no" and needs != await _own(db, photo, rule):
-            found[photo.id] = needs
+        if needs != await _own(db, photo, rule):
+            found[photo.id] = max(needs, found.get(photo.id, "no"), key=_NEEDS.index)
     return found
+
+
+def as_needs(value: str | None) -> Needs:
+    """Also for a value of a newer version, which this one does not understand."""
+    return next((needs for needs in _NEEDS if needs == value), "yes" if value else "no")
 
 
 async def _that_depend(
@@ -268,9 +265,7 @@ async def _own(db: AsyncSession, asset: models.Asset, rule: Rule) -> PhoneConsen
     return "yes"
 
 
-async def demand(
-    db: AsyncSession, asset: models.Asset, needs: PhoneConsent | None
-) -> None:
+async def demand(db: AsyncSession, asset: models.Asset, needs: Needs | None) -> None:
     """Keep what another server or account said about it. It never becomes less."""
     if needs:
         await _note(db, asset, needs)
@@ -354,8 +349,8 @@ async def _keep_in_mind(
     await _note(db, file, await _least(db, lost, rule))
 
 
-async def _note(db: AsyncSession, asset: models.Asset, needs: PhoneConsent) -> None:
-    if _ORDER.index(needs) <= _ORDER.index(demand_of(asset)):
+async def _note(db: AsyncSession, asset: models.Asset, needs: Needs) -> None:
+    if _NEEDS.index(needs) <= _NEEDS.index(as_needs(asset.needs_consent)):
         return
     # Before the next photo is asked, which can depend on this one.
     asset.needs_consent = needs
@@ -369,7 +364,10 @@ class Marks(NamedTuple):
     source: str | None
     kind: str | None
     kind_by: str | None
-    needs: PhoneConsent
+    needs: Needs
+    #: The file on the drive.
+    key: str | None
+    is_film: bool
 
 
 class Remembered(NamedTuple):
@@ -379,6 +377,16 @@ class Remembered(NamedTuple):
     had_phone: frozenset[UUID]
     answers: dict[UUID, PhoneConsent]
     photos: dict[UUID, Marks]
+    #: For a photo, the other files of its shot with marks.
+    shots: dict[UUID, list[UUID]]
+
+    def needs_of_files(self) -> dict[tuple[UUID, str], Needs]:
+        """By account and file, for photos that the backup does not know."""
+        return {
+            (marks.user_id, marks.key): marks.needs
+            for marks in self.photos.values()
+            if marks.key and marks.needs != "no"
+        }
 
 
 _ORDER: tuple[PhoneConsent, ...] = ("no", "photos", "yes")
@@ -402,7 +410,23 @@ async def before_restore(db: AsyncSession) -> Remembered:
                 answers[user_id] = await load(db, user_id)
     photos = await _marks(db)
     had_phone.update(marks.user_id for marks in photos.values())
-    return Remembered(users, frozenset(had_phone), answers, photos)
+    shots = await _shots(db, list(photos))
+    return Remembered(users, frozenset(had_phone), answers, photos, shots)
+
+
+async def _shots(db: AsyncSession, ids: list[UUID]) -> dict[UUID, list[UUID]]:
+    asset, other = models.Asset, aliased(models.Asset)
+    found: dict[UUID, list[UUID]] = {}
+    for start in range(0, len(ids), _BATCH):
+        rows = await db.execute(
+            select(asset.id, other.id)
+            .join(other, same_shot(asset, other))
+            .where(asset.id.in_(ids[start : start + _BATCH])),
+            execution_options=_WITH_REMOVED,
+        )
+        for id_, file in rows:
+            found.setdefault(file, []).append(id_)
+    return found
 
 
 async def _marks(db: AsyncSession) -> dict[UUID, Marks]:
@@ -425,19 +449,33 @@ async def _marks(db: AsyncSession) -> dict[UUID, Marks]:
         getattr(asset, name) if name in there else null().label(name) for name in names
     )
     rows = await db.execute(
-        select(asset.id, asset.user_id, *columns).where(marked),
+        select(
+            asset.id, asset.user_id, asset.storage_uri, asset.format, *columns
+        ).where(marked),
         execution_options=_WITH_REMOVED,
     )
     return {
         id_: Marks(
-            user_id,
-            source,
-            kind,
-            by,
-            demand_of(models.Asset(kind=kind, kind_by=by, needs_consent=needs)),
+            *(user_id, source, kind, by, as_needs(needs), key),
+            is_film=(format_ or "").upper() in VIDEO_FORMATS,
         )
-        for id_, user_id, source, kind, by, needs in rows
+        for id_, user_id, key, format_, source, kind, by, needs in rows
     }
+
+
+def _demanded(lost: Marks, by_phone: bool) -> PhoneConsent:
+    """What a file demands of another one of its shot, as `may_wait` for a photo of the
+    phone and `may_see` for others. It is not in the database any more."""
+    said = lost.kind_by == "user" and lost.kind not in (None, *_LEFT_OUT)
+    needs_all = lost.needs in ("yes", DOUBT) or (lost.needs == SAID and not said)
+    if needs_all or lost.source == UNKNOWN:
+        return "yes"
+    if lost.source != PHONE:
+        return "no" if lost.needs == "no" else "photos"
+    looked = lost.kind and (lost.is_film or lost.kind_by in ("model", "ai", "user"))
+    if lost.kind in _LEFT_OUT or not (by_phone or looked):
+        return "yes"
+    return "photos"
 
 
 async def doubt_others(db: AsyncSession, before: Remembered | None) -> None:
@@ -471,17 +509,41 @@ async def after_restore(db: AsyncSession, before: Remembered) -> None:
             marks = before.photos[photo.id]
             if marks.user_id == photo.user_id:
                 await _take_back(db, photo, marks)
+    await _miss_files(db, before)
+
+
+async def _miss_files(db: AsyncSession, before: Remembered) -> None:
+    """The backup does not know every file of a shot. Such a file comes back without a
+    capture time at first, and nobody knows any more what it shows."""
+    ids = list(
+        {*before.shots, *(id_ for files in before.shots.values() for id_ in files)}
+    )
+    there: set[UUID] = set()
+    for start in range(0, len(ids), _BATCH):
+        there.update(
+            await db.scalars(
+                select(models.Asset.id).where(
+                    models.Asset.id.in_(ids[start : start + _BATCH])
+                ),
+                execution_options=_WITH_REMOVED,
+            )
+        )
+    for id_, files in before.shots.items():
+        lost = [before.photos[file] for file in files if file not in there]
+        if not lost or id_ not in there:
+            continue
+        if photo := await _get(db, lost[0].user_id, id_):
+            by_phone = photo.source == PHONE
+            demands = (_demanded(marks, by_phone) for marks in lost)
+            await _note(db, photo, max(demands, key=_ORDER.index))
 
 
 async def _take_back(db: AsyncSession, photo: models.Asset, marks: Marks) -> None:
     """The backup can be older than what was said about a photo since then."""
     if marks.source in (PHONE, UNKNOWN):
         photo.source = marks.source
-    if (
-        photo.source == PHONE
-        and photo.kind not in _LEFT_OUT
-        and (marks.kind in _LEFT_OUT or not photo.kind)
-    ):
+    # Also if the user has taken back what the backup says.
+    if photo.source == PHONE and photo.kind not in _LEFT_OUT:
         photo.kind, photo.kind_by = marks.kind, marks.kind_by
     await _note(db, photo, marks.needs)
 

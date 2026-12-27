@@ -102,7 +102,7 @@ class SavedPhoto(BaseModel):
     kind_by: schemas.KindBy | None = None
     keep: bool | None = None
     #: What the AI needs to see it, because of files that may stay behind.
-    needs_consent: schemas.PhoneConsent | None = None
+    needs_consent: schemas.Needs | None = None
     is_preview: bool = False
     preview_order: int | None = None
     #: The photo on top of the stack.
@@ -527,6 +527,11 @@ def _keep_images(storage: PosixStorage, asset_id: UUID, images: dict[str, bytes]
         part.replace(path)
 
 
+#: A file of its shot could have stayed behind, which shows a document. If the user has said
+#: that it is not from a phone, that counts.
+_NEEDS_OF_OLD: dict[str, schemas.Needs] = {PHONE: "yes", UNKNOWN: ai_consent.DOUBT}
+
+
 async def _asset_for(
     db: AsyncSession, storage: PosixStorage, user_id: UUID, item: _Arrived
 ) -> tuple[models.Asset, bool]:
@@ -563,7 +568,7 @@ async def _asset_for(
         kind=photo.kind,
         kind_by=photo.kind_by if photo.kind else None,
         keep=photo.keep or None,
-        needs_consent=None if is_told or source != PHONE else "yes",
+        needs_consent=None if is_told else _NEEDS_OF_OLD.get(source),
     )
     key, existing = await find_content_key(db, asset, item.sha256)
     if existing is None:

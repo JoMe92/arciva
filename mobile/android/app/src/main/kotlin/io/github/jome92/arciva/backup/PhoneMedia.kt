@@ -63,7 +63,10 @@ class PhoneMedia(context: Context) {
     }
 
     /** The newest first. Without files that other apps are still writing. */
-    fun photos(): List<PhonePhoto> = all.get(state()) { read() }.orEmpty()
+    fun photos(): List<PhonePhoto> = photosIfKnown().orEmpty()
+
+    /** Null if Android does not answer. */
+    fun photosIfKnown(): List<PhonePhoto>? = all.get(state()) { query("") }
 
     /** Another one after every change of what [photos] says. Null if nobody can tell. */
     private fun state(): Any? {
@@ -73,11 +76,9 @@ class PhoneMedia(context: Context) {
         return gallery.generation?.let { listOf(gallery.version, it, gallery.volumes) }
     }
 
-    /** Null if Android does not answer. With `ids`, only these. */
-    fun read(ids: Collection<Long>? = null): List<PhonePhoto>? {
-        if (ids != null) return ids.chunked(IDS_AT_ONCE).flatMap { query(" AND ${FileColumns._ID} IN (${it.joinToString()})") ?: return null }
-        return query("")
-    }
+    /** Only these. Null if Android does not answer. */
+    fun read(ids: Collection<Long>): List<PhonePhoto>? =
+        ids.chunked(IDS_AT_ONCE).flatMap { query(" AND ${FileColumns._ID} IN (${it.joinToString()})") ?: return null }
 
     /** What is new or was changed after this state of the list, see [GalleryState.generation]. */
     @RequiresApi(Build.VERSION_CODES.R)

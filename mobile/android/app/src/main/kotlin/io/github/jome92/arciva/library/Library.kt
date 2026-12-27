@@ -85,7 +85,7 @@ class Library(private val context: Context, val store: LibraryStore = LibrarySto
     }
 
     private fun refreshAll(scope: String, account: String?, rules: List<Rule>, before: GalleryState, end: Long): Refreshed {
-        val photos = media.read() ?: return Refreshed(0, 0, 0, 0, 0)
+        val photos = media.photosIfKnown() ?: return Refreshed(0, 0, 0, 0, 0)
         return follow(scope, account, rules, photos, before, GalleryState.of(context), end)!!
     }
 

@@ -476,7 +476,7 @@ const texts: Texts = {
   '10 × 15 cm': '10 × 15 cm',
   '13 × 18 cm': '13 × 18 cm',
   'US Letter': 'US Letter',
-  // features/workspace/quickFixState.ts
+  // features/workspace/edits/
   Calibration: 'Kalibrierung',
   'Lookup table': 'Farbtabelle',
   // features/workspace/socialCanvas.ts

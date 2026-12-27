@@ -214,8 +214,8 @@ async def _take(
     if len(json.dumps(reading.metadata)) > MOST_READING_BYTES:
         raise NotTaken("The data of this photo is too large.")
     asset.pixel_format = asset.format
-    # Photos with the same picture of the camera can be different ones, and what is known
-    # already is deleted at home.
+    # RAW files with the same picture of the camera can be different photos, and the second
+    # one would not come into the library.
     if Path(photo.name).suffix.lower() not in RAW_EXTENSIONS or reading.developed:
         asset.pixel_hash = reading.pixel_hash
     if same := await _same_pixels(db, asset):

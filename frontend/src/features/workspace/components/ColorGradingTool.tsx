@@ -140,7 +140,7 @@ const SmallWheel = memo(function SmallWheel({
         className={`wide-bar flex items-center ${
           isBeside
             ? 'w-16 flex-shrink-0 flex-col'
-            : `mt-1 ${isRow ? 'justify-center' : 'justify-between'}`
+            : `mt-1 ${isRow ? 'justify-center' : 'flex-wrap justify-between'}`
         }`}
       >
         <button
@@ -150,7 +150,7 @@ const SmallWheel = memo(function SmallWheel({
           aria-description={brightness}
           title={brightness ? `${enlarge} (${brightness})` : enlarge}
           onClick={() => onEnlarge(part)}
-          className={`btn btn--plain btn--compact relative min-w-0 max-w-full flex-shrink gap-1 px-1 ${
+          className={`btn btn--plain btn--compact relative max-w-full gap-1 px-1 ${
             isBeside || isRow ? '' : '-ml-1'
           }`}
         >
@@ -160,7 +160,7 @@ const SmallWheel = memo(function SmallWheel({
               aria-hidden="true"
               className="absolute right-0 top-1 h-1.5 w-1.5 rounded-full bg-primary"
             />
-          ) : isRow || isBeside ? null : (
+          ) : form !== 'full' ? null : (
             <EnlargeIcon className="h-4 w-4 flex-shrink-0 text-text-muted" />
           )}
         </button>
@@ -216,8 +216,14 @@ function LargeWheel({ layout, ...props }: WheelProps & { layout: WheelLayout['la
         <Wheel {...props} />
       </div>
       <div className="min-w-0 flex-1">
-        <div className={`wide-bar flex items-center gap-1 ${isBeside ? '' : 'mt-1'}`}>
-          <span className="min-w-0 flex-1 truncate text-footnote font-semibold">{label}</span>
+        <div className={`wide-bar flex items-center gap-1 ${isBeside ? '' : 'mt-1 flex-wrap'}`}>
+          <span
+            className={`min-w-0 truncate text-footnote font-semibold ${
+              isBeside ? 'flex-1' : 'flex-auto'
+            }`}
+          >
+            {label}
+          </span>
           <button
             ref={back}
             type="button"

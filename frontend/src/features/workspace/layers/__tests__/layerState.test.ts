@@ -21,10 +21,12 @@ import {
   isBlank,
   isReversed,
   MAX_LAYERS,
+  MAX_MASK_PARTS,
   moveLayer,
+  partFor,
   withNewPart,
 } from '../layerState'
-import type { Layer, MaskType, RetouchStep } from '../types'
+import type { Layer, MaskPart, MaskType, RetouchStep } from '../types'
 
 const layer = (id: string, type: Exclude<MaskType, 'image'> = 'linear'): Layer => ({
   id,
@@ -143,5 +145,41 @@ describe('a mask', () => {
     expect(isReversed({ ...linear, invert: true })).toBe(true)
     expect(isReversed({ ...linear, op: 'subtract' })).toBe(true)
     expect(isReversed({ ...linear, op: 'subtract', invert: true })).toBe(false)
+  })
+})
+
+describe('the part with which a tool goes on', () => {
+  const [gradient, brush, circle] = [
+    createMaskPart('linear'),
+    createMaskPart('brush'),
+    createMaskPart('radial'),
+  ]
+  const painted: MaskPart = { type: 'brush', strokes: heal.type === 'heal' ? heal.strokes : [] }
+  const takes = (part: MaskPart): MaskPart => ({ ...part, op: 'subtract' })
+
+  it('is the one that does the same already', () => {
+    expect(partFor([gradient, painted], 'linear', false)).toEqual({ at: 0 })
+    expect(partFor([gradient, takes(circle)], 'radial', true)).toEqual({ at: 1 })
+    // What only the brush has made, the brush also erases.
+    expect(partFor([painted], 'brush', true)).toEqual({ at: 0 })
+  })
+
+  it('is a new one on top if a later part would undo the strokes', () => {
+    expect(partFor([painted, takes(circle)], 'brush', false)).toEqual({
+      mask: [painted, takes(circle), { ...brush, op: 'add' }],
+    })
+    expect(partFor([gradient], 'brush', true)).toEqual({ mask: [gradient, takes(brush)] })
+  })
+
+  it('takes the place of a brush that has painted nothing', () => {
+    expect(partFor([gradient, takes(brush)], 'radial', true)).toEqual({
+      mask: [gradient, takes(circle)],
+    })
+  })
+
+  it('is missing if the mask is full', () => {
+    const full = Array.from({ length: MAX_MASK_PARTS }, () => gradient)
+    expect(partFor(full, 'radial', false)).toBeNull()
+    expect(partFor(full, 'linear', false)).toEqual({ at: MAX_MASK_PARTS - 1 })
   })
 })

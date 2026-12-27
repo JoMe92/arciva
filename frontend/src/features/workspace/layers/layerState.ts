@@ -6,12 +6,26 @@ export const MAX_LAYERS = 16
 export const MAX_MASK_PARTS = 20
 
 export const MASK_NAMES: Record<MaskType, string> = {
-  linear: t('Linear gradient'),
-  radial: t('Radial gradient'),
+  linear: t('Gradient'),
+  radial: t('Circle'),
   brush: t('Brush'),
   image: t('Object'),
   luma: t('Brightness'),
   color: t('Color'),
+}
+
+/** What a new layer begins with. A template of a layer names it with the same words. */
+export type LayerStart = Exclude<MaskType, 'image'> | 'object' | 'background' | 'whole'
+
+export const START_NAMES: Record<LayerStart, string> = {
+  object: MASK_NAMES.image,
+  background: t('Background'),
+  brush: MASK_NAMES.brush,
+  linear: MASK_NAMES.linear,
+  radial: MASK_NAMES.radial,
+  luma: MASK_NAMES.luma,
+  color: MASK_NAMES.color,
+  whole: t('Whole photo'),
 }
 
 /** A new part, placed so that all of its handles are on the photo. */
@@ -86,6 +100,39 @@ export const isBlank = (mask: MaskPart[]) =>
 export function withNewPart(mask: MaskPart[], part: MaskPart): MaskPart[] {
   const adds = (part.op ?? 'add') === 'add'
   return adds && isBlank(mask) ? [part] : [...mask, part]
+}
+
+/** A brush on top that has painted nothing yet, and only waits. */
+const isUnused = (part: MaskPart | undefined) =>
+  part?.type === 'brush' && !part.strokes.length && !part.invert
+
+/**
+ * The part with which a tool goes on, or null if there is none and room for no other. A brush
+ * needs one that no later part undoes: what it adds has to be seen, and what it takes away has
+ * to be gone, whatever made it.
+ */
+export function partFor(
+  mask: MaskPart[],
+  type: MaskType,
+  remove: boolean
+): { at: number } | { mask: MaskPart[] } | null {
+  const takes = ({ op }: MaskPart) => op === 'subtract'
+  if (type === 'brush') {
+    // It erases what it painted itself.
+    if (mask.length === 1 && mask[0].type === 'brush') return { at: 0 }
+    for (let at = mask.length - 1; at >= 0 && takes(mask[at]) === remove; at--) {
+      if (mask[at].op === 'intersect') break
+      if (mask[at].type === 'brush') return { at }
+    }
+  } else {
+    const at = mask.findLastIndex((part) => part.type === type && takes(part) === remove)
+    if (at >= 0) return { at }
+  }
+  const rest = mask.length > 1 && isUnused(mask.at(-1)) ? mask.slice(0, -1) : mask
+  if (rest.length >= MAX_MASK_PARTS) return null
+  // An object has to be found first.
+  if (type === 'image') return { mask: rest }
+  return { mask: withNewPart(rest, { ...createMaskPart(type), op: remove ? 'subtract' : 'add' }) }
 }
 
 /**

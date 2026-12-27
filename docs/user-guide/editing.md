@@ -89,26 +89,35 @@ A layer has its own exposure, colours, levels, curves, HSL, point colours, black
 
 On a computer, the layers are at the top of **Edit** and stay there while you scroll. On a phone, they are the tool **Layers**.
 
-1. Press **+**. This makes a layer that applies nowhere yet, and the brush is ready. The arrow beside it has two other ways to begin: a layer that is filled, and **Tap an object**.
-2. Paint on the photo, or choose another tool for the mask:
+1. Press **New layer**, and choose what you want to edit:
 
-| Tool | What it covers |
+| Choice | What the layer covers |
 | --- | --- |
+| **Object** | What you tap in the photo, such as a person or a car. |
+| **Background** | All but the object that you tap. |
 | **Brush** | What you paint. |
-| **Eraser** | Takes it away again. On a filled layer or a gradient, it makes a hole. |
-| **Linear gradient** | One side of the photo with a soft change, good for the sky. |
-| **Radial gradient** | An ellipse, good for faces. |
+| **Gradient** | One side of the photo with a soft change, good for the sky. |
+| **Circle** | An ellipse, good for faces. |
 | **Brightness** | Only dark, medium or bright places. |
 | **Color** | All places with the colour that you tap. |
-| **Object** | What you tap in the photo, such as a person or a car. Tap again to add places, or choose **Take away**. **Smaller** and **Larger** switch between a part and the whole. |
+| **Whole photo** | Everything. |
 
-3. Use the other tools as usual. They change only the chosen layer. Those with a coloured edge work on it, and the gray ones are only for the whole photo. **Photo**, below the layers, leads back to the whole photo. On a phone, only the tools that work on a layer are shown then, and **Whole photo** above them leads back.
+2. Do what the sentence on the photo says: tap, paint, or drag the points.
+3. Use the other tools as usual. They change only the chosen layer. Those with a coloured edge work on it, and the gray ones are only for the whole photo. On a phone, only the tools that work on a layer are shown then.
 
-In the list, the layer on top lies on the others. The check mark shows or hides a layer, the small picture is its mask, and a dot says that it changes something. Drag a layer by its dots to move it, and double-click its name to change it. **⋮** has the rest: duplicate, invert or clear the mask, copy the mask of another layer, delete.
+**Photo**, below all layers, is your photo itself, with how it was developed and how many tools have changed it. It cannot be moved or hidden. A tap on it leads back to the edits of the whole photo, on a phone also **Whole photo** above the tools.
 
-The button with the ellipse, or `M`, decides when you see the mask: always, only while you change it, or never. Choose another colour there if red is hard to see on the photo.
+### Change the mask
 
-Under **Mask parts**, a mask can have several parts with **Add area**, **Subtract** and **Intersect**, for example a gradient for the sky without the tree in front of it. The opacity makes a whole layer weaker. [Keys for layers](shortcuts.md#in-a-project)
+The mask is where a layer applies. Choose the layer, and then a tool below it:
+
+- **Add** and **Remove** say what the tools do. To take a tree out of a gradient for the sky, choose **Remove**, then **Object**, and tap the tree. With **Remove** and **Brush**, you erase.
+- **Object:** after the first tap, tap beside the object to add something, and on it to take that away. **Only this part** and **The whole object** choose how much the last tap means. If neither is marked, the size is between them. Press the marked one again to go back to it.
+- **Show mask**, or `M`, covers the photo in a colour where the layer applies.
+- **Opacity** makes the whole layer weaker.
+- **More** has the rest: more sliders of the tool, **Invert this area**, a second area of the same kind, an area that limits the mask, and the list of all areas. There you also choose when you see the mask, and in which colour, if red is hard to see on the photo.
+
+In the list, the layer on top lies on the others. The eye shows or hides a layer, the small picture is its mask, and a dot says that it changes something. Drag a layer by its dots to move it, and double-click its name to change it. **⋮** has the rest: duplicate, invert or clear the mask, copy the mask of another layer, delete. [Keys for layers](shortcuts.md#in-a-project)
 
 ## Retouch: remove, heal, clone and dust
 

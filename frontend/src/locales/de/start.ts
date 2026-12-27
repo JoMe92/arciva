@@ -738,10 +738,10 @@ const texts: Texts = {
   // shared/shortcuts.ts
   'With a layer chosen': 'Mit gewählter Ebene',
   'Brush for the mask': 'Pinsel für die Maske',
-  'Eraser for the mask': 'Radierer für die Maske',
+  'Take away from the mask with the brush': 'Mit dem Pinsel von der Maske wegnehmen',
   'Hold Alt': 'Alt halten',
-  'Change between brush and eraser': 'Zwischen Pinsel und Radierer wechseln',
-  'Show the mask always, while painting, or never': 'Maske immer, beim Malen oder nie anzeigen',
+  'Change between adding and taking away': 'Zwischen Dazunehmen und Wegnehmen wechseln',
+  'Show or hide the mask': 'Maske zeigen oder ausblenden',
   'Smaller or larger brush, also for repairs': 'Pinsel kleiner oder größer, auch beim Retuschieren',
   'Enter ¦ key': 'Eingabe',
   'Delete ¦ key': 'Entf',

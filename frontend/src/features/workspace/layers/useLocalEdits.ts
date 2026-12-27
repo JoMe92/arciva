@@ -28,15 +28,18 @@ import {
   emptyMask,
   freeName,
   invertMask,
-  MASK_NAMES,
   MAX_LAYERS,
   MAX_MASK_PARTS,
   moveLayer,
   newId,
+  partFor,
   placeLayer,
+  START_NAMES,
   withNewPart,
+  type LayerStart,
 } from './layerState'
 import { useMaskDisplay } from './maskDisplay'
+import { isEmpty, isInside, storedMask, withObject } from './objectPlaces'
 import { hslOf, stepsBeforePointColors } from './pointColor'
 import { colorAt, loadPixels, photoPixels } from './photoPixels'
 import type { ImageMask, Layer, MaskPart, MaskType, Position, RetouchStep, Stroke } from './types'
@@ -48,7 +51,7 @@ export type RetouchKind = 'heal' | 'clone' | 'remove' | 'dust'
 export type PhotoTool =
   | { type: 'mask'; part: number }
   /** Chooses an object for a new layer, or for a new part of the chosen one. */
-  | { type: 'object'; op: MaskPart['op'] | null }
+  | { type: 'object'; op: MaskPart['op'] | null; background?: boolean }
   /** Takes a color for a new point color, or for the one at `index`. */
   | { type: 'point'; index: number | null }
   /** Takes the value of a scan of film that becomes black or white. */
@@ -59,10 +62,20 @@ export type PhotoTool =
 type Finding = {
   /** The name of the mask. */
   image: string
+  /** The mask itself, as large as the photo is looked at. */
+  mask: Uint8Array
+  /** Where was tapped, and whether that added something. */
   points: ObjectPoint[]
+  /** What the last tap has found: answers of different size. */
   found: FoundObject
+  /** The one that is used, and the one that the model likes most. */
   answer: number
+  best: number
+  /** The mask before the last tap. */
+  before: Uint8Array | null
 }
+/** How much of an object the last tap means. */
+export type ObjectReach = 'part' | 'whole'
 
 /** The dust in a photo, as long as it is open. */
 type DustSearch = { assetId: string; spots: FoundDust[]; ratio: number; sensitivity: number }
@@ -75,16 +88,36 @@ type Session = {
   step: number | null
   /** The mask is being changed, so the photo shows where the layer applies. */
   showMask: boolean
+  /** The user does not want to see it until they ask for it again, not even while painting. */
+  hideMask: boolean
 }
 
 /** Gives back the step of the history, for a notice with "Undo". */
 type Change = (updater: (prev: QuickFixState) => QuickFixState, description?: string) => unknown
-type NewPart = Exclude<MaskType, 'image'>
 const PREVIEW_EDGE = 1024
 /** Who only looks through photos with an open tool does not prepare each of them. */
 const PREPARE_AFTER_MS = 300
 
 const inPhoto = (value: number) => value >= 0 && value <= 1
+
+/** A layer on top of the others that changes nothing yet. */
+const newLayer = (start: LayerStart, mask: MaskPart[], { layers }: QuickFixState): Layer => ({
+  id: newId(),
+  name: freeName(START_NAMES[start], layers),
+  enabled: true,
+  opacity: 1,
+  look: createLayerLook(),
+  mask,
+})
+
+/** Null if there is only one answer. Neither, if it is one between them. */
+function reachOf(finding: Finding | null): ObjectReach | 'between' | null {
+  if (!finding) return null
+  const sizes = answersBySize(finding.found)
+  if (sizes.length < 2) return null
+  const at = sizes.indexOf(finding.answer)
+  return at === 0 ? 'part' : at === sizes.length - 1 ? 'whole' : 'between'
+}
 
 /** Without a similar place nearby, the one beside it. */
 function placeBeside({ points, radius }: Stroke): Position {
@@ -132,7 +165,7 @@ export function useLocalEdits({
     () =>
       stored && stored.assetId === assetId
         ? stored
-        : { assetId, layerId: null, tool: null, step: null, showMask: false },
+        : { assetId, layerId: null, tool: null, step: null, showMask: false, hideMask: false },
     [assetId, stored]
   )
   const layer = state?.layers.find(({ id }) => id === session.layerId) ?? null
@@ -195,56 +228,61 @@ export function useLocalEdits({
   )
 
   return useMemo(() => {
-    /** `null` covers the whole photo, and `empty` nothing until something is painted. */
-    const addLayer = (type: MaskType | 'empty' | null) => {
+    /** Adds a layer that is ready to be used. One for an object is made once it is found. */
+    const addLayer = (start: LayerStart) => {
       if (!state || state.layers.length >= MAX_LAYERS) return
-      if (type === 'image') {
-        setErase(false)
-        // The layer is made once there is an object.
-        return update({ layerId: null, tool: { type: 'object', op: null }, step: null })
-      }
-      const created: Layer = {
-        id: newId(),
-        name: freeName(type && type !== 'empty' ? MASK_NAMES[type] : t('Layer'), state.layers),
-        enabled: true,
-        opacity: 1,
-        look: createLayerLook(),
-        mask: type === 'empty' ? emptyMask() : type ? [createMaskPart(type)] : [],
-      }
-      onChange((prev) => ({ ...prev, layers: [...prev.layers, created] }), t('Add layer'))
       setErase(false)
+      if (start === 'object' || start === 'background')
+        return update({
+          layerId: null,
+          tool: { type: 'object', op: null, background: start === 'background' },
+          step: null,
+          hideMask: false,
+        })
+      const created = newLayer(start, start === 'whole' ? [] : [createMaskPart(start)], state)
+      onChange((prev) => ({ ...prev, layers: [...prev.layers, created] }), t('Add layer'))
       update({
         layerId: created.id,
-        tool: type ? { type: 'mask', part: 0 } : null,
+        tool: start === 'whole' ? null : { type: 'mask', part: 0 },
         step: null,
-        showMask: Boolean(type),
+        showMask: start !== 'whole',
+        hideMask: false,
       })
     }
 
     const addPart = (type: MaskType, op: MaskPart['op']) => {
       if (!layer || layer.mask.length >= MAX_MASK_PARTS) return
-      if (type === 'image') {
-        setErase(false)
-        return update({ tool: { type: 'object', op } })
-      }
-      const part = { ...createMaskPart(type), op }
-      const mask = withNewPart(layer.mask, part)
-      changeLayer(layer.id, (prev) => ({ ...prev, mask }), t('Change mask'))
       setErase(op === 'subtract')
-      update({ tool: { type: 'mask', part: mask.length - 1 }, showMask: true })
+      if (type === 'image') return update({ tool: { type: 'object', op }, step: null })
+      const mask = withNewPart(layer.mask, { ...createMaskPart(type), op })
+      changeLayer(layer.id, (prev) => ({ ...prev, mask }), t('Change mask'))
+      update({ tool: { type: 'mask', part: mask.length - 1 }, step: null, showMask: true })
     }
 
-    /** Goes on with a part of this kind, or makes one. The eraser is a brush as well. */
-    const startMask = (kind: MaskType | 'eraser') => {
+    /** Goes on with a part of this kind that adds or takes away, or makes one. */
+    const startMask = (type: MaskType, remove = erase) => {
       if (!layer) return
-      const type = kind === 'eraser' ? 'brush' : kind
-      const own = layer.mask.flatMap((part, at) => (part.type === type ? at : []))
-      const open = tool?.type === 'mask' ? tool.part : -1
-      const adding = own.filter((at) => layer.mask[at].op !== 'subtract')
-      const at = own.includes(open) ? open : (kind === 'brush' ? adding : own).at(-1)
-      if (at === undefined) return addPart(type, kind === 'eraser' ? 'subtract' : 'add')
-      update({ tool: { type: 'mask', part: at }, step: null, showMask: true })
-      setErase(kind === 'eraser')
+      const found = partFor(layer.mask, type, remove)
+      if (!found) return
+      setErase(remove)
+      if ('at' in found)
+        return update({ tool: { type: 'mask', part: found.at }, step: null, showMask: true })
+      const { mask } = found
+      if (type === 'image')
+        return update({ tool: { type: 'object', op: remove ? 'subtract' : 'add' }, step: null })
+      changeLayer(layer.id, (prev) => ({ ...prev, mask }), t('Change mask'))
+      update({ tool: { type: 'mask', part: mask.length - 1 }, step: null, showMask: true })
+    }
+
+    /** What the tools do from now on: they add to the mask, or take away from it. */
+    const setRemoving = (remove: boolean) => {
+      if (chosenPart?.type === 'brush') return startMask('brush', remove)
+      setErase(remove)
+      // An object says by itself what a tap does, and a gradient stays what it is. The next tool
+      // that is chosen takes away.
+      if (chosenPart && (chosenPart.op === 'subtract') !== remove) update({ tool: null })
+      if (tool?.type === 'object' && tool.op)
+        update({ tool: { type: 'object', op: remove ? 'subtract' : 'add' } })
     }
     const setMask = (id: string, change: (mask: MaskPart[]) => MaskPart[], description: string) =>
       changeLayer(id, (prev) => ({ ...prev, mask: change(prev.mask) }), description)
@@ -261,10 +299,25 @@ export function useLocalEdits({
       ...prev,
       retouch: prev.retouch.map((old, at) => (at === index ? step : old)),
     })
-    const storeMask = async (found: FoundObject, answer: number): Promise<string> => {
+    /** Stores the mask with what a tap has found, or without it. */
+    const storeObject = async (
+      { points, found, before, best }: Omit<Finding, 'image' | 'mask' | 'answer'>,
+      answers: number[],
+      signal: AbortSignal
+    ): Promise<string> => {
       const photo = await photoPixels(source!.url, PREVIEW_EDGE, source!.film)
-      const mask = await exactMask(found.masks[answer], photo)
-      return storeEditImage(source!.assetId, await encodePng(mask, photo.width, photo.height))
+      const adds = points.at(-1)?.keep ?? true
+      for (const answer of answers) {
+        const mask = withObject(before, await exactMask(found.masks[answer], photo), adds)
+        signal.throwIfAborted()
+        if (isEmpty(mask)) continue
+        const png = await encodePng(mask, photo.width, photo.height)
+        const image = await storeEditImage(source!.assetId, png)
+        signal.throwIfAborted()
+        setFinding({ image, mask, points, found, before, best, answer })
+        return image
+      }
+      throw new NothingFound(t('Nothing would be left of the object. Please tap another place.'))
     }
     /** Shows a change while it is being made, and saves it once it is `done`. */
     const change = (
@@ -286,6 +339,7 @@ export function useLocalEdits({
       /** Whether the photo shows where the layer applies. */
       showMask:
         Boolean(layer?.mask.length) &&
+        !session.hideMask &&
         (display.view === 'always' || (display.view === 'painting' && session.showMask)),
       display,
       setDisplay,
@@ -309,19 +363,29 @@ export function useLocalEdits({
       /** Where the chosen object was tapped. */
       points: currentFinding?.points ?? [],
       setBrush,
-      setErase,
+      setRemoving,
       setShowMask: (showMask: boolean) => {
         if (showMask !== session.showMask) update({ showMask })
       },
-      selectLayer: (layerId: string | null) => {
-        if (layerId !== session.layerId) update({ layerId, tool: null, showMask: false })
+      /** What the user asks for counts, whatever is chosen under "When to show the mask". */
+      toggleMask: (show: boolean) => {
+        if (show && display.view === 'never') setDisplay({ view: 'painting' })
+        update({ showMask: show, hideMask: !show })
       },
-      selectTool: (next: PhotoTool | null) =>
+      selectLayer: (layerId: string | null) => {
+        // Again on the photo: the object that was looked for is not wanted any more.
+        if (layerId === session.layerId && tool?.type !== 'object') return
+        setErase(false)
+        update({ layerId, tool: null, showMask: false, hideMask: false })
+      },
+      selectTool: (next: PhotoTool | null) => {
+        if (next?.type === 'mask') setErase(layer?.mask[next.part]?.op === 'subtract')
         update({
           tool: next,
           step: next && ['mask', 'object', 'point'].includes(next.type) ? null : session.step,
           showMask: next?.type === 'mask' || (next?.type === 'object' && session.showMask),
-        }),
+        })
+      },
       /** One step back: ends what is being worked on, and otherwise the tool. */
       leave: () => (works.length ? cancel() : update({ tool: null })),
       selectStep: (step: number | null) => update({ step }),
@@ -350,7 +414,11 @@ export function useLocalEdits({
       /** `to` counts from the bottom of the stack. */
       placeLayer: (id: string, to: number) =>
         onChange((prev) => ({ ...prev, layers: placeLayer(prev.layers, id, to) }), t('Move layer')),
-      invertMask: (id: string) => setMask(id, invertMask, t('Invert mask')),
+      /** The mask is shown, as nothing else says what has changed. */
+      invertMask: (id: string) => {
+        setMask(id, invertMask, t('Invert mask'))
+        update({ layerId: id, tool: id === layer?.id ? tool : null, showMask: true })
+      },
       /** Leaves a layer that applies nowhere, ready to be painted. */
       clearMask: (id: string) => {
         setMask(id, emptyMask, t('Clear mask'))
@@ -376,7 +444,11 @@ export function useLocalEdits({
         if (!layer) return
         const step = changeLayer(
           layer.id,
-          (prev) => ({ ...prev, mask: prev.mask.filter((_, at) => at !== index) }),
+          (prev) => {
+            const mask = prev.mask.filter((_, at) => at !== index)
+            // Without any part, the layer would suddenly change the whole photo.
+            return { ...prev, mask: mask.length ? mask : emptyMask() }
+          },
           t('Change mask')
         )
         onDeleted?.(t('Part of the mask deleted.'), step)
@@ -423,26 +495,42 @@ export function useLocalEdits({
           return (prev) => (prev.film ? { ...prev, film: withEnd(prev.film, end, value) } : prev)
         }, t('Choosing a value'))
       },
-      /** Finds the object at a place, or adds the place to the chosen object. */
+      /**
+       * Finds the object at a place. Outside of the chosen object it is added to it, and inside
+       * it is taken away, so nobody has to say which of both they mean.
+       */
       pickObject: (place: Position) => {
         if (!source || !state || working || !place.every(inPhoto)) return
         const index = tool?.type === 'mask' ? tool.part : null
-        const old = index === null ? null : layer?.mask[index]
+        const old = index === null ? undefined : layer?.mask[index]
         if (index === null ? tool?.type !== 'object' : old?.type !== 'image') return
-        const op = tool?.type === 'object' ? tool.op : null
+        const { op = null, background = false } = tool?.type === 'object' ? tool : {}
         const job: Job = async ({ signal, report }) => {
-          const before = currentFinding?.points ?? []
+          const photo = await photoPixels(source.url, PREVIEW_EDGE, source.film)
+          const before =
+            old?.type !== 'image'
+              ? null
+              : (currentFinding?.mask ?? (await storedMask(source.assetId, old, photo, signal)))
           const [x, y] = place
-          const points = [...before.slice(-39), { x, y, keep: !erase || !before.length }]
-          const found = await findObject(source, points, report, signal)
-          const answer = bestAnswer(found)
-          if (answer === null)
+          const point = { x, y, keep: !before || !isInside(before, photo, place) }
+          const found = await findObject(source, [{ x, y, keep: true }], report, signal)
+          const best = bestAnswer(found)
+          if (best === null)
             throw new NothingFound(t('Nothing was found here. Please tap another place.'))
-          const image = await storeMask(found, answer)
-          signal.throwIfAborted()
-          setFinding({ image, points, found, answer })
-          if (index !== null) return withPart(index, { ...(old as ImageMask), image })
-          const part: MaskPart = { type: 'image', image, quarters: 0, feather: 0 }
+          const sizes = answersBySize(found)
+          const smaller = sizes.slice(0, sizes.indexOf(best)).reverse()
+          const points = [...(currentFinding?.points ?? []).slice(-39), point]
+          // If all of the object would go, a part of it was meant.
+          const answers = point.keep ? [best] : [best, ...smaller]
+          const image = await storeObject({ points, found, before, best }, answers, signal)
+          if (index !== null) return withPart(index, { ...(old as ImageMask), image, quarters: 0 })
+          const part: MaskPart = {
+            type: 'image',
+            image,
+            quarters: 0,
+            feather: 0,
+            ...(background && { invert: true }),
+          }
           const show = (change: Partial<Session>) =>
             setSession((prev) => ({
               ...(prev?.assetId === assetId ? prev : session),
@@ -459,14 +547,7 @@ export function useLocalEdits({
               ),
             })
           }
-          const created: Layer = {
-            id: newId(),
-            name: freeName(MASK_NAMES.image, state.layers),
-            enabled: true,
-            opacity: 1,
-            look: createLayerLook(),
-            mask: [part],
-          }
+          const created = newLayer(background ? 'background' : 'object', [part], state)
           show({ layerId: created.id, tool: { type: 'mask', part: 0 } })
           return (prev) => ({ ...prev, layers: [...prev.layers, created] })
         }
@@ -475,23 +556,20 @@ export function useLocalEdits({
           place: { point: place },
         })
       },
-      /** If there is an answer that is smaller (-1) or larger (1) than the chosen one. */
-      canResize: (by: 1 | -1) => {
-        if (!currentFinding) return false
-        const answers = answersBySize(currentFinding.found)
-        return answers[answers.indexOf(currentFinding.answer) + by] !== undefined
-      },
-      resizeObject: (by: 1 | -1) => {
+      /** Whether the last tap took only a part or all of it, if there is a difference. */
+      reach: reachOf(currentFinding),
+      /** Takes the smallest or the largest answer, or the best one if it was that already. */
+      setReach: (reach: ObjectReach) => {
         if (!source || !currentFinding || tool?.type !== 'mask' || working) return
-        const answers = answersBySize(currentFinding.found)
-        const answer = answers[answers.indexOf(currentFinding.answer) + by]
+        const { found, answer, best } = currentFinding
+        const wanted = answersBySize(found).at(reach === 'part' ? 0 : -1)
         const { part: index } = tool
-        if (answer === undefined || chosenPart?.type !== 'image') return
+        if (wanted === undefined || chosenPart?.type !== 'image') return
+        const next = wanted === answer ? best : wanted
+        if (next === answer) return
         work(async ({ signal }) => {
-          const image = await storeMask(currentFinding.found, answer)
-          signal.throwIfAborted()
-          setFinding({ ...currentFinding, image, answer })
-          return withPart(index, { ...chosenPart, image })
+          const image = await storeObject(currentFinding, [next], signal)
+          return withPart(index, { ...chosenPart, image, quarters: 0 })
         }, t('Changing the object'))
       },
       /** Removes what a stroke covers, or the object at a place. */

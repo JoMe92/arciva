@@ -11,9 +11,9 @@ Each part is a pull request of its own.
 - [ ] A.4 Waiting at the place that is worked on, with "Cancel"
 
 ## B. Layers
-- [ ] B.1 New layer with a labelled choice, the photo as the foundation
-- [ ] B.2 Tools with words, constant height, no list of parts as a level of its own
-- [ ] B.3 Objects: tapping adds or takes away
+- [x] B.1 New layer with a labelled choice, the photo as the foundation
+- [x] B.2 Tools with words, constant height, no list of parts as a level of its own
+- [x] B.3 Objects: tapping adds or takes away
 
 ## C. Color wheels
 - [ ] C.1 Four wheels at once, with keys

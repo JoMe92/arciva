@@ -351,6 +351,15 @@ const texts: Texts = {
   'No edge was found around the picture.': 'Um das Bild herum wurde kein Rand gefunden.',
   'No edges were found.': 'Es wurden keine Ränder gefunden.',
   // features/workspace/layers/PhotoToolOverlay.tsx
+  'Drag the points to place the circle.': 'Zieh an den Punkten, um den Kreis zu platzieren.',
+  'Drag the points to place the gradient.': 'Zieh an den Punkten, um den Verlauf zu platzieren.',
+  'Paint over what is not to be edited.': 'Übermale, was nicht bearbeitet werden soll.',
+  'Paint over what you want to edit.': 'Übermale, was du bearbeiten möchtest.',
+  'Tap the color that you want to edit.': 'Tippe auf die Farbe, die du bearbeiten möchtest.',
+  'Tap the object that is to be taken away.': 'Tippe auf das Objekt, das wegfallen soll.',
+  'Tap the object that you want to edit.': 'Tippe auf das Objekt, das du bearbeiten möchtest.',
+  'Tap the object. Everything around it gets edited.':
+    'Tippe auf das Objekt. Bearbeitet wird alles drum herum.',
   'Choose a place that becomes white': 'Stelle wählen, die weiß wird',
   'Choose a place that becomes black': 'Stelle wählen, die schwarz wird',
   Height: 'Höhe',
@@ -366,23 +375,25 @@ const texts: Texts = {
   'Repair {value}': 'Reparatur {value}',
   'Move the source': 'Quelle verschieben',
   // features/workspace/layers/layerState.ts
-  'Linear gradient': 'Linearer Verlauf',
-  'Radial gradient': 'Radialer Verlauf',
+  Gradient: 'Verlauf',
+  Circle: 'Kreis',
   Object: 'Objekt',
   // features/workspace/layers/maskDisplay.ts
   Always: 'Immer',
-  'The mask is always shown.': 'Die Maske ist immer zu sehen.',
   'While painting': 'Beim Malen',
-  'The mask is shown while you change it.': 'Die Maske ist zu sehen, während du sie änderst.',
   Never: 'Nie',
-  'The mask is not shown.': 'Die Maske ist nicht zu sehen.',
   // features/workspace/layers/photoPixels.ts
   'The browser has no canvas': 'Der Browser hat keine Zeichenfläche',
   // features/workspace/layers/useEditWork.ts and WorkOnPhoto.tsx
   'Done.': 'Fertig.',
   '{description} did not work.': '„{description}“ hat nicht geklappt.',
   'Cancelled. The photo is as it was.': 'Abgebrochen. Das Foto ist wie vorher.',
+  // features/workspace/layers/useLayerKeys.ts
+  'The mask is shown.': 'Die Maske ist zu sehen.',
+  'The mask is hidden.': 'Die Maske ist ausgeblendet.',
   // features/workspace/layers/useLocalEdits.ts
+  'Nothing would be left of the object. Please tap another place.':
+    'Vom Objekt bliebe nichts übrig. Bitte tippe auf eine andere Stelle.',
   'Change layer': 'Ebene ändern',
   '{description} did not work. Please try again.':
     '„{description}“ hat nicht geklappt. Bitte versuche es erneut.',

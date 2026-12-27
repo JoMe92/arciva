@@ -23,6 +23,8 @@ export type SliderControlProps = SliderEvents & {
   onChange: (value: number) => void
   /** By default 0 to 100, or -100 to 100 around the center. */
   format?: (value: number) => string
+  /** Name, slider and value in one line, where the height is scarce. */
+  inline?: boolean
   ['data-testid']?: string
 }
 
@@ -164,6 +166,7 @@ export function SliderControl({
   disabled,
   onChange,
   format,
+  inline = false,
   'data-testid': testId,
   ...events
 }: SliderControlProps) {
@@ -200,10 +203,12 @@ export function SliderControl({
   const filled = 'var(--focus-ring,#1A73E8)'
 
   return (
-    <div>
-      <div className="flex h-8 items-center justify-between text-xs">
-        <span className="font-medium text-[var(--text,#1F1E1B)]">{label}</span>
-        <span className="flex h-full items-center">
+    <div className={inline ? 'slider-line' : undefined}>
+      <div className={inline ? 'contents' : 'flex h-8 items-center justify-between text-xs'}>
+        <span className="truncate font-medium text-text" title={inline ? label : undefined}>
+          {label}
+        </span>
+        <span className="flex h-full items-center justify-end">
           {changed ? (
             <button
               type="button"

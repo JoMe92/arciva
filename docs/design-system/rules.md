@@ -278,6 +278,10 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | LAYER-6 | A new layer is chosen at once, its tool is on, and its mask is shown | [Layers and masks](interactions.md#layers-and-masks) | Eye |
 | LAYER-7 | Layers are edits like all others: saved by themselves, taken back with `Ctrl+Z`, reset, and copied to other photos | [Layers and masks](interactions.md#layers-and-masks) | Eye |
 | LAYER-8 | What a layer cannot have more of is said before the limit is reached | [Layers and masks](interactions.md#layers-and-masks) | Eye |
+| LAYER-9 | The photo is the foundation of the list and not a layer: a real picture in color, a stronger area, always last, without handle, eye and menu | [Layers and masks](interactions.md#layers-and-masks) | Eye |
+| LAYER-10 | A new layer begins with the question what to edit. Each answer has a word and a short explanation | [Layers and masks](interactions.md#layers-and-masks) | Eye |
+| LAYER-11 | Nothing below the layers moves when another layer, tool or mask is chosen. The list and the area of the tools have a constant height, and what does not fit is under "More" | [Layers and masks](interactions.md#layers-and-masks) | Eye |
+| LAYER-12 | What to do on the photo is said on the photo, until it has been done once | [Layers and masks](interactions.md#layers-and-masks) | Eye |
 
 ## Suggestions of the AI
 

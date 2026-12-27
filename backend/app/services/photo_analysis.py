@@ -13,6 +13,7 @@ from uuid import UUID
 from sqlalchemy import ColumnElement, delete, exists, func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from .. import db as database
 from .. import models
 from ..db import SessionLocal
 from ..deps import get_settings
@@ -55,6 +56,16 @@ def _key(user_id: UUID) -> str:
 
 async def load_settings(db: AsyncSession, user_id: UUID) -> AnalysisSettings:
     return AnalysisSettings(**await get_app_setting(db, _key(user_id), {}))
+
+
+async def require_switched_on(user_id: UUID) -> None:
+    """Asked right before something is sent, as the work before it can take a while.
+
+    Raises ``NotSwitchedOn``.
+    """
+    async with database.SessionLocal() as db:
+        if not (await load_settings(db, user_id)).enabled:
+            raise assistants.NotSwitchedOn("Please switch on the AI functions first.")
 
 
 async def save_settings(
@@ -323,6 +334,15 @@ async def _may_start(
     return asset.id
 
 
+async def _still_waits(asset_id: UUID) -> bool:
+    """Whether nobody has switched the AI functions off since the photo was chosen."""
+    async with SessionLocal() as db:
+        analysis = await db.get(models.PhotoAnalysis, asset_id)
+        if analysis is None or analysis.status != models.AnalysisStatus.WAITING:
+            return False
+        return (await load_settings(db, analysis.user_id)).enabled
+
+
 async def analyze(asset_id: UUID) -> None:
     """Raises ``NotReady`` if the photo should wait."""
     assistants.nobody_waits.set(True)
@@ -342,6 +362,9 @@ async def analyze(asset_id: UUID) -> None:
     if file and not opinion:
         try:
             jpeg = await asyncio.to_thread(file[1].read_bytes)
+            # Last, as turning and reading can take a while.
+            if not await _still_waits(asset_id):
+                return
             opinion = await look_at(jpeg, user_id=user_id)
         except (OSError, ValueError, asyncio.TimeoutError) as exc:
             error = str(exc) or "The answer took too long."
@@ -390,7 +413,17 @@ async def _set_problem(user_id: UUID, problem: assistants.NotReady | None) -> No
         settings = await load_settings(db, user_id)
         if (settings.problem, settings.resets_at) != (text, resets_at):
             settings = settings._replace(problem=text, resets_at=resets_at)
-            await save_settings(db, user_id, settings)
+            # In one step, or it could undo that somebody switches off meanwhile.
+            stored = models.AppSetting
+            await db.execute(
+                update(stored)
+                .where(
+                    stored.key == _key(user_id),
+                    stored.value["enabled"].as_boolean(),
+                )
+                .values(value=settings._asdict())
+                .execution_options(synchronize_session=False)
+            )
             await db.commit()
 
 

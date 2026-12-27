@@ -20,6 +20,25 @@ The settings SHALL offer the AI functions to each account. They SHALL need Claud
 - **WHEN** one of two accounts signed in
 - **THEN** the photos of the other account are not analyzed
 
+### Requirement: Switch off at once
+From the moment a user switches the functions off, nothing of this account SHALL be sent any more, also by work that has begun. Right before each request to a provider, the server SHALL check that the functions are still on: for a photo after it was turned and read, for each step of a search, for descriptions that are prepared for the comparison, and for each answer of a tool of the assistant. Switching off SHALL end the running request of the assistant, and the chat SHALL say why. What a provider has received before SHALL NOT count as sent afterwards, as it cannot be called back. Other accounts SHALL NOT notice anything. A problem that the server notes at the same time SHALL NOT switch the functions on again.
+
+#### Scenario: Photo that is being prepared
+- **WHEN** a user switches the functions off while the server turns or reads a photo for the analysis
+- **THEN** the photo is not sent, also if the functions are switched on again right away
+
+#### Scenario: Search that runs
+- **WHEN** a user switches the functions off while a search has understood the question, but not yet read the descriptions
+- **THEN** no description is sent, and photos are only found by their look
+
+#### Scenario: Assistant that works
+- **WHEN** a user switches the functions off on another device while the assistant works
+- **THEN** the program ends, the chat says that the AI functions were switched off, and what was changed until then stays and can be undone
+
+#### Scenario: Two accounts
+- **WHEN** one of two accounts switches the functions off
+- **THEN** photos, searches and requests of the other account go on
+
 ### Requirement: Analyze imported photos
 While the functions are on, each imported photo SHALL get a detailed English description of what can be seen: subject, objects, surroundings, readable text, light, colors and mood, with smaller things in the background too. It SHALL NOT invent details. The AI SHALL see the photo after the server has turned it upright by itself, and SHALL only turn photos the server left as they were. The description SHALL be written to the metadata of the file, or to the sidecar of a RAW file, and SHALL be found by the search. Imports SHALL NOT wait for the analysis. Several photos SHALL be analyzed at the same time, as many as configured, and the next one SHALL start as soon as one is done.
 

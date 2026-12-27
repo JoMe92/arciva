@@ -14,6 +14,7 @@ from .. import models, schemas
 from ..db import get_db
 from ..security import get_current_user
 from ..services import (
+    agent,
     assistants,
     photo_analysis,
     photo_search,
@@ -104,6 +105,8 @@ async def switch(
     if not body.enabled:
         await photo_analysis.forget_waiting(db, user.id)
     await db.commit()
+    if not body.enabled:
+        agent.stop_all(user.id, agent.SWITCHED_OFF)
     return await _state(db, user)
 
 

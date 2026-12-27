@@ -412,6 +412,7 @@ const texts: Texts = {
   'The assistant is busy. Please try again in a moment.':
     'Der Assistent ist beschäftigt. Bitte versuch es gleich noch einmal.',
   'Arciva was restarted meanwhile.': 'Arciva wurde inzwischen neu gestartet.',
+  'The AI functions were switched off.': 'Die KI-Funktionen wurden ausgeschaltet.',
   'Nothing has happened for {minutes} minutes.': 'Seit {minutes} Minuten ist nichts passiert.',
   'There is nothing left to do.': 'Es ist nichts mehr zu tun.',
   'You have asked for something else since. Please ask again.':

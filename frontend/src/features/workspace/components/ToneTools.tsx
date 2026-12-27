@@ -106,7 +106,7 @@ export function LevelsTool({
         />
         <SliderControl
           {...common}
-          label={t('Middle')}
+          label={t('Midtones')}
           min={0.2}
           max={5}
           center={1}
@@ -185,8 +185,11 @@ export function BlackWhiteTool({
   onChange,
   disabled,
   sliderEvents,
+  onFilter,
   children,
 }: ToolProps<QuickFixBlackWhiteState> & {
+  /** A filter is one step to undo, with its own name. */
+  onFilter: (mix: Record<keyof QuickFixHslState, number>) => void
   /** What is needed rarely. */
   children?: ReactNode
 }) {
@@ -204,29 +207,31 @@ export function BlackWhiteTool({
             options={FILTERS}
             value={filter?.value ?? ''}
             disabled={disabled}
-            onChange={(value) =>
-              onChange((prev) => ({
-                ...prev,
-                ...FILTERS.find((entry) => entry.value === value)?.mix,
-              }))
-            }
+            wraps
+            onChange={(value) => {
+              const chosen = FILTERS.find((entry) => entry.value === value)
+              if (chosen) onFilter(chosen.mix)
+            }}
           />
           <p className="field-hint">
             {t('Sets how bright each color becomes. You can change it below.')}
           </p>
         </div>
-        {MIXED.map(({ key, label }) => (
-          <SliderControl
-            key={key}
-            label={label}
-            min={-1}
-            max={1}
-            value={state[key]}
-            disabled={disabled}
-            onChange={(value) => onChange((prev) => ({ ...prev, [key]: value }))}
-            {...sliderEvents}
-          />
-        ))}
+        {/* Two columns for fingers, so that a phone shows all of them at once (LAY-20). */}
+        <div className="grid gap-x-4 gap-y-2 pointer-coarse:grid-cols-2 pointer-coarse:gap-y-0">
+          {MIXED.map(({ key, label }) => (
+            <SliderControl
+              key={key}
+              label={label}
+              min={-1}
+              max={1}
+              value={state[key]}
+              disabled={disabled}
+              onChange={(value) => onChange((prev) => ({ ...prev, [key]: value }))}
+              {...sliderEvents}
+            />
+          ))}
+        </div>
         {children ? <Disclosure title={t('More')}>{children}</Disclosure> : null}
       </div>
     </QuickFixGroup>

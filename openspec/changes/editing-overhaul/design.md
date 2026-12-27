@@ -54,12 +54,15 @@ Profiles: `bw-fine-50`, `bw-classic-400`, `bw-modern-100`, `bw-modern-400`, `bw-
 ```jsonc
 "blackWhite": {
   "enabled": true, "red": 0, …, "magenta": 0,
-  // New. Edits of colors that wait while the photo is black and white. The renderer ignores it.
-  "aside": { "saturation": 0.3, "vibrance": 0, "hsl": { … }, "pointColors": [ … ] }
+  // New. What the other side has waits here. The renderer ignores it.
+  "aside": {
+    "saturation": 0.3, "vibrance": 0, "hsl": { … }, "pointColors": [ … ],  // while it is gray
+    "colorGrading": { … }, "splitToning": { … }  // on both sides: the toning of the other one
+  }
 }
 ```
 
-- The renderer applies saturation, vibrance, HSL and point colors before the conversion, so they would change the grays although their tools are hidden. The interface moves them here and back, in `edits/colorOrGray.ts`. The assistant does the same when it switches black and white off.
+- The renderer applies saturation, vibrance, HSL and point colors before the conversion, so they would change the grays although their tools are hidden. The interface moves them here and back, in `edits/colorOrGray.ts`. The assistant does the same when it switches black and white off. Toning and color grading are the same tool for the renderer, so they change places in both directions.
 - Photos that have both without `aside` stay as they are.
 - `aside` is the same on layers and in looks. It has no strength.
 

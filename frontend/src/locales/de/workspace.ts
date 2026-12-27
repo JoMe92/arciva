@@ -524,7 +524,6 @@ const texts: Texts = {
   'Left and right change the hue, up and down the saturation.':
     'Links und rechts ändern den Farbton, hoch und runter die Sättigung.',
   // features/workspace/components/ColorGradingTool.tsx
-  Mids: 'Mitten',
   Bright: 'Hell',
   'Color, {tones}': 'Farbe, {tones}',
   'Brightness, {tones}': 'Helligkeit, {tones}',
@@ -538,7 +537,6 @@ const texts: Texts = {
   'All ¦ tones': 'Gesamt',
   'Channel of the levels': 'Kanal der Tonwerte',
   'Black point': 'Schwarzpunkt',
-  Middle: 'Mitten',
   'White point': 'Weißpunkt',
   'Darkest tone': 'Dunkelster Ton',
   'Brightest tone': 'Hellster Ton',
@@ -580,6 +578,8 @@ const texts: Texts = {
     'Das Profil „{name}“ hat diesem Foto die Farben schon genommen. Es gibt nichts zu ändern oder zu mischen.',
   'The whole photo is black and white, so this layer has no colors to change or to mix.':
     'Das ganze Foto ist schwarz-weiß. Diese Ebene hat keine Farben, die sich ändern oder mischen lassen.',
+  'Temperature and tint can still color its grays.':
+    'Temperatur und Tönung können seine Grautöne noch färben.',
   'Set colors aside': 'Farbwerte zurücklegen',
   'Saturation, vibrance, HSL or point colors of this photo still change its grays. Set aside, they only come back with “Color”.':
     'Sättigung, Dynamik, HSL oder Punktfarben dieses Fotos ändern noch seine Grautöne. Zurückgelegt kommen sie erst mit „Farbe“ wieder.',

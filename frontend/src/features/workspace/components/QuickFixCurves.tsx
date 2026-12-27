@@ -97,6 +97,7 @@ export function QuickFixCurves({
           tones={shownTones}
           disabled={disabled}
           sliderEvents={sliderEvents}
+          picked={local?.picked?.channel === activeChannel ? local.picked : null}
         />
 
         {local ? (

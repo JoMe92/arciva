@@ -25,6 +25,21 @@ export function ExposureGroup() {
           {...common}
           data-testid="quickfix-exposure-slider"
         />
+        <div>
+          <SliderControl
+            label={t('Midtones')}
+            value={state.brightness}
+            min={-1}
+            max={1}
+            onChange={(brightness) => set({ brightness })}
+            {...common}
+          />
+          <p className="field-hint">
+            {t(
+              'Exposure changes all tones, as more light would. Midtones leaves black and white as they are.'
+            )}
+          </p>
+        </div>
         <SliderControl
           label={t('Contrast')}
           value={state.contrast}
@@ -67,21 +82,6 @@ export function ExposureGroup() {
           onChange={(blacks) => set({ blacks })}
           {...common}
         />
-        <div>
-          <SliderControl
-            label={t('Midtones')}
-            value={state.brightness}
-            min={-1}
-            max={1}
-            onChange={(brightness) => set({ brightness })}
-            {...common}
-          />
-          <p className="field-hint">
-            {t(
-              'Exposure changes all tones, as more light would. Midtones leaves black and white as they are.'
-            )}
-          </p>
-        </div>
       </div>
     </QuickFixGroup>
   )

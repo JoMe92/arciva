@@ -7,7 +7,8 @@ type LiveEditsOptions = {
   /** The same, with the edits of an unchanged photo instead of null. */
   saved: QuickFixState
   disabled: boolean
-  onChange: (updater: (prev: QuickFixState) => QuickFixState) => void
+  /** `description` names the step to undo. */
+  onChange: (updater: (prev: QuickFixState) => QuickFixState, description?: string) => void
   onLiveStateChange?: (state: QuickFixState | null) => void
   onAdjustingChange?: (isAdjusting: boolean) => void
 }
@@ -32,9 +33,9 @@ export function useLiveEdits({
   const commitTimeoutRef = useRef<number | null>(null)
   const activePointerRef = useRef<number | null>(null)
 
-  const change = (updater: (state: QuickFixState) => QuickFixState) => {
+  const change = (updater: (state: QuickFixState) => QuickFixState, description?: string) => {
     if (disabled) return
-    onChange(updater)
+    onChange(updater, description)
   }
 
   const clearCommitTimeout = useCallback(() => {

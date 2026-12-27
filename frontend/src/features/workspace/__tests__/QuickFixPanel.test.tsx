@@ -207,6 +207,9 @@ describe('QuickFixPanel', () => {
         </QueryClientProvider>
       )
       fireEvent.click(screen.getByRole('tab', { name: /^Color/ }))
+      // A phone still has the tool of the last test. The choice stands in the first one.
+      const bar = compact ? screen.queryByRole('group', { name: 'Tools' }) : null
+      if (bar) fireEvent.click(within(bar).getAllByRole('button')[0])
       return latest
     }
     const choose = (name: string) => fireEvent.click(screen.getByRole('radio', { name }))
@@ -238,6 +241,29 @@ describe('QuickFixPanel', () => {
       expect(within(more).getByRole('slider', { name: 'Temperature' })).toBeInTheDocument()
     })
 
+    it('stands in the first tool of a phone, and leaves the wheels their room', () => {
+      openColor(true)
+      fireEvent.click(screen.getByRole('button', { name: 'Grading' }))
+      expect(screen.queryByRole('radio', { name: 'Black & White' })).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Color' }))
+      expect(screen.getByRole('radio', { name: 'Black & White' })).toBeInTheDocument()
+    })
+
+    it('says in every other tool of a phone why there are no colors', () => {
+      openColor(
+        true,
+        (edits) => {
+          edits.profile = { id: 'fujifilm-acros' }
+        },
+        { photo: { id: 'p', type: 'RAW' } }
+      )
+      fireEvent.click(screen.getByRole('button', { name: 'HSL' }))
+      expect(screen.getByText(/The profile “ACROS” has already/)).toBeInTheDocument()
+      expect(screen.queryByRole('radio', { name: 'Black & White' })).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Grading' }))
+      expect(screen.queryByText(/The profile “ACROS” has already/)).not.toBeInTheDocument()
+    })
+
     it('says when hidden colors still change the grays, and sets them aside', () => {
       const state = openColor(false, (edits) => {
         edits.blackWhite.enabled = true
@@ -258,11 +284,42 @@ describe('QuickFixPanel', () => {
         },
         { photo: { id: 'p', type: 'RAW' } }
       )
-      expect(screen.getByText(/The profile “Acros” has already/)).toBeInTheDocument()
+      expect(screen.getByText(/The profile “ACROS” has already/)).toBeInTheDocument()
       expect(screen.getByRole('slider', { name: 'Blues' })).toBeDisabled()
       fireEvent.click(screen.getByRole('button', { name: 'Use a color profile' }))
       expect(state.current.profile).toEqual({ id: null })
       expect(screen.getByRole('slider', { name: 'Blues' })).toBeEnabled()
+    })
+
+    it('has nothing to move without colors but temperature and tint, and says so', () => {
+      openColor(
+        true,
+        (edits) => {
+          edits.profile = { id: 'fujifilm-acros' }
+          edits.color.saturation = 0.5
+        },
+        { photo: { id: 'p', type: 'RAW' } }
+      )
+      expect(screen.getByRole('slider', { name: 'Saturation' })).toBeDisabled()
+      expect(screen.getByRole('slider', { name: 'Vibrance' })).toBeDisabled()
+      expect(screen.getByRole('slider', { name: 'Temperature' })).toBeEnabled()
+      expect(screen.getByText(/Temperature and tint can still color/)).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'HSL' }))
+      expect(screen.getByRole('slider', { name: 'Hue' })).toBeDisabled()
+    })
+
+    it('names the steps to undo', () => {
+      const names: (string | undefined)[] = []
+      const state = createDefaultQuickFixState()
+      state.blackWhite.enabled = true
+      renderPanel(false, undefined, {
+        quickFixState: state,
+        onQuickFixChange: (_, description) => names.push(description),
+      })
+      fireEvent.click(screen.getByRole('tab', { name: /^Color/ }))
+      fireEvent.click(screen.getByRole('radio', { name: 'Red' }))
+      fireEvent.click(screen.getByRole('radio', { name: 'Color' }))
+      expect(names).toEqual(['Color filter', 'Black & White'])
     })
 
     it('switches a layer alone, and says when the photo has no colors for it', () => {

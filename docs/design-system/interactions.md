@@ -56,7 +56,7 @@ None of these is ever the only way (INPUT-1). What a hover shows is always there
 ## Keys
 
 - The keys of a page work wherever the focus is, as long as nobody writes, and no dialog or menu is open (INPUT-7, specification `keyboard-shortcuts`). They are attached with `useShortcuts`.
-- After a slider was moved with the mouse or a finger, the keys belong to the photos again. A slider that was reached with Tab keeps the arrow keys, and then no other key of the page does anything that cannot be seen there (EDIT-6).
+- After a slider was moved or a choice of a group was made with the mouse or a finger, the keys belong to the photos again. A slider or a group that was reached with Tab keeps the arrow keys, and then no other key of the page does anything that cannot be seen there (EDIT-6).
 - One letter means the same on every page (KEY-6). Before a letter gets a meaning, look into `shared/shortcuts.ts`: E exports, I is the info, R turns, L adds to a project, Q edits, F shows only the photo, A is the assistant.
 - Lines that can be dragged (between panels, between before and after), and handles on the photo, can be focused and moved with the arrow keys.
 
@@ -73,7 +73,7 @@ The panel "Edit" beside an open photo, `QuickFixPanel.tsx`.
 The tools stand in six parts, in the same order on every device (`TOOLS` in `editTools.ts`, EDIT-7, specification `photo-adjustments`):
 
 1. **Light:** film development for those who work with film, exposure, levels, curves.
-2. **Color:** first the choice between colour and black and white (`ColorOrGray.tsx`), which is always there. For colour: colour, the profile of a RAW file, HSL, point colour, colour grading. For black and white: the mix, the profile, toning. Tools that do not suit the choice are not shown, and their values do not act (`only` in `TOOLS`).
+2. **Color:** first the choice between colour and black and white (`ColorOrGray.tsx`), which is always there; on a phone it stands in the first tool of each side, so that the wheels have the whole area (LAY-20). For colour: colour, the profile of a RAW file, HSL, point colour, colour grading. For black and white: the mix, the profile, toning. Tools that do not suit the choice are not shown, and their values do not act (`only` in `TOOLS`). Where hidden values of an older photo still act, a sentence says so and offers to set them aside (EDIT-16).
 3. **Crop:** crop and geometry.
 4. **Detail:** detail and noise, grain, vignette.
 5. **Looks:** looks, lookup table, and the versions of the photo.
@@ -95,7 +95,7 @@ On a desktop every tool is a section that opens and closes (`QuickFixGroup.tsx`)
 
 - A value that was changed is bold, and has its reset beside it (EDIT-3).
 - A scale with a middle rests there, and shows its value with a sign: "+0.35" (EDIT-1).
-- Every tool that sets values has two buttons beside its title: the eye shows the photo without this tool while it is held, and the other one resets it. "Reset all" resets the photo. It is above the tools on a desktop, and at the end on a phone (EDIT-8).
+- Every tool that sets values has two buttons beside its title: the eye shows the photo without this tool while it is held, and the other one resets it. Only its values go back: the choice between colour and black and white stays (EDIT-15). "Reset all" resets the photo. It is above the tools on a desktop, and at the end on a phone (EDIT-8).
 - With several photos chosen, a change goes to all of them, and the panel says so (SEL-6).
 
 ### Undo, copy, compare

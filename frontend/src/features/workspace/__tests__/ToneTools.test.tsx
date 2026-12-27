@@ -67,7 +67,13 @@ describe('Levels', () => {
 describe('Black & White', () => {
   it('starts with a filter, and changes the mix from there', () => {
     const { blackWhite } = createDefaultQuickFixState()
-    const state = show(BlackWhiteTool, { ...blackWhite, enabled: true })
+    const Tool = (props: ToolProps<typeof blackWhite>) => (
+      <BlackWhiteTool
+        {...props}
+        onFilter={(mix) => props.onChange((prev) => ({ ...prev, ...mix }))}
+      />
+    )
+    const state = show(Tool, { ...blackWhite, enabled: true })
     expect(screen.getByRole('radio', { name: 'None' })).toBeChecked()
     fireEvent.click(screen.getByRole('radio', { name: 'Red' }))
     expect(state.current.red).toBeGreaterThan(0)

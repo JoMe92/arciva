@@ -2369,33 +2369,6 @@ class PointColor(BaseModel):
     uniformity: Share = 0.0
 
 
-class ColorsAside(BaseModel):
-    """Edits of colors that wait while a photo is black and white. They change nothing."""
-
-    saturation: Amount = 0.0
-    vibrance: Amount = 0.0
-    hsl: Optional[HslSettings] = None
-    pointColors: Annotated[List[PointColor], Field(max_length=8)] = Field(
-        default_factory=list
-    )
-
-
-class BlackWhiteSettings(BaseModel):
-    """Shades of gray, in which every color can be darker or brighter."""
-
-    enabled: bool = True
-    red: Change = 0.0
-    orange: Change = 0.0
-    yellow: Change = 0.0
-    green: Change = 0.0
-    aqua: Change = 0.0
-    blue: Change = 0.0
-    purple: Change = 0.0
-    magenta: Change = 0.0
-    #: The interface puts them back when the photo gets its colors again.
-    aside: Optional[ColorsAside] = None
-
-
 class GradingWheel(BaseModel):
     hue: Degrees = 0.0
     saturation: Share = 0.0
@@ -2422,6 +2395,35 @@ class SplitToningSettings(BaseModel):
     highlightHue: Amount = 0.0
     highlightSat: Amount = 0.0
     balance: Amount = 0.0
+
+
+class ColorsAside(BaseModel):
+    """What waits while the photo is in color, or in black and white. It changes nothing."""
+
+    saturation: Amount = 0.0
+    vibrance: Amount = 0.0
+    hsl: Optional[HslSettings] = None
+    pointColors: Annotated[List[PointColor], Field(max_length=8)] = Field(
+        default_factory=list
+    )
+    colorGrading: Optional[ColorGradingSettings] = None
+    splitToning: Optional[SplitToningSettings] = None
+
+
+class BlackWhiteSettings(BaseModel):
+    """Shades of gray, in which every color can be darker or brighter."""
+
+    enabled: bool = True
+    red: Change = 0.0
+    orange: Change = 0.0
+    yellow: Change = 0.0
+    green: Change = 0.0
+    aqua: Change = 0.0
+    blue: Change = 0.0
+    purple: Change = 0.0
+    magenta: Change = 0.0
+    #: The interface puts it back when the photo is switched to the other side.
+    aside: Optional[ColorsAside] = None
 
 
 class VignetteSettings(BaseModel):

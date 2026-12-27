@@ -53,7 +53,7 @@ type QuickFixControlsProps = {
   cropping: boolean
   local?: LocalEdits
   quickFixState: QuickFixState | null
-  onQuickFixChange: (updater: (prev: QuickFixState) => QuickFixState) => void
+  onQuickFixChange: (updater: (prev: QuickFixState) => QuickFixState, description?: string) => void
   onQuickFixGroupReset: (group: QuickFixGroupKey) => void
   onQuickFixGlobalReset: () => void
   editedCount?: number

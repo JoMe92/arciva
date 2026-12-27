@@ -13,6 +13,7 @@ import {
   QuickFixState,
   createDefaultQuickFixState,
   focusLayer,
+  hasMix,
   hasQuickFixAdjustments,
   isQuickFixGroupDefault,
   resetQuickFixGroup,
@@ -76,7 +77,7 @@ type QuickFixPanelProps = {
   /** Layers, masks and repairs. Without it, they are not offered. */
   local?: LocalEdits
   quickFixState: QuickFixState | null
-  onQuickFixChange: (updater: (prev: QuickFixState) => QuickFixState) => void
+  onQuickFixChange: (updater: (prev: QuickFixState) => QuickFixState, description?: string) => void
   onQuickFixGroupReset: (group: QuickFixGroupKey) => void
   onQuickFixGlobalReset: () => void
   /** How many photos get the changes, with the open one. */
@@ -391,7 +392,11 @@ function QuickFixPanelComponent({
   const changedTools = TOOLS.filter(
     ({ group }) => group && quickFixState && isToolChanged(displayedState, group)
   )
-  const changedTitles = changedTools.map(({ title }) => title)
+  // Black and white itself is a choice and no value of the mix, so there is nothing to reset.
+  const isMixed = hasMix(displayedState.blackWhite)
+  const changedTitles = changedTools
+    .filter(({ group }) => group !== 'blackWhite' || isMixed)
+    .map(({ title }) => title)
   const tabBar = (
     <Tabs
       label={t('Parts of the edits')}

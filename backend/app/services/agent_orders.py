@@ -148,9 +148,17 @@ class Turn(Protocol):
 # What is done to a photo
 
 
+#: Color and black and white each have their own.
+TONING = ("colorGrading", "splitToning")
+
+
 def _colors_back(adjustments: Adjustments) -> None:
     """What the interface has set aside for black and white, as in `colorOrGray.ts`."""
-    aside = (adjustments.get("blackWhite") or {}).pop("aside", None) or {}
+    settings = adjustments.get("blackWhite") or {}
+    waiting = settings.pop("aside", None) or {}
+    aside = {k: v for k, v in waiting.items() if k not in TONING}
+    if toning := {k: v for k, v in waiting.items() if k in TONING}:
+        settings["aside"] = toning
     color = {k: aside[k] for k in ("saturation", "vibrance") if aside.get(k)}
     if color:
         own = {k: v for k, v in (adjustments.get("color") or {}).items() if v}
@@ -160,10 +168,32 @@ def _colors_back(adjustments: Adjustments) -> None:
             adjustments[group] = aside[group]
 
 
+def _switch_toning(adjustments: Adjustments) -> None:
+    """The toning of the other side waits, as in `colorOrGray.ts`."""
+    settings = adjustments.get("blackWhite") or {}
+    aside = dict(settings.get("aside") or {})
+    for group in TONING:
+        shown, waiting = adjustments.pop(group, None), aside.pop(group, None)
+        if waiting:
+            adjustments[group] = waiting
+        if shown:
+            aside[group] = shown
+    settings = {k: v for k, v in settings.items() if k != "aside"}
+    if aside:
+        settings["aside"] = aside
+    if settings:
+        adjustments["blackWhite"] = settings
+
+
 def put_advanced(adjustments: Adjustments, advanced: Adjustments) -> None:
     if "blackWhite" in advanced:
         settings = advanced["blackWhite"]
-        if settings is None or settings.get("enabled") is False:
+        before = adjustments.get("blackWhite")
+        gray = before is not None and before.get("enabled", True)
+        wanted = settings is not None and settings.get("enabled", gray or not before)
+        if gray != wanted:
+            _switch_toning(adjustments)
+        if not wanted:
             _colors_back(adjustments)
     for group, settings in advanced.items():
         if settings is None:

@@ -1,5 +1,4 @@
 import { colorEqual, hslEqual, splitToningEqual } from './color'
-import { showInBlackWhite } from './colorOrGray'
 import { cropEqual, geometryEqual } from './crop'
 import { cloneQuickFixState, createDefaultQuickFixState, DEFAULT_STATE } from './defaults'
 import { detailEqual, grainEqual, vignetteEqual } from './detail'
@@ -111,7 +110,11 @@ export function hasQuickFixAdjustments(state: QuickFixState | null | undefined):
 }
 
 export function resetQuickFixGroup(state: QuickFixState, group: QuickFixGroupKey): QuickFixState {
-  // The colors come back with what was set aside for them.
-  const start = group === 'blackWhite' ? showInBlackWhite(state, false) : state
-  return { ...cloneQuickFixState(start), [group]: createDefaultQuickFixState()[group] }
+  const next = { ...cloneQuickFixState(state), [group]: createDefaultQuickFixState()[group] }
+  if (group === 'blackWhite') {
+    // The user chose black and white, so only the mix goes (EDIT-15).
+    const { enabled, aside } = cloneQuickFixState(state).blackWhite
+    next.blackWhite = { ...next.blackWhite, enabled, ...(aside && { aside }) }
+  }
+  return next
 }

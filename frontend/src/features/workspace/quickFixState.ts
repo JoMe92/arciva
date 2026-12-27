@@ -30,6 +30,7 @@ export {
   MAX_POINT_COLORS,
   NEW_POINT_COLOR,
   colorEqual,
+  hasMix,
   hslEqual,
   splitToningEqual,
 } from './edits/color'

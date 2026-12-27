@@ -38,7 +38,7 @@ Scans of negatives and slides have one more tool, **Film development**, which co
 | **Profile** | Only for RAW photos: the look of the camera, on which all other edits build. See [RAW photos](raw.md#choose-a-camera-profile). |
 | **Lookup Table** | The colours of a `.cube` file or of another style, with a strength. See [Lookup tables](color-profiles.md#lookup-tables). |
 | **Levels** | Which tones become black, middle and white, for all colours or for one channel. With **Pick black** or **Pick white**, tap the place in the photo that should be black or white. |
-| **Curves** | Brightness curve for all colours, or for red, green and blue alone. **Light** changes the brightness and keeps the colours. Press on the line and drag to bend it. Below, you can enter the values of the chosen point or delete it. With **Pick a tone in the photo**, tap a place, and its tone becomes a point that you can drag. |
+| **Curves** | Brightness curve for all colours, or for red, green and blue alone. **Light** changes the brightness and keeps the colours. Press on the line and drag to bend it. Below, you can enter the values of the chosen point or delete it. With **Pick a tone in the photo**, tap a place, and its tone becomes a point. It is chosen at once, so you can drag it or type its values. |
 | **HSL** | Hue, saturation and luminance of eight colours, for example only the blue of the sky. |
 | **Point Color** | Only the colours similar to one that you tap in the photo. See [Change a single colour](#change-a-single-colour). |
 | **Black & White** | A photo in shades of gray. For each of eight colours you choose how bright it becomes. See [Colour or black and white](#colour-or-black-and-white). |
@@ -77,7 +77,7 @@ For a post or a story, turn the frame with the button at the end of the list: th
 
 ## Color grading
 
-**Color Grading** shows four colour wheels at once: **Dark**, **Mids**, **Bright** and **All**. The direction on a wheel is the hue, and the further the mark is from the middle, the stronger the colour. The slider **Brightness** makes these tones darker or brighter, and the arrow resets the wheel. On a phone and in a low window, the wheels are smaller, so that you see all four. Press a name for the brightness; a dot beside the name says that you have changed it.
+**Color Grading** shows four colour wheels at once: **Dark**, **Midtones**, **Bright** and **All**. The direction on a wheel is the hue, and the further the mark is from the middle, the stronger the colour. The slider **Brightness** makes these tones darker or brighter, and the arrow resets the wheel. On a phone and in a low window, the wheels are smaller, so that you see all four. Press a name for the brightness; a dot beside the name says that you have changed it.
 
 - **For fine colours:** press the name of a wheel to make it large. There you can type hue and saturation as numbers. **All wheels** leads back.
 - **Blending** says how much the tones overlap, and **Balance** whether more of them count as dark or as bright.
@@ -85,7 +85,7 @@ For a post or a story, turn the frame with the button at the end of the list: th
 
 ## Colour or black and white
 
-At the top of the part **Color** you choose between **Color** and **Black & White**. Below it are only the tools that suit your choice. Switching loses nothing: what you changed on the other side waits there and does not act until you go back.
+At the top of the part **Color** you choose between **Color** and **Black & White**, on a phone in its first tool. Below it are only the tools that suit your choice. Switching loses nothing: what you changed on the other side waits there and does not act until you go back. This is also true for the wheels: the toning of a gray photo and the colour grading are kept apart. Resetting a tool never switches back to colour.
 
 In black and white:
 
@@ -95,7 +95,7 @@ In black and white:
 
 A layer has the same choice, for example to leave only one thing in colour.
 
-- **Nothing to mix?** With a camera profile such as ACROS or Monochrome, a RAW photo has no colours any more. Choose **Use a color profile**, and the mix works. A black and white negative has no colours at all, but you can tone it.
+- **Nothing to mix?** With a camera profile such as ACROS or Monochrome, a RAW photo has no colours any more. Choose **Use a color profile**, and the mix works. A black and white negative has no colours at all, but you can tone it. The tools for colours are gray then, except **Temperature** and **Tint**, which can still colour the grays.
 - **Older photos** can have changed colours and black and white at the same time. They look as before. **Set colors aside** makes the mix work alone.
 
 ## Change a single colour

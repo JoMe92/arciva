@@ -258,13 +258,15 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | EDIT-3 | A changed value is bold and has its reset beside it. A double click on the slider resets it as well | [A slider](interactions.md#a-slider) | Eye |
 | EDIT-4 | A value can be typed: Enter saves, Escape leaves it as it was, and a number outside of the scale becomes its end | [A slider](interactions.md#a-slider) | Eye |
 | EDIT-5 | One movement of a slider is one step for undo, however long it takes | [A slider](interactions.md#a-slider) | Eye |
-| EDIT-6 | After a slider was moved with the mouse or a finger, the keys belong to the photos again. A slider reached with Tab keeps the arrow keys | [Keys](interactions.md#keys) | Eye |
+| EDIT-6 | After a slider was moved or a choice was made with the mouse or a finger, the keys belong to the photos again. A slider or a group reached with Tab keeps the arrow keys | [Keys](interactions.md#keys) | Eye |
 | EDIT-7 | The tools stand in six parts, in the same order on every device. The first of each part is open, the rare ones closed, and what the user opened stays open. A tool that changed something is marked | [Order](interactions.md#order) | Eye |
 | EDIT-8 | Every tool that sets values can reset them, with a button beside its title | [A slider](interactions.md#a-slider) | Eye |
 | EDIT-9 | A tool on the photo is started by a button that stays pressed, shows what the pointer will do, leaves the pointer and the keys nothing else to do meanwhile, and ends with Escape or the same button. Only one is on at a time, and its controls are in sight | [Tools on the photo](interactions.md#tools-on-the-photo) | Eye |
 | EDIT-10 | `Ctrl+Z` takes back the last step, whatever it was, and a notice says what it was | [Undo, copy, compare](interactions.md#undo-copy-compare) | Eye |
 | EDIT-11 | Nothing inside an edit asks before it deletes, because every step can be taken back | [Undo, copy, compare](interactions.md#undo-copy-compare) | Eye |
 | EDIT-12 | Edits can be copied from one photo to all chosen ones, as one step | [Undo, copy, compare](interactions.md#undo-copy-compare) | Eye |
+| EDIT-15 | Resetting a tool sets its values back and never changes the mode the user chose, such as black and white | [A slider](interactions.md#a-slider) | `colorOrGray.test.ts`, Eye |
+| EDIT-16 | What is hidden does not act, or the panel says that it does. A control that cannot do what its name says is disabled, with the reason | [Order](interactions.md#order) | Eye |
 
 ## Layers and masks
 

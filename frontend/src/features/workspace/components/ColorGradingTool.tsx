@@ -16,7 +16,7 @@ import { t } from '../../../shared/i18n'
 
 const PARTS: { value: GradingPart; label: string }[] = [
   { value: 'shadows', label: t('Dark') },
-  { value: 'midtones', label: t('Mids') },
+  { value: 'midtones', label: t('Midtones') },
   { value: 'highlights', label: t('Bright') },
   { value: 'global', label: t('All', undefined, 'tones') },
 ]
@@ -139,7 +139,7 @@ const SmallWheel = memo(function SmallWheel({
       <div
         className={`wide-bar flex items-center ${
           isBeside
-            ? 'w-16 flex-shrink-0 flex-col'
+            ? 'w-18 flex-shrink-0 flex-col'
             : `mt-1 ${isRow ? 'justify-center' : 'flex-wrap justify-between'}`
         }`}
       >
@@ -150,7 +150,7 @@ const SmallWheel = memo(function SmallWheel({
           aria-description={brightness}
           title={brightness ? `${enlarge} (${brightness})` : enlarge}
           onClick={() => onEnlarge(part)}
-          className={`btn btn--plain btn--compact relative max-w-full gap-1 px-1 ${
+          className={`btn btn--plain btn--compact relative max-w-full gap-1 px-1 ${form === 'full' ? '' : 'text-caption'} ${
             isBeside || isRow ? '' : '-ml-1'
           }`}
         >

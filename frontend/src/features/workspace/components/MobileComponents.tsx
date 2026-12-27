@@ -233,11 +233,11 @@ export function MobileGridToolbar({
             <button
               type="button"
               onClick={onImport}
-              aria-label={t('Import', undefined, 'do it')}
-              className="btn btn--plain btn--compact min-h-control min-w-11 px-2 max-[400px]:px-0"
+              className="btn btn--plain btn--compact min-h-control px-2"
             >
-              <ImportIcon className="h-4 w-4" aria-hidden="true" />
-              <span className="max-[400px]:hidden">{t('Import', undefined, 'do it')}</span>
+              {/* Where there is little room, the word stays and the icon goes. */}
+              <ImportIcon className="h-4 w-4 max-[430px]:hidden" aria-hidden="true" />
+              {t('Import', undefined, 'do it')}
             </button>
           </>
         )}

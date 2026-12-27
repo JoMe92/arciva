@@ -3959,6 +3959,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       onServer(sharedPhotos).length && !cropping
         ? () => (actionCount > 1 || allLoaded()) && setSharing(true)
         : undefined,
+    // Above the grid, it is a button.
+    onCompare: isMobileLayout || view === 'grid' ? undefined : compareSelected,
     onMerge: stackable.length > 1 ? (kind) => setMerging({ kind, photos: stackable }) : undefined,
     stack: stackActions,
   }
@@ -4128,7 +4130,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             onOpenSettings={openGeneralSettings}
             onQuickFix={cropping ? undefined : autoAdjustSelection}
             onUndo={history.canUndo ? history.undo : undefined}
-            onCompare={compareSelected}
             onSlideshow={startSlideshow}
             analogTools={analogTools}
             onToggleAnalogTools={changeAnalogTools && toggleAnalogTools}
@@ -4351,7 +4352,20 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                         </>
                       ) : null}
                     </p>
-                    <SortSelect finder={finder} />
+                    {/* Left of the order, so that nothing moves when it comes. */}
+                    <div className="flex items-center gap-1">
+                      {compareSelected ? (
+                        <button
+                          type="button"
+                          onClick={compareSelected}
+                          title={t('Compare the selected photos (Shift + C)')}
+                          className="btn btn--plain btn--compact lg:h-8 lg:min-h-0"
+                        >
+                          {t('Compare')}
+                        </button>
+                      ) : null}
+                      <SortSelect finder={finder} />
+                    </div>
                   </div>
                   <SortProblem finder={finder} />
                 </>

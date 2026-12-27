@@ -25,6 +25,7 @@ All functions at a glance, with a picture and a link to the details. New here? B
 
 - **Search the library** by name, camera, lens, keyword and date, filter it, or sort it. [Find photos](library.md#find-photos)
 - **Smart albums** keep a search with filters and fill themselves. [Smart albums](library.md#smart-albums)
+- **Sort out the photos of your phone:** Arciva tells screenshots, documents and notes from photos, on your own server, and shows what could go. [Photos of your phone](library.md#photos-of-your-phone)
 - **See your photos on a map**, without telling anybody else where you were. [Map](library.md#map)
 
 ![A map with photos at the places where they were taken](images/map.webp "The map")
@@ -91,6 +92,7 @@ These functions run on your own computer or server and need no subscription.
 Optional, with your own Claude or ChatGPT subscription. [Set up the AI](../ai-setup.md) shows how. The pictures show example values.
 
 - **Suggested ratings** for each photo, which you take over or ignore, and descriptions that the search finds. [Descriptions and suggested ratings](suggestions.md#descriptions-and-suggested-ratings)
+- **Suggested deletions** for photos of your phone, if you allow the AI to see them. Only you delete. [Suggested deletions](suggestions.md#suggested-deletions)
 
 ![A project with suggested ratings and the button Use AI ratings](images/ai-ratings.webp "Suggestions have a dashed border.")
 
@@ -122,7 +124,7 @@ Optional, with your own Claude or ChatGPT subscription. [Set up the AI](../ai-se
 
 ![A project on a phone](images/phone-grid.webp "Photos") ![Editing on a phone](images/phone-edit.webp "Editing") ![The export on a phone](images/phone-export.webp "Export")
 
-- **Phone and tablet:** all functions, made for the thumb. The app for Android also backs up the phone, by rules for albums and projects, and opens the projects you have kept without a connection. [Arciva on the phone](phone.md)
+- **Phone and tablet:** all functions, made for the thumb. The app for Android also backs up the phone, by rules for albums and projects, and opens the projects you have kept without a connection. Photos that only the phone has can be rated and edited at once. [Arciva on the phone](phone.md)
 - **Windows and Linux:** as a program in its own window. [Desktop application](../desktop.md)
 - **Raspberry Pi or server:** for all devices in your network. [Installation on a server](../installation.md)
 - **Several computers:** a fast one does the slow work for a small server. [Several devices](devices.md)

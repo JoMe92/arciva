@@ -119,6 +119,8 @@ const texts: Texts = {
     'Die Karte oder das Laufwerk ist nicht verbunden. Bitte wieder einstecken und weitermachen.',
   'The phone has not enough space left for the copies.':
     'Auf dem Handy ist nicht genug Platz für die Kopien.',
+  'Something went wrong in the app. What has arrived stays. Try it again.':
+    'In der App ist etwas schiefgegangen. Was angekommen ist, bleibt. Versuche es noch einmal.',
   'The server does not answer. The import tries it again by itself.':
     'Der Server antwortet nicht. Der Import versucht es von selbst noch einmal.',
   'The import has stopped': 'Der Import ist stehen geblieben',

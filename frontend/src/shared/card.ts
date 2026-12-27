@@ -20,6 +20,8 @@ export type CardProblem =
   | 'no-space'
   | 'other-server'
   | 'no-connection'
+  /** An error of the app. */
+  | 'unexpected'
   /** It would go on with mobile data that nobody has allowed. */
   | 'wifi'
   | 'month'

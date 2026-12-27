@@ -177,6 +177,17 @@ These work in an open photo.
 | `+` / `-` / `0` | Zoom in / zoom out / fit |
 | `Esc` | Back to the groups |
 
+## Sorting out one by one
+
+| Key | Effect |
+| --- | --- |
+| `↑` | Keep the photo |
+| `↓` or `Delete` | Move to the trash |
+| `←` `→` | Move between photos |
+| `Ctrl`+`Z` | Take back the last decision |
+| `+` / `-` / `0` | Zoom in / out / fit |
+| `Esc` | Back to the groups |
+
 ## Collages, books and films
 
 | Key | Effect |

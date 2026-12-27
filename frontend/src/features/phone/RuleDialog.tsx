@@ -11,6 +11,7 @@ import {
 import { newId } from '../../shared/newId'
 import { formatDate, formatNumber } from '../../shared/format'
 import { t } from '../../shared/i18n'
+import { askAboutPhoneAi } from './aiQuestion'
 import { problems } from './problems'
 import { useBackupChange, useSaveRule, withPermission } from './useBackup'
 import { ruleTitle } from './waits'
@@ -75,6 +76,7 @@ export default function RuleDialog({
     projects.find((project) => project.id === id)?.title ??
     (id === rule?.project ? rule.title : null)
 
+  const isFirst = !rule && !status.rules?.length
   const submit = (event: React.FormEvent) => {
     event.preventDefault()
     if (save.isPending) return
@@ -96,6 +98,7 @@ export default function RuleDialog({
       {
         onSuccess: () => {
           onSaved?.()
+          if (isFirst) askAboutPhoneAi()
           onClose()
         },
       }

@@ -37,7 +37,7 @@ describe('"Try again" (BTN-2, FB-7)', () => {
       (text.match(/<button\b(?:(?!<\/button>)[\s\S])*?(?:t|say)\('Try again'\)/g) ?? [])
         // Only the last button before the words.
         .map((found) => found.slice(found.lastIndexOf('<button')))
-        .filter((button) => !/btn--secondary|\{otherButton/.test(button))
+        .filter((button) => !/btn--secondary|btn--photo border-|\{otherButton/.test(button))
         .map(() => path.replace('/src/', ''))
     )
     expect(wrong).toEqual([

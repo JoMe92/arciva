@@ -13,7 +13,7 @@ from types import SimpleNamespace
 
 import pytest
 import pytest_asyncio
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from backend.app import models, storage as storage_module
@@ -21,11 +21,14 @@ from backend.app.db import configure_sqlite
 from backend.app.originals import LocationState
 from backend.app.schema_utils import ensure_base_schema
 from backend.app.services import (
+    ai_consent,
     backup_copy,
     backup_restore,
     backups,
     lost_previews,
     original_places,
+    photo_analysis,
+    photo_source,
     sounds,
 )
 from backend.app.services.app_settings import get_app_setting, set_app_setting
@@ -381,7 +384,7 @@ async def test_another_computer_takes_over(servers):
     new.use()
     [backup] = backups.found_in(drive / backups.FOLDER)
     result = await backup_restore.restore(backup, new.engine, tell=lambda _: None)
-    assert result == (1, 1, 1, ["lost.jpg"])
+    assert result == (1, 1, 1, ["lost.jpg"], {"anna@example.com": 1})
     assert new.state() == LocationState.CONNECTED
     assert (new.storage.edit_images(photo.id) / "mask.png").read_bytes() == b"mask"
     assert new.storage.lookup_table("0" * 64).read_bytes() == b"table"
@@ -430,6 +433,200 @@ async def test_another_computer_takes_over(servers):
         assert await db.scalar(select(func.count(models.Asset.id))) == 5
     new.use()
     assert new.state() == LocationState.TAKEN_OVER
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("source", [None, "phone"])
+async def test_a_photo_that_is_found_again_may_be_from_a_phone(servers, source):
+    old, new = servers
+    photo = await old.photo(old.anna, "one.jpg", _jpeg())
+    async with old.session() as db:
+        (await db.get(models.Asset, photo.id)).source = source
+        await db.commit()
+    assert await backups.back_up()
+    drive = Path(old.settings.originals_dir)
+    (drive / "anna/2026/12/new.jpg").write_bytes(_jpeg(color=(200, 0, 0)))
+    new.use()
+    [backup] = backups.found_in(drive / backups.FOLDER)
+    result = await backup_restore.restore(backup, new.engine, tell=lambda _: None)
+    async with new.session() as db:
+        [found] = await db.scalars(
+            select(models.Asset).where(models.Asset.status == "QUEUED")
+        )
+        assert found.original_filename == "new.jpg"
+        # The AI asks before it sees such a photo.
+        # On a new computer also without a trace of a phone, as it could have come later.
+        assert found.source == "unknown"
+        found.status = models.AssetStatus.READY
+        await db.commit()
+        assert await photo_analysis.queue_photos(db, old.anna, [found.id]) == 0
+        # One answer for all of them.
+        await photo_source.set_source(db, old.anna, [found.id], "not-phone")
+        assert await photo_analysis.queue_photos(db, old.anna, [found.id]) == 1
+    assert result.in_doubt == {"anna@example.com": 1}
+
+
+@pytest.mark.asyncio
+async def test_a_second_attempt_on_a_new_computer_still_doubts(servers):
+    """The drive was not connected the first time."""
+    old, new = servers
+    assert await backups.back_up()
+    originals = Path(old.settings.originals_dir)
+    [backup] = backups.found_in(originals / backups.FOLDER)
+    (originals / "anna/2026/12").mkdir(parents=True, exist_ok=True)
+    (originals / "anna/2026/12/new.jpg").write_bytes(_jpeg(color=(200, 0, 0)))
+    new.use()
+    first = await backup_restore.restore(backup, new.engine, tell=lambda _: None)
+    assert first.in_doubt == {"anna@example.com": 1}
+    async with new.session() as db:
+        await db.execute(delete(models.Asset))
+        await ai_consent.doubt_others(db, None)
+        await db.commit()
+    again = await backup_restore.restore(
+        backup, new.engine, replace=True, tell=lambda _: None
+    )
+    assert again.in_doubt == {"anna@example.com": 1}
+
+
+@pytest.mark.asyncio
+async def test_a_backup_that_is_up_to_date_leaves_no_question(servers):
+    old, new = servers
+    await old.photo(old.anna, "one.jpg", _jpeg())
+    assert await backups.back_up()
+    new.use()
+    [backup] = backups.found_in(Path(old.settings.originals_dir) / backups.FOLDER)
+    result = await backup_restore.restore(backup, new.engine, tell=lambda _: None)
+    assert (result.added, result.in_doubt) == (0, {})
+    async with new.session() as db:
+        assert await db.scalar(select(models.Asset.source)) is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("version", ["this one", "without photos of a phone"])
+async def test_a_backup_can_be_older_than_the_phone(servers, version):
+    """The server that is replaced knows more about the phone, and the last answer."""
+    old, _ = servers
+    assert await backups.back_up()
+    drive = Path(old.settings.originals_dir)
+    [backup] = backups.found_in(drive / backups.FOLDER)
+    photo = await old.photo(old.anna, "new.jpg", _jpeg(color=(200, 0, 0)))
+    async with old.session() as db:
+        if version == "this one":
+            (await db.get(models.Asset, photo.id)).source = "phone"
+        await db.commit()
+    await backup_restore.restore(backup, old.engine, replace=True, tell=lambda _: None)
+    async with old.session() as db:
+        [found] = await db.scalars(
+            select(models.Asset).where(models.Asset.status == "QUEUED")
+        )
+        assert found.source == ("unknown" if version == "this one" else None)
+        found.status = models.AssetStatus.READY
+        await db.commit()
+        queued = await photo_analysis.queue_photos(db, old.anna, [found.id])
+        assert queued == (0 if version == "this one" else 1)
+
+
+PHOTO = {"source": "phone", "kind": "photo", "kind_by": "model"}
+LETTER = {"source": "phone", "kind": "document", "kind_by": "user"}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "consent, in_backup, now, after",
+    [
+        ("no", {}, PHOTO, PHOTO),
+        ("photos", PHOTO, LETTER, LETTER),
+        ("photos", LETTER, PHOTO, LETTER),
+        ("photos", PHOTO, {"needs_consent": "yes"}, {"needs_consent": "yes"}),
+        ("photos", PHOTO, {"source": "unknown"}, {"source": "unknown"}),
+        # The user has taken back what the backup says.
+        (
+            "photos",
+            {**PHOTO, "kind_by": "user"},
+            {**PHOTO, "kind_by": "rule"},
+            {**PHOTO, "kind_by": "rule"},
+        ),
+        ("no", {}, {"source": "not-phone"}, {}),
+    ],
+)
+async def test_what_was_said_about_a_photo_survives_a_restore(
+    servers, consent, in_backup, now, after
+):
+    old, _ = servers
+    photo = await old.photo(old.anna, "one.jpg", _jpeg())
+
+    async def change(values):
+        async with old.session() as db:
+            row = await db.get(models.Asset, photo.id)
+            for name, value in values.items():
+                setattr(row, name, value)
+            await ai_consent.save(db, old.anna, consent)
+            await db.commit()
+
+    await change(in_backup)
+    assert await backups.back_up()
+    [backup] = backups.found_in(Path(old.settings.originals_dir) / backups.FOLDER)
+    await change(now)
+    await backup_restore.restore(backup, old.engine, replace=True, tell=lambda _: None)
+    async with old.session() as db:
+        row = await db.get(models.Asset, photo.id)
+        assert {name: getattr(row, name) for name in after} == after
+        # Only the last one says nothing of a phone.
+        assert await ai_consent.allows(db, row) is (not after)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("raw_from_phone", [False, True])
+async def test_a_file_that_is_newer_than_the_backup_still_protects(
+    servers, raw_from_phone
+):
+    """The JPEG comes back without a capture time, and nobody knows what it shows."""
+    old, _ = servers
+    taken = datetime(2026, 9, 1, 12, tzinfo=timezone.utc)
+    raw = await old.photo(old.anna, "S1.dng", _jpeg())
+
+    async def change(photo, **values):
+        async with old.session() as db:
+            row = await db.get(models.Asset, photo.id)
+            for name, value in values.items():
+                setattr(row, name, value)
+            await ai_consent.save(db, old.anna, "photos")
+            await db.commit()
+
+    await change(raw, taken_at=taken, **(PHOTO if raw_from_phone else {}))
+    assert await backups.back_up()
+    [backup] = backups.found_in(Path(old.settings.originals_dir) / backups.FOLDER)
+    jpeg = await old.photo(old.anna, "S1.jpg", _jpeg(color=(200, 0, 0)))
+    await change(jpeg, taken_at=taken, needs_consent="yes", **LETTER)
+    await backup_restore.restore(backup, old.engine, replace=True, tell=lambda _: None)
+    async with old.session() as db:
+        assert not await ai_consent.allows(db, await db.get(models.Asset, raw.id))
+        [found] = await db.scalars(
+            select(models.Asset).where(models.Asset.original_filename != "S1.dng")
+        )
+        assert (found.source, found.needs_consent) == ("unknown", "yes")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "in_backup, now, after",
+    [("yes", "no", "no"), ("no", "yes", "no"), ("yes", "photos", "photos")],
+)
+async def test_the_more_careful_answer_survives_a_restore(
+    servers, in_backup, now, after
+):
+    old, _ = servers
+    async with old.session() as db:
+        await ai_consent.save(db, old.anna, in_backup)
+        await db.commit()
+    assert await backups.back_up()
+    [backup] = backups.found_in(Path(old.settings.originals_dir) / backups.FOLDER)
+    async with old.session() as db:
+        await ai_consent.save(db, old.anna, now)
+        await db.commit()
+    await backup_restore.restore(backup, old.engine, replace=True, tell=lambda _: None)
+    async with old.session() as db:
+        assert await ai_consent.load(db, old.anna) == after
 
 
 @pytest.mark.asyncio
@@ -567,7 +764,7 @@ async def test_a_backup_from_a_raspberry_pi(servers):
     new.use()
     [backup] = backups.found_in(drive / backups.FOLDER)
     result = await backup_restore.restore(backup, new.engine, tell=lambda _: None)
-    assert result == (0, 0, 0, [])
+    assert result == (0, 0, 0, [], {})
     assert new.state() == LocationState.CONNECTED
     async with new.session() as db:
         [photo] = await db.scalars(select(models.Asset))

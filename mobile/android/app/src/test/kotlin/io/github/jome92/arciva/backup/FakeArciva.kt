@@ -46,6 +46,7 @@ class Log : BackupMemory {
     fun project(key: String) = rows[key]?.project
 
     override var marked = false
+    override var seen = false
     override fun entries(): Map<String, Entry> = rows.toMap()
     override fun sentByPhone(): List<SentFile> = sentByPhone
     override fun checksum(file: SourceFile) = checksums[file.key]
@@ -87,6 +88,7 @@ class FakeArciva : Dispatcher() {
     /** False for a server from before it could say this. */
     var saysFeatures = true
     val marked = mutableListOf<String>()
+    val seen = mutableListOf<String>()
 
     /** Projects that were created, also those that the user has deleted again. */
     val created = mutableListOf<String>()
@@ -133,7 +135,9 @@ class FakeArciva : Dispatcher() {
             path == "/v1/features" ->
                 if (saysFeatures) json(JSONObject().put("features", JSONArray(features))) else error(404, "Not Found")
             path == "/v1/uploads/from-phone" -> {
-                val files = JSONObject(request.body.readUtf8()).getJSONArray("files")
+                val body = JSONObject(request.body.readUtf8())
+                body.optJSONArray("seen")?.let { sums -> seen += (0 until sums.length()).map(sums::getString) }
+                val files = body.optJSONArray("files") ?: JSONArray()
                 marked += (0 until files.length()).map { files.getJSONObject(it).getString("asset_id") }
                 json(JSONObject().put("marked", files.length()))
             }

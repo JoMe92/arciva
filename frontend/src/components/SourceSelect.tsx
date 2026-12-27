@@ -14,6 +14,7 @@ const KINDS = (): [PhotoKind, string][] => [
 export function sourceLabelOf(source: SourceFilter) {
   const kind = kindIn(source)
   if (kind) return new Map(KINDS()).get(kind)!
+  if (source === 'unknown') return t('Only photos of unknown origin')
   if (source === NO_PAPERS) return t('Without screenshots and documents')
   return source === 'phone' ? t('Only phone photos') : t('Without phone photos')
 }
@@ -52,6 +53,8 @@ export default function SourceSelect({
             </option>
           ))
         : null}
+      {/* The view to sort out leads here. Most libraries have no such photo. */}
+      {value === 'unknown' ? <option value="unknown">{sourceLabelOf('unknown')}</option> : null}
     </select>
   )
 }

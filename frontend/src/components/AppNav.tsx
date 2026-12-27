@@ -137,7 +137,8 @@ export function AppHeader({ title, children }: { title: string; children?: React
   const narrow = useNarrowPage()
   const pages = usePages()
   const navigate = useNavigate()
-  const here = libraryPageOf(useLocation().pathname)
+  const { pathname } = useLocation()
+  const here = libraryPageOf(pathname)
   const news = useNewSelections()
   usePageTitle(title)
 
@@ -165,7 +166,7 @@ export function AppHeader({ title, children }: { title: string; children?: React
       <div
         className={`flex h-14 items-center gap-2 px-3 lg:h-16 lg:px-6 ${compact ? '' : 'wide-bar'} ${narrow ? '' : 'lg:gap-6'}`}
       >
-        {compact && here && here.to !== '/library' ? (
+        {compact && here && pathname !== '/library' ? (
           <Link
             to="/library"
             aria-label={t('Back to the library')}

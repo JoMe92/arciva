@@ -3,7 +3,9 @@ package io.github.jome92.arciva.card
 import io.github.jome92.arciva.backup.BackupQueue
 import io.github.jome92.arciva.backup.ImportFolder
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CardTest {
@@ -22,6 +24,21 @@ class CardTest {
         assertEquals("DCIM/Arciva/Müllers Hochzeit 5.6.", CardImport.folder("Müllers Hochzeit 5.6./").plus("."))
         assertEquals("DCIM/Arciva/a  b", CardImport.folder("../a/\\b"))
         assertEquals("DCIM/Arciva/Import", CardImport.folder("..."))
+    }
+
+    /** Android offers the storage of the phone in the same list as cards and drives. */
+    @Test
+    fun onlyACardOrDriveCanBeOfACamera() {
+        val storage = "com.android.externalstorage.documents"
+        for (id in listOf("1A2B-3C4D:", "1A2B-3C4D:DCIM", "1A2B-3C4D:DCIM/100_FUJI", "5f0c7f6e-1b8e:Photos/2024")) {
+            assertTrue(id, Card.isRemovable(storage, id))
+        }
+        for (id in listOf("primary:", "primary:DCIM/100_FUJI", "primary:ArcivaCard", "home:Scans", "1A2B-3C4D:DCIM/Camera", "1A2B-3C4D:DCIM/Screenshots", "1A2B-3C4D:Pictures/screenshots/2024", "downloads")) {
+            assertFalse(id, Card.isRemovable(storage, id))
+        }
+        // Other apps, such as a cloud.
+        assertFalse(Card.isRemovable("com.android.providers.downloads.documents", "1A2B-3C4D:DCIM"))
+        assertFalse(Card.isRemovable(null, "1A2B-3C4D:DCIM"))
     }
 
     @Test

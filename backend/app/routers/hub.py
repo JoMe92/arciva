@@ -19,6 +19,7 @@ from ..constants import VIDEO_FORMATS
 from ..db import get_db
 from ..security import get_current_user
 from ..services import (
+    ai_consent,
     library,
     library_lists,
     originals_archive,
@@ -41,6 +42,7 @@ from ..services.film_data import change_film_data, known_film_data
 from ..services.photo_texts import change_texts
 from ..services.place_changes import change_places
 from ..services.photo_index import PHOTO_DATE, search_condition
+from ..services import photo_discard
 from ..services.photo_places import area_condition, count_places, map_tiles
 from ..services.photo_source import source_condition
 from ..services.photo_suggestions import (
@@ -212,6 +214,11 @@ async def _filter_conditions(
                 [tuple(row) for row in rows],
                 await folder_paths(db, user_id),
                 await subjects.search_words(db, user_id, str(search)),
+                readable=(
+                    await ai_consent.may_describe(db, user_id)
+                    if data.get("reader") == "assistant"
+                    else ()
+                ),
             )
         )
     if cameras := data.get("cameras"):
@@ -247,6 +254,8 @@ async def _filter_conditions(
             conditions.append(stars_condition(user_id, min(ratings), project_id))
     if data.get("aiPicks"):
         conditions.append(await pick_condition(db, user_id))
+    if data.get("aiDiscards"):
+        conditions.append(await photo_discard.suggested(db, user_id))
     if only := data.get("only"):
         if only not in _ONLY:
             raise HTTPException(422, f"only must be one of {', '.join(_ONLY)}")

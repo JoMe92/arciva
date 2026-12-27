@@ -21,6 +21,7 @@ from .broken_photos import is_broken, without_picture
 from .derivatives import derivative_urls, listed_images
 from .folders import is_exported
 from .pairing import library_pairs, stacks_pairs
+from .photo_discard import suggested
 from .photo_suggestions import pick_limit, stars_of
 
 #: More than this is loaded faster from the start.
@@ -68,6 +69,7 @@ async def library_json(
             is_exported().label("exported"),
             case((without_picture(), 1), else_=0).label("broken"),
             *raw_columns(models.Asset, "source kind placeholder"),
+            case((await suggested(db, user_id), 1), else_=0).label("ai_discard"),
         )
         .outerjoin(analysis, analysis.asset_id == models.Asset.id)
         .where(

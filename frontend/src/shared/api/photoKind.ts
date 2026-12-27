@@ -4,11 +4,14 @@ import { request } from './request'
 export type PhotoKind = 'photo' | 'screenshot' | 'document' | 'note' | 'received'
 export type KindBefore = { kind: PhotoKind | null; by: 'rule' | 'model' | 'ai' | 'user' | null }
 
-/** Null lets Arciva find it out again. Returns what each photo had before. */
-export const changePhotoKind = (assetIds: string[], kind: PhotoKind | null) =>
+/**
+ * Null lets Arciva find it out again. `by` is only for undo, and is who had said it. Returns
+ * what each photo had before.
+ */
+export const changePhotoKind = (assetIds: string[], kind: PhotoKind | null, by?: 'ai' | 'user') =>
   request<{ before: Record<string, KindBefore> }>('/v1/assets/kinds', {
     method: 'PUT',
-    body: JSON.stringify({ asset_ids: assetIds, kind }),
+    body: JSON.stringify({ asset_ids: assetIds, kind, by }),
   })
 
 export type KindsState = {

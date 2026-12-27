@@ -12,6 +12,7 @@ import StateSign from '../components/StateSign'
 import SwitchRow from '../components/SwitchRow'
 import RuleCard from '../features/phone/RuleCard'
 import RuleDialog from '../features/phone/RuleDialog'
+import SortOutLink from '../features/phone/SortOutLink'
 import { problems } from '../features/phone/problems'
 import { useBackup, useBackupChange, withPermission } from '../features/phone/useBackup'
 import { changeBackup, confirmRules, type BackupStatus } from '../shared/backup'
@@ -185,6 +186,7 @@ export default function ThisPhone() {
             <>
               {data.rules ? <Rules status={data} /> : <SimpleBackup data={data} />}
               <PhoneLeftovers />
+              <SortOutLink />
               {libraryOpen ? <OtherLogin /> : null}
             </>
           ) : error ? (

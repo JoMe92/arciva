@@ -209,7 +209,7 @@ async def test_source_and_kind_move_too(
     client, project, second_account, TestSessionLocal
 ):
     base, first, second, _ = project
-    values = {"source": "phone", "kind": "document", "kind_by": "user"}
+    values = {"source": "phone", "kind": "document", "kind_by": "user", "keep": True}
     async with TestSessionLocal() as db:
         for photo, new in ((first, values), (second, {"source": "not-phone"})):
             asset = await db.get(models.Asset, photo.id)
@@ -234,28 +234,33 @@ async def test_source_and_kind_move_too(
             for name in values:
                 del photo[name]
 
-    both = [("phone", "document", "user"), ("not-phone", None, None)]
+    both = [("phone", "document", "user", True), ("not-phone", None, None, None)]
     assert await moved(data) == both
     # The photos are there by now, and keep what they have.
     assert await moved(_changed(data, as_before)) == both
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("has_phone", [False, True])
 async def test_backups_of_earlier_versions_have_no_source(
-    client, project, second_account, TestSessionLocal
+    client, project, second_account, TestSessionLocal, has_phone
 ):
     def as_before(manifest):
         for photo in manifest["photos"]:
-            for name in ("source", "kind", "kind_by"):
+            for name in ("source", "kind", "kind_by", "keep", "needs_consent"):
                 del photo[name]
 
     data = _changed((await _download(client, project[0])).content, as_before)
     with second_account():
+        if has_phone:
+            answer = await client.put("/v1/ai/phone", json={"consent": "no"})
+            assert answer.status_code in (200, 204), answer.text
         answer = await _restore(client, data)
     assert answer.status_code == 201, answer.text
+    # Nobody can tell where they come from, also if this account has no phone.
     async with TestSessionLocal() as db:
         for _, asset, _ in (await _photos(db, answer.json()["id"])).values():
-            assert (asset.source, asset.kind, asset.kind_by) == (None, None, None)
+            assert (asset.source, asset.kind, asset.kind_by) == ("unknown", None, None)
 
 
 @pytest.mark.asyncio

@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ColorGradingTool } from '../components/ColorGradingTool'
 import * as Wheel from '../components/ColorWheel'
@@ -75,6 +75,37 @@ describe('the four wheels', () => {
     expect(state.current.shadows).toMatchObject({ hue: 90, saturation: 0.5 })
     fireEvent.pointerMove(wheel('Dark'), at(90, 50))
     expect(state.current.shadows).toMatchObject({ hue: 90, saturation: 0.7 })
+  })
+
+  it('keep the end of a drag that a slow device has not drawn yet', () => {
+    const saved = vi.fn()
+    // The panel saves what it has drawn last.
+    function Panel() {
+      const [state, setState] = useState(plain)
+      const drawn = useRef(state)
+      useEffect(() => {
+        drawn.current = state
+      }, [state])
+      return (
+        <ColorGradingTool
+          state={state}
+          onChange={setState}
+          disabled={false}
+          sliderEvents={{ onPointerUp: () => saved(drawn.current.shadows.saturation) }}
+        />
+      )
+    }
+    render(<Panel />)
+    const dark = wheel('Dark')
+    fireEvent.pointerDown(dark, at(75, 50))
+    act(() => {
+      const event = (type: string, x: number) =>
+        dark.dispatchEvent(new PointerEvent(type, { ...at(x, 50), bubbles: true }))
+      event('pointermove', 80)
+      event('pointermove', 95)
+      event('pointerup', 95)
+    })
+    expect(saved).toHaveBeenCalledWith(0.9)
   })
 
   it('keep the hue when the mark crosses the middle', () => {

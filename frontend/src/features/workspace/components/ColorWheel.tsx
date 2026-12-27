@@ -1,4 +1,5 @@
 import { useRef, type KeyboardEvent, type PointerEvent } from 'react'
+import { flushSync } from 'react-dom'
 import type { GradingWheel } from '../quickFixState'
 import type { SliderEvents } from './QuickFixSlider'
 import { t } from '../../../shared/i18n'
@@ -39,6 +40,8 @@ export function ColorWheel({
 }) {
   /** The pointer that holds the mark, and the way from it to the mark. */
   const held = useRef<{ id: number; x: number; y: number } | null>(null)
+  /** Where the mark was dragged to last. */
+  const dragged = useRef<Tint | null>(null)
   const mark = placeOf({ hue, saturation })
 
   const pointIn = (event: PointerEvent<HTMLDivElement>) => {
@@ -53,10 +56,9 @@ export function ColorWheel({
     const distance = Number(Math.min(1, Math.hypot(x, y)).toFixed(2))
     const angle = (Math.atan2(x, -y) * 180) / Math.PI
     // The middle has no direction, so the hue stays for the way back.
-    onChange({
-      hue: distance ? Math.round(angle + 360) % 360 : hue,
-      saturation: distance,
-    })
+    const tint = { hue: distance ? Math.round(angle + 360) % 360 : hue, saturation: distance }
+    dragged.current = tint
+    onChange(tint)
   }
 
   const take = (event: PointerEvent<HTMLDivElement>) => {
@@ -82,6 +84,10 @@ export function ColorWheel({
   const release = (event: PointerEvent<HTMLDivElement>, tell: SliderEvents['onPointerUp']) => {
     if (held.current?.id !== event.pointerId) return
     held.current = null
+    const last = dragged.current
+    dragged.current = null
+    // What is told now is kept as it was drawn last. A slow device is not there yet.
+    if (last) flushSync(() => onChange(last))
     tell?.(event)
   }
 

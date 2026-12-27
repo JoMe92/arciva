@@ -99,7 +99,7 @@ function ResetWheel({ part, label, hue, saturation, luminance, disabled, onChang
 }
 
 const SmallWheel = memo(function SmallWheel(props: WheelProps) {
-  const { part, label, saturation, luminance, onEnlarge } = props
+  const { part, label, onEnlarge } = props
   return (
     <div role="group" aria-label={label} className="min-w-0">
       <div className="mx-auto max-w-36">
@@ -115,13 +115,6 @@ const SmallWheel = memo(function SmallWheel(props: WheelProps) {
           className="btn btn--plain btn--compact -ml-2 min-w-0 flex-shrink gap-1.5 px-2"
         >
           <span className="truncate">{label}</span>
-          {saturation > 1e-3 || luminance !== 0 ? (
-            <span
-              role="img"
-              aria-label={t('changed')}
-              className="h-1.5 w-1.5 flex-shrink-0 rounded-full bg-primary"
-            />
-          ) : null}
           <EnlargeIcon className="h-4 w-4 flex-shrink-0 text-text-muted" />
         </button>
         <ResetWheel {...props} />
@@ -135,7 +128,12 @@ const SmallWheel = memo(function SmallWheel(props: WheelProps) {
 function LargeWheel(props: WheelProps) {
   const { part, label, hue, saturation, disabled, onChange, onEnlarge } = props
   const back = useRef<HTMLButtonElement | null>(null)
-  useLayoutEffect(() => back.current?.focus({ preventScroll: true }), [])
+  const wheel = useRef<HTMLDivElement | null>(null)
+  useLayoutEffect(() => {
+    back.current?.focus({ preventScroll: true })
+    // Only as far as needed: on a phone, it may lie above what is in sight.
+    wheel.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [])
   const numbers = [
     {
       name: t('Hue'),
@@ -163,8 +161,9 @@ function LargeWheel(props: WheelProps) {
         onEnlarge(null)
       }}
     >
-      <div className="grid min-h-0 flex-1 place-items-center [container-type:size]">
-        <div className="w-[min(100cqw,100cqh)]">
+      {/* On a phone it is smaller: beside it, a finger needs room to scroll the tools. */}
+      <div className="grid min-h-0 shrink basis-72 justify-items-center [container-type:size] pointer-coarse:basis-60">
+        <div ref={wheel} className="w-[min(100cqw,100cqh)]">
           <Wheel {...props} />
         </div>
       </div>
@@ -225,9 +224,9 @@ export function ColorGradingTool({
   }, [])
   useLayoutEffect(() => {
     if (large || !left.current) return
-    all.current
-      ?.querySelector<HTMLElement>(`[data-part="${left.current}"]`)
-      ?.focus({ preventScroll: true })
+    const name = all.current?.querySelector<HTMLElement>(`[data-part="${left.current}"]`)
+    name?.focus({ preventScroll: true })
+    name?.scrollIntoView?.({ block: 'nearest' })
     left.current = null
   }, [large])
 

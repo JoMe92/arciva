@@ -51,12 +51,13 @@ export default function PhotoKindDialog({
       primaryDisabled={busy || !chosen}
     >
       <form id={FORM_ID} onSubmit={submit} className="space-y-3">
-        <OptionCards<PhotoKind | 'auto'>
+        <OptionCards
           legend={t('What do {photos} show?', { photos: countPhotos(count) })}
           name="kind"
+          dense
           options={[
             ...PHOTO_KINDS.map((kind) => ({ value: kind, title: kindLabelOf(kind) })),
-            { value: 'auto', title: t('Let Arciva find it out again') },
+            { value: 'auto' as const, title: t('Let Arciva find it out again') },
           ]}
           value={chosen}
           disabled={busy}

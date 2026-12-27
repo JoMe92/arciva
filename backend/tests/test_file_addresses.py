@@ -8,8 +8,6 @@ from pathlib import Path
 
 from fastapi.routing import APIRoute
 
-from backend.app.main import create_app
-
 LIST = Path(__file__).parent / "fixtures" / "file_addresses.json"
 SENDS_FILES = ("FileResponse", "StreamingResponse", "Response(")
 
@@ -35,6 +33,9 @@ def has_file(route: APIRoute) -> bool:
 
 
 def test_every_address_with_files_has_a_weight() -> None:
+    # Not above: the other tests replace the login before the application is loaded.
+    from backend.app.main import create_app
+
     found = {
         f"{sorted(route.methods)[0]} {route.path}"
         for route in routes_of(create_app())

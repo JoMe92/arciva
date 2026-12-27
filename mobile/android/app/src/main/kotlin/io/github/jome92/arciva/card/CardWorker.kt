@@ -80,7 +80,8 @@ class CardWorker(context: Context, parameters: WorkerParameters) :
         val count = Count(files)
         val backup = BackupSettings(applicationContext)
         // First, so that a photo is never copied without anybody knowing where it belongs.
-        backup.addImport(card.account, card.folder, card.project, card.title)
+        val isCard = Card.isRemovable(Uri.parse(card.tree))
+        backup.addImport(card.account, card.folder, card.project, card.title, isCard)
         val entries = log.entries()
         for (file in files) {
             if (mustStop) return false

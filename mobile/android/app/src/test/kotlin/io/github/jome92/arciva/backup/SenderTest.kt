@@ -68,7 +68,7 @@ class SenderTest {
         assertTrue(send(*files.toTypedArray()))
         val said = arciva.announced.associate { it.getString("filename").removeSuffix(".jpg") to it.getString("source") }
         assertEquals(
-            mapOf("GALLERY" to "phone", "CARD" to "not-phone", "SHARED" to "unknown", "PICKED" to "not-phone", "SAVED" to "unknown"),
+            FileOrigin.entries.associate { it.name to "unknown" } + mapOf("GALLERY" to "phone", "CARD" to "not-phone"),
             said,
         )
     }

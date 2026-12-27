@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
+import io.github.jome92.arciva.backup.BackupQueue
 import io.github.jome92.arciva.backup.FileOrigin
 import io.github.jome92.arciva.backup.SourceFile
 import java.io.FileNotFoundException
@@ -20,8 +21,9 @@ class CardFile(
     override val size: Long,
     val modified: Long,
     override val project: String?,
+    isCard: Boolean,
 ) : SourceFile {
-    override val origin = FileOrigin.CARD
+    override val origin = if (isCard && !BackupQueue.isOfPhone(folder)) FileOrigin.CARD else FileOrigin.FOLDER
 
     // Not the address: it can be another one when the card is put in again.
     override val key = listOfNotNull(folder, name).joinToString("/")
@@ -41,6 +43,7 @@ class Card(private val context: Context, private val tree: Uri) {
     @Throws(IOException::class)
     fun files(project: String? = null): List<CardFile> {
         val found = mutableListOf<CardFile>()
+        val isCard = isRemovable(tree)
         val folders = ArrayDeque(listOf(Folder(DocumentsContract.getTreeDocumentId(tree), null)))
         while (folders.isNotEmpty()) {
             val folder = folders.removeFirst()
@@ -71,6 +74,7 @@ class Card(private val context: Context, private val tree: Uri) {
                         size = row.getLong(3),
                         modified = row.getLong(4),
                         project = project,
+                        isCard = isCard,
                     )
                 }
             }
@@ -91,6 +95,19 @@ class Card(private val context: Context, private val tree: Uri) {
     }
 
     companion object {
+        /** Android shows the storage of the phone in the same list, and calls it `primary` or `home`. */
+        private const val STORAGE = "com.android.externalstorage.documents"
+        private val OF_PHONE = setOf("primary", "home")
+
+        fun isRemovable(tree: Uri) = isRemovable(tree.authority, DocumentsContract.getTreeDocumentId(tree))
+
+        /** `id` is that of the chosen folder: the name of the drive, ":", and the path. */
+        fun isRemovable(authority: String?, id: String): Boolean {
+            val drive = id.substringBefore(':', "")
+            return authority == STORAGE && drive.isNotEmpty() && drive !in OF_PHONE &&
+                !BackupQueue.isOfPhone(id.substringAfter(':'))
+        }
+
         private val COLUMNS = arrayOf(
             Document.COLUMN_DOCUMENT_ID,
             Document.COLUMN_DISPLAY_NAME,

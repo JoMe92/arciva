@@ -43,6 +43,8 @@ PREFIX = "photo_analysis_phone"
 #: Set as soon as a photo of a phone is deleted for good, which may have been the last one.
 _HAD_PHONE = "had_phone_photos"
 _LEFT_OUT = ("screenshot", "document")
+#: Why something that was already prepared is not sent.
+CHANGED = "You have changed what the AI may see. Please try again."
 #: In `needs_consent`: it was "yes", and the user has said since then what the photo shows.
 SAID: Needs = "said"
 #: What can be in `needs_consent`, the least first. "said" only counts together with a kind

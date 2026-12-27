@@ -254,8 +254,13 @@ class Api:
         response = await self(method, path, **kwargs)
         return response.json() if response.content else None
 
+    def _packed(self, filters: dict[str, Any]) -> str:
+        # What a word finds tells what is written about a photo.
+        reader = {"reader": "assistant"} if self._seen_by else {}
+        return json.dumps({**filters, **reader})
+
     async def page(self, filters: dict[str, Any], **params: Any) -> dict[str, Any]:
-        params = {"mode": "all", "filters": json.dumps(filters), **params}
+        params = {"mode": "all", "filters": self._packed(filters), **params}
         return await self.json("GET", "/v1/image-hub/assets", params=params)
 
     async def all_ids(
@@ -269,7 +274,7 @@ class Api:
                 ids += [photo["asset_id"] for photo in part["assets"]]
                 if not part["next_cursor"]:
                     return ids
-        params = {"mode": "all", "filters": json.dumps(filters), **place}
+        params = {"mode": "all", "filters": self._packed(filters), **place}
         path = "/v1/image-hub/assets/compact"
         packed = base64.b64decode((await self.json("GET", path, params=params))["ids"])
         return [str(UUID(bytes=packed[n : n + 16])) for n in range(0, len(packed), 16)]
@@ -947,9 +952,13 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
             params = {"project_id": place} if place else {}
             detail = await api.json("GET", f"/v1/assets/{photo_id}", params=params)
             opinion = await opinion_on(photo_id, found[0])
-            # Last. The reasons say what the photo shows, too.
+            stars_from = stars_by(detail)
+            # Last. The reasons say what the photo shows, too, also those that the
+            # assistant itself has given.
             if not await ai_consent.describable(turn.user_id, [UUID(photo_id)]):
                 detail["description"] = NOT_TOLD
+                if isinstance(stars_from, dict):
+                    stars_from.pop("reason", None)
                 if isinstance(opinion, dict):
                     stars = opinion["suggested_stars"]
                     opinion = {"suggested_stars": stars, "reasons": NOT_TOLD}
@@ -971,7 +980,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
             fields["in_project"] = {
                 "project": f"P{turn.projects.of(place)}",
                 "stars": detail.get("rating"),
-                "stars_by": stars_by(detail),
+                "stars_by": stars_from,
                 "picked": detail.get("picked"),
                 "rejected": detail.get("rejected"),
                 "color_label": detail.get("color_label"),

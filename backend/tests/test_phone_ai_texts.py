@@ -10,6 +10,7 @@ from sqlalchemy import delete, func, select
 from backend.app import models
 from backend.app.services import (
     agent,
+    agent_tools,
     ai_consent,
     assistants,
     photo_analysis,
@@ -17,7 +18,9 @@ from backend.app.services import (
     photo_source,
     photo_vectors,
     search_answers,
+    search_choosers,
     search_settings,
+    text_service,
 )
 from backend.app.services.photo_index import index_photo
 
@@ -143,8 +146,8 @@ async def test_no_description_is_sent_after_a_no(
     text = await sent()
     assert "Waves of a camera." in text
     assert "contract" not in text.lower() and "IBAN" not in text
-    # The assistant still knows that there is this photo, and Arciva finds it by itself.
-    assert call.n(contract) in await call("find_photos", words="IBAN")
+    # The assistant still knows that there is this photo.
+    assert call.n(contract) in await call("find_photos", words="p.jpg")
     details = json.loads(await call("photo_details", photo=call.n(contract)))
     assert details["name"] == "p.jpg" and details["taken_at"] is None
     assert "not allowed" in details["description"]
@@ -289,6 +292,230 @@ async def test_earlier_answers_are_not_sent_again_after_a_no(
     await _allow(client, "yes")
     await _follow(client, await _ask(client, "Fourth"))
     assert "IBAN" in program.call()["asked"]
+
+
+@pytest.mark.parametrize("answer", ["yes", "no"])
+async def test_a_no_counts_before_the_second_attempt(
+    client,
+    described,
+    ask,
+    program_answers,  # noqa: F811
+    TestSessionLocal,
+    monkeypatch,
+    answer,
+):
+    """If the service for texts fails, the program gets the same descriptions."""
+    contract = await described(CONTRACT)
+    await described("Waves of a camera.", source=None, kind=None)
+    await _allow(client, "yes")
+    tried = []
+
+    async def fail(path, body, timeout, key):
+        tried.append(str(body))
+        async with TestSessionLocal() as own:
+            await ai_consent.save(own, USER, answer)
+            await own.commit()
+        raise text_service.Unavailable("no answer")
+
+    service = search_choosers.ServiceChooser("key")
+    monkeypatch.setattr(photo_search, "chooser_of", lambda *_: service)
+    monkeypatch.setattr(text_service, "_post", fail)
+    found = await ask()
+    assert len(tried) == 1 and "contract" in tried[0]
+    if answer == "yes":
+        assert "contract" in str(program_answers) and found
+    else:
+        assert not program_answers and contract not in found
+
+
+async def test_the_assistant_finds_no_photo_by_what_it_may_not_read(
+    client, described, chat, TestSessionLocal  # noqa: F811
+):
+    contract = await described(CONTRACT)
+    camera = await described("An IBAN on a wall.", source=None, kind=None)
+    async with TestSessionLocal() as db:
+        asset = await db.get(models.Asset, contract)
+        asset.metadata_json = {"EXIF:Model": "Pixel 10", "XMP:Title": "Rent"}
+        index_photo(asset)
+        await db.commit()
+    call = await chat()
+
+    async def found(words, **more):
+        """Those of the two photos in the lines, and in the list for other tools."""
+        lines = await call("find_photos", words=words, show=300, **more)
+        numbers = {str(call.turn.photos.of(id_)): id_ for id_ in both}
+        shown = {id_ for n, id_ in numbers.items() if f"\n{n}|" in lines}
+        lists = [name for name in call.turn.lists if name.startswith("found")]
+        api = agent_tools.Api(client, USER)
+        listed = [await call.turn.lists.pop(name).read(api) for name in lists]
+        assert shown == both.intersection(*listed or [()]), lines
+        return shown
+
+    both, only = {str(contract), str(camera)}, {str(camera)}
+    await _allow(client, "yes")
+    assert await found("IBAN") == both
+    assert await found("rent") == {str(contract)}
+    await _allow(client, "no")
+    for more in ({}, {"best_first": True}):
+        assert await found("IBAN", **more) == only
+    assert await found("rent") == set()
+    assert await found("p.jpg iban") == only
+    # Name and camera tell nothing about the content.
+    assert await found("p.jpg") == both
+    assert await found("pixel") == {str(contract)}
+    # Nothing changes for the user.
+    filters = json.dumps({"search": "IBAN"})
+    page = await client.get(
+        "/v1/image-hub/assets", params={"mode": "all", "filters": filters}
+    )
+    assert both <= {photo["asset_id"] for photo in page.json()["assets"]}
+
+
+@pytest.mark.parametrize("by", ["ai", "assistant"])
+async def test_why_a_photo_has_its_stars_needs_the_same_permission(
+    client, described, chat, TestSessionLocal, by  # noqa: F811
+):
+    contract = await described(CONTRACT)
+    basis = {"by": by, "reason": CONTRACT, "at": "2026-12-27T10:00:00Z"}
+    async with TestSessionLocal() as db:
+        state = await db.scalar(
+            select(models.MetadataState)
+            .join(models.ProjectAsset)
+            .where(models.ProjectAsset.asset_id == contract)
+        )
+        state.rating, state.rating_basis = 2, basis
+        await db.commit()
+    call = await chat()
+    await _allow(client, "yes")
+    said = (await call.details(contract))["in_project"]
+    assert said["stars_by"]["reason"] == CONTRACT
+    await _allow(client, "no")
+    details = await call.details(contract)
+    assert "IBAN" not in str(details)
+    assert details["in_project"]["stars"] == 2
+    assert details["in_project"]["stars_by"]["by"] == by
+
+
+@pytest.mark.parametrize("then", ["no", "photos"])
+async def test_a_yes_during_an_answer_counts_for_what_it_tells(
+    client, described, program, monkeypatch, then  # noqa: F811
+):
+    """Otherwise the answer would look as if it was given without the photos."""
+    await described(CONTRACT)
+    await _allow(client, "no")
+    work = assistants.work
+
+    async def answer(*arguments, **more):
+        async for _ in work(*arguments, **more):
+            pass
+        await _allow(client, "yes")
+        yield "Your IBAN is on it."
+
+    monkeypatch.setattr(assistants, "work", answer)
+    last = (await _follow(client, await _ask(client, "What is in it?")))[-1]
+    assert last["text"] == "Your IBAN is on it."
+    monkeypatch.setattr(assistants, "work", work)
+    await _allow(client, then)
+    await _follow(client, await _ask(client, "And now?"))
+    asked = program.call()["asked"]
+    assert "What is in it?" in asked and "IBAN" not in asked
+    await _allow(client, "yes")
+    await _follow(client, await _ask(client, "Third"))
+    assert "IBAN" in program.call()["asked"]
+
+
+async def test_a_yes_of_another_account_changes_no_answer(
+    client, described, neighbour, program, monkeypatch, TestSessionLocal  # noqa: F811
+):
+    await described(CONTRACT)
+    await _allow(client, "no")
+    work = assistants.work
+
+    async def answer(*arguments, **more):
+        agent.allow(neighbour, "yes")
+        async for written in work(*arguments, **more):
+            yield written
+
+    monkeypatch.setattr(assistants, "work", answer)
+    await _follow(client, await _ask(client, "Hello"))
+    async with TestSessionLocal() as db:
+        answers = await db.scalars(
+            select(models.AgentTurn.answer).where(models.AgentTurn.user_id == USER)
+        )
+        assert [one["phone"] for one in answers] == ["no"]
+
+
+async def test_the_steps_of_earlier_answers_are_not_sent_again_after_a_no(
+    client, described, program, TestSessionLocal  # noqa: F811
+):
+    """They have the words of a search and the names of masks."""
+    await described(CONTRACT)
+    await _allow(client, "yes")
+    await _follow(client, await _ask(client, "Find it"))
+    async with TestSessionLocal() as db:
+        [turn] = await db.scalars(
+            select(models.AgentTurn).where(models.AgentTurn.user_id == USER)
+        )
+        label = "Searching “IBAN of the landlord”"
+        steps = [{"label": label, "state": "done"}]
+        turn.answer = {**turn.answer, "steps": steps, "undo": "possible"}
+        turn.undo = [{"kind": "look", "name": "x"}]
+        await db.commit()
+    await _follow(client, await _ask(client, "Second"))
+    assert "Changed: Searching “IBAN" in program.call()["asked"]
+    await _allow(client, "no")
+    await _follow(client, await _ask(client, "Third"))
+    asked = program.call()["asked"]
+    assert "Find it" in asked and "landlord" not in asked
+
+
+async def test_an_interrupted_answer_goes_on_without_its_steps_after_a_no(
+    client, described, program, TestSessionLocal  # noqa: F811
+):
+    await described(CONTRACT)
+    await _allow(client, "yes")
+    path = await _ask(client, "Find it")
+    await _follow(client, path)
+    for consent, sent in (("no", False), ("yes", True)):
+        async with TestSessionLocal() as db:
+            [turn] = await db.scalars(
+                select(models.AgentTurn).where(models.AgentTurn.user_id == USER)
+            )
+            steps = [{"label": "Searching “IBAN”", "state": "done"}]
+            changed = {"state": "stopped", "steps": steps}
+            turn.answer = {**turn.answer, **changed}
+            await db.commit()
+        await _allow(client, consent)
+        assert (await client.post(f"{path}:continue")).status_code < 300
+        await _follow(client, path)
+        asked = program.call()["asked"]
+        assert "You were interrupted" in asked
+        assert ("IBAN" in asked) == sent
+
+
+async def test_a_no_counts_before_the_program_is_started_again(
+    client, described, program, TestSessionLocal, monkeypatch  # noqa: F811
+):
+    await described(CONTRACT)
+    await _allow(client, "yes")
+    await _follow(client, await _ask(client, "First"))
+    async with TestSessionLocal() as db:
+        [turn] = await db.scalars(
+            select(models.AgentTurn).where(models.AgentTurn.user_id == USER)
+        )
+        turn.answer = {**turn.answer, "text": "Your IBAN is on it."}
+        await db.commit()
+    end = assistants._end
+
+    async def end_and_refuse(process):
+        await end(process)
+        await _allow(client, "no")
+
+    monkeypatch.setattr(assistants, "_end", end_and_refuse)
+    program.fail(times=1)
+    last = (await _follow(client, await _ask(client, "Second")))[-1]
+    assert (last["state"], last["problem"]) == ("failed", ai_consent.CHANGED)
+    assert "IBAN" not in program.call()["asked"]
 
 
 async def test_an_update_sends_nothing_of_a_phone_before_an_answer(

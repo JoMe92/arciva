@@ -41,13 +41,14 @@ class Chat:
         self.asked = []
         self.answers = []
 
-    async def work(self, user_id, *, instructions, text, tools_url, key):
+    async def work(self, user_id, *, instructions, text, tools_url, key, before):
         from mcp import Client
         from mcp.client.streamable_http import (
             create_mcp_http_client,
             streamable_http_client,
         )
 
+        await before()
         self.asked.append(text)
         plan = self.plans.pop(0) if self.plans else []
         http = create_mcp_http_client(headers={"Authorization": f"Bearer {key}"})
@@ -387,6 +388,8 @@ async def test_a_repeated_call_does_nothing_twice(chat, library, halfway):
     assert await library.exposures() == dict.fromkeys(library.photos, 0.3)
 
 
+# Two seconds count as a standstill here. Other tests beside it can take that long.
+@pytest.mark.alone
 @pytest.mark.asyncio
 async def test_only_a_standstill_ends_an_answer(chat, library, monkeypatch):
     monkeypatch.setattr(agent, "STALL_SECONDS", 2)

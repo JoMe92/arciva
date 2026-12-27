@@ -282,6 +282,7 @@ def search_condition(
     projects: Sequence[tuple[UUID, str, list[str] | None]],
     folders: Sequence[str] = (),
     shown: Mapping[str, ColumnElement[bool]] = MappingProxyType({}),
+    readable: Sequence[ColumnElement[bool]] = (),
 ) -> list[ColumnElement[bool]]:
     """Every word must match something: a name, a word of the metadata or the date.
 
@@ -289,8 +290,10 @@ def search_condition(
 
     The projects are those of the user, with title and tags, and the folders those the
     photos came from. Words may match different projects of a photo. `shown` has the
-    photos that show what a word means.
+    photos that show what a word means. What is written about a photo only counts for
+    those that are `readable`. All others are found by their name, camera and lens.
     """
+    asset = models.Asset
     names = [
         (id_, search_form("\n".join([title, *(tags or [])])))
         for id_, title, tags in projects
@@ -300,9 +303,18 @@ def search_condition(
     for typed in _wanted(text):
         word = search_form(typed)
         others = other_forms(word)
-        matches: list[ColumnElement[bool]] = [
-            models.Asset.search_terms.contains(word, autoescape=True),
+        written = or_(
+            asset.search_terms.contains(word, autoescape=True),
             *(_has_form(other) for other in sorted(others)),
+        )
+        if readable:
+            named = (asset.original_filename, asset.camera, asset.lens)
+            written = or_(
+                and_(written, *readable),
+                *(name.icontains(typed, autoescape=True) for name in named),
+            )
+        matches: list[ColumnElement[bool]] = [
+            written,
             # A photo that is not indexed yet can at least be found by its name.
             and_(
                 models.Asset.search_terms.is_(None),

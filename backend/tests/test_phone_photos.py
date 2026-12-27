@@ -163,7 +163,8 @@ async def test_all_ways_to_begin_an_upload_take_the_source(client, source_of):
 
 
 DALVIK = "Dalvik/2.1.0 (Linux; U; Android 14; Phone Build/AP2A)"
-BROWSER = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/140 ArcivaApp/0.52"
+BROWSER = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/140"
+IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15"
 
 
 @pytest.mark.asyncio
@@ -177,8 +178,13 @@ BROWSER = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/140 ArcivaA
         ({"Sec-Arciva-Client": "android"}, "phone", "phone"),
         ({"Sec-Arciva-Client": "android"}, "not-phone", "not-phone"),
         ({"Sec-Arciva-Client": "android"}, "unknown", "unknown"),
-        # Pages, also on a phone and inside the app, and other programs of Arciva.
+        # The button in the library: the page sends it, also in the app of an iPhone.
+        ({"User-Agent": f"{BROWSER} ArcivaApp"}, None, "unknown"),
+        ({"User-Agent": f"{BROWSER} ArcivaApp"}, "not-phone", "not-phone"),
+        ({"User-Agent": f"{IPHONE} ArcivaApp (iPhone)"}, None, "unknown"),
+        # Pages in a browser, also on a phone, and other programs of Arciva.
         ({"User-Agent": BROWSER}, None, None),
+        ({"User-Agent": IPHONE}, None, None),
         ({"Sec-Arciva-Client": "helper"}, None, None),
     ],
 )
@@ -266,10 +272,16 @@ APP = "Arciva app on Android (Phone)"
 @pytest.mark.asyncio
 @pytest.mark.parametrize("event", [False, True])
 async def test_photos_of_an_earlier_app_are_not_from_a_camera(earlier, event):
-    of_the_phone = ["DCIM/Camera", "Pictures/Screenshots", "WhatsApp Images"]
-    others = ["DCIM/Arciva/Party", "2024/Trip", None]
+    of_the_phone = [
+        *("DCIM/Camera", "DCIM", "Pictures", "Pictures/Screenshots", "WhatsApp Images"),
+        *("WhatsApp/Media/WhatsApp Images", "Telegram/Telegram Images", "Instagram"),
+        *("MIUI/Gallery/cloud", "Documents/Scans", "DCIM/Arcivat"),
+        # Nobody can tell this one from an album.
+        "2024/Trip",
+    ]
+    others = ["DCIM/Arciva/Party", "DCIM/Arciva", None]
     found = await earlier(APP, [*of_the_phone, *others], event=event)
-    assert found == ["unknown"] * 3 + [None] * 3
+    assert found == ["unknown"] * len(of_the_phone) + [None] * 3
 
 
 @pytest.mark.asyncio

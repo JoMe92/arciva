@@ -19,6 +19,7 @@ from ..constants import VIDEO_FORMATS
 from ..db import get_db
 from ..security import get_current_user
 from ..services import (
+    ai_consent,
     library,
     library_lists,
     originals_archive,
@@ -213,6 +214,11 @@ async def _filter_conditions(
                 [tuple(row) for row in rows],
                 await folder_paths(db, user_id),
                 await subjects.search_words(db, user_id, str(search)),
+                readable=(
+                    await ai_consent.may_describe(db, user_id)
+                    if data.get("reader") == "assistant"
+                    else ()
+                ),
             )
         )
     if cameras := data.get("cameras"):

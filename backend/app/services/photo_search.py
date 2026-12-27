@@ -288,23 +288,35 @@ class _Search:
             self._refused = str(exc)
 
     async def ask(
-        self, purpose: str, *, instructions: str, text: str, schema: dict[str, Any]
+        self,
+        purpose: str,
+        *,
+        instructions: str,
+        text: str,
+        schema: dict[str, Any],
+        described: Collection[UUID] = (),
     ) -> dict[str, Any]:
+        """`described` are the photos whose descriptions are in the text."""
         question = {"instructions": instructions, "text": text, "schema": schema}
         try:
-            answer = await self._ask_chooser(purpose, question)
+            answer = await self._ask_chooser(purpose, question, described)
             self._service_answered |= isinstance(self._chooser, ServiceChooser)
             return answer
         except text_service.Unavailable as exc:
             self.service_failed(exc)
         self._chooser = substitute_of(self.user_id)
-        return await self._ask_chooser(purpose, question)
+        return await self._ask_chooser(purpose, question, described)
 
     async def _ask_chooser(
-        self, purpose: str, question: dict[str, Any]
+        self, purpose: str, question: dict[str, Any], described: Collection[UUID]
     ) -> dict[str, Any]:
-        # A search has several steps and takes up to minutes.
+        # A search has several steps and takes up to minutes. So does the first of two
+        # attempts, and the user may have taken something back meanwhile.
         await require_switched_on(self.user_id)
+        if described:
+            may_go = await ai_consent.describable(self.user_id, described)
+            if not may_go.issuperset(described):
+                raise NotReady(ai_consent.CHANGED)
         with self.timer.step(f"AI, {purpose}, by {self._chooser.name}"):
             return await self._chooser.ask(**question)
 
@@ -473,6 +485,7 @@ async def _choose(
             instructions=_CHOOSE,
             text=f"Today is {date.today()}.\nQuestion: {question}\n\nPhotos:\n{photos}",
             schema=_CHOOSE_SCHEMA,
+            described=[document.asset_id for document in candidates],
         )
     finally:
         await search.note_problem()

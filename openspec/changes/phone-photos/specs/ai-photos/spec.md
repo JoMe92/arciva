@@ -46,12 +46,29 @@ Phone photos SHALL only be sent to the AI after the user has allowed it for them
 
 #### Scenario: Earlier version of the app
 - **WHEN** an app that does not say where its photos come from backs up the gallery, or did so before the server was updated
-- **THEN** the origin of these photos is unknown until the updated app or the user says it, and what the user has said stays
+- **THEN** the origin of these photos is unknown until the updated app or the user says it, whatever the name of their folder is, and what the user has said stays
+
+#### Scenario: Chosen on the phone
+- **WHEN** a user sends a file with the button for an import inside the app, picks it by hand, or chooses a folder of the phone in place of a memory card
+- **THEN** its origin is unknown, and it is not sent without the consent for all phone photos
+- **AND** photos of a memory card or drive count as photos of a camera, except for folders named `Camera` or `Screenshots`
 
 #### Scenario: Descriptions after a no
 - **WHEN** a user takes the consent back, and photos of the phone have descriptions
 - **THEN** no provider gets them, neither for a search nor from the assistant or an earlier message of its chat
-- **AND** they stay on the server, the search for words finds them, and after a new consent they are used again
+- **AND** they stay on the server, the user finds them by their words, and after a new consent they are used again
+
+#### Scenario: The assistant searches for a word
+- **WHEN** the assistant looks for photos with a word that is only in a description it may not read
+- **THEN** it does not find the photo, and the user still does
+
+#### Scenario: Second attempt
+- **WHEN** a service for texts fails, the user takes the consent back, and the question would go to another service
+- **THEN** the descriptions are not sent again
+
+#### Scenario: Yes during an answer
+- **WHEN** the user allows phone photos while the assistant works on an answer, and says "no" later
+- **THEN** neither the text nor the steps of this answer are sent again
 
 #### Scenario: Two files of a Pixel
 - **WHEN** one file of a shot is called `PXL_1.RAW-01.COVER.jpg`, the other one `PXL_1.RAW-02.ORIGINAL.dng`, and one of them may not be sent

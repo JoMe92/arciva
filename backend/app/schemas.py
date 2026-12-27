@@ -692,7 +692,7 @@ class UploadInitIn(BaseModel):
     # Finds a file that is already there, and errors on the way.
     sha256: Optional[Sha256] = None
     # From the app of a phone: "phone" for files of its gallery, "not-phone" for those of
-    # a card and those a user has picked, "unknown" if it cannot tell.
+    # a card or drive, "unknown" if it cannot tell, as for those a user has picked.
     source: Optional[Literal["phone", "not-phone", "unknown"]] = None
     # The ID that the phone gave the photo. A wish: the answer has the one that counts.
     asset_id: Optional[UUID] = None
@@ -3245,6 +3245,8 @@ class LibraryFilters(BaseModel):
     """
 
     search: Optional[_FilterText] = None
+    # The assistant does not find photos by a description that it may not read.
+    reader: Optional[Literal["assistant"]] = None
     types: Optional[List[str]] = None
     ratings: Optional[List[Annotated[int, Field(ge=0, le=5)]]] = None
     # "user": only stars the user has given, and not those the AI suggests.

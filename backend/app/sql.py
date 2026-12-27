@@ -19,9 +19,12 @@ from sqlalchemy import (
     LargeBinary,
     String,
     TypeDecorator,
+    and_,
     bindparam,
+    case,
     func,
     literal_column,
+    or_,
 )
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.ext.compiler import compiles
@@ -165,10 +168,40 @@ def _moved_time(element: _moved, compiler: SQLCompiler, **kw: Any) -> str:
     return f"({column} + interval '{seconds} seconds')"
 
 
+class _place_in(FunctionElement[int]):  # noqa: N801  used like a function
+    """Where a text begins in another one, from 1, or 0."""
+
+    name = "place_in"
+    inherit_cache = True
+    type = Integer()
+
+
+@compiles(_place_in)
+def _instr(element: _place_in, compiler: SQLCompiler, **kw: Any) -> str:
+    return f"instr({compiler.process(element.clauses, **kw)})"
+
+
+@compiles(_place_in, "postgresql")
+def _strpos(element: _place_in, compiler: SQLCompiler, **kw: Any) -> str:
+    return f"strpos({compiler.process(element.clauses, **kw)})"
+
+
+#: What a Pixel adds to the names of the two files of a shot, as in
+#: "PXL_1.RAW-01.MP.COVER.jpg" and "PXL_1.RAW-02.ORIGINAL.dng".
+SHOT_MARK = ".raw-"
+SHOT_ENDS = (".cover", ".original")
+
+
 def stem_of(name: ColumnElement[str]) -> ColumnElement[str]:
-    """A file name in lower case, up to the dot of its extension."""
+    """A file name in lower case, up to the dot of its extension, and without what a
+    Pixel adds. `pairing.stem` does the same."""
     # Takes away all characters at the end that are not a dot.
-    return func.lower(func.rtrim(name, func.replace(name, ".", "")))
+    stem = func.lower(func.rtrim(name, func.replace(name, ".", "")))
+    mark = _place_in(stem, literal_column(f"'{SHOT_MARK}'"))
+    ends = or_(*(stem.like(literal_column(f"'%{end}.'")) for end in SHOT_ENDS))
+    one = literal_column("1")
+    # What is before the mark must not be empty.
+    return case((and_(mark > one, ends), func.substr(stem, one, mark)), else_=stem)
 
 
 def file_name(name: ColumnElement[str]) -> ColumnElement[str]:

@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .. import models
 from ..db import SessionLocal
 from ..sql import as_stored
-from . import search_settings, text_service
+from . import ai_consent, search_settings, text_service
 from .assistants import NotSwitchedOn
 from .photo_analysis import load_settings, require_switched_on
 from .photo_search import load_documents
@@ -81,7 +81,11 @@ async def _store_some(user_id: UUID, key: str) -> bool:
     async with SessionLocal() as db:
         if not (await load_settings(db, user_id)).enabled:
             return False
-        ids = list(await db.scalars(_missing(analysis.asset_id, user_id).limit(BATCH)))
+        # Those that may not be sent would be the first ones for ever.
+        missing = _missing(analysis.asset_id, user_id).where(
+            *await ai_consent.may_describe(db, user_id)
+        )
+        ids = list(await db.scalars(missing.limit(BATCH)))
         documents = await load_documents(db, user_id, asset_ids=ids)
     if not documents:
         return False
@@ -89,6 +93,10 @@ async def _store_some(user_id: UUID, key: str) -> bool:
         # Reading many descriptions can take a while.
         await require_switched_on(user_id)
     except NotSwitchedOn:
+        return False
+    may_go = await ai_consent.describable(user_id, ids)
+    documents = [one for one in documents if one.asset_id in may_go]
+    if not documents:
         return False
     vectors = await text_service.embed([d.text for d in documents], key)
     async with SessionLocal() as db:
@@ -132,8 +140,9 @@ def _missing(column, user_id: UUID):
 
 
 async def count_prepared(db: AsyncSession, user_id: UUID) -> tuple[int, int]:
-    """How many descriptions have a vector, and how many there are."""
+    """How many descriptions have a vector, and how many there are that may be sent."""
     analysis = models.PhotoAnalysis
+    may_go = await ai_consent.may_describe(db, user_id)
     described = await db.scalar(
         select(func.count(analysis.asset_id))
         .join(models.Asset, models.Asset.id == analysis.asset_id)
@@ -141,9 +150,12 @@ async def count_prepared(db: AsyncSession, user_id: UUID) -> tuple[int, int]:
             models.Asset.user_id == user_id,
             analysis.description.is_not(None),
             models.Asset.status == models.AssetStatus.READY,
+            *may_go,
         )
     )
-    missing = await db.scalar(_missing(func.count(analysis.asset_id), user_id))
+    missing = await db.scalar(
+        _missing(func.count(analysis.asset_id), user_id).where(*may_go)
+    )
     return (described or 0) - (missing or 0), described or 0
 
 

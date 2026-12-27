@@ -33,8 +33,9 @@ from sqlalchemy import delete, select
 from .. import db as database
 from .. import models, schemas
 from ..middleware import OWN_REQUEST
+from ..schemas import PhoneConsent
 from ..security import SESSION_COOKIE_NAME
-from . import agent_orders, agent_pictures, agent_tools, assistants
+from . import agent_orders, agent_pictures, agent_tools, ai_consent, assistants
 from .agent_orders import Order, Place, State
 from .agent_tools import Api, Found, Numbers, build_server, count, done_label
 from .photo_analysis import require_switched_on
@@ -129,7 +130,11 @@ the numbers of photos: say what a photo shows, and use show_photos for photos yo
 Explanations may have up to eight short lines. The steps, photos and sources are shown \
 beside your answer, so do not list them."""
 
-Shown = schemas.AgentAnswer
+
+class Shown(schemas.AgentAnswer):
+    #: What the user had allowed of the photos of a phone. Empty before version 0.54.
+    phone: str | None = None
+
 
 SETTINGS = schemas.AgentPlace(page="settings", section="ai")
 _running: dict[UUID, "Turn"] = {}
@@ -850,12 +855,20 @@ def running(turn_id: UUID, user_id: UUID) -> Turn | None:
     return turn if turn and turn.user_id == user_id else None
 
 
-def _history(rows: list[models.AgentTurn], turn: Turn) -> str:
-    """Earlier requests, as short as possible."""
+def _history(
+    rows: list[models.AgentTurn], turn: Turn, consent: PhoneConsent = "yes"
+) -> str:
+    """Earlier requests, as short as possible.
+
+    An answer can tell what a photo shows. So it is left out if the user allows less of
+    the photos of a phone now than at that time.
+    """
     parts = []
     for row in rows:
         shown = _state_of(row.answer, row.id)
         text = (shown.text or f"({shown.state})")[:REMEMBERED_TEXT]
+        if not ai_consent.includes(consent, shown.phone):
+            text = f"({shown.state}. The user allows less of their phone photos now.)"
         added = filter(None, map(turn.add_picture, shown.pictures))
         attached = f" [attached: {', '.join(names)}]" if (names := list(added)) else ""
         asked = f"User: {row.request[:REMEMBERED_TEXT]}{attached}"
@@ -914,6 +927,12 @@ async def _done_so_far(turn: Turn) -> str:
     return "\n".join(parts)
 
 
+async def _consent(db: Any, user_id: UUID) -> PhoneConsent:
+    if not await ai_consent.has_phone(db, user_id):
+        return "yes"
+    return await ai_consent.load(db, user_id)
+
+
 async def _prompt(
     api: Api,
     turn: Turn,
@@ -935,7 +954,9 @@ async def _prompt(
     if "selected" in turn.lists:
         place += f' "selected" has {count(turn.lists["selected"])}.'
     parts = [f"Today is {time.strftime('%A, %Y-%m-%d')}. {place}"]
-    if history := _history(earlier, turn):
+    async with database.SessionLocal() as db:
+        consent = await _consent(db, turn.user_id)
+    if history := _history(earlier, turn, consent):
         parts.insert(0, f"Earlier in this chat:\n{history}")
     attached = list(filter(None, map(turn.add_picture, request.pictures)))
     if attached:
@@ -970,11 +991,12 @@ async def start(
 ) -> models.AgentTurn:
     _check_free(user_id)
     earlier = await _recent(db, user_id, REMEMBERED)
+    consent = await _consent(db, user_id)
     row = models.AgentTurn(
         id=request.id or uuid4(),
         user_id=user_id,
         request=request.text,
-        answer=Shown().model_dump(),
+        answer=Shown(phone=consent).model_dump(),
         undo=[],
     )
     db.add(row)
@@ -982,6 +1004,7 @@ async def start(
     await _drop_hidden(db, user_id)
     await db.commit()
     turn = _running[row.id] = Turn(row, request)
+    turn.answer.phone = consent
     turn.task = asyncio.create_task(_work(turn, request, earlier, app, cookie))
     return row
 
@@ -1005,6 +1028,9 @@ async def go_on(
     turn = _running[row.id] = Turn(row, request)
     try:
         await turn.restore(row)
+        consent = await _consent(db, row.user_id)
+        if ai_consent.includes(consent, turn.answer.phone):
+            turn.answer.phone = consent
         await turn.save()
     except BaseException:
         _running.pop(row.id, None)

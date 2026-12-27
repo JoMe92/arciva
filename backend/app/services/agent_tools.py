@@ -198,6 +198,13 @@ class Turn(Protocol):
     async def supersede(self, action: dict[str, Any]) -> None: ...
 
 
+#: In place of what a description says.
+NOT_TOLD = (
+    "left out: the user has not allowed the AI to see this photo of the phone. It can be "
+    "changed in the settings, at the AI functions"
+)
+
+
 class NotShown(ToolError):
     """The user has not allowed the AI to see this photo."""
 
@@ -238,7 +245,7 @@ class Api:
                 "You may not see this photo of the phone. The user has not allowed it "
                 "for the AI, or it is a screenshot or a document that is left out, or "
                 "nobody knows yet what it shows. It can be changed in the settings, at "
-                "the AI functions. What Arciva knows about it is in photo_details."
+                "the AI functions. Its name and date are in photo_details."
             )
         if (shown := _shown.get()) is not None:
             shown.add(id_)
@@ -940,6 +947,12 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
             params = {"project_id": place} if place else {}
             detail = await api.json("GET", f"/v1/assets/{photo_id}", params=params)
             opinion = await opinion_on(photo_id, found[0])
+            # Last. The reasons say what the photo shows, too.
+            if not await ai_consent.describable(turn.user_id, [UUID(photo_id)]):
+                detail["description"] = NOT_TOLD
+                if isinstance(opinion, dict):
+                    stars = opinion["suggested_stars"]
+                    opinion = {"suggested_stars": stars, "reasons": NOT_TOLD}
         wanted = ("Model", "LensModel", "FNumber", "ExposureTime", "ISO", "FocalLength")
         fields = {
             "name": found[0].get("original_filename"),

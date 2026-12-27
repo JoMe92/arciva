@@ -13,6 +13,7 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
+from ..constants import UPLOAD_TIME
 from ..storage import PosixStorage
 from . import ai_consent, photo_scan
 from .annotations import sidecar_path
@@ -24,8 +25,6 @@ logger = logging.getLogger("arciva.trash")
 INCLUDE_DELETED = {"include_deleted": True}
 # SQLite limits the number of values in one statement.
 BATCH = 500
-#: After this, nobody is uploading the photo any more.
-UPLOAD_TIME = timedelta(days=1)
 
 
 def _batches(ids: Iterable[UUID]) -> Iterable[list[UUID]]:

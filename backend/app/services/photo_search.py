@@ -36,6 +36,7 @@ from ..constants import VIDEO_FORMATS
 from ..schemas import SourceFilter
 from ..sql import as_stored, joined
 from . import (
+    ai_consent,
     picture_search,
     search_conditions,
     search_settings,
@@ -458,6 +459,10 @@ async def _choose(
     """Raises ``NotReady`` or ``ValueError``."""
     try:
         candidates = await _candidates(search, question, found, alike)
+        # The user may have taken something back since the search began.
+        ids = [document.asset_id for document in candidates]
+        may_go = await ai_consent.describable(search.user_id, ids)
+        candidates = [one for one in candidates if one.asset_id in may_go]
         if not candidates:
             return []
         photos = "\n".join(
@@ -509,7 +514,9 @@ async def find_photos(
     search = None
     if may_ask:
         search = _Search(db, user_id, await search_settings.load(db, user_id), timer)
-        described = await _count_described(db, user_id, where)
+        described = await _count_described(
+            db, user_id, [*where, *await ai_consent.may_describe(db, user_id)]
+        )
         # The model reads fewer descriptions as they are, and embeddings need no words.
         if described > CANDIDATES and not search.embedding_key:
             search.begin_to_understand(asked.idea)
@@ -538,7 +545,9 @@ async def _find_idea(
     described = Prepared()
     if search:
         with timer.step("preselection, reading the words"):
-            described = await load_prepared(db, user_id, where)
+            # Others can still be found by their look, and by words in the library.
+            may_go = await ai_consent.may_describe(db, user_id)
+            described = await load_prepared(db, user_id, [*where, *may_go])
     known = set(described.keys())
     searched = len(known.union(id_.hex for id_ in compared))
     missed = max(0, await _count_photos(db, user_id, where) - searched)

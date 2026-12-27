@@ -18,7 +18,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
-import io.github.jome92.arciva.data.PhoneData
 import io.github.jome92.arciva.backup.BackupLog
 import io.github.jome92.arciva.backup.BackupQueue
 import io.github.jome92.arciva.backup.BackupSchedule
@@ -29,6 +28,7 @@ import io.github.jome92.arciva.backup.KeepRunning
 import io.github.jome92.arciva.backup.LongWorker
 import io.github.jome92.arciva.backup.PhoneMedia
 import io.github.jome92.arciva.backup.Rule
+import io.github.jome92.arciva.data.PhoneData
 import io.github.jome92.arciva.offline.Offline
 import io.github.jome92.arciva.phone.PhonePictures
 import java.io.File

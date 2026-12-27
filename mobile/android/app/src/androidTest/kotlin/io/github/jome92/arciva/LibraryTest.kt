@@ -17,6 +17,7 @@ import io.github.jome92.arciva.backup.Checksum
 import io.github.jome92.arciva.backup.GalleryState
 import io.github.jome92.arciva.backup.PhoneLibrary
 import io.github.jome92.arciva.backup.PhoneMedia
+import io.github.jome92.arciva.backup.PhonePhoto
 import io.github.jome92.arciva.backup.RuleOwners
 import io.github.jome92.arciva.backup.SourceFile
 import io.github.jome92.arciva.backup.FileOrigin
@@ -461,6 +462,35 @@ class LibraryTest {
             settle()
             assertEquals(listOf("s2"), asked)
         }
+    }
+
+    @Test
+    fun aRowThatIsWrittenDuringAnUploadGetsItsChecksum() {
+        val uri = Uri.parse("content://media/external_primary/images/media/1")
+        val spot = Spot("external_primary", 1)
+        val file = PhonePhoto(context, uri, "$ONE.jpg", "image/jpeg", "DCIM/Camera/", 5, 1, 1, 1, "7", "Camera", spot, 4, 3)
+        val library: PhoneLibrary = BackupLibrary(store, "")
+        library.keepChecksum(file, "s")
+        // The gallery is only read now.
+        photo(ONE)
+        place(ONE, 1)
+        run("UPDATE places SET version = ?", file.version)
+        library.follow(file, "s", KnownFile("present", TWO))
+        assertEquals(true to "s", store.photo("", TWO)!!.run { onServer to sha256 })
+
+        // An older version of the app left it out.
+        run("UPDATE photos SET sha256 = NULL")
+        BackupDatabase(context, "library-test-log.db").use { backup ->
+            val log = BackupLog(backup, "account")
+            log.keepChecksum(file, Checksum("s", 5))
+            log.finish(file, TWO)
+            val asked = mutableListOf<String>()
+            repeat(2) {
+                Library(context, store).settle("", log) { some -> some.associateWith { KnownFile("present", TWO) }.also { asked += some } }
+            }
+            assertEquals(listOf("s"), asked)
+        }
+        assertEquals(true to "s", store.photo("", TWO)!!.run { onServer to sha256 })
     }
 
     @Test

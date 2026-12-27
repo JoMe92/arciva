@@ -329,12 +329,12 @@ class LibraryStore(private val database: LibraryDatabase) {
         }
     }
 
-    /** A file whose photo the server does not seem to have. */
+    /** A file whose photo the server does not seem to have, or that nobody can ask about without a checksum. */
     class Unsent(val photo: String, val mediaId: Long, val version: String, val sha256: String?)
 
     fun unsent(scope: String): List<Unsent> = all(
         "SELECT photos.id, mediaId, version, sha256 FROM photos JOIN places ON places.photo = photos.id" +
-            " WHERE scope = ? AND onServer = 0 AND state IN ('${PhotoRow.HERE}', '${PhotoRow.GONE}')",
+            " WHERE scope = ? AND (onServer = 0 OR sha256 IS NULL) AND state IN ('${PhotoRow.HERE}', '${PhotoRow.GONE}')",
         scope,
     ) { Unsent(it.getString(0), it.getLong(1), it.getString(2), it.getString(3)) }
 

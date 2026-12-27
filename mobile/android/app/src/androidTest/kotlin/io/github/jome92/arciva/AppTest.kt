@@ -18,6 +18,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
+import io.github.jome92.arciva.data.PhoneData
 import io.github.jome92.arciva.backup.BackupLog
 import io.github.jome92.arciva.backup.BackupQueue
 import io.github.jome92.arciva.backup.BackupSchedule
@@ -799,13 +800,11 @@ class AppTest {
         while (!first.isDestroyed && System.currentTimeMillis() < end) Thread.sleep(100)
         assertTrue("The first page is still there", first.isDestroyed)
         waitFor("page of the server", "location.origin", "\"$origin\"")
-        try {
-            run("window.heard = 0; addEventListener('arciva:data', () => window.heard++)")
-            await("Capacitor.nativePromise('ArcivaOffline', 'setData', {choice: 'everything'}).then(() => 1)")
-            waitFor("news of mobile data", "window.heard > 0")
-        } finally {
-            context.getSharedPreferences("mobile-data", Context.MODE_PRIVATE).edit().clear().commit()
-        }
+        waitFor("page", "document.readyState === 'complete'")
+        run("window.heard = 0; addEventListener('arciva:data', () => window.heard++)")
+        // As if the network had changed. A setting makes no difference on a free network.
+        instrumentation.runOnMainSync { PhoneData.listener() }
+        waitFor("news of mobile data", "window.heard > 0")
     }
 
     /** Only then may long work show a notification of its own. Otherwise it holds a job. */

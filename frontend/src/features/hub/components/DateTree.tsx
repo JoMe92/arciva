@@ -123,6 +123,7 @@ function DateList({
                   type="button"
                   aria-expanded={open}
                   aria-label={t('Dates in {name}', { name: fullLabel(date) })}
+                  title={t('Dates in {name}', { name: fullLabel(date) })}
                   onClick={() => setToggled({ ...toggled, [bucket.key]: !open })}
                   className="flex h-control w-9 flex-shrink-0 items-center justify-center lg:h-control-compact"
                 >

@@ -25,6 +25,25 @@ How elements work together. [Screens](screens.md) says what is where, [Interacti
 - The most important action on a phone is in reach of the thumb, at the bottom.
 - The same function has the same name, the same icon and the same place in its row, on every device and every page.
 
+### What stays in place
+
+Whoever presses a button looks at that spot, and often presses again there. So nothing moves away under the pointer, and what somebody has just read stays where it was:
+
+- **An area with changing content** (the controls of the chosen tool, the steps of a dialog, the result of a search) has the height of its largest usual content. What does not fit scrolls inside, or is under "More".
+- **What comes and goes** has its room all the time (a value that is only there after a change, a hint, the number of selected photos), floats above the page, or stands at the end of what it belongs to. Use `invisible`, not leaving it out.
+- **A button that changes its word**, such as "Export" and "Exporting…", keeps its width, or stands where nothing comes after it.
+- What somebody opens may push what is below it, because that is what they asked for. What is above it stays.
+
+### Levels of a view
+
+At most three levels lie between a page and a control: a **part** (a tab, a jump mark), a **section** in it, and **"More"** for what is rare. Titles, boxes and choices that only lead to the next one count as levels as well. If a fourth seems necessary, one of the others only repeats something, or the task needs a view or a dialog of its own.
+
+### One place for one thing
+
+- **One button for a function.** Two buttons for the same thing in one view make people look for the difference. Keep the one that stands where the thing is, for example deleting in the menu ⋮ of the row. A key and a right-click may lead there as well (MENU-7).
+- **One control for a value, with one name.** Two sliders for nearly the same, such as "Brightness" and "Exposure", need names that say the difference, and a sentence. Otherwise one of them goes.
+- **What decides comes first.** Color or black and white, a file or a page, a person or everybody: this choice stands above what depends on it, and the most frequent answer stands first or is chosen already. What makes no sense after it is not there, and comes back with its values when the choice is taken back.
+
 ## Dialogs
 
 A dialog interrupts. Ask first whether it is needed:

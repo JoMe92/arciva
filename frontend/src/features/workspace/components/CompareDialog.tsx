@@ -182,6 +182,7 @@ export function CompareDialog({
                         onChange(photo.id, { rating: photo.rating === value ? 0 : value })
                       }
                       aria-label={count(value, 'Rate {n} star', 'Rate {n} stars')}
+                      title={count(value, 'Rate {n} star', 'Rate {n} stars')}
                       aria-pressed={photo.rating >= value}
                       className={`flex h-11 w-9 min-w-0 items-center justify-center ${photo.rating >= value ? 'text-[#E0A27F]' : 'text-white/45'}`}
                     >

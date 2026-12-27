@@ -814,7 +814,12 @@ function Photos() {
           <button type="button" className="btn btn--photo">
             Add to project
           </button>
-          <button type="button" className="btn btn--photo px-3" aria-label="Info">
+          <button
+            type="button"
+            className="icon-button icon-button--photo"
+            aria-label="Info"
+            title="Info"
+          >
             <InfoIcon className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>

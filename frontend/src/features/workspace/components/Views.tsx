@@ -1446,6 +1446,7 @@ export function DetailView({
               <button
                 type="button"
                 aria-label={t('Previous photo')}
+                title={t('Previous photo')}
                 onClick={() => canPrev && setIndex(Math.max(0, index - 1))}
                 disabled={!canPrev}
                 className="icon-button pointer-events-auto shadow-lg"
@@ -1455,6 +1456,7 @@ export function DetailView({
               <button
                 type="button"
                 aria-label={t('Next photo')}
+                title={t('Next photo')}
                 onClick={() => canNext && setIndex(Math.min(items.length - 1, index + 1))}
                 disabled={!canNext}
                 className="icon-button pointer-events-auto shadow-lg"

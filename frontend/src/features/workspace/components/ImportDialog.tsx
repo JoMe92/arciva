@@ -205,6 +205,7 @@ function FolderRow({
           type="button"
           aria-expanded={open}
           aria-label={t('Photos in {name}', { name })}
+          title={t('Photos in {name}', { name })}
           onClick={() => setOpen(!open)}
           className="flex h-control w-control flex-shrink-0 items-center justify-center"
         >

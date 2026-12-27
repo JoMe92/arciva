@@ -98,6 +98,9 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | LAY-14 | A page fits at 360, 390, 844×390, 1024 and 1440 px, and with text at 200 % | [Checklist](README.md#checklist) | Audit |
 | LAY-15 | A section of a page, dialog, card or panel is `Section.tsx`: the title, `h2` in `text-title2` on a page and else `h3` in `text-subhead`, one sentence directly below it, then the controls as wide as the section. A line and 24 px stand above every section but the first, except on a page, and a section in a section is a subtitle without a line | [Section](components.md#section) | `settingsForms.test.ts`, `formBlocks.test.tsx`, `structure.test.ts` |
 | LAY-16 | What opens and closes is `PanelSection.tsx` in a panel beside a photo, `QuickFixGroup.tsx` for a tool for editing, and `Disclosure.tsx` everywhere else, a box at least 44 px high. The arrow is always on the left | [Panel](components.md#panel) | `settingsForms.test.ts`, `formBlocks.test.tsx`, `structure.test.ts` |
+| LAY-17 | An area keeps its height and its place when something in it is chosen, switched or finished. What comes and goes has its room reserved, floats, or stands at the end, and the button that was pressed stays under the pointer | [What stays in place](patterns.md#what-stays-in-place) | Eye |
+| LAY-18 | Between a page and a control are at most three levels: a part, a section, and "More". What needs a fourth is a view or a dialog of its own | [Levels of a view](patterns.md#levels-of-a-view) | Eye |
+| LAY-19 | A function has one button in a view. Its key and the menu of a right-click are shortcuts to it, and a second button for the same thing is left out | [One place for one thing](patterns.md#one-place-for-one-thing) | Eye |
 
 ## Navigation
 
@@ -122,7 +125,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | BTN-5 | While it works, a button is disabled and says so: "Creating…" | [Button](components.md#button) | Eye |
 | BTN-6 | A button that cannot be used says why, in its `title` or in a line beside it | [Button](components.md#button) | Eye |
 | BTN-7 | Buttons side by side are equally high: 44 px for fingers and in dialogs, 36 px in bars for a mouse | [Button](components.md#button) | Audit |
-| BTN-8 | A button without text has an `aria-label` and the same `title`. An icon alone is enough only for what everybody knows: back, close, more, turn, zoom | [Icons](foundations.md#icons) | Eye |
+| BTN-8 | A button without text has an `aria-label` and the same `title`. An icon alone is enough only for what everybody knows: back, close, more, turn, zoom. Every other tool shows its word all the time: a tooltip is no word, as a phone has none and nobody looks for it | [Icons](foundations.md#icons) | `iconButtons.test.ts`, Eye |
 | BTN-9 | The chosen button of a group has `aria-pressed` and the chosen look | [Button](components.md#button) | Eye |
 | BTN-10 | The button for filters always has its icon and, where there is room, the word "Filters" | [Button](components.md#button) | Eye |
 | BTN-11 | The action of a section, a card or a panel is never filled, also if it is the most important one there. A form in a section has "Cancel" on the left and the action on its right, and deleting there is quiet red after a warning that asks | [Button](components.md#button) | `settingsForms.test.ts` |
@@ -341,6 +344,8 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | FORM-14 | Every value on a scale is `SliderControl`, in a dialog as well as in the panel for edits, with its unit at the value | [Slider](components.md#slider) | `choices.test.ts` |
 | FORM-15 | A field is `Field.tsx`: the label above, then the control, a hint, and an error, connected for screen readers. Only a search field, `.field--search`, may do without the label | [Fields](components.md#fields) | `fieldBlocks.test.tsx`, `structure.test.ts` |
 | FORM-16 | A link to the guide is `HelpLink.tsx`, and its address is in `shared/help.ts`. What somebody needs to go on is not behind a link | [Link to the guide](components.md#link-to-the-guide) | `fieldBlocks.test.tsx`, `structure.test.ts` |
+| FORM-17 | A value is set in one place, under one name. Two controls that seem to do the same are one, or their names and a sentence say how they differ | [One place for one thing](patterns.md#one-place-for-one-thing) | Eye |
+| FORM-18 | The choice that decides what follows comes first, and among choices the most frequent one. What cannot work after it is not shown, and its values are kept | [One place for one thing](patterns.md#one-place-for-one-thing) | Eye |
 
 ## Lists, cards and tiles
 

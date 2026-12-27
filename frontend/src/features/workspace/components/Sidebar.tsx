@@ -178,6 +178,7 @@ export function Sidebar({
               <button
                 type="button"
                 aria-label={say('Collapse sidebar')}
+                title={say('Collapse sidebar')}
                 aria-controls={LEFT_PANEL_CONTENT_ID}
                 onClick={onCollapse}
                 className="icon-button"
@@ -393,6 +394,8 @@ function DateRow({
   onToggle?: () => void
   onSelect: () => void
 }) {
+  const toggleLabel =
+    level === 'year' ? say('Months of {label}', { label }) : say('Days of {label}', { label })
   return (
     <div
       className={`flex items-stretch rounded-md transition ${DATE_ROW_TEXT[level]} ${
@@ -406,11 +409,8 @@ function DateRow({
           type="button"
           onClick={onToggle}
           aria-expanded={expanded}
-          aria-label={
-            level === 'year'
-              ? say('Months of {label}', { label })
-              : say('Days of {label}', { label })
-          }
+          aria-label={toggleLabel}
+          title={toggleLabel}
           className="flex w-7 flex-none items-center justify-center pointer-coarse:w-11"
         >
           <ChevronRightIcon

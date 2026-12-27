@@ -343,6 +343,7 @@ export function CullingBar({
             // The current rating again removes it.
             onClick={() => onChange({ rating: photo.rating === value ? 0 : value })}
             aria-label={countOf(value, 'Rate {n} star', 'Rate {n} stars')}
+            title={countOf(value, 'Rate {n} star', 'Rate {n} stars')}
             aria-pressed={photo.rating >= value}
             className={`inline-flex h-11 min-w-0 items-center justify-center ${suggestion ? 'w-8 sm:w-11' : 'w-11'} ${
               photo.rating >= value
@@ -378,6 +379,7 @@ export function CullingBar({
         <button
           type="button"
           aria-label={t('Pick')}
+          title={t('Pick')}
           aria-pressed={photo.picked}
           onClick={() => onChange({ picked: !photo.picked })}
           className={flagClass(photo.picked, 'bg-success text-on-state')}
@@ -398,7 +400,7 @@ export function CullingBar({
         <button
           type="button"
           aria-label={suggestsDelete ? t('Reject. AI suggests to delete it') : t('Reject')}
-          title={suggestsDelete ? t('AI suggests to delete it') : undefined}
+          title={suggestsDelete ? t('AI suggests to delete it') : t('Reject')}
           aria-pressed={photo.rejected}
           onClick={() => onChange({ rejected: !photo.rejected })}
           className={

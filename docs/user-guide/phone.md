@@ -40,7 +40,7 @@ With `http://`, others in the network can read your password and photos on the w
 3. Choose a **project**, or make a new one. In a project you can rate and edit the photos. Without one, they only go to your library.
 4. Choose **Save**.
 
-New photos and videos are then sent by themselves, also while the app is closed. Until then, they are in your library with **On phone** or **Waits for Wi-Fi**.
+New photos and videos are then sent by themselves, also while the app is closed. Until then, they are in your library with **On phone** or **Waits for Wi-Fi**, and you can [work with them already](#photos-that-only-the-phone-has).
 
 **Several rules.** With **Add rule**, other albums can go to another project. An album belongs to one rule. Each rule has two choices of its own:
 
@@ -59,6 +59,37 @@ You may swipe Arciva away from the list of recent apps, and the backup goes on. 
 - After a change to another server, the rules wait until you turn on the backup again, and you have to choose their projects again.
 - Other people can use the app on the same phone, see [Several accounts on one phone](#several-accounts-on-one-phone).
 - **Free up space** deletes photos from the phone that are safely on the server. Arciva checks each one right before. Needs Android 11 or later.
+
+### Photos that only the phone has
+
+You do not have to wait for the backup. Photos of the albums you have chosen are in your library at once, with **On phone** on their picture. Add them to a project to rate and edit them. Your stars and edits follow by themselves as soon as the server has the photo and Arciva is open.
+
+Some things need the server, and are not offered for such a photo until it has arrived:
+
+- **Auto**, turning, masks and retouching, and developing film
+- date, place, title and keywords, stacks, and merging photos
+- galleries, printing, contact sheets and films. These windows say how many photos they leave out.
+
+Good to know:
+
+- **Editing** such photos needs Android 10 or later. You can rate them on every phone.
+- **RAW photos** show the picture that the camera has put into the file, and Arciva says how large it is if it is small. The server develops the file itself, so colours and details can change a little when it has arrived.
+- **Videos** can be rated. **Play in the gallery** opens them in the gallery of the phone.
+- **Export:** if one of the photos is only on the phone, the phone makes the files itself, as JPEG with up to 24 megapixels. Photos of the server among them have up to 2048 pixels.
+- To remove or delete a photo that only the phone has, use the gallery of the phone.
+
+**This phone** also shows what needs your attention:
+
+| Card | Meaning |
+| --- | --- |
+| **Changes that wait** | Stars and edits that your server does not have yet, with the reason. **Free up space** leaves these photos on the phone. |
+| **Changed by another app** | Another app has saved a photo anew that you had rated or edited. **Take over** gives the new picture the stars, edits and projects of the old one, **Delete edits** begins anew. |
+| **Photos that are gone** | They are not in the gallery any more, and the server never got them. If they come back, their stars and edits are still there. **Remove from Arciva…** deletes them for good. |
+| **In the trash of Arciva** | Restore them in the [trash](library.md#trash) to have them backed up again. |
+| **Deleted in Arciva** | They stay on the phone and are not sent again. To have one back, choose it under **Import photos** in a project. |
+| **Photos of another server** | From the time before you changed the server. **Take over** copies projects, stars and edits to the new one, and they are sent with the photos. With **Begin empty** they stay locked on the phone, and you can still take them over later. Only photos from the time with the same email are shown. |
+
+If you use another email on the new server, choose **Take over photos of another login…** at the end of the page, and enter the email of before.
 
 ### Work without a connection
 

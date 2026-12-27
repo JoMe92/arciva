@@ -178,3 +178,11 @@ A user who works without a server SHALL be able to connect one at any time. Phot
 #### Scenario: Another account on the phone
 - **WHEN** a user logs out and keeps the library on the phone, and somebody else logs in
 - **THEN** the second account sees nothing of it, and the app offers an empty library
+
+#### Scenario: Two people move to another server
+- **WHEN** two people have used the app on one phone, and both log in on another server
+- **THEN** each is only offered the library that was used with the same email, and hears nothing of the other one
+
+#### Scenario: Another email on the new server
+- **WHEN** a user has another email on the new server, and enters the one of before on "This phone"
+- **THEN** the app offers the library of that login, and says the same as for an unknown email if there is none

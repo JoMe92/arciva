@@ -14,6 +14,7 @@ import AuthGate from '../features/auth/AuthGate'
 import SecondFactorGate from '../features/auth/SecondFactorGate'
 import Agent from '../features/agent/Agent'
 import TakenOverNotice from '../features/devices/TakenOverNotice'
+import PhoneQuestions from '../features/phone/PhoneQuestions'
 import { LibraryUpdates } from '../features/hub/libraryUpdates'
 import CardStatus from '../features/hub/components/CardStatus'
 import DamagedPhotosNotice from '../features/hub/components/DamagedPhotosNotice'
@@ -53,6 +54,7 @@ const AppRoutes: React.FC = () => (
       <TakenOverNotice />
       <ImportNotice />
       <DamagedPhotosNotice />
+      <PhoneQuestions />
       <OwnerQuestions />
       <NewVersion />
     </PageNotices>

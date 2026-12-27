@@ -12,13 +12,16 @@ class SpaceOnPhone<T : Any>(
     private val api: ArcivaApi,
     /** Null for photos that were changed after they were sent. */
     private val checksum: (T) -> String?,
+    /** Whether changes of the photo wait on this phone. The server says which ID it has there. */
+    private val hasChanges: (photo: T, sha256: String, assetId: String?) -> Boolean = { _, _, _ -> false },
 ) {
-    class Found<T>(val safe: List<T>, val kept: Int, val more: Boolean)
+    class Found<T>(val safe: List<T>, val kept: Int, val withChanges: Int, val more: Boolean)
 
     /** At most `limit` of the photos that can go, in their order. */
     fun find(photos: List<T>, limit: Int): Found<T> {
         val safe = mutableListOf<T>()
         var kept = 0
+        var withChanges = 0
         var looked = 0
         for (batch in photos.chunked(BATCH)) {
             if (safe.size >= limit) break
@@ -27,10 +30,15 @@ class SpaceOnPhone<T : Any>(
             for ((photo, sha256) in batch.zip(checksums)) {
                 if (safe.size >= limit) break
                 looked++
-                if (sha256 != null && states[sha256]?.state == ArcivaApi.PRESENT) safe += photo else kept++
+                val known = sha256?.let(states::get)
+                when {
+                    known?.state != ArcivaApi.PRESENT -> kept++
+                    hasChanges(photo, sha256, known.assetId) -> withChanges++
+                    else -> safe += photo
+                }
             }
         }
-        return Found(safe, kept, more = looked < photos.size)
+        return Found(safe, kept, withChanges, more = looked < photos.size)
     }
 
     private companion object {

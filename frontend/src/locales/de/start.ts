@@ -165,6 +165,10 @@ const texts: Texts = {
   Undo: 'Rückgängig',
   'Close message': 'Meldung schließen',
   // components/OfflineNotice.tsx
+  'Another account is logged in. Try again.':
+    'Ein anderes Konto ist angemeldet. Versuche es noch einmal.',
+  'The photo is just being saved. Try again in a moment.':
+    'Das Foto wird gerade gespeichert. Versuche es gleich noch einmal.',
   'No connection. Your changes are sent later.':
     'Keine Verbindung. Deine Änderungen werden später gesendet.',
   'No connection. You see what is on this phone.':
@@ -805,6 +809,8 @@ const texts: Texts = {
   'Move without snapping to lines': 'Verschieben, ohne an Linien einzurasten',
   'Shift + drag a corner': 'Umschalt + Ecke ziehen',
   'Keep the proportions': 'Seitenverhältnis beibehalten',
+  'This needs your server. Only this phone has the photo so far.':
+    'Dafür brauchst du deinen Server. Bisher hat nur dieses Handy das Foto.',
   'Undo, with Shift redo': 'Rückgängig machen, mit Umschalt wiederholen',
   'Enter in the search': 'Eingabe in der Suche',
   'Search by meaning, if it is ready': 'Nach Bedeutung suchen, wenn das bereit ist',

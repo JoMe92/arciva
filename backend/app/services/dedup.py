@@ -7,11 +7,11 @@ from pathlib import Path
 from sqlalchemy import func, select, delete, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .. import models
+from .. import models, schemas
 from ..storage import PosixStorage
-from . import photo_stacks
+from . import annotations, device_changes, photo_stacks
 from .folders import take_over_folders
-from .known_files import content_keys, hand_over_files
+from .known_files import content_keys, hand_over_files, retire_ids
 from .links import link_asset_to_project
 from .moving.arrival import bring_over
 from .pairing import match_again, pair_photos, places_of
@@ -71,6 +71,17 @@ async def adopt_duplicate_asset(
 
     ts = timestamp or datetime.now(timezone.utc)
     places = await places_of(db, [duplicate_asset.id])
+    # First, as whoever saves edits also changes these before the photo.
+    await db.execute(
+        select(models.MetadataState.id)
+        .join(models.ProjectAsset)
+        .where(models.ProjectAsset.asset_id == existing_asset.id)
+        .order_by(models.MetadataState.id)
+        .with_for_update(of=models.MetadataState),
+        execution_options={"include_deleted": True},
+    )
+    if duplicate_asset.edits_pending:
+        existing_asset.edits_pending = True
     # Importing a photo again takes it out of the trash.
     existing_asset.trashed_at = None
     link_rows = (
@@ -88,6 +99,8 @@ async def adopt_duplicate_asset(
     ).all()
 
     linked = 0
+    marked: list[device_changes.Marked] = []
+    taken_over: list[schemas.PhotoChange] = []
     for link, metadata in link_rows:
         new_link, created = await link_asset_to_project(
             db,
@@ -96,6 +109,12 @@ async def adopt_duplicate_asset(
             user_id=existing_asset.user_id,
             metadata_template=metadata,
         )
+        if metadata:
+            marks, changed = await device_changes.take_over_marks(
+                db, existing_asset, new_link, metadata
+            )
+            taken_over += [marks] if marks else []
+            marked += [changed] if changed else []
         await photo_stacks.replace_photo(db, link, new_link)
         if created:
             linked += 1
@@ -112,6 +131,7 @@ async def adopt_duplicate_asset(
         .where(models.ArrivingRecord.asset_id == duplicate_asset.id)
         .values(asset_id=existing_asset.id)
     )
+    await retire_ids(db, [duplicate_asset.id])
     await db.execute(delete(models.Asset).where(models.Asset.id == duplicate_asset.id))
 
     count = (
@@ -147,5 +167,7 @@ async def adopt_duplicate_asset(
     )
     if existing_asset.status == models.AssetStatus.READY:
         await bring_over(db, existing_asset, storage, is_new=False)
+    annotations.write_later(marked)
     await match_again(db, places)
     await pair_photos(db, [existing_asset.id])
+    await device_changes.share_marks(db, existing_asset.user_id, taken_over)

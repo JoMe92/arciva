@@ -37,6 +37,9 @@ subscribeConnection(() => {
   changed()
 })
 
+/** The app makes these from the photos of the phone. */
+const isOwn = (url: string) => url.includes('/_phone/')
+
 /** As the app keeps it, without the address of the server. */
 const pathOf = (url: string) => url.slice(Math.max(0, url.indexOf('/v1/')))
 
@@ -55,7 +58,7 @@ async function askApp() {
 
 function ask(files: readonly Shown[]) {
   const before = asked.size
-  for (const file of files) if (file) asked.add(pathOf(file))
+  for (const file of files) if (file && !isOwn(file)) asked.add(pathOf(file))
   if (asked.size === before || timer !== undefined) return
   // Without an answer, for example of an older app, nothing is marked.
   timer = setTimeout(() => void askApp().catch(console.error), COLLECT_MS)
@@ -63,6 +66,7 @@ function ask(files: readonly Shown[]) {
 
 function placeOf(file: Shown): PhotoPlace | undefined {
   if (file === undefined || isConnected() || !hasPlugin(PLUGIN)) return undefined
+  if (file && isOwn(file)) return 'phone'
   const here = file === null ? false : known.get(pathOf(file))
   return here === undefined ? undefined : here ? 'phone' : 'server'
 }

@@ -65,7 +65,7 @@ class BackupSettings(private val stored: SharedPreferences, private val server: 
 
     fun trust() = stored.edit(commit = true) { remove(DOUBTED) }
 
-    private fun nameOf(account: String) = "${server()} $account"
+    private fun nameOf(account: String) = if (account == RuleOwners.PHONE) account else "${server()} $account"
 
     private val owners: RuleOwners
         get() = RuleOwners.read(
@@ -185,8 +185,8 @@ class BackupSettings(private val stored: SharedPreferences, private val server: 
         set(value) = stored.edit { putLong(COMPLETED, value) }
 
     /** The newest change of the gallery that a run has seen which went to its end. */
-    var gallerySeen: GalleryState?
-        get() = GalleryState.read(stored.getString(GALLERY_SEEN, null))
+    var gallerySeen: GalleryChange?
+        get() = GalleryChange.read(stored.getString(GALLERY_SEEN, null))
         set(value) = stored.edit { putString(GALLERY_SEEN, value?.write()) }
 
     private companion object {

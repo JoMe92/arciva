@@ -6,6 +6,7 @@ import { createDraft, finishDraft, type ProjectDraft } from './projectDraft'
 import { backupUrl } from '../../shared/api/backups'
 import { CheckIcon } from '../../features/workspace/components/icons'
 import type { Project } from '../../features/projects/types'
+import { canDo } from '../../shared/library'
 import { t } from '../../shared/i18n'
 
 export interface ProjectSettingsDialogProps {
@@ -45,7 +46,10 @@ function ProjectSettingsContent({
   const busyRef = useRef<Promise<boolean> | null>(null)
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => () => clearTimeout(timerRef.current), [])
-  const previews = [...(project.previewImages ?? [])].sort((a, b) => a.order - b.order)
+  // The server keeps the cover, so it has to have the photo.
+  const previews = (project.previewImages ?? [])
+    .filter(({ onPhone }) => canDo('cover', { on_phone: onPhone }))
+    .sort((a, b) => a.order - b.order)
 
   /** Saves what has changed, one after the other. Says whether everything has arrived. */
   const save = async (): Promise<boolean> => {

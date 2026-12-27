@@ -24,6 +24,7 @@ import io.github.jome92.arciva.offline.Offline
 import io.github.jome92.arciva.text
 import java.io.IOException
 import java.util.UUID
+import java.util.concurrent.Executors
 import org.json.JSONObject
 
 /** Lets the interface show and change the backup of the phone. */
@@ -49,13 +50,28 @@ import org.json.JSONObject
 class BackupPlugin : Plugin() {
     private val settings by lazy { BackupSettings(context) }
 
-    @PluginMethod
-    fun status(call: PluginCall) = call.resolve(status())
+    // It takes seconds with a large gallery and is asked for again and again. All plugins share
+    // one thread, so a change of the user would wait for it there.
+    private val states = Executors.newSingleThreadExecutor()
 
-    /** Asks for the photos of the phone, and for a notification while they are sent. */
+    @PluginMethod
+    fun status(call: PluginCall) = states.execute {
+        try {
+            call.resolve(status())
+        } catch (error: RuntimeException) {
+            call.reject("The state of the backup cannot be read.", error)
+        }
+    }
+
+    override fun handleOnDestroy() = states.shutdown()
+
+    /**
+     * Asks for the photos of the phone, and for a notification while they are sent. With `brief`,
+     * the answer is only whether the user agreed.
+     */
     @PluginMethod
     fun allow(call: PluginCall) {
-        if (PhoneMedia(context).isPermitted()) return call.resolve(status())
+        if (PhoneMedia(context).isPermitted()) return allowed(call)
         val alias = when {
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> "photos-33"
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q -> "photos-29"
@@ -75,7 +91,11 @@ class BackupPlugin : Plugin() {
 
     // The backup also works without the notification.
     @PermissionCallback
-    private fun afterNotifications(call: PluginCall) = bridge.execute { call.resolve(status()) }
+    private fun afterNotifications(call: PluginCall) = bridge.execute { allowed(call) }
+
+    private fun allowed(call: PluginCall) = call.resolve(
+        if (call.getBoolean("brief") == true) JSObject().put("permitted", PhoneMedia(context).isPermitted()) else status(),
+    )
 
     /** As before there were rules: it changes the first one. */
     @PluginMethod
@@ -97,11 +117,17 @@ class BackupPlugin : Plugin() {
         }
     }
 
+    /** Answers with the ID only. The new state takes seconds with a large gallery. */
     @PluginMethod
-    fun saveRule(call: PluginCall) = answer(call) {
+    fun saveRule(call: PluginCall) {
+        val id = call.data.text("id")
+        val saved = id ?: UUID.randomUUID().toString()
+        answer(call, { JSObject().put("id", saved) }) { saveRule(call, id, saved) }
+    }
+
+    private fun saveRule(call: PluginCall, id: String?, savedId: String) {
         val given = call.data
         val account = viewer ?: throw Refused("Nobody is logged in.")
-        val id = given.text("id")
         // A new rule begins a list of its own. The albums on offer only count once they are chosen.
         val rules = if (id == null && settings.isOffer(account)) emptyList() else settings.rulesFor(account)
         val old = id?.let { rules.firstOrNull { it.id == id } ?: throw Refused("This rule is not there any more.") }
@@ -109,7 +135,7 @@ class BackupPlugin : Plugin() {
         // It becomes part of an address.
         if (project != null && !PROJECT.matches(project)) throw Refused("Unknown project")
         val rule = Rule(
-            old?.id ?: UUID.randomUUID().toString(),
+            savedId,
             call.getArray("albums")?.toList<String>()?.toSet() ?: old?.albums,
             project,
             given.text("title"),
@@ -118,7 +144,8 @@ class BackupPlugin : Plugin() {
             (given.opt("from") as? Number)?.toLong(),
         )
         // Rules that wait for a confirmation do not start because of another one.
-        val starts = rules.isEmpty()
+        // Without a server, the rules say which albums are in the library of the phone.
+        val starts = rules.isEmpty() && Server.saved(context) != null
         // Whatever can fail comes first. Until the last line, the backup of somebody else goes on.
         val saved = withRule(rules, rule)
         if (starts && whoIsThere() != account) throw Refused("Somebody else is logged in now.")
@@ -143,7 +170,7 @@ class BackupPlugin : Plugin() {
     private class Refused(message: String) : Exception(message)
 
     /** What runs at the moment still has the old settings, so it starts again. */
-    private fun answer(call: PluginCall, change: () -> Unit) {
+    private fun answer(call: PluginCall, reply: () -> JSObject = ::status, change: () -> Unit) {
         try {
             change()
         } catch (error: Refused) {
@@ -155,16 +182,15 @@ class BackupPlugin : Plugin() {
         }
         BackupSchedule.update(context)
         BackupSchedule.run(context, ExistingWorkPolicy.REPLACE)
-        call.resolve(status())
+        call.resolve(reply())
     }
 
     /** Who uses the app now. Everything that the interface hears is for this account only. */
-    private val viewer get() = Offline.owner?.account
+    private val viewer get() = if (Server.saved(context) == null) RuleOwners.PHONE else Offline.owner?.account
 
     private fun withRule(rules: List<Rule>, rule: Rule): List<Rule> {
         val media = PhoneMedia(context)
-        val photos = if (media.isPermitted()) media.photos() else emptyList()
-        return BackupRules.save(rules, rule, albumsOfCamera(photos))
+        return BackupRules.save(rules, rule, if (media.isPermitted()) media.cameraAlbums() else emptySet())
     }
 
     private fun albumsOfCamera(photos: List<PhonePhoto>) =
@@ -193,7 +219,8 @@ class BackupPlugin : Plugin() {
         BackupSchedule.run(context, ExistingWorkPolicy.REPLACE)
         val rule = settings.rules.firstOrNull { it.id == call.getString("rule") }
         if (rule != null && account == settings.account && PhoneMedia(context).isPermitted()) {
-            BackupTransfer.start(context, rule, waitingBytes(rule))
+            val bytes = waitingBytes(rule)
+            if (bytes > 0) BackupTransfer.start(context, rule, bytes)
         }
         call.resolve(status())
     }
@@ -232,7 +259,7 @@ class BackupPlugin : Plugin() {
         // Some files have to be copied, and this is the thread of the interface.
         bridge.execute {
             // Whoever is logged in now, also if the backup is off or belongs to somebody else.
-            val account = viewer ?: return@execute call.reject("Nobody is logged in.")
+            val account = Offline.owner?.account ?: return@execute call.reject("Nobody is logged in.")
             val choice = Rule(
                 "", emptySet(), call.getString("project"), call.getString("title"),
                 call.getBoolean("mobileData") ?: false, from = null,

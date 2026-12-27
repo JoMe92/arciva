@@ -23,6 +23,7 @@ export type Project = {
 
 export type ProjectPreviewImage = {
   assetId?: string
+  onPhone?: boolean
   url: string
   /** The same photo in all sizes, for the browser to choose from. */
   srcSet?: string

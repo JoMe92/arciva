@@ -1,5 +1,6 @@
 package io.github.jome92.arciva
 
+import io.github.jome92.arciva.backup.Wish
 import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
@@ -81,6 +82,7 @@ class ArcivaApi(
         sha256: String,
         project: String? = null,
         source: String? = null,
+        wish: Wish? = null,
     ): OpenUpload {
         val body = JSONObject()
             .put("filename", name)
@@ -89,6 +91,14 @@ class ArcivaApi(
             .put("sha256", sha256)
             .put("folder", folder ?: JSONObject.NULL)
             .put("source", source)
+        if (wish != null) {
+            body.put("asset_id", wish.assetId)
+            wish.marks?.let {
+                val marks = JSONObject().put("rating", it.rating).put("color_label", it.colorLabel).put("flag", it.flag).put("at", it.at)
+                body.put("marks", marks)
+            }
+            if (wish.editsFollow) body.put("edits_follow", true)
+        }
         val answer = request("POST", (if (project == null) "/v1" else "/v1/projects/$project") + "/uploads/init", body)
         return OpenUpload(
             answer.getString("asset_id"),
@@ -149,8 +159,13 @@ class ArcivaApi(
         }
     }
 
-    fun complete(upload: OpenUpload) {
-        request("POST", "/v1/uploads/complete", JSONObject().put("asset_id", upload.assetId), upload.token)
+    /**
+     * Returns the ID of the photo, which can be another one than that of the upload. Null if an
+     * older server does not say it.
+     */
+    fun complete(upload: OpenUpload, known: Boolean = upload.known): String? {
+        val answer = request("POST", "/v1/uploads/complete", JSONObject().put("asset_id", upload.assetId), upload.token)
+        return answer.text("asset_id") ?: upload.assetId.takeUnless { known }
     }
 
     private fun open(method: String, path: String, token: String?): HttpURLConnection {

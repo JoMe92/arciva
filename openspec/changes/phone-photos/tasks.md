@@ -44,32 +44,37 @@ Each part can be released on its own. Parts 1 to 7 need no AI. Parts 4 and 5 nee
 ## 4. The local library
 - [x] 4.1 Decision record for the local library, and what changes in ADR-0012
 - [x] 4.2 Move the calls of `fetch` outside `shared/api/` into it
-- [ ] 4.4 Plugin that keeps rows in a SQLite file of the app, for Android. Survives a full phone and a restart in the middle of a write
-- [ ] 4.5 Local library: photos of the chosen albums with an ID from the phone, their stars, flags, labels and edits
-- [ ] 4.6 Photos of the phone open in the large view and in the editor, with pictures from the app. Editing needs Android 10 or later, and older phones say so
-- [ ] 4.7 Projects on the phone, and photos of the phone in projects of the server
-- [ ] 4.8 The upload brings the ID of the phone. Changes follow after the original, and are merged if the server had the file
-- [ ] 4.9 "Free up space" leaves photos whose changes wait. "This phone" says how many changes wait, and the notification of the backup says that changes wait
-- [ ] 4.10 The same tests ask the local library and the real server, and compare the answers
-- [ ] 4.13 A row finds its file again after a move, a rebuilt list of media and on a new phone. It gets its checksum at the latest with its first change
-- [ ] 4.14 Address for the decoded photo of the gallery, up to the limit of pixels, also for HEIC
-- [ ] 4.15 Films in the local library: rated and flagged, opened in the gallery
-- [ ] 4.16 The ID of the phone as a wish: the answer names the ID that counts, the local library follows in one step and tells the interface. Same ID again, ID of another account, two rows with the same content
-- [ ] 4.17 A file whose content changed gets a new row and ID, and the app asks about its edits
-- [ ] 4.18 All waiting changes in the SQLite file, per server and account. The update carries the old ones over first
-- [ ] 4.19 The upload carries stars, flag, label and "edits follow". The server keeps `assets.edits_pending` and clears it when the first edits arrive
-- [ ] 4.20 The requests of the first step, about 30, and what is hidden. Lists of server and phone merged, with tests for a filtered list and for pages across both
-- [ ] 4.21 "Photos that are gone" on "This phone". Nothing is dropped by time
-- [ ] 4.22 States "In the trash of Arciva" and "Deleted in Arciva" for photos of the phone
-- [ ] 4.23 The library remembers server and account. Another server: empty library, or take over with new IDs. Another account: empty library
-- [ ] 4.24 After the upload, the interface puts a photo into every project it has on the phone, and sends the changes of each project
-- [ ] 4.25 Changes of a photo whose project was deleted wait on the phone, and "gone" drops none of them
-- [ ] 4.11 Tests: restart with waiting changes, photo deleted or moved in the gallery, same file from a computer, second account
-- [ ] 4.12 Checked on the Redmi A3 with 50,000 photos in the gallery
+- [x] 4.4 Plugin that keeps rows in a SQLite file of the app, for Android. Survives a full phone and a restart in the middle of a write
+- [x] 4.5 Local library: photos of the chosen albums with an ID from the phone, their stars, flags, labels and edits
+- [x] 4.6 Photos of the phone open in the large view and in the editor, with pictures from the app. Editing needs Android 10 or later, and older phones say so
+- [x] 4.7 Projects on the phone, and photos of the phone in projects of the server
+- [x] 4.8 The upload brings the ID of the phone. Changes follow after the original, and are merged if the server had the file
+- [x] 4.9 "Free up space" leaves photos whose changes wait. "This phone" says how many changes wait, and the notification of the backup says that changes wait
+- [x] 4.10 The same tests ask the local library and the real server, and compare the answers
+- [x] 4.13 A row finds its file again after a move, a rebuilt list of media and on a new phone. It gets its checksum at the latest with its first change
+  - On the Redmi A3: photos renamed and moved to another album, with and without a rule. A rebuilt list of media and a new phone only in tests
+- [x] 4.14 Address for the decoded photo of the gallery, up to the limit of pixels, also for HEIC
+- [x] 4.15 Films in the local library: rated and flagged, opened in the gallery
+- [x] 4.16 The ID of the phone as a wish: the answer names the ID that counts, the local library follows in one step and tells the interface. Same ID again, ID of another account, two rows with the same content
+- [x] 4.17 A file whose content changed gets a new row and ID, and the app asks about its edits
+- [x] 4.18 All waiting changes in the SQLite file, per server and account. The update carries the old ones over first
+- [x] 4.19 The upload carries stars, flag, label and "edits follow". The server keeps `assets.edits_pending` and clears it when the first edits arrive
+- [x] 4.20 The requests of the first step, about 30, and what is hidden. Lists of server and phone merged, with tests for a filtered list and for pages across both
+- [x] 4.21 "Photos that are gone" on "This phone". Nothing is dropped by time
+- [x] 4.22 States "In the trash of Arciva" and "Deleted in Arciva" for photos of the phone
+- [x] 4.23 The library remembers server and account. Another server: empty library, or take over with new IDs. Another account: empty library
+- [x] 4.26 Two people with one phone who both move to another server: each is only offered the library of the same email. One of another email only after its user names it, and without a hint whether there is one
+- [x] 4.24 After the upload, the interface puts a photo into every project it has on the phone, and sends the changes of each project
+- [x] 4.25 Changes of a photo whose project was deleted wait on the phone, and "gone" drops none of them
+- [x] 4.11 Tests: restart with waiting changes, photo deleted or moved in the gallery, same file from a computer, second account
+- [x] 4.12 Checked on the Redmi A3 with 50,000 photos in the gallery
+  - Android 15, generated photos, 2026-12-27. Saving a rule takes 0.6 to 0.9 s (41 to 45 s before), and the photos of a new rule for all 50,000 are there after 33 s. The state of the backup is there after 0.3 s (10 to 20 s before)
+  - Scrolling: 17 ms per frame in the median, 50 ms at the 95th percentile. After a jump, all pictures are there after 2.3 to 2.8 s
+  - Not tried: other versions of Android, RAW files other than DNG, mobile data
 
 ## 5. Without a server
 - [ ] 5.1 First page with "Use Arciva on this phone". Without a server, the interface has the address `arciva.invalid`. When one is connected, the address changes, and settings of the interface are carried over
-- [ ] 5.2 Try the RAW files of phones: what Android shows of them. Write the result into design.md
+- [x] 5.2 Try the RAW files of phones: what Android shows of them. Write the result into design.md
 - [ ] 5.3 Timeline, filters by stars, flags, labels and date, saved looks, export and share, all from the local library
 - [ ] 5.15 Screenshots by their album, without a server
 - [ ] 5.4 Memory cards without a server: copied to the phone, into a project of the phone
@@ -85,7 +90,7 @@ Each part can be released on its own. Parts 1 to 7 need no AI. Parts 4 and 5 nee
 - [ ] 5.11 User guide: both ways to start, and what each can do
 
 ## 6. On the way
-- [ ] 6.1 Measure the sizes of the pictures of 1,000 photos, and the size of the lists. Correct the table in design.md
+- [x] 6.1 Measure the sizes of the pictures (of 243 free photos instead of 1,000), and the size of the lists. Correct the table in design.md
 - [ ] 6.2 `assets.placeholder`, made at the import and for photos from before, in the index of `assets`, part of the lists with a default for older servers
 - [ ] 6.3 The app knows whether the network is metered, also with the "Data Saver" of Android
 - [ ] 6.4 `OfflineServer`: state Saving, which lets changes and lists through and answers pictures from the phone
@@ -99,7 +104,7 @@ Each part can be released on its own. Parts 1 to 7 need no AI. Parts 4 and 5 nee
 - [ ] 6.10 Checked on the Redmi A3 with a SIM card: a day on mobile data, megabytes compared with the counter of Android
 
 ## 7. Kinds
-- [ ] 7.1 Measure with test photos whether the model of the look tells document, note and photo apart. Write the result into design.md
+- [x] 7.1 Measure with test photos whether the model of the look tells document, note and photo apart. Write the result into design.md
 - [ ] 7.3 Rules at the import: screenshot, received
 - [ ] 7.4 Model of the look after the recognition, if 7.1 allows it. Photos from before by request
 - [ ] 7.5 Filter and search words for kinds, change by hand

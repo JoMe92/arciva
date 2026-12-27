@@ -27,6 +27,7 @@ class BackupRun(
     private val mobile: Boolean,
     private val metered: () -> Boolean,
     private val stopped: () -> Boolean = { false },
+    private val library: PhoneLibrary? = null,
     private val onFinished: (file: Queued, reason: String?) -> Unit = { _, _ -> },
     private val onProgress: (file: SourceFile, sent: Long, number: Int, of: Int) -> Unit = { _, _, _, _ -> },
 ) {
@@ -38,8 +39,10 @@ class BackupRun(
         val rounds = mutableMapOf<String, Int>()
         while (true) {
             val entries = memory.entries()
+            // Asked again in each round, as an upload takes its photo out of it.
+            val missing = library?.checksums(all = false)?.values?.toSet().orEmpty()
             val waiting = queue().filter { file ->
-                (file.mobileData || !mobile) && BackupQueue.isWaiting(file, entries[file.key], memory) &&
+                (file.mobileData || !mobile) && BackupQueue.isWaiting(file, entries[file.key], memory, missing) &&
                     // Nobody pays for a file that is sent again and again because of an error.
                     (rounds["${file.key} ${file.version}"] ?: 0) < ROUNDS
             }
@@ -51,7 +54,7 @@ class BackupRun(
             var number = 0
             var last: String? = null
             val sender = Sender(
-                api, memory, ::mustStop, memory,
+                api, memory, ::mustStop, memory, library,
                 onFinished = { file, reason -> queued[file.key]?.let { onFinished(it, reason) } },
             ) { file, sent ->
                 if (file.key != last) {

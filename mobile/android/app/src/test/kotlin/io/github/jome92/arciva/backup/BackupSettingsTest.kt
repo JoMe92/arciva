@@ -174,6 +174,24 @@ class BackupSettingsTest {
         assertEquals(listOf(rule), open().rules)
     }
 
+    @Test
+    fun `rules from the time without a server are offered to the first account`() {
+        stored.clear()
+        server = null
+        open().save(RuleOwners.PHONE, listOf(party, camera))
+        assertEquals(listOf(party, camera), open().seenBy(RuleOwners.PHONE).rules)
+        assertFalse(open().enabled)
+        server = "https://arciva.example"
+        assertEquals(offered, open().seenBy("me").rules)
+        assertTrue(open().isOffer("me"))
+        open().connect("me")
+        assertEquals(offered, open().rules)
+        // Without the server again, the phone still has its own.
+        open().disconnect()
+        server = null
+        assertEquals(listOf(party, camera), open().seenBy(RuleOwners.PHONE).rules)
+    }
+
     /** Only between two releases. Their rules may have come from somebody else. */
     @Test
     fun `projects of rules without a noted owner are in doubt until a run has asked`() {

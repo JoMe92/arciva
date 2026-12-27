@@ -2,6 +2,7 @@
 <resources>
     <string name="app_name" translatable="false">Arciva</string>
     <string name="backup_channel">Backup</string>
+    <string name="backup_changes_wait">%1$d / %2$d. Open Arciva to send your changes.</string>
     <string name="backup_running">Backing up your photos</string>
     <string name="card_running">Importing from the card</string>
     <string name="lock_title">Unlock Arciva</string>

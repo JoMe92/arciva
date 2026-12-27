@@ -31,6 +31,8 @@ export type ImageHubAsset = {
   source?: PhotoSource
   /** Of a photo of a phone, such as "screenshot". */
   kind?: string | null
+  /** Only the phone has it, see `shared/library`. The server never says this. */
+  on_phone?: boolean
   /** The file could not be read, so there is no picture of it. */
   broken?: boolean
   width?: number | null
@@ -75,6 +77,8 @@ export type ImageHubAssetsPage = {
   total: number
   next_cursor?: string | null
   buckets?: ImageHubDateBucket[]
+  /** Photos that only the phone has are missing, as it cannot answer one of the filters. */
+  phone_left_out?: boolean
 }
 
 /** In degrees. West is greater than east if the area crosses the date line. */

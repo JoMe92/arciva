@@ -64,6 +64,7 @@ The [desktop application](../desktop.md) runs all of this in one process, with S
 | `export_jobs` | Exports and their progress |
 | `renderings`, `makings` | Photos of an export, films and merged photos while a helper could make them |
 | `known_files` | Checksums of all files an account has or had, so that they are not sent again |
+| `deleted_photos` | IDs of photos that were deleted for good or merged. No other photo gets them, also if a phone asks for one |
 | `uploads` | Files that are still arriving |
 | `creations` | Drafts: collages, books and films, with the position of every photo and text |
 | `sounds` | Music for films, with title and length |

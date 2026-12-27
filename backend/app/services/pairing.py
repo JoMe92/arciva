@@ -224,6 +224,9 @@ async def _share_ratings(db: AsyncSession, pairs: List[Tuple[_Link, _Link]]) -> 
                 db.add(state)
             for name in ("rating", "color_label", "picked", "rejected"):
                 setattr(state, name, getattr(rated[0], name))
+            # Last, as the values above set it to now. A change of a device from before
+            # now would else reach only one of the two.
+            state.marked_at = rated[0].marked_at or rated[0].updated_at
 
 
 #: With more names, all photos of the project are compared at once.

@@ -81,13 +81,16 @@ class BackupDatabase @VisibleForTesting constructor(context: Context, name: Stri
     }
 }
 
+/** `assetId` only if this phone has sent the file. */
+class Known(val version: String, val sha256: String?, val assetId: String?)
+
 class BackupLog(private val database: BackupDatabase, private val account: String) : BackupMemory {
     private val key = "account = ? AND file = ?"
 
     /** All files that were looked at, by their key. */
     override fun entries(): Map<String, Entry> = database.readableDatabase
         .query(
-            "files", arrayOf("file", "version", "state", "reason", "project", "done_at", "too_large"),
+            "files", arrayOf("file", "version", "state", "reason", "project", "done_at", "too_large", "sha256"),
             "account = ?", arrayOf(account), null, null, null,
         )
         .use { row ->
@@ -95,9 +98,32 @@ class BackupLog(private val database: BackupDatabase, private val account: Strin
                 while (row.moveToNext()) {
                     val entry = Entry(
                         row.getString(1), row.getString(2), row.getString(3), row.getString(4), row.getLong(5),
-                        row.getInt(6) != 0,
+                        row.getInt(6) != 0, row.getString(7),
                     )
                     put(row.getString(0), entry)
+                }
+            }
+        }
+
+    /** What is known of the present version of each file, by its key. With `files`, only of these. */
+    fun known(files: Collection<String>): Map<String, Known> =
+        files.chunked(500).flatMap { some ->
+            known(" AND file IN (${some.joinToString { "?" }})", some).entries
+        }.associate { it.toPair() }
+
+    fun known(): Map<String, Known> = known("", emptyList())
+
+    private fun known(only: String, values: List<String>): Map<String, Known> = database.readableDatabase
+        .query(
+            "files", arrayOf("file", "version", "sha256", "asset_id", "state"), "account = ?$only", arrayOf(account, *values.toTypedArray()),
+            null, null, null,
+        )
+        .use { row ->
+            buildMap {
+                while (row.moveToNext()) {
+                    // An upload that has only begun may still get another ID.
+                    val done = row.getString(4) == Entry.DONE
+                    put(row.getString(0), Known(row.getString(1), row.getString(2), if (done) row.getString(3) else null))
                 }
             }
         }

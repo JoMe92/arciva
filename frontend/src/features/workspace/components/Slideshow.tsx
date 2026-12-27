@@ -6,9 +6,11 @@ import { trapTab } from '../../../shared/trapTab'
 import { AgentButton } from '../../agent/Agent'
 import { useNarrowPage } from '../../agent/agentSize'
 import { useAgentOpen, useTellAgent } from '../../agent/agentStore'
-import ZoomablePhoto, { WHOLE } from '../../hub/components/ZoomablePhoto'
-import { quickFixStateToPayload, type QuickFixState } from '../quickFixState'
+import { onPhotoId } from '../../../shared/library'
+import { WHOLE } from '../../hub/components/ZoomablePhoto'
+import type { QuickFixState } from '../quickFixState'
 import type { Photo } from '../types'
+import ProjectPhoto from './ProjectPhoto'
 import { ChevronLeftIcon, ChevronRightIcon, PauseIcon, PlayIcon } from './icons'
 import { t } from '../../../shared/i18n'
 
@@ -65,7 +67,17 @@ export function Slideshow({
   const asking = useAgentOpen()
   const { compact } = useCompactLayout()
   const narrow = useNarrowPage()
-  useTellAgent({ photo_id: current.id, label: current.name }, 'over')
+  // The assistant works on the server, which does not know photos of the phone.
+  useTellAgent({ photo_id: current.onPhone ? undefined : current.id, label: current.name }, 'over')
+
+  useEffect(
+    () =>
+      onPhotoId(({ from, to }) => {
+        setCurrentId((shown) => (shown === from ? to : shown))
+        setLastId((shown) => (shown === from ? to : shown))
+      }),
+    []
+  )
 
   const show = (photo: Photo) => {
     setLastId(current.id)
@@ -190,26 +202,15 @@ export function Slideshow({
     >
       {mounted.map((photo) => {
         const shown = photo.id === current.id
-        const state = adjustments[photo.id]
-        const payload = state && photo.hasEdits ? quickFixStateToPayload(state) : null
         return (
           <div
             key={photo.id}
             aria-hidden={!shown}
             className={`absolute inset-0 transition-opacity duration-500 motion-reduce:transition-none ${shown ? '' : 'pointer-events-none opacity-0'}`}
           >
-            <ZoomablePhoto
-              assetId={photo.id}
-              name={photo.name}
-              placeholder={photo.thumbSrc}
-              // Only the small picture has the adjustments. The real pixels follow.
-              preview={payload ? photo.thumbSrc : photo.previewSrc}
-              previewComplete={!payload}
-              adjustments={payload}
-              width={photo.pixelWidth}
-              height={
-                photo.pixelWidth && photo.aspectRatio ? photo.pixelWidth / photo.aspectRatio : null
-              }
+            <ProjectPhoto
+              photo={photo}
+              state={adjustments[photo.id]}
               previous={shown ? neighbour(previous) : null}
               next={shown ? neighbour(next) : null}
               onSwipe={(delta) => show(delta > 0 ? next : previous)}

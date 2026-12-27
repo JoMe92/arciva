@@ -146,6 +146,7 @@ class CardPlugin : Plugin() {
             .put("finished", settings.finished)
             .put("problem", settings.problem)
             .put("bytesLeft", settings.bytesLeft)
+            .put("besides", settings.besides)
             .put("failed", settings.failures)
         CardWorker.progress?.let {
             answer.put("done", it.done).put("photos", it.total).put("sending", it.name)

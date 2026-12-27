@@ -127,7 +127,11 @@ Before a trip, load a project on Wi-Fi with **Keep on this phone**, or with **Ke
 
 Connect the card or drive to the phone, open **Import** in a project, and choose **Memory card or drive**. Android asks for a folder. On an SD card, choose `DCIM`. With **Copy to this phone first**, you can take the card out after the copies are made. Nothing on the card is changed.
 
-The copies are in the folder `DCIM/Arciva` of the phone. Android does not take every RAW format there, for example not CR3 of newer Canon cameras. Those files are in `Documents/Arciva`. The gallery of the phone does not show them, but Arciva does and sends them like all others. Do not remove the app before they are sent, because it does not find them again after that. The files themselves stay on the phone.
+The copies are in the folder `DCIM/Arciva` of the phone. Android 15 does not take every RAW format there: not 3FR, CR3, DCR, FFF, IIQ, KDC, MEF, MOS, MRW, ORI, RAW, RWL, SR2, SRF and X3F. Those files are in `Documents/Arciva`. The gallery of the phone does not show them, but Arciva sends them like all others.
+
+- **Do not remove the app before they are sent.** After it was installed again, Android does not show it these files any more, and they are not backed up. They stay on the phone. To get them, import the folder `Documents/Arciva` as if it was a memory card.
+- **Erase the card only if nothing is missing.** If a file failed, Arciva names it and says that the card is still needed. **Try again** only copies what is missing.
+- **If you copied a card with an app from v0.52.0 to v0.54.0:** these versions left out the formats above, and still said that you can take the card out. If you have not erased the card yet, import it again into the same project. Arciva only copies what is missing.
 
 Photos of the card count as photos of your camera, so the AI may see them if it is on. Android also offers the storage of the phone here. Photos from there, and from folders called `Camera` or `Screenshots` on a card, could be [photos of your phone](library.md#photos-of-your-phone), and the AI only sees them if you have allowed all of these.
 

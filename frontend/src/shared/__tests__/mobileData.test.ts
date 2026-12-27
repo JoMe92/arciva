@@ -88,6 +88,19 @@ describe('pictures with mobile data', () => {
     expect(await loadMissing(paths)).toBe(0)
     expect(callNative).toHaveBeenCalledWith('ArcivaOffline', 'load', { paths: [paths[1]] })
   })
+
+  it('names paths to the app, also for pictures with the address of the server', async () => {
+    startMobileData()
+    const urls = paths.map((path) => `${window.location.origin}${path}`)
+    const { result } = renderHook(() => ({ tile: usePicture(urls[0]), missing: useMissing(urls) }))
+    await waitFor(() => expect(result.current).toEqual({ tile: 'load', missing: 1 }))
+    await loadMissing(urls)
+    expect(callNative).toHaveBeenCalledWith('ArcivaOffline', 'load', { paths: [paths[1]] })
+    act(() => {
+      window.dispatchEvent(Object.assign(new Event('arciva:pictures'), { paths: [paths[1]] }))
+    })
+    expect(result.current.missing).toBe(0)
+  })
 })
 
 it('ends at the amount of the month, also with many pictures', async () => {

@@ -4,6 +4,7 @@ import {
   fetchOffline,
   loadPictures,
   mayLoad,
+  pathOf,
   keptOf,
   type MobileDataReason,
   type MobileDataStatus,
@@ -68,7 +69,8 @@ async function askForWanted() {
 }
 
 /** Whether the picture is on this phone. Undefined until the app has said it. */
-export function isHere(path: string): boolean | undefined {
+export function isHere(url: string): boolean | undefined {
+  const path = pathOf(url)
   // The gallery of the phone itself.
   if (path.startsWith('/_phone/')) return true
   const known = here.get(path)
@@ -102,7 +104,7 @@ export const useMissing = (paths: readonly string[]) =>
  * month is reached, which the app then says itself. Returns how many failed.
  */
 export async function loadMissing(paths: readonly string[]): Promise<number> {
-  const missing = paths.filter((path) => here.get(path) === false)
+  const missing = paths.map(pathOf).filter((path) => here.get(path) === false)
   let failed = 0
   for (let start = 0; start < missing.length; start += AT_ONCE) {
     const part = missing.slice(start, start + AT_ONCE)

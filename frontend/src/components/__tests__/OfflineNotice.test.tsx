@@ -2,7 +2,13 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { act, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import * as auth from '../../shared/api/auth'
-import { editImages, keepFor, picturesOf } from '../../shared/offline'
+import { noteMobileData, resetMobileData } from '../../shared/mobileData'
+import {
+  editImages,
+  keepFor,
+  picturesOf,
+  type MobileDataStatus,
+} from '../../shared/offline'
 import * as outbox from '../../shared/saving/outbox'
 import type { AssetListItem } from '../../shared/api/assets'
 import { profilePreviewPath } from '../../shared/api/profiles'
@@ -19,6 +25,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   connection(true)
+  resetMobileData()
   vi.useRealTimers()
   vi.restoreAllMocks()
   delete (window as Window & { Capacitor?: unknown }).Capacitor
@@ -54,6 +61,13 @@ it('says that photos come from the phone, and loads everything again afterwards'
   expect(isOld()).toBe(false)
   await act(async () => sent(true))
   expect(isOld()).toBe(true)
+})
+
+it('does not speak of a missing connection if the user has turned mobile data off', () => {
+  show(new QueryClient())
+  act(() => noteMobileData({ state: 'none', reason: 'choice' } as MobileDataStatus))
+  connection(false)
+  expect(screen.getByRole('status')).toHaveTextContent('Mobile data is off for Arciva.')
 })
 
 it('loads the long lists of the library again only if they come from the phone', async () => {

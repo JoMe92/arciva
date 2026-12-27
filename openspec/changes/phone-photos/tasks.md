@@ -91,17 +91,17 @@ Each part can be released on its own. Parts 1 to 7 need no AI. Parts 4 and 5 nee
 
 ## 6. On the way
 - [x] 6.1 Measure the sizes of the pictures (of 243 free photos instead of 1,000), and the size of the lists. Correct the table in design.md
-- [ ] 6.2 `assets.placeholder`, made at the import and for photos from before, in the index of `assets`, part of the lists with a default for older servers
-- [ ] 6.3 The app knows whether the network is metered, also with the "Data Saver" of Android
-- [ ] 6.4 `OfflineServer`: state Saving, which lets changes and lists through and answers pictures from the phone
-- [ ] 6.5 Choice for mobile data. The app counts as it goes and corrects with the numbers of Android. Limit before each part of a file, and no file that does not fit into the month
-- [ ] 6.13 Mobile data allowed for a while: "for 15 minutes" or "for this project", counted for the month
-- [ ] 6.12 Call and event of the app: which sizes of which photos are on the phone
-- [ ] 6.11 The interface asks the app before an upload by hand, a film or a download
-- [ ] 6.6 Blurred tiles with a cloud, the row above the photos, "Load" with the megabytes, filter "Only on this phone", counts in the list of projects
-- [ ] 6.7 An opened photo starts with 1024 px in Saving. "Keep small" for projects
-- [ ] 6.9 Tests: change of the network during work, limit reached, older server, second account
-- [ ] 6.10 Checked on the Redmi A3 with a SIM card: a day on mobile data, megabytes compared with the counter of Android
+- [x] 6.2 `assets.placeholder`, made at the import and for photos from before, in the index of `assets`, part of the lists with a default for older servers
+- [x] 6.3 The app knows whether the network is metered, also with the "Data Saver" of Android
+- [x] 6.4 `OfflineServer`: state Saving, which lets changes and lists through and answers pictures from the phone
+- [x] 6.5 Choice for mobile data. The app counts as it goes and corrects with the numbers of Android. Limit before each part of a file, and no file that does not fit into the month
+- [x] 6.13 Mobile data allowed for a while: "for 15 minutes" or "for this project", counted for the month
+- [x] 6.12 Call and event of the app: which sizes of which photos are on the phone
+- [x] 6.11 The interface asks the app before an upload by hand, a film or a download
+- [x] 6.6 Blurred tiles with a cloud, the row above the photos, "Load" with the megabytes, filter "Only on this phone", counts in the list of projects
+- [x] 6.7 An opened photo starts with 1024 px in Saving. "Keep small" for projects
+- [x] 6.9 Tests: change of the network during work, limit reached, older server, second account
+- [ ] 6.10 Checked on the Redmi A3 with a SIM card: a day on mobile data, megabytes compared with the counter of Android. Until then checked with a metered Wi-Fi
 
 ## 7. Kinds
 - [x] 7.1 Measure with test photos whether the model of the look tells document, note and photo apart. Write the result into design.md

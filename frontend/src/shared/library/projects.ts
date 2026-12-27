@@ -20,6 +20,7 @@ import {
 } from './photos'
 import { isOld, refusal, reply } from './reply'
 import { NEW_ID, type Step } from './rows'
+import { sessionOf } from '../api/session'
 import { dataOf as contentOf, waitingMarks, type Waiting } from './waiting'
 
 /** Projects of the phone, and photos of the phone in projects of the server. */
@@ -171,7 +172,7 @@ export async function listProjects(lib: Library, ask: Fetch): Promise<Response> 
   const server = answer ? ((await answer.json()) as ProjectApiResponse[]) : []
   const known = new Map(rows.map((row) => [row.id, row]))
   const waiting = await waitingFields(lib)
-  if (answer && !isOld(answer)) {
+  if (answer && !isOld(answer) && (await isMine(lib))) {
     // Whoever has deleted a project of the server has not deleted the changes of its photos.
     const there = new Set(server.map(({ id }) => id))
     const steps = server.flatMap((project) => {
@@ -204,6 +205,10 @@ export const goneStep = (lib: Library, project: string): Step => ({
   values: [lib.scope, project],
 })
 
+/** The login of the page can be that of somebody else, whose server list says nothing here. */
+export const isMine = async (lib: Library) =>
+  !lib.closed && (await sessionOf(lib.account)) === 'mine' && !lib.closed
+
 /**
  * Asks the server for something of a project. Null if the server does not know the project, but
  * the phone does. One that only the phone has can be open without a connection.
@@ -233,7 +238,8 @@ export async function getProject(lib: Library, id: string, ask: Fetch): Promise<
   const answer = await askForProject(lib, id, ask)
   if (answer) {
     const row = await projectOf(lib, id)
-    if (answer.status === 404 && row?.confirmed && !row.gone) await lib.write([goneStep(lib, id)])
+    if (answer.status === 404 && row?.confirmed && !row.gone && (await isMine(lib)))
+      await lib.write([goneStep(lib, id)])
     if (!answer.ok || !row) return answer
     const project = (await answer.json()) as ProjectApiResponse
     if (!isOld(answer) && (!row.confirmed || row.gone)) await lib.write([confirm(lib, project)])
@@ -287,8 +293,14 @@ export async function createProject(
     : refusal(409, 'Choose another id for the project.')
 }
 
+/** False for one that the server may not have yet, so that the backup makes it if needed. */
+export async function isOnServer(lib: Library, id: string): Promise<boolean> {
+  const row = await projectOf(lib, id)
+  return !row || Boolean(row.confirmed || row.gone)
+}
+
 /** The project has to go to the server. With `changed`, only these fields of it. */
-const projectChange = (
+export const projectChange = (
   lib: Library,
   project: string,
   now: number,

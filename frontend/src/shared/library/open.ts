@@ -4,6 +4,7 @@ import { answerOf } from './answer'
 import { dropChanges, lookAtGallery, noteOutside, photosInState } from './gallery'
 import { Library } from './library'
 import { keptChanges } from './outboxRows'
+import { isOnServer } from './projects'
 import { status } from './rows'
 import { onSync, stopSync, sync, syncSoon, waitingChanges } from './sync'
 import { noteLogin, otherLibraries, takeOver } from './takeOver'
@@ -12,6 +13,7 @@ import { noteLogin, otherLibraries, takeOver } from './takeOver'
 
 export {
   dropChanges,
+  isOnServer,
   keptChanges,
   noteLogin,
   onSync,

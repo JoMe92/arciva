@@ -116,6 +116,9 @@ const texts: Texts = {
   'Did you use Arciva on this phone with another email before you changed the server? Enter it to take over the projects, stars and edits of that time.':
     'Hast du Arciva auf diesem Handy vor dem Wechsel des Servers mit einer anderen E-Mail benutzt? Gib sie ein, um die Projekte, Sterne und Bearbeitungen aus dieser Zeit zu übernehmen.',
   'Email of the other login': 'E-Mail der anderen Anmeldung',
+  'This login had photos with several servers. Which ones?':
+    'Mit dieser Anmeldung gab es Fotos bei mehreren Servern. Welche?',
+  '{n} with stars or edits': '{n} mit Sternen oder Bearbeitungen',
   'There is nothing to take over for this email.': 'Für diese E-Mail gibt es nichts zu übernehmen.',
 
   // features/phone/ReplacedDialog.tsx
@@ -125,6 +128,8 @@ const texts: Texts = {
     'Eine andere App hat ein Foto neu gespeichert, das du in Arciva bewertet oder bearbeitet hattest. Soll das neue Bild seine Sterne, Bearbeitungen und Projekte bekommen?',
   'Another app has saved {n} photos anew that you had rated or edited in Arciva. Shall the new pictures get their stars, edits and projects?':
     'Eine andere App hat {n} Fotos neu gespeichert, die du in Arciva bewertet oder bearbeitet hattest. Sollen die neuen Bilder ihre Sterne, Bearbeitungen und Projekte bekommen?',
+  'Stars and edits of before are gone for good. This cannot be undone.':
+    'Sterne und Bearbeitungen von vorher sind endgültig weg. Das lässt sich nicht rückgängig machen.',
   'A crop may not fit any more. The photo in the gallery stays as it is.':
     'Ein Zuschnitt passt vielleicht nicht mehr. Das Foto in der Galerie bleibt, wie es ist.',
 

@@ -1,5 +1,6 @@
 import { fetchBackup, type BackupRule, type BackupStatus } from '../backup'
 import type { Library } from './library'
+import { MADE_HERE } from './projects'
 import { marks as places, NEW_ID, parts, refresh, type Refreshed, type Step } from './rows'
 import { adopt, DROPPED } from './writes'
 
@@ -106,7 +107,8 @@ export async function joinRules(lib: Library, rules: BackupRule[]): Promise<void
     if (!project) continue
     if (projectGone) {
       steps.push({
-        sql: 'UPDATE projects SET gone = 1 WHERE scope = ? AND id = ?',
+        // The backup cannot find a project that was made here and still has to be sent.
+        sql: `UPDATE projects SET gone = 1 WHERE scope = ? AND id = ? AND NOT ${MADE_HERE}`,
         values: [lib.scope, project],
       })
       continue

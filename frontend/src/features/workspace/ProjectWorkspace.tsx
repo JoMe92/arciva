@@ -3080,16 +3080,22 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const endSuggestions = useCallback(
     (ids: string[]) => {
       const kept = new Set(ids)
-      queryClient.setQueryData<Suggestions>(['ai-suggestions', id], (known) =>
-        known
-          ? Object.fromEntries(
-              Object.entries(known).map(([photo, suggestion]) => [
-                photo,
-                kept.has(photo) ? { ...suggestion, discard: false } : suggestion,
-              ])
-            )
-          : known
-      )
+      const key = ['ai-suggestions', id]
+      const before = queryClient.getQueryData<Suggestions>(key)
+      const shown =
+        before &&
+        queryClient.setQueryData<Suggestions>(
+          key,
+          Object.fromEntries(
+            Object.entries(before).map(([photo, suggestion]) => [
+              photo,
+              kept.has(photo) ? { ...suggestion, discard: false } : suggestion,
+            ])
+          )
+        )
+      return () => {
+        if (queryClient.getQueryData(key) === shown) queryClient.setQueryData(key, before)
+      }
     },
     [id, queryClient]
   )

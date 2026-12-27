@@ -76,3 +76,29 @@ it('says why in the info, and lets the user keep the photo and take that back', 
   await waitFor(() => expect(sent.at(-1)).toEqual({ asset_ids: ['plan'], keep: false }))
   expect(await screen.findByText('An old plan.')).toBeInTheDocument()
 })
+
+it('shows the suggestion again if the photo could not be kept', async () => {
+  let offline = false
+  await openSmallProject([file('dull')], {
+    answer: (pathname) => {
+      if (pathname === '/v1/features') return { features: ['phone-ai'] }
+      if (offline) throw new TypeError('Failed to fetch')
+      if (pathname === '/v1/ai/suggestions')
+        return { dull: { rating: 1, pick: false, discard: true } }
+      if (pathname.startsWith('/v1/ai/photos/'))
+        return {
+          ...{ score: 20, rating: 1, pick: false, intent: null, parts: [], improve: [] },
+          ...{ judge: null, judged_at: null },
+          worth: { missed: 3, reason: 'outdated', sentence: 'A dull one.', suggested: true },
+        }
+      return undefined
+    },
+  })
+  await key('d')
+  await key('i')
+  await screen.findByText('A dull one.')
+  offline = true
+  fireEvent.click(screen.getByRole('button', { name: 'Keep' }))
+  await screen.findByText(/^The photos could not be changed/)
+  expect(await screen.findByText('A dull one.')).toBeInTheDocument()
+})

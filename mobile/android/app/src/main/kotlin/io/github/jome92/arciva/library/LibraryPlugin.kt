@@ -58,7 +58,11 @@ class LibraryPlugin : Plugin() {
         }
     }
 
+    /** The server that this page was opened for. Null without one. */
+    private var server: String? = null
+
     override fun load() {
+        server = Server.saved(context)
         LibraryEvents.listeners += listener
     }
 
@@ -107,7 +111,16 @@ class LibraryPlugin : Plugin() {
         return (0 until values.length()).map(values::get)
     }
 
-    private fun scope() = library.scope() ?: throw Refused("Nobody is logged in.")
+    /**
+     * After the server was changed, the old page lives on for a moment. What it still asks for must
+     * not go into the library of the new server, or into the one without a server, which every
+     * account of this phone may take over.
+     */
+    private fun scope(): String {
+        val scope = library.scope()
+        if (Server.saved(context) != server) throw Refused("The server was changed.")
+        return scope ?: throw Refused("Nobody is logged in.")
+    }
 
     /**
      * The rows can be later than the backup. This does not wait for its next run, which may be far

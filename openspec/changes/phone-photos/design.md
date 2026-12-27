@@ -289,6 +289,8 @@ The first page offers two ways: **"Use Arciva on this phone"** and "Connect with
 
 If a library cannot simply go over to the account, because the account has one already or it belongs to another server, its rows are copied. The app remembers this. It offers the same library again only if something in it is newer, and then copies only that, into the same projects.
 
+A library without a server that has nothing but photos of the gallery is not offered: nobody has made anything in it. Up to version 0.54.0 the app could write such rows by mistake, as the page of a server lives on for a moment after the user has left it. The app now refuses what such a page still asks for.
+
 **The change of the address**, in this order: first everything is in the SQLite file and confirmed, then the address of the server is saved, then the page is loaded again. If the app ends in between, the next start finds the old state or the new one, never half of both.
 
 - **Settings of the interface** move along: every key in the storage of the page, except those that belong to an account and those that are caches. A new key has to be put in one of these groups, or a test fails.

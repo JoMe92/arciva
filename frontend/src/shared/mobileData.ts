@@ -185,25 +185,31 @@ export function answerQuestion(yes: boolean) {
   asked?.answer(yes)
 }
 
-/** Several files, such as those of an export, ask one after another. */
+/** Several actions ask one after another. */
 let lastAnswer: Promise<unknown> = Promise.resolve()
 
 /**
  * Asks the user before something large, if it would cost mobile data. The answer counts once.
  * Null for a no. With a yes, `reason` is what the user has seen, or null if nobody was asked.
+ * With the `signal`, the question goes away together with what needs it.
  */
 export async function askBefore(
-  bytes: number | null
+  bytes: number | null,
+  signal?: AbortSignal
 ): Promise<{ reason: MobileDataReason | null } | null> {
   if (!mayCost()) return { reason: null }
   const before = lastAnswer
   const answer = before.then(async () => {
     const reason = await reasonToAsk(bytes)
     if (!reason) return { reason }
+    if (signal?.aborted) return null
+    const takeBack = () => answerQuestion(false)
     const yes = await new Promise<boolean>((answer) => {
       question = { bytes, reason, answer }
+      signal?.addEventListener('abort', takeBack)
       tell()
     })
+    signal?.removeEventListener('abort', takeBack)
     return yes ? { reason } : null
   })
   lastAnswer = answer
@@ -220,9 +226,9 @@ export type Permission = { reason: MobileDataReason | null; end: () => void }
 export async function permission(
   bytes: number | null,
   urls: readonly string[],
-  once = false
+  { once = false, signal }: { once?: boolean; signal?: AbortSignal } = {}
 ): Promise<Permission | null> {
-  const answer = await askBefore(bytes)
+  const answer = await askBefore(bytes, signal)
   if (!answer) return null
   if (!answer.reason) return { reason: null, end: () => {} }
   const { id } = await permitPaths(
@@ -235,11 +241,13 @@ export async function permission(
 /** Sends or loads something large, if it may cross the network. Otherwise it fails with a message. */
 export async function withPermission<T>(
   bytes: number | null,
-  url: string,
-  action: () => Promise<T>
+  url: string | readonly string[],
+  action: () => Promise<T>,
+  signal?: AbortSignal
 ): Promise<T> {
   if (!mayCost()) return action()
-  const allowed = await permission(bytes, [url])
+  const allowed = await permission(bytes, [url].flat(), { signal })
+  signal?.throwIfAborted()
   if (!allowed) throw new Error(t('Nothing was sent or loaded, because it would use mobile data.'))
   try {
     return await action()

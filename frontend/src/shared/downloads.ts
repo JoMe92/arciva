@@ -22,7 +22,7 @@ export function triggerBrowserDownload(url: string, filename?: string | null) {
 }
 
 async function downloadIfAllowed(url: string, bytes: number | null, filename?: string | null) {
-  if (await permission(bytes, [url], true)) startDownload(url, filename)
+  if (await permission(bytes, [url], { once: true })) startDownload(url, filename)
 }
 
 /**

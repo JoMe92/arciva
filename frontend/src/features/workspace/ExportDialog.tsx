@@ -12,6 +12,7 @@ import {
   type ExportedFile,
   type ExportPhotosPayload,
 } from '../../shared/api/exports'
+import { usePicture } from '../../shared/mobileData'
 import { triggerBrowserDownload } from '../../shared/downloads'
 import { useHomeWaiting } from '../../shared/hooks/useHomeWaiting'
 import { isConnected, subscribeConnection } from '../../shared/offline'
@@ -314,9 +315,7 @@ function ExportContent({
               key={photo.id}
               className="h-12 w-12 flex-none overflow-hidden rounded-lg bg-[var(--placeholder-bg-beige,#F3EBDD)]"
             >
-              {photo.thumbSrc ? (
-                <img src={photo.thumbSrc} alt="" className="h-full w-full object-cover" />
-              ) : null}
+              <SmallPicture src={photo.thumbSrc} />
             </span>
           ))}
         </div>
@@ -479,3 +478,10 @@ function ExportContent({
 }
 
 export default ExportDialog
+
+/** Nothing instead of a broken picture, if it is not on this phone and may not be loaded. */
+function SmallPicture({ src }: { src?: string | null }) {
+  const picture = usePicture(src)
+  if (!src || picture !== 'load') return null
+  return <img src={src} alt="" className="h-full w-full object-cover" />
+}

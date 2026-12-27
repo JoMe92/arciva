@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { addPicture } from '../api/agent'
 import { restoreBackup } from '../api/backups'
-import { fetchExportedFile } from '../api/exports'
+import { exportAsImages, fetchExportedFile } from '../api/exports'
 import { importLookupTable } from '../api/lookupTables'
 import { sendCatalog } from '../api/moves'
 import { sendSound } from '../api/sounds'
@@ -106,6 +106,50 @@ it.each<[string, () => Promise<unknown>]>([
   expect(sent[0]).toContain(path)
   expect(permits()).toEqual([{ paths: [path], once: false }])
   expect(calls.at(-1)).toEqual(['release', { id: '1' }])
+})
+
+it('asks once for an export of many photos, and knows how much that is', async () => {
+  render(<MobileDataQuestion />)
+  const loaded: string[] = []
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    if (init?.method === 'POST') {
+      const id = url.endsWith(':cancel') ? '' : JSON.parse(String(init.body)).photo_ids[0]
+      return Response.json({
+        id,
+        status: 'completed',
+        download_url: `/v1/export-jobs/${id}/download`,
+      })
+    }
+    if (new Headers(init?.headers).has('Range'))
+      return new Response('1', { status: 206, headers: { 'Content-Range': 'bytes 0-0/2000000' } })
+    loaded.push(url)
+    return new Response('x')
+  })
+  const begin = (signal?: AbortSignal) =>
+    exportAsImages(
+      { photoIds: ['a', 'b', 'c'], namePattern: '', watermark: { text: '' } } as never,
+      {
+        signal,
+      }
+    )
+  const images = begin()
+  await screen.findByText(/about 5.72 MB/)
+  expect(loaded).toEqual([])
+  await answer('Use mobile data')
+  expect(await images).toHaveLength(3)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(permits()).toEqual([
+    { paths: ['a', 'b', 'c'].map((id) => `/v1/export-jobs/${id}/download`), once: false },
+  ])
+
+  // Who cancels the export has answered the question as well.
+  const stop = new AbortController()
+  const cancelled = begin(stop.signal).catch((error: Error) => error.name)
+  await screen.findByRole('dialog')
+  act(() => stop.abort())
+  expect(await cancelled).toBe('AbortError')
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(loaded).toHaveLength(3)
 })
 
 it('asks before each download, also for a plain link, and once for each file', async () => {

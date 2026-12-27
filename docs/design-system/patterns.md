@@ -88,6 +88,7 @@ Who sends a message trusts that it arrives, and goes on. Arciva works the same w
 - Around a photo there is nothing bright or colourful, and nothing covers it without need.
 - "Only the photo" (F) hides all controls. Arrow keys, or a swipe on a phone, go to the next one.
 - While a sharper version loads, the small one stays visible. Nothing jumps: the room is reserved.
+- In a grid, the best placeholder is the one nobody sees: load ahead where the user is heading, always the nearest photo next, and nothing that has left the grid. [What a tile shows until then](components.md#progress)
 - Zoom follows the finger or the pointer.
 - "Hold to show the original" compares with the photo before the edits.
 - An open photo looks and works the same wherever it was opened from: in a project, in the library, in a shared gallery.
@@ -140,6 +141,9 @@ Who sends a message trusts that it arrives, and goes on. Arciva works the same w
 | Edit all (of the selected photos) | Batch |
 | Selection (what a client has chosen) | Choices, feedback |
 | Clear filters, and "Clear all" in the bar of the active filters | Reset filters |
+| Previous photo, Next photo | Previous image |
+| Change capture date | Change date |
+| Archive, Unarchive | Move back to the projects |
 | Keep (in a question before deleting) | Keep it, No |
 | Selected, "12 selected" | Marked, chosen |
 

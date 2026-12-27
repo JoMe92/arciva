@@ -70,6 +70,11 @@ describe('CompareDialog', () => {
     expect(onRemove).toHaveBeenCalledExactlyOnceWith('a')
   })
 
+  it('has the stars in a narrow column as well', () => {
+    show([photo('a'), photo('b')])
+    expect(pane('a').getByRole('group', { name: 'Rating' })).not.toHaveClass('hidden')
+  })
+
   it('keeps its keys from the project behind it', () => {
     const behind = vi.fn()
     window.addEventListener('keydown', behind)

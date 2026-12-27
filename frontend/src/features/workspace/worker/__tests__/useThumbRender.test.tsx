@@ -74,6 +74,21 @@ describe('useThumbRender', () => {
     expect(fetch).not.toHaveBeenCalled()
   })
 
+  it('waits while the grid moves fast, but shows what was drawn before', async () => {
+    const tile = (mayRender: boolean) =>
+      renderHook((may: boolean) => useThumbRender('moving', '/moving', edits(0.1), may), {
+        initialProps: mayRender,
+      })
+    const { result, rerender } = tile(false)
+    expect(result.current).toBeNull()
+    expect(fetch).not.toHaveBeenCalled()
+    rerender(true)
+    await waitFor(() => expect(renders).toHaveLength(1))
+    await renders[0].finish()
+    expect(result.current).toMatchObject({ drawn: '/moving:0.1' })
+    expect(tile(false).result.current).toMatchObject({ drawn: '/moving:0.1' })
+  })
+
   it('skips positions of the slider that are already out of date', async () => {
     const { result, rerender } = show('drag', 0.1)
     await waitFor(() => expect(renders).toHaveLength(1))

@@ -80,7 +80,7 @@ Select the photos and choose one of the two under **Actions** (on a phone under 
 
 ## RAW and JPEG pairs
 
-If your camera saves both files, **Stack RAW pairs** in the menu **⋮** shows them as one photo. The setting counts for the library and all projects. You also find it in the **Settings**, under **RAW and JPEG**.
+If your camera saves both files, **Stack RAW and JPEG pairs** in the menu **⋮** shows them as one photo. The setting counts for the library and all projects. You also find it in the **Settings**, under **RAW and JPEG**.
 
 In the library, two files belong together if they have the same name and the same capture time. [RAW photos](raw.md) explains how RAW files are developed.
 

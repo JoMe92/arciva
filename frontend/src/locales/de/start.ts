@@ -8,7 +8,6 @@ const texts: Texts = {
   'Active filters': 'Aktive Filter',
   'Remove filter: {label}': 'Filter entfernen: {label}',
   'Clear all': 'Alle zurücksetzen',
-  'Clear all filters': 'Alle Filter zurücksetzen',
   // components/AppLockSettings.tsx
   'App lock': 'App-Sperre',
   'Lock Arciva on this phone': 'Arciva auf diesem Handy sperren',
@@ -442,8 +441,8 @@ const texts: Texts = {
   'Preview image {value}': 'Vorschaubild {value}',
   Backup: 'Sicherung',
   'Download a backup': 'Sicherung herunterladen',
-  'One file with the photos, ratings, edits and versions of this project. Restore it under New project, here or in another Arciva.':
-    'Eine Datei mit den Fotos, Bewertungen, Bearbeitungen und Versionen dieses Projekts. Du stellst sie unter „Neues Projekt“ wieder her, hier oder in einem anderen Arciva.',
+  'One file with the photos, ratings, edits and versions of this project. To bring it back, choose “Restore a backup…” on the page of projects, here or in another Arciva.':
+    'Eine Datei mit den Fotos, Bewertungen, Bearbeitungen und Versionen dieses Projekts. Zum Zurückholen wählst du auf der Seite der Projekte „Sicherung wiederherstellen…“, hier oder in einem anderen Arciva.',
   // components/modals/RestoreBackup.tsx
   'Stop ¦ give up': 'Abbrechen',
   'Try it again.': 'Versuche es noch einmal.',
@@ -663,7 +662,6 @@ const texts: Texts = {
   'Previous film data of {count} restored.': 'Vorherige Filmdaten von {count} wiederhergestellt.',
   'Film data of {count} changed.': 'Filmdaten von {count} geändert.',
   // shared/hooks/usePhotoDates.ts
-  'Change date': 'Datum ändern',
   '{undated} without a date stayed the same.': '{undated} ohne Datum unverändert.',
   'Nothing to move.{missed}': 'Nichts zu verschieben.{missed}',
   'The dates were right already.': 'Das Datum stimmte schon.',

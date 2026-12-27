@@ -1,5 +1,5 @@
 import React, { Fragment } from 'react'
-import { keyLabel } from '../shared/keyboard'
+import { ariaKeys, keyLabel } from '../shared/keyboard'
 
 export type MenuItem = {
   key: string
@@ -93,7 +93,7 @@ export default function MenuEntries({
         type="button"
         role={item.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
         aria-checked={item.checked}
-        aria-keyshortcuts={item.shortcut?.replace(/ /g, '').replace('Ctrl', 'Control')}
+        aria-keyshortcuts={item.shortcut && ariaKeys(item.shortcut)}
         aria-description={item.hint}
         data-menu-label={item.label}
         disabled={item.disabled}

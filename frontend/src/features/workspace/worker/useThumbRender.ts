@@ -113,12 +113,14 @@ async function work() {
 
 /**
  * The thumbnail at `url` with its edits, or null as long as there is none. While newer
- * edits are rendered, the previous picture stays.
+ * edits are rendered, the previous picture stays. Unless it `mayRender`, it only gives
+ * what is there already.
  */
 export function useThumbRender(
   assetId: string,
   url: string | null,
-  adjustments: QuickFixAdjustments | null
+  adjustments: QuickFixAdjustments | null,
+  mayRender = true
 ): ImageData | null {
   const [thumb, setThumb] = useState(() => {
     const known = finished.get(assetId)
@@ -150,6 +152,7 @@ export function useThumbRender(
       if (ready || !url) setThumb(ready)
       return
     }
+    if (!mayRender) return
     const job: Job = {
       assetId,
       url,
@@ -162,7 +165,7 @@ export function useThumbRender(
     const source = sourceOf(job)
     if (sources.has(source)) void work()
     else void loadSource(source)
-  }, [assetId, key, url])
+  }, [assetId, key, mayRender, url])
 
   return key && thumb ? thumb.image : null
 }

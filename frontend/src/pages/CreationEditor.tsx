@@ -42,7 +42,7 @@ import { withBase } from '../shared/api/base'
 import type { ImageHubAsset } from '../shared/api/hub'
 import { fetchSounds } from '../shared/api/sounds'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
-import { isTyping } from '../shared/keyboard'
+import { isTyping, keyLabel } from '../shared/keyboard'
 import { t } from '../shared/i18n'
 import LoadFailed from '../components/LoadFailed'
 
@@ -411,7 +411,7 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
                 onClick={undo}
                 disabled={!undo}
                 className="btn btn--plain btn--compact"
-                title={t('Undo (Ctrl + Z)')}
+                title={keyLabel(t('Undo (Ctrl + Z)'))}
               >
                 {t('Undo')}
               </button>
@@ -420,7 +420,7 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
                 onClick={redo}
                 disabled={!redo}
                 className="btn btn--plain btn--compact"
-                title={t('Redo (Ctrl + Shift + Z)')}
+                title={keyLabel(t('Redo (Ctrl + Shift + Z)'))}
               >
                 {t('Redo')}
               </button>

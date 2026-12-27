@@ -1,11 +1,13 @@
 package io.github.jome92.arciva.backup
 
 import android.Manifest
+import android.content.ContentResolver
 import android.content.ContentUris
 import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.provider.MediaStore
 import android.provider.MediaStore.Files.FileColumns
 import android.provider.MediaStore.MediaColumns
@@ -111,6 +113,26 @@ class PhoneMedia(private val context: Context) {
             }
         }
         return photos
+    }
+
+    /**
+     * Quick also with many photos, as it reads one row. Before Android 11, it sees new files, but not
+     * changed ones.
+     */
+    fun newest(): GalleryState? {
+        if (!isPermitted()) return null
+        val withChanges = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+        val column = if (withChanges) MediaColumns.GENERATION_MODIFIED else FileColumns._ID
+        val query = Bundle().apply {
+            putString(
+                ContentResolver.QUERY_ARG_SQL_SELECTION,
+                "${FileColumns.MEDIA_TYPE} IN (${FileColumns.MEDIA_TYPE_IMAGE}, ${FileColumns.MEDIA_TYPE_VIDEO})",
+            )
+            putString(ContentResolver.QUERY_ARG_SQL_SORT_ORDER, "$column DESC")
+            if (withChanges) putInt(ContentResolver.QUERY_ARG_LIMIT, 1)
+        }
+        val row = context.contentResolver.query(MediaStore.Files.getContentUri("external"), arrayOf(column), query, null)
+        return row?.use { GalleryState(MediaStore.getVersion(context), if (it.moveToFirst()) it.getLong(0) else 0) }
     }
 
     companion object {

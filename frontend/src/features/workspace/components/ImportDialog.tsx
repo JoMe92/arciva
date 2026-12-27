@@ -236,10 +236,9 @@ export default function ImportDialog({
   const { data: backup } = useBackup(Boolean(projectId))
   // An app that knows rules has a queue for picked files. Before, the app had to stay open.
   const byBackup = Boolean(projectId && backup?.rules)
+  // Not `backup.mobileData`: that is also true if only the rule of another project allows it.
   const mobileData =
-    backup?.rules?.find(({ project }) => project === projectId)?.mobileData ??
-    backup?.mobileData ??
-    false
+    backup?.rules?.find(({ project }) => project === projectId)?.mobileData ?? false
   const pickInApp = useMutation({
     mutationFn: () =>
       // Without a title, the app does not create the project again if somebody has deleted it.

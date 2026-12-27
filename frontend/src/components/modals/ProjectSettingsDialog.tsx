@@ -204,7 +204,7 @@ function ProjectSettingsContent({
           <Section
             title={t('Backup')}
             hint={t(
-              'One file with the photos, ratings, edits and versions of this project. Restore it under New project, here or in another Arciva.'
+              'One file with the photos, ratings, edits and versions of this project. To bring it back, choose “Restore a backup…” on the page of projects, here or in another Arciva.'
             )}
           >
             <a href={backupUrl(project.id)} download className="btn btn--secondary">

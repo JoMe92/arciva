@@ -118,9 +118,13 @@ export function fromServer(sentence: string): string {
 
 /**
  * A label in the middle of a sentence. English writes it in lower case there, but not every
- * language does.
+ * language does. Abbreviations such as HSL keep their capitals.
  */
-export const inSentence = (label: string) => (LANGUAGE === 'en' ? label.toLowerCase() : label)
+export const inSentence = (label: string) =>
+  LANGUAGE === 'en'
+    ? label.replace(/\S+/g, (word) => (ABBREVIATION.test(word) ? word : word.toLowerCase()))
+    : label
+const ABBREVIATION = /^[A-Z&]{2,}$/
 
 const rules = new Intl.PluralRules(LANGUAGE)
 const FORMS: Partial<Record<Intl.LDMLPluralRule, number>> = { one: 0 }

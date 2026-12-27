@@ -124,6 +124,8 @@ Rule
 
 **What the log cannot know.** The log is on the phone. After a new installation it is empty, and the server is asked by checksum. Photos in the trash or deleted for good stay away then as well. But the server does not remember that a photo was only taken out of a project, so a rule on a new phone puts it back there.
 
+**The gallery is read while the backup runs.** With 50,000 photos that takes many seconds. The backup can be done with a file before its photo has a row, and it does not look at that file again. So the app looks for photos that count as only on the phone although the log knows their files, and asks the server about them: at the start and the end of each run, once after each start of the app, and whenever a reading of the gallery has changed rows. That also repairs what an earlier version or a break has left. The checksum is written only together with the answer, as a checksum without one means that the server has lost the file. Until then such a photo is shown twice. What was changed on the phone goes to the photo of the server.
+
 **Pictures that Arciva saves on the phone** (`Pictures/Arciva` and `Movies/Arciva`) can be of any camera. If their album has a rule, they are backed up, but without `source`, like copies of cards. Otherwise "Without phone photos" would hide the export of a photo of a camera.
 
 **A restart of the phone** keeps runs that are planned. A photo that was taken a few seconds before it may have no run yet. It is sent with the next new photo, when the app opens, or with the look at all albums every 6 hours.

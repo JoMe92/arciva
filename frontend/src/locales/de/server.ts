@@ -273,12 +273,6 @@ const texts: Texts = {
     'Galerien können keine Videos enthalten. Nimm sie zuerst heraus.',
   'You can have {max} galleries. Delete one first.':
     'Du kannst {max} Galerien haben. Lösche zuerst eine.',
-  'This gallery does not exist any more.': 'Diese Galerie gibt es nicht mehr.',
-  'This gallery has a password.': 'Diese Galerie hat ein Passwort.',
-  'This password is wrong.': 'Dieses Passwort ist falsch.',
-  'The owner does not ask for a selection.': 'Für diese Galerie ist keine Auswahl vorgesehen.',
-  'The selection was already sent.': 'Die Auswahl wurde schon geschickt.',
-  'The owner does not offer downloads.': 'Diese Galerie bietet keine Downloads an.',
   'Not all photos could be prepared.': 'Nicht alle Fotos konnten vorbereitet werden.',
   'Enter an address such as https://my-gallery.fly.dev.':
     'Gib eine Adresse wie https://my-gallery.fly.dev ein.',

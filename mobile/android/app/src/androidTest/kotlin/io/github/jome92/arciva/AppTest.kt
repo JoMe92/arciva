@@ -671,6 +671,23 @@ class AppTest {
         }
     }
 
+    /** The page of the old server is still there for a moment after the user has left it. */
+    @Test
+    fun aPageOfAnotherServerWritesNoRows() {
+        val refresh = "Capacitor.nativePromise('ArcivaLibrary', 'refresh', {})"
+        openSignedIn()
+        val allowed = await(refresh)
+        assertTrue(allowed, allowed.startsWith("ok:"))
+        try {
+            for (other in listOf(null, "https://other.invalid")) {
+                Server.save(context, other)
+                assertEquals("error:The server was changed.", await(refresh))
+            }
+        } finally {
+            Server.save(context, null)
+        }
+    }
+
     /** Both ways: over the phone, and directly. The project does not exist yet. */
     @Test
     fun importsACardIntoAProject() {

@@ -13,7 +13,7 @@ The import SHALL derive size, fingerprint and all derivatives from one decode in
 - **THEN** its size, fingerprint, thumbnails and preview are stored
 
 ### Requirement: No loss of similar photos
-Two photos SHALL only be merged when their files or their decoded pixels are identical.
+Two photos SHALL only be merged when their files or their decoded pixels are identical. The picture that a camera puts into a RAW file SHALL NOT count as its decoded pixels, also if the file cannot be developed.
 
 #### Scenario: Burst
 - **WHEN** two nearly identical shots are imported
@@ -22,6 +22,10 @@ Two photos SHALL only be merged when their files or their decoded pixels are ide
 #### Scenario: Same photo with different metadata
 - **WHEN** a copy that differs only in metadata is imported
 - **THEN** it is recognised as a duplicate
+
+#### Scenario: RAW files that cannot be developed
+- **WHEN** two different RAW files contain the same picture of the camera, and the server or the storage at home cannot develop them
+- **THEN** both are kept, and only an identical file is recognised as a duplicate
 
 ### Requirement: Same photo in several accounts
 Every account SHALL be able to import a photo regardless of the photos of other accounts. Files of one account MUST NOT be shared with another account.

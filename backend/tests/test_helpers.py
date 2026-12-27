@@ -349,6 +349,21 @@ async def test_answers_of_a_helper_delete_no_photos(
 
 
 @pytest.mark.asyncio
+async def test_a_helper_can_only_use_the_picture_of_the_camera(
+    connect, raw_photo, load, tmp_path, monkeypatch
+):
+    photo = await raw_photo(0.431)
+    helper = await connect()
+    work = (await _claim(helper))["work"]
+    monkeypatch.setattr(raw_development.RawReaderService, "develop", lambda *_: None)
+    answer = await _develop(helper, work, tmp_path)
+    assert answer["pixel_hash"] is None
+    assert await _finish(helper, work, answer=answer)
+    asset = await load(models.Asset, photo.id)
+    assert asset.developed is None and asset.pixel_hash is None
+
+
+@pytest.mark.asyncio
 async def test_a_photo_turned_meanwhile_comes_again(
     connect, raw_photo, load, tmp_path, TestSessionLocal
 ):

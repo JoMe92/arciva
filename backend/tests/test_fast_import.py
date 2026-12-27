@@ -4,6 +4,7 @@ import asyncio
 from io import BytesIO
 from uuid import uuid4
 
+import arciva_imaging
 import numpy as np
 import pytest
 from PIL import Image
@@ -273,6 +274,51 @@ async def test_raw_files_with_the_same_picture_are_all_kept(
     # The same file is still recognised.
     assert answers[2].get("duplicate_of") == str(photos[0].id)
     assert await load(photos[2].id) is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("can_be_developed", [False, True])
+async def test_a_stored_fingerprint_of_the_picture_merges_nothing(
+    can_be_developed,
+    add_photo,  # noqa: F811
+    worker,
+    load,
+    monkeypatch,
+    TestSessionLocal,
+):
+    """Earlier versions have left such fingerprints in the database."""
+    assert not await _develop_all()
+    before, new = _shot(3, "before.DNG"), _shot(4, "new.DNG")
+    old = await add_photo(before, "before.DNG", imported=False)
+    assert (await worker.ingest_asset({}, str(old.id))).get("ok")
+    assert not await _develop_all()
+    _, _, of_the_picture, _ = arciva_imaging.process_photo(
+        _picture((200, 40, 60)), [256], 0, None
+    )
+    async with TestSessionLocal() as db:
+        (await db.get_one(models.Asset, old.id)).pixel_hash = of_the_picture
+        await db.commit()
+
+    if not can_be_developed:
+        service = raw_development.RawReaderService
+        monkeypatch.setattr(service, "develop", lambda *_: None)
+    photo = await add_photo(new, "new.DNG", imported=False)
+    assert (await worker.ingest_asset({}, str(photo.id))).get("ok")
+    assert not await _develop_all()
+    storage = PosixStorage.from_env()
+    for photo_id, content in ((old.id, before), (photo.id, new)):
+        asset = await load(photo_id)
+        assert storage.path_from_key(asset.storage_uri).read_bytes() == content
+
+
+def test_warnings_do_not_stay_for_the_next_photo(tmp_path):
+    damaged, whole = tmp_path / "damaged.jpg", tmp_path / "whole.jpg"
+    content = _picture((90, 80, 70))
+    damaged.write_bytes(content[: len(content) * 2 // 3])
+    whole.write_bytes(content)
+    incomplete = photo_readings.broken_photos.INCOMPLETE
+    assert incomplete in photo_readings.read_photo(damaged).facts["warnings"]
+    assert incomplete not in photo_readings.read_photo(whole).facts["warnings"]
 
 
 def test_only_developed_raw_files_have_a_fingerprint_at_home(tmp_path, monkeypatch):

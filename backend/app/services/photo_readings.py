@@ -6,6 +6,7 @@ server, and not the file, which would take a hundred times as long.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -50,7 +51,7 @@ class _Source(NamedTuple):
     #: What the pictures are made from.
     pixels: Path | bytes
     metadata: dict[str, Any] | None = None
-    warnings: list[str] = []
+    warnings: Sequence[str] = ()
     #: Whether these are the pixels of the sensor of a RAW file.
     developed: bool = False
 
@@ -81,7 +82,8 @@ def read_photo(path: Path) -> Reading:
     extra = pixels = pixel_hash = None
     developed = False
     try:
-        source, extra, warnings, developed = _source(path)
+        source, extra, found, developed = _source(path)
+        warnings = [*found]
         width, height, pixel_hash, made = arciva_imaging.process_photo(
             source if isinstance(source, bytes) else str(source),
             list(DERIVATIVE_SIZES.values()),

@@ -19,6 +19,7 @@ from io import BytesIO
 from pathlib import Path
 
 import httpx
+import numpy as np
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport
@@ -67,6 +68,7 @@ from test_accounts import (  # noqa: F401
     browser,
     owner,
 )
+from raw_files import dng
 from test_image_pipeline import _export, _jpeg, add_photo  # noqa: F401
 from test_originals_location import drive  # noqa: F401
 
@@ -1824,9 +1826,11 @@ async def test_raw_files_from_home_with_the_same_picture_are_all_kept(
     if is_old:
         monkeypatch.setattr(photo_readings, "read_photo", read_like_before)
     await home.connect()
-    # LibRaw cannot open them, so there is only the picture of the camera.
-    name, picture = f"{uuid.uuid4().hex}.X3F", _picture()
-    contents = [picture + bytes([number]) * 500 for number in (1, 2)]
+    # Only the picture of the camera can be shown.
+    monkeypatch.setattr(photo_readings.RawReaderService, "develop", lambda *_: None)
+    name, picture = f"{uuid.uuid4().hex}.DNG", _picture()
+    scenes = [np.full((600, 900, 3), gray) for gray in (0.2, 0.4)]
+    contents = [dng(scene, preview=picture) for scene in scenes]
     for number, content in enumerate(contents):
         path = _copy_there(home, f"{number}/{name}", content)
         await home.work_until(lambda: not path.exists())

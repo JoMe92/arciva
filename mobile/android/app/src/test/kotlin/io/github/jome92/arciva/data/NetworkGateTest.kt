@@ -26,13 +26,23 @@ class NetworkGateTest {
     }
 
     @Test
-    fun `looks at once after a connection broke off`() {
+    fun `looks for some seconds after a connection broke off`() {
         assertFalse(gate.isShut())
-        why = "wifi"
-        now = 10
-        assertFalse(gate.isShut())
-        assertTrue(gate.isShut(atOnce = true))
+        var seconds = 0
+        // Between Wi-Fi and mobile data, there is no network for a moment.
+        assertTrue(gate.isShutSoon { seconds += 1; if (seconds == 3) why = "wifi"; true })
         assertEquals("wifi", gate.reason)
+        assertEquals(3, seconds)
+    }
+
+    @Test
+    fun `does not look for ever, and not at all if the work has to end`() {
+        var seconds = 0
+        assertFalse(gate.isShutSoon { seconds += 1; true })
+        assertEquals(15, seconds)
+        assertFalse(gate.isShutSoon { seconds += 1; false })
+        assertEquals(16, seconds)
+        assertNull(gate.reason)
     }
 
     @Test

@@ -11,18 +11,32 @@ class NetworkGate(private val whyNot: () -> String?, private val clock: () -> Lo
     var reason: String? = null
         private set
 
-    /** `atOnce` after a connection broke off: that is how the end of Wi-Fi often shows first. */
-    fun isShut(atOnce: Boolean = false): Boolean {
+    fun isShut(): Boolean {
         val now = clock()
-        if (reason == null && (atOnce || askedAt.let { it == null || now - it >= PAUSE_MS })) {
+        if (reason == null && askedAt.let { it == null || now - it >= PAUSE_MS }) {
             reason = whyNot()
             askedAt = now
         }
         return reason != null
     }
 
+    /**
+     * After a connection broke off, which is how the end of Wi-Fi shows first. Then there is no
+     * network at all for a moment, so this looks again for some seconds. `pause` waits for one of
+     * them, and is false if the work has to end.
+     */
+    fun isShutSoon(pause: () -> Boolean): Boolean {
+        repeat(LOOKS) {
+            reason = reason ?: whyNot()
+            if (reason != null) return true
+            if (!pause()) return false
+        }
+        return false
+    }
+
     private companion object {
         const val PAUSE_MS = 1_000
+        const val LOOKS = 15
     }
 }
 

@@ -74,9 +74,9 @@ class CardWorker(context: Context, parameters: WorkerParameters) :
             settings.problem = "other-server"
             Result.retry()
         } catch (_: IOException) {
-            // A copy to the phone needs no network at all.
-            if (!card.copy && gate.isShut(atOnce = true)) return waitForWifi(gate.reason)
             settings.problem = "no-connection"
+            // A copy to the phone needs no network at all.
+            if (!card.copy && gate.isShutSoon(::pause)) return waitForWifi(gate.reason)
             Result.retry()
         } finally {
             progress = null
@@ -88,6 +88,11 @@ class CardWorker(context: Context, parameters: WorkerParameters) :
         settings.problem = problem
         settings.finished = true
         return Result.success()
+    }
+
+    private fun pause(): Boolean {
+        SystemClock.sleep(1_000)
+        return !mustStop
     }
 
     /** What has arrived stays. The rest follows by itself, or as soon as the user allows it. */

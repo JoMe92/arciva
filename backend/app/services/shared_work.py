@@ -90,7 +90,7 @@ class _Strict(BaseModel):
 class _DevelopedAnswer(_Strict):
     width: int = Field(ge=1, le=100_000)
     height: int = Field(ge=1, le=100_000)
-    pixel_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    pixel_hash: str | None = Field(pattern=r"^[0-9a-f]{64}$")
 
 
 async def _develop_task(db: AsyncSession, held: Held) -> Task | None:

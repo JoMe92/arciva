@@ -42,7 +42,7 @@ CI uses `black` 24.3.0. It runs the backend tests in several processes, and thos
 | Workflow | Task |
 | --- | --- |
 | `backend-ci.yml` | Checks and tests for Python and Rust |
-| `frontend-ci.yml` | Lint, tests and build. Also builds the interface in the Dockerfile, as somebody does who [builds the image alone](../installation.md) |
+| `frontend-ci.yml` | Lint, tests and build. Also builds the interface in the Dockerfile, as somebody does who [builds the image alone](../installation.md#option-a-build-it-yourself) |
 | `android.yml` | Builds the app for Android, tests it in an emulator, and attaches it to a release |
 | `docker-check.yml` | Builds the image, reads photos in it, and starts it like on a server (`tools/image/check.sh`). Also builds and starts the [gallery host](../gallery-host.md) |
 | `codeql.yml` | Looks for security holes in our own code: Python, TypeScript, Rust and the workflows |

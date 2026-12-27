@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { CardStatus as Status } from '../../../shared/card'
 import CardStatus from '../../hub/components/CardStatus'
 import MobileDataQuestion from '../../phone/MobileDataQuestion'
+import { setTexts } from '../../../shared/i18n'
 import { resetMobileData } from '../../../shared/mobileData'
 import ImportDialog from '../components/ImportDialog'
 
@@ -159,4 +160,65 @@ it('says that the rest of a card waits for Wi-Fi, and offers mobile data', async
   await waitFor(() =>
     expect(calls).toContainEqual(['tryAgain', { mobileData: true, pastLimit: true }])
   )
+})
+
+it('names the reason when the phone refuses a file, and offers to try again', async () => {
+  const reason =
+    'This phone does not accept this kind of file. Import the card without copying it to the phone first.'
+  status = {
+    name: 'DCIM',
+    copy: true,
+    photos: 640,
+    done: 640,
+    finished: true,
+    failed: [{ name: 'IMG_1.CR3', reason }],
+  }
+  setTexts({}, { [reason]: 'Dieses Handy nimmt sie nicht an.' })
+  setup()
+  expect(await screen.findByText(/IMG_1\.CR3\. Dieses Handy nimmt sie nicht an\./)).toBeVisible()
+  setTexts({}, {})
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  await waitFor(() => expect(calls).toContainEqual(['tryAgain', {}]))
+})
+
+it.each([
+  [true, '638 photos copied to this phone, 2 missing'],
+  [false, '638 photos imported, 2 missing'],
+])('warns of erasing the card if files are missing, copy: %s', async (copy, title) => {
+  const failed = ['A.CR3', 'B.CR3'].map((name) => ({ name, reason: 'The file cannot be read.' }))
+  status = { name: 'DCIM', copy, photos: 640, done: 640, finished: true, failed }
+  setup()
+  expect(await screen.findByText(title)).toBeVisible()
+  expect(screen.getByText(/2 photos failed: A\.CR3, B\.CR3\./)).toBeVisible()
+  expect(screen.getByText(/Do not erase the card yet/)).toBeVisible()
+  expect(screen.queryByText(/You can take the card out/)).toBeNull()
+})
+
+it('says that the card can go only if all files are copied', async () => {
+  status = { name: 'DCIM', copy: true, photos: 640, done: 640, finished: true, failed: [] }
+  setup()
+  expect(await screen.findByText('640 photos copied to this phone')).toBeVisible()
+  expect(screen.getByText(/You can take the card out/)).toBeVisible()
+})
+
+it.each(['no-space', 'card-gone', 'unexpected'])('never lets the card go after "%s"', async (problem) => {
+  status = { name: 'DCIM', copy: true, photos: 640, done: 12, finished: true, problem, besides: 3 }
+  setup()
+  expect(await screen.findByText('The import has stopped')).toBeVisible()
+  expect(screen.queryByText(/You can take the card out|Only Arciva can see/)).toBeNull()
+  expect(screen.queryByText(problem)).toBeNull()
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled()
+})
+
+it('warns as well if the card had fewer files at the end than at the choice', async () => {
+  status = { name: 'DCIM', copy: true, photos: 640, done: 600, finished: true, failed: [] }
+  setup()
+  expect(await screen.findByText('600 photos copied to this phone, 40 missing')).toBeVisible()
+  expect(screen.getByText(/Do not erase the card yet/)).toBeVisible()
+})
+
+it('says that some copies are lost for the app if it is removed', async () => {
+  status = { name: 'DCIM', copy: true, photos: 9, done: 9, finished: true, besides: 3 }
+  setup()
+  expect(await screen.findByText(/Do not remove the app before they are sent/)).toBeVisible()
 })

@@ -11,7 +11,7 @@ vi.mock('../../../shared/native', async (original) => ({
   isNative: () => true,
 }))
 import { noteMobileData, resetMobileData } from '../../../shared/mobileData'
-import MissingPicture from '../MissingPicture'
+import MissingPicture, { useBestPicture } from '../MissingPicture'
 import SavingRow from '../SavingRow'
 import { useAllowedProject } from '../useAllowedProject'
 
@@ -103,4 +103,18 @@ it('offers two sizes of an open photo, then only the large one', async () => {
   show(<MissingPicture {...sizes} />)
   expect(await screen.findByRole('button', { name: /Large picture/ })).toBeInTheDocument()
   expect(screen.getAllByRole('button')).toHaveLength(1)
+})
+
+it.each([
+  ['an older server does not send it', undefined],
+  ['a newer server sends it in another way', '%'],
+])('shows the small picture without the blurred one: %s', async (_case, placeholder) => {
+  const best = vi.fn()
+  function Photo() {
+    best(useBestPicture({ thumb: '/t', grid: '/g', preview: '/p', placeholder }))
+    return null
+  }
+  noteMobileData(saving)
+  show(<Photo />)
+  await waitFor(() => expect(best).toHaveBeenLastCalledWith('/t'))
 })

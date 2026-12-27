@@ -64,8 +64,9 @@ async def _of(session, photo) -> str | None:
 
 @pytest.mark.asyncio
 async def test_new_photos_have_one_and_turning_changes_it(
-    client, add_photo, TestSessionLocal, monkeypatch  # noqa: F811
+    app, client, add_photo, TestSessionLocal, monkeypatch  # noqa: F811
 ):
+    from backend.app.security import get_current_user
     from backend.worker import worker
 
     monkeypatch.setattr(worker, "SessionLocal", TestSessionLocal)
@@ -76,6 +77,12 @@ async def test_new_photos_have_one_and_turning_changes_it(
     listed = (await client.get("/v1/image-hub/assets")).json()["assets"]
     # Photos of other tests may have none, and the answer then leaves it out.
     assert first in [item.get("placeholder") for item in listed]
+    async with TestSessionLocal() as db:
+        other = models.User(email=f"{uuid.uuid4()}@example.com", password_hash="x")
+        db.add(other)
+        await db.commit()
+    monkeypatch.setitem(app.dependency_overrides, get_current_user, lambda: other)
+    assert (await client.get("/v1/image-hub/assets")).json()["assets"] == []
 
     async def turn(quarters: int) -> str | None:
         async with TestSessionLocal() as db:

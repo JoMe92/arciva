@@ -165,7 +165,9 @@ A user SHALL be able to copy the edits of a photo and paste them to all selected
 - **THEN** "Undo last edit" is offered there
 
 ### Requirement: Looks
-A user SHALL be able to save the edits of a photo as a named look, apply it to photos of any project and delete it. Looks belong to the user and MUST NOT be visible to others. Crop, geometry with its perspective, and the development of film are not part of a look, and a look contains no other look. Built-in looks SHALL be offered as well and cannot be deleted.
+A user SHALL be able to save the edits of a photo as a named look, apply it to photos of any project and delete it. Looks belong to the user and MUST NOT be visible to others. Crop, geometry with its perspective, and the development of film are not part of a look, and a look contains no other look. Built-in looks SHALL be offered as well, for color, black and white and film, and cannot be deleted.
+
+A look SHALL be a step of its own over the edits of the user, with a strength. Applying it, changing it for another one, making it weaker or taking it away MUST NOT change the values of any other tool, except for the camera profile of a RAW photo. The preview, the enlarged photo, the small pictures and all exports SHALL show the same. If the user has set grain or a vignette, these SHALL count and not those of the look. Photos that got a look before it was a step SHALL keep their values and look as before.
 
 #### Scenario: Save
 - **WHEN** a user saves the edits of a cropped photo as "Evening"
@@ -175,28 +177,52 @@ A user SHALL be able to save the edits of a photo as a named look, apply it to p
 - **WHEN** a user saves a look under a name that one of their looks has
 - **THEN** that look is replaced, and stays in its group
 
+#### Scenario: Choose the parts
+- **WHEN** a user saves a look and unticks the vignette
+- **THEN** the look has all other edits of the photo, but no vignette
+
+#### Scenario: Save on top of a look
+- **WHEN** a photo has a look and own edits, and the user saves both as a look
+- **THEN** the own values count, and the other tools have the values of the look, as strong as they are
+
 #### Scenario: Groups and names
-- **WHEN** a look gets another name, another group or other values through the API
+- **WHEN** a look gets another name, another group or other values
 - **THEN** photos that have it stay as they are, and a name that another look of the user has is refused
 
 #### Scenario: Apply
 - **WHEN** a user taps a look
-- **THEN** the photo has exactly the edits of the look, keeps its own crop and geometry, and one undo brings the earlier edits back
+- **THEN** the photo has this look over its own edits, all sliders stay where they are, and one undo takes the look away
+
+#### Scenario: Edit afterwards
+- **WHEN** a photo has a look and the user changes the exposure
+- **THEN** the look stays marked and as strong as before
+
+#### Scenario: Take it away
+- **WHEN** a photo has own edits and a look, and the user chooses "None"
+- **THEN** the photo looks as it did with the own edits alone
+
+#### Scenario: Look with a camera profile
+- **WHEN** a look with a camera profile is applied to a RAW photo
+- **THEN** the profile is set in "Develop", and a message says so. Other photos keep what they have
+
+#### Scenario: Find a look
+- **WHEN** the user chooses the group "Black & White"
+- **THEN** the built-in looks and the own ones of this group are shown, and "None" stays the first picture
 
 #### Scenario: See before choosing
 - **WHEN** the user opens the looks for a photo
-- **THEN** each look is shown on this photo
+- **THEN** each look is shown on this photo with its other edits, and the photo itself does not wait for these pictures
 
 #### Scenario: Weaker look
 - **WHEN** a look is applied and its strength is set to 50 %
-- **THEN** its values are halfway between no edits and the full look, and one undo takes the movement of the slider back
+- **THEN** the photo is halfway between its own edits and the full look, and one undo takes the movement of the slider back
 
 #### Scenario: Apply to a selection
 - **WHEN** several photos are selected, "Edit all" is on and a look is tapped
 - **THEN** all selected photos have the look, and one undo takes it back for all of them
 
 #### Scenario: Nothing to save
-- **WHEN** the photo has no edits other than crop and geometry
+- **WHEN** the photo has no look and no edits other than crop and geometry
 - **THEN** saving is not offered
 
 ### Requirement: Formats of edits

@@ -80,8 +80,8 @@ const OWN: Record<string, [count: number, why: string]> = {
     'stars, pick and reject, which carry their colour as in the bar for ratings',
   ],
   'features/workspace/components/LooksTool.tsx': [
-    2,
-    'the picture of a look, and the bin in its corner, where a round button of 44 px would hide it',
+    1,
+    'the picture of a look',
   ],
   'pages/People.tsx': [1, 'the tile of a person'],
   'pages/SharedGallery.tsx': [2, 'the tile of a photo and its mark for choosing'],

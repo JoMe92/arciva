@@ -73,11 +73,11 @@ The panel "Edit" beside an open photo, `QuickFixPanel.tsx`.
 The tools stand in seven parts, in the order of the work and the same on every device (`TOOL_TABS` and `TOOLS` in `editTools.ts`, EDIT-7, specification `photo-adjustments`):
 
 1. **Develop:** what makes a photo out of the file: the camera profile of a RAW file and its calibration, and the development of film for those who work with it. A finished photo gets one sentence.
-2. **Light:** exposure, levels, curves.
-3. **Color:** colour, HSL, point colour, black and white, colour grading.
-4. **Crop:** crop and geometry.
-5. **Detail:** detail and noise, grain, vignette.
-6. **Looks:** looks and the lookup table.
+2. **Looks:** looks and the lookup table. A look decides the direction, so it comes before the fine work.
+3. **Light:** exposure, levels, curves.
+4. **Color:** colour, HSL, point colour, black and white, colour grading.
+5. **Crop:** crop and geometry.
+6. **Detail:** detail and noise, grain, vignette.
 7. **Retouch:** repairs, and on a phone the [layers](#layers-and-masks).
 
 The bar has a symbol and a word for each part, and the same parts for every photo, so that nothing moves from one photo to the next. "Versions" belong to all parts and stand beside "Reset all".

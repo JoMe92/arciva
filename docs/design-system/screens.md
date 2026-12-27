@@ -59,7 +59,7 @@ One kind of thing has one place. This table is the first thing to check when a c
 | Before and after | On the photo, top right | The same | SCREEN-6 |
 | Histogram | Above the tools while "Edit" is open, else on the photo, bottom left | On the photo, top left, with a switch beside undo | SCREEN-6 |
 | Which photo of how many | Below the photo | In the header, under the title | SCREEN-7 |
-| Parts of the edits: Develop, Light, Color, Crop, Detail, Looks, Retouch | Below the layers, above the tools, each with a symbol and a word | First row of the panel. The row below has the tools of the part, and undo at its end | EDIT-7 |
+| Parts of the edits: Develop, Looks, Light, Color, Crop, Detail, Retouch | Below the layers, above the tools, each with a symbol and a word | First row of the panel. The row below has the tools of the part, and undo at its end | EDIT-7 |
 | Versions of the edits, "Reset all" | Beside each other above the tools | Below the tools of every part | EDIT-8 |
 | Info and Edit of a photo | Tabs of the panel on the right | Parts of the navigation; the photo stays above | SCREEN-8 |
 | What just happened, with "Undo" | Bottom of the content | Above the navigation | FB-6 |

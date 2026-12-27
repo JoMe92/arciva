@@ -22,7 +22,7 @@ import { ChevronLeftIcon, FolderIcon } from '../features/workspace/components/ic
 import ArchiveIcon from '../shared/icons/ArchiveIcon'
 import LibraryIcon from '../shared/icons/LibraryIcon'
 import PaletteIcon from '../shared/icons/PaletteIcon'
-import { pagesAround } from './navPages'
+import { isSettingsPage, pagesAround } from './navPages'
 import { count, t } from '../shared/i18n'
 
 const PAGES = [
@@ -210,7 +210,8 @@ export function AppHeader({ title, children }: { title: string; children?: React
               type="button"
               onClick={() => setSettingsOpen(true)}
               title={t('Application settings')}
-              className="btn btn--secondary btn--compact"
+              data-active={isSettingsPage(pathname) || undefined}
+              className="btn btn--secondary btn--compact data-active:border-primary data-active:bg-surface-muted"
             >
               <SettingsIcon className="h-4 w-4" aria-hidden="true" />
               {t('Settings')}

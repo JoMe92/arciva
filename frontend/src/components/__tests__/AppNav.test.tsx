@@ -45,12 +45,18 @@ it.each([
   ['/map', 'Map'],
   ['/galleries', 'Shared galleries'],
   ['/where-else/1', 'People and things'],
+  ['/this-phone', 'All photos'],
 ])('shows on %s where in the library the user is', (path, name) => {
   show(path)
   const nav = screen.getByRole('navigation', { name: 'Library' })
   expect(within(nav).getAllByRole('link', { current: 'page' })).toEqual([
     within(nav).getByRole('link', { name }),
   ])
+})
+
+it.each(['/devices', '/switch'])('marks the settings on %s, which open it (LAY-4)', (path) => {
+  show(path)
+  expect(screen.getByRole('button', { name: 'Settings' })).toHaveAttribute('data-active')
 })
 
 it('leaves the pages of the library out elsewhere', () => {

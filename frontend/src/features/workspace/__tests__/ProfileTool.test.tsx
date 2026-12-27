@@ -140,6 +140,22 @@ describe('ProfileTool', () => {
     expect(await screen.findByRole('radio', { name: 'Arciva Standard' })).toBeChecked()
   })
 
+  it('is one stop for Tab, and the arrow keys choose', async () => {
+    const onChange = show('fujifilm-provia', () => Promise.resolve(FUJI))
+    const chosen = await screen.findByRole('radio', { name: 'PROVIA' })
+    const stops = screen.getAllByRole('radio').filter((option) => option.tabIndex === 0)
+    expect(stops).toEqual([chosen])
+    chosen.focus()
+    fireEvent.keyDown(chosen, { key: 'ArrowRight' })
+    expect(onChange).toHaveBeenLastCalledWith(null)
+    expect(screen.getByRole('radio', { name: 'Arciva Standard' })).toHaveFocus()
+  })
+
+  it('says when the camera chose the look itself', async () => {
+    show(null, () => Promise.resolve({ ...FUJI, used: null, automatic: true }))
+    expect(await screen.findByText('The camera was set to “Auto”.')).toBeInTheDocument()
+  })
+
   it('explains files that cannot be developed', async () => {
     show(null, () => Promise.resolve({ ...FUJI, available: false }))
     expect(await screen.findByText(/cannot be developed/)).toBeInTheDocument()

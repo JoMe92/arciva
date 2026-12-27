@@ -130,7 +130,7 @@ Desktop, open photo                           Phone, grid          Phone, open p
 - **On the photo:** zoom at the bottom right, before and after at the top right, the histogram at the bottom left, or above the tools while "Edit" is open. Nothing else.
 - **While choosing on a phone**, `SelectionBar.tsx` takes the place of the navigation: "Edit", "Export", "More", and removing last.
 - **"Only the photo"** (F, or a tap on a phone) hides every region but the photo.
-- **While cropping**, the controls stay in the panel, where they are before as well, and the parts of the edits do not move. Only if the panel is collapsed or shows the information, they are below the photo.
+- **While cropping**, the controls stay in the panel, where they are before as well, and the parts of the edits do not move. "Cancel", "Reset" and "Done" are at the lower edge of the panel, in sight on every screen. Only if the panel is collapsed or shows the information, they are below the photo.
 
 ## Library
 

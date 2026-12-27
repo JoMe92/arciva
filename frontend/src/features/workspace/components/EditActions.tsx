@@ -1,4 +1,5 @@
 import { CopyIcon, PasteIcon } from './icons'
+import { ResetIcon } from './QuickFixSlider'
 import { keyLabel } from '../../../shared/keyboard'
 import { t } from '../../../shared/i18n'
 
@@ -75,32 +76,37 @@ export function EditActions({
     <div
       role="group"
       aria-label={t('All edits')}
-      className="wide-bar relative flex flex-shrink-0 flex-wrap items-center gap-1 border-b border-border px-3 py-1.5"
+      className="wide-bar @container relative flex-shrink-0 border-b border-border px-3 py-1.5"
     >
-      {actions.map(({ label, title, icon, onSelect }) => (
-        <button
-          key={label}
-          type="button"
-          disabled={!onSelect}
-          onClick={onSelect}
-          aria-label={label}
-          title={title}
-          className="icon-button"
-        >
-          {icon}
-        </button>
-      ))}
-      <div className="ml-auto flex min-w-0 items-center gap-1">
-        {versions}
-        <button
-          type="button"
-          disabled={!reset.onReset}
-          onClick={reset.onReset}
-          title={reset.hint}
-          className="btn btn--secondary btn--compact min-w-0 px-3"
-        >
-          <span className="truncate">{reset.label}</span>
-        </button>
+      {/* One line at every width: the button that resets loses its word first. */}
+      <div className="flex items-center gap-1">
+        {actions.map(({ label, title, icon, onSelect }) => (
+          <button
+            key={label}
+            type="button"
+            disabled={!onSelect}
+            onClick={onSelect}
+            aria-label={label}
+            title={title}
+            className="icon-button"
+          >
+            {icon}
+          </button>
+        ))}
+        <div className="ml-auto flex min-w-0 items-center gap-1">
+          {versions}
+          <button
+            type="button"
+            disabled={!reset.onReset}
+            onClick={reset.onReset}
+            aria-label={reset.label}
+            title={reset.hint}
+            className="btn btn--secondary btn--compact w-9 min-w-0 shrink-0 px-0 @min-[26.5rem]:w-auto @min-[26.5rem]:shrink @min-[26.5rem]:px-3"
+          >
+            <ResetIcon className="h-4 w-4 @min-[26.5rem]:hidden" />
+            <span className="hidden truncate @min-[26.5rem]:inline">{reset.label}</span>
+          </button>
+        </div>
       </div>
       {/* It takes no room, so that the sliders do not move. */}
       <span role="status" className="sr-only">

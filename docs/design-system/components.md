@@ -121,7 +121,7 @@ All of them have a visible focus, a pressed state and a disabled state. Keep the
 
 ## Segments
 
-`SegmentedChoice.tsx` in settings, dialogs and panels: 2 to 4 choices with short names of similar length, one is always chosen. For more, use a selection list, and for long names [option cards](#option-cards).
+`SegmentedChoice.tsx` in settings, dialogs and panels: 2 to 4 choices with short names of similar length, one is always chosen. For more, use a selection list, and for long names [option cards](#option-cards). A choice between pictures, such as films and camera profiles, is a radio group of buttons with `chooseWithArrows` and `tabStops` from `choiceKeys.ts`: one stop for Tab, and the arrow keys choose (KEY-1).
 
 - With `labelled`, its label stands above it like that of a field. Leave it out only where a title directly above says the same.
 - With `disabled`, nothing can be chosen while something runs. An option can be `disabled` on its own; a `.field-hint` below then says why.
@@ -437,7 +437,7 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 
 - `ZoomControls.tsx` at the bottom right, `CompareButton.tsx` at the top right, on `--photo-control`.
 - `VideoPlayer.tsx` takes the place of the photo for videos, with the controls of the browser. If it does not know the format, it offers the download.
-- `PhotoTonesPanel.tsx` at the bottom left, on a phone at the top left: the histogram. While the tools for editing are beside the photo, `HistogramBar` shows it above them instead.
+- `PhotoTonesPanel.tsx` at the bottom left, on a phone at the top left: the histogram. While the tools for editing are beside the photo, `HistogramBar` shows it above them instead, with a line for the data of the camera that also keeps its room without them.
 - `StackBadge` in `Views.tsx`: the number of photos in a stack. In a grid it is a button of full touch size, in the film strip only a sign.
 - `SplitView.tsx`: the line between before and after.
 - `Stage.tsx` in `features/creations`: a page with photos and texts that can be moved, with round handles at the corners of the chosen one, and thin lines in `--primary` where it snaps.

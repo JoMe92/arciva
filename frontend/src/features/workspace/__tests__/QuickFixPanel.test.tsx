@@ -137,6 +137,70 @@ describe('QuickFixPanel', () => {
     expect(crop.onDone).toHaveBeenCalledTimes(1)
   })
 
+  it.each([true, false])('keeps "Done" below what scrolls (compact: %s)', (compact) => {
+    const crop = {
+      draft: createCropDraft('a', createDefaultQuickFixState().crop, 1.5),
+      onChange: vi.fn(),
+      onCancel: vi.fn(),
+      onDone: vi.fn(),
+    }
+    const { container, unmount } = renderPanel(compact, vi.fn(), { crop })
+    const outside = (name: string) =>
+      !container
+        .querySelector('#workspace-edit-tools')!
+        .contains(screen.getByRole('button', { name }))
+    openTab('Crop')
+    // The bar is there before the frame is, so the tools keep their height.
+    expect(outside('Crop photo')).toBe(true)
+    unmount()
+    renderPanel(compact, vi.fn(), { crop, cropping: true })
+    const bar = within(screen.getByRole('group', { name: 'Crop' }))
+    fireEvent.click(bar.getByRole('button', { name: 'Reset' }))
+    expect(crop.onChange).toHaveBeenCalled()
+    fireEvent.click(bar.getByRole('button', { name: 'Cancel' }))
+    expect(crop.onCancel).toHaveBeenCalled()
+    fireEvent.click(bar.getByRole('button', { name: 'Done' }))
+    expect(crop.onDone).toHaveBeenCalled()
+  })
+
+  it.each([true, false])('begins every part and photo at its top (compact: %s)', (compact) => {
+    const tools = () => document.querySelector('#workspace-edit-tools')!
+    const { rerender } = renderPanel(compact, undefined, { photo: photo('JPEG') })
+    tools().scrollTop = 200
+    openTab('Color')
+    expect(tools().scrollTop).toBe(0)
+    tools().scrollTop = 200
+    const panel = (id: string) => (
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <QuickFixPanel
+            compact={compact}
+            hasSelection
+            selectionCount={1}
+            cropping={false}
+            photo={{ id, type: 'JPEG' }}
+            quickFixState={createDefaultQuickFixState()}
+            onQuickFixChange={vi.fn()}
+            onQuickFixGroupReset={vi.fn()}
+            onQuickFixGlobalReset={vi.fn()}
+            previewBusy={false}
+          />
+        </MemoryRouter>
+      </QueryClientProvider>
+    )
+    rerender(panel('a'))
+    expect(tools().scrollTop).toBe(200)
+    rerender(panel('b'))
+    expect(tools().scrollTop).toBe(0)
+  })
+
+  it('never calls a photo finished that may be a scan', () => {
+    renderPanel(false, undefined, { photo: photo('JPEG'), film: true })
+    openTab('Develop')
+    expect(screen.getByText('Is this a scan? Then develop it here.')).toBeInTheDocument()
+    expect(screen.queryByText(/finished/)).toBeNull()
+  })
+
   it('shows one tool at a time on phones and marks the changed ones', () => {
     renderPanel(true)
     expect(screen.getByRole('region', { name: 'Exposure' })).toBeInTheDocument()

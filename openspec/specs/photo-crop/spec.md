@@ -24,6 +24,10 @@ A user SHALL be able to choose any part of a photo with a frame on the photo, by
 - **WHEN** a user opens the part "Crop", on any device
 - **THEN** ratio and angle are in the panel, the first change shows the frame on the photo, and neither the controls nor the parts of the edits move
 
+#### Scenario: Low screen
+- **WHEN** a user crops on a phone of 360×640 pixels, or on one that lies on its side
+- **THEN** "Cancel" and "Done" are in sight at the lower edge of the panel, while ratio and angle scroll above them
+
 #### Scenario: Panel without the edits
 - **WHEN** a user collapses the panel or shows the information while cropping on a wide screen
 - **THEN** the controls are below the photo until the crop is confirmed or canceled
@@ -73,8 +77,8 @@ A user SHALL be able to mirror a photo left to right and top to bottom. The phot
 A crop SHALL be stored only when the user confirms it or goes on to another part of the edits, and SHALL be one step in the undo history.
 
 #### Scenario: Cancel
-- **WHEN** a user changes the frame and cancels
-- **THEN** the photo looks as before
+- **WHEN** a user changes the frame and cancels, or leaves the edits with "back" of the phone or the browser
+- **THEN** the photo looks as before, and the frame is gone
 
 #### Scenario: Export
 - **WHEN** a cropped photo is exported

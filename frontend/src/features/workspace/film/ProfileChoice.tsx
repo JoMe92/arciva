@@ -7,6 +7,7 @@ import { developFilm, needsPlainValues } from './develop'
 import { profilesFor, withProfile } from './profiles'
 import type { FilmState } from './types'
 import { t } from '../../../shared/i18n'
+import { chooseWithArrows, tabStops } from '../../../components/choiceKeys'
 
 const EDGE = 220
 /** Under which the device remembers whether they are open. */
@@ -83,39 +84,51 @@ export function ProfileChoice({
   const chosenStyle = styles.find(({ id }) => id === film.profile)
   const [showStyles, setShowStyles] = useState(() => isGroupOpen(STYLES, false))
 
-  const pictures = (list: typeof profiles) => (
-    <div className="grid grid-cols-3 gap-2">
-      {list.map(({ id, name, description, film: printed }) => (
-        <button
-          key={id}
-          type="button"
-          role="radio"
-          aria-checked={id === film.profile}
-          title={`${name}: ${description}`}
-          disabled={disabled}
-          onClick={() => onChange(id)}
-          className={`flex min-w-0 flex-col overflow-hidden rounded-xl border text-left disabled:opacity-60 ${
-            id === film.profile
-              ? 'border-[var(--primary,#A56A4A)] bg-[var(--sand-100,#F3EBDD)] ring-1 ring-[var(--primary,#A56A4A)]'
-              : 'border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)]'
-          }`}
-        >
-          <span className="relative block aspect-[3/2] w-full bg-[var(--surface-muted,#F3EBDD)]">
-            <Preview scan={scan} film={printed} />
-          </span>
-          <span className="line-clamp-2 px-1.5 py-1.5 text-[11px] font-semibold leading-tight text-[var(--text,#1F1E1B)]">
-            {name}
-          </span>
-        </button>
-      ))}
-    </div>
-  )
+  const pictures = (label: string, list: typeof profiles) => {
+    const stops = tabStops(list, ({ id }) => id === film.profile)
+    return (
+      <div
+        role="radiogroup"
+        aria-label={label}
+        onKeyDown={chooseWithArrows}
+        className="grid grid-cols-3 gap-2"
+      >
+        {list.map(({ id, name, description, film: printed }, index) => (
+          <button
+            key={id}
+            type="button"
+            role="radio"
+            aria-checked={id === film.profile}
+            tabIndex={stops[index]}
+            title={`${name}: ${description}`}
+            disabled={disabled}
+            onClick={() => onChange(id)}
+            className={`flex min-w-0 flex-col overflow-hidden rounded-xl border text-left disabled:opacity-60 ${
+              id === film.profile
+                ? 'border-[var(--primary,#A56A4A)] bg-[var(--sand-100,#F3EBDD)] ring-1 ring-[var(--primary,#A56A4A)]'
+                : 'border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)]'
+            }`}
+          >
+            <span className="relative block aspect-[3/2] w-full bg-[var(--surface-muted,#F3EBDD)]">
+              <Preview scan={scan} film={printed} />
+            </span>
+            <span className="px-1.5 py-1.5 text-[11px] font-semibold leading-tight text-[var(--text,#1F1E1B)]">
+              <span className="line-clamp-2">{name}</span>
+            </span>
+          </button>
+        ))}
+      </div>
+    )
+  }
 
   return (
     <div>
-      <div role="radiogroup" aria-label={t('Development profile')} className="space-y-2">
+      <div role="group" aria-label={t('Development profile')} className="space-y-2">
         <h4 className="text-xs font-medium text-text">{t('Film')}</h4>
-        {pictures(profiles.filter(({ stock }) => stock))}
+        {pictures(
+          t('Film'),
+          profiles.filter(({ stock }) => stock)
+        )}
         <button
           type="button"
           aria-expanded={showStyles}
@@ -133,7 +146,7 @@ export function ProfileChoice({
             <span className="ml-auto truncate font-normal text-text-muted">{chosenStyle.name}</span>
           ) : null}
         </button>
-        {showStyles ? pictures(styles) : null}
+        {showStyles ? pictures(t('Print style'), styles) : null}
       </div>
       <p className="mt-2 text-xs text-[var(--text-muted,#6B645B)]">
         {chosen ? (

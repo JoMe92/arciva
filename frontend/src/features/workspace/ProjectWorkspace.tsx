@@ -241,7 +241,8 @@ const LEFT_MIN_WIDTH = 240
 const LEFT_MAX_WIDTH = 560
 const LEFT_DEFAULT_WIDTH = 260
 const LEFT_COLLAPSED_WIDTH = 56
-const RIGHT_MIN_WIDTH = 280
+/** The seven parts of the edits need as much. */
+const RIGHT_MIN_WIDTH = 320
 const RIGHT_MAX_WIDTH = 560
 const RIGHT_DEFAULT_WIDTH = 320
 const RIGHT_COLLAPSED_WIDTH = 56
@@ -3290,6 +3291,13 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     },
     [setView]
   )
+  // "Back" of a phone leaves the edits without another word, and with them what was not confirmed.
+  // `selectPanel` has confirmed the crop before.
+  const [panelBefore, setPanelBefore] = useState(activeMobilePanel)
+  if (panelBefore !== activeMobilePanel) {
+    setPanelBefore(activeMobilePanel)
+    if (isMobileLayout && panelBefore === 'edit') setCropDraft(null)
+  }
   // Whoever goes to another part of the app on a phone is done, as with another part of the edits.
   const selectPanel = (panel: MobileWorkspacePanel) => {
     if (cropping && panel !== 'edit') confirmCrop()
@@ -3875,11 +3883,19 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           cropping,
           others: currentFilm ? rollIds.length : 0,
           onUseForOthers: () => {
-            if (rollOfSelection || allLoaded())
-              transferEdits(rollIds, t('Use development'), (own) => ({
-                ...own,
-                film: currentFilm!,
-              }))
+            if (!rollOfSelection && !allLoaded()) return
+            const { changed, without, step } = transferEdits(
+              rollIds,
+              t('Use development'),
+              (own) => ({ ...own, film: currentFilm! })
+            )
+            if (without) return
+            setNotice({
+              message: changed
+                ? count(changed, '{n} photo changed.', '{n} photos changed.')
+                : t('The others have this development already.'),
+              step,
+            })
           },
           asked: filmAsked,
         }

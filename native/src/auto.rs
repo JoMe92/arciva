@@ -178,24 +178,93 @@ fn color(image: &RgbImage) -> Option<Color> {
     })
 }
 
-const MAX_ANGLE: f64 = 10.0;
+/// A photo that leans more than this does so on purpose.
+const MAX_ANGLE: f64 = 7.5;
+/// Beyond the limit, so that an angle there is seen as one and not as the limit.
+const SEARCHED: i32 = 40;
 const ANGLE_STEP: f64 = 0.25;
-/// Below, edges run in all directions, as in a forest.
-const MIN_CLARITY: f64 = 1.2;
+/// Lines need no more, and take four times as long with twice as many pixels.
+const LINES_EDGE: u32 = 512;
+/// How much lines lean at the border of the photo, which run together. In steps.
+const CONVERGENCE_STEPS: i32 = 10;
+const CONVERGENCE_STEP: f32 = 0.06;
+/// How far the direction of an edge may be from that of its line.
+const SPREAD: f32 = 0.05;
+
+/// What the lines in one direction, level or upright, say about the angle.
+struct Lines {
+    angle: f64,
+    /// How much those at the border lean against the one in the middle.
+    convergence: f64,
+    /// How much better the angle is than any that is not beside it.
+    lead: f64,
+    /// How much better it is than most angles. In a forest, all are the same.
+    clarity: f64,
+    /// Which part of the edges in this direction lies on such lines.
+    share: f64,
+}
 
 /// By how many degrees the renderer has to turn the photo so that its lines are level or upright.
 ///
-/// Edges are projected onto an axis for every angle. At the right one, those of a line
-/// all fall on the same spot, which the sum of squares rewards.
+/// Upright lines decide. If the camera looks up, they run together, but the one in the middle
+/// still stands. Level lines do not have this: those of a wall seen from the side lean although
+/// the photo is straight. So they only count if all are parallel and nothing else is there.
+/// Whatever is not certain is left out, since a photo that was turned the wrong way is worse
+/// than one that nobody turned.
 fn angle(image: &RgbImage) -> Option<f64> {
-    let gray = imageops::grayscale(image);
-    let gray = imageops::blur(&gray, 0.8);
-    let (width, height) = (gray.width() as usize, gray.height() as usize);
-    // The border has edges of its own.
-    const BORDER: usize = 4;
+    let (width, height) = photo::fit(image.width(), image.height(), LINES_EDGE);
     if width.min(height) < 100 {
         return None;
     }
+    let [level, upright] = edges(image, width, height);
+    let weight = |edges: &[Edge]| edges.iter().map(|edge| edge.weight as f64).sum::<f64>();
+    let all = weight(&level) + weight(&upright);
+    let (across, down) = (width as f32 / 2.0, height as f32 / 2.0);
+
+    let standing =
+        lines(&upright, across, down, CONVERGENCE_STEPS).filter(|_| weight(&upright) > 0.1 * all);
+    let certain = |found: &Lines| {
+        found.lead > 1.2
+            && found.clarity > 1.8
+            && found.share > 0.25
+            && found.convergence.abs() < 0.4
+    };
+    let found = standing.filter(certain).or_else(|| {
+        let convergence = lines(&level, down, across, CONVERGENCE_STEPS)?.convergence;
+        lines(&level, down, across, 0).filter(|found| {
+            found.lead > 1.5
+                && found.clarity > 2.5
+                && found.share > 0.4
+                && convergence.abs() < 0.07
+                && weight(&level) > 0.1 * all
+        })
+    })?;
+    let angle = rounded(found.angle, 1);
+    (0.3..=MAX_ANGLE).contains(&angle.abs()).then_some(angle)
+}
+
+/// A place where the brightness changes, seen along its line.
+struct Edge {
+    /// Across the line and along it, from the middle of the photo.
+    position: f32,
+    along: f32,
+    /// How much the position changes along the line.
+    slope: f32,
+    weight: f32,
+}
+
+/// The strongest edges of the photo that are more or less level, and those that are upright.
+fn edges(image: &RgbImage, width: u32, height: u32) -> [Vec<Edge>; 2] {
+    let gray = imageops::resize(
+        &imageops::grayscale(image),
+        width,
+        height,
+        imageops::FilterType::Triangle,
+    );
+    let gray = imageops::blur(&gray, 0.8);
+    let (width, height) = (width as usize, height as usize);
+    // The border has edges of its own.
+    const BORDER: usize = 4;
     let at = |x: usize, y: usize| gray.as_raw()[y * width + x] as f32;
     let mut gradients = Vec::with_capacity(width * height);
     for y in BORDER..height - BORDER {
@@ -209,62 +278,107 @@ fn angle(image: &RgbImage) -> Option<f64> {
     let fifth = strengths.len() * 4 / 5;
     let threshold = (*strengths.select_nth_unstable_by(fifth, f32::total_cmp).1).max(4.0);
 
-    // Position across and along the line, and weight. Strong edges do not count for
-    // much more, or a single one would decide.
-    let slant = 14f32.to_radians().tan();
     let (middle_x, middle_y) = (width as f32 / 2.0, height as f32 / 2.0);
-    let mut lines: [Vec<[f32; 3]>; 2] = Default::default();
+    let mut found: [Vec<Edge>; 2] = Default::default();
     for (x, y, across, down, strength) in gradients {
         if strength <= threshold {
             continue;
         }
+        // Strong edges do not count for much more, or a single one would decide.
         let weight = strength.min(3.0 * threshold) / threshold;
-        if across.abs() < down.abs() * slant {
-            lines[0].push([y - middle_y, x - middle_x, weight]);
-        } else if down.abs() < across.abs() * slant {
-            lines[1].push([x - middle_x, middle_y - y, weight]);
+        if across.abs() < down.abs() * 0.7 {
+            found[0].push(Edge {
+                position: y - middle_y,
+                along: x - middle_x,
+                slope: -across / down,
+                weight,
+            });
+        } else if down.abs() < across.abs() * 0.7 {
+            found[1].push(Edge {
+                position: x - middle_x,
+                along: middle_y - y,
+                slope: down / across,
+                weight,
+            });
+        }
+    }
+    found
+}
+
+/// Finds the angle at which most edges lie on common lines.
+///
+/// Edges are moved along their line to the middle of the photo, for every angle and every
+/// convergence. At the right ones, those of a line all arrive at the same spot, which the sum
+/// of squares rewards. `half` is half of the photo across the lines, `reach` along them. Without
+/// `convergences`, the lines have to be parallel.
+fn lines(edges: &[Edge], half: f32, reach: f32, convergences: i32) -> Option<Lines> {
+    let angles = (2 * SEARCHED + 1) as usize;
+    let spots = (2.0 * half) as usize + 4;
+    let slants: Vec<f32> = (-SEARCHED..=SEARCHED)
+        .map(|step| (step as f32 * ANGLE_STEP as f32).to_radians().tan())
+        .collect();
+    let step_of = |slant: f32| slant.atan().to_degrees() / ANGLE_STEP as f32;
+
+    // For every angle: the score, the convergence it belongs to, and the weight on its lines.
+    let mut best = vec![(0f64, 0f64, 0f64); angles];
+    let mut sums = vec![0f32; spots * angles];
+    // Parallel lines come first: a few lines fit nearly as well to many convergences.
+    let steps = (0..=2 * convergences).map(|n| if n % 2 == 0 { n / 2 } else { -(n + 1) / 2 });
+    for step in steps {
+        let convergence = step as f32 * CONVERGENCE_STEP;
+        let grows = convergence / half;
+        // The lines would meet in the photo or close to it.
+        if 1.0 - grows.abs() * reach < 0.25 {
+            continue;
+        }
+        sums.fill(0.0);
+        for edge in edges {
+            let scale = 1.0 + grows * edge.along;
+            // Only angles at which a line runs in the direction of this edge.
+            let slant = edge.slope * scale - grows * edge.position;
+            let first = (step_of(slant - SPREAD * scale).ceil() as i32).max(-SEARCHED);
+            let last = (step_of(slant + SPREAD * scale).floor() as i32).min(SEARCHED);
+            for index in first..=last {
+                let row = (index + SEARCHED) as usize;
+                let spot = (edge.position - slants[row] * edge.along) / scale + half + 1.5;
+                if spot >= 0.0 && (spot as usize) < spots {
+                    sums[row * spots + spot as usize] += edge.weight;
+                }
+            }
+        }
+        for (row, best) in sums.chunks_exact(spots).zip(best.iter_mut()) {
+            let score = row.iter().map(|sum| (sum * sum) as f64).sum::<f64>();
+            if score > 1.05 * best.0 {
+                let weight = row.iter().sum::<f32>() as f64;
+                *best = (score, convergence as f64, weight);
+            }
         }
     }
 
-    let steps = (MAX_ANGLE / ANGLE_STEP) as i32;
-    let reach = middle_x.hypot(middle_y).ceil() + 1.0;
-    let mut sums = vec![0f32; 2 * reach as usize + 1];
-    let scores: Vec<f64> = (-steps..=steps)
-        .map(|step| {
-            let (sin, cos) = (step as f32 * ANGLE_STEP as f32).to_radians().sin_cos();
-            let score = |points: &Vec<[f32; 3]>| {
-                sums.fill(0.0);
-                for [position, along, weight] in points {
-                    let spot = position * cos - along * sin + reach + 0.5;
-                    sums[spot as usize] += weight;
-                }
-                sums.iter().map(|sum| (sum * sum) as f64).sum::<f64>()
-            };
-            lines.iter().map(score).sum()
-        })
-        .collect();
-
-    let best = (0..scores.len()).max_by(|a, b| scores[*a].total_cmp(&scores[*b]))?;
-    // At the end of the range, the best angle probably lies beyond it.
-    if best < 4 || best + 4 >= scores.len() {
+    let top = (0..angles).max_by(|a, b| best[*a].0.total_cmp(&best[*b].0))?;
+    if best[top].0 == 0.0 || top == 0 || top + 1 == angles {
         return None;
     }
-    let mut sorted = scores.clone();
+    let mut sorted: Vec<f64> = best.iter().map(|best| best.0).collect();
     sorted.sort_by(f64::total_cmp);
-    if scores[best] < MIN_CLARITY * sorted[sorted.len() / 2] {
-        return None;
-    }
+    let apart = |index: &usize| index.abs_diff(top) > 8;
+    let second = (0..angles).filter(apart).map(|index| best[index].0);
     // The top of the parabola through the best angle and its neighbours.
-    let (before, top, behind) = (scores[best - 1], scores[best], scores[best + 1]);
-    let bend = before - 2.0 * top + behind;
+    let (before, behind) = (best[top - 1].0, best[top + 1].0);
+    let bend = before - 2.0 * best[top].0 + behind;
     let shift = if bend < 0.0 {
         (before - behind) / (2.0 * bend)
     } else {
         0.0
     };
-    let angle = (best as f64 - steps as f64 + shift) * ANGLE_STEP;
-    let angle = rounded(angle, 1);
-    (angle.abs() >= 0.3).then_some(angle)
+    let all: f64 = edges.iter().map(|edge| edge.weight as f64).sum();
+    Some(Lines {
+        angle: (top as f64 - SEARCHED as f64 + shift) * ANGLE_STEP,
+        convergence: best[top].1,
+        lead: best[top].0 / second.fold(1.0, f64::max),
+        clarity: best[top].0 / sorted[angles / 2].max(1.0),
+        share: best[top].2 / all,
+    })
 }
 
 fn crop(rotation: f64, width: f64, height: f64) -> Crop {
@@ -304,14 +418,28 @@ mod tests {
         })
     }
 
+    /// A pattern of 600 × 400 around the middle, with soft edges like those in a photo.
+    fn drawn(level: impl Fn(f64, f64) -> u8) -> RgbImage {
+        RgbImage::from_fn(600, 400, |x, y| {
+            let parts = (0..16).map(|part| {
+                let (across, down) = ((part % 4) as f64 / 4.0, (part / 4) as f64 / 4.0);
+                level(x as f64 + across - 300.0, y as f64 + down - 200.0) as u32
+            });
+            Rgb([(parts.sum::<u32>() / 16) as u8; 3])
+        })
+    }
+
     /// A wall of bricks, turned counterclockwise.
     fn bricks(degrees: f64) -> RgbImage {
         let (sin, cos) = degrees.to_radians().sin_cos();
-        RgbImage::from_fn(600, 400, |x, y| {
-            let (x, y) = (x as f64 - 300.0, y as f64 - 200.0);
+        drawn(|x, y| {
             let (u, v) = (x * cos - y * sin + 1000.0, x * sin + y * cos + 1000.0);
             let joint = v % 25.0 < 3.0 || (u + (v / 25.0).floor() * 30.0) % 60.0 < 3.0;
-            Rgb(if joint { [200; 3] } else { [110; 3] })
+            if joint {
+                200
+            } else {
+                110
+            }
         })
     }
 
@@ -362,6 +490,120 @@ mod tests {
             );
             assert!(found * degrees <= 0.0, "{degrees}: {found}");
         }
+    }
+
+    /// A wall with upright columns and joints that lean, as if seen from the side, turned
+    /// counterclockwise. `together` lets the columns run together towards the top.
+    fn facade(degrees: f64, joints: f64, together: f64) -> RgbImage {
+        let (sin, cos) = degrees.to_radians().sin_cos();
+        drawn(|x, y| {
+            let (u, v) = (x * cos - y * sin, x * sin + y * cos);
+            let column = u / (1.0 + together * v / 200.0) + 1000.0;
+            let joint = v + u * joints.to_radians().tan() + 1000.0;
+            let dark = column % 40.0 < 14.0 || joint % 50.0 < 4.0;
+            if dark {
+                70
+            } else {
+                190
+            }
+        })
+    }
+
+    #[test]
+    fn a_wall_seen_from_the_side_is_not_tilted() {
+        for joints in [-6.0, 6.0] {
+            assert_eq!(angle(&facade(0.0, joints, 0.0)), None);
+            let found = angle(&facade(-3.0, joints, 0.0)).unwrap();
+            assert!((found - 3.0).abs() < 0.3, "{found}");
+        }
+    }
+
+    #[test]
+    fn upright_lines_that_run_together_do_not_tilt_the_photo() {
+        assert_eq!(angle(&facade(0.0, 0.0, 0.2)), None);
+        for degrees in [-4.0, 4.0] {
+            let found = angle(&facade(degrees, 0.0, 0.2)).unwrap();
+            assert!((found + degrees).abs() < 0.4, "{degrees}: {found}");
+        }
+    }
+
+    #[test]
+    fn a_horizon_becomes_level() {
+        let sea = drawn(|x, y| {
+            let edge = x * 2f64.to_radians().tan() - 20.0;
+            if y < edge {
+                200
+            } else {
+                70
+            }
+        });
+        let found = angle(&sea).unwrap();
+        assert!((found - 2.0).abs() < 0.2, "{found}");
+    }
+
+    #[test]
+    fn uncertain_angles_are_left_out() {
+        // Slanted lines without anything upright.
+        let roof = drawn(|x, y| {
+            let line = y + x * 25f64.to_radians().tan() + 1000.0;
+            if line % 30.0 < 8.0 {
+                60
+            } else {
+                180
+            }
+        });
+        assert_eq!(angle(&roof), None);
+        // As far as this, a photo is meant to lean.
+        assert_eq!(angle(&bricks(9.0)), None);
+    }
+
+    /// Shows how far off the angle is for photos of your own that were straight, turned by
+    /// known angles: `PHOTOS=folder cargo test --release -- --ignored --nocapture table`.
+    #[test]
+    #[ignore]
+    fn table_of_errors() {
+        let folder = std::env::var("PHOTOS").expect("PHOTOS names the folder");
+        let mut paths: Vec<_> = std::fs::read_dir(folder)
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .filter(|path| path.extension().is_some_and(|end| end == "jpg"))
+            .collect();
+        paths.sort();
+        for path in paths {
+            let image = photo::open(&std::fs::read(&path).unwrap(), 0)
+                .unwrap()
+                .image;
+            let image = photo::flatten(image);
+            let (width, height) = photo::fit(image.width(), image.height(), 1400);
+            let image = photo::resize(&image, width, height).unwrap();
+            print!("{:<20}", path.file_stem().unwrap().to_string_lossy());
+            for degrees in -5..=5 {
+                match angle(&turned(&image, degrees as f64)) {
+                    Some(found) => print!("{:>7.1}", found),
+                    None => print!("{:>7}", "-"),
+                }
+            }
+            println!();
+        }
+    }
+
+    /// The middle of a photo, turned clockwise, without empty corners.
+    fn turned(image: &RgbImage, degrees: f64) -> RgbImage {
+        let (sin, cos) = degrees.to_radians().sin_cos();
+        let (width, height) = (image.width() as f64, image.height() as f64);
+        let side = crop(5.0, width, height).rect.width;
+        let part = ((width * side) as u32, (height * side) as u32);
+        RgbImage::from_fn(part.0, part.1, |x, y| {
+            let (x, y) = (
+                x as f64 - part.0 as f64 / 2.0,
+                y as f64 - part.1 as f64 / 2.0,
+            );
+            let from = (
+                (x * cos + y * sin + width / 2.0).clamp(0.0, width - 1.0),
+                (y * cos - x * sin + height / 2.0).clamp(0.0, height - 1.0),
+            );
+            imageops::interpolate_bilinear(image, from.0 as f32, from.1 as f32).unwrap()
+        })
     }
 
     #[test]

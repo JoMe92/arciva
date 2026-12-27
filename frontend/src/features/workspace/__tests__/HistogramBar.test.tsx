@@ -5,6 +5,12 @@ import { tellShownPixels } from '../shownPixels'
 
 afterEach(() => tellShownPixels(null))
 
+it('keeps the room for the data of the camera', () => {
+  act(() => tellShownPixels({ image: null }))
+  const { container } = render(<HistogramBar marked={false} onMark={vi.fn()} />)
+  expect(container.querySelector('p')).toHaveClass('min-h-6')
+})
+
 it('shows the tones of the open photo above the tools, and how it was taken', () => {
   const onMark = vi.fn()
   render(<HistogramBar facts="f/2.8 · 1/125 s" marked={false} onMark={onMark} />)

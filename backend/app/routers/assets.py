@@ -513,6 +513,7 @@ async def list_profiles(
         colors_known=colors_known,
         camera=asset.camera,
         used=camera_profiles.used_look(asset.metadata_json),
+        automatic=camera_profiles.chose_itself(asset.metadata_json),
         profiles=[
             schemas.CameraProfileOut(
                 id=profile.id,

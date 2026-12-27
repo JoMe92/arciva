@@ -11,6 +11,7 @@ import {
 import { fromServer, t } from '../../../shared/i18n'
 import { formatNumber } from '../../../shared/format'
 import LoadFailed from '../../../components/LoadFailed'
+import { chooseWithArrows, tabStops } from '../../../components/choiceKeys'
 
 const headingClasses = 'mb-2 text-xs font-medium text-[var(--text-muted,#6B645B)]'
 const noteClasses = 'text-xs text-[var(--text-muted,#6B645B)]'
@@ -104,9 +105,13 @@ export function ProfileTool({
   // Also after the profile was copied from a photo of another camera.
   const newerShown = allShown || newer.some((profile) => profile.id === value)
 
+  const isChosen = (profile: CameraProfile) =>
+    !replaced && (profile === standard ? value === null || !current : value === profile.id)
+  const shownProfiles = [standard, ...own, ...(newerShown ? newer : [])]
+  const stops = tabStops(shownProfiles, isChosen)
   const option = (profile: CameraProfile) => {
     const id = profile === standard ? null : profile.id
-    const active = !replaced && (value === id || (id === null && !current))
+    const active = isChosen(profile)
     const used = !isPlaceholderData && profile.id === data.used
     return (
       <button
@@ -114,6 +119,7 @@ export function ProfileTool({
         type="button"
         role="radio"
         aria-checked={active}
+        tabIndex={stops[shownProfiles.indexOf(profile)]}
         aria-label={[
           profile.name,
           used && t('set in the camera'),
@@ -121,7 +127,7 @@ export function ProfileTool({
         ]
           .filter(Boolean)
           .join(', ')}
-        title={fromServer(profile.description)}
+        title={`${profile.name}: ${fromServer(profile.description)}`}
         disabled={disabled || isPlaceholderData}
         onClick={() => onChange(id)}
         className={`flex min-w-0 flex-col overflow-hidden rounded-xl border text-left disabled:opacity-60 ${
@@ -168,7 +174,12 @@ export function ProfileTool({
 
   const shown = current ?? standard
   return (
-    <div role="radiogroup" aria-label={t('Camera profile')} className="space-y-4">
+    <div
+      role="radiogroup"
+      aria-label={t('Camera profile')}
+      onKeyDown={chooseWithArrows}
+      className="space-y-4"
+    >
       {data.colors_known ? null : (
         <p role="note" className={noteClasses}>
           {data.camera
@@ -181,6 +192,9 @@ export function ProfileTool({
               )}
         </p>
       )}
+      {data.automatic && !isPlaceholderData ? (
+        <p className={noteClasses}>{t('The camera was set to “Auto”.')}</p>
+      ) : null}
       <div className="grid grid-cols-2 gap-2">{[standard, ...own].map(option)}</div>
       {newer.length ? (
         newerShown ? (

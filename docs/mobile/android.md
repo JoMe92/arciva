@@ -109,9 +109,11 @@ Share photos or videos in the gallery and choose **Arciva**. The app asks where 
 | File | Task |
 | --- | --- |
 | `SharedPhotos.kt` | Copies them at once, because Android lets the app read them only for a while. The copies wait for a week, and are deleted after the import. |
+| `SharedFolder.kt` | Keeps the copies of each account apart. Without Android, so that it can be tested |
 | `SharePlugin.kt` | Tells the page about them |
 
 - If the app may read the photos of the phone, they keep the place where they were taken. Otherwise Android removes it.
+- A copy belongs to the server and account that were known when it came, and nobody else gets it. This does not depend on deleting it in time. Without a known account, it goes to the next login. Copies of versions before this rule go to the account that is known at the first start after the update, and are deleted if there is none.
 - Other apps can send any address. So the app takes only photos and videos, and never files of its own.
 
 ## Without a connection
@@ -131,7 +133,9 @@ The app keeps the lists and pictures that it gets from the server, and answers w
 - Without a connection, the interface asks `has` of `OfflinePlugin.kt` which addresses the phone has kept, and marks photos and projects with it, see `frontend/src/shared/photoPlaces.ts`. What counts is the large preview, because a small picture alone is no use when a photo is opened.
 - When the server is back, the waiting edits are sent before anything is loaded again. Otherwise the older edits of the server would show for a moment, and the next change would start from them.
 - Pictures and lookup tables are asked for only once, because their address names their version. A RAW photo with a camera profile is an exception: the server is asked first, as an update of Arciva may develop it in another way.
-- The login of the last session counts. After a logout, nothing is left on the phone, and an answer that comes later is not kept. If the login ends, nothing is shown until the next one.
+- The login of the last session counts. After a logout, nothing is left on the phone, and an answer that comes later is not kept. If the login ends, nothing is shown until the next one, and what is kept stays for this account.
+- The app can end in the middle of a logout or while it leaves a server. So the account goes first, and the folders get another name before they are deleted (`Vanish.kt`). The next start deletes what is left, and all folders of other servers and accounts, see `putAway` in `Offline.kt`.
+- A kept answer can be deleted between the look for it and its use. Then it counts as not kept. An exception in `shouldInterceptRequest` would end the app.
 
 ## Mobile data
 

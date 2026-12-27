@@ -197,6 +197,43 @@
     transition: background-color var(--duration-fast);
   }
 
+  /* The word below its icon, for a bar with many parts. */
+  .tab--icon {
+    display: flex;
+    min-height: var(--spacing-control);
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.125rem;
+    padding-inline: 0.0625rem;
+    font-size: var(--text-caption2);
+    /* Lighter than other tabs, so that seven German words fit into the panel. */
+    font-weight: 500;
+    line-height: var(--text-caption2--line-height);
+  }
+
+  /* A bar that scrolls sideways fades out where it goes on. See `useScrollEdges`. */
+  .scrolls-on {
+    --before: 0rem;
+    --after: 0rem;
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 var(--before),
+      #000 calc(100% - var(--after)),
+      transparent
+    );
+    scrollbar-width: none;
+  }
+
+  .scrolls-on[data-more-before] {
+    --before: 2rem;
+  }
+
+  .scrolls-on[data-more-after] {
+    --after: 2rem;
+  }
+
   .tab:hover,
   .tab[aria-selected='true'] {
     color: var(--text);
@@ -213,7 +250,7 @@
   }
 
   @media (pointer: coarse) {
-    .tab {
+    .tab:not(.tab--icon) {
       min-height: 2.25rem;
       padding-inline: 0.5rem;
       font-size: var(--text-footnote);

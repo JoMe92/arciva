@@ -16,6 +16,8 @@ export type ToolActions = {
   onReset?: () => void
   /** Shows the photo without the tool, for as long as it is held. */
   onHide?: (hidden: boolean) => void
+  /** Not now, but the buttons keep their place. */
+  waiting?: boolean
 }
 export const ToolActionsContext = createContext<(title: string) => ToolActions>(() => ({}))
 
@@ -32,14 +34,18 @@ type QuickFixGroupProps = {
   subtitle?: string
   children: React.ReactNode
   onAuto?: () => void
+  /** Not now, but the button keeps its place. */
+  autoWaits?: boolean
   /** Until the user opens or closes it. See `openGroups.ts`. */
   defaultOpen?: boolean
   /** A layer cannot have it. */
   wholePhotoOnly?: boolean
+  /** Its controls are in use. */
+  alwaysOpen?: boolean
 }
 
 function ToolButtons({ title, changed }: { title: string; changed: boolean }) {
-  const { onReset, onHide } = useContext(ToolActionsContext)(title)
+  const { onReset, onHide, waiting } = useContext(ToolActionsContext)(title)
   const [hidden, setHidden] = useState(false)
   if (!onReset && !onHide) return null
   const name = inSentence(title)
@@ -50,7 +56,7 @@ function ToolButtons({ title, changed }: { title: string; changed: boolean }) {
       {onHide ? (
         <button
           type="button"
-          disabled={!changed}
+          disabled={!changed || waiting}
           aria-label={t('Hold to show the photo without {title}', { title: name })}
           title={t('Hold to show the photo without {title}', { title: name })}
           aria-pressed={hidden}
@@ -67,7 +73,7 @@ function ToolButtons({ title, changed }: { title: string; changed: boolean }) {
       {onReset ? (
         <button
           type="button"
-          disabled={!changed}
+          disabled={!changed || waiting}
           onClick={onReset}
           aria-label={t('Reset {label}', { label: name })}
           title={t('Reset {label}', { label: name })}
@@ -104,10 +110,13 @@ export function QuickFixGroup({
   subtitle,
   children,
   onAuto,
+  autoWaits = false,
   defaultOpen,
   wholePhotoOnly = false,
+  alwaysOpen = false,
 }: QuickFixGroupProps) {
-  const [open, setOpen] = useState(() => isGroupOpen(name, defaultOpen))
+  const [chosenOpen, setOpen] = useState(() => isGroupOpen(name, defaultOpen))
+  const open = chosenOpen || alwaysOpen
   const activeGroup = useContext(ActiveGroupContext)
   const changed = useContext(ChangedGroupsContext).includes(title)
   const onLayer = useContext(OnLayerContext)
@@ -132,6 +141,7 @@ export function QuickFixGroup({
             {onAuto ? (
               <button
                 type="button"
+                disabled={autoWaits}
                 onClick={onAuto}
                 aria-label={t('Auto {title}', { title: inSentence(title) })}
                 className="btn btn--secondary btn--compact"
@@ -195,6 +205,7 @@ export function QuickFixGroup({
         {onAuto && (
           <button
             type="button"
+            disabled={autoWaits}
             onClick={onAuto}
             aria-label={t('Auto {title}', { title: inSentence(title) })}
             className="btn btn--secondary btn--compact min-h-8 px-3"

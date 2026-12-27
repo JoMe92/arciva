@@ -1,6 +1,7 @@
 """The interface translates what the server says, so both have to know the same sentences."""
 
 import ast
+import json
 import re
 from pathlib import Path
 
@@ -22,8 +23,13 @@ def _sentences_of_the_app() -> set[str]:
     return set(re.findall(r'const val \w+ =\s+"([^"]+)"', code))
 
 
+def _descriptions_of_profiles() -> set[str]:
+    profiles = json.loads(_MAIN.joinpath("native/src/profiles.json").read_text("utf-8"))
+    return {profile["description"] for profile in profiles}
+
+
 def _sentences_of_the_server() -> set[str]:
-    found = set()
+    found = _descriptions_of_profiles()
     for folder in ("app", "worker", "helper", "desktop"):
         for path in (_MAIN / "backend" / folder).rglob("*.py"):
             for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
@@ -53,6 +59,11 @@ def test_translated_sentences_are_still_used(path: Path) -> None:
     assert len(keys) > 100
     known = _sentences_of_the_server() | _sentences_of_the_app()
     assert [key for key in keys if _VALUE.sub("{}", key) not in known] == []
+
+
+@pytest.mark.parametrize("path", _TRANSLATIONS, ids=lambda path: path.parent.name)
+def test_camera_profiles_are_translated(path: Path) -> None:
+    assert _descriptions_of_profiles() - set(_keys(path)) == set()
 
 
 def _texts_in(node: ast.AST | None) -> set[str]:

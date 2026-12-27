@@ -294,11 +294,15 @@ The value of a slider SHALL be editable as a number. A number outside the range 
 - **THEN** the value stays as it was
 
 ### Requirement: Order of the tools
-The tools SHALL be in at most six parts, in the same order on every device: light, color, crop, detail, looks, and what changes a part of the photo. So the parts that most photos need, light, color and crop, come first, and in each part the most frequent tool. Only the development of film, if it is offered, comes before them (see `film-studio`). On a wide screen, only the first tool of a part SHALL be open at first. The device SHALL remember the part, which tools are open, and the chosen channel or color of a tool. A part and a tool with changes SHALL be marked, also while they are closed.
+The tools SHALL be in parts, in the order of the work and the same on every device: develop, light, color, crop, detail, looks and retouch. "Develop" has what makes a photo out of the file: the profile of the camera, the calibration and the development of film (see `camera-profiles` and `film-studio`). In each part, the most frequent tool comes first. Each part SHALL have a symbol and a word. The parts MUST NOT change with the kind of the photo. If they do not fit beside each other, the bar SHALL show that it goes on. On a wide screen, only the first tool of a part SHALL be open at first. The device SHALL remember the part, which tools are open, and the chosen channel or color of a tool. A part and a tool with changes SHALL be marked, also while they are closed.
 
 #### Scenario: Closed tool with changes
 - **WHEN** a photo has a vignette and its tool is closed
 - **THEN** the name of the tool is marked as changed
+
+#### Scenario: Photos of different kinds
+- **WHEN** a user goes from a RAW photo to a JPEG while "Develop" is open
+- **THEN** "Develop" stays open and says that there is nothing to develop, and the bar has the same parts
 
 ### Requirement: One tool at a time
 A tool with changes SHALL offer in its head to reset it, and to show the photo without it for as long as a button is held. Holding SHALL NOT change the edits. The crop cannot be hidden, because the photo would change its shape.
@@ -308,7 +312,7 @@ A tool with changes SHALL offer in its head to reset it, and to show the photo w
 - **THEN** the photo is shown without the vignette and with all other edits, and with it again after letting go
 
 ### Requirement: Actions for all edits
-On a wide screen, undo, redo, copy, paste and reset all edits SHALL stay in sight above the tools. Copying and pasting SHALL be confirmed, with the number of photos that changed and with undo.
+On a wide screen, undo, redo, copy, paste, the versions and reset all edits SHALL stay in sight above the tools. On a phone, undo and redo SHALL stay in sight, and the versions and reset all edits SHALL be below the tools of every part. Copying and pasting SHALL be confirmed, with the number of photos that changed and with undo.
 
 #### Scenario: Paste to three photos
 - **WHEN** a user copies the edits of a photo, selects three others and presses V
@@ -355,11 +359,15 @@ The app SHALL derive automatic corrections of exposure, white balance and horizo
 - **THEN** its crop stays as it is
 
 ### Requirement: Automatic corrections within reach
-The tools for exposure and color SHALL offer "Auto", and the crop tool "Straighten", on every device.
+The tools for exposure, color and crop SHALL offer "Auto" beside their title, on every device. In the crop tool, it crops a developed scan of film to its picture and straightens it, and straightens the horizon of any other photo.
 
 #### Scenario: Phone
 - **WHEN** a user opens the exposure tool on a phone
 - **THEN** "Auto" is there without opening a menu
+
+#### Scenario: Nothing to straighten
+- **WHEN** a user presses "Auto" of the crop tool, and the photo has no tilted horizon or a crop of the user
+- **THEN** the photo stays as it is, and a message says which of both it was
 
 ### Requirement: Result of an automatic correction
 The app SHALL say what was corrected or that there is nothing to correct, and SHALL undo the correction of all photos in one step.

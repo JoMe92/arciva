@@ -1,38 +1,35 @@
 import MirrorIcon from '../../../../components/MirrorIcon'
 import TurnIcon from '../../../../components/TurnIcon'
 import { t } from '../../../../shared/i18n'
-import { FindFrameButton } from '../../film/FilmTool'
+import { useFindFrame } from '../../film/FilmTool'
 import { isQuickFixGroupDefault } from '../../quickFixState'
+import { CropControls } from '../CropControls'
 import { useEditPanel } from '../editContext'
 import { QuickFixGroup } from '../QuickFixGroup'
 
 export function CropGroup() {
-  const { saved, disabled, cropping, hasFilm, onAuto, onStartCrop, onTurn, onMirror } =
-    useEditPanel()
+  const { saved, disabled, cropping, onAuto, crop, onTurn, onMirror, compact } = useEditPanel()
+  // A scan has an edge around the picture, any other photo a horizon.
+  const findFrame = useFindFrame()
+  const auto = findFrame ?? (onAuto && (() => onAuto('auto_crop')))
   const cropped = !isQuickFixGroupDefault(saved, 'crop')
 
   return (
-    <QuickFixGroup name="Crop & Align" title={t('Crop & Align')} wholePhotoOnly>
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          disabled={disabled || cropping}
-          onClick={onStartCrop}
-          className="btn btn--secondary btn--compact flex-1"
-        >
-          {cropped ? t('Change crop') : t('Crop photo')}
-        </button>
-        {onAuto ? (
-          <button
-            type="button"
-            disabled={disabled || cropping}
-            onClick={() => onAuto('auto_crop')}
-            className="btn btn--secondary btn--compact flex-1"
-          >
-            {t('Straighten')}
-          </button>
-        ) : null}
-      </div>
+    <QuickFixGroup
+      name="Crop & Align"
+      title={t('Crop & Align')}
+      wholePhotoOnly
+      alwaysOpen={cropping}
+      onAuto={disabled ? undefined : auto}
+      autoWaits={cropping}
+    >
+      {crop ? (
+        <CropControls
+          key={crop.draft.assetId}
+          {...crop}
+          panel={{ active: cropping, disabled, cropped, narrow: compact }}
+        />
+      ) : null}
       {onTurn ? (
         <div className="mt-2 grid grid-cols-2 gap-2">
           {([3, 1] as const).map((quarters) => (
@@ -71,7 +68,6 @@ export function CropGroup() {
           ))}
         </div>
       ) : null}
-      {hasFilm ? <FindFrameButton /> : null}
     </QuickFixGroup>
   )
 }

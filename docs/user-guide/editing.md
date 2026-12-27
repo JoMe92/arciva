@@ -21,11 +21,11 @@ Edits belong to the project. In another project, the same photo can look differe
 - **Copy edits:** press `C` on the finished photo, select others, and press `V`. Both are also above the tools and under **Actions** below the photos, on a phone in the menu **⋮**. A message says how many photos have changed and offers **Undo**. Crop, geometry and repairs of the other photos stay.
 - **Copy only some edits:** press `Shift`+`V` instead, or choose **Paste some edits…** in the same place, and tick what you want to transfer, for example only the colours, or the crop as well. All other edits of the photos stay as they are.
 
-Scans of negatives and slides have one more tool, **Film development**, which comes before all others, in the part **Light**. It is hidden until you switch on **Analog photography** in the menu **⋮**, see [Analog photography](film.md).
+Scans of negatives and slides have one more tool, **Film development**, in the part **Develop**. It is hidden until you switch on **Analog photography** in the menu **⋮**, see [Analog photography](film.md).
 
 ## Automatic corrections
 
-**Auto** corrects **Exposure**, **White balance**, or a tilted horizon with **Straighten**, or does all three. It works on one or many photos. The result is a set of normal settings that you can change afterwards. `Shift`+`Q` in the grid corrects all photos. [Suggestions and AI](suggestions.md#automatic-corrections) shows examples.
+**Auto** corrects **Exposure**, **White balance**, or a tilted horizon with **Straighten**, or does all three. It works on one or many photos. In the **Edit** tab, the tools **Exposure**, **Color** and **Crop & Align** each have **Auto** beside their name. The result is a set of normal settings that you can change afterwards. `Shift`+`Q` in the grid corrects all photos. [Suggestions and AI](suggestions.md#automatic-corrections) shows examples.
 
 ## Tools
 
@@ -33,9 +33,10 @@ Scans of negatives and slides have one more tool, **Film development**, which co
 | --- | --- |
 | **Exposure** | Exposure (up to ±4 stops), contrast, highlights, shadows, whites and blacks (the brightest and the darkest tones), and brightness, which leaves black and white as they are. |
 | **Color** | Temperature, tint, vibrance, saturation. |
-| **Crop & Align** | Aspect ratio, frame, angle, and straightening. Drag the frame, then confirm with `Enter`, or cancel with `Esc`. |
+| **Crop & Align** | Aspect ratio, frame and angle. The first change, or **Crop photo**, shows the frame on the photo. Drag it, then confirm with `Enter` or **Done**, or cancel with `Esc`. Going on to another part confirms as well. **Auto** straightens the horizon. In a developed scan, it finds the picture and straightens it. |
 | **Looks** | Finished styles: Vivid, Warm, Faded and Mono, plus your own. You see each on your photo, and choose how strong it is. |
-| **Profile** | Only for RAW photos: the look of the camera, on which all other edits build. See [RAW photos](raw.md#choose-a-camera-profile). |
+| **Camera profile** | Only for RAW photos: the look of the camera, on which all other edits build. See [RAW photos](raw.md#choose-a-camera-profile). |
+| **Calibration** | Only for RAW photos: exact colours with a color chart. See [Calibrate a camera](color-profiles.md#calibrate-a-camera). |
 | **Lookup Table** | The colours of a `.cube` file or of another style, with a strength. See [Lookup tables](color-profiles.md#lookup-tables). |
 | **Levels** | Which tones become black, middle and white, for all colours or for one channel. |
 | **Curves** | Brightness curve for all colours, or for red, green and blue alone. **Light** changes the brightness and keeps the colours. Press on the line and drag to bend it. Below, you can enter the values of the chosen point or delete it. |
@@ -48,24 +49,24 @@ Scans of negatives and slides have one more tool, **Film development**, which co
 | **Grain** | Film grain: amount, and fine, medium or coarse. |
 | **Vignette** | Darker or lighter corners: amount, midpoint, roundness, feather. |
 | **Geometry** | Correct leaning lines and the distortion of a lens. |
-| **Versions** | Several developments of the same photo, each with a name. See [Versions of a photo](#versions-of-a-photo). |
 
-The tools are in six parts:
+The tools are in seven parts, in the order in which most photos are edited:
 
 | Part | Tools |
 | --- | --- |
-| **Light** | Film development (for scans), Exposure, Levels, Curves |
-| **Color** | Color, Profile, HSL, Point Color, Black & White, Color Grading, Split Toning |
+| **Develop** | Camera profile and Calibration (for RAW photos), Film development (for scans). Any other photo is finished, and there is nothing to do here |
+| **Light** | Exposure, Levels, Curves |
+| **Color** | Color, HSL, Point Color, Black & White, Color Grading, Split Toning |
 | **Crop** | Crop & Align, Geometry |
 | **Detail** | Detail & Denoise, Grain, Vignette |
-| **Looks** | Looks, Lookup Table, Versions |
-| **Retouch**, on a phone **Local** | [Repairs](#retouch-remove-heal-clone-and-dust), on a phone also the [layers](#layers-change-only-a-part) |
+| **Looks** | Looks, Lookup Table |
+| **Retouch** | [Repairs](#retouch-remove-heal-clone-and-dust), on a phone also the [layers](#layers-change-only-a-part) |
 
 Arciva remembers on this device where you were and which tools are open. A dot beside a name shows that you have changed something there.
 
-A tool with changes has two more buttons beside its name: hold the eye to see the photo without this tool, or press the arrow to reset it. **Crop & Align** only has the arrow. **Exposure** and **Color** also have **Auto**, see [Automatic corrections](#automatic-corrections).
+A tool with changes has two more buttons beside its name: hold the eye to see the photo without this tool, or press the arrow to reset it. **Crop & Align** only has the arrow. **Exposure**, **Color** and **Crop & Align** also have **Auto**, see [Automatic corrections](#automatic-corrections).
 
-A good order is profile (for RAW photos), crop, exposure, colour, and details last.
+On a narrow phone, the bar of the parts fades out at the side where it goes on. Swipe to see the others.
 
 For a post or a story, turn the frame with the button at the end of the list: the formats are then upright, such as 4:5 and 9:16. For a ratio that is not in the list, choose **Own** and enter two numbers, for example 7 and 5, or 2.39 and 1. **Mirror** swaps left and right, **Flip** swaps top and bottom. Both keep the crop, the masks and the repairs in place, also for several selected photos.
 
@@ -156,7 +157,7 @@ When you like a result, open **Looks** and save the edits of this photo as a loo
 
 ## Versions of a photo
 
-To keep a result and try something else, open **Versions**, enter a name and press **Save**. Then edit on, for example in black and white, and save that under another name. A tap on a version brings all its edits back, with the crop, the repairs and the layers. Undo returns to what you had before, but edits you want to keep for good should be saved as a version first.
+To keep a result and try something else, open **Versions**, enter a name and press **Save**. The button is beside **Reset all**: above the tools on a computer, below them on a phone. Then edit on, for example in black and white, and save that under another name. A tap on a version brings all its edits back, with the crop, the repairs and the layers. Undo returns to what you had before, but edits you want to keep for good should be saved as a version first.
 
 A version belongs to the photo in this project. If you save under a name that already exists, that version is replaced. The original photo stays as it is, and versions need almost no space. A photo can have up to 50.
 

@@ -73,6 +73,18 @@ describe('useAutoAdjust', () => {
     expect(notify.mock.lastCall![0].message).toBe('There is nothing to correct in this photo.')
   })
 
+  it('says what it looked for when a photo is not straightened', async () => {
+    const straight = setup({ a: FINE })
+    await straight.run(['a'], 'auto_crop', true)
+    expect(straight.notify.mock.lastCall![0].message).toBe('No tilted horizon was found.')
+    const own = createDefaultQuickFixState()
+    own.crop.rect = { x: 0.1, y: 0.1, width: 0.5, height: 0.5 }
+    const cropped = setup({ a: DARK }, { a: own })
+    await cropped.run(['a'], 'auto_crop', true)
+    expect(cropped.apply).not.toHaveBeenCalled()
+    expect(cropped.notify.mock.lastCall![0].message).toMatch(/^Your crop stays/)
+  })
+
   it('counts the photos of a selection and asks for them in parts', async () => {
     const ids = Array.from({ length: 30 }, (_, index) => `p${index}`)
     const answer = Object.fromEntries(ids.map((id, index) => [id, index ? DARK : FINE]))

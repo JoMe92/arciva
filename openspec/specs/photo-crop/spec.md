@@ -17,8 +17,16 @@ A user SHALL be able to choose any part of a photo with a frame on the photo, by
 - **THEN** the frame moves and keeps its size
 
 #### Scenario: Controls on a phone
-- **WHEN** the crop mode is open on a phone
+- **WHEN** a user crops on a phone that is held upright
 - **THEN** the whole photo, the aspect ratios, the angle and Done are visible without scrolling the page
+
+#### Scenario: Controls stay in the panel
+- **WHEN** a user opens the part "Crop", on any device
+- **THEN** ratio and angle are in the panel, the first change shows the frame on the photo, and neither the controls nor the parts of the edits move
+
+#### Scenario: Panel without the edits
+- **WHEN** a user collapses the panel or shows the information while cropping on a wide screen
+- **THEN** the controls are below the photo until the crop is confirmed or canceled
 
 ### Requirement: Keep an aspect ratio
 The frame SHALL keep a chosen aspect ratio until another one is chosen.
@@ -62,7 +70,7 @@ A user SHALL be able to mirror a photo left to right and top to bottom. The phot
 - **THEN** each is mirrored with its own crop, as one step in the undo history
 
 ### Requirement: Confirm or cancel
-A crop SHALL be stored only when the user confirms it, and SHALL be one step in the undo history.
+A crop SHALL be stored only when the user confirms it or goes on to another part of the edits, and SHALL be one step in the undo history.
 
 #### Scenario: Cancel
 - **WHEN** a user changes the frame and cancels

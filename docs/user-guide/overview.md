@@ -66,7 +66,7 @@ All functions at a glance, with a picture and a link to the details. New here? B
 - **RAW photos:** developed by Arciva, with the looks of Fujifilm, Sony, Canon and Nikon cameras to choose from. [RAW photos](raw.md)
 - **Color charts and LUTs:** calibrate your camera with a ColorChecker, make the profile of a film you use, and use `.cube` files. [Color charts and lookup tables](color-profiles.md)
 
-![A RAW photo with the tool Profile open](images/raw-profile.webp "Camera profiles for RAW photos")
+![A RAW photo with the camera profiles open](images/raw-profile.webp "Camera profiles for RAW photos")
 
 - **Looks:** use built-in ones, save your own, and copy edits from one photo to others. [Editing](editing.md)
 

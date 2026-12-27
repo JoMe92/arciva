@@ -271,6 +271,8 @@ class Sending {
     // The backup may not have made it yet.
     if (!(await projectOf(this.lib, project))?.confirmed) return 'missing'
     await this.lib.write([goneStep(this.lib, project)])
+    // Another project of the photos can have their changes now, see `adopt`.
+    again.add(this.lib)
     return 'gone'
   }
 

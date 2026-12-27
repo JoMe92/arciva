@@ -133,6 +133,25 @@ describe('marks that move', () => {
     expect(changes()).toEqual([])
   })
 
+  it('follow at once when the server says that their project is gone', async () => {
+    server.project(P)
+    server.project(Q, 'New')
+    phone.photo({ id: ONE })
+    const { ask, sendLibrary } = await start(phone, server)
+    await ask('/v1/projects')
+    await ask(...linkTo(P, [ONE]))
+    await ask(...linkTo(Q, [ONE]))
+    await ask(...mark(P, [ONE], { rating: 5 }))
+    await ask(...mark(Q, [ONE], { picked: true }))
+    await ask('/v1/projects')
+    server.photo(ONE, JUNE)
+    phone.uploaded(ONE)
+    server.projects.delete(P)
+    await sendLibrary()
+    expect(server.marks(Q, ONE)).toMatchObject({ rating: 5, flag: 'picked' })
+    expect(changes()).toEqual([])
+  })
+
   it('do not replace what the new project says itself, nor make it newer', async () => {
     server.project(P)
     server.project(Q, 'New')

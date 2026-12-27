@@ -119,17 +119,25 @@ class FilesPlugin : Plugin() {
     }
 
     @RequiresApi(Build.VERSION_CODES.Q)
-    private fun saveShared(item: Outgoing) {
+    private fun saveShared(item: Outgoing) = try {
+        saveShared(item, item.type)
+    } catch (_: IllegalArgumentException) {
+        // The gallery does not accept every RAW format.
+        saveShared(item, "application/octet-stream")
+    }
+
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private fun saveShared(item: Outgoing, type: String) {
         val volume = MediaStore.VOLUME_EXTERNAL_PRIMARY
-        val collection = when (directory(item.type)) {
+        val collection = when (directory(type)) {
             Environment.DIRECTORY_PICTURES -> MediaStore.Images.Media.getContentUri(volume)
             Environment.DIRECTORY_MOVIES -> MediaStore.Video.Media.getContentUri(volume)
             else -> MediaStore.Downloads.getContentUri(volume)
         }
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, item.file.name)
-            put(MediaStore.MediaColumns.MIME_TYPE, item.type)
-            put(MediaStore.MediaColumns.RELATIVE_PATH, "${directory(item.type)}/Arciva")
+            put(MediaStore.MediaColumns.MIME_TYPE, type)
+            put(MediaStore.MediaColumns.RELATIVE_PATH, "${directory(type)}/Arciva")
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
         val resolver = context.contentResolver

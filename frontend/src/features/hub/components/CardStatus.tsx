@@ -10,7 +10,7 @@ import {
 } from '../../../shared/card'
 import { hasPlugin, isApple } from '../../../shared/native'
 import { countLabel } from '../utils'
-import { t } from '../../../shared/i18n'
+import { fromServer, t } from '../../../shared/i18n'
 import { formatNumber } from '../../../shared/format'
 
 const PROBLEMS: Record<string, string> = {
@@ -131,7 +131,7 @@ export default function CardStatus() {
           {t('{value} failed: {name}. {reason}', {
             value: countLabel(failed.length),
             name: failed[0].name,
-            reason: failed[0].reason,
+            reason: fromServer(failed[0].reason),
           })}
         </p>
       ) : null}

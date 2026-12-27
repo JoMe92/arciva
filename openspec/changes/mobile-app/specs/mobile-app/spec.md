@@ -114,6 +114,12 @@ The app SHALL import photos and videos from a folder of a connected memory card 
 - **WHEN** a user copies a card to the phone for a new project while no server can be reached
 - **THEN** the card can be taken out after the copies, and the photos arrive in the project once the backup reaches the server
 
+#### Scenario: RAW format that the phone does not know
+- **WHEN** a card with CR3 files and JPEGs is copied to a phone with Android 15
+- **THEN** each file is on the phone with its name, extension and content unchanged, also if the folder has a file with this name
+- **AND** the backup sends all of them, as RAW files and with the same folder as the JPEGs
+- **AND** a file that the phone does not accept is named with this reason, and "Try again" copies only what is missing
+
 #### Scenario: Card is pulled out
 - **WHEN** the card is pulled out during the import
 - **THEN** the import stops with a message, and goes on with the missing files once it is connected again

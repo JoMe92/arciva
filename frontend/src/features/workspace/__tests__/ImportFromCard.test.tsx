@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { CardStatus as Status } from '../../../shared/card'
 import CardStatus from '../../hub/components/CardStatus'
 import MobileDataQuestion from '../../phone/MobileDataQuestion'
+import { setTexts } from '../../../shared/i18n'
 import { resetMobileData } from '../../../shared/mobileData'
 import ImportDialog from '../components/ImportDialog'
 
@@ -159,4 +160,23 @@ it('says that the rest of a card waits for Wi-Fi, and offers mobile data', async
   await waitFor(() =>
     expect(calls).toContainEqual(['tryAgain', { mobileData: true, pastLimit: true }])
   )
+})
+
+it('names the reason when the phone refuses a file, and offers to try again', async () => {
+  const reason =
+    'This phone does not accept this kind of file. Import the card without copying it to the phone first.'
+  status = {
+    name: 'DCIM',
+    copy: true,
+    photos: 640,
+    done: 640,
+    finished: true,
+    failed: [{ name: 'IMG_1.CR3', reason }],
+  }
+  setTexts({}, { [reason]: 'Dieses Handy nimmt sie nicht an.' })
+  setup()
+  expect(await screen.findByText(/IMG_1\.CR3\. Dieses Handy nimmt sie nicht an\./)).toBeVisible()
+  setTexts({}, {})
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  await waitFor(() => expect(calls).toContainEqual(['tryAgain', {}]))
 })

@@ -126,6 +126,11 @@ class CardWorker(context: Context, parameters: WorkerParameters) :
                     settings.addFailure(file.name, "The file cannot be read.")
                     count.finish(file)
                     continue
+                } catch (_: NotAccepted) {
+                    log.fail(file, NOT_ACCEPTED, tooLarge = false)
+                    settings.addFailure(file.name, NOT_ACCEPTED)
+                    count.finish(file)
+                    continue
                 } catch (_: IOException) {
                     throw NoSpace()
                 }
@@ -196,6 +201,8 @@ class CardWorker(context: Context, parameters: WorkerParameters) :
 
     companion object {
         const val RUN = "card"
+        private const val NOT_ACCEPTED =
+            "This phone does not accept this kind of file. Import the card without copying it to the phone first."
 
         @Volatile
         var progress: Progress? = null

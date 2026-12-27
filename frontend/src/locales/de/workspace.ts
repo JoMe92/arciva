@@ -220,6 +220,12 @@ const texts: Texts = {
   // features/workspace/components/LoadingPhotos.tsx
   '{loaded} of {all} files loaded…': '{loaded} von {all} Dateien geladen…',
   '{loaded} files loaded, more are coming…': '{loaded} Dateien geladen, weitere folgen…',
+  // shared/api/looks.ts, shared/api/layerPresets.ts
+  'Update Arciva on the server to change saved looks.':
+    'Aktualisiere Arciva auf dem Server, um gespeicherte Looks zu ändern.',
+  'Update Arciva on the server to save templates for layers.':
+    'Aktualisiere Arciva auf dem Server, um Vorlagen für Ebenen zu speichern.',
+
   // features/workspace/components/LooksTool.tsx
   'The look could not be saved.': 'Der Look konnte nicht gespeichert werden.',
   'The look could not be deleted.': 'Der Look konnte nicht gelöscht werden.',

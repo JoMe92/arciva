@@ -152,6 +152,11 @@ def put_advanced(adjustments: Adjustments, advanced: Adjustments) -> None:
     for group, settings in advanced.items():
         if settings is None:
             adjustments.pop(group, None)
+        elif group == "look" and not (
+            "look" in adjustments or "adjustments" in settings
+        ):
+            # A strength alone is no look.
+            continue
         elif group in WHOLE:
             adjustments[group] = settings
             if group == "profile":
@@ -172,8 +177,23 @@ def _with_values(action: dict[str, Any], adjustments: Adjustments) -> Adjustment
     return adjustments
 
 
+def _grains(adjustments: Adjustments) -> list[dict[str, Any]]:
+    in_look = (adjustments.get("look") or {}).get("adjustments") or {}
+    return [x["grain"] for x in (adjustments, in_look) if x.get("grain")]
+
+
+def _with_own_grain(style: Adjustments, adjustments: Adjustments) -> None:
+    """Two photos with the same pattern would look like a layer of dirt."""
+    own = [x["seed"] for x in _grains(adjustments) if x.get("seed") is not None]
+    for grain in _grains(style):
+        grain.pop("seed", None)
+        if own:
+            grain["seed"] = own[0]
+
+
 def _with_style(style: Adjustments, adjustments: Adjustments) -> Adjustments:
     """Replaces everything that does not depend on the single photo."""
+    _with_own_grain(style, adjustments)
     framing = {k: v for k, v in adjustments.items() if k in FRAMING}
     copied = {k: v for k, v in style.items() if k not in FRAMING}
     # Layers that were painted or found belong to their photo.

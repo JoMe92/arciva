@@ -28,7 +28,7 @@ const onNotice = vi.fn()
 /** What the page has now. */
 const now = {} as { state: QuickFixState; local: LocalEdits }
 
-function Page({ layers }: { layers: Layer[] }) {
+function Page({ layers, compact }: { layers: Layer[]; compact?: boolean }) {
   const [saved, setSaved] = useState(() => ({ ...createDefaultQuickFixState(), layers }))
   const [source] = useState({ url: '/photo', assetId: 'a' })
   const [onLive] = useState(() => () => undefined)
@@ -37,6 +37,7 @@ function Page({ layers }: { layers: Layer[] }) {
   useEffect(() => void Object.assign(now, { state: saved, local: edits }))
   return (
     <QuickFixPanel
+      compact={compact}
       hasSelection
       selectionCount={1}
       onStartCrop={vi.fn()}
@@ -146,6 +147,21 @@ it('takes away with any tool, and has no list of areas in the way', () => {
   const other = screen.getByRole('group', { name: 'Only where another area is as well' })
   fireEvent.click(within(other).getByRole('button', { name: 'Brightness' }))
   expect(now.state.layers[0].mask[2]).toMatchObject({ type: 'luma', op: 'intersect' })
+})
+
+it('shows the list or the tools of a layer on a phone, which has no room for both', () => {
+  render(<Page compact layers={[layer('Sky')]} />)
+  fireEvent.click(screen.getByRole('tab', { name: /^Local/ }))
+  const tools = screen.getByRole('group', { name: 'Tools' })
+  fireEvent.click(within(tools).getByRole('button', { name: /^Layers/ }))
+  expect(screen.queryByRole('group', { name: 'Mask tools' })).toBeNull()
+  choose('Sky')
+  expect(screen.queryByRole('list', { name: 'Layers' })).toBeNull()
+  expect(tool('Brush')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Back to the layers' }))
+  expect(now.local.layer?.name).toBe('Sky')
+  choose('Sky')
+  expect(tool('Brush')).toBeInTheDocument()
 })
 
 it('shows and hides the mask with a button in words', () => {

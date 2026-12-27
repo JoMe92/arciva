@@ -141,7 +141,7 @@ Cropping is the exception, because a crop is only good as a whole: it has "Done"
 └──────────────────────────────────────┘
 ```
 
-- **Always in sight.** The list of layers is in sight while a photo is edited. It is not one closed tool among twenty (LAYER-1).
+- **Always in sight.** The list of layers is in sight while a photo is edited. It is not one closed tool among twenty (LAYER-1). A phone has no room for all of it: there, the tools of the chosen layer take the place of the list, and an arrow with the name of the layer leads back.
 - **The list** has one row for each layer, the top one first, and "Photo" last. A row shows whether the layer counts, its name and its opacity. A click on the name chooses the layer, a click on "Photo" the whole photo (LAYER-2).
 - **The photo is the foundation.** It is no layer, so it looks different: a real picture in color, a stronger area, how it was developed and how many tools have changed it. It has no handle, no eye and no menu (LAYER-9).
 - **A new layer begins with a question,** "What do you want to edit?", and not with the name of a tool. Each answer has a short explanation (LAYER-10).

@@ -144,6 +144,7 @@ const texts: Texts = {
   Metadata: 'Metadaten',
   'Use adjustments of {name}': 'Bearbeitung aus {name} übernehmen',
   // features/workspace/components/LayersTool.tsx
+  'Back to the layers': 'Zurück zu den Ebenen',
   'Add another area': 'Weiteren Bereich dazunehmen',
   'All but the object': 'Alles außer dem Objekt',
   'Areas of the mask': 'Bereiche der Maske',

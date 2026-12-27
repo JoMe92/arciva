@@ -34,6 +34,10 @@ On a wide screen, the layers SHALL be above the tools and SHALL stay in sight wh
 - **THEN** the list, the tools of the mask and everything below them stay in their place
 - **AND** what a tool can beyond two controls is offered under "More"
 
+#### Scenario: Phone
+- **WHEN** a user chooses a layer on a phone, which has no room for all of it
+- **THEN** the tools of the layer take the place of the list, and one press leads back to it
+
 #### Scenario: Choosing
 - **WHEN** a user clicks on the layer that is already chosen
 - **THEN** it stays chosen, and only the row for the photo leads back to the whole photo

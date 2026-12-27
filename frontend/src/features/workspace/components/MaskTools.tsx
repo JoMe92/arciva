@@ -53,11 +53,15 @@ export function MaskTools(props: MaskToolsProps) {
   }
   // It would lie on the photo, which most of what is chosen in it needs next.
   const more = (close?: () => void) => (
-    <More {...{ layer, local, disabled, part, at }} sliders={sliders.slice(inSight)} onDone={close} />
+    <More
+      {...{ layer, local, disabled, part, at }}
+      sliders={sliders.slice(inSight)}
+      onDone={close}
+    />
   )
   return (
     <div className="space-y-1.5">
-      <div role="group" aria-label={t('Mask tools')} className="grid grid-cols-6 gap-0.5">
+      <div role="group" aria-label={t('Mask tools')} className="flex justify-between">
         {TOOLS.map((type) => (
           <button
             key={type}
@@ -66,7 +70,7 @@ export function MaskTools(props: MaskToolsProps) {
             aria-pressed={active === type}
             aria-keyshortcuts={type === 'brush' ? 'B' : undefined}
             onClick={() => (active === type ? local.selectTool(null) : local.startMask(type))}
-            className="tool-button"
+            className="tool-button flex-auto"
           >
             <LineIcon path={MASK_PATHS[type]} />
             {MASK_NAMES[type]}
@@ -441,11 +445,13 @@ export function NoMaskTools({ local }: { local: LocalEdits }): React.ReactNode {
       <p className="text-footnote text-text-muted">
         {!finding
           ? t('You are editing the whole photo. Choose a layer to edit only a part of it.')
-          : finding.background
-            ? t('Tap the object. Everything around it gets edited.')
-            : t('Tap the object that you want to edit.')}
+          : local.working
+            ? t('Finding the object…')
+            : finding.background
+              ? t('Tap the object. Everything around it gets edited.')
+              : t('Tap the object that you want to edit.')}
       </p>
-      {finding ? (
+      {finding && !local.working ? (
         <button type="button" onClick={() => local.selectTool(null)} className={BUTTON}>
           {t('Cancel')}
         </button>

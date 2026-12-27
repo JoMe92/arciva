@@ -45,10 +45,30 @@ export function LayersTool(props: LayersToolProps) {
       layers: prev.layers.map((entry) => (entry.id === layer?.id ? change(entry) : entry)),
     }))
   const finding = local.tool?.type === 'object'
+  /**
+   * A phone has room for the list or for the tools. Whoever has chosen a layer wants to change it,
+   * and one press leads back to the list.
+   */
+  const [listWanted, setListWanted] = useState(false)
+  const toolsOnly = compact && !listWanted && Boolean(layer || finding)
 
   return (
     <section aria-label={t('Layers')} className="space-y-2 text-text">
       <div className="wide-bar flex items-center gap-2">
+        {toolsOnly ? (
+          <button
+            type="button"
+            onClick={() => {
+              if (!layer) local.selectTool(null)
+              setListWanted(Boolean(layer))
+            }}
+            aria-label={t('Back to the layers')}
+            className="btn btn--plain btn--compact min-w-0 px-2"
+          >
+            <ChevronRightIcon className="h-4 w-4 flex-shrink-0 rotate-180" />
+            <span className="truncate">{layer ? layer.name || t('Layer') : t('Layers')}</span>
+          </button>
+        ) : null}
         {compact ? null : (
           <button
             type="button"
@@ -81,6 +101,7 @@ export function LayersTool(props: LayersToolProps) {
               setOpen(true)
               rememberGroup('Layer stack', true)
             }
+            setListWanted(false)
             local.addLayer(start)
           }}
         />
@@ -88,17 +109,21 @@ export function LayersTool(props: LayersToolProps) {
 
       {shown ? (
         <>
-          <div className="space-y-1">
+          <div className="space-y-1" hidden={toolsOnly}>
             {state.layers.length ? (
               <Stack
                 {...{ state, local, disabled }}
                 chosen={layer ?? null}
+                onChoose={(id) => {
+                  setListWanted(false)
+                  local.selectLayer(id)
+                }}
                 onCopyMask={setCopyTo}
               />
             ) : null}
             <PhotoFoundation chosen={!layer && !finding} onChoose={() => local.selectLayer(null)} />
           </div>
-          {layer ? (
+          {compact && !toolsOnly ? null : layer ? (
             <MaskTools
               key={layer.id}
               {...{ layer, local, disabled, compact, sliderEvents }}
@@ -145,9 +170,11 @@ function Stack({
   local,
   disabled,
   chosen,
+  onChoose,
   onCopyMask,
 }: Pick<LayersToolProps, 'state' | 'local' | 'disabled'> & {
   chosen: Layer | null
+  onChoose: (id: string) => void
   onCopyMask: (id: string) => void
 }) {
   const [renaming, setRenaming] = useState<string | null>(null)
@@ -225,7 +252,7 @@ function Stack({
           <li
             key={entry.id}
             data-chosen={isChosen || undefined}
-            className={`flex h-10 items-center rounded-lg border pointer-coarse:h-11 ${rowLook(isChosen)} ${drag?.id === entry.id ? 'relative z-10 shadow-md' : ''}`}
+            className={`flex h-9 items-center rounded-lg border pointer-coarse:h-11 ${rowLook(isChosen)} ${drag?.id === entry.id ? 'relative z-10 shadow-md' : ''}`}
             style={shift(at) ? { transform: `translateY(${shift(at)}px)` } : undefined}
           >
             <label
@@ -274,7 +301,7 @@ function Stack({
                 type="button"
                 aria-pressed={isChosen}
                 title={t('Double-click to rename')}
-                onClick={() => local.selectLayer(entry.id)}
+                onClick={() => onChoose(entry.id)}
                 onDoubleClick={() => setRenaming(entry.id)}
                 className={`flex h-full min-w-0 flex-1 items-center gap-1.5 px-2 text-left text-xs font-semibold ${entry.enabled ? '' : 'opacity-50'}`}
               >

@@ -438,7 +438,7 @@ function QuickFixPanelComponent({
         {histogram}
         {local && !disableMessage ? (
           // It stays in sight, so that nobody changes the whole photo by mistake.
-          <div className="max-h-[60%] flex-shrink-0 overflow-y-auto border-b border-border-strong bg-surface-subtle px-4 py-2">
+          <div className="max-h-[65%] flex-shrink-0 overflow-y-auto border-b border-border-strong bg-surface-subtle px-4 py-2">
             <LayersOfPhoto />
           </div>
         ) : null}

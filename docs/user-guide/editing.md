@@ -87,7 +87,7 @@ For a post or a story, turn the frame with the button at the end of the list: th
 
 A layer has its own exposure, colours, levels, curves, HSL, point colours, black and white, colour grading, split toning and details, and applies them only where its mask is. A photo can have up to 16 layers.
 
-On a computer, the layers are at the top of **Edit** and stay there while you scroll. On a phone, they are the tool **Layers**.
+On a computer, the layers are at the top of **Edit** and stay there while you scroll. On a phone, they are the tool **Layers**: it shows either the list, or the tools of the layer that you chose. The arrow with the name of the layer leads back to the list.
 
 1. Press **New layer**, and choose what you want to edit:
 

@@ -736,7 +736,7 @@
   .photo-foundation {
     display: flex;
     width: 100%;
-    height: 3.25rem;
+    height: 2.75rem;
     flex: none;
     align-items: center;
     gap: 0.625rem;
@@ -760,7 +760,7 @@
   }
 
   .photo-foundation__picture {
-    width: 4.25rem;
+    width: 3.75rem;
     height: 100%;
     flex: none;
     overflow: hidden;
@@ -831,6 +831,10 @@
     .layer-list {
       height: 6.75rem;
     }
+
+    .photo-foundation {
+      height: 3.25rem;
+    }
   }
 
   /* An icon with its name below, for tools that stand side by side. */
@@ -843,7 +847,7 @@
     justify-content: center;
     gap: 0.125rem;
     border-radius: var(--radius-item);
-    padding: 0.25rem 0.125rem;
+    padding: 0.25rem;
     color: var(--text);
     font-size: var(--text-caption2);
     font-weight: 600;
@@ -897,6 +901,16 @@
     background: linear-gradient(135deg, var(--surface) 50%, transparent 50%);
     content: '';
     rotate: 45deg;
+  }
+
+  .popover[data-above] {
+    transform-origin: var(--popover-point, 50%) 100%;
+  }
+
+  .popover[data-above]::before {
+    top: auto;
+    bottom: -0.4375rem;
+    rotate: 225deg;
   }
 
   .popover__content {

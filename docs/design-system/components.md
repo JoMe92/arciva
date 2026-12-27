@@ -266,7 +266,7 @@ Both are a sheet at the bottom on a phone. [When to use a dialog](patterns.md#di
 
 ## Popover
 
-`Popover.tsx`, with `.popover`: more about what its button shows, such as the ring of an import. It hangs below the button and points at it, on a phone as well.
+`Popover.tsx`, with `.popover`: more about what its button shows, such as the ring of an import. It hangs below the button and points at it, on a phone as well. Near the bottom of the window, where it would have less than 320 px, it opens above the button.
 
 - It opens on request only, never by itself.
 - Escape and a press beside it close it, and the focus goes back to its button. When the page changes, it is closed.

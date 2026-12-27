@@ -324,14 +324,15 @@ function Photos({ id }: { id: string }) {
                     )
                   })
                 : null}
-              {query.hasNextPage ? (
+              {query.isFetchingNextPage ? (
+                <Loading>{t('Loading photos…')}</Loading>
+              ) : query.hasNextPage ? (
                 <button
                   type="button"
                   className="btn btn--secondary self-center"
-                  disabled={query.isFetchingNextPage}
                   onClick={() => query.fetchNextPage()}
                 >
-                  {query.isFetchingNextPage ? t('Loading photos…') : t('Show more')}
+                  {t('Show more')}
                 </button>
               ) : null}
             </>

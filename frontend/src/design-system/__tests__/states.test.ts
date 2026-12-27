@@ -104,6 +104,7 @@ describe('waiting', () => {
       'pages/FilmProfile.tsx',
       'pages/Galleries.tsx',
       'pages/People.tsx',
+      'pages/Person.tsx',
       'pages/PhotoMap.tsx',
       'pages/Share.tsx',
       'pages/SharedGallery.tsx',
@@ -146,7 +147,7 @@ describe('waiting', () => {
 })
 
 describe('selected photos', () => {
-  const PAGES = ['pages/SharedGallery.tsx', 'pages/Similar.tsx', 'pages/WhereElse.tsx']
+  const PAGES = ['features/things/PhotoTile.tsx', 'pages/SharedGallery.tsx', 'pages/Similar.tsx']
 
   it('have the mark of `SelectMark` and a border (SEL-4)', () => {
     for (const path of PAGES) {

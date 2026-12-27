@@ -63,6 +63,7 @@ Each part can be released on its own. Parts 1 to 7 need no AI. Parts 4 and 5 nee
 - [x] 4.21 "Photos that are gone" on "This phone". Nothing is dropped by time
 - [x] 4.22 States "In the trash of Arciva" and "Deleted in Arciva" for photos of the phone
 - [x] 4.23 The library remembers server and account. Another server: empty library, or take over with new IDs. Another account: empty library
+- [x] 4.26 Two people with one phone who both move to another server: each is only offered the library of the same email. One of another email only after its user names it, and without a hint whether there is one
 - [x] 4.24 After the upload, the interface puts a photo into every project it has on the phone, and sends the changes of each project
 - [x] 4.25 Changes of a photo whose project was deleted wait on the phone, and "gone" drops none of them
 - [x] 4.11 Tests: restart with waiting changes, photo deleted or moved in the gallery, same file from a computer, second account

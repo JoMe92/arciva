@@ -124,12 +124,17 @@ export class FakePhone {
     this.tell('changed')
   }
 
-  private call(plugin: string, method: string, options: { steps: Step[]; ids: string[] }) {
+  private call(
+    plugin: string,
+    method: string,
+    options: { steps: Step[]; ids: string[]; email: string }
+  ) {
     if (plugin === 'ArcivaBackup') {
       const account = this.rulesOf === undefined ? this.scope?.split(' ').at(-1) : this.rulesOf
       return { rules: this.rules, account: account || null }
     }
     if (method === 'run') return { results: this.run(options.steps) }
+    if (method === 'loginMark') return { mark: `mark of ${options.email.trim().toLowerCase()}` }
     if (method === 'refresh') return { added: 0, gone: 0, back: 0, replaced: 0, left: 0 }
     if (method === 'checksum') {
       for (const id of options.ids)

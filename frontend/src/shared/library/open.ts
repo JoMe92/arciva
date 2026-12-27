@@ -6,13 +6,14 @@ import { Library } from './library'
 import { keptChanges } from './outboxRows'
 import { status } from './rows'
 import { onSync, stopSync, sync, syncSoon, waitingChanges } from './sync'
-import { otherLibraries, takeOver } from './takeOver'
+import { noteLogin, otherLibraries, takeOver } from './takeOver'
 
 /** The library that is open now, one at a time. Loaded only in an app that has the plugin. */
 
 export {
   dropChanges,
   keptChanges,
+  noteLogin,
   onSync,
   otherLibraries,
   photosInState,

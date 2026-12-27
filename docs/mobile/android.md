@@ -84,6 +84,7 @@ The phone keeps photos, projects and changes itself, so that they can be rated a
 | `GalleryCompare.kt` | Finds the files of the rows in the gallery again. Knows nothing of Android. |
 | `LibraryRows.kt` | The rows, and how two of them become one |
 | `Library.kt` | Whose library it is, compares it with the gallery, computes checksums |
+| `LoginMark.kt` | A mark of the email, to offer a library only to the same login after a change of the server |
 | `BackupLibrary.kt` | The library for a run of the backup |
 | `LibraryPictures.kt` | Answers `/_phone/library/<id>` |
 | `LibraryPlugin.kt` | The plugin `ArcivaLibrary` |

@@ -110,6 +110,14 @@ const texts: Texts = {
   'They stay locked on this phone. You can still take them over under “This phone”.':
     'Sie bleiben gesperrt auf diesem Handy. Unter „Dieses Handy“ kannst du sie später noch übernehmen.',
 
+  // features/phone/OtherLogin.tsx
+  'Take over photos of another login…': 'Fotos einer anderen Anmeldung übernehmen…',
+  'Photos of another login': 'Fotos einer anderen Anmeldung',
+  'Did you use Arciva on this phone with another email before you changed the server? Enter it to take over the projects, stars and edits of that time.':
+    'Hast du Arciva auf diesem Handy vor dem Wechsel des Servers mit einer anderen E-Mail benutzt? Gib sie ein, um die Projekte, Sterne und Bearbeitungen aus dieser Zeit zu übernehmen.',
+  'Email of the other login': 'E-Mail der anderen Anmeldung',
+  'There is nothing to take over for this email.': 'Für diese E-Mail gibt es nichts zu übernehmen.',
+
   // features/phone/ReplacedDialog.tsx
   'Changed by another app': 'Von einer anderen App geändert',
   'Delete edits': 'Bearbeitungen löschen',

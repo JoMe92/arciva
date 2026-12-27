@@ -111,6 +111,12 @@ class LibraryPlugin : Plugin() {
         JSObject().put("ids", JSONObject(sums))
     }
 
+    /** See `LoginMark`. The answer never says which address it was. */
+    @PluginMethod
+    fun loginMark(call: PluginCall) = answer(call, rows) {
+        JSObject().put("mark", LoginMark.of(context, call.getString("email") ?: throw Refused("Whose login?")))
+    }
+
     @PluginMethod
     fun status(call: PluginCall) = answer(call, rows) {
         val scope = library.scope()

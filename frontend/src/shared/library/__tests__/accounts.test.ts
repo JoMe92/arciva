@@ -282,6 +282,80 @@ describe('whose session it is', () => {
   })
 })
 
+describe('two people who move to another server with one phone', () => {
+  const [mine, theirs] = ['me@example.com', 'other@example.com']
+  const titles = (scope: string) =>
+    phone.rows<{ title: string }>('SELECT title FROM projects WHERE scope = ?', scope)
+
+  beforeEach(async () => {
+    phone.photo({ id: ONE, rule: 'camera' })
+    phone.rules = [ruleFor(P)]
+    const first = await start(phone, server)
+    await first.ask(...mark(P, [ONE], { rating: 5 }))
+
+    phone.scope = 'server other'
+    server.projects.clear()
+    server.project(Q, 'Surprise')
+    phone.photo({ id: TWO, rule: 'chats' })
+    phone.rules = [ruleFor(Q, { id: 'chats', title: 'Surprise' })]
+    const second = await start(phone, server, 'other', theirs)
+    await second.ask(...mark(Q, [TWO], { rating: 3 }))
+    server.projects.clear()
+    phone.rules = []
+  })
+
+  it('are only offered their own library', async () => {
+    phone.scope = 'second other'
+    const second = await start(phone, server, 'other', theirs)
+    const offered = await second.otherLibraries()
+    expect(offered.map(({ scope }) => scope)).toEqual(['server other'])
+    await expect(second.takeOverLibrary('server account')).rejects.toThrow()
+    await second.takeOverLibrary('server other')
+    expect(titles('second other')).toEqual([{ title: 'Surprise' }])
+    expect(await second.otherLibraries()).toEqual([])
+
+    phone.scope = 'second account'
+    const first = await start(phone, server, 'account', mine)
+    expect((await first.otherLibraries()).map(({ scope }) => scope)).toEqual(['server account'])
+    await first.takeOverLibrary('server account')
+    expect(titles('second account')).toEqual([{ title: 'Trip' }])
+  })
+
+  it('hear nothing of a library with another email, until they name it', async () => {
+    phone.scope = 'second account'
+    const { otherLibraries, librariesOf, takeOverLibrary } = await start(
+      phone,
+      server,
+      'account',
+      'new@example.com'
+    )
+    expect(await otherLibraries()).toEqual([])
+    expect(await librariesOf('wrong@example.com')).toEqual([])
+    const [{ scope }] = await librariesOf(' Me@Example.com')
+    expect(scope).toBe('server account')
+    await expect(takeOverLibrary(scope)).rejects.toThrow()
+    await expect(takeOverLibrary(scope, theirs)).rejects.toThrow()
+    await takeOverLibrary(scope, mine)
+    expect(titles('second account')).toEqual([{ title: 'Trip' }])
+    expect(await librariesOf(mine)).toEqual([])
+  })
+
+  it('hear nothing of another account of the same server, also if they name it', async () => {
+    phone.scope = 'server third'
+    const { otherLibraries, librariesOf } = await start(phone, server, 'third', 'new@example.com')
+    expect(await otherLibraries()).toEqual([])
+    expect(await librariesOf(mine)).toEqual([])
+  })
+
+  it('hear nothing of a library that does not say whose it is', async () => {
+    phone.db.exec("DELETE FROM facts WHERE name = 'login'")
+    phone.scope = 'second account'
+    const { otherLibraries, librariesOf } = await start(phone, server, 'account', mine)
+    expect(await otherLibraries()).toEqual([])
+    expect(await librariesOf(mine)).toEqual([])
+  })
+})
+
 describe('a library that was taken over', () => {
   beforeEach(async () => {
     phone.photo({ id: ONE, rule: 'camera' })
@@ -293,7 +367,7 @@ describe('a library that was taken over', () => {
     phone.rules = []
   })
 
-  it('is not offered again, and still to another account', async () => {
+  it('is not offered again, and still to another account of the same login', async () => {
     const { otherLibraries, takeOverLibrary } = await start(phone, server)
     const [{ scope }] = await otherLibraries()
     await takeOverLibrary(scope)

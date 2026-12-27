@@ -221,7 +221,8 @@ fn angle(image: &RgbImage) -> Option<f64> {
     let all = weight(&level) + weight(&upright);
     let (across, down) = (width as f32 / 2.0, height as f32 / 2.0);
 
-    let standing = lines(&upright, across, down).filter(|_| weight(&upright) > 0.1 * all);
+    let standing =
+        lines(&upright, across, down, CONVERGENCE_STEPS).filter(|_| weight(&upright) > 0.1 * all);
     let certain = |found: &Lines| {
         found.lead > 1.2
             && found.clarity > 1.8
@@ -229,11 +230,12 @@ fn angle(image: &RgbImage) -> Option<f64> {
             && found.convergence.abs() < 0.4
     };
     let found = standing.filter(certain).or_else(|| {
-        lines(&level, down, across).filter(|found| {
+        let convergence = lines(&level, down, across, CONVERGENCE_STEPS)?.convergence;
+        lines(&level, down, across, 0).filter(|found| {
             found.lead > 1.5
                 && found.clarity > 2.5
                 && found.share > 0.4
-                && found.convergence.abs() < 0.07
+                && convergence.abs() < 0.07
                 && weight(&level) > 0.1 * all
         })
     })?;
@@ -307,8 +309,9 @@ fn edges(image: &RgbImage, width: u32, height: u32) -> [Vec<Edge>; 2] {
 ///
 /// Edges are moved along their line to the middle of the photo, for every angle and every
 /// convergence. At the right ones, those of a line all arrive at the same spot, which the sum
-/// of squares rewards. `half` is half of the photo across the lines, `reach` along them.
-fn lines(edges: &[Edge], half: f32, reach: f32) -> Option<Lines> {
+/// of squares rewards. `half` is half of the photo across the lines, `reach` along them. Without
+/// `convergences`, the lines have to be parallel.
+fn lines(edges: &[Edge], half: f32, reach: f32, convergences: i32) -> Option<Lines> {
     let angles = (2 * SEARCHED + 1) as usize;
     let spots = (2.0 * half) as usize + 4;
     let slants: Vec<f32> = (-SEARCHED..=SEARCHED)
@@ -319,7 +322,9 @@ fn lines(edges: &[Edge], half: f32, reach: f32) -> Option<Lines> {
     // For every angle: the score, the convergence it belongs to, and the weight on its lines.
     let mut best = vec![(0f64, 0f64, 0f64); angles];
     let mut sums = vec![0f32; spots * angles];
-    for step in -CONVERGENCE_STEPS..=CONVERGENCE_STEPS {
+    // Parallel lines come first: a few lines fit nearly as well to many convergences.
+    let steps = (0..=2 * convergences).map(|n| if n % 2 == 0 { n / 2 } else { -(n + 1) / 2 });
+    for step in steps {
         let convergence = step as f32 * CONVERGENCE_STEP;
         let grows = convergence / half;
         // The lines would meet in the photo or close to it.
@@ -343,7 +348,7 @@ fn lines(edges: &[Edge], half: f32, reach: f32) -> Option<Lines> {
         }
         for (row, best) in sums.chunks_exact(spots).zip(best.iter_mut()) {
             let score = row.iter().map(|sum| (sum * sum) as f64).sum::<f64>();
-            if score > best.0 {
+            if score > 1.05 * best.0 {
                 let weight = row.iter().sum::<f32>() as f64;
                 *best = (score, convergence as f64, weight);
             }
@@ -413,14 +418,28 @@ mod tests {
         })
     }
 
+    /// A pattern of 600 × 400 around the middle, with soft edges like those in a photo.
+    fn drawn(level: impl Fn(f64, f64) -> u8) -> RgbImage {
+        RgbImage::from_fn(600, 400, |x, y| {
+            let parts = (0..16).map(|part| {
+                let (across, down) = ((part % 4) as f64 / 4.0, (part / 4) as f64 / 4.0);
+                level(x as f64 + across - 300.0, y as f64 + down - 200.0) as u32
+            });
+            Rgb([(parts.sum::<u32>() / 16) as u8; 3])
+        })
+    }
+
     /// A wall of bricks, turned counterclockwise.
     fn bricks(degrees: f64) -> RgbImage {
         let (sin, cos) = degrees.to_radians().sin_cos();
-        RgbImage::from_fn(600, 400, |x, y| {
-            let (x, y) = (x as f64 - 300.0, y as f64 - 200.0);
+        drawn(|x, y| {
             let (u, v) = (x * cos - y * sin + 1000.0, x * sin + y * cos + 1000.0);
             let joint = v % 25.0 < 3.0 || (u + (v / 25.0).floor() * 30.0) % 60.0 < 3.0;
-            Rgb(if joint { [200; 3] } else { [110; 3] })
+            if joint {
+                200
+            } else {
+                110
+            }
         })
     }
 
@@ -477,13 +496,16 @@ mod tests {
     /// counterclockwise. `together` lets the columns run together towards the top.
     fn facade(degrees: f64, joints: f64, together: f64) -> RgbImage {
         let (sin, cos) = degrees.to_radians().sin_cos();
-        RgbImage::from_fn(600, 400, |x, y| {
-            let (x, y) = (x as f64 - 300.0, y as f64 - 200.0);
+        drawn(|x, y| {
             let (u, v) = (x * cos - y * sin, x * sin + y * cos);
             let column = u / (1.0 + together * v / 200.0) + 1000.0;
             let joint = v + u * joints.to_radians().tan() + 1000.0;
             let dark = column % 40.0 < 14.0 || joint % 50.0 < 4.0;
-            Rgb(if dark { [70; 3] } else { [190; 3] })
+            if dark {
+                70
+            } else {
+                190
+            }
         })
     }
 
@@ -507,9 +529,13 @@ mod tests {
 
     #[test]
     fn a_horizon_becomes_level() {
-        let sea = RgbImage::from_fn(600, 400, |x, y| {
-            let edge = 180.0 + (x as f64 - 300.0) * 2f64.to_radians().tan();
-            Rgb(if (y as f64) < edge { [200; 3] } else { [70; 3] })
+        let sea = drawn(|x, y| {
+            let edge = x * 2f64.to_radians().tan() - 20.0;
+            if y < edge {
+                200
+            } else {
+                70
+            }
         });
         let found = angle(&sea).unwrap();
         assert!((found - 2.0).abs() < 0.2, "{found}");
@@ -518,9 +544,13 @@ mod tests {
     #[test]
     fn uncertain_angles_are_left_out() {
         // Slanted lines without anything upright.
-        let roof = RgbImage::from_fn(600, 400, |x, y| {
-            let line = y as f64 + (x as f64) * 25f64.to_radians().tan();
-            Rgb(if line % 30.0 < 8.0 { [60; 3] } else { [180; 3] })
+        let roof = drawn(|x, y| {
+            let line = y + x * 25f64.to_radians().tan() + 1000.0;
+            if line % 30.0 < 8.0 {
+                60
+            } else {
+                180
+            }
         });
         assert_eq!(angle(&roof), None);
         // As far as this, a photo is meant to lean.

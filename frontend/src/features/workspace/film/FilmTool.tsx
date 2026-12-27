@@ -327,7 +327,7 @@ function PickEnds({
             aria-pressed={picking === end}
             disabled={cropping || local.working}
             onClick={() => local.selectTool(picking === end ? null : { type: 'film', end })}
-            className={`${buttonClasses} aria-pressed:border-text aria-pressed:bg-surface-muted`}
+            className={`${buttonClasses} px-2 aria-pressed:border-text aria-pressed:bg-surface-muted`}
           >
             <DropperIcon className="h-4 w-4" />
             {pick}

@@ -112,7 +112,7 @@ export function useAutoAdjust({
       } else if (action === 'auto_crop') {
         // It can go wrong, and an own crop is gone, so "Undo" is beside it.
         const [id] = Object.keys(after)
-        const angle = `${formatNumber(Math.abs(after[id].crop.rotation), 1)}°`
+        const angle = `${formatNumber(Math.abs(after[id].crop.rotation))}°`
         notify({
           message: isUncropped(before[id])
             ? t('Straightened by {angle}.', { angle })

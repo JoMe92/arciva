@@ -18,6 +18,12 @@ const facts = (metadata: Record<string, unknown> | null, taken_at?: string) =>
     ).map((fact) => [fact.label, fact.value.replace(/\u00a0/g, ' ')])
   )
 
+it('keeps the rows of what every photo has while the details are on their way', () => {
+  const waiting = buildPhotoFacts(undefined, photo, true).filter(({ value }) => value === '…')
+  expect(waiting.map(({ label }) => label)).toEqual(['Place', 'Dimensions', 'File size'])
+  expect(buildPhotoFacts(undefined, photo).some(({ value }) => value === '…')).toBe(false)
+})
+
 it('names the format of the file', () => {
   const type = (name: string, kind: string) =>
     buildPhotoFacts(undefined, { name, type: kind }).find((fact) => fact.label === 'File type')

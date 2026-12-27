@@ -106,8 +106,11 @@ export function buildPhotoFacts(
     type: string
     capturedAt?: string | null
     importedAt?: string | null
-  }
+  },
+  /** The details are on their way. What every photo has keeps its row until then. */
+  waiting = false
 ): InspectorField[] {
+  const later = waiting && !detail ? '…' : null
   const metadata = detail?.metadata
   // The file only knows the scanner, or the camera that took a picture of the film.
   const film = detail?.film
@@ -122,7 +125,7 @@ export function buildPhotoFacts(
       // Not the date in the file, which may be corrected.
       moment(detail ? captureTime(detail.taken_at) : photo.capturedAt) ?? t('Unknown'),
     ],
-    [t('Place'), detail ? formatPlace(detail) : null],
+    [t('Place'), detail ? formatPlace(detail) : later],
     [t('Camera'), film?.camera || asText(pick(metadata, ['model', 'cameramodelname']))],
     [
       t('Lens'),
@@ -137,7 +140,7 @@ export function buildPhotoFacts(
     [t('Scanner'), film?.scanner || null],
     [
       t('Dimensions'),
-      detail?.width && detail.height ? formatSize(detail.width, detail.height) : null,
+      detail?.width && detail.height ? formatSize(detail.width, detail.height) : later,
     ],
     [t('File name'), detail?.original_filename ?? photo.name],
     [t('File type'), fileType(detail?.original_filename ?? photo.name, photo.type)],
@@ -153,7 +156,7 @@ export function buildPhotoFacts(
           ? t('It is not known whether this is from your phone')
           : null,
     ],
-    [t('File size'), detail ? formatBytes(detail.size_bytes) : null],
+    [t('File size'), detail ? formatBytes(detail.size_bytes) : later],
     [t('Keywords'), detail?.keywords?.join(', ') || null],
     [t('Copyright'), detail?.copyright || null],
     [t('Import date'), moment(photo.importedAt)],

@@ -358,12 +358,13 @@ export function InspectorPanel({
                   open={keyDataOpen}
                   onToggle={() => setKeyDataOpen((open) => !open)}
                 >
+                  {/* The rows that wait show it. A line of its own would move them. */}
+                  {metadataLoading ? (
+                    <p role="status" className="sr-only">
+                      {t('Loading details…')}
+                    </p>
+                  ) : null}
                   <div className="mb-3 space-y-2 empty:hidden">
-                    {metadataLoading ? (
-                      <p role="status" className="text-xs text-[var(--text-muted,#6B645B)]">
-                        {t('Loading details…')}
-                      </p>
-                    ) : null}
                     {metadataError ? (
                       <p role="alert" className="message message--danger">
                         {metadataError}
@@ -421,7 +422,7 @@ export function InspectorPanel({
                       <KeyDataGrid rows={metadataRows} />
                     ) : (
                       <p className="text-sm text-[var(--text-muted,#6B645B)]">
-                        {t('The file has no other metadata.')}
+                        {metadataLoading ? '…' : t('The file has no other metadata.')}
                       </p>
                     )
                   ) : (

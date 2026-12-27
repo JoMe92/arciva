@@ -62,7 +62,7 @@ export default function SegmentedChoice<T extends string>({
         <label
           key={value}
           onClick={leaveChoice}
-          className={`flex ${wraps ? 'min-h-control flex-auto px-3' : 'h-control'} cursor-pointer items-center justify-center rounded-full text-center text-body leading-tight has-disabled:cursor-default has-disabled:opacity-50 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus ${look.choice}`}
+          className={`flex ${wraps ? 'min-h-control min-w-control flex-auto px-2' : 'h-control'} cursor-pointer items-center justify-center rounded-full text-center text-body leading-tight has-disabled:cursor-default has-disabled:opacity-50 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus ${look.choice}`}
         >
           <input
             type="radio"

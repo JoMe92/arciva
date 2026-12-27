@@ -153,7 +153,7 @@ class BackupSettings(private val stored: SharedPreferences, private val server: 
         get() {
             val all = JSONArray(stored.getString("imports", "[]"))
             return (0 until all.length()).map(all::getJSONObject).map {
-                ImportFolder(it.getString("path"), it.getString("account"), it.text("project"), it.text("title"))
+                ImportFolder(it.getString("path"), it.getString("account"), it.text("project"), it.text("title"), it.optBoolean("card"))
             }
         }
 
@@ -164,10 +164,13 @@ class BackupSettings(private val stored: SharedPreferences, private val server: 
     fun importsMobile(account: String) = owners.of(nameOf(account))?.firstOrNull()?.mobileData ?: false
 
     /** The backup sends these photos also if it is off for all others. */
-    fun addImport(account: String, path: String, project: String?, title: String?) {
-        val all = imports.filterNot { it.path == path } + ImportFolder(path, account, project, title)
+    fun addImport(account: String, path: String, project: String?, title: String?, isCard: Boolean) {
+        val (same, others) = imports.partition { it.path == path }
+        // Copies of an earlier import may still wait in the same folder.
+        val all = others + ImportFolder(path, account, project, title, isCard && same.all { it.isCard })
         val json = all.map {
             JSONObject().put("path", it.path).put("account", it.account).put("project", it.project).put("title", it.title)
+                .put("card", it.isCard)
         }
         stored.edit(commit = true) { putString("imports", JSONArray(json).toString()) }
     }

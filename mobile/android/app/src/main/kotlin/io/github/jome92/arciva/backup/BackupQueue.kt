@@ -1,5 +1,7 @@
 package io.github.jome92.arciva.backup
 
+import java.util.Locale
+
 /** A file in the gallery of the phone. */
 interface GalleryFile : SourceFile {
     val albumId: String
@@ -9,8 +11,17 @@ interface GalleryFile : SourceFile {
     val added: Long
 }
 
-/** Photos of a card that were copied to the phone, and the project they belong to. */
-class ImportFolder(val path: String, val account: String, val project: String?, val title: String?)
+/**
+ * Photos of a card that were copied to the phone, and the project they belong to. `isCard` is false if
+ * the photos can be of a phone, and for copies of earlier versions, which did not note it.
+ */
+class ImportFolder(
+    val path: String,
+    val account: String,
+    val project: String?,
+    val title: String?,
+    val isCard: Boolean = false,
+)
 
 /** A file of this phone, and what should happen with it. */
 class Queued(
@@ -22,6 +33,7 @@ class Queued(
     /** Whether it may be sent on a metered network. */
     val mobileData: Boolean,
     override val asked: Boolean,
+    override val origin: FileOrigin = file.origin,
 ) : SourceFile by file
 
 /** Finds out which files the backup should send, and where they belong. */
@@ -56,8 +68,10 @@ class BackupQueue(
                 // Somebody has asked for the import of a card. That counts more than a rule.
                 val copied = importOf(photo.folder, imports)
                 if (copied != null) {
+                    val inside = photo.folder?.removePrefix(copied.path)
                     return@mapNotNull Queued(
                         photo, null, copied.project, copied.title, importsMobile, asked = copied.project != null,
+                        origin = if (copied.isCard && !isOfPhone(inside)) FileOrigin.CARD else FileOrigin.FOLDER,
                     )
                 }
                 val rule = BackupRules.of(rules, photo.albumId, photo.isCamera)
@@ -79,9 +93,16 @@ class BackupQueue(
         fun importOf(folder: String?, imports: List<ImportFolder>) =
             folder?.let { imports.firstOrNull { import -> it.isIn(import.path) } }
 
+        /** Phones also save into these folders on a memory card. Cameras have other names there. */
+        fun isOfPhone(folder: String?) =
+            folder.orEmpty().split('/').any { it.lowercase(Locale.ROOT) in OF_PHONE }
+
+        private val OF_PHONE = setOf("camera", "screenshots")
+
         fun originOf(folder: String?) = when {
             folder == null -> FileOrigin.GALLERY
-            folder.isIn(IMPORTS) -> FileOrigin.CARD
+            // Only its import knows more, see `of`.
+            folder.isIn(IMPORTS) -> FileOrigin.FOLDER
             SAVED.any { folder.isIn(it) } -> FileOrigin.SAVED
             else -> FileOrigin.GALLERY
         }

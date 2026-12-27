@@ -72,7 +72,7 @@ from backend.app.services.given_up import may_be_tried, note_given_up
 from backend.app.services.moving.arrival import bring_over
 from backend.app.services.moving.catalogs import delete_old_moves
 from backend.app.services.photo_analysis import analyze_forever, queue_imported
-from backend.app.services import photo_scan
+from backend.app.services import photo_scan, photo_source
 from backend.app.services.photo_vectors import store_forever
 from backend.app.services.photo_index import (
     build_index,
@@ -93,7 +93,7 @@ from backend.app.services.derivatives import (
     store_derivative,
 )
 from backend.app.services.metadata_states import changed_states
-from backend.app.services.pairing import match_all_projects, pair_photos
+from backend.app.services.pairing import match_all_projects, match_pixels, pair_photos
 from backend.app.services.known_files import remember_files
 from backend.app.services.trash import delete_expired, tidy_unfinished_uploads
 from backend.app.utils.assets import detect_asset_format
@@ -886,6 +886,7 @@ async def match_all_pairs(ctx):
     """Find the pairs that earlier versions looked for when a project was opened."""
     async with SessionLocal() as db:
         await match_all_projects(db)
+        await match_pixels(db)
 
 
 async def refresh_statistics(ctx):
@@ -1031,6 +1032,7 @@ async def startup(ctx):
         await leases.try_again(db, helpers.DEVELOP)
         known = list(await db.scalars(select(models.Lease.id)))
     await asyncio.to_thread(shared_work.delete_other_files, known)
+    await photo_source.doubt_at_start()
     ctx["analysis"] = asyncio.create_task(analyze_forever())
     ctx["words"] = asyncio.create_task(word_preparation.prepare_forever(IMPORTS.pause))
     ctx["vectors"] = asyncio.create_task(store_forever())

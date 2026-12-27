@@ -3,12 +3,15 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import ThisPhone from '../ThisPhone'
+import { askAboutPhoneAi } from '../../features/phone/aiQuestion'
 import type { BackupRule, BackupStatus } from '../../shared/backup'
 import { ThemeProvider } from '../../shared/theme'
 
 vi.mock('../../features/auth/AuthContext', () => ({
   useAuth: () => ({ user: { id: 'user' }, logout: vi.fn() }),
 }))
+
+vi.mock('../../features/phone/aiQuestion', () => ({ askAboutPhoneAi: vi.fn() }))
 
 const app = window as Window & { Capacitor?: unknown }
 let status: BackupStatus
@@ -219,6 +222,50 @@ it('starts the first backup of a new rule as a transfer of its own', async () =>
   fireEvent.click(screen.getByRole('checkbox', { name: /Screenshots/ }))
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(calls).toContainEqual(['run', { rule: 'r2' }]))
+})
+
+it('leads to sorting out, if the server can do it and has photos of a phone', async () => {
+  const answer = vi.mocked(fetch).getMockImplementation()!
+  let features = ['phone-ai']
+  vi.mocked(fetch).mockImplementation(async (input, init) => {
+    const url = String(input)
+    if (url.endsWith('/v1/features')) return Response.json({ features })
+    if (url.endsWith('/v1/assets/sort-out'))
+      return Response.json({
+        everything: { photos: 40, bytes: 2 ** 30 },
+        suggested: { photos: 6, bytes: 1 },
+      })
+    return answer(input, init)
+  })
+  const { unmount } = show()
+  const card = await screen.findByRole('region', { name: 'Sort out phone photos' })
+  expect(card).toHaveTextContent('40 photos from your phone in Arciva, 1 GB.')
+  expect(card).toHaveTextContent('The AI suggests to delete 6 photos.')
+  expect(within(card).getByRole('link')).toHaveAttribute('href', '/sort-out')
+  unmount()
+  features = []
+  show()
+  await screen.findByRole('region', { name: 'Everyday' })
+  expect(screen.queryByRole('region', { name: 'Sort out phone photos' })).toBeNull()
+})
+
+it('asks about the AI after the first rule only', async () => {
+  vi.mocked(askAboutPhoneAi).mockClear()
+  const { unmount } = show()
+  const add = async (button: string) => {
+    fireEvent.click(await screen.findByRole('button', { name: button }))
+    const dialog = within(await screen.findByRole('dialog'))
+    fireEvent.click(dialog.getByLabelText(/Screenshots/))
+    fireEvent.click(dialog.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  }
+  await add('Add rule')
+  expect(askAboutPhoneAi).not.toHaveBeenCalled()
+  unmount()
+  status.rules = []
+  show()
+  await add('Set up the backup')
+  expect(askAboutPhoneAi).toHaveBeenCalledOnce()
 })
 
 it('closes the dialog of a rule without waiting for the count of its photos', async () => {

@@ -124,6 +124,8 @@ describe('waiting', () => {
       'features/devices/DeviceMap.tsx': 1,
       'features/hub/ImageHubBrowser.tsx': 2,
       'features/hub/components/DateTree.tsx': 2,
+      // On the dark ground of a photo, where the muted grey of `Loading` cannot be read.
+      'features/hub/components/OneByOne.tsx': 1,
       // The button for more of them.
       'features/hub/components/ProjectList.tsx': 1,
       'features/workspace/components/InspectorPanel.tsx': 1,

@@ -110,18 +110,22 @@ Each part can be released on its own. Parts 1 to 7 need no AI. Parts 4 and 5 nee
 - [x] 7.5 Filter and search words for kinds, change by hand
 
 ## 8. Suggested deletions
-- [ ] 8.1 Consent for phone photos as a setting of the account on the server, checked wherever photos are sent to the AI. A photo waits until its kind is known
-- [ ] 8.12 The app asks once about the AI for phone photos, at the first rule of a backup, and sets the setting of the account
-- [ ] 8.11 `assets.keep`, for both files of a pair, untouched by analyses, and carried by the archive of a project
-- [ ] 8.2 The analysis answers kind, number and reason for phone photos. Measure the limit with test photos
-- [ ] 8.3 `photo_analyses.discard`, suggestion in the answers of the API with a default for older servers
-- [ ] 8.4 Suggested X on tiles and in the large view, the reason at the photo, "Keep"
-- [ ] 8.5 Never for documents except accident and copy, never for named people or, without their recognition, for photos with a person, never for other origins, never while edits follow
-- [ ] 8.6 Phone photos wait behind other photos, newest first
-- [ ] 8.7 View "Sort out" with groups, sizes and the existing selection
-- [ ] 8.8 On a phone: one by one with a swipe
-- [ ] 8.9 The assistant can answer why a photo has a suggestion
-- [ ] 8.10 Tests: second account, RAW and JPEG, rated photo loses the suggestion, no suggestion until the edits that follow have arrived, trash and undo
+- [x] 8.1 Consent for phone photos as a setting of the account on the server, checked wherever photos are sent to the AI. A photo waits until its kind is known
+- [x] 8.12 The app asks once about the AI for phone photos, at the first rule of a backup, and sets the setting of the account
+- [x] 8.13 Descriptions count like the photo: search, service for texts, assistant and its earlier messages
+- [x] 8.14 The app says for each file where it comes from. What an earlier app sends, or has sent, is of unknown origin
+- [x] 8.15 The two files of a Pixel are one shot, and a RAW file waits for a JPEG file that was not read yet
+- [x] 8.16 After an update, the app asks if there is a rule and no answer. An answer that got lost does not leave a "yes" behind
+- [x] 8.11 `assets.keep`, for both files of a pair, untouched by analyses, and carried by the archive of a project
+- [x] 8.2 The analysis answers kind, number and reason for phone photos. Measure the limit with test photos (measured with free and generated photos)
+- [x] 8.3 `photo_analyses.discard`, suggestion in the answers of the API with a default for older servers
+- [x] 8.4 Suggested X on tiles and in the large view, the reason at the photo, "Keep"
+- [x] 8.5 Never for documents except accident, never for named people or, without their recognition, for photos with a person, never for other origins, never while edits follow
+- [x] 8.6 Phone photos wait behind other photos, newest first
+- [x] 8.7 View "Sort out" with groups, sizes and the existing selection
+- [x] 8.8 On a phone: one by one with a swipe
+- [x] 8.9 The assistant can answer why a photo has a suggestion
+- [x] 8.10 Tests: second account, RAW and JPEG, rated photo loses the suggestion, no suggestion until the edits that follow have arrived, trash and undo
 
 ## 9. Delete from the phone
 - [ ] 9.2 "Also what I deleted in Arciva" in "Free up space", for Android
@@ -129,4 +133,5 @@ Each part can be released on its own. Parts 1 to 7 need no AI. Parts 4 and 5 nee
 
 ## 10. Later
 - [ ] 10.2 Android: read only what is new in the gallery for the queue of the backup, too. With 50,000 photos, reading all of them takes 16.5 s of each run of the closed app, and the comparison with the library 7.6 s (profile on the Redmi A3, 2026-12-27)
+- [ ] 10.3 Android: the login is lost if the app is killed within about 30 seconds after it, as the browser of Android writes cookies to the drive late. Try `CookieManager.flush()` after the login
 - [ ] 10.1 The same rules, state, local library and deletion for the iPhone

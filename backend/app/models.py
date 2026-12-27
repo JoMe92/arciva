@@ -463,7 +463,8 @@ class Asset(Base):
         String(64), nullable=True, unique=False
     )
     reference_count: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
-    # "phone" if the backup of a phone sent it, "not-phone" if a user took that back.
+    # "phone" if the backup of a phone sent it, "not-phone" if a user took that back,
+    # "unknown" if a restored backup did not know the photo.
     # NULL means that nobody has said. The filter `origin` is something else.
     source: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)
     # What a photo of a phone shows: photo, screenshot, document, note or received.
@@ -472,6 +473,11 @@ class Asset(Base):
     kind_by: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)
     # The user wants to keep it, so that no analysis suggests to delete it.
     keep: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True)
+    # The AI needs at least this answer, "photos" or "yes", because of another file of the
+    # shot or a source of the merged photo that is gone by now. "said" was "yes" before the
+    # user said what this photo shows, and "doubt" is "yes" until the user says that it is
+    # not from a phone. See `ai_consent`.
+    needs_consent: Mapped[Optional[str]] = mapped_column(String(8), nullable=True)
     # True until the edits that the phone has announced with the upload are here.
     edits_pending: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True)
     # A ThumbHash as text, for a blurred tile while the picture is not loaded.

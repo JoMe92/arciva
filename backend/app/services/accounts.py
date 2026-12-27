@@ -25,6 +25,7 @@ logger = logging.getLogger("arciva.accounts")
 _SETTINGS_OF_ACCOUNTS = (
     "stack_pairs",
     "photo_analysis",
+    "photo_analysis_phone",
     "photo_search",
     "photo_search_problem",
     "image_hub",

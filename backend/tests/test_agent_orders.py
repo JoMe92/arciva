@@ -41,13 +41,14 @@ class Chat:
         self.asked = []
         self.answers = []
 
-    async def work(self, user_id, *, instructions, text, tools_url, key):
+    async def work(self, user_id, *, instructions, text, tools_url, key, before):
         from mcp import Client
         from mcp.client.streamable_http import (
             create_mcp_http_client,
             streamable_http_client,
         )
 
+        await before()
         self.asked.append(text)
         plan = self.plans.pop(0) if self.plans else []
         http = create_mcp_http_client(headers={"Authorization": f"Bearer {key}"})

@@ -14,6 +14,7 @@ import AuthGate from '../features/auth/AuthGate'
 import SecondFactorGate from '../features/auth/SecondFactorGate'
 import Agent from '../features/agent/Agent'
 import TakenOverNotice from '../features/devices/TakenOverNotice'
+import PhoneAiQuestion from '../features/phone/PhoneAiQuestion'
 import PhoneQuestions from '../features/phone/PhoneQuestions'
 import { LibraryUpdates } from '../features/hub/libraryUpdates'
 import CardStatus from '../features/hub/components/CardStatus'
@@ -32,6 +33,7 @@ const Share = lazy(pages.share)
 const Trash = lazy(pages.trash)
 const ThisPhone = lazy(pages.thisPhone)
 const Similar = lazy(pages.similar)
+const SortOut = lazy(pages.sortOut)
 const People = lazy(pages.people)
 const WhereElse = lazy(pages.whereElse)
 const PhotoMap = lazy(pages.map)
@@ -69,6 +71,7 @@ const AppRoutes: React.FC = () => (
           <Route path="/trash" element={<Trash />} />
           <Route path="/this-phone" element={<ThisPhone />} />
           <Route path="/similar" element={<Similar />} />
+          <Route path="/sort-out" element={<SortOut />} />
           <Route path="/people" element={<People />} />
           <Route path="/where-else/:thingId" element={<WhereElse />} />
           <Route path="/map" element={<PhotoMap />} />
@@ -88,6 +91,7 @@ const AppRoutes: React.FC = () => (
     </PageBoundary>
     <Agent />
     <SharedIntoApp />
+    <PhoneAiQuestion />
     <AppMenu />
   </BrowserRouter>
 )

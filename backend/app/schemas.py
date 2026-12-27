@@ -188,6 +188,12 @@ class SecurityEventOut(BaseModel):
     created_at: UtcDatetime
 
 
+# For the photos of a phone: none, all, or without screenshots and documents.
+PhoneConsent = Literal["no", "photos", "yes"]
+# What a photo itself demands, see `ai_consent`.
+Needs = Literal["no", "photos", "said", "doubt", "yes"]
+
+
 class AiState(BaseModel):
     # "Claude Code" or "Codex", and who receives the photos.
     program: str
@@ -212,10 +218,20 @@ class AiState(BaseModel):
     failed: int
     # Of those that are done: judged by an earlier version, which kept no reasons.
     unexplained: int
+    # Whether the AI may see the photos of a phone, and whether the user has said so.
+    phone: PhoneConsent
+    phone_answered: bool
 
 
 class AiSwitch(BaseModel):
     enabled: bool
+    # Whom the page belongs to. In another tab, somebody else can have logged in.
+    account: Optional[UUID] = None
+
+
+class AiPhone(BaseModel):
+    consent: PhoneConsent
+    account: Optional[UUID] = None
 
 
 class AiProgram(BaseModel):
@@ -276,6 +292,21 @@ class AiOpinionPart(BaseModel):
     reason: Optional[str]
 
 
+# Why the owner of a phone may not need a picture any longer.
+DiscardReason = Literal["accident", "outdated", "short-lived", "no-content"]
+
+
+class AiWorth(BaseModel):
+    """Only for the photos of a phone: whether the owner still needs it."""
+
+    # How much the owner would miss it in a year, from 0 to 100.
+    missed: int
+    reason: Optional[DiscardReason]
+    sentence: str
+    # Arciva suggests to delete it. Whatever the user says about the photo ends that.
+    suggested: bool
+
+
 class AiOpinion(BaseModel):
     """What the suggested rating of a photo is based on."""
 
@@ -290,6 +321,7 @@ class AiOpinion(BaseModel):
     improve: List[str]
     judge: Optional[str]
     judged_at: Optional[UtcDatetime]
+    worth: Optional[AiWorth] = None
 
 
 class RatingBasis(BaseModel):
@@ -301,14 +333,16 @@ class RatingBasis(BaseModel):
     at: UtcDatetime
 
 
-# Whether the backup of a phone sent a photo, or a user took that mark back.
-PhotoSource = Literal["phone", "not-phone"]
+# Whether the backup of a phone sent a photo, or a user took that mark back. "unknown"
+# could be from a phone, and nobody can tell any more.
+PhotoSource = Literal["phone", "not-phone", "unknown"]
 PhotoKind = Literal["photo", "screenshot", "document", "note", "received"]
 # What lists show: photos of a phone, only those of one kind, or all others. Or all
 # photos except the screenshots and documents of a phone.
 SourceFilter = Literal[
     "phone",
     "not-phone",
+    "unknown",
     "phone:photo",
     "phone:screenshot",
     "phone:document",
@@ -362,6 +396,8 @@ class AlikePhotos(BaseModel):
 class AiSuggestion(BaseModel):
     rating: int
     pick: bool
+    # The owner of the phone will hardly miss it.
+    discard: bool = False
 
 
 class AiNote(BaseModel):
@@ -655,8 +691,9 @@ class UploadInitIn(BaseModel):
     folder: Optional[str] = Field(default=None, max_length=4000)
     # Finds a file that is already there, and errors on the way.
     sha256: Optional[Sha256] = None
-    # Only from the backup of a phone, for files of its gallery.
-    source: Optional[Literal["phone"]] = None
+    # From the app of a phone: "phone" for files of its gallery, "not-phone" for those of
+    # a card or drive, "unknown" if it cannot tell, as for those a user has picked.
+    source: Optional[Literal["phone", "not-phone", "unknown"]] = None
     # The ID that the phone gave the photo. A wish: the answer has the one that counts.
     asset_id: Optional[UUID] = None
     # For the project of the upload. Without one, they are ignored.
@@ -673,7 +710,10 @@ class PhonePhoto(BaseModel):
 class PhonePhotosIn(BaseModel):
     """Photos that the app backed up before it could say where they come from."""
 
-    files: list[PhonePhoto] = Field(max_length=1000)
+    files: list[PhonePhoto] = Field(default=[], max_length=1000)
+    # Checksums of files in the gallery that the app found on the server, for example
+    # after it was installed again. This only answers what nobody knew.
+    seen: list[Sha256] = Field(default=[], max_length=1000)
 
 
 class PhonePhotosOut(BaseModel):
@@ -958,6 +998,10 @@ class AssetDetail(BaseModel):
     # Suggested, which the user has not decided yet.
     ai_rating: Optional[int] = None
     ai_pick: bool = False
+    # A photo of a phone that the owner will hardly miss.
+    ai_discard: bool = False
+    # The user wants to keep it, so nothing is suggested.
+    keep: bool = False
     rating: int = 0
     color_label: ColorLabel = ColorLabel.NONE
     picked: bool = False
@@ -1803,6 +1847,8 @@ class HubAsset(BaseModel):
     pair_id: Optional[str] = None
     ai_rating: Optional[int] = None
     ai_pick: bool = False
+    # A photo of a phone that the owner will hardly miss.
+    ai_discard: bool = False
     rating: int = 0
     label: ColorLabel = ColorLabel.NONE
     projects: List[HubAssetProjectRef] = Field(default_factory=list)
@@ -2104,6 +2150,33 @@ class SourceChanged(BaseModel):
 class KindChange(PhotoIds):
     # Null lets Arciva find it out again.
     kind: Optional[PhotoKind]
+    # Only to take a change back: who had said it before. The others find it out again.
+    by: Optional[Literal["ai", "user"]] = None
+
+
+class KeepChange(PhotoIds):
+    keep: bool = True
+
+
+class KeepChanged(BaseModel):
+    # Also the other files of pairs. To take the change back.
+    changed: List[UUID]
+
+
+class SortOutGroup(BaseModel):
+    photos: int
+    bytes: int
+
+
+class SortOut(BaseModel):
+    """The photos of a phone, for a tidy-up."""
+
+    everything: SortOutGroup
+    # What the AI suggests to delete, and the photos of each kind.
+    suggested: SortOutGroup
+    kinds: Dict[PhotoKind, SortOutGroup]
+    # Nobody knows whether these are from the phone, so they are not in `everything`.
+    unknown: SortOutGroup
 
 
 class KindBefore(BaseModel):
@@ -3172,6 +3245,8 @@ class LibraryFilters(BaseModel):
     """
 
     search: Optional[_FilterText] = None
+    # The assistant does not find photos by a description that it may not read.
+    reader: Optional[Literal["assistant"]] = None
     types: Optional[List[str]] = None
     ratings: Optional[List[Annotated[int, Field(ge=0, le=5)]]] = None
     # "user": only stars the user has given, and not those the AI suggests.
@@ -3217,6 +3292,7 @@ class AlbumFilters(BaseModel):
     dateFrom: Optional[date] = None
     dateTo: Optional[date] = None
     aiPicks: Optional[Literal[True]] = None
+    aiDiscards: Optional[Literal[True]] = None
     origin: Optional[Literal["original", "export"]] = None
     source: Optional[SourceFilter] = None
     area: Optional[MapArea] = None

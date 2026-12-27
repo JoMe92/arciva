@@ -99,6 +99,28 @@ class BackupSettingsTest {
     }
 
     @Test
+    fun `an import is only of a card if every import into its folder was`() {
+        fun add(folder: String, isCard: Boolean) = settings.addImport("me", folder, null, null, isCard)
+        fun isCard(folder: String) = open().imports.single { it.path == folder }.isCard
+        add("DCIM/Arciva/Card", true)
+        add("DCIM/Arciva/Phone", false)
+        assertTrue(isCard("DCIM/Arciva/Card"))
+        assertFalse(isCard("DCIM/Arciva/Phone"))
+        // What was copied before can still wait there.
+        add("DCIM/Arciva/Phone", true)
+        assertFalse(isCard("DCIM/Arciva/Phone"))
+        add("DCIM/Arciva/Card", false)
+        assertFalse(isCard("DCIM/Arciva/Card"))
+        assertEquals(2, open().imports.size)
+    }
+
+    @Test
+    fun `an import of an earlier version could be of the phone`() {
+        stored.edit().putString("imports", """[{"path":"DCIM/Arciva/Old","account":"me"}]""").commit()
+        assertFalse(open().imports.single().isCard)
+    }
+
+    @Test
     fun `removing an offered rule does not touch the first account`() {
         settings.remove("you", "a")
         assertFirstGoesOn()

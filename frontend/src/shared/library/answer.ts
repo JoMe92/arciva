@@ -61,6 +61,7 @@ const NO_AI: AiState = {
   done: 0,
   failed: 0,
   unexplained: 0,
+  phone: 'no',
 }
 const NO_PROFILES: PhotoProfiles = {
   available: false,

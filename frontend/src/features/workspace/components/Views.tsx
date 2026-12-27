@@ -61,6 +61,7 @@ import {
   SuggestionBadge,
   SuggestionsContext,
 } from '../../ai/suggestions'
+import { openDiscard, PhotoDiscard } from '../../ai/discard'
 import { t, count as countOf } from '../../../shared/i18n'
 import { colorName } from '../../../shared/colorName'
 
@@ -472,6 +473,7 @@ function CompactThumbBadges({ photo, place }: { photo: Photo; place?: PhotoPlace
     photo.tag === 'None' &&
     !photo.hasEdits &&
     !suggestion &&
+    !openDiscard(photo) &&
     !fromPhone &&
     !place
   )
@@ -485,6 +487,7 @@ function CompactThumbBadges({ photo, place }: { photo: Photo; place?: PhotoPlace
         </span>
       ) : null}
       <SuggestionBadge suggestion={suggestion} onPhoto />
+      <PhotoDiscard photo={photo} onPhoto />
       {photo.picked ? <CheckIcon className="h-3.5 w-3.5" aria-label={t('Picked')} /> : null}
       {photo.hasEdits ? <span title={t('Has adjustments')}>±</span> : null}
       {place ? <PlaceSign place={place} /> : null}
@@ -1533,6 +1536,7 @@ export function DetailView({
                             </span>
                           ) : null}
                           <PhotoSuggestion photo={p} />
+                          <PhotoDiscard photo={p} />
                           {p.tag !== 'None' ? (
                             <span
                               className="h-2 w-2 rounded-full"
@@ -1644,6 +1648,7 @@ export function ThumbCaption({ p }: { p: Photo }) {
           </span>
         ) : null}
         <PhotoSuggestion photo={p} />
+        <PhotoDiscard photo={p} />
         {p.tag !== 'None' ? (
           <span
             role="img"

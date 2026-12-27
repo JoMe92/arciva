@@ -94,7 +94,7 @@ class BackupWork(
             BackupRun.doubt(log, settings.doubted)
             settings.trust()
         }
-        if (rules.isNotEmpty() && !log.marked) BackupRun.mark(api, log, files.photos())
+        if (rules.isNotEmpty() && !(log.marked && log.seen)) BackupRun.mark(api, log, files.photos())
         library?.let { askAgain(api, it, log) }
         val run = BackupRun(
             api, log, ::queue, mobile, Metered(context)::now, stopped, library?.forBackup,

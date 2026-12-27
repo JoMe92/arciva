@@ -36,6 +36,8 @@ from ..services import (
     jobs,
     library,
     lookup_tables,
+    photo_analysis,
+    photo_discard,
     photo_kinds,
     photo_source,
     recognition_settings,
@@ -131,6 +133,10 @@ async def change_source(
     if body.source == photo_source.PHONE:
         await photo_kinds.sort_photos(db, current_user.id, before)
         await db.commit()
+    # These have waited for this answer since they came. All others were asked about once.
+    if body.source != photo_source.UNKNOWN:
+        unknown = [id_ for id_, old in before.items() if old == photo_source.UNKNOWN]
+        await photo_analysis.queue_answered(db, current_user.id, unknown)
     return schemas.SourceChanged(before=before)
 
 
@@ -169,13 +175,36 @@ async def change_kind(
     current_user: models.User = Depends(get_current_user),
 ) -> schemas.KindChanged:
     """Say by hand what phone photos show. Photos of others are left out."""
-    before = await photo_kinds.set_kind(db, current_user.id, body.asset_ids, body.kind)
+    before = await photo_kinds.set_kind(
+        db, current_user.id, body.asset_ids, body.kind, body.by
+    )
     return schemas.KindChanged(
         before={
             id_: schemas.KindBefore(kind=was.kind, by=was.by)
             for id_, was in before.items()
         }
     )
+
+
+@router.get("/assets/sort-out", response_model=schemas.SortOut)
+async def sort_out(
+    db: AsyncSession = Depends(get_db, scope="function"),
+    current_user: models.User = Depends(get_current_user),
+) -> schemas.SortOut:
+    """How many photos of a phone could go, and what there is of each kind."""
+    return await photo_discard.count_groups(db, current_user.id)
+
+
+@router.put("/assets/keep", response_model=schemas.KeepChanged)
+async def keep_photos(
+    body: schemas.KeepChange,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    current_user: models.User = Depends(get_current_user),
+) -> schemas.KeepChanged:
+    """The user wants to keep these phone photos, so nothing suggests to delete them."""
+    changed = await photo_discard.keep(db, current_user.id, body.asset_ids, body.keep)
+    await db.commit()
+    return schemas.KeepChanged(changed=changed)
 
 
 @router.get("/assets/{asset_id}", response_model=schemas.AssetDetail)

@@ -22,12 +22,28 @@ In the app for Android, a photo with **On phone** is not on the server yet. You 
 
 If a photo is marked wrongly, or not marked at all, select it and choose **From the phone** or **Not from the phone** under **More**. **Undo** takes it back.
 
+Sometimes Arciva cannot tell whether photos come from a phone: if the app before version 0.53 sent them, if another app shared them with Arciva, if you picked them by hand in the app or chose a folder of the phone, or if they are newer than a backup of the server that was restored. Their details then say **It is not known whether this is from your phone**, and the AI does not look at them, unless you have allowed all photos of the phone. Find them under **Sort out phone photos**, **Unknown origin**, select them, and choose **From the phone** or **Not from the phone** under **More**.
+
 Arciva also sorts these photos into five kinds: photos, screenshots, documents, notes such as a price tag or a parking sign, and pictures you have received. The filter **Phone photos** can show only one of them, for example **Only screenshots**. **Without screenshots and documents** hides both, and keeps all other photos, also those of your camera. The device remembers this choice. The search knows the words as well.
 
 - **Screenshots and received pictures** are recognised by their album, their name and their size.
 - **Documents and notes** are recognised by what they look like. For that, turn on **Find animals and things** in the settings under **AI**. Your server does it itself, and sends the photos nowhere.
 - If Arciva was wrong, select the photos and choose **Kind of photo** under **More**. Arciva does not change it again, unless you choose **Let Arciva find it out again**.
 - Photos from before this version are sorted once you choose **Sort them** at the same place in the settings.
+
+### Sort out the photos of your phone
+
+**Filters → Sort out phone photos** shows what of your phone is in Arciva, in groups with their number and size. **This phone** in the app leads there as well.
+
+- **Suggested to delete:** what the AI thinks you will hardly miss. It needs [your permission](suggestions.md#photos-of-your-phone) first.
+- **Screenshots**, **Documents**, **Notes** and **Received pictures**. **Older than a year** shows only old screenshots.
+- **Several shots of a scene** leads to the [similar photos](#similar-photos).
+
+**Show all** opens a group in the library. Select what can go, and choose **Move to trash**. For suggested photos you can also choose **Keep**.
+
+**One by one** shows each photo large. On a phone, swipe **up to keep** it and **down to move it to the trash**. The buttons below and the arrow keys do the same. To the left and right are the other photos, and **Undo** takes back one decision after the other. **Keep** also means that the AI does not suggest to delete the photo any more.
+
+Photos that only the phone has are left out until the server has them. What you move to the trash stays on the phone, and is not sent again.
 
 ### Smart albums
 

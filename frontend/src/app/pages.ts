@@ -13,6 +13,7 @@ export const pages = {
   share: () => import('../pages/Share'),
   trash: () => import('../pages/Trash'),
   similar: () => import('../pages/Similar'),
+  sortOut: () => import('../pages/SortOut'),
   people: () => import('../pages/People'),
   whereElse: () => import('../pages/WhereElse'),
   map: () => import('../pages/PhotoMap'),
@@ -58,6 +59,8 @@ export function startPage(pathname: string) {
   } else if (pathname === '/similar') {
     requestEarly(similarPath(rememberedSource()))
     code = pages.similar
+  } else if (pathname === '/sort-out') {
+    code = pages.sortOut
   } else if (pathname === '/people') {
     requestEarly('/v1/subjects')
     code = pages.people

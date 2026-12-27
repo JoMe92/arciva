@@ -16,14 +16,17 @@ import { hasPlugin } from '../../shared/native'
 import { fetchPhonePhotos, PHONE_KEY } from '../../shared/phone'
 import { useAuth } from '../auth/AuthContext'
 
-/** The state of the backup, as far as this account may see it. Only the app for phones has it. */
-export function useBackup(enabled = true) {
+/**
+ * The state of the backup, as far as this account may see it. Only the app for phones has it.
+ * Without `watch`, it is asked once and not again and again.
+ */
+export function useBackup(enabled = true, watch = true) {
   const { user } = useAuth()
   const query = useQuery({
     queryKey: BACKUP_KEY,
     queryFn: fetchBackup,
     enabled: enabled && hasPlugin('ArcivaBackup'),
-    refetchInterval: ({ state }) => (state.data?.running ? 2_000 : 10_000),
+    refetchInterval: ({ state }) => (!watch ? false : state.data?.running ? 2_000 : 10_000),
   })
   const status = query.data
   // An older app only names the account together with the photos that wait.

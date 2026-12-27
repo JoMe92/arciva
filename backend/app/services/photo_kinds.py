@@ -15,13 +15,23 @@ from typing import NamedTuple
 from uuid import UUID
 
 import numpy as np
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import (
+    ColumnElement,
+    and_,
+    case,
+    func,
+    literal,
+    not_,
+    or_,
+    select,
+    update,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
 from ..constants import VIDEO_FORMATS
 from ..schemas import KindBy, PhotoKind
-from . import subjects
+from . import ai_consent, subjects
 from .photo_source import PHONE
 
 logger = logging.getLogger("arciva.kinds")
@@ -259,6 +269,34 @@ async def sort_photos(
     return changed
 
 
+async def said_by_ai(db: AsyncSession, asset: models.Asset, kind: PhotoKind) -> None:
+    """The AI has seen the whole picture, but does not know its album.
+
+    So as for the model, a screenshot by its name stays one, and of what somebody has
+    sent it only finds the documents. It is not committed.
+    """
+    if (asset.format or "").upper() in VIDEO_FORMATS:
+        return
+    photo = models.Asset
+    if kind != "document":
+        received = and_(photo.kind == RECEIVED, photo.kind_by.in_(("rule", "model")))
+        new_kind: ColumnElement[str] = case((received, RECEIVED), else_=kind)
+    else:
+        new_kind = literal(kind)
+    by_name = and_(photo.kind == SCREENSHOT, photo.kind_by == "rule")
+    await db.execute(
+        update(photo)
+        .where(
+            photo.id == asset.id,
+            photo.source == PHONE,
+            or_(photo.kind_by.is_(None), photo.kind_by != "user"),
+            or_(photo.kind.is_(None), not_(by_name)),
+        )
+        .values(kind=new_kind, kind_by="ai")
+        .execution_options(synchronize_session=False)
+    )
+
+
 async def after_look(db: AsyncSession, asset: models.Asset) -> None:
     """The recognition knows by now what a photo looks like, also for its other file."""
     scan = models.PhotoScan
@@ -314,15 +352,21 @@ async def sort_unsorted(db: AsyncSession, user_id: UUID) -> int:
 
 
 async def set_kind(
-    db: AsyncSession, user_id: UUID, asset_ids: Iterable[UUID], kind: PhotoKind | None
+    db: AsyncSession,
+    user_id: UUID,
+    asset_ids: Iterable[UUID],
+    kind: PhotoKind | None,
+    undo_to: KindBy | None = None,
 ) -> dict[UUID, Kind]:
     """Say by hand what photos of a phone show, or let Arciva find it out again.
+
+    `undo_to` is who had said it, if this takes a change back.
 
     Returns what each of them had before. Photos of others, and those of a camera, are
     left out. The other file of a pair keeps its own.
     """
     asset = models.Asset
-    by: KindBy | None = "user" if kind else None
+    by: KindBy | None = (undo_to or "user") if kind else None
     ids = list(dict.fromkeys(asset_ids))
     before: dict[UUID, Kind] = {}
     for start in range(0, len(ids), _BATCH):
@@ -337,7 +381,11 @@ async def set_kind(
         await db.execute(
             update(asset)
             .where(asset.id.in_(known))
-            .values(kind=kind, kind_by=by)
+            .values(
+                kind=kind,
+                kind_by=by,
+                needs_consent=ai_consent.after_kind(kind, undone=undo_to is not None),
+            )
             .execution_options(synchronize_session=False)
         )
         before |= known

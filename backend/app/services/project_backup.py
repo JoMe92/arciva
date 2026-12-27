@@ -40,12 +40,13 @@ from .. import models, schemas
 from ..originals import OriginalsUnavailable
 from ..storage import PosixStorage
 from ..utils.assets import detect_asset_format
-from . import edit_images, home_files, jobs, lookup_tables, quick_fixes
+from . import ai_consent, edit_images, home_files, jobs, lookup_tables, quick_fixes
 from .dedup import find_content_key
 from .folders import remember_folder
 from .metadata_states import has_rating
 from .pairing import sync_project_pairs
 from .originals_archive import Member
+from .photo_source import PHONE, UNKNOWN
 from .trash import INCLUDE_DELETED, UPLOAD_TIME
 from .turning import turn_edits
 
@@ -99,6 +100,9 @@ class SavedPhoto(BaseModel):
     source: schemas.PhotoSource | None = None
     kind: schemas.PhotoKind | None = None
     kind_by: schemas.KindBy | None = None
+    keep: bool | None = None
+    #: What the AI needs to see it, because of files that may stay behind.
+    needs_consent: schemas.Needs | None = None
     is_preview: bool = False
     preview_order: int | None = None
     #: The photo on top of the stack.
@@ -204,6 +208,7 @@ async def collect(
     ):
         folders[asset_id].append(path)
 
+    demanded = await ai_consent.demanded_by_others(db, [photo for _, photo, _ in rows])
     photos, files = [], []
     for number, (row, photo, rated) in enumerate(rows, start=1):
         name = photo.original_filename or f"photo-{number}"
@@ -227,6 +232,8 @@ async def collect(
                 "source": photo.source,
                 "kind": photo.kind,
                 "kind_by": photo.kind_by,
+                "keep": photo.keep,
+                "needs_consent": demanded.get(photo.id),
                 "is_preview": row.is_preview,
                 "preview_order": row.preview_order,
                 "stack": str(row.stack_id) if row.stack_id else None,
@@ -520,6 +527,11 @@ def _keep_images(storage: PosixStorage, asset_id: UUID, images: dict[str, bytes]
         part.replace(path)
 
 
+#: A file of its shot could have stayed behind, which shows a document. If the user has said
+#: that it is not from a phone, that counts.
+_NEEDS_OF_OLD: dict[str, schemas.Needs] = {PHONE: "yes", UNKNOWN: ai_consent.DOUBT}
+
+
 async def _asset_for(
     db: AsyncSession, storage: PosixStorage, user_id: UUID, item: _Arrived
 ) -> tuple[models.Asset, bool]:
@@ -528,6 +540,10 @@ async def _asset_for(
     A photo that the account already has keeps its date, texts, orientation, source and kind.
     """
     photo = item.photo
+    # Archives of earlier versions do not say whether a photo is from a phone, or not
+    # whether it needs more because of a file that stayed behind.
+    is_told = "needs_consent" in photo.model_fields_set
+    source = photo.source if is_told else photo.source or UNKNOWN
     asset = models.Asset(
         id=item.id,
         user_id=user_id,
@@ -548,9 +564,11 @@ async def _asset_for(
         film=photo.film.known() or None if photo.film else None,
         place=photo.place.model_dump() if photo.place else None,
         keywords=photo.keywords,
-        source=photo.source,
+        source=source,
         kind=photo.kind,
         kind_by=photo.kind_by if photo.kind else None,
+        keep=photo.keep or None,
+        needs_consent=None if is_told else _NEEDS_OF_OLD.get(source),
     )
     key, existing = await find_content_key(db, asset, item.sha256)
     if existing is None:
@@ -616,6 +634,7 @@ async def restore(
             if is_new:
                 waiting.append(str(asset.id))
             assets[photo.id] = asset
+            await ai_consent.demand(db, asset, photo.needs_consent)
             await _remember_folders(db, asset, photo.folders)
             link = links[asset.id] = models.ProjectAsset(
                 project_id=project.id,

@@ -56,6 +56,8 @@ export type Photo = {
   source?: PhotoSource
   /** What a photo of a phone shows, see `shared/photoKinds.ts`. */
   kind?: string | null
+  /** The AI suggests to delete it, see `openDiscard`. */
+  aiDiscard?: boolean
 }
 
 export type DateTreeDayNode = {

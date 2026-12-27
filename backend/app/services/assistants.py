@@ -17,7 +17,7 @@ import shlex
 import shutil
 import sys
 import tempfile
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from datetime import datetime, timezone
 from contextvars import ContextVar
 from pathlib import Path
@@ -422,9 +422,16 @@ CHAT_ENVIRONMENT = {"FORCE_PROMPT_CACHING_5M": "1"}
 
 
 async def work(
-    user_id: UUID, *, instructions: str, text: str, tools_url: str, key: str
+    user_id: UUID,
+    *,
+    instructions: str,
+    text: str,
+    tools_url: str,
+    key: str,
+    before: Callable[[], Awaitable[None]],
 ) -> AsyncIterator[str]:
-    """Lets the program work with the tools at the address, and nothing else.
+    """Lets the program work with the tools at the address, and nothing else. `before`
+    is called each time before the text is sent, and can refuse it.
 
     Yields what it has written so far. Each new passage starts from the beginning.
     Raises ``NotReady`` or ``ValueError``.
@@ -438,6 +445,7 @@ async def work(
             arguments = _claude_work(folder, instructions, tools_url)
             read = _claude_text
         for attempt in (1, 2):
+            await before()
             started, written = False, ""
             limit: dict[str, Any] | None = None
             complaints = folder / "complaints.txt"

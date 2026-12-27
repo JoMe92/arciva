@@ -4,16 +4,19 @@ import asyncio
 import json
 import random
 import uuid
+from datetime import datetime
 
 import pytest
-from sqlalchemy import event, select
+from sqlalchemy import event, insert, literal, select, update
 from sqlalchemy.ext.asyncio import async_sessionmaker
+from sqlalchemy.orm import aliased
 
 from backend.app import models
 from backend.app.services import pairing
 from backend.app.services.assets import photo_list_json
 from backend.app.services.folders import remember_folder
 from backend.app.services.trash import set_removed
+from backend.app.sql import stem_of
 from backend.tests.test_photo_date import _account, _photo, database  # noqa: F401
 
 
@@ -306,3 +309,128 @@ async def test_libraries_of_earlier_versions(database, monkeypatch):  # noqa: F8
 
         monkeypatch.setattr(pairing, "_update_pairs", fail)
         await pairing.match_all_projects(db)
+
+
+PIXEL = [
+    ("PXL_1.RAW-01.COVER.jpg", "PXL_1.RAW-02.ORIGINAL.dng"),
+    ("PXL_1.RAW-01.MP.COVER.JPG", "pxl_1.raw-02.original.DNG"),
+    ("PXL_1.NIGHT.RAW-01.COVER.jpg", "PXL_1.NIGHT.RAW-02.ORIGINAL.dng"),
+]
+
+
+@pytest.mark.parametrize(
+    "name, stem",
+    [
+        *((name, "pxl_1") for pair in PIXEL[:2] for name in pair),
+        ("PXL_1.NIGHT.RAW-02.ORIGINAL.dng", "pxl_1.night"),
+        ("PXL_1.MP.jpg", "pxl_1.mp"),
+        # These only look alike.
+        ("PXL_1.RAW-01.COVER-edited.jpg", "pxl_1.raw-01.cover-edited"),
+        ("IMG.RAW-1.jpg", "img.raw-1"),
+        (".RAW-01.COVER.jpg", ".raw-01.cover"),
+        ("100%_1.COVER.jpg", "100%_1.cover"),
+        ("IMG_1.CR3", "img_1"),
+    ],
+)
+@pytest.mark.asyncio
+async def test_the_database_knows_the_same_names(database, name, stem):  # noqa: F811
+    assert pairing._split(name)[0].lower() == stem
+    async with database.connect() as conn:
+        assert await conn.scalar(select(stem_of(literal(name)))) == f"{stem}."
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("names", PIXEL)
+async def test_the_two_files_of_a_pixel_are_a_pair(database, names):  # noqa: F811
+    async with async_sessionmaker(database, expire_on_commit=False)() as db:
+        user, project = await _account(db, "pixel@example.com", photos=0)
+        ids = [await _add(db, user, project, name) for name in names]
+        # Another shot, and an edited copy of this one.
+        await _add(db, user, project, "PXL_2.RAW-02.ORIGINAL.dng")
+        await _add(db, user, project, "PXL_1.RAW-01.COVER-edited.jpg")
+        await pairing.pair_photos(db, [ids[1]], project)
+        assert await _pairs(db, project) == {tuple(ids)}
+        await db.execute(update(models.Asset).values(taken_at=datetime(2026, 5, 3)))
+        await db.commit()
+        for id_, other in (ids, ids[::-1]):
+            photo = await db.get_one(models.Asset, id_, populate_existing=True)
+            found = {one.id for one in await pairing.find_files_of_shot(db, photo)}
+            assert found == set(ids)
+            query = select(models.Asset.id).join(
+                shot := aliased(models.Asset), pairing.same_shot(shot, models.Asset)
+            )
+            assert list(await db.scalars(query.where(shot.id == id_))) == [other]
+
+
+@pytest.mark.asyncio
+async def test_an_update_finds_the_pairs_of_a_pixel(
+    database, monkeypatch  # noqa: F811
+):  # noqa: F811
+    """A project from before has both files, and matched all others already."""
+    async with async_sessionmaker(database, expire_on_commit=False)() as db:
+        user, project = await _account(db, "pixel@example.com", photos=0)
+        ids = [await _add(db, user, project, name) for name in PIXEL[0]]
+        db.add(models.AppSetting(key="project_pairs_matched", value=True))
+        await db.commit()
+        await db.execute(
+            insert(models.MetadataState),
+            [
+                {"link_id": link, "rating": 4 if asset == ids[1] else 0}
+                for link, asset in await db.execute(
+                    select(models.ProjectAsset.id, models.ProjectAsset.asset_id)
+                )
+            ],
+        )
+        # A pair whose JPEG has the name of the RAW file stays, as does one of a camera.
+        old = [
+            await _add(db, user, project, name)
+            for name in ("PXL_3.RAW-02.ORIGINAL.jpg", "PXL_3.RAW-02.ORIGINAL.dng")
+        ]
+        await pairing.pair_photos(db, old, project)
+        await _add(db, user, project, "PXL_3.RAW-01.COVER.jpg")
+        camera = [await _add(db, user, project, n) for n in ("I_1.jpg", "I_1.dng")]
+        touched = []
+        sync = pairing._sync
+
+        async def watched(db, project_id, changed):
+            touched.append(changed.names)
+            await sync(db, project_id, changed)
+
+        monkeypatch.setattr(pairing, "_sync", watched)
+        await pairing.match_pixels(db)
+        assert await _pairs(db, project) == {tuple(ids), tuple(old)}
+        assert camera and all(".raw-" in n.lower() for part in touched for n in part)
+        stars = await db.scalars(
+            select(models.MetadataState.rating)
+            .join(models.ProjectAsset)
+            .where(models.ProjectAsset.asset_id.in_(ids))
+            .execution_options(populate_existing=True)
+        )
+        assert list(stars) == [4, 4]
+        touched.clear()
+        await pairing.match_pixels(db)
+        assert not touched
+
+
+@pytest.mark.asyncio
+async def test_two_ratings_of_a_pixel_stay_as_they_are(database):  # noqa: F811
+    async with async_sessionmaker(database, expire_on_commit=False)() as db:
+        user, project = await _account(db, "pixel@example.com", photos=0)
+        ids = [await _add(db, user, project, name) for name in PIXEL[0]]
+        rows = await db.execute(
+            select(models.ProjectAsset.id, models.ProjectAsset.asset_id)
+        )
+        states = [
+            {"link_id": link, "rating": 2 + ids.index(asset)} for link, asset in rows
+        ]
+        await db.execute(insert(models.MetadataState), states)
+        await db.commit()
+        await pairing.match_pixels(db)
+        assert await _pairs(db, project) == {tuple(ids)}
+        found = await db.execute(
+            select(models.ProjectAsset.asset_id, models.MetadataState.rating).join(
+                models.MetadataState,
+                models.MetadataState.link_id == models.ProjectAsset.id,
+            )
+        )
+        assert dict(found.tuples().all()) == {ids[0]: 2, ids[1]: 3}

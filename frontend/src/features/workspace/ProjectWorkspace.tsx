@@ -122,6 +122,8 @@ import { usePhotoSource } from '../../shared/hooks/usePhotoSource'
 import { useServerCan } from '../../shared/hooks/useServerCan'
 import { showsSource, type SourceFilter } from '../../shared/sourceFilter'
 import { usePhotoKind } from '../../shared/hooks/usePhotoKind'
+import { useKeepPhotos } from '../../shared/hooks/useKeepPhotos'
+import { DiscardNote, openDiscard } from '../ai/discard'
 import PhotoKindDialog from '../../components/modals/PhotoKindDialog'
 import { usePhotoPlaces } from '../../shared/hooks/usePhotoPlaces'
 import { usePhotoTexts } from '../../shared/hooks/usePhotoTexts'
@@ -1470,9 +1472,18 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const effectiveLeftWidth = leftPanelCollapsed ? LEFT_COLLAPSED_WIDTH : leftPanelWidth
   const effectiveRightWidth = rightPanelCollapsed ? RIGHT_COLLAPSED_WIDTH : rightPanelWidth
 
+  const { data: suggestions = NO_SUGGESTIONS } = useQuery({
+    queryKey: ['ai-suggestions', id],
+    queryFn: () => getSuggestions(id as string),
+    enabled: Boolean(id),
+    staleTime: 60_000,
+  })
   const displayPhotos: Photo[] = useMemo(() => {
-    return waitingLast(stackPairsEnabled ? stackPairs(photos) : photos)
-  }, [photos, stackPairsEnabled])
+    const marked = photos.map((photo) =>
+      suggestions[photo.id]?.discard ? { ...photo, aiDiscard: true } : photo
+    )
+    return waitingLast(stackPairsEnabled ? stackPairs(marked) : marked)
+  }, [photos, stackPairsEnabled, suggestions])
 
   // Of what the grid shows, where a RAW file and its JPEG can be one photo.
   const {
@@ -1562,12 +1573,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     pushStep,
   })
   const { matches, ranks } = finder
-  const { data: suggestions = NO_SUGGESTIONS } = useQuery({
-    queryKey: ['ai-suggestions', id],
-    queryFn: () => getSuggestions(id as string),
-    enabled: Boolean(id),
-    staleTime: 60_000,
-  })
   const filtered: Photo[] = useMemo(() => {
     const shown = displayPhotos.filter((p) => {
       if (
@@ -3024,6 +3029,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     })
     await refreshAssets()
   }, [queryClient, refreshAssets])
+  const refreshAfterKeeping = useCallback(async () => {
+    void queryClient.invalidateQueries({ queryKey: ['ai-suggestions'] })
+    await refreshAfterDates()
+  }, [queryClient, refreshAfterDates])
   const changeDates = usePhotoDates({
     refresh: refreshAfterDates,
     notify: setNotice,
@@ -3048,19 +3057,54 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   })
   const allFromPhone =
     selectedPhotos.length > 0 && selectedPhotos.every((photo) => photo.source === 'phone')
-  const toggleSource =
-    canSource && possibleFor('details', selectedPhotos)
-      ? () =>
-          void changeSource(
-            selectedPhotos.flatMap(({ id, pairedAssetId, isStacked }) =>
-              isStacked && pairedAssetId ? [id, pairedAssetId] : [id]
-            ),
-            allFromPhone ? 'not-phone' : 'phone',
-            selectedPhotos.length
-          )
+  const canChangeSource = canSource && possibleFor('details', selectedPhotos)
+  const sayFromPhone = (source: 'phone' | 'not-phone') =>
+    void changeSource(
+      selectedPhotos.flatMap(({ id, pairedAssetId, isStacked }) =>
+        isStacked && pairedAssetId ? [id, pairedAssetId] : [id]
+      ),
+      source,
+      selectedPhotos.length
+    )
+  const toggleSource = canChangeSource
+    ? () => sayFromPhone(allFromPhone ? 'not-phone' : 'phone')
+    : undefined
+  // Nobody has said it yet, so both answers are possible.
+  const denySource =
+    canChangeSource && selectedPhotos.some((photo) => photo.source === 'unknown')
+      ? () => sayFromPhone('not-phone')
       : undefined
   const canKinds = useServerCan('photo-kinds')
   const changeKind = usePhotoKind({ refresh: refreshAfterDates, notify: setNotice, pushStep })
+  const canDiscard = useServerCan('phone-ai')
+  const endSuggestions = useCallback(
+    (ids: string[]) => {
+      const kept = new Set(ids)
+      const key = ['ai-suggestions', id]
+      const before = queryClient.getQueryData<Suggestions>(key)
+      const shown =
+        before &&
+        queryClient.setQueryData<Suggestions>(
+          key,
+          Object.fromEntries(
+            Object.entries(before).map(([photo, suggestion]) => [
+              photo,
+              kept.has(photo) ? { ...suggestion, discard: false } : suggestion,
+            ])
+          )
+        )
+      return () => {
+        if (queryClient.getQueryData(key) === shown) queryClient.setQueryData(key, before)
+      }
+    },
+    [id, queryClient]
+  )
+  const keepPhotos = useKeepPhotos({
+    show: endSuggestions,
+    refresh: refreshAfterKeeping,
+    notify: setNotice,
+    pushStep,
+  })
   const [sorting, setSorting] = useState<Photo[] | null>(null)
   const askForKind =
     canKinds && allFromPhone && possibleFor('details', selectedPhotos)
@@ -3693,6 +3737,16 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       ) : (
         <InThisPhoto assetId={currentPhoto.id} />
       )}
+      {canDiscard && openDiscard(currentPhoto) && possibleFor('ai', [currentPhoto]) ? (
+        <DiscardNote
+          assetId={currentPhoto.id}
+          onKeep={() => {
+            const { id: photoId, isStacked, pairedAssetId } = currentPhoto
+            const ids = isStacked && pairedAssetId ? [photoId, pairedAssetId] : [photoId]
+            void keepPhotos(ids, 1)
+          }}
+        />
+      ) : null}
       {suggestions[currentPhoto.id] ? (
         <RatingReasons
           assetId={currentPhoto.id}
@@ -3842,6 +3896,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     onChangeDate: canChangeDetails ? () => askForDate(selectedPhotos) : undefined,
     onChangePlace: canChangeDetails ? () => askForPlace(selectedPhotos) : undefined,
     onToggleSource: acting ? toggleSource : undefined,
+    onNotFromPhone: acting ? denySource : undefined,
     onChangeKind: acting ? askForKind : undefined,
     fromPhone: allFromPhone,
     onChangeTexts: canChangeDetails ? () => askForTexts(selectedPhotos) : undefined,
@@ -3864,6 +3919,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         value={currentPhoto}
         suggestion={openSuggestion(currentPhoto, suggestions)}
         suggested={withSuggestion([currentPhoto]).length}
+        suggestsDelete={Boolean(canDiscard) && openDiscard(currentPhoto)}
         onUseSuggestion={() => acceptAiRatings([currentPhoto])}
         position={photoPosition}
         photoActions={isMobileLayout ? undefined : photoActions}
@@ -4324,6 +4380,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
               onChangeDate: canChangeDetails ? () => askForDate(selectedPhotos) : undefined,
               onChangePlace: canChangeDetails ? () => askForPlace(selectedPhotos) : undefined,
               onToggleSource: toggleSource,
+              onNotFromPhone: denySource,
               onChangeKind: askForKind,
               fromPhone: allFromPhone,
               onChangeTexts: canChangeDetails ? () => askForTexts(selectedPhotos) : undefined,

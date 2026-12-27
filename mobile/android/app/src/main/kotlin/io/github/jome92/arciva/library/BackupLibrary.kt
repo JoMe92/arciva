@@ -47,7 +47,8 @@ class BackupLibrary(private val store: LibraryStore, private val scope: String) 
 
     override fun follow(file: SourceFile, sha256: String, known: KnownFile) {
         val photo = attempt { find(file, sha256) } ?: return
-        follow(mapOf(photo.id to known))
+        // The row may be younger than [keepChecksum], and still have no checksum.
+        tell(attempt { store.follow(scope, listOf(said(photo.id, known, sha256))) })
     }
 
     override fun checksums(all: Boolean): Map<String, String> = attempt { store.checksums(scope, all) }.orEmpty()

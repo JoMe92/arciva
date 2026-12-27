@@ -31,6 +31,8 @@ import { useKnownTile } from '../lightPhotos'
 import type { HubTile } from '../types'
 import { photoDateLabel } from '../utils'
 import { canDo } from '../../../shared/library'
+import { DiscardNote } from '../../ai/discard'
+import { suggestsDiscard } from '../discardPhotos'
 import { rawText } from '../../phone/rawText'
 import { formatNumber, formatSize } from '../../../shared/format'
 import { t } from '../../../shared/i18n'
@@ -60,6 +62,8 @@ type PhotoViewerProps = {
   onExport?: () => void
   onShowDetails?: () => void
   onDelete: () => void
+  /** Without it, the server does not suggest to delete photos. */
+  onKeep?: () => void
   onClose: () => void
 }
 
@@ -76,6 +80,7 @@ export default function PhotoViewer({
   onAdd,
   onShowDetails,
   onDelete,
+  onKeep,
   onClose,
   ...given
 }: PhotoViewerProps) {
@@ -454,6 +459,11 @@ export default function PhotoViewer({
               ? t('Only this phone has it so far.')
               : t('Only this phone has it so far. Add it to a project to rate and edit it.')}
         </p>
+      ) : null}
+      {onKeep && suggestsDiscard(photo) && canDo('ai', photo) ? (
+        <div className={`flex-shrink-0 px-3 pt-3 ${photoOnly ? 'hidden' : ''}`}>
+          <DiscardNote key={photo.asset_id} assetId={photo.asset_id} onKeep={onKeep} onPhoto />
+        </div>
       ) : null}
       {photoOnly ? null : compact ? (
         <ActionBar

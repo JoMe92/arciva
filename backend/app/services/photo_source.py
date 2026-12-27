@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Iterable, Mapping
+from datetime import datetime, timezone
 from uuid import UUID
 
 from sqlalchemy import ColumnElement, and_, case, func, not_, null, or_, select, update
@@ -55,6 +56,8 @@ KIND_WORDS: dict[str, SourceFilter] = {
 _APPS = ("android", "ios")
 #: The setting that is there once `doubt_from_before` has run.
 _DOUBTED = "photos_of_earlier_apps_doubted"
+#: Before that day there was no app that sends the gallery.
+_FIRST_APP = datetime(2026, 12, 24, tzinfo=timezone.utc)
 _GALLERY_FOLDERS = ("dcim", "pictures", "movies", "download", "android")
 _GALLERY_ALBUMS = ("camera", "screenshots", "whatsapp images", "download")
 
@@ -112,8 +115,8 @@ async def doubt_from_before(db: AsyncSession, also: Iterable[UUID] = ()) -> int:
     """Once, for photos that an app before version 0.53 backed up. They have no source
     until the new app marks them, and must not be taken for photos of a camera.
 
-    Only in accounts that used the app for Android or are in `also`, and only by the name
-    of the folder. Returns how many there were. It is not committed.
+    Only in accounts that used the app for Android or are in `also`, by the name of the
+    folder. Returns how many there were. It is not committed.
     """
     if await get_app_setting(db, _DOUBTED):
         return 0
@@ -135,6 +138,9 @@ async def doubt_from_before(db: AsyncSession, also: Iterable[UUID] = ()) -> int:
         .where(
             asset.source.is_(None),
             asset.user_id.in_(users),
+            asset.created_at >= _FIRST_APP,
+            # What the drive of the user has brought, see `home_imports`.
+            asset.mime != "application/octet-stream",
             asset.id.in_(select(folder.asset_id).where(_of_the_gallery())),
         )
         .values(source=UNKNOWN)

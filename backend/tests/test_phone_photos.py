@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 import pytest_asyncio
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from backend.app import models
@@ -202,7 +202,7 @@ async def test_an_app_that_says_nothing_is_not_a_camera(
 def earlier(TestSessionLocal):
     """Photos of an account from before, by folder. Returns their sources afterwards."""
 
-    async def run(device, folders, *, event=False, source=None):
+    async def run(device, folders, *, event=False, source=None, **values):
         async with TestSessionLocal() as db:
             await db.execute(
                 delete(models.AppSetting).where(
@@ -238,6 +238,8 @@ def earlier(TestSessionLocal):
                     status=models.AssetStatus.READY,
                     source=source,
                 )
+                for name, value in values.items():
+                    setattr(asset, name, value)
                 db.add(asset)
                 await db.flush()
                 ids.append(asset.id)
@@ -276,6 +278,57 @@ async def test_photos_of_a_computer_keep_no_source(earlier):
     assert await earlier("Firefox on Windows", folders) == [None, None]
     assert await earlier("Chrome on Android", folders) == [None, None]
     assert await earlier(APP, folders, source="not-phone") == ["not-phone"] * 2
+    # From before there was an app, and from a folder of the drive of the user.
+    before = datetime(2026, 12, 20, tzinfo=timezone.utc)
+    assert await earlier(APP, folders, created_at=before) == [None, None]
+    drive = "application/octet-stream"
+    assert await earlier(APP, folders, mime=drive) == [None, None]
+
+
+@pytest.mark.asyncio
+async def test_the_doubt_ends_for_photos_that_the_new_app_marks(
+    client, add, source_of, TestSessionLocal
+):
+    """Those of a computer can be released together. A second account keeps its own."""
+    asset = models.Asset
+    async with TestSessionLocal() as db:
+        await db.execute(
+            delete(models.AppSetting).where(
+                models.AppSetting.key == photo_source._DOUBTED
+            )
+        )
+        other = models.User(email=f"{uuid.uuid4().hex}@example.com", password_hash="x")
+        db.add(other)
+        db.add(models.SecurityEvent(user_id=USER, kind="login", device=APP))
+        await db.commit()
+    sent = [await add() for _ in range(3)]
+    async with TestSessionLocal() as db:
+        ids = [uuid.UUID(id_) for id_, _ in sent]
+        await db.execute(
+            update(asset).where(asset.id == ids[2]).values(user_id=other.id)
+        )
+        for id_, owner in zip(ids, (USER, USER, other.id)):
+            db.add(
+                models.AssetFolder(asset_id=id_, user_id=owner, path="Pictures/2026")
+            )
+        await db.commit()
+    await photo_source.doubt_at_start()
+    [phone, computer, foreign] = [id_ for id_, _ in sent]
+    assert await source_of(phone) == await source_of(computer) == "unknown"
+    assert await source_of(foreign) is None
+
+    assert await _mark(client, sent[0]) == 1
+    listed = await client.get(
+        HUB + "/assets",
+        params={"mode": "all", "filters": json.dumps({"source": "unknown"})},
+    )
+    assert computer in listed.text and phone not in listed.text
+    await _set(client, [computer], "not-phone")
+    assert await source_of(phone) == "phone"
+    assert await source_of(computer) == "not-phone"
+    # It runs once, so it never takes back what the user has said.
+    await photo_source.doubt_at_start()
+    assert await source_of(computer) == "not-phone"
 
 
 @pytest.mark.asyncio

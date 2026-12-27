@@ -93,7 +93,7 @@ from backend.app.services.derivatives import (
     store_derivative,
 )
 from backend.app.services.metadata_states import changed_states
-from backend.app.services.pairing import match_all_projects, pair_photos
+from backend.app.services.pairing import match_all_projects, match_pixels, pair_photos
 from backend.app.services.known_files import remember_files
 from backend.app.services.trash import delete_expired, tidy_unfinished_uploads
 from backend.app.utils.assets import detect_asset_format
@@ -886,6 +886,7 @@ async def match_all_pairs(ctx):
     """Find the pairs that earlier versions looked for when a project was opened."""
     async with SessionLocal() as db:
         await match_all_projects(db)
+        await match_pixels(db)
 
 
 async def refresh_statistics(ctx):

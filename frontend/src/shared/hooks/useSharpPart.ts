@@ -55,6 +55,7 @@ export function useSharpPart({
   visible,
   photoWidth,
   enabled,
+  onLoading,
 }: {
   assetId: string | undefined
   /** Changes with the content of the photo, for example when it is turned. */
@@ -66,6 +67,8 @@ export function useSharpPart({
   /** Width of the whole photo on the screen, in its pixels. */
   photoWidth: number
   enabled: boolean
+  /** Whether a part is on its way. Always the same function. */
+  onLoading?: (loading: boolean) => void
 }): SharpPart | null {
   const [part, setPart] = useState<SharpPart | null>(null)
   // A part of the original, which nobody has asked for, must not cost mobile data.
@@ -82,6 +85,7 @@ export function useSharpPart({
     if (enough || !assetId) return
     const controller = new AbortController()
     const timer = setTimeout(async () => {
+      onLoading?.(true)
       const wanted = withMargin({ x, y, width, height })
       let url: string | undefined
       try {
@@ -104,12 +108,14 @@ export function useSharpPart({
         // The preview is good enough, and the next movement asks again.
         if (url) URL.revokeObjectURL(url)
       }
+      if (!controller.signal.aborted) onLoading?.(false)
     }, SETTLED_MS)
     return () => {
       clearTimeout(timer)
       controller.abort()
+      onLoading?.(false)
     }
-  }, [enough, assetId, key, x, y, width, height, photoWidth])
+  }, [enough, assetId, key, x, y, width, height, photoWidth, onLoading])
 
   const urlRef = useRef<string | undefined>(undefined)
   useEffect(() => {

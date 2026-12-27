@@ -33,6 +33,9 @@ export type ProfilePhoto = {
   onPhone?: boolean
   previewSrc?: string | null
   thumbSrc?: string | null
+  /** Of the original, if they are known. */
+  pixelWidth?: number | null
+  aspectRatio?: number | null
 }
 
 /** Chooses how the RAW file becomes a picture. All other edits come after it. */

@@ -651,6 +651,44 @@ const texts: Texts = {
   'Add {n} photos to project…': '{n} Fotos zu Projekt hinzufügen…',
   'New project from this photo…': 'Neues Projekt aus diesem Foto…',
   'New project from {n} photos…': 'Neues Projekt aus {n} Fotos…',
+  // features/workspace/grain
+  'Fine 50': 'Fein 50',
+  'Classic 400': 'Klassisch 400',
+  'Modern 100': 'Modern 100',
+  'Modern 400': 'Modern 400',
+  'Pushed 1600': 'Gepusht 1600',
+  'Pushed 3200': 'Gepusht 3200',
+  'Portrait 160': 'Porträt 160',
+  'Portrait 400': 'Porträt 400',
+  'Everyday 200': 'Alltag 200',
+  'Low light 800': 'Wenig Licht 800',
+  'Slide 50': 'Dia 50',
+  'Slide 100': 'Dia 100',
+  'Daylight 50': 'Tageslicht 50',
+  'Daylight 250': 'Tageslicht 250',
+  'Tungsten 500': 'Kunstlicht 500',
+  'Color negative': 'Farbnegativ',
+  'Slide ¦ film': 'Dia',
+  Cinema: 'Kino',
+  'Simple ¦ grain': 'Einfach',
+  'None ¦ grain': 'Ohne',
+  'Kinds of film': 'Arten von Film',
+  'This photo has its own setting instead of the grain of the look “{name}”.':
+    'Dieses Foto hat eine eigene Einstellung statt des Korns vom Look „{name}“.',
+  'The look “{name}” brings this grain: {grain}. What you choose here takes its place.':
+    'Der Look „{name}“ bringt dieses Korn mit: {grain}. Was du hier wählst, ersetzt es.',
+  'Use the grain of the look': 'Korn des Looks verwenden',
+  Roughness: 'Rauheit',
+  'Film format': 'Filmformat',
+  '35 mm': 'Kleinbild',
+  'Medium ¦ film format': 'Mittel',
+  'Large ¦ film format': 'Groß',
+  'On a larger film, the same grain is smaller in the photo.':
+    'Auf größerem Film ist dasselbe Korn im Foto kleiner.',
+  'Color share': 'Farbanteil',
+  'Loading all pixels of the photo…': 'Alle Pixel des Fotos werden geladen…',
+  'Judge grain at {percent}. A smaller picture shows less of it.':
+    'Korn bei {percent} beurteilen. Ein kleineres Bild zeigt weniger davon.',
 }
 
 export default texts

@@ -4,6 +4,7 @@ import type { FilmState } from '../film/types'
 import { combineLayers } from '../layers/layerState'
 import { hasQuickFixAdjustments, isQuickFixGroupDefault } from './compare'
 import { cloneQuickFixState, createDefaultQuickFixState, DEFAULT_STATE } from './defaults'
+import { withOwnSeed } from './detail'
 import type { QuickFixGroupKey, QuickFixState } from './types'
 import { deepEqual } from './values'
 
@@ -47,6 +48,7 @@ export function copyChangedGroups(
     )
     next.film = { ...target.film, ...Object.fromEntries(changes) }
   }
+  if (next.grain !== target.grain) next.grain = withOwnSeed(after.grain, target.grain)
   next.retouch = target.retouch
   if (next.layers !== target.layers) next.layers = combineLayers(after.layers, target.layers)
   return cloneQuickFixState(next as QuickFixState)
@@ -62,6 +64,7 @@ export function withFraming(look: QuickFixState, framing: QuickFixState): QuickF
   return cloneQuickFixState({
     ...look,
     profile,
+    grain: withOwnSeed(look.grain, framing.grain),
     film: framing.film,
     calibration: framing.calibration,
     crop: framing.crop,
@@ -109,6 +112,7 @@ export function copyGroups(
 ): QuickFixState {
   const next: Record<string, unknown> = { ...target }
   for (const group of groups) next[group] = source[group]
+  if (groups.has('grain')) next.grain = withOwnSeed(source.grain, target.grain)
   next.retouch = target.retouch
   if (groups.has('layers')) next.layers = combineLayers(source.layers, target.layers)
   return cloneQuickFixState(next as QuickFixState)

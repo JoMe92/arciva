@@ -69,7 +69,7 @@ export function atStrength(look: QuickFixState, share: number): QuickFixState {
       'sharpenThreshold',
       'sharpenMasking',
     ]),
-    grain: weaker(look.grain, plain.grain, share),
+    grain: { ...look.grain, amount: between(plain.grain.amount, look.grain.amount, share) },
     vignette: weaker(look.vignette, plain.vignette, share, ['midpoint', 'roundness', 'feather']),
   }
 }

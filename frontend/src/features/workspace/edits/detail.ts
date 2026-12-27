@@ -19,7 +19,22 @@ export type QuickFixDetailState = {
 
 export type QuickFixGrainState = {
   amount: number
+  /** The simple grain. Without meaning if there is a film. */
   size: 'fine' | 'medium' | 'coarse'
+  /** A film of the library. All others but `seed` only count with it. */
+  profile?: string
+  /** Times the size of the grain of this film. */
+  scale?: number
+  roughness?: number
+  /** Of the film: 35 mm, 6x7 or 4x5. */
+  format?: 'small' | 'medium' | 'large'
+  /** The share of independent colors. Without it, that of the film counts. */
+  color?: number
+  shadows?: number
+  midtones?: number
+  highlights?: number
+  /** Which grain is where. Each photo has its own and keeps it when it gets edits of another. */
+  seed?: number
 }
 
 export type QuickFixVignetteState = {
@@ -45,6 +60,16 @@ export const DETAIL_DEFAULTS: QuickFixDetailState = {
 
 export const GRAIN_DEFAULTS: QuickFixGrainState = { amount: 0, size: 'medium' }
 
+/** What counts with a film for as long as nobody changes it. */
+export const FILM_GRAIN_DEFAULTS = {
+  scale: 1,
+  roughness: 0.5,
+  format: 'small',
+  shadows: 1,
+  midtones: 1,
+  highlights: 1,
+} as const
+
 export const VIGNETTE_DEFAULTS: QuickFixVignetteState = {
   amount: 0,
   midpoint: 0.5,
@@ -65,8 +90,55 @@ export const detailEqual = (a: QuickFixDetailState, b: QuickFixDetailState) =>
   Math.abs(a.defringePurple - b.defringePurple) < 1e-3 &&
   Math.abs(a.defringeGreen - b.defringeGreen) < 1e-3
 
+const NUMBERS_OF_FILM = [
+  'scale',
+  'roughness',
+  'color',
+  'shadows',
+  'midtones',
+  'highlights',
+] as const
+
+const filmGrainEqual = (a: QuickFixGrainState, b: QuickFixGrainState) => {
+  const [one, other] = [a, b].map((grain) => ({ color: -1, ...FILM_GRAIN_DEFAULTS, ...grain }))
+  return (
+    one.format === other.format &&
+    NUMBERS_OF_FILM.every((name) => Math.abs(one[name] - other[name]) < 1e-3)
+  )
+}
+
+/**
+ * The seed counts as well: grain with an amount of 0 and a seed was switched off by the user, and
+ * takes the place of the grain of a look.
+ */
 export const grainEqual = (a: QuickFixGrainState, b: QuickFixGrainState) =>
-  Math.abs(a.amount - b.amount) < 1e-3 && a.size === b.size
+  Math.abs(a.amount - b.amount) < 1e-3 &&
+  a.size === b.size &&
+  a.profile === b.profile &&
+  a.seed === b.seed &&
+  (!a.profile || filmGrainEqual(a, b))
+
+const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0]
+
+/** Grain for the photo that had `own` before. Without a seed, all photos have the same pattern. */
+export const withOwnSeed = (
+  grain: QuickFixGrainState,
+  own: QuickFixGrainState
+): QuickFixGrainState =>
+  // The simple grain of older photos has none, and has to look as it always did.
+  grain.profile || grain.seed !== undefined ? { ...grain, seed: own.seed ?? newSeed() } : grain
+
+export type GrainOfLook = { name: string; grain: QuickFixGrainState }
+
+/** The grain that the look of a photo brings along. It counts if the photo has none itself. */
+export function grainOfLook(state: object): GrainOfLook | null {
+  const { look } = state as {
+    look?: { name?: string; strength?: number; adjustments?: Record<string, unknown> } | null
+  }
+  if (!look?.adjustments?.grain || look.strength === 0) return null
+  const grain = grainFromPayload(look.adjustments.grain)
+  return grain.amount > 0 ? { name: look.name ?? '', grain } : null
+}
 
 export const vignetteEqual = (a: QuickFixVignetteState, b: QuickFixVignetteState) =>
   JSON.stringify(a) === JSON.stringify(b)
@@ -122,10 +194,17 @@ export const grainToPayload = (state: QuickFixGrainState) =>
 export function grainFromPayload(payload: unknown): QuickFixGrainState {
   const data = (payload ?? {}) as any
   const defaults = GRAIN_DEFAULTS
-  return {
+  const next: QuickFixGrainState = {
     amount: sanitizeNumber(data.amount, defaults.amount),
     size: ['fine', 'medium', 'coarse'].includes(data.size) ? data.size : defaults.size,
   }
+  if (typeof data.profile === 'string') {
+    next.profile = data.profile
+    if (['small', 'medium', 'large'].includes(data.format)) next.format = data.format
+    for (const name of NUMBERS_OF_FILM) if (typeof data[name] === 'number') next[name] = data[name]
+  }
+  if (typeof data.seed === 'number') next.seed = data.seed
+  return next
 }
 
 export const vignetteToPayload = (state: QuickFixVignetteState) =>

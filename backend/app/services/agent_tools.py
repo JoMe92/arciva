@@ -804,7 +804,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         meaning: what photos show, in any language, such as "children by the water". Not
         for what is missing; read the lines of all photos for that.
         words: each must occur in file name, camera, date, project or description.
-        who: names or S-numbers from people, all in the same photo.
+        who: names or S-numbers from people, all in one photo.
         Dates look like 2026-05-31. best_first: by the AI score instead of the date.
         minimum_stars: also counts stars the AI suggests for unrated photos. Lines show
         those of the user. own_stars: true only these, false both, if the user said it.
@@ -885,8 +885,8 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
 
     @tool
     async def people(photo: _Photos | None = None) -> str:
-        """Who the server recognised, also named pets and things: all, or those in one
-        photo with lists of their other photos. Guesses can be wrong."""
+        """Who Arciva recognised, also pets and things: all, or those in one photo with
+        lists of their other photos. Can be wrong."""
         async with turn.step("Looked at who Arciva recognises"):
             state = await api.json("GET", "/v1/recognition")
             if not (state["people"] or state["things"]):

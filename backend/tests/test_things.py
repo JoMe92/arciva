@@ -1143,7 +1143,7 @@ async def mixed(client, scan, seen, people):
     days = iter(NOON + timedelta(days=n) for n in range(100))
     own = [await scan(whose=anna, taken_at=next(days)) for _ in range(4)]
     # Less clear, so that the picture of the group is one of Anna.
-    seen.faces = [FACE._replace(score=0.93)]
+    seen.found = [PERSON._replace(score=0.8)]
     others = [
         await scan(whose=_apart(n, sister, 0.97), taken_at=next(days)) for n in range(3)
     ]

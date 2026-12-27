@@ -502,6 +502,12 @@ async def _store(
                 left_behind.add(row.subject_id)
                 row.subject_id = None
         row.label, row.score, row.box = one.label, one.score, list(box)
+        if row.confirmed and row.face_box and face_box:
+            # The user has not seen this other face, so it must not become an example of
+            # the person. What is known about the face they meant stays.
+            if not _is_same_face(row.face_box, face_box):
+                await db.flush()
+                continue
         row.face_box = list(face_box) if face_box else None
         row.face_clear = one.face_clear
         await db.flush()

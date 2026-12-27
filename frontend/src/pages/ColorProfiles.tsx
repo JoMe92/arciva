@@ -7,9 +7,12 @@ import ModalShell from '../components/modals/ModalShell'
 import NoticeBar from '../components/NoticeBar'
 import { OverflowMenu, type OverflowMenuItem } from '../components/OverflowMenu'
 import PageTitle from '../components/PageTitle'
+import { ChartDialog } from '../features/color/ChartDialog'
 import { kelvinText, PROFILES_KEY, TABLES_KEY } from '../features/color/colorValues'
 import { NewFilmDialog } from '../features/color/NewFilmDialog'
+import { PhotoPicker } from '../features/color/PhotoPicker'
 import { TABLE_FILES, useTableImport } from '../features/color/useTableImport'
+import { withBase } from '../shared/api/base'
 import {
   changeColorProfile,
   deleteColorProfile,
@@ -24,6 +27,7 @@ import {
   renameLookupTable,
   type LookupTable,
 } from '../shared/api/lookupTables'
+import type { ImageHubAsset } from '../shared/api/hub'
 import { triggerBrowserDownload } from '../shared/downloads'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import TrashIcon from '../shared/icons/TrashIcon'
@@ -38,14 +42,12 @@ const SOURCES: Record<LookupTable['source'], string> = {
   film: t('Made from a film profile'),
 }
 
-function describe({ camera, calibration, film }: ColorProfile): string {
+/** Calibrations are listed below their camera, so they only name their lights. */
+function describe({ calibration, film }: ColorProfile): string {
   if (calibration)
-    return [
-      camera ?? t('Unknown camera'),
-      ...calibration.lights.map(({ label, kelvin }) =>
-        label ? `${label} (${kelvinText(kelvin)})` : kelvinText(kelvin)
-      ),
-    ].join(' · ')
+    return calibration.lights
+      .map(({ label, kelvin }) => (label ? `${label} (${kelvinText(kelvin)})` : kelvinText(kelvin)))
+      .join(' · ')
   if (!film) return ''
   const state = film.look
     ? film.source === 'raw'
@@ -129,6 +131,8 @@ export default function ColorProfiles() {
   const tables = useQuery({ queryKey: TABLES_KEY, queryFn: fetchLookupTables })
   const [task, setTask] = useState<Task | null>(null)
   const [creating, setCreating] = useState(false)
+  /** First the photo of the chart is chosen, then the chart is read in it. */
+  const [calibrating, setCalibrating] = useState<'choosing' | ImageHubAsset | null>(null)
   // Coming from the profile that the table was made of.
   const [notice, setNotice] = useState<{ message: string } | null>(() => {
     const added = (location.state as { added?: string } | null)?.added
@@ -186,6 +190,11 @@ export default function ColorProfiles() {
   }
 
   const calibrations = profiles.data?.filter(({ kind }) => kind === 'calibration')
+  const cameras = new Map<string, ColorProfile[]>()
+  for (const profile of calibrations ?? []) {
+    const camera = profile.camera ?? t('Unknown camera')
+    cameras.set(camera, [...(cameras.get(camera) ?? []), profile])
+  }
   const films = profiles.data?.filter(({ kind }) => kind === 'film')
   const error = profiles.error ?? tables.error
   return (
@@ -193,7 +202,9 @@ export default function ColorProfiles() {
       <AppHeader title={t('Color profiles')} />
       <main className="safe-x min-h-0 flex-1 overflow-y-auto">
         <div className="page page--reading flex flex-col gap-4">
-          <PageTitle>{t('Color profiles')}</PageTitle>
+          <PageTitle hint={t('How your cameras and films see colors, and your lookup tables.')}>
+            {t('Color profiles')}
+          </PageTitle>
           {error ? (
             <div role="alert" className="message message--danger">
               <p>{t('Could not load the color profiles. {message}', { message: error.message })}</p>
@@ -209,15 +220,33 @@ export default function ColorProfiles() {
             <>
               <Section
                 title={t('Cameras')}
-                intro={t('Calibrations with a color chart, for true colors in RAW photos.')}
+                intro={t(
+                  'Calibrations with a color chart, for true colors in RAW photos. You apply them in a project under Edit, Profile.'
+                )}
                 empty={
                   !calibrations.length &&
                   t(
-                    'Take a RAW photo of a ColorChecker Classic, open it in a project, and choose Edit, Profile, “Use a color chart”.'
+                    'Take a RAW photo of a ColorChecker Classic in the light you work in, import it, and choose “Calibrate a camera”.'
                   )
                 }
+                action={
+                  <button
+                    type="button"
+                    onClick={() => setCalibrating('choosing')}
+                    className="btn btn--primary"
+                  >
+                    {t('Calibrate a camera…')}
+                  </button>
+                }
               >
-                {calibrations.map(profileRow)}
+                {[...cameras].map(([camera, own]) => (
+                  <li key={camera} className="border-b border-border last:border-b-0">
+                    <h3 className="bg-surface-subtle px-4 py-2 text-caption font-semibold text-text-muted">
+                      {camera}
+                    </h3>
+                    <ul aria-label={camera}>{own.map(profileRow)}</ul>
+                  </li>
+                ))}
               </Section>
               <Section
                 title={t('Films')}
@@ -232,7 +261,7 @@ export default function ColorProfiles() {
                   <button
                     type="button"
                     onClick={() => setCreating(true)}
-                    className="btn btn--primary"
+                    className="btn btn--secondary"
                   >
                     {t('New film profile')}
                   </button>
@@ -300,6 +329,33 @@ export default function ColorProfiles() {
           onCreated={(id) => navigate(`/color-profiles/film/${id}`)}
           onClose={() => setCreating(false)}
         />
+      ) : null}
+      {calibrating === 'choosing' ? (
+        <PhotoPicker
+          title={t('Calibrate a camera')}
+          subtitle={t('Choose the RAW photo that shows the color chart.')}
+          raw
+          onChoose={setCalibrating}
+          onClose={() => setCalibrating(null)}
+        />
+      ) : calibrating ? (
+        createPortal(
+          <ChartDialog
+            photo={{ id: calibrating.asset_id, name: calibrating.original_filename }}
+            src={
+              withBase(
+                calibrating.preview_url ?? calibrating.medium_url ?? calibrating.thumb_url
+              ) ?? ''
+            }
+            onSaved={(name) => {
+              setNotice({ message: t('Calibration “{name}” saved.', { name }) })
+              void refresh()
+            }}
+            onBack={() => setCalibrating('choosing')}
+            onClose={() => setCalibrating(null)}
+          />,
+          document.body
+        )
       ) : null}
       {task ? (
         <TaskDialog

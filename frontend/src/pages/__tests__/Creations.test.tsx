@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import Creations from '../Creations'
 import NewCreationDialog from '../../features/creations/NewCreationDialog'
+import ProjectDrafts from '../../features/creations/ProjectDrafts'
 import { ThemeProvider } from '../../shared/theme'
 import * as api from '../../shared/api/creations'
 
@@ -23,6 +24,7 @@ const summary: api.CreationSummary = {
   kind: 'collage',
   title: 'Summer',
   project_id: null,
+  project_title: null,
   revision: 1,
   created_at: '2026-12-24T12:00:00Z',
   updated_at: '2026-12-24T12:00:00Z',
@@ -58,10 +60,50 @@ describe('Creations', () => {
     vi.mocked(api.trashCreation).mockResolvedValue()
     vi.mocked(api.restoreCreation).mockResolvedValue()
     show(<Creations />)
-    expect(await screen.findByText('10 × 15 cm · 2 pages · 1 photo')).toBeInTheDocument()
+    expect(await screen.findByText('Collage · 10 × 15 cm · 2 pages · 1 photo')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Delete Summer' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Undo' }))
     await waitFor(() => expect(vi.mocked(api.restoreCreation).mock.calls[0][0]).toBe('one'))
+  })
+
+  it('names the project of a draft', async () => {
+    vi.mocked(api.fetchCreations).mockResolvedValue([
+      { ...summary, kind: 'book', project_id: 'p1', project_title: 'Alps' },
+    ])
+    show(<Creations />)
+    expect(await screen.findByText('Project: Alps')).toBeInTheDocument()
+    expect(screen.getByText('Photo book · 10 × 15 cm · 2 pages · 1 photo')).toBeInTheDocument()
+    expect(
+      screen.getAllByRole('heading', { level: 1, name: 'Collages, books and films' })
+    ).toHaveLength(1)
+  })
+
+  it('lists the drafts of a project in it, and starts a new one there', async () => {
+    vi.mocked(api.fetchCreations).mockResolvedValue([
+      { ...summary, project_id: 'p1', project_title: 'Alps' },
+      // An older server answers with the drafts of all projects.
+      { ...summary, id: 'two', title: 'Elsewhere', project_id: 'p2', project_title: 'Baltic' },
+    ])
+    const onNew = vi.fn()
+    show(<ProjectDrafts projectId="p1" selectedCount={3} onNew={onNew} />)
+    expect(await screen.findByRole('link', { name: /Summer/ })).toHaveAttribute(
+      'href',
+      '/creations/one'
+    )
+    expect(api.fetchCreations).toHaveBeenCalledWith('p1')
+    expect(screen.queryByText('Elsewhere')).not.toBeInTheDocument()
+    expect(screen.getByText('Starts with the 3 photos you selected.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'New…' }))
+    expect(onNew).toHaveBeenCalled()
+  })
+
+  it('says what belongs into the list of a project that has no drafts', async () => {
+    vi.mocked(api.fetchCreations).mockResolvedValue([])
+    show(<ProjectDrafts projectId="p1" selectedCount={0} onNew={vi.fn()} />)
+    expect(await screen.findByText(/of this project appear here/)).toBeInTheDocument()
+    expect(
+      screen.getByText('Select the photos for it first, or start with an empty page.')
+    ).toBeInTheDocument()
   })
 
   it('starts a draft with the chosen photos', async () => {

@@ -17,6 +17,14 @@ export type SimilarPhotos = {
   groups: SimilarGroup[]
   /** Including the groups that are not in this answer. */
   total: number
+  /** The photos that can be compared, and how many of them have been. */
+  photos: number
+  compared: number
 }
 
-export const fetchSimilarPhotos = () => request<SimilarPhotos>('/v1/image-hub/similar')
+/** An older server compares while it answers, so nothing waits after its answer. */
+export const fetchSimilarPhotos = async (): Promise<SimilarPhotos> => ({
+  photos: 0,
+  compared: 0,
+  ...(await request<Omit<SimilarPhotos, 'photos' | 'compared'>>('/v1/image-hub/similar')),
+})

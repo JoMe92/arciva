@@ -31,20 +31,30 @@ export type ChartChange = {
   neutral?: Triple
 }
 
-/** Calibrates a camera with a photo of a color chart. */
+/**
+ * Calibrates a camera with a photo of a color chart. In a project it also applies what
+ * was measured. Without `onApply` it only keeps the calibration for later, as on the
+ * page of the color profiles.
+ */
 export function ChartDialog({
   photo,
   src,
-  selectionCount,
+  selectionCount = 1,
   onApply,
+  onSaved,
+  onBack,
   onClose,
 }: {
   photo: { id: string; name: string }
   src: string
   /** RAW photos that are selected together with this one. */
-  selectionCount: number
+  selectionCount?: number
   /** Rejects with the reason if the photos could not be changed. */
-  onApply: (change: ChartChange, scope: ChartScope, camera: string | null) => Promise<void>
+  onApply?: (change: ChartChange, scope: ChartScope, camera: string | null) => Promise<void>
+  /** With the name of the calibration that was kept. */
+  onSaved?: (name: string) => void
+  /** To choose another photo, if this one came from a list. */
+  onBack?: () => void
   onClose: () => void
 }) {
   const queryClient = useQueryClient()
@@ -58,8 +68,10 @@ export function ChartDialog({
     (profile) => profile.kind === 'calibration' && profile.camera === (chart?.camera ?? null)
   )
 
+  const applies = Boolean(onApply)
   const [calibrates, setCalibrates] = useState(true)
-  const [balances, setBalances] = useState(true)
+  // A white balance belongs to photos, so there is none to keep without them.
+  const [balances, setBalances] = useState(applies)
   const [chosen, setChosen] = useState<string | null>(null)
   const [name, setName] = useState<string | null>(null)
   const [label, setLabel] = useState<string | null>(null)
@@ -95,9 +107,10 @@ export function ChartDialog({
         // If applying it fails, trying again must not make a second one.
         setChosen(saved.id)
         change.calibration = calibrationForEdits(saved)
+        onSaved?.(saved.name)
       }
       if (balances && chart.neutral) change.neutral = neutralForEdits(chart.neutral)
-      await onApply(change, scope, chart.camera)
+      await onApply?.(change, scope, chart.camera)
       onClose()
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : t('The calibration could not be saved.'))
@@ -127,14 +140,31 @@ export function ChartDialog({
 
   return (
     <ModalShell
-      title={t('Use a color chart')}
+      title={applies ? t('Use a color chart') : t('Calibrate a camera')}
       subtitle={photo.name}
       wide
       onClose={onClose}
       closeDisabled={saving}
       formId={FORM_ID}
-      primaryLabel={saving ? t('Applying…') : calibrates ? t('Save and apply') : t('Apply')}
+      primaryLabel={
+        !applies
+          ? saving
+            ? t('Saving…')
+            : t('Save')
+          : saving
+            ? t('Applying…')
+            : calibrates
+              ? t('Save and apply')
+              : t('Apply')
+      }
       primaryDisabled={!ready || saving}
+      footerLeft={
+        onBack ? (
+          <button type="button" onClick={onBack} disabled={saving} className="btn btn--plain">
+            {t('Another photo')}
+          </button>
+        ) : undefined
+      }
     >
       <ChartFinder src={src} state={state} shows="calibration">
         {chart?.reading && !chart.raw ? (
@@ -146,7 +176,7 @@ export function ChartDialog({
         ) : null}
         {chart?.reading && chart.raw ? (
           <form id={FORM_ID} onSubmit={save} className="space-y-4">
-            <fieldset className="space-y-1">
+            <fieldset className="space-y-1" hidden={!applies}>
               <legend className="field-label">{t('Take from the chart')}</legend>
               <label className="flex min-h-control items-center gap-3">
                 <input
@@ -237,7 +267,7 @@ export function ChartDialog({
                 </p>
               </>
             ) : null}
-            <label className="field-label">
+            <label className="field-label" hidden={!applies}>
               {t('Apply to')}
               <select
                 className="field"

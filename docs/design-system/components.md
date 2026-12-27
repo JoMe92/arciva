@@ -154,13 +154,13 @@ For one choice that needs a second line, for example the purpose in `ExportDialo
 
 - 3 to 5 places, always the same, each with icon and word. They change the place and never do anything else.
 - The current one has `aria-current="page"`, the ground `--surface-muted` and `--text`: `.nav-link`.
-- Pages below a place are a second row under the header on a desktop, always all of them and in the same order (`libraryPages.ts`). On a phone they are in the menu.
+- Pages below a place are a second row under the header on a desktop, always all of them and in the same order (`navPages.ts`). On a phone they are in the menu, and the arrow back leads to the first page of the place. At most 6 pages below a place: a seventh is a sign that something stands in the wrong place.
 - Parts of a long dialog: `SectionNav.tsx`, above the content that scrolls.
 - Desktop: in the header. Phone: at the bottom. Phone on its side: on the left.
 
 ## Header
 
-One line, on a desktop with the pages of the library as a second one: back or logo on the left, then the title, actions on the right. On a phone at most two or three round buttons, everything else is in the menu, which is always last. The title names the page or the project, not the app, and is never cut to a few letters: if there is little room, buttons lose their words first (`useNarrowPage`, `usePageFrom`). Where there is room, each has its word, except the menu.
+One line, on a desktop with the pages below the place as a second one: back or logo on the left, then the title, actions on the right. On a phone at most two or three round buttons, everything else is in the menu, which is always last. The title names the page or the project, not the app, and is never cut to a few letters: if there is little room, buttons lose their words first (`useNarrowPage`, `usePageFrom`). Where there is room, each has its word, except the menu.
 
 ## Action bar
 

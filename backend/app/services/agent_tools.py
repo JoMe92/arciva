@@ -797,13 +797,24 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
             others += rest
             best = turn.photos.of(group["best_asset_id"])
             lines.append(f"best {best}, others {turn.photos.spans(rest)}")
+        # An older server compares while it answers, and does not say how far it is.
+        waiting = found.get("photos", 0) - found.get("compared", 0)
+        still = (
+            f"{count(waiting, 'photo')} of {found['photos']:,} are still being "
+            "compared in the background, so more groups may follow."
+            if waiting > 0
+            else ""
+        )
         if not others:
-            return "No similar photos."
+            return (
+                f"No similar photos so far. {still}" if still else "No similar photos."
+            )
         name = remember("similar", others)
         more = found["total"] - len(lines)
         lines.append(f"{more} more groups after these are tidied up." if more else "")
+        lines.append(still)
         head = f"{count(found['total'], 'group')}. All but the best: list {name}."
-        return "\n".join([head, *lines]).strip()
+        return "\n".join(line for line in [head, *lines] if line)
 
     async def opinion_on(photo_id: str, photo: dict[str, Any]) -> Any:
         """What the suggested stars are based on, in few words."""

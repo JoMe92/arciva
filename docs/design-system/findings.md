@@ -60,6 +60,10 @@ What did not fit in the interface, which rule it breaks, and what keeps it from 
 | D39 | Medium | White on `--success` had a contrast of 2.7, on badges and the button for picks | [Colours](foundations.md#colours) | `designSystem.test.ts` |
 | D44 | Low | On touch screens, the track of a slider ended in points | [Fields](components.md#fields) | Eye |
 | D45 | High | Without a connection, "Sending…" and "Saving…" stayed, and nobody heard that nothing was sent | [Sending and saving](patterns.md#sending-and-saving) | `queryClient.test.tsx` |
+| D46 | High | "Comparing your photos…" stayed for minutes without a number, started again with every visit, and nobody saw whether anything happened | [Progress](components.md#progress) | `Similar.test.tsx` |
+| D47 | Medium | The library had 8 pages, among them the drafts of projects and the profiles of cameras, which are not photos | [Navigation](components.md#navigation) | `AppNav.test.tsx` |
+| D48 | Medium | A collage was only found again in the library, not in the project whose photos it shows, and its editor led back to the library | [Layout](patterns.md#layout) | `Creations.test.tsx` |
+| D49 | Low | "Collage" meant two things: a draft to arrange, and one image of several photos for social media | [Wording](patterns.md#wording) | `SocialMediaExportModal.test.tsx` |
 
 ## Limits
 

@@ -25,6 +25,19 @@ describe('the menu of a photo', () => {
     expect(onRemove).toHaveBeenCalledWith('trash')
   })
 
+  it('starts a collage, a book or a film after the export', () => {
+    const onCompose = vi.fn()
+    const items = buildPhotoMenu({
+      photoOnly: false,
+      onExport: vi.fn(),
+      onCompose,
+      stack: { open: false },
+    })
+    expect(items.map(({ label }) => label)).toEqual(['Export', 'New collage, book or film…'])
+    items[1].onSelect()
+    expect(onCompose).toHaveBeenCalled()
+  })
+
   it('rates the photos, and takes the same rating away', () => {
     const onChange = vi.fn()
     render(

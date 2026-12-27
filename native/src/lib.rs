@@ -510,7 +510,7 @@ fn work_in_background() {
     background::enter();
 }
 
-/// Short descriptions of what image files show, for `similar_photos`. Files that cannot
+/// Short descriptions of what image files show, for `similar_pairs`. Files that cannot
 /// be read have none.
 #[pyfunction]
 fn describe_photos(py: Python<'_>, paths: Vec<PathBuf>) -> Vec<Option<Py<PyBytes>>> {
@@ -519,14 +519,16 @@ fn describe_photos(py: Python<'_>, paths: Vec<PathBuf>) -> Vec<Option<Py<PyBytes
     looks.into_iter().map(|look| look.map(bytes)).collect()
 }
 
-/// Groups of photos that show nearly the same, as positions in `photos`. A photo is its
-/// description and the time it was taken in seconds, if known.
+/// Pairs of photos that show nearly the same, as positions in `photos`. A photo is its
+/// description and the time it was taken in seconds, if known. The photos before
+/// `first_new` are not compared with each other.
 #[pyfunction]
-fn similar_photos(
+fn similar_pairs(
     py: Python<'_>,
     photos: Vec<(Vec<u8>, Option<f64>)>,
-) -> PyResult<Vec<Vec<usize>>> {
-    guarded(py, || similar::groups(&photos)).map_err(PyValueError::new_err)
+    first_new: usize,
+) -> PyResult<Vec<(usize, usize)>> {
+    guarded(py, || similar::pairs(&photos, first_new)).map_err(PyValueError::new_err)
 }
 
 /// Camera profiles as `(id, name, maker, description, measured)`, in the order to show
@@ -654,7 +656,7 @@ fn arciva_imaging(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(suggest_adjustments, module)?)?;
     module.add_function(wrap_pyfunction!(analyze_film, module)?)?;
     module.add_function(wrap_pyfunction!(describe_photos, module)?)?;
-    module.add_function(wrap_pyfunction!(similar_photos, module)?)?;
+    module.add_function(wrap_pyfunction!(similar_pairs, module)?)?;
     module.add_function(wrap_pyfunction!(camera_profiles, module)?)?;
     module.add_function(wrap_pyfunction!(picture_chart, module)?)?;
     module.add_function(wrap_pyfunction!(film_profile, module)?)?;

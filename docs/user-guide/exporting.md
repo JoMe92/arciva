@@ -102,22 +102,24 @@ In a project, choose **Share** at the top and then **Social media image**, or fi
 If several photos are selected, choose between:
 
 - **An image for each photo**, all in the same format, for example for a post with several pages. The files are numbered in the order of the photos.
-- **One collage** of up to 9 photos. Arciva arranges them in rows so that they are as large as possible. **Fill the space, and cut the edges off** makes them all fill their places.
+- **All in one image**, with up to 9 photos. Arciva arranges them in rows so that they are as large as possible. To place them yourself, make a [collage](#collages-books-and-films). **Fill the space, and cut the edges off** makes them all fill their places.
 
 ![The window Social media image](images/social.webp "The photo stays complete.")
 
 ## Collages, books and films
 
-A collage or post is a draft: Arciva keeps it, and you change it later on any device. Use it for pages with white space, exact positions or text, and for posts with several images.
+A collage, a book or a film is a draft: Arciva keeps it, and you change it later on any device. Use it for pages with white space, exact positions or text, and for posts with several images.
 
 1. Select photos in a project or in the library.
-2. Choose **New collage, book or film**: in a project under **Share** at the top, in the library under **More**.
+2. Choose **New collage, book or film**: in a project under **Share** at the top or in the menu of a photo, in the library under **More**.
 3. Choose the format, and how many photos are on a page. With one photo on each page, you get a post with several images.
 4. Arrange the page, and choose **Export**.
 
 ![A collage of several photos with its settings](images/collage.webp "A collage")
 
-**Library → Collages** lists all your drafts. There you can also start with an empty page.
+**Where your drafts are.** A draft belongs to the project it was started in. Open the project, and find it on the left under **Collages, books and films**, on a phone under **Project**. **New…** there starts one with the selected photos, or with an empty page. From the draft, the arrow at the top leads back to the project.
+
+**Projects → Collages, books and films** lists the drafts of all projects, and those you started in the library.
 
 - **Formats:** 4:5, 3:4, 1:1, 1.91:1 and 9:16 for social media, and 10 × 15 cm to A3 for print. **Own size** takes any width and height.
 - **White space:** the two sliders set the space around the photos and between them, and put all photos of the page in rows.

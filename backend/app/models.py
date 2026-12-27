@@ -1183,6 +1183,38 @@ class PhotoVector(Base):
     vector: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
 
 
+class PhotoLook(Base):
+    """What a photo shows, in few bytes, and the photos that show nearly the same.
+
+    Kept so that the library is compared once, and afterwards only what is new, see
+    services/similar.py.
+    """
+
+    __tablename__ = "photo_looks"
+    __table_args__ = (
+        # What still waits is found at once, however large the library is.
+        Index(
+            "ix_photo_looks_waiting",
+            "user_id",
+            sqlite_where=text("compared IS 0"),
+            postgresql_where=text("compared IS false"),
+        ),
+        Index("ix_photo_looks_group", "user_id", "group_id"),
+    )
+
+    asset_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("assets.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    # Empty if the photo cannot be described, and missing while its small picture is.
+    look: Mapped[Optional[bytes]] = mapped_column(LargeBinary, nullable=True)
+    # The same for all photos of a group, and missing for a photo that is alone.
+    group_id: Mapped[Optional[uuid.UUID]] = mapped_column(GUID, nullable=True)
+    compared: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+
+
 class PhotoWords(Base):
     """The words of a description in a form that the search counts quickly.
 

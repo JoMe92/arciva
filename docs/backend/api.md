@@ -135,7 +135,7 @@ A photo has one of these states: `UPLOADING`, `QUEUED`, `PROCESSING`, `READY`, `
 | `GET /v1/processing` | Whether a worker is running that processes imported photos, how many photos of the user wait, and which ones were damaged lately, with the reasons and their projects |
 | `GET`, `PUT /v1/settings/pairs` | Whether RAW and JPEG of a shot are one photo, in the library and in all projects |
 | `GET /v1/image-hub/places` | Where photos were taken, with their number. The filter `area` finds the photos |
-| `GET /v1/image-hub/similar` | Groups of similar photos |
+| `GET /v1/image-hub/similar` | Groups of similar photos found so far. The worker compares in the background: `compared` of `photos` are done |
 | `GET`, `PUT /v1/recognition` | State of the recognition, turn things and people on or off. What is turned off is deleted. |
 | `POST`, `DELETE /v1/recognition/photos` | Look at photos from before, or stop with those that wait |
 | `GET`, `POST /v1/assets/{id}/things` | People, animals and things in a photo, or mark one by hand |
@@ -216,7 +216,7 @@ Collages, posts, photo books and films made of photos. `/docs` on a development 
 
 | Request | Purpose |
 | --- | --- |
-| `GET`, `POST /v1/creations` | List the drafts with their first page, save a new one. With `project_id`, the photos have the edits of this project if all of them are in it, otherwise those of the project they were added to last. |
+| `GET`, `POST /v1/creations` | List the drafts with their first page and the `project_title`, save a new one. `GET` with `project_id` lists the drafts of one project. In `POST` with `project_id`, the photos have the edits of this project if all of them are in it, otherwise those of the project they were added to last. |
 | `GET`, `PUT`, `DELETE /v1/creations/{id}` | Open, change, move to the trash. `missing` names photos that are no longer in the library. `PUT` takes the `revision` that was opened, and answers 409 if another device saved meanwhile. |
 | `POST /v1/creations/{id}/restore` | Take the deletion back, until `TRASH_RETENTION_DAYS` are over |
 | `POST /v1/creations/{id}/exports` | Make the files. Takes `format` (JPEG, PNG, PDF, MP4) and, for one page only, its number as `page`. For pages in millimetres, `bleed` is more paper on each side for the print shop. Answers with the `job_id` of an [export job](export-service.md) |

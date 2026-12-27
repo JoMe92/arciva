@@ -102,6 +102,24 @@ async def test_draft_is_saved(client, add_photo):  # noqa: F811
 
 
 @pytest.mark.asyncio
+async def test_drafts_of_a_project(client, add_photo, as_other_user):  # noqa: F811
+    project = str(add_photo.project_id)
+    inside = await _create(client, _draft([], project_id=project))
+    outside = await _create(client, _draft([]))
+    assert (inside["project_title"], outside["project_title"]) == ("Pipeline", None)
+
+    listed = (await client.get(URL, params={"project_id": project})).json()
+    assert [draft["id"] for draft in listed] == [inside["id"]]
+    assert listed[0]["project_title"] == "Pipeline"
+    everywhere = {draft["id"] for draft in (await client.get(URL)).json()}
+    assert {inside["id"], outside["id"]} <= everywhere
+
+    # Another account learns nothing about the project, not even with its id.
+    as_other_user()
+    assert (await client.get(URL, params={"project_id": project})).json() == []
+
+
+@pytest.mark.asyncio
 async def test_two_devices_do_not_overwrite_each_other(client):
     made = await _create(client, _draft([]))
     url = f"{URL}/{made['id']}"

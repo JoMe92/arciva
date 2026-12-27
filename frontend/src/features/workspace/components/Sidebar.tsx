@@ -12,13 +12,15 @@ import { PROJECT_DATE_FORMAT } from '../utils'
 import { PanelSection } from './PanelSection'
 import { LOCALE } from '../../../shared/language'
 import { t as say } from '../../../shared/i18n'
+import CollageIcon from '../../../shared/icons/CollageIcon'
 const LEFT_PANEL_ID = 'workspace-sidebar'
 const LEFT_PANEL_CONTENT_ID = `${LEFT_PANEL_ID}-content`
 const LEFT_OVERVIEW_SECTION_ID = `${LEFT_PANEL_ID}-overview`
 const LEFT_IMPORT_SECTION_ID = `${LEFT_PANEL_ID}-import`
 const LEFT_DATE_SECTION_ID = `${LEFT_PANEL_ID}-date`
+const LEFT_DRAFTS_SECTION_ID = `${LEFT_PANEL_ID}-drafts`
 
-type LeftPanelTarget = 'overview' | 'import' | 'date'
+type LeftPanelTarget = 'overview' | 'import' | 'date' | 'drafts'
 
 export function Sidebar({
   dateTree,
@@ -32,6 +34,7 @@ export function Sidebar({
   projectOverviewPending,
   projectOverviewError,
   onOpenImport,
+  drafts,
   onSelectDay,
   selectedDayKey,
   selectedDay,
@@ -58,6 +61,8 @@ export function Sidebar({
   projectOverviewPending?: boolean
   projectOverviewError?: string | null
   onOpenImport: () => void
+  /** The collages, books and films of the project, see `ProjectDrafts.tsx`. */
+  drafts?: React.ReactNode
   onSelectDay: (day: DateTreeDayNode) => void
   selectedDayKey: string | null
   selectedDay: DateTreeDayNode | null
@@ -72,10 +77,12 @@ export function Sidebar({
   const [overviewSectionOpen, setOverviewSectionOpen] = useState(true)
   const [importSectionOpen, setImportSectionOpen] = useState(true)
   const [dateSectionOpen, setDateSectionOpen] = useState(true)
+  const [draftsSectionOpen, setDraftsSectionOpen] = useState(true)
   const pendingTargetRef = useRef<LeftPanelTarget | null>(null)
   const overviewSectionRef = useRef<HTMLDivElement | null>(null)
   const importSectionRef = useRef<HTMLDivElement | null>(null)
   const dateSectionRef = useRef<HTMLDivElement | null>(null)
+  const draftsSectionRef = useRef<HTMLDivElement | null>(null)
 
   const toggleYear = (id: string) => {
     const next = new Set(expandedYears)
@@ -95,6 +102,7 @@ export function Sidebar({
     if (target === 'overview') setOverviewSectionOpen(true)
     else if (target === 'import') setImportSectionOpen(true)
     else if (target === 'date') setDateSectionOpen(true)
+    else if (target === 'drafts') setDraftsSectionOpen(true)
   }, [])
 
   const scrollToTarget = useCallback((target: LeftPanelTarget) => {
@@ -102,6 +110,7 @@ export function Sidebar({
       overview: overviewSectionRef,
       import: importSectionRef,
       date: dateSectionRef,
+      drafts: draftsSectionRef,
     }
     const ref = refMap[target]?.current
     if (ref) {
@@ -311,6 +320,19 @@ export function Sidebar({
               )}
             </PanelSection>
 
+            {drafts ? (
+              <PanelSection
+                id={LEFT_DRAFTS_SECTION_ID}
+                ref={draftsSectionRef}
+                icon={<CollageIcon className="h-4 w-4" aria-hidden="true" />}
+                label={say('Collages, books and films')}
+                open={draftsSectionOpen}
+                onToggle={() => setDraftsSectionOpen((open) => !open)}
+              >
+                {drafts}
+              </PanelSection>
+            ) : null}
+
             {isMobilePanel ? null : (
               <PanelSection
                 id={LEFT_IMPORT_SECTION_ID}
@@ -368,6 +390,15 @@ export function Sidebar({
                   ariaControls={LEFT_OVERVIEW_SECTION_ID}
                   ariaExpanded={overviewSectionOpen}
                 />
+                {drafts ? (
+                  <InspectorRailButton
+                    icon={<CollageIcon className="h-4 w-4" aria-hidden="true" />}
+                    label={say('Collages, books and films')}
+                    onClick={() => handleRailSelect('drafts')}
+                    ariaControls={LEFT_DRAFTS_SECTION_ID}
+                    ariaExpanded={draftsSectionOpen}
+                  />
+                ) : null}
                 <InspectorRailButton
                   icon={<ImportIcon className="h-4 w-4" aria-hidden="true" />}
                   label={say('Import')}

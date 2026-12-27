@@ -1608,6 +1608,8 @@ class _CreationInfo(BaseModel):
     kind: str
     title: str
     project_id: Optional[UUID]
+    # The way back to the project it was started in.
+    project_title: Optional[str] = None
     revision: int
     created_at: UtcDatetime
     updated_at: UtcDatetime
@@ -1730,6 +1732,10 @@ class SimilarPhotos(BaseModel):
     groups: List[SimilarPhotosGroup]
     #: Including the groups that are not in this answer.
     total: int
+    #: The photos of the library that can be compared, and how many of them have been.
+    #: While some wait, more groups may follow.
+    photos: int
+    compared: int
 
 
 class ImageHubFacet(BaseModel):

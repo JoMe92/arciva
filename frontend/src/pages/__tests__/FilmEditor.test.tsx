@@ -51,6 +51,7 @@ const FILM: api.Creation = {
   kind: 'film',
   title: 'Summer',
   project_id: null,
+  project_title: null,
   revision: 1,
   created_at: '2026-12-24T12:00:00Z',
   updated_at: '2026-12-24T12:00:00Z',

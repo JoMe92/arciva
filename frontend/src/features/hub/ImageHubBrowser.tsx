@@ -41,6 +41,7 @@ import { SUBJECTS_KEY } from '../things/keys'
 import { shownFilters } from '../things/shownFilters'
 import SmartAlbums from './components/SmartAlbums'
 import type { HubBrowserTab, HubFilterState, HubTile, HubViewMode, VirtualMetrics } from './types'
+import type { ImgType } from '../workspace/types'
 import {
   ALBUMS_KEY,
   buildFilters,
@@ -230,6 +231,10 @@ const inMenuOrder = (actions: BarAction[]) => {
 type ImageHubBrowserProps = {
   /** `page` opens photos in the viewer, `select` picks them for a project. */
   mode: 'page' | 'select'
+  /** One photo is wanted, so all of them cannot be selected. */
+  single?: boolean
+  /** Shown at first. The user can take this filter away like any other. */
+  startWith?: ImgType
   selectedIds?: Set<string>
   /** Adds the tiles to the selection, or takes them out of it. */
   onSelect?: (tiles: HubTile[], selected: boolean) => void
@@ -271,6 +276,8 @@ const BAR_BUTTON =
 
 export default function ImageHubBrowser({
   mode,
+  single = false,
+  startWith,
   selectedIds,
   onSelect,
   onTilesLoaded,
@@ -295,7 +302,12 @@ export default function ImageHubBrowser({
   const [viewMode, setViewMode] = useState<HubViewMode>(last?.viewMode ?? 'grid')
   const [search, setSearch] = useState(last?.search ?? '')
   const [filters, setFilters] = useState<HubFilterState>(
-    () => last?.filters ?? { ...createDefaultFilters(), ...asked }
+    () =>
+      last?.filters ?? {
+        ...createDefaultFilters(),
+        ...(startWith ? { types: new Set([startWith]) } : {}),
+        ...asked,
+      }
   )
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(
     last?.selectedProjectId ?? null
@@ -435,7 +447,11 @@ export default function ImageHubBrowser({
     onTilesLoaded?.(tiles)
   }, [onTilesLoaded, tiles])
   const total = assetQuery.data?.pages[0]?.total ?? 0
-  const totalLabel = !unanswered ? countLabel(total) : meaning.pending ? t('Searching…') : t('No answer')
+  const totalLabel = !unanswered
+    ? countLabel(total)
+    : meaning.pending
+      ? t('Searching…')
+      : t('No answer')
   const words = debouncedSearch.trim()
   const none =
     Boolean(words && !meaning.active && assetQuery.data) &&
@@ -533,7 +549,7 @@ export default function ImageHubBrowser({
     [currentProjectId, mode, tiles]
   )
   const pickAll =
-    selectable.length && !hasNextPage
+    selectable.length && !hasNextPage && !single
       ? () => {
           if (mode === 'select') onSelect?.(selectable.map(knownTile), true)
           else setPicked(new Set(tiles.map((tile) => tile.id)))
@@ -1149,7 +1165,7 @@ export default function ImageHubBrowser({
           {t('Select all')}
         </button>
       ) : null}
-      {mode === 'select' && tiles.length ? (
+      {mode === 'select' && !single && tiles.length ? (
         <button
           type="button"
           onClick={allSelected ? () => onSelect?.(selectable, false) : pickAll}

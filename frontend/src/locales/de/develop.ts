@@ -422,14 +422,15 @@ const texts: Texts = {
   '{made} of {length}…': '{made} von {length}…',
   'Create {length} images': '{length} Bilder erstellen',
   'Download {length} images': '{length} Bilder herunterladen',
-  'Collage of {length} photos as {label}, {description}':
-    'Collage aus {length} Fotos als {label}, {description}',
+  '{length} photos in one image as {label}, {description}':
+    '{length} Fotos in einem Bild als {label}, {description}',
   '{value} as {label}, {description}': '{value} als {label}, {description}',
   '{width} × {height} px': '{width} × {height} px',
   '{length} photos': '{length} Fotos',
   'An image for each photo': 'Ein Bild pro Foto',
-  'One collage (up to {MAX_COLLAGE} photos)': 'Eine Collage (bis zu {MAX_COLLAGE} Fotos)',
-  'One collage': 'Eine Collage',
+  'All in one image (up to {MAX_COLLAGE} photos)':
+    'Alle in einem Bild (bis zu {MAX_COLLAGE} Fotos)',
+  'All in one image': 'Alle in einem Bild',
   'Photo in the format': 'Foto im Format',
   'Section, or drag the photo': 'Ausschnitt (oder das Foto verschieben)',
   'Border: {value} %': 'Rand: {value} %',

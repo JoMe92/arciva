@@ -19,8 +19,13 @@ const shot = (id: string, raw?: string) => ({
 })
 const GROUP = { shots: [shot('one'), shot('two', 'two-raw'), shot('three')], best_asset_id: 'one' }
 
-function show(groups = [GROUP]) {
-  vi.mocked(fetchSimilarPhotos).mockResolvedValue({ groups, total: groups.length })
+function show(groups = [GROUP], photos = 3, compared = photos) {
+  vi.mocked(fetchSimilarPhotos).mockResolvedValue({
+    groups,
+    total: groups.length,
+    photos,
+    compared,
+  })
   render(
     <ThemeProvider>
       <QueryClientProvider client={new QueryClient()}>
@@ -69,5 +74,22 @@ describe('Similar', () => {
   it('says when there is nothing similar', async () => {
     show([])
     expect(await screen.findByText('No similar photos')).toBeInTheDocument()
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
+  })
+
+  it('says how far the comparison is instead of that nothing is similar', async () => {
+    show([], 5000, 1200)
+    expect(await screen.findByText('1,200 of 5,000 photos compared')).toBeInTheDocument()
+    const bar = screen.getByRole('progressbar', { name: 'Compared photos' })
+    expect(bar).toHaveAttribute('value', '1200')
+    expect(bar).toHaveAttribute('max', '5000')
+    expect(screen.queryByText('No similar photos')).not.toBeInTheDocument()
+  })
+
+  it('shows the groups found so far while the rest is compared', async () => {
+    show([GROUP], 5000, 4990)
+    expect(await screen.findByRole('button', { name: 'Mark the others' })).toBeInTheDocument()
+    expect(screen.getByText('4,990 of 5,000 photos compared')).toBeInTheDocument()
+    expect(screen.getByText(/More groups may follow/)).toBeInTheDocument()
   })
 })

@@ -9,17 +9,24 @@ import SimilarViewer from '../features/hub/components/SimilarViewer'
 import { countLabel, photoDateLabel } from '../features/hub/utils'
 import { withBase } from '../shared/api/base'
 import { gridSrcSet } from '../shared/api/gridImages'
-import { fetchSimilarPhotos, type SimilarGroup } from '../shared/api/similar'
+import { fetchSimilarPhotos, type SimilarGroup, type SimilarPhotos } from '../shared/api/similar'
 import { moveToTrash, restoreFromTrash } from '../shared/api/trash'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import SimilarIcon from '../shared/icons/SimilarIcon'
 import TrashIcon from '../shared/icons/TrashIcon'
 import { count, t } from '../shared/i18n'
+import { LOCALE } from '../shared/language'
+import { countPhotos } from '../shared/countPhotos'
 
 const buttonClass =
   'inline-flex h-11 items-center justify-center whitespace-nowrap rounded-full border px-4 text-[13px] font-semibold disabled:opacity-45 lg:h-10'
 
 const idsOf = (group: SimilarGroup) => group.shots.map((shot) => shot.asset.asset_id)
+
+/** How often the page asks how far the comparison is. */
+const WAITING_MS = 2_000
+
+const waitingOf = (data?: SimilarPhotos) => Math.max(0, (data?.photos ?? 0) - (data?.compared ?? 0))
 
 /** Several shots of one scene side by side, to keep the best of them. */
 export default function Similar() {
@@ -39,9 +46,14 @@ export default function Similar() {
     queryKey: ['imagehub-similar'],
     queryFn: fetchSimilarPhotos,
     refetchOnWindowFocus: false,
+    // The server compares in the background, and more groups may follow.
+    refetchInterval: ({ state }) => (waitingOf(state.data) ? WAITING_MS : false),
   })
   const groups = useMemo(() => query.data?.groups ?? [], [query.data])
   const total = query.data?.total ?? 0
+  const photos = query.data?.photos ?? 0
+  const compared = query.data?.compared ?? 0
+  const waiting = waitingOf(query.data)
   // A photo in the large view is a step in the history, so the back gesture closes it.
   const openId = (location.state as { photo?: string } | null)?.photo
   const openGroup = groups.find((group) => idsOf(group).includes(openId ?? ''))
@@ -101,6 +113,23 @@ export default function Similar() {
   }
   const closeNotice = useCallback(() => setNotice(null), [])
   const undoIds = notice?.undoIds
+  const progress = waiting ? (
+    // No live region: the numbers change every two seconds, and the bar says them.
+    <div className="flex flex-col gap-2 rounded-card border border-border bg-surface p-4">
+      <p className="text-body font-semibold">
+        {t('{compared} of {photos} compared', {
+          compared: compared.toLocaleString(LOCALE),
+          photos: countPhotos(photos),
+        })}
+      </p>
+      <progress aria-label={t('Compared photos')} max={photos} value={compared} />
+      <p className="text-footnote text-text-muted">
+        {groups.length
+          ? t('Arciva goes on in the background. More groups may follow.')
+          : t('Arciva goes on in the background. Groups appear here as they are found.')}
+      </p>
+    </div>
+  ) : null
 
   return (
     <div className="app-screen flex flex-col bg-[var(--surface-subtle,#FBF7EF)] text-[var(--text,#1F1E1B)]">
@@ -122,11 +151,12 @@ export default function Similar() {
               </button>
             </div>
           ) : query.isLoading ? (
-            <p role="status" className="m-auto text-sm text-[var(--text-muted,#6B645B)]">
-              {t('Comparing your photos…')}
+            <p role="status" className="m-auto text-body text-text-muted">
+              {t('Loading similar photos…')}
             </p>
           ) : groups.length ? (
             <>
+              {progress}
               <p className="text-sm text-[var(--text-muted,#6B645B)]">
                 {count(
                   total,
@@ -226,6 +256,8 @@ export default function Similar() {
                 </p>
               ) : null}
             </>
+          ) : waiting ? (
+            <div className="m-auto w-full max-w-md">{progress}</div>
           ) : (
             <div className="m-auto">
               <EmptyState

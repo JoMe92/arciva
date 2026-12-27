@@ -43,10 +43,12 @@ async def _own(
 
 @router.get("", response_model=list[schemas.CreationSummary])
 async def list_creations(
+    project_id: UUID | None = None,
     db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> list[schemas.CreationSummary]:
-    return await creations.overview(db, PosixStorage.from_env(), user.id)
+    """All drafts of the user, or those that were started in a project."""
+    return await creations.overview(db, PosixStorage.from_env(), user.id, project_id)
 
 
 @router.post("", response_model=schemas.CreationOut, status_code=201)

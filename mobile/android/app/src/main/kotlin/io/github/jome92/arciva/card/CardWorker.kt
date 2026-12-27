@@ -5,6 +5,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
+import android.util.Log
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
@@ -43,8 +44,16 @@ class CardWorker(context: Context, parameters: WorkerParameters) :
 
     override fun doWork(): Result {
         val card = settings.current ?: return Result.success()
-        settings.clearFailures()
-        return keptRunning { import(card) }
+        return try {
+            settings.clearFailures()
+            keptRunning { import(card) }
+        } catch (error: Throwable) {
+            // Whoever has stopped it does not wait for an answer, and another import may have begun.
+            if (isStopped) throw error
+            // Otherwise the interface would say forever that the import goes on.
+            Log.e("ArcivaCard", "The import has stopped", error)
+            end("unexpected")
+        }
     }
 
     private fun import(card: CardImport): Result {
@@ -52,7 +61,7 @@ class CardWorker(context: Context, parameters: WorkerParameters) :
         val data = PhoneData.of(applicationContext)
         val gate = NetworkGate({ data.whyNot(card.mobileData, card.pastLimit) }, SystemClock::elapsedRealtime)
         return try {
-            val files = Card(applicationContext, Uri.parse(card.tree)).files(card.project)
+            val files = filesOf(card)
             if (card.copy) return if (copy(card, files)) end(null) else Result.retry()
             when {
                 // Not even a question to the server.
@@ -81,6 +90,13 @@ class CardWorker(context: Context, parameters: WorkerParameters) :
         } finally {
             progress = null
         }
+    }
+
+    private fun filesOf(card: CardImport) = try {
+        Card(applicationContext, Uri.parse(card.tree)).files(card.project)
+    } catch (_: IOException) {
+        // Not the connection to the server.
+        throw CardGone()
     }
 
     /** With a problem, the user has to do something and starts it again. */

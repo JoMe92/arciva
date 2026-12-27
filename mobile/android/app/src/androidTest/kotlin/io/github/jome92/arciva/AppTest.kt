@@ -815,6 +815,141 @@ class AppTest {
         }
     }
 
+    /** The import of a card, as the interface sees it. */
+    private inner class CardImports(private val title: String) {
+        private var project = 0
+        private val status = "Capacitor.nativePromise('ArcivaCard', 'status', {})" +
+            ".then(x => [x.finished, x.problem, x.done, x.failed.map(f => f.name + ' ' + f.reason)].join('|'))"
+
+        val folder get() = "${BackupQueue.IMPORTS}/$title $project"
+
+        /** Each has a project of its own, so that nothing of the one before counts. */
+        fun begin(copy: Boolean, tree: String) {
+            project++
+            val options = JSONObject().put("tree", tree).put("name", "Card").put("account", "me")
+                .put("title", "$title $project").put("copy", copy).put("photos", 3)
+            await("start", options)
+        }
+
+        fun tryAgain() = await("tryAgain", JSONObject())
+
+        private fun await(method: String, options: JSONObject) {
+            val end = System.currentTimeMillis() + 60_000
+            // The import before says that it has finished a moment before Android has ended its work.
+            var answer: String
+            do {
+                answer = await("Capacitor.nativePromise('ArcivaCard', '$method', $options).then(x => x.name)")
+            } while (answer == "error:Another import is still running." && System.currentTimeMillis() < end)
+            assertEquals("ok:Card", answer)
+        }
+
+        fun ends(what: String, expected: String) {
+            val end = System.currentTimeMillis() + 60_000
+            var last: String
+            do {
+                Thread.sleep(250)
+                last = await(status)
+            } while (last != "ok:$expected" && System.currentTimeMillis() < end)
+            assertEquals(what, "ok:$expected", last)
+        }
+
+        fun clear() {
+            TestCard.putIn()
+            TestCard.root(context).deleteRecursively()
+            BackupSettings(context).forgetImports()
+            BackupSchedule.update(context)
+            for (place in listOf(BackupQueue.IMPORTS, BackupQueue.IMPORTS_BESIDES)) {
+                context.contentResolver.delete(
+                    MediaStore.Files.getContentUri("external"),
+                    "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?",
+                    arrayOf("$place/$title%"),
+                )
+            }
+        }
+    }
+
+    private val cardTree get() = "${DocumentsContract.buildTreeDocumentUri("${context.packageName}.testcard", "/")}"
+
+    /** With another `round`, they are other photos, or the app would know that they were sent already. */
+    private fun fillCard(round: Int = 0): List<ByteArray> {
+        val folder = File(TestCard.root(context), "DCIM").apply { mkdirs() }
+        return listOf("IMG_1.JPG", "IMG_2.CR3", "IMG_3.JPG").mapIndexed { index, name ->
+            ByteArray(300_000 + round) { (it * 7 + index).toByte() }.also { File(folder, name).writeBytes(it) }
+        }
+    }
+
+    private fun copiesIn(folder: String) = PhoneMedia(context).photos()
+        .filter { it.folder == "$folder/DCIM" }.map { photo -> photo.open().use { it.readBytes() }.toList() }
+
+    /** One word about the card, and not one about each file that is left. */
+    @Test
+    fun saysThatTheCardWasPulledOut() {
+        assumeTrue(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+        val imports = CardImports("Pulled ${System.currentTimeMillis()}")
+        try {
+            openSignedIn()
+            var round = 0
+            // The backup sends copies at any time, so they come last.
+            for (copy in listOf(false, true)) for (inside in listOf(false, true)) {
+                val what = "copy $copy, inside a file $inside"
+                val photos = fillCard(++round).map { it.toList() }.toSet()
+                arrived.clear()
+                TestCard.pulledInside = inside
+                TestCard.pulledAt = "IMG_2.CR3"
+                imports.begin(copy, cardTree)
+                imports.ends(what, "true|card-gone|${if (copy) 1 else 0}|")
+                // Still without the card.
+                imports.tryAgain()
+                imports.ends("$what, without the card", "true|card-gone|${if (copy) 1 else 0}|")
+                TestCard.putIn()
+                imports.tryAgain()
+                imports.ends("$what, put in again", "true||3|")
+                val there = if (copy) copiesIn(imports.folder) else arrived.values.map { it.toList() }
+                assertEquals(what, 3, there.size)
+                assertEquals(what, photos, there.toSet())
+            }
+        } finally {
+            imports.clear()
+        }
+    }
+
+    @Test
+    fun goesOnWithoutAFileThatIsLost() {
+        assumeTrue(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+        val imports = CardImports("Lost ${System.currentTimeMillis()}")
+        try {
+            openSignedIn()
+            fillCard()
+            for (copy in listOf(true, false)) {
+                TestCard.lost = "IMG_2.CR3"
+                imports.begin(copy, cardTree)
+                imports.ends("copy $copy", "true||3|IMG_2.CR3 The file cannot be read.")
+                TestCard.putIn()
+                imports.tryAgain()
+                imports.ends("copy $copy, once more", "true||3|")
+            }
+        } finally {
+            imports.clear()
+        }
+    }
+
+    /** The interface would say forever that the photos are imported. */
+    @Test
+    fun endsAfterAnErrorThatNobodyExpected() {
+        assumeTrue(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+        val imports = CardImports("Error ${System.currentTimeMillis()}")
+        try {
+            openSignedIn()
+            for (copy in listOf(true, false)) {
+                // No folder has such an address.
+                imports.begin(copy, "content://${context.packageName}.testcard/nothing")
+                imports.ends("copy $copy", "true|unexpected|0|")
+            }
+        } finally {
+            imports.clear()
+        }
+    }
+
     /**
      * Android knows only some RAW formats, and accepts no others among the photos. Each copy keeps
      * its name, also if there is a file with the same name already, and the backup finds it.

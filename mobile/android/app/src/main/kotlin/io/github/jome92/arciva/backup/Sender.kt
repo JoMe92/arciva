@@ -92,6 +92,8 @@ class Sender(
     private val wasLinked: (file: SourceFile) -> Boolean = { false },
     /** The server has the file, or the reason why it does not get it. */
     private val onFinished: (file: SourceFile, reason: String?) -> Unit = { _, _ -> },
+    /** Whether there is still room for this file. Otherwise it is left for another run. */
+    private val fits: (file: SourceFile) -> Boolean = { true },
     private val onProgress: (file: SourceFile, sent: Long) -> Unit = { _, _ -> },
 ) {
     private class Stopped : Exception()
@@ -127,9 +129,10 @@ class Sender(
                     checkStopped()
                     when {
                         // An import that somebody has asked for.
-                        file.asked -> attempt(file) { upload(file, checksum) }
+                        file.asked -> if (fits(file)) attempt(file) { upload(file, checksum) }
                         // The others are there, or the user has deleted them on purpose.
                         states[checksum.sha256]?.state != ArcivaApi.NEW -> finish(file, target(file))
+                        !fits(file) -> Unit
                         // The same photo in two albums.
                         file.rule != null && checksum.sha256 in sent -> attempt(file) { lookAgain(file, checksum) }
                         else -> attempt(file) {

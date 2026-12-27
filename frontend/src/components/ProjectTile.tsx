@@ -12,12 +12,15 @@ import { countPhotos } from '../shared/countPhotos'
 /** A project on the start page and in the archive. All tiles have the same height. */
 export default function ProjectTile({
   project,
+  here,
   place,
   onOpen,
   menuItems,
   onContextMenu,
 }: {
   project: Project
+  /** So many of its photos have a picture on this phone. Undefined in a browser. */
+  here?: number
   /** Without a connection: whether all of it opens from this phone, or nothing. */
   place?: PhotoPlace
   onOpen: (id: string) => void
@@ -69,7 +72,13 @@ export default function ProjectTile({
         <span className="block py-2.5 pl-3 pr-11">
           <span className="block truncate text-sm font-semibold">{project.title}</span>
           <span className="block truncate text-xs text-[var(--text-muted,#6B645B)]">
-            {[countPhotos(count), client].filter(Boolean).join(' · ')}
+            {[
+              countPhotos(count),
+              here === undefined ? null : t('{n} on this phone', { n: here }),
+              client,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
           </span>
         </span>
       </button>

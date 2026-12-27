@@ -1,6 +1,7 @@
 import { requireBase } from './base'
 import { errorFrom, request } from './request'
 import { send } from './send'
+import { withPermission } from '../mobileData'
 
 /** A table that gives each color another one, for the finished picture. */
 export type LookupTable = {
@@ -18,11 +19,13 @@ const PATH = '/v1/lookup-tables'
 export const fetchLookupTables = () => request<LookupTable[]>(PATH)
 
 export const importLookupTable = (file: Blob, name: string) =>
-  request<LookupTable>(`${PATH}?name=${encodeURIComponent(name)}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/octet-stream' },
-    body: file,
-  })
+  withPermission(file.size, PATH, () =>
+    request<LookupTable>(`${PATH}?name=${encodeURIComponent(name)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/octet-stream' },
+      body: file,
+    })
+  )
 
 /** Makes a table of the tones and colors of edits. */
 export const lookupTableOfEdits = (name: string, adjustments: Record<string, unknown>) =>

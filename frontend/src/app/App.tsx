@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useState } from 'react'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import AppMenu from '../components/AppMenu'
+import MobileDataQuestion from '../features/phone/MobileDataQuestion'
 import OfflineNotice from '../components/OfflineNotice'
 import NewVersion from '../components/NewVersion'
 import OwnerQuestions from '../components/OwnerQuestions'
@@ -117,6 +118,7 @@ const ProtectedApp: React.FC = () => {
       <ImportStatus />
       <CardStatus />
       <OfflineNotice />
+      <MobileDataQuestion />
       <LibraryUpdates />
       <PwaInstallPrompt />
     </>

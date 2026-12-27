@@ -1,6 +1,6 @@
 import type { SVGProps } from 'react'
 
-/** Only the server has it, and it does not answer. */
+/** Only the server has it. */
 export const CloudIcon = (props: SVGProps<SVGSVGElement>) => (
   <svg
     viewBox="0 0 24 24"

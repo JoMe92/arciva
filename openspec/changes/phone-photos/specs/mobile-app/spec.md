@@ -81,7 +81,19 @@ If the user asks for it, the app SHALL delete photos from the phone that the use
 - **THEN** they can choose that only the deleted ones go, whatever their age
 
 ### Requirement: Saving mobile data
-On a metered network, the app SHALL send changes and ask for lists, and SHALL load pictures only as far as the user has allowed it: not at all, up to an amount per month, or without a limit. It SHALL send originals on a metered network only for rules of the backup that allow mobile data, or if the user asks. It SHALL count what it uses on metered networks and show it. The user SHALL be able to forbid mobile data altogether, and then nothing SHALL cross a metered network, also not for such rules.
+On a metered network, the app SHALL send changes and ask for lists, and SHALL load pictures only as far as the user has allowed it: not at all, up to an amount per month, or without a limit. It SHALL send originals on a metered network only for rules of the backup that allow mobile data, or if the user asks. It SHALL count what it uses on metered networks and show it. The user SHALL be able to forbid mobile data altogether, and then nothing SHALL cross a metered network, also not for such rules, and also no pictures of maps. Before a film, a download, an import by hand or from a card, or another large file crosses a metered network, the app SHALL ask the user, also if it does not know the size or the network. It SHALL refuse large files that nobody has allowed. What is allowed for a project SHALL count only for its pictures, and SHALL end with the project, with the page and with the login.
+
+#### Scenario: Wi-Fi ends during an import
+- **WHEN** photos are imported by hand or from a card on Wi-Fi, and the phone changes to mobile data
+- **THEN** the import stops and says why, sends nothing with mobile data, loses no photo, and goes on with the next Wi-Fi or as soon as the user allows it
+
+#### Scenario: Wi-Fi ends during a download
+- **WHEN** a download began on Wi-Fi, and the phone changes to mobile data
+- **THEN** it waits for the next Wi-Fi
+
+#### Scenario: Hardly any space left
+- **WHEN** a user loads missing pictures, and the phone has no space to keep them
+- **THEN** the app loads none of them, and says that there is too little space
 
 #### Scenario: Stars on the train
 - **WHEN** a user rates photos on mobile data, and only changes and lists are allowed
@@ -90,6 +102,10 @@ On a metered network, the app SHALL send changes and ask for lists, and SHALL lo
 #### Scenario: Limit of the month
 - **WHEN** the amount for the month is used up
 - **THEN** the app loads no more pictures on mobile data, sends no originals, and says so
+
+#### Scenario: Limit while a project is loaded
+- **WHEN** a user loads the pictures of a project, and the amount for the month is reached on the way
+- **THEN** the app loads no more of them, and says that the amount is used up
 
 #### Scenario: Data Saver of Android
 - **WHEN** the phone restricts data for apps in the background

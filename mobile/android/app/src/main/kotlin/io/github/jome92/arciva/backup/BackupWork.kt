@@ -9,6 +9,9 @@ import io.github.jome92.arciva.ArcivaApi
 import io.github.jome92.arciva.R
 import io.github.jome92.arciva.Server
 import io.github.jome92.arciva.WebCookies
+import io.github.jome92.arciva.data.MobileData
+import io.github.jome92.arciva.data.PhoneData
+import io.github.jome92.arciva.data.UploadCounter
 import io.github.jome92.arciva.library.BackupLibrary
 import io.github.jome92.arciva.library.Library
 import io.github.jome92.arciva.library.LibraryStore
@@ -39,11 +42,15 @@ class BackupWork(
 
     private val settings = BackupSettings(context)
     private val files = BackupFiles(context, settings)
+    private val data = PhoneData.of(context)
 
     /** The caller has the [turn]. */
     fun run(): End {
         val origin = Server.saved(context) ?: return End.WAITS
         if (files.networks(origin).isEmpty()) return End.DONE
+        PhoneData.correct(context)
+        // Not even a question to the server.
+        if (data.left() == 0L) return End.DONE
         return try {
             send(origin)
         } catch (error: ApiError) {
@@ -96,12 +103,15 @@ class BackupWork(
         }
         if (rules.isNotEmpty() && !(log.marked && log.seen)) BackupRun.mark(api, log, files.photos())
         library?.let { askAgain(api, it, log) }
+        // What was sent since the last look, for the numbers of the month.
+        val counter = UploadCounter(data::addUpload)
         val run = BackupRun(
-            api, log, ::queue, mobile, Metered(context)::now, stopped, library?.forBackup,
+            api, log, ::queue, mobile, Metered(context)::now, Room(data)::now, stopped, library?.forBackup,
             onFinished = { file, reason ->
                 if (reason == null) (file.file as? PickedFile)?.let { files.picked.forget(it, log) }
             },
         ) { file, sent, number, of ->
+            counter.note(file.key, sent)
             progress = Progress(account, file.name, sent, file.size)
             // Only the interface sends them, so somebody has to open the app.
             show(if (waits) context.getString(R.string.backup_changes_wait, number, of) else "$number / $of")
@@ -177,6 +187,21 @@ class BackupWork(
             val time = SystemClock.elapsedRealtime()
             if (askedAt == 0L || time - askedAt > 1_000) {
                 last = networkOf(context) == Network.METERED
+                askedAt = time
+            }
+            return last
+        }
+    }
+
+    /** What is left of the month. Asked once a second, as `Metered`. */
+    private class Room(private val data: MobileData) {
+        private var askedAt = 0L
+        private var last: Long? = null
+
+        fun now(): Long? {
+            val time = SystemClock.elapsedRealtime()
+            if (askedAt == 0L || time - askedAt > 1_000) {
+                last = data.left()
                 askedAt = time
             }
             return last

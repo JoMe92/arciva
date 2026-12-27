@@ -83,6 +83,8 @@ class CardPlugin : Plugin() {
             call.getBoolean("copy") ?: false,
             freeFolder(title ?: call.getString("folder") ?: name, account, call.getString("project")),
             call.getInt("photos") ?: 0,
+            call.getBoolean("mobileData") ?: false,
+            call.getBoolean("pastLimit") ?: false,
         )
         if (old != null && old != tree) release(old)
         CardWorker.start(context)
@@ -91,6 +93,8 @@ class CardPlugin : Plugin() {
 
     @PluginMethod
     fun tryAgain(call: PluginCall) {
+        // Without an answer of the user, the one from the start counts.
+        call.getBoolean("mobileData")?.let { settings.allow(it, call.getBoolean("pastLimit") == true) }
         settings.tryAgain()
         CardWorker.start(context)
         call.resolve(status())
@@ -141,6 +145,7 @@ class CardPlugin : Plugin() {
             .put("done", settings.done)
             .put("finished", settings.finished)
             .put("problem", settings.problem)
+            .put("bytesLeft", settings.bytesLeft)
             .put("failed", settings.failures)
         CardWorker.progress?.let {
             answer.put("done", it.done).put("photos", it.total).put("sending", it.name)

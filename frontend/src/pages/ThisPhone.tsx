@@ -6,6 +6,7 @@ import EmptyState from '../components/EmptyState'
 import FreeSpaceDialog from '../components/FreeSpaceDialog'
 import Loading from '../components/Loading'
 import PageTitle from '../components/PageTitle'
+import MobileDataCard from '../features/phone/MobileDataCard'
 import OtherLogin from '../features/phone/OtherLogin'
 import PhoneLeftovers from '../features/phone/PhoneLeftovers'
 import StateSign from '../components/StateSign'
@@ -194,6 +195,7 @@ export default function ThisPhone() {
           ) : data ? (
             <>
               {data.rules ? <Rules status={data} /> : <SimpleBackup data={data} />}
+              <MobileDataCard />
               <PhoneLeftovers />
               <SortOutLink />
               {libraryOpen ? <OtherLogin /> : null}

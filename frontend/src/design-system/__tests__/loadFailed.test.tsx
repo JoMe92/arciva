@@ -43,6 +43,9 @@ describe('content that could not be loaded (FB-16)', () => {
       // Without the background of the map, the rest still works.
       'features/hub/components/PlacePicker.tsx': 1,
       'features/hub/components/PlacesMap.tsx': 1,
+      // Small pictures stand in for them, and the button to load is beside the words.
+      'features/phone/MissingPicture.tsx': 1,
+      'features/phone/SavingRow.tsx': 2,
       // A notice about something that the user has just started.
       'features/workspace/ProjectWorkspace.tsx': 1,
       'features/workspace/modals/SocialMediaExportModal.tsx': 1,

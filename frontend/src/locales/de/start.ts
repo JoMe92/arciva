@@ -186,6 +186,10 @@ const texts: Texts = {
     'Keine Verbindung. Deine Änderungen werden später gesendet.',
   'No connection. You see what is on this phone.':
     'Keine Verbindung. Du siehst, was auf diesem Handy ist.',
+  'Mobile data is off for Arciva. Your changes wait for Wi-Fi.':
+    'Mobile Daten sind für Arciva aus. Deine Änderungen warten auf WLAN.',
+  'Mobile data is off for Arciva. You see what is on this phone.':
+    'Mobile Daten sind für Arciva aus. Du siehst, was auf diesem Handy ist.',
   'Opens only with the server': 'Öffnet sich nur mit dem Server',
   // components/PlaceSign.tsx
   'opens only with the server': 'öffnet sich nur mit dem Server',

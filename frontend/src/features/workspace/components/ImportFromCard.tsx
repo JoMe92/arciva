@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import ModalShell from '../../../components/modals/ModalShell'
-import { CARD_KEY, startCardImport, type Card } from '../../../shared/card'
+import { askForCard, CARD_KEY, startCardImport, type Card } from '../../../shared/card'
 import { newId } from '../../../shared/newId'
 import { useAuth } from '../../auth/AuthContext'
 import { countLabel } from '../../hub/utils'
@@ -32,7 +32,10 @@ export default function ImportFromCard({
   // Android becomes slow, and stops apps, if nothing is left.
   const fits = card.bytes + 500_000_000 < card.freeBytes
   const start = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
+      // A copy on the phone needs no network, and the backup sends it by its own rules.
+      const answer = copy ? {} : await askForCard(card.bytes)
+      if (!answer) return null
       const newTitle = projectId ? undefined : title.trim() || undefined
       return startCardImport({
         tree: card.tree,
@@ -43,9 +46,11 @@ export default function ImportFromCard({
         title: newTitle,
         folder: projectName,
         copy,
+        ...answer,
       })
     },
     onSuccess: (status) => {
+      if (!status) return
       queryClient.setQueryData(CARD_KEY, status)
       onClose()
     },

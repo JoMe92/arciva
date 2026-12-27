@@ -20,6 +20,12 @@ interface Cookies {
 /** Null if it is missing or empty. */
 internal fun JSONObject.text(name: String): String? = if (isNull(name)) null else getString(name)
 
+/**
+ * A whole number of the interface, for example bytes. `getLong` of Capacitor only takes large ones,
+ * and says that a smaller one is missing.
+ */
+internal fun JSONObject.number(name: String): Long? = (opt(name) as? Number)?.toLong()
+
 /** The server answered, but not with what was asked for. */
 class ApiError(val status: Int, message: String) : IOException(message)
 

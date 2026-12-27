@@ -63,6 +63,8 @@ import {
   PlusIcon,
 } from '../features/workspace/components/icons'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
+import { useHoldsBack } from '../shared/mobileData'
+import { usePhotosHere } from '../features/phone/usePhotosHere'
 import { count as countOf, t as say } from '../shared/i18n'
 import LoadFailed from '../components/LoadFailed'
 
@@ -83,6 +85,8 @@ type Notice = { message: string; undo?: ArchiveChange }
 /** The start page with all current projects, or the archive. */
 export default function ProjectIndex({ archiveMode = false }: { archiveMode?: boolean }) {
   const navigate = useNavigate()
+  const holdsBack = useHoldsBack()
+  const photosHere = usePhotosHere(holdsBack)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const { update } = useLastOpened()
   const queryClient = useQueryClient()
@@ -652,6 +656,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
               <PlacedProjectTile
                 key={project.id}
                 project={project}
+                here={holdsBack ? photosHere?.projects[project.id] : undefined}
                 onOpen={onOpen}
                 menuItems={menuItems(project)}
                 onContextMenu={(target, event) => {

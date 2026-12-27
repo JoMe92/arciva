@@ -3,6 +3,7 @@ import { gridSrcSet } from '../../../shared/api/gridImages'
 import { withBase } from '../../../shared/api/base'
 import type { ImageHubAsset } from '../../../shared/api/hub'
 import { openSuggestion, SuggestionBadge } from '../../ai/suggestions'
+import BlurredPhoto from '../../../components/BlurredPhoto'
 import { DiscardBadge } from '../../ai/discard'
 import { suggestsDiscard } from '../discardPhotos'
 import { GridPicture } from '../../../shared/components/GridPicture'
@@ -13,6 +14,7 @@ import { SelectButton, SelectMark } from '../../../components/SelectMark'
 import type { HubTile, HubViewMode } from '../types'
 import { GoesHomeIcon } from '../../../shared/icons/GoesHomeIcon'
 import { PhoneIcon } from '../../../shared/icons/PhoneIcon'
+import { useHoldsBack, usePicture } from '../../../shared/mobileData'
 import { photoDateLabel } from '../utils'
 import type { PhotoPlace } from '../../../shared/photoPlaces'
 import { pictureFormat } from '../../../shared/photoFiles'
@@ -44,12 +46,22 @@ const Photo: React.FC<{
   className: string
 }> = ({ tile, width, className }) => {
   const thumb = withBase(tile.primary.thumb_url)
+  const picture = usePicture(thumb)
+  const holdsBack = useHoldsBack()
   const unreadable = useUnreadable(thumb)
   if (tile.primary.broken || unreadable)
     return (
       <div className={className}>
         <BrokenPhoto />
       </div>
+    )
+  if (thumb && picture !== 'load')
+    return (
+      <BlurredPhoto
+        placeholder={tile.primary.placeholder}
+        signed={picture === 'missing'}
+        className={className}
+      />
     )
   return (
     <span className={`relative block overflow-hidden bg-surface-muted ${className}`}>
@@ -58,7 +70,7 @@ const Photo: React.FC<{
         <GridPicture
           src={thumb}
           // The browser picks the smallest size that looks sharp on this screen.
-          srcSet={gridSrcSet(tile.primary)}
+          srcSet={holdsBack ? undefined : gridSrcSet(tile.primary)}
           sizes={`${width}px`}
           className="h-full w-full object-cover"
           onError={() => void pictureFailed(thumb)}

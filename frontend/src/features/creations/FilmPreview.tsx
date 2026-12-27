@@ -20,6 +20,8 @@ import {
 import PageView from './PageView'
 import { usePictures } from './usePictures'
 import { t } from '../../shared/i18n'
+import { useLargeFiles } from '../../shared/hooks/useLargeFiles'
+import { videoUrl } from './videoLength'
 
 /** Plays the pages in the browser. The exported film looks the same. */
 export default function FilmPreview({
@@ -39,17 +41,23 @@ export default function FilmPreview({
   hasMusic?: boolean
   onClose: () => void
 }) {
+  const videos = new Set(photos.filter(({ video }) => video).map(({ id }) => id))
+  // The whole film at once: a question on each page would stop it every few seconds.
+  const inFilm = photoIdsOf(pages).filter((id) => videos.has(id))
+  const { held, asking, load } = useLargeFiles([
+    ...new Set(inFilm.map(videoUrl)),
+    ...(film.music && hasMusic ? [soundUrl(film.music.sound_id)] : []),
+  ])
   const dialogRef = useRef<HTMLDivElement>(null)
   /** `showing` changes also if the same page begins again. */
   const [{ shown, showing }, setPlace] = useState({ shown: first, showing: 0 })
-  const [playing, setPlaying] = useState(true)
+  const [playing, setPlaying] = useState(!held)
   const page = pages[shown]
   const seconds = secondsOf(page, film)
 
   // Only the pages around this one, because many large pictures fill the memory of a phone.
   const near = pages.slice(Math.max(0, shown - 1), shown + 2)
   const ids = new Set(photoIdsOf(near))
-  const videos = new Set(photos.filter(({ video }) => video).map(({ id }) => id))
   const hasVideo = (index: number) => photoIdsOf([pages[index]]).some((id) => videos.has(id))
   const pictures = usePictures(
     useSteady(
@@ -146,7 +154,7 @@ export default function FilmPreview({
                     size={size}
                     page={pages[index]}
                     pictures={pictures}
-                    videos={videos}
+                    videos={held ? undefined : videos}
                     playing={playing && index === shown}
                     showing={index === shown ? showing : undefined}
                   />
@@ -156,7 +164,19 @@ export default function FilmPreview({
           )}
         </div>
       </div>
-      {film.music && hasMusic ? (
+      {held ? (
+        <div className="flex flex-none justify-center p-2">
+          <button
+            type="button"
+            disabled={asking}
+            onClick={() => void load().then((yes) => yes && setPlaying(true))}
+            className="btn btn--photo"
+          >
+            {t('Load videos and music')}
+          </button>
+        </div>
+      ) : null}
+      {film.music && hasMusic && !held ? (
         <FilmMusic
           music={film.music}
           at={pages.slice(0, shown).reduce((sum, entry) => sum + secondsOf(entry, film), 0)}

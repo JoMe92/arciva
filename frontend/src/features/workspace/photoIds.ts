@@ -43,6 +43,7 @@ export function followList(photos: Photo[], from: string, to: string): Photo[] {
       id: to,
       thumbSrc: next(photo.thumbSrc),
       gridSrcSet: next(photo.gridSrcSet),
+      gridSrc: next(photo.gridSrc),
       previewSrc: next(photo.previewSrc),
       stackPrimaryAssetId: next(photo.stackPrimaryAssetId),
     }

@@ -20,10 +20,12 @@ import io.github.jome92.arciva.ApiError
 import io.github.jome92.arciva.ArcivaApi
 import io.github.jome92.arciva.Server
 import io.github.jome92.arciva.WebCookies
+import io.github.jome92.arciva.data.PhoneData
 import io.github.jome92.arciva.offline.Offline
+import io.github.jome92.arciva.number
 import io.github.jome92.arciva.pageThread
-import io.github.jome92.arciva.whileOpen
 import io.github.jome92.arciva.text
+import io.github.jome92.arciva.whileOpen
 import java.io.IOException
 import java.util.UUID
 import org.json.JSONObject
@@ -141,8 +143,7 @@ class BackupPlugin : Plugin() {
             project,
             given.text("title"),
             call.getBoolean("mobileData") ?: false,
-            // Capacitor itself only knows small numbers and large ones, and refuses the other kind.
-            (given.opt("from") as? Number)?.toLong(),
+            given.number("from"),
         )
         // Rules that wait for a confirmation do not start because of another one.
         // Without a server, the rules say which albums are in the library of the phone.
@@ -294,7 +295,8 @@ class BackupPlugin : Plugin() {
             .put("permitted", permitted)
 
         val queue = backup.queue
-        val conditions = Conditions(enabled, permitted, seen.problem, networkOf(context))
+        val data = PhoneData.of(context)
+        val conditions = Conditions(enabled, permitted, seen.problem, networkOf(context), data.left(), data.isForbidden)
         val camera = albumsOfCamera(backup.photos)
         answer.put(
             "rules",
@@ -309,7 +311,7 @@ class BackupPlugin : Plugin() {
                         .put("waiting", count.waiting).put("waitingBytes", count.waitingBytes)
                         .put("failed", failures(count.failed)).put("leftOut", queue.leftOut[rule.id] ?: 0)
                         .put("lastAt", count.lastAt)
-                        .put("waitsFor", conditions.waitsFor(rule.mobileData, count.waiting) ?: JSONObject.NULL)
+                        .put("waitsFor", conditions.waitsFor(rule.mobileData, count.waiting, count.smallest) ?: JSONObject.NULL)
                         .put("projectGone", rule.project?.let(backup::isGone) ?: false)
                 },
             ),

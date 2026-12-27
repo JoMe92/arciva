@@ -17,6 +17,7 @@ import com.getcapacitor.annotation.ActivityCallback
 import com.getcapacitor.annotation.CapacitorPlugin
 import io.github.jome92.arciva.backup.BackupSettings
 import io.github.jome92.arciva.offline.Offline
+import io.github.jome92.arciva.whileOpen
 import java.io.IOException
 
 /** Imports photos from memory cards and drives that are connected with the phone. */
@@ -26,7 +27,9 @@ class CardPlugin : Plugin() {
 
     /** Lets the user choose a folder, and says what is in it. Without a choice, the answer is empty. */
     @PluginMethod
-    fun choose(call: PluginCall) = startActivityForResult(call, Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), "chosen")
+    fun choose(call: PluginCall) = whileOpen {
+        startActivityForResult(call, Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), "chosen")
+    }
 
     @ActivityCallback
     private fun chosen(call: PluginCall?, result: ActivityResult) {

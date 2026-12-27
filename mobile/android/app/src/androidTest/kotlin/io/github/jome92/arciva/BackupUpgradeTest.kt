@@ -5,6 +5,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.provider.DocumentsContract
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.jome92.arciva.OpenUpload
 import io.github.jome92.arciva.backup.BackupDatabase
 import io.github.jome92.arciva.backup.BackupLog
 import io.github.jome92.arciva.backup.BackupSettings
@@ -87,7 +88,10 @@ class BackupUpgradeTest {
             assertEquals("7", log.entries()["sent"]?.project)
             assertTrue(log.entries()["sent"]!!.doneAt > 0)
             assertEquals(Checksum("aa", 10), log.checksum(Known("sent")))
-            assertEquals("sent" to "10-1", log.fileOf("photo-1"))
+            assertEquals(listOf("sent" to "10-1"), log.filesOf("photo-1"))
+            log.keepUpload(Known("copy"), OpenUpload("photo-1", "t", known = true, project = null))
+            log.finish(Known("copy"), null)
+            assertEquals(setOf("sent", "copy"), log.filesOf("photo-1").map { it.first }.toSet())
             log.fail(Known("large"), "The file is larger than 1 MB.", tooLarge = true)
             assertTrue(log.entries()["large"]!!.tooLarge)
 

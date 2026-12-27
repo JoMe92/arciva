@@ -91,7 +91,7 @@ class FilesPlugin : Plugin() {
     fun save(call: PluginCall) {
         val allowed = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ||
             getPermissionState("storage") == PermissionState.GRANTED
-        if (allowed) saveAll(call) else requestPermissionForAlias("storage", call, "saveIfAllowed")
+        if (allowed) saveAll(call) else whileOpen { requestPermissionForAlias("storage", call, "saveIfAllowed") }
     }
 
     @PermissionCallback

@@ -13,10 +13,11 @@ import io.github.jome92.arciva.card.CardWorker
 import io.github.jome92.arciva.data.Choice
 import io.github.jome92.arciva.data.PhoneData
 import io.github.jome92.arciva.data.State
+import io.github.jome92.arciva.pageClock
+import io.github.jome92.arciva.pageThread
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
-import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
@@ -25,8 +26,8 @@ import org.json.JSONObject
 /** Lets the interface say whose photos are kept on this phone, and which projects. */
 @CapacitorPlugin(name = "ArcivaOffline")
 class OfflinePlugin : Plugin() {
-    private val loading = Executors.newFixedThreadPool(3)
-    private val refreshing = Executors.newSingleThreadExecutor()
+    private val loading = pageThread(3)
+    private val refreshing = pageThread()
 
     /** Pictures of each project that are still to be loaded. */
     private val waiting = ConcurrentHashMap<String, Set<String>>()
@@ -35,24 +36,28 @@ class OfflinePlugin : Plugin() {
     private val held = ConcurrentLinkedQueue<Pair<String, String>>()
 
     /** For what the user waits for, and for questions about many files. */
-    private val asked = Executors.newFixedThreadPool(4)
-    private val events = Executors.newSingleThreadScheduledExecutor()
+    private val asked = pageThread(4)
+    private val events = pageClock()
     private val arrived = ConcurrentHashMap.newKeySet<String>()
     private val isPlanned = AtomicBoolean(false)
     private val told = AtomicBoolean(true)
 
+    private val onData: () -> Unit = { tell() }
+    private val onPicture: (String) -> Unit = { path ->
+        arrived += path
+        if (isPlanned.compareAndSet(false, true)) events.schedule(::tellPictures, 1, TimeUnit.SECONDS)
+    }
+
     override fun load() {
-        PhoneData.listener = ::tell
-        Offline.onPicture = { path ->
-            arrived += path
-            if (isPlanned.compareAndSet(false, true)) events.schedule(::tellPictures, 1, TimeUnit.SECONDS)
-        }
+        PhoneData.listener = onData
+        Offline.onPicture = onPicture
         asked.execute { PhoneData.correct(context) }
     }
 
     override fun handleOnDestroy() {
-        PhoneData.listener = {}
-        Offline.onPicture = {}
+        // Android may close a page only after the next one is there, which listens now.
+        if (PhoneData.listener === onData) PhoneData.listener = {}
+        if (Offline.onPicture === onPicture) Offline.onPicture = {}
         listOf(loading, refreshing, asked, events).forEach { it.shutdownNow() }
     }
 

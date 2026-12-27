@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ColorGradingTool } from '../components/ColorGradingTool'
 import * as Wheel from '../components/ColorWheel'
+import { goBackOnPage } from '../../../shared/back'
 import { rememberGroup } from '../components/openGroups'
 import type { SliderEvents } from '../components/QuickFixSlider'
 import { createDefaultQuickFixState, type QuickFixColorGradingState } from '../quickFixState'
@@ -42,7 +43,7 @@ beforeEach(() => rememberGroup('Color Grading', true))
 describe('the four wheels', () => {
   it('are there at once, each with its brightness, and blending and balance once', () => {
     show()
-    for (const name of ['Dark', 'Mids', 'Bright', 'All']) {
+    for (const name of ['Dark', 'Midtones', 'Bright', 'All']) {
       const group = within(screen.getByRole('group', { name }))
       expect(group.getByRole('slider', { name: `Color, ${name}` })).toBeInTheDocument()
       expect(group.getByRole('slider', { name: `Brightness, ${name}` })).toBeInTheDocument()
@@ -54,12 +55,12 @@ describe('the four wheels', () => {
   it('take hue and saturation from a drag, as one step like a slider', () => {
     const events = { onPointerDown: vi.fn(), onPointerUp: vi.fn() }
     const state = show({}, events)
-    fireEvent.pointerDown(wheel('Mids'), at(75, 50))
+    fireEvent.pointerDown(wheel('Midtones'), at(75, 50))
     expect(state.current.midtones).toMatchObject({ hue: 90, saturation: 0.5 })
-    fireEvent.pointerMove(wheel('Mids'), at(50, 300))
+    fireEvent.pointerMove(wheel('Midtones'), at(50, 300))
     expect(state.current.midtones).toMatchObject({ hue: 180, saturation: 1 })
-    fireEvent.pointerUp(wheel('Mids'), at(50, 300))
-    fireEvent.pointerMove(wheel('Mids'), at(75, 50))
+    fireEvent.pointerUp(wheel('Midtones'), at(50, 300))
+    fireEvent.pointerMove(wheel('Midtones'), at(75, 50))
     expect(state.current.midtones).toMatchObject({ hue: 180, saturation: 1 })
     expect(events.onPointerDown).toHaveBeenCalledOnce()
     expect(events.onPointerUp).toHaveBeenCalledOnce()
@@ -131,9 +132,15 @@ describe('the four wheels', () => {
   it('are reset one at a time, with their brightness', () => {
     const tint = { hue: 40, saturation: 0.3, luminance: 0.2 }
     const state = show({ shadows: tint, highlights: tint })
-    expect(screen.getByRole('button', { name: 'Reset Mids' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Reset Midtones' })).toBeDisabled()
     fireEvent.click(screen.getByRole('button', { name: 'Reset Dark' }))
     expect(state.current).toMatchObject({ shadows: plain.shadows, highlights: tint })
+  })
+
+  it('get the focus when a key reset them, as the button is gone', () => {
+    show({ shadows: { hue: 40, saturation: 0.3, luminance: 0 } })
+    fireEvent.click(screen.getByRole('button', { name: 'Reset Dark' }), { detail: 0 })
+    expect(screen.getByRole('slider', { name: 'Color, Dark' })).toHaveFocus()
   })
 })
 
@@ -177,20 +184,28 @@ describe('the large wheel', () => {
 
   it('takes the place of the four, and gives the focus back to the name', () => {
     show()
-    fireEvent.click(screen.getByRole('button', { name: 'Enlarge Mids' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Enlarge Midtones' }))
     expect(screen.getAllByRole('slider', { name: /^Color/ })).toHaveLength(1)
     const back = screen.getByRole('button', { name: 'All wheels' })
     expect(back).toHaveFocus()
     act(() => back.click())
     expect(screen.getAllByRole('slider', { name: /^Color/ })).toHaveLength(4)
-    expect(screen.getByRole('button', { name: 'Enlarge Mids' })).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Enlarge Midtones' })).toHaveFocus()
+  })
+
+  it('ends when the phone goes back, which stays in the photo', () => {
+    show()
+    expect(goBackOnPage()).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: 'Enlarge Midtones' }))
+    act(() => expect(goBackOnPage()).toBe(true))
+    expect(screen.getAllByRole('slider', { name: /^Color/ })).toHaveLength(4)
   })
 
   it('ends with Escape, which does not leave the photo as well', () => {
     const onKeyDown = vi.fn()
     window.addEventListener('keydown', onKeyDown)
     show()
-    fireEvent.click(screen.getByRole('button', { name: 'Enlarge Mids' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Enlarge Midtones' }))
     fireEvent.keyDown(screen.getByRole('button', { name: 'All wheels' }), { key: 'Escape' })
     expect(screen.getAllByRole('slider', { name: /^Color/ })).toHaveLength(4)
     expect(onKeyDown).not.toHaveBeenCalled()

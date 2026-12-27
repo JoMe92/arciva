@@ -436,11 +436,19 @@ The black point and the white point of the levels, and a point on a curve, SHALL
 - **THEN** a tap on the photo does not change the channel before
 
 ### Requirement: Color or black and white
-At the top of the part "Color" there SHALL always be a choice between color and black and white, for the whole photo and for a layer. Below it, only the tools that suit the choice SHALL be shown: temperature, tint, vibrance, saturation, HSL, point color and color grading for color; the mix of eight colors, filters as a start for it and toning with the color wheels for black and white, with temperature and tint under "More". Values of the other side SHALL be kept but SHALL NOT act: saturation, vibrance, HSL and point colors are set aside while a photo is black and white. Photos that were saved with both SHALL look the same as before, and the tools SHALL say so and offer to set the colors aside.
+At the top of the part "Color" there SHALL always be a choice between color and black and white, for the whole photo and for a layer. On a phone, which shows one tool at a time, it SHALL stand in the first tool of each side. Below it, only the tools that suit the choice SHALL be shown: temperature, tint, vibrance, saturation, HSL, point color and color grading for color; the mix of eight colors, filters as a start for it and toning with the color wheels for black and white, with temperature and tint under "More". Values of the other side SHALL be kept but SHALL NOT act: saturation, vibrance, HSL and point colors are set aside while a photo is black and white, and toning and color grading are kept apart in both directions. Resetting a tool SHALL NOT change the choice. Without any colors, such as with the profile ACROS, all tools that change colors SHALL be disabled except temperature and tint, and a sentence SHALL say why. Photos that were saved with both SHALL look the same as before, and the tools SHALL say so and offer to set the colors aside.
 
 #### Scenario: Switch off black and white
 - **WHEN** a user switches to black and white and back to color
 - **THEN** the photo has the same colors as before, and the mix is kept for the next time
+
+#### Scenario: Toning
+- **WHEN** a user tones a black and white photo and switches back to color
+- **THEN** the photo has the color grading it had before, and the toning is back with black and white
+
+#### Scenario: Reset the mix
+- **WHEN** a user resets the tool "Black & White"
+- **THEN** the mix and its filter are gone, and the photo stays black and white
 
 #### Scenario: Photo with little saturation
 - **WHEN** a photo with a saturation of −100 is switched to black and white
@@ -467,7 +475,7 @@ At the top of the part "Color" there SHALL always be a choice between color and 
 - **THEN** black and white is chosen, and photos that got the look earlier look the same as before
 
 ### Requirement: Color wheels
-Color grading SHALL show the wheels for dark, middle, bright and all tones at the same time, each with its brightness and a reset, and blending and balance once for all. A wheel SHALL be able to be made large in the same area, without moving what is below it, and SHALL then show hue and saturation as numbers that can be typed. The wheels SHALL work with a mouse, a finger, the keyboard and a screen reader, from a panel width of 320 px on, for the whole photo and on layers.
+Color grading SHALL show the wheels for dark, middle, bright and all tones at the same time, all in sight without scrolling at every supported screen size with text of normal size, and blending and balance once for all. With enough room, each SHALL have its brightness and a reset; otherwise these MAY be only at the large wheel, and a mark SHALL show that a brightness is changed. A wheel SHALL be able to be made large in the same area, without moving what is below it, and SHALL then show hue and saturation as numbers that can be typed, its brightness and its reset, all in sight. The wheels SHALL work with a mouse, a finger, the keyboard and a screen reader, from a panel width of 320 px on, for the whole photo and on layers.
 
 #### Scenario: Drag
 - **WHEN** a user drags the mark on a color wheel
@@ -487,7 +495,7 @@ Color grading SHALL show the wheels for dark, middle, bright and all tones at th
 
 #### Scenario: Large wheel
 - **WHEN** a user presses the name of a wheel
-- **THEN** it takes the place of all four, hue and saturation can be typed, and "All wheels" or Escape leads back
+- **THEN** it takes the place of all four, hue and saturation can be typed, and "All wheels", Escape or the back of the phone leads back, without leaving the edit
 
 #### Scenario: Reset one wheel
 - **WHEN** a user resets one wheel

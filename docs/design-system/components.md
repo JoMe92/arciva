@@ -201,10 +201,21 @@ With `inline`, the name, the slider and the value are in one line (`.slider-line
 - **Screen readers:** it is a `slider`. `label` says which colour it is, "Color, Dark", and its value has both numbers.
 - One movement is one step for undo, through `sliderEvents` (EDIT-5).
 
-**Several wheels** stand in a grid of two columns, as in `ColorGradingTool.tsx`, each at most 144 px wide, so that a panel of 320 px has room for them. Below each are its name, its reset and its brightness.
+A mark at the edge stands out of the wheel: leave 12 px, also with `scroll-margin`. After a reset with a key, the focus goes to the wheel, as its button is hidden.
 
-- The name is a button that makes the wheel large. The large one covers the area of all of them and is exactly as high, so nothing below it moves. It shows hue and saturation as numbers that can be typed.
-- "All wheels" or Escape leads back, and the focus returns to the name.
+**Several wheels** are in sight together (LAY-20). `wheelLayout.ts` measures the area of the tools and takes the form in which they are largest, between 64 and 144 px:
+
+| Form | When | What a wheel has |
+| --- | --- | --- |
+| `full` | High area | Below it name, reset and brightness, in two columns |
+| `below` | Lower panel of a desktop | Below it name and reset, in two columns |
+| `beside` | Phone | Beside it name and reset, in two columns |
+| `row` | Small phone, on its side | Below it the name, all four in one line |
+
+Without its slider, a dot beside the name says that the brightness is changed, and a sentence says where it is. With text at 200 % the wheels keep their size in px, and the tools scroll.
+
+- The name is a button that makes the wheel large. The large one takes the place of all of them, and the area is always as high as the higher of both, so nothing below it moves. It has hue and saturation as numbers that can be typed, and the brightness, in a low area beside it.
+- "All wheels", Escape or the back of the phone (`useBack`) leads back, and the focus returns to the name.
 - Only the wheel that changes is drawn again: a drag does this for every picture of the screen.
 
 `.color-swatch` is a round button of 44 px that shows a colour. The chosen one of a group has `aria-pressed="true"` and a ring. Name every swatch with an `aria-label`.

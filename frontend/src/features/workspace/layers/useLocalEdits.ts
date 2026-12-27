@@ -40,7 +40,7 @@ import {
 } from './layerState'
 import { useMaskDisplay } from './maskDisplay'
 import { isEmpty, isInside, storedMask, withObject } from './objectPlaces'
-import { toneIn, withCurvePoint, withLevelEnd, type ToneTarget } from './pickTone'
+import { toneIn, withCurvePoint, withLevelEnd, type PickedTone, type ToneTarget } from './pickTone'
 import { hslOf, stepsBefore } from './pointColor'
 import { colorAt, loadPixels, photoPixels } from './photoPixels'
 import type { ImageMask, Layer, MaskPart, MaskType, Position, RetouchStep, Stroke } from './types'
@@ -160,6 +160,8 @@ export function useLocalEdits({
   const [finding, setFinding] = useState<Finding | null>(null)
   const [searched, setSearched] = useState<DustSearch | null>(null)
   const dust = searched?.assetId === assetId ? searched : null
+  /** The tone that was taken last for a curve. */
+  const [picked, setPicked] = useState<PickedTone | null>(null)
   const [faintShown, setFaintShown] = useState(false)
   /** Removes what is painted over, or the object at a place. */
   const [removeBy, setRemoveBy] = useState<'paint' | 'object'>('paint')
@@ -361,6 +363,7 @@ export function useLocalEdits({
       forgetFailure,
       outcome,
       cancelWork: cancel,
+      picked,
       removeBy,
       setRemoveBy,
       /** Where the chosen object was tapped. */
@@ -499,6 +502,7 @@ export function useLocalEdits({
           const steps = stepsBefore(target, latest.current.state ?? state, layerId)
           const color = await renderColor(original, steps, signal)
           const tone = toneIn(target.channel, color)
+          if (target.group === 'curves') setPicked({ channel: target.channel, tone })
           return (prev) => {
             const focused = focusLayer(prev, layerId)
             const change =
@@ -724,6 +728,7 @@ export function useLocalEdits({
     dust,
     erase,
     failure,
+    picked,
     faintShown,
     forgetFailure,
     layer,

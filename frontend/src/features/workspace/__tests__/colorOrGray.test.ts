@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isGrayProfile } from '../components/grayProfiles'
+import { grayProfileName, isGrayProfile } from '../components/grayProfiles'
 import { atStrength } from '../lookStrength'
 import {
   areQuickFixStatesEqual,
@@ -68,10 +68,34 @@ describe('color or black and white', () => {
     expect(colorsChangeGrays(read)).toBe(true)
   })
 
-  it('brings the colors back when the tool is reset', () => {
+  it('stays in black and white when the mix is reset, and keeps the colors (EDIT-15)', () => {
     const reset = resetQuickFixGroup(showInBlackWhite(colored(), true), 'blackWhite')
-    expect(reset.color).toEqual(colored().color)
-    expect(reset.blackWhite).toEqual(plain.blackWhite)
+    expect(reset.blackWhite).toMatchObject({ enabled: true, blue: 0 })
+    expect(showInBlackWhite(reset, false).color).toEqual(colored().color)
+  })
+
+  it('keeps toning and grading apart, in both directions', () => {
+    const graded = colored()
+    graded.colorGrading.shadows = { hue: 200, saturation: 0.3, luminance: 0 }
+    const gray = showInBlackWhite(graded, true)
+    expect(gray.colorGrading).toEqual(plain.colorGrading)
+    gray.colorGrading = { ...gray.colorGrading, global: { hue: 40, saturation: 0.5, luminance: 0 } }
+    gray.splitToning = { ...gray.splitToning, shadowSat: 0.2 }
+    const saved = quickFixStateFromApi(JSON.parse(JSON.stringify(quickFixStateToPayload(gray))))!
+    const back = showInBlackWhite(saved, false)
+    expect(back.colorGrading).toEqual(graded.colorGrading)
+    expect(back.splitToning).toEqual(plain.splitToning)
+    const read = quickFixStateFromApi(JSON.parse(JSON.stringify(quickFixStateToPayload(back))))!
+    const again = showInBlackWhite(read, true)
+    expect(again.colorGrading).toEqual(gray.colorGrading)
+    expect(again.splitToning).toEqual(gray.splitToning)
+  })
+
+  it('leaves the toning where it is when only the colors are set aside', () => {
+    const both = colored()
+    both.blackWhite.enabled = true
+    both.colorGrading.global = { hue: 40, saturation: 0.5, luminance: 0 }
+    expect(showInBlackWhite(both, true).colorGrading).toEqual(both.colorGrading)
   })
 
   it('switches other photos without giving them the colors of the open one', () => {
@@ -120,12 +144,16 @@ describe('color or black and white', () => {
 
 it('knows all camera profiles without colors', () => {
   const [profiles] = Object.values(
-    import.meta.glob<{ id: string; mix?: number[] }[]>('../../../../../native/src/profiles.json', {
-      import: 'default',
-      eager: true,
-    })
+    import.meta.glob<{ id: string; name: string; mix?: number[] }[]>(
+      '../../../../../native/src/profiles.json',
+      {
+        import: 'default',
+        eager: true,
+      }
+    )
   )
   for (const { id, mix } of profiles)
     expect([id, isGrayProfile({ id })]).toEqual([id, Boolean(mix)])
   expect(isGrayProfile({ id: null })).toBe(false)
+  for (const { id, name, mix } of profiles) if (mix) expect(grayProfileName({ id })).toBe(name)
 })

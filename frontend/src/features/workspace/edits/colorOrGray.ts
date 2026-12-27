@@ -1,13 +1,26 @@
-import { HSL_DEFAULTS, hslEqual, type ColorsOnly } from './color'
+import {
+  COLOR_GRADING_DEFAULTS,
+  HSL_DEFAULTS,
+  hslEqual,
+  SPLIT_TONING_DEFAULTS,
+  splitToningEqual,
+  type ColorsOnly,
+  type Toning,
+} from './color'
 import type { QuickFixState } from './types'
+import { deepEqual } from './values'
 
 /**
  * Color, or black and white. What changes colors comes before the conversion, so it would still
  * change the grays, although its tools are hidden: without any saturation, the mix of the eight
- * colors would do nothing. So it is set aside, and comes back with the colors.
+ * colors would do nothing. So it is set aside, and comes back with the colors. The wheels act on
+ * both sides, and each side keeps its own: what tones the grays must not color the photo.
  */
 
-type Edited = Pick<QuickFixState, 'color' | 'hsl' | 'pointColors' | 'blackWhite'>
+type Edited = Pick<
+  QuickFixState,
+  'color' | 'hsl' | 'pointColors' | 'blackWhite' | 'colorGrading' | 'splitToning'
+>
 
 const NONE: ColorsOnly = { saturation: 0, vibrance: 0, hsl: HSL_DEFAULTS, pointColors: [] }
 
@@ -39,14 +52,34 @@ const withColors = <T extends Edited>(state: T, colors: ColorsOnly): T => ({
   pointColors: colors.pointColors,
 })
 
+/** Only what differs from no toning, so that most photos save nothing of it. */
+const changedToning = ({ colorGrading, splitToning }: Toning): Partial<Toning> => ({
+  ...(deepEqual(colorGrading, COLOR_GRADING_DEFAULTS) ? {} : { colorGrading }),
+  ...(splitToningEqual(splitToning, SPLIT_TONING_DEFAULTS) ? {} : { splitToning }),
+})
+
 /** Switches a photo or a layer. The other side keeps its values. */
 export function showInBlackWhite<T extends Edited>(state: T, enabled: boolean): T {
   const { aside, ...mix } = state.blackWhite
   const colors = together(colorsOf(state), aside)
-  if (!enabled) return { ...withColors(state, colors), blackWhite: { ...mix, enabled } }
+  const waiting: Partial<Toning> = {
+    ...(aside?.colorGrading && { colorGrading: aside.colorGrading }),
+    ...(aside?.splitToning && { splitToning: aside.splitToning }),
+  }
+  const switched = mix.enabled !== enabled
+  const toning = switched ? changedToning(state) : waiting
+  const next = {
+    ...withColors(state, enabled ? NONE : colors),
+    ...(switched && {
+      colorGrading: waiting.colorGrading ?? COLOR_GRADING_DEFAULTS,
+      splitToning: waiting.splitToning ?? SPLIT_TONING_DEFAULTS,
+    }),
+  }
+  const kept = enabled ? colors : NONE
+  const isEmpty = isNone(kept) && !Object.keys(toning).length
   return {
-    ...withColors(state, NONE),
-    blackWhite: { ...mix, enabled, ...(isNone(colors) ? {} : { aside: colors }) },
+    ...next,
+    blackWhite: { ...mix, enabled, ...(isEmpty ? {} : { aside: { ...kept, ...toning } }) },
   }
 }
 

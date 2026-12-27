@@ -45,7 +45,7 @@ export type EditPanel = {
   /** The same, but always for the photo. */
   slideWhole: (updater: Updater) => void
   /** Changes the photo at once, as one step to undo. */
-  change: (updater: Updater) => void
+  change: (updater: Updater, description?: string) => void
   /** Undefined on a layer. */
   onAuto?: (action: QuickFixAction) => void
   /** Ratio, frame and angle, also before the frame is on the photo. */

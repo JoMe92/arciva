@@ -1,14 +1,22 @@
 import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { GradingPart, GradingWheel, QuickFixColorGradingState } from '../quickFixState'
 import { ColorWheel } from './ColorWheel'
+import { useWheelLayout, type WheelForm, type WheelLayout } from './wheelLayout'
 import { QuickFixGroup } from './QuickFixGroup'
-import { ResetIcon, SliderControl, ValueField, type SliderEvents } from './QuickFixSlider'
+import {
+  formatSigned,
+  ResetIcon,
+  SliderControl,
+  ValueField,
+  type SliderEvents,
+} from './QuickFixSlider'
 import { AllFourIcon, EnlargeIcon } from '../../../shared/icons/SizeIcons'
+import { useBack } from '../../../shared/back'
 import { t } from '../../../shared/i18n'
 
 const PARTS: { value: GradingPart; label: string }[] = [
   { value: 'shadows', label: t('Dark') },
-  { value: 'midtones', label: t('Mids') },
+  { value: 'midtones', label: t('Midtones') },
   { value: 'highlights', label: t('Bright') },
   { value: 'global', label: t('All', undefined, 'tones') },
 ]
@@ -88,52 +96,93 @@ function ResetWheel({ part, label, hue, saturation, luminance, disabled, onChang
       type="button"
       // Without changes it is hidden, but keeps its place.
       disabled={disabled || (hue === 0 && saturation === 0 && luminance === 0)}
-      onClick={() => onChange(part, UNCHANGED)}
+      onClick={(event) => {
+        // The button is gone then. After a click, the keys belong to the photos.
+        const wheel = event.currentTarget
+          .closest('[role=group]')
+          ?.querySelector<HTMLElement>('.color-wheel')
+        if (event.detail === 0) wheel?.focus({ preventScroll: true })
+        onChange(part, UNCHANGED)
+      }}
       aria-label={name}
       title={name}
-      className="icon-button icon-button--plain -mr-2 disabled:invisible"
+      className="icon-button icon-button--plain disabled:invisible"
     >
       <ResetIcon />
     </button>
   )
 }
 
-const SmallWheel = memo(function SmallWheel(props: WheelProps) {
-  const { part, label, onEnlarge } = props
+const SmallWheel = memo(function SmallWheel({
+  form,
+  size,
+  ...props
+}: WheelProps & { form: WheelForm; size: number }) {
+  const { part, label, luminance, onEnlarge } = props
+  const enlarge = t('Enlarge {label}', { label })
+  const isBeside = form === 'beside'
+  const isRow = form === 'row'
+  // Its slider is only beside the large wheel then.
+  const brightness =
+    form !== 'full' && luminance !== 0
+      ? `${t('Brightness')} ${formatSigned(Math.round(luminance * 100))}`
+      : undefined
   return (
-    <div role="group" aria-label={label} className="min-w-0">
-      <div className="mx-auto max-w-36">
+    <div
+      role="group"
+      aria-label={label}
+      className={`min-w-0 ${isBeside ? 'flex items-center justify-center gap-1' : ''}`}
+    >
+      <div className={isBeside ? 'flex-shrink-0' : 'mx-auto'} style={{ width: size }}>
         <Wheel {...props} />
       </div>
-      <div className="wide-bar mt-1 flex items-center justify-between">
+      <div
+        className={`wide-bar flex items-center ${
+          isBeside
+            ? 'w-18 flex-shrink-0 flex-col'
+            : `mt-1 ${isRow ? 'justify-center' : 'flex-wrap justify-between'}`
+        }`}
+      >
         <button
           type="button"
           data-part={part}
-          aria-label={t('Enlarge {label}', { label })}
-          title={t('Enlarge {label}', { label })}
+          aria-label={enlarge}
+          aria-description={brightness}
+          title={brightness ? `${enlarge} (${brightness})` : enlarge}
           onClick={() => onEnlarge(part)}
-          className="btn btn--plain btn--compact -ml-2 min-w-0 flex-shrink gap-1.5 px-2"
+          className={`btn btn--plain btn--compact relative max-w-full gap-1 px-1 ${form === 'full' ? '' : 'text-caption'} ${
+            isBeside || isRow ? '' : '-ml-1'
+          }`}
         >
           <span className="truncate">{label}</span>
-          <EnlargeIcon className="h-4 w-4 flex-shrink-0 text-text-muted" />
+          {brightness ? (
+            <span
+              aria-hidden="true"
+              className="absolute right-0 top-1 h-1.5 w-1.5 rounded-full bg-primary"
+            />
+          ) : form !== 'full' ? null : (
+            <EnlargeIcon className="h-4 w-4 flex-shrink-0 text-text-muted" />
+          )}
         </button>
-        <ResetWheel {...props} />
+        {isRow ? null : <ResetWheel {...props} />}
       </div>
-      <Brightness {...props} />
+      {form === 'full' ? <Brightness {...props} /> : null}
     </div>
   )
 })
 
-/** Exactly as large as the four small ones together, so that nothing moves. */
-function LargeWheel(props: WheelProps) {
+/** In the place of the four small ones. */
+function LargeWheel({ layout, ...props }: WheelProps & { layout: WheelLayout['large'] }) {
   const { part, label, hue, saturation, disabled, onChange, onEnlarge } = props
   const back = useRef<HTMLButtonElement | null>(null)
-  const wheel = useRef<HTMLDivElement | null>(null)
+  const block = useRef<HTMLDivElement | null>(null)
+  useBack(true, () => onEnlarge(null))
   useLayoutEffect(() => {
     back.current?.focus({ preventScroll: true })
-    // Only as far as needed: on a phone, it may lie above what is in sight.
-    wheel.current?.scrollIntoView?.({ block: 'nearest' })
+    // Only as far as needed: on a phone, a part may lie outside of what is in sight.
+    block.current?.scrollIntoView?.({ block: 'nearest' })
   }, [])
+  const isBeside = layout.controls === 'beside'
   const numbers = [
     {
       name: t('Hue'),
@@ -150,9 +199,11 @@ function LargeWheel(props: WheelProps) {
   ]
   return (
     <div
+      ref={block}
       role="group"
       aria-label={label}
-      className="absolute inset-0 flex flex-col"
+      // The mark stands out of the wheel at its edge.
+      className={`scroll-my-3 [grid-area:1/1] ${isBeside ? 'flex items-center gap-3' : ''}`}
       onKeyDown={(event) => {
         if (event.key !== 'Escape') return
         event.preventDefault()
@@ -161,41 +212,53 @@ function LargeWheel(props: WheelProps) {
         onEnlarge(null)
       }}
     >
-      {/* On a phone it is smaller: beside it, a finger needs room to scroll the tools. */}
-      <div className="grid min-h-0 shrink basis-72 justify-items-center [container-type:size] pointer-coarse:basis-60">
-        <div ref={wheel} className="w-[min(100cqw,100cqh)]">
-          <Wheel {...props} />
-        </div>
+      <div className={isBeside ? 'flex-shrink-0' : 'mx-auto'} style={{ width: layout.wheel }}>
+        <Wheel {...props} />
       </div>
-      <div className="wide-bar mt-1 flex items-center gap-2">
-        <span className="min-w-0 flex-1 truncate text-footnote font-semibold">{label}</span>
-        <button
-          ref={back}
-          type="button"
-          onClick={() => onEnlarge(null)}
-          className="btn btn--plain btn--compact gap-1.5 px-2"
-        >
-          <AllFourIcon className="h-4 w-4 text-text-muted" />
-          {t('All wheels')}
-        </button>
-        <ResetWheel {...props} />
-      </div>
-      <div className="flex justify-between text-xs font-medium">
-        {numbers.map(({ name, text, changed, set }) => (
-          <span key={name} className="flex h-8 items-center gap-2 pointer-coarse:h-11">
-            {name}
-            <ValueField
-              label={name}
-              text={text}
-              signed={false}
-              changed={changed}
-              disabled={disabled}
-              onEnter={(value) => onChange(part, set(value))}
-            />
+      <div className="min-w-0 flex-1">
+        <div className={`wide-bar flex items-center gap-1 ${isBeside ? '' : 'mt-1 flex-wrap'}`}>
+          <span
+            className={`min-w-0 truncate text-footnote font-semibold ${
+              isBeside ? 'flex-1' : 'flex-auto'
+            }`}
+          >
+            {label}
           </span>
-        ))}
+          <button
+            ref={back}
+            type="button"
+            onClick={() => onEnlarge(null)}
+            className="btn btn--plain btn--compact gap-1.5 px-2"
+          >
+            {isBeside ? null : <AllFourIcon className="h-4 w-4 text-text-muted" />}
+            {t('All wheels')}
+          </button>
+          <ResetWheel {...props} />
+        </div>
+        <div className="flex justify-between gap-2 text-xs font-medium">
+          {numbers.map(({ name, text, changed, set }) => (
+            <span
+              key={name}
+              className={`flex min-w-0 ${
+                isBeside
+                  ? 'h-13 flex-col items-start [&>button]:-ml-2 [&>button]:min-w-11 [&>button]:text-left'
+                  : 'h-8 items-center gap-2 pointer-coarse:h-11'
+              }`}
+            >
+              {name}
+              <ValueField
+                label={name}
+                text={text}
+                signed={false}
+                changed={changed}
+                disabled={disabled}
+                onEnter={(value) => onChange(part, set(value))}
+              />
+            </span>
+          ))}
+        </div>
+        <Brightness {...props} />
       </div>
-      <Brightness {...props} />
     </div>
   )
 }
@@ -219,6 +282,7 @@ export function ColorGradingTool({
   /** Whose name gets the focus back. */
   const left = useRef<GradingPart | null>(null)
   const { change, events } = useSteady(onChange, sliderEvents)
+  const [measured, layout] = useWheelLayout()
   const enlarge = useCallback((part: GradingPart | null) => {
     setLarge((before) => {
       left.current = part ? null : before
@@ -249,17 +313,34 @@ export function ColorGradingTool({
   return (
     <QuickFixGroup name="Color Grading" title={title}>
       <div className="space-y-4">
-        <div className="relative">
+        <div
+          ref={measured}
+          className="grid [&>*]:min-w-0"
+          // The room of the larger one is always there, so nothing below it moves.
+          style={{ minHeight: layout.large.height }}
+        >
           <div
             ref={all}
             aria-hidden={enlarged ? true : undefined}
-            className={`grid grid-cols-2 gap-x-3 gap-y-4 ${enlarged ? 'invisible' : ''}`}
+            className={`grid content-start gap-3 [grid-area:1/1] ${
+              layout.form === 'row' ? 'grid-cols-4' : 'grid-cols-2'
+            } ${enlarged ? 'invisible' : ''}`}
           >
             {PARTS.map((entry) => (
-              <SmallWheel key={entry.value} {...wheelProps(entry)} />
+              <SmallWheel
+                key={entry.value}
+                {...wheelProps(entry)}
+                form={layout.form}
+                size={layout.small}
+              />
             ))}
+            {layout.form === 'full' ? null : (
+              <p className="field-hint col-span-full">
+                {t('Press a name for brightness and exact numbers.')}
+              </p>
+            )}
           </div>
-          {enlarged ? <LargeWheel {...wheelProps(enlarged)} /> : null}
+          {enlarged ? <LargeWheel {...wheelProps(enlarged)} layout={layout.large} /> : null}
         </div>
         <SliderControl
           {...common}

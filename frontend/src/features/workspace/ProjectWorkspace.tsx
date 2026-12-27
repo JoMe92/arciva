@@ -112,7 +112,7 @@ import ErrorBoundary from '../../components/ErrorBoundary'
 import { menuPlace, type MenuPlace } from '../../components/menuPlace'
 import { usePageMenu } from '../../components/pageMenu'
 import { useBack } from '../../shared/back'
-import { coversPhotos, isTyping, movesSlider } from '../../shared/keyboard'
+import { coversPhotos, isTyping, movesControl } from '../../shared/keyboard'
 import PhotoMenu from './PhotoMenu'
 import { photoDate, usePhotoFinder } from './photoFinder'
 import { usePhotoDates } from '../../shared/hooks/usePhotoDates'
@@ -1970,8 +1970,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         return
       }
       if (isTyping(event.target)) return
-      // A slider that was reached with the Tab key keeps the keys that move it.
-      if (movesSlider(event)) return
+      // A slider or a choice that was reached with the Tab key keeps the keys that move it.
+      if (movesControl(event)) return
       if (event.metaKey || event.ctrlKey || event.altKey) return
       // Goes to the projects, on every page.
       if (event.shiftKey && normalizedKey === 'p') return

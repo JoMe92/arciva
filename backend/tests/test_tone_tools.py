@@ -2,6 +2,7 @@
 
 import json
 from io import BytesIO
+from typing import Any
 
 import pytest
 from PIL import Image
@@ -140,3 +141,20 @@ async def test_an_export_has_them(client, add_photo):  # noqa: F811
     left, right = await export({"pointColors": [only_red]})
     assert max(left) - min(left) < 40
     assert right[2] - right[0] > 120
+
+
+def test_toning_and_grading_stay_apart() -> None:
+    grading = {"shadows": {"hue": 200.0, "saturation": 0.3}}
+    toning = {"global": {"hue": 40.0, "saturation": 0.5}}
+    edits: dict[str, Any] = {"colorGrading": grading}
+    put_advanced(edits, {"blackWhite": {"enabled": True}})
+    assert "colorGrading" not in edits
+    put_advanced(edits, {"colorGrading": toning})
+    put_advanced(edits, {"blackWhite": {"blue": 0.5}})
+    assert edits["colorGrading"] == toning
+    put_advanced(edits, {"blackWhite": {"enabled": False}})
+    assert edits["colorGrading"] == grading
+    put_advanced(edits, {"blackWhite": {"enabled": True}})
+    assert edits["colorGrading"] == toning
+    put_advanced(edits, {"blackWhite": None})
+    assert edits == {"colorGrading": grading}

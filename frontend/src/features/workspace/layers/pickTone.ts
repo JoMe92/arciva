@@ -13,10 +13,13 @@ export type ToneTarget =
   | { group: 'levels'; channel: LevelChannel; end: 'black' | 'white' }
   | { group: 'curves'; channel: CurveChannel }
 
+/** Which point of a curve belongs to the place that was chosen last. */
+export type PickedTone = { channel: CurveChannel; tone: number }
+
 /** Black always stays a little below white. */
 export const LEVEL_GAP = 0.02
 /** Two points at the same place would make the curve jump. */
-const NEAR = 0.02
+export const NEAR = 0.02
 const PLACES = { red: 0, green: 1, blue: 2 } as const
 
 /** How bright a color is in a channel. All channels together have the brightness we see. */

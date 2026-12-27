@@ -186,7 +186,7 @@ With `aiDiscards`, the lists only show phone photos that the AI suggests to dele
 | `GET`, `PUT /v1/smart-albums`, `DELETE /v1/smart-albums/{id}` | Saved filters of the library |
 | `GET`, `POST /v1/galleries`, `PUT`, `DELETE /v1/galleries/{id}` | Galleries that are shared by link |
 | `GET /v1/shared/{token}`, `…/photos/{number}/{thumb, preview, download}` | What visitors of a gallery see, **without a login**. The same on the [gallery host](../gallery-host.md) |
-| `GET /v1/shared/{token}/download` | All photos as ZIP, if the owner offers downloads. 409 while photos are still added |
+| `GET /v1/shared/{token}/download` | All photos as ZIP, or those in `numbers`, such as `1,4,7`, if the owner offers downloads. Up to 30 in an hour. 409 while photos are still added |
 | `GET /v1/galleries/{id}`, `POST …/seen`, `POST …/refresh` | Shared photos with everything visitors said, mark it as seen, and make the copies again with the edits of now |
 | `POST /v1/galleries/{id}/photos`, `DELETE …/photos/{number}`, `GET …/photos/{number}/{thumb, preview}` | Add and remove photos, and the copies that visitors see, for the owner also after the link has ended |
 | `POST /v1/galleries/{id}/comments`, `PUT`, `DELETE …/comments/{id}`, `POST …/visitors/{id}/reopen` | Answers of the owner. The IDs of comments and visitors at this server are negative |

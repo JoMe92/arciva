@@ -246,6 +246,30 @@ def test_downloads(host) -> None:
     assert client.get("/v1/shared/one/photos/1/full").status_code == 404
 
 
+def test_downloads_of_some_photos(host) -> None:
+    app, add = host
+    add("one")
+    add("off", {"downloads": None})
+    client, url = TestClient(app), "/v1/shared/one"
+    photos = client.get(url).json()["photos"]
+    for photo in photos:
+        single = client.get(f"{url}/photos/{photo['number']}/download")
+        assert photo["bytes"] == len(single.content)
+
+    def names(numbers: str) -> list[str]:
+        answer = client.get(f"{url}/download", params={"numbers": numbers})
+        assert answer.status_code == 200
+        return zipfile.ZipFile(io.BytesIO(answer.content)).namelist()
+
+    assert [name[-7:] for name in names("2")] == ["002.jpg"]
+    assert len(names("1,2,99")) == 2
+    for numbers, status in (("99", 404), ("", 422), ("1;2", 422), ("../1", 422)):
+        answer = client.get(f"{url}/download", params={"numbers": numbers})
+        assert answer.status_code == status, numbers
+    assert "bytes" not in client.get("/v1/shared/off").json()["photos"][0]
+    assert client.get("/v1/shared/off/download?numbers=1").status_code == 403
+
+
 def test_options_that_are_off(host) -> None:
     app, add = host
     add("one", {"selection": False, "stars": False, "comments_allowed": False})

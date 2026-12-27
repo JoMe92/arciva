@@ -125,6 +125,7 @@ When something new arrives, a number appears at **Library**, until you have look
 A box above the photos says in a few steps what to do. It depends on what you allow, and names you if you entered your name. Whoever closes it finds it again under **How it works**.
 
 - **Select** above the photos: then a tap anywhere on a photo selects it, until **Done**. **Select all** and **Clear selection** are for the photos that are shown. The circle on a photo always works
+- **Download all**, if you offer downloads: at the top, with number and size. **Download selected** is there as soon as photos are selected. Downloading never sends anything to you. Several photos come as one ZIP file, and on a phone the page says where to find it
 - **On a computer:** Shift and a click select all photos in between, Ctrl and a click select one, and the space bar selects the open photo
 
 ### Good to know

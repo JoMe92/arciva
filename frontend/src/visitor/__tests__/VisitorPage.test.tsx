@@ -287,6 +287,49 @@ it('can be ended with comments alone', async () => {
   await screen.findByRole('dialog', { name: 'Selection sent' })
 })
 
+it('downloads all photos or the selected ones, and says how much it is', async () => {
+  const photos = [1, 2, 3].map((number) => ({ ...photo(number), bytes: 2_000_000 }))
+  photos[1].chosen = true
+  photos[2].chosen = true
+  answers['GET '] = () => json(named({ photos }))
+  render(<VisitorPage token="secret" />)
+  expect(
+    await screen.findByRole('link', { name: /^Download all \(3 photos, 5\.72 MB\)$/ })
+  ).toHaveAttribute('href', '/v1/shared/secret/download')
+  expect(
+    screen.getByRole('link', { name: /^Download selected \(2 photos, 3\.81 MB\)$/ })
+  ).toHaveAttribute('href', '/v1/shared/secret/download?numbers=2,3')
+})
+
+it('selects for a download without a name and without telling anybody', async () => {
+  answers['GET '] = () =>
+    json({ ...GALLERY, selection: false, stars: false, comments_allowed: false, comments: [] })
+  render(<VisitorPage token="secret" />)
+  expect(await screen.findByRole('region', { name: 'Your photos are ready' })).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Select' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Select all (2)' }))
+  expect(await screen.findByRole('link', { name: 'Download selected (2 photos)' })).toHaveAttribute(
+    'href',
+    '/v1/shared/secret/download?numbers=1,2'
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Select photo 1' }))
+  // One photo needs no ZIP.
+  expect(screen.getByRole('link', { name: 'Download selected (1 photo)' })).toHaveAttribute(
+    'href',
+    '/v1/shared/secret/photos/2/download?v=1'
+  )
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(calls).toHaveLength(1)
+})
+
+it('offers no download while photos are added', async () => {
+  answers['GET '] = () => json(named({ complete: false, selection: false }))
+  render(<VisitorPage token="secret" />)
+  await screen.findByRole('heading', { name: 'Coast' })
+  expect(screen.queryByRole('link', { name: /Download/ })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Select' })).toBeNull()
+})
+
 it('has all its texts in the one file that visitors load', () => {
   const shared = [
     'components/modals/ModalShell.tsx',

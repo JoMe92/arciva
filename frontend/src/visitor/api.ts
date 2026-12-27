@@ -9,8 +9,11 @@ export type Photo = {
   version: number
   width: number
   height: number
+  /** For the owner, or only for this visitor to download if no selection is asked for. */
   chosen: boolean
   stars: number
+  /** Of the file to download. */
+  bytes?: number | null
 }
 
 export type Comment = {
@@ -47,6 +50,13 @@ export type Gallery = {
   /** The name is empty for a choice from before visitors were asked for one. */
   me: { name: string; sent: boolean; sent_at?: string | null } | null
 }
+
+export const canDownload = ({ downloads, complete, photos }: Gallery) =>
+  !!downloads && complete !== false && photos.length > 0
+
+/** Selecting is for the owner, or else to download only some photos. */
+export const canSelect = (gallery: Gallery) =>
+  gallery.selection ? !gallery.me?.sent : canDownload(gallery)
 
 export class Refused extends Error {
   constructor(

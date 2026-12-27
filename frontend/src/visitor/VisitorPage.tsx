@@ -3,11 +3,20 @@ import Field from '../components/Field'
 import Loading from '../components/Loading'
 import { SelectMark } from '../components/SelectMark'
 import ViewSegments from '../components/ViewSegments'
-import { CommentIcon, DownloadIcon, StarIcon } from '../shared/icons/FeedbackIcons'
+import { CommentIcon, StarIcon } from '../shared/icons/FeedbackIcons'
 import { formatDate, formatNumber } from '../shared/format'
 import { count, rich, t } from '../shared/i18n'
-import { addressOf, ask, photoUrl, type Gallery, type Photo, type Refused } from './api'
+import {
+  ask,
+  canDownload,
+  canSelect,
+  photoUrl,
+  type Gallery,
+  type Photo,
+  type Refused,
+} from './api'
 import { NameDialog, SendDialog } from './Dialogs'
+import { DownloadLink, PhoneHint } from './Downloads'
 import { Guide, purposeOf, rememberClosed, sendLabel, wasClosed } from './Guide'
 import { Comments, Composer } from './Talk'
 import { useGallery, type Visit } from './useGallery'
@@ -123,8 +132,9 @@ function Open({ visit, gallery }: { visit: Visit; gallery: Gallery }) {
   }
   const shown = lists[filter]
   const selected = shown.filter((photo) => photo.chosen)
-  const canSelect = gallery.selection && !sent
-  const isSelecting = selecting && canSelect
+  const mayDownload = canDownload(gallery)
+  const maySelect = canSelect(gallery)
+  const isSelecting = selecting && maySelect
   /** What has arrived already, but does not say that the visitor is done. */
   const said = comments.some((comment) => comment.mine) || photos.some((photo) => photo.stars > 0)
 
@@ -152,7 +162,7 @@ function Open({ visit, gallery }: { visit: Visit; gallery: Gallery }) {
       )
     )
   const filters: [Filter, string][] = [['all', t('All')]]
-  if (gallery.selection) filters.push(['chosen', t('Selected')])
+  if (gallery.selection || maySelect) filters.push(['chosen', t('Selected')])
   if (gallery.comments_allowed || talked.size) filters.push(['comments', t('With comments')])
 
   return (
@@ -192,11 +202,21 @@ function Open({ visit, gallery }: { visit: Visit; gallery: Gallery }) {
                 {gallery.text}
               </p>
             ) : null}
-            {gallery.downloads && gallery.complete !== false && photos.length ? (
-              <a href={`${addressOf(token)}/download`} download className="btn btn--secondary mt-5">
-                <DownloadIcon className="h-4 w-4" />
-                {t('Download all photos')}
-              </a>
+            {mayDownload ? (
+              <div className="mt-5">
+                <div className="flex flex-wrap justify-center gap-2">
+                  <DownloadLink
+                    token={token}
+                    photos={photos}
+                    all
+                    primary={!gallery.selection && !chosen}
+                  />
+                  {gallery.selection && chosen && chosen < photos.length ? (
+                    <DownloadLink token={token} photos={lists.chosen} />
+                  ) : null}
+                </div>
+                <PhoneHint />
+              </div>
             ) : null}
           </div>
         </header>
@@ -256,7 +276,7 @@ function Open({ visit, gallery }: { visit: Visit; gallery: Gallery }) {
                 </>
               ) : (
                 <>
-                  {canSelect && photos.length ? (
+                  {maySelect && photos.length ? (
                     <button
                       type="button"
                       onClick={() => setSelecting(true)}
@@ -376,6 +396,16 @@ function Open({ visit, gallery }: { visit: Visit; gallery: Gallery }) {
           </button>
         </div>
       ) : null}
+      {!gallery.selection && chosen ? (
+        <div className="safe-x safe-bottom border-t border-border bg-surface">
+          <div className="flex items-center gap-x-3 gap-y-2 px-4 py-2 max-sm:flex-col max-sm:items-stretch lg:px-6">
+            <p role="status" className="min-w-0 flex-1 text-body max-sm:text-center">
+              <Chosen chosen={chosen} />
+            </p>
+            <DownloadLink token={token} photos={lists.chosen} primary />
+          </div>
+        </div>
+      ) : null}
       {gallery.selection ? (
         <div className="safe-x safe-bottom border-t border-border bg-surface">
           <div className="flex items-center gap-x-3 gap-y-2 px-4 py-2 max-sm:flex-col max-sm:items-stretch lg:px-6">
@@ -480,7 +510,7 @@ function Tile({
         type="button"
         onClick={(event) => {
           const keys = event.shiftKey || event.ctrlKey || event.metaKey
-          if (selecting || (keys && gallery.selection && !locked)) onToggle(event.shiftKey)
+          if (selecting || (keys && canSelect(gallery))) onToggle(event.shiftKey)
           else onOpen()
         }}
         aria-pressed={selecting ? chosen : undefined}
@@ -504,7 +534,7 @@ function Tile({
         <span className="pointer-events-none absolute right-0 top-0 flex h-control w-control items-center justify-center">
           <SelectMark selected={chosen} />
         </span>
-      ) : gallery.selection && (!locked || chosen) ? (
+      ) : canSelect(gallery) || (locked && chosen) ? (
         <button
           type="button"
           aria-pressed={chosen}

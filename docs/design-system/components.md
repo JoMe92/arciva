@@ -393,10 +393,11 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 
 ## Assistant
 
-`AgentPanel.tsx`, on every page. Below 1024 px it is a sheet at the bottom, above it a column on the right that `ResizeHandle.tsx` makes up to half of the screen wide. From 1280 px on, the page makes room for it. On every screen it can fill the whole screen, where it is a dialog and its content is at most 48 rem wide (`.agent-column`).
+`AgentPanel.tsx`, on every page. It shares the screen with the page and never covers it: from 1024 px on it is a column on the right, which `ResizeHandle.tsx` makes up to half of the screen wide and "Half of the screen" sets to exactly that. Below, the page has the upper half and the chat the lower one, and on screens lower than 500 px they are side by side. It never fills the whole screen. Its content is at most 48 rem wide (`.agent-column`).
 
-- `agentSize.ts` keeps the width and gives it to the styles. What is fixed to the screen but belongs to the page has the class `.beside-agent`.
-- A page has to work in half of a screen of 1280 px. `useRoomBesideAgent` tells the width that is left, and `useNarrowPage` when a header has to show icons instead of names.
+- `agentSize.ts` keeps the width and gives it to the styles. `index.css` turns it into `--agent-beside` and `--agent-below`, the room the chat takes at the right and at the bottom.
+- `.app-screen` ends above the chat by itself. A page that scrolls as a whole has `.app-page` instead. What is fixed to the screen but belongs to the page has the class `.beside-agent`, or `.above-agent` if it has the full width, such as a navigation.
+- A page has to work in half of a screen of 1024 px, and in half of the height of a phone. `useRoomBesideAgent` tells the width that is left, and `useNarrowPage` when a header has to show icons instead of names.
 
 ## Controls on photos
 

@@ -1,7 +1,7 @@
 import { Suspense, lazy, useEffect } from 'react'
 import { isTyping } from '../../shared/keyboard'
 import SettingsDialog from '../../components/modals/SettingsDialog'
-import { SparkIcon } from '../ai/SparkIcon'
+import { AiMark } from '../ai/AiMark'
 import { useAi } from '../ai/useAi'
 import {
   isAgentOpen,
@@ -90,7 +90,7 @@ export function AgentButton({
         title={t('Set up the assistant')}
         className={compact ? 'icon-button' : 'btn btn--secondary btn--compact'}
       >
-        <SparkIcon className={compact ? 'h-5 w-5' : 'h-4 w-4'} />
+        <AiMark className={compact ? 'h-5 w-5' : 'h-4 w-4'} />
         {compact ? null : t('Assistant')}
       </button>
     )
@@ -112,7 +112,7 @@ export function AgentButton({
               }`
       }
     >
-      <SparkIcon className={compact ? 'h-5 w-5' : 'h-4 w-4'} />
+      <AiMark className={compact ? 'h-5 w-5' : 'h-4 w-4'} />
       {compact ? null : t('Assistant')}
       {!open && news ? (
         <span

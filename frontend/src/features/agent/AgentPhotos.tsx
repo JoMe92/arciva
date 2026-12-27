@@ -4,7 +4,6 @@ import type { AgentPhoto } from '../../shared/api/agent'
 import { fetchPhotoPart, getAsset } from '../../shared/api/assets'
 import { withBase } from '../../shared/api/base'
 import { useCompactLayout } from '../../shared/hooks/useCompactLayout'
-import { uncoverPage } from './agentSize'
 import { t } from '../../shared/i18n'
 import { formatNumber } from '../../shared/format'
 
@@ -39,9 +38,7 @@ const useFinishedPhoto = ({ id, project_id }: AgentPhoto) =>
 function Thumb({ photo, more }: { photo: AgentPhoto; more: number }) {
   const { name = t('photo'), url } = useFinishedPhoto(photo) ?? {}
   const navigate = useNavigate()
-  const { compact } = useCompactLayout()
   const show = () => {
-    uncoverPage(compact)
     const workspace = { panel: 'photos', photoOpen: !more }
     if (photo.project_id) {
       void navigate(`/projects/${photo.project_id}`, {

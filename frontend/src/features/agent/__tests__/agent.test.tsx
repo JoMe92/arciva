@@ -10,7 +10,7 @@ import { AI_KEY } from '../../ai/useAi'
 import Agent, { AgentButton } from '../Agent'
 // Loaded before the first test, which would else wait for it longer than it may.
 import '../AgentPanel'
-import { DEFAULT_WIDTH, setAgentFull, setAgentWidth } from '../agentSize'
+import { DEFAULT_WIDTH, setAgentWidth } from '../agentSize'
 import {
   askInAgent,
   forgetRequests,
@@ -137,7 +137,6 @@ describe('Assistant', () => {
     act(() => setPointAt(null))
     act(() => forgetRequests())
     act(() => setAgentSettings(false))
-    act(() => setAgentFull(false))
     act(() => setAgentWidth(DEFAULT_WIDTH))
     vi.unstubAllGlobals()
     changed.mockClear()
@@ -561,19 +560,53 @@ describe('Assistant', () => {
     expect(width()).toBe('380px')
   })
 
-  it('fills the screen, keeps the keyboard inside, and makes way for a page', async () => {
+  it('shares the screen half and half, and gets the width from before back', async () => {
+    const half = window.innerWidth / 2
+    const width = () => document.body.style.getPropertyValue('--agent-width')
+    show()
+    const handle = await screen.findByRole('separator', { name: 'Resize assistant' })
+    fireEvent.keyDown(handle, { key: 'ArrowLeft' })
+    expect(width()).toBe('404px')
+    const button = screen.getByRole('button', { name: 'Half of the screen' })
+    expect(button.getAttribute('aria-pressed')).toBe('false')
+    fireEvent.click(button)
+    expect(width()).toBe(`${half}px`)
+    expect(button.getAttribute('aria-pressed')).toBe('true')
+    expect(localStorage.getItem('assistant:split')).toBe('on')
+    expect(localStorage.getItem('assistant:width')).toBe('404')
+    fireEvent.click(button)
+    expect(width()).toBe('404px')
+    expect(localStorage.getItem('assistant:split')).toBeNull()
+    // Whoever drags the edge of the half wants another width.
+    fireEvent.click(button)
+    fireEvent.keyDown(handle, { key: 'ArrowRight' })
+    expect(width()).toBe(`${half - 24}px`)
+    expect(button.getAttribute('aria-pressed')).toBe('false')
+  })
+
+  it('never fills the whole screen, and stays open beside the page it leads to', async () => {
     show([turn({ state: 'done', open: { ...PLACE, page: 'library' as const } })])
-    fireEvent.click(await screen.findByRole('button', { name: 'Full screen' }))
-    const dialog = screen.getByRole('dialog', { name: 'Assistant' })
-    expect(screen.queryByRole('separator')).toBeNull()
-    fireEvent.keyDown(dialog, { key: 'Escape' })
+    const panel = await screen.findByRole('complementary', { name: 'Assistant' })
     expect(screen.queryByRole('dialog')).toBeNull()
-    expect(screen.getByLabelText('Your request')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Full screen' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Open' }))
+    expect(screen.queryByRole('button', { name: /full screen/i })).toBeNull()
+    fireEvent.click(await screen.findByRole('button', { name: 'Open' }))
     expect(screen.getByTestId('path').textContent).toBe('/library')
-    expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.getByLabelText('Your request')).toBeTruthy()
+    fireEvent.keyDown(panel, { key: 'Escape' })
+    expect(screen.queryByLabelText('Your request')).toBeNull()
+  })
+
+  it('gives each a half on a phone, without a button for it', async () => {
+    const width = window.innerWidth
+    window.innerWidth = 390
+    act(() => void window.dispatchEvent(new Event('resize')))
+    show()
+    await screen.findByLabelText('Your request')
+    expect(document.body.dataset.agent).toBe('open')
+    expect(screen.queryByRole('button', { name: 'Half of the screen' })).toBeNull()
+    expect(screen.queryByRole('separator')).toBeNull()
+    window.innerWidth = width
+    act(() => void window.dispatchEvent(new Event('resize')))
   })
 
   it('means the photo that fills the screen, in the project behind it', async () => {

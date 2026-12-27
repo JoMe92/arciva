@@ -115,7 +115,7 @@ Use this command even if you already use Claude Code or Codex: Arciva keeps its 
 1. Read what is sent, and choose **Turn on AI**. New photos are analyzed from now on.
 2. For photos you already have, choose **Analyze … photos from before**. A large library uses a lot of your plan. If its limit is reached, the photos wait and continue later.
 
-**Assistant** (✦) now appears on every page. **Turn off AI** stops everything. Each account in Arciva signs in and decides for itself.
+**Assistant** now appears on every page. **Turn off AI** stops everything. Each account in Arciva signs in and decides for itself.
 
 [Configuration](configuration.md#upright-photos-and-ai) has more settings, for example another model. The search by meaning needs nothing else. A key for TensorX is optional: it [saves one request per search](user-guide/suggestions.md#search-by-meaning), and is entered in **Settings → AI**.
 

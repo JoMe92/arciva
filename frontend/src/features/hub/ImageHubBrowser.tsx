@@ -3,7 +3,7 @@ import ViewSegments from '../../components/ViewSegments'
 import { useTellAgent } from '../agent/agentStore'
 import AnalysisPaused from '../ai/AnalysisPaused'
 import MeaningSearchBar from '../ai/MeaningSearchBar'
-import { SparkIcon } from '../ai/SparkIcon'
+import { AiMark } from '../ai/AiMark'
 import { acceptedMessage } from '../ai/suggestions'
 import { useAi } from '../ai/useAi'
 import MeaningSearchState from '../ai/MeaningSearchState'
@@ -990,7 +990,7 @@ export default function ImageHubBrowser({
             key: 'ai',
             label: t('Use AI ratings'),
             shortLabel: t('AI rating'),
-            icon: <SparkIcon className="h-5 w-5" />,
+            icon: <AiMark className="h-5 w-5" />,
             onSelect: () => void acceptAiRatings(list),
           },
         ]
@@ -1706,7 +1706,7 @@ export default function ImageHubBrowser({
                 onClick={() => setFilters((prev) => ({ ...prev, aiPicks: !prev.aiPicks }))}
                 className="chip col-span-2 justify-self-start not-aria-pressed:border-dashed not-aria-pressed:border-ai not-aria-pressed:text-ai"
               >
-                <SparkIcon />
+                <AiMark />
                 {t('AI picks')}
               </button>
             ) : null}

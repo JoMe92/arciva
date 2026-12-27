@@ -14,13 +14,12 @@ import { withBase } from '../../shared/api/base'
 import { useBack } from '../../shared/back'
 import { useCompactLayout } from '../../shared/hooks/useCompactLayout'
 import { newId } from '../../shared/newId'
-import { trapTab } from '../../shared/trapTab'
 import { withReset } from '../ai/limitReset'
-import { SparkIcon } from '../ai/SparkIcon'
+import { AiMark } from '../ai/AiMark'
 import { CloseIcon } from '../workspace/components/icons'
 import { useAi } from '../ai/useAi'
 import AgentPhotos from './AgentPhotos'
-import { setAgentFull, uncoverPage, useAgentFull, useAgentWidth } from './agentSize'
+import { setAgentSplit, useAgentSplit, useAgentWidth } from './agentSize'
 import {
   dropUnsent,
   setAgentOpen,
@@ -105,9 +104,9 @@ export default function AgentPanel() {
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const { compact } = useCompactLayout()
   const width = useAgentWidth()
-  const full = useAgentFull()
-  // On a phone, the chat covers the page.
-  useBack(compact && !full, () => setAgentOpen(false))
+  const split = useAgentSplit()
+  // On a phone, the chat takes the lower half of the page.
+  useBack(compact, () => setAgentOpen(false))
 
   useEffect(() => {
     document.body.dataset.agent = 'open'
@@ -122,11 +121,6 @@ export default function AgentPanel() {
       document.body.style.removeProperty('--agent-width')
     }
   }, [width])
-  useEffect(() => {
-    // Keys must not reach the page that is hidden behind the chat.
-    if (full && document.activeElement === document.body)
-      panelRef.current?.focus({ preventScroll: true })
-  })
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null
     const panel = panelRef.current
@@ -184,17 +178,10 @@ export default function AgentPanel() {
       <aside
         ref={panelRef}
         aria-label={t('Assistant')}
-        role={full ? 'dialog' : undefined}
-        aria-modal={full || undefined}
-        tabIndex={full ? -1 : undefined}
-        data-full={full || undefined}
         onKeyDown={(event) => {
           // The page has shortcuts for single keys.
           event.stopPropagation()
-          if (full) trapTab(event, panelRef.current)
-          if (event.key !== 'Escape') return
-          if (full && !compact) setAgentFull(false)
-          else setAgentOpen(false)
+          if (event.key === 'Escape') setAgentOpen(false)
         }}
         onDragOver={(event) => {
           if (!event.dataTransfer.types.includes('Files')) return
@@ -213,11 +200,11 @@ export default function AgentPanel() {
           add(event.dataTransfer.files)
         }}
         style={{ bottom }}
-        className="agent-panel fixed z-[65] flex flex-col overflow-hidden border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)] shadow-2xl outline-none"
+        className="agent-panel fixed z-[65] flex flex-col overflow-hidden border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)] outline-none"
       >
-        {compact || full ? null : <ResizeHandle />}
+        {compact ? null : <ResizeHandle />}
         <header className="flex h-14 flex-shrink-0 items-center gap-2 border-b border-[var(--border,#E1D3B9)] pl-4 pr-2 lg:h-16">
-          <SparkIcon className="h-4 w-4 text-[var(--ai,#2C5B58)]" />
+          <AiMark className="h-4 w-4 text-[var(--ai,#2C5B58)]" />
           <h2 className="flex-1 text-[15px] font-semibold">{t('Assistant')}</h2>
           {turns?.length ? (
             <button
@@ -229,32 +216,31 @@ export default function AgentPanel() {
               {t('New chat')}
             </button>
           ) : null}
-          <button
-            type="button"
-            aria-label={full ? t('Leave full screen') : t('Full screen')}
-            title={full ? t('Leave full screen') : t('Full screen')}
-            className="icon-button"
-            onClick={() => setAgentFull(!full)}
-          >
-            <svg
-              viewBox="0 0 24 24"
-              className="h-5 w-5"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
+          {/* A phone always gives each a half, one above the other. */}
+          {compact ? null : (
+            <button
+              type="button"
+              aria-label={t('Half of the screen')}
+              title={t('Half of the screen')}
+              aria-pressed={split}
+              className="icon-button"
+              onClick={() => setAgentSplit(!split)}
             >
-              <path
-                d={
-                  full
-                    ? 'M20 10h-6V4M4 14h6v6M14 10l6.5-6.5M10 14l-6.5 6.5'
-                    : 'M14 4h6v6M10 20H4v-6M20 4l-6.5 6.5M4 20l6.5-6.5'
-                }
-              />
-            </svg>
-          </button>
+              <svg
+                viewBox="0 0 24 24"
+                className="h-5 w-5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <rect x="3" y="5" width="18" height="14" rx="2.500" />
+                <path d="M12 5v14" />
+              </svg>
+            </button>
+          )}
           <button
             type="button"
             aria-label={t('Close assistant')}
@@ -690,7 +676,8 @@ function Guide({ place }: { place: AgentPlace }) {
       type="button"
       className={pill}
       onClick={() => {
-        uncoverPage(compact)
+        // A phone has too little room above the chat to follow the way.
+        if (compact) setAgentOpen(false)
         openPlace(place)
       }}
     >

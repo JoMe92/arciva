@@ -24,6 +24,13 @@ export function shared(a: Box, b: Box): Box | null {
   return box.right > box.left && box.bottom > box.top ? box : null
 }
 
+/** Whether a message with this top left lies on the place. */
+export const covers = (
+  { width, height }: Size,
+  { left, top }: { left: number; top: number },
+  place: Box | null
+) => place !== null && overlap({ left, top, right: left + width, bottom: top + height }, place) > 0
+
 /**
  * The top left of a message that lies inside of `visible` and does not cover `place`: below it
  * if possible, otherwise above or beside it. If there is no such room, it covers as little as

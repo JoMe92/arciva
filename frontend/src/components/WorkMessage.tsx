@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { CloseIcon } from '../features/workspace/components/icons'
+import WarningIcon from '../shared/icons/WarningIcon'
 import { formatPercent } from '../shared/format'
 import { t } from '../shared/i18n'
 
@@ -15,7 +16,13 @@ function useSeconds(since: number | null): number {
 }
 
 const CARD =
-  'max-w-full rounded-card border border-border bg-surface p-3 text-left text-text shadow-popover'
+  '@container max-w-full rounded-card border border-border bg-surface text-left text-text shadow-popover'
+/**
+ * With large letters, a phone has little room beside the place: less space and smaller words, and
+ * buttons only go below them if that does not help.
+ */
+const INSIDE = 'p-3 @max-[14rem]:p-2'
+const ROW = 'flex flex-wrap items-center gap-x-3 gap-y-1 @max-[14rem]:gap-x-2'
 
 /**
  * Beside the place that is worked on: what happens, for how long already, and "Cancel". For
@@ -39,34 +46,41 @@ export function WorkMessage({
   onCancel: () => void
 }) {
   const seconds = useSeconds(since)
+  const time = seconds ? t('{value} s', { value: seconds }) : null
   return (
     <div role="group" aria-label={title} className={`${CARD} work-message w-72`}>
-      <div className="flex items-center gap-3">
-        <p className="min-w-0 flex-1 text-headline">
-          {title}{' '}
-          {seconds ? (
-            <span className="whitespace-nowrap font-normal tabular-nums text-text-muted">
-              {t('{value} s', { value: seconds })}
-            </span>
-          ) : null}
-        </p>
-        <button type="button" onClick={onCancel} className="btn btn--secondary btn--compact">
-          {t('Cancel')}
-        </button>
-      </div>
-      {loaded === null ? null : (
-        <div className="mt-2">
-          <progress aria-label={t('Loading the model')} max={1} value={loaded} />
-          <p className="mt-1 text-footnote tabular-nums text-text-muted">
-            {t('Loading the model, {value}', { value: formatPercent(loaded) })}
+      <div className={INSIDE}>
+        <div className={ROW}>
+          <p className="min-w-0 flex-1 basis-36 text-headline @max-[14rem]:basis-full @max-[14rem]:text-footnote @max-[14rem]:font-semibold">
+            {title}{' '}
+            {time ? (
+              <span className="whitespace-nowrap font-normal tabular-nums text-text-muted @max-[14rem]:hidden">
+                {time}
+              </span>
+            ) : null}
           </p>
+          <button type="button" onClick={onCancel} className="btn btn--secondary btn--compact">
+            {t('Cancel')}
+          </button>
+          {/* With large letters, there is room for it beside the button. */}
+          <span className="hidden text-footnote tabular-nums text-text-muted @max-[14rem]:inline">
+            {time}
+          </span>
         </div>
-      )}
-      {waiting ? (
-        <p className="mt-1 text-footnote text-text-muted">
-          {t('{value} more after this', { value: waiting })}
-        </p>
-      ) : null}
+        {loaded === null ? null : (
+          <div className="mt-2">
+            <progress aria-label={t('Loading the model')} max={1} value={loaded} />
+            <p className="mt-1 text-footnote tabular-nums text-text-muted">
+              {t('Loading the model, {value}', { value: formatPercent(loaded) })}
+            </p>
+          </div>
+        )}
+        {waiting ? (
+          <p className="mt-1 text-footnote text-text-muted">
+            {t('{value} more after this', { value: waiting })}
+          </p>
+        ) : null}
+      </div>
     </div>
   )
 }
@@ -84,11 +98,18 @@ export function WorkFailed({
 }) {
   return (
     // Wide and low, as a photo on a phone has little height beside the place.
-    <div role="alert" className={`${CARD} w-88`}>
-      <div className="flex items-center gap-2">
-        <p className="min-w-0 flex-1 text-body font-semibold">{message}</p>
+    <div role="alert" className={`${CARD} w-96`}>
+      <div className={`${INSIDE} ${ROW} @max-[24rem]:gap-x-2`}>
+        <WarningIcon className="h-5 w-5 flex-none text-danger" aria-hidden="true" />
+        <p className="min-w-0 flex-1 basis-20 text-body font-semibold @max-[14rem]:basis-16 @max-[14rem]:text-footnote">
+          {message}
+        </p>
         {onRetry ? (
-          <button type="button" onClick={onRetry} className="btn btn--secondary btn--compact">
+          <button
+            type="button"
+            onClick={onRetry}
+            className="btn btn--secondary btn--compact @max-[14rem]:order-1"
+          >
             {t('Try again')}
           </button>
         ) : null}

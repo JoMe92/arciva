@@ -309,7 +309,7 @@ class BackupRunTest {
         arciva.features += "upload-sources"
         photos += GalleryPhoto("a.jpg", "party", folder = "DCIM/Arciva/Party")
         state(photos[0], "trashed")
-        assertTrue(run(imports = listOf(ImportFolder("DCIM/Arciva/Party", "me", "9", "Party"))))
+        assertTrue(run(imports = listOf(ImportFolder("DCIM/Arciva/Party", "me", "9", "Party", isCard = true))))
         // The user has asked for this import.
         assertEquals(listOf("/v1/projects/9/uploads/init"), arciva.paths)
         assertEquals("not-phone", arciva.announced.single().getString("source"))

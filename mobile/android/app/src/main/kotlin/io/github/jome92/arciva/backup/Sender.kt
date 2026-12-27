@@ -10,8 +10,12 @@ import java.io.IOException
 import java.io.InputStream
 import java.security.MessageDigest
 
-/** Where a file came from. `SAVED` are pictures that Arciva itself put into the gallery. */
-enum class FileOrigin { GALLERY, CARD, SHARED, PICKED, SAVED }
+/**
+ * Where a file came from. `CARD` is a memory card or drive of a camera, and `FOLDER` any other folder
+ * that the user has chosen, which a phone can have filled. `SAVED` are pictures that Arciva itself put
+ * into the gallery.
+ */
+enum class FileOrigin { GALLERY, CARD, FOLDER, SHARED, PICKED, SAVED }
 
 /** A file of this device, wherever it is. */
 interface SourceFile {
@@ -252,9 +256,10 @@ class Sender(
      */
     private fun sourceOf(file: SourceFile) = when (file.origin) {
         FileOrigin.GALLERY -> "phone"
-        FileOrigin.CARD, FileOrigin.PICKED -> "not-phone"
-        // Exports of any photo, and what other apps have shared.
-        FileOrigin.SAVED, FileOrigin.SHARED -> "unknown"
+        FileOrigin.CARD -> "not-phone"
+        // Exports of any photo, what other apps have shared, and what was chosen on this phone. That
+        // can be a screenshot just as well.
+        FileOrigin.FOLDER, FileOrigin.PICKED, FileOrigin.SAVED, FileOrigin.SHARED -> "unknown"
     }.takeIf { it == "phone" || UPLOAD_SOURCES in features }
 
     private fun begin(file: SourceFile, checksum: Checksum): OpenUpload {

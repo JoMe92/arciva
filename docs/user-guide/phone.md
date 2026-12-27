@@ -110,6 +110,8 @@ While there is no connection, a sign on each photo and project says whether it i
 
 Connect the card or drive to the phone, open **Import** in a project, and choose **Memory card or drive**. Android asks for a folder. On an SD card, choose `DCIM`. With **Copy to this phone first**, you can take the card out after the copies are made. Nothing on the card is changed.
 
+Photos of the card count as photos of your camera, so the AI may see them if it is on. Android also offers the storage of the phone here. Photos from there, and from folders called `Camera` or `Screenshots` on a card, could be [photos of your phone](library.md#photos-of-your-phone), and the AI only sees them if you have allowed all of these.
+
 ### Lock the app
 
 **Settings → General → Lock Arciva on this phone** asks for your fingerprint, face or the code of the phone when you open Arciva, and after a minute away.

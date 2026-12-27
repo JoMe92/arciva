@@ -124,11 +124,11 @@ A phone also holds screenshots, letters and chats. The AI therefore does not see
 
 If you allow more, choose **Save**. If you allow less, that counts at once. New photos are then analyzed after the backup. Those from before are only sent if you choose **Analyze … from before**. With **No**, photos that still wait are not sent any more. A photo that the provider has already received cannot be called back.
 
-Descriptions that a photo already has count like the photo: with **No**, they stay on your server. The search for words still finds them, the search by meaning and the assistant do not use them. If you allow it again, they do.
+Descriptions that a photo already has count like the photo: with **No**, they stay on your server. You still find them by their words, the search by meaning and the assistant do not use them. If you allow it again, they do.
 
 **What the assistant still sees:** if you ask it for photos, it gets file names, dates, stars and projects, also of photos of your phone. Without them, it could not sort or rate anything. It says that it may not see the picture.
 
-**Updated from version 0.53 or earlier?** Update the app as well, and open it once before you choose **Analyze … from before**. It then tells the server which photos came from the phone. Until then, their origin is unknown, and the AI does not look at them. If photos of your computer are among them, **Settings → AI** says so and leads to **Sort out phone photos**. There, select them and choose **Not from the phone** under **More**.
+**Updated from version 0.53 or earlier?** Update the app as well, and open it once before you choose **Analyze … from before**. It then tells the server which photos came from the phone. Until then, the origin of all photos that were imported with their folder since 24 December 2026 is unknown, and the AI does not look at them. If photos of your computer are among them, **Settings → AI** says so and leads to **Sort out phone photos**. There, select them and choose **Not from the phone** under **More**.
 
 ### Suggested deletions
 

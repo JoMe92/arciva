@@ -22,7 +22,7 @@ class AccountBackupTest {
 
     init {
         settings.connect("first", listOf(rule))
-        settings.addImport("first", "DCIM/Arciva/Card", "9", "Card")
+        settings.addImport("first", "DCIM/Arciva/Card", "9", "Card", isCard = true)
         logs.getValue("first").run {
             keepChecksum(done, Checksum("1", 1))
             finish(done, "7")

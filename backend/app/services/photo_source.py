@@ -59,8 +59,8 @@ _APPS = ("android", "ios")
 _DOUBTED = "photos_of_earlier_apps_doubted"
 #: Before that day there was no app that sends the gallery.
 _FIRST_APP = datetime(2026, 12, 24, tzinfo=timezone.utc)
-_GALLERY_FOLDERS = ("dcim", "pictures", "movies", "download", "android")
-_GALLERY_ALBUMS = ("camera", "screenshots", "whatsapp images", "download")
+#: In the name of the browser if the page is shown by the app, see `devices`.
+_PAGE_IN_APP = "ArcivaApp"
 
 Key = TypeVar("Key", UUID, str)
 
@@ -96,30 +96,32 @@ def of_upload(
     """The source of a new file. `client` and `agent` are headers of the request.
 
     The app for Android before version 0.53 says nothing, although it mostly sends the
-    gallery. The first versions did not even name themselves, but the system did.
+    gallery. The first versions did not even name themselves, but the system did. The
+    button for an import is part of the page, which cannot tell where a file was.
     """
     if said:
         return said
-    is_app = client in _APPS or (not client and (agent or "").startswith("Dalvik/"))
-    return UNKNOWN if is_app else None
+    if client in _APPS:
+        return UNKNOWN
+    named = agent or ""
+    is_app = named.startswith("Dalvik/") or _PAGE_IN_APP in named
+    return UNKNOWN if is_app and not client else None
 
 
-def _of_the_gallery() -> ColumnElement[bool]:
-    """Folders of the gallery of Android, as the app sends them. Before Android 10, it
-    only knew the name of the last one."""
+def _not_of_a_card() -> ColumnElement[bool]:
+    """Any other folder can be one of the gallery: each app makes its own, and nobody
+    knows all of them. The app copied memory cards into this one."""
     path = func.lower(models.AssetFolder.path)
-    inside = or_(*(path.startswith(f"{name}/") for name in _GALLERY_FOLDERS))
-    # Copies of memory cards.
-    card = or_(path == "dcim/arciva", path.startswith("dcim/arciva/"))
-    return and_(or_(inside, path.in_(_GALLERY_ALBUMS)), not_(card))
+    return not_(or_(path == "dcim/arciva", path.startswith("dcim/arciva/")))
 
 
 async def doubt_from_before(db: AsyncSession, also: Iterable[UUID] = ()) -> int:
     """Once, for photos that an app before version 0.53 backed up. They have no source
     until the new app marks them, and must not be taken for photos of a camera.
 
-    Only in accounts that used the app for Android or are in `also`, by the name of the
-    folder. Returns how many there were. It is not committed.
+    Only in accounts that used the app for Android or are in `also`, and only photos
+    with a folder, which the app always sent. That includes folders of a computer: they
+    look the same. Returns how many there were. It is not committed.
     """
     if await get_app_setting(db, _DOUBTED):
         return 0
@@ -144,7 +146,7 @@ async def doubt_from_before(db: AsyncSession, also: Iterable[UUID] = ()) -> int:
             asset.created_at >= _FIRST_APP,
             # What the drive of the user has brought, see `home_imports`.
             asset.mime != "application/octet-stream",
-            asset.id.in_(select(folder.asset_id).where(_of_the_gallery())),
+            asset.id.in_(select(folder.asset_id).where(_not_of_a_card())),
         )
         .values(source=UNKNOWN)
         .execution_options(synchronize_session=False, **_INCLUDE_DELETED)

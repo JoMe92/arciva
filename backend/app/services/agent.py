@@ -188,6 +188,8 @@ class Turn:
         # The assistant may call several tools at once. Two changes of one photo at the
         # same time would lose one of them.
         self.changing = asyncio.Lock()
+        #: What the user allowed when the text for the program was written.
+        self.told: PhoneConsent = "yes"
         self._shown: dict[str, str | None] = {}
         self._decision: asyncio.Future[str | None] | None = None
         self._stopped = False
@@ -232,6 +234,20 @@ class Turn:
         except assistants.NotSwitchedOn as exc:
             self.stop(SWITCHED_OFF)
             raise ToolError(SWITCHED_OFF) from exc
+
+    def allow(self, consent: PhoneConsent) -> None:
+        """What the answer can tell from now on. It never becomes less: what it has
+        told already stays in it."""
+        if ai_consent.includes(consent, self.answer.phone):
+            self.answer.phone = consent
+
+    async def check_before_sending(self) -> None:
+        """The program may be started twice with the same text."""
+        await require_switched_on(self.user_id)
+        async with database.SessionLocal() as db:
+            now = await _consent(db, self.user_id)
+        if not ai_consent.includes(now, self.told):
+            raise assistants.NotReady(ai_consent.CHANGED)
 
     def can_undo(self, **change: Any) -> None:
         self.undo.append(change)
@@ -867,14 +883,16 @@ def _history(
     for row in rows:
         shown = _state_of(row.answer, row.id)
         text = (shown.text or f"({shown.state})")[:REMEMBERED_TEXT]
-        if not ai_consent.includes(consent, shown.phone):
+        may_go = ai_consent.includes(consent, shown.phone)
+        if not may_go:
             text = f"({shown.state}. The user allows less of their phone photos now.)"
         added = filter(None, map(turn.add_picture, shown.pictures))
         attached = f" [attached: {', '.join(names)}]" if (names := list(added)) else ""
         asked = f"User: {row.request[:REMEMBERED_TEXT]}{attached}"
         parts.append(f"{asked}\nYou: {text}")
         done = [step.label for step in shown.steps if step.state == "done"]
-        if row.undo and done:
+        # They have the words of a search and the names of masks, which say as much.
+        if row.undo and done and may_go:
             parts.append(f"Changed: {'; '.join(done[-5:])}")
         if shown.photos:
             numbers = turn.photos.spans(str(photo.id) for photo in shown.photos)
@@ -887,7 +905,9 @@ def _history(
     return "\n".join(parts)
 
 
-async def _list_left(turn: Turn, earlier: list[models.AgentTurn]) -> str | None:
+async def _list_left(
+    turn: Turn, earlier: list[models.AgentTurn], consent: PhoneConsent
+) -> str | None:
     """Photos that the last request did not reach, so that nobody has to search again."""
     if not earlier or not (left := _state_of(earlier[-1].answer, earlier[-1].id).left):
         return None
@@ -898,26 +918,31 @@ async def _list_left(turn: Turn, earlier: list[models.AgentTurn]) -> str | None:
             db, [order.id for order in orders], *waiting
         )
     begun = "; ".join(order.words["doing"].replace(" {}", "") for order in orders)
+    shown = _state_of(earlier[-1].answer, earlier[-1].id)
+    what = f" ({begun})" if ai_consent.includes(consent, shown.phone) else ""
     return (
-        f'The list "left" has the {count(left)} that this did not reach ({begun}). If the '
+        f'The list "left" has the {count(left)} that this did not reach{what}. If the '
         "user wants to go on with that, use the list instead of searching again."
     )
 
 
-async def _done_so_far(turn: Turn) -> str:
+async def _done_so_far(turn: Turn, consent: PhoneConsent) -> str:
     """For the assistant, if it goes on with a request."""
     answer = turn.answer
+    may_go = ai_consent.includes(consent, answer.phone)
     done = [step.label for step in answer.steps if step.state == "done"]
     parts = [
         "You were interrupted while you worked on this, and the user wants you to go on. "
         f"{count(answer.changed)} were changed. Finish only what is missing, and never do "
         "something again. If nothing is missing, say in one sentence what was done."
     ]
-    if done:
+    if done and may_go:
         parts.append(f"Done: {'; '.join(done)}")
     waiting = [order for order in turn.orders if order.left]
     if waiting:
         rest = "; ".join(_said(order.words["doing"], order.left) for order in waiting)
+        if not may_go:
+            rest = count(sum(order.left for order in waiting))
         parts.append(
             f"Not finished: {rest}. Call the same tool once more with the same photos and "
             "values. It leaves out what is done."
@@ -955,17 +980,19 @@ async def _prompt(
         place += f' "selected" has {count(turn.lists["selected"])}.'
     parts = [f"Today is {time.strftime('%A, %Y-%m-%d')}. {place}"]
     async with database.SessionLocal() as db:
-        consent = await _consent(db, turn.user_id)
+        consent = turn.told = await _consent(db, turn.user_id)
+    # It may be more than a moment ago, when the request arrived.
+    turn.allow(consent)
     if history := _history(earlier, turn, consent):
         parts.insert(0, f"Earlier in this chat:\n{history}")
     attached = list(filter(None, map(turn.add_picture, request.pictures)))
     if attached:
         parts.append(f"The user attached example pictures: {', '.join(attached)}.")
-    if not again and (left := await _list_left(turn, earlier)):
+    if not again and (left := await _list_left(turn, earlier, consent)):
         parts.append(left)
     parts.append(f"The user asks:\n{request.text}")
     if again:
-        parts.append(await _done_so_far(turn))
+        parts.append(await _done_so_far(turn, consent))
     return "\n\n".join(parts)
 
 
@@ -1029,8 +1056,7 @@ async def go_on(
     try:
         await turn.restore(row)
         consent = await _consent(db, row.user_id)
-        if ai_consent.includes(consent, turn.answer.phone):
-            turn.answer.phone = consent
+        turn.allow(consent)
         await turn.save()
     except BaseException:
         _running.pop(row.id, None)
@@ -1041,6 +1067,13 @@ async def go_on(
     return row
 
 
+def allow(user_id: UUID, consent: PhoneConsent) -> None:
+    """The user allows more or less of the phone photos while requests are running."""
+    for turn in _running.values():
+        if turn.user_id == user_id:
+            turn.allow(consent)
+
+
 def stop_all(user_id: UUID, problem: str) -> None:
     """Ends what the account has asked for. What is done already stays."""
     for turn in _running.values():
@@ -1049,9 +1082,13 @@ def stop_all(user_id: UUID, problem: str) -> None:
 
 
 async def _ask_program(turn: Turn, text: str, url: str, key: str) -> None:
-    await require_switched_on(turn.user_id)
     async for written in assistants.work(
-        turn.user_id, instructions=INSTRUCTIONS, text=text, tools_url=url, key=key
+        turn.user_id,
+        instructions=INSTRUCTIONS,
+        text=text,
+        tools_url=url,
+        key=key,
+        before=turn.check_before_sending,
     ):
         # The chat shows plain text, where bold print would be asterisks.
         turn.answer.text = written.replace("**", "")

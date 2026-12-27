@@ -134,6 +134,8 @@ async def allow_phone_photos(
     _check_account(body.account, user)
     await photo_analysis.allow_phone(db, user.id, body.consent)
     await db.commit()
+    # What they tell from now on needs this answer the next time, too.
+    agent.allow(user.id, body.consent)
     return await _state(db, user)
 
 

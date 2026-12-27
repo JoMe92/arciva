@@ -194,6 +194,7 @@ describe('QuickFixPanel', () => {
             onQuickFixChange={setState}
             onQuickFixGroupReset={vi.fn()}
             onQuickFixGlobalReset={vi.fn()}
+            previewBusy={false}
             {...props}
           />
         )

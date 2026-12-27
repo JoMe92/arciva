@@ -151,7 +151,8 @@ let isOlderApp = false
 /** Whether a question is possible at all. Without mobile data, nobody has to wait for it. */
 export const mayCost = () => status?.network === 'metered' || isUnknown()
 
-async function lookFirst() {
+/** Asks the app what the network is like, for a page that has not heard of a change yet. */
+export async function lookAtNetwork() {
   const { data } = await fetchOffline()
   if (data) noteMobileData(data)
   else isOlderApp = true
@@ -165,7 +166,7 @@ async function lookFirst() {
 export async function reasonToAsk(bytes: number | null): Promise<MobileDataReason | null> {
   if (!mayCost()) return null
   try {
-    if (isUnknown()) await lookFirst()
+    if (isUnknown()) await lookAtNetwork()
     if (!mayCost()) return null
     const { allowed, reason } = await mayLoad(bytes)
     return allowed ? null : (reason ?? 'metered')
@@ -276,7 +277,7 @@ export function startMobileData() {
     })
     if (paths.length) tell()
   })
-  void lookFirst().catch(console.error)
+  void lookAtNetwork().catch(console.error)
 }
 
 /** For tests. */

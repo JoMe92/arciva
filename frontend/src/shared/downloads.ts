@@ -1,7 +1,7 @@
 import { isNative, saveNatively } from './native'
 import { sizeOfFile } from './api/files'
 import { t } from './i18n'
-import { mayCost, permission } from './mobileData'
+import { lookAtNetwork, mayCost, permission } from './mobileData'
 
 export function triggerBrowserDownload(url: string, filename?: string | null) {
   if (typeof document === 'undefined') return
@@ -40,7 +40,12 @@ export function startDownloads() {
   })
   window.addEventListener('arciva:download', (event) => {
     const { url, bytes = null } = event as Event & { url?: string; bytes?: number | null }
-    if (url) void downloadIfAllowed(url, bytes).catch(console.error)
+    if (!url) return
+    // The app knows of a change of the network first. Without this, a page that still believes in
+    // Wi-Fi would begin the download again, and the app would hold it back again.
+    lookAtNetwork()
+      .then(() => downloadIfAllowed(url, bytes))
+      .catch(console.error)
   })
 }
 

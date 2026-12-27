@@ -40,6 +40,7 @@ beforeEach(() => {
     isNativePlatform: () => true,
     nativePromise: async (_: string, method: string, options: Record<string, unknown>) => {
       calls.push([method, options])
+      if (method === 'status') return { data: metered }
       return method === 'may' ? { allowed: false, reason } : { id: '1' }
     },
   }
@@ -182,6 +183,18 @@ it('asks before each download, also for a plain link, and once for each file', a
   act(() => void window.dispatchEvent(event))
   await answer('Cancel')
   expect(clicked).toHaveLength(3)
+})
+
+it('asks about a download that the app holds back, also if the page still believes in Wi-Fi', async () => {
+  startDownloads()
+  noteMobileData({ ...metered, network: 'free', state: 'full', reason: null })
+  render(<MobileDataQuestion />)
+  const event = Object.assign(new Event('arciva:download'), { url: '/v1/a.zip', bytes: 5 })
+  act(() => void window.dispatchEvent(event))
+  await screen.findByRole('dialog', { name: 'Use mobile data?' })
+  expect(clicked).toEqual([])
+  await answer('Use mobile data')
+  await waitFor(() => expect(clicked).toEqual(['/v1/a.zip']))
 })
 
 it('explains a choice for no mobile data, and offers no way that fails', async () => {

@@ -351,13 +351,27 @@ async def list_suggestions(
     db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> dict[UUID, dict]:
-    """Suggested ratings and picks of the photos in a project."""
+    """Suggested ratings, picks and rejects of the photos in a project."""
     await ensure_project_access(db, project_id=project_id, user_id=user.id)
     photos = select(models.ProjectAsset.asset_id).where(
         models.ProjectAsset.project_id == project_id
     )
     found = await photo_suggestions.load_suggestions(db, user.id, photos)
-    return {id_: suggestion._asdict() for id_, suggestion in found.items()}
+    if not found:
+        return {}
+    discards = set(
+        await db.scalars(
+            select(models.Asset.id).where(
+                models.Asset.id.in_(photos),
+                models.Asset.user_id == user.id,
+                await photo_discard.suggested(db, user.id),
+            )
+        )
+    )
+    return {
+        id_: {**suggestion._asdict(), "discard": id_ in discards}
+        for id_, suggestion in found.items()
+    }
 
 
 @router.post("/ratings:accept", response_model=schemas.AiRatingsAccepted)

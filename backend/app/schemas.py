@@ -395,6 +395,8 @@ class AlikePhotos(BaseModel):
 class AiSuggestion(BaseModel):
     rating: int
     pick: bool
+    # The owner of the phone will hardly miss it.
+    discard: bool = False
 
 
 class AiNote(BaseModel):

@@ -155,7 +155,12 @@ export type AiWorth = {
 export const getOpinion = (assetId: string) => request<AiOpinion>(`${path}/photos/${assetId}`)
 
 /** Counts only once the user takes it over. */
-export type AiSuggestion = { rating: number; pick: boolean }
+export type AiSuggestion = {
+  rating: number
+  pick: boolean
+  /** The user will hardly miss it. Missing if the server is older. */
+  discard?: boolean
+}
 export const getSuggestions = (projectId: string) =>
   request<Record<string, AiSuggestion>>(`${path}/suggestions?project_id=${projectId}`)
 

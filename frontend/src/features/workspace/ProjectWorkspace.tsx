@@ -600,7 +600,6 @@ export function mapAssetToPhoto(item: AssetListItem, existing?: Photo): Photo {
     // Null is an answer too: somebody took the mark back.
     source: item.source === undefined ? existing?.source : item.source,
     kind: item.kind === undefined ? existing?.kind : item.kind,
-    aiDiscard: item.ai_discard ?? false,
     metadataWarnings: Array.isArray(item.metadata_warnings)
       ? item.metadata_warnings
       : (existing?.metadataWarnings ?? []),
@@ -1473,9 +1472,18 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const effectiveLeftWidth = leftPanelCollapsed ? LEFT_COLLAPSED_WIDTH : leftPanelWidth
   const effectiveRightWidth = rightPanelCollapsed ? RIGHT_COLLAPSED_WIDTH : rightPanelWidth
 
+  const { data: suggestions = NO_SUGGESTIONS } = useQuery({
+    queryKey: ['ai-suggestions', id],
+    queryFn: () => getSuggestions(id as string),
+    enabled: Boolean(id),
+    staleTime: 60_000,
+  })
   const displayPhotos: Photo[] = useMemo(() => {
-    return waitingLast(stackPairsEnabled ? stackPairs(photos) : photos)
-  }, [photos, stackPairsEnabled])
+    const marked = photos.map((photo) =>
+      suggestions[photo.id]?.discard ? { ...photo, aiDiscard: true } : photo
+    )
+    return waitingLast(stackPairsEnabled ? stackPairs(marked) : marked)
+  }, [photos, stackPairsEnabled, suggestions])
 
   // Of what the grid shows, where a RAW file and its JPEG can be one photo.
   const {
@@ -1565,12 +1573,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     pushStep,
   })
   const { matches, ranks } = finder
-  const { data: suggestions = NO_SUGGESTIONS } = useQuery({
-    queryKey: ['ai-suggestions', id],
-    queryFn: () => getSuggestions(id as string),
-    enabled: Boolean(id),
-    staleTime: 60_000,
-  })
   const filtered: Photo[] = useMemo(() => {
     const shown = displayPhotos.filter((p) => {
       if (
@@ -3028,7 +3030,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     await refreshAssets()
   }, [queryClient, refreshAssets])
   const refreshAfterKeeping = useCallback(async () => {
-    void queryClient.invalidateQueries({ queryKey: ['ai-suggestions', 'opinion'] })
+    void queryClient.invalidateQueries({ queryKey: ['ai-suggestions'] })
     await refreshAfterDates()
   }, [queryClient, refreshAfterDates])
   const changeDates = usePhotoDates({
@@ -3075,12 +3077,22 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const canKinds = useServerCan('photo-kinds')
   const changeKind = usePhotoKind({ refresh: refreshAfterDates, notify: setNotice, pushStep })
   const canDiscard = useServerCan('phone-ai')
-  const endSuggestions = useCallback((ids: string[]) => {
-    const kept = new Set(ids)
-    setPhotos((prev) =>
-      prev.map((photo) => (kept.has(photo.id) ? { ...photo, aiDiscard: false } : photo))
-    )
-  }, [])
+  const endSuggestions = useCallback(
+    (ids: string[]) => {
+      const kept = new Set(ids)
+      queryClient.setQueryData<Suggestions>(['ai-suggestions', id], (known) =>
+        known
+          ? Object.fromEntries(
+              Object.entries(known).map(([photo, suggestion]) => [
+                photo,
+                kept.has(photo) ? { ...suggestion, discard: false } : suggestion,
+              ])
+            )
+          : known
+      )
+    },
+    [id, queryClient]
+  )
   const keepPhotos = useKeepPhotos({
     show: endSuggestions,
     refresh: refreshAfterKeeping,

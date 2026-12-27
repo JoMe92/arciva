@@ -353,6 +353,12 @@ async def _suggested(client, photo):
     params = {"mode": "all", "filters": filters}
     listed = (await client.get("/v1/image-hub/assets", params=params)).json()
     assert detail == opinion["suggested"] == bool(listed["assets"])
+    params = {"mode": "all", "filters": json.dumps({"ids": [str(photo)]})}
+    listed = (await client.get("/v1/image-hub/assets", params=params)).json()
+    for project in listed["assets"][0]["projects"] if listed["assets"] else ():
+        params = {"project_id": project["project_id"]}
+        in_project = (await client.get("/v1/ai/suggestions", params=params)).json()
+        assert in_project.get(str(photo), {}).get("discard", False) == detail
     return detail
 
 

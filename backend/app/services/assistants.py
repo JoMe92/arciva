@@ -70,6 +70,10 @@ class NotReady(Exception):
     """No answer at the moment, whatever the question."""
 
 
+class NotSwitchedOn(NotReady):
+    """The account does not use the AI functions, or does not any more."""
+
+
 class SignedOut(NotReady):
     pass
 

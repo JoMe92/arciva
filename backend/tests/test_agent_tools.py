@@ -11,7 +11,7 @@ import pytest_asyncio
 from PIL import Image
 
 from backend.app import models, schemas
-from backend.app.services import agent, agent_tools, guide
+from backend.app.services import agent, agent_tools, guide, photo_analysis
 
 from test_image_pipeline import add_photo  # noqa: F401
 from test_object_tools import _with_preview
@@ -68,7 +68,15 @@ async def chat(client, TestSessionLocal):
             await db.commit()
         return Chat(agent.Turn(row, request))
 
-    return start
+    async def switch(on):
+        async with TestSessionLocal() as db:
+            settings = photo_analysis.AnalysisSettings(enabled=on)
+            await photo_analysis.save_settings(db, USER, settings)
+            await db.commit()
+
+    await switch(True)
+    yield start
+    await switch(False)
 
 
 async def project_with(client, title, photos=()):

@@ -16,7 +16,8 @@ from .. import models
 from ..db import SessionLocal
 from ..sql import as_stored
 from . import search_settings, text_service
-from .photo_analysis import load_settings
+from .assistants import NotSwitchedOn
+from .photo_analysis import load_settings, require_switched_on
 from .photo_search import load_documents
 from .photo_words import Key
 from .subjects import as_rows
@@ -44,7 +45,7 @@ async def nearest(
 ) -> list[Key] | None:
     """The photos, the closest first, or ``None`` while many have no vector.
 
-    Raises ``Unavailable``.
+    Raises ``Unavailable`` or ``NotSwitchedOn``.
     """
     vector = models.PhotoVector
     own = (
@@ -59,6 +60,7 @@ async def nearest(
     known = [one for one in photos if one in stored]
     if not known or len(known) < 0.9 * len(photos):
         return None
+    await require_switched_on(user_id)
     asked = (await text_service.embed([_QUESTION + question], key, timeout=15))[0]
     closeness: dict[Key, float] = {}
     # In parts, as those of a large library need hundreds of megabytes.
@@ -82,6 +84,11 @@ async def _store_some(user_id: UUID, key: str) -> bool:
         ids = list(await db.scalars(_missing(analysis.asset_id, user_id).limit(BATCH)))
         documents = await load_documents(db, user_id, asset_ids=ids)
     if not documents:
+        return False
+    try:
+        # Reading many descriptions can take a while.
+        await require_switched_on(user_id)
+    except NotSwitchedOn:
         return False
     vectors = await text_service.embed([d.text for d in documents], key)
     async with SessionLocal() as db:

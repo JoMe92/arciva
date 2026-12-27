@@ -188,6 +188,7 @@ class Turn(Protocol):
 
     def step(self, label: str) -> Any: ...
     def check(self) -> None: ...
+    async def require_switched_on(self) -> None: ...
     def can_undo(self, **change: Any) -> None: ...
     def show(self, photo_ids: list[str], project_id: str | None = None) -> None: ...
     def open(self, **place: Any) -> None: ...
@@ -392,7 +393,9 @@ async def _show_life(context: Context[Any, Any]) -> None:
 class _Server(MCPServer):
     """Everything that the tools answer goes through here."""
 
-    seen_by: UUID
+    def __init__(self, turn: Turn) -> None:
+        super().__init__("arciva", log_level="WARNING")
+        self._turn = turn
 
     async def _drop_pictures(self, result: Any, shown: set[UUID]) -> Any:
         """The user may have taken the permission back while a tool was collecting them.
@@ -401,7 +404,7 @@ class _Server(MCPServer):
         if not shown or not any(part.type == "image" for part in content):
             return result
         for id_ in shown:
-            if not await ai_consent.allows_picture(self.seen_by, id_):
+            if not await ai_consent.allows_picture(self._turn.user_id, id_):
                 break
         else:
             return result
@@ -434,6 +437,8 @@ class _Server(MCPServer):
             _shown.reset(token)
             if signs:
                 signs.cancel()
+            # The program sends on whatever a tool says, also why it failed.
+            await self._turn.require_switched_on()
 
     async def list_tools(self) -> list[Any]:
         tools = await super().list_tools()
@@ -446,8 +451,7 @@ class _Server(MCPServer):
 def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
     api = Api(client, turn.user_id)
     measuring = Api(client)
-    server = _Server("arciva", log_level="WARNING")
-    server.seen_by = turn.user_id
+    server = _Server(turn)
     tool = server.tool(structured_output=False)
 
     @asynccontextmanager

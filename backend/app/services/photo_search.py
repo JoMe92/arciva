@@ -42,7 +42,8 @@ from . import (
     subjects,
     text_service,
 )
-from .assistants import NotReady
+from .assistants import NotReady, NotSwitchedOn
+from .photo_analysis import require_switched_on
 from .photo_index import PHOTO_DATE, photo_description
 from .photo_source import source_condition
 from .photo_words import VERSION, Key, Prepared, rank
@@ -101,10 +102,6 @@ _NO_ANSWER = "The AI gave no answer."
 _EXCLUDES = re.compile(r"(?<!\w)(?:no|not|without|ohne|nicht|kein\w*)(?!\w)", re.I)
 _KNOWN_QUESTIONS = 200
 _understood: OrderedDict[str, list[list[str]]] = OrderedDict()
-
-
-class NotSwitchedOn(NotReady):
-    """Neither the look of the photos nor a model can answer."""
 
 
 class Document(NamedTuple):
@@ -294,13 +291,19 @@ class _Search:
     ) -> dict[str, Any]:
         question = {"instructions": instructions, "text": text, "schema": schema}
         try:
-            with self.timer.step(f"AI, {purpose}, by {self._chooser.name}"):
-                answer = await self._chooser.ask(**question)
+            answer = await self._ask_chooser(purpose, question)
             self._service_answered |= isinstance(self._chooser, ServiceChooser)
             return answer
         except text_service.Unavailable as exc:
             self.service_failed(exc)
         self._chooser = substitute_of(self.user_id)
+        return await self._ask_chooser(purpose, question)
+
+    async def _ask_chooser(
+        self, purpose: str, question: dict[str, Any]
+    ) -> dict[str, Any]:
+        # A search has several steps and takes up to minutes.
+        await require_switched_on(self.user_id)
         with self.timer.step(f"AI, {purpose}, by {self._chooser.name}"):
             return await self._chooser.ask(**question)
 

@@ -212,6 +212,9 @@ def test_several_processes_let_their_containers_in(tmp_path):
     assert [process.returncode for process in started] == [0] * len(started)
 
 
+# All processes share the lock, so tests beside this one would wait as well, or hold it
+# for longer than the one second here.
+@pytest.mark.alone
 def test_whoever_waits_too_long_for_the_rights_says_so(program, monkeypatch, caplog):
     """And does not start exiftool without its container."""
     monkeypatch.setattr(windows, "_LET_IN_SECONDS", 1)

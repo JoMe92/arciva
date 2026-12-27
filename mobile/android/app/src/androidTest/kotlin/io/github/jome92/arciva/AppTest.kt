@@ -184,7 +184,10 @@ class AppTest {
             }
             if (!focus) Thread.sleep(250)
         }
-        assertTrue("The app has no focus", focus)
+        if (!focus) {
+            val windows = shell("dumpsys window displays").lines().filter { "mCurrentFocus" in it || "mFocusedApp" in it }
+            throw AssertionError("The app has no focus, but: ${windows.joinToString(transform = String::trim)}")
+        }
     }
 
     /** Waits for a promise, which evaluateJavascript cannot do. */

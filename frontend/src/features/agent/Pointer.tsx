@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { namesOf, t } from '../../shared/i18n'
+import { topDialog } from '../../shared/openDialogs'
 
 const CONTROLS =
   'button, a, summary, label, input, [role=tab], [role=menuitem], [role=menuitemcheckbox]'
@@ -18,18 +19,32 @@ const nameOf = (element: Element) =>
     .replace(/\s+/g, ' ')
     .trim()
 
+/** "Share gallery of {n} photos" for any number. */
+const isNamed = (element: Element, name: string) => {
+  const said = nameOf(element)
+  const [before, after] = name.split('{n}')
+  if (after === undefined) return said === name
+  const number = said.slice(before.length, said.length - after.length)
+  return said.startsWith(before) && said.endsWith(after) && /^\d[\d.,\s]*$/.test(number)
+}
+
 /**
  * The control with one of these names, as a whole or followed by a number and the like. The
  * server says them in English, and the page may be in another language.
  */
 export function findControl(english: string[]): Element | undefined {
   const names = english.flatMap(namesOf)
+  const dialog = topDialog()?.panel.current
   const seen = [...document.querySelectorAll(CONTROLS)].filter(
-    (element) => !element.closest('.agent-panel') && element.getClientRects().length > 0
+    (element) =>
+      !element.closest('.agent-panel') &&
+      element.getClientRects().length > 0 &&
+      // What a dialog covers cannot be pressed. Its menus are beside it on the page.
+      (!dialog || dialog.contains(element) || element.closest('[role="menu"]'))
   )
   return (
     // The first name is the best one, wherever it is on the page.
-    names.map((name) => seen.find((element) => nameOf(element) === name)).find(Boolean) ??
+    names.map((name) => seen.find((element) => isNamed(element, name))).find(Boolean) ??
     seen.find((element) => names.some((name) => nameOf(element).startsWith(`${name} `)))
   )
 }

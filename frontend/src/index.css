@@ -562,6 +562,18 @@ body[data-agent='open'] .beside-assistant .viewer-actions {
   }
 }
 
+/* The chat stays beside a dialog, on a phone over it. Only a question before something is lost
+   covers it. */
+body:has([data-assistant='beside']):not(:has([data-assistant='covered'])) .agent-panel {
+  z-index: calc(var(--layer-dialog) + 1);
+}
+
+@media (min-width: 1024px) and (min-height: 500px) {
+  body[data-agent='open'] [data-assistant='beside'] {
+    right: var(--agent-width, 380px);
+  }
+}
+
 .agent-questions {
   display: flex;
   gap: 0.5rem;

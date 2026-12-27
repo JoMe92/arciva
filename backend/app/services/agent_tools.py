@@ -42,7 +42,8 @@ from pydantic import (
     ValidationError,
 )
 
-from .. import schemas
+from .. import db as database
+from .. import models, schemas
 from ..imaging import common_jpeg
 from . import (
     agent_orders,
@@ -2105,6 +2106,17 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         turn.show([photo for photo in ids if photo in found])
         return f"{count(len(found))} shown."
 
+    async def _is_owner() -> bool:
+        async with database.SessionLocal() as db:
+            user = await db.get(models.User, turn.user_id)
+        return bool(user and user.is_owner)
+
+    async def _seen_part(part: str | None) -> str | None:
+        """Two parts are about the whole server."""
+        if part in ("sharing", "server") and not await _is_owner():
+            raise ToolError("Only the owner of the server has this part. Say so.")
+        return part
+
     @tool
     async def open_page(
         page: (
@@ -2114,9 +2126,12 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         project: str | None = None,
         photo: _Photos | None = None,
         theme: Literal["light", "dark", "system"] | None = None,
+        part: (
+            Literal["general", "account", "ai", "photos", "sharing", "server"] | None
+        ) = None,
     ) -> str:
-        """Lead the user to a page, a project or a photo, or switch the colors of the
-        application."""
+        """Lead the user to a page, a part of the settings, a project or a photo, or
+        switch the colors of the application."""
         place: dict[str, Any] = {"theme": theme} if theme else {}
         label = _THEMES[theme] if theme else ""
         if project or photo:
@@ -2133,8 +2148,9 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
                     turn.project_id if turn.project_id in ids else ids[0]
                 )
             label = "Opened a photo" if photo else label
-        elif page:
-            place["page"] = page
+        elif page or part:
+            place["page"] = page = "settings" if part else page
+            place["section"] = await _seen_part(part)
             label = _PAGES[page]
         if not place:
             raise ToolError("Say what to open.")
@@ -2149,8 +2165,15 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         press, for questions such as "where is" and "show me"."""
         guide = TOPICS[topic]
         async with turn.step(f"Looked at the guide: {topic}") as step:
+            text = guide.text
+            if guide.section == "sharing" and not await _is_owner():
+                text += (
+                    "\nThis user is not the owner of the server and does not have this "
+                    "part of the settings. Say that the owner has to do it."
+                )
+                show = False
             if not show:
-                return guide.text
+                return text
             place: dict[str, Any] = {"point_at": [n.split("|") for n in guide.press]}
             if guide.place in ("project", "photo"):
                 project_id, photo_id = turn.project_id, None

@@ -23,7 +23,11 @@ type Level = 'page' | 'over'
 
 const NOTHING: PageContext = {}
 let open = false
+/** The AI functions are switched on, so there is a chat to open. */
+let ready = false
 let settings: { section?: SettingsSection } | null = null
+/** Settings that a page has opened itself. */
+let otherSettings = 0
 let pointAt: string[][] | null = null
 let news: 'working' | 'finished' | null = null
 let context = NOTHING
@@ -50,7 +54,9 @@ export function setAgentOpen(next: boolean) {
 }
 /** Opens the chat with the beginning of a request, which the user finishes. */
 export function askInAgent(text = '') {
-  if (text) draft = text
+  const begun = draft.trim()
+  // What the user has written themselves stays.
+  if (text) draft = begun && !begun.includes(text) ? `${begun}\n\n${text}` : text
   asked += 1
   setAgentOpen(true)
 }
@@ -81,6 +87,13 @@ export function forgetRequests() {
 /** Changes whenever the page leads somebody to the field for the request. */
 export const useAsked = () => useSyncExternalStore(subscribe, () => asked)
 export const isAgentOpen = () => open
+export function setAgentReady(next: boolean) {
+  ready = next
+  tell()
+}
+export const useAgentReady = () => useSyncExternalStore(subscribe, () => ready)
+/** Whether the chat is really there, and not only wanted. */
+export const useAgentShown = () => useSyncExternalStore(subscribe, () => open && ready)
 
 /** Shows the settings on whatever page is open, and begins at the given part. */
 export function setAgentSettings(next: boolean, section?: SettingsSection) {
@@ -88,6 +101,19 @@ export function setAgentSettings(next: boolean, section?: SettingsSection) {
   tell()
 }
 export const useAgentSettings = () => useSyncExternalStore(subscribe, () => settings)
+/** While a page shows the settings itself, the assistant leads there instead of opening more. */
+export function useOwnSettings(own: boolean) {
+  useEffect(() => {
+    if (!own) return
+    otherSettings += 1
+    tell()
+    return () => {
+      otherSettings -= 1
+      tell()
+    }
+  }, [own])
+}
+export const useOtherSettings = () => useSyncExternalStore(subscribe, () => otherSettings > 0)
 
 /** Highlights what the user has to press. */
 export function setPointAt(steps: string[][] | null) {

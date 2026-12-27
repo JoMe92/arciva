@@ -378,10 +378,44 @@ async def test_leads_the_user_to_pages_and_controls(chat, add_photo):  # noqa: F
     await call("open_page", theme="light")
     place = call.turn.answer.open
     assert (place.page, place.theme) == ("projects", "light") and place.point_at
+    await call("open_page", part="sharing")
+    place = call.turn.answer.open
+    assert (place.page, place.section) == ("settings", "sharing")
+    await call("how_to", topic="connect fly.io", show=True)
+    place = call.turn.answer.open
+    assert place.section == "sharing" and place.point_at[0] == ["Sharing"]
     # From another page, a photo to explain it with.
     call = await chat()
     await call("how_to", topic="rate", show=True)
     assert call.turn.answer.open.photo_id
+
+
+@pytest.mark.asyncio
+async def test_only_the_owner_is_led_to_what_is_for_the_server(chat, TestSessionLocal):
+    call = await chat()
+
+    async def be_owner(owner):
+        async with TestSessionLocal() as db:
+            (await db.get(models.User, USER)).is_owner = owner
+            await db.commit()
+
+    await be_owner(False)
+    try:
+        for part in ("sharing", "server"):
+            with pytest.raises(Exception, match="Only the owner of the server"):
+                await call("open_page", part=part)
+        said = await call("how_to", topic="connect fly.io", show=True)
+    finally:
+        await be_owner(True)
+    assert "is not the owner" in said
+    assert call.turn.answer.open is None
+
+
+def test_the_guide_explains_how_to_share():
+    said = guide.TOPICS["fly.io single sign-on"].text
+    assert "fly tokens create org --org personal" in said
+    for name in ("share gallery", "selection of a client", "deliver finished photos"):
+        assert name in guide.TOPICS
 
 
 def test_explains_only_controls_that_exist():
@@ -405,7 +439,7 @@ async def test_costs_little_before_anything_is_asked(chat):
     size = sum(
         len(tool.description) + len(json.dumps(tool.input_schema)) for tool in tools
     )
-    assert size + len(agent.INSTRUCTIONS) < 23_500
+    assert size + len(agent.INSTRUCTIONS) < 24_000
     assert not [tool.name for tool in tools if tool.output_schema]
     assert "anyOf" not in json.dumps([tool.input_schema for tool in tools])
 

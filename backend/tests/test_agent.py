@@ -169,6 +169,30 @@ async def test_operates_arciva_and_takes_it_back(
 
 
 @pytest.mark.asyncio
+async def test_knows_the_open_dialog_and_its_message(client, program):
+    context = {
+        "dialog": "Settings",
+        "part": "Sharing",
+        "failure": "Fly.io does not accept this token.",
+    }
+    await _follow(client, await _ask(client, "What now?", **context))
+    asked = program.call()["asked"]
+    assert "The dialog 'Settings' is open over it, at the part 'Sharing'." in asked
+    assert "It shows this message: 'Fly.io does not accept this token.'" in asked
+    body = {"text": "What now?", "context": {"dialog": "x" * 201}}
+    refused = await client.post("/v1/agent/turns", json=body)
+    assert refused.status_code == 422
+
+
+def test_leaves_commands_as_they_are():
+    said = "**Run** this:\n```\nls **/*.jpg\n```\n**Then** go on."
+    shown = "Run this:\n```\nls **/*.jpg\n```\nThen go on."
+    assert agent._plain(said) == shown
+    # The command is still being written.
+    assert agent._plain("**Run**\n```\nls **/") == "Run\n```\nls **/"
+
+
+@pytest.mark.asyncio
 async def test_the_program_has_only_the_tools(client, program, monkeypatch):
     monkeypatch.setenv("AI_SERVICE_KEY", "secret-of-the-server")
     await _follow(client, await _ask(client, "Hello"))

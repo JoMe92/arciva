@@ -122,6 +122,7 @@ export function quickFixStateFromApi(payload: unknown): QuickFixState | null {
       opacity: sanitizeNumber(layer.opacity, 1),
       look: lookOf(quickFixStateFromApi(layer.adjustments) ?? createDefaultQuickFixState()),
       mask: layer.mask ?? [],
+      ...(typeof layer.preset === 'string' && { preset: layer.preset }),
     }))
   }
 

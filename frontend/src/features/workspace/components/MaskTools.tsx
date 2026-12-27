@@ -7,6 +7,7 @@ import { formatPercent } from '../../../shared/format'
 import { brushRadius } from '../layers/brush'
 import { MASK_NAMES, MAX_MASK_PARTS, partFor } from '../layers/layerState'
 import { MASK_COLORS, MASK_VIEWS } from '../layers/maskDisplay'
+import { DODGE, isTone, isWaiting, nextStepOf, tonesOf, type Tones } from '../layers/templates'
 import type { Layer, MaskPart, MaskType } from '../layers/types'
 import type { LocalEdits } from '../layers/useLocalEdits'
 import type { QuickFixState } from '../quickFixState'
@@ -48,10 +49,15 @@ function MaskTools(props: MaskToolsProps) {
   const at = local.tool?.type === 'mask' ? local.tool.part : null
   const part = at === null ? undefined : layer.mask[at]
   const active = local.tool?.type === 'object' ? 'image' : part?.type
-  const sliders = part ? slidersOf(part, local, disabled, sliderEvents, changePart) : []
+  const all = part ? slidersOf(part, local, disabled, sliderEvents, changePart) : []
+  // Light is painted in many weak strokes, so their strength matters more than their edge.
+  const sliders = part?.type === 'brush' && isTone(layer) ? [all[0], all[2], all[1]] : all
   // The chosen color has the place of the second one.
   const inSight = part?.type === 'color' ? 1 : 2
   const color = MASK_COLORS.find(({ value }) => value === local.display.color)!.rgb
+
+  /** What a template is good for, in one line. */
+  const next = nextStepOf(layer.preset)
 
   function changePart(change: Partial<MaskPart>) {
     onSlide((prev) => ({
@@ -71,6 +77,14 @@ function MaskTools(props: MaskToolsProps) {
   )
   return (
     <div className="space-y-1.5">
+      {next ? (
+        <p
+          className={`text-caption ${isWaiting(layer.mask) ? 'font-semibold' : 'text-text-muted'}`}
+        >
+          {next}
+        </p>
+      ) : null}
+      {isTone(layer) ? <ToneChoice {...{ layer, local }} /> : null}
       <div role="group" aria-label={t('Mask tools')} className="flex justify-between">
         {TOOLS.map((type) => (
           <button
@@ -176,6 +190,43 @@ function MaskTools(props: MaskToolsProps) {
         </div>
       ) : null}
     </div>
+  )
+}
+
+const TONES: { value: Tones; label: string }[] = [
+  { value: 'all', label: t('All') },
+  { value: 'shadows', label: t('Shadows') },
+  { value: 'midtones', label: t('Midtones') },
+  { value: 'highlights', label: t('Highlights') },
+]
+
+/** Dodge & Burn: which half is painted, and in which tones of the photo it counts. */
+function ToneChoice({ layer, local }: Pick<MaskToolsProps, 'layer' | 'local'>) {
+  const tones = tonesOf(layer.mask)
+  return (
+    <>
+      <div className="tone-choice" title={t('Change between both (O)')}>
+        <ViewSegments
+          label={t('What the brush does with the light')}
+          options={[
+            { value: 'lighten', label: t('Lighten') },
+            { value: 'darken', label: t('Darken') },
+          ]}
+          value={layer.preset === DODGE ? 'lighten' : 'darken'}
+          onChange={(value) => {
+            if ((value === 'lighten') !== (layer.preset === DODGE)) local.swapTone()
+          }}
+        />
+      </div>
+      <div className="tone-choice">
+        <ViewSegments
+          label={t('Tones that change')}
+          options={TONES}
+          value={tones ?? ('' as Tones)}
+          onChange={local.setTones}
+        />
+      </div>
+    </>
   )
 }
 

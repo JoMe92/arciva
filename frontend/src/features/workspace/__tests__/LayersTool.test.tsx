@@ -1,5 +1,13 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
-import { useEffect, useState } from 'react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import {
+  act,
+  fireEvent,
+  render as renderPlain,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
+import React, { useEffect, useState } from 'react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { QuickFixPanel } from '../components/QuickFixPanel'
 import { useLayerKeys } from '../layers/useLayerKeys'
@@ -7,11 +15,21 @@ import { useLocalEdits, type LocalEdits } from '../layers/useLocalEdits'
 import { createDefaultQuickFixState, createLayerLook, type QuickFixState } from '../quickFixState'
 import type { Layer } from '../layers/types'
 
+const api = vi.hoisted(() => ({
+  fetchLayerPresets: vi.fn(),
+  addLayerPreset: vi.fn(),
+  updateLayerPreset: vi.fn(),
+  deleteLayerPreset: vi.fn(),
+}))
+vi.mock('../../../shared/api/layerPresets', () => api)
 vi.mock('../worker/client', () => ({
   renderLayerMask: async () => ({ width: 1, height: 1, data: new Uint8Array(1) }),
 }))
 vi.mock('../components/LookPreview', () => ({ LookPreview: () => null }))
 vi.mock('../components/LooksTool', () => ({ LooksTool: () => null }))
+
+const render = (page: React.ReactElement) =>
+  renderPlain(<QueryClientProvider client={new QueryClient()}>{page}</QueryClientProvider>)
 
 const layer = (name: string, change: Partial<Layer> = {}): Layer => ({
   id: name,
@@ -68,13 +86,15 @@ const fromMenu = (name: string, entry: string) => {
 beforeEach(() => {
   window.localStorage.clear()
   onDeleted.mockReset()
+  for (const mock of Object.values(api)) mock.mockReset().mockResolvedValue(undefined)
+  api.fetchLayerPresets.mockResolvedValue([])
   onNotice.mockReset()
 })
 
 const newLayer = (name: RegExp) => {
   fireEvent.click(screen.getByRole('button', { name: 'New layer' }))
   const choice = screen.getByRole('dialog', { name: 'What do you want to edit?' })
-  fireEvent.click(within(choice).getByRole('button', { name }))
+  fireEvent.click(within(choice).getAllByRole('button', { name })[0])
 }
 const photo = () => screen.getByTestId('photo-foundation')
 
@@ -83,7 +103,7 @@ it('asks what to edit, and the tool for it is ready', () => {
   fireEvent.click(screen.getByRole('button', { name: 'New layer' }))
   const choice = screen.getByRole('dialog', { name: 'What do you want to edit?' })
   expect(
-    within(choice)
+    within(within(choice).getByRole('list', { name: 'What do you want to edit?' }))
       .getAllByRole('listitem')
       .map(({ textContent }) => textContent)
   ).toEqual([
@@ -310,4 +330,116 @@ it('has keys for the mask only while a layer is chosen', () => {
   expect(now.local.showMask).toBe(false)
   expect(page).toHaveBeenCalledTimes(1)
   window.removeEventListener('keydown', page)
+})
+
+it('begins Dodge & Burn with one press, and changes between both halves', () => {
+  render(<Page layers={[layer('Sky')]} />)
+  newLayer(/^Dodge & Burn/)
+  expect(names()).toEqual(['Sky', 'Darken', 'Lighten'])
+  expect(now.local).toMatchObject({ layer: { name: 'Lighten' }, tool: { type: 'mask', part: 0 } })
+  expect(now.local.brush.opacity).toBe(0.15)
+  expect(screen.getByText('Paint softly. Every stroke adds a little.')).toBeInTheDocument()
+  // The color of the mask would hide the light, until somebody asks for it.
+  expect(now.local.showMask).toBe(false)
+  press('m')
+  expect(now.local.showMask).toBe(true)
+
+  act(() => now.local.setBrush({ ...now.local.brush, opacity: 0.3 }))
+  press('o')
+  expect(now.local.layer?.name).toBe('Darken')
+  expect(now.local.brush.opacity).toBe(0.3)
+  fireEvent.click(screen.getByRole('button', { name: 'Shadows' }))
+  expect(now.state.layers.map(({ mask }) => mask.length)).toEqual([0, 2, 2])
+  fireEvent.click(screen.getByRole('button', { name: 'Lighten' }))
+  expect(now.local.layer?.name).toBe('Lighten')
+
+  // There is one pair, and a half that was deleted comes back.
+  newLayer(/^Dodge & Burn/)
+  expect(names()).toHaveLength(3)
+  fromMenu('Darken', 'Delete layer')
+  press('o')
+  expect(names()).toEqual(['Sky', 'Darken', 'Lighten'])
+  expect(now.state.layers[1].mask).toHaveLength(2)
+
+  // Another layer has its own brush.
+  choose('Sky')
+  expect(now.local.brush.opacity).toBe(1)
+})
+
+it('waits with a template until its place is drawn', () => {
+  render(<Page layers={[]} />)
+  newLayer(/^Darken the sky/)
+  expect(now.local.tool).toEqual({ type: 'place', shape: 'linear' })
+  expect(now.state.layers).toMatchObject([
+    { name: 'Darken the sky', preset: 'sky', mask: [{ type: 'brush', strokes: [] }] },
+  ])
+  const part = {
+    type: 'linear' as const,
+    from: [0.5, 0] as [number, number],
+    to: [0.5, 1] as [number, number],
+  }
+  act(() => now.local.placePart(part, true))
+  expect(now.state.layers[0].mask).toEqual([part])
+  expect(now.local.tool).toEqual({ type: 'mask', part: 0 })
+})
+
+const preset = (id: string, name: string) => ({
+  ...{ id, name, position: 0, opacity: 0.5, start: 'brush', mask: [] },
+  adjustments: { exposure: { exposure: 1 } },
+})
+
+it('saves a layer as a template, and says before what stays behind', async () => {
+  render(<Page layers={[layer('Sea'), layer('Sky', { mask: [{ type: 'brush', strokes: [] }] })]} />)
+  fromMenu('Sky', 'Save as a template…')
+  const dialog = screen.getByRole('dialog', { name: 'Save as a template' })
+  expect(dialog).toHaveTextContent('What you painted belongs to this photo and is not saved.')
+  const name = within(dialog).getByRole('textbox', { name: 'Name' })
+  expect(name).toHaveValue('Sky')
+
+  api.addLayerPreset.mockRejectedValueOnce(new Error('There is a template with this name already.'))
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save the template' }))
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent('with this name already')
+  api.addLayerPreset.mockResolvedValueOnce(preset('1', 'Both'))
+  fireEvent.change(name, { target: { value: 'Both' } })
+  fireEvent.click(within(dialog).getByRole('radio', { name: 'All 2 layers' }))
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save the template' }))
+  expect(await screen.findByText('“Both” is under “New layer” now.')).toBeInTheDocument()
+  expect(api.addLayerPreset.mock.lastCall![0]).toMatchObject({
+    name: 'Both',
+    group: [{ name: 'Sea' }, { name: 'Sky', start: 'brush' }],
+  })
+})
+
+it('uses, renames, sorts and deletes own templates where a layer begins', async () => {
+  api.fetchLayerPresets.mockResolvedValue([preset('1', 'Lamp'), preset('2', 'Window')])
+  render(<Page layers={[]} />)
+  fireEvent.click(screen.getByRole('button', { name: 'New layer' }))
+  const own = await screen.findByRole('list', { name: 'Your templates' })
+  const menu = (name: string, entry: string) => {
+    fireEvent.click(within(own).getByRole('button', { name: `Actions for ${name}` }))
+    fireEvent.click(screen.getByRole('menuitem', { name: entry }))
+  }
+  menu('Lamp', 'Rename')
+  const field = screen.getByRole('textbox', { name: 'Name of the template' })
+  fireEvent.change(field, { target: { value: 'Lantern' } })
+  press('Enter', field)
+  await waitFor(() => expect(api.updateLayerPreset).toHaveBeenCalledWith('1', { name: 'Lantern' }))
+  await waitFor(() =>
+    expect(within(own).getByRole('button', { name: 'Actions for Window' })).toBeEnabled()
+  )
+  menu('Window', 'Move forward')
+  await waitFor(() => expect(api.updateLayerPreset).toHaveBeenLastCalledWith('2', { position: 0 }))
+  await waitFor(() =>
+    expect(within(own).getByRole('button', { name: 'Actions for Window' })).toBeEnabled()
+  )
+  menu('Window', 'Delete')
+  expect(api.deleteLayerPreset).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole('button', { name: 'Delete the template' }))
+  await waitFor(() => expect(api.deleteLayerPreset.mock.lastCall?.[0]).toBe('2'))
+
+  fireEvent.click(within(own).getByRole('button', { name: /^Lamp/ }))
+  expect(now.state.layers).toMatchObject([
+    { name: 'Lamp', preset: '1', opacity: 0.5, look: { exposure: { exposure: 1 } } },
+  ])
+  expect(now.local.tool).toEqual({ type: 'mask', part: 0 })
 })

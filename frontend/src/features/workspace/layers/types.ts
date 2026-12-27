@@ -77,6 +77,8 @@ export type Layer = {
   look: LayerLook
   /** Without any part, the layer changes the whole photo. */
   mask: MaskPart[]
+  /** The template it was made from. */
+  preset?: string
 }
 
 export type Repair = {

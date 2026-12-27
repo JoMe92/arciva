@@ -160,6 +160,7 @@ const PROJECT: ShortcutSection[] = [
       ['E', t('Take away from the mask with the brush')],
       [t('Hold Alt'), t('Change between adding and taking away')],
       ['M', t('Show or hide the mask')],
+      ['O', t('Dodge & Burn: change between lightening and darkening')],
       ['[ / ]', t('Smaller or larger brush, also for repairs')],
       [t('Esc'), t('Put the tool away')],
     ],

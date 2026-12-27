@@ -86,7 +86,9 @@ A page from before these formats sends edits without them. If a request to save 
   "adjustments": { … },      // those of a layer
   "start": "brush" | "linear" | "radial" | "object" | "background" | "luma" | "color" | "whole",
   "mask": [ … ],             // only parts that fit any photo: linear, radial, luma, color
-  "brush": { "size": 0.1, "hardness": 0.0, "flow": 0.15 }
+  "brush": { "size": 0.1, "hardness": 0.0, "flow": 0.15 },
+  // Several layers instead of one, the lowest first, each with a name and the values above.
+  "group": [ { "name": "Darken", … }, { "name": "Lighten", … } ]
 }
 ```
 

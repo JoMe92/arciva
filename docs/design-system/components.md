@@ -397,6 +397,7 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 `LayersTool.tsx`, pinned above the tools of the edit panel: a header with "New layer" (`NewLayer.tsx`), the list, and the photo as the foundation (`PhotoFoundation.tsx`, `.photo-foundation`). The tools for the mask (`MaskTools.tsx`) are the part "Mask" below, before "Light". On a phone they take the place of the list.
 
 - Its parts have a constant height: `.layer-list` with two rows, their number in the header, `.layer-controls` with three lines, and `.layer-tools-placeholder` as long as there is no mask to change. So nothing below moves.
+- Templates (`LayerTemplates.tsx`) are tiles below the question of `NewLayer.tsx`. `.template-picture` shows the open photo with the effect where it usually applies. `SaveTemplate.tsx` makes one of a layer. `.tone-choice` is a `ViewSegments` over the whole width of the panel.
 - `.photo-hint` says on the photo what to do there. It takes no clicks and goes with the first step.
 - A click only chooses. What brings the user back to the whole photo is a row of its own.
 - The eye of a row shows and hides the layer at once. It is the only checkbox in the tools for editing that is not a `SwitchRow`: a switch in every row would leave no room for the name.

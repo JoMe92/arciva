@@ -82,6 +82,7 @@ While a layer is chosen, its mask has keys of its own. To see the photo without 
 | `E` | Brush that removes |
 | `Alt` (hold) | Change between adding and removing |
 | `M` | Show or hide the mask |
+| `O` | Dodge & Burn: change between lightening and darkening |
 | `[` / `]` | Smaller / larger brush, also for repairs |
 
 While a mask or a repair is being made, `Esc` puts the tool away.

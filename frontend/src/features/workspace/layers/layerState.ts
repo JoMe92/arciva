@@ -45,8 +45,8 @@ export function createMaskPart(type: Exclude<MaskType, 'image'>): MaskPart {
 }
 
 /** Painted or found in one photo, so that it fits no other. */
-export const isDrawn = (layer: Layer) =>
-  layer.mask.some((part) => part.type === 'brush' || part.type === 'image')
+export const isDrawnPart = ({ type }: MaskPart) => type === 'brush' || type === 'image'
+export const isDrawn = (layer: Layer) => layer.mask.some(isDrawnPart)
 
 /** Layers of another photo, or of a look, together with those that belong to this one. */
 export const combineLayers = (from: Layer[], own: Layer[]): Layer[] =>
@@ -102,8 +102,8 @@ export function withNewPart(mask: MaskPart[], part: MaskPart): MaskPart[] {
   return adds && isBlank(mask) ? [part] : [...mask, part]
 }
 
-/** A brush on top that has painted nothing yet, and only waits. */
-const isUnused = (part: MaskPart | undefined) =>
+/** A brush that has painted nothing yet, and only waits. */
+export const isUnused = (part: MaskPart | undefined) =>
   part?.type === 'brush' && !part.strokes.length && !part.invert
 
 /**
@@ -118,8 +118,9 @@ export function partFor(
 ): { at: number } | { mask: MaskPart[] } | null {
   const takes = ({ op }: MaskPart) => op === 'subtract'
   if (type === 'brush') {
-    // It erases what it painted itself.
-    if (mask.length === 1 && mask[0].type === 'brush') return { at: 0 }
+    // It erases what it painted itself, also if other parts only limit where that counts.
+    if (mask[0]?.type === 'brush' && mask.slice(1).every(({ op }) => op === 'intersect'))
+      return { at: 0 }
     for (let at = mask.length - 1; at >= 0 && takes(mask[at]) === remove; at--) {
       if (mask[at].op === 'intersect') break
       if (mask[at].type === 'brush') return { at }

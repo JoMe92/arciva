@@ -97,6 +97,10 @@ class Store:
             )
             row = db.execute("SELECT value FROM settings WHERE name = 'signing_key'")
             self.signing_key = bytes.fromhex(row.fetchone()[0])
+            row = db.execute("SELECT value FROM settings WHERE name = 'bytes_a_day'")
+            saved = row.fetchone()
+        #: What Arciva has set. Without it, the one of the environment counts.
+        self.bytes_a_day: int | None = int(saved[0]) if saved else None
 
     @contextmanager
     def open(self) -> Iterator[sqlite3.Connection]:
@@ -133,6 +137,15 @@ class Store:
         with self.open() as db:
             db.execute("DELETE FROM galleries WHERE id = ?", (gallery_id,))
         shutil.rmtree(self.folder_of(gallery_id), ignore_errors=True)
+
+    def set_bytes_a_day(self, size: int) -> None:
+        with self.open() as db:
+            db.execute(
+                "INSERT INTO settings VALUES ('bytes_a_day', ?)"
+                " ON CONFLICT DO UPDATE SET value = excluded.value",
+                (str(size),),
+            )
+        self.bytes_a_day = size
 
     def traffic(self, day: str) -> int:
         with self.open() as db:

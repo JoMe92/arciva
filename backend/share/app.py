@@ -186,6 +186,7 @@ def read(request: Request, gallery: Gallery = Depends(_open_gallery)) -> dict[st
     return {
         **gallery.page,
         "ends_at": gallery.ends_at,
+        "downloads_paused": getattr(request.state, "traffic", {}).get("paused", False),
         "photos": photos,
         "comments": [_comment(row, gallery) for row in comments],
         "me": ({"name": me["name"], "sent": me["sent_at"] is not None} if me else None),

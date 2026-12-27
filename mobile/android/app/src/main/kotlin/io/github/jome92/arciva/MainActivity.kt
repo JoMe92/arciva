@@ -33,6 +33,8 @@ class MainActivity : BridgeActivity() {
         private set
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Before the backup is planned below: its notification shows how far it is.
+        LongWorker.isOpen(this)
         enableEdgeToEdge()
         // A grid asks for more pictures at once than the 5 connections that Android keeps open.
         System.setProperty("http.maxConnections", "16")
@@ -72,7 +74,17 @@ class MainActivity : BridgeActivity() {
 
     override fun onStart() {
         super.onStart()
-        LongWorker.appIsOpen(this)
+        LongWorker.isOpen(this)
+    }
+
+    override fun onStop() {
+        LongWorker.isClosed(this)
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        LongWorker.isClosed(this)
+        super.onDestroy()
     }
 
     /**

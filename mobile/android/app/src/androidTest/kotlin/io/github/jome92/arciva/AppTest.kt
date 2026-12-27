@@ -23,6 +23,7 @@ import io.github.jome92.arciva.backup.BackupSchedule
 import io.github.jome92.arciva.backup.BackupSettings
 import io.github.jome92.arciva.backup.BackupTransfer
 import io.github.jome92.arciva.backup.KeepRunning
+import io.github.jome92.arciva.backup.LongWorker
 import io.github.jome92.arciva.backup.PhoneMedia
 import io.github.jome92.arciva.backup.Rule
 import io.github.jome92.arciva.phone.PhonePictures
@@ -587,6 +588,27 @@ class AppTest {
     }
 
     /** Without a job, Android would freeze the app in the background in the middle of a backup. */
+    /** Only then may long work show a notification of its own. Otherwise it holds a job. */
+    @Test
+    fun knowsWhetherItIsOpen() {
+        Server.save(context, origin)
+        fun becomes(open: Boolean) {
+            val end = System.currentTimeMillis() + 30_000
+            while (LongWorker.isAppOpen != open && System.currentTimeMillis() < end) Thread.sleep(100)
+            assertEquals(open, LongWorker.isAppOpen)
+        }
+        open()
+        becomes(true)
+        waitForFocus()
+        // A second screen takes the place of the first one, which closes late.
+        open()
+        waitFor("page", "document.readyState === 'complete'")
+        Thread.sleep(3_000)
+        becomes(true)
+        shell("input keyevent KEYCODE_HOME")
+        becomes(false)
+    }
+
     @Test
     fun longWorkHasAJobUntilItEnds() {
         val jobs = context.getSystemService(JobScheduler::class.java)

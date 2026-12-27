@@ -1,6 +1,6 @@
 package io.github.jome92.arciva.backup
 
-import android.app.ActivityManager
+import android.app.Activity
 import android.app.job.JobInfo
 import android.content.Context
 import android.content.pm.ServiceInfo
@@ -13,6 +13,7 @@ import androidx.work.ForegroundInfo
 import androidx.work.WorkInfo
 import androidx.work.Worker
 import androidx.work.WorkerParameters
+import java.util.Collections
 import java.util.concurrent.ExecutionException
 
 /** Work that can take hours, with a notification that says how far it is. */
@@ -97,17 +98,26 @@ abstract class LongWorker(
             return since in 0 until DAY_MS
         }
 
+        /**
+         * The app keeps this itself. For Android, a closed app also counts as important while a memory
+         * card or a transfer runs, and that is no promise that it may begin another service. The
+         * screens themselves, as an old one often closes only after the new one is there.
+         */
+        private val screens = Collections.synchronizedSet(mutableSetOf<Activity>())
+        val isAppOpen get() = screens.isNotEmpty()
+
         /** Since Android 12, only while somebody sees the app, or if the user lets it use the battery freely. */
-        private fun mayShow(context: Context): Boolean {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
-            val app = ActivityManager.RunningAppProcessInfo().also(ActivityManager::getMyMemoryState)
-            return app.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE ||
-                context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName)
+        private fun mayShow(context: Context) = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || isAppOpen ||
+            context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName)
+
+        fun isClosed(screen: Activity) {
+            screens -= screen
         }
 
         /** The time of Android starts again when somebody opens the app. */
-        fun appIsOpen(context: Context) {
-            if (limits(context).contains(TIME_UP)) limits(context).edit { remove(TIME_UP) }
+        fun isOpen(screen: Activity) {
+            screens += screen
+            if (limits(screen).contains(TIME_UP)) limits(screen).edit { remove(TIME_UP) }
         }
     }
 }

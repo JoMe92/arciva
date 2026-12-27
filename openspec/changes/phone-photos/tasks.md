@@ -112,6 +112,10 @@ Each part can be released on its own. Parts 1 to 7 need no AI. Parts 4 and 5 nee
 ## 8. Suggested deletions
 - [x] 8.1 Consent for phone photos as a setting of the account on the server, checked wherever photos are sent to the AI. A photo waits until its kind is known
 - [x] 8.12 The app asks once about the AI for phone photos, at the first rule of a backup, and sets the setting of the account
+- [x] 8.13 Descriptions count like the photo: search, service for texts, assistant and its earlier messages
+- [x] 8.14 The app says for each file where it comes from. What an earlier app sends, or has sent, is of unknown origin
+- [x] 8.15 The two files of a Pixel are one shot, and a RAW file waits for a JPEG file that was not read yet
+- [x] 8.16 After an update, the app asks if there is a rule and no answer. An answer that got lost does not leave a "yes" behind
 - [x] 8.11 `assets.keep`, for both files of a pair, untouched by analyses, and carried by the archive of a project
 - [x] 8.2 The analysis answers kind, number and reason for phone photos. Measure the limit with test photos (measured with free and generated photos)
 - [x] 8.3 `photo_analyses.discard`, suggestion in the answers of the API with a default for older servers

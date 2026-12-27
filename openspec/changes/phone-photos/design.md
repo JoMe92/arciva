@@ -37,7 +37,7 @@
 
 ## Source
 
-`assets.source` is `phone`, `not-phone`, `unknown` or empty. Empty means that nobody has said. `unknown` means that nobody can tell any more, see "What the AI may see". `not-phone` is only set by hand. On the screen `phone` reads "From the phone". It is a column and not a keyword, because:
+`assets.source` is `phone`, `not-phone`, `unknown` or empty. Empty means that nobody has said. `unknown` means that nobody can tell any more, see "What the AI may see". `not-phone` is set by hand, and by the app for files that it knows to be of a camera. On the screen `phone` reads "From the phone". It is a column and not a keyword, because:
 
 - filters over 300,000 photos need an index,
 - keywords are written to files and exports, and a user can remove them,
@@ -45,12 +45,29 @@
 
 **The name.** `origin` is taken: it means original or export, in the filters, in smart albums and on the screen, and the server refuses other values. So the new property is called **`source`**, as the column and as the key of the filter. `origin` stays what it is.
 
-**Who sets it.** Only the backup of the app, for files from the gallery of the phone. It sends `source: "phone"` with the start of the upload. These do not set it:
+**Who sets it.** The app says it with the start of each upload, so that the server never has to guess:
 
-- memory cards and drives, also if their files were copied to the phone first,
-- pictures that Arciva itself has saved on the phone,
-- photos that other apps share with Arciva,
-- "From this device" in the import dialog, where a user may pick files of a camera.
+| File | `source` |
+| --- | --- |
+| From the gallery, by the backup | `phone` |
+| From a memory card or drive, also if it was copied to the phone first | `not-phone` |
+| Picked by hand in the app | `not-phone` |
+| A picture that Arciva itself has saved on the phone | `unknown`: it can show a photo of the phone |
+| Shared with Arciva by another app | `unknown` |
+
+A server that does not name `upload-sources` in its features refuses the last two values, so the app leaves them out there. Uploads of a computer or a browser say nothing, and stay without a source.
+
+**An app that says nothing.** The app before version 0.53 backs up the gallery without a source. If the server took its photos for those of a camera, the AI would get them without being allowed to. So they become `unknown`. The server knows the app by the header `Sec-Arciva-Client`, which it sends since version 0.52, and before that by the name `Dalvik/…` that Android itself sends.
+
+**Photos that such an app has sent before the update.** Once, before the server or the worker can send the first photo, the server gives them the origin `unknown` as well. It only does so in accounts that have used the app for Android, for photos that came since there is an app with a backup, have no source yet and lie in a folder of the gallery, such as `DCIM/Camera` or `Pictures/…`. What the user has said stays, and so do photos from the drive of the user and copies of memory cards. The new app marks its photos by their checksum, which turns `unknown` into `phone`. With 100,000 photos on a Raspberry Pi 5, of which 60,000 are changed, this takes about 3 seconds, one time.
+
+Limits of this, also for the notes of the release:
+
+- Photos of such an app without a folder are not found, as nothing tells them from an upload of a browser.
+- An account is not found if it has no login of the app any more, neither one that is open nor one in the list of what happened with the account.
+- Photos that a computer has imported from a folder with such a name, for example `Pictures/2026`, become `unknown` too, if the account has used the app since then. "Sort out" shows them, and the settings of the AI lead there. One step says "Not from the phone" for all.
+
+For the first two, the user should update the app and open it once before choosing "Analyze … from before". Then the app marks them.
 
 **A file that is already there.** If the server has the file from a computer, the source stays as it is. The first arrival decides.
 
@@ -466,19 +483,26 @@ Rules:
 Screenshots and documents show accounts, chats and codes. The AI functions were switched on for photos, not for these. So:
 
 - **The consent is a setting of the account on the server**: no, yes, or yes without screenshots and documents. It is off at first.
-- The phone only asks the question, once, at the first rule of a backup. Screenshots and documents are left out unless the user includes them.
+- The phone only asks the question, once: at the first rule of a backup, or, after an update, if there is a rule and the AI is on but nobody has answered. The server knows whether there was an answer. Until then, it is "no". Closing the question means "no". If the answer to a "yes" got lost, the question only ends when a later answer has arrived. If the app is closed before, it sends "no" at its next start, unless the settings have saved something newer. Screenshots and documents are left out unless the user includes them.
 - The server checks the setting in every place that sends photos to the AI, also "analyse all" and "judge again", and once more right before a photo is sent. The assistant in the chat only gets pictures that are allowed. It can still change the other ones and read what Arciva knows about them.
-- Whoever takes back a part of the consent takes the photos out of the queue as well. What the AI has said before stays. Photos that are allowed from then on are only sent if the user asks for it, as with photos from before.
+- Whoever takes back a part of the consent takes the photos out of the queue as well. Photos that are allowed from then on are only sent if the user asks for it, as with photos from before.
 - All files of a shot show the same: RAW, JPEG and copies with the same name and time. If one of them is a screenshot or a document, no other one is sent either, also while that one is in the trash. If only one of them came from the phone, its kind must be known before the other one is sent. Until then, that one keeps its place in the queue.
+- **A Pixel names the files of a shot differently**: `PXL_….RAW-01.COVER.jpg` and `PXL_….RAW-02.ORIGINAL.dng`, with `.MP` in between for a moving picture. Their name for this comparison ends before `.RAW-`. The check before sending compares the names each time, so it does not depend on whether the pairs in projects were matched already. Pairs in projects from before are matched once, in the worker, and only for files with such a name. Pairs that exist stay. Nobody can separate a pair, only show both files, so there is no choice of the user to lose. Stars go to the other file only if that one has none.
+- **A JPEG file that is on its way.** If a file of the same name has arrived but was not read yet, its kind and time are not known. The RAW file waits for it. A file that failed, or an upload that was given up, holds up nothing.
 - **What was deleted still counts.** Before a file is deleted for good, or a new date takes it away from its shot, the server notes in `assets.needs_consent` which answer it demanded: on the other files of the shot, and on the photos that were merged from it. So a photo is never sent only because something else was deleted. The user can allow all photos of the phone, or say what such a photo of the phone shows.
 - A panorama, HDR or stacked photo shows its sources. It takes the origin "phone" from them, and "screenshot" or "document" if one of them is that. It is only sent if all its sources may be sent. If a source was deleted for good, the result still knows this. Merged photos from earlier versions do not. In an account that has or had photos of a phone, they are not sent, unless the user says that they are not from a phone.
 - The assistant often looks at several photos in one step. The server asks once more at the end of the step, and leaves the pictures out if one of them is not allowed any more. A request that the provider has already received cannot be called back.
 - The archive of a project takes along what its photos demand because of files that stay behind, such as the JPEG of a RAW file. In the other account only the answer of that account counts. Archives of version 0.53 and earlier do not have this. Their photos without a source get `unknown`, also in an account without a phone, and the AI only sees their photos of a phone with "yes", or once the user has said what a photo shows.
 - **What the user says about a photo** frees it only from then on. What was said before the other file was deleted does not count, and undo takes it back.
 - **A page belongs to one account.** If somebody else has logged in on another tab, the server refuses the answer of the older page.
-- Descriptions are text and not photos. Those that are there stay after the consent was taken back, and the search and the assistant use them like before.
+- **Descriptions count like the photo.** They say what a screenshot or a letter shows. After a "no", or while a photo waits for an answer, its description is not sent either: not for the search, not to the service that compares texts, not to the assistant, and not in the earlier messages of a chat. This is checked right before the request, and for all files of a shot. The texts stay on the server, where the search for words still uses them. After a new "yes" they count again. The search by meaning does not wait for descriptions that may not be sent.
+- **What the assistant still sees.** File name, date, stars and projects of these photos, if the user asks for photos. Without them it could not sort or rate anything. The answer "No" and the user guide say so.
 - If a phone sends a file that the account already has from a computer, the photo keeps its source. The user has imported it there, so the AI treats it like the other photos of the computer. The other way round, a photo of the phone stays one.
 - After a backup of the server was restored, photos that are newer than the backup are found on the drive, but not where they came from. In an account with photos of a phone they get the origin `unknown`. Lists show them like photos of a camera. The AI only sees them with "yes" for all photos of the phone, or once the user has set the origin. The details of such a photo say "It is not known whether this is from your phone". "Sort out" counts them as a group of its own, which opens the library with only these. There the user selects any number of them, and says "From the phone" or "Not from the phone". From then on they wait for the AI like others, as far as it is allowed. In an account without photos of a phone, nothing changes. If the restore replaces a server that is still there, it first reads from that one who had photos of a phone and what they had allowed, as the backup can be older than both. Of two answers, the more careful one counts. The same goes for what was said about a photo since the backup: that it is from a phone, that it is a document, or what a deleted file demanded. On a new computer, nothing is left to ask, and the first photo of a phone could have come after the backup. So there, every photo that the backup did not know gets the origin `unknown`, also in an account without a trace of a phone. This is the only case in which such an account is asked: what was sent cannot be taken back, and one answer is enough for all of these photos. The same counts for an account that the replaced server did not have. With a backup that is up to date, there are no such photos and no question. The restore says how many there are for each account and where to find them, without names of files.
+- **What cannot be avoided:**
+  - A RAW file without a source that is read and sent before its JPEG file has begun to arrive. The backup cannot cause this, as the app marks both files. It is left for files that came another way. All RAW files would have to wait to avoid it.
+  - What the provider has already received when the consent is taken back. For the analysis this is one request of at most 180 seconds for each photo in work, for the assistant what it has seen until its running answer ends.
+  - Earlier messages of a chat are left out if the account allows less than at that time. If the user only says about one photo that it is a document, the text about it stays in this chat.
 - With "without screenshots and documents", what rules and the model have found to be screenshots and documents has a kind, but no description and no suggestion.
 - **The order.** Today a photo waits for the AI from its import on, and the model of the look runs later or never. So with "without screenshots and documents", a phone photo is only sent once its kind is known. If the model cannot say, because the recognition of things is off, the photo is not sent until the user allows it for all. Such photos keep their place in the queue, but no number shows them as waiting. For films, the rules are enough.
 - The note beside the question says who receives the photos, as the AI functions do.
@@ -526,7 +550,7 @@ New, as a choice of its own in the same dialog: **"Also what I deleted in Arciva
 
 | Where | New | Why |
 | --- | --- | --- |
-| `assets.source` | `String(16)`: empty, `phone`, `not-phone` if a user removed it by hand, or `unknown` after a restore | Filter, sign. Nothing marks a photo again that a user unmarked |
+| `assets.source` | `String(16)`: empty, `phone`, `not-phone` if a user or the app said so, or `unknown` if nobody can tell | Filter, sign. Nothing marks a photo again that a user unmarked |
 | `assets.kind` | `String(16)`: `photo`, `screenshot`, `document`, `note`, `received` | Filter, sort out |
 | `assets.kind_by` | `String(16)`: `rule`, `model`, `ai`, `user` | Nothing replaces the user |
 | `assets.keep` | A mark of the user, for both files of a pair | "Keep" ends a suggestion for good, and no analysis touches it |

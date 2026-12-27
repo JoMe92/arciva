@@ -77,6 +77,7 @@ async def _state(db: AsyncSession, user: models.User) -> schemas.AiState:
         failed=counts.get(models.AnalysisStatus.FAILED, 0),
         unexplained=await photo_analysis.count_unexplained(db, user.id),
         phone=await ai_consent.load(db, user.id),
+        phone_answered=await ai_consent.is_answered(db, user.id),
     )
 
 

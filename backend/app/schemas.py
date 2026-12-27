@@ -218,8 +218,9 @@ class AiState(BaseModel):
     failed: int
     # Of those that are done: judged by an earlier version, which kept no reasons.
     unexplained: int
-    # Whether the AI may see the photos of a phone.
+    # Whether the AI may see the photos of a phone, and whether the user has said so.
     phone: PhoneConsent
+    phone_answered: bool
 
 
 class AiSwitch(BaseModel):

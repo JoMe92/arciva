@@ -28,11 +28,38 @@ For phone photos, the AI SHALL say whether the photo is worth keeping, with one 
 - **THEN** no photo is suggested for deletion
 
 ### Requirement: Consent for phone photos
-Phone photos SHALL only be sent to the AI after the user has allowed it for them, apart from the AI functions for other photos. The user SHALL be able to leave out screenshots and documents. Then a photo SHALL wait until its kind is known. The consent SHALL be checked right before each photo is sent, also for the pictures that the assistant looks at. A photo SHALL NOT be sent if it shows what is left out in another file: in one of the same shot, also in the trash, or in one it was merged from. This SHALL also hold after that file was deleted for good or got another date. Phone photos SHALL wait behind all others, the newest first.
+Phone photos SHALL only be sent to the AI after the user has allowed it for them, apart from the AI functions for other photos. The user SHALL be able to leave out screenshots and documents. Then a photo SHALL wait until its kind is known. The consent SHALL be checked right before each photo is sent, also for the pictures that the assistant looks at. A photo SHALL NOT be sent if it shows what is left out in another file: in one of the same shot, also in the trash, or in one it was merged from. This SHALL also hold after that file was deleted for good or got another date. Phone photos SHALL wait behind all others, the newest first. What holds for a photo SHALL also hold for its description. If it is not known whether a photo is from a phone, it SHALL NOT be sent as one of a camera.
 
 #### Scenario: Not asked yet
 - **WHEN** the AI functions are on and the first backup of a phone starts
 - **THEN** no phone photo is sent to the AI until the user has allowed it
+
+#### Scenario: Update with the AI switched on
+- **WHEN** a server is updated on which the AI is on, some phone photos wait for it and others have a description, and the user has not answered yet
+- **THEN** no phone photo and no description of one is sent, and photos of a computer are analysed as before
+- **AND** the app asks once if this phone has a rule, and closing the question means "no"
+
+#### Scenario: Answer that got lost
+- **WHEN** the user allows phone photos, the server saves it, and its answer does not arrive
+- **THEN** the question stays open, and closing it or choosing "No" only ends it once the server has the "no"
+- **AND** if the app is closed instead, it sends the "no" at its next start
+
+#### Scenario: Earlier version of the app
+- **WHEN** an app that does not say where its photos come from backs up the gallery, or did so before the server was updated
+- **THEN** the origin of these photos is unknown until the updated app or the user says it, and what the user has said stays
+
+#### Scenario: Descriptions after a no
+- **WHEN** a user takes the consent back, and photos of the phone have descriptions
+- **THEN** no provider gets them, neither for a search nor from the assistant or an earlier message of its chat
+- **AND** they stay on the server, the search for words finds them, and after a new consent they are used again
+
+#### Scenario: Two files of a Pixel
+- **WHEN** one file of a shot is called `PXL_1.RAW-01.COVER.jpg`, the other one `PXL_1.RAW-02.ORIGINAL.dng`, and one of them may not be sent
+- **THEN** the other one is not sent either
+
+#### Scenario: JPEG file not read yet
+- **WHEN** the RAW file of a shot is ready, and a JPEG file with its name has arrived but was not read yet
+- **THEN** the RAW file waits, and goes on if reading the JPEG file fails
 
 #### Scenario: Screenshots left out
 - **WHEN** a user allows it without screenshots and documents

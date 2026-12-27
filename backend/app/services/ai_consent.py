@@ -59,6 +59,12 @@ async def load(db: AsyncSession, user_id: UUID) -> PhoneConsent:
     return known if known in ("yes", "photos") else "no"
 
 
+async def is_answered(db: AsyncSession, user_id: UUID) -> bool:
+    """Whether the user has said anything. Without an answer it is "no", but the app
+    still has to ask."""
+    return await get_app_setting(db, f"{PREFIX}:{user_id}") is not None
+
+
 async def save(db: AsyncSession, user_id: UUID, consent: PhoneConsent) -> None:
     await set_app_setting(db, f"{PREFIX}:{user_id}", consent)
 

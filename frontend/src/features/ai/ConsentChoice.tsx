@@ -4,7 +4,13 @@ import type { PhoneConsent } from '../../shared/api/ai'
 import { t } from '../../shared/i18n'
 
 const CHOICES: OptionCard<PhoneConsent>[] = [
-  { value: 'no', title: t('No'), text: t('Photos of the phone stay on your server.') },
+  {
+    value: 'no',
+    title: t('No'),
+    text: t(
+      'Photos of the phone and their descriptions stay on your server. If you ask the assistant for photos, it still sees file names, dates, stars and projects.'
+    ),
+  },
   {
     value: 'photos',
     title: t('Yes, without screenshots and documents'),

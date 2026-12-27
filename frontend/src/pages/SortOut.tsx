@@ -128,7 +128,7 @@ function Cards({ data, onOpen }: { data: Groups; onOpen: (key: GroupKey) => void
           title={t('Unknown origin')}
           size={sizeOf(data.unknown)}
           hint={t(
-            'A restored backup did not know these photos. Select those from your phone and all others, and say so under “More”. Until then, the AI does not look at them.'
+            'Arciva cannot tell whether these photos are from your phone. They came with an earlier version of the app, or a restored backup did not know them. Select those from your phone and all others, and say so under “More”. Until then, the AI does not look at them.'
           )}
         >
           <Link

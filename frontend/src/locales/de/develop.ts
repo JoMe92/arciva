@@ -470,6 +470,9 @@ const texts: Texts = {
     'Die RAW-Datei konnte nicht vollständig gelesen werden, deshalb fehlt vielleicht die Vorschau.',
   // features/workspace/photoFinder.ts
   'Newest first': 'Neueste zuerst',
+  Newest: 'Neueste',
+  Oldest: 'Älteste',
+  Added: 'Zuletzt',
   'Oldest first': 'Älteste zuerst',
   'Last added first': 'Zuletzt hinzugefügt',
   // features/workspace/printLayout.ts

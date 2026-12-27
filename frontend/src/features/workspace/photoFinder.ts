@@ -8,11 +8,16 @@ import { useDebouncedValue } from '../hub/hooks'
 import type { Photo } from './types'
 import { t } from '../../shared/i18n'
 
-export const PHOTO_ORDERS: { value: PhotoOrder; label: string }[] = [
-  { value: 'newest', label: t('Newest first') },
-  { value: 'oldest', label: t('Oldest first') },
-  { value: 'added', label: t('Last added first') },
-  { value: 'name', label: t('File name') },
+export const PHOTO_ORDERS: {
+  value: PhotoOrder
+  label: string
+  /** One word for a phone. */
+  short: string
+}[] = [
+  { value: 'newest', label: t('Newest first'), short: t('Newest') },
+  { value: 'oldest', label: t('Oldest first'), short: t('Oldest') },
+  { value: 'added', label: t('Last added first'), short: t('Added') },
+  { value: 'name', label: t('File name'), short: t('Name') },
 ]
 
 /** Capture date, or the import date for photos without one. */

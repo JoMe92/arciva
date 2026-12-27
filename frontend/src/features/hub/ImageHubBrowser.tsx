@@ -1572,7 +1572,7 @@ export default function ImageHubBrowser({
             aria-label={t('Search photos')}
             title={mode === 'page' ? t('Search photos (/)') : undefined}
             // Too wide for the first row of a phone.
-            className="field field--search min-w-[120px] flex-1 max-sm:basis-3/5 lg:min-h-control-compact lg:py-1.5"
+            className="field field--search min-w-[120px] flex-1 max-sm:basis-1/2 lg:min-h-control-compact lg:py-1.5"
             placeholder={t('Search name, camera, May 2024…')}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
@@ -1593,7 +1593,11 @@ export default function ImageHubBrowser({
           >
             <FilterIcon className="h-4 w-4" aria-hidden="true" />
             {compact ? (
-              filterCount || null
+              // The word stays when a filter is chosen, and the number is below it.
+              <span className="flex flex-col items-center gap-0.5 text-[11px] leading-none">
+                {t('Filters')}
+                {filterCount ? <span aria-hidden="true">{filterCount}</span> : null}
+              </span>
             ) : (
               <span>
                 {filterCount ? t('Filters ({filterCount})', { filterCount }) : t('Filters')}

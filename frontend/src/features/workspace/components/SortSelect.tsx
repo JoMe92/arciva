@@ -25,19 +25,22 @@ export default function SortSelect({
   compact = false,
 }: {
   finder: Pick<PhotoFinder, 'order' | 'setOrder'>
-  /** Only a round icon, for a row that is shared with buttons. */
+  /** One word below the icon, for a row of a phone that is shared with buttons. */
   compact?: boolean
 }) {
-  const label = PHOTO_ORDERS.find(({ value }) => value === order)?.label
+  const { label, short } = PHOTO_ORDERS.find(({ value }) => value === order) ?? {}
   return (
     <label
       title={t('Sort: {label}', { label })}
-      className={`relative inline-flex flex-shrink-0 items-center justify-center gap-1.5 rounded-full text-[13px] font-semibold text-text focus-within:outline focus-within:outline-2 focus-within:outline-focus hover:bg-surface-hover ${
-        compact ? 'h-11 w-11' : 'h-control px-3 lg:h-8'
+      className={`relative inline-flex flex-shrink-0 items-center justify-center font-semibold text-text focus-within:outline focus-within:outline-2 focus-within:outline-focus hover:bg-surface-hover ${
+        compact
+          ? // As wide for every order, so that nothing beside it moves.
+            'h-control w-14 flex-col gap-0.5 rounded-item text-[11px] leading-none'
+          : 'h-control gap-1.5 rounded-full px-3 text-[13px] lg:h-8'
       }`}
     >
       <SortIcon className="h-4 w-4" />
-      {compact ? null : <span aria-hidden="true">{label}</span>}
+      <span aria-hidden="true">{compact ? short : label}</span>
       {/* The list of the system lies over it, which phones show in their own way. */}
       <select
         aria-label={t('Sort', undefined, 'the order')}

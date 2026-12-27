@@ -10,6 +10,7 @@ from PIL import Image, ImageDraw
 
 from backend.app import models, schemas
 from backend.app.services import object_tools, selections, series
+from backend.app.services.model_sessions import Stop
 
 from test_image_pipeline import add_photo  # noqa: F401
 from test_object_tools import _with_preview
@@ -152,14 +153,14 @@ def test_model_gets_a_box_as_two_corners(tmp_path, monkeypatch):
     asked = []
 
     class Model:
-        def run(self, _, inputs):
+        def run(self, _, inputs, options):
             asked.append(inputs)
             return [np.zeros((1, 1, 3)), np.zeros((1, 1, 3, 256, 256))]
 
     monkeypatch.setattr(object_tools, "_session", lambda _: Model())
     monkeypatch.setattr(object_tools, "_look_at", lambda *_: [np.zeros(1)])
     box = (0.25, 0.25, 0.75, 0.5)
-    object_tools._find("x", tmp_path, [(0.5, 0.4, True)], box)
+    object_tools._find(Stop(), "x", tmp_path, [(0.5, 0.4, True)], box)
     assert asked[0]["input_labels"].tolist() == [[[2, 3, 1]]]
     assert asked[0]["input_points"][0, 0, :2].tolist() == [[256, 256], [768, 512]]
 

@@ -57,6 +57,7 @@ import { FilmTool, FindFrameButton } from '../film/FilmTool'
 import type { LocalEdits } from '../layers/useLocalEdits'
 import type { QuickFixAction } from '../autoActions'
 import type { MirrorAxis } from '../cropUtils'
+import { keyLabel } from '../../../shared/keyboard'
 import { t } from '../../../shared/i18n'
 import { fixed } from '../../../shared/language'
 
@@ -416,7 +417,7 @@ function QuickFixPanelComponent({
           disabled={!canUndo}
           onClick={onUndo}
           aria-label={t('Undo')}
-          title={t('Undo (Ctrl+Z)')}
+          title={keyLabel(t('Undo (Ctrl+Z)'))}
           className="icon-button icon-button--plain"
         >
           <UndoIcon className="h-5 w-5" />
@@ -426,7 +427,7 @@ function QuickFixPanelComponent({
           disabled={!canRedo}
           onClick={onRedo}
           aria-label={t('Redo')}
-          title={t('Redo (Ctrl+Shift+Z)')}
+          title={keyLabel(t('Redo (Ctrl+Shift+Z)'))}
           className="icon-button icon-button--plain"
         >
           <UndoIcon className="h-5 w-5 -scale-x-100" />

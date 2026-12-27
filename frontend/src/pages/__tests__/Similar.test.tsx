@@ -53,6 +53,19 @@ describe('Similar', () => {
     await waitFor(() => expect(restoreFromTrash).toHaveBeenCalledWith(['two', 'two-raw', 'three']))
   })
 
+  it('selects with the key above Enter on a Mac, which has no other one to delete', async () => {
+    const mac = vi.spyOn(window.navigator, 'platform', 'get').mockReturnValue('MacIntel')
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: 'Open two.jpg' }))
+    const dialog = screen.getByRole('dialog')
+    fireEvent.keyDown(dialog, { key: 'Backspace' })
+    expect(within(dialog).getByRole('button', { name: 'Select two.jpg' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    )
+    mac.mockRestore()
+  })
+
   it('selects photos in the large view', async () => {
     show()
     fireEvent.click(await screen.findByRole('button', { name: 'Open two.jpg' }))

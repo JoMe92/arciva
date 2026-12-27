@@ -47,6 +47,10 @@ Originals SHALL be stored as `<account>/<year>/<month>/<name of the file>`, by t
 - **WHEN** Arciva stops or the drive disappears while a file is moved
 - **THEN** the photo is found again, and the move is finished later
 
+#### Scenario: Name without its file
+- **WHEN** a photo is imported and its name is reserved, but its file has not arrived there yet
+- **THEN** nobody gets the empty file as a photo, and looking at the photo notes no warning
+
 #### Scenario: Photos of earlier versions
 - **WHEN** Arciva is updated
 - **THEN** existing files keep their names until the command to sort them is run

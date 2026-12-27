@@ -3,7 +3,9 @@
 ```text
 frontend/
 ├── index.html
+├── gallery.html         Page for visitors of a gallery host
 ├── vite.config.ts       Build, development server, PWA
+├── vite.gallery.config.ts  Build of the page for visitors
 ├── vitest.config.ts     Tests
 ├── postcss.config.js    Loads Tailwind 4 (there is no tailwind.config.js)
 ├── public/              Icons and other fixed files
@@ -11,13 +13,24 @@ frontend/
     ├── main.tsx         Start, service worker
     ├── index.css        Colours, theme, global styles
     ├── app/             App.tsx with the routes, pages.ts loads the pages
-    ├── pages/           Projects, Library, Similar, Trash, Share
+    ├── pages/           One file for each page: projects, library, map, trash …
     ├── features/
+    │   ├── agent/       Assistant
+    │   ├── ai/          Descriptions, suggested ratings, search by meaning
     │   ├── auth/        Login, accounts
+    │   ├── color/       Color charts, profiles
+    │   ├── creations/   Collages, books, films
+    │   ├── devices/     Computers that help, storage at home
+    │   ├── galleries/   Shared galleries
     │   ├── hub/         Library: grid, filters, viewer, import
+    │   ├── moving/      Switching from another app
+    │   ├── phone/       What only the app for phones has
     │   ├── projects/    Helpers for the list of projects
+    │   ├── things/      People and things
     │   └── workspace/   A project: grid, detail, editing, export
-    ├── design-system/  Tokens, classes for controls, page that shows all elements
+    ├── design-system/   Tokens, classes for controls, page that shows all elements
+    ├── visitor/         What visitors of a gallery host see
+    ├── locales/         Translations
     ├── components/      Parts used in several places, and dialogs in modals/
     └── shared/          Requests in api/, hooks, icons, theme
 ```

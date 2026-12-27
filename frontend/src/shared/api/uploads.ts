@@ -3,6 +3,7 @@ import { requireBase } from './base'
 import { errorFrom, request } from './request'
 import { send } from './send'
 import { fromServer, t } from '../i18n'
+import { placeOf } from '../windowFolder'
 
 export type InitUploadPayload = {
   filename: string
@@ -153,16 +154,60 @@ export async function putUpload(
   token: string,
   onProgress?: (sent: number) => void,
   offset = 0,
-  finish = false
+  finish = false,
+  signal?: AbortSignal
 ): Promise<PutUploadResponse> {
-  if (!sendsInParts()) return putPart(assetId, file, token, onProgress, offset, finish)
+  const place = placeOf(file)
+  if (place) return takeFromWindow(assetId, file.size, place, token, onProgress, offset, finish)
+  if (!sendsInParts())
+    return putPart(assetId, file, token, onProgress, offset, finish, offset > 0, signal)
   let start = offset
   for (; start + PART_BYTES < file.size; start += PART_BYTES) {
     // Never without an offset: that would announce the whole file.
-    await putPart(assetId, file.slice(0, start + PART_BYTES), token, onProgress, start, false, true)
+    await putPart(
+      assetId,
+      file.slice(0, start + PART_BYTES),
+      token,
+      onProgress,
+      start,
+      false,
+      true,
+      signal
+    )
     onProgress?.(start + PART_BYTES)
   }
-  return putPart(assetId, file, token, onProgress, start, finish, true)
+  return putPart(assetId, file, token, onProgress, start, finish, true, signal)
+}
+
+/** Small enough to see how far a video is, and that a pause does not take long. */
+const COPIED_BYTES = 64 * 1024 * 1024
+
+/** The server on this computer takes the file from the folder itself. */
+async function takeFromWindow(
+  assetId: string,
+  size: number,
+  place: { folder: string; path: string },
+  token: string,
+  onProgress: ((sent: number) => void) | undefined,
+  offset: number,
+  finish: boolean
+): Promise<PutUploadResponse> {
+  for (let start = offset; ; start += COPIED_BYTES) {
+    const last = start + COPIED_BYTES >= size
+    const answer = await request<PutUploadResponse>(`/v1/uploads/${assetId}/from-window`, {
+      method: 'POST',
+      headers: { 'X-Upload-Token': token },
+      body: JSON.stringify({
+        ...place,
+        offset: start,
+        // The rest without a limit, so that the server sees a file that has grown.
+        length: last ? undefined : COPIED_BYTES,
+        finish: finish && last,
+      }),
+    })
+    onProgress?.(answer.bytes)
+    if (last) return answer
+  }
 }
 
 function putPart(
@@ -172,8 +217,10 @@ function putPart(
   onProgress: ((sent: number) => void) | undefined,
   offset: number,
   finish: boolean,
-  isPart = offset > 0
+  isPart: boolean,
+  signal?: AbortSignal
 ): Promise<PutUploadResponse> {
+  if (signal?.aborted) return Promise.reject(new DOMException(t('Cancelled'), 'AbortError'))
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest()
     xhr.open('PUT', requireBase(`/v1/uploads/${assetId}`))
@@ -187,6 +234,10 @@ function putPart(
     xhr.onerror = () => {
       reject(new Error(t('Network error while uploading file')))
     }
+    const stop = () => xhr.abort()
+    signal?.addEventListener('abort', stop)
+    xhr.onloadend = () => signal?.removeEventListener('abort', stop)
+    xhr.onabort = () => reject(new DOMException(t('Cancelled'), 'AbortError'))
 
     xhr.onload = async () => {
       const status = xhr.status

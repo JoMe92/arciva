@@ -24,7 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, photo_owner, schemas
 from ..originals import OriginalLost, OriginalsUnavailable
-from ..storage import PosixStorage
+from ..storage import PosixStorage, has_content
 from . import helpers, leases, photo_scan, raw_development, recognition_models
 from . import makings, renderings, thing_kinds
 from .derivatives import DERIVATIVE_SIZES, RAW_PREVIEW_VARIANT
@@ -90,7 +90,7 @@ class _Strict(BaseModel):
 class _DevelopedAnswer(_Strict):
     width: int = Field(ge=1, le=100_000)
     height: int = Field(ge=1, le=100_000)
-    pixel_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    pixel_hash: str | None = Field(pattern=r"^[0-9a-f]{64}$")
 
 
 async def _develop_task(db: AsyncSession, held: Held) -> Task | None:
@@ -181,7 +181,7 @@ def _checked_box(box: _Box | None) -> recognition_models.Box | None:
 def _read_seen(answer: dict[str, Any]) -> list[Seen]:
     seen = []
     for one in _LookAnswer.model_validate(answer).seen:
-        kind = thing_kinds.kind_of(one.label) if one.label else photo_scan.WHOLE
+        kind = thing_kinds.kind_of(one.label) if one.label else thing_kinds.WHOLE
         if one.kind != kind:
             raise WrongResult("An unknown kind of thing.")
         seen.append(
@@ -252,7 +252,7 @@ async def _render_task(db: AsyncSession, held: Held) -> Task | None:
     if files is None:
         await leases.give_back(db, held)
         return None
-    if not all([await asyncio.to_thread(path.is_file) for path in files.values()]):
+    if not all([await asyncio.to_thread(has_content, path) for path in files.values()]):
         await leases.leave_to_server(db, held, "A file is missing.")
         return None
     return Task(await renderings.details_of(db, held), files)

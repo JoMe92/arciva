@@ -1,6 +1,6 @@
 {
   "name": "arciva-frontend",
-  "version": "0.52.0",
+  "version": "0.54.0",
   "private": true,
   "dependencies": {
     "@JoMe92/quickfix-renderer": "^0.7.0",
@@ -10,6 +10,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.8",
+    "thumbhash": "0.1.1",
     "workbox-window": "^7.4.1"
   },
   "devDependencies": {
@@ -42,6 +43,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:gallery": "tsc -b && vite build --config vite.gallery.config.ts",
     "preview": "vite preview",
     "lint": "eslint .",
     "format": "prettier -w .",

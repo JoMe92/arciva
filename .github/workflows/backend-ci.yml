@@ -6,12 +6,16 @@ on:
     paths:
       - 'backend/**'
       - 'native/**'
+      - 'mobile/android/app/src/main/kotlin/io/github/jome92/arciva/ServerRequests.kt'
+      - '.github/actions/native-module/**'
       - '.github/workflows/backend-ci.yml'
   push:
     branches: [ main, develop ]
     paths:
       - 'backend/**'
       - 'native/**'
+      - 'mobile/android/app/src/main/kotlin/io/github/jome92/arciva/ServerRequests.kt'
+      - '.github/actions/native-module/**'
       - '.github/workflows/backend-ci.yml'
 
 permissions:
@@ -56,7 +60,9 @@ jobs:
         with:
           python-version: '3.12'
           cache: 'pip'
-          cache-dependency-path: backend/requirements.txt
+          cache-dependency-path: |
+            backend/requirements.txt
+            backend/requirements-tests.txt
 
       # The one of the distribution is not safe, so Arciva refuses to copy tags with it.
       - name: Install exiftool
@@ -68,10 +74,12 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install --require-hashes -r requirements.txt
+          pip install --require-hashes -r requirements.txt -r requirements-tests.txt
           pip install flake8 black==24.3.0
 
+      # For the checks below. Tests with the other database need only the finished module.
       - name: Cache Rust build
+        if: matrix.database == 'SQLite'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -90,7 +98,9 @@ jobs:
           cargo test --locked
 
       - name: Install native module
-        run: pip install ../native
+        uses: ./.github/actions/native-module
+        with:
+          cache: 'true'
 
       - name: Lint with flake8
         if: matrix.database == 'SQLite'
@@ -101,7 +111,9 @@ jobs:
         run: black --check .
 
       - name: Run tests
-        run: pytest -q
+        run: |
+          pytest -q --durations=15 -n auto --dist loadfile -m "not alone"
+          pytest -q -m alone
         env:
           # All tests with one database. With SQLite, those of the schema use both.
           TEST_DATABASE_URL: ${{ matrix.database == 'PostgreSQL' && env.SERVER || '' }}

@@ -1,0 +1,3759 @@
+{
+ "photos": [
+  {
+   "id": "11111111-0000-4000-a000-000000000000",
+   "name": "PXL_1.jpg",
+   "type": "image/jpeg",
+   "width": 4000,
+   "height": 3000,
+   "taken": "2026-06-01T12:00:00",
+   "added": "2026-06-02T08:00:00Z"
+  },
+  {
+   "id": "22222222-0000-4000-a000-000000000000",
+   "name": "PXL_2.dng",
+   "type": "image/x-adobe-dng",
+   "width": 4000,
+   "height": 3000,
+   "taken": "2026-06-03T09:30:00",
+   "added": "2026-06-03T10:00:00Z"
+  },
+  {
+   "id": "33333333-0000-4000-a000-000000000000",
+   "name": "VID_3.mp4",
+   "type": "video/mp4",
+   "width": 1920,
+   "height": 1080,
+   "taken": "2026-05-20T18:15:00",
+   "added": "2026-06-03T10:00:01Z"
+  },
+  {
+   "id": "44444444-0000-4000-a000-000000000000",
+   "name": "IMG_4.JPG",
+   "type": "image/jpeg",
+   "width": 3000,
+   "height": 4000,
+   "taken": "2025-12-24T20:00:00",
+   "added": "2026-06-03T10:00:02Z"
+  },
+  {
+   "id": "55555555-0000-4000-a000-000000000000",
+   "name": "IMG_5.png",
+   "type": "image/png",
+   "width": 1080,
+   "height": 2400,
+   "taken": "2025-12-24T20:00:00",
+   "added": "2026-06-03T10:00:03Z"
+  }
+ ],
+ "questions": [
+  {
+   "name": "make a project with an ID",
+   "method": "POST",
+   "path": "/v1/projects",
+   "body": {
+    "id": "aaaaaaaa-0000-4000-a000-000000000000",
+    "title": "Trip",
+    "client": "Anna",
+    "tags": [
+     "sea"
+    ]
+   },
+   "status": 201,
+   "answer": {
+    "id": "aaaaaaaa-0000-4000-a000-000000000000",
+    "title": "Trip",
+    "client": "Anna",
+    "note": null,
+    "created_at": "*",
+    "updated_at": "*",
+    "asset_count": 0,
+    "preview_images": [],
+    "stack_pairs_enabled": false,
+    "tags": [
+     "sea"
+    ],
+    "archived": false
+   }
+  },
+  {
+   "name": "make it again",
+   "method": "POST",
+   "path": "/v1/projects",
+   "body": {
+    "id": "aaaaaaaa-0000-4000-a000-000000000000",
+    "title": "Other"
+   },
+   "status": 201,
+   "answer": {
+    "id": "aaaaaaaa-0000-4000-a000-000000000000",
+    "title": "Trip",
+    "client": "Anna",
+    "note": null,
+    "created_at": "*",
+    "updated_at": "*",
+    "asset_count": 0,
+    "preview_images": [],
+    "stack_pairs_enabled": false,
+    "tags": [
+     "sea"
+    ],
+    "archived": false
+   }
+  },
+  {
+   "name": "an empty project",
+   "method": "GET",
+   "path": "/v1/projects/aaaaaaaa-0000-4000-a000-000000000000",
+   "status": 200,
+   "answer": {
+    "id": "aaaaaaaa-0000-4000-a000-000000000000",
+    "title": "Trip",
+    "client": "Anna",
+    "note": null,
+    "created_at": "*",
+    "updated_at": "*",
+    "asset_count": 0,
+    "preview_images": [],
+    "stack_pairs_enabled": false,
+    "tags": [
+     "sea"
+    ],
+    "archived": false
+   }
+  },
+  {
+   "name": "its photos",
+   "method": "GET",
+   "path": "/v1/projects/aaaaaaaa-0000-4000-a000-000000000000/assets?sort=newest",
+   "status": 200,
+   "answer": []
+  },
+  {
+   "name": "add a photo",
+   "method": "POST",
+   "path": "/v1/projects/aaaaaaaa-0000-4000-a000-000000000000/assets:link",
+   "body": {
+    "asset_ids": [
+     "11111111-0000-4000-a000-000000000000"
+    ]
+   },
+   "status": 200,
+   "answer": {
+    "linked": 1,
+    "duplicates": 0,
+    "items": [
+     {
+      "id": "11111111-0000-4000-a000-000000000000",
+      "status": "READY",
+      "taken_at": "2026-06-01T12:00:00Z",
+      "thumb_url": null,
+      "medium_url": null,
+      "grid_url": null,
+      "preview_url": null,
+      "original_filename": "PXL_1.jpg",
+      "metadata_warnings": [],
+      "created_at": "*",
+      "width": 4000,
+      "height": 3000,
+      "is_preview": false,
+      "preview_order": null,
+      "basename": "PXL_1",
+      "pair_id": null,
+      "pair_role": null,
+      "paired_asset_id": null,
+      "paired_asset_type": null,
+      "stack_primary_asset_id": "11111111-0000-4000-a000-000000000000",
+      "rating": 0,
+      "color_label": "None",
+      "picked": false,
+      "rejected": false,
+      "metadata_source_project_id": null,
+      "metadata_state": null,
+      "exported": false,
+      "turn": 0,
+      "source": "phone",
+      "kind": null,
+      "placeholder": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "add another one",
+   "method": "POST",
+   "path": "/v1/projects/aaaaaaaa-0000-4000-a000-000000000000/assets:link",
+   "body": {
+    "asset_ids": [
+     "22222222-0000-4000-a000-000000000000"
+    ]
+   },
+   "status": 200,
+   "answer": {
+    "linked": 1,
+    "duplicates": 0,
+    "items": [
+     {
+      "id": "22222222-0000-4000-a000-000000000000",
+      "status": "READY",
+      "taken_at": "2026-06-03T09:30:00Z",
+      "thumb_url": null,
+      "medium_url": null,
+      "grid_url": null,
+      "preview_url": null,
+      "original_filename": "PXL_2.dng",
+      "metadata_warnings": [],
+      "created_at": "*",
+      "width": 4000,
+      "height": 3000,
+      "is_preview": false,
+      "preview_order": null,
+      "basename": "PXL_2",
+      "pair_id": null,
+      "pair_role": null,
+      "paired_asset_id": null,
+      "paired_asset_type": null,
+      "stack_primary_asset_id": "22222222-0000-4000-a000-000000000000",
+      "rating": 0,
+      "color_label": "None",
+      "picked": false,
+      "rejected": false,
+      "metadata_source_project_id": null,
+      "metadata_state": null,
+      "exported": false,
+      "turn": 0,
+      "source": "phone",
+      "kind": null,
+      "placeholder": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "add one that is there",
+   "method": "POST",
+   "path": "/v1/projects/aaaaaaaa-0000-4000-a000-000000000000/assets:link",
+   "body": {
+    "asset_ids": [
+     "33333333-0000-4000-a000-000000000000",
+     "11111111-0000-4000-a000-000000000000"
+    ]
+   },
+   "status": 200,
+   "answer": {
+    "linked": 1,
+    "duplicates": 1,
+    "items": [
+     {
+      "id": "33333333-0000-4000-a000-000000000000",
+      "status": "READY",
+      "taken_at": "2026-05-20T18:15:00Z",
+      "thumb_url": null,
+      "medium_url": null,
+      "grid_url": null,
+      "preview_url": null,
+      "original_filename": "VID_3.mp4",
+      "metadata_warnings": [],
+      "created_at": "*",
+      "width": 1920,
+      "height": 1080,
+      "is_preview": false,
+      "preview_order": null,
+      "basename": "VID_3",
+      "pair_id": null,
+      "pair_role": null,
+      "paired_asset_id": null,
+      "paired_asset_type": null,
+      "stack_primary_asset_id": "33333333-0000-4000-a000-000000000000",
+      "rating": 0,
+      "color_label": "None",
+      "picked": false,
+      "rejected": false,
+      "metadata_source_project_id": null,
+      "metadata_state": null,
+      "exported": false,
+      "turn": 0,
+      "source": "phone",
+      "kind": null,
+      "placeholder": null
+     },
+     {
+      "id": "11111111-0000-4000-a000-000000000000",
+      "status": "READY",
+      "taken_at": "2026-06-01T12:00:00Z",
+      "thumb_url": null,
+      "medium_url": null,
+      "grid_url": null,
+      "preview_url": null,
+      "original_filename": "PXL_1.jpg",
+      "metadata_warnings": [],
+      "created_at": "*",
+      "width": 4000,
+      "height": 3000,
+      "is_preview": false,
+      "preview_order": null,
+      "basename": "PXL_1",
+      "pair_id": null,
+      "pair_role": null,
+      "paired_asset_id": null,
+      "paired_asset_type": null,
+      "stack_primary_asset_id": "11111111-0000-4000-a000-000000000000",
+      "rating": 0,
+      "color_label": "None",
+      "picked": false,
+      "rejected": false,
+      "metadata_source_project_id": null,
+      "metadata_state": null,
+      "exported": false,
+      "turn": 0,
+      "source": "phone",
+      "kind": null,
+      "placeholder": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "add an unknown one",
+   "method": "POST",
+   "path": "/v1/projects/aaaaaaaa-0000-4000-a000-000000000000/assets:link",
+   "body": {
+    "asset_ids": [
+     "ffffffff-0000-4000-a000-000000000000"
+    ]
+   },
+   "status": 404,
+   "answer": {
+    "detail": "assets not found: [UUID('ffffffff-0000-4000-a000-000000000000')]"
+   }
+  },
+  {
+   "name": "add to an unknown project",
+   "method": "POST",
+   "path": "/v1/projects/ffffffff-0000-4000-a000-000000000000/assets:link",
+   "body": {
+    "asset_ids": [
+     "11111111-0000-4000-a000-000000000000"
+    ]
+   },
+   "status": 404,
+   "answer": {
+    "detail": "Project not found"
+   }
+  },
+  {
+   "name": "photos, newest",
+   "method": "GET",
+   "path": "/v1/projects/aaaaaaaa-0000-4000-a000-000000000000/assets?sort=newest",
+   "status": 200,
+   "answer": [
+    {
+     "id": "22222222-0000-4000-a000-000000000000",
+     "status": "READY",
+     "taken_at": "2026-06-03T09:30:00Z",
+     "original_filename": "PXL_2.dng",
+     "metadata_warnings": [],
+     "created_at": "*",
+     "width": 4000,
+     "height": 3000,
+     "is_preview": false,
+     "basename": "PXL_2",
+     "stack_primary_asset_id": "22222222-0000-4000-a000-000000000000",
+     "rating": 0,
+     "color_label": "None",
+     "picked": false,
+     "rejected": false,
+     "exported": false,
+     "turn": 0,
+     "source": "phone"
+    },
+    {
+     "id": "11111111-0000-4000-a000-000000000000",
+     "status": "READY",
+     "taken_at": "2026-06-01T12:00:00Z",
+     "original_filename": "PXL_1.jpg",
+     "metadata_warnings": [],
+     "created_at": "*",
+     "width": 4000,
+     "height": 3000,
+     "is_preview": false,
+     "basename": "PXL_1",
+     "stack_primary_asset_id": "11111111-0000-4000-a000-000000000000",
+     "rating": 0,
+     "color_label": "None",
+     "picked": false,
+     "rejected": false,
+     "exported": false,
+     "turn": 0,
+     "source": "phone"
+    },
+    {
+     "id": "33333333-0000-4000-a000-000000000000",
+     "status": "READY",
+     "taken_at": "2026-05-20T18:15:00Z",
+     "original_filename": "VID_3.mp4",
+     "metadata_warnings": [],
+     "created_at": "*",
+     "width": 1920,
+     "height": 1080,
+     "is_preview": false,
+     "basename": "VID_3",
+     "stack_primary_asset_id": "33333333-0000-4000-a000-000000000000",
+     "rating": 0,
+     "color_label": "None",
+     "picked": false,
+     "rejected": false,
+     "exported": false,
+     "turn": 0,
+     "source": "phone"
+    }
+   ]
+  },
+  {
+   "name": "photos, oldest",
+   "method": "GET",
+   "path": "/v1/projects/aaaaaaaa-0000-4000-a000-000000000000/assets?sort=oldest",
+   "status": 200,
+   "answer": [
+    {
+     "id": "33333333-0000-4000-a000-000000000000",
+     "status": "READY",
+     "taken_at": "2026-05-20T18:15:00Z",
+     "original_filename": "VID_3.mp4",
+     "metadata_warnings": [],
+     "created_at": "*",
+     "width": 1920,
+     "height": 1080,
+     "is_preview": false,
+     "basename": "VID_3",
+     "stack_primary_asset_id": "33333333-0000-4000-a000-000000000000",
+     "rating": 0,
+     "color_label": "None",
+     "picked": false,
+     "rejected": false,
+     "exported": false,
+     "turn": 0,
+     "source": "phone"
+    },
+    {
+     "id": "11111111-0000-4000-a000-000000000000",
+     "status": "READY",
+     "taken_at": "2026-06-01T12:00:00Z",
+     "original_filename": "PXL_1.jpg",
+     "metadata_warnings": [],
+     "created_at": "*",
+     "width": 4000,
+     "height": 3000,
+     "is_preview": false,
+     "basename": "PXL_1",
+     "stack_primary_asset_id": "11111111-0000-4000-a000-000000000000",
+     "rating": 0,
+     "color_label": "None",
+     "picked": false,
+     "rejected": false,
+     "exported": false,
+     "turn": 0,
+     "source": "phone"
+    },
+    {
+     "id": "22222222-0000-4000-a000-000000000000",
+     "status": "READY",
+     "taken_at": "2026-06-03T09:30:00Z",
+     "original_filename": "PXL_2.dng",
+     "metadata_warnings": [],
+     "created_at": "*",
+     "width": 4000,
+     "height": 3000,
+     "is_preview": false,
+     "basename": "PXL_2",
+     "stack_primary_asset_id": "22222222-0000-4000-a000-000000000000",
+     "rating": 0,
+     "color_label": "None",
+     "picked": false,
+     "rejected": false,
+     "exported": false,
+     "turn": 0,
+     "source": "phone"
+    }
+   ]
+  },
+  {
+   "name": "photos, added",
+   "method": "GET",
+   "path": "/v1/projects/aaaaaaaa-0000-4000-a000-000000000000/assets?sort=added",
+   "status": 200,
+   "answer": [
+    {
+     "id": "33333333-0000-4000-a000-000000000000",
+     "status": "READY",
+     "taken_at": "2026-05-20T18:15:00Z",
+     "original_filename": "VID_3.mp4",
+     "metadata_warnings": [],
+     "created_at": "*",
+     "width": 1920,
+     "height": 1080,
+     "is_preview": false,
+     "basename": "VID_3",
+     "stack_primary_asset_id": "33333333-0000-4000-a000-000000000000",
+     "rating": 0,
+     "color_label": "None",
+     "picked": false,
+     "rejected": false,
+     "exported": false,
+     "turn": 0,
+     "source": "phone"
+    },
+    {
+     "id": "22222222-0000-4000-a000-000000000000",
+     "status": "READY",
+     "taken_at": "2026-06-03T09:30:00Z",
+     "original_filename": "PXL_2.dng",
+     "metadata_warnings": [],
+     "created_at": "*",
+     "width": 4000,
+     "height": 3000,
+     "is_preview": false,
+     "basename": "PXL_2",
+     "stack_primary_asset_id": "22222222-0000-4000-a000-000000000000",
+     "rating": 0,
+     "color_label": "None",
+     "picked": false,
+     "rejected": false,
+     "exported": false,
+     "turn": 0,
+     "source": "phone"
+    },
+    {
+     "id": "11111111-0000-4000-a000-000000000000",
+     "status": "READY",
+     "taken_at": "2026-06-01T12:00:00Z",
+     "original_filename": "PXL_1.jpg",
+     "metadata_warnings": [],
+     "created_at": "*",
+     "width": 4000,
+     "height": 3000,
+     "is_preview": false,
+     "basename": "PXL_1",
+     "stack_primary_asset_id": "11111111-0000-4000-a000-000000000000",
+     "rating": 0,
+     "color_label": "None",
+     "picked": false,
+     "rejected": false,
+     "exported": false,
+     "turn": 0,
+     "source": "phone"
+    }
+   ]
+  },
+  {
+   "name": "photos, name",
+   "method": "GET",
+   "path": "/v1/projects/aaaaaaaa-0000-4000-a000-000000000000/assets?sort=name",
+   "status": 200,
+   "answer": [
+    {
+     "id": "11111111-0000-4000-a000-000000000000",
+     "status": "READY",
+     "taken_at": "2026-06-01T12:00:00Z",
+     "original_filename": "PXL_1.jpg",
+     "metadata_warnings": [],
+     "created_at": "*",
+     "width": 4000,
+     "height": 3000,
+     "is_preview": false,
+     "basename": "PXL_1",
+     "stack_primary_asset_id": "11111111-0000-4000-a000-000000000000",
+     "rating": 0,
+     "color_label": "None",
+     "picked": false,
+     "rejected": false,
+     "exported": false,
+     "turn": 0,
+     "source": "phone"
+    },
+    {
+     "id": "22222222-0000-4000-a000-000000000000",
+     "status": "READY",
+     "taken_at": "2026-06-03T09:30:00Z",
+     "original_filename": "PXL_2.dng",
+     "metadata_warnings": [],
+     "created_at": "*",
+     "width": 4000,
+     "height": 3000,
+     "is_preview": false,
+     "basename": "PXL_2",
+     "stack_primary_asset_id": "22222222-0000-4000-a000-000000000000",
+     "rating": 0,
+     "color_label": "None",
+     "picked": false,
+     "rejected": false,
+     "exported": false,
+     "turn": 0,
+     "source": "phone"
+    },
+    {
+     "id": "33333333-0000-4000-a000-000000000000",
+     "status": "READY",
+     "taken_at": "2026-05-20T18:15:00Z",
+     "original_filename": "VID_3.mp4",
+     "metadata_warnings": [],
+     "created_at": "*",
+     "width": 1920,
+     "height": 1080,
+     "is_preview": false,
+     "basename": "VID_3",
+     "stack_primary_asset_id": "33333333-0000-4000-a000-000000000000",
+     "rating": 0,
+     "color_label": "None",
+     "picked": false,
+     "rejected": false,
+     "exported": false,
+     "turn": 0,
+     "source": "phone"
+    }
+   ]
+  },
+  {
+   "name": "the first ones",
+   "method": "GET",
+   "path": "/v1/projects/aaaaaaaa-0000-4000-a000-000000000000/assets?sort=newest&limit=2",
+   "status": 200,
+   "answer": [
+    {
+     "id": "22222222-0000-4000-a000-000000000000",
+     "status": "READY",
+     "taken_at": "2026-06-03T09:30:00Z",
+     "original_filename": "PXL_2.dng",
+     "metadata_warnings": [],
+     "created_at": "*",
+     "width": 4000,
+     "height": 3000,
+     "is_preview": false,
+     "basename": "PXL_2",
+     "stack_primary_asset_id": "22222222-0000-4000-a000-000000000000",
+     "rating": 0,
+     "color_label": "None",
+     "picked": false,
+     "rejected": false,
+     "exported": false,
+     "turn": 0,
+     "source": "phone"
+    },
+    {
+     "id": "11111111-0000-4000-a000-000000000000",
+     "status": "READY",
+     "taken_at": "2026-06-01T12:00:00Z",
+     "original_filename": "PXL_1.jpg",
+     "metadata_warnings": [],
+     "created_at": "*",
+     "width": 4000,
+     "height": 3000,
+     "is_preview": false,
+     "basename": "PXL_1",
+     "stack_primary_asset_id": "11111111-0000-4000-a000-000000000000",
+     "rating": 0,
+     "color_label": "None",
+     "picked": false,
+     "rejected": false,
+     "exported": false,
+     "turn": 0,
+     "source": "phone"
+    }
+   ]
+  },
+  {
+   "name": "their order",
+   "method": "GET",
+   "path": "/v1/projects/aaaaaaaa-0000-4000-a000-000000000000/assets/order?sort=oldest",
+   "status": 200,
+   "answer": [
+    "33333333-0000-4000-a000-000000000000",
+    "11111111-0000-4000-a000-000000000000",
+    "22222222-0000-4000-a000-000000000000"
+   ]
+  },
+  {
+   "name": "all changes",
+   "method": "GET",
+   "path": "/v1/projects/aaaaaaaa-0000-4000-a000-000000000000/assets/changes?sort=newest",
+   "status": 200,
+   "answer": {
+    "until": "*",
+    "complete": true,
+    "processing": 0,
+    "developing": 0,
+    "total": 3,
+    "items": []
+   }
+  },
+  {
+   "name": "photos of an unknown project",
+   "method": "GET",
+   "path": "/v1/projects/ffffffff-0000-4000-a000-000000000000/assets",
+   "status": 404,
+   "answer": {
+    "detail": "Project not found"
+   }
+  },
+  {
+   "name": "stars and a label",
+   "method": "POST",
+   "path": "/v1/projects/aaaaaaaa-0000-4000-a000-000000000000/assets/interactions:apply",
+   "body": {
+    "asset_ids": [
+     "11111111-0000-4000-a000-000000000000",
+     "22222222-0000-4000-a000-000000000000"
+    ],
+    "rating": 3,
+    "color_label": "Red"
+   },
+   "status": 200,
+   "answer": {
+    "items": [
+     {
+      "id": "11111111-0000-4000-a000-000000000000",
+      "status": "READY",
+      "taken_at": "2026-06-01T12:00:00Z",
+      "thumb_url": null,
+      "medium_url": null,
+      "grid_url": null,
+      "preview_url": null,
+      "original_filename": "PXL_1.jpg",
+      "metadata_warnings": [],
+      "created_at": "*",
+      "width": 4000,
+      "height": 3000,
+      "is_preview": false,
+      "preview_order": null,
+      "basename": "PXL_1",
+      "pair_id": null,
+      "pair_role": null,
+      "paired_asset_id": null,
+      "paired_asset_type": null,
+      "stack_primary_asset_id": "11111111-0000-4000-a000-000000000000",
+      "rating": 3,
+      "color_label": "Red",
+      "picked": false,
+      "rejected": false,
+      "metadata_source_project_id": null,
+      "metadata_state": null,
+      "exported": false,
+      "turn": 0,
+      "source": "phone",
+      "kind": null,
+      "placeholder": null
+     },
+     {
+      "id": "22222222-0000-4000-a000-000000000000",
+      "status": "READY",
+      "taken_at": "2026-06-03T09:30:00Z",
+      "thumb_url": null,
+      "medium_url": null,
+      "grid_url": null,
+      "preview_url": null,
+      "original_filename": "PXL_2.dng",
+      "metadata_warnings": [],
+      "created_at": "*",
+      "width": 4000,
+      "height": 3000,
+      "is_preview": false,
+      "preview_order": null,
+      "basename": "PXL_2",
+      "pair_id": null,
+      "pair_role": null,
+      "paired_asset_id": null,
+      "paired_asset_type": null,
+      "stack_primary_asset_id": "22222222-0000-4000-a000-000000000000",
+      "rating": 3,
+      "color_label": "Red",
+      "picked": false,
+      "rejected": false,
+      "metadata_source_project_id": null,
+      "metadata_state": null,
+      "exported": false,
+      "turn": 0,
+      "source": "phone",
+      "kind": null,
+      "placeholder": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "pick",
+   "method": "POST",
+   "path": "/v1/projects/aaaaaaaa-0000-4000-a000-000000000000/assets/interactions:apply",
+   "body": {
+    "asset_ids": [
+     "11111111-0000-4000-a000-000000000000"
+    ],
+    "picked": true
+   },
+   "status": 200,
+   "answer": {
+    "items": [
+     {
+      "id": "11111111-0000-4000-a000-000000000000",
+      "status": "READY",
+      "taken_at": "2026-06-01T12:00:00Z",
+      "thumb_url": null,
+      "medium_url": null,
+      "grid_url": null,
+      "preview_url": null,
+      "original_filename": "PXL_1.jpg",
+      "metadata_warnings": [],
+      "created_at": "*",
+      "width": 4000,
+      "height": 3000,
+      "is_preview": false,
+      "preview_order": null,
+      "basename": "PXL_1",
+      "pair_id": null,
+      "pair_role": null,
+      "paired_asset_id": null,
+      "paired_asset_type": null,
+      "stack_primary_asset_id": "11111111-0000-4000-a000-000000000000",
+      "rating": 3,
+      "color_label": "Red",
+      "picked": true,
+      "rejected": false,
+      "metadata_source_project_id": null,
+      "metadata_state": null,
+      "exported": false,
+      "turn": 0,
+      "source": "phone",
+      "kind": null,
+      "placeholder": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "reject",
+   "method": "POST",
+   "path": "/v1/projects/aaaaaaaa-0000-4000-a000-000000000000/assets/interactions:apply",
+   "body": {
+    "asset_ids": [
+     "22222222-0000-4000-a000-000000000000"
+    ],
+    "rejected": true
+   },
+   "status": 200,
+   "answer": {
+    "items": [
+     {
+      "id": "22222222-0000-4000-a000-000000000000",
+      "status": "READY",
+      "taken_at": "2026-06-03T09:30:00Z",
+      "thumb_url": null,
+      "medium_url": null,
+      "grid_url": null,
+      "preview_url": null,
+      "original_filename": "PXL_2.dng",
+      "metadata_warnings": [],
+      "created_at": "*",
+      "width": 4000,
+      "height": 3000,
+      "is_preview": false,
+      "preview_order": null,
+      "basename": "PXL_2",
+      "pair_id": null,
+      "pair_role": null,
+      "paired_asset_id": null,
+      "paired_asset_type": null,
+      "stack_primary_asset_id": "22222222-0000-4000-a000-000000000000",
+      "rating": 3,
+      "color_label": "Red",
+      "picked": false,
+      "rejected": true,
+      "metadata_source_project_id": null,
+      "metadata_state": null,
+      "exported": false,
+      "turn": 0,
+      "source": "phone",
+      "kind": null,
+      "placeholder": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "a pick replaces it",
+   "method": "POST",
+   "path": "/v1/projects/aaaaaaaa-0000-4000-a000-000000000000/assets/interactions:apply",
+   "body": {
+    "asset_ids": [
+     "22222222-0000-4000-a000-000000000000"
+    ],
+    "picked": true
+   },
+   "status": 200,
+   "answer": {
+    "items": [
+     {
+      "id": "22222222-0000-4000-a000-000000000000",
+      "status": "READY",
+      "taken_at": "2026-06-03T09:30:00Z",
+      "thumb_url": null,
+      "medium_url": null,
+      "grid_url": null,
+      "preview_url": null,
+      "original_filename": "PXL_2.dng",
+      "metadata_warnings": [],
+      "created_at": "*",
+      "width": 4000,
+      "height": 3000,
+      "is_preview": false,
+      "preview_order": null,
+      "basename": "PXL_2",
+      "pair_id": null,
+      "pair_role": null,
+      "paired_asset_id": null,
+      "paired_asset_type": null,
+      "stack_primary_asset_id": "22222222-0000-4000-a000-000000000000",
+      "rating": 3,
+      "color_label": "Red",
+      "picked": true,
+      "rejected": false,
+      "metadata_source_project_id": null,
+      "metadata_state": null,
+      "exported": false,
+      "turn": 0,
+      "source": "phone",
+      "kind": null,
+      "placeholder": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "taking away an X leaves the pick",
+   "method": "POST",
+   "path": "/v1/projects/aaaaaaaa-0000-4000-a000-000000000000/assets/interactions:apply",
+   "body": {
+    "asset_ids": [
+     "22222222-0000-4000-a000-000000000000"
+    ],
+    "rejected": false
+   },
+   "status": 200,
+   "answer": {
+    "items": [
+     {
+      "id": "22222222-0000-4000-a000-000000000000",
+      "status": "READY",
+      "taken_at": "2026-06-03T09:30:00Z",
+      "thumb_url": null,
+      "medium_url": null,
+      "grid_url": null,
+      "preview_url": null,
+      "original_filename": "PXL_2.dng",
+      "metadata_warnings": [],
+      "created_at": "*",
+      "width": 4000,
+      "height": 3000,
+      "is_preview": false,
+      "preview_order": null,
+      "basename": "PXL_2",
+      "pair_id": null,
+      "pair_role": null,
+      "paired_asset_id": null,
+      "paired_asset_type": null,
+      "stack_primary_asset_id": "22222222-0000-4000-a000-000000000000",
+      "rating": 3,
+      "color_label": "Red",
+      "picked": true,
+      "rejected": false,
+      "metadata_source_project_id": null,
+      "metadata_state": null,
+      "exported": false,
+      "turn": 0,
+      "source": "phone",
+      "kind": null,
+      "placeholder": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "take away the pick",
+   "method": "POST",
+   "path": "/v1/projects/aaaaaaaa-0000-4000-a000-000000000000/assets/interactions:apply",
+   "body": {
+    "asset_ids": [
+     "22222222-0000-4000-a000-000000000000"
+    ],
+    "picked": false
+   },
+   "status": 200,
+   "answer": {
+    "items": [
+     {
+      "id": "22222222-0000-4000-a000-000000000000",
+      "status": "READY",
+      "taken_at": "2026-06-03T09:30:00Z",
+      "thumb_url": null,
+      "medium_url": null,
+      "grid_url": null,
+      "preview_url": null,
+      "original_filename": "PXL_2.dng",
+      "metadata_warnings": [],
+      "created_at": "*",
+      "width": 4000,
+      "height": 3000,
+      "is_preview": false,
+      "preview_order": null,
+      "basename": "PXL_2",
+      "pair_id": null,
+      "pair_role": null,
+      "paired_asset_id": null,
+      "paired_asset_type": null,
+      "stack_primary_asset_id": "22222222-0000-4000-a000-000000000000",
+      "rating": 3,
+      "color_label": "Red",
+      "picked": false,
+      "rejected": false,
+      "metadata_source_project_id": null,
+      "metadata_state": null,
+      "exported": false,
+      "turn": 0,
+      "source": "phone",
+      "kind": null,
+      "placeholder": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "a photo that is not in the project",
+   "method": "POST",
+   "path": "/v1/projects/aaaaaaaa-0000-4000-a000-000000000000/assets/interactions:apply",
+   "body": {
+    "asset_ids": [
+     "44444444-0000-4000-a000-000000000000"
+    ],
+    "rating": 1
+   },
+   "status": 404,
+   "answer": {
+    "detail": "assets not linked to project: ['44444444-0000-4000-a000-000000000000']"
+   }
+  },
+  {
+   "name": "edits",
+   "method": "POST",
+   "path": "/v1/projects/aaaaaaaa-0000-4000-a000-000000000000/assets/quick-fix:batch",
+   "body": {
+    "items": [
+     {
+      "asset_id": "11111111-0000-4000-a000-000000000000",
+      "adjustments": {
+       "exposure": {
+        "exposure": 0.5,
+        "contrast": 1.1
+       }
+      }
+     },
+     {
+      "asset_id": "44444444-0000-4000-a000-000000000000",
+      "adjustments": {
+       "exposure": {
+        "exposure": 0.5,
+        "contrast": 1.1
+       }
+      }
+     }
+    ]
+   },
+   "status": 200,
+   "answer": {
+    "items": [
+     {
+      "id": "11111111-0000-4000-a000-000000000000",
+      "status": "READY",
+      "taken_at": "2026-06-01T12:00:00Z",
+      "thumb_url": null,
+      "medium_url": null,
+      "grid_url": null,
+      "preview_url": null,
+      "original_filename": "PXL_1.jpg",
+      "metadata_warnings": [],
+      "created_at": "*",
+      "width": 4000,
+      "height": 3000,
+      "is_preview": false,
+      "preview_order": null,
+      "basename": "PXL_1",
+      "pair_id": null,
+      "pair_role": null,
+      "paired_asset_id": null,
+      "paired_asset_type": null,
+      "stack_primary_asset_id": "11111111-0000-4000-a000-000000000000",
+      "rating": 3,
+      "color_label": "Red",
+      "picked": true,
+      "rejected": false,
+      "metadata_source_project_id": null,
+      "metadata_state": {
+       "edits": {
+        "quick_fix": {
+         "exposure": {
+          "exposure": 0.5,
+          "contrast": 1.1,
+          "highlights": 0.0,
+          "shadows": 0.0,
+          "whites": 0.0,
+          "blacks": 0.0,
+          "brightness": 0.0
+         }
+        }
+       }
+      },
+      "exported": false,
+      "turn": 0,
+      "source": "phone",
+      "kind": null,
+      "placeholder": null
+     }
+    ],
+    "refused": [
+     {
+      "asset_id": "44444444-0000-4000-a000-000000000000",
+      "reason": "The photo is no longer in this project."
+     }
+    ]
+   }
+  },
+  {
+   "name": "edits that replace them",
+   "method": "POST",
+   "path": "/v1/projects/aaaaaaaa-0000-4000-a000-000000000000/assets/quick-fix:batch",
+   "body": {
+    "items": [
+     {
+      "asset_id": "11111111-0000-4000-a000-000000000000",
+      "adjustments": {
+       "grain": {
+        "amount": 0.4,
+        "size": "fine"
+       },
+       "layers": [],
+       "retouch": [],
+       "film": null
+      }
+     }
+    ]
+   },
+   "status": 200,
+   "answer": {
+    "items": [
+     {
+      "id": "11111111-0000-4000-a000-000000000000",
+      "status": "READY",
+      "taken_at": "2026-06-01T12:00:00Z",
+      "thumb_url": null,
+      "medium_url": null,
+      "grid_url": null,
+      "preview_url": null,
+      "original_filename": "PXL_1.jpg",
+      "metadata_warnings": [],
+      "created_at": "*",
+      "width": 4000,
+      "height": 3000,
+      "is_preview": false,
+      "preview_order": null,
+      "basename": "PXL_1",
+      "pair_id": null,
+      "pair_role": null,
+      "paired_asset_id": null,
+      "paired_asset_type": null,
+      "stack_primary_asset_id": "11111111-0000-4000-a000-000000000000",
+      "rating": 3,
+      "color_label": "Red",
+      "picked": true,
+      "rejected": false,
+      "metadata_source_project_id": null,
+      "metadata_state": {
+       "edits": {
+        "quick_fix": {
+         "grain": {
+          "amount": 0.4,
+          "size": "fine"
+         }
+        }
+       }
+      },
+      "exported": false,
+      "turn": 0,
+      "source": "phone",
+      "kind": null,
+      "placeholder": null
+     }
+    ],
+    "refused": []
+   }
+  },
+  {
+   "name": "old edits do not replace new ones",
+   "method": "POST",
+   "path": "/v1/projects/aaaaaaaa-0000-4000-a000-000000000000/assets/quick-fix:batch",
+   "body": {
+    "items": [
+     {
+      "asset_id": "11111111-0000-4000-a000-000000000000",
+      "adjustments": {
+       "exposure": {
+        "exposure": 0.5,
+        "contrast": 1.1
+       }
+      },
+      "age_seconds": 3600
+     }
+    ]
+   },
+   "status": 200,
+   "answer": {
+    "items": [],
+    "refused": [
+     {
+      "asset_id": "11111111-0000-4000-a000-000000000000",
+      "reason": "The photo was changed on another device meanwhile."
+     }
+    ]
+   }
+  },
+  {
+   "name": "no edits any more",
+   "method": "POST",
+   "path": "/v1/projects/aaaaaaaa-0000-4000-a000-000000000000/assets/quick-fix:batch",
+   "body": {
+    "items": [
+     {
+      "asset_id": "22222222-0000-4000-a000-000000000000",
+      "adjustments": {}
+     }
+    ]
+   },
+   "status": 200,
+   "answer": {
+    "items": [
+     {
+      "id": "22222222-0000-4000-a000-000000000000",
+      "status": "READY",
+      "taken_at": "2026-06-03T09:30:00Z",
+      "thumb_url": null,
+      "medium_url": null,
+      "grid_url": null,
+      "preview_url": null,
+      "original_filename": "PXL_2.dng",
+      "metadata_warnings": [],
+      "created_at": "*",
+      "width": 4000,
+      "height": 3000,
+      "is_preview": false,
+      "preview_order": null,
+      "basename": "PXL_2",
+      "pair_id": null,
+      "pair_role": null,
+      "paired_asset_id": null,
+      "paired_asset_type": null,
+      "stack_primary_asset_id": "22222222-0000-4000-a000-000000000000",
+      "rating": 3,
+      "color_label": "Red",
+      "picked": false,
+      "rejected": false,
+      "metadata_source_project_id": null,
+      "metadata_state": null,
+      "exported": false,
+      "turn": 0,
+      "source": "phone",
+      "kind": null,
+      "placeholder": null
+     }
+    ],
+    "refused": []
+   }
+  },
+  {
+   "name": "a photo in a project",
+   "method": "GET",
+   "path": "/v1/assets/11111111-0000-4000-a000-000000000000?project_id=aaaaaaaa-0000-4000-a000-000000000000",
+   "status": 200,
+   "answer": {
+    "id": "11111111-0000-4000-a000-000000000000",
+    "status": "READY",
+    "original_filename": "PXL_1.jpg",
+    "mime": "image/jpeg",
+    "size_bytes": 1000,
+    "width": 4000,
+    "height": 3000,
+    "taken_at": "2026-06-01T12:00:00Z",
+    "storage_uri": null,
+    "sha256": "*",
+    "reference_count": 1,
+    "queued_at": null,
+    "processing_started_at": null,
+    "completed_at": null,
+    "last_error": null,
+    "metadata_warnings": [],
+    "thumb_url": null,
+    "preview_url": null,
+    "derivatives": [],
+    "metadata": null,
+    "title": null,
+    "description": null,
+    "keywords": [],
+    "copyright": null,
+    "film": null,
+    "latitude": null,
+    "longitude": null,
+    "ai_rating": null,
+    "ai_pick": false,
+    "ai_discard": false,
+    "keep": false,
+    "rating": 3,
+    "color_label": "Red",
+    "picked": true,
+    "rejected": false,
+    "metadata_state": {
+     "id": "*",
+     "link_id": "*",
+     "project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+     "rating": 3,
+     "color_label": "Red",
+     "picked": true,
+     "rejected": false,
+     "rating_basis": null,
+     "edits": {
+      "quick_fix": {
+       "grain": {
+        "amount": 0.4,
+        "size": "fine"
+       }
+      }
+     },
+     "source_project_id": null,
+     "created_at": "*",
+     "updated_at": "*"
+    },
+    "format": "JPEG",
+    "pixel_format": null,
+    "pixel_hash": null,
+    "folders": [],
+    "exported": false,
+    "source": "phone",
+    "kind": null,
+    "placeholder": null
+   }
+  },
+  {
+   "name": "a photo without one",
+   "method": "GET",
+   "path": "/v1/assets/44444444-0000-4000-a000-000000000000",
+   "status": 200,
+   "answer": {
+    "id": "44444444-0000-4000-a000-000000000000",
+    "status": "READY",
+    "original_filename": "IMG_4.JPG",
+    "mime": "image/jpeg",
+    "size_bytes": 1000,
+    "width": 3000,
+    "height": 4000,
+    "taken_at": "2025-12-24T20:00:00Z",
+    "storage_uri": null,
+    "sha256": "*",
+    "reference_count": 1,
+    "queued_at": null,
+    "processing_started_at": null,
+    "completed_at": null,
+    "last_error": null,
+    "metadata_warnings": [],
+    "thumb_url": null,
+    "preview_url": null,
+    "derivatives": [],
+    "metadata": null,
+    "title": null,
+    "description": null,
+    "keywords": [],
+    "copyright": null,
+    "film": null,
+    "latitude": null,
+    "longitude": null,
+    "ai_rating": null,
+    "ai_pick": false,
+    "ai_discard": false,
+    "keep": false,
+    "rating": 0,
+    "color_label": "None",
+    "picked": false,
+    "rejected": false,
+    "metadata_state": null,
+    "format": "JPEG",
+    "pixel_format": null,
+    "pixel_hash": null,
+    "folders": [],
+    "exported": false,
+    "source": "phone",
+    "kind": null,
+    "placeholder": null
+   }
+  },
+  {
+   "name": "an unknown photo",
+   "method": "GET",
+   "path": "/v1/assets/ffffffff-0000-4000-a000-000000000000",
+   "status": 404,
+   "answer": {
+    "detail": "asset not found"
+   }
+  },
+  {
+   "name": "projects of a photo",
+   "method": "GET",
+   "path": "/v1/assets/11111111-0000-4000-a000-000000000000/projects",
+   "status": 200,
+   "answer": [
+    {
+     "project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+     "name": "Trip",
+     "cover_thumb": null,
+     "last_modified": "*"
+    }
+   ]
+  },
+  {
+   "name": "save a version",
+   "method": "PUT",
+   "path": "/v1/projects/aaaaaaaa-0000-4000-a000-000000000000/assets/11111111-0000-4000-a000-000000000000/versions",
+   "body": {
+    "name": " Warm  one ",
+    "adjustments": {
+     "exposure": {
+      "exposure": 0.5,
+      "contrast": 1.1
+     }
+    }
+   },
+   "status": 200,
+   "answer": {
+    "id": "*",
+    "name": "Warm one",
+    "adjustments": {
+     "exposure": {
+      "exposure": 0.5,
+      "contrast": 1.1,
+      "highlights": 0.0,
+      "shadows": 0.0,
+      "whites": 0.0,
+      "blacks": 0.0,
+      "brightness": 0.0
+     }
+    }
+   }
+  },
+  {
+   "name": "replace it",
+   "method": "PUT",
+   "path": "/v1/projects/aaaaaaaa-0000-4000-a000-000000000000/assets/11111111-0000-4000-a000-000000000000/versions",
+   "body": {
+    "name": "Warm one",
+    "adjustments": {}
+   },
+   "status": 200,
+   "answer": {
+    "id": "*",
+    "name": "Warm one",
+    "adjustments": {}
+   }
+  },
+  {
+   "name": "versions",
+   "method": "GET",
+   "path": "/v1/projects/aaaaaaaa-0000-4000-a000-000000000000/assets/11111111-0000-4000-a000-000000000000/versions",
+   "status": 200,
+   "answer": [
+    {
+     "id": "*",
+     "name": "Warm one",
+     "adjustments": {}
+    }
+   ]
+  },
+  {
+   "name": "delete an unknown version",
+   "method": "DELETE",
+   "path": "/v1/projects/aaaaaaaa-0000-4000-a000-000000000000/assets/11111111-0000-4000-a000-000000000000/versions/ffffffff-0000-4000-a000-000000000000",
+   "status": 404,
+   "answer": {
+    "detail": "Version not found"
+   }
+  },
+  {
+   "name": "versions of a photo outside the project",
+   "method": "GET",
+   "path": "/v1/projects/aaaaaaaa-0000-4000-a000-000000000000/assets/44444444-0000-4000-a000-000000000000/versions",
+   "status": 404,
+   "answer": {
+    "detail": "Photo not found in this project"
+   }
+  },
+  {
+   "name": "late marks",
+   "method": "POST",
+   "path": "/v1/device-changes",
+   "body": {
+    "device": "Phone",
+    "sent_at": "NOW",
+    "photos": [
+     {
+      "project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+      "asset_id": "11111111-0000-4000-a000-000000000000",
+      "marks": {
+       "changed_at": "NOW",
+       "base": {
+        "rating": 3
+       },
+       "now": {
+        "rating": 5
+       }
+      }
+     }
+    ]
+   },
+   "status": 200,
+   "answer": [
+    {
+     "project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+     "asset_id": "11111111-0000-4000-a000-000000000000",
+     "result": "saved",
+     "images": [],
+     "version": null
+    }
+   ]
+  },
+  {
+   "name": "marks from long ago that lose",
+   "method": "POST",
+   "path": "/v1/device-changes",
+   "body": {
+    "device": "Phone",
+    "sent_at": "NOW",
+    "photos": [
+     {
+      "project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+      "asset_id": "11111111-0000-4000-a000-000000000000",
+      "marks": {
+       "changed_at": "HOUR AGO",
+       "base": {
+        "rating": 1,
+        "color_label": "Red"
+       },
+       "now": {
+        "rating": 2,
+        "color_label": "Blue"
+       }
+      }
+     }
+    ]
+   },
+   "status": 200,
+   "answer": [
+    {
+     "project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+     "asset_id": "11111111-0000-4000-a000-000000000000",
+     "result": "saved",
+     "images": [],
+     "version": null
+    }
+   ]
+  },
+  {
+   "name": "late edits",
+   "method": "POST",
+   "path": "/v1/device-changes",
+   "body": {
+    "device": "Phone",
+    "sent_at": "NOW",
+    "photos": [
+     {
+      "project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+      "asset_id": "11111111-0000-4000-a000-000000000000",
+      "edits": {
+       "changed_at": "NOW",
+       "base": {
+        "grain": {
+         "amount": 0.4,
+         "size": "fine"
+        }
+       },
+       "now": {
+        "exposure": {
+         "exposure": 0.5,
+         "contrast": 1.1
+        }
+       },
+       "turn": 0
+      }
+     }
+    ]
+   },
+   "status": 200,
+   "answer": [
+    {
+     "project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+     "asset_id": "11111111-0000-4000-a000-000000000000",
+     "result": "saved",
+     "images": [],
+     "version": null
+    }
+   ]
+  },
+  {
+   "name": "edits from long ago that lose",
+   "method": "POST",
+   "path": "/v1/device-changes",
+   "body": {
+    "device": "Phone",
+    "sent_at": "NOW",
+    "photos": [
+     {
+      "project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+      "asset_id": "11111111-0000-4000-a000-000000000000",
+      "edits": {
+       "changed_at": "HOUR AGO",
+       "base": {
+        "grain": {
+         "amount": 0.4,
+         "size": "fine"
+        }
+       },
+       "now": {
+        "grain": {
+         "amount": 0.9,
+         "size": "fine"
+        }
+       },
+       "turn": 0
+      }
+     }
+    ]
+   },
+   "status": 200,
+   "answer": [
+    {
+     "project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+     "asset_id": "11111111-0000-4000-a000-000000000000",
+     "result": "saved",
+     "images": [],
+     "version": "Phone, *"
+    }
+   ]
+  },
+  {
+   "name": "changes of a photo outside the project",
+   "method": "POST",
+   "path": "/v1/device-changes",
+   "body": {
+    "device": "Phone",
+    "sent_at": "NOW",
+    "photos": [
+     {
+      "project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+      "asset_id": "44444444-0000-4000-a000-000000000000",
+      "marks": {
+       "changed_at": "NOW",
+       "base": {},
+       "now": {
+        "rating": 2
+       }
+      }
+     }
+    ]
+   },
+   "status": 200,
+   "answer": [
+    {
+     "project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+     "asset_id": "44444444-0000-4000-a000-000000000000",
+     "result": "gone",
+     "images": [],
+     "version": null
+    }
+   ]
+  },
+  {
+   "name": "what has become of it",
+   "method": "GET",
+   "path": "/v1/assets/11111111-0000-4000-a000-000000000000?project_id=aaaaaaaa-0000-4000-a000-000000000000",
+   "status": 200,
+   "answer": {
+    "id": "11111111-0000-4000-a000-000000000000",
+    "status": "READY",
+    "original_filename": "PXL_1.jpg",
+    "mime": "image/jpeg",
+    "size_bytes": 1000,
+    "width": 4000,
+    "height": 3000,
+    "taken_at": "2026-06-01T12:00:00Z",
+    "storage_uri": null,
+    "sha256": "*",
+    "reference_count": 1,
+    "queued_at": null,
+    "processing_started_at": null,
+    "completed_at": null,
+    "last_error": null,
+    "metadata_warnings": [],
+    "thumb_url": null,
+    "preview_url": null,
+    "derivatives": [],
+    "metadata": null,
+    "title": null,
+    "description": null,
+    "keywords": [],
+    "copyright": null,
+    "film": null,
+    "latitude": null,
+    "longitude": null,
+    "ai_rating": null,
+    "ai_pick": false,
+    "ai_discard": false,
+    "keep": false,
+    "rating": 5,
+    "color_label": "Blue",
+    "picked": true,
+    "rejected": false,
+    "metadata_state": {
+     "id": "*",
+     "link_id": "*",
+     "project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+     "rating": 5,
+     "color_label": "Blue",
+     "picked": true,
+     "rejected": false,
+     "rating_basis": null,
+     "edits": {
+      "quick_fix": {
+       "exposure": {
+        "exposure": 0.5,
+        "contrast": 1.1,
+        "highlights": 0.0,
+        "shadows": 0.0,
+        "whites": 0.0,
+        "blacks": 0.0,
+        "brightness": 0.0
+       }
+      }
+     },
+     "source_project_id": null,
+     "created_at": "*",
+     "updated_at": "*"
+    },
+    "format": "JPEG",
+    "pixel_format": null,
+    "pixel_hash": null,
+    "folders": [],
+    "exported": false,
+    "source": "phone",
+    "kind": null,
+    "placeholder": null
+   }
+  },
+  {
+   "name": "the version that lost",
+   "method": "GET",
+   "path": "/v1/projects/aaaaaaaa-0000-4000-a000-000000000000/assets/11111111-0000-4000-a000-000000000000/versions",
+   "status": 200,
+   "answer": [
+    {
+     "id": "*",
+     "name": "Warm one",
+     "adjustments": {}
+    },
+    {
+     "id": "*",
+     "name": "Phone, *",
+     "adjustments": {
+      "grain": {
+       "amount": 0.9,
+       "size": "fine"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "a second project",
+   "method": "POST",
+   "path": "/v1/projects",
+   "body": {
+    "id": "bbbbbbbb-0000-4000-a000-000000000000",
+    "title": "Best"
+   },
+   "status": 201,
+   "answer": {
+    "id": "bbbbbbbb-0000-4000-a000-000000000000",
+    "title": "Best",
+    "client": null,
+    "note": null,
+    "created_at": "*",
+    "updated_at": "*",
+    "asset_count": 0,
+    "preview_images": [],
+    "stack_pairs_enabled": false,
+    "tags": [],
+    "archived": false
+   }
+  },
+  {
+   "name": "add with the marks of another project",
+   "method": "POST",
+   "path": "/v1/projects/bbbbbbbb-0000-4000-a000-000000000000/assets:link",
+   "body": {
+    "asset_ids": [
+     "11111111-0000-4000-a000-000000000000"
+    ],
+    "inheritance": {
+     "11111111-0000-4000-a000-000000000000": "aaaaaaaa-0000-4000-a000-000000000000"
+    }
+   },
+   "status": 200,
+   "answer": {
+    "linked": 1,
+    "duplicates": 0,
+    "items": [
+     {
+      "id": "11111111-0000-4000-a000-000000000000",
+      "status": "READY",
+      "taken_at": "2026-06-01T12:00:00Z",
+      "thumb_url": null,
+      "medium_url": null,
+      "grid_url": null,
+      "preview_url": null,
+      "original_filename": "PXL_1.jpg",
+      "metadata_warnings": [],
+      "created_at": "*",
+      "width": 4000,
+      "height": 3000,
+      "is_preview": false,
+      "preview_order": null,
+      "basename": "PXL_1",
+      "pair_id": null,
+      "pair_role": null,
+      "paired_asset_id": null,
+      "paired_asset_type": null,
+      "stack_primary_asset_id": "11111111-0000-4000-a000-000000000000",
+      "rating": 5,
+      "color_label": "Blue",
+      "picked": true,
+      "rejected": false,
+      "metadata_source_project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+      "metadata_state": {
+       "edits": {
+        "quick_fix": {
+         "exposure": {
+          "exposure": 0.5,
+          "contrast": 1.1,
+          "highlights": 0.0,
+          "shadows": 0.0,
+          "whites": 0.0,
+          "blacks": 0.0,
+          "brightness": 0.0
+         }
+        }
+       }
+      },
+      "exported": false,
+      "turn": 0,
+      "source": "phone",
+      "kind": null,
+      "placeholder": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "add with the latest marks",
+   "method": "POST",
+   "path": "/v1/projects/bbbbbbbb-0000-4000-a000-000000000000/assets:link",
+   "body": {
+    "asset_ids": [
+     "22222222-0000-4000-a000-000000000000"
+    ],
+    "inherit_latest": true
+   },
+   "status": 200,
+   "answer": {
+    "linked": 1,
+    "duplicates": 0,
+    "items": [
+     {
+      "id": "22222222-0000-4000-a000-000000000000",
+      "status": "READY",
+      "taken_at": "2026-06-03T09:30:00Z",
+      "thumb_url": null,
+      "medium_url": null,
+      "grid_url": null,
+      "preview_url": null,
+      "original_filename": "PXL_2.dng",
+      "metadata_warnings": [],
+      "created_at": "*",
+      "width": 4000,
+      "height": 3000,
+      "is_preview": false,
+      "preview_order": null,
+      "basename": "PXL_2",
+      "pair_id": null,
+      "pair_role": null,
+      "paired_asset_id": null,
+      "paired_asset_type": null,
+      "stack_primary_asset_id": "22222222-0000-4000-a000-000000000000",
+      "rating": 3,
+      "color_label": "Red",
+      "picked": false,
+      "rejected": false,
+      "metadata_source_project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+      "metadata_state": null,
+      "exported": false,
+      "turn": 0,
+      "source": "phone",
+      "kind": null,
+      "placeholder": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "add one that has no marks",
+   "method": "POST",
+   "path": "/v1/projects/bbbbbbbb-0000-4000-a000-000000000000/assets:link",
+   "body": {
+    "asset_ids": [
+     "44444444-0000-4000-a000-000000000000"
+    ],
+    "inherit_latest": true
+   },
+   "status": 200,
+   "answer": {
+    "linked": 1,
+    "duplicates": 0,
+    "items": [
+     {
+      "id": "44444444-0000-4000-a000-000000000000",
+      "status": "READY",
+      "taken_at": "2025-12-24T20:00:00Z",
+      "thumb_url": null,
+      "medium_url": null,
+      "grid_url": null,
+      "preview_url": null,
+      "original_filename": "IMG_4.JPG",
+      "metadata_warnings": [],
+      "created_at": "*",
+      "width": 3000,
+      "height": 4000,
+      "is_preview": false,
+      "preview_order": null,
+      "basename": "IMG_4",
+      "pair_id": null,
+      "pair_role": null,
+      "paired_asset_id": null,
+      "paired_asset_type": null,
+      "stack_primary_asset_id": "44444444-0000-4000-a000-000000000000",
+      "rating": 0,
+      "color_label": "None",
+      "picked": false,
+      "rejected": false,
+      "metadata_source_project_id": null,
+      "metadata_state": null,
+      "exported": false,
+      "turn": 0,
+      "source": "phone",
+      "kind": null,
+      "placeholder": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "projects",
+   "method": "GET",
+   "path": "/v1/projects",
+   "status": 200,
+   "answer": [
+    {
+     "id": "bbbbbbbb-0000-4000-a000-000000000000",
+     "title": "Best",
+     "client": null,
+     "note": null,
+     "created_at": "*",
+     "updated_at": "*",
+     "asset_count": 3,
+     "preview_images": [
+      {
+       "asset_id": "11111111-0000-4000-a000-000000000000",
+       "thumb_url": null,
+       "medium_url": null,
+       "grid_url": null,
+       "order": 0,
+       "width": 4000,
+       "height": 3000
+      }
+     ],
+     "stack_pairs_enabled": false,
+     "tags": [],
+     "archived": false
+    },
+    {
+     "id": "aaaaaaaa-0000-4000-a000-000000000000",
+     "title": "Trip",
+     "client": "Anna",
+     "note": null,
+     "created_at": "*",
+     "updated_at": "*",
+     "asset_count": 3,
+     "preview_images": [
+      {
+       "asset_id": "11111111-0000-4000-a000-000000000000",
+       "thumb_url": null,
+       "medium_url": null,
+       "grid_url": null,
+       "order": 0,
+       "width": 4000,
+       "height": 3000
+      }
+     ],
+     "stack_pairs_enabled": false,
+     "tags": [
+      "sea"
+     ],
+     "archived": false
+    }
+   ]
+  },
+  {
+   "name": "rename a project",
+   "method": "PATCH",
+   "path": "/v1/projects/bbbbbbbb-0000-4000-a000-000000000000",
+   "body": {
+    "title": "Very best",
+    "note": "Print",
+    "client": null
+   },
+   "status": 200,
+   "answer": {
+    "id": "bbbbbbbb-0000-4000-a000-000000000000",
+    "title": "Very best",
+    "client": null,
+    "note": "Print",
+    "created_at": "*",
+    "updated_at": "*",
+    "asset_count": 3,
+    "preview_images": [
+     {
+      "asset_id": "11111111-0000-4000-a000-000000000000",
+      "thumb_url": null,
+      "medium_url": null,
+      "grid_url": null,
+      "order": 0,
+      "width": 4000,
+      "height": 3000
+     },
+     {
+      "asset_id": "44444444-0000-4000-a000-000000000000",
+      "thumb_url": null,
+      "medium_url": null,
+      "grid_url": null,
+      "order": 1,
+      "width": 3000,
+      "height": 4000
+     },
+     {
+      "asset_id": "22222222-0000-4000-a000-000000000000",
+      "thumb_url": null,
+      "medium_url": null,
+      "grid_url": null,
+      "order": 2,
+      "width": 4000,
+      "height": 3000
+     }
+    ],
+    "stack_pairs_enabled": false,
+    "tags": [],
+    "archived": false
+   }
+  },
+  {
+   "name": "an unknown project",
+   "method": "GET",
+   "path": "/v1/projects/ffffffff-0000-4000-a000-000000000000",
+   "status": 404,
+   "answer": {
+    "detail": "Project not found"
+   }
+  },
+  {
+   "name": "the timeline",
+   "method": "GET",
+   "path": "/v1/image-hub/assets?mode=all",
+   "status": 200,
+   "answer": {
+    "assets": [
+     {
+      "asset_id": "22222222-0000-4000-a000-000000000000",
+      "original_filename": "PXL_2.dng",
+      "type": "RAW",
+      "exported": false,
+      "broken": false,
+      "width": 4000,
+      "height": 3000,
+      "created_at": "*",
+      "taken_at": "2026-06-03T09:30:00Z",
+      "is_paired": false,
+      "ai_pick": false,
+      "rating": 3,
+      "label": "Red",
+      "projects": [
+       {
+        "project_id": "bbbbbbbb-0000-4000-a000-000000000000",
+        "title": "Very best",
+        "linked_at": "*",
+        "metadata_state": {
+         "id": "*",
+         "link_id": "*",
+         "project_id": "bbbbbbbb-0000-4000-a000-000000000000",
+         "rating": 3,
+         "color_label": "Red",
+         "picked": false,
+         "rejected": false,
+         "source_project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+         "created_at": "*",
+         "updated_at": "*"
+        }
+       },
+       {
+        "project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+        "title": "Trip",
+        "linked_at": "*",
+        "metadata_state": {
+         "id": "*",
+         "link_id": "*",
+         "project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+         "rating": 3,
+         "color_label": "Red",
+         "picked": false,
+         "rejected": false,
+         "created_at": "*",
+         "updated_at": "*"
+        }
+       }
+      ],
+      "source": "phone"
+     },
+     {
+      "asset_id": "11111111-0000-4000-a000-000000000000",
+      "original_filename": "PXL_1.jpg",
+      "type": "JPEG",
+      "exported": false,
+      "broken": false,
+      "width": 4000,
+      "height": 3000,
+      "created_at": "*",
+      "taken_at": "2026-06-01T12:00:00Z",
+      "is_paired": false,
+      "ai_pick": false,
+      "rating": 5,
+      "label": "Blue",
+      "projects": [
+       {
+        "project_id": "bbbbbbbb-0000-4000-a000-000000000000",
+        "title": "Very best",
+        "linked_at": "*",
+        "metadata_state": {
+         "id": "*",
+         "link_id": "*",
+         "project_id": "bbbbbbbb-0000-4000-a000-000000000000",
+         "rating": 5,
+         "color_label": "Blue",
+         "picked": true,
+         "rejected": false,
+         "edits": {
+          "quick_fix": {
+           "exposure": {
+            "exposure": 0.5,
+            "contrast": 1.1,
+            "highlights": 0.0,
+            "shadows": 0.0,
+            "whites": 0.0,
+            "blacks": 0.0,
+            "brightness": 0.0
+           }
+          }
+         },
+         "source_project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+         "created_at": "*",
+         "updated_at": "*"
+        }
+       },
+       {
+        "project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+        "title": "Trip",
+        "linked_at": "*",
+        "metadata_state": {
+         "id": "*",
+         "link_id": "*",
+         "project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+         "rating": 5,
+         "color_label": "Blue",
+         "picked": true,
+         "rejected": false,
+         "edits": {
+          "quick_fix": {
+           "exposure": {
+            "exposure": 0.5,
+            "contrast": 1.1,
+            "highlights": 0.0,
+            "shadows": 0.0,
+            "whites": 0.0,
+            "blacks": 0.0,
+            "brightness": 0.0
+           }
+          }
+         },
+         "created_at": "*",
+         "updated_at": "*"
+        }
+       }
+      ],
+      "source": "phone"
+     },
+     {
+      "asset_id": "33333333-0000-4000-a000-000000000000",
+      "original_filename": "VID_3.mp4",
+      "type": "VIDEO",
+      "exported": false,
+      "broken": false,
+      "width": 1920,
+      "height": 1080,
+      "created_at": "*",
+      "taken_at": "2026-05-20T18:15:00Z",
+      "is_paired": false,
+      "ai_pick": false,
+      "rating": 0,
+      "label": "None",
+      "projects": [
+       {
+        "project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+        "title": "Trip",
+        "linked_at": "*",
+        "metadata_state": {
+         "id": "*",
+         "link_id": "*",
+         "project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+         "rating": 0,
+         "color_label": "None",
+         "picked": false,
+         "rejected": false,
+         "created_at": "*",
+         "updated_at": "*"
+        }
+       }
+      ],
+      "source": "phone"
+     },
+     {
+      "asset_id": "44444444-0000-4000-a000-000000000000",
+      "original_filename": "IMG_4.JPG",
+      "type": "JPEG",
+      "exported": false,
+      "broken": false,
+      "width": 3000,
+      "height": 4000,
+      "created_at": "*",
+      "taken_at": "2025-12-24T20:00:00Z",
+      "is_paired": false,
+      "ai_pick": false,
+      "rating": 0,
+      "label": "None",
+      "projects": [
+       {
+        "project_id": "bbbbbbbb-0000-4000-a000-000000000000",
+        "title": "Very best",
+        "linked_at": "*",
+        "metadata_state": {
+         "id": "*",
+         "link_id": "*",
+         "project_id": "bbbbbbbb-0000-4000-a000-000000000000",
+         "rating": 0,
+         "color_label": "None",
+         "picked": false,
+         "rejected": false,
+         "created_at": "*",
+         "updated_at": "*"
+        }
+       }
+      ],
+      "source": "phone"
+     },
+     {
+      "asset_id": "55555555-0000-4000-a000-000000000000",
+      "original_filename": "IMG_5.png",
+      "type": "JPEG",
+      "exported": false,
+      "broken": false,
+      "width": 1080,
+      "height": 2400,
+      "created_at": "*",
+      "taken_at": "2025-12-24T20:00:00Z",
+      "is_paired": false,
+      "ai_pick": false,
+      "rating": 0,
+      "label": "None",
+      "projects": [],
+      "source": "phone"
+     }
+    ],
+    "total": 5,
+    "next_cursor": null,
+    "buckets": []
+   }
+  },
+  {
+   "name": "its second page",
+   "method": "GET",
+   "path": "/v1/image-hub/assets?mode=all&limit=2&cursor=2",
+   "status": 200,
+   "answer": {
+    "assets": [
+     {
+      "asset_id": "33333333-0000-4000-a000-000000000000",
+      "original_filename": "VID_3.mp4",
+      "type": "VIDEO",
+      "exported": false,
+      "broken": false,
+      "width": 1920,
+      "height": 1080,
+      "created_at": "*",
+      "taken_at": "2026-05-20T18:15:00Z",
+      "is_paired": false,
+      "ai_pick": false,
+      "rating": 0,
+      "label": "None",
+      "projects": [
+       {
+        "project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+        "title": "Trip",
+        "linked_at": "*",
+        "metadata_state": {
+         "id": "*",
+         "link_id": "*",
+         "project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+         "rating": 0,
+         "color_label": "None",
+         "picked": false,
+         "rejected": false,
+         "created_at": "*",
+         "updated_at": "*"
+        }
+       }
+      ],
+      "source": "phone"
+     },
+     {
+      "asset_id": "44444444-0000-4000-a000-000000000000",
+      "original_filename": "IMG_4.JPG",
+      "type": "JPEG",
+      "exported": false,
+      "broken": false,
+      "width": 3000,
+      "height": 4000,
+      "created_at": "*",
+      "taken_at": "2025-12-24T20:00:00Z",
+      "is_paired": false,
+      "ai_pick": false,
+      "rating": 0,
+      "label": "None",
+      "projects": [
+       {
+        "project_id": "bbbbbbbb-0000-4000-a000-000000000000",
+        "title": "Very best",
+        "linked_at": "*",
+        "metadata_state": {
+         "id": "*",
+         "link_id": "*",
+         "project_id": "bbbbbbbb-0000-4000-a000-000000000000",
+         "rating": 0,
+         "color_label": "None",
+         "picked": false,
+         "rejected": false,
+         "created_at": "*",
+         "updated_at": "*"
+        }
+       }
+      ],
+      "source": "phone"
+     }
+    ],
+    "total": 5,
+    "next_cursor": "4",
+    "buckets": []
+   }
+  },
+  {
+   "name": "years",
+   "method": "GET",
+   "path": "/v1/image-hub/assets?mode=date&limit=1",
+   "status": 200,
+   "answer": {
+    "assets": [
+     {
+      "asset_id": "22222222-0000-4000-a000-000000000000",
+      "original_filename": "PXL_2.dng",
+      "type": "RAW",
+      "exported": false,
+      "broken": false,
+      "width": 4000,
+      "height": 3000,
+      "created_at": "*",
+      "taken_at": "2026-06-03T09:30:00Z",
+      "is_paired": false,
+      "ai_pick": false,
+      "rating": 3,
+      "label": "Red",
+      "projects": [
+       {
+        "project_id": "bbbbbbbb-0000-4000-a000-000000000000",
+        "title": "Very best",
+        "linked_at": "*",
+        "metadata_state": {
+         "id": "*",
+         "link_id": "*",
+         "project_id": "bbbbbbbb-0000-4000-a000-000000000000",
+         "rating": 3,
+         "color_label": "Red",
+         "picked": false,
+         "rejected": false,
+         "source_project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+         "created_at": "*",
+         "updated_at": "*"
+        }
+       },
+       {
+        "project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+        "title": "Trip",
+        "linked_at": "*",
+        "metadata_state": {
+         "id": "*",
+         "link_id": "*",
+         "project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+         "rating": 3,
+         "color_label": "Red",
+         "picked": false,
+         "rejected": false,
+         "created_at": "*",
+         "updated_at": "*"
+        }
+       }
+      ],
+      "source": "phone"
+     }
+    ],
+    "total": 5,
+    "next_cursor": "1",
+    "buckets": [
+     {
+      "key": "2026",
+      "year": 2026,
+      "month": null,
+      "day": null,
+      "label": "2026",
+      "asset_count": 3
+     },
+     {
+      "key": "2025",
+      "year": 2025,
+      "month": null,
+      "day": null,
+      "label": "2025",
+      "asset_count": 2
+     }
+    ]
+   }
+  },
+  {
+   "name": "months",
+   "method": "GET",
+   "path": "/v1/image-hub/assets?mode=date&year=2026&limit=1",
+   "status": 200,
+   "answer": {
+    "assets": [
+     {
+      "asset_id": "22222222-0000-4000-a000-000000000000",
+      "original_filename": "PXL_2.dng",
+      "type": "RAW",
+      "exported": false,
+      "broken": false,
+      "width": 4000,
+      "height": 3000,
+      "created_at": "*",
+      "taken_at": "2026-06-03T09:30:00Z",
+      "is_paired": false,
+      "ai_pick": false,
+      "rating": 3,
+      "label": "Red",
+      "projects": [
+       {
+        "project_id": "bbbbbbbb-0000-4000-a000-000000000000",
+        "title": "Very best",
+        "linked_at": "*",
+        "metadata_state": {
+         "id": "*",
+         "link_id": "*",
+         "project_id": "bbbbbbbb-0000-4000-a000-000000000000",
+         "rating": 3,
+         "color_label": "Red",
+         "picked": false,
+         "rejected": false,
+         "source_project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+         "created_at": "*",
+         "updated_at": "*"
+        }
+       },
+       {
+        "project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+        "title": "Trip",
+        "linked_at": "*",
+        "metadata_state": {
+         "id": "*",
+         "link_id": "*",
+         "project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+         "rating": 3,
+         "color_label": "Red",
+         "picked": false,
+         "rejected": false,
+         "created_at": "*",
+         "updated_at": "*"
+        }
+       }
+      ],
+      "source": "phone"
+     }
+    ],
+    "total": 3,
+    "next_cursor": "1",
+    "buckets": [
+     {
+      "key": "2026-06",
+      "year": 2026,
+      "month": 6,
+      "day": null,
+      "label": "June 2026",
+      "asset_count": 2
+     },
+     {
+      "key": "2026-05",
+      "year": 2026,
+      "month": 5,
+      "day": null,
+      "label": "May 2026",
+      "asset_count": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "days",
+   "method": "GET",
+   "path": "/v1/image-hub/assets?mode=date&year=2025&month=12&limit=1",
+   "status": 200,
+   "answer": {
+    "assets": [
+     {
+      "asset_id": "44444444-0000-4000-a000-000000000000",
+      "original_filename": "IMG_4.JPG",
+      "type": "JPEG",
+      "exported": false,
+      "broken": false,
+      "width": 3000,
+      "height": 4000,
+      "created_at": "*",
+      "taken_at": "2025-12-24T20:00:00Z",
+      "is_paired": false,
+      "ai_pick": false,
+      "rating": 0,
+      "label": "None",
+      "projects": [
+       {
+        "project_id": "bbbbbbbb-0000-4000-a000-000000000000",
+        "title": "Very best",
+        "linked_at": "*",
+        "metadata_state": {
+         "id": "*",
+         "link_id": "*",
+         "project_id": "bbbbbbbb-0000-4000-a000-000000000000",
+         "rating": 0,
+         "color_label": "None",
+         "picked": false,
+         "rejected": false,
+         "created_at": "*",
+         "updated_at": "*"
+        }
+       }
+      ],
+      "source": "phone"
+     }
+    ],
+    "total": 2,
+    "next_cursor": "1",
+    "buckets": [
+     {
+      "key": "2025-12-24",
+      "year": 2025,
+      "month": 12,
+      "day": 24,
+      "label": "Dec 24, 2025",
+      "asset_count": 2
+     }
+    ]
+   }
+  },
+  {
+   "name": "photos of a day",
+   "method": "GET",
+   "path": "/v1/image-hub/assets?mode=date&year=2025&month=12&day=24",
+   "status": 200,
+   "answer": {
+    "assets": [
+     {
+      "asset_id": "44444444-0000-4000-a000-000000000000",
+      "original_filename": "IMG_4.JPG",
+      "type": "JPEG",
+      "exported": false,
+      "broken": false,
+      "width": 3000,
+      "height": 4000,
+      "created_at": "*",
+      "taken_at": "2025-12-24T20:00:00Z",
+      "is_paired": false,
+      "ai_pick": false,
+      "rating": 0,
+      "label": "None",
+      "projects": [
+       {
+        "project_id": "bbbbbbbb-0000-4000-a000-000000000000",
+        "title": "Very best",
+        "linked_at": "*",
+        "metadata_state": {
+         "id": "*",
+         "link_id": "*",
+         "project_id": "bbbbbbbb-0000-4000-a000-000000000000",
+         "rating": 0,
+         "color_label": "None",
+         "picked": false,
+         "rejected": false,
+         "created_at": "*",
+         "updated_at": "*"
+        }
+       }
+      ],
+      "source": "phone"
+     },
+     {
+      "asset_id": "55555555-0000-4000-a000-000000000000",
+      "original_filename": "IMG_5.png",
+      "type": "JPEG",
+      "exported": false,
+      "broken": false,
+      "width": 1080,
+      "height": 2400,
+      "created_at": "*",
+      "taken_at": "2025-12-24T20:00:00Z",
+      "is_paired": false,
+      "ai_pick": false,
+      "rating": 0,
+      "label": "None",
+      "projects": [],
+      "source": "phone"
+     }
+    ],
+    "total": 2,
+    "next_cursor": null,
+    "buckets": []
+   }
+  },
+  {
+   "name": "photos of a project",
+   "method": "GET",
+   "path": "/v1/image-hub/assets?mode=project&project_id=aaaaaaaa-0000-4000-a000-000000000000",
+   "status": 200,
+   "answer": {
+    "assets": [
+     {
+      "asset_id": "33333333-0000-4000-a000-000000000000",
+      "original_filename": "VID_3.mp4",
+      "type": "VIDEO",
+      "exported": false,
+      "broken": false,
+      "width": 1920,
+      "height": 1080,
+      "created_at": "*",
+      "taken_at": "2026-05-20T18:15:00Z",
+      "is_paired": false,
+      "ai_pick": false,
+      "rating": 0,
+      "label": "None",
+      "projects": [
+       {
+        "project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+        "title": "Trip",
+        "linked_at": "*",
+        "metadata_state": {
+         "id": "*",
+         "link_id": "*",
+         "project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+         "rating": 0,
+         "color_label": "None",
+         "picked": false,
+         "rejected": false,
+         "created_at": "*",
+         "updated_at": "*"
+        }
+       }
+      ],
+      "source": "phone"
+     },
+     {
+      "asset_id": "22222222-0000-4000-a000-000000000000",
+      "original_filename": "PXL_2.dng",
+      "type": "RAW",
+      "exported": false,
+      "broken": false,
+      "width": 4000,
+      "height": 3000,
+      "created_at": "*",
+      "taken_at": "2026-06-03T09:30:00Z",
+      "is_paired": false,
+      "ai_pick": false,
+      "rating": 3,
+      "label": "Red",
+      "projects": [
+       {
+        "project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+        "title": "Trip",
+        "linked_at": "*",
+        "metadata_state": {
+         "id": "*",
+         "link_id": "*",
+         "project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+         "rating": 3,
+         "color_label": "Red",
+         "picked": false,
+         "rejected": false,
+         "created_at": "*",
+         "updated_at": "*"
+        }
+       },
+       {
+        "project_id": "bbbbbbbb-0000-4000-a000-000000000000",
+        "title": "Very best",
+        "linked_at": "*",
+        "metadata_state": {
+         "id": "*",
+         "link_id": "*",
+         "project_id": "bbbbbbbb-0000-4000-a000-000000000000",
+         "rating": 3,
+         "color_label": "Red",
+         "picked": false,
+         "rejected": false,
+         "source_project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+         "created_at": "*",
+         "updated_at": "*"
+        }
+       }
+      ],
+      "source": "phone"
+     },
+     {
+      "asset_id": "11111111-0000-4000-a000-000000000000",
+      "original_filename": "PXL_1.jpg",
+      "type": "JPEG",
+      "exported": false,
+      "broken": false,
+      "width": 4000,
+      "height": 3000,
+      "created_at": "*",
+      "taken_at": "2026-06-01T12:00:00Z",
+      "is_paired": false,
+      "ai_pick": false,
+      "rating": 5,
+      "label": "Blue",
+      "projects": [
+       {
+        "project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+        "title": "Trip",
+        "linked_at": "*",
+        "metadata_state": {
+         "id": "*",
+         "link_id": "*",
+         "project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+         "rating": 5,
+         "color_label": "Blue",
+         "picked": true,
+         "rejected": false,
+         "edits": {
+          "quick_fix": {
+           "exposure": {
+            "exposure": 0.5,
+            "contrast": 1.1,
+            "highlights": 0.0,
+            "shadows": 0.0,
+            "whites": 0.0,
+            "blacks": 0.0,
+            "brightness": 0.0
+           }
+          }
+         },
+         "created_at": "*",
+         "updated_at": "*"
+        }
+       },
+       {
+        "project_id": "bbbbbbbb-0000-4000-a000-000000000000",
+        "title": "Very best",
+        "linked_at": "*",
+        "metadata_state": {
+         "id": "*",
+         "link_id": "*",
+         "project_id": "bbbbbbbb-0000-4000-a000-000000000000",
+         "rating": 5,
+         "color_label": "Blue",
+         "picked": true,
+         "rejected": false,
+         "edits": {
+          "quick_fix": {
+           "exposure": {
+            "exposure": 0.5,
+            "contrast": 1.1,
+            "highlights": 0.0,
+            "shadows": 0.0,
+            "whites": 0.0,
+            "blacks": 0.0,
+            "brightness": 0.0
+           }
+          }
+         },
+         "source_project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+         "created_at": "*",
+         "updated_at": "*"
+        }
+       }
+      ],
+      "source": "phone"
+     }
+    ],
+    "total": 3,
+    "next_cursor": null,
+    "buckets": []
+   }
+  },
+  {
+   "name": "filter by stars",
+   "method": "GET",
+   "path": "/v1/image-hub/assets?mode=all&filters=%7B%22ratings%22%3A%5B3%2C4%2C5%5D%7D",
+   "status": 200,
+   "answer": {
+    "assets": [
+     {
+      "asset_id": "22222222-0000-4000-a000-000000000000",
+      "original_filename": "PXL_2.dng",
+      "type": "RAW",
+      "exported": false,
+      "broken": false,
+      "width": 4000,
+      "height": 3000,
+      "created_at": "*",
+      "taken_at": "2026-06-03T09:30:00Z",
+      "is_paired": false,
+      "ai_pick": false,
+      "rating": 3,
+      "label": "Red",
+      "projects": [
+       {
+        "project_id": "bbbbbbbb-0000-4000-a000-000000000000",
+        "title": "Very best",
+        "linked_at": "*",
+        "metadata_state": {
+         "id": "*",
+         "link_id": "*",
+         "project_id": "bbbbbbbb-0000-4000-a000-000000000000",
+         "rating": 3,
+         "color_label": "Red",
+         "picked": false,
+         "rejected": false,
+         "source_project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+         "created_at": "*",
+         "updated_at": "*"
+        }
+       },
+       {
+        "project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+        "title": "Trip",
+        "linked_at": "*",
+        "metadata_state": {
+         "id": "*",
+         "link_id": "*",
+         "project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+         "rating": 3,
+         "color_label": "Red",
+         "picked": false,
+         "rejected": false,
+         "created_at": "*",
+         "updated_at": "*"
+        }
+       }
+      ],
+      "source": "phone"
+     },
+     {
+      "asset_id": "11111111-0000-4000-a000-000000000000",
+      "original_filename": "PXL_1.jpg",
+      "type": "JPEG",
+      "exported": false,
+      "broken": false,
+      "width": 4000,
+      "height": 3000,
+      "created_at": "*",
+      "taken_at": "2026-06-01T12:00:00Z",
+      "is_paired": false,
+      "ai_pick": false,
+      "rating": 5,
+      "label": "Blue",
+      "projects": [
+       {
+        "project_id": "bbbbbbbb-0000-4000-a000-000000000000",
+        "title": "Very best",
+        "linked_at": "*",
+        "metadata_state": {
+         "id": "*",
+         "link_id": "*",
+         "project_id": "bbbbbbbb-0000-4000-a000-000000000000",
+         "rating": 5,
+         "color_label": "Blue",
+         "picked": true,
+         "rejected": false,
+         "edits": {
+          "quick_fix": {
+           "exposure": {
+            "exposure": 0.5,
+            "contrast": 1.1,
+            "highlights": 0.0,
+            "shadows": 0.0,
+            "whites": 0.0,
+            "blacks": 0.0,
+            "brightness": 0.0
+           }
+          }
+         },
+         "source_project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+         "created_at": "*",
+         "updated_at": "*"
+        }
+       },
+       {
+        "project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+        "title": "Trip",
+        "linked_at": "*",
+        "metadata_state": {
+         "id": "*",
+         "link_id": "*",
+         "project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+         "rating": 5,
+         "color_label": "Blue",
+         "picked": true,
+         "rejected": false,
+         "edits": {
+          "quick_fix": {
+           "exposure": {
+            "exposure": 0.5,
+            "contrast": 1.1,
+            "highlights": 0.0,
+            "shadows": 0.0,
+            "whites": 0.0,
+            "blacks": 0.0,
+            "brightness": 0.0
+           }
+          }
+         },
+         "created_at": "*",
+         "updated_at": "*"
+        }
+       }
+      ],
+      "source": "phone"
+     }
+    ],
+    "total": 2,
+    "next_cursor": null,
+    "buckets": []
+   }
+  },
+  {
+   "name": "filter by label",
+   "method": "GET",
+   "path": "/v1/image-hub/assets?mode=all&filters=%7B%22labels%22%3A%5B%22Red%22%5D%7D",
+   "status": 200,
+   "answer": {
+    "assets": [
+     {
+      "asset_id": "22222222-0000-4000-a000-000000000000",
+      "original_filename": "PXL_2.dng",
+      "type": "RAW",
+      "exported": false,
+      "broken": false,
+      "width": 4000,
+      "height": 3000,
+      "created_at": "*",
+      "taken_at": "2026-06-03T09:30:00Z",
+      "is_paired": false,
+      "ai_pick": false,
+      "rating": 3,
+      "label": "Red",
+      "projects": [
+       {
+        "project_id": "bbbbbbbb-0000-4000-a000-000000000000",
+        "title": "Very best",
+        "linked_at": "*",
+        "metadata_state": {
+         "id": "*",
+         "link_id": "*",
+         "project_id": "bbbbbbbb-0000-4000-a000-000000000000",
+         "rating": 3,
+         "color_label": "Red",
+         "picked": false,
+         "rejected": false,
+         "source_project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+         "created_at": "*",
+         "updated_at": "*"
+        }
+       },
+       {
+        "project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+        "title": "Trip",
+        "linked_at": "*",
+        "metadata_state": {
+         "id": "*",
+         "link_id": "*",
+         "project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+         "rating": 3,
+         "color_label": "Red",
+         "picked": false,
+         "rejected": false,
+         "created_at": "*",
+         "updated_at": "*"
+        }
+       }
+      ],
+      "source": "phone"
+     }
+    ],
+    "total": 1,
+    "next_cursor": null,
+    "buckets": []
+   }
+  },
+  {
+   "name": "filter without a label",
+   "method": "GET",
+   "path": "/v1/image-hub/assets?mode=all&filters=%7B%22labels%22%3A%5B%22None%22%5D%7D",
+   "status": 200,
+   "answer": {
+    "assets": [
+     {
+      "asset_id": "33333333-0000-4000-a000-000000000000",
+      "original_filename": "VID_3.mp4",
+      "type": "VIDEO",
+      "exported": false,
+      "broken": false,
+      "width": 1920,
+      "height": 1080,
+      "created_at": "*",
+      "taken_at": "2026-05-20T18:15:00Z",
+      "is_paired": false,
+      "ai_pick": false,
+      "rating": 0,
+      "label": "None",
+      "projects": [
+       {
+        "project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+        "title": "Trip",
+        "linked_at": "*",
+        "metadata_state": {
+         "id": "*",
+         "link_id": "*",
+         "project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+         "rating": 0,
+         "color_label": "None",
+         "picked": false,
+         "rejected": false,
+         "created_at": "*",
+         "updated_at": "*"
+        }
+       }
+      ],
+      "source": "phone"
+     },
+     {
+      "asset_id": "44444444-0000-4000-a000-000000000000",
+      "original_filename": "IMG_4.JPG",
+      "type": "JPEG",
+      "exported": false,
+      "broken": false,
+      "width": 3000,
+      "height": 4000,
+      "created_at": "*",
+      "taken_at": "2025-12-24T20:00:00Z",
+      "is_paired": false,
+      "ai_pick": false,
+      "rating": 0,
+      "label": "None",
+      "projects": [
+       {
+        "project_id": "bbbbbbbb-0000-4000-a000-000000000000",
+        "title": "Very best",
+        "linked_at": "*",
+        "metadata_state": {
+         "id": "*",
+         "link_id": "*",
+         "project_id": "bbbbbbbb-0000-4000-a000-000000000000",
+         "rating": 0,
+         "color_label": "None",
+         "picked": false,
+         "rejected": false,
+         "created_at": "*",
+         "updated_at": "*"
+        }
+       }
+      ],
+      "source": "phone"
+     },
+     {
+      "asset_id": "55555555-0000-4000-a000-000000000000",
+      "original_filename": "IMG_5.png",
+      "type": "JPEG",
+      "exported": false,
+      "broken": false,
+      "width": 1080,
+      "height": 2400,
+      "created_at": "*",
+      "taken_at": "2025-12-24T20:00:00Z",
+      "is_paired": false,
+      "ai_pick": false,
+      "rating": 0,
+      "label": "None",
+      "projects": [],
+      "source": "phone"
+     }
+    ],
+    "total": 3,
+    "next_cursor": null,
+    "buckets": []
+   }
+  },
+  {
+   "name": "filter by type",
+   "method": "GET",
+   "path": "/v1/image-hub/assets?mode=all&filters=%7B%22types%22%3A%5B%22RAW%22%2C%22VIDEO%22%5D%7D",
+   "status": 200,
+   "answer": {
+    "assets": [
+     {
+      "asset_id": "22222222-0000-4000-a000-000000000000",
+      "original_filename": "PXL_2.dng",
+      "type": "RAW",
+      "exported": false,
+      "broken": false,
+      "width": 4000,
+      "height": 3000,
+      "created_at": "*",
+      "taken_at": "2026-06-03T09:30:00Z",
+      "is_paired": false,
+      "ai_pick": false,
+      "rating": 3,
+      "label": "Red",
+      "projects": [
+       {
+        "project_id": "bbbbbbbb-0000-4000-a000-000000000000",
+        "title": "Very best",
+        "linked_at": "*",
+        "metadata_state": {
+         "id": "*",
+         "link_id": "*",
+         "project_id": "bbbbbbbb-0000-4000-a000-000000000000",
+         "rating": 3,
+         "color_label": "Red",
+         "picked": false,
+         "rejected": false,
+         "source_project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+         "created_at": "*",
+         "updated_at": "*"
+        }
+       },
+       {
+        "project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+        "title": "Trip",
+        "linked_at": "*",
+        "metadata_state": {
+         "id": "*",
+         "link_id": "*",
+         "project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+         "rating": 3,
+         "color_label": "Red",
+         "picked": false,
+         "rejected": false,
+         "created_at": "*",
+         "updated_at": "*"
+        }
+       }
+      ],
+      "source": "phone"
+     },
+     {
+      "asset_id": "33333333-0000-4000-a000-000000000000",
+      "original_filename": "VID_3.mp4",
+      "type": "VIDEO",
+      "exported": false,
+      "broken": false,
+      "width": 1920,
+      "height": 1080,
+      "created_at": "*",
+      "taken_at": "2026-05-20T18:15:00Z",
+      "is_paired": false,
+      "ai_pick": false,
+      "rating": 0,
+      "label": "None",
+      "projects": [
+       {
+        "project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+        "title": "Trip",
+        "linked_at": "*",
+        "metadata_state": {
+         "id": "*",
+         "link_id": "*",
+         "project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+         "rating": 0,
+         "color_label": "None",
+         "picked": false,
+         "rejected": false,
+         "created_at": "*",
+         "updated_at": "*"
+        }
+       }
+      ],
+      "source": "phone"
+     }
+    ],
+    "total": 2,
+    "next_cursor": null,
+    "buckets": []
+   }
+  },
+  {
+   "name": "filter by date",
+   "method": "GET",
+   "path": "/v1/image-hub/assets?mode=all&filters=%7B%22dateFrom%22%3A%222025-12-24%22%2C%22dateTo%22%3A%222026-05-20%22%7D",
+   "status": 200,
+   "answer": {
+    "assets": [
+     {
+      "asset_id": "33333333-0000-4000-a000-000000000000",
+      "original_filename": "VID_3.mp4",
+      "type": "VIDEO",
+      "exported": false,
+      "broken": false,
+      "width": 1920,
+      "height": 1080,
+      "created_at": "*",
+      "taken_at": "2026-05-20T18:15:00Z",
+      "is_paired": false,
+      "ai_pick": false,
+      "rating": 0,
+      "label": "None",
+      "projects": [
+       {
+        "project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+        "title": "Trip",
+        "linked_at": "*",
+        "metadata_state": {
+         "id": "*",
+         "link_id": "*",
+         "project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+         "rating": 0,
+         "color_label": "None",
+         "picked": false,
+         "rejected": false,
+         "created_at": "*",
+         "updated_at": "*"
+        }
+       }
+      ],
+      "source": "phone"
+     },
+     {
+      "asset_id": "44444444-0000-4000-a000-000000000000",
+      "original_filename": "IMG_4.JPG",
+      "type": "JPEG",
+      "exported": false,
+      "broken": false,
+      "width": 3000,
+      "height": 4000,
+      "created_at": "*",
+      "taken_at": "2025-12-24T20:00:00Z",
+      "is_paired": false,
+      "ai_pick": false,
+      "rating": 0,
+      "label": "None",
+      "projects": [
+       {
+        "project_id": "bbbbbbbb-0000-4000-a000-000000000000",
+        "title": "Very best",
+        "linked_at": "*",
+        "metadata_state": {
+         "id": "*",
+         "link_id": "*",
+         "project_id": "bbbbbbbb-0000-4000-a000-000000000000",
+         "rating": 0,
+         "color_label": "None",
+         "picked": false,
+         "rejected": false,
+         "created_at": "*",
+         "updated_at": "*"
+        }
+       }
+      ],
+      "source": "phone"
+     },
+     {
+      "asset_id": "55555555-0000-4000-a000-000000000000",
+      "original_filename": "IMG_5.png",
+      "type": "JPEG",
+      "exported": false,
+      "broken": false,
+      "width": 1080,
+      "height": 2400,
+      "created_at": "*",
+      "taken_at": "2025-12-24T20:00:00Z",
+      "is_paired": false,
+      "ai_pick": false,
+      "rating": 0,
+      "label": "None",
+      "projects": [],
+      "source": "phone"
+     }
+    ],
+    "total": 3,
+    "next_cursor": null,
+    "buckets": []
+   }
+  },
+  {
+   "name": "these photos in this order",
+   "method": "GET",
+   "path": "/v1/image-hub/assets?mode=all&filters=%7B%22ids%22%3A%5B%2244444444-0000-4000-a000-000000000000%22%2C%2211111111-0000-4000-a000-000000000000%22%2C%22ffffffff-0000-4000-a000-000000000000%22%5D%7D",
+   "status": 200,
+   "answer": {
+    "assets": [
+     {
+      "asset_id": "44444444-0000-4000-a000-000000000000",
+      "original_filename": "IMG_4.JPG",
+      "type": "JPEG",
+      "exported": false,
+      "broken": false,
+      "width": 3000,
+      "height": 4000,
+      "created_at": "*",
+      "taken_at": "2025-12-24T20:00:00Z",
+      "is_paired": false,
+      "ai_pick": false,
+      "rating": 0,
+      "label": "None",
+      "projects": [
+       {
+        "project_id": "bbbbbbbb-0000-4000-a000-000000000000",
+        "title": "Very best",
+        "linked_at": "*",
+        "metadata_state": {
+         "id": "*",
+         "link_id": "*",
+         "project_id": "bbbbbbbb-0000-4000-a000-000000000000",
+         "rating": 0,
+         "color_label": "None",
+         "picked": false,
+         "rejected": false,
+         "created_at": "*",
+         "updated_at": "*"
+        }
+       }
+      ],
+      "source": "phone"
+     },
+     {
+      "asset_id": "11111111-0000-4000-a000-000000000000",
+      "original_filename": "PXL_1.jpg",
+      "type": "JPEG",
+      "exported": false,
+      "broken": false,
+      "width": 4000,
+      "height": 3000,
+      "created_at": "*",
+      "taken_at": "2026-06-01T12:00:00Z",
+      "is_paired": false,
+      "ai_pick": false,
+      "rating": 5,
+      "label": "Blue",
+      "projects": [
+       {
+        "project_id": "bbbbbbbb-0000-4000-a000-000000000000",
+        "title": "Very best",
+        "linked_at": "*",
+        "metadata_state": {
+         "id": "*",
+         "link_id": "*",
+         "project_id": "bbbbbbbb-0000-4000-a000-000000000000",
+         "rating": 5,
+         "color_label": "Blue",
+         "picked": true,
+         "rejected": false,
+         "edits": {
+          "quick_fix": {
+           "exposure": {
+            "exposure": 0.5,
+            "contrast": 1.1,
+            "highlights": 0.0,
+            "shadows": 0.0,
+            "whites": 0.0,
+            "blacks": 0.0,
+            "brightness": 0.0
+           }
+          }
+         },
+         "source_project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+         "created_at": "*",
+         "updated_at": "*"
+        }
+       },
+       {
+        "project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+        "title": "Trip",
+        "linked_at": "*",
+        "metadata_state": {
+         "id": "*",
+         "link_id": "*",
+         "project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+         "rating": 5,
+         "color_label": "Blue",
+         "picked": true,
+         "rejected": false,
+         "edits": {
+          "quick_fix": {
+           "exposure": {
+            "exposure": 0.5,
+            "contrast": 1.1,
+            "highlights": 0.0,
+            "shadows": 0.0,
+            "whites": 0.0,
+            "blacks": 0.0,
+            "brightness": 0.0
+           }
+          }
+         },
+         "created_at": "*",
+         "updated_at": "*"
+        }
+       }
+      ],
+      "source": "phone"
+     }
+    ],
+    "total": 2,
+    "next_cursor": null,
+    "buckets": []
+   }
+  },
+  {
+   "name": "all photos in short",
+   "method": "GET",
+   "path": "/v1/image-hub/assets/compact?mode=all&member_of=aaaaaaaa-0000-4000-a000-000000000000",
+   "status": 200,
+   "answer": {
+    "total": 5,
+    "count": 5,
+    "ids": "IiIiIgAAQACgAAAAAAAAABEREREAAEAAoAAAAAAAAAAzMzMzAABAAKAAAAAAAAAARERERAAAQACgAAAAAAAAAFVVVVUAAEAAoAAAAAAAAAA=",
+    "times": "AADcF83oeUIAAKDhMOh5QgAAypFp5HlCAACgJh+1eUIAAKAmH7V5Qg==",
+    "kinds": "AQACAAA=",
+    "paired": "",
+    "pairs": "",
+    "members": "AAAAAAEAAAACAAAA"
+   }
+  },
+  {
+   "name": "from the third on",
+   "method": "GET",
+   "path": "/v1/image-hub/assets/compact?mode=all&cursor=2",
+   "status": 200,
+   "answer": {
+    "total": 5,
+    "count": 3,
+    "ids": "MzMzMwAAQACgAAAAAAAAAEREREQAAEAAoAAAAAAAAABVVVVVAABAAKAAAAAAAAAA",
+    "times": "AADKkWnkeUIAAKAmH7V5QgAAoCYftXlC",
+    "kinds": "AgAA",
+    "paired": "",
+    "pairs": "",
+    "members": ""
+   }
+  },
+  {
+   "name": "matches in a project",
+   "method": "GET",
+   "path": "/v1/image-hub/matches?project_id=aaaaaaaa-0000-4000-a000-000000000000&filters=%7B%22ratings%22%3A%5B4%2C5%5D%7D",
+   "status": 200,
+   "answer": [
+    "11111111-0000-4000-a000-000000000000"
+   ]
+  },
+  {
+   "name": "projects of the library",
+   "method": "GET",
+   "path": "/v1/image-hub/projects",
+   "status": 200,
+   "answer": {
+    "projects": [
+     {
+      "project_id": "bbbbbbbb-0000-4000-a000-000000000000",
+      "name": "Very best",
+      "cover_thumb": null,
+      "asset_count": 3,
+      "updated_at": "*"
+     },
+     {
+      "project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+      "name": "Trip",
+      "cover_thumb": null,
+      "asset_count": 3,
+      "updated_at": "*"
+     }
+    ],
+    "next_cursor": null
+   }
+  },
+  {
+   "name": "projects by name",
+   "method": "GET",
+   "path": "/v1/image-hub/projects?query=TRIP",
+   "status": 200,
+   "answer": {
+    "projects": [
+     {
+      "project_id": "aaaaaaaa-0000-4000-a000-000000000000",
+      "name": "Trip",
+      "cover_thumb": null,
+      "asset_count": 3,
+      "updated_at": "*"
+     }
+    ],
+    "next_cursor": null
+   }
+  },
+  {
+   "name": "changes of the library",
+   "method": "GET",
+   "path": "/v1/image-hub/changes",
+   "status": 200,
+   "answer": {
+    "until": "*",
+    "complete": true,
+    "processing": 0,
+    "developing": 0,
+    "ids": [],
+    "import_state": {
+     "running": false,
+     "originals": "connected",
+     "waiting": 0,
+     "uploading": 0,
+     "broken": []
+    },
+    "ai": null
+   }
+  },
+  {
+   "name": "save a look",
+   "method": "PUT",
+   "path": "/v1/looks",
+   "body": {
+    "name": "Soft",
+    "adjustments": {
+     "grain": {
+      "amount": 0.4,
+      "size": "fine"
+     }
+    }
+   },
+   "status": 200,
+   "answer": {
+    "id": "*",
+    "name": "Soft",
+    "adjustments": {
+     "grain": {
+      "amount": 0.4,
+      "size": "fine"
+     }
+    }
+   }
+  },
+  {
+   "name": "replace a look",
+   "method": "PUT",
+   "path": "/v1/looks",
+   "body": {
+    "name": "Soft",
+    "adjustments": {
+     "exposure": {
+      "exposure": 0.5,
+      "contrast": 1.1
+     }
+    }
+   },
+   "status": 200,
+   "answer": {
+    "id": "*",
+    "name": "Soft",
+    "adjustments": {
+     "exposure": {
+      "exposure": 0.5,
+      "contrast": 1.1,
+      "highlights": 0.0,
+      "shadows": 0.0,
+      "whites": 0.0,
+      "blacks": 0.0,
+      "brightness": 0.0
+     }
+    }
+   }
+  },
+  {
+   "name": "looks",
+   "method": "GET",
+   "path": "/v1/looks",
+   "status": 200,
+   "answer": [
+    {
+     "id": "*",
+     "name": "Soft",
+     "adjustments": {
+      "exposure": {
+       "exposure": 0.5,
+       "contrast": 1.1,
+       "highlights": 0.0,
+       "shadows": 0.0,
+       "whites": 0.0,
+       "blacks": 0.0,
+       "brightness": 0.0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "delete an unknown look",
+   "method": "DELETE",
+   "path": "/v1/looks/ffffffff-0000-4000-a000-000000000000",
+   "status": 404,
+   "answer": {
+    "detail": "Look not found"
+   }
+  },
+  {
+   "name": "stacks",
+   "method": "GET",
+   "path": "/v1/projects/aaaaaaaa-0000-4000-a000-000000000000/stacks",
+   "status": 200,
+   "answer": []
+  },
+  {
+   "name": "whether pairs are stacked",
+   "method": "GET",
+   "path": "/v1/settings/pairs",
+   "status": 200,
+   "answer": {
+    "stack_pairs": false
+   }
+  },
+  {
+   "name": "stack pairs",
+   "method": "PUT",
+   "path": "/v1/settings/pairs",
+   "body": {
+    "stack_pairs": true
+   },
+   "status": 200,
+   "answer": {
+    "stack_pairs": true
+   }
+  },
+  {
+   "name": "a project says it as well",
+   "method": "GET",
+   "path": "/v1/projects/aaaaaaaa-0000-4000-a000-000000000000",
+   "status": 200,
+   "answer": {
+    "id": "aaaaaaaa-0000-4000-a000-000000000000",
+    "title": "Trip",
+    "client": "Anna",
+    "note": null,
+    "created_at": "*",
+    "updated_at": "*",
+    "asset_count": 3,
+    "preview_images": [
+     {
+      "asset_id": "11111111-0000-4000-a000-000000000000",
+      "thumb_url": null,
+      "medium_url": null,
+      "grid_url": null,
+      "order": 0,
+      "width": 4000,
+      "height": 3000
+     },
+     {
+      "asset_id": "33333333-0000-4000-a000-000000000000",
+      "thumb_url": null,
+      "medium_url": null,
+      "grid_url": null,
+      "order": 1,
+      "width": 1920,
+      "height": 1080
+     },
+     {
+      "asset_id": "22222222-0000-4000-a000-000000000000",
+      "thumb_url": null,
+      "medium_url": null,
+      "grid_url": null,
+      "order": 2,
+      "width": 4000,
+      "height": 3000
+     }
+    ],
+    "stack_pairs_enabled": true,
+    "tags": [
+     "sea"
+    ],
+    "archived": false
+   }
+  },
+  {
+   "name": "settings of the library",
+   "method": "GET",
+   "path": "/v1/settings/image-hub",
+   "status": 200,
+   "answer": {
+    "metadata_inheritance": "ask"
+   }
+  }
+ ]
+}

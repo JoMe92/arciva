@@ -12,7 +12,7 @@ pnpm config set //npm.pkg.github.com/:_authToken YOUR_TOKEN
 pnpm install --frozen-lockfile
 ```
 
-**Use pnpm 12 and Node 24**, like CI and the Docker image. The Pixi environment still contains pnpm 9, which refuses the lockfile. Without `--frozen-lockfile` it rewrites the file. Do not commit such a change.
+**Use pnpm 12 and Node 24**, like CI. The Docker image is built with Node 26. The Pixi environment still contains pnpm 9, which refuses the lockfile. Without `--frozen-lockfile` it rewrites the file. Do not commit such a change.
 
 ## Commands
 
@@ -22,6 +22,7 @@ pnpm install --frozen-lockfile
 | `pnpm --filter ./frontend test --run` | Tests |
 | `pnpm --filter ./frontend lint` | ESLint |
 | `pnpm --filter ./frontend build` | Type check and build into `frontend/dist` |
+| `pnpm --filter ./frontend build:gallery` | Build the page that visitors of a gallery see into `frontend/dist-gallery` |
 
 ## Address of the API
 

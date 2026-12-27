@@ -4,8 +4,9 @@ import { useCompactLayout } from '../../../shared/hooks/useCompactLayout'
 import { trapTab } from '../../../shared/trapTab'
 import { AgentButton } from '../../agent/Agent'
 import { useAgentOpen, useTellAgent } from '../../agent/agentStore'
-import ZoomablePhoto, { WHOLE, type ZoomHandle } from '../../hub/components/ZoomablePhoto'
-import { quickFixStateToPayload, type QuickFixState } from '../quickFixState'
+import { WHOLE, type ZoomHandle } from '../../hub/components/ZoomablePhoto'
+import type { QuickFixState } from '../quickFixState'
+import ProjectPhoto from './ProjectPhoto'
 import type { Photo } from '../types'
 import { StarIcon } from './Common'
 import { ChevronLeftIcon, MinusIcon, PlusIcon } from './icons'
@@ -17,7 +18,9 @@ const ZOOM_STEP = 1.5
 
 type Patch = Partial<Pick<Photo, 'rating' | 'picked' | 'rejected'>>
 
-const roundButton =
+const roundButton = 'icon-button icon-button--photo'
+/** Pick and reject carry their colour when they are set, as in `CullingBar`. */
+const flagButton =
   'flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full hover:bg-white/10'
 
 /** Two to four photos at once, all magnified at the same place. */
@@ -42,7 +45,8 @@ export function CompareDialog({
   const asking = useAgentOpen()
   useTellAgent(
     {
-      selected: photos.map(({ id }) => id),
+      // The assistant works on the server, which does not know photos of the phone.
+      selected: photos.flatMap(({ id, onPhone }) => (onPhone ? [] : id)),
       label: t('{length} compared photos', { length: photos.length }),
     },
     'over'
@@ -89,6 +93,7 @@ export function CompareDialog({
           type="button"
           onClick={onClose}
           aria-label={t('Back to the project')}
+          title={t('Back to the project')}
           className={roundButton}
         >
           <ChevronLeftIcon className="h-5 w-5" aria-hidden="true" />
@@ -112,7 +117,7 @@ export function CompareDialog({
           onClick={() => setView(WHOLE)}
           aria-label={t('Fit the photos')}
           title={t('Fit the photos (0)')}
-          className="h-11 min-w-16 rounded-full text-[13px] font-semibold tabular-nums hover:bg-white/10"
+          className="btn btn--photo min-w-16 px-3 tabular-nums"
         >
           {view.zoom > 1.001 ? `${fixed(view.zoom, 1)}×` : t('Fit')}
         </button>
@@ -131,8 +136,6 @@ export function CompareDialog({
 
       <div className={`grid min-h-0 flex-1 gap-1 ${layout}`}>
         {photos.map((photo, index) => {
-          const state = adjustments[photo.id]
-          const payload = state && photo.hasEdits ? quickFixStateToPayload(state) : null
           return (
             <section
               key={photo.id}
@@ -141,21 +144,10 @@ export function CompareDialog({
             >
               <div className="relative min-h-0 flex-1 overflow-hidden">
                 <div className={`absolute inset-0 ${photo.rejected ? 'opacity-35' : ''}`}>
-                  <ZoomablePhoto
+                  <ProjectPhoto
                     ref={index ? undefined : zoomRef}
-                    assetId={photo.id}
-                    name={photo.name}
-                    placeholder={photo.thumbSrc}
-                    // Only the small picture has the adjustments. The real pixels follow.
-                    preview={payload ? photo.thumbSrc : photo.previewSrc}
-                    previewComplete={!payload}
-                    adjustments={payload}
-                    width={photo.pixelWidth}
-                    height={
-                      photo.pixelWidth && photo.aspectRatio
-                        ? photo.pixelWidth / photo.aspectRatio
-                        : null
-                    }
+                    photo={photo}
+                    state={adjustments[photo.id]}
                     view={view}
                     onViewChange={setView}
                     controls={false}
@@ -166,18 +158,21 @@ export function CompareDialog({
                   onClick={() => onRemove(photo.id)}
                   aria-label={t('Take {name} out of the comparison', { name: photo.name })}
                   title={t('Take out of the comparison')}
-                  className="absolute right-1 top-1 flex h-11 w-11 items-center justify-center"
+                  className={`${roundButton} absolute right-1 top-1`}
                 >
-                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-black/60 hover:bg-black/80">
-                    <CrossIcon className="h-4 w-4" />
-                  </span>
+                  <CrossIcon className="h-5 w-5" />
                 </button>
               </div>
-              <div className="flex flex-shrink-0 items-center gap-1 px-2 py-0.5">
+              {/* In a narrow column the flags are in a row below the stars. */}
+              <div className="flex flex-shrink-0 flex-wrap items-center gap-x-1 px-2 py-0.5">
                 <span className="hidden min-w-0 flex-1 truncate text-xs text-white/70 @lg:block">
                   {photo.name}
                 </span>
-                <div role="group" aria-label={t('Rating')} className="hidden @min-[19rem]:flex">
+                <div
+                  role="group"
+                  aria-label={t('Rating')}
+                  className="flex w-full justify-center @min-[19rem]:w-auto"
+                >
                   {([1, 2, 3, 4, 5] as const).map((value) => (
                     <button
                       key={value}
@@ -188,20 +183,20 @@ export function CompareDialog({
                       }
                       aria-label={count(value, 'Rate {n} star', 'Rate {n} stars')}
                       aria-pressed={photo.rating >= value}
-                      className={`flex h-11 w-9 items-center justify-center ${photo.rating >= value ? 'text-[#E0A27F]' : 'text-white/45'}`}
+                      className={`flex h-11 w-9 min-w-0 items-center justify-center ${photo.rating >= value ? 'text-[#E0A27F]' : 'text-white/45'}`}
                     >
                       <StarIcon filled={photo.rating >= value} className="h-5 w-5" />
                     </button>
                   ))}
                 </div>
-                <div className="ml-auto flex gap-1">
+                <div className="mx-auto flex gap-1 @min-[19rem]:mr-0">
                   <button
                     type="button"
                     aria-label={t('Pick')}
                     title={t('Pick')}
                     aria-pressed={photo.picked}
                     onClick={() => onChange(photo.id, { picked: !photo.picked })}
-                    className={`${roundButton} ${photo.picked ? 'bg-[#1F7A50] hover:bg-[#1F7A50]' : ''}`}
+                    className={`${flagButton} ${photo.picked ? 'bg-[#1F7A50] hover:bg-[#1F7A50]' : ''}`}
                   >
                     <TickIcon className="h-5 w-5" />
                   </button>
@@ -211,7 +206,7 @@ export function CompareDialog({
                     title={t('Reject')}
                     aria-pressed={photo.rejected}
                     onClick={() => onChange(photo.id, { rejected: !photo.rejected })}
-                    className={`${roundButton} ${photo.rejected ? 'bg-[#B42318] hover:bg-[#B42318]' : ''}`}
+                    className={`${flagButton} ${photo.rejected ? 'bg-[#B42318] hover:bg-[#B42318]' : ''}`}
                   >
                     <CrossIcon className="h-5 w-5" />
                   </button>

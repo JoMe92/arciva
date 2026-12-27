@@ -14,6 +14,10 @@ import { fetchProcessingState } from '../../shared/api/processing'
 import { describeUpload, type AboutPhoto } from '../../shared/api/moves'
 import { folderOf } from '../../shared/droppedFiles'
 import { isRawFile, isVideoFile } from '../../shared/photoFiles'
+import { mayCost, onMobileData } from '../../shared/mobileData'
+import type { MobileDataReason } from '../../shared/offline'
+import { askForUploads, DataGate, nextChange } from './dataGate'
+import { checksumAt, placeOf } from '../../shared/windowFolder'
 import { expectChanges } from '../../shared/hooks/useChanges'
 import { t } from '../../shared/i18n'
 
@@ -38,8 +42,11 @@ const MAX_HASHED_BYTES = 100 * 1024 * 1024
 
 /** The SHA-256 of a file. Browsers offer it with HTTPS only, otherwise the file is sent. */
 async function checksumOf(file: File): Promise<string | undefined> {
-  if (!globalThis.crypto?.subtle || file.size > MAX_HASHED_BYTES) return undefined
+  if (file.size > MAX_HASHED_BYTES) return undefined
   try {
+    const place = placeOf(file)
+    if (place) return await checksumAt(place)
+    if (!globalThis.crypto?.subtle) return undefined
     const hash = await crypto.subtle.digest('SHA-256', await file.arrayBuffer())
     return Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, '0')).join('')
   } catch {
@@ -63,13 +70,22 @@ async function uploadPhoto(
   onSent?: (bytes: number) => void,
   about?: () => Promise<AboutPhoto>,
   /** The upload has just begun, so the server has nothing of it yet. */
-  fresh = false
+  fresh = false,
+  signal?: AbortSignal
 ): Promise<boolean> {
   /** Resolves to how it ended, if the server finished it at once. */
   const send = async (init: InitUploadResponse, offset = 0) => {
     if (init.known) return undefined
     // What another app knows about it is told in between.
-    const sent = await putUpload(init.assetId, file, init.uploadToken, onSent, offset, !about)
+    const sent = await putUpload(
+      init.assetId,
+      file,
+      init.uploadToken,
+      onSent,
+      offset,
+      !about,
+      signal
+    )
     return sent?.status
   }
   const begin = async () => {
@@ -104,10 +120,26 @@ async function uploadPhoto(
   return status === 'DUPLICATE'
 }
 
-/** Imports photos into the library, or also into a project. Resolves to the failed ones. */
+const isAbort = (error: unknown) => (error as Error | null)?.name === 'AbortError'
+
+/**
+ * Imports photos into the library, or also into a project. Resolves to the failed ones. The caller
+ * has asked about mobile data, and closes the gate. While it is shut, the photos wait.
+ */
 export async function importPhotos(
   files: File[],
-  { projectId, onProgress }: { projectId?: string; onProgress?: (done: number) => void } = {}
+  {
+    projectId,
+    onProgress,
+    onHalt,
+    gate,
+  }: {
+    projectId?: string
+    onProgress?: (done: number) => void
+    /** Why it waits, or null as soon as it goes on. */
+    onHalt?: (reason: MobileDataReason | null) => void
+    gate?: DataGate
+  } = {}
 ): Promise<File[]> {
   const failed: File[] = []
   const waiting = [
@@ -115,12 +147,30 @@ export async function importPhotos(
     ...files.filter(({ name }) => isRawFile(name)),
   ]
   let done = 0
+  let halted = false
 
+  /** Resolves when files may be sent. */
+  const waitForGate = async () => {
+    for (;;) {
+      const isOpen = !gate || !mayCost()
+      const change = isOpen ? null : nextChange()
+      const reason = isOpen ? null : await gate.whyShut()
+      if (halted !== (reason !== null)) onHalt?.(reason)
+      halted = reason !== null
+      if (!reason) return
+      await change
+    }
+  }
   const uploadNext = async () => {
     for (let file = waiting.shift(); file; file = waiting.shift()) {
+      await waitForGate()
       try {
-        await uploadPhoto(file, projectId)
+        await uploadPhoto(file, projectId, undefined, undefined, false, gate?.signal)
       } catch (error) {
+        if (isAbort(error) || (gate && mayCost() && (await gate.whyShut()))) {
+          waiting.unshift(file)
+          continue
+        }
         console.error(`Failed to upload ${file.name}:`, error)
         failed.push(file)
       }
@@ -128,8 +178,15 @@ export async function importPhotos(
       onProgress?.(done)
     }
   }
+  const stopWatching = onMobileData(() => {
+    if (gate && mayCost()) void gate.whyShut().then((reason) => reason && gate.breakOff())
+  })
 
-  await Promise.all(Array.from({ length: PARALLEL_UPLOADS }, uploadNext))
+  try {
+    await Promise.all(Array.from({ length: PARALLEL_UPLOADS }, uploadNext))
+  } finally {
+    stopWatching()
+  }
   return failed
 }
 
@@ -149,9 +206,14 @@ type Item = {
 
 /** Why an import stands still although photos wait. */
 export type Halt = {
-  /** The user paused it, the server does not answer, or it takes no more photos. */
-  by: 'user' | 'connection' | 'server'
+  /**
+   * The user paused it, the server does not answer or takes no more photos, or it would go on with
+   * mobile data that nobody has allowed.
+   */
+  by: 'user' | 'connection' | 'server' | 'data'
   reason?: string
+  /** Only of `data`. */
+  data?: MobileDataReason
 }
 
 export type ImportState = {
@@ -193,6 +255,8 @@ let owner: string | null = null
 /** The server had no space for the last photos it was asked about. */
 let noSpace = false
 let client: QueryClient | null = null
+const gate = new DataGate(() => bytes - sentBytes)
+let watching: (() => void) | null = null
 let state: ImportState | null = null
 let workers = 0
 /** Rises when an import is given up, whose workers may still wait for an answer. */
@@ -295,9 +359,25 @@ function publish() {
   keepAwake(running && (!halt || halt.by === 'connection'))
   if (wasRunning && state && !running) {
     void client?.invalidateQueries({ queryKey: ['projects'] })
-    if (!state.failed.length) hideTimer = setTimeout(forgetImport, DONE_VISIBLE_MS)
+    gate.close()
+    hideSoon()
   }
   listeners.forEach((listener) => listener())
+}
+
+/** Somebody reads how it ended. */
+let resultHeld = false
+
+function hideSoon() {
+  clearTimeout(hideTimer)
+  if (resultHeld || !state || state.running || state.failed.length) return
+  hideTimer = setTimeout(forgetImport, DONE_VISIBLE_MS)
+}
+
+/** A finished import is forgotten after some seconds, but not while its details are open. */
+export function holdResult(held: boolean) {
+  resultHeld = held
+  hideSoon()
 }
 
 const failures = new Set<Item>()
@@ -339,9 +419,32 @@ function goOnOnceItAnswers() {
   clearTimeout(probeTimer)
   probeTimer = setTimeout(async () => {
     if (halt?.by !== 'connection') return
-    if (await serverAnswers()) resumeImport()
-    else goOnOnceItAnswers()
+    if (!(await serverAnswers())) goOnOnceItAnswers()
+    else if (!(await holdForData())) goOn()
   }, PROBE_MS)
+}
+
+const shutReason = async () => (mayCost() ? gate.whyShut() : null)
+
+/**
+ * Stops at once if the import would go on with mobile data that nobody has allowed. What was on its
+ * way waits again, and goes on where it broke off. Resolves to whether it stands still because of that.
+ */
+async function holdForData(): Promise<boolean> {
+  const mine = team
+  const reason = await shutReason()
+  if (!reason || mine !== team || !state?.running) return false
+  // A pause of the user stays one, but does not use mobile data for the last photos either.
+  if (halt?.by !== 'user') halt = { by: 'data', data: reason }
+  gate.breakOff()
+  publish()
+  return true
+}
+
+/** The network or a setting has changed. */
+async function lookAtData() {
+  if (!state?.running) return
+  if (!(await holdForData()) && halt?.by === 'data') goOn()
 }
 
 /**
@@ -352,6 +455,8 @@ async function concernsAll(error: unknown): Promise<Halt | null> {
   const { status = 0, message } = error as Failure
   if (status === 401) return { by: 'server', reason: message }
   if (status && status < 500) return null
+  const data = await shutReason()
+  if (data) return { by: 'data', data }
   return (await serverAnswers()) ? null : { by: 'connection' }
 }
 
@@ -363,6 +468,12 @@ function sendLater(affected: Item[], reason?: string) {
 }
 
 async function handleError(error: unknown, affected: Item[], mine: number) {
+  if (isAbort(error)) {
+    if (mine !== team) return
+    affected.reverse().forEach((item) => putBack(item))
+    publish()
+    return
+  }
   const { status, message } = error as Failure
   if (status === 507) {
     if (mine !== team) return
@@ -479,7 +590,7 @@ async function work(mine: number) {
         change(current, { sent: Math.min(sent, file.size) })
         publishSoon()
       }
-      const known = await uploadPhoto(file, projectId, onSent, about, fresh)
+      const known = await uploadPhoto(file, projectId, onSent, about, fresh, gate.signal)
       change(current, { state: known ? 'known' : 'added', sent: file.size })
       publishSoon()
     } catch (error) {
@@ -490,6 +601,7 @@ async function work(mine: number) {
 
 function run(queryClient: QueryClient) {
   client = queryClient
+  watching ??= onMobileData(() => void lookAtData())
   clearTimeout(hideTimer)
   publish()
   if (halt) return
@@ -511,6 +623,13 @@ export function pauseImport() {
 }
 
 export function resumeImport() {
+  if (!mayCost()) return goOn()
+  void shutReason().then(async (reason) => {
+    if (!reason || (await gate.open())) goOn()
+  }, console.error)
+}
+
+function goOn() {
   clearTimeout(probeTimer)
   halt = null
   if (client) run(client)
@@ -519,7 +638,8 @@ export function resumeImport() {
 /** Leaves out what still waits. What arrived stays, and the few that are announced follow. */
 export function stopImport() {
   clearTimeout(probeTimer)
-  halt = null
+  // These few wait for Wi-Fi as well.
+  if (halt?.by !== 'data') halt = null
   quick = []
   slow = []
   setItems([...items].filter(({ state: at, announced }) => at !== 'waiting' || announced))
@@ -551,20 +671,44 @@ function add(added: NewItem[], queryClient: QueryClient) {
   run(queryClient)
 }
 
+/** Before files are added by hand: asks if they would cost mobile data. */
+function ifAllowed(files: readonly File[], start: () => void) {
+  if (!mayCost()) return start()
+  void askForUploads(files).then((allowed) => {
+    if (!allowed) return
+    gate.add(allowed)
+    // What waited because of mobile data goes on with it.
+    if (halt?.by === 'data' && allowed.reason) halt = null
+    start()
+  }, console.error)
+}
+
 /** Imports photos in the background, after those that are already waiting. */
 export const startImport = (files: File[], queryClient: QueryClient, projectId?: string) =>
-  add(
-    files.map((file) => ({ file, projectId })),
-    queryClient
+  ifAllowed(files, () =>
+    add(
+      files.map((file) => ({ file, projectId })),
+      queryClient
+    )
   )
 
 export type MovedPhoto = { file: File; about: () => Promise<AboutPhoto> }
 
 /** The same for photos of another app, with what it knows about them. */
 export const startMove = (photos: MovedPhoto[], queryClient: QueryClient) =>
-  add(photos, queryClient)
+  ifAllowed(
+    photos.map(({ file }) => file),
+    () => add(photos, queryClient)
+  )
 
 export function retryImport(queryClient: QueryClient) {
+  ifAllowed(
+    [...failures].map(({ file }) => file),
+    () => retryNow(queryClient)
+  )
+}
+
+function retryNow(queryClient: QueryClient) {
   const again = [...failures].filter((item) => items.has(item))
   failures.clear()
   if (!state?.running) setItems(again)
@@ -602,6 +746,8 @@ export function forgetImport() {
   announcing = null
   team += 1
   workers = 0
+  gate.breakOff()
+  gate.close()
   setItems([])
   publish()
 }

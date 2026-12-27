@@ -1,6 +1,7 @@
 package io.github.jome92.arciva.offline
 
 import io.github.jome92.arciva.Cookies
+import io.github.jome92.arciva.data.State
 import io.github.jome92.arciva.sayWhoAsks
 import java.io.ByteArrayInputStream
 import java.io.IOException
@@ -30,6 +31,10 @@ class OfflineServer(
     private val clock: () -> Long = System::currentTimeMillis,
     /** Before each question. Throws if another server has the address, which gets no login. */
     private val checkServer: () -> Unit = {},
+    /** What may cross the network at the moment. */
+    private val mayCross: () -> State = { State.FULL },
+    /** A picture has come from the server, with its size. `isKept` if it is on this phone now. */
+    private val onPicture: (path: String, bytes: Int, isKept: Boolean) -> Unit = { _, _, _ -> },
     /** The connection is gone, or it is back. */
     private val onChange: (connected: Boolean) -> Unit = {},
 ) {
@@ -63,7 +68,7 @@ class OfflineServer(
         val account = owner.account
         val stored = account?.let(owner::store)?.find(AnswerStore.Kind.PICTURE, path)
         if (stored != null && !DEVELOPED.matches(path)) return answer(stored, FOREVER)
-        if (!mayTry()) return stored?.let { answer(it, NEVER) } ?: unavailable()
+        if (mayCross() != State.FULL || !mayTry()) return stored?.let { answer(it, NEVER) } ?: unavailable()
         return try {
             val got = ask(path, account, quick = stored != null)
             if (got.status == 200) keep(AnswerStore.Kind.PICTURE, path, got, account)
@@ -79,7 +84,7 @@ class OfflineServer(
         val account = owner.account
         val stored = account?.let(owner::store)?.find(AnswerStore.Kind.LIST, path)
         if (keptFirst && stored != null) return answer(stored, NEVER)
-        if (!mayTry()) return stored?.let { answer(it, NEVER) } ?: unavailable()
+        if (mayCross() == State.NONE || !mayTry()) return stored?.let { answer(it, NEVER) } ?: unavailable()
         return try {
             val got = ask(path, account, quick = stored != null)
             if (got.status == 200) {
@@ -93,24 +98,33 @@ class OfflineServer(
         }
     }
 
+    /** Whether there is an answer to this without the server. */
+    fun has(path: String): Boolean {
+        val kind = kindOf(path) ?: return false
+        return owner.account?.let(owner::store)?.has(kind, path) == true
+    }
+
     /** Brings the lists of a project up to date, after something was changed in it. */
     fun refresh(prefix: String) {
         val store = owner.account?.let(owner::store) ?: return
         for (path in store.lists().filter { it == prefix || it.startsWith("$prefix/") || it.startsWith("$prefix?") }) {
-            if (!connected) return
+            if (!connected || mayCross() == State.NONE) return
             load(path)
         }
     }
 
-    /** Returns whether the answer is kept now. */
-    fun load(path: String): Boolean {
+    /**
+     * Returns whether the answer is kept now. `asked` says that the user wants this picture, whatever
+     * it costs.
+     */
+    fun load(path: String, asked: Boolean = false): Boolean {
         val kind = kindOf(path) ?: return false
         val account = owner.account ?: return false
         if (kind == AnswerStore.Kind.PICTURE && owner.store(account).find(kind, path) != null) return true
+        val crosses = mayCross()
+        if (crosses == State.NONE || (kind == AnswerStore.Kind.PICTURE && crosses == State.SAVING && !asked)) return false
         val got = ask(path, account, quick = false)
-        if (got.status != 200) return false
-        keep(kind, path, got, account)
-        return true
+        return got.status == 200 && keep(kind, path, got, account)
     }
 
     /** Somebody has logged out. Nothing stays here, also not what is still on its way. */
@@ -199,7 +213,14 @@ class OfflineServer(
         return id
     }
 
-    private fun keep(kind: AnswerStore.Kind, path: String, got: Got, account: String?) {
+    /** Returns whether it is on the phone now. */
+    private fun keep(kind: AnswerStore.Kind, path: String, got: Got, account: String?): Boolean {
+        val isKept = write(kind, path, got, account)
+        if (kind == AnswerStore.Kind.PICTURE) onPicture(path, got.content.size, isKept)
+        return isKept
+    }
+
+    private fun write(kind: AnswerStore.Kind, path: String, got: Got, account: String?): Boolean {
         val expected = when (kind) {
             AnswerStore.Kind.LIST -> got.type.startsWith(JSON)
             // Otherwise the address names an older version than what came.
@@ -207,12 +228,17 @@ class OfflineServer(
                 if (TABLE.matches(path)) got.fixed
                 else got.type.startsWith("image/") && (got.fixed || DEVELOPED.matches(path))
         }
-        if (account == null || !expected) return
+        if (account == null || !expected) return false
+        var isKept = false
         try {
-            ifStillThere(account) { owner.store(account).keep(kind, path, got.type, got.content, clock()) }
+            ifStillThere(account) {
+                owner.store(account).keep(kind, path, got.type, got.content, clock())
+                isKept = true
+            }
         } catch (_: IOException) {
             // The phone is full. With a connection, everything still works.
         }
+        return isKept
     }
 
     private fun answer(stored: StoredAnswer, caching: String) = Answer(

@@ -8,8 +8,11 @@ import {
 import { photoPixels } from '../layers/photoPixels'
 import type { PhotoSource } from '../worker/client'
 import type { ModelAnswer, ModelJob, ModelRequest } from './modelWorker'
+import { mayCost, reasonToAsk } from '../../../shared/mobileData'
+import { hasModels } from './keptModels'
 import ModelWorker from './modelWorker?worker'
 import { t } from '../../../shared/i18n'
+import { formatPercent } from '../../../shared/format'
 
 /** What takes long, to be shown. */
 export type Report = (text: string | null) => void
@@ -79,7 +82,7 @@ function runInWorker<T>(job: ModelJob, report: Report): Promise<T> {
         wait()
         report(
           data.done < 1
-            ? t('Loading the model, {value} %', { value: Math.floor(data.done * 100) })
+            ? t('Loading the model, {value}', { value: formatPercent(data.done) })
             : null
         )
       } else if (data.type === 'result') finish(() => resolve(data.result as T))
@@ -98,6 +101,9 @@ async function onDevice<T>(job: ModelJob, report: Report): Promise<T | null> {
   const { type } = job
   // Browsers only have it for pages from https or from this computer.
   if (cannot.has(type) || !('gpu' in navigator) || !navigator.gpu) return null
+  // The server can do it as well, and that costs next to nothing. The models are up to 135 MB.
+  if (mayCost() && !(await hasModels(FILES[type].map(editModelUrl))) && (await reasonToAsk(null)))
+    return null
   if (crashedBefore(type)) {
     cannot.add(type)
     noteRunning(null)

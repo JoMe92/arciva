@@ -24,7 +24,7 @@ export const PROJECT_PAGES: Page[] = [
 
 /** Everything that shows the photos of the library. */
 export const LIBRARY_PAGES: Page[] = [
-  { to: '/library', label: t('All photos'), Icon: LibraryIcon },
+  { to: '/library', label: t('All photos'), Icon: LibraryIcon, also: '/sort-out' },
   { to: '/map', label: t('Map'), Icon: MapIcon },
   { to: '/people', label: t('People and things'), Icon: PeopleIcon, also: '/where-else' },
   { to: '/similar', label: t('Similar photos'), Icon: SimilarIcon },

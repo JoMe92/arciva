@@ -17,7 +17,11 @@ import com.getcapacitor.CapConfig
 import com.getcapacitor.annotation.CapacitorPlugin
 import io.github.jome92.arciva.backup.BackupPlugin
 import io.github.jome92.arciva.backup.BackupSchedule
+import io.github.jome92.arciva.backup.LongWorker
 import io.github.jome92.arciva.card.CardPlugin
+import io.github.jome92.arciva.data.MobileData
+import io.github.jome92.arciva.data.PhoneData
+import io.github.jome92.arciva.library.LibraryPlugin
 import io.github.jome92.arciva.lock.AppLock
 import io.github.jome92.arciva.lock.LockPlugin
 import io.github.jome92.arciva.offline.Offline
@@ -32,6 +36,8 @@ class MainActivity : BridgeActivity() {
         private set
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Before the backup is planned below: its notification shows how far it is.
+        LongWorker.isOpen(this)
         enableEdgeToEdge()
         // A grid asks for more pictures at once than the 5 connections that Android keeps open.
         System.setProperty("http.maxConnections", "16")
@@ -54,12 +60,13 @@ class MainActivity : BridgeActivity() {
         // Only missing if no WebView is installed.
         val bridge = bridge ?: return
         allowOnly(bridge, PLUGINS.mapNotNull { it.getAnnotation(CapacitorPlugin::class.java)?.name } + "SystemBars")
-        Offline.open(this, server) { connected ->
-            bridge.triggerWindowJSEvent("arciva:connection", "{connected: $connected}")
-        }
+        // The plugin tells the page, together with what mobile data allows.
+        Offline.open(this, server) { PhoneData.listener() }
         lock = AppLock(this, bridge.webView)
         bridge.webViewClient = ServerRequests(bridge)
-        bridge.webView.setDownloadListener { url, _, disposition, type, _ -> download(url, disposition, type) }
+        bridge.webView.setDownloadListener { url, _, disposition, type, length ->
+            download(url, disposition, type, length.takeIf { it > 0 })
+        }
         // While the app is open, Android lets a long backup run without a break.
         BackupSchedule.update(this)
         BackupSchedule.run(this)
@@ -67,6 +74,21 @@ class MainActivity : BridgeActivity() {
             // Behind the lock, nobody sees which page comes next.
             if (lock?.isLocked == true) moveTaskToBack(true) else goBack(bridge.webView)
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        LongWorker.isOpen(this)
+    }
+
+    override fun onStop() {
+        LongWorker.isClosed(this)
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        LongWorker.isClosed(this)
+        super.onDestroy()
     }
 
     /**
@@ -87,13 +109,22 @@ class MainActivity : BridgeActivity() {
         if (page.canGoBack()) page.goBack() else moveTaskToBack(true)
     }
 
-    /** Files of the server, such as all originals at once. The system downloads them, also when the app is closed. */
-    private fun download(url: String, disposition: String?, type: String?) {
+    /**
+     * Files of the server, such as all originals at once. The system downloads them, also when the
+     * app is closed. All downloads come here, so here is the question about mobile data as well.
+     */
+    private fun download(url: String, disposition: String?, type: String?, bytes: Long?) {
         if (!URLUtil.isNetworkUrl(url)) return
+        val decision = PhoneData.of(this).download(Uri.parse(url).path.orEmpty(), bytes)
+        if (decision == MobileData.Download.ASK) {
+            val question = JSONObject().put("url", url).put("bytes", bytes ?: JSONObject.NULL)
+            return bridge.triggerWindowJSEvent("arciva:download", question.toString())
+        }
         val name = FilesPlugin.fileName(URLUtil.guessFileName(url, disposition, type))
         val request = DownloadManager.Request(Uri.parse(url))
             .setTitle(name)
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+            .setAllowedOverMetered(decision == MobileData.Download.ANY_NETWORK)
         if (ServerAddress.origin(url) == Server.saved(this)) {
             CookieManager.getInstance().getCookie(url)?.let { request.addRequestHeader("Cookie", it) }
         }
@@ -117,6 +148,7 @@ class MainActivity : BridgeActivity() {
             BackupPlugin::class.java,
             CardPlugin::class.java,
             PhonePlugin::class.java,
+            LibraryPlugin::class.java,
             OfflinePlugin::class.java,
             LockPlugin::class.java,
             SharePlugin::class.java,

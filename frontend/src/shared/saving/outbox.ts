@@ -6,6 +6,7 @@ import {
   type PhotoChange,
   type ServerMarks,
 } from '../api/deviceChanges'
+import { isConfirmed, sessionOf } from '../api/session'
 import { expectChanges } from '../hooks/useChanges'
 import { isNative } from '../native'
 import { t } from '../i18n'
@@ -29,17 +30,26 @@ export type Marks = {
 type Adjustments = Record<string, unknown>
 /** What the server had before the change. */
 type EditsBase = { adjustments: Adjustments | null; turn: number }
-type Entry = {
+export type Entry = {
   projectId: string
   assetId: string
   /** When it was changed last. */
   at: number
   /** From an earlier visit, so another device may have been faster. */
   restored?: boolean
+  /** Only this phone has the photo, so the change arrives without a connection. */
+  onPhone?: boolean
 } & (
   | { kind: 'edits'; adjustments: Adjustments; base?: EditsBase }
   | { kind: 'marks'; marks: Marks; base?: ServerMarks }
 )
+
+/** Where the app for phones keeps what waits, see `library/outboxRows.ts`. All or nothing. */
+export type KeptChanges = {
+  /** Adds what the browser has kept, unless something newer is there. Returns all that waits. */
+  open: (fromBrowser: Entry[]) => Promise<Entry[]>
+  save: (changed: Entry[], removed: Entry[]) => Promise<void>
+}
 
 export type SaveProblem = 'offline' | 'server'
 export type OutboxState = {
@@ -70,14 +80,22 @@ const STORAGE_KEY = 'arciva:unsaved:'
 const PAGE = Math.random().toString(36).slice(2)
 
 let owner: string | null = null
-/** Photos as the server sent them last, by project and photo. */
-const known = new Map<string, AssetListItem>()
+/** Photos as the server sent them last, by photo and project. */
+const known = new Map<string, Map<string, AssetListItem>>()
 let entries = new Map<string, Entry>()
 let state: OutboxState = { waiting: 0, sending: false, problem: null, savedAt: null }
 let sending: Promise<void> | null = null
 let timer: ReturnType<typeof setTimeout> | undefined
 let failures = 0
 let stored = true
+/** Null if the browser keeps the changes. */
+let keep: KeptChanges | null = null
+/** What `keep` has got, by the same keys as `entries`. */
+let written = new Map<string, Entry>()
+let writing: Promise<void> | null = null
+let opening: Promise<void> | null = null
+/** What is still written for the account before. */
+let finishing: Promise<void> | null = null
 const listeners = new Set<() => void>()
 const eventListeners = new Set<(event: OutboxEvent) => void>()
 
@@ -96,17 +114,24 @@ export const outboxState = () => state
 
 /** Changes from now on are based on these photos. */
 export function noteServerPhotos(projectId: string, items: AssetListItem[]) {
-  for (const item of items) known.set(`${projectId}/${item.id}`, item)
+  for (const item of items) {
+    const projects = known.get(item.id)
+    if (projects) projects.set(projectId, item)
+    else known.set(item.id, new Map([[projectId, item]]))
+  }
 }
+const knownPhoto = (projectId: string, assetId: string) => known.get(assetId)?.get(projectId)
 const editsBase = (projectId: string, assetId: string): EditsBase | undefined => {
-  const item = known.get(`${projectId}/${assetId}`)
+  const item = knownPhoto(projectId, assetId)
   const edits = item?.metadata_state?.edits?.quick_fix as Adjustments | null | undefined
   return item && { adjustments: edits ?? null, turn: item.turn ?? 0 }
 }
 const flagOf = ({ picked, rejected }: Marks): ServerMarks['flag'] =>
   rejected ? 'rejected' : picked ? 'picked' : 'none'
+const isOnPhone = (projectId: string, assetId: string) =>
+  knownPhoto(projectId, assetId)?.on_phone && { onPhone: true }
 const marksBase = (projectId: string, assetId: string): ServerMarks | undefined => {
-  const item = known.get(`${projectId}/${assetId}`)
+  const item = knownPhoto(projectId, assetId)
   return (
     item && {
       rating: item.rating ?? 0,
@@ -140,14 +165,73 @@ function store() {
   clearTimeout(storing)
   storing = undefined
   if (!owner) return
-  const key = `${STORAGE_KEY}${owner}:${PAGE}`
+  if (keep) writing ??= storeInApp()
+  else storeInBrowser(owner)
+}
+
+function storeInBrowser(user: string, waiting = entries, page = PAGE) {
+  const key = `${STORAGE_KEY}${user}:${page}`
   try {
-    if (entries.size) localStorage.setItem(key, JSON.stringify([...entries.values()]))
+    if (waiting.size) localStorage.setItem(key, JSON.stringify([...waiting.values()]))
     else localStorage.removeItem(key)
     stored = true
   } catch {
     // Full, or switched off. Then the page asks before it is closed.
     stored = false
+  }
+}
+
+const difference = (next: Map<string, Entry>, before: Map<string, Entry>) => ({
+  changed: [...next].filter(([key, entry]) => before.get(key) !== entry).map(([, entry]) => entry),
+  removed: [...before].filter(([key]) => !next.has(key)).map(([, entry]) => entry),
+})
+
+/** Writes what is different, until nothing is. */
+async function storeInApp() {
+  try {
+    for (;;) {
+      await opening
+      const app = keep
+      const user = owner
+      if (!app || !user) return
+      const { changed, removed } = difference(entries, written)
+      if (!changed.length && !removed.length) return
+      const next = new Map(entries)
+      try {
+        await app.save(changed, removed)
+        if (keep !== app) continue
+        written = next
+        // From an attempt that failed.
+        localStorage.removeItem(`${STORAGE_KEY}${user}:${PAGE}`)
+        stored = true
+      } catch (error) {
+        console.error('The app could not keep a change', error)
+        if (keep !== app) continue
+        // The next start brings it into the app.
+        storeInBrowser(user)
+        return
+      }
+    }
+  } finally {
+    writing = null
+  }
+}
+
+/**
+ * The session has ended, maybe while a change was being written. What came after it is still
+ * written for its account.
+ */
+async function finishWriting(app: KeptChanges, user: string) {
+  const [waiting, before, now] = [entries, written, writing]
+  await now
+  // `written` may be behind. Written twice, a change is still the same.
+  const { changed, removed } = difference(waiting, before)
+  if (!changed.length && !removed.length) return
+  try {
+    await app.save(changed, removed)
+  } catch (error) {
+    console.error('The app could not keep a change', error)
+    storeInBrowser(user, waiting)
   }
 }
 
@@ -160,35 +244,145 @@ function storeSoon() {
   else storing ??= setTimeout(store, STORE_MS)
 }
 
-/** What this account left behind on this device, the newest state of every photo. */
-function takeOver(user: string): Map<string, Entry> {
+/**
+ * Two changes of the same photo as one: what the later one does not say stays, and the earlier one
+ * says what both are based on.
+ */
+export function together(one: Entry, two: Entry): Entry {
+  const [first, last] = two.at >= one.at ? [one, two] : [two, one]
+  if (first.kind === 'edits' && last.kind === 'edits')
+    return { ...last, base: first.base ?? last.base }
+  if (first.kind !== 'marks' || last.kind !== 'marks') return last
+  const marks = { ...first.marks, ...last.marks }
+  // A photo is either picked or rejected.
+  if (last.marks.picked) marks.rejected = false
+  if (last.marks.rejected) marks.picked = false
+  return { ...last, marks, base: first.base ?? last.base }
+}
+
+/** What this account left behind in the browser. Several pages can have changed the same photo. */
+function readBrowser(user: string): { found: Map<string, Entry>; keys: string[] } {
   const found = new Map<string, Entry>()
+  const keys: string[] = []
   try {
-    const keys = Object.keys(localStorage).filter((key) => key.startsWith(`${STORAGE_KEY}${user}:`))
-    for (const key of keys) {
+    keys.push(
+      ...Object.keys(localStorage).filter((key) => key.startsWith(`${STORAGE_KEY}${user}:`))
+    )
+    for (const key of keys)
       for (const entry of JSON.parse(localStorage.getItem(key) ?? '[]') as Entry[]) {
         const id = keyOf(entry.kind, entry.projectId, entry.assetId)
-        if ((found.get(id)?.at ?? 0) <= entry.at) found.set(id, { ...entry, restored: true })
+        const other = found.get(id)
+        found.set(id, { ...(other ? together(other, entry) : entry), restored: true })
       }
-      localStorage.removeItem(key)
-    }
   } catch (error) {
     console.error('Earlier changes could not be read', error)
   }
-  return found
+  return { found, keys }
 }
 
-/** The account the changes belong to. What it left behind is sent now. */
-export function openOutbox(user: string | null) {
-  if (user === owner) return
+const forget = (keys: string[]) => keys.forEach((key) => localStorage.removeItem(key))
+
+/** Everything that waits is in the file of the app from now on. */
+async function openInApp(app: KeptChanges, user: string) {
+  // It may be the same account again.
+  await finishing
+  const { found, keys } = readBrowser(user)
+  let kept: Entry[]
+  try {
+    kept = await app.open([...found.values()])
+  } catch (error) {
+    // The browser still has its own, and keeps the next ones as well.
+    console.error('The app could not read the changes that wait', error)
+    if (owner !== user) return
+    keep = null
+    kept = [...found.values()]
+  }
+  if (owner !== user) return
+  const early = entries
+  entries = new Map(
+    kept.map((entry) => [
+      keyOf(entry.kind, entry.projectId, entry.assetId),
+      { ...entry, restored: true },
+    ])
+  )
+  if (keep) written = new Map(entries)
+  for (const entry of early.values()) add(entry)
+  if (!keep) storeInBrowser(user)
+  forget(keys.filter((key) => keep || key !== `${STORAGE_KEY}${user}:${PAGE}`))
+}
+
+/**
+ * The account the changes belong to. What it left behind is sent now. With `app`, they are ready
+ * only when this is done.
+ */
+export async function openOutbox(user: string | null, app: KeptChanges | null = null) {
+  if (user === owner) return opening ?? undefined
   clearTimeout(timer)
+  // The file is not read yet, so nobody knows what these belong to.
+  if (owner && keep && opening && entries.size) storeInBrowser(owner, entries, `${PAGE}-early`)
+  if (owner && keep && !opening) {
+    const work: Promise<void> = Promise.all([finishing, finishWriting(keep, owner)]).then(() => {
+      if (finishing === work) finishing = null
+    })
+    finishing = work
+  }
   owner = user
-  entries = user ? takeOver(user) : new Map()
-  store()
-  known.clear()
-  failures = 0
+  keep = user ? app : null
+  written = new Map()
+  entries = new Map()
+  opening = null
+  if (user && keep) {
+    const work = openInApp(keep, user)
+    opening = work
+    known.clear()
+    failures = 0
+    await work
+    if (opening === work) opening = null
+    if (owner !== user) return
+    store()
+  } else {
+    if (user) {
+      const { found, keys } = readBrowser(user)
+      entries = found
+      forget(keys)
+    }
+    store()
+    known.clear()
+    failures = 0
+  }
   publish({ problem: null, savedAt: null })
   if (entries.size) void sendNow()
+  if (!user && finishing) await finishing
+}
+
+/** Before a library of this account opens: whatever belongs to another one stops first. */
+export const leaveOutbox = async (next: string) => {
+  if (owner !== null && owner !== next) await openOutbox(null)
+}
+
+/** Together with an earlier change of the same photo, which says what both are based on. */
+function add(entry: Entry) {
+  const key = keyOf(entry.kind, entry.projectId, entry.assetId)
+  const earlier = entries.get(key)
+  entries.set(key, earlier ? together(earlier, entry) : entry)
+}
+
+/** A photo has another ID now. Nothing is written or sent for the old one any more. */
+export function renamePhoto(from: string, to: string) {
+  const projects = known.get(from)
+  known.delete(from)
+  projects?.forEach((item, projectId) => {
+    if (!knownPhoto(projectId, to)) noteServerPhotos(projectId, [{ ...item, id: to }])
+  })
+  const old: [string, Entry][] = []
+  entries.forEach((entry, key) => entry.assetId === from && old.push([key, entry]))
+  if (!old.length) return
+  for (const [key, entry] of old) {
+    entries.delete(key)
+    add({ ...entry, assetId: to })
+  }
+  store()
+  publish()
 }
 
 function schedule(delay: number) {
@@ -196,18 +390,22 @@ function schedule(delay: number) {
   timer = setTimeout(() => void sendNow(), delay)
 }
 
+const phones = () => [...entries.values()].filter(({ onPhone }) => onPhone)
+const hasPhones = () => phones().length > 0
+
 export function queueEdits(projectId: string, edits: Record<string, Adjustments>) {
   const at = Date.now()
   for (const [assetId, adjustments] of Object.entries(edits)) {
     const key = keyOf('edits', projectId, assetId)
     const earlier = entries.get(key)
     const base = earlier?.kind === 'edits' ? earlier.base : editsBase(projectId, assetId)
-    entries.set(key, { kind: 'edits', projectId, assetId, at, adjustments, base })
+    const onPhone = isOnPhone(projectId, assetId)
+    entries.set(key, { kind: 'edits', projectId, assetId, at, adjustments, base, ...onPhone })
   }
   store()
   publish()
   // While the server does not answer, the next attempt is already planned.
-  if (!state.problem) schedule(PAUSE_MS)
+  if (!state.problem || hasPhones()) schedule(PAUSE_MS)
 }
 
 export function queueMarks(projectId: string, assetIds: string[], marks: Marks) {
@@ -220,11 +418,12 @@ export function queueMarks(projectId: string, assetIds: string[], marks: Marks) 
     if (marks.picked) next.rejected = false
     if (marks.rejected) next.picked = false
     const base = earlier?.kind === 'marks' ? earlier.base : marksBase(projectId, assetId)
-    entries.set(key, { kind: 'marks', projectId, assetId, at, marks: next, base })
+    const onPhone = isOnPhone(projectId, assetId)
+    entries.set(key, { kind: 'marks', projectId, assetId, at, marks: next, base, ...onPhone })
   }
   store()
   publish()
-  if (!state.problem) void sendNow()
+  if (!state.problem || hasPhones()) void sendNow()
 }
 
 export function waitingEdits(projectId: string, assetId: string): Adjustments | null {
@@ -245,10 +444,13 @@ function settle(sent: Entry[]) {
     const newer = entries.get(key)
     if (newer === entry) entries.delete(key)
     // It is based on what the server has got now.
-    else if (newer?.kind === 'edits' && entry.kind === 'edits')
-      newer.base &&= { ...newer.base, adjustments: entry.adjustments }
-    else if (newer?.kind === 'marks' && entry.kind === 'marks')
-      newer.base &&= { ...newer.base, ...marksNow(entry.marks, newer.base) }
+    else if (newer?.kind === 'edits' && entry.kind === 'edits' && newer.base)
+      entries.set(key, { ...newer, base: { ...newer.base, adjustments: entry.adjustments } })
+    else if (newer?.kind === 'marks' && entry.kind === 'marks' && newer.base)
+      entries.set(key, {
+        ...newer,
+        base: { ...newer.base, ...marksNow(entry.marks, newer.base) },
+      })
   }
   storeSoon()
 }
@@ -278,7 +480,9 @@ const isLate = (entry: Entry) =>
 
 /** The oldest changes that fit into one request. Edits go first, see `ageSeconds`. */
 function nextBundle(): Bundle | null {
-  const all = [...entries.values()]
+  // Those of the phone do not wait for a connection.
+  const here = phones()
+  const all = here.length ? here : [...entries.values()]
   const late = all.filter(isLate)
   if (late.length) {
     // Edits and marks of a photo go together, as the server takes each photo once.
@@ -403,6 +607,12 @@ async function sendAll() {
   for (;;) {
     const bundle = attempts.shift() ?? nextBundle()
     if (!bundle) return
+    // A local library asks this itself, as it also knows changes that need no server.
+    if (user && !keep && !isConfirmed(user)) {
+      const session = await sessionOf(user)
+      if (owner !== user) return
+      if (session === 'other' || session === 'unknown') return pause(session === 'other' ? 503 : 0)
+    }
     try {
       await send(bundle)
       if (owner !== user) return
@@ -431,6 +641,7 @@ async function sendAll() {
 /** Sends everything that waits. Returns whether nothing is left. */
 export async function sendNow(): Promise<boolean> {
   clearTimeout(timer)
+  if (opening) await opening
   if (sending) {
     await sending
     // Changes that came meanwhile were sent as well, unless there is a problem.
@@ -449,7 +660,7 @@ export async function sendNow(): Promise<boolean> {
 /** The browser still finishes these requests when the page is gone. */
 function sendWhileClosing() {
   if (storing !== undefined) store()
-  if (!owner || sending) return
+  if (!owner || sending || !isConfirmed(owner)) return
   const edits = [...entries.values()].filter((entry) => entry.kind === 'edits' && !isLate(entry))
   const projects = new Set(edits.map((entry) => entry.projectId))
   for (const projectId of projects) {

@@ -1,5 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useRef } from 'react'
 import DialogHeader from '../DialogHeader'
+import { useDialogFocus } from '../../shared/hooks/useDialogFocus'
 import { trapTab } from '../../shared/trapTab'
 import { t } from '../../shared/i18n'
 
@@ -15,6 +16,11 @@ export interface ModalShellProps {
   primaryDisabled?: boolean
   /** The primary button deletes something that cannot be brought back. */
   danger?: boolean
+  /**
+   * The dialog saves itself, or its answer is given already: it ends with "Done"
+   * alone, after what `footerRight` has. Nothing is left that "Cancel" could take back.
+   */
+  done?: boolean
   headerRight?: React.ReactNode
   /** Stays above the content while it scrolls, such as `SectionNav`. */
   nav?: React.ReactNode
@@ -22,6 +28,8 @@ export interface ModalShellProps {
   footerRight?: React.ReactNode
   /** Takes the whole height and more width, for a grid of photos. */
   wide?: boolean
+  /** Has the same room for each of its views, so that it does not jump between them. */
+  steady?: boolean
   children: React.ReactNode
 }
 
@@ -40,28 +48,36 @@ const ModalShell: React.FC<ModalShellProps> = ({
   primaryLabel,
   primaryDisabled,
   danger = false,
+  done = false,
   headerRight,
   nav,
   footerLeft,
   footerRight,
   wide = false,
+  steady = false,
   children,
 }) => {
   const panelRef = useRef<HTMLDivElement>(null)
 
-  // Read before a field of the dialog takes the focus on its own.
-  const [opener] = useState(() => document.activeElement as HTMLElement | null)
-  // Focus moves into the dialog and back to where it was afterwards.
-  useEffect(() => {
-    if (!panelRef.current?.contains(document.activeElement)) panelRef.current?.focus()
-    return () => opener?.focus({ preventScroll: true })
-  }, [opener])
-  // A focused button that gets disabled while saving drops the focus, and with it Escape.
-  useEffect(() => {
-    if (document.activeElement === document.body) panelRef.current?.focus({ preventScroll: true })
-  })
+  useDialogFocus(panelRef)
 
   const renderFooterRight = () => {
+    if (done) {
+      return (
+        <>
+          {footerRight}
+          {/* Outlined: it starts nothing, the changes are saved already. */}
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={closeDisabled}
+            className="btn btn--secondary"
+          >
+            {t('Done')}
+          </button>
+        </>
+      )
+    }
     if (footerRight) return footerRight
     if (!primaryLabel || !(onPrimary || formId)) {
       return (
@@ -113,7 +129,11 @@ const ModalShell: React.FC<ModalShellProps> = ({
           closeLabel={t('Close {title}', { title })}
         />
         {nav}
-        <div className="flex-1 min-h-0 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">{children}</div>
+        <div
+          className={`flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5 ${steady ? 'flex min-h-82 flex-col short:min-h-0 [&>*]:shrink-0' : 'min-h-0'}`}
+        >
+          {children}
+        </div>
         <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border,#E1D3B9)] bg-[var(--surface-subtle,#FBF7EF)] px-4 py-3 sm:px-6 sm:py-4">
           {footerLeft ? <div className="flex flex-wrap gap-2 text-sm">{footerLeft}</div> : null}
           <div className="ml-auto flex flex-wrap items-center justify-end gap-2 text-sm">

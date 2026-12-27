@@ -89,6 +89,7 @@ async def test_own_key_is_encrypted_and_never_sent_back(
     caplog.set_level(logging.DEBUG)
     before = (await client.get(SETTINGS)).json()
     assert (before["key"], before["chooser"]) == (None, "claude")
+    assert before["candidates"] == photo_search.CANDIDATES
 
     response = await client.put(KEY, json={"key": f" {OWN_KEY}\n"})
     state = response.json()
@@ -168,7 +169,7 @@ async def test_embeddings_of_the_service_and_the_choice_of_claude(
 
 @pytest.mark.asyncio
 async def test_closest_photos_come_first(
-    add_photo, db_session, TestSessionLocal, monkeypatch  # noqa: F811
+    switched_on, add_photo, db_session, TestSessionLocal, monkeypatch  # noqa: F811
 ):
     photos = [await add_photo(_photo((810 + n, 300))) for n in range(3)]
     model = text_service.embedding_model()

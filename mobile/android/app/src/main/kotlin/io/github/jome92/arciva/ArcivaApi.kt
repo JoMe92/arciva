@@ -1,5 +1,6 @@
 package io.github.jome92.arciva
 
+import io.github.jome92.arciva.backup.Wish
 import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
@@ -16,11 +17,33 @@ interface Cookies {
     fun write(header: String)
 }
 
+/** Null if it is missing or empty. */
+internal fun JSONObject.text(name: String): String? = if (isNull(name)) null else getString(name)
+
+/**
+ * A whole number of the interface, for example bytes. `getLong` of Capacitor only takes large ones,
+ * and says that a smaller one is missing.
+ */
+internal fun JSONObject.number(name: String): Long? = (opt(name) as? Number)?.toLong()
+
 /** The server answered, but not with what was asked for. */
 class ApiError(val status: Int, message: String) : IOException(message)
 
 /** An upload that was announced. The server keeps what arrived for a day. */
-data class OpenUpload(val assetId: String, val token: String, val known: Boolean = false)
+data class OpenUpload(
+    val assetId: String,
+    val token: String,
+    /** The account has the file already. */
+    val known: Boolean = false,
+    /** Where the photo goes. */
+    val project: String? = null,
+)
+
+/** What an account has of a file. */
+class KnownFile(val state: String, val assetId: String?)
+
+/** A photo of the server and the checksum of the file that it was made from. */
+class SentPhoto(val assetId: String, val sha256: String)
 
 /** The part of the API that the app itself uses. Every call waits for the network. */
 class ArcivaApi(
@@ -35,11 +58,31 @@ class ArcivaApi(
     fun account(): String = request("GET", "/auth/me").getString("id")
 
     /** What the account has of these files: `new`, `present`, `trashed` or `deleted`. */
-    fun check(checksums: List<String>): Map<String, String> {
+    fun check(checksums: List<String>): Map<String, KnownFile> {
         val files = request("POST", "/v1/uploads/check", JSONObject().put("checksums", JSONArray(checksums)))
             .getJSONArray("files")
         return (0 until files.length()).map(files::getJSONObject)
-            .associate { it.getString("sha256") to it.getString("state") }
+            .associate { it.getString("sha256") to KnownFile(it.getString("state"), it.text("asset_id")) }
+    }
+
+    /** What the server can do. Empty for an older one, which does not know the question. */
+    fun features(): Set<String> = try {
+        val names = request("GET", "/v1/features").getJSONArray("features")
+        (0 until names.length()).map(names::getString).toSet()
+    } catch (error: ApiError) {
+        if (error.status != 404) throw error
+        emptySet()
+    }
+
+    /** These photos came from the gallery of this phone. */
+    fun markFromPhone(photos: List<SentPhoto>) {
+        val files = photos.map { JSONObject().put("asset_id", it.assetId).put("sha256", it.sha256) }
+        request("POST", "/v1/uploads/from-phone", JSONObject().put("files", JSONArray(files)))
+    }
+
+    /** The server has these files, and they are in the gallery of this phone. That ends its doubt where they come from. */
+    fun markSeen(checksums: List<String>) {
+        request("POST", "/v1/uploads/from-phone", JSONObject().put("seen", JSONArray(checksums)))
     }
 
     fun begin(
@@ -49,6 +92,8 @@ class ArcivaApi(
         size: Long,
         sha256: String,
         project: String? = null,
+        source: String? = null,
+        wish: Wish? = null,
     ): OpenUpload {
         val body = JSONObject()
             .put("filename", name)
@@ -56,11 +101,21 @@ class ArcivaApi(
             .put("size_bytes", size)
             .put("sha256", sha256)
             .put("folder", folder ?: JSONObject.NULL)
+            .put("source", source)
+        if (wish != null) {
+            body.put("asset_id", wish.assetId)
+            wish.marks?.let {
+                val marks = JSONObject().put("rating", it.rating).put("color_label", it.colorLabel).put("flag", it.flag).put("at", it.at)
+                body.put("marks", marks)
+            }
+            if (wish.editsFollow) body.put("edits_follow", true)
+        }
         val answer = request("POST", (if (project == null) "/v1" else "/v1/projects/$project") + "/uploads/init", body)
         return OpenUpload(
             answer.getString("asset_id"),
             answer.getString("upload_token"),
             answer.optBoolean("known"),
+            project,
         )
     }
 
@@ -69,13 +124,30 @@ class ArcivaApi(
         request("POST", "/v1/projects", JSONObject().put("id", id).put("title", title))
     }
 
+    fun hasProject(id: String): Boolean = try {
+        request("GET", "/v1/projects/$id")
+        true
+    } catch (error: ApiError) {
+        if (error.status != 404) throw error
+        false
+    }
+
+    /** Puts photos into a project that the server has already. */
+    fun link(project: String, photos: List<String>) {
+        if (photos.isEmpty()) return
+        request("POST", "/v1/projects/$project/assets:link", JSONObject().put("asset_ids", JSONArray(photos)))
+    }
+
     fun received(upload: OpenUpload): Received {
         val answer = request("GET", "/v1/uploads/${upload.assetId}", token = upload.token)
         return Received(answer.getLong("received"), answer.getBoolean("complete"))
     }
 
-    /** Sends the rest of a file. The stream begins with the byte at `offset`. */
-    fun send(upload: OpenUpload, rest: InputStream, offset: Long, size: Long, onSent: (Int) -> Unit) {
+    /**
+     * Sends the rest of a file. The stream begins with the byte at `offset`. Returns whether the
+     * account got the same file from somebody else meanwhile.
+     */
+    fun send(upload: OpenUpload, rest: InputStream, offset: Long, size: Long, onSent: (Int) -> Unit): Boolean {
         val connection = open("PUT", "/v1/uploads/${upload.assetId}", upload.token)
         connection.setRequestProperty("Content-Type", "application/octet-stream")
         connection.setRequestProperty("Upload-Offset", offset.toString())
@@ -92,14 +164,19 @@ class ArcivaApi(
                     onSent(length)
                 }
             }
-            answer(connection)
+            return answer(connection).optBoolean("duplicate")
         } finally {
             connection.disconnect()
         }
     }
 
-    fun complete(upload: OpenUpload) {
-        request("POST", "/v1/uploads/complete", JSONObject().put("asset_id", upload.assetId), upload.token)
+    /**
+     * Returns the ID of the photo, which can be another one than that of the upload. Null if an
+     * older server does not say it.
+     */
+    fun complete(upload: OpenUpload, known: Boolean = upload.known): String? {
+        val answer = request("POST", "/v1/uploads/complete", JSONObject().put("asset_id", upload.assetId), upload.token)
+        return answer.text("asset_id") ?: upload.assetId.takeUnless { known }
     }
 
     private fun open(method: String, path: String, token: String?): HttpURLConnection {
@@ -152,16 +229,26 @@ class ArcivaApi(
 
     companion object {
         const val BUFFER = 128 * 1024
+
+        /** What an account can have of a file. */
+        const val NEW = "new"
+        const val PRESENT = "present"
+        const val TRASHED = "trashed"
+        const val DELETED = "deleted"
     }
 }
 
 /** A file of the device cannot be read. The connection is fine, so other files can go on. */
 class UnreadableFile(cause: Exception) : Exception(cause.message, cause)
 
+/**
+ * Only for opening a file or reading a part of it. If a card or a file has disappeared, Android
+ * answers with many kinds of exceptions, and an own mistake must not look like a damaged file.
+ */
 inline fun <T> readFile(read: () -> T): T = try {
     read()
 } catch (error: IOException) {
     throw UnreadableFile(error)
-} catch (error: SecurityException) {
+} catch (error: RuntimeException) {
     throw UnreadableFile(error)
 }

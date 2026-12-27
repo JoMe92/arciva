@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { fetchPhotoPart } from '../api/assets'
 import { t } from '../i18n'
+import { useHoldsBack } from '../mobileData'
 
 /** A part of a photo, as fractions of its width and height. */
 export type PhotoPart = { x: number; y: number; width: number; height: number }
@@ -67,7 +68,10 @@ export function useSharpPart({
   enabled: boolean
 }): SharpPart | null {
   const [part, setPart] = useState<SharpPart | null>(null)
-  const needed = enabled && !!assetId && previewWidth > 0 && photoWidth > previewWidth * TOLERANCE
+  // A part of the original, which nobody has asked for, must not cost mobile data.
+  const holdsBack = useHoldsBack()
+  const needed =
+    enabled && !holdsBack && !!assetId && previewWidth > 0 && photoWidth > previewWidth * TOLERANCE
   const key = needed ? JSON.stringify([assetId, previewUrl, adjustments]) : ''
   const fits = part !== null && part.key === key
   const enough =

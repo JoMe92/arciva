@@ -1,3 +1,4 @@
+import { PhoneIcon } from '../../../shared/icons/PhoneIcon'
 import type { MergeKind } from '../../../shared/api/photoMerges'
 import type { MenuItem } from '../../../components/MenuEntries'
 import TurnIcon from '../../../components/TurnIcon'
@@ -11,19 +12,27 @@ import {
   CalendarIcon,
   CopyIcon,
   FolderMinusIcon,
+  FolderPlusIcon,
   FrameIcon,
   LabelIcon,
+  LayoutListIcon,
   MergeIcon,
   PanoramaIcon,
   PasteIcon,
+  PlusIcon,
   PrintIcon,
   StackIcon,
 } from './icons'
-import { t } from '../../../shared/i18n'
+import { count, t } from '../../../shared/i18n'
 
 /** What can be done with the open or the selected photos. Undefined: not at the moment. */
 export type PhotoActions = {
   selectedCount: number
+  /**
+   * How many photos are shown. Undefined while they are not all known. What is made out of
+   * several photos takes all of them unless some are selected.
+   */
+  shownCount?: number
   onOpenSocialExport?: () => void
   /** Starts a collage, book or film. */
   onCompose?: () => void
@@ -38,6 +47,13 @@ export type PhotoActions = {
   onUpright?: () => void
   onChangeDate?: () => void
   onChangePlace?: () => void
+  /** Marks the photos as from the phone, or takes the mark away. Missing if the server cannot. */
+  onToggleSource?: () => void
+  onNotFromPhone?: () => void
+  /** Only for photos of a phone. */
+  onChangeKind?: () => void
+  /** All of them are marked. */
+  fromPhone?: boolean
   onChangeTexts?: () => void
   onChangeFilmData?: () => void
   /** Makes one photo out of the selected ones. */
@@ -50,8 +66,17 @@ export type PhotoActions = {
     onPutOnTop?: () => void
     open: boolean
   }
+  /** Puts the photos into another project, or with `create` into a new one. */
+  onToProject?: (create: boolean) => void
   onRemove?: (target: 'project' | 'trash') => void
 }
+
+/** Both say how many photos go to the other project, like the other actions for several. */
+export const addToProjectLabel = (photos: number) =>
+  count(photos, 'Add this photo to project…', 'Add {n} photos to project…')
+
+export const newProjectLabel = (photos: number) =>
+  count(photos, 'New project from this photo…', 'New project from {n} photos…')
 
 /** What cannot be done at the moment would only hide the rest. */
 export const usable = (items: MenuItem[]) =>
@@ -61,14 +86,31 @@ export const usable = (items: MenuItem[]) =>
 export const apart = (items: MenuItem[]) =>
   items.map((item, index) => (index ? item : { ...item, separated: true }))
 
+/** How many photos a gallery or a slideshow takes: one selected photo is not a choice. */
+const severalCount = ({
+  selectedCount,
+  shownCount,
+}: Pick<PhotoActions, 'selectedCount' | 'shownCount'>) =>
+  selectedCount > 1 ? selectedCount : shownCount
+
+export function slideshowLabel(of: Pick<PhotoActions, 'selectedCount' | 'shownCount'>) {
+  const photos = severalCount(of)
+  return photos
+    ? count(photos, 'Slideshow of {n} photo', 'Slideshow of {n} photos')
+    : t('Slideshow')
+}
+
 /** Makes something out of the photos for others. */
 export function shareItems({
   selectedCount,
+  shownCount,
   onOpenSocialExport,
   onCompose,
   onPrint,
   onShareGallery,
 }: PhotoActions): MenuItem[] {
+  const printed = selectedCount || shownCount
+  const shared = severalCount({ selectedCount, shownCount })
   return usable([
     ...(onOpenSocialExport
       ? [
@@ -93,17 +135,16 @@ export function shareItems({
       : []),
     {
       key: 'print',
-      label: selectedCount > 1 ? t('Print {selectedCount} photos', { selectedCount }) : t('Print'),
+      label: printed ? count(printed, 'Print {n} photo', 'Print {n} photos') : t('Print'),
       icon: <PrintIcon className="h-5 w-5" aria-hidden="true" />,
       onSelect: () => onPrint?.(),
       disabled: !onPrint,
     },
     {
       key: 'share-gallery',
-      label:
-        selectedCount > 1
-          ? t('Share gallery of {selectedCount} photos', { selectedCount })
-          : t('Share gallery'),
+      label: shared
+        ? count(shared, 'Share gallery of {n} photo', 'Share gallery of {n} photos')
+        : t('Share gallery'),
       icon: <LinkIcon className="h-5 w-5" />,
       onSelect: () => onShareGallery?.(),
       disabled: !onShareGallery,
@@ -121,10 +162,15 @@ export function photoItems({
   onUpright,
   onChangeDate,
   onChangePlace,
+  onToggleSource,
+  onNotFromPhone,
+  onChangeKind,
+  fromPhone,
   onChangeTexts,
   onChangeFilmData,
   onMerge,
   stack,
+  onToProject,
   onRemove,
 }: PhotoActions): MenuItem[] {
   return usable([
@@ -185,6 +231,36 @@ export function photoItems({
       onSelect: () => onChangePlace?.(),
       disabled: !onChangePlace,
     },
+    ...(onToggleSource
+      ? [
+          {
+            key: 'source',
+            label: fromPhone ? t('Not from the phone') : t('From the phone'),
+            icon: <PhoneIcon className="h-5 w-5" />,
+            onSelect: onToggleSource,
+          },
+        ]
+      : []),
+    ...(onNotFromPhone
+      ? [
+          {
+            key: 'not-source',
+            label: t('Not from the phone'),
+            icon: <PhoneIcon className="h-5 w-5" />,
+            onSelect: onNotFromPhone,
+          },
+        ]
+      : []),
+    ...(onChangeKind
+      ? [
+          {
+            key: 'kind',
+            label: t('Kind of photo'),
+            icon: <LayoutListIcon className="h-5 w-5" />,
+            onSelect: onChangeKind,
+          },
+        ]
+      : []),
     {
       key: 'texts',
       label: t('Title and keywords'),
@@ -246,6 +322,21 @@ export function photoItems({
       icon: <StackIcon className="h-5 w-5" />,
       onSelect: () => stack?.onUnstack?.(),
       disabled: !stack?.onUnstack,
+    },
+    {
+      key: 'to-project',
+      separated: true,
+      label: addToProjectLabel(selectedCount),
+      icon: <FolderPlusIcon className="h-5 w-5" />,
+      onSelect: () => onToProject?.(false),
+      disabled: !onToProject,
+    },
+    {
+      key: 'new-project',
+      label: newProjectLabel(selectedCount),
+      icon: <PlusIcon className="h-5 w-5" />,
+      onSelect: () => onToProject?.(true),
+      disabled: !onToProject,
     },
     {
       key: 'remove',

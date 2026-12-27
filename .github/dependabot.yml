@@ -15,6 +15,7 @@ updates:
   - package-ecosystem: "pip"
     directories:
       - "/backend"
+      - "/backend/share"
       - "/packaging"
       - "/native"
     schedule:
@@ -27,6 +28,9 @@ updates:
       # packaging/requirements.in.
       - dependency-name: "onnxruntime-ep-webgpu"
         versions: [">=0.6.0"]
+      # arq 0.28 needs redis below 6. Remove this when arq allows a newer one.
+      - dependency-name: "redis"
+        versions: [">=6"]
 
   # Maintain Node.js dependencies
   - package-ecosystem: "npm"

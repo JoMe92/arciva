@@ -1,5 +1,5 @@
-import { LOCALE } from '../../shared/language'
 import { fromServer, t } from '../../shared/i18n'
+import { formatClock, formatWeekday } from '../../shared/format'
 
 const isSameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString()
 
@@ -7,10 +7,9 @@ const isSameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString()
 export function resetSentence(resetsAt: string | null | undefined, now = new Date()): string {
   const reset = new Date(resetsAt ?? NaN)
   if (!(reset > now)) return ''
-  const time = reset.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' })
+  const time = formatClock(reset)
   if (isSameDay(reset, now)) return t('It ends at {time}.', { time })
-  const day = reset.toLocaleDateString(LOCALE, { weekday: 'long', month: 'long', day: 'numeric' })
-  return t('It ends on {day}, at {time}.', { day, time })
+  return t('It ends on {day}, at {time}.', { day: formatWeekday(reset), time })
 }
 
 /** Why something waits or failed, with the end of the limit if it is known. */

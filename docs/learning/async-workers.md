@@ -8,7 +8,7 @@
 
    ```python
    # backend/app/routers/uploads.py
-   await redis.enqueue_job("ingest_asset", str(asset.id))
+   await jobs.enqueue("ingest_asset", str(asset.id))
    ```
 
 2. **Redis keeps it** until the worker is free.
@@ -29,9 +29,15 @@
 | `create_missing_previews` | Create previews that older versions did not have |
 | `correct_capture_dates` | Repair dates that older versions read wrongly |
 | `index_photos` | Prepare the search |
+| `fold_search_terms` | Let the search find words with accents in photos from older versions |
+| `match_all_pairs` | Find RAW and JPEG files of the same shot |
+| `refresh_statistics` | Renew the statistics by which the database chooses an index |
 | `delete_expired_photos` | Empty the trash and tidy unfinished uploads, daily at 4:00 and at the start |
+| `delete_accounts` | Delete the photos and data of accounts that were removed |
 
 `WorkerSettings` at the end of the file lists them, together with the schedule and the number of parallel jobs (`WORKER_CONCURRENCY`, or what [`resources.py`](../../backend/app/resources.py) decides).
+
+What must not wait behind a long import is no job. It runs in a loop that `startup` begins, for example developing RAW photos, the recognition and the backup.
 
 The jobs are stored as JSON (`services/jobs.py`). The usual format of ARQ, pickle, would let everybody who reaches Redis run code in the worker.
 

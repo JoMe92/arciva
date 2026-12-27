@@ -1,6 +1,8 @@
 import { FIRST_PHOTOS, projectAssetsPath } from '../shared/api/assets'
 import { requestEarly, requestKept } from '../shared/api/early'
 import { libraryStartPath } from '../shared/api/hub'
+import { similarPath } from '../shared/api/similar'
+import { rememberedFilters, rememberedSource } from '../shared/sourceFilter'
 import { storedPhotoOrder } from '../shared/photoOrder'
 
 /** The code of each page, loaded when it is needed. */
@@ -11,12 +13,15 @@ export const pages = {
   share: () => import('../pages/Share'),
   trash: () => import('../pages/Trash'),
   similar: () => import('../pages/Similar'),
+  sortOut: () => import('../pages/SortOut'),
   people: () => import('../pages/People'),
   whereElse: () => import('../pages/WhereElse'),
   map: () => import('../pages/PhotoMap'),
   switch: () => import('../pages/Switch'),
+  thisPhone: () => import('../pages/ThisPhone'),
   devices: () => import('../pages/Devices'),
   galleries: () => import('../pages/Galleries'),
+  gallery: () => import('../pages/GalleryPage'),
   creations: () => import('../pages/Creations'),
   colorProfiles: () => import('../pages/ColorProfiles'),
   filmProfile: () => import('../pages/FilmProfile'),
@@ -45,15 +50,17 @@ export function startPage(pathname: string) {
   } else if (pathname === '/' || pathname === '/archive') {
     requestKept('/v1/projects')
   } else if (pathname === '/library' || pathname === '/hub') {
-    requestKept(libraryStartPath())
+    requestKept(libraryStartPath(rememberedFilters()))
     code = pages.library
   } else if (pathname === '/share') {
     code = pages.share
   } else if (pathname === '/trash') {
     code = pages.trash
   } else if (pathname === '/similar') {
-    requestEarly('/v1/image-hub/similar')
+    requestEarly(similarPath(rememberedSource()))
     code = pages.similar
+  } else if (pathname === '/sort-out') {
+    code = pages.sortOut
   } else if (pathname === '/people') {
     requestEarly('/v1/subjects')
     code = pages.people
@@ -64,11 +71,15 @@ export function startPage(pathname: string) {
     code = pages.map
   } else if (pathname === '/switch') {
     code = pages.switch
+  } else if (pathname === '/this-phone') {
+    code = pages.thisPhone
   } else if (pathname === '/devices') {
     code = pages.devices
   } else if (pathname === '/galleries') {
-    requestEarly('/v1/galleries')
+    requestEarly('/v1/galleries?fresh=true')
     code = pages.galleries
+  } else if (pathname.startsWith('/galleries/')) {
+    code = pages.gallery
   } else if (pathname === '/creations') {
     requestEarly('/v1/creations')
     code = pages.creations

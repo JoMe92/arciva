@@ -6,14 +6,7 @@ import io.github.jome92.arciva.Cookies
 import io.github.jome92.arciva.OpenUpload
 import java.io.ByteArrayInputStream
 import java.io.IOException
-import java.security.MessageDigest
-import okhttp3.mockwebserver.Dispatcher
-import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
-import okhttp3.mockwebserver.RecordedRequest
-import okhttp3.mockwebserver.SocketPolicy
-import org.json.JSONArray
-import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -22,109 +15,6 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-
-private fun sha(bytes: ByteArray) =
-    MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
-
-private class Photo(
-    override val name: String,
-    val bytes: ByteArray,
-    val broken: Boolean = false,
-    override val project: String? = null,
-) : SourceFile {
-    override val key = name
-    override val version = "1"
-    override val type = "image/jpeg"
-    override val folder = "DCIM/Camera"
-    override val size = bytes.size.toLong()
-    var opened = 0
-
-    override fun open() = if (broken) throw IOException("gone") else ByteArrayInputStream(bytes).also { opened++ }
-}
-
-private class Log : SentLog {
-    val checksums = mutableMapOf<String, Checksum>()
-    val uploads = mutableMapOf<String, OpenUpload>()
-    val finished = mutableListOf<String>()
-    val failed = mutableMapOf<String, String>()
-
-    override fun checksum(file: SourceFile) = checksums[file.key]
-    override fun keepChecksum(file: SourceFile, checksum: Checksum) { checksums[file.key] = checksum }
-    override fun upload(file: SourceFile) = uploads[file.key]
-    override fun keepUpload(file: SourceFile, upload: OpenUpload) { uploads[file.key] = upload }
-    override fun finish(file: SourceFile) { finished += file.key }
-    override fun fail(file: SourceFile, reason: String) { failed[file.key] = reason }
-}
-
-/** As much of Arciva as the app needs, with the rules of `services/uploads.py`. */
-private class FakeArciva : Dispatcher() {
-    val states = mutableMapOf<String, String>()
-    val parts = mutableMapOf<String, ByteArray>()
-    val stored = mutableListOf<ByteArray>()
-    val announced = mutableListOf<JSONObject>()
-    val paths = mutableListOf<String>()
-    var signedIn = true
-    var breaksAfterPart = false
-    var tooLarge = false
-    var busy = false
-    private var number = 0
-
-    private fun json(body: JSONObject, status: Int = 200) =
-        MockResponse().setResponseCode(status).setBody(body.toString())
-
-    private fun error(status: Int, detail: String) = json(JSONObject().put("detail", detail), status)
-
-    @Synchronized
-    override fun dispatch(request: RecordedRequest): MockResponse {
-        // A server without a list of its names would refuse others.
-        if (request.getHeader("Sec-Arciva-Client") != "android") return error(421, "Unknown host.")
-        if (!signedIn || request.getHeader("Cookie") != "session=1") return error(401, "Not authenticated")
-        val path = request.path!!
-        val id = path.substringAfterLast('/')
-        return when {
-            path == "/v1/uploads/check" -> {
-                val sums = JSONObject(request.body.readUtf8()).getJSONArray("checksums")
-                val files = (0 until sums.length()).map {
-                    val sum = sums.getString(it)
-                    JSONObject().put("sha256", sum).put("state", states[sum] ?: "new")
-                }
-                json(JSONObject().put("files", JSONArray(files)))
-            }
-            path.endsWith("/uploads/init") -> {
-                if (path == "/v1/projects/gone/uploads/init") return error(404, "Project not found")
-                paths += path
-                if (tooLarge) return error(413, "The file is larger than 1 MB.")
-                announced += JSONObject(request.body.readUtf8())
-                parts["${++number}"] = ByteArray(0)
-                json(JSONObject().put("asset_id", "$number").put("upload_token", "t$number"), 201)
-                    .addHeader("Set-Cookie", "session=1; Path=/")
-            }
-            path == "/v1/uploads/complete" -> {
-                val asset = JSONObject(request.body.readUtf8()).getString("asset_id")
-                val bytes = parts.remove(asset) ?: return error(400, "no upload in progress")
-                stored += bytes
-                states[sha(bytes)] = "present"
-                json(JSONObject().put("status", "QUEUED"))
-            }
-            request.getHeader("X-Upload-Token") != "t$id" || id !in parts -> error(403, "invalid upload token")
-            request.method == "GET" ->
-                json(JSONObject().put("received", parts[id]!!.size).put("complete", false))
-            else -> {
-                if (busy) return error(409, "The upload goes on in another request.")
-                if (request.getHeader("Upload-Offset") != "${parts[id]!!.size}") return error(409, "Another place")
-                var body = request.body.readByteArray()
-                if (breaksAfterPart) body = body.copyOf(body.size / 2)
-                parts[id] = parts[id]!! + body
-                if (breaksAfterPart) {
-                    breaksAfterPart = false
-                    MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST)
-                } else {
-                    json(JSONObject().put("complete", true))
-                }
-            }
-        }
-    }
-}
 
 class SenderTest {
     private val server = MockWebServer()
@@ -162,8 +52,45 @@ class SenderTest {
         assertEquals(sha(photo.bytes), info.getString("sha256"))
         assertEquals(400_000, info.getInt("size_bytes"))
         assertEquals("DCIM/Camera", info.getString("folder"))
+        assertFalse("an older server refuses other values than phone", info.has("source"))
         // The server prolonged the login.
         assertEquals(listOf("session=1; Path=/"), received)
+    }
+
+    /** Otherwise the server takes the file for one of an older app, and the AI never sees it. */
+    @Test
+    fun saysWhereEachFileComesFrom() {
+        arciva.features += "upload-sources"
+        val files = FileOrigin.entries.mapIndexed { number, from ->
+            object : Photo("$from.jpg", bytes(900, number + 1)) {
+                override val origin = from
+            }
+        }
+        assertTrue(send(*files.toTypedArray()))
+        val said = arciva.announced.associate { it.getString("filename").removeSuffix(".jpg") to it.getString("source") }
+        assertEquals(
+            FileOrigin.entries.associate { it.name to "unknown" } + mapOf("GALLERY" to "phone", "CARD" to "not-phone"),
+            said,
+        )
+    }
+
+    @Test
+    fun saysWhichFilesOfTheServerAreInTheGallery() {
+        val files = listOf(FileOrigin.GALLERY to "present", FileOrigin.GALLERY to "trashed", FileOrigin.CARD to "present", FileOrigin.SAVED to "present")
+            .mapIndexed { number, (from, state) ->
+                object : Photo("$number.jpg", bytes(900, number + 1)) {
+                    override val origin = from
+                }.also { arciva.states[sha(it.bytes)] = state }
+            }
+        val fresh = object : Photo("new.jpg", bytes(900, 9)) {
+            override val origin = FileOrigin.GALLERY
+        }
+        // An older server does not know the question.
+        assertTrue(send(*files.toTypedArray()))
+        assertTrue(arciva.seen.isEmpty())
+        arciva.features += "upload-sources"
+        assertTrue(send(*files.toTypedArray(), fresh))
+        assertEquals(files.take(2).map { sha(it.bytes) }, arciva.seen)
     }
 
     @Test
@@ -183,6 +110,7 @@ class SenderTest {
         arciva.states[sha(known.bytes)] = "present"
         assertTrue(send(known, Photo("late.jpg", bytes(2_000), project = "gone")))
         assertEquals(listOf("/v1/projects/7/uploads/init", "/v1/uploads/init"), arciva.paths)
+        assertTrue(arciva.linked.isEmpty())
         assertEquals(listOf("known.jpg", "late.jpg"), log.finished)
     }
 
@@ -192,6 +120,42 @@ class SenderTest {
         send(Photo("copy.jpg", bytes(1_000)))
         assertEquals(1, arciva.stored.size)
         assertEquals(listOf("a.jpg", "copy.jpg"), log.finished)
+    }
+
+    /** Such as a photo that the user deletes while the backup runs. Android says it in many ways. */
+    @Test
+    fun aFileThatDisappearsDoesNotStopTheOthers() {
+        for (error in listOf(IllegalArgumentException("not a child"), IllegalStateException(), SecurityException(), IOException())) {
+            val name = error.javaClass.simpleName
+            // Before it is read, in its middle, and between its checksum and its upload.
+            val lost = listOf(
+                object : Photo("$name-1.jpg", bytes(900, 3)) {
+                    override fun open(): ByteArrayInputStream = throw error
+                },
+                object : Photo("$name-2.jpg", bytes(900, 4)) {
+                    override fun open() = object : ByteArrayInputStream(bytes) {
+                        override fun read(buffer: ByteArray): Int = throw error
+                    }
+                },
+                object : Photo("$name-3.jpg", bytes(900, 5)) {
+                    override fun open() = if (opened > 0) throw error else super.open()
+                },
+            )
+            assertTrue(send(lost[0], lost[1], lost[2], Photo("$name.jpg", bytes(900, name.length))))
+            assertEquals("$name.jpg", log.finished.last())
+            assertEquals(lost.map { it.name }.toSet(), log.failed.keys.filter { it.startsWith("$name-") }.toSet())
+        }
+        assertEquals(setOf("The file cannot be read."), log.failed.values.toSet())
+        assertEquals(4, log.finished.size)
+    }
+
+    /** It would say that the photo is damaged, and nobody would find the mistake. */
+    @Test
+    fun anOwnMistakeIsNoUnreadableFile() {
+        val photo = Photo("a.jpg", bytes(900))
+        assertThrows(IllegalStateException::class.java) { send(photo, stopped = { error("a mistake") }) }
+        assertThrows(IllegalStateException::class.java) { Checksum.of(photo) { error("a mistake") } }
+        assertTrue(log.failed.isEmpty())
     }
 
     @Test
@@ -225,6 +189,7 @@ class SenderTest {
         arciva.tooLarge = true
         assertTrue(send(Photo("large.mp4", bytes(2_000))))
         assertEquals("The file is larger than 1 MB.", log.failed["large.mp4"])
+        assertEquals(setOf("large.mp4"), log.tooLarge)
     }
 
     @Test

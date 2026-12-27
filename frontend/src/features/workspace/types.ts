@@ -1,3 +1,5 @@
+import type { PhotoSource } from '../../shared/api/photoSource'
+import type { SourceFilter } from '../../shared/sourceFilter'
 import type { PlaceholderRatio } from '../../shared/placeholder'
 import type { AssetStatus } from '../../shared/api/assets'
 import type { PhotoFinder } from './photoFinder'
@@ -20,7 +22,13 @@ export type Photo = {
   status: AssetStatus
   thumbSrc?: string | null
   gridSrcSet?: string | null
+  /** 1024 px. */
+  gridSrc?: string | null
   previewSrc?: string | null
+  /** `previewSrc` is a smaller picture, as the large one is not on this phone. */
+  reduced?: boolean
+  /** A tiny blurred picture (ThumbHash) for a phone that may not load one. */
+  placeholder?: string | null
   placeholderRatio: PlaceholderRatio
   /** Width / height of the original, if known. */
   aspectRatio?: number | null
@@ -48,6 +56,14 @@ export type Photo = {
   hasEdits?: boolean
   /** Imported from a folder for finished photos, so it is no original. */
   exported?: boolean
+  /** Only this phone has it, see `shared/library/`. */
+  onPhone?: boolean
+  /** Whether the backup of a phone sent it. */
+  source?: PhotoSource
+  /** What a photo of a phone shows, see `shared/photoKinds.ts`. */
+  kind?: string | null
+  /** The AI suggests to delete it, see `openDiscard`. */
+  aiDiscard?: boolean
 }
 
 export type DateTreeDayNode = {
@@ -79,6 +95,9 @@ export type DateTreeYearNode = {
   months: DateTreeMonthNode[]
 }
 
+/** A year, a month of it or a day of that month in the list of dates. */
+export type DateTreeNode = { id: string; year: string; month?: string; day?: string }
+
 export type GridSelectOptions = {
   shiftKey?: boolean
   metaKey?: boolean
@@ -98,12 +117,17 @@ export type WorkspaceFilterControls = {
   setShowVideos: (value: boolean) => void
   showExports: boolean
   setShowExports: (value: boolean) => void
+  /** Photos of a phone, all others, or both. */
+  source: SourceFilter
+  setSource: (value: SourceFilter) => void
+  /** Only a project that has some needs the filter. */
+  hasPhonePhotos: boolean
   onlyPicked: boolean
   setOnlyPicked: (value: boolean) => void
   hideRejected: boolean
   setHideRejected: (value: boolean) => void
   dateFilterActive: boolean
-  selectedDayLabel: string | null
+  selectedDateLabel: string | null
   clearDateFilter: () => void
   finder: PhotoFinder
   /** Photos that match all filters. Null while the search by meaning has no answer. */
@@ -144,15 +168,7 @@ export type ProjectOverviewData = {
 }
 
 export type CropAspectRatioId =
-  | 'free'
-  | 'original'
-  | '1:1'
-  | '5:4'
-  | '4:3'
-  | '3:2'
-  | '16:9'
-  | '2:1'
-  | 'own'
+  'free' | 'original' | '1:1' | '5:4' | '4:3' | '3:2' | '16:9' | '2:1' | 'own'
 
 export type CropRect = {
   x: number

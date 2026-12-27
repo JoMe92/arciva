@@ -13,10 +13,11 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
+from ..constants import UPLOAD_TIME
 from ..storage import PosixStorage
-from . import photo_scan
+from . import ai_consent, photo_scan
 from .annotations import sidecar_path
-from .known_files import remember_files
+from .known_files import remember_files, retire_ids
 from .pairing import match_again, pair_photos, places_of
 
 logger = logging.getLogger("arciva.trash")
@@ -24,8 +25,6 @@ logger = logging.getLogger("arciva.trash")
 INCLUDE_DELETED = {"include_deleted": True}
 # SQLite limits the number of values in one statement.
 BATCH = 500
-#: After this, nobody is uploading the photo any more.
-UPLOAD_TIME = timedelta(days=1)
 
 
 def _batches(ids: Iterable[UUID]) -> Iterable[list[UUID]]:
@@ -160,6 +159,9 @@ async def delete_for_good(
     for user_id, keys in sent.items():
         await remember_files(db, user_id, keys, None)
     await photo_scan.hand_over(db, [asset.id for asset in assets])
+    for user_id in {asset.user_id for asset in assets}:
+        own = [asset.id for asset in assets if asset.user_id == user_id]
+        await ai_consent.remember(db, user_id, own, gone=True)
     # Where the files are now. A photo may just have moved to another month.
     keys = {
         asset_id: key
@@ -170,10 +172,27 @@ async def delete_for_good(
             .execution_options(synchronize_session=False)
         )
     }
-    # Files go last: a leftover file is harmless, a photo without its file is not.
+    # A phone can begin a broken upload again with the same ID, as soon as the photo is
+    # gone. What is removed after that would be its new file.
+    unfinished = {
+        asset.id for asset in assets if asset.status == models.AssetStatus.UPLOADING
+    }
+    await asyncio.to_thread(_remove_unfinished, storage, unfinished)
+    await retire_ids(db, [a.id for a in assets if a.id not in unfinished])
+    # Other files go last: a leftover file is harmless, a photo without its file is not.
     await db.commit()
-    files = [(asset.id, asset.sha256, keys.get(asset.id)) for asset in assets]
+    files = [
+        (asset.id, asset.sha256, keys.get(asset.id))
+        for asset in assets
+        if asset.id not in unfinished
+    ]
     await asyncio.to_thread(_remove_files, storage, files)
+
+
+def _remove_unfinished(storage: PosixStorage, asset_ids: Iterable[UUID]) -> None:
+    for asset_id in asset_ids:
+        storage.remove_temp(asset_id)
+        storage.remove_edit_images(asset_id)
 
 
 def _remove_files(

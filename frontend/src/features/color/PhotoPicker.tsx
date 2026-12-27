@@ -48,6 +48,7 @@ export function PhotoPicker({
             mode="select"
             single
             startWith={raw ? 'RAW' : undefined}
+            serverOnly
             selectedIds={new Set(tile ? [tile.id] : [])}
             onSelect={select}
           />

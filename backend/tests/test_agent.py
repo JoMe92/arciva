@@ -199,7 +199,8 @@ async def test_the_program_has_only_the_tools(client, program, monkeypatch):
 
 @pytest.mark.asyncio
 async def test_tools_need_the_key(client, program):
-    turn = type("T", (), {"end_steps": lambda self: asyncio.sleep(0), "lists": {}})()
+    parts = {"end_steps": lambda self: asyncio.sleep(0), "lists": {}, "user_id": USER}
+    turn = type("T", (), parts)()
     async with agent.serve_tools(client, turn) as (url, key):
         async with httpx.AsyncClient() as other:
             assert (await other.post(url)).status_code == 401
@@ -235,6 +236,7 @@ async def test_asks_before_the_trash(client, program, add_photo):  # noqa: F811
     assert (await client.get(f"/v1/assets/{photo}")).status_code == 200
 
 
+@pytest.mark.alone
 @pytest.mark.asyncio
 async def test_a_tool_shows_that_it_is_at_work(
     client, program, TestSessionLocal, monkeypatch

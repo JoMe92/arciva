@@ -21,6 +21,14 @@ Photos SHALL be compared in the background, each photo once, and the result SHAL
 - **WHEN** a user chooses "Mark the others" and moves the marked photos to the trash
 - **THEN** only the suggested photo stays, and one step brings the others back
 
+#### Scenario: All of them stay
+- **WHEN** a user chooses "Keep all" for a group
+- **THEN** the group does not appear again until another photo joins it, on every device, and one step brings it back
+
+#### Scenario: Many groups
+- **WHEN** there are more groups than are shown
+- **THEN** a button shows more of them, without finishing the first ones
+
 #### Scenario: Nothing similar
 - **WHEN** all photos are compared and none are similar
 - **THEN** the page says so and leads back to the library

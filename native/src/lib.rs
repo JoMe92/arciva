@@ -11,6 +11,7 @@ mod chart;
 mod export;
 mod film;
 mod finish;
+mod folders;
 mod jpeg;
 mod lens;
 mod list;
@@ -286,9 +287,15 @@ impl LinearPhoto {
     }
 
     /// What `from_pixels` takes, as bytes in the order of this computer.
-    fn pixels(&self, py: Python<'_>) -> Py<PyBytes> {
-        let bytes: Vec<u8> = self.0.pixels.iter().flat_map(|v| v.to_ne_bytes()).collect();
-        PyBytes::new(py, &bytes).unbind()
+    fn pixels(&self, py: Python<'_>) -> PyResult<Py<PyBytes>> {
+        let pixels = &self.0.pixels;
+        PyBytes::new_with(py, 2 * pixels.len(), |bytes| {
+            for (bytes, value) in bytes.as_chunks_mut::<2>().0.iter_mut().zip(pixels) {
+                *bytes = value.to_ne_bytes();
+            }
+            Ok(())
+        })
+        .map(Bound::unbind)
     }
 
     /// The same photo, small enough to try many profiles on it.

@@ -11,6 +11,7 @@ import sys
 import threading
 import webbrowser
 from pathlib import Path
+from typing import Any
 
 if sys.argv[1:2] == ["--read-photos"]:
     # Before anything of the application is loaded, see `backend/app/decoding`.
@@ -25,6 +26,7 @@ if sys.argv[1:2] == ["--run-exiftool"]:
 
 # Not relative: PyInstaller runs this file as a script.
 from backend.desktop import database
+from backend.desktop.check_dialog import check_dialog
 from backend.desktop.environment import (
     default_data_dir,
     prepare,
@@ -175,8 +177,11 @@ def _can_isolate_pages() -> bool:
         return True
 
 
-def _show(url: str, data_dir: Path, check: bool) -> bool:
-    """Returns False if this computer cannot show a window."""
+def _show(url: str, data_dir: Path, check: bool, folders: Any = None) -> bool:
+    """Returns False if this computer cannot show a window.
+
+    With `folders`, the page can open the dialog of the system for them.
+    """
     try:
         import webview
     except ImportError:
@@ -191,9 +196,19 @@ def _show(url: str, data_dir: Path, check: bool) -> bool:
     if sys.platform == "linux" and not _can_isolate_pages():
         # The window shows nothing but the pages of this program.
         os.environ.setdefault("QTWEBENGINE_DISABLE_SANDBOX", "1")
+    if folders:
+        # Behind the "#", so that it is in no request and no log. The page takes it away.
+        url = f"{url}/#window={folders.key}"
     window = webview.create_window(
         "Arciva", url, width=1360, height=880, min_size=(380, 560)
     )
+    if folders:
+
+        def ask(start: str) -> str | None:
+            chosen = window.create_file_dialog(webview.FileDialog.FOLDER, start)
+            return chosen[0] if chosen else None
+
+        folders.ask = ask
     result: list[object] = []
 
     def look() -> None:
@@ -206,6 +221,10 @@ def _show(url: str, data_dir: Path, check: bool) -> bool:
                 result.append(text)
                 break
             threading.Event().wait(0.5)
+        if result and folders and not check_dialog(folders.ask, data_dir):
+            print("The dialog for folders does not work.", file=sys.stderr, flush=True)
+            # An open dialog would keep the window.
+            os._exit(1)
         window.destroy()
 
     try:
@@ -240,11 +259,18 @@ def _window(data_dir: Path, port: int, browser: bool, check: bool) -> int:
         # If another program has the port, any free one will do.
         sock = None if answer is Answer.OURS else listen("127.0.0.1", 0)
     local_port = sock.getsockname()[1] if sock else LOCAL_PORT
+    folders = None
     if sock:
-        server = DesktopServer(sock, data_dir, network_port=port)
+        # Not above: it reads the settings, which `prepare` has to make first.
+        from backend.app.services.window_folders import WindowFolders
+
+        # A second window belongs to the server of the first one, whose dialog would
+        # open there.
+        folders = WindowFolders()
+        server = DesktopServer(sock, data_dir, network_port=port, folders=folders)
         server.start()
     url = f"http://127.0.0.1:{local_port}"
-    if browser or not _show(url, data_dir, check):
+    if browser or not _show(url, data_dir, check, folders):
         if check:
             return 1
         webbrowser.open(url)

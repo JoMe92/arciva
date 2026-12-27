@@ -2,7 +2,8 @@
 # dev.sh — one-command dev runner + logs (FastAPI + React + Postgres + Redis [+ Worker])
 # Usage:
 #   ./dev.sh up         # start infra + backend + frontend (+ worker if present)
-#   ./dev.sh down       # stop everything
+#   ./dev.sh down       # stop everything, the database keeps its data
+#   ./dev.sh reset      # stop everything and delete the PostgreSQL data
 #   ./dev.sh logs       # tail logs (backend/frontend/worker + docker)
 #   ./dev.sh ps         # show status
 #   ./dev.sh doctor     # quick diagnostics
@@ -444,7 +445,12 @@ cmd_down() {
   [[ -n "${WORKER_PID:-}" ]] && kill "${WORKER_PID}" 2>/dev/null || true
   [[ -n "${FRONTEND_PID:-}" ]] && kill "${FRONTEND_PID}" 2>/dev/null || true
   info "Stopping infra (if any)"
-  if [[ -f "${COMPOSE_FILE}" ]]; then compose down -v --remove-orphans || true; fi
+  if [[ -f "${COMPOSE_FILE}" ]]; then compose down --remove-orphans "$@" || true; fi
+}
+
+# The only way to lose the data of the database: neither Ctrl-C nor "down" does it.
+cmd_reset() {
+  cmd_down --volumes
 }
 
 cmd_logs() {
@@ -502,11 +508,12 @@ main() {
     up) cmd_up ;;
     setup) cmd_setup ;;
     down) cmd_down ;;
+    reset) cmd_reset ;;
     logs) cmd_logs ;;
     ps) cmd_ps ;;
     doctor) doctor ;;
     dump-logs) dump_logs ;;
-    *) echo "Unknown command: $1"; echo "Usage: $0 {up|down|setup|logs|ps|doctor|dump-logs}"; exit 1 ;;
+    *) echo "Unknown command: $1"; echo "Usage: $0 {up|down|reset|setup|logs|ps|doctor|dump-logs}"; exit 1 ;;
   esac
 }
 

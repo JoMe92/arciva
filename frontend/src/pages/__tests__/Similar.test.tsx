@@ -3,11 +3,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import Similar from '../Similar'
-import { fetchSimilarPhotos } from '../../shared/api/similar'
+import { fetchSimilarPhotos, keepSimilarPhotos } from '../../shared/api/similar'
 import { moveToTrash, restoreFromTrash } from '../../shared/api/trash'
 import { ThemeProvider } from '../../shared/theme'
 
-vi.mock('../../shared/api/similar', () => ({ fetchSimilarPhotos: vi.fn() }))
+vi.mock('../../shared/api/similar', () => ({
+  SIMILAR_GROUPS: 30,
+  fetchSimilarPhotos: vi.fn(),
+  keepSimilarPhotos: vi.fn(),
+}))
 vi.mock('../../shared/api/trash', () => ({ moveToTrash: vi.fn(), restoreFromTrash: vi.fn() }))
 vi.mock('../../features/auth/AuthContext', () => ({
   useAuth: () => ({ user: { id: 'test-user' }, logout: vi.fn() }),
@@ -19,13 +23,8 @@ const shot = (id: string, raw?: string) => ({
 })
 const GROUP = { shots: [shot('one'), shot('two', 'two-raw'), shot('three')], best_asset_id: 'one' }
 
-function show(groups = [GROUP], photos = 3, compared = photos) {
-  vi.mocked(fetchSimilarPhotos).mockResolvedValue({
-    groups,
-    total: groups.length,
-    photos,
-    compared,
-  })
+function show(groups = [GROUP], total = groups.length, photos = 3, compared = photos) {
+  vi.mocked(fetchSimilarPhotos).mockResolvedValue({ groups, total, photos, compared })
   render(
     <ThemeProvider>
       <QueryClientProvider client={new QueryClient()}>
@@ -45,7 +44,7 @@ describe('Similar', () => {
     const keep = await screen.findByRole('button', { name: 'Mark the others' })
     fireEvent.click(keep)
     expect(keep).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByText('2 marked')).toBeInTheDocument()
+    expect(screen.getByText('2 selected')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Move to trash' }))
     // The RAW file goes with its JPEG.
     await waitFor(() => expect(moveToTrash).toHaveBeenCalledWith(['two', 'two-raw', 'three']))
@@ -54,13 +53,26 @@ describe('Similar', () => {
     await waitFor(() => expect(restoreFromTrash).toHaveBeenCalledWith(['two', 'two-raw', 'three']))
   })
 
-  it('marks photos in the large view', async () => {
+  it('selects with the key above Enter on a Mac, which has no other one to delete', async () => {
+    const mac = vi.spyOn(window.navigator, 'platform', 'get').mockReturnValue('MacIntel')
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: 'Open two.jpg' }))
+    const dialog = screen.getByRole('dialog')
+    fireEvent.keyDown(dialog, { key: 'Backspace' })
+    expect(within(dialog).getByRole('button', { name: 'Select two.jpg' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    )
+    mac.mockRestore()
+  })
+
+  it('selects photos in the large view', async () => {
     show()
     fireEvent.click(await screen.findByRole('button', { name: 'Open two.jpg' }))
     const dialog = screen.getByRole('dialog', { name: 'Similar photos' })
     expect(within(dialog).getByText('2 of 3')).toBeInTheDocument()
     fireEvent.keyDown(dialog, { key: 'x' })
-    expect(within(dialog).getByRole('button', { name: 'Trash' })).toHaveAttribute(
+    expect(within(dialog).getByRole('button', { name: 'Select two.jpg' })).toHaveAttribute(
       'aria-pressed',
       'true'
     )
@@ -68,7 +80,38 @@ describe('Similar', () => {
     expect(within(dialog).getByText('1 of 3 · Suggested')).toBeInTheDocument()
     fireEvent.keyDown(dialog, { key: 'Escape' })
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(screen.getByText('1 marked')).toBeInTheDocument()
+    expect(screen.getByText('1 selected')).toBeInTheDocument()
+  })
+
+  it('is done with a group whose photos all stay, and can bring it back', async () => {
+    show()
+    const files = ['one', 'two', 'two-raw', 'three']
+    const keep = await screen.findByRole('button', { name: 'Keep all' })
+    vi.mocked(fetchSimilarPhotos).mockResolvedValue({
+      groups: [],
+      total: 0,
+      photos: 3,
+      compared: 3,
+    })
+    fireEvent.click(keep)
+    expect(await screen.findByText('No similar photos')).toBeInTheDocument()
+    expect(keepSimilarPhotos).toHaveBeenCalledWith(files, true)
+    expect(moveToTrash).not.toHaveBeenCalled()
+    vi.mocked(fetchSimilarPhotos).mockResolvedValue({
+      groups: [GROUP],
+      total: 1,
+      photos: 3,
+      compared: 3,
+    })
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(keepSimilarPhotos).toHaveBeenLastCalledWith(files, false))
+    expect(await screen.findByRole('button', { name: 'Keep all' })).toBeInTheDocument()
+  })
+
+  it('shows more groups on request', async () => {
+    show([GROUP], 40)
+    fireEvent.click(await screen.findByRole('button', { name: 'Show more groups (39)' }))
+    await waitFor(() => expect(fetchSimilarPhotos).toHaveBeenLastCalledWith(undefined, 60))
   })
 
   it('says when there is nothing similar', async () => {
@@ -78,7 +121,7 @@ describe('Similar', () => {
   })
 
   it('says how far the comparison is instead of that nothing is similar', async () => {
-    show([], 5000, 1200)
+    show([], 0, 5000, 1200)
     expect(await screen.findByText('1,200 of 5,000 photos compared')).toBeInTheDocument()
     const bar = screen.getByRole('progressbar', { name: 'Compared photos' })
     expect(bar).toHaveAttribute('value', '1200')
@@ -87,7 +130,7 @@ describe('Similar', () => {
   })
 
   it('shows the groups found so far while the rest is compared', async () => {
-    show([GROUP], 5000, 4990)
+    show([GROUP], 1, 5000, 4990)
     expect(await screen.findByRole('button', { name: 'Mark the others' })).toBeInTheDocument()
     expect(screen.getByText('4,990 of 5,000 photos compared')).toBeInTheDocument()
     expect(screen.getByText(/More groups may follow/)).toBeInTheDocument()

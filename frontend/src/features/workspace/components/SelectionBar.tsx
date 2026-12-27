@@ -39,13 +39,19 @@ export default function SelectionBar({
           onSelect: onExport,
         },
         ...more.map((item) => ({ ...item, icon: item.icon, more: true })),
-        {
-          key: 'remove',
-          label: t('Remove'),
-          icon: <FolderMinusIcon className="h-5 w-5" />,
-          onSelect: () => onRemove?.('project'),
-          danger: true,
-        },
+        // The server does this, which does not have all of the photos.
+        ...(onRemove || !selectedCount
+          ? [
+              {
+                key: 'remove',
+                label: t('Remove from project'),
+                shortLabel: t('Remove'),
+                icon: <FolderMinusIcon className="h-5 w-5" />,
+                onSelect: () => onRemove?.('project'),
+                danger: true,
+              },
+            ]
+          : []),
       ]}
     />
   )

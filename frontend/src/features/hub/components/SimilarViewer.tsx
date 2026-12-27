@@ -1,3 +1,4 @@
+import { SelectMark } from '../../../components/SelectMark'
 import React, { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { withBase } from '../../../shared/api/base'
@@ -6,10 +7,10 @@ import { AgentButton } from '../../agent/Agent'
 import { useNarrowPage } from '../../agent/agentSize'
 import { useAgentOpen, useTellAgent } from '../../agent/agentStore'
 import { useCompactLayout } from '../../../shared/hooks/useCompactLayout'
-import TrashIcon from '../../../shared/icons/TrashIcon'
 import { trapTab } from '../../../shared/trapTab'
-import { CheckIcon, ChevronLeftIcon } from '../../workspace/components/icons'
+import { ChevronLeftIcon } from '../../workspace/components/icons'
 import ZoomablePhoto, { WHOLE, type ZoomHandle } from './ZoomablePhoto'
+import { isDeleteKey } from '../../../shared/keyboard'
 import { t } from '../../../shared/i18n'
 
 /** The shots of a scene one after the other, all magnified at the same place. */
@@ -71,7 +72,7 @@ export default function SimilarViewer({
     if (event.key === 'Escape') onClose()
     else if (event.key === 'ArrowLeft') step(-1)
     else if (event.key === 'ArrowRight') step(1)
-    else if (event.key === 'x' || event.key === 'Delete') onToggle(photo.asset_id)
+    else if (event.key === 'x' || isDeleteKey(event.key)) onToggle(photo.asset_id)
     else if (event.key === '+' || event.key === '=') zoomRef.current?.zoomBy(1.5)
     else if (event.key === '-') zoomRef.current?.zoomBy(1 / 1.5)
     else if (event.key === '0') zoomRef.current?.zoomBy(0)
@@ -94,7 +95,8 @@ export default function SimilarViewer({
           type="button"
           onClick={onClose}
           aria-label={t('Back to the groups')}
-          className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full hover:bg-white/10"
+          title={t('Back to the groups')}
+          className="icon-button icon-button--photo"
         >
           <ChevronLeftIcon className="h-5 w-5" aria-hidden="true" />
         </button>
@@ -111,14 +113,11 @@ export default function SimilarViewer({
           type="button"
           onClick={() => onToggle(photo.asset_id)}
           aria-pressed={leaves}
-          aria-label={t('Trash')}
-          title={t('Move to the trash (X)')}
-          className={`flex h-11 flex-shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-semibold ${
-            leaves ? 'border-transparent bg-[#B42318]' : 'border-white/40 hover:bg-white/10'
-          }`}
+          aria-label={t('Select {name}', { name: photo.original_filename })}
+          title={t('Select, to move it to the trash later (X)')}
+          className={leaves ? 'btn btn--primary' : 'btn btn--photo'}
         >
-          <TrashIcon className="h-4 w-4" />
-          {leaves ? t('Marked') : t('Trash')}
+          {leaves ? t('Selected') : t('Select')}
         </button>
       </div>
       <div className="relative min-h-0 flex-1 overflow-hidden">
@@ -159,15 +158,17 @@ export default function SimilarViewer({
             <img
               src={withBase(asset.thumb_url) ?? undefined}
               alt=""
-              className={`h-full w-full object-cover ${leaving.has(asset.asset_id) ? 'opacity-35' : ''}`}
+              className="h-full w-full object-cover"
             />
             {leaving.has(asset.asset_id) ? (
-              <TrashIcon className="absolute inset-0 m-auto h-5 w-5" />
+              <span className="absolute right-0.5 top-0.5">
+                <SelectMark selected />
+              </span>
             ) : asset.asset_id === bestId ? (
-              <CheckIcon
-                className="absolute bottom-0.5 right-0.5 h-4 w-4 rounded-full bg-[#1F7A50] p-0.5"
-                aria-hidden="true"
-              />
+              // A star, because a tick means that the photo goes.
+              <span className="badge badge--photo absolute bottom-0.5 left-0.5" aria-hidden="true">
+                ★
+              </span>
             ) : null}
           </button>
         ))}

@@ -52,12 +52,7 @@ export default function ConnectDialog({
 
   if (arrived) {
     return (
-      <ModalShell
-        title={t('Connect a computer')}
-        onClose={onClose}
-        onPrimary={onClose}
-        primaryLabel={t('Done')}
-      >
+      <ModalShell title={t('Connect a computer')} onClose={onClose} done>
         <p role="status" className="message message--success">
           {t('{name} is connected. It starts with the next photos on its own.', {
             name: arrived.name,
@@ -125,9 +120,10 @@ export default function ConnectDialog({
           )}
         </li>
         <li>
-          {rich('Open it there and choose <0>Settings → Devices → Help another Arciva</0>.', [
-            <strong />,
-          ])}
+          {rich(
+            'Open it there and choose <0>Settings → Devices → Show devices → Help another Arciva</0>.',
+            [<strong />]
+          )}
         </li>
         <li>
           {t('Enter this:')}

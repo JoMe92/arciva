@@ -17,13 +17,13 @@ Arciva knows the ColorChecker Classic with 24 patches, also the one in the Color
 Two copies of a camera do not see exactly the same colours, and lamps change them further. The chart shows how far off yours are.
 
 1. **Photograph the chart** as a RAW photo in the light of your series. It should lie evenly in the light, without reflections, and be at least a tenth of the picture wide. Nothing on it may be too bright.
-2. Import the photo. On the page **Color profiles**, choose **Calibrate a camera…** and then the photo. This saves the calibration without changing a photo. Or open the photo in a project, and choose **Edit**, then **Profile**, then **Use a color chart…**, to apply the calibration at once.
+2. Import the photo. On the page **Color profiles**, choose **Calibrate a camera…** and then the photo. This saves the calibration without changing a photo. Or open the photo in a project, and choose **Edit → Color → Profile**, then **Use a color chart…**, to apply the calibration at once.
 3. Arciva looks for the chart and marks its patches. Check that each mark lies on a patch. If not, choose **Correct the chart** and drag the round corners. If the chart was not found, you can look for a small one, or mark it yourself.
 4. Look at the result. Each patch is shown as it should be (top) and with the calibration (bottom). A sentence says how good it is. If something is wrong with the photo, for example a reflection, it is named together with what helps.
 5. In a project, choose what to take from the chart:
    - **True colors of the camera** suits all RAW photos of this camera in similar light.
    - **White balance** suits only photos in exactly the same light.
-6. In a project, choose where to apply it: this photo, the selected ones, or all RAW photos of this camera in the project. Then choose **Save and apply**. On the page **Color profiles**, choose **Save**: the calibration then waits under **Edit**, **Profile** for the photos of this camera.
+6. In a project, choose where to apply it: this photo, the selected ones, or all RAW photos of this camera in the project. Then choose **Save and apply**. On the page **Color profiles**, choose **Save**: the calibration then waits under **Edit → Color → Profile** for the photos of this camera.
 
 **How many lights?** One photo in daylight is enough for sun, clouds and shade. Take a second one in lamp light and add it to the same calibration. Arciva then mixes both to suit the light of each photo. LED and fluorescent lamps are better with a calibration of their own.
 
@@ -35,9 +35,9 @@ Two copies of a camera do not see exactly the same colours, and lamps change the
 
 This is for people who like to experiment. You photograph the same chart in the same light with your digital camera and on film. Arciva calculates what the film does to the colours.
 
-1. On the page **Color profiles**, choose **New film profile**. Enter a name, the film and the light.
+1. On the page **Color profiles**, choose **New film profile**. It is there if [Analog photography](film.md#show-the-tools-for-film) is switched on. Enter a name, the film and the light.
 2. **Take the photos.** Put both cameras in the same place. Take one RAW photo of the chart, and five pictures on film: −3, −1.5, 0, +1 and +2 stops. The light must not change in between.
-3. **Scan the film** with the same settings for all pictures and without automatic corrections. Import the scans and the RAW photo. Develop a scan of a negative in the [film studio](film.md) first, with the same development for all.
+3. **Scan the film** with the same settings for all pictures and without automatic corrections. Import the scans and the RAW photo. [Develop](film.md) a scan of a negative first, with the same development for all.
 4. Choose the RAW photo and the scan for each exposure. The same RAW photo can be used for all of them. Check in each photo that the chart was found.
 5. Arciva calculates the profile as soon as one exposure has both photos, and again with each further one. The result shows the colours of the film above those of the profile.
 
@@ -54,7 +54,7 @@ One exposure is enough to try it out, but then brightness and contrast are a gue
 
 A lookup table says for each colour which other one it becomes. Many styles and film looks are offered as such files.
 
-- **Use one:** open a photo, choose **Edit**, then **Lookup Table**. It is applied after your other colours. **Strength** makes it weaker.
+- **Use one:** open a photo, choose **Edit → Looks → Lookup Table**. It is applied after your other colours. **Strength** makes it weaker.
 - **Import files:** in the same tool, or on the page **Color profiles**. Arciva reads `.cube` and `.3dl` files, and HaldCLUT pictures as PNG or TIFF.
 - **Make one of your edits:** edit a photo, open **Lookup Table**, enter a name and choose **Save**. The table contains exposure, colours, levels, curves, HSL, point colours, black and white, colour grading and split toning. It cannot contain what differs from place to place: crop, layers, sharpness, noise reduction, dehaze, grain and vignette.
 

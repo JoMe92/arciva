@@ -53,7 +53,8 @@ _threads = ThreadPoolExecutor(
 class Developed(NamedTuple):
     width: int
     height: int
-    pixel_hash: str
+    #: None if the pixels are only those of the picture of the camera.
+    pixel_hash: str | None
     whole: tuple[bytes, int, int]
     smaller: list[tuple[bytes, int, int]]
 
@@ -78,13 +79,12 @@ def develop_file(
     check()
     if picture is None:
         raise ValueError("cannot be developed and has no picture")
-    # Nothing better will come than what the camera made.
+    # Nothing better will come than what the camera made. Another photo can have the same
+    # picture, so its fingerprint does not count.
     data = picture.read_bytes()
-    width, height, pixel_hash, smaller = arciva_imaging.process_photo(
-        data, sizes, turn, None
-    )
+    width, height, _, smaller = arciva_imaging.process_photo(data, sizes, turn, None)
     size = (height, width) if turn % 2 else (width, height)
-    return Developed(width, height, pixel_hash, (data, *size), smaller)
+    return Developed(width, height, None, (data, *size), smaller)
 
 
 async def _is_touched(db: AsyncSession, asset: models.Asset) -> bool:
@@ -212,7 +212,9 @@ async def source_of(
     )
     if asset is None:
         return None
-    original = await home_files.bring(storage, asset.storage_uri, seconds=seconds)
+    original = await home_files.bring(
+        storage, asset.storage_uri, seconds=seconds, also_empty=True
+    )
     return Source(
         await asyncio.to_thread(fresh_originals.find, storage, asset, original),
         find_whole(asset, storage),

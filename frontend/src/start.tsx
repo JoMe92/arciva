@@ -6,6 +6,9 @@ import { announceNewVersion } from './shared/newVersion'
 import { applyPhotoGround } from './shared/photoGround'
 import { ThemeProvider } from './shared/theme'
 import { listenForBack } from './shared/back'
+import { startLibrary } from './shared/library'
+import { startDownloads } from './shared/downloads'
+import { startMobileData } from './shared/mobileData'
 import { addSharing, isNative, needsServer } from './shared/native'
 
 const ConnectServer = React.lazy(() => import('./pages/ConnectServer'))
@@ -13,7 +16,13 @@ const ConnectServer = React.lazy(() => import('./pages/ConnectServer'))
 applyPhotoGround()
 addSharing()
 listenForBack()
-if (!needsServer()) startPage(window.location.pathname)
+if (!needsServer()) {
+  // It answers the first requests as well.
+  startLibrary()
+  startMobileData()
+  startDownloads()
+  startPage(window.location.pathname)
+}
 
 // Visitors of a shared gallery do not install the application, and the app for phones is installed.
 if (!sharedToken(window.location.pathname) && !isNative()) {

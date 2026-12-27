@@ -24,11 +24,15 @@ Interactive controls MUST NOT overlap each other or extend beyond the viewport a
 - **THEN** every header control is fully visible and can be clicked
 
 ### Requirement: Words on buttons
-On wide screens, the buttons in the header of a page and above an open photo of the library SHALL have a visible word, except for what everybody knows: back, menu, turn and zoom. If the room is not enough for that and the title, they SHALL show their icon alone, with the same name for screen readers and as a tooltip.
+On wide screens, the buttons in the header of a page and above an open photo of the library SHALL have a visible word, except for what everybody knows: back, menu, turn and zoom. If the room is not enough for that and the title, they SHALL show their icon alone, with the same name for screen readers and as a tooltip. On a phone, the actions of an open photo in the library and the trash SHALL be at the bottom, each with a word, and moving it to the trash or deleting it SHALL be last and set apart.
 
 #### Scenario: Settings on a desktop
 - **WHEN** a user opens the library or the projects at 1024 px width or more
 - **THEN** the button for the settings says "Settings", and logging out is an entry with a word in the menu
+
+#### Scenario: Settings inside a project
+- **WHEN** the header of a project has 1180 px or more
+- **THEN** the settings are a button in it, and below that an entry of its menu
 
 #### Scenario: A project beside the chat
 - **WHEN** the header of a project has less than 1180 px
@@ -131,7 +135,11 @@ On wide screens, an open project SHALL give the photo at least half of the width
 - **THEN** the panel has the chosen width
 
 ### Requirement: Zoom on the photo
-On wide screens, the controls to zoom in, zoom out and fit the photo SHALL be on the photo. While zoomed in, an overview SHALL show the photo with its adjustments and mark the visible part. The overview SHALL move the visible part when it is clicked or dragged.
+On wide screens, the controls to zoom in, zoom out and fit the photo SHALL be on the photo. While zoomed in, an overview SHALL show the photo with its adjustments and mark the visible part. The overview SHALL move the visible part when it is clicked or dragged. The controls SHALL say how large the pixels of the photo are, where 100 % means that each one is a pixel of the screen. A double click, `Z` and the button in the middle SHALL change between the whole photo and 100 %, and `+` and `-` SHALL zoom.
+
+#### Scenario: Check the sharpness
+- **WHEN** a user clicks an eye in the photo twice
+- **THEN** the photo is shown at 100 % with the eye at the mouse, and another double click shows all of it
 
 #### Scenario: Zoom in
 - **WHEN** a user zooms into a photo with the controls
@@ -170,6 +178,13 @@ The menu of a project SHALL only have entries that can be used at the moment, in
 #### Scenario: Automatic corrections
 - **WHEN** a user chooses "Auto" in the header on a wide screen
 - **THEN** exposure, white balance and horizon can be corrected one by one or together
+
+### Requirement: Entries say how many photos they take
+Printing, sharing a gallery, the slideshow, and adding to another or a new project SHALL name the number of photos they take. Printing and adding to a project take the selected photos. A gallery and a slideshow take the selected ones if there are several, and otherwise all that are shown, as one photo is always selected on a wide screen. While not all photos are loaded, the number SHALL be left out.
+
+#### Scenario: One photo selected
+- **WHEN** one of 23 shown photos is selected and the user opens "Share"
+- **THEN** it offers "Print 1 photo" and "Share gallery of 23 photos"
 
 ### Requirement: Same names on every device
 Changing a photo SHALL be called "Edit" and its data "Info" on every device.

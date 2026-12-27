@@ -102,6 +102,8 @@ class AppLock(private val activity: ComponentActivity, private val page: View) :
     }
 
     private fun ask(onDone: (Boolean) -> Unit) {
+        // Android refuses a question of a page that is gone, and that would end the whole app.
+        if (activity.isDestroyed) return onDone(false)
         // Two questions at once would answer each other.
         if (onAnswer != null) return onDone(false)
         onAnswer = onDone

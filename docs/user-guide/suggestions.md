@@ -9,6 +9,7 @@ Arciva helps with the decisions that take the most time: how to correct a photo,
 | [Photos that lie on their side](#photos-that-lie-on-their-side) | On your server |
 | [People and things](#people-and-things) | On your server, or on [your computers that help it](../helpers.md) |
 | [Descriptions and suggested ratings](#descriptions-and-suggested-ratings) | Claude or ChatGPT |
+| [Suggested deletions](#suggested-deletions) | Claude or ChatGPT |
 | [Search by meaning](#search-by-meaning) | On your server, better with Claude or ChatGPT |
 | [Assistant](#assistant) | Claude or ChatGPT |
 
@@ -38,7 +39,7 @@ Automatic corrections do not know what you intended. A silhouette or a foggy mor
 
 ![Groups of similar photos, one photo in each marked as suggested](images/similar.webp "Nothing is removed until you choose it.")
 
-Open a photo to look closely. **Mark the others** marks all photos of a group but the suggested one. **Move to trash** then moves all marked photos to the trash, where you can restore them.
+Open a photo to look closely. **Mark the others** selects all photos of a group but the suggested one. **Move to trash** then moves all selected photos to the trash, where you can restore them. **Keep all** leaves the photos as they are, and the group does not come back until another photo joins it.
 
 ## Photos that lie on their side
 
@@ -50,12 +51,12 @@ For photos you already have, select them and choose **Turn upright**. Only those
 
 Arciva can find out what is in your photos, and in which others the same person, animal or thing is: not just any bicycle, but this one.
 
-1. Open **Settings → People and things** and turn on **Find animals and things**, **Recognise people**, or both.
-2. The server looks at new photos after each import. For those you already have, choose **Look at … photos from before**. On a small computer, this takes hours or, for a large library, days, unless [a faster one helps](../helpers.md). You can go on working, and new photos come first.
+1. Open **Settings → AI**, go to **People and things**, and turn on **Find animals and things**, **Recognise people**, or both.
+2. The server looks at new photos after each import. For those you already have, choose **Look at … photos from before**. On a small computer, this takes hours or, for a large library, days, unless [a faster one helps](../helpers.md). You can go on working, and new photos come first. The button comes back when a new version finds people better. Names you gave and answers you confirmed stay.
 
 **Find a kind.** Search for `bicycle`, `dog` or `car`, also in German, or choose **Filters → In the photo**. Several kinds mean that all of them are in the photo.
 
-**Find the same one.** Open a photo and choose **Info**. Below **In this photo** are the people and things that were found. Tap one, then **Where else?**. The result is in two parts: **Probably the same** and **Similar**. Choose photos and say **The same** or **Not the same**. Each answer makes the next results better, because the same car looks different from the front and from the side.
+**Find the same one.** Open a photo and choose **Info**. Below **In this photo** are the people and things that were found. Tap one, then **Where else?**. The result is in two parts: **Probably the same** and **Similar**. Select photos and say **The same** or **Not the same**. Each answer makes the next results better, because the same car looks different from the front and from the side. **Compare with everything** also searches among other kinds, if the kind was not recognised in another photo.
 
 ![A window with a thing from a photo and the button Where else](images/things.webp "A thing that was found in a photo")
 
@@ -81,11 +82,11 @@ The following functions use your own subscription to Claude or ChatGPT, through 
 
 > The Docker image contains neither program. Use the [desktop application](../desktop.md) or another installation without Docker.
 
-[Set up the AI](../ai-setup.md) shows each step for Windows, macOS, Linux and the Raspberry Pi: install the program, sign in, and choose **Turn on** in **Settings → AI**.
+[Set up the AI](../ai-setup.md) shows each step for Windows, macOS, Linux and the Raspberry Pi: install the program, sign in, and choose **Turn on AI** in **Settings → AI**.
 
 ![The AI section in the settings](images/ai-settings.webp "The settings show how many photos were analyzed.")
 
-**What is sent:** a small version of each analyzed photo, your requests, and small versions of the photos the assistant looks at. They go to Anthropic (Claude) or OpenAI (Codex) and count towards your plan. Leave the functions off for photos that must not leave your server. Each account decides for itself, and **Turn off** stops it.
+**What is sent:** a small version of each analyzed photo, your requests, and small versions of the photos the assistant looks at. They go to Anthropic (Claude) or OpenAI (Codex) and count towards your plan. Leave the functions off for photos that must not leave your server. Each account decides for itself, and **Turn off AI** stops it at once: photos that wait are not sent, and a request to the assistant ends. What Claude or ChatGPT has received before cannot be called back.
 
 If the 5-hour or weekly limit of your plan is reached, a message says so and when it ends, if that is known. Photos wait and are then analyzed by themselves. The import does not wait for it. The assistant finishes the photos it is changing, but does not go on by itself with the rest of a request: choose **Continue** in the chat.
 
@@ -111,9 +112,37 @@ The AI describes in English and in detail what a photo shows, so that the search
 
 Photos judged by earlier versions have no reasons. **Judge again** there, or **Judge … photos again, with reasons** in **Settings → AI**, asks once more. Your own stars stay.
 
+### Photos of your phone
+
+A phone also holds screenshots, letters and chats. The AI therefore does not see [photos of your phone](library.md#photos-of-your-phone) until you allow it, even if it is on for all others. The app asks once, after the first rule of the [backup](phone.md#back-up-the-photos-of-the-phone), or after an update if you have a rule already. If you close the question, the answer is **No**. You can change the answer at any time in **Settings → AI**:
+
+| Choice | What is sent |
+| --- | --- |
+| **No** | No photo from the phone, and no description of one. This is the choice at first |
+| **Yes, without screenshots and documents** | Only photos that your server has recognized as something else. For that, turn on **Find animals and things**. Without it, the photos wait |
+| **Yes, all** | Everything from the phone |
+
+If you allow more, choose **Save**. If you allow less, that counts at once. New photos are then analyzed after the backup. Those from before are only sent if you choose **Analyze … from before**. With **No**, photos that still wait are not sent any more. A photo that the provider has already received cannot be called back.
+
+Descriptions that a photo already has count like the photo: with **No**, they stay on your server. You still find them by their words, the search by meaning and the assistant do not use them. If you allow it again, they do.
+
+**What the assistant still sees:** if you ask it for photos, it gets file names, dates, camera, size, your stars and projects, also of photos of your phone. Without them, it could not sort or rate anything. It says that it may not see the picture. Stars that the AI suggested when it still could see a photo are not shown to it any more. Only if you search for photos by such stars, the photos are still found.
+
+**Updated from version 0.53 or earlier?** Update the app as well, and open it once before you choose **Analyze … from before**. It then tells the server which photos came from the phone. Until then, the origin of all photos that were imported with their folder since 24 December 2026 is unknown, and the AI does not look at them. If photos of your computer are among them, **Settings → AI** says so and leads to **Sort out phone photos**. There, select them and choose **Not from the phone** under **More**.
+
+### Suggested deletions
+
+For photos of your phone, the AI also says how much you would miss them in a year. Photos you will hardly miss, such as an old timetable or a picture of the inside of a pocket, get an **X with a dashed border and a ✦**. Your own X has neither. The AI never deletes anything.
+
+- The large view says why, in one sentence. In a project, it is in the info of the photo.
+- **Keep** beside it ends the suggestion for good. **Undo** takes that back.
+- A suggestion also ends when you rate, pick or reject the photo.
+
+To go through all of them, choose **Filters → Suggested to delete** in the library, or [sort out the photos of your phone](library.md#sort-out-the-photos-of-your-phone).
+
 ### Search by meaning
 
-The normal search finds words while you type. **Search by meaning** finds photos by what they show, in your own words and language: "Schmiererei an der Wand" also finds a photo described as graffiti. **Search for words** takes you back. The search can take a minute or two. Until it has an answer, no photos are shown, and if it fails, **Try again** is in the middle of the page.
+The normal search finds words while you type. **Search by meaning** finds photos by what they show, in your own words and language. Choose it below the search, or press `Enter` in the field. "Schmiererei an der Wand" also finds a photo described as graffiti. **Search for words** takes you back. The search can take a minute or two. Until it has an answer, no photos are shown, and if it fails, **Try again** is in the middle of the page.
 
 You can look at another app while Arciva searches: the server goes on, and the photos are there when you return. For ten minutes, the same question is answered at once and costs nothing again. Photos added in this time are missing in that answer.
 
@@ -121,7 +150,7 @@ There are two ways to find a photo, and Arciva joins them:
 
 | | By the look | By the description |
 | --- | --- | --- |
-| Turn on | **Settings → People and things → Find animals and things** | [The AI](#switch-on-the-ai) |
+| Turn on | **Settings → AI → Find animals and things** | [The AI](#switch-on-the-ai) |
 | Runs | On your server, nothing is sent | With Claude, ChatGPT or TensorX |
 | Costs | Nothing | A part of your plan, or money |
 | Good at | Scenes, things, colours, light | Details, text in the photo, "without people", what you wrote yourself |
@@ -130,19 +159,30 @@ If only the look is available, it answers alone, and a search starts by itself w
 
 **Date, stars and names** in your question are conditions: "Anna am Strand, Sommer 2024" or "sunset last year with 4 stars". Each is shown below the search. If one was misread, tap it to search without it. Arciva understands them in English and German, for example `June 2024`, `24.12.2023`, `before 2020`, `letzten Sommer`, `last 7 days`, `mindestens 3 Sterne`, and the names from [People and things](#people-and-things). Seasons are those of the northern half of the earth. Conditions are read on your server, and are not sent as part of the question. A question with nothing but conditions, such as "photos from June 2024", asks no AI at all.
 
-A search by description has two steps, and in **Settings → AI → Search by meaning** you decide who does them:
+**Settings → AI → Search by meaning** says whether the search is ready, and with what. A search by description has two steps, and neither needs a key.
 
-1. **Find candidates.** Without anything else, the program below turns your question into search words. With a key for [TensorX](https://tensorx.ai/), that service compares the meaning of your question with all descriptions instead.
-2. **Choose the photos.** Claude Code, Codex or TensorX reads up to 120 descriptions and decides which photos fit.
+![The settings of the search by meaning, with the ways to find candidates and the choice of who chooses the photos](images/ai-search-settings.webp "Each way says whether it is on. Here, the search works with Claude Code and the look of the photos, without a key.")
+
+**1. Find candidates.** If more than 120 photos have a description, Arciva first picks the 120 that could fit, in every way that is on:
+
+| Way | What happens | On with |
+| --- | --- | --- |
+| **Search words** | Claude Code or Codex turns your question into search words, and Arciva looks for them in the descriptions | [The AI](#switch-on-the-ai) |
+| **Look of the photos** | Your server compares the question with what the photos look like. Nothing is sent, and it costs nothing | **Find animals and things** |
+| **Comparison by TensorX** | [TensorX](https://tensorx.ai/) compares the meaning of your question with every description | A key of your own |
+
+With up to 120 descriptions, this step is not needed: all of them are read in step 2. The look of the photos also finds those without a description.
+
+**2. Choose the photos.** An AI reads description, date and stars of the candidates and decides which photos fit. You choose which one:
 
 | Who chooses | What it costs |
 | --- | --- |
-| Claude Code or Codex | A part of your plan, which photos and the assistant need as well |
-| TensorX | About one US cent per search, in December 2026 |
+| Claude Code or Codex | A part of your plan for it. Photos and the assistant need the plan of the program that your server uses as well |
+| TensorX | About one US cent per search, in December 2026. Your plan is only used if TensorX gives no answer |
 
-Finding candidates with TensorX costs much less: about 7 US cents once for the descriptions of 10,000 photos, and next to nothing per search. **Search by itself** starts a search when no photo has the words you typed. It is only available if TensorX chooses.
+**What a key for TensorX changes.** The search works without one. With a key, TensorX compares meanings in step 1, so Claude Code or Codex no longer has to make search words: with more than 120 descriptions, it is asked once per search instead of twice. With fewer, a key changes nothing in step 1. This costs about 7 US cents once for the descriptions of 10,000 photos, and next to nothing per search. Whether it also finds better photos has not been measured. Only with a key can TensorX also choose the photos in step 2, and only then is there **Search by itself**, which starts a search when no photo has the words you typed.
 
-**Add a key:** create one only for Arciva in your account at TensorX, with a spend limit if it is offered there. Then choose **Add TensorX key**. Arciva tries it, stores it encrypted and never shows it again. TensorX receives descriptions, dates, ratings and your questions, never photos. **Remove key** stops this. If the key no longer works, the settings say so, and searches go on without it.
+**Add a key:** create one only for Arciva in your account at TensorX, with a spend limit if it is offered there. Then choose **Add TensorX key…**. Arciva tries it, stores it encrypted and never shows it again. TensorX receives descriptions, dates, ratings and your questions, never photos. Until nearly all descriptions are prepared there, searches work as without a key. The switch beside **Comparison by TensorX** stops the comparison and keeps the key, and **Remove key…** removes it, after it has asked. If the key no longer works, the settings say so, and searches go on without it.
 
 ![Four photos of waterfalls found by meaning](images/ai-search.webp "\"Tosendes Wasser\" is German for roaring water.")
 

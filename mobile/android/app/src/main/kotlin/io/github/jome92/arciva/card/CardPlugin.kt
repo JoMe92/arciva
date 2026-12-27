@@ -16,6 +16,8 @@ import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.ActivityCallback
 import com.getcapacitor.annotation.CapacitorPlugin
 import io.github.jome92.arciva.backup.BackupSettings
+import io.github.jome92.arciva.offline.Offline
+import io.github.jome92.arciva.whileOpen
 import java.io.IOException
 
 /** Imports photos from memory cards and drives that are connected with the phone. */
@@ -25,7 +27,9 @@ class CardPlugin : Plugin() {
 
     /** Lets the user choose a folder, and says what is in it. Without a choice, the answer is empty. */
     @PluginMethod
-    fun choose(call: PluginCall) = startActivityForResult(call, Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), "chosen")
+    fun choose(call: PluginCall) = whileOpen {
+        startActivityForResult(call, Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), "chosen")
+    }
 
     @ActivityCallback
     private fun chosen(call: PluginCall?, result: ActivityResult) {
@@ -63,6 +67,9 @@ class CardPlugin : Plugin() {
     fun start(call: PluginCall) {
         val tree = call.getString("tree") ?: return call.reject("No folder is chosen.")
         val account = call.getString("account") ?: return call.reject("Nobody is logged in.")
+        // The answer would be empty, as for everybody who has not started the import.
+        val viewer = Offline.owner?.account ?: return call.reject("Nobody is logged in.")
+        if (viewer != account) return call.reject("Somebody else is logged in now.")
         if (isRunning()) return call.reject("Another import is still running.")
         val title = call.getString("title")
         val name = call.getString("name") ?: "Card"
@@ -76,6 +83,8 @@ class CardPlugin : Plugin() {
             call.getBoolean("copy") ?: false,
             freeFolder(title ?: call.getString("folder") ?: name, account, call.getString("project")),
             call.getInt("photos") ?: 0,
+            call.getBoolean("mobileData") ?: false,
+            call.getBoolean("pastLimit") ?: false,
         )
         if (old != null && old != tree) release(old)
         CardWorker.start(context)
@@ -84,6 +93,8 @@ class CardPlugin : Plugin() {
 
     @PluginMethod
     fun tryAgain(call: PluginCall) {
+        // Without an answer of the user, the one from the start counts.
+        call.getBoolean("mobileData")?.let { settings.allow(it, call.getBoolean("pastLimit") == true) }
         settings.tryAgain()
         CardWorker.start(context)
         call.resolve(status())
@@ -124,7 +135,8 @@ class CardPlugin : Plugin() {
         .any { it.state == WorkInfo.State.RUNNING }
 
     private fun status(): JSObject {
-        val card = settings.current ?: return JSObject()
+        // Whoever else logs in on this phone does not hear about it.
+        val card = settings.current?.takeIf { it.account == Offline.owner?.account } ?: return JSObject()
         val answer = JSObject()
             .put("name", card.name)
             .put("copy", card.copy)
@@ -133,6 +145,8 @@ class CardPlugin : Plugin() {
             .put("done", settings.done)
             .put("finished", settings.finished)
             .put("problem", settings.problem)
+            .put("bytesLeft", settings.bytesLeft)
+            .put("besides", settings.besides)
             .put("failed", settings.failures)
         CardWorker.progress?.let {
             answer.put("done", it.done).put("photos", it.total).put("sending", it.name)

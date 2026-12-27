@@ -8,6 +8,7 @@ on:
       - 'frontend/**'
       - 'native/**'
       - 'packaging/**'
+      - '.github/actions/native-module/**'
       - '.github/workflows/desktop.yml'
   release:
     types: [ published ]
@@ -25,10 +26,31 @@ jobs:
   frontend:
     name: Frontend
     runs-on: ubuntu-latest
+    outputs:
+      systems: ${{ steps.scope.outputs.systems }}
+      all-tests: ${{ steps.scope.outputs.all-tests }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # With the commit before the merge, to see what a pull request changes.
+          fetch-depth: 2
+      # The interface is the same on every system. So one of them shows whether it works
+      # in the application, unless something else has changed as well.
+      - name: Choose the systems
+        id: scope
+        run: |
+          linux='{"name": "linux-x64", "runner": "ubuntu-24.04"}'
+          others='{"name": "linux-arm64", "runner": "ubuntu-24.04-arm"},
+            {"name": "windows-x64", "runner": "windows-latest"}'
+          all=true
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            changed=$(git diff --name-only --no-renames HEAD^1 HEAD)
+            grep -qE '^(backend|native|packaging|\.github)/' <<< "$changed" || all=false
+          fi
+          if [ "$all" = true ]; then systems="[$linux, $others]"; else systems="[$linux]"; fi
+          echo "systems=$(jq -c . <<< "$systems")" >> "$GITHUB_OUTPUT"
+          echo "all-tests=$all" >> "$GITHUB_OUTPUT"
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: 12
@@ -57,10 +79,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { name: linux-x64, runner: ubuntu-24.04 }
-          - { name: linux-arm64, runner: ubuntu-24.04-arm }
-          - { name: windows-x64, runner: windows-latest }
+        include: ${{ fromJSON(needs.frontend.outputs.systems) }}
     defaults:
       run:
         shell: bash
@@ -75,15 +94,8 @@ jobs:
           cache: ${{ github.event_name == 'pull_request' && 'pip' || '' }}
           cache-dependency-path: |
             backend/requirements.txt
+            backend/requirements-tests.txt
             packaging/requirements.txt
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: github.event_name == 'pull_request'
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            native/target
-          key: desktop-${{ matrix.name }}-${{ hashFiles('native/Cargo.lock') }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: frontend
@@ -100,18 +112,33 @@ jobs:
 
       - name: Install
         run: |
-          pip install --require-hashes -r backend/requirements.txt -r packaging/requirements.txt
-          pip install ./native
+          pip install --require-hashes -r backend/requirements.txt \
+            -r backend/requirements-tests.txt -r packaging/requirements.txt
           python packaging/fetch_tools.py
+      - uses: ./.github/actions/native-module
+        with:
+          cache: ${{ github.event_name == 'pull_request' }}
 
       - name: Test the backend on this system
+        env:
+          ALL_TESTS: ${{ needs.frontend.outputs.all-tests }}
         run: |
           if [ "$RUNNER_OS" = Windows ]; then
             export EXIFTOOL_PATH="$(cygpath -w "$PWD/packaging/tools/exiftool/exiftool.exe")"
           else
             export EXIFTOOL_PATH="perl $PWD/packaging/tools/exiftool/exiftool"
           fi
-          python -m pytest -q backend
+          if [ "$ALL_TESTS" = true ]; then
+            python -m pytest -q --durations=15 -n auto --dist loadfile \
+              -m "not alone" backend
+            python -m pytest -q -m alone backend
+          else
+            # Those that read the sources of the interface. No other workflow runs them if
+            # only the interface has changed.
+            files=$(grep -lE '"frontend"|frontend/' backend/tests/test_*.py)
+            echo "$files"
+            python -m pytest -q $files
+          fi
 
       - name: Build the application
         run: pyinstaller --noconfirm packaging/arciva.spec

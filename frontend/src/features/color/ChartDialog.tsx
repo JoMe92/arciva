@@ -19,6 +19,7 @@ import {
 } from './colorValues'
 import { useColorChart } from './useColorChart'
 import { rich, t } from '../../shared/i18n'
+import { formatNumber } from '../../shared/format'
 
 const FORM_ID = 'color-chart-form'
 const NEW = 'new'
@@ -124,7 +125,9 @@ export function ChartDialog({
       ? [
           {
             value: 'selection' as const,
-            label: t('The {selectionCount} selected RAW photos', { selectionCount }),
+            label: t('The {selectionCount} selected RAW photos', {
+              selectionCount: formatNumber(selectionCount),
+            }),
           },
         ]
       : []),

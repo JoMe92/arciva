@@ -8,7 +8,9 @@ import {
   quickFixStateToPayload,
   type QuickFixState,
 } from '../quickFixState'
+import DeleteQuestion from '../../../components/DeleteQuestion'
 import { t } from '../../../shared/i18n'
+import LoadFailed from '../../../components/LoadFailed'
 
 export type VersionsOf = {
   projectId: string
@@ -28,7 +30,11 @@ export function VersionsTool({
   const [name, setName] = useState('')
   const [deleting, setDeleting] = useState<string | null>(null)
   const queryKey = ['edit-versions', projectId, photoId]
-  const { data: versions = [], isError } = useQuery({
+  const {
+    data: versions = [],
+    isError,
+    refetch,
+  } = useQuery({
     queryKey,
     queryFn: () => fetchVersions(projectId, photoId),
   })
@@ -53,9 +59,7 @@ export function VersionsTool({
     ? t('The version could not be saved. {message}', { message: save.error.message })
     : remove.isError
       ? t('The version could not be deleted.')
-      : isError
-        ? t('The versions could not be loaded.')
-        : null
+      : null
 
   return (
     <div className="space-y-4 text-[var(--text,#1F1E1B)]">
@@ -67,25 +71,16 @@ export function VersionsTool({
             return (
               <li key={version.id} className="flex gap-2">
                 {deleting === version.id ? (
-                  <>
-                    <button
-                      type="button"
-                      autoFocus
-                      disabled={remove.isPending}
-                      onClick={() => remove.mutate(version.id)}
-                      aria-label={t('Delete {name} for good', { name: version.name })}
-                      className="btn btn--danger min-w-0 flex-1"
-                    >
-                      {t('Delete')}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setDeleting(null)}
-                      className="btn btn--plain"
-                    >
-                      {t('Keep')}
-                    </button>
-                  </>
+                  <DeleteQuestion
+                    deleteLabel={t('Delete')}
+                    deleteName={t('Delete {name} for good', { name: version.name })}
+                    busy={remove.isPending}
+                    onDelete={() => remove.mutate(version.id)}
+                    onKeep={() => setDeleting(null)}
+                    className="min-w-0 flex-1"
+                  >
+                    {t('“{name}” will be deleted for good.', { name: version.name })}
+                  </DeleteQuestion>
                 ) : (
                   <>
                     <button
@@ -93,7 +88,9 @@ export function VersionsTool({
                       disabled={disabled}
                       aria-pressed={active}
                       onClick={() => onApply(edits)}
-                      className="chip min-w-0 flex-1 justify-start"
+                      className={`btn btn--secondary btn--compact min-w-0 flex-1 justify-start ${
+                        active ? 'border-text bg-surface-muted' : ''
+                      }`}
                     >
                       <span className="truncate">{version.name}</span>
                     </button>
@@ -101,7 +98,7 @@ export function VersionsTool({
                       type="button"
                       onClick={() => setDeleting(version.id)}
                       aria-label={t('Delete {name}', { name: version.name })}
-                      className="btn btn--plain"
+                      className="btn btn--danger-plain btn--compact"
                     >
                       {t('Delete')}
                     </button>
@@ -135,12 +132,15 @@ export function VersionsTool({
         <button
           type="submit"
           disabled={disabled || !trimmed || save.isPending}
-          className="btn btn--primary mt-2 w-full"
+          className="btn btn--secondary mt-2 w-full"
         >
           {replaces ? t('Replace') : t('Save')}
         </button>
         <p className="field-hint">{t('With the crop, for this photo in this project.')}</p>
       </form>
+      {isError ? (
+        <LoadFailed onRetry={refetch}>{t('The versions could not be loaded.')}</LoadFailed>
+      ) : null}
       {failed ? (
         <p role="alert" className="field-error">
           {failed}

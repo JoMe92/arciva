@@ -4,18 +4,21 @@ from __future__ import annotations
 
 import shutil
 import socket
+import subprocess
 import sys
+import threading
 from pathlib import Path
 
 import pytest
 
 from backend.app import imaging
-from backend.app.exiftool import ExifTool
+from backend.app.exiftool import ExifTool, ExifToolError
 
 if sys.platform != "win32":
     pytest.skip("only on Windows", allow_module_level=True)
 
 from backend.app import exiftool_windows  # noqa: E402
+from backend.app.decoding import windows  # noqa: E402
 
 #: Whoever has taken over exiftool: it runs every argument as Perl code.
 _OBEYS = r"""
@@ -161,3 +164,92 @@ def test_without_a_container_it_still_works(program, monkeypatch, caplog, tmp_pa
     finally:
         tool.close()
     assert "cannot limit exiftool" in caplog.text
+
+
+_LETS_IN = """
+import sys
+from pathlib import Path
+from backend.app.decoding import windows
+container = windows._as_text(windows._container(sys.argv[1]))
+print("ready", flush=True)
+sys.stdin.readline()
+windows._open_folders(container, {Path(sys.argv[2]): True})
+"""
+
+
+def test_several_processes_let_their_containers_in(tmp_path):
+    """At the first start, all of them do that, and none may undo it for another."""
+    files = [tmp_path / f"{n % 50}" / f"{n}.txt" for n in range(2000)]
+    for file in files:
+        file.parent.mkdir(exist_ok=True)
+        file.touch()
+    names = [f"Arciva.Metadata.{number}" for number in range(1, 5)]
+    started = [
+        subprocess.Popen(
+            [sys.executable, "-c", _LETS_IN, name, str(tmp_path)],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            text=True,
+            cwd=Path(__file__).parents[2],
+        )
+        for name in names
+    ]
+    for process in started:
+        assert process.stdout.readline() == "ready\n"
+    for process in started:
+        process.stdin.write("\n")
+        process.stdin.flush()
+    for process in started:
+        process.communicate()
+    containers = {windows._as_text(windows._container(name)) for name in names}
+    without = [file for file in files if not containers <= set(windows._let_in(file))]
+    if without:
+        for place in (tmp_path, without[0]):
+            print(
+                subprocess.run(["icacls", place], capture_output=True).stdout.decode()
+            )
+    assert not without, f"{len(without)} of {len(files)}"
+    assert [process.returncode for process in started] == [0] * len(started)
+
+
+# All processes share the lock, so tests beside this one would wait as well, or hold it
+# for longer than the one second here.
+@pytest.mark.alone
+def test_whoever_waits_too_long_for_the_rights_says_so(program, monkeypatch, caplog):
+    """And does not start exiftool without its container."""
+    monkeypatch.setattr(windows, "_LET_IN_SECONDS", 1)
+    monkeypatch.setattr(windows, "_open", set())
+    is_held, is_enough = threading.Event(), threading.Event()
+
+    def hold():
+        with windows._one_at_a_time():
+            is_held.set()
+            is_enough.wait(30)
+
+    other = threading.Thread(target=hold)
+    other.start()
+    try:
+        assert is_held.wait(10)
+        tool = ExifTool(imaging._get_exiftool_cmd)
+        with pytest.raises(ExifToolError, match="cannot start"):
+            tool.run(["-ver"])
+        assert "changing the rights" in caplog.text
+        assert tool._process is None and tool._container is None
+    finally:
+        is_enough.set()
+        other.join()
+    with windows._one_at_a_time():
+        pass
+
+
+def test_rights_of_a_process_that_was_ended_are_given_by_the_next(tmp_path):
+    code = """
+import os
+from backend.app.decoding import windows
+with windows._one_at_a_time():
+    os._exit(1)
+"""
+    subprocess.run([sys.executable, "-c", code], cwd=Path(__file__).parents[2])
+    container = windows._as_text(windows._container("Arciva.Metadata.1"))
+    windows._open_folders(container, {tmp_path: True})
+    assert container in set(windows._let_in(tmp_path))

@@ -7,9 +7,9 @@ import type {
   MapArea,
   TurnedPhoto,
 } from '../../shared/api/hub'
-import { changedPhoto, isUnknown } from './lightPhotos'
+import { changedPhoto, isUnknown, renamedPhoto } from './lightPhotos'
 import type { HubFilterState, HubTile, ImgType } from './types'
-import { LOCALE, fixed } from '../../shared/language'
+import { formatCount, formatDate, formatMonthYear } from '../../shared/format'
 import { t } from '../../shared/i18n'
 import { countPhotos } from '../../shared/countPhotos'
 
@@ -21,10 +21,8 @@ export function createDefaultFilters(): HubFilterState {
   }
 }
 
-export function formatCount(count: number) {
-  if (count >= 1000) return `${fixed(count / 1000, 1)}k`
-  return String(count)
-}
+/** Moved: `shared/format.ts`. Import it from there in new code. */
+export { formatCount }
 
 export const countLabel = countPhotos
 
@@ -49,7 +47,9 @@ export function buildFilters(
   if (filters.dateFrom) payload.dateFrom = filters.dateFrom
   if (filters.dateTo) payload.dateTo = filters.dateTo
   if (filters.aiPicks) payload.aiPicks = true
+  if (filters.aiDiscards) payload.aiDiscards = true
   if (filters.origin) payload.origin = filters.origin
+  if (filters.source) payload.source = filters.source
   if (filters.area) payload.area = filters.area
   if (searchTerm.trim()) payload.search = searchTerm.trim()
   return Object.keys(payload).length ? payload : undefined
@@ -71,7 +71,9 @@ export function filtersOfAlbum(album: ImageHubAssetFilters): HubFilterState {
     dateFrom: album.dateFrom,
     dateTo: album.dateTo,
     aiPicks: album.aiPicks,
+    aiDiscards: album.aiDiscards,
     origin: album.origin,
+    source: album.source,
     area: album.area,
   }
 }
@@ -153,6 +155,42 @@ export function withoutAssets(
   return { ...data, pages: pages.map((page) => ({ ...page, total: page.total - removed })) }
 }
 
+/** The tile after the ID of one of its photos has changed. */
+export function withPhotoId(tile: HubTile, from: string, to: string): HubTile {
+  if (!tile.assetIds.includes(from)) return tile
+  const follow = (photo: ImageHubAsset) =>
+    photo.asset_id === from ? renamedPhoto(photo, to) : photo
+  return {
+    ...tile,
+    id: tile.id === from ? to : tile.id,
+    assetIds: tile.assetIds.map((id) => (id === from ? to : id)),
+    primary: follow(tile.primary),
+    secondary: tile.secondary && follow(tile.secondary),
+  }
+}
+
+/** Loaded pages of the library after the ID of a photo has changed. */
+export function withPhotoIds(
+  data: InfiniteData<ImageHubAssetsPage>,
+  from: string,
+  to: string
+): InfiniteData<ImageHubAssetsPage> {
+  const has = (id: string) =>
+    data.pages.some(({ assets }) => assets.some(({ asset_id }) => asset_id === id))
+  if (!has(from)) return data
+  // The server had the same file already, and so two photos became one.
+  if (has(to)) return withoutAssets(data, new Set([from]))
+  return {
+    ...data,
+    pages: data.pages.map((page) => ({
+      ...page,
+      assets: page.assets.map((asset) =>
+        asset.asset_id === from ? renamedPhoto(asset, to) : asset
+      ),
+    })),
+  }
+}
+
 /** Loaded pages of the library after photos were added to a project. */
 export function withProject(
   data: InfiniteData<ImageHubAssetsPage>,
@@ -222,18 +260,10 @@ export function photosNotInProject(tile: HubTile, projectId?: string | null): Im
   )
 }
 
-export const TILE_DATE_FORMAT = new Intl.DateTimeFormat(LOCALE, {
-  year: 'numeric',
-  month: 'short',
-  day: 'numeric',
-})
-
-const MONTH_FORMAT = new Intl.DateTimeFormat(LOCALE, { year: 'numeric', month: 'long' })
-
 /** Capture date, or the import date for photos without one. */
-export function photoDateLabel(asset: ImageHubAsset, format = TILE_DATE_FORMAT): string {
-  const date = captureTime(asset.taken_at) ?? asset.created_at
-  return date ? format.format(new Date(date)) : t('Unknown date')
-}
+export const photoDate = (asset: ImageHubAsset) => captureTime(asset.taken_at) ?? asset.created_at
 
-export const photoMonthLabel = (asset: ImageHubAsset) => photoDateLabel(asset, MONTH_FORMAT)
+export function photoDateLabel(asset: ImageHubAsset): string {
+  const date = photoDate(asset)
+  return date ? formatDate(date) : t('Unknown date')
+}

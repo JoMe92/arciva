@@ -1,3 +1,4 @@
+import { PhoneIcon } from '../../shared/icons/PhoneIcon'
 import ContextMenu from '../../components/ContextMenu'
 import type { MenuItem } from '../../components/MenuEntries'
 import type { MenuPlace } from '../../components/menuPlace'
@@ -14,15 +15,18 @@ import {
   CopyIcon,
   ExportIcon,
   FolderMinusIcon,
+  FolderPlusIcon,
   InfoIcon,
   LabelIcon,
   LayoutListIcon,
   PasteIcon,
+  PlusIcon,
   PreviewIcon,
   StackIcon,
 } from './components/icons'
 import { t } from '../../shared/i18n'
 import { countPhotos } from '../../shared/countPhotos'
+import { addToProjectLabel, newProjectLabel } from './components/photoActions'
 
 const ICON = 'h-5 w-5'
 
@@ -41,15 +45,24 @@ type PhotoActions = {
   stack: { onStack?: () => void; onUnstack?: () => void; onToggle?: () => void; open: boolean }
   onChangeDate?: () => void
   onChangePlace?: () => void
+  /** Marks the photos as from the phone, or takes the mark away. Missing if the server cannot. */
+  onToggleSource?: () => void
+  /** The other answer, if nobody knows it about some of them. */
+  onNotFromPhone?: () => void
+  onChangeKind?: () => void
+  /** All of them are marked. */
+  fromPhone?: boolean
   onChangeTexts?: () => void
   onChangeFilmData?: () => void
   onExport?: () => void
   onCompose?: () => void
+  /** Puts the photos into another project, or with `create` into a new one. */
+  onToProject?: (create: boolean) => void
   onRemove?: (target: 'project' | 'trash') => void
 }
 
-export function buildPhotoMenu(actions: PhotoActions): MenuItem[] {
-  const { stack, onTurn, onRemove } = actions
+export function buildPhotoMenu(actions: PhotoActions, photos = 1): MenuItem[] {
+  const { stack, onTurn, onToProject, onRemove } = actions
   type Entry = Omit<MenuItem, 'onSelect'> & { onSelect?: () => void }
   const groups: Entry[][] = [
     [
@@ -165,6 +178,24 @@ export function buildPhotoMenu(actions: PhotoActions): MenuItem[] {
         onSelect: actions.onChangePlace,
       },
       {
+        key: 'source',
+        label: actions.fromPhone ? t('Not from the phone') : t('From the phone'),
+        icon: <PhoneIcon className={ICON} />,
+        onSelect: actions.onToggleSource,
+      },
+      {
+        key: 'not-source',
+        label: t('Not from the phone'),
+        icon: <PhoneIcon className={ICON} />,
+        onSelect: actions.onNotFromPhone,
+      },
+      {
+        key: 'kind',
+        label: t('Kind of photo'),
+        icon: <LayoutListIcon className={ICON} />,
+        onSelect: actions.onChangeKind,
+      },
+      {
         key: 'texts',
         label: t('Title and keywords'),
         icon: <LabelIcon className={ICON} />,
@@ -188,6 +219,20 @@ export function buildPhotoMenu(actions: PhotoActions): MenuItem[] {
         label: t('New collage, book or film…'),
         icon: <CollageIcon className={ICON} />,
         onSelect: actions.onCompose,
+      },
+    ],
+    [
+      {
+        key: 'to-project',
+        label: addToProjectLabel(photos),
+        icon: <FolderPlusIcon className={ICON} />,
+        onSelect: onToProject && (() => onToProject(false)),
+      },
+      {
+        key: 'new-project',
+        label: newProjectLabel(photos),
+        icon: <PlusIcon className={ICON} />,
+        onSelect: onToProject && (() => onToProject(true)),
       },
     ],
     [
@@ -241,7 +286,7 @@ export default function PhotoMenu({
           }}
         />
       }
-      items={buildPhotoMenu(actions)}
+      items={buildPhotoMenu(actions, photos.length)}
       onClose={onClose}
     />
   )

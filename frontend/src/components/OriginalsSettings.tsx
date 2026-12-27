@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { fetchOriginalsPlace, type OriginalsState } from '../shared/api/processing'
 import { t } from '../shared/i18n'
+import Section from './Section'
+import StateSign from './StateSign'
 
 const PROBLEMS: Record<Exclude<OriginalsState, 'connected'>, string> = {
   not_prepared: t(
@@ -25,16 +27,20 @@ export default function OriginalsSettings() {
   })
   if (!data || (!data.chosen && data.state === 'connected')) return null
   return (
-    <section className="space-y-3 border-t border-border pt-5">
-      <h3 className="text-[15px] font-semibold">{t('Storage of the originals')}</h3>
-      {data.folder ? <p className="break-all font-mono text-[13px]">{data.folder}</p> : null}
+    <Section
+      title={t('Storage of the originals')}
+      hint={t('The server keeps the originals on a drive of their own.')}
+    >
+      {data.folder ? <p className="break-all font-mono text-footnote">{data.folder}</p> : null}
       {data.state === 'connected' ? (
-        <p className="text-[13px] text-text-muted">{t('Connected.')}</p>
+        <p role="status">
+          <StateSign word={t('Connected')} tone="good" />
+        </p>
       ) : (
         <p role="status" className="message message--warning">
           {PROBLEMS[data.state]}
         </p>
       )}
-    </section>
+    </Section>
   )
 }

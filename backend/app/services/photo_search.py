@@ -33,16 +33,20 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
 from ..constants import VIDEO_FORMATS
+from ..schemas import SourceFilter
 from ..sql import as_stored, joined
 from . import (
+    ai_consent,
     picture_search,
     search_conditions,
     search_settings,
     subjects,
     text_service,
 )
-from .assistants import NotReady
+from .assistants import NotReady, NotSwitchedOn
+from .photo_analysis import require_switched_on
 from .photo_index import PHOTO_DATE, photo_description
+from .photo_source import source_condition
 from .photo_words import VERSION, Key, Prepared, rank
 from .search_conditions import Condition
 from .search_choosers import Chooser, ServiceChooser, chooser_of, substitute_of
@@ -99,10 +103,6 @@ _NO_ANSWER = "The AI gave no answer."
 _EXCLUDES = re.compile(r"(?<!\w)(?:no|not|without|ohne|nicht|kein\w*)(?!\w)", re.I)
 _KNOWN_QUESTIONS = 200
 _understood: OrderedDict[str, list[list[str]]] = OrderedDict()
-
-
-class NotSwitchedOn(NotReady):
-    """Neither the look of the photos nor a model can answer."""
 
 
 class Document(NamedTuple):
@@ -288,17 +288,35 @@ class _Search:
             self._refused = str(exc)
 
     async def ask(
-        self, purpose: str, *, instructions: str, text: str, schema: dict[str, Any]
+        self,
+        purpose: str,
+        *,
+        instructions: str,
+        text: str,
+        schema: dict[str, Any],
+        described: Collection[UUID] = (),
     ) -> dict[str, Any]:
+        """`described` are the photos whose descriptions are in the text."""
         question = {"instructions": instructions, "text": text, "schema": schema}
         try:
-            with self.timer.step(f"AI, {purpose}, by {self._chooser.name}"):
-                answer = await self._chooser.ask(**question)
+            answer = await self._ask_chooser(purpose, question, described)
             self._service_answered |= isinstance(self._chooser, ServiceChooser)
             return answer
         except text_service.Unavailable as exc:
             self.service_failed(exc)
         self._chooser = substitute_of(self.user_id)
+        return await self._ask_chooser(purpose, question, described)
+
+    async def _ask_chooser(
+        self, purpose: str, question: dict[str, Any], described: Collection[UUID]
+    ) -> dict[str, Any]:
+        # A search has several steps and takes up to minutes. So does the first of two
+        # attempts, and the user may have taken something back meanwhile.
+        await require_switched_on(self.user_id)
+        if described:
+            may_go = await ai_consent.describable(self.user_id, described)
+            if not may_go.issuperset(described):
+                raise NotReady(ai_consent.CHANGED)
         with self.timer.step(f"AI, {purpose}, by {self._chooser.name}"):
             return await self._chooser.ask(**question)
 
@@ -453,6 +471,10 @@ async def _choose(
     """Raises ``NotReady`` or ``ValueError``."""
     try:
         candidates = await _candidates(search, question, found, alike)
+        # The user may have taken something back since the search began.
+        ids = [document.asset_id for document in candidates]
+        may_go = await ai_consent.describable(search.user_id, ids)
+        candidates = [one for one in candidates if one.asset_id in may_go]
         if not candidates:
             return []
         photos = "\n".join(
@@ -463,6 +485,7 @@ async def _choose(
             instructions=_CHOOSE,
             text=f"Today is {date.today()}.\nQuestion: {question}\n\nPhotos:\n{photos}",
             schema=_CHOOSE_SCHEMA,
+            described=[document.asset_id for document in candidates],
         )
     finally:
         await search.note_problem()
@@ -477,6 +500,7 @@ async def find_photos(
     *,
     without: Collection[str] = (),
     may_ask: bool = True,
+    source: SourceFilter | None = None,
 ) -> Found:
     """`without` has conditions the user took back. Unless a model may be asked, only the
     look of the photos counts, and nothing leaves this computer.
@@ -491,6 +515,9 @@ async def find_photos(
         without=without,
     )
     limits = [condition.applies for condition in asked.conditions]
+    if source:
+        # Before candidates are chosen, or the photos left out would take their places.
+        limits.append(source_condition(source))
     where = [*limits, _in_project(project_id)] if project_id else limits
     if not asked.idea:
         ids = await _all_with(db, user_id, where)
@@ -500,7 +527,9 @@ async def find_photos(
     search = None
     if may_ask:
         search = _Search(db, user_id, await search_settings.load(db, user_id), timer)
-        described = await _count_described(db, user_id, where)
+        described = await _count_described(
+            db, user_id, [*where, *await ai_consent.may_describe(db, user_id)]
+        )
         # The model reads fewer descriptions as they are, and embeddings need no words.
         if described > CANDIDATES and not search.embedding_key:
             search.begin_to_understand(asked.idea)
@@ -529,7 +558,9 @@ async def _find_idea(
     described = Prepared()
     if search:
         with timer.step("preselection, reading the words"):
-            described = await load_prepared(db, user_id, where)
+            # Others can still be found by their look, and by words in the library.
+            may_go = await ai_consent.may_describe(db, user_id)
+            described = await load_prepared(db, user_id, [*where, *may_go])
     known = set(described.keys())
     searched = len(known.union(id_.hex for id_ in compared))
     missed = max(0, await _count_photos(db, user_id, where) - searched)

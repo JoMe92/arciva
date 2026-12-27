@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fetchPhotoPart } from '../api/assets'
+import { noteMobileData, resetMobileData } from '../mobileData'
 import { useSharpPart, withMargin } from '../hooks/useSharpPart'
 
 vi.mock('../api/assets', () => ({ fetchPhotoPart: vi.fn() }))
@@ -55,6 +56,23 @@ describe('useSharpPart', () => {
     await settle()
     expect(fetchPart).not.toHaveBeenCalled()
     expect(result.current).toBeNull()
+  })
+
+  it('loads no part of an original while mobile data is saved', async () => {
+    noteMobileData({
+      network: 'metered',
+      saver: false,
+      choice: 'lists',
+      limitBytes: 0,
+      state: 'saving',
+      reason: 'metered',
+      used: { total: 0, pictures: 0, uploads: 0 },
+      allowed: null,
+    })
+    renderHook(() => useSharpPart(usual))
+    await settle()
+    expect(fetchPart).not.toHaveBeenCalled()
+    resetMobileData()
   })
 
   it('keeps the part for small movements and loads another one for large ones', async () => {

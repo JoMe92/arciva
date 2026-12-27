@@ -21,6 +21,7 @@ from .broken_photos import is_broken, without_picture
 from .derivatives import derivative_urls, listed_images
 from .folders import is_exported
 from .pairing import library_pairs, stacks_pairs
+from .photo_discard import suggested
 from .photo_suggestions import pick_limit, stars_of
 
 #: More than this is loaded faster from the start.
@@ -30,7 +31,7 @@ _OVERLAP = timedelta(seconds=10)
 
 _BUSY = (models.AssetStatus.QUEUED, models.AssetStatus.PROCESSING)
 
-# The fields of `LibraryRow` in native/src/list.rs, in the same order. Four more follow.
+# The fields of `LibraryRow` in native/src/list.rs, in the same order. Seven more follow.
 _HUB_COLUMNS = raw_columns(
     models.Asset,
     "id sha256 original_filename format width height created_at taken_at turn"
@@ -67,6 +68,8 @@ async def library_json(
             case((analysis.score >= limit, 1), else_=0).label("ai_pick"),
             is_exported().label("exported"),
             case((without_picture(), 1), else_=0).label("broken"),
+            *raw_columns(models.Asset, "source kind placeholder"),
+            case((await suggested(db, user_id), 1), else_=0).label("ai_discard"),
         )
         .outerjoin(analysis, analysis.asset_id == models.Asset.id)
         .where(
@@ -169,6 +172,9 @@ def hub_asset(
         rating=state.rating if state else 0,
         label=state.color_label if state else schemas.ColorLabel.NONE,
         projects=list(projects),
+        source=asset.source,
+        kind=asset.kind,
+        placeholder=asset.placeholder,
     )
 
 

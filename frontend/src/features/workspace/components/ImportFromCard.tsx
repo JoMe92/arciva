@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import ModalShell from '../../../components/modals/ModalShell'
-import { CARD_KEY, startCardImport, type Card } from '../../../shared/card'
+import { askForCard, CARD_KEY, startCardImport, type Card } from '../../../shared/card'
 import { newId } from '../../../shared/newId'
 import { useAuth } from '../../auth/AuthContext'
 import { countLabel } from '../../hub/utils'
-import { formatBytes } from '../photoFacts'
 import { t } from '../../../shared/i18n'
+import { formatBytes } from '../../../shared/format'
 
 type ImportFromCardProps = {
   card: Card
@@ -32,7 +32,10 @@ export default function ImportFromCard({
   // Android becomes slow, and stops apps, if nothing is left.
   const fits = card.bytes + 500_000_000 < card.freeBytes
   const start = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
+      // A copy on the phone needs no network, and the backup sends it by its own rules.
+      const answer = copy ? {} : await askForCard(card.bytes)
+      if (!answer) return null
       const newTitle = projectId ? undefined : title.trim() || undefined
       return startCardImport({
         tree: card.tree,
@@ -43,9 +46,11 @@ export default function ImportFromCard({
         title: newTitle,
         folder: projectName,
         copy,
+        ...answer,
       })
     },
     onSuccess: (status) => {
+      if (!status) return
       queryClient.setQueryData(CARD_KEY, status)
       onClose()
     },
@@ -99,16 +104,15 @@ export default function ImportFromCard({
         )}
         {card.canCopy ? (
           <div>
-            <label className="flex min-h-control items-center justify-between gap-3 text-body">
-              {t('Copy to this phone first')}
+            <label className="flex min-h-control items-center gap-2.5 text-body">
               <input
                 type="checkbox"
-                role="switch"
-                className="switch"
+                className="accent-primary"
                 checked={copy}
                 disabled={!fits}
                 onChange={(event) => setCopy(event.target.checked)}
               />
+              {t('Copy to this phone first')}
             </label>
             <p className="field-hint">
               {fits

@@ -66,6 +66,20 @@ async def remember_files(
     )
 
 
+async def retire_ids(db: AsyncSession, asset_ids: Sequence[UUID]) -> None:
+    """No photo gets these IDs again, as their files may still be on their way out."""
+    if not asset_ids:
+        return
+    insert = (
+        postgresql.insert if db.bind.dialect.name == "postgresql" else sqlite.insert
+    )
+    await db.execute(
+        insert(models.DeletedPhoto)
+        .values([{"id": id_} for id_ in asset_ids])
+        .on_conflict_do_nothing()
+    )
+
+
 async def hand_over_files(
     db: AsyncSession, merged: models.Asset, existing: models.Asset
 ) -> None:

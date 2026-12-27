@@ -17,8 +17,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .. import models
 from ..files import replace_patiently
 from ..originals import OriginalAtHome
-from ..storage import PosixStorage
-from . import home_files, modern_photos, videos
+from ..storage import PosixStorage, has_content
+from . import home_files, modern_photos, placeholders, videos
 from .raw_reader import RawReaderService
 
 THUMB_VARIANT = "thumb_256"
@@ -138,7 +138,7 @@ def find_full_size(asset: models.Asset, storage: PosixStorage) -> Path | None:
     ):
         return preview
     path = storage.path_from_key(asset.storage_uri) if asset.storage_uri else None
-    return path if path and path.exists() else None
+    return path if path and has_content(path) else None
 
 
 async def bring_full_size(asset: models.Asset, storage: PosixStorage) -> Path | None:
@@ -191,6 +191,8 @@ async def store_derivative(
         .values(asset_id=asset.id, variant=variant, **values)
         .on_conflict_do_update(index_elements=["asset_id", "variant"], set_=values)
     )
+    if variant == THUMB_VARIANT:
+        asset.placeholder = await asyncio.to_thread(placeholders.of_file, data)
 
 
 async def create_missing_derivatives(
@@ -274,6 +276,8 @@ async def use_existing_derivatives(
         row.storage_key = key
         if quarters % 2:
             row.width, row.height = row.height, row.width
+        if row.variant == THUMB_VARIANT and file:
+            asset.placeholder = await asyncio.to_thread(placeholders.of_file, file[1])
 
 
 def remove_camera_images(sha256: str, storage: PosixStorage) -> None:

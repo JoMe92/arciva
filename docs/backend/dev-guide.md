@@ -38,7 +38,9 @@ This starts Redis and PostgreSQL if needed, the API on port 8000, the worker, an
 | `pixi run test-backend` | Backend tests |
 | `pixi run build-native` | Build the Rust module again |
 | `pixi run lint-frontend`, `pixi run build-frontend` | Check and build the web app |
-| `pixi run down` | Stop everything. **Also deletes the PostgreSQL data of the development stack.** |
+| Ctrl+C in the terminal of the stack | Stop everything. The database keeps its data. |
+| `pixi run down` | Only stop Redis and PostgreSQL, for example if they are left over. The database keeps its data. |
+| `./dev.sh reset` | The same, and **delete the PostgreSQL data of the development stack** |
 | `./dev.sh ps`, `logs`, `doctor` | State, logs, and a check of the setup |
 
 Logs are in `.dev/logs`, as `backend`, `worker` and `frontend`, each with `.out.log` and `.err.log`. The API is documented at <http://localhost:8000/docs>.
@@ -49,6 +51,26 @@ The API reloads after a change. **The worker does not:** restart the stack after
 
 [Backend structure](../learning/backend-structure.md) explains the folders. In short: routes in `backend/app/routers/`, logic in `backend/app/services/`, tables in `models.py`, request and response types in `schemas.py`, and background jobs in `backend/worker/worker.py`.
 
+## Look at the page for visitors
+
+`backend/share` is the gallery host: a small server of its own for the [galleries for clients](../../openspec/changes/client-galleries/proposal.md). It never imports `backend/app`. Arciva publishes to it with `services/gallery_host.py`, and `tests/test_share_from_arciva.py` runs both together. To look at its page without Arciva, use a folder of JPEG files:
+
+```bash
+pnpm --filter ./frontend build:gallery
+python -m backend.share.demo PHOTOS DATA frontend/dist-gallery --port 8330
+```
+
+The links are printed, and saved in `DATA/links.txt`. Texts, names and answers are made up.
+
+To publish from your Arciva to a gallery host on the same computer:
+
+```bash
+export GALLERY_DATA=DATA GALLERY_PAGES=frontend/dist-gallery PORT=8330
+GALLERY_KEY_SHA256=$(printf %s "a key for testing" | sha256sum | cut -d' ' -f1) python -m backend.share
+```
+
+Then enter `http://localhost:8330` and the key under **Settings → Sharing → Another server**.
+
 ## Change the database
 
 There is no migration tool. `ensure_base_schema()` in `backend/app/schema_utils.py` runs whenever the API or the worker starts. It creates missing tables, columns and indexes.
@@ -57,7 +79,7 @@ There is no migration tool. `ensure_base_schema()` in `backend/app/schema_utils.
 - **New column:** add it to `models.py` **and** to `ADDED_COLUMNS` in `schema_utils.py`. Otherwise it only exists in new databases.
 - **Other changes:** write a repair step in `schema_utils.py` that can run repeatedly and works with both PostgreSQL and SQLite.
 
-The list of a project is read from two indexes that have all its columns, `ix_assets_row` and `ix_project_assets_listed`. A new column of the list belongs there, too. A test fails otherwise. See [ADR-0014](../architecture/adrs/ADR-0014-lean-photo-list.md).
+The list of a project is read from two indexes that have all its columns, `ix_assets_row_source` and `ix_project_assets_listed`. A new column of the list belongs there, too. A test fails otherwise. See [ADR-0014](../architecture/adrs/ADR-0014-lean-photo-list.md).
 
 The SQL files in `backend/migrations/` are history and are not run.
 
@@ -104,7 +126,7 @@ SQLite chooses an index by its statistics. The worker looks every hour and after
 
 ## Change a dependency
 
-`requirements.txt` holds the exact version and checksum of every package, so that nobody can slip in another one. Change `requirements.in` and make it again with [uv](https://docs.astral.sh/uv/). The first lines of the file contain the command, which is the same for `packaging/`. Dependabot does this for updates.
+`requirements.txt` holds the exact version and checksum of every package, so that nobody can slip in another one. Change `requirements.in` and make it again with [uv](https://docs.astral.sh/uv/). The first lines of the file contain the command, which is the same for `packaging/`. `requirements-tests.txt` has what only the tests need. Dependabot does this for updates.
 
 ## Test
 
@@ -116,6 +138,16 @@ The tests need neither Redis nor PostgreSQL. Two variables name an **empty Postg
 
 - `TEST_DATABASE_URL`: all tests use it instead of SQLite.
 - `TEST_POSTGRESQL_URL`: only the tests of the database schema use it, next to SQLite.
+
+CI runs the tests in several processes, which you can do as well, if the computer has enough memory:
+
+```bash
+pip install --require-hashes -r backend/requirements-tests.txt
+pytest -q -n auto --dist loadfile -m "not alone" backend
+pytest -q -m alone backend
+```
+
+Each process has its own folder and, with PostgreSQL, its own database next to the given one. All tests of a file run in the same process, and each file begins with an empty database. Mark a test with `@pytest.mark.alone` if it fails when the computer is busy, for example because something has to happen within a second. A test must not use a fixed port or a file outside of `tmp_path`, and the parameters of `parametrize` must not be random.
 
 CI runs all tests with both databases. Where they need different SQL, use the expressions in `backend/app/sql.py`, and do not ask for the name of the database.
 

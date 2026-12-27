@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AiState } from '../../../shared/api/ai'
 import AiSettings from '../AiSettings'
@@ -9,6 +9,7 @@ import { AI_KEY } from '../useAi'
 
 // It has its own tests and its own requests.
 vi.mock('../SearchSettings', () => ({ default: () => null }))
+vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ user: { id: 'anna' } }) }))
 
 const SIGNED_OUT: AiState = {
   program: 'Claude Code',
@@ -51,20 +52,35 @@ describe('AI', () => {
   it('shows how to sign in until that is done', async () => {
     const { client } = show(<AiSettings />, SIGNED_OUT)
     expect(screen.getByText('claude auth login')).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Turn on' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Turn on AI' })).toBeNull()
     client.setQueryData(AI_KEY, { ...SIGNED_OUT, signed_in: true })
-    expect(await screen.findByRole('button', { name: 'Turn on' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Turn on AI' })).toBeTruthy()
+    // A button, because it takes a sign-in, with the state beside it.
+    expect(screen.getByText('Off').className).toContain('state-sign')
     expect(screen.getByText(/sent to Anthropic/)).toBeTruthy()
   })
 
   it('is switched on, and then does older photos too', async () => {
     const { calls } = show(<AiSettings />, { ...SIGNED_OUT, signed_in: true })
-    fireEvent.click(screen.getByRole('button', { name: 'Turn on' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Turn on AI' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Analyze 3 photos from before' }))
     expect(await screen.findByText('0 of 3 photos analyzed')).toBeTruthy()
     expect(calls[0][0]).toMatch(/^PUT .*\/v1\/ai$/)
-    expect(calls[0][1]).toEqual({ enabled: true })
+    expect(calls[0][1]).toEqual({ enabled: true, account: 'anna' })
     expect(calls[1][0]).toMatch(/^POST .*\/v1\/ai\/photos$/)
+  })
+
+  it('loads the lists again when it is switched, as they have its suggestions', async () => {
+    const { client } = show(<AiSettings />, ON)
+    const lists = [
+      ['imagehub-assets', 'all'],
+      ['ai-suggestions', 'project'],
+    ]
+    lists.forEach((key) => client.setQueryData(key, {}))
+    fireEvent.click(screen.getByRole('button', { name: 'Turn off AI' }))
+    await waitFor(() =>
+      lists.forEach((key) => expect(client.getQueryState(key)?.isInvalidated).toBe(true))
+    )
   })
 
   it('tells why photos wait', () => {

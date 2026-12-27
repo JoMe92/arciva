@@ -46,7 +46,9 @@ const texts: Texts = {
     'Auf dem Speicher zu Hause ablegen<0>Im Ordner arciva-exports, statt als Download</0>',
   'Own settings': 'Eigene Einstellungen',
   'Name of the preset': 'Name der Vorgabe',
-  'Delete preset “{name}”': 'Vorgabe „{name}“ löschen',
+  'Delete preset “{name}”…': 'Vorgabe „{name}“ löschen…',
+  'Delete the preset': 'Vorgabe löschen',
+  'The preset “{name}” will be deleted for good.': 'Die Vorgabe „{name}“ wird endgültig gelöscht.',
   'Save as preset…': 'Als Vorgabe speichern…',
   'You find the files in a folder at home.': 'Du findest die Dateien in einem Ordner zu Hause.',
   'You get an image file.': 'Du bekommst eine Bilddatei.',
@@ -67,7 +69,7 @@ const texts: Texts = {
   'Date and number': 'Datum und Nummer',
   'Project and number': 'Projekt und Nummer',
   '{value} is unknown.': '{value} ist unbekannt.',
-  'AVIF, smaller than JPEG': 'AVIF, kleiner als JPEG',
+  'AVIF files are smaller than JPEG.': 'AVIF-Dateien sind kleiner als JPEG.',
   Quality: 'Qualität',
   'JPEG quality': 'JPEG-Qualität',
   'Longest side in pixels': 'Längste Seite in Pixeln',
@@ -82,7 +84,8 @@ const texts: Texts = {
   'Sharpen for the output': 'Für die Ausgabe schärfen',
   Low: 'Niedrig',
   Standard: 'Standard',
-  'High, for matte paper': 'Hoch, für mattes Papier',
+  High: 'Hoch',
+  '“High” is for matte paper.': '„Hoch“ ist für mattes Papier.',
   'File names': 'Dateinamen',
   'Own pattern': 'Eigenes Muster',
   'Pattern of the names': 'Muster für die Namen',
@@ -95,12 +98,15 @@ const texts: Texts = {
   'Top left': 'Oben links',
   Centre: 'Mitte',
   'Colour of the watermark': 'Farbe des Wasserzeichens',
-  'Width of the watermark: {value} %': 'Breite des Wasserzeichens: {value} %',
-  'Opacity of the watermark: {value} %': 'Deckkraft des Wasserzeichens: {value} %',
+  'Width of the watermark': 'Breite des Wasserzeichens',
+  'Opacity of the watermark': 'Deckkraft des Wasserzeichens',
   // features/workspace/MergeDialog.tsx
-  'Flat, keeps lines straight': 'Flach, Linien bleiben gerade',
-  'Cylinder, for wide panoramas': 'Zylinder, für breite Panoramen',
-  'Sphere, for several rows': 'Kugel, für mehrere Reihen',
+  'Arciva takes the shape that fits.': 'Arciva nimmt die passende Form.',
+  'Keeps lines straight.': 'Linien bleiben gerade.',
+  Cylinder: 'Zylinder',
+  'For wide panoramas.': 'Für breite Panoramen.',
+  Sphere: 'Kugel',
+  'For several rows.': 'Für mehrere Reihen.',
   'The photos could not be merged.': 'Die Fotos konnten nicht zusammengefügt werden.',
   'The photo could not be made.': 'Das Foto konnte nicht erstellt werden.',
   'Merging…': 'Wird zusammengefügt…',
@@ -138,14 +144,18 @@ const texts: Texts = {
   'Below each photo': 'Unter jedem Foto',
   Nothing: 'Nichts',
   'File name': 'Dateiname',
-  'Margin: {margin} mm': 'Rand: {margin} mm',
-  'Space between photos: {gap} mm': 'Abstand zwischen Fotos: {gap} mm',
+  Margin: 'Rand',
+  'Space between photos': 'Abstand zwischen Fotos',
   'Turn photos to use the paper better': 'Fotos drehen, um das Papier besser zu nutzen',
-  'Fill the space, and cut the edges off': 'Fläche füllen und Ränder abschneiden',
   'There is no room for the photos. Choose fewer photos per page, a smaller margin or larger paper.':
     'Die Fotos passen nicht auf die Seite. Wähle weniger Fotos pro Seite, einen kleineren Rand oder größeres Papier.',
   'The first page': 'Die erste Seite',
   // features/workspace/ProjectWorkspace.tsx
+  'Developing {done} of {all}…': '{done} von {all} werden entwickelt…',
+  'The selected photos are developed already.': 'Die ausgewählten Fotos sind schon entwickelt.',
+  '“Film development” is now the first tool under “Edit”.':
+    '„Filmentwicklung“ ist jetzt das erste Werkzeug unter „Bearbeiten“.',
+  'Could not be changed. {message}': 'Das konnte nicht geändert werden. {message}',
   '{value} removed from “{projectName}”. Still in the library.':
     '{value} aus „{projectName}“ entfernt. Weiterhin in der Mediathek.',
   'Reset a tool': 'Werkzeug zurücksetzen',
@@ -169,13 +179,16 @@ const texts: Texts = {
   '{n} photos were also edited on another device. The later edits are shown, and the others are among their versions.':
     '{n} Fotos wurden auch auf einem anderen Gerät bearbeitet. Du siehst die späteren Bearbeitungen, die anderen findest du unter ihren Versionen.',
   'Quick Fix Adjustment': 'Bearbeitung',
-  'Reset Quick Fix': 'Bearbeitung zurücksetzen',
+  'Reset all edits': 'Alle Bearbeitungen zurücksetzen',
+  'Edits of {n} photo removed.': 'Bearbeitungen von {n} Foto entfernt.',
+  'Edits of {n} photos removed.': 'Bearbeitungen von {n} Fotos entfernt.',
   'The adjustments in “{name}” are the same.': 'Die Bearbeitung in „{name}“ ist identisch.',
   'Adjustments of “{name}” applied.': 'Bearbeitung aus „{name}“ übernommen.',
   'The adjustments of “{name}” could not be loaded.':
     'Die Bearbeitung aus „{name}“ konnte nicht geladen werden.',
   'Apply look': 'Look anwenden',
   'Apply version': 'Version anwenden',
+  'The photos could not be changed.': 'Die Fotos konnten nicht geändert werden.',
   'The photos could not be changed. {reason}': 'Die Fotos konnten nicht geändert werden. {reason}',
   'Remove photos': 'Fotos entfernen',
   Calibrate: 'Kalibrieren',
@@ -248,30 +261,19 @@ const texts: Texts = {
   'TIFF without loss. Large files for other programs.':
     'TIFF ohne Verluste. Große Dateien für andere Programme.',
   'Preset name required': 'Die Vorgabe braucht einen Namen',
-  // features/workspace/film/FilmBar.tsx
-  '· {done} of {all}…': '· {done} von {all}…',
-  '· {value} of {total} developed{soFar}': '· {value} von {total} entwickelt{soFar}',
+  // features/workspace/film/FilmTool.tsx
   'Turns all scans that are not developed into photos':
     'Macht aus allen Scans, die noch nicht entwickelt sind, Fotos',
+  'Turns the scan of a negative into a photo': 'Macht aus dem Scan eines Negativs ein Foto',
   'Developing…': 'Wird entwickelt…',
-  'Develop all': 'Alle entwickeln',
-  'Develop the other {open}': 'Restliche entwickeln ({open})',
-  'Leave film studio': 'Filmstudio verlassen',
-  'Leave film studio (N)': 'Filmstudio verlassen (N)',
-  // features/workspace/film/FilmPanel.tsx
+  'Develop all {photos} shown': 'Alle {photos} der Liste entwickeln',
+  'Adjust print': 'Abzug anpassen',
+  'Adjust print and film base': 'Abzug und Filmbasis anpassen',
   'Choose a place in the photo that should be white.':
     'Wähle eine Stelle im Foto, die weiß sein soll.',
   'Choose a place in the photo that should be black.':
     'Wähle eine Stelle im Foto, die schwarz sein soll.',
-  'Frame ¦ edges': 'Bildausschnitt',
   Positive: 'Positiv',
-  'A color negative, usually with an orange base.': 'Ein Farbnegativ, meist mit Orangemaske.',
-  'A black and white negative.': 'Ein Schwarz-Weiß-Negativ.',
-  'A slide, or a scan that already is a positive.':
-    'Ein Dia oder ein Scan, der schon ein Positiv ist.',
-  'Select a photo to develop it.': 'Wähle ein Foto aus, um es zu entwickeln.',
-  'Camera, film and date, for the search and exports':
-    'Kamera, Film und Datum, für Suche und Export',
   'Film data of {selectionCount} photos': 'Filmdaten von {selectionCount} Fotos',
   'Develop film': 'Film entwickeln',
   'Arciva finds the picture in the scan, crops it, and turns a negative into a photo. The scan itself does not change.':
@@ -281,8 +283,6 @@ const texts: Texts = {
   'Develop photo': 'Foto entwickeln',
   'Values of the scan': 'Werte des Scans',
   'Film base': 'Filmbasis',
-  'Changes go to {selectionCount}. Each scan keeps its other values.':
-    'Änderungen gelten für {selectionCount}. Jeder Scan behält seine übrigen Werte.',
   'Finds brightness and colors again': 'Ermittelt Helligkeit und Farben neu',
   'Develop again': 'Neu entwickeln',
   'Show scan': 'Scan zeigen',
@@ -291,16 +291,9 @@ const texts: Texts = {
   'Development profile': 'Entwicklungsprofil',
   Tones: 'Töne',
   Colors: 'Farben',
-  'The picture without the edge of the film': 'Das Bild ohne den Filmrand',
   'Finds the edges of the picture and straightens it':
     'Findet die Ränder des Bildes und richtet es gerade',
   'Find frame': 'Bild finden',
-  'For film that was scanned from the wrong side':
-    'Für Film, der von der falschen Seite gescannt wurde',
-  'Covers dust and scratches with what is around them':
-    'Verdeckt Staub und Kratzer mit dem, was sie umgibt',
-  'Which places of the scan become black and white':
-    'Welche Stellen des Scans schwarz und weiß werden',
   'Pick black': 'Schwarz wählen',
   'Pick white': 'Weiß wählen',
   'The place you pick becomes neutral.': 'Die gewählte Stelle wird neutral.',
@@ -376,6 +369,13 @@ const texts: Texts = {
   'Linear gradient': 'Linearer Verlauf',
   'Radial gradient': 'Radialer Verlauf',
   Object: 'Objekt',
+  // features/workspace/layers/maskDisplay.ts
+  Always: 'Immer',
+  'The mask is always shown.': 'Die Maske ist immer zu sehen.',
+  'While painting': 'Beim Malen',
+  'The mask is shown while you change it.': 'Die Maske ist zu sehen, während du sie änderst.',
+  Never: 'Nie',
+  'The mask is not shown.': 'Die Maske ist nicht zu sehen.',
   // features/workspace/layers/photoPixels.ts
   'The browser has no canvas': 'Der Browser hat keine Zeichenfläche',
   // features/workspace/layers/useLocalEdits.ts
@@ -384,6 +384,9 @@ const texts: Texts = {
     '„{description}“ hat nicht geklappt. Bitte versuche es erneut.',
   'Change mask': 'Maske ändern',
   'Move layer': 'Ebene verschieben',
+  'Copy mask': 'Maske kopieren',
+  'Layer deleted.': 'Ebene gelöscht.',
+  'Part of the mask deleted.': 'Teil der Maske gelöscht.',
   'Choosing a color': 'Farbe wählen',
   'Choosing a value': 'Wert wählen',
   'Nothing was found here. Please tap another place.':
@@ -425,19 +428,18 @@ const texts: Texts = {
   '{length} photos in one image as {label}, {description}':
     '{length} Fotos in einem Bild als {label}, {description}',
   '{value} as {label}, {description}': '{value} als {label}, {description}',
-  '{width} × {height} px': '{width} × {height} px',
   '{length} photos': '{length} Fotos',
-  'An image for each photo': 'Ein Bild pro Foto',
-  'All in one image (up to {MAX_COLLAGE} photos)':
-    'Alle in einem Bild (bis zu {MAX_COLLAGE} Fotos)',
+  'One image each': 'Einzelbilder',
   'All in one image': 'Alle in einem Bild',
-  'Photo in the format': 'Foto im Format',
-  'Section, or drag the photo': 'Ausschnitt (oder das Foto verschieben)',
-  'Border: {value} %': 'Rand: {value} %',
+  'Up to {MAX_COLLAGE} photos fit into one image.':
+    'In ein Bild passen bis zu {MAX_COLLAGE} Fotos.',
+  Section: 'Ausschnitt',
+  'Or drag the photo.': 'Oder das Foto verschieben.',
+  Border: 'Rand',
   // features/workspace/models/objectModels.ts
   'No answer': 'Keine Antwort',
   'The worker failed': 'Der Hintergrundprozess ist abgestürzt',
-  'Loading the model, {value} %': 'Modell wird geladen, {value} %',
+  'Loading the model, {value}': 'Modell wird geladen, {value}',
   // features/workspace/photoFacts.ts
   unknown: 'unbekannt',
   Yes: 'Ja',
@@ -507,7 +509,7 @@ const texts: Texts = {
   'The project is loaded onto this phone. Keep Arciva open until it is done.':
     'Das Projekt wird auf dieses Handy geladen. Lass Arciva geöffnet, bis es fertig ist.',
   'Keep on this phone': 'Auf diesem Handy behalten',
-  'Remove from this phone ({value} % loaded)': 'Von diesem Handy entfernen ({value} % geladen)',
+  'Remove from this phone ({value} loaded)': 'Von diesem Handy entfernen ({value} geladen)',
   'Remove from this phone': 'Von diesem Handy entfernen',
   // features/workspace/usePhotoStacks.ts
   'stack of {length} photos': 'Stapel mit {length} Fotos',

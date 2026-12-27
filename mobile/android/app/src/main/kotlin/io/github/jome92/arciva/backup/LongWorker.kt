@@ -1,82 +1,123 @@
 package io.github.jome92.arciva.backup
 
-import android.annotation.SuppressLint
-import android.app.Notification
-import android.app.PendingIntent
+import android.app.Activity
+import android.app.job.JobInfo
 import android.content.Context
-import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.PowerManager
+import android.os.SystemClock
 import androidx.annotation.StringRes
-import androidx.core.app.NotificationChannelCompat
-import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.edit
 import androidx.work.ForegroundInfo
+import androidx.work.WorkInfo
 import androidx.work.Worker
 import androidx.work.WorkerParameters
-import io.github.jome92.arciva.MainActivity
-import io.github.jome92.arciva.R
+import java.util.Collections
 import java.util.concurrent.ExecutionException
 
 /** Work that can take hours, with a notification that says how far it is. */
 abstract class LongWorker(
     context: Context,
     parameters: WorkerParameters,
-    @param:StringRes private val title: Int,
+    @StringRes title: Int,
     private val notificationId: Int,
+    /** A network of [JobInfo]. If it is gone, the work stops. */
+    private val network: Int,
 ) : Worker(context, parameters) {
-    private var shownAt = 0L
+    private val notification = ProgressNotification(context, title, notificationId)
 
     /**
-     * Without it, Android stops the work after ten minutes. It does not allow it if the app is
-     * closed. Then the work goes on in parts.
+     * With a notification, Android lets the work run without a break. It does not allow it if the app is
+     * closed. Then the work has a job, and goes on in parts of ten minutes.
      */
-    protected fun showInForeground() {
-        val notification = notification(null)
+    protected fun keptRunning(work: () -> Result): Result {
+        if (showInForeground()) return work()
+        val begun = SystemClock.elapsedRealtime()
+        val result = KeepRunning.during(applicationContext, -notificationId, network) {
+            kept = it
+            work()
+        } ?: return Result.retry()
+        // Trying again waits longer and longer, and this was no failure. But not if Android gave it
+        // hardly any time: then it would start again and again.
+        val hadTime = SystemClock.elapsedRealtime() - begun > PART_MS
+        if (result != Result.retry() || kept?.isLost != true || isStopped || !hadTime) return result
+        again()
+        return Result.success()
+    }
+
+    @Volatile
+    private var kept: Kept<*>? = null
+
+    /** Asked during the work. What is sent stays, and the next run goes on with the rest. */
+    protected val mustStop get() = isStopped || kept?.isLost == true
+
+    /** Plans the same work anew. */
+    protected abstract fun again()
+
+    private fun showInForeground(): Boolean {
+        // Android would refuse it. WorkManager would not notice: it would not let Android stop the work
+        // any more, and keep the phone awake.
+        if (isTimeUp(applicationContext) || !mayShow(applicationContext)) return false
+        val notification = this.notification.make(null)
         val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             ForegroundInfo(notificationId, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         } else {
             ForegroundInfo(notificationId, notification)
         }
-        try {
+        return try {
             setForegroundAsync(info).get()
+            true
         } catch (_: ExecutionException) {
-            return
+            false
         }
     }
 
-    // Without the permission, Android just does not show it.
-    @SuppressLint("MissingPermission")
-    protected fun showProgress(progress: String) {
-        val now = System.currentTimeMillis()
-        if (now - shownAt < 1_000) return
-        shownAt = now
-        NotificationManagerCompat.from(applicationContext).notify(notificationId, notification(progress))
-    }
+    protected fun showProgress(progress: String) = notification.show(progress)
 
-    private fun notification(progress: String?): Notification {
-        NotificationManagerCompat.from(applicationContext).createNotificationChannel(
-            NotificationChannelCompat.Builder(CHANNEL, NotificationManagerCompat.IMPORTANCE_LOW)
-                .setName(applicationContext.getString(R.string.backup_channel))
-                .build(),
-        )
-        val open = PendingIntent.getActivity(
-            applicationContext,
-            0,
-            Intent(applicationContext, MainActivity::class.java),
-            PendingIntent.FLAG_IMMUTABLE,
-        )
-        return NotificationCompat.Builder(applicationContext, CHANNEL)
-            .setSmallIcon(R.drawable.ic_backup)
-            .setContentTitle(applicationContext.getString(title))
-            .setContentText(progress)
-            .setContentIntent(open)
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .build()
+    /**
+     * Since Android 15, such work may take 6 hours a day while the app is closed. The files are
+     * not to blame: the run ends like every one that was stopped, and goes on where it was.
+     */
+    override fun onStopped() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        if (stopReason == WorkInfo.STOP_REASON_FOREGROUND_SERVICE_TIMEOUT) {
+            limits(applicationContext).edit { putLong(TIME_UP, System.currentTimeMillis()) }
+        }
     }
 
     companion object {
-        private const val CHANNEL = "backup"
+        private const val TIME_UP = "time-up"
+        private const val PART_MS = 60_000L
+        private const val DAY_MS = 24 * 60 * 60 * 1000L
+
+        private fun limits(context: Context) = context.getSharedPreferences("work", Context.MODE_PRIVATE)
+
+        private fun isTimeUp(context: Context): Boolean {
+            val since = System.currentTimeMillis() - limits(context).getLong(TIME_UP, 0)
+            return since in 0 until DAY_MS
+        }
+
+        /**
+         * The app keeps this itself. For Android, a closed app also counts as important while a memory
+         * card or a transfer runs, and that is no promise that it may begin another service. The
+         * screens themselves, as an old one often closes only after the new one is there.
+         */
+        private val screens = Collections.synchronizedSet(mutableSetOf<Activity>())
+        val isAppOpen get() = screens.isNotEmpty()
+
+        /** Since Android 12, only while somebody sees the app, or if the user lets it use the battery freely. */
+        private fun mayShow(context: Context) = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || isAppOpen ||
+            context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName)
+
+        fun isClosed(screen: Activity) {
+            screens -= screen
+        }
+
+        /** The time of Android starts again when somebody opens the app. */
+        fun isOpen(screen: Activity) {
+            screens += screen
+            if (limits(screen).contains(TIME_UP)) limits(screen).edit { remove(TIME_UP) }
+        }
     }
 }

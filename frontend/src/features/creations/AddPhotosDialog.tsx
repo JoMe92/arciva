@@ -67,7 +67,7 @@ export default function AddPhotosDialog({
     >
       <div className="flex h-full flex-col gap-2">
         <div className="flex min-h-0 flex-1 flex-col">
-          <ImageHubBrowser mode="select" selectedIds={ids} onSelect={select} />
+          <ImageHubBrowser mode="select" serverOnly selectedIds={ids} onSelect={select} />
         </div>
         {error !== null ? (
           <p role="alert" className="field-error">

@@ -64,7 +64,7 @@ The system SHALL calculate a profile from photos of the chart in the same light,
 - **THEN** the profile is calculated and compared with the film, and appears in the tool "Profile" of RAW photos
 
 #### Scenario: Negatives
-- **WHEN** the scan of a negative was developed in the film studio
+- **WHEN** the scan of a negative was developed (see `film-studio`)
 - **THEN** the chart is read in the developed picture
 
 #### Scenario: Two finished pictures

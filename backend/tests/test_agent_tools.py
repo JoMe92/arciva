@@ -11,7 +11,7 @@ import pytest_asyncio
 from PIL import Image
 
 from backend.app import models, schemas
-from backend.app.services import agent, agent_tools, guide
+from backend.app.services import agent, agent_tools, guide, photo_analysis
 
 from test_image_pipeline import add_photo  # noqa: F401
 from test_object_tools import _with_preview
@@ -68,7 +68,15 @@ async def chat(client, TestSessionLocal):
             await db.commit()
         return Chat(agent.Turn(row, request))
 
-    return start
+    async def switch(on):
+        async with TestSessionLocal() as db:
+            settings = photo_analysis.AnalysisSettings(enabled=on)
+            await photo_analysis.save_settings(db, USER, settings)
+            await db.commit()
+
+    await switch(True)
+    yield start
+    await switch(False)
 
 
 async def project_with(client, title, photos=()):
@@ -290,7 +298,7 @@ async def test_rates_and_reports_what_is_refused(chat, add_photo):  # noqa: F811
     with pytest.raises(Exception, match="There is no list 'best'"):
         await call("rate_photos", photos="best", stars=1)
     with pytest.raises(Exception, match="must be from 0 to 1"):
-        await call("adjust_photos", photos=number, clarity=-1)
+        await call("adjust_photos", photos=number, dehaze=-1)
     with pytest.raises(Exception, match="There is no project"):
         await call("remove_from_project", photos=number, project="../trash/delete")
     await call.undo()

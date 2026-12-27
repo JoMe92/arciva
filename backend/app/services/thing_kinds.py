@@ -8,6 +8,8 @@ from pathlib import Path
 from typing import NamedTuple
 
 PERSON = "person"
+#: Not a thing, but the photo as a whole.
+WHOLE = "photo"
 
 _DATA = tomllib.loads(
     (Path(__file__).resolve().parents[1] / "knowledge" / "things.toml").read_text(

@@ -5,6 +5,14 @@ import type { Texts } from '../../shared/i18n'
  * Only what people can cause or see is here, not the answers to wrong programs.
  */
 const texts: Texts = {
+  // The app for phones itself, see ServerRequests.kt
+  'Arciva may not use mobile data.': 'Arciva darf keine mobilen Daten verwenden.',
+  'This would use mobile data, and nobody has allowed it.':
+    'Das würde mobile Daten verwenden, und niemand hat es erlaubt.',
+  // The app for phones as well, about a memory card, see CardWorker.kt and Sender.kt
+  'The file cannot be read.': 'Die Datei lässt sich nicht lesen.',
+  'This phone does not accept this kind of file. Import the card without copying it to the phone first.':
+    'Dieses Handy nimmt diese Art von Datei nicht an. Importiere die Karte, ohne sie vorher aufs Handy zu kopieren.',
   // Log in and accounts
   'Unknown device': 'Unbekanntes Gerät',
   'The owner of this server can add you.': 'Der Inhaber dieses Servers kann dich hinzufügen.',
@@ -63,7 +71,6 @@ const texts: Texts = {
   'This server is reachable as it was set up.':
     'Dieser Server ist so erreichbar, wie er eingerichtet wurde.',
   'Port {port} is used by another program.': 'Ein anderes Programm benutzt den Port {port}.',
-  'Only the desktop application can do that.': 'Das kann nur die Desktop-Anwendung.',
   'The server has too little free space.': 'Auf dem Server ist zu wenig Platz frei.',
   'There is not enough space on the server.': 'Auf dem Server ist nicht genug Platz.',
   'The space for this account is used up. Empty the trash first.':
@@ -71,6 +78,17 @@ const texts: Texts = {
   'The disk with the photos cannot be read.':
     'Der Datenträger mit den Fotos lässt sich nicht lesen.',
   'The disk of the server is full.': 'Der Datenträger des Servers ist voll.',
+
+  // Folders in the window of the desktop application
+  'Only the desktop application can do that.': 'Das kann nur die Desktop-Anwendung.',
+  'Only the window on this computer can do that.': 'Das kann nur das Fenster auf diesem Computer.',
+  'The dialog for the folder is already open.': 'Der Dialog für den Ordner ist schon offen.',
+  'This folder cannot be opened.': 'Dieser Ordner lässt sich nicht öffnen.',
+  'Choose the folder again.': 'Wähle den Ordner noch einmal.',
+  'This file is not in the folder.': 'Diese Datei ist nicht in dem Ordner.',
+  'This file is gone. Choose the folder again.':
+    'Diese Datei ist nicht mehr da. Wähle den Ordner noch einmal.',
+  'This file cannot be read.': 'Diese Datei lässt sich nicht lesen.',
 
   // Place of the database
   'Enter the whole path of the folder.': 'Gib den ganzen Pfad des Ordners ein.',
@@ -95,7 +113,7 @@ const texts: Texts = {
   'assets not linked to project: {missing}': 'Einige dieser Fotos sind nicht mehr im Projekt.',
   'Photo not found': 'Dieses Foto gibt es nicht mehr.',
   'Photo not found in this project': 'Dieses Foto ist nicht mehr im Projekt.',
-  'The photo is no longer in this project.': 'Dieses Foto ist nicht mehr im Projekt.',
+  'The photo is no longer in this project.': 'Das Foto ist nicht mehr in diesem Projekt.',
   'Some photos are not in this project.': 'Einige Fotos sind nicht in diesem Projekt.',
   'This is no video.': 'Das ist kein Video.',
   'The original is not available.': 'Das Original ist nicht verfügbar.',
@@ -110,7 +128,7 @@ const texts: Texts = {
   'This part cannot be shown.': 'Dieser Ausschnitt lässt sich nicht zeigen.',
   'This photo cannot be searched.': 'Dieses Foto lässt sich nicht durchsuchen.',
   'These values cannot be used.': 'Diese Werte sind nicht möglich.',
-  'A file of these edits is missing.': 'Eine Datei dieser Bearbeitung fehlt.',
+  'A file of these edits is missing.': 'Eine Datei dieser Bearbeitungen fehlt.',
   'The photo was changed meanwhile': 'Das Foto wurde inzwischen geändert.',
   'The photo was changed on another device meanwhile.':
     'Das Foto wurde inzwischen auf einem anderen Gerät geändert.',
@@ -183,7 +201,7 @@ const texts: Texts = {
     '{number} Originale liegen nur dort. Schalte zuerst „Originale nur zu Hause“ aus und warte, bis alle zurück sind, oder ersetze diesen Speicher.',
 
   // Projects, versions and backups
-  'Project not found': 'Dieses Projekt gibt es nicht.',
+  'Project not found': 'Projekt nicht gefunden',
   'Project title confirmation mismatch': 'Der eingegebene Name passt nicht zum Projekt.',
   'Version not found': 'Diese Version gibt es nicht mehr.',
   'A photo can have {max} versions. Delete one first.':
@@ -230,7 +248,7 @@ const texts: Texts = {
   'The watermark cannot show these characters: {missing}':
     'Diese Zeichen kann das Wasserzeichen nicht darstellen: {missing}',
   'There is no room for the photos. Choose fewer photos per page, a smaller margin or larger paper.':
-    'Für die Fotos ist kein Platz. Wähle weniger Fotos pro Seite, einen kleineren Rand oder größeres Papier.',
+    'Die Fotos passen nicht auf die Seite. Wähle weniger Fotos pro Seite, einen kleineren Rand oder größeres Papier.',
   'Export job not found': 'Diesen Export gibt es nicht mehr.',
   'Export job not completed': 'Dieser Export ist noch nicht fertig.',
   'Export artifact unavailable': 'Die exportierte Datei gibt es nicht mehr.',
@@ -266,6 +284,44 @@ const texts: Texts = {
   'The selection was already sent.': 'Die Auswahl wurde schon geschickt.',
   'The owner does not offer downloads.': 'Diese Galerie bietet keine Downloads an.',
   'Not all photos could be prepared.': 'Nicht alle Fotos konnten vorbereitet werden.',
+  'Enter an address such as https://my-gallery.fly.dev.':
+    'Gib eine Adresse wie https://my-gallery.fly.dev ein.',
+  'There is no gallery host at this address.':
+    'Unter dieser Adresse gibt es keinen Galerie-Server.',
+  'The gallery host answers too much.': 'Der Galerie-Server antwortet mit zu vielen Daten.',
+  'The gallery host cannot be reached.': 'Der Galerie-Server ist nicht erreichbar.',
+  'The gallery host does not accept the key.': 'Der Galerie-Server nimmt den Schlüssel nicht an.',
+  'The gallery host is full. Delete galleries, or enlarge it.':
+    'Der Galerie-Server ist voll. Lösche Galerien, oder vergrößere ihn.',
+  'The gallery host did not accept it (status {status}).':
+    'Der Galerie-Server hat es nicht angenommen (Status {status}).',
+  'The gallery host answers in another way.': 'Der Galerie-Server antwortet anders als erwartet.',
+  'A copy is missing. Update the photos.': 'Eine Kopie fehlt. Aktualisiere die Fotos.',
+  'The gallery host lost some of the photos. Trying again.':
+    'Dem Galerie-Server fehlen einige Fotos. Es wird noch einmal versucht.',
+  'Arciva is not connected to a gallery host.': 'Arciva ist mit keinem Galerie-Server verbunden.',
+  'This gallery is not on the gallery host.': 'Diese Galerie ist nicht auf dem Galerie-Server.',
+  'The photos of this gallery are still prepared.':
+    'Die Fotos dieser Galerie werden noch vorbereitet.',
+  'A gallery can have up to 500 photos.': 'Eine Galerie kann bis zu 500 Fotos haben.',
+  'The setup has failed. Please try again.':
+    'Die Einrichtung ist fehlgeschlagen. Bitte versuch es noch einmal.',
+  'The setup is running already.': 'Die Einrichtung läuft schon.',
+  'Use 3 to 30 small letters, digits and hyphens for the name, beginning with a letter.':
+    'Nimm für den Namen 3 bis 30 kleine Buchstaben, Ziffern und Bindestriche, zuerst einen Buchstaben.',
+  'Fly.io cannot be reached.': 'Fly.io ist nicht erreichbar.',
+  'Fly.io does not accept this token.': 'Fly.io nimmt dieses Token nicht an.',
+  'Fly.io asks for a way to pay. Add it at fly.io/dashboard, and try again.':
+    'Fly.io verlangt ein Zahlungsmittel. Hinterlege es unter fly.io/dashboard, und versuch es noch einmal.',
+  'Fly.io did not accept it: {reason}': 'Fly.io hat es nicht angenommen: {reason}',
+  'Fly.io does not accept this token, or the name is taken. Try another name or a new token.':
+    'Fly.io nimmt dieses Token nicht an, oder der Name ist vergeben. Versuch einen anderen Namen oder ein neues Token.',
+  'There is another application with this name.':
+    'Es gibt schon eine andere Anwendung mit diesem Namen.',
+  'The gallery host of this version of Arciva is not published yet.':
+    'Der Galerie-Server dieser Version von Arciva ist noch nicht veröffentlicht.',
+  'The gallery host does not answer yet. Try again. {reason}':
+    'Der Galerie-Server antwortet noch nicht. Versuch es noch einmal. {reason}',
   'Draft not found': 'Diesen Entwurf gibt es nicht mehr.',
   'The draft was changed on another device.': 'Der Entwurf wurde auf einem anderen Gerät geändert.',
   'Add a photo first.': 'Füge zuerst ein Foto hinzu.',
@@ -341,6 +397,8 @@ const texts: Texts = {
   '{name} cannot be reached at the moment. The key was not saved.':
     '{name} ist gerade nicht erreichbar. Der Schlüssel wurde nicht gespeichert.',
   '{name} cannot be reached at the moment.': '{name} ist gerade nicht erreichbar.',
+  'Another account is logged in by now. Please reload the page.':
+    'Inzwischen ist ein anderes Konto angemeldet. Bitte lade die Seite neu.',
   '{name} does not accept the key. Check the key and your credit there.':
     '{name} nimmt den Schlüssel nicht an. Prüfe den Schlüssel und dein Guthaben dort.',
   '{program} is not installed on the server.': '{program} ist auf dem Server nicht installiert.',
@@ -364,6 +422,7 @@ const texts: Texts = {
   'The assistant is busy. Please try again in a moment.':
     'Der Assistent ist beschäftigt. Bitte versuch es gleich noch einmal.',
   'Arciva was restarted meanwhile.': 'Arciva wurde inzwischen neu gestartet.',
+  'The AI functions were switched off.': 'Die KI-Funktionen wurden ausgeschaltet.',
   'Nothing has happened for {minutes} minutes.': 'Seit {minutes} Minuten ist nichts passiert.',
   'There is nothing left to do.': 'Es ist nichts mehr zu tun.',
   'You have asked for something else since. Please ask again.':
@@ -523,15 +582,15 @@ const texts: Texts = {
   'Only my photo': 'Nur mein Foto',
   Sort: 'Verteilen',
   'Have {photos} described by {name}?': '{photos} von {name} beschreiben lassen?',
-  'Have {photos} judged again by {name}?': '{photos} von {name} neu bewerten lassen?',
+  'Have {photos} judged again by {name}?': '{photos} von {name} neu beurteilen lassen?',
   'This counts towards your plan.': 'Das zählt zum Verbrauch deines Tarifs.',
   'Your own stars stay.': 'Deine eigenen Sterne bleiben.',
   Describe: 'Beschreiben',
-  'Judge again': 'Neu bewerten',
+  'Judge again': 'Neu beurteilen',
   'Looked for photos without a description': 'Fotos ohne Beschreibung gesucht',
   'Has {photos} described in the background': 'Lässt {photos} im Hintergrund beschreiben',
   'Looked for photos to judge again': 'Fotos für eine neue Bewertung gesucht',
-  'Has {photos} judged again in the background': 'Lässt {photos} im Hintergrund neu bewerten',
+  'Has {photos} judged again in the background': 'Lässt {photos} im Hintergrund neu beurteilen',
   'Looked at your library': 'Mediathek angesehen',
   'Searching your photos': 'Durchsucht deine Fotos',
   'Searching {title}': 'Sucht {title}',

@@ -19,7 +19,9 @@ export type HubFilterState = {
   /** People and things with a name, by their ids. */
   subjects?: string[]
   aiPicks?: boolean
+  aiDiscards?: boolean
   origin?: 'original' | 'export'
+  source?: ImageHubAssetFilters['source']
   /** Chosen on the map. */
   area?: MapArea
   /** Photos that look like one of them, the closest first. */

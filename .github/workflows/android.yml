@@ -5,6 +5,7 @@ on:
     paths:
       - 'frontend/**'
       - 'mobile/**'
+      - 'backend/tests/fixtures/file_addresses.json'
       - '.github/workflows/android.yml'
   release:
     types: [published]
@@ -84,7 +85,16 @@ jobs:
           arch: x86_64
           target: google_apis
           working-directory: mobile/android
-          script: ./gradlew --no-daemon connectedDebugAndroidTest
+          # Android shows a dialog over the app if another app of the slow emulator does not
+          # respond, such as its launcher, and the app gets no keys then. Android reads the
+          # setting with the next change of its configuration. The last line closes a dialog
+          # that is there already.
+          script: |
+            adb shell settings put global hide_error_dialogs 1
+            adb shell cmd uimode night yes
+            adb shell cmd uimode night no
+            adb shell am force-stop com.google.android.apps.nexuslauncher
+            ./gradlew --no-daemon connectedDebugAndroidTest
 
       - name: Show which tests ran
         # Gradle itself does not say in the log which test failed.
@@ -183,4 +193,9 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name }}
-        run: gh release upload "$TAG" arciva-android.apk --repo "$GITHUB_REPOSITORY" --clobber
+        # A file of its own: `desktop.yml` writes SHA256SUMS, and either can finish first.
+        run: |
+          sha256sum arciva-android.apk > arciva-android.apk.sha256
+          sha256sum --check arciva-android.apk.sha256
+          gh release upload "$TAG" arciva-android.apk arciva-android.apk.sha256 \
+            --repo "$GITHUB_REPOSITORY" --clobber

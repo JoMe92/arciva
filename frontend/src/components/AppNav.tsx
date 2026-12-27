@@ -7,6 +7,8 @@ import { OverflowMenu, type OverflowMenuItem } from './OverflowMenu'
 import { useAuth } from '../features/auth/AuthContext'
 import { openHelp } from '../shared/help'
 import { usePageTitle } from '../shared/hooks/usePageTitle'
+import { hasPlugin } from '../shared/native'
+import { PhoneIcon } from '../shared/icons/PhoneIcon'
 import HelpIcon from '../shared/icons/HelpIcon'
 import { ProgressSlot } from '../features/hub/progressSlot'
 import LogoutIcon from '../shared/icons/LogoutIcon'
@@ -132,12 +134,13 @@ export function BottomNav({ className = '' }: { className?: string }) {
 export function AppHeader({ title, children }: { title: string; children?: React.ReactNode }) {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [logoutProblem, setLogoutProblem] = useState<Notice | null>(null)
-  const { logout } = useAuth()
+  const { user, logout } = useAuth()
   const { compact } = useCompactLayout()
   const narrow = useNarrowPage()
   const pages = usePages()
   const navigate = useNavigate()
-  const around = pagesAround(useLocation().pathname)
+  const { pathname } = useLocation()
+  const around = pagesAround(pathname)
   const news = useNewSelections()
   usePageTitle(title)
 
@@ -158,6 +161,8 @@ export function AppHeader({ title, children }: { title: string; children?: React
     label: t('Settings'),
     icon: <SettingsIcon className="h-4 w-4" />,
     onSelect: () => setSettingsOpen(true),
+    // The pages above it are places to go to.
+    separated: pageItems.length > 0,
   }
 
   return (
@@ -214,6 +219,16 @@ export function AppHeader({ title, children }: { title: string; children?: React
           <OverflowMenu
             items={[
               ...pageItems,
+              ...(hasPlugin('ArcivaBackup')
+                ? [
+                    {
+                      key: 'this-phone',
+                      label: t('This phone'),
+                      icon: <PhoneIcon className="h-4 w-4" />,
+                      onSelect: () => navigate('/this-phone'),
+                    },
+                  ]
+                : []),
               ...(small ? [settings] : []),
               {
                 key: 'help',
@@ -225,6 +240,7 @@ export function AppHeader({ title, children }: { title: string; children?: React
                 key: 'logout',
                 separated: true,
                 label: t('Log out'),
+                hint: user?.email,
                 icon: <LogoutIcon className="h-4 w-4" />,
                 onSelect: () => {
                   logout().catch(({ message }: Error) =>

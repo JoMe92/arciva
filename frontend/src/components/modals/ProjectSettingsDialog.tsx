@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
+import Section from '../Section'
 import ModalShell from './ModalShell'
 import ProjectFields from './ProjectFields'
 import { createDraft, finishDraft, type ProjectDraft } from './projectDraft'
 import { backupUrl } from '../../shared/api/backups'
 import { CheckIcon } from '../../features/workspace/components/icons'
 import type { Project } from '../../features/projects/types'
+import { canDo } from '../../shared/library'
 import { t } from '../../shared/i18n'
 
 export interface ProjectSettingsDialogProps {
@@ -44,7 +46,10 @@ function ProjectSettingsContent({
   const busyRef = useRef<Promise<boolean> | null>(null)
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => () => clearTimeout(timerRef.current), [])
-  const previews = [...(project.previewImages ?? [])].sort((a, b) => a.order - b.order)
+  // The server keeps the cover, so it has to have the photo.
+  const previews = (project.previewImages ?? [])
+    .filter(({ onPhone }) => canDo('cover', { on_phone: onPhone }))
+    .sort((a, b) => a.order - b.order)
 
   /** Saves what has changed, one after the other. Says whether everything has arrived. */
   const save = async (): Promise<boolean> => {
@@ -107,7 +112,8 @@ function ProjectSettingsContent({
 
   return (
     <ModalShell
-      title={t('Edit — {title}', { title: project.title })}
+      title={t('Project settings')}
+      subtitle={project.title}
       onClose={() => void saveThen(onClose)}
       footerRight={
         <>
@@ -119,7 +125,11 @@ function ProjectSettingsContent({
               {t('Discard changes')}
             </button>
           ) : null}
-          <button type="button" onClick={() => void saveThen(onClose)} className="btn btn--primary">
+          <button
+            type="button"
+            onClick={() => void saveThen(onClose)}
+            className="btn btn--secondary"
+          >
             {submitError !== null ? t('Try again') : t('Done')}
           </button>
         </>
@@ -129,7 +139,7 @@ function ProjectSettingsContent({
           <button
             type="button"
             onClick={() => void saveThen(() => (archived ? onUnarchive : onArchive)(project.id))}
-            className="h-11 rounded-full border border-[var(--border,#E1D3B9)] px-4 text-[14px]"
+            className="btn btn--secondary"
           >
             {archived ? t('Unarchive') : t('Archive', undefined, 'put away')}
           </button>
@@ -143,7 +153,7 @@ function ProjectSettingsContent({
                   onRequestDelete({ ...project, title: finishDraft(draftRef.current).title })
                 })
               }
-              className="h-11 rounded-full px-4 text-[14px] text-[var(--danger,#C73A37)] hover:underline"
+              className="btn btn--danger-plain"
             >
               {t('Delete…')}
             </button>
@@ -157,7 +167,6 @@ function ProjectSettingsContent({
           event.preventDefault()
           void saveThen(onClose)
         }}
-        className="space-y-4"
       >
         <ProjectFields
           draft={draft}
@@ -165,17 +174,9 @@ function ProjectSettingsContent({
           existingTags={existingTags}
           titleError={titleError}
         />
-        {submitError !== null ? (
-          <p role="alert" className="text-[13px] text-[var(--danger,#C73A37)]">
-            {t('The project could not be saved. {submitError}', { submitError })}
-          </p>
-        ) : null}
         {previews.length ? (
-          <section role="group" aria-label={t('Cover')}>
-            <p className="mb-1 text-[13px] font-medium" aria-hidden="true">
-              {t('Cover')}
-            </p>
-            <div className="flex gap-2 overflow-x-auto p-1">
+          <Section title={t('Cover')}>
+            <div role="group" aria-label={t('Cover')} className="flex gap-2 overflow-x-auto p-1">
               {previews.map(({ assetId, url, srcSet }, index) => (
                 <button
                   key={assetId ?? url}
@@ -201,19 +202,24 @@ function ProjectSettingsContent({
                 </button>
               ))}
             </div>
-          </section>
+          </Section>
         ) : null}
         {project.source === 'api' ? (
-          <section aria-label={t('Backup')} className="border-t border-border pt-4">
+          <Section
+            title={t('Backup')}
+            hint={t(
+              'One file with the photos, ratings, edits and versions of this project. To bring it back, choose “Restore a backup…” on the page of projects, here or in another Arciva.'
+            )}
+          >
             <a href={backupUrl(project.id)} download className="btn btn--secondary">
               {t('Download a backup')}
             </a>
-            <p className="field-hint">
-              {t(
-                'One file with the photos, ratings, edits and versions of this project. Restore it under New project, here or in another Arciva.'
-              )}
-            </p>
-          </section>
+          </Section>
+        ) : null}
+        {submitError !== null ? (
+          <p role="alert" className="message message--danger mt-6">
+            {t('The project could not be saved. {submitError}', { submitError })}
+          </p>
         ) : null}
       </form>
     </ModalShell>

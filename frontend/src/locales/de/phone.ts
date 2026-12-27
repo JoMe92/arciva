@@ -1,0 +1,288 @@
+import type { Texts } from '../../shared/i18n'
+
+/** Photos that only the phone has, and what waits on it. */
+const texts: Texts = {
+  // features/hub/ImageHubBrowser.tsx
+  'Photos that only this phone has are not in this list. Only your server can find them like this.':
+    'Fotos, die nur dieses Handy hat, fehlen in dieser Liste. So kann nur dein Server suchen.',
+  '{n} photo is only on this phone, so it can only be added to a project. Everything else needs your server.':
+    '{n} Foto ist nur auf diesem Handy. Du kannst es nur zu einem Projekt hinzufügen, alles andere braucht deinen Server.',
+  '{n} photos are only on this phone, so they can only be added to a project. Everything else needs your server.':
+    '{n} Fotos sind nur auf diesem Handy. Du kannst sie nur zu einem Projekt hinzufügen, alles andere braucht deinen Server.',
+  'Photos that only this phone has are left out here. This needs your server.':
+    'Fotos, die nur dieses Handy hat, fehlen hier. Das braucht deinen Server.',
+
+  // features/hub/components/PhotoDetailsDialog.tsx
+  'Only this phone has it so far. As soon as your server has it, you can change its date, place and texts.':
+    'Bisher hat es nur dieses Handy. Sobald dein Server es hat, kannst du Datum, Ort und Texte ändern.',
+
+  // features/hub/components/PhotoViewer.tsx
+  'Only this phone has it so far.': 'Bisher hat es nur dieses Handy.',
+  'Only this phone has it so far. Add it to a project to rate and edit it.':
+    'Bisher hat es nur dieses Handy. Füge es zu einem Projekt hinzu, um es zu bewerten und zu bearbeiten.',
+
+  // components/FreeSpaceDialog.tsx
+  '{value} stays, because your server does not have its stars or edits yet.':
+    '{value} bleibt, weil dein Server Sterne oder Bearbeitungen davon noch nicht hat.',
+  '{value} stay, because your server does not have their stars or edits yet.':
+    '{value} bleiben, weil dein Server Sterne oder Bearbeitungen davon noch nicht hat.',
+
+  // features/phone/PhoneLeftovers.tsx
+  'Sent with the next connection to your server.':
+    'Kommen mit der nächsten Verbindung zu deinem Server.',
+  'Sent as soon as the photos are backed up.': 'Kommen nach, sobald die Fotos gesichert sind.',
+  'Their project was deleted. Add the photos to a project again to keep them.':
+    'Das Projekt wurde gelöscht. Füge die Fotos wieder zu einem Projekt hinzu, um die Änderungen zu behalten.',
+  'The photos were taken out of the project on the server. Add them again to keep them.':
+    'Die Fotos wurden auf dem Server aus dem Projekt entfernt. Füge sie wieder hinzu, um die Änderungen zu behalten.',
+  'Your server does not accept them.': 'Dein Server nimmt sie nicht an.',
+  'and {n} more': 'und {n} weitere',
+  'Changes that wait': 'Wartende Änderungen',
+  'Delete the changes of {n} photo…': 'Änderungen von {n} Foto löschen…',
+  'Delete the changes of {n} photos…': 'Änderungen von {n} Fotos löschen…',
+  'Your server does not have the stars or edits of {n} photo yet. “Free up space” leaves it on this phone.':
+    'Dein Server hat Sterne oder Bearbeitungen von {n} Foto noch nicht. „Speicherplatz freigeben“ lässt es auf diesem Handy.',
+  'Your server does not have the stars or edits of {n} photos yet. “Free up space” leaves them on this phone.':
+    'Dein Server hat Sterne oder Bearbeitungen von {n} Fotos noch nicht. „Speicherplatz freigeben“ lässt sie auf diesem Handy.',
+  'Remove from Arciva': 'Aus Arciva entfernen',
+  'Remove from Arciva…': 'Aus Arciva entfernen…',
+  'Delete changes': 'Änderungen löschen',
+  'The stars and edits of {n} photo that only this phone has are deleted. This cannot be undone.':
+    'Sterne und Bearbeitungen von {n} Foto, die nur dieses Handy hat, werden gelöscht. Das lässt sich nicht rückgängig machen.',
+  'The stars and edits of {n} photos that only this phone has are deleted. This cannot be undone.':
+    'Sterne und Bearbeitungen von {n} Fotos, die nur dieses Handy hat, werden gelöscht. Das lässt sich nicht rückgängig machen.',
+  'None of them has stars or edits.': 'Keines davon hat Sterne oder Bearbeitungen.',
+  'The gallery of this phone and your server stay as they are.':
+    'Die Galerie dieses Handys und dein Server bleiben, wie sie sind.',
+  '{n} of them has stars or edits that only this phone has.':
+    '{n} davon hat Sterne oder Bearbeitungen, die nur dieses Handy hat.',
+  '{n} of them have stars or edits that only this phone has.':
+    '{n} davon haben Sterne oder Bearbeitungen, die nur dieses Handy hat.',
+  'Delete their changes…': 'Ihre Änderungen löschen…',
+  'Another app has saved {n} photo anew. Its stars and edits in Arciva wait for your answer.':
+    'Eine andere App hat {n} Foto neu gespeichert. Seine Sterne und Bearbeitungen in Arciva warten auf deine Antwort.',
+  'Another app has saved {n} photos anew. Their stars and edits in Arciva wait for your answer.':
+    'Eine andere App hat {n} Fotos neu gespeichert. Ihre Sterne und Bearbeitungen in Arciva warten auf deine Antwort.',
+  'Photos that are gone': 'Verschwundene Fotos',
+  'Looking…': 'Wird gesucht…',
+  'Look again': 'Noch einmal suchen',
+  '{n} photo is not in the gallery any more, and your server never got it. If it comes back, Arciva still knows its stars and edits.':
+    '{n} Foto ist nicht mehr in der Galerie, und dein Server hat es nie bekommen. Kommt es zurück, kennt Arciva seine Sterne und Bearbeitungen noch.',
+  '{n} photos are not in the gallery any more, and your server never got them. If they come back, Arciva still knows their stars and edits.':
+    '{n} Fotos sind nicht mehr in der Galerie, und dein Server hat sie nie bekommen. Kommen sie zurück, kennt Arciva ihre Sterne und Bearbeitungen noch.',
+  'In the trash of Arciva': 'Im Papierkorb von Arciva',
+  'Open the trash': 'Papierkorb öffnen',
+  '{n} photo of this phone is in the trash of your server, so it is not backed up. Restore it there to have it again.':
+    '{n} Foto dieses Handys liegt im Papierkorb deines Servers und wird deshalb nicht gesichert. Stelle es dort wieder her, wenn du es behalten möchtest.',
+  '{n} photos of this phone are in the trash of your server, so they are not backed up. Restore them there to have them again.':
+    '{n} Fotos dieses Handys liegen im Papierkorb deines Servers und werden deshalb nicht gesichert. Stelle sie dort wieder her, wenn du sie behalten möchtest.',
+  'Deleted in Arciva': 'In Arciva gelöscht',
+  '{n} photo of this phone was deleted in Arciva, so it is not backed up again. To have it back, open a project and choose it under “Import photos”.':
+    '{n} Foto dieses Handys wurde in Arciva gelöscht und wird deshalb nicht noch einmal gesichert. Um es zurückzuholen, öffne ein Projekt und wähle es unter „Fotos importieren“ aus.',
+  '{n} photos of this phone were deleted in Arciva, so they are not backed up again. To have one back, open a project and choose it under “Import photos”.':
+    '{n} Fotos dieses Handys wurden in Arciva gelöscht und werden deshalb nicht noch einmal gesichert. Um eines zurückzuholen, öffne ein Projekt und wähle es unter „Fotos importieren“ aus.',
+  'Take over…': 'Übernehmen…',
+  'Arciva has {n} photo from the time with another server. It is locked.':
+    'Arciva hat {n} Foto aus der Zeit mit einem anderen Server. Es ist gesperrt.',
+  'Arciva has {n} photos from the time with another server. They are locked.':
+    'Arciva hat {n} Fotos aus der Zeit mit einem anderen Server. Sie sind gesperrt.',
+  'Arciva has {n} photo from the time without a server. It is locked.':
+    'Arciva hat {n} Foto aus der Zeit ohne Server. Es ist gesperrt.',
+  'Arciva has {n} photos from the time without a server. They are locked.':
+    'Arciva hat {n} Fotos aus der Zeit ohne Server. Sie sind gesperrt.',
+
+  // features/phone/OtherLibraryDialog.tsx
+  'Photos of another server': 'Fotos eines anderen Servers',
+  'Photos from before': 'Fotos von früher',
+  'Begin empty': 'Leer beginnen',
+  'Taking over…': 'Wird übernommen…',
+  'Take over': 'Übernehmen',
+  'Arciva on this phone was connected with another server.':
+    'Arciva auf diesem Handy war mit einem anderen Server verbunden.',
+  'Arciva on this phone was used without a server.':
+    'Arciva auf diesem Handy wurde ohne Server benutzt.',
+  '{n} photo of that time has stars or edits.':
+    '{n} Foto aus dieser Zeit hat Sterne oder Bearbeitungen.',
+  '{n} photos of that time have stars or edits.':
+    '{n} Fotos aus dieser Zeit haben Sterne oder Bearbeitungen.',
+  'Projects, stars and edits are copied, and go to this server with the photos.':
+    'Projekte, Sterne und Bearbeitungen werden kopiert und kommen mit den Fotos auf diesen Server.',
+  'They stay locked on this phone. You can still take them over under “This phone”.':
+    'Sie bleiben gesperrt auf diesem Handy. Unter „Dieses Handy“ kannst du sie später noch übernehmen.',
+
+  // features/phone/OtherLogin.tsx
+  'Take over photos of another login…': 'Fotos einer anderen Anmeldung übernehmen…',
+  'Photos of another login': 'Fotos einer anderen Anmeldung',
+  'Did you use Arciva on this phone with another email before you changed the server? Enter it to take over the projects, stars and edits of that time.':
+    'Hast du Arciva auf diesem Handy vor dem Wechsel des Servers mit einer anderen E-Mail benutzt? Gib sie ein, um die Projekte, Sterne und Bearbeitungen aus dieser Zeit zu übernehmen.',
+  'Email of the other login': 'E-Mail der anderen Anmeldung',
+  'This login had photos with several servers. Which ones?':
+    'Mit dieser Anmeldung gab es Fotos bei mehreren Servern. Welche?',
+  '{n} with stars or edits': '{n} mit Sternen oder Bearbeitungen',
+  'There is nothing to take over for this email.': 'Für diese E-Mail gibt es nichts zu übernehmen.',
+
+  // features/phone/ReplacedDialog.tsx
+  'Changed by another app': 'Von einer anderen App geändert',
+  'Delete edits': 'Bearbeitungen löschen',
+  'Another app has saved a photo anew that you had rated or edited in Arciva. Shall the new picture get its stars, edits and projects?':
+    'Eine andere App hat ein Foto neu gespeichert, das du in Arciva bewertet oder bearbeitet hattest. Soll das neue Bild seine Sterne, Bearbeitungen und Projekte bekommen?',
+  'Another app has saved {n} photos anew that you had rated or edited in Arciva. Shall the new pictures get their stars, edits and projects?':
+    'Eine andere App hat {n} Fotos neu gespeichert, die du in Arciva bewertet oder bearbeitet hattest. Sollen die neuen Bilder ihre Sterne, Bearbeitungen und Projekte bekommen?',
+  'Stars and edits of before are gone for good. This cannot be undone.':
+    'Sterne und Bearbeitungen von vorher sind endgültig weg. Das lässt sich nicht rückgängig machen.',
+  'A crop may not fit any more. The photo in the gallery stays as it is.':
+    'Ein Zuschnitt passt vielleicht nicht mehr. Das Foto in der Galerie bleibt, wie es ist.',
+
+  // features/phone/PhoneQuestions.tsx
+  'Decide…': 'Entscheiden…',
+  'This phone has photos of another server': 'Dieses Handy hat Fotos eines anderen Servers',
+  'This phone has photos from before': 'Dieses Handy hat Fotos von früher',
+  'Take over their projects, stars and edits, or begin empty.':
+    'Übernimm ihre Projekte, Sterne und Bearbeitungen, oder beginne leer.',
+  'Another app has changed a photo': 'Eine andere App hat ein Foto geändert',
+  'Another app has changed {n} photos': 'Eine andere App hat {n} Fotos geändert',
+  'What happens with the edits in Arciva?': 'Was passiert mit den Bearbeitungen in Arciva?',
+
+  // features/phone/PhoneNotes.tsx
+  '{n} photo is left out, because only this phone has it so far.':
+    '{n} Foto fehlt hier, weil es bisher nur dieses Handy hat.',
+  '{n} photos are left out, because only this phone has them so far.':
+    '{n} Fotos fehlen hier, weil sie bisher nur dieses Handy hat.',
+  'Only this phone has it so far. Auto, turning, masks and retouching follow when your server has it.':
+    'Bisher hat es nur dieses Handy. Auto, Drehen, Masken und Retusche gibt es, sobald dein Server es hat.',
+
+  // features/workspace/ExportDialog.tsx
+  '{n} photo is only on this phone, so the phone makes the files itself: JPEG with your edits, from its own photos with up to {DEVICE_MEGAPIXELS} megapixels, from all others with up to {DEVICE_EDGE} pixels. Videos, watermarks and contact sheets need the server.':
+    '{n} Foto ist nur auf diesem Handy. Deshalb erstellt das Handy die Dateien selbst: JPEG mit deinen Bearbeitungen, von seinen eigenen Fotos mit bis zu {DEVICE_MEGAPIXELS} Megapixeln, von allen anderen mit bis zu {DEVICE_EDGE} Pixeln. Videos, Wasserzeichen und Kontaktabzüge brauchen den Server.',
+  '{n} photos are only on this phone, so the phone makes the files itself: JPEG with your edits, from its own photos with up to {DEVICE_MEGAPIXELS} megapixels, from all others with up to {DEVICE_EDGE} pixels. Videos, watermarks and contact sheets need the server.':
+    '{n} Fotos sind nur auf diesem Handy. Deshalb erstellt das Handy die Dateien selbst: JPEG mit deinen Bearbeitungen, von seinen eigenen Fotos mit bis zu {DEVICE_MEGAPIXELS} Megapixeln, von allen anderen mit bis zu {DEVICE_EDGE} Pixeln. Videos, Wasserzeichen und Kontaktabzüge brauchen den Server.',
+
+  // features/workspace/ProjectWorkspace.tsx
+  'Masks and retouching were left out for photos that only this phone has.':
+    'Masken und Retusche fehlen bei Fotos, die nur dieses Handy hat.',
+  'Editing photos that only this phone has needs Android 10 or later. You can edit it as soon as your server has it.':
+    'Um Fotos zu bearbeiten, die nur dieses Handy hat, braucht es Android 10 oder neuer. Du kannst es bearbeiten, sobald dein Server es hat.',
+  'Your server develops film. It can do so as soon as it has this photo.':
+    'Film entwickelt dein Server. Das geht, sobald er dieses Foto hat.',
+
+  // features/workspace/components/InspectorPanel.tsx
+  'Videos of the phone can be rated, and the gallery plays them.':
+    'Videos des Handys kannst du bewerten, und die Galerie spielt sie ab.',
+
+  // features/workspace/components/Views.tsx
+  'only on this phone': 'nur auf diesem Handy',
+
+  // features/phone/rawText.ts
+  'This is the picture inside the RAW file. Your server develops the file itself.':
+    'Das ist das Bild in der RAW-Datei. Die Datei selbst entwickelt dein Server.',
+  'This is the picture inside the RAW file, with only {width} × {height} pixels. Your server develops the file itself.':
+    'Das ist das Bild in der RAW-Datei, mit nur {width} × {height} Pixeln. Die Datei selbst entwickelt dein Server.',
+
+  // shared/components/VideoPlayer.tsx
+  'Play in the gallery': 'In der Galerie abspielen',
+  'Load the video': 'Video laden',
+
+  // shared/phone.ts
+  'The gallery of this phone does not have it any more.':
+    'Die Galerie dieses Handys hat es nicht mehr.',
+
+  // components/BlurredPhoto.tsx
+  'Not on this phone': 'Nicht auf diesem Handy',
+
+  // components/ProjectTile.tsx
+  '{n} on this phone': '{n} auf diesem Handy',
+
+  // features/phone/MissingPicture.tsx
+  'The picture could not be loaded.': 'Das Bild konnte nicht geladen werden.',
+  'This photo is not on this phone.': 'Dieses Foto ist nicht auf diesem Handy.',
+  'This is a smaller picture. To judge and edit the photo, load the large one.':
+    'Das ist ein kleineres Bild. Um das Foto zu beurteilen und zu bearbeiten, lade das große.',
+  'This is a smaller picture. The large one is not on this phone.':
+    'Das ist ein kleineres Bild. Das große ist nicht auf diesem Handy.',
+  'Load this photo · about {size}': 'Dieses Foto laden · etwa {size}',
+  'Large picture · about {size}': 'Großes Bild · etwa {size}',
+
+  // features/phone/MobileDataCard.tsx
+  'Changes wait until the next Wi-Fi.': 'Änderungen warten bis zum nächsten WLAN.',
+  'Changes and lists': 'Änderungen und Listen',
+  'A few kilobytes. Pictures only if you ask for them.':
+    'Ein paar Kilobyte. Bilder nur, wenn du sie haben willst.',
+  'Also pictures, up to an amount': 'Auch Bilder, bis zu einer Menge',
+  'Then only changes and lists until the next month.':
+    'Danach bis zum nächsten Monat nur Änderungen und Listen.',
+  Everything: 'Alles',
+  'As with Wi-Fi.': 'Wie im WLAN.',
+  'With mobile data': 'Mit mobilen Daten',
+  'Megabytes a month': 'Megabyte im Monat',
+  'Used this month: {used} of {limit}': 'Diesen Monat verbraucht: {used} von {limit}',
+  'Used this month: {used}': 'Diesen Monat verbraucht: {used}',
+  'Pictures {pictures}, backup {uploads}. Your provider may count differently.':
+    'Bilder {pictures}, Sicherung {uploads}. Dein Anbieter zählt vielleicht anders.',
+  'The Data Saver of Android is on. Pictures wait, whatever you choose here.':
+    'Der Datensparmodus von Android ist an. Bilder warten, egal was du hier wählst.',
+  'Mobile data is allowed until {time}.': 'Mobile Daten sind bis {time} erlaubt.',
+  'Mobile data is allowed for the open project.':
+    'Mobile Daten sind für das offene Projekt erlaubt.',
+
+  // features/phone/MobileDataQuestion.tsx
+  'Use mobile data?': 'Mobile Daten verwenden?',
+  'Use mobile data': 'Mobile Daten verwenden',
+  'This needs about {size} of mobile data.': 'Das braucht etwa {size} mobile Daten.',
+  'This needs mobile data. How much is not known.':
+    'Das braucht mobile Daten. Wie viel, ist nicht bekannt.',
+
+  'No mobile data': 'Keine mobilen Daten',
+  'You have chosen to use no mobile data, so this waits for Wi-Fi. You can change that in the settings, under “This phone”.':
+    'Du hast gewählt, keine mobilen Daten zu verwenden. Deshalb geht das erst wieder im WLAN. Ändern kannst du das in den Einstellungen unter „Dieses Handy“.',
+
+  // shared/mobileData.ts
+  'Nothing was sent or loaded, because it would use mobile data.':
+    'Es wurde nichts gesendet oder geladen, weil es mobile Daten gebraucht hätte.',
+
+  // features/hub/importProgress.ts, pages/Share.tsx
+  '{value} The photos wait for Wi-Fi and then go on by themselves.':
+    '{value} Die Fotos warten auf WLAN und gehen dann von selbst weiter.',
+  'The import waits for Wi-Fi': 'Der Import wartet auf WLAN',
+
+  // features/hub/components/CardStatus.tsx
+  'This phone is on mobile data. The photos wait for Wi-Fi and then go on by themselves.':
+    'Dieses Handy ist im Mobilfunk. Die Fotos warten auf WLAN und gehen dann von selbst weiter.',
+  'The mobile data of this month is used up. The photos wait for Wi-Fi and then go on by themselves.':
+    'Die mobilen Daten für diesen Monat sind verbraucht. Die Fotos warten auf WLAN und gehen dann von selbst weiter.',
+  'You have chosen to use no mobile data. The photos wait for Wi-Fi and then go on by themselves.':
+    'Du hast gewählt, keine mobilen Daten zu verwenden. Die Fotos warten auf WLAN und gehen dann von selbst weiter.',
+
+  // features/creations/FilmPreview.tsx
+  'Load videos and music': 'Videos und Musik laden',
+
+  // features/phone/SavingRow.tsx
+  'This phone has too little space left to keep more pictures.':
+    'Auf diesem Handy ist zu wenig Platz, um weitere Bilder zu behalten.',
+  'Pictures that are not on this phone': 'Bilder, die nicht auf diesem Handy sind',
+  '{n} photo here is only on the server.': '{n} Foto hier ist nur auf dem Server.',
+  '{n} photos here are only on the server.': '{n} Fotos hier sind nur auf dem Server.',
+  '{n} picture could not be loaded.': '{n} Bild konnte nicht geladen werden.',
+  '{n} pictures could not be loaded.': '{n} Bilder konnten nicht geladen werden.',
+  'Load these {n} · about {size}': 'Diese {n} laden · etwa {size}',
+  'Allow for this project': 'Für dieses Projekt erlauben',
+  'Allow for 15 minutes': '15 Minuten erlauben',
+
+  // features/phone/whyHeldBack.ts
+  'The mobile data of this month is used up.':
+    'Die mobilen Daten für diesen Monat sind verbraucht.',
+  'The Data Saver of Android is on.': 'Der Datensparmodus von Android ist an.',
+  'You have chosen to use no mobile data.': 'Du hast gewählt, keine mobilen Daten zu verwenden.',
+  'It may be more than what you want to use.': 'Es ist vielleicht mehr, als du verbrauchen willst.',
+  'This phone is on mobile data.': 'Dieses Handy ist im Mobilfunk.',
+  'Pictures are not loaded with mobile data.': 'Bilder werden mit mobilen Daten nicht geladen.',
+
+  // features/workspace/components/TopBar.tsx
+  'Keep small on this phone, to look at': 'Klein auf diesem Handy behalten, zum Ansehen',
+
+  // features/workspace/useKeptProject.ts
+  'The project is loaded onto this phone with the next Wi-Fi.':
+    'Das Projekt wird mit dem nächsten WLAN auf dieses Handy geladen.',
+  'Remove from this phone (waits for Wi-Fi)': 'Von diesem Handy entfernen (wartet auf WLAN)',
+}
+
+export default texts

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { captureTime } from '../../shared/captureTime'
 import { expectChanges } from '../../shared/hooks/useChanges'
+import { useLibraryOpen } from '../../shared/library'
 import { hasPlugin } from '../../shared/native'
 import { fetchPhonePhotos, PHONE_KEY, phonePicture, type PhonePhoto } from '../../shared/phone'
 import { useAuth } from '../auth/AuthContext'
@@ -10,17 +11,21 @@ import type { HubTile } from './types'
 const WAITING_MS = 10_000
 const IDLE_MS = 60_000
 
-/** Photos of this phone that wait for the backup. Always empty in a browser. */
+/**
+ * Photos of this phone that wait for the backup. Always empty in a browser, and if the lists of
+ * the library have the photos of the phone already.
+ */
 export function usePhonePhotos(): PhonePhoto[] {
   const { user } = useAuth()
+  const inLists = useLibraryOpen()
   const { data } = useQuery({
     queryKey: PHONE_KEY,
     queryFn: fetchPhonePhotos,
-    enabled: hasPlugin('ArcivaPhone'),
+    enabled: hasPlugin('ArcivaPhone') && !inLists,
     refetchInterval: ({ state }) => (state.data?.photos.length ? WAITING_MS : IDLE_MS),
   })
   // Whoever else logs in on this phone does not get its photos into the library.
-  const photos = data && data.account === user?.id ? data.photos : undefined
+  const photos = !inLists && data?.account === user?.id ? data?.photos : undefined
   const count = photos?.length ?? 0
   const before = useRef(0)
   useEffect(() => {

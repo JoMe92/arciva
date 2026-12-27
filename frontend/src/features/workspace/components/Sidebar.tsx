@@ -7,12 +7,14 @@ import {
   ChevronLeftIcon,
 } from './icons'
 import { InspectorRailButton, RailDivider } from './Buttons'
-import { DateTreeYearNode, DateTreeDayNode, ProjectOverviewData } from '../types'
-import { PROJECT_DATE_FORMAT } from '../utils'
+import { DateTreeMonthNode, DateTreeYearNode, DateTreeNode, ProjectOverviewData } from '../types'
 import { PanelSection } from './PanelSection'
-import { LOCALE } from '../../../shared/language'
+import Field from '../../../components/Field'
+import Loading from '../../../components/Loading'
+import { formatDate, formatNumber } from '../../../shared/format'
 import { t as say } from '../../../shared/i18n'
 import CollageIcon from '../../../shared/icons/CollageIcon'
+import LoadFailed from '../../../components/LoadFailed'
 const LEFT_PANEL_ID = 'workspace-sidebar'
 const LEFT_PANEL_CONTENT_ID = `${LEFT_PANEL_ID}-content`
 const LEFT_OVERVIEW_SECTION_ID = `${LEFT_PANEL_ID}-overview`
@@ -35,10 +37,8 @@ export function Sidebar({
   projectOverviewError,
   onOpenImport,
   drafts,
-  onSelectDay,
-  selectedDayKey,
-  selectedDay,
-  onClearDateFilter,
+  onSelectDate,
+  selectedDateKey,
   collapsed,
   onCollapse,
   onExpand,
@@ -63,10 +63,9 @@ export function Sidebar({
   onOpenImport: () => void
   /** The collages, books and films of the project, see `ProjectDrafts.tsx`. */
   drafts?: React.ReactNode
-  onSelectDay: (day: DateTreeDayNode) => void
-  selectedDayKey: string | null
-  selectedDay: DateTreeDayNode | null
-  onClearDateFilter: () => void
+  /** Shows the photos of a year, a month or a day. The chosen one again shows all. */
+  onSelectDate: (date: DateTreeNode) => void
+  selectedDateKey: string | null
   collapsed: boolean
   onCollapse: () => void
   onExpand: () => void
@@ -152,7 +151,22 @@ export function Sidebar({
     ? 'flex flex-1 min-h-0 flex-col pb-4'
     : 'flex flex-1 min-h-0 flex-col overflow-y-auto'
 
-  const hasDateFilter = !!selectedDayKey
+  const hasDateFilter = !!selectedDateKey
+
+  // The chosen date is visible once, also after loading the page. Closing it stays possible.
+  const [shownDate, setShownDate] = useState<string | null>(null)
+  if (shownDate !== selectedDateKey) {
+    const year = dateTree.find(
+      ({ id, months }) =>
+        id === selectedDateKey || months.some((month) => holdsDate(month, selectedDateKey))
+    )
+    const month = year?.months.find((month) => holdsDate(month, selectedDateKey))
+    // Its photos may still be on their way, and then it is shown when they are there.
+    if (year || !selectedDateKey) setShownDate(selectedDateKey)
+    if (year && !expandedYears.has(year.id)) setExpandedYears(new Set(expandedYears).add(year.id))
+    if (month && !expandedMonths.has(month.id))
+      setExpandedMonths(new Set(expandedMonths).add(month.id))
+  }
 
   return (
     <aside
@@ -169,13 +183,13 @@ export function Sidebar({
       >
         <div className={panelShellClass}>
           {!isMobilePanel ? (
-            <header className="flex flex-none items-center gap-3 border-b border-[var(--border,#EDE1C6)] px-3 py-2">
+            <header className="wide-bar flex flex-none items-center gap-3 border-b border-[var(--border,#EDE1C6)] px-3 py-2">
               <button
                 type="button"
                 aria-label={say('Collapse sidebar')}
                 aria-controls={LEFT_PANEL_CONTENT_ID}
                 onClick={onCollapse}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border,#EDE1C6)] text-[var(--text,#1F1E1B)] transition hover:border-[var(--text,#1F1E1B)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                className="icon-button"
               >
                 <ChevronLeftIcon className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -196,86 +210,57 @@ export function Sidebar({
               onToggle={() => setDateSectionOpen((open) => !open)}
             >
               {photosLoading ? (
-                <p className="mb-1 text-xs text-text-muted">
+                <p role="status" className="mb-1 text-xs text-text-muted">
                   {dateTree.length ? say('Only the photos loaded so far') : say('Loading dates…')}
                 </p>
               ) : null}
               {dateTree.length ? (
                 <ul className="space-y-1">
-                  {dateTree.map((yearNode) => {
-                    const isYearExpanded = expandedYears.has(yearNode.id)
-                    return (
-                      <li key={yearNode.id}>
-                        <button
-                          type="button"
-                          onClick={() => toggleYear(yearNode.id)}
-                          aria-expanded={isYearExpanded}
-                          className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-sm font-medium text-[var(--text,#1F1E1B)] hover:bg-[var(--surface-subtle,#FBF7EF)]"
-                        >
-                          <ChevronRightIcon
-                            className={`h-3 w-3 text-[var(--text-muted,#6B645B)] transition-transform ${isYearExpanded ? 'rotate-90' : ''}`}
-                            aria-hidden="true"
-                          />
-                          <span>{yearNode.year}</span>
-                          <span className="ml-auto text-xs text-[var(--text-muted,#6B645B)]">
-                            {yearNode.count}
-                          </span>
-                        </button>
-                        {isYearExpanded ? (
-                          <ul className="ml-4 mt-1 space-y-1 border-l border-[var(--border,#EDE1C6)] pl-2">
-                            {yearNode.months.map((monthNode) => {
-                              const isMonthExpanded = expandedMonths.has(monthNode.id)
-                              return (
-                                <li key={monthNode.id}>
-                                  <button
-                                    type="button"
-                                    onClick={() => toggleMonth(monthNode.id)}
-                                    aria-expanded={isMonthExpanded}
-                                    className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-xs font-medium text-[var(--text,#1F1E1B)] hover:bg-[var(--surface-subtle,#FBF7EF)]"
-                                  >
-                                    <ChevronRightIcon
-                                      className={`h-3 w-3 text-[var(--text-muted,#6B645B)] transition-transform ${isMonthExpanded ? 'rotate-90' : ''}`}
-                                      aria-hidden="true"
-                                    />
-                                    <span>{monthNode.label}</span>
-                                    <span className="ml-auto text-[11px] text-[var(--text-muted,#6B645B)]">
-                                      {monthNode.count}
-                                    </span>
-                                  </button>
-                                  {isMonthExpanded ? (
-                                    <ul className="ml-4 mt-1 space-y-0.5 border-l border-[var(--border,#EDE1C6)] pl-2">
-                                      {monthNode.days.map((dayNode) => {
-                                        const isSelected = selectedDayKey === dayNode.id
-                                        return (
-                                          <li key={dayNode.id}>
-                                            <button
-                                              type="button"
-                                              onClick={() => onSelectDay(dayNode)}
-                                              aria-current={isSelected ? 'date' : undefined}
-                                              className={`flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-xs transition ${
-                                                isSelected
-                                                  ? 'bg-[var(--river-100,#E3F2F4)] font-semibold text-[var(--river-700,#2F5F62)]'
-                                                  : 'text-[var(--text,#1F1E1B)] hover:bg-[var(--surface-subtle,#FBF7EF)]'
-                                              }`}
-                                            >
-                                              <span>{dayNode.label}</span>
-                                              <span className="ml-auto text-[11px] opacity-70">
-                                                {dayNode.count}
-                                              </span>
-                                            </button>
-                                          </li>
-                                        )
-                                      })}
-                                    </ul>
-                                  ) : null}
-                                </li>
-                              )
-                            })}
-                          </ul>
-                        ) : null}
-                      </li>
-                    )
-                  })}
+                  {dateTree.map((yearNode) => (
+                    <li key={yearNode.id}>
+                      <DateRow
+                        label={yearNode.label}
+                        count={yearNode.count}
+                        level="year"
+                        selected={selectedDateKey === yearNode.id}
+                        expanded={expandedYears.has(yearNode.id)}
+                        onToggle={() => toggleYear(yearNode.id)}
+                        onSelect={() => onSelectDate(yearNode)}
+                      />
+                      {expandedYears.has(yearNode.id) ? (
+                        <ul className="ml-4 mt-1 space-y-1 border-l border-[var(--border,#EDE1C6)] pl-2">
+                          {yearNode.months.map((monthNode) => (
+                            <li key={monthNode.id}>
+                              <DateRow
+                                label={monthNode.label}
+                                count={monthNode.count}
+                                level="month"
+                                selected={selectedDateKey === monthNode.id}
+                                expanded={expandedMonths.has(monthNode.id)}
+                                onToggle={() => toggleMonth(monthNode.id)}
+                                onSelect={() => onSelectDate(monthNode)}
+                              />
+                              {expandedMonths.has(monthNode.id) ? (
+                                <ul className="ml-4 mt-1 space-y-0.5 border-l border-[var(--border,#EDE1C6)] pl-2">
+                                  {monthNode.days.map((dayNode) => (
+                                    <li key={dayNode.id}>
+                                      <DateRow
+                                        label={dayNode.label}
+                                        count={dayNode.count}
+                                        level="day"
+                                        selected={selectedDateKey === dayNode.id}
+                                        onSelect={() => onSelectDate(dayNode)}
+                                      />
+                                    </li>
+                                  ))}
+                                </ul>
+                              ) : null}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : null}
+                    </li>
+                  ))}
                 </ul>
               ) : photosLoading ? null : (
                 <p className="text-xs text-[var(--text-muted,#6B645B)]">
@@ -303,20 +288,11 @@ export function Sidebar({
                   updateError={projectOverviewError}
                 />
               ) : onReloadProject ? (
-                <div role="alert" className="space-y-2 text-footnote">
-                  <p>{say('The project details could not be loaded.')}</p>
-                  <button
-                    type="button"
-                    onClick={onReloadProject}
-                    className="btn btn--secondary btn--compact"
-                  >
-                    {say('Try again')}
-                  </button>
-                </div>
+                <LoadFailed onRetry={onReloadProject}>
+                  {say('The project details could not be loaded.')}
+                </LoadFailed>
               ) : (
-                <p className="text-sm text-[var(--text-muted,#6B645B)]">
-                  {say('Loading project details…')}
-                </p>
+                <Loading>{say('Loading project details…')}</Loading>
               )}
             </PanelSection>
 
@@ -350,7 +326,7 @@ export function Sidebar({
                     type="button"
                     onClick={onOpenImport}
                     data-testid="nav-import-action"
-                    className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-contrast shadow-sm transition hover:bg-(--primary-strong) focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                    className="btn btn--secondary btn--compact w-full"
                   >
                     <ImportIcon className="h-4 w-4" aria-hidden="true" />
                     {say('Import photos')}
@@ -420,6 +396,70 @@ export function Sidebar({
         </div>
       ) : null}
     </aside>
+  )
+}
+
+/** Whether a date is this month or one of its days. */
+const holdsDate = ({ id, days }: DateTreeMonthNode, date: string | null) =>
+  id === date || days.some((day) => day.id === date)
+
+const DATE_ROW_TEXT = { year: 'text-sm', month: 'text-xs', day: 'text-xs' }
+
+/** The name shows the photos of this time, the arrow what it consists of. */
+function DateRow({
+  label,
+  count,
+  level,
+  selected,
+  expanded = false,
+  onToggle,
+  onSelect,
+}: {
+  label: string
+  count: number
+  level: 'year' | 'month' | 'day'
+  selected: boolean
+  expanded?: boolean
+  /** Not for a day, which has nothing below it. */
+  onToggle?: () => void
+  onSelect: () => void
+}) {
+  return (
+    <div
+      className={`flex items-stretch rounded-md transition ${DATE_ROW_TEXT[level]} ${
+        selected
+          ? 'bg-[var(--river-100,#E3F2F4)] font-semibold text-[var(--river-700,#2F5F62)]'
+          : `text-[var(--text,#1F1E1B)] hover:bg-[var(--surface-subtle,#FBF7EF)] ${level === 'day' ? '' : 'font-medium'}`
+      }`}
+    >
+      {onToggle ? (
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={expanded}
+          aria-label={
+            level === 'year'
+              ? say('Months of {label}', { label })
+              : say('Days of {label}', { label })
+          }
+          className="flex w-7 flex-none items-center justify-center pointer-coarse:w-11"
+        >
+          <ChevronRightIcon
+            className={`h-3 w-3 text-[var(--text-muted,#6B645B)] transition-transform ${expanded ? 'rotate-90' : ''}`}
+            aria-hidden="true"
+          />
+        </button>
+      ) : null}
+      <button
+        type="button"
+        onClick={onSelect}
+        aria-current={selected ? 'date' : undefined}
+        className={`flex min-w-0 flex-1 items-center gap-2 rounded-md py-1 pr-2 text-left pointer-coarse:min-h-11 ${onToggle ? '' : 'pl-2'}`}
+      >
+        <span className="truncate">{label}</span>
+        <span className="ml-auto text-[11px] font-normal opacity-70">{formatNumber(count)}</span>
+      </button>
+    </div>
   )
 }
 
@@ -539,50 +579,48 @@ function ProjectOverviewDetails({
     if (!data.createdAt) return '—'
     const parsed = new Date(data.createdAt)
     if (Number.isNaN(parsed.getTime())) return '—'
-    return PROJECT_DATE_FORMAT
-      ? PROJECT_DATE_FORMAT.format(parsed)
-      : parsed.toLocaleDateString(LOCALE)
+    return formatDate(parsed)
   }, [data.createdAt])
 
   return (
     <div className="space-y-4 text-sm">
-      <label className="block text-xs text-[var(--text-muted,#6B645B)]">
-        {say('Project name')}
-        <input
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          onBlur={handleNameBlur}
-          onKeyDown={handleNameKeyDown}
-          disabled={renamePending}
-          className="mt-1 w-full rounded-full border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-4 py-2 text-sm font-semibold text-[var(--text,#1F1E1B)] focus:outline-none focus:ring-2 focus:ring-focus"
-        />
-        {renameError ? (
-          <span className="mt-1 block text-[11px] text-[var(--danger,#C73A37)]">{renameError}</span>
-        ) : null}
-      </label>
-      <label className="block text-xs text-[var(--text-muted,#6B645B)]">
-        {say('Description')}
-        <textarea
-          value={description}
-          onChange={(event) => setDescription(event.target.value)}
-          onBlur={handleDescriptionBlur}
-          disabled={updatePending}
-          rows={2}
-          className="mt-1 w-full rounded-[16px] border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-4 py-2 text-sm text-[var(--text,#1F1E1B)] focus:outline-none focus:ring-2 focus:ring-focus"
-        />
-      </label>
-      <label className="block text-xs text-[var(--text-muted,#6B645B)]">
-        {say('Client')}
-        <input
-          value={client}
-          onChange={(event) => setClient(event.target.value)}
-          onBlur={handleClientBlur}
-          disabled={updatePending}
-          className="mt-1 w-full rounded-full border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-4 py-2 text-sm text-[var(--text,#1F1E1B)] focus:outline-none focus:ring-2 focus:ring-focus"
-        />
-      </label>
+      <Field label={say('Project name')} error={renameError}>
+        {(field) => (
+          <input
+            {...field}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            onBlur={handleNameBlur}
+            onKeyDown={handleNameKeyDown}
+            disabled={renamePending}
+          />
+        )}
+      </Field>
+      <Field label={say('Description')}>
+        {(field) => (
+          <textarea
+            {...field}
+            value={description}
+            onChange={(event) => setDescription(event.target.value)}
+            onBlur={handleDescriptionBlur}
+            disabled={updatePending}
+            rows={2}
+          />
+        )}
+      </Field>
+      <Field label={say('Client')}>
+        {(field) => (
+          <input
+            {...field}
+            value={client}
+            onChange={(event) => setClient(event.target.value)}
+            onBlur={handleClientBlur}
+            disabled={updatePending}
+          />
+        )}
+      </Field>
       <div>
-        <p className="text-xs text-[var(--text-muted,#6B645B)]">{say('Tags')}</p>
+        <p className="field-label">{say('Tags')}</p>
         <div className="mt-2 flex flex-wrap gap-2">
           {tags.length ? (
             tags.map((tag) => (
@@ -592,7 +630,7 @@ function ProjectOverviewDetails({
                 onClick={() => handleRemoveTag(tag)}
                 disabled={updatePending}
                 aria-label={say('Remove tag {tag}', { tag })}
-                className="inline-flex items-center gap-1 rounded-full border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-3 py-0.5 text-[11px] text-[var(--text,#1F1E1B)] transition hover:border-[var(--text,#1F1E1B)]"
+                className="btn btn--secondary btn--compact"
               >
                 <span>{tag}</span>
                 <span aria-hidden="true">×</span>
@@ -613,14 +651,15 @@ function ProjectOverviewDetails({
               }
             }}
             disabled={updatePending}
+            aria-label={say('Add tag')}
             placeholder={say('Add tag')}
-            className="h-9 min-w-0 flex-1 rounded-full border border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)] px-3 text-[12px] text-[var(--text,#1F1E1B)] focus:outline-none focus:ring-2 focus:ring-focus"
+            className="field field--compact min-w-0 flex-1"
           />
           <button
             type="button"
             onClick={handleAddTag}
             disabled={updatePending}
-            className="inline-flex h-9 flex-none items-center rounded-full border border-[var(--border,#EDE1C6)] px-4 text-[12px] font-semibold text-[var(--text,#1F1E1B)]"
+            className="btn btn--secondary btn--compact"
           >
             {say('Add')}
           </button>
@@ -630,7 +669,7 @@ function ProjectOverviewDetails({
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-wide">{say('Files')}</p>
           <p className="mt-1 text-base font-semibold text-[var(--text,#1F1E1B)]">
-            {data.assetCount.toLocaleString(LOCALE)}
+            {formatNumber(data.assetCount)}
           </p>
         </div>
         <div>
@@ -643,7 +682,7 @@ function ProjectOverviewDetails({
           <p>{say('Not saved yet. Your text is still here. {updateError}', { updateError })}</p>
           <button
             type="button"
-            className="mt-1 font-semibold underline"
+            className="btn btn--secondary btn--compact"
             disabled={updatePending}
             onClick={() => void onUpdate({})}
           >

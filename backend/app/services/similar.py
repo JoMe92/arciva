@@ -19,7 +19,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 import arciva_imaging
-from sqlalchemy import bindparam, case, func, insert, select, union, update
+from sqlalchemy import bindparam, case, delete, func, insert, select, union, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
@@ -27,10 +27,12 @@ from sqlalchemy.orm import aliased
 from .. import models
 from ..constants import VIDEO_FORMATS
 from ..db import SessionLocal
+from ..schemas import SourceFilter
 from ..storage import PosixStorage
 from .derivatives import THUMB_VARIANT, file_variant
 from .folders import is_exported, origin_condition
 from .photo_index import PHOTO_DATE
+from .photo_source import source_condition
 
 logger = logging.getLogger("arciva.similar")
 
@@ -353,7 +355,32 @@ async def progress(db: AsyncSession, user_id: UUID) -> Progress:
     return Progress(photos=row[0], compared=row[1])
 
 
-async def find_similar(db: AsyncSession, user_id: UUID) -> list[SimilarGroup]:
+def _is_kept(group: SimilarGroup, marks: dict[UUID, UUID]) -> bool:
+    """Whether the user has decided to keep exactly these photos."""
+    found = {marks.get(id_) for shot in group.shots for id_ in shot.asset_ids}
+    return len(found) == 1 and None not in found
+
+
+async def keep_all(
+    db: AsyncSession, user_id: UUID, asset_ids: list[UUID], kept: bool
+) -> None:
+    """Leave out the group of these photos from now on, or show it again."""
+    asset, mark = models.Asset, models.KeptSimilar
+    own = list(
+        await db.scalars(
+            select(asset.id).where(asset.id.in_(asset_ids), asset.user_id == user_id)
+        )
+    )
+    await db.execute(delete(mark).where(mark.asset_id.in_(own)))
+    if kept:
+        group_id = uuid4()
+        db.add_all(mark(asset_id=id_, group_id=group_id) for id_ in own)
+    await db.commit()
+
+
+async def find_similar(
+    db: AsyncSession, user_id: UUID, source: SourceFilter | None = None
+) -> list[SimilarGroup]:
     """The groups found so far, the newest first, and the shots of each in the order
     they were taken."""
     asset, state, look = models.Asset, models.MetadataState, models.PhotoLook
@@ -390,6 +417,7 @@ async def find_similar(db: AsyncSession, user_id: UUID) -> list[SimilarGroup]:
             asset.id.in_(union(grouped, partners)),
             # An export looks like its original, which must not go to the trash for it.
             origin_condition("original"),
+            *([source_condition(source)] if source else []),
         )
         .group_by(asset.id, look.group_id)
         .order_by(PHOTO_DATE, asset.original_filename)
@@ -417,4 +445,14 @@ async def find_similar(db: AsyncSession, user_id: UUID) -> list[SimilarGroup]:
         # The others may be in the trash, or be exports.
         if len(group) > 1
     ]
+    kept = models.KeptSimilar
+    marks = {
+        asset_id: group_id
+        for asset_id, group_id in await db.execute(
+            select(kept.asset_id, kept.group_id)
+            .join(asset, asset.id == kept.asset_id)
+            .where(asset.user_id == user_id)
+        )
+    }
+    found = [group for group in found if not _is_kept(group, marks)]
     return sorted(found, key=lambda group: -order[id(group.shots[-1])])

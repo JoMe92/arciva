@@ -19,6 +19,7 @@ from io import BytesIO
 from pathlib import Path
 
 import httpx
+import numpy as np
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport
@@ -38,6 +39,7 @@ from backend.app.services import (
     home_words,
     identity,
     original_places,
+    photo_readings,
     signed_requests,
     sounds,
     trash,
@@ -66,6 +68,7 @@ from test_accounts import (  # noqa: F401
     browser,
     owner,
 )
+from raw_files import dng
 from test_image_pipeline import _export, _jpeg, add_photo  # noqa: F401
 from test_originals_location import drive  # noqa: F401
 
@@ -1187,6 +1190,11 @@ def test_damaged_backups_do_not_count(vault):
     assert not kept.all() and not part.exists()
 
 
+# Not random: every process that runs a part of the tests has to know them by one name.
+_ID = "5e581508-9a7a-4cb5-b304-a9e9868023c7"
+_OTHER_ID = "e325f1d6-a93a-4056-9390-2ac64bca1d07"
+
+
 @pytest.mark.parametrize(
     "name, path",
     [
@@ -1194,13 +1202,13 @@ def test_damaged_backups_do_not_count(vault):
         ("2026-01-01T000000Z", "2026-01-02T000000Z/about.json"),
         ("2026-01-01T000000Z", "2026-01-01T000000Z/run.sh"),
         ("2026-01-01T000000Z", "edits/../../a.jpg"),
-        ("2026-01-01T000000Z", f"edits/{uuid.uuid4()}/../x"),
-        ("2026-01-01T000000Z", f"edits/{uuid.uuid4()}/.hidden"),
+        ("2026-01-01T000000Z", f"edits/{_ID}/../x"),
+        ("2026-01-01T000000Z", f"edits/{_ID}/.hidden"),
         ("2026-01-01T000000Z", f"lookup-tables/{'0' * 64}.sh"),
         ("2026-01-01T000000Z", f"lookup-tables/../{'0' * 64}.lut"),
-        ("2026-01-01T000000Z", f"sounds/{uuid.uuid4()}.mp3"),
-        ("2026-01-01T000000Z", f"sounds/{uuid.uuid4()}/{uuid.uuid4()}.sh"),
-        ("2026-01-01T000000Z", f"sounds/{'-' * 36}/{uuid.uuid4()}.mp3"),
+        ("2026-01-01T000000Z", f"sounds/{_ID}.mp3"),
+        ("2026-01-01T000000Z", f"sounds/{_ID}/{_OTHER_ID}.sh"),
+        ("2026-01-01T000000Z", f"sounds/{'-' * 36}/{_ID}.mp3"),
         ("2026-01-01T000000Z", "/etc/passwd"),
     ],
 )
@@ -1803,6 +1811,39 @@ async def test_the_same_photo_is_not_imported_twice(home, at_once, TestSessionLo
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("is_old", [False, True])
+async def test_raw_files_from_home_with_the_same_picture_are_all_kept(
+    is_old, home, at_once, monkeypatch, TestSessionLocal
+):
+    read_photo = photo_readings.read_photo
+
+    def read_like_before(path):
+        reading = read_photo(path)
+        facts = {**reading.facts, "pixel_hash": "ab" * 32}
+        del facts["developed"]
+        return reading._replace(facts=facts)
+
+    if is_old:
+        monkeypatch.setattr(photo_readings, "read_photo", read_like_before)
+    await home.connect()
+    # Only the picture of the camera can be shown.
+    monkeypatch.setattr(photo_readings.RawReaderService, "develop", lambda *_: None)
+    name, picture = f"{uuid.uuid4().hex}.DNG", _picture()
+    scenes = [np.full((600, 900, 3), gray) for gray in (0.2, 0.4)]
+    contents = [dng(scene, preview=picture) for scene in scenes]
+    for number, content in enumerate(contents):
+        path = _copy_there(home, f"{number}/{name}", content)
+        await home.work_until(lambda: not path.exists())
+    assets = await _named(TestSessionLocal, name)
+    assert len(assets) == 2
+    assert {home.path(asset).read_bytes() for asset in assets} == set(contents)
+    # The same file is still recognised.
+    again = _copy_there(home, f"again/{name}", contents[0])
+    await home.work_until(lambda: not again.exists())
+    assert len(await _named(TestSessionLocal, name)) == 2
+
+
+@pytest.mark.asyncio
 async def test_an_import_and_an_order_note_a_photo_at_the_same_moment(
     home, library, photo, copy_of, TestSessionLocal, monkeypatch
 ):
@@ -1896,7 +1937,9 @@ async def test_a_folder_with_a_sign_is_for_another_account(
             select(models.User.id).where(models.User.email == account["email"])
         )
     content = _picture()
-    mine, theirs = (f"{uuid.uuid4().hex}.jpg" for _ in range(2))
+    # The 0 comes before the @. A photo that is taken after that of nobody would clear its
+    # message, which comes again only after a minute.
+    mine, theirs = (f"0{uuid.uuid4().hex}.jpg" for _ in range(2))
     first = _copy_there(home, mine, content)
     second = _copy_there(home, f"@{folder}/{theirs}", content)
     nobody = _copy_there(home, "@nobody/x.jpg", _picture())

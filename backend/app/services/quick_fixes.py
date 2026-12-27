@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from datetime import datetime, timedelta, timezone
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
@@ -43,6 +44,25 @@ def merged_edits(
     else:
         edits.pop("quick_fix", None)
     return edits or None
+
+
+async def edits_arrived(db: AsyncSession, asset_ids: Iterable[UUID]) -> None:
+    """Call it wherever edits are saved, also empty ones, before the commit.
+
+    Turning a photo changes its edits as well, but does not count.
+    """
+    ids = list(asset_ids)
+    # SQLite limits the number of values in one statement.
+    for start in range(0, len(ids), 500):
+        await db.execute(
+            update(models.Asset)
+            .where(
+                models.Asset.id.in_(ids[start : start + 500]),
+                models.Asset.edits_pending.is_(True),
+            )
+            .values(edits_pending=None)
+            .execution_options(synchronize_session=False)
+        )
 
 
 def _changed_since(state: models.MetadataState, age_seconds: float) -> bool:
@@ -104,5 +124,6 @@ async def save_many(
             db.add(state)
         state.edits = edits
         saved.append(item.asset_id)
+    await edits_arrived(db, saved)
     await db.commit()
     return saved, refused

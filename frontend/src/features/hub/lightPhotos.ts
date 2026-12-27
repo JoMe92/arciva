@@ -16,6 +16,8 @@ const RETRY_AFTER_MS = 5_000
 
 const KINDS: ImageHubAssetType[] = ['JPEG', 'RAW', 'VIDEO']
 const IMPORT_DATE = 4
+/** Set by the local library of the app, see `shared/library/lists.ts`. */
+const ON_PHONE = 8
 
 /**
  * A photo of a list with hundreds of thousands of them. The list knows only what it needs
@@ -29,7 +31,7 @@ export class LightPhoto implements ImageHubAsset {
   constructor(
     readonly asset_id: string,
     private readonly time: number,
-    private readonly kind: number,
+    private readonly bits: number,
     readonly pair_id: string | null,
     /** Only says whether the photo is in the project that photos are chosen for. */
     readonly projects: ImageHubAsset['projects']
@@ -39,13 +41,16 @@ export class LightPhoto implements ImageHubAsset {
     return ''
   }
   get type() {
-    return KINDS[this.kind & 3]
+    return KINDS[this.bits & 3]
   }
   get taken_at() {
-    return this.kind & IMPORT_DATE ? null : new Date(this.time).toISOString()
+    return this.bits & IMPORT_DATE ? null : new Date(this.time).toISOString()
   }
   get created_at() {
-    return this.kind & IMPORT_DATE ? new Date(this.time).toISOString() : null
+    return this.bits & IMPORT_DATE ? new Date(this.time).toISOString() : null
+  }
+  get on_phone() {
+    return Boolean(this.bits & ON_PHONE)
   }
   get is_paired() {
     return this.pair_id !== null
@@ -53,9 +58,30 @@ export class LightPhoto implements ImageHubAsset {
 
   /** Another object, so that whoever shows the photo notices. */
   withDetails(details: ImageHubAsset): LightPhoto {
-    const photo = new LightPhoto(this.asset_id, this.time, this.kind, this.pair_id, this.projects)
+    const photo = new LightPhoto(this.asset_id, this.time, this.bits, this.pair_id, this.projects)
     photo.details = details
     return photo
+  }
+
+  withId(id: string): LightPhoto {
+    const photo = new LightPhoto(id, this.time, this.bits, this.pair_id, this.projects)
+    photo.details = this.details && renamedPhoto(this.details, id)
+    return photo
+  }
+}
+
+/** The photo after its ID has changed, with the addresses of its pictures. */
+export function renamedPhoto(photo: ImageHubAsset, to: string): ImageHubAsset {
+  if (photo instanceof LightPhoto) return photo.withId(to)
+  const from = photo.asset_id
+  const next = (url?: string | null) => url?.replace(from, to) ?? url
+  return {
+    ...photo,
+    asset_id: to,
+    thumb_url: next(photo.thumb_url),
+    medium_url: next(photo.medium_url),
+    grid_url: next(photo.grid_url),
+    preview_url: next(photo.preview_url),
   }
 }
 
@@ -91,25 +117,35 @@ function bytesOf(text: string): Uint8Array<ArrayBuffer> {
   return bytes
 }
 
-const HEX = Array.from({ length: 256 }, (_, byte) => byte.toString(16).padStart(2, '0'))
+const ID_LENGTH = 36
+const HEX = new TextEncoder().encode('0123456789abcdef')
 
-function idAt(bytes: Uint8Array, position: number): string {
-  let id = ''
-  for (let index = 0; index < 16; index += 1) {
-    if (index === 4 || index === 6 || index === 8 || index === 10) id += '-'
-    id += HEX[bytes[position * 16 + index]]
+/**
+ * All ids, one after the other, in a single text. A library can have hundreds of thousands,
+ * and putting each together from its parts takes several times as long as cutting it out.
+ */
+function idsOf(bytes: Uint8Array): (position: number) => string {
+  const count = Math.floor(bytes.length / 16)
+  const letters = new Uint8Array(count * ID_LENGTH)
+  let to = 0
+  for (let from = 0; from < count * 16; from += 1) {
+    const index = from & 15
+    if (index === 4 || index === 6 || index === 8 || index === 10) letters[to++] = 45 // -
+    letters[to++] = HEX[bytes[from] >> 4]
+    letters[to++] = HEX[bytes[from] & 15]
   }
-  return id
+  const text = new TextDecoder().decode(letters)
+  return (position) => text.slice(position * ID_LENGTH, (position + 1) * ID_LENGTH)
 }
 
 export function unpackPhotos(list: CompactPhotoList, memberOf?: string | null): LightPhoto[] {
-  const ids = bytesOf(list.ids)
+  const idAt = idsOf(bytesOf(list.ids))
   const times = new Float64Array(bytesOf(list.times).buffer)
   const kinds = bytesOf(list.kinds)
-  const pairIds = bytesOf(list.pairs)
+  const pairIdAt = idsOf(bytesOf(list.pairs))
   const pairs = new Map<number, string>()
   new Uint32Array(bytesOf(list.paired).buffer).forEach((position, index) =>
-    pairs.set(position, idAt(pairIds, index))
+    pairs.set(position, pairIdAt(index))
   )
   const members = new Set(new Uint32Array(bytesOf(list.members).buffer))
   const membership = memberOf ? [{ project_id: memberOf, title: '', linked_at: '' }] : undefined
@@ -117,7 +153,7 @@ export function unpackPhotos(list: CompactPhotoList, memberOf?: string | null): 
     { length: list.count },
     (_, position) =>
       new LightPhoto(
-        idAt(ids, position),
+        idAt(position),
         times[position],
         kinds[position],
         pairs.get(position) ?? null,
@@ -129,6 +165,8 @@ export function unpackPhotos(list: CompactPhotoList, memberOf?: string | null): 
 /** Photos that are shown without details, with the project whose ratings come first. */
 const wanted = new Map<LightPhoto, string | undefined>()
 const asked = new Set<LightPhoto>()
+/** Those whose details could not be loaded the last time. */
+const missed = new WeakSet<ImageHubAsset>()
 const listeners = new Set<() => void>()
 let running = 0
 let timer: number | undefined
@@ -158,7 +196,11 @@ function askForSome(): boolean {
         photos.forEach((photo) => wanted.delete(photo))
         return 0
       },
-      () => RETRY_AFTER_MS
+      () => {
+        photos.forEach((photo) => missed.add(photo))
+        listeners.forEach((listener) => listener())
+        return RETRY_AFTER_MS
+      }
     )
     .then((delay) => {
       photos.forEach((photo) => asked.delete(photo))
@@ -197,6 +239,10 @@ function subscribe(listener: () => void) {
     listeners.delete(listener)
   }
 }
+
+/** Whether nobody can say what this photo is, for example without a connection. */
+export const useIsMissed = (photo: ImageHubAsset) =>
+  useSyncExternalStore(subscribe, () => isUnknown(photo) && missed.has(photo))
 
 /** Loads the details of a tile as long as it is shown. */
 export function useKnownTile<T extends HubTile | undefined>(

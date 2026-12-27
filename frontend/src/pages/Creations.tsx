@@ -3,7 +3,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router-dom'
 import { AppHeader, BottomNav } from '../components/AppNav'
 import EmptyState from '../components/EmptyState'
+import Loading from '../components/Loading'
 import NoticeBar from '../components/NoticeBar'
+import { MoreIcon, OverflowMenu } from '../components/OverflowMenu'
 import PageTitle from '../components/PageTitle'
 import { useNarrowPage } from '../features/agent/agentSize'
 import { sizeLabel } from '../features/creations/document'
@@ -17,10 +19,12 @@ import {
   type CreationSummary,
 } from '../shared/api/creations'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
+import TrashIcon from '../shared/icons/TrashIcon'
 import CollageIcon from '../shared/icons/CollageIcon'
 import { PlusIcon } from '../features/workspace/components/icons'
 import { t } from '../shared/i18n'
 import { countPages, countPhotos } from '../shared/countPhotos'
+import LoadFailed from '../components/LoadFailed'
 
 function describe({ kind, size, page_count, photo_count }: CreationSummary): string {
   return [
@@ -90,18 +94,11 @@ export default function Creations() {
         <div className="page flex min-h-full flex-col gap-3">
           <PageTitle>{t('Collages, books and films')}</PageTitle>
           {query.error ? (
-            <div className="p-6 text-center text-sm">
-              <p role="alert">
-                {t('Could not load the drafts. {message}', { message: query.error.message })}
-              </p>
-              <button type="button" onClick={() => query.refetch()} className="btn btn--plain">
-                {t('Try again')}
-              </button>
-            </div>
+            <LoadFailed onRetry={() => query.refetch()}>
+              {t('Could not load the drafts. {message}', { message: query.error.message })}
+            </LoadFailed>
           ) : !query.data ? (
-            <p role="status" className="p-6 text-center text-sm">
-              {t('Loading the drafts…')}
-            </p>
+            <Loading>{t('Loading the drafts…')}</Loading>
           ) : !query.data.length ? (
             <div className="m-auto">
               <EmptyState
@@ -123,7 +120,7 @@ export default function Creations() {
               {query.data.map((creation) => (
                 <li
                   key={creation.id}
-                  className="flex min-w-0 flex-col rounded-card border border-border bg-surface"
+                  className="relative flex min-w-0 flex-col rounded-card border border-border bg-surface"
                 >
                   <Link
                     to={`/creations/${creation.id}`}
@@ -146,7 +143,7 @@ export default function Creations() {
                         />
                       </span>
                     </span>
-                    <span className="block px-3">
+                    <span className="block py-2.5 pl-3 pr-11">
                       <span className="block truncate text-body font-semibold">
                         {creation.title}
                       </span>
@@ -158,14 +155,31 @@ export default function Creations() {
                       ) : null}
                     </span>
                   </Link>
-                  <button
-                    type="button"
-                    onClick={() => remove.mutate(creation)}
-                    aria-label={t('Delete {title}', { title: creation.title })}
-                    className="btn btn--danger-plain btn--compact m-1 self-start"
-                  >
-                    {t('Delete')}
-                  </button>
+                  <div className="absolute bottom-1.5 right-0">
+                    <OverflowMenu
+                      label={t('Actions for {title}', { title: creation.title })}
+                      items={[
+                        {
+                          key: 'open',
+                          label: t('Open'),
+                          onSelect: () => navigate(`/creations/${creation.id}`),
+                        },
+                        {
+                          key: 'delete',
+                          separated: true,
+                          // Without "…": it can be undone, so there is no question.
+                          label: t('Delete'),
+                          icon: <TrashIcon className="h-5 w-5" />,
+                          onSelect: () => remove.mutate(creation),
+                        },
+                      ]}
+                      // Without a border: it would touch the one of the tile.
+                      trigger={{
+                        className: 'icon-button icon-button--plain',
+                        content: <MoreIcon className="h-5 w-5" aria-hidden="true" />,
+                      }}
+                    />
+                  </div>
                 </li>
               ))}
             </ul>

@@ -1,3 +1,5 @@
+import Loading from '../../components/Loading'
+import ViewSegments from '../../components/ViewSegments'
 import { useTellAgent } from '../agent/agentStore'
 import AnalysisPaused from '../ai/AnalysisPaused'
 import MeaningSearchBar from '../ai/MeaningSearchBar'
@@ -5,10 +7,12 @@ import { SparkIcon } from '../ai/SparkIcon'
 import { acceptedMessage } from '../ai/suggestions'
 import { useAi } from '../ai/useAi'
 import MeaningSearchState from '../ai/MeaningSearchState'
+import { useAnalogTools } from '../auth/useAnalogTools'
 import { useMeaningSearch } from '../ai/useMeaningSearch'
 import { acceptRatings, takeBackRatings } from '../../shared/api/ai'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
+  keepPreviousData,
   useInfiniteQuery,
   useQuery,
   useQueryClient,
@@ -23,6 +27,8 @@ import {
   fetchCompactPhotos,
   fetchImageHubFacets,
   turnLibraryPhotos,
+  type ImageHubAsset,
+  type FetchImageHubAssetsParams,
   type ImageHubAssetsPage,
   type ImageHubProject,
   type MapArea,
@@ -32,6 +38,7 @@ import type { ColorLabelValue } from '../../shared/api/assets'
 import CollageIcon from '../../shared/icons/CollageIcon'
 import LinkIcon from '../../shared/icons/LinkIcon'
 import NewCreationDialog, { type ChosenPhoto } from '../creations/NewCreationDialog'
+import { formatDay } from '../galleries/GalleryFields'
 import { ShareGalleryDialog } from '../galleries/ShareGalleryDialog'
 import FilmIcon from '../../shared/icons/FilmIcon'
 import MapIcon from '../../shared/icons/MapIcon'
@@ -39,6 +46,8 @@ import { fetchAlbums } from '../../shared/api/smartAlbums'
 import { fetchSubjects } from '../../shared/api/things'
 import { SUBJECTS_KEY } from '../things/keys'
 import { shownFilters } from '../things/shownFilters'
+import type { PhotoOrder } from '../../shared/api/assets'
+import SortSelect from '../workspace/components/SortSelect'
 import SmartAlbums from './components/SmartAlbums'
 import type { HubBrowserTab, HubFilterState, HubTile, HubViewMode, VirtualMetrics } from './types'
 import type { ImgType } from '../workspace/types'
@@ -50,20 +59,24 @@ import {
   countLabel,
   createDefaultFilters,
   groupAssetsByPair,
-  photoMonthLabel,
+  photoDate,
   hasLatestEdits,
   photosNotInProject,
   withoutAssets,
+  withPhotoId,
+  withPhotoIds,
   withProject,
   withTurned,
 } from './utils'
-import { isUnknown, knownTile, unpackPhotos, useKnownTile } from './lightPhotos'
+import { isUnknown, knownTile, unpackPhotos, useIsMissed, useKnownTile } from './lightPhotos'
+import { usePhotoPlace } from '../../shared/photoPlaces'
 import { useDebouncedValue } from './hooks'
 import { refreshLibrary } from './libraryUpdates'
 import ProjectList from './components/ProjectList'
 import DateTree from './components/DateTree'
 import FolderTree from './components/FolderTree'
 import VirtualizedAssetGrid from './components/VirtualizedAssetGrid'
+import { useMayLoad } from '../../shared/hooks/useFastScroll'
 import { useHomeWaiting } from '../../shared/hooks/useHomeWaiting'
 import AssetTile from './components/AssetTile'
 import type { ProjectApiResponse } from '../../shared/api/projects'
@@ -79,12 +92,17 @@ import LibraryIcon from '../../shared/icons/LibraryIcon'
 import TurnIcon from '../../components/TurnIcon'
 import UprightIcon from '../../components/UprightIcon'
 import TrashIcon from '../../shared/icons/TrashIcon'
-import { moveToTrash, restoreFromTrash } from '../../shared/api/trash'
+import { moveToTrash, removeFromProject, restoreFromTrash } from '../../shared/api/trash'
 import AddToProjectDialog from './components/AddToProjectDialog'
 import PhotoDetailsDialog from './components/PhotoDetailsDialog'
 import PhotoViewer from './components/PhotoViewer'
 import PhonePhotoDialog from './components/PhonePhotoDialog'
+import SavingRow from '../phone/SavingRow'
+import { usePhotosHere } from '../phone/usePhotosHere'
+import { useHoldsBack } from '../../shared/mobileData'
 import { usePhonePhotos, withPhonePhotos } from './phonePhotos'
+import { suggestsDiscard, useKeepInLibrary } from './discardPhotos'
+import DiscardFilter from './components/DiscardFilter'
 import type { PhonePhoto } from '../../shared/phone'
 import ExportDialog from '../workspace/ExportDialog'
 import { withBase } from '../../shared/api/base'
@@ -101,6 +119,7 @@ import {
   ImportIcon,
   PreviewIcon,
   LabelIcon,
+  LayoutListIcon,
   ChevronRightIcon,
   ExportIcon,
   FilterIcon,
@@ -126,11 +145,24 @@ import ActiveFilters, {
   type ActiveFilter,
 } from '../../components/ActiveFilters'
 import { useThumbSize } from '../../shared/thumbSize'
+import { formatDate, formatMonthYear, formatNumber } from '../../shared/format'
+import { nameDate, scaleBelow, scaleOf } from '../../shared/dateScale'
 import { LOCALE } from '../../shared/language'
-import { t } from '../../shared/i18n'
+import { count as countOf, t } from '../../shared/i18n'
 import { colorName } from '../../shared/colorName'
+import { rememberedFilters, rememberSource, type SourceFilter } from '../../shared/sourceFilter'
+import { useServerCan } from '../../shared/hooks/useServerCan'
+import { useKnownSource } from '../../shared/hooks/useSourceFilter'
+import { usePhotoSource } from '../../shared/hooks/usePhotoSource'
+import { usePhotoKind } from '../../shared/hooks/usePhotoKind'
+import PhotoKindDialog from '../../components/modals/PhotoKindDialog'
+import { PhoneIcon } from '../../shared/icons/PhoneIcon'
+import { canDo, onPhotoId, useLibraryOpen, type ServerAbility } from '../../shared/library'
+import SourceSelect, { sourceLabelOf } from '../../components/SourceSelect'
+import LoadFailed from '../../components/LoadFailed'
 
-const START_PATH = libraryStartPath()
+/** A function, as the choice can change while the app is open. */
+const startPath = () => libraryStartPath(rememberedFilters())
 
 /** The rest follows in larger steps once the first photos are shown. For each of them,
  * the server sorts the whole library. */
@@ -142,6 +174,10 @@ const MOST_AT_ONCE = 20_000
 const RETRY_AFTER_MS = 10_000
 /** Tiles before the end at which the viewer asks for the next page. */
 const LOAD_AHEAD = 5
+/** Pictures that one tap loads with mobile data: about what is on the screen. */
+const LOAD_AT_ONCE = 60
+/** The place moves in steps, so that scrolling does not draw the page again and again. */
+const SHOWN_STEP = 12
 
 const SOURCES: { value: HubBrowserTab; label: string }[] = [
   { value: 'all', label: t('All') },
@@ -157,6 +193,11 @@ const RATING_OPTIONS = [
 
 const LABEL_OPTIONS: ColorLabelValue[] = ['None', 'Red', 'Yellow', 'Green', 'Blue', 'Purple']
 
+type ListSource = Pick<
+  FetchImageHubAssetsParams,
+  'mode' | 'projectId' | 'year' | 'month' | 'day' | 'folder' | 'sort'
+>
+
 type DateSelection = { year?: number; month?: number; day?: number }
 
 /** What the library shows, for coming back to it. */
@@ -168,56 +209,18 @@ type LibraryView = {
   selectedProjectId: string | null
   dateSelection: DateSelection
   folder?: string
+  /** Undefined for the usual one of the source. */
+  sort?: PhotoOrder
   place: GridPlace
 }
 
-const dayLabel = (day: string) =>
-  new Date(`${day}T00:00`).toLocaleDateString(LOCALE, { dateStyle: 'medium' })
+const dayLabel = (day: string) => formatDate(`${day}T00:00`)
 
 function dateLabel({ year, month, day }: DateSelection): string {
   if (!year) return t('All dates')
   if (!month) return String(year)
-  return new Date(year, month - 1, day ?? 1).toLocaleDateString(LOCALE, {
-    year: 'numeric',
-    month: 'long',
-    day: day ? 'numeric' : undefined,
-  })
-}
-
-function Segmented<T extends string>({
-  label,
-  options,
-  value,
-  onChange,
-}: {
-  label: string
-  options: { value: T; label: string }[]
-  value: T
-  onChange: (value: T) => void
-}) {
-  return (
-    <div
-      role="group"
-      aria-label={label}
-      className="inline-flex rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] p-1 text-[13px] font-semibold"
-    >
-      {options.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          aria-pressed={value === option.value}
-          onClick={() => onChange(option.value)}
-          className={`h-9 rounded-full px-3.5 max-sm:px-2.5 lg:h-8 ${
-            value === option.value
-              ? 'bg-[var(--sand-100,#F3EBDD)] text-[var(--text,#1F1E1B)]'
-              : 'text-[var(--text-muted,#6B645B)]'
-          }`}
-        >
-          {option.label}
-        </button>
-      ))}
-    </div>
-  )
+  const date = new Date(year, month - 1, day ?? 1)
+  return day ? formatDate(date) : formatMonthYear(date)
 }
 
 /** The bar begins with what is used most. The menu has room to keep related actions together. */
@@ -240,6 +243,8 @@ type ImageHubBrowserProps = {
   onSelect?: (tiles: HubTile[], selected: boolean) => void
   /** Called when tiles are loaded. A tile may have gained the second photo of its pair. */
   onTilesLoaded?: (tiles: HubTile[]) => void
+  /** For what a server makes of the photos: those that only the phone has are left out. */
+  serverOnly?: boolean
   /** Photos of this project cannot be selected again. */
   currentProjectId?: string | null
   /** While photos are picked on a phone, their actions replace the navigation. */
@@ -259,20 +264,62 @@ function LoadedTile({
   /** One set for all tiles, as each one would ask the server for it again. */
   notAtHome?: ReadonlySet<string>
 }) {
-  const known = useKnownTile(tile, { projectId, passing: props.passing })
+  const known = useKnownTile(tile, { projectId, passing: !useMayLoad() })
   const goesHome = [tile.primary, tile.secondary].some(
     (photo) => photo && notAtHome?.has(photo.asset_id)
   )
-  return <AssetTile {...props} tile={known} goesHome={goesHome} />
+  const { type, broken, preview_url } = known.primary
+  const missed = useIsMissed(tile.primary)
+  // Films are never kept, and without its details, a photo cannot be shown.
+  const file = type === 'VIDEO' || missed ? null : (preview_url ?? undefined)
+  const place = usePhotoPlace(tile.phone || broken ? undefined : file)
+  return <AssetTile {...props} tile={known} goesHome={goesHome} place={place} />
 }
 
 /** What another page wants to see here. */
-type AskedPhotos = { area?: MapArea; subjects?: string[]; alike?: string[] } | null
+type AskedPhotos = {
+  area?: MapArea
+  subjects?: string[]
+  alike?: string[]
+  source?: SourceFilter
+  aiDiscards?: boolean
+  dateTo?: string
+} | null
 
 /** What most people want with selected photos. The rest is in the menu, as on a phone. */
-const WIDE_ACTIONS = new Set(['ai', 'add', 'export', 'share-gallery', 'trash'])
-const BAR_BUTTON =
-  'inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-semibold hover:bg-surface-hover'
+const WIDE_ACTIONS = new Set(['ai', 'add', 'export', 'share-gallery', 'keep', 'trash'])
+const BAR_BUTTON = 'btn btn--compact whitespace-nowrap px-3'
+
+const photosOf = (list: HubTile[]) =>
+  list.flatMap(({ primary, secondary }) => (secondary ? [primary, secondary] : [primary]))
+
+/** What a server has to do. The other actions work for photos that only the phone has. */
+const NEEDS_SERVER: Partial<Record<string, ServerAbility>> = {
+  ai: 'ai',
+  export: 'server-export',
+  left: 'turn',
+  right: 'turn',
+  upright: 'turn',
+  compose: 'creations',
+  'share-gallery': 'galleries',
+  date: 'details',
+  place: 'details',
+  texts: 'details',
+  'film-data': 'details',
+  source: 'details',
+  kind: 'details',
+  keep: 'ai',
+  trash: 'trash',
+}
+
+/** Whether a photo that only the phone has keeps the server from doing this. */
+const offers = (key: string, photos: ImageHubAsset[]) => {
+  const ability = NEEDS_SERVER[key]
+  return !ability || canDo(ability, ...photos)
+}
+
+const allFromPhone = (list: HubTile[]) => list.every(({ primary }) => primary.source === 'phone')
+const someUnknown = (list: HubTile[]) => list.some(({ primary }) => primary.source === 'unknown')
 
 export default function ImageHubBrowser({
   mode,
@@ -281,6 +328,7 @@ export default function ImageHubBrowser({
   selectedIds,
   onSelect,
   onTilesLoaded,
+  serverOnly = false,
   currentProjectId,
   onPickingChanged,
   onImport,
@@ -294,26 +342,49 @@ export default function ImageHubBrowser({
   // The map asks for the photos of an area, and the page of a person for theirs, and not
   // for what the library showed before.
   const [asked] = useState(() => {
-    const { area, subjects, alike } = (mode === 'page' && (location.state as AskedPhotos)) || {}
-    return area || subjects || alike ? { area, subjects, alike } : undefined
+    const { area, subjects, alike, source, aiDiscards, dateTo } =
+      (mode === 'page' && (location.state as AskedPhotos)) || {}
+    return area || subjects || alike || source || aiDiscards
+      ? { area, subjects, alike, source, aiDiscards, dateTo }
+      : undefined
   })
   const last = asked ? undefined : kept
   const [tab, setTab] = useState<HubBrowserTab>(last?.tab ?? 'all')
   const [viewMode, setViewMode] = useState<HubViewMode>(last?.viewMode ?? 'grid')
   const [search, setSearch] = useState(last?.search ?? '')
-  const [filters, setFilters] = useState<HubFilterState>(
+  const [chosenFilters, setFilters] = useState<HubFilterState>(
     () =>
       last?.filters ?? {
         ...createDefaultFilters(),
-        ...(startWith ? { types: new Set([startWith]) } : {}),
-        ...asked,
+        ...(startWith ? { types: new Set([startWith]) } : (asked ?? rememberedFilters())),
       }
   )
+  const canSource = useServerCan('photo-source')
+  const canDiscard = useServerCan('phone-ai')
+  const knownSource = useKnownSource(chosenFilters.source)
+  // An older server ignores these filters, and the page must not name them then.
+  const filters = useMemo(
+    () => ({
+      ...chosenFilters,
+      source: knownSource,
+      ...(canDiscard === false && { aiDiscards: undefined }),
+    }),
+    [canDiscard, chosenFilters, knownSource]
+  )
+  const chooseSource = (source: SourceFilter) => {
+    rememberSource(source)
+    setFilters((prev) => ({ ...prev, source }))
+  }
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(
     last?.selectedProjectId ?? null
   )
   const [dateSelection, setDateSelection] = useState<DateSelection>(last?.dateSelection ?? {})
   const [folder, setFolder] = useState<string | undefined>(last?.folder)
+  const [sort, setSort] = useState<PhotoOrder | undefined>(last?.sort)
+  const usualOrder: PhotoOrder = tab === 'project' ? 'added' : 'newest'
+  const canSort = useServerCan('library-order')
+  // An older server ignores the order, and the page must not name it then.
+  const order = (canSort === false ? undefined : sort) ?? usualOrder
   const place = useRef<GridPlace>(last?.place ?? newPlace())
   const [sourceOpen, setSourceOpen] = useState(false)
   const [filtersOpen, setFiltersOpen] = useState(false)
@@ -329,6 +400,7 @@ export default function ImageHubBrowser({
       selectedProjectId,
       dateSelection,
       folder,
+      sort,
       place: place.current,
     })
   })
@@ -350,7 +422,12 @@ export default function ImageHubBrowser({
 
   // Set below, as the search by meaning decides whether words are searched.
   const [noneFor, setNoneFor] = useState('')
-  const meaning = useMeaningSearch(search, undefined, noneFor !== search.trim() || !noneFor)
+  const meaning = useMeaningSearch(
+    search,
+    undefined,
+    noneFor !== search.trim() || !noneFor,
+    filters.source
+  )
   const { photos: found, unanswered } = meaning
   const alike = filters.alike
   const listed = useMemo(
@@ -364,15 +441,17 @@ export default function ImageHubBrowser({
         : buildFilters(filters, meaning.active ? '' : debouncedSearch),
     [filters, debouncedSearch, listed, meaning.active]
   )
-  const source = useMemo(() => {
-    if (tab === 'project') return { mode: tab, projectId: activeProjectId ?? undefined }
-    if (tab === 'date') return { mode: tab, ...dateSelection }
-    if (tab === 'folder') return { mode: tab, folder }
-    return { mode: tab }
-  }, [tab, activeProjectId, dateSelection, folder])
+  const source = useMemo((): ListSource => {
+    const other = order === usualOrder ? {} : { sort: order }
+    if (tab === 'project') return { mode: tab, projectId: activeProjectId ?? undefined, ...other }
+    if (tab === 'date') return { mode: tab, ...dateSelection, ...other }
+    if (tab === 'folder') return { mode: tab, folder, ...other }
+    return { mode: tab, ...other }
+  }, [tab, activeProjectId, dateSelection, folder, order, usualOrder])
   const { data: facets } = useQuery({
-    queryKey: ['imagehub-facets'],
-    queryFn: () => fetchImageHubFacets(),
+    queryKey: ['imagehub-facets', filters.source],
+    queryFn: () => fetchImageHubFacets({ source: filters.source }),
+    placeholderData: keepPreviousData,
     enabled: filtersOpen || Boolean(filters.things?.length),
   })
   const { data: subjects } = useQuery({
@@ -385,7 +464,6 @@ export default function ImageHubBrowser({
   const { data: albums = [] } = useQuery({
     queryKey: ALBUMS_KEY,
     queryFn: fetchAlbums,
-    enabled: filtersOpen || Boolean(albumFilters),
   })
   const activeAlbum = albumFilters
     ? albums.find((album) => sameFilters(album.filters, albumFilters))
@@ -428,13 +506,48 @@ export default function ImageHubBrowser({
     // load thousands of photos again.
     staleTime: Infinity,
   })
-  const tiles = useMemo(
-    () => groupAssetsByPair(assetQuery.data?.pages.flatMap((page) => page.assets) ?? []),
-    [assetQuery.data]
+  const allTiles = useMemo(
+    () =>
+      groupAssetsByPair(
+        assetQuery.data?.pages.flatMap(({ assets }) =>
+          serverOnly ? assets.filter((asset) => !asset.on_phone) : assets
+        ) ?? []
+      ),
+    [assetQuery.data, serverOnly]
   )
-  // Photos of the phone have none of what can be filtered.
+  // Which photos have a picture on this phone, while no others may be loaded.
+  const holdsBack = useHoldsBack()
+  const [onlyHere, setOnlyHere] = useState(false)
+  const photosHere = usePhotosHere(holdsBack || onlyHere)
+  const [tilesHere, onlyOnServer] = useMemo(() => {
+    if (!photosHere) return [allTiles, undefined]
+    const here = allTiles.filter(
+      ({ primary, assetIds }) => primary.on_phone || assetIds.some((id) => photosHere.ids.has(id))
+    )
+    return [here, allTiles.length - here.length]
+  }, [allTiles, photosHere])
+  const tiles = onlyHere ? tilesHere : allTiles
+  /** About the first photo on the screen. */
+  const [firstShown, setFirstShown] = useState(0)
+  const shownPictures = useMemo(
+    () =>
+      holdsBack
+        ? tiles
+            .slice(firstShown, firstShown + LOAD_AT_ONCE)
+            .flatMap(({ primary }) => withBase(primary.thumb_url) ?? [])
+        : [],
+    [firstShown, holdsBack, tiles]
+  )
+  // Photos of the phone have none of what can be filtered, and only a date to be sorted by.
   const phonePhotos = usePhonePhotos()
-  const mixed = mode === 'page' && tab === 'all' && !filtersPayload && !meaning.active
+  const onlyFromPhone =
+    filtersPayload?.source === 'phone' && Object.keys(filtersPayload).length === 1
+  const mixed =
+    mode === 'page' &&
+    tab === 'all' &&
+    order === 'newest' &&
+    (!filtersPayload || onlyFromPhone) &&
+    !meaning.active
   const timeline = useMemo(
     () =>
       mixed && assetQuery.data
@@ -446,12 +559,23 @@ export default function ImageHubBrowser({
   useEffect(() => {
     onTilesLoaded?.(tiles)
   }, [onTilesLoaded, tiles])
-  const total = assetQuery.data?.pages[0]?.total ?? 0
+  const total = useMemo(() => {
+    if (onlyHere) return tiles.length
+    const pages = assetQuery.data?.pages ?? []
+    const leftOut = serverOnly
+      ? pages.flatMap(({ assets }) => assets.filter((asset) => asset.on_phone)).length
+      : 0
+    return (pages[0]?.total ?? 0) - leftOut
+  }, [assetQuery.data, onlyHere, serverOnly, tiles])
   const totalLabel = !unanswered
     ? countLabel(total)
     : meaning.pending
       ? t('Searching…')
       : t('No answer')
+  const libraryOpen = useLibraryOpen()
+  const phoneLeftOut =
+    !unanswered &&
+    Boolean(assetQuery.data?.pages[0]?.phone_left_out || (libraryOpen && meaning.active))
   const words = debouncedSearch.trim()
   const none =
     Boolean(words && !meaning.active && assetQuery.data) &&
@@ -462,6 +586,13 @@ export default function ImageHubBrowser({
   const loading = assetQuery.isLoading || (tab === 'project' && projectQuery.isLoading)
 
   const { hasNextPage, isFetching, isFetchingNextPage, isError, fetchNextPage } = assetQuery
+  // What is chosen stands in the title, and is known at once. Otherwise the photos decide,
+  // but only when all of them are there: those that are missing may be of another year.
+  const dateScale = useMemo(() => {
+    if (tab === 'date' && dateSelection.year) return scaleBelow(dateSelection)
+    if (hasNextPage) return 'monthAndYear'
+    return scaleOf(timeline.map((tile) => photoDate(tile.primary)))
+  }, [tab, dateSelection, hasNextPage, timeline])
   // The grid and the background both ask: the second one joins the running request.
   const fetchOlder = useCallback(
     () => void fetchNextPage({ cancelRefetch: false }),
@@ -485,9 +616,16 @@ export default function ImageHubBrowser({
   const handleScrollMetrics = useCallback(
     ({ scrollTop, scrollHeight, clientHeight }: VirtualMetrics) => {
       if (scrollTop + 2 * clientHeight >= scrollHeight) loadMore()
+      if (!holdsBack || !scrollHeight) return
+      const first = (scrollTop / scrollHeight) * tiles.length
+      setFirstShown(Math.floor(first / SHOWN_STEP) * SHOWN_STEP)
     },
-    [loadMore]
+    [holdsBack, loadMore, tiles.length]
   )
+  // Few of the photos may be on this phone, and an empty grid never asks for more.
+  useEffect(() => {
+    if (onlyHere && tiles.length < LOAD_AT_ONCE) loadMore()
+  }, [allTiles, loadMore, onlyHere, tiles.length])
 
   // The open photo is part of the history, so going back closes it.
   const openPhotoId =
@@ -505,7 +643,7 @@ export default function ImageHubBrowser({
   // Photos picked on the library page.
   const queryClient = useQueryClient()
   // Further pages may have begun after an old first page, so all are loaded again.
-  useNewerAnswer(START_PATH, () => {
+  useNewerAnswer(startPath(), () => {
     void queryClient.invalidateQueries({ queryKey: ['imagehub-assets'] })
   })
   const [picked, setPicked] = useState<Set<string> | null>(null)
@@ -515,9 +653,32 @@ export default function ImageHubBrowser({
     /** Shown as "Undo" unless it has another label. */
     action?: () => void
     actionLabel?: string
+    second?: { label: string; onSelect: () => void }
     failed?: boolean
   } | null>(null)
   const [adding, setAdding] = useState<HubTile[] | null>(null)
+  // A photo of the phone can get another ID with its upload. What is open and picked follows.
+  const followRef = useRef<((from: string, to: string) => void) | null>(null)
+  useEffect(() => {
+    followRef.current = (from, to) => {
+      setPicked((prev) => {
+        if (!prev?.has(from)) return prev
+        const next = new Set(prev)
+        next.delete(from)
+        return next.add(to)
+      })
+      if (lastPickedRef.current === from) lastPickedRef.current = to
+      const follow = (tile: HubTile) => withPhotoId(tile, from, to)
+      setAdding((prev) => prev && prev.map(follow))
+      queryClient.setQueriesData<InfiniteData<ImageHubAssetsPage>>(
+        { queryKey: ['imagehub-assets'] },
+        (data) => data && withPhotoIds(data, from, to)
+      )
+      if (openPhotoId === from)
+        navigate(location.pathname + location.search, { state: { photo: to }, replace: true })
+    }
+  })
+  useEffect(() => onPhotoId(({ from, to }) => followRef.current?.(from, to)), [])
   const closeNotice = useCallback(() => setNotice(null), [])
   const pickedTiles = useMemo(
     () => (picked?.size ? tiles.filter((tile) => picked.has(tile.id)).map(knownTile) : []),
@@ -540,7 +701,6 @@ export default function ImageHubBrowser({
   )
   useEffect(() => onPickingChanged?.(picking), [onPickingChanged, picking])
   useBack(picking && mode === 'page', () => setPicked(null))
-  // Photos that are still loading would be missing without a notice.
   const selectable = useMemo(
     () =>
       mode === 'select'
@@ -549,9 +709,17 @@ export default function ImageHubBrowser({
     [currentProjectId, mode, tiles]
   )
   const pickAll =
-    selectable.length && !hasNextPage && !single
+    selectable.length && !single
       ? () => {
-          if (mode === 'select') onSelect?.(selectable.map(knownTile), true)
+          // Those that are still loading would be missing, and nobody would know.
+          if (hasNextPage)
+            setNotice({
+              message: t(
+                '{loaded} of {total} are loaded. You can select all of them once the rest is there.',
+                { loaded: formatNumber(tiles.length), total: countLabel(total) }
+              ),
+            })
+          else if (mode === 'select') onSelect?.(selectable.map(knownTile), true)
           else setPicked(new Set(tiles.map((tile) => tile.id)))
         }
       : undefined
@@ -582,6 +750,16 @@ export default function ImageHubBrowser({
       } else if (!next.delete(tile.id)) next.add(tile.id)
       return next
     })
+  }
+
+  /** With the keyboard: the photo with the focus, or all on the way from another one. */
+  const keyPick = (tile: HubTile, from?: HubTile) => {
+    if (tile.phone || from?.phone) return
+    const isPicked = (id: string) =>
+      Boolean(mode === 'select' ? selectedIds?.has(id) : picked?.has(id))
+    if (from && !isPicked(from.id)) pick(from, false)
+    if (from) lastPickedRef.current = from.id
+    pick(tile, Boolean(from))
   }
 
   const refreshAll = useCallback(
@@ -632,6 +810,22 @@ export default function ImageHubBrowser({
     refreshAll(ids)
   }
 
+  /** Undoes adding photos to a project. */
+  const takeOut = async (project: ProjectApiResponse, assetIds: string[]) => {
+    try {
+      await removeFromProject(project.id, assetIds)
+      setNotice({ message: t('The photos are no longer in {title}.', { title: project.title }) })
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : ''
+      setNotice({
+        message: t('Could not take the photos out again. {reason}', { reason }).trim(),
+        failed: true,
+      })
+    }
+    for (const key of ['imagehub-assets', 'imagehub-projects', 'projects', 'project'])
+      void queryClient.invalidateQueries({ queryKey: [key] })
+  }
+
   const showAdded = (project: ProjectApiResponse, assetIds: string[], newPairs: boolean) => {
     const ids = new Set(assetIds)
     queryClient.setQueriesData<InfiniteData<ImageHubAssetsPage>>(
@@ -649,17 +843,20 @@ export default function ImageHubBrowser({
     const count = adding?.length ?? 0
     setNotice({
       message: t('{count} added to {title}.', { count: countLabel(count), title: project.title }),
-      action: () => navigate(`/projects/${project.id}`),
-      actionLabel: t('Open'),
+      action: () => void takeOut(project, assetIds),
+      second: { label: t('Open'), onSelect: () => navigate(`/projects/${project.id}`) },
     })
     setAdding(null)
     setPicked(null)
   }
 
-  const trashOpenPhoto = () => {
+  const leaveOpenPhoto = () => {
     const neighbour = tiles[openIndex + 1] ?? tiles[openIndex - 1]
     if (neighbour) showPhoto(neighbour, true)
     else navigate(-1)
+  }
+  const trashOpenPhoto = () => {
+    leaveOpenPhoto()
     void trashTiles([tiles[openIndex]])
   }
 
@@ -730,12 +927,31 @@ export default function ImageHubBrowser({
     setPlacing(list)
   }
   const changePlaces = usePhotoPlaces({ refresh: refreshAll, notify: notifyStep })
+  const changeSource = usePhotoSource({ refresh: refreshAll, notify: notifyStep })
+  const canKinds = useServerCan('photo-kinds')
+  const changeKind = usePhotoKind({ refresh: refreshAll, notify: notifyStep })
+  const keepPhotos = useKeepInLibrary(notifyStep)
+  const keepTiles = (kept: HubTile[]) => {
+    setPicked(null)
+    void keepPhotos(
+      kept.flatMap((tile) => tile.assetIds),
+      kept.length
+    )
+  }
+  const keepOpenPhoto = () => {
+    const kept = tiles[openIndex]
+    // Only then it leaves the list, and with it the large view.
+    if (filters.aiDiscards) leaveOpenPhoto()
+    keepTiles([kept])
+  }
+  const [sorting, setSorting] = useState<HubTile[] | null>(null)
   const [writing, setWriting] = useState<string[] | null>(null)
   const askForTexts = (list: HubTile[]) => {
     setNotice(null)
     setWriting(list.map((tile) => tile.primary.asset_id))
   }
   const changeTexts = usePhotoTexts({ refresh: refreshAll, notify: notifyStep })
+  const { analogTools } = useAnalogTools()
   const [filmDataOf, setFilmDataOf] = useState<string[] | null>(null)
   const askForFilmData = (list: HubTile[]) => {
     setNotice(null)
@@ -850,7 +1066,7 @@ export default function ImageHubBrowser({
     {
       key: 'date',
       more: true,
-      label: t('Change date'),
+      label: t('Change capture date'),
       shortLabel: t('Date'),
       icon: <CalendarIcon className="h-5 w-5" aria-hidden="true" />,
       onSelect: () => askForDate(list),
@@ -871,14 +1087,77 @@ export default function ImageHubBrowser({
       icon: <LabelIcon className="h-5 w-5" aria-hidden="true" />,
       onSelect: () => askForTexts(list),
     },
-    {
-      key: 'film-data',
-      more: true,
-      label: t('Film data'),
-      shortLabel: t('Film'),
-      icon: <FilmIcon className="h-5 w-5" />,
-      onSelect: () => askForFilmData(list),
-    },
+    ...(analogTools
+      ? [
+          {
+            key: 'film-data',
+            more: true,
+            label: t('Film data'),
+            shortLabel: t('Film'),
+            icon: <FilmIcon className="h-5 w-5" />,
+            onSelect: () => askForFilmData(list),
+          },
+        ]
+      : []),
+    ...(canSource
+      ? [
+          {
+            key: 'source',
+            more: true,
+            label: allFromPhone(list) ? t('Not from the phone') : t('From the phone'),
+            shortLabel: t('Phone', undefined, 'source'),
+            icon: <PhoneIcon className="h-5 w-5" />,
+            onSelect: () =>
+              void changeSource(
+                list.flatMap((tile) => tile.assetIds),
+                allFromPhone(list) ? 'not-phone' : 'phone',
+                list.length
+              ),
+          },
+        ]
+      : []),
+    // Nobody has said it yet, so both answers are possible.
+    ...(canSource && someUnknown(list)
+      ? [
+          {
+            key: 'not-source',
+            more: true,
+            label: t('Not from the phone'),
+            icon: <PhoneIcon className="h-5 w-5" />,
+            onSelect: () =>
+              void changeSource(
+                list.flatMap((tile) => tile.assetIds),
+                'not-phone',
+                list.length
+              ),
+          },
+        ]
+      : []),
+    ...(canKinds && allFromPhone(list)
+      ? [
+          {
+            key: 'kind',
+            more: true,
+            label: t('Kind of photo'),
+            shortLabel: t('Kind', undefined, 'photo'),
+            icon: <LayoutListIcon className="h-5 w-5" />,
+            onSelect: () => {
+              setNotice(null)
+              setSorting(list)
+            },
+          },
+        ]
+      : []),
+    ...(canDiscard && (filters.aiDiscards || list.some(({ primary }) => suggestsDiscard(primary)))
+      ? [
+          {
+            key: 'keep',
+            label: t('Keep'),
+            icon: <CheckIcon className="h-5 w-5" aria-hidden="true" />,
+            onSelect: () => keepTiles(list),
+          },
+        ]
+      : []),
     {
       key: 'trash',
       label: t('Move to trash'),
@@ -898,18 +1177,23 @@ export default function ImageHubBrowser({
         }),
       })
   }
-  const actionsFor = (list: HubTile[]) =>
-    allActionsFor(list).map((action) => ({
-      ...action,
-      onSelect: ifNotTooMany(list, action.onSelect),
-    }))
+  const actionsFor = (list: HubTile[]) => {
+    const photos = photosOf(list)
+    return allActionsFor(list)
+      .filter(({ key }) => offers(key, photos))
+      .map((action) => ({ ...action, onSelect: ifNotTooMany(list, action.onSelect) }))
+  }
+  const pickedOnPhone = useMemo(
+    () => photosOf(pickedTiles).filter((photo) => photo.on_phone).length,
+    [pickedTiles]
+  )
   const pickedActions = actionsFor(pickedTiles)
   const barButton = ({ key, label, icon, onSelect, danger }: BarAction) => (
     <button
       key={key}
       type="button"
       onClick={onSelect}
-      className={`${BAR_BUTTON} ${danger ? 'text-danger' : ''}`}
+      className={`${BAR_BUTTON} ${danger ? 'btn--danger-plain' : 'btn--plain'}`}
     >
       {icon}
       {label}
@@ -1036,17 +1320,21 @@ export default function ImageHubBrowser({
       : {}
   )
   useEditShortcuts({
-    onSelectAll: pickAll,
+    // Without photos as well, or the browser would mark the text of the page.
+    onSelectAll: pickAll ?? (() => undefined),
     inDialog: mode === 'select',
-    onTurn: pickedTiles.length
-      ? (quarters) => ifNotTooMany(pickedTiles, () => turnTiles(pickedTiles, quarters))()
-      : undefined,
-    onRemove: pickedTiles.length
-      ? ifNotTooMany(pickedTiles, () => void trashTiles(pickedTiles))
-      : undefined,
-    onExport: pickedTiles.length
-      ? ifNotTooMany(pickedTiles, () => askForExport(pickedTiles))
-      : undefined,
+    onTurn:
+      pickedTiles.length && !pickedOnPhone
+        ? (quarters) => ifNotTooMany(pickedTiles, () => turnTiles(pickedTiles, quarters))()
+        : undefined,
+    onRemove:
+      pickedTiles.length && !pickedOnPhone
+        ? ifNotTooMany(pickedTiles, () => void trashTiles(pickedTiles))
+        : undefined,
+    onExport:
+      pickedTiles.length && !pickedOnPhone
+        ? ifNotTooMany(pickedTiles, () => askForExport(pickedTiles))
+        : undefined,
   })
 
   const currentFilters: ActiveFilter[] = []
@@ -1084,10 +1372,20 @@ export default function ImageHubBrowser({
     currentFilters.push({ label, onRemove: () => change(without) })
   if (filters.aiPicks)
     currentFilters.push({ label: t('AI picks'), onRemove: () => change({ aiPicks: false }) })
+  if (filters.aiDiscards)
+    currentFilters.push({
+      label: t('Suggested to delete'),
+      onRemove: () => change({ aiDiscards: undefined }),
+    })
   if (filters.origin)
     currentFilters.push({
       label: filters.origin === 'original' ? t('Originals only') : t('Exports only'),
       onRemove: () => change({ origin: undefined }),
+    })
+  if (filters.source)
+    currentFilters.push({
+      label: sourceLabelOf(filters.source),
+      onRemove: () => chooseSource(undefined),
     })
   if (alike)
     currentFilters.push({
@@ -1099,13 +1397,20 @@ export default function ImageHubBrowser({
       label: t('Area on the map'),
       onRemove: () => change({ area: undefined }),
     })
+  if (onlyHere)
+    currentFilters.push({ label: t('Only on this phone'), onRemove: () => setOnlyHere(false) })
   const filterCount = currentFilters.length
   const typed = search.trim()
   // The button counts only what its panel holds.
   if (typed) currentFilters.unshift({ label: `“${typed}”`, onRemove: () => setSearch('') })
+  const clearFilters = () => {
+    setOnlyHere(false)
+    rememberSource(undefined)
+    setFilters(createDefaultFilters())
+  }
   const clearAll = () => {
     setSearch('')
-    setFilters(createDefaultFilters())
+    clearFilters()
   }
   const sourceLabel =
     tab === 'all'
@@ -1116,8 +1421,20 @@ export default function ImageHubBrowser({
           ? (folder?.split('/').join(' / ') ?? t('All folders'))
           : (activeProject?.name ?? t('Projects'))
 
+  // What visitors read. The name of a folder or a filter is not meant for them.
+  const galleryTitle =
+    activeAlbum?.name ??
+    (tab === 'project' && activeProject
+      ? activeProject.name
+      : t('Photos of {day}', { day: formatDay(new Date().toISOString()) }))
+
+  // The best results of a search by meaning come first.
+  const sortSelect =
+    listed || !canSort ? null : (
+      <SortSelect finder={{ order, setOrder: setSort }} compact={compact} />
+    )
   const viewSwitch = (
-    <Segmented
+    <ViewSegments
       label={t('View')}
       options={[
         { value: 'grid', label: t('Grid') },
@@ -1160,7 +1477,7 @@ export default function ImageHubBrowser({
           type="button"
           onClick={pickAll}
           disabled={!pickAll || pickedTiles.length === tiles.length}
-          className="inline-flex h-11 items-center rounded-full px-3 text-[13px] font-semibold hover:bg-[var(--surface-hover,#F4EBDD)] disabled:opacity-40 lg:h-9"
+          className="btn btn--plain btn--compact whitespace-nowrap px-3 max-lg:min-h-control"
         >
           {t('Select all')}
         </button>
@@ -1170,7 +1487,7 @@ export default function ImageHubBrowser({
           type="button"
           onClick={allSelected ? () => onSelect?.(selectable, false) : pickAll}
           disabled={!allSelected && !pickAll}
-          className="inline-flex h-11 items-center whitespace-nowrap rounded-full px-3 text-[13px] font-semibold hover:bg-[var(--surface-hover,#F4EBDD)] disabled:opacity-40 lg:h-9"
+          className="btn btn--plain btn--compact whitespace-nowrap px-3 max-lg:min-h-control"
         >
           {allSelected ? t('Select none') : t('Select all')}
         </button>
@@ -1184,7 +1501,7 @@ export default function ImageHubBrowser({
             label={t('More actions for the selected photos')}
             items={pickedActions.filter(({ key }) => !WIDE_ACTIONS.has(key))}
             trigger={{
-              className: BAR_BUTTON,
+              className: `${BAR_BUTTON} btn--plain`,
               content: (
                 <>
                   <MoreIcon className="h-5 w-5" aria-hidden="true" />
@@ -1204,7 +1521,7 @@ export default function ImageHubBrowser({
             if (picked) setPicked(null)
             else startPicking()
           }}
-          className="inline-flex h-11 min-w-[64px] items-center justify-end rounded-full pl-3 pr-1 text-[13px] font-semibold lg:h-9"
+          className="btn btn--plain btn--compact whitespace-nowrap px-3 max-lg:min-h-control"
         >
           {picked ? t('Done') : t('Select')}
         </button>
@@ -1212,8 +1529,7 @@ export default function ImageHubBrowser({
     </div>
   )
 
-  const fieldClass =
-    'rounded-lg border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-2 py-1 max-lg:w-full'
+  const fieldClass = 'field field--compact lg:w-auto'
 
   const message = (content: React.ReactNode) => (
     <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-sm text-[var(--text-muted,#6B645B)]">
@@ -1249,7 +1565,7 @@ export default function ImageHubBrowser({
             </p>
           ) : null}
           <div className={summaryOnTop && picking ? 'max-md:hidden' : undefined}>
-            <Segmented
+            <ViewSegments
               label={t('Source')}
               options={SOURCES}
               value={tab}
@@ -1268,7 +1584,7 @@ export default function ImageHubBrowser({
             aria-label={t('Search photos')}
             title={mode === 'page' ? t('Search photos (/)') : undefined}
             // Too wide for the first row of a phone.
-            className="h-11 min-w-[120px] flex-1 rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-4 text-sm max-sm:basis-3/5 lg:h-10"
+            className="field field--search min-w-[120px] flex-1 max-sm:basis-3/5 lg:min-h-control-compact lg:py-1.5"
             placeholder={t('Search name, camera, May 2024…')}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
@@ -1277,15 +1593,14 @@ export default function ImageHubBrowser({
             }}
           />
           {compact ? null : viewSwitch}
+          {sortSelect}
           <button
             type="button"
             aria-label={filterCount ? t('Filters ({filterCount})', { filterCount }) : t('Filters')}
             aria-expanded={filtersOpen}
             onClick={() => setFiltersOpen((open) => !open)}
-            className={`inline-flex h-11 items-center gap-2 rounded-full border px-4 text-[13px] font-semibold lg:h-10 ${
-              filterCount
-                ? 'border-primary bg-surface-muted'
-                : `bg-surface ${filtersOpen ? 'border-text' : 'border-border'}`
+            className={`btn btn--secondary btn--compact max-lg:min-h-control ${
+              filterCount ? 'border-primary bg-surface-muted' : filtersOpen ? 'border-text' : ''
             }`}
           >
             <FilterIcon className="h-4 w-4" aria-hidden="true" />
@@ -1299,6 +1614,24 @@ export default function ImageHubBrowser({
           </button>
           {short && compact && filterCount ? <ClearFiltersButton onClear={clearAll} /> : null}
         </div>
+
+        {libraryEmpty || (compact && !filtersOpen && (short || !filtersPayload)) ? null : (
+          // On a phone, they would be a third row above the photos while nothing is filtered.
+          <SmartAlbums
+            albums={albums}
+            active={activeAlbum}
+            filters={albumFilters}
+            onOpen={(album) => {
+              setTab('all')
+              setSearch(album?.filters.search ?? '')
+              setFilters(
+                album
+                  ? filtersOfAlbum(album.filters)
+                  : { ...createDefaultFilters(), ...rememberedFilters() }
+              )
+            }}
+          />
+        )}
 
         {libraryEmpty || unanswered ? null : (
           <MeaningSearchBar meaning={meaning} className="px-2 lg:-mt-2" />
@@ -1319,21 +1652,31 @@ export default function ImageHubBrowser({
             onClear={clearAll}
           />
         )}
+        {serverOnly && libraryOpen ? (
+          <p role="status" className="px-2 text-footnote text-text-muted">
+            {t('Photos that only this phone has are left out here. This needs your server.')}
+          </p>
+        ) : phoneLeftOut ? (
+          <p role="status" className="px-2 text-footnote text-text-muted">
+            {t(
+              'Photos that only this phone has are not in this list. Only your server can find them like this.'
+            )}
+          </p>
+        ) : null}
+        {pickedOnPhone ? (
+          <p role="status" className="message">
+            {countOf(
+              pickedOnPhone,
+              '{n} photo is only on this phone, so it can only be added to a project. Everything else needs your server.',
+              '{n} photos are only on this phone, so they can only be added to a project. Everything else needs your server.'
+            )}
+          </p>
+        ) : null}
 
         {filtersOpen && !libraryEmpty ? (
           <div className="touch-panel grid grid-cols-2 items-end gap-2 text-[13px] short:grid-cols-4 lg:flex lg:flex-wrap lg:items-center lg:gap-x-4">
-            {compact ? viewSwitch : null}
-            <SmartAlbums
-              albums={albums}
-              active={activeAlbum}
-              filters={albumFilters}
-              onOpen={(album) => {
-                setTab('all')
-                setSearch(album?.filters.search ?? '')
-                setFilters(album ? filtersOfAlbum(album.filters) : createDefaultFilters())
-              }}
-            />
-            <div className="flex items-center gap-1 lg:gap-2">
+            {compact ? <div className="col-span-2">{viewSwitch}</div> : null}
+            <div className="col-span-2 flex items-center gap-2">
               <span className="sr-only font-medium lg:not-sr-only">{t('Type')}</span>
               {(['JPEG', 'RAW', 'VIDEO'] as const).map((type) => {
                 const active = filters.types.has(type)
@@ -1349,7 +1692,7 @@ export default function ImageHubBrowser({
                         return { ...prev, types }
                       })
                     }
-                    className={`rounded-full border px-3 py-1 ${active ? 'border-[var(--text,#1F1E1B)] bg-[var(--sand-100,#F3EBDD)]' : 'border-[var(--border,#E1D3B9)]'}`}
+                    className="chip"
                   >
                     {type === 'VIDEO' ? t('Video') : type}
                   </button>
@@ -1361,7 +1704,7 @@ export default function ImageHubBrowser({
                 type="button"
                 onClick={() => setFilters((prev) => ({ ...prev, area: undefined }))}
                 aria-label={t('Remove the area on the map')}
-                className="col-span-2 inline-flex items-center gap-1 justify-self-start whitespace-nowrap rounded-full border border-[var(--primary,#A56A4A)] bg-[var(--sand-100,#F3EBDD)] px-3 py-1"
+                className="btn btn--secondary btn--compact col-span-2 justify-self-start"
               >
                 <MapIcon className="h-4 w-4" />
                 {t('Area on the map')} <span aria-hidden="true">×</span>
@@ -1373,12 +1716,16 @@ export default function ImageHubBrowser({
                 aria-pressed={Boolean(filters.aiPicks)}
                 title={t('The best of the whole library, as the AI sees it')}
                 onClick={() => setFilters((prev) => ({ ...prev, aiPicks: !prev.aiPicks }))}
-                className={`col-span-2 inline-flex items-center gap-1 justify-self-start whitespace-nowrap rounded-full border border-dashed px-3 py-1 text-[var(--ai,#2C5B58)] ${filters.aiPicks ? 'border-[var(--ai,#2C5B58)] bg-[var(--sand-100,#F3EBDD)]' : 'border-[var(--border,#E1D3B9)]'}`}
+                className="chip col-span-2 justify-self-start not-aria-pressed:border-dashed not-aria-pressed:border-ai not-aria-pressed:text-ai"
               >
                 <SparkIcon />
                 {t('AI picks')}
               </button>
             ) : null}
+            <DiscardFilter
+              active={Boolean(filters.aiDiscards)}
+              onChange={(aiDiscards) => change({ aiDiscards: aiDiscards || undefined })}
+            />
             <label className="flex min-w-0 flex-col gap-1 lg:flex-row lg:items-center lg:gap-2">
               <span className="font-medium">{t('Rating')}</span>
               <select
@@ -1432,6 +1779,16 @@ export default function ImageHubBrowser({
                 <option value="export">{t('Exports only')}</option>
               </select>
             </label>
+            {canSource ? (
+              <label className="flex min-w-0 flex-col gap-1 lg:flex-row lg:items-center lg:gap-2">
+                <span className="font-medium">{t('Phone photos')}</span>
+                <SourceSelect
+                  value={filters.source}
+                  onChange={chooseSource}
+                  className={fieldClass}
+                />
+              </label>
+            ) : null}
             {(['camera', 'lens'] as const).map((key) => {
               const options = facets?.[key === 'camera' ? 'cameras' : 'lenses'] ?? []
               // A photo that was just deleted may have been the only one with the chosen value.
@@ -1495,7 +1852,11 @@ export default function ImageHubBrowser({
               </div>
             ))}
             <div className="contents lg:flex lg:gap-4">
-              {(['dateFrom', 'dateTo'] as const).map((key) => (
+              {/* The dates beside the photos are the place for it, unless a period is set. */}
+              {(tab === 'date' && !filters.dateFrom && !filters.dateTo
+                ? []
+                : (['dateFrom', 'dateTo'] as const)
+              ).map((key) => (
                 <label
                   key={key}
                   className="flex min-w-0 flex-col gap-1 lg:flex-row lg:items-center lg:gap-2"
@@ -1507,17 +1868,17 @@ export default function ImageHubBrowser({
                     onChange={(event) =>
                       setFilters((prev) => ({ ...prev, [key]: event.target.value || undefined }))
                     }
-                    className={`${fieldClass} min-h-11 lg:min-h-0`}
+                    className={`${fieldClass} max-lg:min-h-control`}
                   />
                 </label>
               ))}
             </div>
-            <div className="col-span-full flex items-center justify-end gap-2 empty:hidden">
+            <div className="col-span-full flex flex-wrap items-center justify-end gap-2 empty:hidden">
               {filterCount ? (
                 <button
                   type="button"
-                  onClick={() => setFilters(createDefaultFilters())}
-                  className="px-2 font-semibold underline"
+                  onClick={clearFilters}
+                  className="btn btn--plain btn--compact"
                 >
                   {t('Clear filters')}
                 </button>
@@ -1526,7 +1887,7 @@ export default function ImageHubBrowser({
                 <button
                   type="button"
                   onClick={() => setFiltersOpen(false)}
-                  className="rounded-full bg-[var(--text,#1F1E1B)] px-4 font-semibold text-[var(--surface,#FFFFFF)]"
+                  className="btn btn--primary"
                 >
                   {unanswered || (assetQuery.isFetching && !tiles.length)
                     ? t('Show photos')
@@ -1547,6 +1908,7 @@ export default function ImageHubBrowser({
                   projects={projects}
                   isLoading={projectQuery.isLoading}
                   error={projectQuery.error}
+                  onRetry={() => void projectQuery.refetch()}
                   activeProjectId={activeProjectId}
                   onSelectProject={(id) => {
                     setSelectedProjectId(id)
@@ -1610,7 +1972,7 @@ export default function ImageHubBrowser({
                       setSourceOpen(filtersOpen || !sourceOpen)
                       setFiltersOpen(false)
                     }}
-                    className="flex h-11 min-w-0 items-center gap-2 font-semibold"
+                    className="btn btn--plain min-w-0 shrink px-0"
                   >
                     <span className="truncate">{sourceLabel}</span>
                     <ChevronRightIcon
@@ -1633,28 +1995,30 @@ export default function ImageHubBrowser({
               </div>
             ) : null}
 
+            {unanswered || loading ? null : (
+              <SavingRow
+                paths={shownPictures}
+                onlyOnServer={onlyHere ? 0 : onlyOnServer}
+                onlyHere={onlyHere}
+                onOnlyHere={setOnlyHere}
+                className="mb-2 flex-shrink-0"
+              />
+            )}
             <div className="min-h-0 flex-1">
               {unanswered ? (
                 <MeaningSearchState meaning={meaning} />
               ) : assetQuery.error && !tiles.length ? (
                 message(
-                  <>
-                    <p role="alert">
-                      {t('Could not load the photos. {message}', {
-                        message: assetQuery.error.message,
-                      })}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => assetQuery.refetch()}
-                      className="h-11 px-3 font-semibold underline"
-                    >
-                      {t('Try again')}
-                    </button>
-                  </>
+                  <LoadFailed onRetry={() => assetQuery.refetch()}>
+                    {t('Could not load the photos. {message}', {
+                      message: assetQuery.error.message,
+                    })}
+                  </LoadFailed>
                 )
               ) : loading ? (
-                message(t('Loading photos…'))
+                <div className="flex h-full">
+                  <Loading>{t('Loading photos…')}</Loading>
+                </div>
               ) : timeline.length ? (
                 <VirtualizedAssetGrid
                   // A new source starts at the top.
@@ -1671,12 +2035,11 @@ export default function ImageHubBrowser({
                   openIndex={shownTile ? timeline.indexOf(shownTile) : -1}
                   gap={viewMode === 'list' ? 8 : compact ? 4 : 12}
                   itemKey={(tile) => tile.id}
-                  renderItem={(tile, _, passing, width) => (
+                  renderItem={(tile, _, width) => (
                     <LoadedTile
                       projectId={source.projectId}
                       tile={tile}
                       notAtHome={notAtHome}
-                      passing={passing}
                       viewMode={viewMode}
                       compact={compact}
                       width={compact ? Math.round(width) : undefined}
@@ -1692,8 +2055,14 @@ export default function ImageHubBrowser({
                       }
                       onClick={(event) => {
                         if (tile.phone) setPhonePhoto(tile.phone)
-                        // Ctrl selects in every grid, without a button before.
-                        else if (mode === 'select' || picked || event.ctrlKey || event.metaKey)
+                        // Ctrl and Shift select in every grid, without a button before.
+                        else if (
+                          mode === 'select' ||
+                          picked ||
+                          event.ctrlKey ||
+                          event.metaKey ||
+                          event.shiftKey
+                        )
                           pick(tile, event.shiftKey)
                         else showPhoto(tile)
                       }}
@@ -1706,11 +2075,14 @@ export default function ImageHubBrowser({
                     />
                   )}
                   onScrollMetrics={handleScrollMetrics}
+                  onKeySelect={keyPick}
                   dateLabel={
-                    tab === 'project' ? undefined : (tile) => photoMonthLabel(tile.primary)
+                    order === 'newest' || order === 'oldest'
+                      ? (tile) => nameDate(photoDate(tile.primary), dateScale)
+                      : undefined
                   }
                 />
-              ) : filtersPayload ? (
+              ) : filtersPayload || onlyHere ? (
                 message(
                   <>
                     <p>{t('No photos match the search and filters.')}</p>
@@ -1719,11 +2091,7 @@ export default function ImageHubBrowser({
                         {t('Search by meaning')}
                       </button>
                     ) : null}
-                    <button
-                      type="button"
-                      onClick={clearAll}
-                      className="h-11 px-3 font-semibold underline"
-                    >
+                    <button type="button" onClick={clearAll} className="btn btn--plain">
                       {t('Show all photos')}
                     </button>
                   </>
@@ -1748,17 +2116,9 @@ export default function ImageHubBrowser({
               )}
             </div>
             {loadingStopped && tiles.length ? (
-              <div role="alert" className="flex items-center justify-between gap-3 px-3 text-sm">
-                <span>{t('Older photos could not be loaded.')}</span>
-                <button
-                  type="button"
-                  disabled={isFetching}
-                  onClick={fetchOlder}
-                  className="h-11 flex-shrink-0 px-3 font-semibold underline disabled:opacity-50"
-                >
-                  {isFetching ? t('Loading…') : t('Try again')}
-                </button>
-              </div>
+              <LoadFailed onRetry={fetchOlder} busy={isFetching} className="mx-3">
+                {t('Older photos could not be loaded.')}
+              </LoadFailed>
             ) : null}
           </section>
         </div>
@@ -1775,9 +2135,12 @@ export default function ImageHubBrowser({
             onAdd={() => setAdding([openTile])}
             onTurn={(quarters) => turnTiles([openTile], quarters)}
             onChangeDate={() => askForDate([openTile])}
+            onChangePlace={() => askForPlace([openTile])}
+            onChangeTexts={() => askForTexts([openTile])}
             onExport={() => askForExport([openTile])}
             onShowDetails={() => setDetailsShown(true)}
             onDelete={trashOpenPhoto}
+            onKeep={canDiscard ? keepOpenPhoto : undefined}
             onClose={() => navigate(-1)}
           />
         ) : null}
@@ -1803,11 +2166,13 @@ export default function ImageHubBrowser({
             onClose={closeNotice}
             actionLabel={notice.actionLabel}
             onUndo={notice.action}
+            second={notice.second}
           />
         ) : null}
         {detailsShown && openTile ? (
           <PhotoDetailsDialog
             photo={openTile.primary}
+            analogTools={analogTools}
             onChangeDate={() => {
               setDetailsShown(false)
               askForDate([openTile])
@@ -1851,7 +2216,7 @@ export default function ImageHubBrowser({
           <ShareGalleryDialog
             photoIds={sharing}
             projectId={null}
-            title=""
+            title={galleryTitle}
             onClose={() => setSharing(null)}
           />
         ) : null}
@@ -1867,6 +2232,20 @@ export default function ImageHubBrowser({
               setPicked(null)
             }}
             onClose={() => setDating(null)}
+          />
+        ) : null}
+        {sorting ? (
+          <PhotoKindDialog
+            count={sorting.length}
+            kinds={sorting.map((tile) => tile.primary.kind)}
+            onChange={(kind) =>
+              changeKind(
+                sorting.flatMap((tile) => tile.assetIds),
+                kind,
+                sorting.length
+              )
+            }
+            onClose={() => setSorting(null)}
           />
         ) : null}
         {placing ? (

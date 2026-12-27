@@ -46,6 +46,13 @@ The trash SHALL be reachable from the library and SHALL restore photos to the pr
 - **WHEN** a photo had been removed from a project before it was moved to the trash
 - **THEN** restoring does not bring it back to that project
 
+### Requirement: Look at a photo in the trash
+A click or tap on a photo in the trash SHALL show it large, with "Restore" and "Delete for good", and photos SHALL be selected in the same way as in the library. After one of the two, the next photo SHALL be shown.
+
+#### Scenario: Look before deleting
+- **WHEN** a user opens a photo in the trash and chooses "Delete for good"
+- **THEN** a question comes first, and after confirming it the next photo is shown
+
 ### Requirement: Delete for good
 A user SHALL be able to delete selected photos or the whole trash for good after a confirmation. The server SHALL delete photos that have been in the trash for 30 days, or for the configured time.
 

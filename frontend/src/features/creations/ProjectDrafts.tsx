@@ -1,5 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
-import { Link } from 'react-router-dom'
+import List, { ListRow } from '../../components/List'
+import LoadFailed from '../../components/LoadFailed'
+import Loading from '../../components/Loading'
 import { fetchCreations, type CreationSummary } from '../../shared/api/creations'
 import { countPages, countPhotos } from '../../shared/countPhotos'
 import { t } from '../../shared/i18n'
@@ -38,28 +40,31 @@ export default function ProjectDrafts({
   return (
     <div className="space-y-3">
       {error ? (
-        <div role="alert" className="space-y-2 text-footnote">
-          <p>{t('Could not load the drafts. {message}', { message: error.message })}</p>
-          <button
-            type="button"
-            onClick={() => void refetch()}
-            className="btn btn--secondary btn--compact"
-          >
-            {t('Try again')}
-          </button>
-        </div>
+        <LoadFailed onRetry={() => refetch()}>
+          {t('Could not load the drafts. {message}', { message: error.message })}
+        </LoadFailed>
       ) : !drafts ? (
-        <p role="status" className="text-footnote text-text-muted">
-          {t('Loading the drafts…')}
-        </p>
-      ) : drafts.length ? (
-        <ul className="-mx-2">
+        <Loading>{t('Loading the drafts…')}</Loading>
+      ) : (
+        <List
+          label={t('Collages, books and films')}
+          empty={t(
+            'Pages with several photos and text, photo books and films of this project appear here.'
+          )}
+        >
           {drafts.map((draft) => (
-            <li key={draft.id}>
-              <Link
-                to={`/creations/${draft.id}`}
-                className="flex min-h-control items-center gap-3 rounded-item px-2 py-1.5 hover:bg-surface-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
-              >
+            <ListRow
+              key={draft.id}
+              to={`/creations/${draft.id}`}
+              title={draft.title}
+              detail={[
+                KINDS[draft.kind],
+                draft.page_count > 1 ? countPages(draft.page_count) : null,
+                countPhotos(draft.photo_count),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+              media={
                 <span
                   aria-hidden="true"
                   className="flex h-10 w-10 flex-none items-center justify-center"
@@ -74,28 +79,10 @@ export default function ProjectDrafts({
                     <PageView size={draft.size} page={draft.first_page} pictures={draft.thumbs} />
                   </span>
                 </span>
-                <span className="min-w-0">
-                  <span className="block truncate text-body font-semibold">{draft.title}</span>
-                  <span className="block truncate text-caption text-text-muted">
-                    {[
-                      KINDS[draft.kind],
-                      draft.page_count > 1 ? countPages(draft.page_count) : null,
-                      countPhotos(draft.photo_count),
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </span>
-                </span>
-              </Link>
-            </li>
+              }
+            />
           ))}
-        </ul>
-      ) : (
-        <p className="text-footnote text-text-muted">
-          {t(
-            'Pages with several photos and text, photo books and films of this project appear here.'
-          )}
-        </p>
+        </List>
       )}
       <button type="button" onClick={onNew} className="btn btn--secondary w-full">
         {t('New…')}

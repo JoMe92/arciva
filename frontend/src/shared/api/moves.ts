@@ -1,6 +1,8 @@
+import { contentOf } from '../windowFolder'
 import { requireBase } from './base'
 import { errorFrom, request } from './request'
 import { t } from '../i18n'
+import { withPermission } from '../mobileData'
 
 export type CatalogSummary = {
   photos: number
@@ -44,24 +46,30 @@ export const listCatalogs = () => request<Catalog[]>('/v1/moves')
 export const getCatalog = (id: string) => request<Catalog>(`/v1/moves/${id}`)
 
 /** Catalogs can have several GB, so the progress is reported, from 0 to 1. */
-export function sendCatalog(file: File, onProgress: (part: number) => void): Promise<Catalog> {
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest()
-    xhr.open('POST', requireBase(`/v1/moves/catalogs?name=${encodeURIComponent(file.name)}`))
-    xhr.withCredentials = true
-    xhr.setRequestHeader('Content-Type', 'application/octet-stream')
-    xhr.upload.onprogress = ({ loaded }) => onProgress(file.size ? loaded / file.size : 1)
-    xhr.onerror = () =>
-      reject(new Error(t('The catalog could not be sent. Is the server reachable?')))
-    xhr.onload = async () => {
-      if (xhr.status >= 200 && xhr.status < 300) {
-        resolve(JSON.parse(xhr.responseText) as Catalog)
-        return
+export async function sendCatalog(
+  file: File,
+  onProgress: (part: number) => void
+): Promise<Catalog> {
+  const content = await contentOf(file)
+  const send = () =>
+    new Promise<Catalog>((resolve, reject) => {
+      const xhr = new XMLHttpRequest()
+      xhr.open('POST', requireBase(`/v1/moves/catalogs?name=${encodeURIComponent(file.name)}`))
+      xhr.withCredentials = true
+      xhr.setRequestHeader('Content-Type', 'application/octet-stream')
+      xhr.upload.onprogress = ({ loaded }) => onProgress(file.size ? loaded / file.size : 1)
+      xhr.onerror = () =>
+        reject(new Error(t('The catalog could not be sent. Is the server reachable?')))
+      xhr.onload = async () => {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          resolve(JSON.parse(xhr.responseText) as Catalog)
+          return
+        }
+        reject(await errorFrom(new Response(xhr.responseText, { status: xhr.status })))
       }
-      reject(await errorFrom(new Response(xhr.responseText, { status: xhr.status })))
-    }
-    xhr.send(file)
-  })
+      xhr.send(content)
+    })
+  return withPermission(file.size, '/v1/moves/catalogs', send)
 }
 
 /** For each path the photo in the catalog, if it has one. */

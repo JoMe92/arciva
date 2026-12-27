@@ -28,6 +28,7 @@ from ..services import (
     thing_kinds,
 )
 from ..services.model_files import ModelUnavailable
+from ..services.photo_source import source_condition
 from ..storage import PosixStorage
 
 router = APIRouter(prefix="/v1", tags=["things"])
@@ -126,7 +127,7 @@ async def _own_thing(
     db: AsyncSession, thing_id: UUID, user: models.User
 ) -> models.PhotoThing:
     thing = await db.get(models.PhotoThing, thing_id)
-    if thing is None or thing.user_id != user.id or thing.kind == photo_scan.WHOLE:
+    if thing is None or thing.user_id != user.id or thing.kind == thing_kinds.WHOLE:
         raise HTTPException(404, "This was not found in any photo.")
     return thing
 
@@ -208,7 +209,7 @@ async def list_things(
             select(thing).where(
                 thing.asset_id == (holder.asset_id if holder else asset_id),
                 thing.user_id == user.id,
-                thing.kind != photo_scan.WHOLE,
+                thing.kind != thing_kinds.WHOLE,
                 thing.hidden.is_(False),
             )
         )
@@ -232,12 +233,19 @@ async def list_things(
 @router.get("/assets/{asset_id}/alike", response_model=schemas.AlikePhotos)
 async def list_alike(
     asset_id: UUID,
+    source: schemas.SourceFilter | None = Query(None),
     db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> schemas.AlikePhotos:
     """Photos that look like this one, the closest first."""
     await _own_asset(db, asset_id, user)
-    found = await picture_search.find_alike(db, user.id, asset_id, MAX_ALIKE)
+    found = await picture_search.find_alike(
+        db,
+        user.id,
+        asset_id,
+        MAX_ALIKE,
+        [source_condition(source)] if source else [],
+    )
     if found is None:
         raise HTTPException(409, "Arciva has not looked at this photo yet.")
     return schemas.AlikePhotos(photos=found)

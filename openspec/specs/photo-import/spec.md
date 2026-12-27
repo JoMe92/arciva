@@ -13,7 +13,7 @@ The import SHALL derive size, fingerprint and all derivatives from one decode in
 - **THEN** its size, fingerprint, thumbnails and preview are stored
 
 ### Requirement: No loss of similar photos
-Two photos SHALL only be merged when their files or their decoded pixels are identical.
+Two photos SHALL only be merged when their files or their decoded pixels are identical. The picture that a camera puts into a RAW file SHALL NOT count as its decoded pixels, also if the file cannot be developed.
 
 #### Scenario: Burst
 - **WHEN** two nearly identical shots are imported
@@ -22,6 +22,10 @@ Two photos SHALL only be merged when their files or their decoded pixels are ide
 #### Scenario: Same photo with different metadata
 - **WHEN** a copy that differs only in metadata is imported
 - **THEN** it is recognised as a duplicate
+
+#### Scenario: RAW files that cannot be developed
+- **WHEN** two different RAW files contain the same picture of the camera, and the server or the storage at home cannot develop them
+- **THEN** both are kept, and only an identical file is recognised as a duplicate
 
 ### Requirement: Same photo in several accounts
 Every account SHALL be able to import a photo regardless of the photos of other accounts. Files of one account MUST NOT be shared with another account.
@@ -113,11 +117,19 @@ On devices with a mouse, the library and projects SHALL import all photos, RAW f
 - **THEN** its files are not imported, and all others are
 
 ### Requirement: Reading a folder is visible
-From the moment a folder is chosen or dropped, the import SHALL say that it is being read. Where the browser lets the page read folders, it SHALL do so itself, show how many files were found so far and in which folder it is, and offer to cancel. Otherwise it SHALL explain that the browser reads the folder and then asks a question of its own. Large folders SHALL be listed without loading their photos; photos are loaded for the tiles that are shown.
+From the moment a folder is chosen or dropped, the import SHALL say that it is being read. Where the browser lets the page read folders, it SHALL do so itself, show how many files were found so far and in which folder it is, and offer to cancel. If the browser asks whether the page may view the files, the import SHALL say so and why before the folder is chosen, and show that it waits until the question is answered. Otherwise it SHALL explain that the browser reads the folder and then asks a question of its own. Large folders SHALL be listed without loading their photos; photos are loaded for the tiles that are shown.
 
 #### Scenario: Folder with 15,000 photos
 - **WHEN** a user chooses a folder with 15,000 photos over HTTPS
 - **THEN** the dialog shows a rising number of files until the folders are listed, and the browser does not ask whether to upload them
+
+#### Scenario: Question of the browser
+- **WHEN** a user presses "A whole folder" in Chrome over HTTPS
+- **THEN** the dialog has said that the browser will ask whether the page may view the files, says what for while it waits, and can be cancelled
+
+#### Scenario: Desktop application
+- **WHEN** a user presses "A whole folder" in the window of the desktop application
+- **THEN** the dialog of the system opens, and afterwards the import reads the folder without any question of the browser
 
 #### Scenario: Browser without access to folders
 - **WHEN** a user presses "A whole folder" over HTTP or in a browser that does not let pages read folders
@@ -315,11 +327,23 @@ A photo that cannot be uploaded SHALL NOT stop the others. It SHALL be named wit
 - **THEN** the placeholder takes its place, and it is not asked for again until it changes
 
 ### Requirement: Progress covers nothing
-While photos are uploaded or prepared, the header of the page SHALL show how far the import is, and details SHALL only open on request or for some seconds at the beginning. The remaining time SHALL be shown once the pace is known.
+While photos are uploaded or prepared, the header of the page SHALL show how far the import is, and details SHALL only open on request, from there. Closing them MUST NOT change the import, and they SHALL say so. What the user has to act on, such as photos that failed or a server that takes no more, SHALL also be shown above the page, which makes room for it. The remaining time SHALL be shown once the pace is known.
 
 #### Scenario: Work while photos are prepared
 - **WHEN** a user opens a page while 363 photos are prepared
 - **THEN** its header says that 363 are left, and no message lies above the page
+
+#### Scenario: Close the details
+- **WHEN** a user opens the details of a running import and presses Escape or beside them
+- **THEN** they close, the import goes on, and the header still shows how many photos are left
+
+#### Scenario: Open another page
+- **WHEN** a user opens another page or a photo while the details are open
+- **THEN** they are closed there
+
+#### Scenario: Photos failed
+- **WHEN** two of ten photos could not be imported
+- **THEN** a message above the page names them, and the header still says so after the message is closed
 
 #### Scenario: How long
 - **WHEN** 10 of 500 photos were prepared in 20 seconds

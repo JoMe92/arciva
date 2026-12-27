@@ -10,17 +10,16 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Sequence
-from typing import NamedTuple
+from typing import Literal, NamedTuple
 from uuid import UUID
 
 import numpy as np
-from sqlalchemy import ColumnElement, Select, func, select
+from sqlalchemy import ColumnElement
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
 from . import photo_scan, recognition_models
-from .recognition_models import LOOK_MODEL
-from .subjects import as_rows
+from .subjects import as_rows, looks
 
 logger = logging.getLogger("arciva.search")
 
@@ -34,6 +33,9 @@ MIN_ALIKE = 0.7
 _CHUNK = 4000
 #: How long the model stays in memory after a search.
 KEEP_SECONDS = 300
+
+#: Not yet: the files of the model are loading, or no photo was looked at so far.
+LookState = Literal["on", "waiting", "off"]
 
 _release: asyncio.TimerHandle | None = None
 
@@ -50,31 +52,20 @@ class Pictures(NamedTuple):
     compared: list[UUID]
 
 
-def _looks(user_id: UUID) -> Select[tuple[UUID, bytes]]:
-    """Each photo with what it looks like. Of a pair, one file has it for both."""
-    asset, scan = models.Asset, models.PhotoScan
-    thing, vector = models.PhotoThing, models.ThingVector
-    return (
-        select(asset.id, vector.vector)
-        .join(scan, scan.asset_id == asset.id)
-        .join(thing, thing.asset_id == func.coalesce(scan.same_as, scan.asset_id))
-        .join(vector, vector.thing_id == thing.id)
-        .where(
-            asset.user_id == user_id,
-            asset.status == models.AssetStatus.READY,
-            thing.user_id == user_id,
-            thing.kind == photo_scan.WHOLE,
-            vector.model == LOOK_MODEL,
-        )
-    )
-
-
 async def is_ready(db: AsyncSession, user_id: UUID) -> bool:
     if not recognition_models.can_read_words():
         return False
     if not (await photo_scan.load_settings(db, user_id)).things:
         return False
-    return (await db.execute(_looks(user_id).limit(1))).first() is not None
+    return (await db.execute(looks(user_id).limit(1))).first() is not None
+
+
+async def state(db: AsyncSession, user_id: UUID) -> LookState:
+    """For the settings, which tell apart what is off and what only takes time."""
+    if await is_ready(db, user_id):
+        return "on"
+    things = (await photo_scan.load_settings(db, user_id)).things
+    return "waiting" if things else "off"
 
 
 async def _compare(
@@ -83,7 +74,7 @@ async def _compare(
     wanted: np.ndarray,
     conditions: Sequence[ColumnElement[bool]],
 ) -> list[Picture]:
-    query = _looks(user_id).where(*conditions)
+    query = looks(user_id).where(*conditions)
     found: list[Picture] = []
     # In parts, as a large library would not fit into memory.
     result = await db.stream(query.execution_options(yield_per=_CHUNK))
@@ -131,13 +122,20 @@ async def find_by_words(
 
 
 async def find_alike(
-    db: AsyncSession, user_id: UUID, asset_id: UUID, limit: int
+    db: AsyncSession,
+    user_id: UUID,
+    asset_id: UUID,
+    limit: int,
+    conditions: Sequence[ColumnElement[bool]] = (),
 ) -> list[UUID] | None:
-    """Photos that look like this one, or ``None`` if nobody looked at it yet."""
-    own = await db.execute(_looks(user_id).where(models.Asset.id == asset_id))
+    """Photos that look like this one, or ``None`` if nobody looked at it yet.
+
+    The conditions are for the others. The photo itself always comes first.
+    """
+    own = await db.execute(looks(user_id).where(models.Asset.id == asset_id))
     row = own.first()
     if row is None:
         return None
-    found = await _compare(db, user_id, as_rows([row.vector])[0], ())
+    found = await _compare(db, user_id, as_rows([row.vector])[0], conditions)
     ids = [picture.asset_id for picture in found if picture.closeness >= MIN_ALIKE]
     return [asset_id, *(id_ for id_ in ids if id_ != asset_id)][:limit]

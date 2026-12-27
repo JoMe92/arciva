@@ -1,61 +1,209 @@
 package io.github.jome92.arciva.backup
 
 import android.content.Context
+import android.content.SharedPreferences
 import androidx.core.content.edit
+import io.github.jome92.arciva.Server
+import io.github.jome92.arciva.text
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Photos of a card that were copied to the phone, and the project they belong to. */
-class ImportFolder(val path: String, val account: String, val project: String?, val title: String?)
+/** The backup as one account sees it. */
+data class Seen(
+    val rules: List<Rule>,
+    val enabled: Boolean,
+    /** Somebody else backs up this phone. */
+    val othersBackup: Boolean,
+    /** The rules are only the albums of somebody else, see [RuleOwners.isOffer]. */
+    val isOffer: Boolean,
+    val problem: String?,
+    val completedAt: Long,
+)
 
 /** What the user has chosen, and how the last run ended. */
-class BackupSettings(context: Context) {
-    private val stored = context.getSharedPreferences("backup", Context.MODE_PRIVATE)
+class BackupSettings(private val stored: SharedPreferences, private val server: () -> String?) {
+    constructor(context: Context) :
+        this(context.getSharedPreferences("backup", Context.MODE_PRIVATE), { Server.saved(context) })
 
-    val enabled get() = account != null
+    init {
+        // Several parts of the app open the settings at the same time.
+        synchronized(LOCK) {
+            if (!stored.contains(RULES)) takeOver()
+            if (!stored.contains(OWNER) && stored.contains(ACCOUNT)) noteOwner()
+        }
+    }
+
+    /** The settings of versions without rules become the first one. */
+    private fun takeOver() {
+        val mobileData = if (stored.contains("mobile-data")) stored.getBoolean("mobile-data", false) else null
+        val rules = BackupRules.fromOldSettings(stored.getString(ACCOUNT, null), stored.getStringSet("albums", null), mobileData)
+        stored.edit(commit = true) {
+            putString(RULES, BackupRules.write(rules))
+            putString(SERVER, server())
+            remove("mobile-data")
+            remove("albums")
+        }
+    }
+
+    /**
+     * Versions before this only knew whose backup is on. With several accounts on this phone, some
+     * let that account take over the projects of somebody else, so each project is in doubt.
+     */
+    private fun noteOwner() {
+        val projects = BackupRules.read(stored.getString(RULES, null) ?: "[]").mapNotNullTo(mutableSetOf(), Rule::project)
+        stored.edit(commit = true) {
+            putString(OWNER, "${stored.getString(SERVER, null)} ${stored.getString(ACCOUNT, null)}")
+            putStringSet(DOUBTED, projects)
+        }
+    }
+
+    /**
+     * Projects of rules that may belong to somebody else. The backup asks the server for them and
+     * never creates them. Empty after [trust].
+     */
+    val doubted: Set<String> get() = stored.getStringSet(DOUBTED, null).orEmpty()
+
+    fun trust() = stored.edit(commit = true) { remove(DOUBTED) }
+
+    private fun nameOf(account: String) = if (account == RuleOwners.PHONE) account else "${server()} $account"
+
+    private val owners: RuleOwners
+        get() = RuleOwners.read(
+            stored.getString(OWNER, null), stored.getString(RULES, null), stored.getString(OTHERS, null), account != null,
+        )
+
+    private fun change(
+        also: SharedPreferences.Editor.() -> Unit = {},
+        action: (RuleOwners) -> RuleOwners,
+    ) = synchronized(LOCK) {
+        val before = owners
+        val after = action(before)
+        stored.edit(commit = true) {
+            putString(RULES, BackupRules.write(after.rules))
+            putString(OWNER, after.owner)
+            putString(OTHERS, after.writeOthers())
+            if (before.active && !after.active) remove(ACCOUNT)
+            if (after.owner != before.owner) {
+                // They were about the backup of somebody else.
+                remove(PROBLEM)
+                remove(COMPLETED)
+            }
+            also()
+        }
+    }
+
+    /** The rules that count, of the account that gets the photos. */
+    val rules: List<Rule> get() = account?.let { owners.of(nameOf(it)) }.orEmpty()
+
+    /** What this account may see: its own rules, or the albums of the last ones without projects. */
+    fun rulesFor(account: String): List<Rule> = owners.shownTo(nameOf(account))
+
+    /** Whether [rulesFor] are only an offer, which this account has not changed or confirmed yet. */
+    fun isOffer(account: String) = owners.isOffer(nameOf(account))
+
+    /** All that this account may hear about the backup. Nobody else's state is in it. */
+    fun seenBy(account: String?): Seen {
+        val now = owners
+        val name = account?.let(::nameOf)
+        val isOwner = name != null && name == now.owner
+        val on = isOwner && enabled
+        return Seen(
+            rules = name?.let(now::shownTo).orEmpty(),
+            enabled = on,
+            othersBackup = !on && enabled,
+            isOffer = name != null && now.isOffer(name),
+            problem = if (isOwner) problem else null,
+            completedAt = if (isOwner) completedAt else 0,
+        )
+    }
+
+    /** Changes the rules of this account, and nothing about whose backup is on. */
+    fun save(account: String, rules: List<Rule>) = change { it.with(nameOf(account), rules) }
+
+    /** The last rule of this account also turns off its backup. */
+    fun remove(account: String, id: String?) = change { it.without(nameOf(account), id) }
+
+    /** Without an account, the rules wait until the user confirms them. */
+    val enabled get() = account != null && rules.isNotEmpty()
 
     /** The account that gets the photos. Nobody else who logs in on this device does. */
-    var account: String?
-        get() = stored.getString("account", null)
-        set(value) = stored.edit(commit = true) { putString("account", value) }
+    val account: String?
+        get() = stored.getString(ACCOUNT, null)?.takeIf { stored.getString(SERVER, null) == server() }
 
-    var mobileData: Boolean
-        get() = stored.getBoolean("mobile-data", false)
-        set(value) = stored.edit(commit = true) { putBoolean("mobile-data", value) }
+    /**
+     * The rules of this account now count, on the server that is chosen. Those of anybody else wait.
+     * All of it is one step, so that the phone is never without a backup in between.
+     */
+    fun connect(account: String, rules: List<Rule> = rulesFor(account)) {
+        val also: SharedPreferences.Editor.() -> Unit = {
+            putString(ACCOUNT, account)
+            putString(SERVER, server())
+            remove(PROBLEM)
+        }
+        change(also) { it.connect(nameOf(account), rules) }
+    }
 
-    /** IDs of the albums. Null until the user has chosen: then it is the camera. */
-    var albums: Set<String>?
-        get() = stored.getStringSet("albums", null)
-        set(value) = stored.edit(commit = true) { putStringSet("albums", value) }
+    /** The backup of this account is off, and its rules stay. */
+    fun disconnect(account: String) = change { it.disconnect(nameOf(account)) }
+
+    /** Whoever has the backup: the phone leaves its server. The rules stay. */
+    fun disconnect() = stored.edit(commit = true) { remove(ACCOUNT) }
 
     val imports: List<ImportFolder>
         get() {
             val all = JSONArray(stored.getString("imports", "[]"))
             return (0 until all.length()).map(all::getJSONObject).map {
-                ImportFolder(it.getString("path"), it.getString("account"), it.text("project"), it.text("title"))
+                ImportFolder(it.getString("path"), it.getString("account"), it.text("project"), it.text("title"), it.optBoolean("card"))
             }
         }
 
+    /**
+     * Copies of cards follow the first rule of whoever has imported them, also while the backup is off
+     * for them. It has the network that was chosen before there were rules.
+     */
+    fun importsMobile(account: String) = owners.of(nameOf(account))?.firstOrNull()?.mobileData ?: false
+
     /** The backup sends these photos also if it is off for all others. */
-    fun addImport(account: String, path: String, project: String?, title: String?) {
-        val all = imports.filterNot { it.path == path } + ImportFolder(path, account, project, title)
+    fun addImport(account: String, path: String, project: String?, title: String?, isCard: Boolean) {
+        val (same, others) = imports.partition { it.path == path }
+        // Copies of an earlier import may still wait in the same folder.
+        val all = others + ImportFolder(path, account, project, title, isCard && same.all { it.isCard })
         val json = all.map {
             JSONObject().put("path", it.path).put("account", it.account).put("project", it.project).put("title", it.title)
+                .put("card", it.isCard)
         }
         stored.edit(commit = true) { putString("imports", JSONArray(json).toString()) }
     }
 
     fun forgetImports() = stored.edit(commit = true) { remove("imports") }
 
-    private fun JSONObject.text(name: String) = if (isNull(name)) null else getString(name)
-
     /** Why the last run could not go on. */
     var problem: String?
-        get() = stored.getString("problem", null)
-        set(value) = stored.edit { putString("problem", value) }
+        get() = stored.getString(PROBLEM, null)
+        set(value) = stored.edit { putString(PROBLEM, value) }
 
     /** When everything was on the server, in milliseconds. */
     var completedAt: Long
-        get() = stored.getLong("completed-at", 0)
-        set(value) = stored.edit { putLong("completed-at", value) }
+        get() = stored.getLong(COMPLETED, 0)
+        set(value) = stored.edit { putLong(COMPLETED, value) }
+
+    /** The newest change of the gallery that a run has seen which went to its end. */
+    var gallerySeen: GalleryChange?
+        get() = GalleryChange.read(stored.getString(GALLERY_SEEN, null))
+        set(value) = stored.edit { putString(GALLERY_SEEN, value?.write()) }
+
+    private companion object {
+        val LOCK = Any()
+        const val RULES = "rules"
+        const val ACCOUNT = "account"
+        const val SERVER = "server"
+        const val PROBLEM = "problem"
+        const val COMPLETED = "completed-at"
+        const val GALLERY_SEEN = "gallery-seen"
+
+        /** Whose rules those in `rules` are, and the rules of all others. */
+        const val OWNER = "rules-owner"
+        const val OTHERS = "rules-others"
+        const val DOUBTED = "projects-in-doubt"
+    }
 }

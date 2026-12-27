@@ -13,7 +13,6 @@ import android.util.LruCache
 import android.util.Size
 import android.webkit.WebResourceResponse
 import io.github.jome92.arciva.Server
-import io.github.jome92.arciva.backup.BackupDatabase
 import io.github.jome92.arciva.backup.BackupLog
 import io.github.jome92.arciva.backup.BackupSettings
 import io.github.jome92.arciva.backup.PhonePhoto
@@ -67,10 +66,10 @@ class PhonePictures(private val context: Context) {
         val account = BackupSettings(context).account ?: throw FileNotFoundException()
         // Somebody else may use the app at the moment.
         if (Offline.owner?.account != account) throw FileNotFoundException()
-        val log = BackupLog(BackupDatabase.of(context), "${Server.saved(context)} $account")
-        val (key, version) = log.fileOf(asset) ?: throw FileNotFoundException()
-        val photo = Uri.parse(key)
-        if (versionOf(photo) != version) throw FileNotFoundException()
+        val log = BackupLog.of(context, Server.saved(context), account)
+        // One of the copies may be deleted or changed by now.
+        val photo = log.filesOf(asset).firstNotNullOfOrNull { (key, version) -> Uri.parse(key).takeIf { versionOf(it) == version } }
+            ?: throw FileNotFoundException()
         val most = address.getQueryParameter("pixels")?.toLongOrNull() ?: Long.MAX_VALUE
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         context.contentResolver.openInputStream(photo)?.use { BitmapFactory.decodeStream(it, null, bounds) }
@@ -126,7 +125,8 @@ class PhonePictures(private val context: Context) {
         null,
         status,
         if (status == 200) "OK" else "Not Found",
-        mapOf("Cache-Control" to "private, max-age=86400", "X-Content-Type-Options" to "nosniff"),
+        // What is missing now can be there after the next backup.
+        mapOf("Cache-Control" to if (status == 200) "private, max-age=86400" else "no-store", "X-Content-Type-Options" to "nosniff"),
         content,
     )
 

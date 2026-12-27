@@ -6,6 +6,7 @@ import NewCreationDialog from '../../features/creations/NewCreationDialog'
 import * as api from '../../shared/api/creations'
 import * as soundsApi from '../../shared/api/sounds'
 import { triggerBrowserDownload } from '../../shared/downloads'
+import { answerQuestion, noteMobileData, resetMobileData } from '../../shared/mobileData'
 import CreationEditor from '../CreationEditor'
 
 vi.mock('../../shared/api/creations', async (original) => ({
@@ -182,7 +183,7 @@ it('exports one file and tells how far it is', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Export' }))
   expect(screen.getByRole('radio', { name: 'Film (MP4)' })).toBeChecked()
   fireEvent.click(screen.getAllByRole('button', { name: 'Export' }).at(-1)!)
-  expect(await screen.findByRole('button', { name: 'Making the film, 62 %' })).toBeDisabled()
+  expect(await screen.findByRole('button', { name: 'Making the film, 62%' })).toBeDisabled()
   finish()
   await waitFor(() => expect(triggerBrowserDownload).toHaveBeenCalledWith('/film', 'Summer.mp4'))
   expect(vi.mocked(api.exportCreation).mock.calls[0][1]).toEqual({ format: 'MP4' })
@@ -244,6 +245,43 @@ it('plays videos from the chosen moment, and only while their page is shown', as
   fireEvent.keyDown(screen.getByRole('dialog'), { key: 'ArrowRight' })
   expect(HTMLMediaElement.prototype.pause).toHaveBeenCalled()
   expect(document.querySelectorAll('.film-motion')).toHaveLength(1)
+})
+
+it('loads no video and no music with mobile data before the user wants it', async () => {
+  const app = window as Window & { Capacitor?: unknown }
+  app.Capacitor = {
+    isNativePlatform: () => true,
+    nativePromise: async (_: string, method: string) =>
+      method === 'may' ? { allowed: false, reason: 'metered' } : { id: '1' },
+  }
+  noteMobileData({
+    network: 'metered',
+    saver: false,
+    choice: 'lists',
+    limitBytes: 0,
+    state: 'saving',
+    reason: 'metered',
+    used: { total: 0, pictures: 0, uploads: 0 },
+    allowed: null,
+  })
+  const film = { ...FILM.document.film!, music: { sound_id: 'song', start: 5, volume: 1 } }
+  vi.mocked(api.fetchCreation).mockResolvedValue({
+    ...FILM,
+    document: { ...FILM.document, film },
+    photos: [asset('a', true)],
+  })
+  vi.mocked(soundsApi.fetchSounds).mockResolvedValue([SONG])
+  show(null)
+  await screen.findByText('Summer rain')
+  fireEvent.click(screen.getByRole('button', { name: 'Play' }))
+  expect(document.querySelector('video, audio')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Load videos and music' }))
+  await waitFor(() => {
+    act(() => answerQuestion(true))
+    expect(document.querySelectorAll('video, audio')).toHaveLength(2)
+  })
+  resetMobileData()
+  delete app.Capacitor
 })
 
 it('begins again with the video and the music', async () => {

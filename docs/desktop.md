@@ -45,6 +45,8 @@ Without the GitHub CLI, compare the checksum of the file with the one in `SHA256
 | macOS | `shasum -a 256 arciva-macos-arm64.zip` |
 | Linux | `sha256sum --check --ignore-missing SHA256SUMS` |
 
+The app for Android has a checksum file of its own, see [Install the app](user-guide/phone.md#install-the-app).
+
 ## Windows
 
 1. Run `arciva-windows-x64-setup.exe`. It needs no administrator.
@@ -80,6 +82,12 @@ Run `./arciva menu` again after moving the folder. If the computer cannot show t
 2. [Create a project and import photos](user-guide/README.md#your-first-ten-minutes).
 3. If you like, [set up the AI](ai-setup.md).
 
+## Import a folder
+
+**Import → A whole folder** opens the dialog of your system. Choose the folder, and Arciva lists the photos in it and in all folders below. No browser asks for anything in between, and nothing is imported before you say so. Links to other places inside the folder are left out.
+
+If you start Arciva a second time while it runs, the second window works like a browser: there it asks whether the page may view the files. So does Arciva in your browser on the same computer.
+
 ## Phone and other devices
 
 Choose in **Settings → Phone and other devices** who can open Arciva, and open the address shown
@@ -87,7 +95,7 @@ there on the phone. It is the same library, so changes on one side are there on 
 works while Arciva is open.
 
 - **Only this computer:** nobody else can open Arciva. This is the setting at first.
-- **My devices with Tailscale (recommended):** install [Tailscale](https://tailscale.com/download) on the
+- **My devices with Tailscale**, which we recommend: install [Tailscale](https://tailscale.com/download) on the
   computer and on the phone, and sign in to the same account. The connection is encrypted, and
   it also works when you travel.
 - **This home network:** needs no further program, but others in this network can read your password
@@ -98,7 +106,7 @@ works while Arciva is open.
 
 If Windows asks about the firewall, allow access in private networks.
 
-On an iPhone, **Share → Add to Home Screen** in Safari makes it look like an application.
+For Android, there is an [app](user-guide/phone.md#app-for-android). On an iPhone, **Share → Add to Home Screen** in Safari makes Arciva look like an application.
 
 ## Help another Arciva
 
@@ -217,5 +225,8 @@ Arciva also makes a [backup of the database](backup.md) every day. `arciva resto
 | Linux | Close Arciva, delete the old program folder and unpack the new package in its place | Delete the program folder and `~/.local/share/applications/arciva.desktop` |
 
 Your photos are in the [data folder](#data), not in the program folder. They stay in both cases. Make a backup before an update. **Settings → Updates** can tell you about new versions.
+
+- **v0.53.0 starts slower once:** it builds the indexes of the library again. With 300,000 photos on a Raspberry Pi 5, this took 18 to 39 seconds. Do not end Arciva meanwhile.
+- **Several computers:** update the server and its [helpers](helpers.md) together. A helper with another version gets no photos.
 
 To build the packages yourself, see [Development setup](backend/dev-guide.md#build-the-desktop-application).

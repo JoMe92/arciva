@@ -60,6 +60,10 @@ def new_state(
         edits=edits,
         rating_basis=getattr(template, "rating_basis", None),
         source_project_id=inherit_source,
+        # Last, as the values above set them to now. Marks that somebody gives an
+        # untouched photo later on the way here would seem to be older than that.
+        marked_at=getattr(template, "marked_at", None),
+        edited_at=getattr(template, "edited_at", None),
     )
 
 

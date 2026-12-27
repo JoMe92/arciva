@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import VirtualizedAssetGrid from '../VirtualizedAssetGrid'
+import { useMayLoad } from '../../../../shared/hooks/useFastScroll'
 import { nextIndex } from '../../../../shared/hooks/useGridFocus'
 
 beforeEach(() => {
@@ -18,6 +19,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+const Tile = ({ item }: { item: number }) => <p>{useMayLoad() ? `photo ${item}` : 'placeholder'}</p>
 const grid = (onScrollMetrics: () => void) => (
   <VirtualizedAssetGrid
     items={Array.from({ length: 100 }, (_, index) => index)}
@@ -26,7 +28,7 @@ const grid = (onScrollMetrics: () => void) => (
     columnWidth={100}
     gap={0}
     itemKey={(item) => item}
-    renderItem={(item, _, passing) => <p>{passing ? 'placeholder' : `photo ${item}`}</p>}
+    renderItem={(item) => <Tile item={item} />}
     onScrollMetrics={onScrollMetrics}
   />
 )

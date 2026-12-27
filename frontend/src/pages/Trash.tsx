@@ -233,7 +233,7 @@ export default function Trash() {
                 openIndex={openIndex}
                 onKeySelect={keyPick}
                 itemKey={(tile) => tile.id}
-                renderItem={(tile, _index, _passing, width) => (
+                renderItem={(tile, _index, width) => (
                   <AssetTile
                     tile={tile}
                     viewMode="grid"

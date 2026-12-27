@@ -2,6 +2,7 @@ package io.github.jome92.arciva.offline
 
 import io.github.jome92.arciva.Cookies
 import io.github.jome92.arciva.data.State
+import java.io.File
 import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
 import okhttp3.mockwebserver.Dispatcher
@@ -44,10 +45,18 @@ class OfflineServerTest {
     private var now = 1_000_000L
     private val owner = object : Owner {
         override var account: String? = null
+        override var ended: String? = null
+        override fun leave() {
+            account = null
+            ended = null
+        }
+
         override fun store(account: String) = AnswerStore(folder.root.resolve(account))
     }
     private var isOther = false
     private var crosses = State.FULL
+    /** What happens between the look for a kept answer and its use. */
+    private var looks = {}
     private val pictures = mutableListOf<Triple<String, Int, Boolean>>()
     private lateinit var offline: OfflineServer
 
@@ -82,11 +91,16 @@ class OfflineServerTest {
             }
         }
         server.start()
+        restart()
+    }
+
+    /** As after a new start of the app: only what is on the phone is known. */
+    private fun restart() {
         val cookies = object : Cookies {
             override fun read() = "session=1"
             override fun write(header: String) = Unit
         }
-        offline = OfflineServer(server.url("").toString().trimEnd('/'), cookies, owner, { now }, { if (isOther) throw IOException() }, { crosses }, { path, bytes, isKept -> pictures += Triple(path, bytes, isKept) }) { changes += it }
+        offline = OfflineServer(server.url("").toString().trimEnd('/'), cookies, owner, { now }, { if (isOther) throw IOException() }, { looks(); crosses }, { path, bytes, isKept -> pictures += Triple(path, bytes, isKept) }) { changes += it }
     }
 
     @After
@@ -292,6 +306,112 @@ class OfflineServerTest {
         now += 11_000
         get("/v1/looks")
         assertEquals(listOf(false, true), changes)
+    }
+
+    /** An exception here would end the app, as it happens in a question of the WebView. */
+    @Test
+    fun `an answer that is deleted at this moment is not there`() {
+        val questions = listOf("/v1/projects", DEVELOPED)
+        val keepAll = {
+            looks = {}
+            get("/auth/me")
+            questions.forEach(::get)
+        }
+        keepAll()
+        // Somebody logs out while the server says that it is busy.
+        status = 503
+        for (path in questions) {
+            meanwhile = { offline.clear() }
+            assertEquals(path, 503 to """{"detail": "No."}""", get(path))
+            meanwhile = {}
+            status = 200
+            keepAll()
+            status = 503
+        }
+        // Or while the answer of before is looked up, because nothing may be asked.
+        crosses = State.NONE
+        for (path in questions) {
+            looks = { offline.clear() }
+            assertEquals(path, 503, get(path).first)
+            crosses = State.FULL
+            status = 200
+            keepAll()
+            crosses = State.NONE
+        }
+    }
+
+    @Test
+    fun `a picture that makes place at this moment is not there`() {
+        get("/auth/me")
+        get(DEVELOPED)
+        crosses = State.NONE
+        assertEquals(200, get(DEVELOPED).first)
+        looks = { owner.store("me").trim(0) }
+        assertEquals(503, get(DEVELOPED).first)
+    }
+
+    @Test
+    fun `an end of the app in the middle of a logout leaves nothing to see`() {
+        get("/auth/me")
+        get("/v1/projects")
+        get(PICTURE)
+        val ends = { place: File ->
+            place.resolve("list").deleteRecursively()
+            throw IOException("The app ends here.")
+        }
+        owner.leave()
+        assertThrows(IOException::class.java) { owner.store("me").clear(ends) }
+        restart()
+        there = false
+        for (account in listOf(null, "other", "me")) {
+            owner.account = account
+            for (path in listOf("/auth/me", "/v1/projects", PICTURE)) assertEquals("$account $path", 503, get(path).first)
+        }
+        // The next start deletes the rest.
+        assertTrue(folder.root.walk().any(File::isFile))
+        folder.root.putAway { true }.forEach { it.deleteRecursively() }
+        assertFalse(folder.root.walk().any(File::isFile))
+    }
+
+    @Test
+    fun `after the account has left, a start without a connection shows the login`() {
+        get("/auth/me")
+        // The app ends before anything is deleted.
+        owner.leave()
+        restart()
+        there = false
+        assertEquals(503, get("/auth/me").first)
+        assertEquals(503, offline.answer("/auth/me", keptFirst = true)!!.status)
+    }
+
+    @Test
+    fun `a login that has ended keeps everything for its account, also after a new start`() {
+        get("/auth/me")
+        get("/v1/projects")
+        status = 401
+        get("/v1/looks")
+        assertNull(owner.account)
+        assertEquals("me", owner.ended)
+        restart()
+        there = false
+        owner.account = "other"
+        assertEquals(503, get("/v1/projects").first)
+        owner.account = "me"
+        assertEquals("[\"first\"]", get("/v1/projects").second)
+        // A logout deletes it, also if the login has ended before.
+        owner.account = null
+        restart()
+        offline.clear()
+        owner.account = "me"
+        assertEquals(503, get("/v1/projects").first)
+    }
+
+    @Test
+    fun `at the start, only what belongs to a known account stays`() {
+        for (name in listOf("me", "ended", "other")) owner.store(name).keep(AnswerStore.Kind.LIST, "/v1/projects", "application/json", ByteArray(3))
+        folder.root.putAway { it.name in setOf("me", "ended") }.forEach { it.deleteRecursively() }
+        assertEquals(setOf("me", "ended"), folder.root.list()!!.toSet())
+        assertNotNull(owner.store("me").find(AnswerStore.Kind.LIST, "/v1/projects"))
     }
 
     @Test

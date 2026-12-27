@@ -83,7 +83,7 @@ describe('grain in the edits', () => {
   })
 
   it('finds the grain of a look, but only if there is any', () => {
-    const look = { name: 'Evening', strength: 0.5, adjustments: { grain: FILM } }
+    const look = { id: 'l1', name: 'Evening', strength: 0.5, adjustments: { grain: FILM } }
     expect(grainOfLook({ look })).toEqual({ name: 'Evening', grain: FILM })
     expect(grainOfLook({ look: { ...look, strength: 0 } })).toBeNull()
     expect(grainOfLook({ look: { ...look, adjustments: {} } })).toBeNull()

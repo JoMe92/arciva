@@ -36,7 +36,6 @@ function open(grain?: QuickFixGrainState, look?: typeof LOOK, compact = false) {
       compact={compact}
       hasSelection
       selectionCount={1}
-      onStartCrop={vi.fn()}
       cropping={false}
       quickFixState={state}
       onQuickFixChange={(updater) => {

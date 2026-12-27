@@ -180,6 +180,7 @@ class Turn(Protocol):
 
     def step(self, label: str) -> Any: ...
     def check(self) -> None: ...
+    async def require_switched_on(self) -> None: ...
     def can_undo(self, **change: Any) -> None: ...
     def show(self, photo_ids: list[str], project_id: str | None = None) -> None: ...
     def open(self, **place: Any) -> None: ...
@@ -353,6 +354,10 @@ async def _show_life(context: Context[Any, Any]) -> None:
 
 
 class _Server(MCPServer):
+    def __init__(self, turn: Turn) -> None:
+        super().__init__("arciva", log_level="WARNING")
+        self._turn = turn
+
     async def call_tool(
         self,
         name: str,
@@ -365,6 +370,8 @@ class _Server(MCPServer):
         finally:
             if signs:
                 signs.cancel()
+            # The program sends on whatever a tool says, also why it failed.
+            await self._turn.require_switched_on()
 
     async def list_tools(self) -> list[Any]:
         tools = await super().list_tools()
@@ -376,7 +383,7 @@ class _Server(MCPServer):
 
 def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
     api = Api(client)
-    server = _Server("arciva", log_level="WARNING")
+    server = _Server(turn)
     tool = server.tool(structured_output=False)
 
     @asynccontextmanager

@@ -46,7 +46,7 @@ beforeEach(() => vi.clearAllMocks())
 
 it('takes the chosen photos over, and only them', async () => {
   show()
-  expect(await screen.findByText(/2 photos chosen of 3 expected/)).toBeInTheDocument()
+  expect(await screen.findByText(/2 photos selected of 3 expected/)).toBeInTheDocument()
   expect(screen.getByText('Brighter')).toBeInTheDocument()
   const assetIds = ['asset-1', 'asset-5']
   fireEvent.click(screen.getByRole('button', { name: 'Mark as picks in the project' }))
@@ -56,7 +56,7 @@ it('takes the chosen photos over, and only them', async () => {
     picked: true,
   })
   fireEvent.click(screen.getByRole('button', { name: 'Make a new project' }))
-  expect(await screen.findByText(/“Norway: selection” has the chosen photos/)).toBeInTheDocument()
+  expect(await screen.findByText(/“Norway: selection” has the selected photos/)).toBeInTheDocument()
   expect(createProject).toHaveBeenCalledWith({ title: 'Norway: selection' })
   expect(linkAssetsToProject).toHaveBeenCalledWith('new', { assetIds, inheritLatest: true })
 })

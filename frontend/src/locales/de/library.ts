@@ -2,6 +2,10 @@ import type { Texts } from '../../shared/i18n'
 
 const texts: Texts = {
   // features/hub/ImageHubBrowser.tsx
+  'The photos are no longer in {title}.': 'Die Fotos sind nicht mehr in {title}.',
+  'Could not take the photos out again. {reason}':
+    'Die Fotos konnten nicht wieder herausgenommen werden. {reason}',
+  'Photos of {day}': 'Fotos vom {day}',
   'Search by meaning': 'Nach Bedeutung suchen',
   Video: 'Video',
   Photo: 'Foto',
@@ -35,7 +39,6 @@ const texts: Texts = {
     'Wähle höchstens {MOST_AT_ONCE} auf einmal aus, zum Beispiel ein Jahr oder einen Ordner.',
   'Shift + R': 'Umschalt + R',
   'Go to {title}': 'Zu „{title}“ gehen',
-  Select: 'Auswählen',
   'Import photos': 'Fotos importieren',
   'Select photos': 'Fotos auswählen',
   'Select all': 'Alle auswählen',
@@ -121,8 +124,8 @@ const texts: Texts = {
   'The import has stopped': 'Der Import ist stehen geblieben',
   '{value} copied to this phone': '{value} auf dieses Handy kopiert',
   '{value} imported': '{value} importiert',
-  'Copying {value} of {photos}': 'Kopieren: {value} von {photos}',
-  'Importing {value} of {photos}': 'Importieren: {value} von {photos}',
+  'Copying the photos…': 'Fotos werden kopiert…',
+  'Importing the photos…': 'Fotos werden importiert…',
   'You can take the card out. The photos are sent with Wi-Fi while Arciva is open. Until then, they are in the app Files.':
     'Du kannst die Karte herausnehmen. Die Fotos werden über WLAN gesendet, während Arciva geöffnet ist. Bis dahin liegen sie in der App „Dateien“.',
   'You can take the card out. The photos are sent with Wi-Fi.':
@@ -148,12 +151,14 @@ const texts: Texts = {
     'Alle anderen Fotos sind fertig. Wenn ein Foto auf der Speicherkarte oder dem Computer richtig aussieht, behalte es dort und importiere es noch einmal.',
   'All other photos are ready.': 'Alle anderen Fotos sind fertig.',
   // features/hub/components/DateTree.tsx
+  '{loaded} of {total} are loaded. You can select all of them once the rest is there.':
+    '{loaded} von {total} sind geladen. Du kannst alle auswählen, sobald der Rest da ist.',
   'Loading dates…': 'Daten werden geladen…',
-  'Failed to load dates': 'Die Daten konnten nicht geladen werden',
+  'The dates could not be loaded. {message}': 'Die Daten konnten nicht geladen werden. {message}',
+  'Dates in {name}': 'Daten in {name}',
   'No dates found': 'Kein Datum gefunden',
-  'No items': 'Keine Einträge',
   // features/hub/components/FolderTree.tsx
-  'Loading folders…': 'Ordner werden geladen…',
+  'Loading the folders…': 'Ordner werden geladen…',
   'The folders could not be loaded. {message}':
     'Die Ordner konnten nicht geladen werden. {message}',
   'No folders yet. Import a folder, and its photos are listed here the way you sorted them.':
@@ -166,10 +171,10 @@ const texts: Texts = {
   'Uploaded photos': 'Hochgeladene Fotos',
   '{done} of {total} uploaded': '{done} von {total} hochgeladen',
   '{value} of {value2}': '{value} von {value2}',
-  'The first photos appear here in a moment. You can go on working, but keep this page open until all are uploaded.':
-    'Die ersten Fotos erscheinen gleich hier. Du kannst weiterarbeiten, aber lass diese Seite geöffnet, bis alle hochgeladen sind.',
-  'Everything is uploaded. The photos appear here one after another.':
-    'Alles ist hochgeladen. Die Fotos erscheinen hier nach und nach.',
+  'The first photos appear here in a moment. You can go on working, but keep Arciva open until all are imported.':
+    'Die ersten Fotos erscheinen gleich hier. Du kannst weiterarbeiten, aber lass Arciva geöffnet, bis alle importiert sind.',
+  'All photos have arrived. They appear here one after another.':
+    'Alle Fotos sind angekommen. Sie erscheinen hier nach und nach.',
   'Show queue': 'Warteschlange anzeigen',
   // features/hub/components/ImportQueueDialog.tsx
   Pause: 'Pause',
@@ -181,16 +186,16 @@ const texts: Texts = {
   'Stop import': 'Import stoppen',
   '1. Upload': '1. Hochladen',
   '{value} of {value2} · {value3} of {value4}': '{value} von {value2} · {value3} von {value4}',
-  '{value} waiting. Keep this page open until all are uploaded.':
-    '{value} in der Warteschlange. Lass diese Seite geöffnet, bis alle hochgeladen sind.',
-  'You can close this page.': 'Du kannst diese Seite schließen.',
+  '{value} waiting. Keep Arciva open until all are uploaded.':
+    '{value} in der Warteschlange. Lass Arciva geöffnet, bis alle hochgeladen sind.',
+  'All have arrived.': 'Alle sind angekommen.',
   'Nothing is being uploaded from this window.':
     'Aus diesem Fenster wird gerade nichts hochgeladen.',
   '2. Prepare on the server': '2. Auf dem Server vorbereiten',
   '{value} waiting': '{value} in der Warteschlange',
   'Nothing is waiting.': 'Die Warteschlange ist leer.',
-  'The server reads each photo and makes its previews. This goes on when the page is closed.':
-    'Der Server liest jedes Foto und erstellt die Vorschau. Das läuft weiter, auch wenn die Seite geschlossen ist.',
+  'The server reads each photo and makes its previews. Nothing is lost if you close Arciva.':
+    'Der Server liest jedes Foto und erstellt die Vorschau. Wenn du Arciva schließt, geht nichts verloren.',
   Now: 'Jetzt',
   'Next: {next} and {value} more': 'Als Nächstes: {next} und {value} weitere',
   'Next: {next}': 'Als Nächstes: {next}',
@@ -213,22 +218,23 @@ const texts: Texts = {
   'All were already in your library': 'Alle waren schon in deiner Mediathek',
   '{n} of them was already in your library': '{n} davon war schon in deiner Mediathek',
   '{n} of them were already in your library': '{n} davon waren schon in deiner Mediathek',
-  'Keep this page open until all photos are uploaded.':
-    'Lass diese Seite geöffnet, bis alle Fotos hochgeladen sind.',
+  'You can go on working: the import continues while this is closed. Only keep Arciva open until all photos are imported.':
+    'Du kannst weiterarbeiten: Der Import läuft weiter, auch wenn diese Karte zu ist. Lass nur Arciva geöffnet, bis alle Fotos importiert sind.',
   'The storage with the originals is not connected. Your photos are safe and continue once it is back.':
     'Der Speicher mit den Originalen ist nicht verbunden. Deine Fotos sind sicher, und es geht weiter, sobald er wieder da ist.',
   'The server is not processing photos at the moment. They are safe and continue once it runs again.':
     'Der Server verarbeitet gerade keine Fotos. Sie sind sicher, und es geht weiter, sobald er wieder läuft.',
-  'Another window or device is still uploading. Keep it open there.':
-    'Ein anderes Fenster oder Gerät lädt noch hoch. Lass Arciva dort geöffnet.',
-  'Everything is uploaded. The photos appear one after another, and you can close this page.':
-    'Alles ist hochgeladen. Die Fotos erscheinen nach und nach, und du kannst diese Seite schließen.',
+  'Another window or device is still importing. Keep Arciva open there.':
+    'Ein anderes Fenster oder Gerät importiert noch. Lass Arciva dort geöffnet.',
+  'All photos have arrived and appear one after another. You can go on working. Nothing is lost if you close Arciva.':
+    'Alle Fotos sind angekommen und erscheinen nach und nach. Du kannst weiterarbeiten. Wenn du Arciva schließt, geht nichts verloren.',
   'The AI now describes them and suggests stars.':
     'Die KI beschreibt sie jetzt und schlägt Sterne vor.',
   Import: 'Import',
   'Prepared photos': 'Vorbereitete Fotos',
-  'Hide import': 'Import ausblenden',
-  'Close import': 'Import schließen',
+  'Do not import': 'Nicht importieren',
+  imported: 'importiert',
+  'Ready ¦ photos': 'Fertig',
   'and {value} more': 'und {value} weitere',
   waiting: 'wartend',
   paused: 'pausiert',
@@ -244,10 +250,8 @@ const texts: Texts = {
   // features/hub/components/PhotoViewer.tsx
   'Add to project (L)': 'Zum Projekt hinzufügen (L)',
   'Only the photo': 'Nur das Foto',
+  'Back to the trash': 'Zurück zum Papierkorb',
   'Change capture date': 'Aufnahmedatum ändern',
-  'Info (I)': 'Info (I)',
-  'Export (E)': 'Exportieren (E)',
-  'Move to trash (Delete)': 'In den Papierkorb (Entf)',
   'Turn left (Shift + R)': 'Links drehen (Umschalt + R)',
   'Turn right (R)': 'Rechts drehen (R)',
   // features/hub/components/PlacePicker.tsx
@@ -259,8 +263,7 @@ const texts: Texts = {
   'Could not load the map. The numbers still show where photos are.':
     'Die Karte konnte nicht geladen werden. Die Zahlen zeigen trotzdem, wo Fotos sind.',
   // features/hub/components/ProjectList.tsx
-  'Loading projects…': 'Projekte werden geladen…',
-  'Failed to load projects. {message}': 'Die Projekte konnten nicht geladen werden. {message}',
+  'Loading the projects…': 'Projekte werden geladen…',
   'No projects found.': 'Keine Projekte gefunden.',
   '{value} • Updated {word}': '{value} • Geändert: {word}',
   'Load more projects': 'Weitere Projekte laden',
@@ -272,9 +275,12 @@ const texts: Texts = {
   'New project…': 'Neues Projekt…',
   // features/hub/components/SimilarViewer.tsx
   'Back to the groups': 'Zurück zu den Gruppen',
+  'Back to the gallery': 'Zurück zur Galerie',
   '{value} of {length} · Suggested': '{value} von {length} · Vorschlag',
-  'Move to the trash (X)': 'In den Papierkorb legen (X)',
-  Marked: 'Markiert',
+  'Select, to move it to the trash later (X)':
+    'Auswählen, um es später in den Papierkorb zu verschieben (X)',
+  'Loading the activity…': 'Aktivität wird geladen…',
+  'Loading the storage at home…': 'Speicher zu Hause wird geladen…',
   Shots: 'Aufnahmen',
   'Show {original_filename}': '{original_filename} anzeigen',
   // features/hub/components/SmartAlbums.tsx
@@ -282,7 +288,9 @@ const texts: Texts = {
   Keep: 'Behalten',
   'The photos stay': 'Die Fotos bleiben',
   'Delete album': 'Album löschen',
-  'Save as album': 'Als Album speichern',
+  'The album “{name}” will be deleted for good. Its photos stay.':
+    'Das Album „{name}“ wird endgültig gelöscht. Seine Fotos bleiben.',
+  'Save as album…': 'Als Album speichern…',
   'Name of the album': 'Name des Albums',
   Replace: 'Ersetzen',
   'The album could not be changed. {message}': 'Das Album konnte nicht geändert werden. {message}',
@@ -302,7 +310,9 @@ const texts: Texts = {
   '{value} The other photos wait until you go on.':
     '{value} Die anderen Fotos warten, bis du den Import fortsetzt.',
   'The server takes no more photos.': 'Der Server nimmt keine Fotos mehr an.',
-  // features/hub/timeLeft.ts
+  // shared/format.ts
+  '{value}k': '{value}k',
+  '{value}M': '{value} Mio.',
   'about {n} minutes left': 'noch etwa {n} Minuten',
   'about {n} minute left': 'noch etwa {n} Minute',
   'about {value} hours left': 'noch etwa {value} Stunden',
@@ -376,7 +386,7 @@ const texts: Texts = {
   'Not saved': 'Nicht gespeichert',
   'Could not open the draft. {message}': 'Der Entwurf konnte nicht geöffnet werden. {message}',
   'To all drafts': 'Zu allen Entwürfen',
-  'Opening the draft…': 'Entwurf wird geöffnet…',
+  'Loading the draft…': 'Entwurf wird geladen…',
   'New page': 'Neue Seite',
   'Duplicate page': 'Seite duplizieren',
   'Move page forward': 'Seite nach vorn',
@@ -417,7 +427,7 @@ const texts: Texts = {
   // pages/Devices.tsx
   'Connect a computer': 'Computer verbinden',
   'Could not load the devices. {message}': 'Die Geräte konnten nicht geladen werden. {message}',
-  'Loading devices…': 'Geräte werden geladen…',
+  'Loading the devices…': 'Geräte werden geladen…',
   'Computers that help': 'Computer, die helfen',
   'None yet. Developing RAW photos and recognising people takes long on a small server. A computer with more power does that several times faster, whenever it is on.':
     'Noch keiner. RAW-Fotos zu entwickeln und Personen zu erkennen dauert auf einem kleinen Server lange. Ein stärkerer Computer macht das um ein Mehrfaches schneller, immer wenn er an ist.',
@@ -458,8 +468,8 @@ const texts: Texts = {
     'Fünf Belichtungen auf Film: −3, −1,5, 0, +1 und +2 Blenden. Das normal belichtete RAW-Foto kann für alle dasselbe sein.',
   'Scan all pictures with the same settings, without automatic corrections.':
     'Scanne alle Bilder mit denselben Einstellungen, ohne automatische Korrekturen.',
-  'Develop a scan of a negative in the film studio first. Other edits of the photos are not used.':
-    'Entwickle den Scan eines Negativs zuerst im Filmstudio. Andere Bearbeitungen der Fotos werden nicht berücksichtigt.',
+  'Develop a scan of a negative first: in a project, under Edit, Film development. Other edits of the photos are not used.':
+    'Entwickle den Scan eines Negativs zuerst: in einem Projekt unter Bearbeiten, Filmentwicklung. Andere Bearbeitungen der Fotos werden nicht berücksichtigt.',
   'Could not save the profile. {saveError}':
     'Das Profil konnte nicht gespeichert werden. {saveError}',
   '2. Result': '2. Ergebnis',
@@ -482,7 +492,7 @@ const texts: Texts = {
   'opened {n} times': '{n}-mal geöffnet',
   'with password': 'mit Passwort',
   'with downloads': 'mit Downloads',
-  '{chosen} chosen so far': 'bisher {chosen} ausgewählt',
+  '{chosen} selected so far': 'bisher {chosen} ausgewählt',
   'Gallery deleted. Its link does not work any more.':
     'Galerie gelöscht. Ihr Link funktioniert nicht mehr.',
   'Selection of {title}': 'Auswahl in {title}',
@@ -495,18 +505,18 @@ const texts: Texts = {
     'Wähle Fotos in der Mediathek oder in einem Projekt aus und dann „Galerie teilen“, um sie anderen per Link zu zeigen.',
   'New selection': 'Neue Auswahl',
   '{finished} of {total} photos are ready.': '{finished} von {total} Fotos sind fertig.',
-  'Only {finished} of {total} photos could be prepared. Delete the gallery, and create it again.':
-    'Nur {finished} von {total} Fotos konnten vorbereitet werden. Lösche die Galerie und erstelle sie neu.',
-  '{n} photo chosen. The selection was sent on {value}.':
+  '{n} photo selected. The selection was sent on {value}.':
     '{n} Foto ausgewählt. Die Auswahl wurde am {value} gesendet.',
-  '{n} photos chosen. The selection was sent on {value}.':
+  '{n} photos selected. The selection was sent on {value}.':
     '{n} Fotos ausgewählt. Die Auswahl wurde am {value} gesendet.',
   'The link does not work any more. Choose <0>Change</0> to open it again.':
     'Der Link funktioniert nicht mehr. Mit <0>Ändern</0> kannst du ihn wieder freigeben.',
   'Delete gallery': 'Galerie löschen',
+  'Delete gallery…': 'Galerie löschen…',
   'The link stops working at once and cannot be brought back. Your photos stay in the library.':
     'Der Link funktioniert dann sofort nicht mehr und lässt sich nicht zurückholen. Deine Fotos bleiben in der Mediathek.',
   'Change gallery': 'Galerie ändern',
+  'Change gallery…': 'Galerie ändern…',
   // pages/Library.tsx
   'Import ¦ do it': 'Importieren',
   'There are no photos or videos in what you chose.':
@@ -572,22 +582,14 @@ const texts: Texts = {
   October: 'Oktober',
   November: 'November',
   December: 'Dezember',
-  'Client: {client}': 'Kunde: {client}',
-  'Year: {year}': 'Jahr: {year}',
-  'Month: {monthLabel}': 'Monat: {monthLabel}',
-  'Project filters': 'Projektfilter',
   'Search projects…': 'Projekte suchen…',
   'All clients': 'Alle Kunden',
   Year: 'Jahr',
   'All years': 'Alle Jahre',
   Month: 'Monat',
   'All months': 'Alle Monate',
-  'Choose tags': 'Tags auswählen',
   'Find tag…': 'Tag suchen…',
   'No tags found': 'Keine Tags gefunden',
-  'Selected tags': 'Ausgewählte Tags',
-  'No tags selected': 'Keine Tags ausgewählt',
-  'No additional filters': 'Keine weiteren Filter',
   'Project moved to the archive.': 'Projekt ins Archiv verschoben.',
   'Project moved back to the projects.': 'Projekt zurück zu den Projekten verschoben.',
   'Unknown error': 'Unbekannter Fehler',
@@ -603,13 +605,17 @@ const texts: Texts = {
     'Die Projekte konnten nicht vom Server geladen werden: {value}',
   'No projects match your current filters.': 'Keine Projekte passen zu deinen Filtern.',
   'The archive is empty': 'Das Archiv ist leer',
-  'Archive projects that are done. They leave the start page and keep their photos. Open the settings of a project on the start page and choose Archive.':
-    'Archiviere Projekte, die abgeschlossen sind. Sie verschwinden von der Startseite und behalten ihre Fotos. Öffne dazu auf der Startseite die Einstellungen eines Projekts und wähle „Archivieren“.',
+  'Archive projects that are done. They leave the start page and keep their photos. Open the menu of a project on the start page and choose Archive.':
+    'Archiviere Projekte, die abgeschlossen sind. Sie verschwinden von der Startseite und behalten ihre Fotos. Öffne dazu auf der Startseite das Menü eines Projekts und wähle „Archivieren“.',
   'All projects are in the archive': 'Alle Projekte sind im Archiv',
   'No projects yet': 'Noch keine Projekte',
   'A project holds the photos of a trip, a client or a day, with their edits. You can also import photos first and sort them into projects later.':
     'Ein Projekt enthält die Fotos einer Reise, eines Kunden oder eines Tages, mit ihren Bearbeitungen. Du kannst Fotos auch zuerst importieren und später in Projekte einsortieren.',
   'New project (N)': 'Neues Projekt (N)',
+  'Search projects (/)': 'Projekte suchen (/)',
+  'More ways to begin': 'Weitere Wege zu beginnen',
+  'Show {n} project': '{n} Projekt anzeigen',
+  'Show {n} projects': '{n} Projekte anzeigen',
   // pages/Share.tsx
   'Import {value}': '{value} importieren',
   '{n} photo could not be read. Please share it again.':
@@ -620,10 +626,10 @@ const texts: Texts = {
     '{value} nicht importiert. Bitte versuche es noch einmal.',
   'The import failed. Please try again.':
     'Der Import ist fehlgeschlagen. Bitte versuche es noch einmal.',
-  'Getting the photos…': 'Fotos werden geholt…',
-  'There are no shared photos. Choose photos in the gallery of your phone and share them with Arciva.':
-    'Es gibt keine geteilten Fotos. Wähle in der Galerie deines Handys Fotos aus und teile sie mit Arciva.',
-  'Importing {done} of {total}…': 'Importieren: {done} von {total}…',
+  'No shared photos': 'Keine geteilten Fotos',
+  'Select photos in the gallery of your phone and share them with Arciva. They appear here.':
+    'Wähle in der Galerie deines Handys Fotos aus und teile sie mit Arciva. Sie erscheinen dann hier.',
+  'Imported photos': 'Importierte Fotos',
   'Only to the library': 'Nur in die Mediathek',
   // pages/SharedGallery.tsx
   'Could not load the photos.': 'Die Fotos konnten nicht geladen werden.',
@@ -633,22 +639,25 @@ const texts: Texts = {
   Clear: 'Aufheben',
   'Could not move the photos.': 'Die Fotos konnten nicht verschoben werden.',
   'Could not compare the photos. {message}': 'Die Fotos konnten nicht verglichen werden. {message}',
+  'Loading people and things…': 'Personen und Dinge werden geladen…',
   'Comparing your photos…': 'Deine Fotos werden verglichen…',
-  '1 group of photos that show nearly the same. Open a photo to look closely, and mark what can go.':
-    '1 Gruppe von Fotos, die fast dasselbe zeigen. Öffne ein Foto, um genau hinzusehen, und markiere, was wegkann.',
-  '{n} groups of photos that show nearly the same. Open a photo to look closely, and mark what can go.':
-    '{n} Gruppen von Fotos, die fast dasselbe zeigen. Öffne ein Foto, um genau hinzusehen, und markiere, was wegkann.',
+  '1 group of photos that show nearly the same. Open a photo to look closely, and select what can go.':
+    '1 Gruppe von Fotos, die fast dasselbe zeigen. Öffne ein Foto, um genau hinzusehen, und wähle aus, was wegkann.',
+  '{n} groups of photos that show nearly the same. Open a photo to look closely, and select what can go.':
+    '{n} Gruppen von Fotos, die fast dasselbe zeigen. Öffne ein Foto, um genau hinzusehen, und wähle aus, was wegkann.',
   'Mark the others': 'Die anderen markieren',
   'Open {original_filename}': '{original_filename} öffnen',
   Suggested: 'Vorschlag',
-  'Move {original_filename} to the trash': '{original_filename} in den Papierkorb legen',
-  '{value} more groups appear when these are done.':
-    'Weitere Gruppen ({value}) erscheinen, wenn du mit diesen fertig bist.',
+  'Keep all': 'Alle behalten',
+  'Keep all photos, and do not show this group again':
+    'Alle Fotos behalten und diese Gruppe nicht mehr anzeigen',
+  'This group is done. All of its photos stay.': 'Diese Gruppe ist erledigt. Alle Fotos bleiben.',
+  'Could not save it. {reason}': 'Das konnte nicht gespeichert werden. {reason}',
+  'Show {n} more group': '{n} weitere Gruppe anzeigen',
+  'Show more groups ({n})': 'Weitere Gruppen anzeigen ({n})',
   'No similar photos': 'Keine ähnlichen Fotos',
   'Several shots of one scene appear here, so that you can keep the best of them.':
     'Hier erscheinen mehrere Aufnahmen derselben Szene, damit du die besten davon behalten kannst.',
-  'Marked photos': 'Markierte Fotos',
-  '{size} marked': '{size} markiert',
   'Moving…': 'Wird verschoben…',
   'The photos are back.': 'Die Fotos sind wieder da.',
   'Could not restore the photos.': 'Die Fotos konnten nicht wiederhergestellt werden.',
@@ -689,7 +698,6 @@ const texts: Texts = {
   'The photos could not be compared with the catalog: {message}':
     'Die Fotos konnten nicht mit dem Katalog verglichen werden: {message}',
   'Looking for {value} in the catalog…': 'Suche nach {value} im Katalog…',
-  'Photos to bring along': 'Fotos zum Übernehmen',
   '{value} found': '{value} gefunden',
   '{known} in the catalog': '{known} im Katalog',
   '{arrived} of them are in Arciva already': '{arrived} davon schon in Arciva',
@@ -742,7 +750,7 @@ const texts: Texts = {
   'Probably the same': 'Wahrscheinlich dasselbe',
   Similar: 'Ähnlich',
   'What you are looking for': 'Wonach du suchst',
-  'These are suggestions. Choose photos and say whether it is the same. Every answer makes the next ones better.':
+  'These are suggestions. Select photos and say whether it is the same. Every answer makes the next ones better.':
     'Das sind Vorschläge. Wähle Fotos aus und sag, ob sie dasselbe zeigen. Mit jeder Antwort werden die nächsten Vorschläge besser.',
   'Not found anywhere else': 'Sonst nirgends gefunden',
   'No other photo comes close enough. Only photos that Arciva has looked at can be found.':
@@ -750,8 +758,6 @@ const texts: Texts = {
   'If the kind was not recognised in another photo':
     'Falls die Art auf einem anderen Foto nicht erkannt wurde',
   'Compare with everything': 'Mit allem vergleichen',
-  'Chosen photos': 'Ausgewählte Fotos',
-  '{size} selected': '{size} ausgewählt',
   'Not {value}': 'Nicht {value}',
   'the same': 'dasselbe',
   'This is {name}': 'Das ist {name}',
@@ -848,8 +854,12 @@ const texts: Texts = {
     'Wähle Alben dieses Handys. Neue Fotos und Videos kommen dann von selbst zu Arciva, auch wenn die App geschlossen ist.',
   'The rules wait. Turn the backup on to use them with this server and this account.':
     'Die Regeln warten. Schalte die Sicherung ein, um sie mit diesem Server und diesem Konto zu verwenden.',
-  'Another account has set up the backup of this phone. Turn it on to use its albums with your account.':
-    'Ein anderes Konto hat die Sicherung dieses Telefons eingerichtet. Schalte sie ein, um ihre Alben mit deinem Konto zu verwenden.',
+  'Another account backs up this phone at the moment. If you turn on the backup for your account, theirs waits until they turn it on again.':
+    'Ein anderes Konto sichert dieses Handy gerade. Wenn du die Sicherung für dein Konto einschaltest, wartet die andere, bis sie dort wieder eingeschaltet wird.',
+  'Another account backs up this phone at the moment. With this rule, you turn on the backup for your account, and theirs waits until they turn it on again.':
+    'Ein anderes Konto sichert dieses Handy gerade. Mit dieser Regel schaltest du die Sicherung für dein Konto ein, und die andere wartet, bis sie dort wieder eingeschaltet wird.',
+  'Update the app to see and change the rules of the backup here.':
+    'Aktualisiere die App, um die Regeln der Sicherung hier zu sehen und zu ändern.',
   'Sending now': 'Wird gerade gesendet',
   '{photos} on this phone belong to no rule and are not backed up.':
     '{photos} auf diesem Handy gehören zu keiner Regel und werden nicht gesichert.',

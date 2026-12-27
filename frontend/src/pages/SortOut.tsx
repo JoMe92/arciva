@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { AppHeader, BottomNav } from '../components/AppNav'
 import EmptyState from '../components/EmptyState'
+import Loading from '../components/Loading'
 import PageTitle from '../components/PageTitle'
 import { SparkIcon } from '../features/ai/SparkIcon'
 import OneByOne from '../features/hub/components/OneByOne'
@@ -208,14 +209,12 @@ export default function SortOut() {
           ) : error ? (
             <div className="m-auto text-center text-body">
               <p role="alert">{error.message}</p>
-              <button type="button" onClick={() => void refetch()} className="btn btn--plain">
+              <button type="button" onClick={() => void refetch()} className="btn btn--secondary">
                 {t('Try again')}
               </button>
             </div>
           ) : (
-            <p role="status" className="m-auto text-body text-text-muted">
-              {t('Loading…')}
-            </p>
+            <Loading>{t('Loading the groups…')}</Loading>
           )}
         </div>
       </main>

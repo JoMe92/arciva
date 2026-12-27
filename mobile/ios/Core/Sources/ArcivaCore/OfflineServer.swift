@@ -121,6 +121,12 @@ public final class OfflineServer: @unchecked Sendable {
         }
     }
 
+    /// Whether there is an answer to this without the server.
+    public func has(_ path: String) -> Bool {
+        guard let kind = Self.kind(of: path), let store else { return false }
+        return store.has(kind, Self.key(of: path))
+    }
+
     /// Brings the lists of a project up to date, after something was changed in it.
     public func refresh(_ prefix: String) async throws {
         let lists = store?.lists().filter { $0 == prefix || $0.hasPrefix(prefix + "/") || $0.hasPrefix(prefix + "?") }

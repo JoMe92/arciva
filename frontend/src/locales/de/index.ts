@@ -5,6 +5,7 @@ import devices from './devices'
 import library from './library'
 import phone from './phone'
 import fromServer from './server'
+import sharing from './sharing'
 import sorting from './sorting'
 import start from './start'
 import visitor from './visitor'
@@ -23,6 +24,7 @@ export default {
     ...sorting,
     ...creations,
     ...assistant,
+    ...sharing,
   },
   fromServer,
 }

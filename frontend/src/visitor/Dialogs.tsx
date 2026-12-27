@@ -1,5 +1,6 @@
 import { useId, useState } from 'react'
 import { createPortal } from 'react-dom'
+import Field from '../components/Field'
 import ModalShell from '../components/modals/ModalShell'
 import { count, t } from '../shared/i18n'
 import type { Visit } from './useGallery'
@@ -11,7 +12,7 @@ function useSending(send: () => Promise<void>) {
   return {
     pending,
     error: error ? (
-      <p role="alert" className="field-error">
+      <p role="alert" className="message message--danger">
         {error}
       </p>
     ) : null,
@@ -48,20 +49,21 @@ export function NameDialog({ visit, sender }: { visit: Visit; sender?: string })
             ? t('So that {sender} knows whose selection and comments these are.', { sender })
             : t('So that the photographer knows whose selection and comments these are.')}
         </p>
-        <label className="field-label">
-          {t('Name')}
-          <input
-            autoFocus
-            autoComplete="name"
-            maxLength={60}
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            className="field"
-          />
-          <span className="field-hint">
-            {t('Others with this link see it beside your comments. No account is needed.')}
-          </span>
-        </label>
+        <Field
+          label={t('Name')}
+          hint={t('Others with this link see it beside your comments. No account is needed.')}
+        >
+          {(field) => (
+            <input
+              autoFocus
+              autoComplete="name"
+              maxLength={60}
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              {...field}
+            />
+          )}
+        </Field>
         {error}
       </form>
     </ModalShell>,
@@ -86,7 +88,7 @@ export function SendDialog({
   })
   return createPortal(
     <ModalShell
-      title={count(chosen, 'Send {n} chosen photo', 'Send {n} chosen photos')}
+      title={count(chosen, 'Send {n} selected photo', 'Send {n} selected photos')}
       onClose={onClose}
       closeDisabled={pending}
       formId={formId}
@@ -99,16 +101,17 @@ export function SendDialog({
             'Afterwards, your selection cannot be changed, unless the photographer allows it again. Comments stay possible.'
           )}
         </p>
-        <label className="field-label">
-          {t('Message (optional)')}
-          <textarea
-            rows={4}
-            maxLength={2000}
-            value={message}
-            onChange={(event) => setMessage(event.target.value)}
-            className="field"
-          />
-        </label>
+        <Field label={t('Message (optional)')}>
+          {(field) => (
+            <textarea
+              rows={4}
+              maxLength={2000}
+              value={message}
+              onChange={(event) => setMessage(event.target.value)}
+              {...field}
+            />
+          )}
+        </Field>
         {error}
       </form>
     </ModalShell>,

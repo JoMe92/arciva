@@ -42,6 +42,8 @@ A right-click shows what you can do, with the shortcut beside it:
 | `Shift` with an arrow key, `Home` or `End` | Select all photos on the way (grid) |
 | `Enter` | Open the photo (grid) |
 | `F` | Show only the photo |
+| `Z`, or a double click | Show every pixel (100 %), and back to the whole photo |
+| `+` / `-` | Zoom in / zoom out |
 | `I` | Info |
 | `1` to `5` | Stars. The same key again removes them |
 | `Shift`+`1` to `5` | Stars, and on to the next photo |
@@ -49,7 +51,7 @@ A right-click shows what you can do, with the shortcut beside it:
 | `P` / `X` | Pick / reject. The same key again takes it back |
 | `U` | Remove pick and reject |
 | `6` `7` `8` `9` | Red, yellow, green, blue label. The same key again removes it. Purple has no key |
-| `N` | Open or leave the [film studio](film.md) |
+| `N` | [Film development](film.md), if **Analog photography** is switched on |
 | `Q` | Edit the photo |
 | `Shift`+`Q` | Automatic corrections for all photos (grid) |
 | `B` (hold) | Show the photo without edits |
@@ -105,6 +107,10 @@ While cropping: arrow keys move the frame, `Shift` with arrow keys changes its s
 | Key | Effect |
 | --- | --- |
 | `/` | Search |
+| Arrow keys, `Home`, `End` | Move between the photos, once one of them has the focus (`Tab` or a click) |
+| `Enter` | Open the photo |
+| `Space` | Select the photo |
+| `Shift` with an arrow key | Select all photos on the way |
 | `Ctrl`+`A` | Select all photos |
 | `L` | Add the selected photos to a project |
 | `E` | Export the selected photos |

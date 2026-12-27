@@ -141,8 +141,21 @@ async function phonesBefore(
   return low
 }
 
-const MONTHS = (month: number) =>
-  new Date(2024, month - 1, 1).toLocaleString('en-US', { month: 'long' })
+/** As the server names them in its answers. The interface translates them itself. */
+const MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+]
 
 async function bucketsOf(
   lib: Library,
@@ -163,7 +176,7 @@ async function bucketsOf(
         key: `${year}-${two(value)}`,
         year,
         month: value,
-        label: `${MONTHS(value)} ${year}`,
+        label: `${MONTHS[value - 1]} ${year}`,
         asset_count: n,
       }
     return {
@@ -171,7 +184,7 @@ async function bucketsOf(
       year,
       month,
       day: value,
-      label: `${MONTHS(month).slice(0, 3)} ${two(value)}, ${year}`,
+      label: `${MONTHS[month - 1].slice(0, 3)} ${two(value)}, ${year}`,
       asset_count: n,
     }
   })

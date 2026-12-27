@@ -213,7 +213,7 @@ export function MobileGridToolbar({
           <button
             type="button"
             onClick={onCompare}
-            className="h-11 rounded-full px-3 font-semibold text-[var(--primary-strong,#8A5237)] max-[380px]:px-2"
+            className="btn btn--plain btn--compact min-h-control px-2"
           >
             {t('Compare')}
           </button>
@@ -223,7 +223,7 @@ export function MobileGridToolbar({
             type="button"
             onClick={onSelectAll}
             disabled={complete && selectedCount >= (count ?? 0)}
-            className="h-11 rounded-full px-3 font-semibold text-[var(--text,#1F1E1B)] disabled:opacity-40"
+            className="btn btn--plain btn--compact min-h-control px-2"
           >
             {t('Select all')}
           </button>
@@ -234,7 +234,7 @@ export function MobileGridToolbar({
               type="button"
               onClick={onImport}
               aria-label={t('Import', undefined, 'do it')}
-              className="inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-3 font-semibold text-[var(--text,#1F1E1B)] max-[400px]:px-0"
+              className="btn btn--plain btn--compact min-h-control min-w-11 px-2 max-[400px]:px-0"
             >
               <ImportIcon className="h-4 w-4" aria-hidden="true" />
               <span className="max-[400px]:hidden">{t('Import', undefined, 'do it')}</span>
@@ -246,7 +246,7 @@ export function MobileGridToolbar({
           onClick={onToggleSelecting}
           aria-pressed={selecting}
           disabled={!count}
-          className="inline-flex h-11 min-w-[72px] items-center justify-center rounded-full px-3 font-semibold text-[var(--text,#1F1E1B)] disabled:opacity-40"
+          className="btn btn--plain btn--compact min-h-control px-2"
         >
           {selecting ? t('Done') : t('Select')}
         </button>
@@ -314,7 +314,7 @@ export function CullingBar({
           : t('Use AI ratings for {photos}', { photos })
       }
       title={suggestion ? suggestionLabel(suggestion) : t('Your own ratings stay')}
-      className={`inline-flex h-9 items-center justify-center gap-1 whitespace-nowrap rounded-full border border-dashed border-[var(--ai,#2C5B58)] px-2.5 text-[13px] font-semibold text-[var(--ai,#2C5B58)] hover:bg-[var(--surface-hover,#F4EBDD)] pointer-coarse:h-11 ${className}`}
+      className={`btn btn--ai btn--compact whitespace-nowrap px-2.5 pointer-coarse:min-h-control ${className}`}
     >
       <SparkIcon className="h-3.5 w-3.5" />
       {suggestion ? (

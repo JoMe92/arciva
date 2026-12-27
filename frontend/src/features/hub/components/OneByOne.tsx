@@ -203,13 +203,13 @@ export default function OneByOne({
         ) : problem ? (
           <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-body">
             <p role="alert">{problem}</p>
-            <button type="button" onClick={load} className="btn btn--photo">
+            <button type="button" onClick={load} className="btn btn--photo border-white/40">
               {t('Try again')}
             </button>
           </div>
         ) : remaining === null ? (
           <p role="status" className="flex h-full items-center justify-center text-body">
-            {t('Loading…')}
+            {t('Loading the photos…')}
           </p>
         ) : (
           <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-body">

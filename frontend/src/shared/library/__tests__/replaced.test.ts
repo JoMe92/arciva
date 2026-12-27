@@ -86,11 +86,12 @@ describe('a file that another app has changed', () => {
   it('leaves what the new content has already', async () => {
     replaced()
     link(P, TWO, { rating: 2 })
+    change('link', P, TWO)
     const { settleReplaced } = await start()
     await settleReplaced([ONE], true)
     expect(links(TWO)).toEqual([{ project: P, rating: 2, flag: null, editsJson: EDITS }])
-    // It is in the project already, so nobody has to put it there.
-    expect(kinds(TWO)).toEqual(['phone-edits', 'phone-marks', 'version'])
+    // It is on its way into the project already, so that is not said twice.
+    expect(kinds(TWO)).toEqual(['link', 'phone-edits', 'phone-marks', 'version'])
   })
 
   it('drops the edits if the user wants that', async () => {

@@ -4,8 +4,9 @@ import type { Texts } from '../../shared/i18n'
 const texts: Texts = {
   // features/ai/ConsentChoice.tsx
   'May the AI look at photos of your phone?': 'Darf die KI Fotos von deinem Handy ansehen?',
-  'It then describes and rates them, and suggests which ones you could delete. A small version of each photo is sent to {company} and counts towards your plan.':
-    'Sie beschreibt und bewertet sie dann und schlägt vor, welche du löschen könntest. Eine kleine Version jedes Fotos geht an {company} und zählt zu deinem Abo.',
+  'The AI can describe and rate the photos of your phone, and suggest which ones you could delete. A small version of each photo is then sent to {company} and counts towards your plan.':
+    'Die KI kann die Fotos deines Handys beschreiben und bewerten und vorschlagen, welche du löschen könntest. Eine kleine Version jedes Fotos geht dann an {company} und zählt zu deinem Abo.',
+  'Loading the groups…': 'Gruppen werden geladen…',
   'Photos of the phone stay on your server.': 'Fotos vom Handy bleiben auf deinem Server.',
   'Yes, without screenshots and documents': 'Ja, ohne Screenshots und Dokumente',
   'They can show accounts, chats and codes. Arciva finds them on your server.':

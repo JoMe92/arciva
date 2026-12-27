@@ -25,7 +25,7 @@ import {
 } from './components/icons'
 import { t } from '../../shared/i18n'
 import { countPhotos } from '../../shared/countPhotos'
-import { newProjectLabel } from './components/photoActions'
+import { addToProjectLabel, newProjectLabel } from './components/photoActions'
 
 const ICON = 'h-5 w-5'
 
@@ -216,7 +216,7 @@ export function buildPhotoMenu(actions: PhotoActions, photos = 1): MenuItem[] {
     [
       {
         key: 'to-project',
-        label: t('Add to project…'),
+        label: addToProjectLabel(photos),
         icon: <FolderPlusIcon className={ICON} />,
         onSelect: onToProject && (() => onToProject(false)),
       },

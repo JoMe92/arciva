@@ -40,6 +40,7 @@ beforeEach(() => {
   calls = []
   status = {
     enabled: true,
+    account: 'user',
     mobileData: false,
     permitted: true,
     completedAt: 0,
@@ -170,16 +171,6 @@ it('starts rules of another server only when the user confirms them', async () =
   expect(calls.map(([method]) => method)).not.toContain('change')
 })
 
-it('does not show the projects of another account', async () => {
-  status.account = 'somebody-else'
-  show()
-  expect(await screen.findByText(/^Another account has set up the backup/)).toBeInTheDocument()
-  expect(screen.queryByRole('region', { name: 'Everyday' })).toBeNull()
-  expect(screen.getByRole('switch')).not.toBeChecked()
-  fireEvent.click(screen.getByRole('switch'))
-  await waitFor(() => expect(calls.map(([method]) => method)).toContain('confirmRules'))
-})
-
 it('shows the simple backup of an app without rules', async () => {
   delete status.rules
   show()
@@ -256,7 +247,7 @@ it('leads to sorting out, if the server can do it and has photos of a phone', as
   })
   const { unmount } = show()
   const card = await screen.findByRole('region', { name: 'Sort out phone photos' })
-  expect(card).toHaveTextContent('40 photos from your phone in Arciva, 1.00 GB.')
+  expect(card).toHaveTextContent('40 photos from your phone in Arciva, 1 GB.')
   expect(card).toHaveTextContent('The AI suggests to delete 6 photos.')
   expect(within(card).getByRole('link')).toHaveAttribute('href', '/sort-out')
   unmount()
@@ -283,4 +274,55 @@ it('asks about the AI after the first rule only', async () => {
   show()
   await add('Set up the backup')
   expect(askAboutPhoneAi).toHaveBeenCalledOnce()
+})
+
+const anotherAccount = () => {
+  // What the app says while somebody else backs up this phone.
+  status = {
+    ...status,
+    enabled: false,
+    account: null,
+    othersBackup: true,
+    rules: [rule({ project: null, title: null, done: 0, waiting: 10, waitsFor: 'not-connected' })],
+  }
+}
+
+it('offers the albums of another account without its projects', async () => {
+  anotherAccount()
+  show()
+  expect(await screen.findByText(/^Another account backs up this phone/)).toBeInTheDocument()
+  expect(screen.getByRole('switch')).not.toBeChecked()
+  expect(screen.queryByText(/Everyday/)).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Add rule' }))
+  const dialog = within(await screen.findByRole('dialog'))
+  fireEvent.click(dialog.getByLabelText(/Camera/))
+  expect(dialog.getByText('Moves here from “Only back up”')).toBeInTheDocument()
+  fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }))
+  fireEvent.click(screen.getByRole('switch'))
+  await waitFor(() => expect(calls.map(([method]) => method)).toContain('confirmRules'))
+})
+
+it.each([undefined, 'somebody-else'])(
+  'shows no rules if an app does not say that they are of this account (%s)',
+  async (account) => {
+    status.account = account
+    status.done = 7
+    status.failed = [{ name: 'private.mp4', reason: 'Not a film.' }]
+    show()
+    expect(
+      await screen.findByText(account ? /^Another account backs up/ : /^Update the app/)
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/Everyday|private/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Free up space' })).toBeNull()
+  }
+)
+
+it('takes the first account back to its own rules', async () => {
+  anotherAccount()
+  // The app has kept them, and waits for the switch.
+  status.othersBackup = false
+  status.rules = [rule({ waitsFor: 'not-connected' })]
+  show()
+  expect(await screen.findByRole('region', { name: 'Everyday' })).toBeInTheDocument()
+  expect(screen.getByText(/^The rules wait/)).toBeInTheDocument()
 })

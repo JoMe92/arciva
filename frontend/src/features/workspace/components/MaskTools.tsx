@@ -1,4 +1,6 @@
 import React, { useState } from 'react'
+import SegmentedChoice from '../../../components/SegmentedChoice'
+import SwitchRow from '../../../components/SwitchRow'
 import { MASK_NAMES, MAX_MASK_PARTS } from '../layers/layerState'
 import type { Layer, MaskPart, MaskType } from '../layers/types'
 import type { LocalEdits } from '../layers/useLocalEdits'
@@ -273,19 +275,16 @@ function PartOptions({
       ) : null}
       {part.type === 'image' ? (
         <>
-          <div role="group" aria-label={t('Tapping')} className="grid grid-cols-2 gap-2">
-            {[false, true].map((erase) => (
-              <button
-                key={String(erase)}
-                type="button"
-                aria-pressed={local.erase === erase}
-                onClick={() => local.setErase(erase)}
-                className={`${BUTTON} ${local.erase === erase ? CHOSEN : ''}`}
-              >
-                {erase ? t('Take away') : t('Add to object')}
-              </button>
-            ))}
-          </div>
+          <SegmentedChoice
+            label={t('Tapping')}
+            name="tapping"
+            options={[
+              { value: 'add', label: t('Add to object') },
+              { value: 'erase', label: t('Take away') },
+            ]}
+            value={local.erase ? 'erase' : 'add'}
+            onChange={(value) => local.setErase(value === 'erase')}
+          />
           <div role="group" aria-label={t('Size of the object')} className="grid grid-cols-2 gap-2">
             {([-1, 1] as const).map((by) => (
               <button
@@ -331,16 +330,12 @@ function PartOptions({
           {slider(t('Soft edge'), part.feather, (feather) => ({ feather }), 0.06)}
         </>
       ) : null}
-      <label className="flex min-h-8 items-center gap-2 text-xs font-medium pointer-coarse:min-h-11">
-        <input
-          type="checkbox"
-          checked={part.invert ?? false}
-          disabled={disabled}
-          onChange={(event) => local.changePart(at, { ...part, invert: event.target.checked })}
-          className="h-4 w-4 accent-primary"
-        />
-        {t('Invert')}
-      </label>
+      <SwitchRow
+        label={t('Invert')}
+        checked={part.invert ?? false}
+        disabled={disabled}
+        onChange={(invert) => local.changePart(at, { ...part, invert })}
+      />
     </section>
   )
 }

@@ -14,6 +14,7 @@ import io.github.jome92.arciva.backup.BackupSettings
 import io.github.jome92.arciva.backup.GalleryState
 import io.github.jome92.arciva.backup.PhoneLibrary
 import io.github.jome92.arciva.backup.PhoneMedia
+import io.github.jome92.arciva.backup.RuleOwners
 import io.github.jome92.arciva.backup.SourceFile
 import io.github.jome92.arciva.backup.FileOrigin
 import io.github.jome92.arciva.library.BackupLibrary
@@ -428,8 +429,9 @@ class LibraryTest {
     @Test
     fun followsTheGalleryWithoutReadingAllOfIt() {
         assumeTrue(Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
-        val rules = BackupSettings(context).rules
-        BackupSettings(context).rules = emptyList()
+        val settings = BackupSettings(context)
+        val rules = settings.rulesFor(RuleOwners.PHONE)
+        settings.save(RuleOwners.PHONE, emptyList())
         for (permission in PhoneMedia.permissions()) {
             InstrumentationRegistry.getInstrumentation().uiAutomation.grantRuntimePermission(context.packageName, permission)
         }
@@ -462,7 +464,7 @@ class LibraryTest {
             assertFalse(refresh().whole)
         } finally {
             pictures.forEach { context.contentResolver.delete(it, null, null) }
-            BackupSettings(context).rules = rules
+            settings.save(RuleOwners.PHONE, rules)
         }
     }
 

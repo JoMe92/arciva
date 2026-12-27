@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import ModalShell from '../../components/modals/ModalShell'
+import Loading from '../../components/Loading'
 import { linkAssetsToProject, updateAssetInteractions } from '../../shared/api/assets'
 import { requireBase } from '../../shared/api/base'
 import { fetchSelection, reopenSelection, type Gallery } from '../../shared/api/galleries'
@@ -51,7 +52,7 @@ export function GallerySelectionDialog({
       return project
     },
     onSuccess: ({ title }) => {
-      setDone(t('The project “{title}” has the chosen photos.', { title }))
+      setDone(t('The project “{title}” has the selected photos.', { title }))
       void queryClient.invalidateQueries({ queryKey: ['projects'] })
     },
   })
@@ -71,15 +72,11 @@ export function GallerySelectionDialog({
       subtitle={gallery.title}
       onClose={onClose}
       closeDisabled={busy}
-      footerRight={
-        <button type="button" onClick={onClose} disabled={busy} className="btn btn--secondary">
-          {t('Close')}
-        </button>
-      }
+      done
     >
       {!selection ? (
         query.error ? null : (
-          <p role="status">{t('Loading the selection…')}</p>
+          <Loading>{t('Loading the selection…')}</Loading>
         )
       ) : (
         <div className="space-y-4">
@@ -87,19 +84,19 @@ export function GallerySelectionDialog({
             {gallery.selection_limit
               ? selection.sent_at
                 ? t(
-                    '{value} chosen of {selection_limit} expected. The visitors have sent their selection.',
+                    '{value} selected of {selection_limit} expected. The visitors have sent their selection.',
                     { value: countLabel(chosen.length), selection_limit: gallery.selection_limit }
                   )
                 : t(
-                    '{value} chosen of {selection_limit} expected. The visitors have not sent their selection yet, so it can still change.',
+                    '{value} selected of {selection_limit} expected. The visitors have not sent their selection yet, so it can still change.',
                     { value: countLabel(chosen.length), selection_limit: gallery.selection_limit }
                   )
               : selection.sent_at
-                ? t('{value} chosen. The visitors have sent their selection.', {
+                ? t('{value} selected. The visitors have sent their selection.', {
                     value: countLabel(chosen.length),
                   })
                 : t(
-                    '{value} chosen. The visitors have not sent their selection yet, so it can still change.',
+                    '{value} selected. The visitors have not sent their selection yet, so it can still change.',
                     { value: countLabel(chosen.length) }
                   )}
           </p>
@@ -130,7 +127,7 @@ export function GallerySelectionDialog({
               </button>
             </div>
           ) : null}
-          {selection.sent_at ? (
+          {selection.sent_at && !gallery.on_host ? (
             <button
               type="button"
               disabled={busy}
@@ -141,7 +138,7 @@ export function GallerySelectionDialog({
             </button>
           ) : null}
           {selection.photos.length ? (
-            <ul aria-label={t('Chosen photos and notes')} className="space-y-2">
+            <ul aria-label={t('Selected photos and notes')} className="space-y-2">
               {selection.photos.map((photo) => (
                 <li key={photo.number} className="flex items-start gap-3">
                   <img
@@ -151,7 +148,9 @@ export function GallerySelectionDialog({
                     className="h-20 w-20 flex-shrink-0 rounded-lg bg-sand-100 object-cover"
                   />
                   <div className="min-w-0 text-body">
-                    <p className="font-semibold">{photo.chosen ? t('Chosen') : t('Not chosen')}</p>
+                    <p className="font-semibold">
+                      {photo.chosen ? t('Selected') : t('Not selected')}
+                    </p>
                     {photo.note ? (
                       <p className="whitespace-pre-line break-words">{photo.note}</p>
                     ) : null}

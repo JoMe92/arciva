@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { matchPath, useLocation } from 'react-router-dom'
+import List, { ListRow } from '../../../components/List'
 import ModalShell from '../../../components/modals/ModalShell'
 import { PageNotice } from '../../../components/PageNotices'
 import { reprocessAsset } from '../../../shared/api/assets'
@@ -117,14 +118,11 @@ function DamagedPhotosDialog({ photos, onClose }: { photos: DamagedPhoto[]; onCl
               )
             : t('All other photos are ready.')}
         </p>
-        <ul className="divide-y divide-border rounded-card border border-border">
+        <List>
           {photos.map((photo) => (
-            <li key={photo.asset_id} className="px-4 py-2">
-              <p className="break-words text-body font-semibold">{photo.name}</p>
-              <p className="text-footnote text-text-muted">{problemWith(photo)}</p>
-            </li>
+            <ListRow key={photo.asset_id} title={photo.name} detail={problemWith(photo)} />
           ))}
-        </ul>
+        </List>
         {again.error ? (
           <p role="alert" className="message message--danger">
             {again.error.message}

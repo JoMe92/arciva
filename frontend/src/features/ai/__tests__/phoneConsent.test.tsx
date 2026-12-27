@@ -71,9 +71,8 @@ const choice = (name: RegExp) => screen.findByRole('radio', { name })
 it('allows phone photos only when it is saved, and offers those from before', async () => {
   show(<AiSettings />)
   expect(await choice(/^No/)).toBeChecked()
-  expect(screen.getByRole('group', { name: /photos of your phone/ })).toHaveTextContent(
-    'sent to Anthropic'
-  )
+  expect(screen.getByRole('group', { name: /photos of your phone/ })).toBeInTheDocument()
+  expect(screen.getByText(/is then sent to Anthropic/)).toBeInTheDocument()
   fireEvent.click(await choice(/^Yes, without/))
   expect(sent).toEqual([])
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
@@ -107,13 +106,13 @@ it('has no choice with an older server, or while the AI is off', async () => {
   features = []
   delete state.phone
   const { unmount } = show(<AiSettings />)
-  await screen.findByRole('button', { name: 'Turn off' })
+  await screen.findByRole('button', { name: 'Turn off AI' })
   expect(screen.queryByRole('radio')).toBeNull()
   unmount()
   features = ['phone-ai']
   state.enabled = false
   show(<AiSettings />)
-  await screen.findByRole('button', { name: 'Turn on' })
+  await screen.findByRole('button', { name: 'Turn on AI' })
   expect(screen.queryByRole('radio')).toBeNull()
 })
 

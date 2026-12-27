@@ -39,11 +39,15 @@ Name, client, description and tags of a project SHALL be saved when changed on t
 - **THEN** the user sees a message and the previous details
 
 ### Requirement: Filters only for projects
-The list of projects and the archive SHALL offer filters only if there are projects to filter or a filter is active.
+The list of projects and the archive SHALL offer a search and filters only if there are projects to filter or a filter is active. The search SHALL be visible without another step. The filters SHALL open above the page, a sheet on compact screens, and name the number of projects that are left.
 
 #### Scenario: Empty archive
 - **WHEN** a user opens an archive without projects
-- **THEN** no filters are offered
+- **THEN** no search and no filters are offered
+
+#### Scenario: Search by name
+- **WHEN** a user types a part of a name on the start page and presses Enter
+- **THEN** the first project that fits opens
 
 #### Scenario: Active filter
 - **WHEN** a user filters the projects by client and closes the filters

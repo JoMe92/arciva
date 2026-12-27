@@ -22,11 +22,16 @@ For those who build parts 1 to 3 at the same time. [design.md](design.md) says w
 
 | Field | Content |
 | --- | --- |
+| `account` | Whose backup it is, if it is on. `null` if it is off for the account that uses the app |
+| `othersBackup` | True if the backup is on for another account |
+| `offer` | True if `rules` are only the albums of another account, because this one never had rules. The first `saveRule` without an `id` then begins a list of its own and turns the backup on, as it does without rules |
 | `rules` | The rules, see below. **Missing means that the app knows no rules**, such as the one for iPhone. The interface then shows the backup as today |
 | `albums[].rule` | ID of the rule that has the album |
 | `uncovered` | Number of photos that no rule covers |
 | `tooLarge` | `[{name, size}]`, files over the limit of the server. They are not in `failed` |
 | `limitBytes` | The limit of the server for one file |
+
+**Several accounts on one phone.** `status`, `ArcivaPhone.photos` and `backedUp` answer only for the account that uses the app: its rules, counts, failures and the file that is sent. The albums belong to the phone. Each account keeps its own rules, but only one backup is on. Who has no rules yet is offered the albums of the last rules, with `project` and `title` `null`. Only `confirmRules`, `change` with `enabled`, and the first own rule turn the backup on for this account, and that of the other one then waits. Changing and removing rules never touches the backup of another account, and removed rules are not offered again. An app without `account` does not say whose rules these are: the interface then compares the `account` of `ArcivaPhone.photos`, and without a match it shows no rules, counts or failures (`backupFor` in `frontend/src/shared/backup.ts`).
 
 A rule in `rules`:
 

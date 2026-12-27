@@ -1,20 +1,16 @@
+import Loading from '../../../components/Loading'
 import React from 'react'
 import { withBase } from '../../../shared/api/base'
 import type { ImageHubProject } from '../../../shared/api/hub'
 import { countLabel } from '../utils'
-import { LOCALE } from '../../../shared/language'
 import { t } from '../../../shared/i18n'
-
-const DATE_FULL_FORMAT = new Intl.DateTimeFormat(LOCALE, {
-  year: 'numeric',
-  month: 'short',
-  day: 'numeric',
-})
+import { formatDate } from '../../../shared/format'
 
 type ProjectListProps = {
   projects: ImageHubProject[]
   isLoading: boolean
   error: Error | null
+  onRetry: () => void
   activeProjectId: string | null
   onSelectProject: (id: string) => void
   hasMore: boolean
@@ -26,6 +22,7 @@ export default function ProjectList({
   projects,
   isLoading,
   error,
+  onRetry,
   activeProjectId,
   onSelectProject,
   hasMore,
@@ -33,14 +30,15 @@ export default function ProjectList({
   isFetchingMore,
 }: ProjectListProps) {
   if (isLoading) {
-    return (
-      <div className="p-4 text-xs text-[var(--text-muted,#6B645B)]">{t('Loading projects…')}</div>
-    )
+    return <Loading>{t('Loading the projects…')}</Loading>
   }
   if (error) {
     return (
-      <div className="p-4 text-xs text-[var(--danger,#C73A37)]">
-        {t('Failed to load projects. {message}', { message: error.message })}
+      <div role="alert" className="message message--danger m-4">
+        <p>{t('Could not load the projects. {message}', { message: error.message })}</p>
+        <button type="button" onClick={onRetry} className="btn btn--secondary mt-2">
+          {t('Try again')}
+        </button>
       </div>
     )
   }
@@ -76,9 +74,7 @@ export default function ProjectList({
                   <div className="text-xs text-[var(--text-muted,#6B645B)]">
                     {t('{value} • Updated {word}', {
                       value: countLabel(project.asset_count),
-                      word: project.updated_at
-                        ? DATE_FULL_FORMAT.format(new Date(project.updated_at))
-                        : '—',
+                      word: formatDate(project.updated_at),
                     })}
                   </div>
                 </div>
@@ -93,7 +89,7 @@ export default function ProjectList({
             type="button"
             onClick={onLoadMore}
             disabled={isFetchingMore}
-            className={`rounded border border-[var(--border,#E1D3B9)] px-3 py-1.5 text-xs ${isFetchingMore ? 'opacity-60' : ''}`}
+            className="btn btn--secondary btn--compact"
           >
             {isFetchingMore ? t('Loading…') : t('Load more projects')}
           </button>

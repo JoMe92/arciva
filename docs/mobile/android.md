@@ -23,6 +23,7 @@ Turn it on in the settings of Arciva. **Rules** say which albums go into which p
 | `BackupQueue.kt` | Which rule a file belongs to, and whether something is left to do for it |
 | `BackupRun.kt` | One run: creates projects, sends, and looks again until nothing is left. Knows nothing of Android either. |
 | `BackupState.kt` | Counts for the interface, and why photos wait |
+| `AccountBackup.kt` | What one account hears about the files of the phone |
 | `BackupSettings.kt` | The rules, and the server and account they count for |
 | `BackupLog.kt` | What the server has of each file and said about projects, for each server and account |
 | `PhoneMedia.kt` | Photos and albums of the phone. Reads the original files with their place. |
@@ -46,7 +47,7 @@ What a rule does with a file depends on what the server has of it:
 - **Networks:** a run of `WorkManager` keeps the network that it was planned with. So `backup` sends everything on networks that are not metered, and `backup-mobile` sends only files of rules with mobile data, on any network. If the network becomes metered, `backup` stops after the next part of the file and goes on later. Copies of cards follow the first rule.
 - **Long backups:** since Android 14, `run({rule})` starts a transfer of the user (`BackupTransfer.kt`), which goes first. Other work may take 6 hours a day while the app is closed (Android 15). Then it goes on in parts of ten minutes until somebody opens the app.
 - **Photos from the phone:** only files of the gallery are sent with `source: "phone"`. Once for each server, the app also names the photos it sent before, if the server knows `photo-source`.
-- **Another server or account:** the rules stay and wait until the user confirms them.
+- **Another server or account:** each account has its own rules (`RuleOwners.kt`), and only one backup is on. The interface hears only what belongs to the account that uses the app. Who has no rules yet is offered the albums of the last ones, without their projects. The rules wait until the user confirms them. Only turning the backup on takes it from another account; a change of the own rules never does. Rules from a build that did not note whose they are stay with the account that has the backup. Their projects are in doubt: the next run never creates them, and if this account does not have one, the photos go into its library, and the rule asks for a project.
 - **Picked files** wait in the log. Android lets the app read a limited number of them after a restart. The others are copied into the app until they are sent. Those that fail are dropped after a week.
 - The login is that of the interface. If it ends, the backup waits for the next login. After each login and logout, a run starts again, also that of a memory card, so that no photo gets into another account.
 - If the app is closed, Android gives a run about ten minutes. A long backup goes on in the next one. While the app is open, it runs without a break.
@@ -121,6 +122,7 @@ The app keeps the lists and pictures that it gets from the server, and answers w
 
 - At the start, the list of projects and the library are shown at once with what the phone has kept, while the server is asked. The interface asks for this with the header `X-Arciva-Kept: first`, see `requestKept` in `frontend/src/shared/api/early.ts`. A project waits for the server, because nobody should edit an old state of it.
 - A server that has not answered is asked again after 10 seconds, so pages do not wait for it. A proxy that does not reach Arciva counts as no answer.
+- Without a connection, the interface asks `has` of `OfflinePlugin.kt` which addresses the phone has kept, and marks photos and projects with it, see `frontend/src/shared/photoPlaces.ts`. What counts is the large preview, because a small picture alone is no use when a photo is opened.
 - When the server is back, the waiting edits are sent before anything is loaded again. Otherwise the older edits of the server would show for a moment, and the next change would start from them.
 - Pictures and lookup tables are asked for only once, because their address names their version. A RAW photo with a camera profile is an exception: the server is asked first, as an update of Arciva may develop it in another way.
 - The login of the last session counts. After a logout, nothing is left on the phone, and an answer that comes later is not kept. If the login ends, nothing is shown until the next one.

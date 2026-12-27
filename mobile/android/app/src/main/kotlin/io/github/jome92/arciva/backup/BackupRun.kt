@@ -93,6 +93,13 @@ class BackupRun(
         private const val AT_ONCE = 1_000
 
         /**
+         * These projects may belong to another account. As if they had been made already, nobody
+         * creates them with a name from there. If this account does not have one, its photos go into
+         * the library of this account, and the rule asks for a project.
+         */
+        fun doubt(memory: BackupMemory, projects: Set<String>) = projects.forEach(memory::keepMade)
+
+        /**
          * Tells the server once which photos from before came from this phone. An older server
          * cannot keep it and is asked again in the next run.
          */

@@ -1,11 +1,6 @@
 import type { AssetDetail } from '../../../shared/api/assets'
-import {
-  buildMetadataRows,
-  buildPhotoFacts,
-  describeWarnings,
-  formatDate,
-  typeLabel,
-} from '../photoFacts'
+import { buildMetadataRows, buildPhotoFacts, describeWarnings, typeLabel } from '../photoFacts'
+import { formatDateTime } from '../../../shared/format'
 
 const photo = { name: 'a.jpg', type: 'JPEG', importedAt: '2026-01-02T10:00:00Z' }
 const facts = (metadata: Record<string, unknown> | null, taken_at?: string) =>
@@ -49,14 +44,14 @@ it('starts with the capture data', () => {
     Camera: 'X-T5',
     Lens: 'XF 35mm',
     Exposure: 'f/2.8 · 1/250 s · ISO 160 · 35 mm',
-    Dimensions: '30×20',
-    'File size': '2.0 KB',
+    Dimensions: '30 × 20',
+    'File size': '2 KB',
   })
-  expect(values['Capture date']).toBe(formatDate('2024-05-01T12:30:00'))
+  expect(values['Capture date']).toBe(formatDateTime('2024-05-01T12:30:00'))
   expect(Object.keys(values)[0]).toBe('Capture date')
   // A corrected date counts more than the one in the file.
   expect(facts(exif, '1998-07-12T10:00:00Z')['Capture date']).toBe(
-    formatDate('1998-07-12T10:00:00')
+    formatDateTime('1998-07-12T10:00:00')
   )
 })
 

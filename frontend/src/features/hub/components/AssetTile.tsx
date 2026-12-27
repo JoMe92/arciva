@@ -6,11 +6,13 @@ import { openSuggestion, SuggestionBadge } from '../../ai/suggestions'
 import { DiscardBadge } from '../../ai/discard'
 import { suggestsDiscard } from '../discardPhotos'
 import BrokenPhoto from '../../../components/BrokenPhoto'
+import PlaceSign, { placeText } from '../../../components/PlaceSign'
 import { SelectButton, SelectMark } from '../../../components/SelectMark'
 import type { HubTile, HubViewMode } from '../types'
 import { GoesHomeIcon } from '../../../shared/icons/GoesHomeIcon'
 import { PhoneIcon } from '../../../shared/icons/PhoneIcon'
 import { photoDateLabel } from '../utils'
+import type { PhotoPlace } from '../../../shared/photoPlaces'
 import { pictureFormat } from '../../../shared/photoFiles'
 import { t, count } from '../../../shared/i18n'
 
@@ -26,6 +28,8 @@ type AssetTileProps = {
   passing?: boolean
   /** Not yet on the storage at home, so only this server has it. */
   goesHome?: boolean
+  /** Without a connection: whether it opens from this phone. */
+  place?: PhotoPlace
   /** Width in the grid, to load a photo that is sharp enough. */
   width?: number
   onClick: (event: React.MouseEvent) => void
@@ -85,7 +89,7 @@ function TileRating({ asset, className }: { asset: ImageHubAsset; className: str
           ? t('Rated in {value}', { value: asset.projects.map(({ title }) => title).join(', ') })
           : undefined
       }
-      className={`absolute left-1.5 inline-flex items-center gap-0.5 rounded-full bg-black/60 px-1 py-0.5 text-[11px] font-semibold text-white ${className}`}
+      className={`badge badge--photo absolute left-1.5 px-1 ${className}`}
     >
       {asset.rating ? (
         <span
@@ -111,6 +115,7 @@ export default function AssetTile({
   disabled,
   passing,
   goesHome,
+  place,
   width = compact ? 128 : 256,
   onClick,
   onSelect,
@@ -138,18 +143,24 @@ export default function AssetTile({
   const onlyHere = Boolean(tile.phone ?? primary.on_phone)
   const fromPhone = primary.source === 'phone' && !onlyHere
 
-  const badge = 'rounded-full bg-black/70 px-2 py-0.5 text-[11px] font-semibold text-white'
+  const badge = 'badge badge--photo'
   const typeBadge =
-    type === 'JPEG' && !goesHome && !fromPhone ? null : (
+    type === 'JPEG' && !goesHome && !fromPhone && !place ? null : (
       <span className="absolute left-1.5 top-1.5 flex gap-1">
         {type === 'JPEG' ? null : <span className={badge}>{type}</span>}
-        {fromPhone ? (
-          <span className={`${badge} flex items-center`} title={t('From the phone')}>
+        {place ? (
+          <span className={badge}>
+            <PlaceSign place={place} />
+          </span>
+        ) : null}
+        {/* Two phones on one photo would only confuse. */}
+        {fromPhone && !place ? (
+          <span className={badge} title={t('From the phone')}>
             <PhoneIcon className="h-3.5 w-3.5" />
           </span>
         ) : null}
         {goesHome ? (
-          <span className={`${badge} flex items-center`} title={t('On its way home')}>
+          <span className={badge} title={t('On its way home')}>
             <GoesHomeIcon className="h-3.5 w-3.5" />
           </span>
         ) : null}
@@ -157,7 +168,9 @@ export default function AssetTile({
     )
 
   const phoneBadge = onlyHere ? (
-    <span className={`${badge} absolute left-1.5 ${compact ? 'bottom-1' : 'bottom-[3.75rem]'}`}>
+    <span
+      className={`${badge} absolute left-1.5 ${compact ? 'bottom-1' : 'bottom-[3.75rem]'}`}
+    >
       {tile.phone?.problem
         ? t('Not backed up')
         : tile.phone?.waitsFor === 'wifi'
@@ -166,11 +179,7 @@ export default function AssetTile({
     </span>
   ) : null
 
-  const addedBadge = (
-    <span className="rounded-full bg-black/70 px-2 py-0.5 text-[11px] font-semibold text-white">
-      {t('In project')}
-    </span>
-  )
+  const addedBadge = <span className="badge badge--photo">{t('In project')}</span>
 
   const button = (
     <button
@@ -179,14 +188,15 @@ export default function AssetTile({
       onContextMenu={onContextMenu}
       disabled={disabled}
       aria-pressed={selected}
-      aria-label={`${name}, ${date}${primary.type === 'VIDEO' ? t(', video') : ''}${primary.exported ? t(', export') : ''}${primary.broken ? t(', could not be read') : ''}${onlyHere ? t(', only on this phone') : ''}${fromPhone ? t(', from the phone') : ''}${goesHome ? t(', not at home yet') : ''}${suggestsDiscard(primary) ? t(', suggested to delete') : ''}${disabled ? t(', already in this project') : ''}`}
+      aria-label={`${name}, ${date}${primary.type === 'VIDEO' ? t(', video') : ''}${primary.exported ? t(', export') : ''}${primary.broken ? t(', could not be read') : ''}${onlyHere ? t(', only on this phone') : ''}${fromPhone ? t(', from the phone') : ''}${goesHome ? t(', not at home yet') : ''}${suggestsDiscard(primary) ? t(', suggested to delete') : ''}${place ? `, ${placeText(place)}` : ''}${disabled ? t(', already in this project') : ''}`}
       className={`relative flex h-full w-full min-w-0 overflow-hidden text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed ${
         list
           ? 'items-center gap-3 rounded-lg border bg-[var(--surface,#FFFFFF)] px-3'
           : `flex-col ${compact ? 'rounded' : 'rounded-lg border bg-[var(--surface,#FFFFFF)]'}`
       } ${
         selected
-          ? 'border-[var(--primary,#A56A4A)] ring-2 ring-inset ring-[var(--primary,#A56A4A)]'
+          ? // Above the photo, which would hide a ring of the button itself.
+            'border-primary after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:ring-[3px] after:ring-inset after:ring-primary'
           : 'border-[var(--border,#E1D3B9)] hover:border-[var(--text-muted,#6B645B)]'
       }`}
     >
@@ -213,10 +223,13 @@ export default function AssetTile({
               {suggestsDiscard(primary) ? ` · ${t('Suggested to delete')}` : null}
             </span>
           </span>
+          {place ? <PlaceSign place={place} className="h-5 w-5 text-text-muted" /> : null}
           <span className="hidden w-28 text-xs text-[var(--text-muted,#6B645B)] md:block">
             {primary.width && primary.height ? `${primary.width} × ${primary.height}` : ''}
           </span>
           {selectable ? <SelectMark selected={selected} /> : null}
+          {/* The room for the circle that appears below the mouse. */}
+          {onSelect && !disabled ? <span className="w-6 flex-shrink-0" /> : null}
           {disabled ? addedBadge : null}
         </>
       ) : (
@@ -260,12 +273,13 @@ export default function AssetTile({
       )}
     </button>
   )
-  // A list has its own column for the circle once the selection has begun.
-  if (!onSelect || disabled || list) return button
+  // The same elements with and without the circle, or the photo would lose the focus.
   return (
     <div className="group relative h-full w-full min-w-0">
       {button}
-      <SelectButton name={name} selected={false} onClick={onSelect} />
+      {onSelect && !disabled ? (
+        <SelectButton name={name} selected={false} row={list} onClick={onSelect} />
+      ) : null}
     </div>
   )
 }

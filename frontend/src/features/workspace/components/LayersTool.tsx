@@ -12,6 +12,7 @@ import { LineIcon, PATHS } from './maskIcons'
 import { MaskTools } from './MaskTools'
 import { isGroupOpen, rememberGroup } from './openGroups'
 import { SliderControl, type SliderEvents } from './QuickFixSlider'
+import { formatPercent } from '../../../shared/format'
 import { t } from '../../../shared/i18n'
 
 type LayersToolProps = {
@@ -382,7 +383,7 @@ function Stack({
                 ) : null}
                 {entry.opacity < 0.995 ? (
                   <span className="ml-auto text-caption font-normal tabular-nums text-text-muted">
-                    {Math.round(entry.opacity * 100)}%
+                    {formatPercent(entry.opacity)}
                   </span>
                 ) : null}
               </button>

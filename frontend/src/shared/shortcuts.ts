@@ -26,6 +26,9 @@ const LIBRARY: ShortcutSection = {
   title: t('Library'),
   keys: [
     ['/', t('Search the photos')],
+    [t('Arrow keys'), t('Move between photos')],
+    [t('Shift + arrow keys'), t('Select more photos in the grid')],
+    [t('Space'), t('Select the photo with the frame')],
     [t('Ctrl + A'), t('Select all photos')],
     ['L', t('Add the selected photos to a project')],
     ['E', t('Export the selected photos')],
@@ -71,6 +74,8 @@ const PROJECT: ShortcutSection[] = [
       [t('Shift + arrow keys'), t('Select more photos in the grid')],
       [t('Enter', undefined, 'key'), t('Open the photo in the grid')],
       ['F', t('Show only the photo')],
+      ['Z', t('Show every pixel, and back to the whole photo')],
+      ['+ / -', t('Zoom in, zoom out')],
       ['I', t('Show the info of the photo')],
       [t('Hold B'), t('Show the photo without edits')],
       ['Y', t('Show before and after side by side')],
@@ -98,7 +103,6 @@ const PROJECT: ShortcutSection[] = [
     title: t('Edit'),
     keys: [
       ['Q', t('Edit the photo')],
-      ['N', t('Open or leave the film studio')],
       ['C / V', t('Copy edits and paste them to the selection')],
       [t('Shift + V'), t('Choose which edits to paste')],
       [t('R / Shift + R'), t('Turn the selection to the right or left')],
@@ -132,9 +136,15 @@ const CREATION: ShortcutSection = {
   ],
 }
 
+const FILM: ShortcutSection = {
+  title: t('Film development'),
+  keys: [['N', t('Open the development of film')]],
+}
+
 /** What helps on a page comes first. */
-export function shortcutsOf(pathname: string): ShortcutSection[] {
-  if (pathname.startsWith('/projects/')) return [...PROJECT, EVERYWHERE]
+export function shortcutsOf(pathname: string, analogTools = false): ShortcutSection[] {
+  if (pathname.startsWith('/projects/'))
+    return [...PROJECT, ...(analogTools ? [FILM] : []), EVERYWHERE]
   if (pathname.startsWith('/creations/')) return [CREATION, EVERYWHERE]
   if (pathname === '/library') return [LIBRARY, OPEN_PHOTO, EVERYWHERE]
   if (pathname === '/sort-out') return [ONE_BY_ONE, EVERYWHERE]

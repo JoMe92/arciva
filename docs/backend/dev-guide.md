@@ -51,7 +51,7 @@ The API reloads after a change. **The worker does not:** restart the stack after
 
 ## Look at the page for visitors
 
-`backend/share` is the gallery host: a small server of its own for the [galleries for clients](../../openspec/changes/client-galleries/proposal.md). It never imports `backend/app`. Arciva cannot publish to it yet. To look at its page, use a folder of JPEG files:
+`backend/share` is the gallery host: a small server of its own for the [galleries for clients](../../openspec/changes/client-galleries/proposal.md). It never imports `backend/app`. Arciva publishes to it with `services/gallery_host.py`, and `tests/test_share_from_arciva.py` runs both together. To look at its page without Arciva, use a folder of JPEG files:
 
 ```bash
 pnpm --filter ./frontend build:gallery
@@ -59,6 +59,15 @@ python -m backend.share.demo PHOTOS DATA frontend/dist-gallery --port 8330
 ```
 
 The links are printed, and saved in `DATA/links.txt`. Texts, names and answers are made up.
+
+To publish from your Arciva to a gallery host on the same computer:
+
+```bash
+export GALLERY_DATA=DATA GALLERY_PAGES=frontend/dist-gallery PORT=8330
+GALLERY_KEY_SHA256=$(printf %s "a key for testing" | sha256sum | cut -d' ' -f1) python -m backend.share
+```
+
+Then enter `http://localhost:8330` and the key under **Settings → Sharing → Another server**.
 
 ## Change the database
 

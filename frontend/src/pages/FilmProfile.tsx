@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { AppHeader, BottomNav } from '../components/AppNav'
+import Loading from '../components/Loading'
 import PageTitle from '../components/PageTitle'
 import { ChartPairs, isComplete } from '../features/color/ChartPairs'
 import { Extra } from '../features/color/Extra'
@@ -101,20 +102,20 @@ export default function FilmProfile() {
     <div className="app-screen flex flex-col bg-surface-subtle text-text">
       <AppHeader title={profile?.name ?? t('Film profile')} />
       <main className="safe-x min-h-0 flex-1 overflow-y-auto">
-        <div className="page page--reading flex flex-col gap-4">
+        <div className="page page--reading flex min-h-full flex-col gap-4">
           <Link to="/color-profiles" className="btn btn--plain -ml-3 self-start">
             {t('‹ Color profiles')}
           </Link>
           {profile?.film ? (
             <Editor key={profile.id} profile={profile} film={profile.film} />
-          ) : (
+          ) : error || data ? (
             <p role={error ? 'alert' : 'status'} className="p-6 text-center text-body">
               {error
                 ? t('Could not load the profile. {message}', { message: error.message })
-                : data
-                  ? t('This profile does not exist.')
-                  : t('Loading the profile…')}
+                : t('This profile does not exist.')}
             </p>
+          ) : (
+            <Loading>{t('Loading the profile…')}</Loading>
           )}
         </div>
       </main>
@@ -220,7 +221,7 @@ function Editor({ profile, film }: { profile: ColorProfile; film: FilmDocument }
               </li>
               <li>
                 {t(
-                  'Develop a scan of a negative in the film studio first. Other edits of the photos are not used.'
+                  'Develop a scan of a negative first: in a project, under Edit, Film development. Other edits of the photos are not used.'
                 )}
               </li>
             </ul>
@@ -236,7 +237,7 @@ function Editor({ profile, film }: { profile: ColorProfile; film: FilmDocument }
         {saveError ? (
           <div role="alert" className="message message--danger mt-4">
             <p>{t('Could not save the profile. {saveError}', { saveError })}</p>
-            <button type="button" onClick={() => save({})} className="btn btn--plain">
+            <button type="button" onClick={() => save({})} className="btn btn--secondary mt-2">
               {t('Try again')}
             </button>
           </div>

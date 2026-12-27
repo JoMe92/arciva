@@ -19,6 +19,13 @@ object ServerAddress {
         return if (http != null && isLocal(URI(http).host)) listOf(https, http) else listOf(https)
     }
 
+    /**
+     * Whether a request without a server is for the app itself: for a file of the interface, or for
+     * something that the page has made, such as `blob:`. `origin` is null if the address is odd.
+     */
+    fun staysHere(scheme: String?, origin: String?, path: String) =
+        if (scheme?.lowercase() in setOf("http", "https", "ws", "wss", "ftp")) origin == Server.NONE && !ServerRequests.isForServer(path) else true
+
     /** Scheme, host and port, written the way the browser writes them. Null if it is no web address. */
     fun origin(url: String): String? {
         val uri = try {

@@ -36,9 +36,17 @@ class ServerRequests(bridge: Bridge) : BridgeWebViewClient(bridge) {
         val origin = Server.saved(context)
         // Photos of the phone and the login are only for the interface and its server.
         val asked = ServerAddress.origin("${request.url.scheme}://${request.url.encodedAuthority}")
-        // The library also works without a server.
-        if (path.startsWith(LibraryPictures.PATH) && asked == (origin ?: Server.NONE)) return library.answer(request.url)
-        if (origin == null || asked != origin) {
+        // These also work without a server.
+        if (asked == (origin ?: Server.NONE)) {
+            if (path.startsWith(LibraryPictures.PATH)) return library.answer(request.url)
+            if (path.startsWith(SharedPhotos.PATH)) return shared.answer(path)
+            if (path.startsWith(PhonePictures.PATH)) return pictures.answer(request.url)
+        }
+        if (origin == null) {
+            // Only what is part of the app. Nobody hears of a phone that is used without a server.
+            return if (ServerAddress.staysHere(request.url.scheme, asked, path)) super.shouldInterceptRequest(view, request) else answer(504, "Gateway Timeout", NO_SERVER)
+        }
+        if (asked != origin) {
             // Such as the pictures of a map.
             if (isAway(request.url) && PhoneData.of(context).status().let { it.network.metered && it.choice == Choice.NOTHING }) {
                 return answer(504, "Gateway Timeout", NOT_ALLOWED)
@@ -52,8 +60,6 @@ class ServerRequests(bridge: Bridge) : BridgeWebViewClient(bridge) {
                 val keptFirst = request.requestHeaders.any { it.key.equals(OfflineServer.KEPT, ignoreCase = true) }
                 Offline.server?.answer(request.url.encodedPath + if (query == null) "" else "?$query", keptFirst)?.let(::response)
             } ?: refuse(origin, request)
-            path.startsWith(SharedPhotos.PATH) -> shared.answer(path)
-            path.startsWith(PhonePictures.PATH) -> pictures.answer(request.url)
             else -> super.shouldInterceptRequest(view, request)
         }
     }
@@ -105,6 +111,7 @@ class ServerRequests(bridge: Bridge) : BridgeWebViewClient(bridge) {
 
     companion object {
         private const val NOT_ALLOWED = "Arciva may not use mobile data."
+        private const val NO_SERVER = "Arciva has no server. Nothing leaves this phone."
         private const val ASK_FIRST = "This would use mobile data, and nobody has allowed it."
 
         fun isForServer(path: String) =

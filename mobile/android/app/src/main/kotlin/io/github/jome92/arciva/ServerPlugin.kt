@@ -1,6 +1,7 @@
 package io.github.jome92.arciva
 
 import android.content.Intent
+import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
@@ -39,6 +40,18 @@ class ServerPlugin : Plugin() {
                 else -> "No server answers at this address. Is this device in the same network?"
             },
         )
+    }
+
+    /** What the interface shows while there is no server: the library of this phone, or the form for the address. */
+    @PluginMethod
+    fun state(call: PluginCall) = call.resolve(JSObject().put("alone", Server.isAlone(context)))
+
+    /** From now on, the app works without a server. The page asks for `state` again. */
+    @PluginMethod
+    fun startAlone(call: PluginCall) {
+        if (Server.saved(context) != null) return call.reject("This app is connected with a server.")
+        Server.startAlone(context)
+        call.resolve()
     }
 
     /** Back to choosing a server. Nothing on the server changes. */

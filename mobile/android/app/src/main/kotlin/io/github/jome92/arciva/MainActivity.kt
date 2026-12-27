@@ -64,6 +64,8 @@ class MainActivity : BridgeActivity() {
         Offline.open(this, server) { PhoneData.listener() }
         lock = AppLock(this, bridge.webView)
         bridge.webViewClient = ServerRequests(bridge)
+        // Also for what does not come to `ServerRequests`, such as a WebSocket.
+        bridge.webView.settings.blockNetworkLoads = server == null
         bridge.webView.setDownloadListener { url, _, disposition, type, length ->
             download(url, disposition, type, length.takeIf { it > 0 })
         }
@@ -114,7 +116,7 @@ class MainActivity : BridgeActivity() {
      * app is closed. All downloads come here, so here is the question about mobile data as well.
      */
     private fun download(url: String, disposition: String?, type: String?, bytes: Long?) {
-        if (!URLUtil.isNetworkUrl(url)) return
+        if (!URLUtil.isNetworkUrl(url) || Server.saved(this) == null) return
         val decision = PhoneData.of(this).download(Uri.parse(url).path.orEmpty(), bytes)
         if (decision == MobileData.Download.ASK) {
             val question = JSONObject().put("url", url).put("bytes", bytes ?: JSONObject.NULL)

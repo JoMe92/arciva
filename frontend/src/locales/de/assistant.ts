@@ -304,8 +304,6 @@ const texts: Texts = {
     'Besucher sehen die Anzahl, können aber mehr auswählen. Sie können auch zu jedem Foto eine Notiz schreiben.',
   // features/galleries/GalleryLink.tsx
   'Send to…': 'Senden an…',
-  'Links from here only work on this computer. Open Arciva at an address that others can reach, and copy the link there.':
-    'Links von hier funktionieren nur auf diesem Computer. Öffne Arciva unter einer Adresse, die andere erreichen, und kopiere den Link dort.',
   'Everybody with the link can see the photos, unless you set a password. Others can only open it if they can reach {host}.':
     'Alle mit dem Link können die Fotos sehen, außer du legst ein Passwort fest. Öffnen lässt sich der Link nur, wo {host} erreichbar ist.',
   'Copied.': 'Kopiert.',
@@ -337,14 +335,8 @@ const texts: Texts = {
   'Not selected': 'Nicht ausgewählt',
   // features/galleries/ShareGalleryDialog.tsx
   'Gallery shared': 'Galerie geteilt',
-  '{finished} of {total} photos are ready. You can close this window.':
-    '{finished} von {total} Fotos sind fertig. Du kannst dieses Fenster schließen.',
-  'You find all galleries in the library, under <0>Shared galleries</0>.':
-    'Alle Galerien findest du in der Mediathek unter <0>Geteilte Galerien</0>.',
   'Share {count}': '{count} teilen',
   'Create link': 'Link erstellen',
-  'Everybody with the link can see these photos, without an account. They see copies with your edits, 2048 pixels wide or high, without place and camera data. Your originals and all other photos stay private.':
-    'Alle mit dem Link können diese Fotos sehen, auch ohne Konto. Sie sehen Kopien mit deinen Bearbeitungen, 2048 Pixel breit oder hoch, ohne Orts- und Kameradaten. Deine Originale und alle anderen Fotos bleiben privat.',
   'A gallery can have up to {MAX_PHOTOS} photos. Select fewer.':
     'Eine Galerie kann bis zu {MAX_PHOTOS} Fotos enthalten. Wähle weniger aus.',
   // features/moving/CatalogCard.tsx

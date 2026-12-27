@@ -10,9 +10,13 @@ import { DeleteGalleryDialog } from '../features/galleries/DeleteGalleryDialog'
 import { formatDay } from '../features/galleries/GalleryFields'
 import { GalleryActions } from '../features/galleries/GalleryActions'
 import { LinkReach } from '../features/galleries/GalleryLink'
+import { flowOf, GalleryFlow } from '../features/galleries/GalleryFlow'
 import { GalleryPhotoDialog } from '../features/galleries/GalleryPhotoDialog'
 import { GallerySelectionDialog } from '../features/galleries/GallerySelectionDialog'
 import { GalleryState, hasEnded } from '../features/galleries/GalleryState'
+import { onlyHere, placeName } from '../features/galleries/reach'
+import { SharedGalleryDialog } from '../features/galleries/SharedGalleryDialog'
+import { ShareGalleryDialog } from '../features/galleries/ShareGalleryDialog'
 import { galleryKey, useGalleryWork } from '../features/galleries/useGalleryWork'
 import { CheckIcon, ChevronLeftIcon } from '../features/workspace/components/icons'
 import {
@@ -76,7 +80,9 @@ function Open({ gallery }: { gallery: GalleryDetail }) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const work = useGalleryWork(gallery)
-  const [dialog, setDialog] = useState<'change' | 'delete' | 'selection' | null>(null)
+  const [dialog, setDialog] = useState<
+    'change' | 'delete' | 'selection' | 'publish' | 'deliver' | null
+  >(null)
   const [opened, setOpened] = useState<number | null>(null)
   const [filter, setFilter] = useState<Filter>('all')
   const { id, selection_new: isNew } = gallery
@@ -108,7 +114,7 @@ function Open({ gallery }: { gallery: GalleryDetail }) {
   const talks = Boolean(gallery.on_host && (gallery.comments_allowed || general.length))
   const facts = [
     countPhotos(gallery.photos.length),
-    gallery.on_host ? t('on the internet') : t('at the address of this server'),
+    placeName(gallery),
     !gallery.expires_at
       ? t('no end')
       : hasEnded(gallery)
@@ -117,13 +123,27 @@ function Open({ gallery }: { gallery: GalleryDetail }) {
     gallery.has_password ? t('with password') : null,
     gallery.views ? count(gallery.views, 'opened once', 'opened {n} times') : t('not opened yet'),
   ]
+  const flow = flowOf(gallery)
+  const reach =
+    !hasEnded(gallery) && (!gallery.on_host || gallery.link) ? (
+      <LinkReach gallery={gallery} />
+    ) : null
   return (
     <>
       <PageTitle hint={facts.filter(Boolean).join(' · ')}>{gallery.title}</PageTitle>
+      <GalleryFlow
+        gallery={gallery}
+        onUse={() => setDialog('selection')}
+        onDeliver={() => setDialog('deliver')}
+      />
       <GalleryState gallery={gallery} />
       <div className="max-w-2xl space-y-2">
+        {onlyHere(gallery) ? reach : null}
         <GalleryActions
           gallery={gallery}
+          managed
+          filled={!flow.waiting && !flow.answered}
+          onPublish={() => setDialog('publish')}
           onChange={() => setDialog('change')}
           onDelete={() => setDialog('delete')}
         >
@@ -136,19 +156,18 @@ function Open({ gallery }: { gallery: GalleryDetail }) {
           >
             {t('Update photos')}
           </button>
-          {gallery.photos.some(fits.chosen) || gallery.selection_sent_at ? (
+          {/* Once it was sent, this is the next step above. */}
+          {gallery.photos.some(fits.chosen) && !gallery.selection_sent_at ? (
             <button
               type="button"
               onClick={() => setDialog('selection')}
               className="btn btn--secondary"
             >
-              {t('Use the selection')}
+              {t('Use the selection…')}
             </button>
           ) : null}
         </GalleryActions>
-        {!hasEnded(gallery) && (!gallery.on_host || gallery.link) ? (
-          <LinkReach onHost={gallery.on_host} />
-        ) : null}
+        {onlyHere(gallery) ? null : reach}
       </div>
       {work.error ? (
         <p role="alert" className="message message--danger">
@@ -266,6 +285,7 @@ function Open({ gallery }: { gallery: GalleryDetail }) {
             <Comments comments={general} actions={work.commentActions} />
             {gallery.published ? (
               <Composer
+                filled={false}
                 label={t('Write to all visitors')}
                 onSend={(text) => work.answer(null, text)}
               />
@@ -300,6 +320,29 @@ function Open({ gallery }: { gallery: GalleryDetail }) {
           onDeleted={() => {
             void queryClient.invalidateQueries({ queryKey: ['galleries'] })
             navigate('/galleries', { replace: true })
+          }}
+        />
+      ) : null}
+      {dialog === 'publish' ? (
+        <SharedGalleryDialog
+          publish
+          gallery={gallery}
+          onClose={() => {
+            setDialog(null)
+            void work.reload()
+          }}
+        />
+      ) : null}
+      {dialog === 'deliver' ? (
+        <ShareGalleryDialog
+          photoIds={gallery.photos.filter(fits.chosen).map((photo) => photo.asset_id)}
+          // The photos may have been edited in a new project, made from the selection.
+          projectId={null}
+          title={t('{title}: finished photos', { title: gallery.title }).slice(0, 120)}
+          delivers={gallery.id}
+          onClose={() => {
+            setDialog(null)
+            void work.reload()
           }}
         />
       ) : null}

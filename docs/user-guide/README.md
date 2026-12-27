@@ -73,7 +73,7 @@ The menu **⋮** at the top right leads to this guide and to **Log out**. **Sett
 - **Devices:** only for the owner. Shows [all computers that work for Arciva](devices.md), and connects a faster one that helps a small server. Also shows the last [backup](../backup.md).
 - **Phone and other devices:** only in the desktop application. Lets [your phone](../desktop.md#phone-and-other-devices) open Arciva.
 - **Place of the database:** only in the desktop application. Moves the database to [a faster disk](../desktop.md#database-on-a-faster-disk), which opens large projects faster if the photos are on a hard disk.
-- **Galleries on the internet:** only for the owner, under **Sharing**. Connects a small server on the internet, so that clients can open [galleries](exporting.md#where-visitors-find-it) with only a browser.
+- **Galleries on the internet:** only for the owner, under **Sharing**. Connects a small server on the internet, so that clients can open [galleries](exporting.md#who-can-open-it) with only a browser.
 - **Updates:** only for the owner. Tells you when there is a newer version. Arciva asks once whether it may look, and sends nothing before you agree.
 - **Switch from another app:** brings photos from Lightroom, Capture One and others, see [Switching from another app](switching.md).
 - **Storage of the originals:** only if the server keeps them on a [drive of their own](../network-storage.md). Shows whether it is connected.

@@ -50,6 +50,8 @@ export type Gallery = Omit<GalleryOptions, 'password'> & {
   link?: string | null
   /** Whether it is on the gallery host already. */
   published?: boolean
+  /** How many photos have arrived there, while a new gallery is uploaded. */
+  uploaded?: number | null
   publish_problem?: string | null
   open_comments?: number
   /** How many visitors have chosen photos but not sent them. */
@@ -84,6 +86,8 @@ export type GalleryComment = {
 
 export type GalleryDetail = Gallery & {
   project_id: string | null
+  /** The newest gallery with the finished photos of this selection. */
+  delivery?: { id: string; created_at: string; on_host: boolean; ready: boolean } | null
   photos: GalleryPhoto[]
   visitors: { id: number; name: string; sent_at: string | null; message: string; chosen: number }[]
   comments: GalleryComment[]
@@ -160,11 +164,17 @@ export const createGallery = (
     on_host?: boolean
     project_id: string | null
     photo_ids: string[]
+    /** The gallery whose selection these finished photos are. */
+    delivers_id?: string
   }
 ) => request<Gallery>(PATH, { method: 'POST', body: JSON.stringify(options) })
 
 export const changeGallery = (id: string, options: GalleryOptions) =>
   request<Gallery>(`${PATH}/${id}`, { method: 'PUT', body: JSON.stringify(options) })
+
+/** Moves it from this server to the gallery host, where it has another link. */
+export const publishGallery = (id: string, password?: string) =>
+  request<Gallery>(`${PATH}/${id}/publish`, { method: 'POST', body: JSON.stringify({ password }) })
 
 export const deleteGallery = (id: string) => request<void>(`${PATH}/${id}`, { method: 'DELETE' })
 

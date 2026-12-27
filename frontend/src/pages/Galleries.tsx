@@ -11,7 +11,8 @@ import { DeleteGalleryDialog } from '../features/galleries/DeleteGalleryDialog'
 import { formatDay } from '../features/galleries/GalleryFields'
 import { GallerySelectionDialog } from '../features/galleries/GallerySelectionDialog'
 import { GalleryActions } from '../features/galleries/GalleryActions'
-import { LinkReach } from '../features/galleries/GalleryLink'
+import { placeName, serverHost, serverReach } from '../features/galleries/reach'
+import { SharedGalleryDialog } from '../features/galleries/SharedGalleryDialog'
 import { GalleryState, hasEnded } from '../features/galleries/GalleryState'
 import { fetchFreshGalleries, galleryPhotoUrl, type Gallery } from '../shared/api/galleries'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
@@ -32,7 +33,7 @@ function describe(gallery: Gallery): string {
     : count(gallery.views, 'opened once', 'opened {n} times')
   return [
     photos,
-    gallery.on_host ? t('on the internet') : null,
+    placeName(gallery),
     end,
     gallery.has_password ? t('with password') : null,
     gallery.downloads ? t('with downloads') : null,
@@ -76,6 +77,7 @@ export default function Galleries() {
   const queryClient = useQueryClient()
   const [changing, setChanging] = useState<Gallery | null>(null)
   const [selection, setSelection] = useState<Gallery | null>(null)
+  const [publishing, setPublishing] = useState<Gallery | null>(null)
   const [deleting, setDeleting] = useState<Gallery | null>(null)
   const [notice, setNotice] = useState<{ message: string } | null>(null)
   const closeNotice = useCallback(() => setNotice(null), [])
@@ -121,7 +123,20 @@ export default function Galleries() {
             </div>
           ) : (
             <>
-              {query.data.some(({ on_host }) => !on_host) ? <LinkReach /> : null}
+              {!query.data.some(({ on_host }) => !on_host) ? null : serverReach() === 'computer' ? (
+                <p className="message message--warning">
+                  {t(
+                    'Clients cannot open galleries that are only on this computer. Put them on the internet first.'
+                  )}
+                </p>
+              ) : (
+                <p className="field-hint">
+                  {t(
+                    'Links of galleries that are not on the internet only work where {host} can be reached.',
+                    { host: serverHost() }
+                  )}
+                </p>
+              )}
               <ul className="space-y-3">
                 {query.data.map((gallery) => (
                   <li
@@ -164,6 +179,7 @@ export default function Galleries() {
                     ) : null}
                     <GalleryActions
                       gallery={gallery}
+                      onPublish={() => setPublishing(gallery)}
                       onChange={() => setChanging(gallery)}
                       onDelete={() => setDeleting(gallery)}
                     >
@@ -206,6 +222,9 @@ export default function Galleries() {
             void refresh()
           }}
         />
+      ) : null}
+      {publishing ? (
+        <SharedGalleryDialog publish gallery={publishing} onClose={() => setPublishing(null)} />
       ) : null}
       {deleting ? (
         <DeleteGalleryDialog

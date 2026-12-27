@@ -697,7 +697,6 @@ class AppTest {
         }
     }
 
-    /** Without a job, Android would freeze the app in the background in the middle of a backup. */
     /** Only then may long work show a notification of its own. Otherwise it holds a job. */
     @Test
     fun knowsWhetherItIsOpen() {
@@ -719,6 +718,7 @@ class AppTest {
         becomes(false)
     }
 
+    /** Without a job, Android would freeze the app in the background in the middle of a backup. */
     @Test
     fun longWorkHasAJobUntilItEnds() {
         val jobs = context.getSystemService(JobScheduler::class.java)

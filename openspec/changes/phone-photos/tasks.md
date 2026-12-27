@@ -49,10 +49,10 @@ Each part can be released on its own. Parts 1 to 7 need no AI. Parts 4 and 5 nee
 - [x] 4.6 Photos of the phone open in the large view and in the editor, with pictures from the app. Editing needs Android 10 or later, and older phones say so
 - [x] 4.7 Projects on the phone, and photos of the phone in projects of the server
 - [x] 4.8 The upload brings the ID of the phone. Changes follow after the original, and are merged if the server had the file
-- [ ] 4.9 "Free up space" leaves photos whose changes wait. "This phone" says how many changes wait, and the notification of the backup says that changes wait
-  - Done: the photos that stay, and both on "This phone". Open: the notification
+- [x] 4.9 "Free up space" leaves photos whose changes wait. "This phone" says how many changes wait, and the notification of the backup says that changes wait
 - [x] 4.10 The same tests ask the local library and the real server, and compare the answers
-- [ ] 4.13 A row finds its file again after a move, a rebuilt list of media and on a new phone. It gets its checksum at the latest with its first change
+- [x] 4.13 A row finds its file again after a move, a rebuilt list of media and on a new phone. It gets its checksum at the latest with its first change
+  - On the Redmi A3: photos renamed and moved to another album, with and without a rule. A rebuilt list of media and a new phone only in tests
 - [x] 4.14 Address for the decoded photo of the gallery, up to the limit of pixels, also for HEIC
 - [x] 4.15 Films in the local library: rated and flagged, opened in the gallery
 - [x] 4.16 The ID of the phone as a wish: the answer names the ID that counts, the local library follows in one step and tells the interface. Same ID again, ID of another account, two rows with the same content
@@ -66,7 +66,10 @@ Each part can be released on its own. Parts 1 to 7 need no AI. Parts 4 and 5 nee
 - [x] 4.24 After the upload, the interface puts a photo into every project it has on the phone, and sends the changes of each project
 - [x] 4.25 Changes of a photo whose project was deleted wait on the phone, and "gone" drops none of them
 - [x] 4.11 Tests: restart with waiting changes, photo deleted or moved in the gallery, same file from a computer, second account
-- [ ] 4.12 Checked on the Redmi A3 with 50,000 photos in the gallery
+- [x] 4.12 Checked on the Redmi A3 with 50,000 photos in the gallery
+  - Android 15, generated photos, 2026-12-27. Saving a rule takes 0.6 to 0.9 s (41 to 45 s before), and the photos of a new rule for all 50,000 are there after 33 s. The state of the backup is there after 0.3 s (10 to 20 s before)
+  - Scrolling: 17 ms per frame in the median, 50 ms at the 95th percentile. After a jump, all pictures are there after 2.3 to 2.8 s
+  - Not tried: other versions of Android, RAW files other than DNG, mobile data
 
 ## 5. Without a server
 - [ ] 5.1 First page with "Use Arciva on this phone". Without a server, the interface has the address `arciva.invalid`. When one is connected, the address changes, and settings of the interface are carried over

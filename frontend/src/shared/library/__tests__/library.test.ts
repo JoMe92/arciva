@@ -246,6 +246,23 @@ describe('changes of photos of the phone', () => {
     expect(events).toContainEqual({ type: 'saved', projectId: Q, assetIds: [ONE] })
   })
 
+  it('are shown although the phone does not know yet that the upload has ended', async () => {
+    const { ask } = await start()
+    await ask(...rate(P, [ONE], 5))
+    await ask(...edit(P, ONE, GRAIN))
+    // The server has the photo, but its answer to the phone was lost.
+    server.photo(ONE, JUNE, { project: P })
+    const shown = { id: ONE, rating: 5, metadata_state: { edits: { quick_fix: GRAIN } } }
+    const { body } = await ask(`/v1/projects/${P}/assets?sort=newest`)
+    expect(body).toHaveLength(1)
+    expect(body).toMatchObject([shown])
+    expect(await ask(`/v1/assets/${ONE}?project_id=${P}`)).toMatchObject({
+      body: { rating: 5, metadata_state: { edits: { quick_fix: GRAIN } } },
+    })
+    const page = await ask(`/v1/image-hub/assets?limit=10&project_id=${P}`)
+    expect(page.body.assets).toMatchObject([{ asset_id: ONE, rating: 5 }])
+  })
+
   it('go to the photo that counts if the server had the file from a computer', async () => {
     const { ask, box, onPhotoId, sendLibrary } = await start()
     const seen: unknown[] = []

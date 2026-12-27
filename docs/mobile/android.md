@@ -26,7 +26,7 @@ Turn it on on the page **This phone** (menu **⋮**). **Rules** say which albums
 | `AccountBackup.kt` | What one account hears about the files of the phone |
 | `BackupSettings.kt` | The rules, and the server and account they count for |
 | `BackupLog.kt` | What the server has of each file and said about projects, for each server and account |
-| `PhoneMedia.kt` | Photos and albums of the phone. Reads the original files with their place. |
+| `PhoneMedia.kt` | Photos and albums of the phone. Reads the original files with their place. Keeps the list until Android counts a change (`Remembered.kt`), as 50,000 photos take 10 seconds. |
 | `PickedFiles.kt` | Files that the user has picked, until the server has them |
 | `BackupWork.kt` | One run with the settings of this phone |
 | `BackupWorker.kt`, `BackupTransfer.kt` | How Android starts it |

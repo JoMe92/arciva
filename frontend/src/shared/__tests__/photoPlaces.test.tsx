@@ -170,3 +170,28 @@ it('shows one phone on a photo that came from the phone', () => {
   expect(screen.queryByTitle('From the phone')).toBeNull()
   expect(screen.getByTitle('opens without a connection')).toBeInTheDocument()
 })
+
+it('never says that a photo of this phone needs the server', async () => {
+  const own = {
+    id: 'a',
+    name: 'own.dng',
+    type: 'RAW',
+    onPhone: true,
+    thumbSrc: '/_phone/library/a?size=256',
+    previewSrc: '/_phone/library/a?size=2048',
+  } as unknown as Photo
+  const film = { ...own, id: 'b', name: 'own.mp4', type: 'VIDEO' } as Photo
+  const { container } = render(
+    <QueryClientProvider client={new QueryClient()}>
+      <GridView items={[own, film]} size={120} compact onOpen={() => {}} />
+      <Place file={own.previewSrc} />
+    </QueryClientProvider>
+  )
+  await connection(false)
+  const names = [...container.querySelectorAll('button[aria-label]')].map((tile) =>
+    tile.getAttribute('aria-label')
+  )
+  expect(names).toEqual(['Open own.dng, only on this phone', 'Open own.mp4, only on this phone'])
+  expect(places(container)).toEqual(['phone'])
+  expect(questions()).toHaveLength(0)
+})

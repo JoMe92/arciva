@@ -197,6 +197,7 @@ A look SHALL be a step of its own over the edits of the user, with a strength. A
 - **WHEN** a user saves the edits of a photo as a look and taps it on the same photo
 - **THEN** the photo does not change: the values move from the sliders into the look at 100 %, edits that are not part of the look stay, and one undo brings the sliders back
 - **AND** if the look has only some of the edits, differences that cannot be seen are allowed, because the others now work before the look
+- **AND** if the photo had another look with values in the same tool as its own edits, the own ones count, as in the saved look
 
 #### Scenario: Values that differ
 - **WHEN** a photo has other values than the look in one of the parts that the look has

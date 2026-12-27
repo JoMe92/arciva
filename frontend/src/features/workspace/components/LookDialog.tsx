@@ -4,7 +4,7 @@ import Field from '../../../components/Field'
 import ModalShell from '../../../components/modals/ModalShell'
 import { saveLook, updateLook, type Look as SavedLook } from '../../../shared/api/looks'
 import { t } from '../../../shared/i18n'
-import { categoryOf, LOOK_CATEGORIES, partsOf, valuesOfParts } from '../lookSteps'
+import { categoryOf, editsForLook, LOOK_CATEGORIES, partsOf, valuesOfParts } from '../lookSteps'
 import type { QuickFixState } from '../quickFixState'
 
 const FORM_ID = 'look-form'
@@ -35,7 +35,8 @@ export function LookDialog({
   const parts = task.kind === 'rename' ? [] : partsOf(state)
   const [name, setName] = useState(old?.name ?? '')
   const [category, setCategory] = useState(() =>
-    old ? categoryOf(old) : state?.blackWhite.enabled ? 'bw' : 'color'
+    // Also if only the look of the photo makes it black and white.
+    old ? categoryOf(old) : state && editsForLook(state).blackWhite.enabled ? 'bw' : 'color'
   )
   const [chosen, setChosen] = useState<ReadonlySet<string>>(
     () => new Set(parts.map(({ key }) => key))

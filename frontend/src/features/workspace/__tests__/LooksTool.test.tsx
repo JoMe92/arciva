@@ -103,6 +103,14 @@ describe('LooksTool', () => {
     fireEvent.click(look('All'))
   })
 
+  it('suggests the group of what the photo looks like', async () => {
+    renderTool()
+    await screen.findByRole('button', { name: 'Evening' })
+    fireEvent.click(look('Mono'))
+    fireEvent.click(look('+ Save…'))
+    expect(screen.getByRole('combobox', { name: 'Group' })).toHaveValue('bw')
+  })
+
   it('still shows a look that was deleted', async () => {
     renderTool((edit) => {
       edit.look = { id: 'gone', name: 'Old one', strength: 1, adjustments: {} }

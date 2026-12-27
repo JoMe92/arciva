@@ -50,7 +50,9 @@ const CHANNELS = [
 export function ToneCurves({
   tones,
   only,
+  className = 'h-16 w-full',
 }: {
+  className?: string
   tones: PhotoTones | null
   /** Without it, all three colors. */
   only?: (typeof CHANNELS)[number]['name']
@@ -60,7 +62,7 @@ export function ToneCurves({
     <svg
       viewBox="0 0 256 100"
       preserveAspectRatio="none"
-      className="block h-16 w-full"
+      className={`block ${className}`}
       role="img"
       aria-label={t('Histogram, from dark to bright')}
     >
@@ -192,14 +194,14 @@ export function HistogramBar({
     <div
       role="group"
       aria-label={t('Brightness of the photo')}
-      className="mx-3 mt-2 flex-shrink-0 overflow-hidden rounded-card bg-photo-backdrop text-on-photo"
+      className="histogram-bar"
     >
-      <ToneCurves tones={tones} />
-      <div className="flex items-center justify-between gap-2 px-3 text-caption tabular-nums">
+      <ToneCurves tones={tones} className="histogram-bar__curves" />
+      <div className="histogram-bar__values">
         <LostParts tones={tones} />
         <MarkButton on={marked} onToggle={onMark} />
       </div>
-      {facts ? <p className="px-3 pb-2 text-caption tabular-nums">{facts}</p> : null}
+      {facts ? <p className="histogram-bar__facts">{facts}</p> : null}
     </div>
   )
 }

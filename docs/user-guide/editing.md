@@ -12,7 +12,7 @@ Edits belong to the project. In another project, the same photo can look differe
 - **Undo and redo:** `Ctrl`+`Z` and `Ctrl`+`Shift`+`Z`.
 - **Before and after:** hold the compare button or `B`. For both side by side, press the button next to it or `Y`, and drag the line.
 - **Zoom:** double-click a place in the photo or press `Z` to see it at 100 %, where every pixel of the photo is one of the screen. A photo that is hardly larger than the screen is shown at 2.5 times its size instead. Do it again for the whole photo. `+` and `-`, the mouse wheel and the buttons on the photo zoom in steps.
-- **Histogram:** it is above the tools, with how the photo was taken. `H` hides it. On a phone, the button beside **Undo** shows it on the photo. It shows how much of the photo is dark (left) or bright (right), and what part is pure black or white. **Mark in photo** (`J`) shows these places: red where highlights have lost their detail, blue where shadows have.
+- **Histogram:** it is above the tools, with how the photo was taken. In a low window it is smaller and has no room for the latter, which is also under **Info**. `H` hides it. On a phone, the button beside **Undo** shows it on the photo. It shows how much of the photo is dark (left) or bright (right), and what part is pure black or white. **Mark in photo** (`J`) shows these places: red where highlights have lost their detail, blue where shadows have.
 - **Enter a value:** click or tap the number next to a slider, type, and press `Enter`. `Esc` keeps the old value.
 - **Fine steps:** hold `Alt` while you drag a slider, and it moves ten times slower. If you reached it with `Tab`, the arrow keys move it, with `Shift` by ten steps and with `Alt` by a tenth of one.
 - **Reset one value:** press the arrow next to the number. It is there as soon as the value is changed.
@@ -103,13 +103,13 @@ On a computer, the layers are at the top of **Edit** and stay there while you sc
 | **Whole photo** | Everything. |
 
 2. Do what the sentence on the photo says: tap, paint, or drag the points.
-3. Use the other tools as usual. They change only the chosen layer. Those with a coloured edge work on it, and the gray ones are only for the whole photo. On a phone, only the tools that work on a layer are shown then.
+3. Use the other tools as usual. They change only the chosen layer. On a computer, **Mask**, **Light**, **Color** and **Detail** below the list change between the mask and the sliders of the layer. The brush stays ready meanwhile. Tools with a coloured edge work on the layer, and the gray ones are only for the whole photo. Crop, looks and repairs are back as soon as you choose **Photo**.
 
 **Photo**, below all layers, is your photo itself, with how it was developed and how many tools have changed it. It cannot be moved or hidden. A tap on it leads back to the edits of the whole photo, on a phone also **Whole photo** above the tools.
 
 ### Change the mask
 
-The mask is where a layer applies. Choose the layer, and then a tool below it:
+The mask is where a layer applies. Choose the layer, on a computer also **Mask** below the list, and then a tool:
 
 - **Add** and **Remove** say what the tools do. To take a tree out of a gradient for the sky, choose **Remove**, then **Object**, and tap the tree. With **Remove** and **Brush**, you erase.
 - **Object:** after the first tap, tap beside the object to add something, and on it to take that away. **Only this part** and **The whole object** choose how much the last tap means. If neither is marked, the size is between them. Press the marked one again to go back to it.

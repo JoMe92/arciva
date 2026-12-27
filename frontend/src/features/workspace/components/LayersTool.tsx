@@ -9,7 +9,7 @@ import { OverlayDialog } from './Common'
 import { ChevronRightIcon } from './icons'
 import { LayerThumb } from './LayerThumb'
 import { LineIcon, PATHS } from './maskIcons'
-import { MaskTools, NoMaskTools } from './MaskTools'
+import { LayerMask } from './MaskTools'
 import { NewLayer } from './NewLayer'
 import { isGroupOpen, rememberGroup } from './openGroups'
 import { PhotoFoundation } from './PhotoFoundation'
@@ -28,22 +28,22 @@ type LayersToolProps = {
   /** For sliders: shows the change, and saves it once the slider rests. */
   onSlide: (updater: (prev: QuickFixState) => QuickFixState) => void
   sliderEvents: SliderEvents
+  /** A new layer for the whole photo has no mask to begin with. */
+  onWholePhoto?: () => void
 }
 
-/** The layers above the photo, the photo itself, and the tools for the mask of the chosen one. */
+/**
+ * The layers above the photo, and the photo itself. On a phone also the tools for the mask of the
+ * chosen one. A wide screen has them among the other tools, so that those keep their room.
+ */
 export function LayersTool(props: LayersToolProps) {
-  const { state, local, disabled, compact = false, onSlide, sliderEvents } = props
+  const { state, local, disabled, compact = false, onWholePhoto } = props
   const [open, setOpen] = useState(() => isGroupOpen('Layer stack', true))
   /** The layer that gets the mask of another one. */
   const [copyTo, setCopyTo] = useState<string | null>(null)
   const layer = state.layers.find(({ id }) => id === local.layer?.id)
   const target = state.layers.find(({ id }) => id === copyTo)
   const shown = open || compact
-  const slideLayer = (change: (layer: Layer) => Layer) =>
-    onSlide((prev) => ({
-      ...prev,
-      layers: prev.layers.map((entry) => (entry.id === layer?.id ? change(entry) : entry)),
-    }))
   const finding = local.tool?.type === 'object'
   /**
    * A phone has room for the list or for the tools. Whoever has chosen a layer wants to change it,
@@ -84,9 +84,11 @@ export function LayersTool(props: LayersToolProps) {
               className={`h-4 w-4 flex-shrink-0 text-text-muted transition-transform ${open ? 'rotate-90' : ''}`}
             />
             {t('Layers')}
-            {!open && state.layers.length ? (
+            {/* The list shows two of them, so this says that there are more. */}
+            {state.layers.length ? (
               <span className="truncate text-xs font-normal text-text-muted">
-                {layer ? layer.name || t('Layer') : t('Photo')} · {state.layers.length}
+                {open ? null : `${layer ? layer.name || t('Layer') : t('Photo')} · `}
+                {state.layers.length}
               </span>
             ) : null}
           </button>
@@ -104,6 +106,7 @@ export function LayersTool(props: LayersToolProps) {
             }
             setListWanted(false)
             local.addLayer(start)
+            if (start === 'whole') onWholePhoto?.()
           }}
         />
       </div>
@@ -124,15 +127,7 @@ export function LayersTool(props: LayersToolProps) {
             ) : null}
             <PhotoFoundation chosen={!layer && !finding} onChoose={() => local.selectLayer(null)} />
           </div>
-          {compact && !toolsOnly ? null : layer ? (
-            <MaskTools
-              key={layer.id}
-              {...{ layer, local, disabled, compact, sliderEvents }}
-              onSlide={slideLayer}
-            />
-          ) : state.layers.length || finding ? (
-            <NoMaskTools local={local} />
-          ) : null}
+          {toolsOnly ? <LayerMask {...props} compact /> : null}
         </>
       ) : null}
       {target ? (

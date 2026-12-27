@@ -127,7 +127,7 @@ Users SHALL be able to show an edited photo without and with its edits on both s
 - **THEN** only the edited side changes
 
 ### Requirement: Histogram and lost details
-Users SHALL be able to show a histogram of the photo as it is on the screen, with the parts that are pure white or black. They SHALL be able to mark these places in the photo, highlights and shadows in different colours. On a wide screen, the histogram SHALL be above the editing tools, with how the photo was taken, and not cover the photo. On a phone, the tools SHALL have a switch for it. The choice SHALL be remembered on the device. The marks MUST NOT be part of the photo or of exports.
+Users SHALL be able to show a histogram of the photo as it is on the screen, with the parts that are pure white or black. They SHALL be able to mark these places in the photo, highlights and shadows in different colours. On a wide screen, the histogram SHALL be above the editing tools, with how the photo was taken, and not cover the photo. In a window of at most 900 px in height it SHALL be lower and leave out how the photo was taken. On a phone, the tools SHALL have a switch for it. The choice SHALL be remembered on the device. The marks MUST NOT be part of the photo or of exports.
 
 #### Scenario: Raise the exposure
 - **WHEN** a user raises the exposure while the histogram is shown
@@ -271,7 +271,7 @@ The value of a slider SHALL be editable as a number. A number outside the range 
 - **THEN** the value stays as it was
 
 ### Requirement: Order of the tools
-The tools SHALL be in at most six parts, in the same order on every device: light, color, crop, detail, looks, and what changes a part of the photo. So the parts that most photos need, light, color and crop, come first, and in each part the most frequent tool. Only the development of film, if it is offered, comes before them (see `film-studio`). On a wide screen, only the first tool of a part SHALL be open at first. The device SHALL remember the part, which tools are open, and the chosen channel or color of a tool. A part and a tool with changes SHALL be marked, also while they are closed.
+The tools SHALL be in at most six parts, in the same order on every device: light, color, crop, detail, looks, and what changes a part of the photo. Beside a wide photo, the mask of a chosen layer comes before them (see `photo-layers`). So the parts that most photos need, light, color and crop, come first, and in each part the most frequent tool. Only the development of film, if it is offered, comes before them (see `film-studio`). On a wide screen, only the first tool of a part SHALL be open at first. The device SHALL remember the part, which tools are open, and the chosen channel or color of a tool. A part and a tool with changes SHALL be marked, also while they are closed.
 
 #### Scenario: Closed tool with changes
 - **WHEN** a photo has a vignette and its tool is closed

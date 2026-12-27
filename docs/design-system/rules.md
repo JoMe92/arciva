@@ -282,6 +282,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | LAYER-10 | A new layer begins with the question what to edit. Each answer has a word and a short explanation | [Layers and masks](interactions.md#layers-and-masks) | Eye |
 | LAYER-11 | Nothing below the layers moves when another layer, tool or mask is chosen. The list and the area of the tools have a constant height, and what does not fit is under "More" | [Layers and masks](interactions.md#layers-and-masks) | Eye |
 | LAYER-12 | What to do on the photo is said on the photo, until it has been done once | [Layers and masks](interactions.md#layers-and-masks) | Eye |
+| LAYER-13 | At 1440 × 900, at least 45 % of the panel for editing is left to the mask or to the sliders of the chosen layer, while the list stays in sight | [Layers and masks](interactions.md#layers-and-masks) | Eye |
 
 ## Suggestions of the AI
 

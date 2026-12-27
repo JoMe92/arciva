@@ -56,6 +56,7 @@ const list = () => screen.getByRole('list', { name: 'Layers' })
 const names = () => now.state.layers.map(({ name }) => name)
 const tool = (name: string) =>
   within(screen.getByRole('group', { name: 'Mask tools' })).getByRole('button', { name })
+const openPart = (name: string) => fireEvent.click(screen.getByRole('tab', { name }))
 const press = (key: string, target: Element = document.body) => fireEvent.keyDown(target, { key })
 const choose = (name: string) =>
   fireEvent.click(within(list()).getByRole('button', { name: new RegExp(`^${name}`) }))
@@ -107,6 +108,34 @@ it('asks what to edit, and the tool for it is ready', () => {
   expect(now.local.tool).toBeNull()
 })
 
+it('leaves the room below the list to the mask or to the sliders of the layer', () => {
+  render(<Page layers={[]} />)
+  const parts = () => screen.getAllByRole('tab').map(({ textContent }) => textContent?.trim())
+  const mask = () => screen.queryByRole('region', { name: 'Mask' })
+  expect(parts()).not.toContain('Mask')
+  newLayer(/^Brush/)
+  // What only the whole photo can have is not offered.
+  expect(parts()).toEqual(['Mask', 'Light', 'Color', 'Detail'])
+  expect(mask()).toBeInTheDocument()
+
+  // The brush goes on while the exposure of the layer changes.
+  openPart('Light')
+  expect(screen.queryByRole('group', { name: 'Mask tools' })).toBeNull()
+  expect(screen.getByTestId('quickfix-exposure-slider')).toBeInTheDocument()
+  expect(now.local.tool).toMatchObject({ type: 'mask', part: 0 })
+
+  // A key for the mask shows what its tool can.
+  press('b')
+  expect(tool('Brush')).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.queryByTestId('quickfix-exposure-slider')).toBeNull()
+
+  // It stays with the next layer. One for the whole photo has no mask to begin with.
+  newLayer(/^Whole photo/)
+  expect(screen.getByRole('tab', { name: 'Light' })).toHaveAttribute('aria-selected', 'true')
+  fireEvent.click(photo())
+  expect(parts()).toEqual(['Light', 'Color', 'Crop', 'Detail', 'Retouch'])
+})
+
 it('waits for a tap before there is a layer for an object', () => {
   render(<Page layers={[]} />)
   newLayer(/^Background/)
@@ -133,6 +162,7 @@ it('takes away with any tool, and has no list of areas in the way', () => {
   const sky = layer('Sky', { mask: [{ type: 'linear', from: [0, 0], to: [0, 1] }] })
   render(<Page layers={[sky]} />)
   choose('Sky')
+  openPart('Mask')
   expect(screen.queryByRole('list', { name: 'Areas of the mask' })).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
   expect(screen.getByText('Choose the tool that takes away.')).toBeInTheDocument()
@@ -176,6 +206,7 @@ it('shows the list or the tools of a layer on a phone, which has no room for bot
 it('shows and hides the mask with a button in words', () => {
   render(<Page layers={[layer('Sky', { mask: [{ type: 'brush', strokes: [] }] })]} />)
   choose('Sky')
+  openPart('Mask')
   const button = screen.getByRole('button', { name: 'Show mask' })
   expect(button).toHaveAttribute('aria-pressed', 'false')
   fireEvent.click(button)

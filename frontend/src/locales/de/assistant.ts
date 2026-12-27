@@ -10,7 +10,6 @@ const texts: Texts = {
   'Arciva says: “{problem}” What does this mean, and what can I do?':
     'Arciva meldet: „{problem}“ Was bedeutet das, und was kann ich tun?',
   // features/agent/AnswerText.tsx
-  Copy: 'Kopieren',
   // features/agent/AgentPhotos.tsx
   'To open the photos, close “{dialog}” first.':
     'Um die Fotos zu öffnen, schließe zuerst „{dialog}“.',

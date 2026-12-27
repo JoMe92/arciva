@@ -23,7 +23,8 @@ const LOAD_AHEAD_MS = 150
 export type RenderedPreview = {
   assetId: string
   image: ImageData
-  cropped: boolean
+  /** What it shows, which is behind the newest edits while a slider moves. */
+  adjustments: QuickFixAdjustments
 }
 
 /**
@@ -89,7 +90,7 @@ export function useQuickFixRenderer(
           setRendered({
             assetId: request.asset.id,
             image,
-            cropped: Boolean(request.adjustments.crop),
+            adjustments: request.adjustments,
           })
           setError(null)
         } catch (err) {

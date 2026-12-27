@@ -48,7 +48,7 @@ Scans of negatives and slides have one more tool, **Film development**, in the p
 | **Detail & Denoise** | Sharpening, on request only at edges, texture (below 0 it smooths skin), clarity (below 0 it softens the photo), dehaze, noise reduction for brightness and colour, and removing purple and green fringes at edges. |
 | **Grain** | Film grain: amount, and fine, medium or coarse. |
 | **Vignette** | Darker or lighter corners: amount, midpoint, roundness, feather. |
-| **Geometry** | Correct leaning lines and the distortion of a lens. |
+| **Geometry** | Make leaning buildings upright, with lines or by hand, and correct the distortion of a lens. See [Straighten buildings](#straighten-buildings). |
 
 The tools are in seven parts, in the order in which most photos are edited:
 
@@ -75,6 +75,23 @@ For a post or a story, turn the frame with the button at the end of the list: th
 ![The tool Curves](images/tool-curves.webp "Curves") ![The tool HSL](images/tool-hsl.webp "HSL") ![The tool for colour grading](images/tool-grading.webp "Colour grading")
 
 ![The tool Looks](images/tool-looks.webp "Looks") ![The tool Detail](images/tool-detail.webp "Detail") ![The tool Vignette](images/tool-effects.webp "Vignette")
+
+### Straighten buildings
+
+If you photograph a house from below, its walls lean towards each other. **Geometry** in the part **Crop** makes them upright:
+
+1. Choose **Vertical** for walls, **Horizontal** for edges that should be level, or **Both**.
+2. Draw a line on the photo along an edge, and a second one along another edge. From two lines on, the photo follows. You can use up to four.
+3. Drag the ends of a line to place it more exactly. A magnifier shows the place under your finger. The × in the middle of a line removes it.
+4. Press **Done**. **Change lines** brings them back at any time.
+
+- **Auto** looks for clear edges by itself. If it finds none, it says so.
+- **Strength:** at 100 %, the lines are exactly straight. A little less often looks more natural.
+- **Proportions** help if a building looks squashed or stretched afterwards.
+- The crop becomes smaller by itself, so that no empty corners stay, and grows again if you use less.
+- **By hand**, there are still the two sliders for vertical and horizontal, and below them the distortion of the lens.
+
+With the keyboard: **+ Upright line** and **+ Level line** add a line, `Tab` goes to its ends, the arrow keys move them, with `Shift` in larger steps, and `Delete` removes the line.
 
 ## Change a single colour
 

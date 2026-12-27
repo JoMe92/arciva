@@ -1,0 +1,191 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useBack } from '../../../shared/back'
+import { t } from '../../../shared/i18n'
+import { quickFixStateToPayload, type QuickFixState } from '../quickFixState'
+import { findGuides, type PhotoSource } from '../worker/client'
+import { countingLines, withGuides } from './framing'
+import {
+  cornersOf,
+  useGeometryReady,
+  type GuideLine,
+  type GuideMode,
+  type Guides,
+} from './geometry'
+
+/** More of them say nothing new about a perspective. */
+export const MAX_LINES = 4
+const NEW_GUIDES: Guides = { mode: 'both', lines: [], strength: 1, aspect: 0 }
+
+const PROBLEMS = {
+  lineTooShort: t('One line is too short. Pull its ends further apart.'),
+  linesTooClose: t('Two lines are too close to each other. Move them further apart.'),
+  linesDisagree: t('These lines contradict each other. Move one of them, or remove it.'),
+  tooStrong: t('This would distort the photo too much. Choose less strength, or move a line.'),
+}
+
+/** New lines stand beside each other, so that each can be reached. */
+function newLine(lines: GuideLine[], direction: GuideLine['direction']): GuideLine {
+  const place = [0.3, 0.7, 0.5, 0.15][
+    lines.filter((line) => line.direction === direction).length % 4
+  ]
+  return direction === 'vertical'
+    ? { from: [place, 0.25], to: [place, 0.75], direction }
+    : { from: [0.25, place], to: [0.75, place], direction }
+}
+
+/** Lines on the open photo that become upright or level, for the panel and for the photo. */
+export function useLineTool({
+  source,
+  state,
+  ratio,
+  possible,
+  onChange,
+  onOpen,
+}: {
+  source: PhotoSource | null
+  state: QuickFixState | null
+  /** Width / height of the whole photo. */
+  ratio: number
+  /** Not while something else is done on the photo. */
+  possible: boolean
+  onChange: (updater: (prev: QuickFixState) => QuickFixState, description?: string) => unknown
+  /** Ends what else is done on the photo. */
+  onOpen: () => void
+}) {
+  const ready = useGeometryReady()
+  const assetId = source?.assetId ?? null
+  const [session, setSession] = useState<{
+    assetId: string | null
+    mode: GuideMode
+    open: boolean
+    searching?: boolean
+    nothing?: boolean
+  }>({ assetId: null, mode: 'both', open: false })
+  const search = useRef<AbortController | null>(null)
+  // The answer belongs to the photo that was open then.
+  useEffect(() => () => search.current?.abort(), [assetId])
+
+  const own = session.assetId === assetId ? session : null
+  const saved = state?.geometry.guides ?? null
+  const mode = saved?.mode ?? own?.mode ?? 'both'
+  const active = Boolean(ready && assetId && possible && own?.open)
+  // It does not come back by itself after something else was done on the photo.
+  if (own?.open && !possible) setSession({ ...own, open: false })
+  const latest = useRef({ onChange, onOpen, state })
+  useLayoutEffect(() => {
+    latest.current = { onChange, onOpen, state }
+  })
+
+  const problem = useMemo(
+    () => (ready && saved ? cornersOf(saved, ratio).problem : null),
+    [ratio, ready, saved]
+  )
+  const lines = useMemo(() => countingLines({ mode, lines: saved?.lines ?? [] }), [mode, saved])
+  useBack(active, () => setSession((prev) => ({ ...prev, open: false })))
+
+  // The same object as long as nothing changed, as the whole panel depends on it.
+  return useMemo(() => {
+    if (!ready || !assetId) return null
+
+    const show = (change: Partial<typeof session>) =>
+      setSession((prev) => ({
+        ...(prev.assetId === assetId ? prev : { mode, open: false }),
+        nothing: false,
+        ...change,
+        assetId,
+      }))
+    const save = (update: (guides: Guides) => Guides | null) =>
+      latest.current.onChange(
+        (prev) => withGuides(prev, update(prev.geometry.guides ?? { ...NEW_GUIDES, mode }), ratio),
+        t('Perspective')
+      )
+    const setLines = (next: GuideLine[]) => {
+      show({ mode })
+      // Those that do not count now make room for new ones, the oldest first.
+      const others = (saved?.lines ?? []).filter((line) => !lines.includes(line))
+      const room = MAX_LINES - next.length
+      save((guides) => ({ ...guides, lines: [...(room > 0 ? others.slice(-room) : []), ...next] }))
+    }
+    const open = () => {
+      latest.current.onOpen()
+      show({ open: true })
+    }
+    const guide = () => {
+      if (own?.searching) return t('Looking for lines…')
+      if (own?.nothing) return t('No clear lines found. Draw them along edges yourself.')
+      if (problem && problem !== 'tooFewLines') return PROBLEMS[problem]
+      if (lines.length > 1)
+        return active
+          ? t('The photo follows the lines. Drag their ends to change them.')
+          : t('This photo is straightened with lines.')
+      if (lines.length === 1) return t('One more line, and the photo becomes straight.')
+      if (!active) return t('Choose what should become straight, then draw lines on the photo.')
+      if (mode === 'vertical') return t('Draw two lines along edges that should be upright.')
+      if (mode === 'horizontal') return t('Draw two lines along edges that should be level.')
+      return t('Draw two to four lines along edges that should be upright or level.')
+    }
+
+    return {
+      active,
+      ratio,
+      mode,
+      /** Those that count for the mode. */
+      lines,
+      full: lines.length >= MAX_LINES,
+      searching: Boolean(own?.searching),
+      message: guide(),
+      failed: Boolean(own?.nothing || (problem && problem !== 'tooFewLines')),
+      open,
+      close: () => show({ open: false }),
+      setLines,
+      /** For those who cannot draw. */
+      addLine: (direction: GuideLine['direction']) => {
+        if (!active) open()
+        setLines([...lines, newLine(lines, direction)])
+      },
+      removeLine: (index: number) => setLines(lines.filter((_, other) => other !== index)),
+      removeAll: () => {
+        show({ mode })
+        save(() => null)
+      },
+      chooseMode: (next: Exclude<GuideMode, 'auto'>) => {
+        latest.current.onOpen()
+        show({ open: true, mode: next })
+        if (saved && saved.mode !== next) save((guides) => ({ ...guides, mode: next }))
+      },
+      auto: async () => {
+        const { state: edits } = latest.current
+        if (!source || own?.searching) return
+        search.current?.abort()
+        const controller = new AbortController()
+        search.current = controller
+        show({ searching: true })
+        let found: Guides | null = null
+        try {
+          const payload = (edits && quickFixStateToPayload(edits)) ?? {}
+          found = await findGuides(source, 'auto', payload, controller.signal)
+        } catch (error) {
+          if (!controller.signal.aborted) console.error('Looking for lines failed', error)
+        }
+        if (controller.signal.aborted)
+          return setSession((prev) =>
+            prev.assetId === assetId ? { ...prev, searching: false } : prev
+          )
+        show({ searching: false, nothing: !found })
+        if (!found) return
+        const { lines: edges } = found
+        latest.current.onChange(
+          (prev) =>
+            withGuides(
+              prev,
+              { ...NEW_GUIDES, ...prev.geometry.guides, mode: 'auto', lines: edges },
+              ratio
+            ),
+          t('Perspective')
+        )
+      },
+    }
+  }, [active, assetId, lines, mode, own, problem, ratio, ready, saved, source])
+}
+
+export type LineTool = NonNullable<ReturnType<typeof useLineTool>>

@@ -1,6 +1,47 @@
 import type { Texts } from '../../shared/i18n'
 
 const texts: Texts = {
+  // features/workspace/components/PerspectiveControls.tsx
+  'Both ¦ directions': 'Beides',
+  'Auto: find lines': 'Auto: Linien suchen',
+  '+ Upright line': '+ Senkrechte',
+  '+ Level line': '+ Waagerechte',
+  'Remove lines': 'Linien entfernen',
+  'Change lines': 'Linien ändern',
+  Proportions: 'Proportionen',
+  // features/workspace/components/tools/GeometryGroup.tsx
+  'By hand': 'Von Hand',
+  // features/workspace/perspective
+  Perspective: 'Perspektive',
+  'Looking for lines…': 'Linien werden gesucht…',
+  'No clear lines found. Draw them along edges yourself.':
+    'Keine deutlichen Linien gefunden. Zieh sie selbst an Kanten entlang.',
+  'One line is too short. Pull its ends further apart.':
+    'Eine Linie ist zu kurz. Zieh ihre Enden weiter auseinander.',
+  'Two lines are too close to each other. Move them further apart.':
+    'Zwei Linien liegen zu nah beieinander. Schieb sie weiter auseinander.',
+  'These lines contradict each other. Move one of them, or remove it.':
+    'Diese Linien widersprechen sich. Verschieb eine davon oder entferne sie.',
+  'This would distort the photo too much. Choose less strength, or move a line.':
+    'Das würde das Foto zu stark verzerren. Wähl weniger Stärke oder verschieb eine Linie.',
+  'The photo follows the lines. Drag their ends to change them.':
+    'Das Foto folgt den Linien. Zieh an ihren Enden, um sie zu ändern.',
+  'This photo is straightened with lines.': 'Dieses Foto ist mit Linien ausgerichtet.',
+  'One more line, and the photo becomes straight.': 'Noch eine Linie, dann wird das Foto gerade.',
+  'Choose what should become straight, then draw lines on the photo.':
+    'Wähl, was gerade werden soll, und zieh dann Linien auf dem Foto.',
+  'Draw two lines along edges that should be upright.':
+    'Zieh zwei Linien an Kanten entlang, die senkrecht sein sollen.',
+  'Draw two lines along edges that should be level.':
+    'Zieh zwei Linien an Kanten entlang, die waagerecht sein sollen.',
+  'Draw two to four lines along edges that should be upright or level.':
+    'Zieh zwei bis vier Linien an Kanten entlang, die senkrecht oder waagerecht sein sollen.',
+  'Remove upright line {value}': 'Senkrechte {value} entfernen',
+  'Remove level line {value}': 'Waagerechte {value} entfernen',
+  'Start of upright line {value}': 'Anfang der Senkrechten {value}',
+  'End of upright line {value}': 'Ende der Senkrechten {value}',
+  'Start of level line {value}': 'Anfang der Waagerechten {value}',
+  'End of level line {value}': 'Ende der Waagerechten {value}',
   // features/workspace/components/BrushControls.tsx
   Strength: 'Stärke',
   Size: 'Größe',

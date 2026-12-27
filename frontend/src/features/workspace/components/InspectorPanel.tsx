@@ -23,6 +23,7 @@ import type { ProfilePhoto } from './ProfileTool'
 import type { QuickFixGroupKey, QuickFixState } from '../quickFixState'
 import type { QuickFixAction } from '../autoActions'
 import type { CropInPanel } from './editContext'
+import type { LineTool } from '../perspective/useLineTool'
 import type { MirrorAxis } from '../cropUtils'
 import type { VersionsOf } from './VersionsTool'
 import type { LocalEdits } from '../layers/useLocalEdits'
@@ -48,6 +49,8 @@ type QuickFixControlsProps = {
   /** Counts how often the user asked for it with its key. */
   filmAsked?: number
   crop?: CropInPanel
+  lines?: LineTool
+  photoRatio?: number
   onTurn?: (quarters: 1 | 3) => void
   onMirror: (axis: MirrorAxis) => void
   onAuto?: (action: QuickFixAction) => void
@@ -450,6 +453,8 @@ export function InspectorPanel({
                 film={quickFixControls?.film}
                 filmAsked={quickFixControls?.filmAsked}
                 crop={quickFixControls?.crop}
+                lines={quickFixControls?.lines}
+                photoRatio={quickFixControls?.photoRatio}
                 onTurn={quickFixControls?.onTurn}
                 onMirror={quickFixControls?.onMirror}
                 onAuto={quickFixControls?.onAuto}

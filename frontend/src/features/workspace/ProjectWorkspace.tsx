@@ -65,18 +65,13 @@ import {
   type WorkspaceFilterControls,
 } from './types'
 import { activeFilters } from './activeFilters'
-import {
-  createCropDraft,
-  cropForPhoto,
-  cropFromDraft,
-  type CropDraft,
-  type MirrorAxis,
-} from './cropUtils'
+import { createCropDraft, cropFromDraft, type CropDraft, type MirrorAxis } from './cropUtils'
 import {
   QuickFixState,
   createDefaultQuickFixState,
   cloneQuickFixState,
   cropEqual,
+  geometryEqual,
   quickFixStateFromApi,
   quickFixStateToPayload,
   hasQuickFixAdjustments,
@@ -89,7 +84,6 @@ import {
   withoutLook,
   areQuickFixStatesEqual,
   copyChangedGroups,
-  resetQuickFixGroup,
   type QuickFixGroupKey,
 } from './quickFixState'
 import PhotoWarnings from '../../components/PhotoWarnings'
@@ -177,6 +171,9 @@ import { useAllowedProject } from '../phone/useAllowedProject'
 import { usePhotosHere } from '../phone/usePhotosHere'
 import { isConnected, subscribeConnection } from '../../shared/offline'
 import { warmUpRenderer } from './worker/client'
+import { framingForPhoto, withoutGroup } from './perspective/framing'
+import { loadGeometry, useGeometryReady } from './perspective/geometry'
+import { useLineTool } from './perspective/useLineTool'
 import NoticeBar, { type Notice } from '../../components/NoticeBar'
 import {
   hasWaitingMarks,
@@ -542,6 +539,8 @@ function detectAspect(
   return 'square'
 }
 
+const NO_EDITS = createDefaultQuickFixState()
+
 export function mapAssetToPhoto(item: AssetListItem, existing?: Photo): Photo {
   const name = item.original_filename ?? existing?.name ?? t('Untitled asset')
   const type = inferTypeFromName(name)
@@ -824,6 +823,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const anyPhotos = photos.length > 0
   // Also without edits, as the first slider shall not wait for it.
   useEffect(() => (anyPhotos ? warmUpRenderer() : undefined), [anyPhotos])
+  useEffect(() => {
+    if (anyPhotos) void loadGeometry()
+  }, [anyPhotos])
   const prevPhotosRef = useRef<Photo[]>([])
   const currentPhotoIdRef = useRef<string | null>(null)
   const [visit] = useState(() => (id ? lastVisit(id) : undefined))
@@ -2423,6 +2425,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     }
     return 1
   }, [currentAssetDimensions?.width, currentAssetDimensions?.height])
+  /** The same, if it is known. */
+  const photoRatio =
+    currentAssetDimensions?.width && currentAssetDimensions.height
+      ? currentDetailAspectRatio
+      : undefined
   useEffect(() => {
     // Saving the local adjustments updates the details, which leads back here.
     if (!currentAssetId || waitingEdits(id ?? '', currentAssetId)) return
@@ -2596,15 +2603,21 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     (id: string, before: QuickFixState, after: QuickFixState) => {
       const own = quickFixStateByPhoto[id] ?? createDefaultQuickFixState()
       const next = copyChangedGroups(before, after, own)
-      if (!cropEqual(before.crop, after.crop)) {
-        const ratioOf = (of: string) => photoById.get(of)?.aspectRatio
-        next.crop = cropForPhoto(
-          after.crop,
+      const ratioOf = (of: string) => photoById.get(of)?.aspectRatio
+      const geometry = !geometryEqual(before.geometry, after.geometry)
+      const crop = !cropEqual(before.crop, after.crop)
+      if (!geometry && !crop) return next
+      return {
+        ...next,
+        // Another perspective changes the crop as well, but each photo keeps its own.
+        ...framingForPhoto(
+          own,
+          after,
+          { geometry, crop: crop && !geometry },
           currentAssetId ? ratioOf(currentAssetId) : undefined,
           ratioOf(id)
-        )
+        ),
       }
-      return next
     },
     [currentAssetId, photoById, quickFixStateByPhoto]
   )
@@ -2670,8 +2683,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   )
   const handleQuickFixGroupReset = useCallback(
     (group: QuickFixGroupKey) =>
-      applyQuickFixChange((prev) => resetQuickFixGroup(prev, group), t('Reset a tool')),
-    [applyQuickFixChange]
+      applyQuickFixChange((prev) => withoutGroup(prev, group, photoRatio), t('Reset a tool')),
+    [applyQuickFixChange, photoRatio]
   )
   /** How many photos the tools change. */
   const editedCount = editedTogether.size + 1
@@ -3240,29 +3253,47 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   })
   const localTool = local.tool
   const selectLocalTool = local.selectTool
-  // Handles and brushes need the photo itself.
-  useEffect(() => {
-    if (localTool) setView('detail')
-  }, [localTool, setView])
-  useEffect(() => {
-    if (!localTool || !photoInWork) return
-    const handleKeyDown = (event: KeyboardEvent) => {
-      const target = event.target instanceof HTMLElement ? event.target : null
-      if (event.key !== 'Escape' || target?.closest('[role="dialog"], input[type="text"]')) return
-      selectLocalTool(null)
-      event.stopImmediatePropagation()
-    }
-    window.addEventListener('keydown', handleKeyDown, { capture: true })
-    return () => window.removeEventListener('keydown', handleKeyDown, { capture: true })
-  }, [localTool, photoInWork, selectLocalTool])
-  useBack(Boolean(localTool) && photoInWork, () => selectLocalTool(null))
-
   const cancelCrop = useCallback(() => setCropDraft(null), [])
   const confirmCrop = useCallback(() => {
     if (cropDraft)
       applyQuickFixChange((prev) => ({ ...prev, crop: cropFromDraft(cropDraft) }), t('Crop'))
     setCropDraft(null)
   }, [applyQuickFixChange, cropDraft])
+  const lineTool = useLineTool({
+    source: localSource,
+    state: currentQuickFixState,
+    ratio: currentDetailAspectRatio,
+    possible: photoInWork && editing && !cropping && !localTool && Boolean(photoRatio),
+    onChange: applyQuickFixChange,
+    onOpen: () => {
+      selectLocalTool(null)
+      setView('detail')
+    },
+  })
+  const closeLines = lineTool?.active ? lineTool.close : null
+  /** A slider changes the perspective right now, so straight lines help. */
+  const geometryMoves = Boolean(
+    liveQuickFix?.assetId === currentAssetId &&
+    liveQuickFix &&
+    !geometryEqual(liveQuickFix.state.geometry, (currentQuickFixState ?? NO_EDITS).geometry)
+  )
+  // Handles and brushes need the photo itself.
+  useEffect(() => {
+    if (localTool) setView('detail')
+  }, [localTool, setView])
+  useEffect(() => {
+    if (!(localTool || closeLines) || !photoInWork) return
+    const handleKeyDown = (event: KeyboardEvent) => {
+      const target = event.target instanceof HTMLElement ? event.target : null
+      if (event.key !== 'Escape' || target?.closest('[role="dialog"], input[type="text"]')) return
+      if (closeLines) closeLines()
+      else selectLocalTool(null)
+      event.stopImmediatePropagation()
+    }
+    window.addEventListener('keydown', handleKeyDown, { capture: true })
+    return () => window.removeEventListener('keydown', handleKeyDown, { capture: true })
+  }, [closeLines, localTool, photoInWork, selectLocalTool])
+  useBack(Boolean(localTool) && photoInWork, () => selectLocalTool(null))
 
   useEffect(() => {
     if (!cropping) return
@@ -3296,6 +3327,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     selectMobilePanel(panel)
   }
   const savedCrop = currentQuickFixState?.crop
+  const savedGeometry = currentQuickFixState?.geometry
+  const geometryLoaded = useGeometryReady()
   /** The controls stay in the panel, also before the frame is on the photo. */
   const cropInPanel = useMemo(() => {
     if (!currentAssetId || !savedCrop) return undefined
@@ -3303,7 +3336,12 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       draft:
         cropping && cropDraft
           ? cropDraft
-          : createCropDraft(currentAssetId, savedCrop, currentDetailAspectRatio),
+          : createCropDraft(
+              currentAssetId,
+              savedCrop,
+              currentDetailAspectRatio,
+              geometryLoaded ? savedGeometry : undefined
+            ),
       onChange: cropping ? setCropDraft : startCropWith,
       onCancel: cancelCrop,
       onDone: confirmCrop,
@@ -3315,7 +3353,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     cropping,
     currentAssetId,
     currentDetailAspectRatio,
+    geometryLoaded,
     savedCrop,
+    savedGeometry,
     startCropWith,
   ])
 
@@ -3362,6 +3402,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       film: filmOffered,
       filmAsked,
       crop: cropInPanel,
+      lines: lineTool ?? undefined,
+      photoRatio,
       onTurn: openOnPhone ? undefined : turnOpenPhoto,
       onMirror: mirrorOpenPhoto,
       onAuto: openOnPhone ? undefined : autoAdjustOpenPhoto,
@@ -3403,6 +3445,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       handleQuickFixGroupReset,
       handleQuickFixAdjustingChange,
       cropInPanel,
+      lineTool,
+      photoRatio,
       local,
       versions,
       readChart,
@@ -3610,10 +3654,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     sayPasted(
       transferEdits(pasting, t('Paste edits'), (own, id) => {
         const next = copyGroups(state, own, groups)
-        if (groups.has('crop')) {
-          next.crop = cropForPhoto(state.crop, ratio, photoById.get(id)?.aspectRatio)
-        }
-        return next
+        const take = { crop: groups.has('crop'), geometry: groups.has('geometry') }
+        if (!take.crop && !take.geometry) return next
+        const ownRatio = photoById.get(id)?.aspectRatio
+        return { ...next, ...framingForPhoto(own, state, take, ratio, ownRatio) }
       })
     )
   }
@@ -3673,7 +3717,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const openPhotoMenu = (idx: number, event: React.MouseEvent) => {
     const photo = visible[idx]
     const place = menuPlace(event)
-    if (!photo || !place || cropping || localTool) return
+    if (!photo || !place || cropping || localTool || lineTool?.active) return
     const chosen = selectedPhotoIds.has(photo.id)
     if (isMobileLayout && view === 'grid') {
       // Without this mode, nothing would show which photo is chosen.
@@ -3763,6 +3807,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         maxZoom={DETAIL_MAX_ZOOM}
         zoomStep={DETAIL_ZOOM_FACTOR}
         local={localShown ? local : null}
+        lines={localShown ? lineTool : null}
+        gridShown={geometryMoves}
         photoRatio={currentDetailAspectRatio}
         quickFixState={
           // The edge of the film is outside of the crop, but black is taken from it.

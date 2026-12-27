@@ -6,6 +6,7 @@ import { decodePng } from '../../../shared/png'
 import { needsPlainValues } from '../film/develop'
 import type { FilmState } from '../film/types'
 import type { Position, Stroke } from '../layers/types'
+import type { GuideMode, Guides } from '../perspective/geometry'
 import QuickFixWorker from './worker?worker'
 import { loadFile } from '../../../shared/api/files'
 
@@ -222,6 +223,25 @@ export const findHealSource = (
   withPhoto(source, source.film ? { film: source.film } : {}, signal, (client) =>
     client.healSource(strokes)
   )
+
+/** Edges of buildings that should be upright or level, or null if none are clear enough. */
+export const findGuides = (
+  source: PhotoSource,
+  mode: GuideMode,
+  adjustments: QuickFixAdjustments,
+  signal: AbortSignal
+): Promise<Guides | null> => {
+  const { distortion } = adjustments
+  const film = source.film ? { film: source.film } : {}
+  const needed = { ...film, ...(distortion && { distortion }) }
+  return withPhoto(source, needed, signal, async (client) => {
+    // The released client does not have it in its types yet.
+    const { findGuides: find } = client as unknown as {
+      findGuides?: (mode: GuideMode, adjustments: object) => Promise<Guides | null>
+    }
+    return (await find?.call(client, mode, needed)) ?? null
+  })
+}
 
 /** What `steps` make of a single color, one after another. Colors are from 0 to 1. */
 export function renderColor(

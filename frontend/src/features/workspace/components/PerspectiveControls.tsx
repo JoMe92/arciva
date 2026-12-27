@@ -1,0 +1,123 @@
+import { t } from '../../../shared/i18n'
+import { withGuides } from '../perspective/framing'
+import type { LineTool } from '../perspective/useLineTool'
+import { useEditPanel } from './editContext'
+import { SliderControl } from './QuickFixSlider'
+
+const MODES = [
+  { mode: 'vertical', label: t('Vertical') },
+  { mode: 'horizontal', label: t('Horizontal') },
+  { mode: 'both', label: t('Both', undefined, 'directions') },
+] as const
+
+const percent = (value: number) => `${Math.round(value * 100)} %`
+
+/**
+ * Straightens a photo with lines that lie on it. Everything keeps its place, also before there are
+ * lines, so that nothing moves under the finger.
+ */
+export function PerspectiveControls({ tool }: { tool: LineTool }) {
+  const { whole, slideWhole, sliderEvents, disabled: noPhoto, cropping } = useEditPanel()
+  // The frame belongs to the perspective that the photo had when cropping began.
+  const disabled = noPhoto || cropping
+  const guides = whole.geometry.guides
+  const { active, mode, lines, full, searching } = tool
+  const pressed = active || lines.length > 0
+  const set = (change: { strength?: number; aspect?: number }) =>
+    slideWhole((prev) =>
+      prev.geometry.guides
+        ? withGuides(prev, { ...prev.geometry.guides, ...change }, tool.ratio)
+        : prev
+    )
+  const small = 'btn btn--secondary btn--compact min-w-0 px-2'
+  return (
+    <div className="space-y-3">
+      <div role="group" aria-label={t('Straighten')} className="grid grid-cols-2 gap-2">
+        {MODES.map(({ mode: own, label }) => (
+          <button
+            key={own}
+            type="button"
+            aria-pressed={pressed && mode === own}
+            disabled={disabled}
+            onClick={() => (active && mode === own ? tool.close() : tool.chooseMode(own))}
+            className={`${small} ${pressed && mode === own ? 'border-text bg-surface-muted' : ''}`}
+          >
+            {label}
+          </button>
+        ))}
+        <button
+          type="button"
+          aria-pressed={pressed && mode === 'auto'}
+          aria-label={t('Auto: find lines')}
+          title={t('Auto: find lines')}
+          disabled={disabled || searching}
+          onClick={() => void tool.auto()}
+          className={`${small} ${pressed && mode === 'auto' ? 'border-text bg-surface-muted' : ''}`}
+        >
+          {t('Auto')}
+        </button>
+      </div>
+      <p
+        role="status"
+        className={`min-h-[3.75em] text-xs leading-tight ${tool.failed ? 'font-semibold text-text' : 'text-text-muted'}`}
+      >
+        {tool.message}
+      </p>
+      <div className="grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          disabled={disabled || full || mode === 'horizontal'}
+          onClick={() => tool.addLine('vertical')}
+          className={small}
+        >
+          {t('+ Upright line')}
+        </button>
+        <button
+          type="button"
+          disabled={disabled || full || mode === 'vertical'}
+          onClick={() => tool.addLine('horizontal')}
+          className={small}
+        >
+          {t('+ Level line')}
+        </button>
+        <button
+          type="button"
+          disabled={disabled || !lines.length}
+          onClick={tool.removeAll}
+          className="btn btn--plain btn--compact min-w-0 px-2"
+        >
+          {t('Remove lines')}
+        </button>
+        <button
+          type="button"
+          disabled={disabled || (!active && !lines.length)}
+          onClick={active ? tool.close : tool.open}
+          className={active ? 'btn btn--primary btn--compact min-w-0 px-2' : small}
+        >
+          {active ? t('Done') : t('Change lines')}
+        </button>
+      </div>
+      <SliderControl
+        label={t('Strength')}
+        value={guides?.strength ?? 1}
+        min={0}
+        max={1.2}
+        steps={120}
+        initial={1}
+        format={percent}
+        onChange={(strength) => set({ strength })}
+        {...sliderEvents}
+        disabled={disabled || lines.length < 2}
+      />
+      <SliderControl
+        label={t('Proportions')}
+        value={guides?.aspect ?? 0}
+        min={-1}
+        max={1}
+        onChange={(aspect) => set({ aspect })}
+        {...sliderEvents}
+        disabled={disabled || lines.length < 2}
+      />
+    </div>
+  )
+}

@@ -15,7 +15,6 @@ import {
   focusLayer,
   hasQuickFixAdjustments,
   isQuickFixGroupDefault,
-  resetQuickFixGroup,
   unfocusLayer,
 } from '../quickFixState'
 import { EditActions, UndoIcon } from './EditActions'
@@ -37,6 +36,8 @@ import { EditPanelContext, type CropInPanel, type EditPanel } from './editContex
 import { useLiveEdits } from './useLiveEdits'
 import { HistogramIcon } from './PhotoTonesPanel'
 import type { VersionsOf } from './VersionsTool'
+import { withoutGroup } from '../perspective/framing'
+import type { LineTool } from '../perspective/useLineTool'
 import type { ProfilePhoto } from './ProfileTool'
 import { LayersOfPhoto } from './tools/LayersGroup'
 import { VersionsButton, VersionsGroup } from './tools/VersionsGroup'
@@ -70,6 +71,10 @@ type QuickFixPanelProps = {
   filmAsked?: number
   /** The controls for the crop. */
   crop?: CropInPanel
+  /** Lines that straighten the photo. */
+  lines?: LineTool
+  /** Width / height of the whole photo. */
+  photoRatio?: number
   /** Quarters of a full turn, clockwise. */
   onTurn?: (quarters: 1 | 3) => void
   onMirror?: (axis: MirrorAxis) => void
@@ -119,6 +124,8 @@ function QuickFixPanelComponent({
   film = false,
   filmAsked = 0,
   crop,
+  lines,
+  photoRatio,
   onTurn,
   onMirror,
   onAuto: onAutoPhoto,
@@ -188,6 +195,7 @@ function QuickFixPanelComponent({
   const changeTab = (next: ToolTab) => {
     // Whoever goes on is done, and one step brings the earlier crop back.
     if (inCrop && next !== 'crop') crop?.onDone()
+    if (lines?.active && next !== 'crop') lines.close()
     setTab(next)
   }
   const tools = offered.filter((tool) => tool.tab === tab)
@@ -196,6 +204,7 @@ function QuickFixPanelComponent({
   const onAuto = onLayer ? undefined : onAutoPhoto
   const chooseTool = (title: string, button: HTMLElement) => {
     if (inCrop && title !== tool) crop?.onDone()
+    if (lines?.active && title !== tool) lines.close()
     rememberTool(tab, title)
     setTools(lastTools())
     button.scrollIntoView?.({ inline: 'center', block: 'nearest', behavior: 'smooth' })
@@ -219,7 +228,7 @@ function QuickFixPanelComponent({
   })
   const displayedState = useMemo(() => focusLayer(wholeState, layerId), [layerId, wholeState])
   const withoutTool = (state: QuickFixState, group: QuickFixGroupKey) =>
-    unfocusLayer(state, layerId, resetQuickFixGroup(focusLayer(state, layerId), group))
+    unfocusLayer(state, layerId, withoutGroup(focusLayer(state, layerId), group, photoRatio))
   const actionsOf = (title: string): ToolActions => {
     const group = TOOLS.find((known) => known.title === title)?.group
     if (!group || group === 'layers' || controlsDisabled) return {}
@@ -319,6 +328,8 @@ function QuickFixPanelComponent({
     change,
     onAuto,
     crop,
+    lines,
+    photoRatio,
     onTurn,
     onMirror,
     onApplyLook,

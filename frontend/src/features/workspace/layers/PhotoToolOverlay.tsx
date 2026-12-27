@@ -11,7 +11,7 @@ import type { LocalEdits } from './useLocalEdits'
 import { t } from '../../../shared/i18n'
 
 /** Large enough for a finger. The visible marks are smaller. */
-const TOUCH = 44
+export const TOUCH = 44
 const HALO = 'drop-shadow(0 0 1.5px rgba(0,0,0,0.9))'
 
 type OverlayProps = {
@@ -106,14 +106,14 @@ export function PhotoToolOverlay(props: OverlayProps) {
   )
 }
 
-type FrameProps = { map: PhotoMap; width: number; height: number }
+export type FrameProps = { map: PhotoMap; width: number; height: number }
 
-const screenOf = ({ map, width, height }: FrameProps, [u, v]: Position): Position => {
+export const screenOf = ({ map, width, height }: FrameProps, [u, v]: Position): Position => {
   const [x, y] = map.toFrame(u, v)
   return [x * width, y * height]
 }
 
-function Lines({
+export function Lines({
   width,
   height,
   children,
@@ -158,7 +158,7 @@ function Points({ points, ...frame }: FrameProps & { points: LocalEdits['points'
 }
 
 /** A round mark that can be dragged, also with the arrow keys. */
-function Handle({
+export function Handle({
   at,
   frame,
   label,
@@ -167,7 +167,9 @@ function Handle({
   small = false,
   size = small ? 28 : TOUCH,
   bare = false,
+  step = 0.01,
   onPress,
+  onRemove,
 }: {
   at: Position
   frame: FrameProps
@@ -180,6 +182,10 @@ function Handle({
   size?: number
   /** Something else is the mark, which a dot would hide. */
   bare?: boolean
+  /** How far an arrow key moves it, as a part of the photo. With Shift, five times as far. */
+  step?: number
+  /** With the key Delete. */
+  onRemove?: () => void
   /** Only chooses it. Two fingers on it zoom, as anywhere else on the photo. */
   onPress?: () => void
 }) {
@@ -204,19 +210,25 @@ function Handle({
         onPress?.()
       }}
       onKeyDown={(event) => {
-        const steps: Record<string, Position> = {
-          ArrowLeft: [-0.01, 0],
-          ArrowRight: [0.01, 0],
-          ArrowUp: [0, -0.01],
-          ArrowDown: [0, 0.01],
+        if (onRemove && (event.key === 'Delete' || event.key === 'Backspace')) {
+          event.preventDefault()
+          event.stopPropagation()
+          return onRemove()
         }
-        const step = steps[event.key]
-        if (!step) return
+        const far = event.shiftKey ? 5 * step : step
+        const steps: Record<string, Position> = {
+          ArrowLeft: [-far, 0],
+          ArrowRight: [far, 0],
+          ArrowUp: [0, -far],
+          ArrowDown: [0, far],
+        }
+        const move = steps[event.key]
+        if (!move) return
         // The arrow keys of the page show other photos.
         event.preventDefault()
         event.stopPropagation()
         const [x, y] = frame.map.toFrame(...at)
-        onMove?.(frame.map.toPhoto(x + step[0], y + step[1]), true)
+        onMove?.(frame.map.toPhoto(x + move[0], y + move[1]), true)
       }}
       onPointerDown={(event) => {
         if (event.button !== 0 || dragRef.current || !onMove) return

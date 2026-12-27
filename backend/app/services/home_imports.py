@@ -22,7 +22,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
-from ..constants import PHOTO_EXTENSIONS
+from ..constants import PHOTO_EXTENSIONS, RAW_EXTENSIONS
 from ..deps import get_settings
 from ..storage import PosixStorage
 from ..utils.assets import detect_asset_format
@@ -214,7 +214,10 @@ async def _take(
     if len(json.dumps(reading.metadata)) > MOST_READING_BYTES:
         raise NotTaken("The data of this photo is too large.")
     asset.pixel_format = asset.format
-    asset.pixel_hash = reading.pixel_hash
+    # Photos with the same picture of the camera can be different ones, and what is known
+    # already is deleted at home.
+    if Path(photo.name).suffix.lower() not in RAW_EXTENSIONS or reading.developed:
+        asset.pixel_hash = reading.pixel_hash
     if same := await _same_pixels(db, asset):
         # Another file with the same picture, so it has no place of its own.
         await _back_from_trash(db, same)

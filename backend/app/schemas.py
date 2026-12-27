@@ -4004,6 +4004,8 @@ class PhotoReading(BaseModel):
     height: Optional[int] = Field(default=None, ge=1, le=1_000_000)
     taken_at: Optional[datetime] = None
     pixel_hash: Optional[str] = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    #: Whether these are the pixels of the sensor. Older storages do not say it.
+    developed: bool = False
     metadata: Optional[dict[str, Any]] = None
     warnings: list[str] = Field(default_factory=list, max_length=50)
 

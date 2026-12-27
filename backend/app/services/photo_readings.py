@@ -46,21 +46,32 @@ def merge_metadata(
     return merged
 
 
-def _source(path: Path) -> tuple[Path | bytes, dict[str, Any] | None, list[str]]:
-    """What the pictures are made from."""
+class _Source(NamedTuple):
+    #: What the pictures are made from.
+    pixels: Path | bytes
+    metadata: dict[str, Any] | None = None
+    warnings: list[str] = []
+    #: Whether these are the pixels of the sensor of a RAW file.
+    developed: bool = False
+
+
+def _source(path: Path) -> _Source:
     if path.suffix.lower() in RAW_EXTENSIONS:
         reader = RawReaderService()
         found = reader.read(path)
         # At once and not later as on the server: nobody waits, and it is one way less.
-        data = reader.develop(path) or found.preview_bytes
+        developed = reader.develop(path)
+        data = developed or found.preview_bytes
         if not data:
             raise ValueError("cannot be developed and has no picture")
-        return data, found.metadata or None, found.warnings
+        return _Source(
+            data, found.metadata or None, found.warnings, developed is not None
+        )
     if modern_photos.supports(path):
-        return modern_photos.to_jpeg(path), None, []
+        return _Source(modern_photos.to_jpeg(path))
     if videos.supports(path):
-        return videos.picture(path), None, []
-    return path, None, []
+        return _Source(videos.picture(path))
+    return _Source(path)
 
 
 def read_photo(path: Path) -> Reading:
@@ -68,8 +79,9 @@ def read_photo(path: Path) -> Reading:
     warnings: list[str] = []
     pictures: dict[str, bytes] = {}
     extra = pixels = pixel_hash = None
+    developed = False
     try:
-        source, extra, warnings = _source(path)
+        source, extra, warnings, developed = _source(path)
         width, height, pixel_hash, made = arciva_imaging.process_photo(
             source if isinstance(source, bytes) else str(source),
             list(DERIVATIVE_SIZES.values()),
@@ -96,14 +108,17 @@ def read_photo(path: Path) -> Reading:
             size = noted[1], noted[0]
         if broken_photos.ends_too_early(path):
             warnings.append(broken_photos.INCOMPLETE)
-    if videos.supports(path):
-        # Different videos can begin with the same picture.
+    is_raw = path.suffix.lower() in RAW_EXTENSIONS
+    if videos.supports(path) or (is_raw and not developed):
+        # Different videos can begin with the same picture, and different RAW files can
+        # have the same one of the camera.
         pixel_hash = None
     facts = {
         "width": size[0],
         "height": size[1],
         "taken_at": taken_at.isoformat() if taken_at else None,
         "pixel_hash": pixel_hash,
+        "developed": developed,
         "metadata": metadata,
         "warnings": [warning for warning in warnings if warning],
     }

@@ -10,7 +10,8 @@ from PIL import Image
 from sqlalchemy import select
 
 from backend.app import models
-from backend.app.services import annotations, helpers, leases, raw_development
+from backend.app.services import annotations, helpers, leases, photo_readings
+from backend.app.services import raw_development
 from backend.app.services.metadata_states import ensure_states_for_links
 from backend.app.storage import PosixStorage
 
@@ -235,6 +236,53 @@ async def test_same_photo_with_other_metadata_is_merged(
     # What the user has done to a photo does not disappear.
     for photo in (rated, named, saved):
         assert (await load(photo.id)).developed is None
+
+
+def _shot(number: int, name: str) -> bytes:
+    """Different photos that contain the same picture of the camera."""
+    picture = _picture((200, 40, 60))
+    if name.endswith(".DNG"):
+        # Lying on its side, it is developed during the import and not afterwards.
+        orientation = 6 if name.startswith("lying") else 1
+        return _raw(0.21 + number / 50, orientation, picture)
+    # LibRaw cannot open it at all, and other programs find the picture in it.
+    return picture + bytes([number]) * 500
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("name", ["later.DNG", "lying.DNG", "unknown.X3F"])
+async def test_raw_files_with_the_same_picture_are_all_kept(
+    name, add_photo, worker, load, monkeypatch  # noqa: F811
+):
+    assert not await _develop_all()
+    monkeypatch.setattr(raw_development.RawReaderService, "develop", lambda *_: None)
+    contents = [_shot(number, name) for number in (1, 2, 1)]
+    assert contents[0] == contents[2] != contents[1]
+    photos, answers = [], []
+    for content in contents:
+        photo = await add_photo(content, name, imported=False)
+        photos.append(photo)
+        answers.append(await worker.ingest_asset({}, str(photo.id)))
+    assert not await _develop_all()
+
+    storage = PosixStorage.from_env()
+    for photo, content in zip(photos[:2], contents):
+        asset = await load(photo.id)
+        assert asset.status.value == "READY" and asset.pixel_hash is None
+        assert storage.path_from_key(asset.storage_uri).read_bytes() == content
+    # The same file is still recognised.
+    assert answers[2].get("duplicate_of") == str(photos[0].id)
+    assert await load(photos[2].id) is None
+
+
+def test_only_developed_raw_files_have_a_fingerprint_at_home(tmp_path, monkeypatch):
+    path = tmp_path / "a.DNG"
+    path.write_bytes(_raw(0.27))
+    facts = photo_readings.read_photo(path).facts
+    assert facts["developed"] and facts["pixel_hash"]
+    monkeypatch.setattr(photo_readings.RawReaderService, "develop", lambda *_: None)
+    facts = photo_readings.read_photo(path).facts
+    assert not facts["developed"] and facts["pixel_hash"] is None
 
 
 async def _states(db, asset_id):

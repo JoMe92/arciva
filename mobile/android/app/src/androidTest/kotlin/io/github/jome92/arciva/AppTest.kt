@@ -870,10 +870,11 @@ class AppTest {
 
     private val cardTree get() = "${DocumentsContract.buildTreeDocumentUri("${context.packageName}.testcard", "/")}"
 
-    private fun fillCard(): List<ByteArray> {
+    /** With another `round`, they are other photos, or the app would know that they were sent already. */
+    private fun fillCard(round: Int = 0): List<ByteArray> {
         val folder = File(TestCard.root(context), "DCIM").apply { mkdirs() }
         return listOf("IMG_1.JPG", "IMG_2.CR3", "IMG_3.JPG").mapIndexed { index, name ->
-            ByteArray(300_000) { (it * 7 + index).toByte() }.also { File(folder, name).writeBytes(it) }
+            ByteArray(300_000 + round) { (it * 7 + index).toByte() }.also { File(folder, name).writeBytes(it) }
         }
     }
 
@@ -887,10 +888,11 @@ class AppTest {
         val imports = CardImports("Pulled ${System.currentTimeMillis()}")
         try {
             openSignedIn()
-            val photos = fillCard().map { it.toList() }.toSet()
+            var round = 0
             // The backup sends copies at any time, so they come last.
             for (copy in listOf(false, true)) for (inside in listOf(false, true)) {
                 val what = "copy $copy, inside a file $inside"
+                val photos = fillCard(++round).map { it.toList() }.toSet()
                 arrived.clear()
                 TestCard.pulledInside = inside
                 TestCard.pulledAt = "IMG_2.CR3"

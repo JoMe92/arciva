@@ -190,6 +190,28 @@ class MobileData(
         }
     }
 
+    /**
+     * Whole projects that the user keeps on the phone. They do not use what is allowed for some
+     * minutes, to look at photos.
+     */
+    val mayFill get() = status().let { it.state == State.FULL && it.allowed == null }
+
+    /** Whether Android may load a file now, and go on with it on a metered network. */
+    enum class Download { ASK, ANY_NETWORK, ONLY_FREE }
+
+    /** Counts it, too. Takes the permission that the interface has got for it. */
+    fun download(path: String, bytes: Long?): Download {
+        val status = status()
+        if (!status.network.metered) {
+            // One that began on Wi-Fi would else go on at the bus stop.
+            val isAlways = status.choice == Choice.EVERYTHING && !status.network.saver
+            return if (isAlways) Download.ANY_NETWORK else Download.ONLY_FREE
+        }
+        if (status.choice == Choice.NOTHING || !permits.take(path) && !may(bytes).first) return Download.ASK
+        addDownload(bytes ?: 0)
+        return Download.ANY_NETWORK
+    }
+
     /** Of the system, which loads it for the app. Its bytes are not among those of the app. */
     fun addDownload(bytes: Long) = add { memory.total += bytes }
 

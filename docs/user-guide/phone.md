@@ -113,9 +113,11 @@ On the way, Arciva sends your stars, edits and other changes and loads the lists
 - A photo whose picture is not on the phone is shown **blurred, with a cloud**. It is safe on your server.
 - The line above the photos says how many these are. **Load these** loads what is on the screen, or the whole project, and says before about how much it is. It stops when your amount for the month is reached. **Allow for 15 minutes** and **Allow for this project** load everything for a while. **Only on this phone** hides all others.
 - An open photo starts with the largest picture that is on the phone. To judge the sharpness and to edit, load the large one.
-- Before a video, an import by hand or a download, Arciva asks you.
+- Before a video, an import by hand, a memory card, a download or anything else that is large, Arciva asks you.
+- What you began on Wi-Fi does not go on with mobile data: an import, a memory card and a download wait for the next Wi-Fi and then continue by themselves. For an import, **Go on** or **Use mobile data** continues it at once.
+- While pictures are saved, zooming in shows the picture that is on the phone, without the sharp part of the original. Finding objects and filling gaps in the editor runs on your server, so that no model has to be loaded.
 
-Under **This phone → With mobile data**, you choose what is loaded: **Nothing**, **Changes and lists** (as at first), **Also pictures, up to an amount** a month, or **Everything**. It also shows how much Arciva has used this month. The rules of the backup have their own choice, and what they send counts too. A metered Wi-Fi counts as mobile data.
+Under **This phone → With mobile data**, you choose what is loaded: **Nothing** (also no maps), **Changes and lists** (as at first), **Also pictures, up to an amount** a month, or **Everything**. It also shows how much Arciva has used this month. The rules of the backup have their own choice, and what they send counts too. A metered Wi-Fi counts as mobile data.
 
 Before a trip, load a project on Wi-Fi with **Keep on this phone**, or with **Keep small on this phone** if you only want to look at it. That needs about a thirteenth of the space.
 

@@ -160,7 +160,7 @@ function ImportRing() {
       text: formatNumber(left),
       unit: halt ? t('paused') : t('left'),
       // Without an answer of the server or space on it, something is wrong.
-      sign: halt ? (halt.by === 'user' ? 'paused' : 'trouble') : 'running',
+      sign: halt ? (halt.by === 'user' || halt.by === 'data' ? 'paused' : 'trouble') : 'running',
     },
     preparing: {
       text: formatNumber(waiting),

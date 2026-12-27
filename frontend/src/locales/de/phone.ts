@@ -231,7 +231,33 @@ const texts: Texts = {
   'This needs mobile data. How much is not known.':
     'Das braucht mobile Daten. Wie viel, ist nicht bekannt.',
 
+  'No mobile data': 'Keine mobilen Daten',
+  'You have chosen to use no mobile data, so this waits for Wi-Fi. You can change that in the settings, under “This phone”.':
+    'Du hast gewählt, keine mobilen Daten zu verwenden. Deshalb geht das erst wieder im WLAN. Ändern kannst du das in den Einstellungen unter „Dieses Handy“.',
+
+  // shared/mobileData.ts
+  'Nothing was sent or loaded, because it would use mobile data.':
+    'Es wurde nichts gesendet oder geladen, weil es mobile Daten gebraucht hätte.',
+
+  // features/hub/importProgress.ts, pages/Share.tsx
+  '{value} The photos wait for Wi-Fi and then go on by themselves.':
+    '{value} Die Fotos warten auf WLAN und gehen dann von selbst weiter.',
+  'The import waits for Wi-Fi': 'Der Import wartet auf WLAN',
+
+  // features/hub/components/CardStatus.tsx
+  'This phone is on mobile data. The photos wait for Wi-Fi and then go on by themselves.':
+    'Dieses Handy ist im Mobilfunk. Die Fotos warten auf WLAN und gehen dann von selbst weiter.',
+  'The mobile data of this month is used up. The photos wait for Wi-Fi and then go on by themselves.':
+    'Die mobilen Daten für diesen Monat sind verbraucht. Die Fotos warten auf WLAN und gehen dann von selbst weiter.',
+  'You have chosen to use no mobile data. The photos wait for Wi-Fi and then go on by themselves.':
+    'Du hast gewählt, keine mobilen Daten zu verwenden. Die Fotos warten auf WLAN und gehen dann von selbst weiter.',
+
+  // features/creations/FilmPreview.tsx
+  'Load videos and music': 'Videos und Musik laden',
+
   // features/phone/SavingRow.tsx
+  'This phone has too little space left to keep more pictures.':
+    'Auf diesem Handy ist zu wenig Platz, um weitere Bilder zu behalten.',
   'Pictures that are not on this phone': 'Bilder, die nicht auf diesem Handy sind',
   '{n} photo here is only on the server.': '{n} Foto hier ist nur auf dem Server.',
   '{n} photos here are only on the server.': '{n} Fotos hier sind nur auf dem Server.',
@@ -245,6 +271,9 @@ const texts: Texts = {
   'The mobile data of this month is used up.':
     'Die mobilen Daten für diesen Monat sind verbraucht.',
   'The Data Saver of Android is on.': 'Der Datensparmodus von Android ist an.',
+  'You have chosen to use no mobile data.': 'Du hast gewählt, keine mobilen Daten zu verwenden.',
+  'It may be more than what you want to use.': 'Es ist vielleicht mehr, als du verbrauchen willst.',
+  'This phone is on mobile data.': 'Dieses Handy ist im Mobilfunk.',
   'Pictures are not loaded with mobile data.': 'Bilder werden mit mobilen Daten nicht geladen.',
 
   // features/workspace/components/TopBar.tsx

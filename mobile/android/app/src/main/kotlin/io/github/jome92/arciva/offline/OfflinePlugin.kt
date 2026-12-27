@@ -79,8 +79,7 @@ class OfflinePlugin : Plugin() {
         }
     }
 
-    /** Whole projects do not use what the user has allowed for some minutes, to look at photos. */
-    private fun mayFill() = PhoneData.of(context).status().let { it.state == State.FULL && it.allowed == null }
+    private fun mayFill() = PhoneData.of(context).mayFill
 
     private fun tellPictures() {
         isPlanned.set(false)
@@ -196,31 +195,22 @@ class OfflinePlugin : Plugin() {
     @PluginMethod
     fun load(call: PluginCall) {
         val paths = call.getArray("paths")?.toList<String>().orEmpty().distinct().take(MOST_PATHS)
-        val loaded = AtomicInteger()
         val left = AtomicInteger(paths.size)
-        val failed = AtomicInteger()
-        // What comes now could not be kept, and would cost the same again.
-        val isFull = AtomicBoolean(false)
         val data = PhoneData.of(context)
-        val wasUsedUp = data.isUsedUp
+        val work = AskedPictures(data, { context.filesDir.usableSpace }) { Offline.server?.load(it, asked = true) == true }
         fun answer() {
             // Says at once that the month is used up, if this has done it.
             data.look()
-            val skipped = paths.size - loaded.get() - failed.get()
-            call.resolve(JSObject().put("loaded", loaded.get()).put("failed", failed.get()).put("skipped", skipped).put("full", isFull.get()))
+            call.resolve(
+                JSObject().put("loaded", work.loaded).put("failed", work.failed)
+                    .put("skipped", paths.size - work.loaded - work.failed).put("full", work.isFull),
+            )
         }
         if (paths.isEmpty()) return answer()
         for (path in paths) {
             asked.execute {
                 try {
-                    if (!wasUsedUp && data.isUsedUp) return@execute
-                    if (context.filesDir.usableSpace <= AnswerStore.LEAST_SPACE) {
-                        isFull.set(true)
-                        return@execute
-                    }
-                    (if (Offline.server?.load(path, asked = true) == true) loaded else failed).incrementAndGet()
-                } catch (_: IOException) {
-                    failed.incrementAndGet()
+                    work.load(path)
                 } finally {
                     if (left.decrementAndGet() == 0) answer()
                 }

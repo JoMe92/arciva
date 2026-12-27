@@ -44,6 +44,7 @@ export default function MissingPicture({
 }: Sizes & { className?: string }) {
   const [loading, setLoading] = useState(false)
   const [failed, setFailed] = useState(false)
+  const [full, setFull] = useState(false)
   const lacksPreview = useMissing(preview ? [preview] : []) > 0
   const lacksGrid = useMissing(grid ? [grid] : []) > 0
   const connected = useMobileData()?.state !== 'none'
@@ -52,7 +53,9 @@ export default function MissingPicture({
   const load = async (paths: string[]) => {
     setLoading(true)
     try {
-      setFailed((await loadMissing(paths)) > 0)
+      const answer = await loadMissing(paths)
+      setFailed(answer.failed > 0)
+      setFull(answer.full)
     } catch (error) {
       console.error(error)
       setFailed(true)
@@ -62,13 +65,15 @@ export default function MissingPicture({
   return (
     <div className={`message flex flex-wrap items-center gap-x-3 gap-y-1 ${className}`}>
       <p role="status" className="min-w-0 flex-1 basis-56">
-        {failed
-          ? t('The picture could not be loaded.')
-          : lacksGrid && grid
-            ? t('This photo is not on this phone.')
-            : connected
-              ? t('This is a smaller picture. To judge and edit the photo, load the large one.')
-              : t('This is a smaller picture. The large one is not on this phone.')}
+        {full
+          ? t('This phone has too little space left to keep more pictures.')
+          : failed
+            ? t('The picture could not be loaded.')
+            : lacksGrid && grid
+              ? t('This photo is not on this phone.')
+              : connected
+                ? t('This is a smaller picture. To judge and edit the photo, load the large one.')
+                : t('This is a smaller picture. The large one is not on this phone.')}
       </p>
       {connected && lacksGrid && grid ? (
         <button

@@ -40,6 +40,7 @@ export default function SavingRow({
   const missing = useMissing(paths)
   const [loading, setLoading] = useState(false)
   const [failed, setFailed] = useState(0)
+  const [full, setFull] = useState(false)
   const queryClient = useQueryClient()
   const lacking = onlyOnServer ?? missing
   const connected = data?.state === 'saving'
@@ -48,8 +49,11 @@ export default function SavingRow({
   const load = async () => {
     setLoading(true)
     setFailed(0)
+    setFull(false)
     try {
-      setFailed(await loadMissing(paths))
+      const answer = await loadMissing(paths)
+      setFailed(answer.failed)
+      setFull(answer.full)
     } catch (error) {
       console.error(error)
       setFailed(missing)
@@ -77,6 +81,7 @@ export default function SavingRow({
         {failed
           ? ` ${count(failed, '{n} picture could not be loaded.', '{n} pictures could not be loaded.')}`
           : ''}
+        {full ? ` ${t('This phone has too little space left to keep more pictures.')}` : ''}
       </p>
       <div className="flex flex-wrap gap-1">
         {connected && missing ? (

@@ -1,5 +1,7 @@
 package io.github.jome92.arciva.data
 
+import io.github.jome92.arciva.offline.AnswerStore
+import io.github.jome92.arciva.offline.AskedPictures
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -284,5 +286,55 @@ class MobileDataTest {
         counter.note("b", 4 * MB)
         counter.note("b", 5 * MB)
         assertEquals(9 * MB, data.status().uploads)
+    }
+
+    @Test
+    fun `whole projects do not use what is allowed for some minutes`() {
+        assertFalse(data.mayFill)
+        data.allow(15, null)
+        assertEquals(State.FULL to null, state())
+        assertFalse(data.mayFill)
+        network = wifi
+        assertTrue(data.mayFill)
+    }
+
+    @Test
+    fun `a download that begins on Wi-Fi does not go on with mobile data`() {
+        val film = "/v1/assets/a/video"
+        network = wifi
+        assertEquals(MobileData.Download.ONLY_FREE, data.download(film, 5 * MB))
+        data.choose(Choice.EVERYTHING, null)
+        assertEquals(MobileData.Download.ANY_NETWORK, data.download(film, 5 * MB))
+        assertEquals(0, data.status().total)
+    }
+
+    @Test
+    fun `a download with mobile data needs a yes, and counts`() {
+        val film = "/v1/assets/a/video"
+        assertEquals(MobileData.Download.ASK, data.download(film, 5 * MB))
+        data.permits.add(listOf(film), once = true)
+        assertEquals(MobileData.Download.ANY_NETWORK, data.download(film, 5 * MB))
+        assertEquals(5 * MB, data.status().total)
+        assertEquals("only once", MobileData.Download.ASK, data.download(film, 5 * MB))
+        data.choose(Choice.PICTURES, 100 * MB)
+        assertEquals("fits", MobileData.Download.ANY_NETWORK, data.download(film, 5 * MB))
+        assertEquals("unknown size", MobileData.Download.ASK, data.download(film, null))
+        data.choose(Choice.NOTHING, null)
+        data.permits.add(listOf(film), once = true)
+        assertEquals(MobileData.Download.ASK, data.download(film, 5 * MB))
+    }
+
+    @Test
+    fun `pictures that could not be kept cost nothing`() {
+        var space = AnswerStore.LEAST_SPACE + 1
+        val asked = mutableListOf<String>()
+        val work = AskedPictures(data, { space }) { asked += it; true }
+        work.load("a")
+        assertFalse(work.isFull)
+        space = AnswerStore.LEAST_SPACE
+        work.load("b")
+        assertEquals(listOf("a"), asked)
+        assertTrue(work.isFull)
+        assertEquals(1 to 0, work.loaded to work.failed)
     }
 }

@@ -46,7 +46,7 @@ import { PhotoGridLayout, type GridHandle } from './PhotoGridLayout'
 import type { DateName } from '../../../shared/dateScale'
 import type { GridPlace } from '../../../shared/gridPlace'
 import { MIN_COLUMNS, useThumbSize } from '../../../shared/thumbSize'
-import { useHoldsBack, usePicture } from '../../../shared/mobileData'
+import { useHoldsBack, usePicture, usePictureChance } from '../../../shared/mobileData'
 import { PREVIEW_LONG_EDGE, useSharpPart } from '../../../shared/hooks/useSharpPart'
 import { isBroken, problemOf, typeLabel } from '../photoFacts'
 import VideoPlayer from '../../../shared/components/VideoPlayer'
@@ -329,6 +329,7 @@ function Thumb({
   const src = developed ?? file
   // A new address is a new chance, for example after the photo was processed again.
   const [failed, setFailed] = useState<string | null>(null)
+  const chance = usePictureChance(photo.thumbSrc)
   const picture = usePicture(photo.thumbSrc)
   const holdsBack = useHoldsBack()
   const unreadable = useUnreadable(photo.thumbSrc)
@@ -343,7 +344,8 @@ function Thumb({
     )
   // The scan would only flash until the photo is there.
   if (developed === undefined) return <PhotoArea ratio={image.ratio} />
-  if (!src || failed === src) return <PendingPhoto name={photo.name || t('Photo')} />
+  const attempt = `${src} ${chance}`
+  if (!src || failed === attempt) return <PendingPhoto name={photo.name || t('Photo')} />
   return (
     <GridPicture
       {...image}
@@ -351,7 +353,7 @@ function Thumb({
       srcSet={holdsBack ? undefined : srcSet}
       onError={() => {
         loadedGridImages.delete(photo.id)
-        setFailed(src)
+        setFailed(attempt)
         void pictureFailed(src)
       }}
     />

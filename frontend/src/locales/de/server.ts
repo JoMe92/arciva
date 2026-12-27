@@ -5,6 +5,10 @@ import type { Texts } from '../../shared/i18n'
  * Only what people can cause or see is here, not the answers to wrong programs.
  */
 const texts: Texts = {
+  // The app for phones itself, see ServerRequests.kt
+  'Arciva may not use mobile data.': 'Arciva darf keine mobilen Daten verwenden.',
+  'This would use mobile data, and nobody has allowed it.':
+    'Das würde mobile Daten verwenden, und niemand hat es erlaubt.',
   // Log in and accounts
   'Unknown device': 'Unbekanntes Gerät',
   'The owner of this server can add you.': 'Der Inhaber dieses Servers kann dich hinzufügen.',

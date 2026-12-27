@@ -1,3 +1,4 @@
+import { withPermission } from '../mobileData'
 import { requireBase } from './base'
 import { errorFrom, request } from './request'
 import { send } from './send'
@@ -113,12 +114,15 @@ export const askAgent = (id: string, text: string, context: AgentContext, pictur
 export const pictureUrl = (id: string) => requireBase(`/v1/agent/pictures/${id}`)
 /** Sends an example picture. It stays out of the library. */
 export async function addPicture(file: File): Promise<{ id: string }> {
-  const response = await send(requireBase('/v1/agent/pictures'), {
-    method: 'POST',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/octet-stream' },
-    body: file,
-  })
+  const path = '/v1/agent/pictures'
+  const response = await withPermission(file.size, path, () =>
+    send(requireBase(path), {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/octet-stream' },
+      body: file,
+    })
+  )
   if (!response.ok) throw await errorFrom(response)
   return response.json() as Promise<{ id: string }>
 }

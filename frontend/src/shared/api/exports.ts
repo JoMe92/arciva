@@ -1,3 +1,5 @@
+import { mayCost, withPermission } from '../mobileData'
+import { sizeOfFile } from './files'
 import { requireBase } from './base'
 import { errorFrom } from './request'
 import { send } from './send'
@@ -124,10 +126,13 @@ export async function fetchExportedFile(
   { url, filename }: ExportedFile,
   signal?: AbortSignal
 ): Promise<File> {
-  const res = await send(url, { credentials: 'include', signal })
-  if (!res.ok) throw await errorFrom(res)
-  const blob = await res.blob()
-  return new File([blob], filename, { type: blob.type })
+  const bytes = mayCost() ? await sizeOfFile(url) : null
+  return withPermission(bytes, url, async () => {
+    const res = await send(url, { credentials: 'include', signal })
+    if (!res.ok) throw await errorFrom(res)
+    const blob = await res.blob()
+    return new File([blob], filename, { type: blob.type })
+  })
 }
 
 export async function exportSelectedPhotos(

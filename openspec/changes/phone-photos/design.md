@@ -368,6 +368,8 @@ A photo is in one of these places, and its tile says which:
 - "Only on this phone" is a filter: the photos that have a picture on this phone. The interface applies it with the answer of the app, not the server.
 - The list of projects says "320 photos · 40 on this phone".
 - For a while, mobile data can be allowed: "for 15 minutes" or "for this project". It still counts against the month.
+- **Large files need a permission in the app, too.** The interface asks, and the app refuses what nobody has allowed. So a place that forgets to ask fails closed, not open. A test lists all addresses with files.
+- **What began on Wi-Fi stays on Wi-Fi:** an upload by hand, the import of a card and a download wait when the network becomes metered, keep what they have, and go on later.
 - **Films:** in Saving, a film of the server is only played after a tap that names its size.
 
 ### Which size for what

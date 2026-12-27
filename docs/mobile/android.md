@@ -140,11 +140,15 @@ On a metered network, the app is *saving*: lists and changes go through, and a p
 | File in `mobile/android/…/data/` | Task |
 | --- | --- |
 | `MobileData.kt` | Decides between `full`, `saving` and `none`, and counts the month. Without Android, so that it can be tested |
+| `Weight.kt` | Knows which addresses of the server are large, and what the user has allowed for a single action |
+| `UploadLimits.kt` | Stops work that sends files when the network changes, and counts what was sent |
 | `PhoneData.kt` | Asks Android for the network, the Data Saver and the bytes of the app, and keeps the choice of the user |
 
 - **The month** counts all bytes of the app on metered networks, from the numbers of Android. The provider may count differently.
 - **The backup** asks for the month before each part of a file. A file that does not fit waits for Wi-Fi.
-- **The interface** knows the state from `status().data` of the plugin `ArcivaOffline`, and which pictures are here from `here` and `photos`, see `frontend/src/shared/mobileData.ts`. In a browser and with an older app, everything is loaded as before.
+- **Large files** leave the phone only with a permission: the interface asks the user and calls `permit`, and `ServerRequests.kt` refuses everything else. A new address with files belongs into `backend/tests/fixtures/file_addresses.json` and, if it is large, into `Weight.kt`. Tests fail if one is missing.
+- **Downloads and cards** that began on Wi-Fi wait for the next one, unless the user has allowed mobile data for them.
+- **The interface** knows the state from `status().data` of the plugin `ArcivaOffline`, and which pictures are here from `has` and `photos`, see `frontend/src/shared/mobileData.ts`. In a browser and with an older app, everything is loaded as before.
 
 ## Memory cards and drives
 

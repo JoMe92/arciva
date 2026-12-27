@@ -14,6 +14,7 @@ import {
   askBefore,
   loadMissing,
   noteMobileData,
+  permission,
   resetMobileData,
   startMobileData,
   useDataQuestion,
@@ -41,7 +42,9 @@ beforeEach(() => {
     if (method === 'status') return { connected: true, projects: [], data: saving }
     if (method === 'has')
       return { here: options.paths.filter((path: string) => path === '/v1/a.jpg') }
-    if (method === 'may') return { allowed: options.bytes < 100, reason: 'metered' }
+    if (method === 'may')
+      return { allowed: options.bytes !== null && options.bytes < 100, reason: 'metered' }
+    if (method === 'permit') return { id: '7' }
     if (method === 'load') return { loaded: options.paths.length, failed: 0, skipped: 0 }
   })
 })
@@ -85,7 +88,7 @@ describe('pictures with mobile data', () => {
     noteMobileData(saving)
     const { result } = renderHook(() => useMissing(paths))
     await waitFor(() => expect(result.current).toBe(1))
-    expect(await loadMissing(paths)).toBe(0)
+    expect(await loadMissing(paths)).toEqual({ failed: 0, full: false })
     expect(callNative).toHaveBeenCalledWith('ArcivaOffline', 'load', { paths: [paths[1]] })
   })
 
@@ -109,34 +112,76 @@ it('ends at the amount of the month, also with many pictures', async () => {
   const { result } = renderHook(() => useMissing(many))
   await waitFor(() => expect(result.current).toBe(2_500))
   const loads = () => callNative.mock.calls.filter(([, method]) => method === 'load')
-  expect(await loadMissing(many)).toBe(0)
+  expect(await loadMissing(many)).toEqual({ failed: 0, full: false })
   expect(loads()).toHaveLength(3)
   callNative.mockClear()
   callNative.mockResolvedValue({ loaded: 300, failed: 2, skipped: 698 })
-  expect(await loadMissing(many)).toBe(2)
+  expect(await loadMissing(many)).toEqual({ failed: 2, full: false })
   expect(loads()).toHaveLength(1)
+  callNative.mockResolvedValue({ loaded: 0, failed: 0, skipped: 1000, full: true })
+  expect(await loadMissing(many)).toEqual({ failed: 0, full: true })
 })
 
 describe('the question before something large', () => {
-  it('is not asked on Wi-Fi, in a browser, or for what fits', async () => {
-    expect(await askBefore(1e9)).toBe(true)
-    noteMobileData({ ...saving, network: 'free', state: 'full', reason: null })
-    expect(await askBefore(1e9)).toBe(true)
+  const free: MobileDataStatus = { ...saving, network: 'free', state: 'full', reason: null }
+  const asked = (method: string) => callNative.mock.calls.filter(([, name]) => name === method)
+
+  it('is not asked on Wi-Fi, for what fits, or by an app that counts nothing', async () => {
+    noteMobileData(free)
+    expect(await askBefore(1e9)).toEqual({ reason: null })
     expect(callNative).not.toHaveBeenCalled()
     noteMobileData(saving)
-    expect(await askBefore(50)).toBe(true)
+    expect(await askBefore(50)).toEqual({ reason: null })
+    resetMobileData()
+    callNative.mockResolvedValue({ connected: true, projects: [] })
+    expect(await askBefore(1e9)).toEqual({ reason: null })
+    expect(await askBefore(1e9)).toEqual({ reason: null })
+    expect(asked('status')).toHaveLength(1)
   })
 
-  it('waits for the answer of the user, and a newer question ends an older one', async () => {
+  it('looks at the network first if the page has just been opened', async () => {
+    const { result } = renderHook(() => useDataQuestion())
+    void askBefore(5_000)
+    await waitFor(() => expect(result.current).toMatchObject({ bytes: 5_000, reason: 'metered' }))
+  })
+
+  it('is asked in doubt: if the app does not answer, and if nobody knows the size', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { result } = renderHook(() => useDataQuestion())
+    noteMobileData(saving)
+    const first = askBefore(null)
+    await waitFor(() => expect(result.current?.bytes).toBeNull())
+    act(() => answerQuestion(false))
+    expect(await first).toBeNull()
+    callNative.mockRejectedValue(new Error('closed'))
+    void askBefore(5)
+    await waitFor(() => expect(result.current).toMatchObject({ bytes: 5, reason: 'unknown' }))
+  })
+
+  it('waits for the answer to an earlier one', async () => {
     noteMobileData(saving)
     const { result } = renderHook(() => useDataQuestion())
     const first = askBefore(5_000)
-    await waitFor(() => expect(result.current).toMatchObject({ bytes: 5_000, reason: 'metered' }))
     const second = askBefore(6_000)
-    expect(await first).toBe(false)
+    await waitFor(() => expect(result.current).toMatchObject({ bytes: 5_000, reason: 'metered' }))
+    act(() => answerQuestion(false))
+    expect(await first).toBeNull()
     await waitFor(() => expect(result.current?.bytes).toBe(6_000))
     act(() => answerQuestion(true))
-    expect(await second).toBe(true)
+    expect(await second).toEqual({ reason: 'metered' })
     expect(result.current).toBeNull()
+  })
+
+  it('tells the app what belongs to a yes, and when it is over', async () => {
+    noteMobileData(saving)
+    const { result } = renderHook(() => useDataQuestion())
+    const allowed = permission(5_000, ['https://home.example/v1/assets/1/video?a=1'])
+    await waitFor(() => expect(result.current).not.toBeNull())
+    expect(asked('permit')).toHaveLength(0)
+    act(() => answerQuestion(true))
+    const { end } = (await allowed)!
+    expect(asked('permit')[0][2]).toEqual({ paths: ['/v1/assets/1/video'], once: false })
+    end()
+    expect(asked('release')[0][2]).toEqual({ id: '7' })
   })
 })

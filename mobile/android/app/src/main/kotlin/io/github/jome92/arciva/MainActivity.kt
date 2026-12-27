@@ -19,7 +19,7 @@ import io.github.jome92.arciva.backup.BackupPlugin
 import io.github.jome92.arciva.backup.BackupSchedule
 import io.github.jome92.arciva.backup.LongWorker
 import io.github.jome92.arciva.card.CardPlugin
-import io.github.jome92.arciva.data.Choice
+import io.github.jome92.arciva.data.MobileData
 import io.github.jome92.arciva.data.PhoneData
 import io.github.jome92.arciva.library.LibraryPlugin
 import io.github.jome92.arciva.lock.AppLock
@@ -115,23 +115,16 @@ class MainActivity : BridgeActivity() {
      */
     private fun download(url: String, disposition: String?, type: String?, bytes: Long?) {
         if (!URLUtil.isNetworkUrl(url)) return
-        val data = PhoneData.of(this)
-        val status = data.status()
-        // On another network, it waits. One that began on Wi-Fi would go on at the bus stop.
-        var alsoMetered = status.choice == Choice.EVERYTHING && !status.network.saver
-        if (status.network.metered) {
-            if (!data.permits.take(Uri.parse(url).path.orEmpty()) && !data.may(bytes).first) {
-                val question = JSONObject().put("url", url).put("bytes", bytes ?: JSONObject.NULL)
-                return bridge.triggerWindowJSEvent("arciva:download", question.toString())
-            }
-            alsoMetered = true
-            data.addDownload(bytes ?: 0)
+        val decision = PhoneData.of(this).download(Uri.parse(url).path.orEmpty(), bytes)
+        if (decision == MobileData.Download.ASK) {
+            val question = JSONObject().put("url", url).put("bytes", bytes ?: JSONObject.NULL)
+            return bridge.triggerWindowJSEvent("arciva:download", question.toString())
         }
         val name = FilesPlugin.fileName(URLUtil.guessFileName(url, disposition, type))
         val request = DownloadManager.Request(Uri.parse(url))
             .setTitle(name)
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-            .setAllowedOverMetered(alsoMetered)
+            .setAllowedOverMetered(decision == MobileData.Download.ANY_NETWORK)
         if (ServerAddress.origin(url) == Server.saved(this)) {
             CookieManager.getInstance().getCookie(url)?.let { request.addRequestHeader("Cookie", it) }
         }

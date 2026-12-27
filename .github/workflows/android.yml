@@ -5,6 +5,7 @@ on:
     paths:
       - 'frontend/**'
       - 'mobile/**'
+      - 'backend/tests/fixtures/file_addresses.json'
       - '.github/workflows/android.yml'
   release:
     types: [published]

@@ -1,8 +1,10 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { CardStatus as Status } from '../../../shared/card'
 import CardStatus from '../../hub/components/CardStatus'
+import MobileDataQuestion from '../../phone/MobileDataQuestion'
+import { resetMobileData } from '../../../shared/mobileData'
 import ImportDialog from '../components/ImportDialog'
 
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ user: { id: 'me' } }) }))
@@ -12,16 +14,21 @@ const card = { tree: 'content://card', name: 'DCIM', photos: 640, bytes: 32e9, c
 let freeBytes: number
 let chosen: object | undefined
 let status: Status
+let data: object | undefined
 let calls: [method: string, options: Record<string, unknown>][]
 
 beforeEach(() => {
   calls = []
   status = {}
+  data = undefined
+  resetMobileData()
   freeBytes = 90e9
   chosen = card
   app.Capacitor = {
     isNativePlatform: () => true,
-    nativePromise: async (_: string, method: string, options: Record<string, unknown>) => {
+    nativePromise: async (plugin: string, method: string, options: Record<string, unknown>) => {
+      if (plugin === 'ArcivaOffline')
+        return method === 'may' ? { allowed: false, reason: 'month' } : { projects: [], data }
       calls.push([method, options])
       if (method === 'choose') return chosen && { ...chosen, freeBytes }
       if (method === 'start') status = { name: 'DCIM', copy: options.copy === true, photos: 640 }
@@ -40,6 +47,7 @@ const setup = (props: { projectId?: string; projectName?: string } = {}) => {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <CardStatus />
+      <MobileDataQuestion />
       <ImportDialog {...props} onClose={onClose} onFiles={vi.fn()} />
     </QueryClientProvider>
   )
@@ -102,4 +110,53 @@ it('goes on after the card was pulled out', async () => {
   expect(screen.getByText('12 of 640')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Stop' }))
   await waitFor(() => expect(screen.queryByLabelText('Import from the card')).toBeNull())
+})
+
+const metered = {
+  network: 'metered',
+  saver: false,
+  choice: 'pictures',
+  limitBytes: 1,
+  state: 'full',
+  reason: null,
+  used: { total: 0, pictures: 0, uploads: 0 },
+  allowed: null,
+}
+const question = () => screen.findByRole('dialog', { name: 'Use mobile data?' })
+
+it('asks before a card is sent with mobile data, and passes the answer', async () => {
+  data = metered
+  setup()
+  openCard()
+  fireEvent.click(await importAll())
+  fireEvent.click(within(await question()).getByRole('button', { name: 'Cancel' }))
+  await waitFor(() => expect(screen.queryByText('Use mobile data?')).toBeNull())
+  expect(started()).toBeUndefined()
+  fireEvent.click(await importAll())
+  fireEvent.click(within(await question()).getByRole('button', { name: 'Use mobile data' }))
+  await waitFor(() => expect(started()).toMatchObject({ mobileData: true, pastLimit: true }))
+})
+
+it('does not ask for copies on the phone', async () => {
+  data = metered
+  setup()
+  openCard()
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Copy to this phone first' }))
+  fireEvent.click(await importAll())
+  await waitFor(() => expect(started()).toMatchObject({ copy: true }))
+  expect(started()!.mobileData).toBeUndefined()
+})
+
+it('says that the rest of a card waits for Wi-Fi, and offers mobile data', async () => {
+  data = metered
+  status = { name: 'DCIM', photos: 640, done: 12, problem: 'wifi', bytesLeft: 5_000_000 }
+  setup()
+  expect(await screen.findByText(/The photos wait for Wi-Fi/)).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Use mobile data' }))
+  const dialog = await question()
+  expect(dialog).toHaveTextContent('4.77 MB')
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Use mobile data' }))
+  await waitFor(() =>
+    expect(calls).toContainEqual(['tryAgain', { mobileData: true, pastLimit: true }])
+  )
 })

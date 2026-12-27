@@ -37,7 +37,14 @@ export type OfflineStatus = {
 
 /** What may cross a network that costs money. See `contract.md` of the change `phone-photos`. */
 export type MobileDataChoice = 'nothing' | 'lists' | 'pictures' | 'everything'
-export type MobileDataReason = 'metered' | 'saver' | 'month' | 'choice' | 'no-connection'
+export type MobileDataReason =
+  | 'metered'
+  | 'saver'
+  | 'month'
+  | 'choice'
+  | 'no-connection'
+  /** Nobody knows whether it still fits into the month, or what the network is like. */
+  | 'unknown'
 export type MobileDataStatus = {
   network: 'free' | 'metered' | 'none'
   /** Whether Android restricts the data of apps in the background. */
@@ -70,17 +77,25 @@ export const setMobileData = (choice: MobileDataChoice, limitBytes?: number) =>
 /** Without a time and a project, no longer. */
 export const allowMobileData = (allowed: { minutes?: number; project?: string }) =>
   call<OfflineStatus>('allow', allowed)
-export const mayLoad = (bytes: number) =>
+export const mayLoad = (bytes: number | null) =>
   call<{ allowed: boolean; reason: MobileDataReason | null }>('may', { bytes })
 /** The photos whose smallest picture is on this phone, and how many each project has of them. */
 export const fetchPhotosHere = () =>
   call<{ ids: string[]; projects: Record<string, number> }>('photos')
 /**
  * Loads pictures because the user asks for them, also with mobile data. `skipped` were left out,
- * because the amount of the month was reached on the way.
+ * because the amount of the month was reached on the way, or, if `full`, because the phone has no
+ * space to keep them.
  */
 export const loadPictures = (paths: string[]) =>
-  call<{ loaded: number; failed: number; skipped: number }>('load', { paths })
+  call<{ loaded: number; failed: number; skipped: number; full?: boolean }>('load', { paths })
+/**
+ * The user has said yes to one action, so the app lets these addresses out. One with `/` at the end
+ * stands for everything below it. With `once`, it is over after the next download.
+ */
+export const permitPaths = (paths: string[], once: boolean) =>
+  call<{ id: string }>('permit', { paths, once })
+export const endPermit = (id: string) => call('release', { id })
 
 /** The answers from now on belong to this account. */
 export async function keepFor(account: string) {

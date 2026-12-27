@@ -186,14 +186,16 @@ Of the content of `changes`, the app only reads `times` of `phone-marks`, for th
 | Call | Effect |
 | --- | --- |
 | `setData({choice, limitBytes?})` | Keeps the choice of the user. Answers with the status |
-| `allow({minutes})`, `allow({project})`, `allow({})` | Loads pictures with mobile data for these minutes, or for the pictures of this project until the network changes, or no longer. Answers with the status. Not possible with `nothing` |
-| `may({bytes})` | `{allowed, reason}`: whether something large may be loaded or sent now without a question, such as a film, an upload by hand or a download. `reason` as above. Changes nothing |
-| `here({paths})` | `{here: [true, false, …]}` in the same order: which of these pictures are on this phone. `paths` are the addresses from the lists, at most 1,000 at once |
+| `allow({minutes})`, `allow({project})`, `allow({})` | Loads pictures with mobile data for these minutes, or for the pictures of this project until the network changes, the page is loaded anew or somebody logs out, or no longer. Films, downloads and uploads are not part of what is allowed for a project. Answers with the status. Not possible with `nothing` |
+| `may({bytes})` | `{allowed, reason}`: whether something large may be loaded or sent now without a question, such as a film, an upload by hand or a download. `reason` as above, or `unknown` if `bytes` is null and there is an amount for the month. Changes nothing |
+| `permit({paths, once?})` | After a yes of the user: lets these addresses out until `release`, or with `once` for the next download. With `/` at the end, it is everything below. Answers `{id}`. Ends when the page is loaded anew or somebody logs out |
+| `release({id})` | The action is over |
+| `has({paths})` | `{here: [path, …]}`: those of these pictures that are on this phone. `paths` are the addresses from the lists, at most 1,000 at once |
 | `keep({…, small})` | As before. `small` says that `pictures` has only the small ones, and comes back in `projects` of the status |
 | `photos()` | `{ids, projects}`: the photos whose smallest picture is on this phone, and for each project whose list the app has kept how many of them it has. For the filter "Only on this phone" and the list of projects, which do not know the addresses of all pictures |
-| `load({paths})` | Loads these pictures because the user asked for them, also in `saving`, not with `nothing`. Answers `{loaded, failed, skipped}` when it is done. They count for the month, and if its amount is reached on the way, the rest is `skipped`. If it was used up before, the user has seen that and asks all the same |
+| `load({paths})` | Loads these pictures because the user asked for them, also in `saving`, not with `nothing`. Answers `{loaded, failed, skipped, full}` when it is done. `full`: the phone has no space to keep more, so the rest is `skipped` and costs nothing. They count for the month, and if its amount is reached on the way, the rest is `skipped`. If it was used up before, the user has seen that and asks all the same |
 
-Event of the window `arciva:data` with `data`, whenever `state`, `reason`, `network` or `allowed` changes. Event `arciva:pictures` with `{paths}` after pictures came to the phone, at most once a second. The app may forget old pictures at its start only, so `here` stays right while the page is open.
+Event of the window `arciva:data` with `data`, whenever `state`, `reason`, `network` or `allowed` changes. Event `arciva:pictures` with `{paths}` after pictures came to the phone, at most once a second. The app may forget old pictures at its start only, so `has` stays right while the page is open.
 
 ### How the app decides
 
@@ -205,7 +207,13 @@ Event of the window `arciva:data` with `data`, whenever `state`, `reason`, `netw
 6. `lists`: `saving`, `metered`.
 7. `pictures`: `full` while `used.total` is below the amount, then `saving`, `month`. With the Data Saver `saving`, `saver`, until the amount is used up.
 
-In `saving`, the app answers a picture that is here, and one that is not with status 503 at once, without a question to the server. A developed picture of a RAW file that is here is used without asking whether there is a newer one. "Keep on this phone" waits in `saving` and goes on by itself in `full`.
+In `saving`, the app answers a picture that is here, and one that is not with status 503 at once, without a question to the server. A developed picture of a RAW file that is here is used without asking whether there is a newer one. "Keep on this phone" waits in `saving` and while mobile data is allowed for a while, and goes on by itself otherwise.
+
+**Large files.** A film, an original, an export, a model, a download and everything that is sent as a file leave the phone on a metered network only if `may` allows it or there is a `permit` for the address. Otherwise the app answers 504 itself, so a part of the interface that forgets to ask costs nothing. Parts of an original for zooming count as pictures. `backend/tests/fixtures/file_addresses.json` lists all addresses with files: a test of the server fails if one is missing there, and a test of the app if `Weight.kt` says something else. With `nothing`, addresses of other servers, such as maps, are refused too.
+
+**Downloads** are made by Android. One that begins on Wi-Fi waits when Wi-Fi ends, except with `everything`. If one begins on a metered network without a permission, the app sends the event `arciva:download` with `{url, bytes}`, and the interface asks and begins it again.
+
+**The import of a card** gets `{mobileData, pastLimit}` with `start` and `tryAgain`. Without `mobileData`, it stops when the network becomes metered, says `problem: "wifi"`, `"month"` or `"choice"` with `bytesLeft`, and goes on by itself with Wi-Fi.
 
 **The counter.** `used.total` counts all bytes of the app on a metered network, from the numbers that Android gives an app about itself, and is compared at each change of the network and at each question. `pictures` and `uploads` are what the app has counted itself.
 
@@ -215,4 +223,5 @@ In `saving`, the app answers a picture that is here, and one that is not with st
 
 - `isConnected()` is false in `none`. Saving is a state of its own beside it.
 - `keepProject` takes `small`: then only the pictures of 512 px are loaded, and `KeptProject` has `small: true`.
-- Before a film, an upload by hand or a download, the interface asks `may`. If it is not allowed, it names the size and asks the user. The choice of the user counts once.
+- Before a film, an upload by hand or a download, the interface asks `may`. If it is not allowed, it names the size and asks the user. The choice of the user counts once. In doubt it asks: if the app does not answer, the state is not known yet, or nobody knows the size.
+- An upload by hand that began on Wi-Fi stops when the network becomes metered, keeps its photos, and goes on with Wi-Fi or after a yes.

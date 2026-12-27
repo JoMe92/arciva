@@ -9,6 +9,16 @@ export default function MobileDataQuestion() {
   const question = useDataQuestion()
   if (!question) return null
   const { bytes, reason } = question
+  if (reason === 'choice')
+    return (
+      <ModalShell title={t('No mobile data')} onClose={() => answerQuestion(false)}>
+        <p className="text-body">
+          {t(
+            'You have chosen to use no mobile data, so this waits for Wi-Fi. You can change that in the settings, under “This phone”.'
+          )}
+        </p>
+      </ModalShell>
+    )
   return (
     <ModalShell
       title={t('Use mobile data?')}
@@ -20,7 +30,7 @@ export default function MobileDataQuestion() {
         {bytes
           ? t('This needs about {size} of mobile data.', { size: formatBytes(bytes) })
           : t('This needs mobile data. How much is not known.')}{' '}
-        {whyHeldBack(reason)}
+        {whyHeldBack(reason, 'files')}
       </p>
     </ModalShell>
   )

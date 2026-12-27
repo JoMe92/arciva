@@ -86,7 +86,7 @@ For a post or a story, turn the frame with the button at the end of the list: th
 | **Roughness** | From even to uneven, with clumps. Under **More**, like all below. |
 | **Film format** | 35 mm, medium or large. On a larger film, the same grain is smaller in the photo. |
 | **Color share** | From gray grain to grain in many colours. |
-| **Shadows**, **Midtones**, **Highlights** | How much grain these tones get. |
+| **Shadows**, **Middle**, **Highlights** | How much grain these tones get. |
 
 - **Judge grain at 100 %.** The whole photo on the screen is much smaller than it really is, and shows only a little of a fine grain. **Show at 100%** zooms there.
 - The grain belongs to the photo and not to its size: the preview, the zoomed photo and the export show the same grain. If you crop a photo, its grain becomes larger, as with film.

@@ -341,6 +341,7 @@ const texts: Texts = {
   'Crop & Align': 'Zuschneiden & Ausrichten',
   'Noise and color fringes are only for the whole photo.':
     'Rauschen und Farbsäume gibt es nur für das ganze Foto.',
+  Look: 'Look',
   Looks: 'Looks',
   Profile: 'Profil',
   Levels: 'Tonwerte',
@@ -669,7 +670,6 @@ const texts: Texts = {
   'Tungsten 500': 'Kunstlicht 500',
   'Color negative': 'Farbnegativ',
   'Slide ¦ film': 'Dia',
-  Cinema: 'Kino',
   'Simple ¦ grain': 'Einfach',
   'None ¦ grain': 'Ohne',
   'Kinds of film': 'Arten von Film',
@@ -680,7 +680,6 @@ const texts: Texts = {
   'Use the grain of the look': 'Korn des Looks verwenden',
   Roughness: 'Rauheit',
   'Film format': 'Filmformat',
-  '35 mm': 'Kleinbild',
   'Medium ¦ film format': 'Mittel',
   'Large ¦ film format': 'Groß',
   'On a larger film, the same grain is smaller in the photo.':

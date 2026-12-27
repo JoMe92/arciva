@@ -261,7 +261,7 @@ export function GrainFilms() {
             ) : null}
             {share('color', t('Color share'))}
             {share('shadows', t('Shadows'))}
-            {share('midtones', t('Midtones'))}
+            {share('midtones', t('Middle'))}
             {share('highlights', t('Highlights'))}
           </Disclosure>
         </>

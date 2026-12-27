@@ -1,6 +1,6 @@
 import type { PhotoKind } from '../shared/api/photoKind'
 import { useServerCan } from '../shared/hooks/useServerCan'
-import { kindIn, type SourceFilter } from '../shared/sourceFilter'
+import { kindIn, needsKinds, NO_PAPERS, type SourceFilter } from '../shared/sourceFilter'
 import { t } from '../shared/i18n'
 
 const KINDS = (): [PhotoKind, string][] => [
@@ -14,6 +14,7 @@ const KINDS = (): [PhotoKind, string][] => [
 export function sourceLabelOf(source: SourceFilter) {
   const kind = kindIn(source)
   if (kind) return new Map(KINDS()).get(kind)!
+  if (source === NO_PAPERS) return t('Without screenshots and documents')
   return source === 'phone' ? t('Only phone photos') : t('Without phone photos')
 }
 
@@ -40,6 +41,9 @@ export default function SourceSelect({
     >
       <option value="">{t('With phone photos')}</option>
       <option value="not-phone">{sourceLabelOf('not-phone')}</option>
+      {canKinds || needsKinds(value) ? (
+        <option value={NO_PAPERS}>{sourceLabelOf(NO_PAPERS)}</option>
+      ) : null}
       <option value="phone">{sourceLabelOf('phone')}</option>
       {canKinds || kindIn(value)
         ? KINDS().map(([kind, name]) => (

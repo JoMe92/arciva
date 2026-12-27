@@ -765,6 +765,7 @@ const texts: Texts = {
   'Phone photos': 'Handyfotos',
   'With phone photos': 'Mit Handyfotos',
   'Without phone photos': 'Ohne Handyfotos',
+  'Without screenshots and documents': 'Ohne Screenshots und Dokumente',
   'Only phone photos': 'Nur Handyfotos',
   'Only photos taken with the phone': 'Nur mit dem Handy aufgenommene Fotos',
   'Only screenshots': 'Nur Screenshots',

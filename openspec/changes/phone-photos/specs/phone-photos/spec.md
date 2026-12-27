@@ -38,6 +38,10 @@ Phone photos SHALL be sorted into photo, screenshot, document, note and received
 - **WHEN** a screenshot shows a letter
 - **THEN** it stays a screenshot
 
+#### Scenario: Without screenshots and documents
+- **WHEN** a user filters the library by "Without screenshots and documents"
+- **THEN** it leaves out the screenshots and documents of the phone, and shows all other photos, also those without a kind
+
 #### Scenario: Photos from before
 - **WHEN** an account has phone photos from before there were kinds
 - **THEN** the settings name their number and offer to sort them, and nothing happens until the user asks for it

@@ -304,7 +304,8 @@ class RatingBasis(BaseModel):
 # Whether the backup of a phone sent a photo, or a user took that mark back.
 PhotoSource = Literal["phone", "not-phone"]
 PhotoKind = Literal["photo", "screenshot", "document", "note", "received"]
-# What lists show: photos of a phone, only those of one kind, or all others.
+# What lists show: photos of a phone, only those of one kind, or all others. Or all
+# photos except the screenshots and documents of a phone.
 SourceFilter = Literal[
     "phone",
     "not-phone",
@@ -313,6 +314,7 @@ SourceFilter = Literal[
     "phone:document",
     "phone:note",
     "phone:received",
+    "no-screenshots-or-documents",
 ]
 # Who said what kind it is.
 KindBy = Literal["rule", "model", "ai", "user"]

@@ -144,7 +144,7 @@ A photo has one of these states: `UPLOADING`, `QUEUED`, `PROCESSING`, `READY`, `
 
 ## Library, looks and trash
 
-The filter `source` is `phone` for photos that the backup of a phone sent, or `not-phone` for all others. `phone:document` and the like show one kind of phone photos. It is one of the `filters` of the lists, a parameter of `facets`, `places`, `similar` and `alike`, and in the body of `/v1/ai/search`.
+The filter `source` is `phone` for photos that the backup of a phone sent, or `not-phone` for all others. `phone:document` and the like show one kind of phone photos. `no-screenshots-or-documents` shows all photos except the screenshots and documents of a phone. It is one of the `filters` of the lists, a parameter of `facets`, `places`, `similar` and `alike`, and in the body of `/v1/ai/search`.
 
 | Request | Purpose |
 | --- | --- |

@@ -1,5 +1,5 @@
 import { beforeEach, expect, it } from 'vitest'
-import { rememberedSource, rememberSource, showsSource } from '../sourceFilter'
+import { NO_PAPERS, rememberedSource, rememberSource, showsSource } from '../sourceFilter'
 
 beforeEach(() => localStorage.clear())
 
@@ -16,12 +16,15 @@ it('decides like the server which photos are shown', () => {
   expect(shown('not-phone')).toEqual([camera, taken])
   expect(shown('phone:document')).toEqual([letter])
   expect(shown('phone:photo')).toEqual([unsorted])
+  expect(shown(NO_PAPERS)).toEqual([camera, unsorted, taken])
 })
 
 it('does not start with only one kind the next time', () => {
   rememberSource('not-phone')
   rememberSource('phone:screenshot')
   expect(rememberedSource()).toBe('not-phone')
+  rememberSource(NO_PAPERS)
+  expect(rememberedSource()).toBe(NO_PAPERS)
   rememberSource(undefined)
   expect(rememberedSource()).toBeUndefined()
 })

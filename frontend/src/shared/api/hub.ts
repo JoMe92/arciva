@@ -112,7 +112,7 @@ export type ImageHubAssetFilters = {
   origin?: 'original' | 'export'
   /** Photos of a phone, or all others. Only for a server with `photo-source`,
    *  and kinds of them for one with `photo-kinds`. */
-  source?: 'phone' | 'not-phone' | `phone:${PhotoKind}`
+  source?: 'phone' | 'not-phone' | 'no-screenshots-or-documents' | `phone:${PhotoKind}`
   /** Taken in this part of the map. */
   area?: MapArea
   /** Only these photos, in this order. */

@@ -22,7 +22,7 @@ In the app for Android, a photo with **On phone** is not on the server yet. You 
 
 If a photo is marked wrongly, or not marked at all, select it and choose **From the phone** or **Not from the phone** under **More**. **Undo** takes it back.
 
-Arciva also sorts these photos into five kinds: photos, screenshots, documents, notes such as a price tag or a parking sign, and pictures you have received. The filter **Phone photos** can show only one of them, for example **Only screenshots**. The search knows the words as well.
+Arciva also sorts these photos into five kinds: photos, screenshots, documents, notes such as a price tag or a parking sign, and pictures you have received. The filter **Phone photos** can show only one of them, for example **Only screenshots**. **Without screenshots and documents** hides both, and keeps all other photos, also those of your camera. The device remembers this choice. The search knows the words as well.
 
 - **Screenshots and received pictures** are recognised by their album, their name and their size.
 - **Documents and notes** are recognised by what they look like. For that, turn on **Find animals and things** in the settings under **AI**. Your server does it itself, and sends the photos nowhere.

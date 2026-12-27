@@ -419,7 +419,7 @@ The vectors of the sentences are a file of 31 KB that comes with Arciva (`backen
 
 **With the AI functions** and the consent for phone photos, the analysis answers the kind in the same request as description and stars. It costs no further request. This is the only way in which a kind is found outside the server.
 
-Kinds are part of the filter `source`: `phone:screenshot` shows the screenshots of the phone. So they work wherever that filter works: library, map, smart albums, projects and every search. They are also words of the search ("Screenshot", "Dokument"). The interface does not remember a kind for the next start, as it does for "Without phone photos".
+Kinds are part of the filter `source`: `phone:screenshot` shows the screenshots of the phone. So they work wherever that filter works: library, map, smart albums, projects and every search. They are also words of the search ("Screenshot", "Dokument"). `no-screenshots-or-documents` hides both and keeps everything else, also the photos of a camera. This choice is remembered on the device. The interface does not remember a kind for the next start, as it does for "Without phone photos".
 
 ## Suggested deletions
 

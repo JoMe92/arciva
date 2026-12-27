@@ -247,7 +247,8 @@ async def test_lists_and_searches_by_kind(client, add):  # noqa: F811
         for i, kind in enumerate(("screenshot", "document", "note", "received", None))
     }
     # Whoever takes the mark back does not see it among the screenshots.
-    await add("x.jpg", source="not-phone", kind="screenshot", camera=camera)
+    unmarked = await add("x.jpg", source="not-phone", kind="screenshot", camera=camera)
+    others = {unmarked[0], (await add("y.jpg", camera=camera))[0]}
 
     async def find(**filters):
         filters = json.dumps({"cameras": [camera], **filters})
@@ -260,6 +261,8 @@ async def test_lists_and_searches_by_kind(client, add):  # noqa: F811
         params = {"source": f"phone:{kind or 'photo'}"}
         facets = (await client.get(f"{HUB}/facets", params=params)).json()["cameras"]
         assert {f["name"]: f["asset_count"] for f in facets}[camera] == 1
+    others |= {ids[kind] for kind in ("note", "received", None)}
+    assert await find(source="no-screenshots-or-documents") == others
     for word, kind in (
         ("Screenshots", "screenshot"),
         ("Bildschirmfoto", "screenshot"),

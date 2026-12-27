@@ -9,8 +9,8 @@ const texts: Texts = {
   'Loading the groups…': 'Gruppen werden geladen…',
   'Nothing has changed, the AI may see as much as before. Please try again.':
     'Nichts wurde geändert, die KI darf so viel sehen wie vorher. Bitte versuche es noch einmal.',
-  'Photos of the phone and their descriptions stay on your server. If you ask the assistant for photos, it still sees file names, dates, stars and projects.':
-    'Fotos vom Handy und ihre Beschreibungen bleiben auf deinem Server. Wenn du den Assistenten nach Fotos fragst, sieht er weiterhin Dateinamen, Datum, Sterne und Projekte.',
+  'Photos of the phone and their descriptions stay on your server. If you ask the assistant for photos, it still sees file names, dates, camera, size, your stars and projects.':
+    'Fotos vom Handy und ihre Beschreibungen bleiben auf deinem Server. Wenn du den Assistenten nach Fotos fragst, sieht er weiterhin Dateinamen, Datum, Kamera, Größe, deine Sterne und Projekte.',
   'Yes, without screenshots and documents': 'Ja, ohne Screenshots und Dokumente',
   'They can show accounts, chats and codes. Arciva finds them on your server.':
     'Sie können Konten, Chats und Codes zeigen. Arciva erkennt sie auf deinem Server.',

@@ -151,7 +151,7 @@ async def test_no_description_is_sent_after_a_no(
     details = json.loads(await call("photo_details", photo=call.n(contract)))
     assert details["name"] == "p.jpg" and details["taken_at"] is None
     assert "not allowed" in details["description"]
-    assert details["ai_rating"]["suggested_stars"]
+    assert "not allowed" in details["ai_rating"]
     notes = await client.post(
         "/v1/ai/notes", json={"asset_ids": [str(contract), str(camera)]}
     )
@@ -169,6 +169,8 @@ async def test_no_description_is_sent_after_a_no(
     # Nothing was deleted.
     await _allow(client, "yes")
     assert "IBAN" in await sent()
+    details = json.loads(await call("photo_details", photo=call.n(contract)))
+    assert details["ai_rating"]["suggested_stars"]
 
 
 @pytest.mark.parametrize("left_out", ["raw", "jpeg"])

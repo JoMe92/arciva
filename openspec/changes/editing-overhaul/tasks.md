@@ -1,8 +1,8 @@
 Each part is a pull request of its own.
 
 ## 0. Foundation
-- [ ] 0.1 One file for each tool in the panel, and the state of the edits in modules. Nothing changes for the user
-- [ ] 0.2 Formats on the server: perspective, grain, look, templates. With a second account
+- [x] 0.1 One file for each tool in the panel, and the state of the edits in modules. Nothing changes for the user
+- [x] 0.2 Formats on the server: perspective, grain, look, templates. With a second account
 
 ## A. Order
 - [ ] A.1 Develop as its own part, and the bar with a symbol and a word
@@ -19,7 +19,7 @@ Each part is a pull request of its own.
 - [ ] C.1 Four wheels at once, with keys
 
 ## D. Looks
-- [ ] D.1 Renderer: look as a step
+- [x] D.1 Renderer: look as a step
 - [ ] D.2 New menu, groups, more looks, looks after Develop
 
 ## E. Templates
@@ -27,11 +27,11 @@ Each part is a pull request of its own.
 - [ ] E.2 Templates that come with Arciva, and own ones
 
 ## F. Perspective
-- [ ] F.1 Renderer: corners from lines, covered part
+- [x] F.1 Renderer: corners from lines, covered part
 - [ ] F.2 Lines on the photo, "Auto", crop without empty corners
 
 ## G. Grain
-- [ ] G.1 Renderer: profiles, size by the picture
+- [x] G.1 Renderer: profiles, size by the picture
 - [ ] G.2 Library of profiles
 
 ## Whole application

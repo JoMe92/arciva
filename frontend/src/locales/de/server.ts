@@ -203,6 +203,11 @@ const texts: Texts = {
   'A photo can have {max} versions. Delete one first.':
     'Ein Foto kann {max} Versionen haben. Lösche zuerst eine.',
   'Look not found': 'Diesen Look gibt es nicht mehr.',
+  'There is a look with this name already.': 'Es gibt schon einen Look mit diesem Namen.',
+  'Template not found': 'Diese Vorlage gibt es nicht mehr.',
+  'There is a template with this name already.': 'Es gibt schon eine Vorlage mit diesem Namen.',
+  'You can have {most} templates. Delete one first.':
+    'Du kannst {most} Vorlagen haben. Lösche zuerst eine.',
   'Album not found': 'Dieses Album gibt es nicht mehr.',
   'You can have {max} albums. Delete one first.':
     'Du kannst {max} Alben haben. Lösche zuerst eins.',
@@ -657,6 +662,7 @@ const texts: Texts = {
   levels: 'Tonwerte',
   texture: 'Struktur',
   'point color': 'Punktfarbe',
+  'strength of the look': 'Stärke des Looks',
   defringe: 'Farbsäume',
   grain: 'Körnung',
   denoise: 'Rauschen',

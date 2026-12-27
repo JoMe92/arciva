@@ -356,11 +356,49 @@ export type QuickFixColorSettingsPayload = {
 export type QuickFixGrainSettingsPayload = {
   amount?: number | null
   size?: 'fine' | 'medium' | 'coarse'
+  /** Grain that behaves like film. The fields below only count with it. */
+  profile?: string | null
+  /** From 0.5 to 2, times the size of the profile. */
+  scale?: number | null
+  roughness?: number | null
+  format?: 'small' | 'medium' | 'large' | null
+  color?: number | null
+  shadows?: number | null
+  midtones?: number | null
+  highlights?: number | null
+  /** Set once for each photo, up to 2^32 - 1. */
+  seed?: number | null
+}
+
+type Place = [x: number, y: number]
+
+/** How the corners were found. The renderer does not need it. */
+export type PerspectiveGuides = {
+  mode: 'vertical' | 'horizontal' | 'both' | 'auto'
+  /** Up to four, in fractions of the upright photo. */
+  lines: { from: Place; to: Place; direction: 'vertical' | 'horizontal' }[]
+  /** From 0 to 1.2, where 1 is straight. */
+  strength: number
+  /** From -1 to 1. */
+  aspect: number
+}
+
+/** A look over the own light and color, below the layers. */
+export type LookStep = {
+  id?: string | null
+  name?: string | null
+  /** From 0 to 1. */
+  strength: number
+  /** Those of a layer, and `lut`, `grain` and `vignette`. */
+  adjustments: Record<string, unknown>
 }
 
 export type QuickFixGeometrySettingsPayload = {
   vertical?: number | null
   horizontal?: number | null
+  /** The places of the upright photo that become the corners, clockwise from the top left. */
+  corners?: [Place, Place, Place, Place] | null
+  guides?: PerspectiveGuides | null
 }
 
 export type QuickFixAdjustmentsPayload = {
@@ -389,6 +427,7 @@ export type QuickFixAdjustmentsPayload = {
   distortion?: any | null
   layers?: any[] | null
   retouch?: any[] | null
+  look?: LookStep | null
 }
 
 export type EditsToSave = {
@@ -403,7 +442,10 @@ export type SavedEdits = {
   refused: { asset_id: string; reason: string }[]
 }
 
-/** The server keeps these if they are not mentioned, as older pages do not know them. */
+/**
+ * The server keeps these if they are not mentioned, as older pages do not know them. Without
+ * `look`, it also keeps the perspective and the profile of the grain.
+ */
 const REMOVED = {
   film: null,
   layers: [],
@@ -412,6 +454,7 @@ const REMOVED = {
   ownProfile: null,
   calibration: null,
   neutral: null,
+  look: null,
 }
 
 /** Saves the edits of up to 100 photos. One that is refused does not hold up the others. */

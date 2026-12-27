@@ -658,3 +658,54 @@ async def test_knows_what_a_rating_is_based_on(
     await call("rate_photos", photos="open", stars=3)
     details = await call.details(asset.id)
     assert details["in_project"]["stars_by"] == "the user, or not known"
+
+
+@pytest.mark.asyncio
+async def test_a_look_as_a_step_is_copied_and_saved_as_a_look(
+    chat, client, add_photo  # noqa: F811
+):
+    first, second = [
+        str((await add_photo(_photo((side, 500)))).id) for side in (866, 867)
+    ]
+    project = str(add_photo.project_id)
+    corners = [[0.1, 0.0], [0.9, 0.0], [1.0, 1.0], [0.0, 1.0]]
+    step = {
+        "name": "Evening",
+        "strength": 0.5,
+        "adjustments": {"clarity": {"amount": 0.2}, "color": {"temperature": 0.4}},
+    }
+    edits = {
+        "look": step,
+        "color": {"temperature": -0.1},
+        "geometry": {"corners": corners},
+    }
+    path = f"/v1/projects/{project}/assets/{first}/quick-fix"
+    assert (await client.patch(path, json=edits)).is_success
+    call = await chat(project_id=project, photo_id=second)
+
+    async def adjustments(photo: str) -> dict:
+        return (await call.details(photo))["in_project"].get("adjustments") or {}
+
+    source = call.n(first)
+    await call("apply_style", photos="open", from_photo=source)
+    copied = await adjustments(second)
+    assert copied["look"]["name"] == "Evening" and "geometry" not in copied
+    strength = {"look": {"strength": 0.9}}
+    await call("adjust_photos", photos="open", advanced=strength)
+    assert (await adjustments(second))["look"]["strength"] == 0.9
+    await call("apply_style", photos="open", original=True)
+    assert await adjustments(second) == {}
+
+    said = await call("change_looks", save_as="Mine", from_photo=source)
+    assert "had a look already" in said
+    [look] = (await client.get("/v1/looks")).json()
+    assert set(look["adjustments"]) == {"clarity", "color"}
+    assert look["adjustments"]["color"]["temperature"] == -0.1
+    await client.patch(f"/v1/looks/{look['id']}", json={"category": "Travel"})
+    call = await chat(project_id=project, photo_id=second)
+    await call("change_looks", remove="Mine")
+    assert (await client.get("/v1/looks")).json() == []
+    await call.undo()
+    [back] = (await client.get("/v1/looks")).json()
+    assert (back["name"], back["category"]) == ("Mine", "Travel")
+    await client.delete(f"/v1/looks/{back['id']}")

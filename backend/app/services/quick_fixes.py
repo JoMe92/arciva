@@ -15,6 +15,7 @@ from ..storage import PosixStorage
 from . import edit_images
 from .metadata_states import new_state
 
+_SIMPLE_GRAIN = ("amount", "size")
 #: Stay if they are not mentioned: a page from before an update does not know them and
 #: must not delete them.
 KEPT = (
@@ -25,7 +26,28 @@ KEPT = (
     "ownProfile",
     "calibration",
     "neutral",
+    "look",
 )
+#: Newer fields of groups that such a page does know. It leaves them out as well.
+_KEPT_FIELDS = {
+    "geometry": ("corners", "guides"),
+    "grain": tuple(
+        name for name in schemas.GrainSettings.model_fields if name not in _SIMPLE_GRAIN
+    ),
+}
+
+
+def _kept_fields(saved: dict[str, Any], payload: dict[str, Any]) -> dict[str, Any]:
+    """The groups that a page from before the perspective and the profiles of grain
+    would damage."""
+    groups = {}
+    for group, names in _KEPT_FIELDS.items():
+        # Such a page leaves out a geometry without sliders, but means it with grain.
+        if group == "geometry" or group in payload:
+            own = saved.get(group) or {}
+            if fields := {name: own[name] for name in names if name in own}:
+                groups[group] = {**(payload.get(group) or {}), **fields}
+    return groups
 
 
 def merged_edits(
@@ -33,10 +55,14 @@ def merged_edits(
 ) -> dict[str, Any] | None:
     """The edits of a photo with these adjustments in place of the earlier ones."""
     edits = dict(saved or {})
+    before = edits.get("quick_fix") or {}
     payload = adjustments.model_dump(mode="json", exclude_none=True)
+    # Whoever knows looks as a step came with these fields, or later.
+    if "look" not in adjustments.model_fields_set:
+        payload |= _kept_fields(before, payload)
     for name in KEPT:
         if name not in adjustments.model_fields_set:
-            payload[name] = (edits.get("quick_fix") or {}).get(name)
+            payload[name] = before.get(name)
         if not payload.get(name):
             payload.pop(name, None)
     if payload:

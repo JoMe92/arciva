@@ -165,7 +165,7 @@ A user SHALL be able to copy the edits of a photo and paste them to all selected
 - **THEN** "Undo last edit" is offered there
 
 ### Requirement: Looks
-A user SHALL be able to save the edits of a photo as a named look, apply it to photos of any project and delete it. Looks belong to the user and MUST NOT be visible to others. Crop, geometry and the development of film are not part of a look. Built-in looks SHALL be offered as well and cannot be deleted.
+A user SHALL be able to save the edits of a photo as a named look, apply it to photos of any project and delete it. Looks belong to the user and MUST NOT be visible to others. Crop, geometry with its perspective, and the development of film are not part of a look, and a look contains no other look. Built-in looks SHALL be offered as well and cannot be deleted.
 
 #### Scenario: Save
 - **WHEN** a user saves the edits of a cropped photo as "Evening"
@@ -173,7 +173,11 @@ A user SHALL be able to save the edits of a photo as a named look, apply it to p
 
 #### Scenario: Same name
 - **WHEN** a user saves a look under a name that one of their looks has
-- **THEN** that look is replaced
+- **THEN** that look is replaced, and stays in its group
+
+#### Scenario: Groups and names
+- **WHEN** a look gets another name, another group or other values through the API
+- **THEN** photos that have it stay as they are, and a name that another look of the user has is refused
 
 #### Scenario: Apply
 - **WHEN** a user taps a look
@@ -194,6 +198,25 @@ A user SHALL be able to save the edits of a photo as a named look, apply it to p
 #### Scenario: Nothing to save
 - **WHEN** the photo has no edits other than crop and geometry
 - **THEN** saving is not offered
+
+### Requirement: Formats of edits
+Edits SHALL be able to hold a look as a step of its own with a strength, the corners of a perspective with the lines they come from, and a profile of grain. The server SHALL keep, turn, copy, back up and export them like all others, and refuse values outside of their limits. Edits that do not use them MUST be saved as before.
+
+#### Scenario: Page from before an update
+- **WHEN** a page that does not know these formats saves other adjustments
+- **THEN** the look, the perspective and the profile of the grain stay
+
+#### Scenario: Turned photo
+- **WHEN** a photo with a perspective is turned
+- **THEN** its corners and lines stay on the same content
+
+#### Scenario: Copy to other photos
+- **WHEN** the assistant copies edits to other photos
+- **THEN** these get the look and the grain, and keep their own perspective and their own pattern of the grain
+
+#### Scenario: Lookup table of a look
+- **WHEN** the look of a photo uses a lookup table that was deleted
+- **THEN** the table is kept, and backups of the project contain it
 
 ### Requirement: Versions
 A user SHALL be able to keep all edits of a photo, with crop, geometry, repairs and layers, as a named version, bring it back and delete it. Versions belong to the photo in one project and MUST NOT be reachable by others. The original file is not changed or copied.

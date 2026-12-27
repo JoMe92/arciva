@@ -2,6 +2,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
@@ -12,7 +13,23 @@ router = APIRouter(prefix="/v1/looks", tags=["looks"])
 
 
 def _out(look: models.Look) -> schemas.LookOut:
-    return schemas.LookOut(id=look.id, name=look.name, adjustments=look.adjustments)
+    return schemas.LookOut(
+        id=look.id,
+        name=look.name,
+        category=look.category or "",
+        adjustments=look.adjustments,
+    )
+
+
+async def _own(
+    look_id: UUID,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    user: models.User = Depends(get_current_user),
+) -> models.Look:
+    look = await db.get(models.Look, look_id)
+    if look is None or look.user_id != user.id:
+        raise HTTPException(404, "Look not found")
+    return look
 
 
 @router.get("", response_model=list[schemas.LookOut])
@@ -44,18 +61,36 @@ async def save_look(
         look = models.Look(user_id=user.id, name=body.name)
         db.add(look)
     look.adjustments = body.adjustments.model_dump(mode="json", exclude_none=True)
+    if body.category is not None:
+        look.category = body.category
     await db.commit()
+    return _out(look)
+
+
+@router.patch("/{look_id}", response_model=schemas.LookOut)
+async def change_look(
+    body: schemas.LookPatch,
+    look: models.Look = Depends(_own),
+    db: AsyncSession = Depends(get_db, scope="function"),
+) -> schemas.LookOut:
+    """Photos that have the look stay as they are."""
+    if body.name is not None:
+        look.name = body.name
+    if body.category is not None:
+        look.category = body.category
+    if body.adjustments is not None:
+        look.adjustments = body.adjustments.model_dump(mode="json", exclude_none=True)
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        raise HTTPException(409, "There is a look with this name already.") from exc
     return _out(look)
 
 
 @router.delete("/{look_id}", status_code=204)
 async def delete_look(
-    look_id: UUID,
+    look: models.Look = Depends(_own),
     db: AsyncSession = Depends(get_db, scope="function"),
-    user: models.User = Depends(get_current_user),
 ) -> None:
-    look = await db.get(models.Look, look_id)
-    if look is None or look.user_id != user.id:
-        raise HTTPException(404, "Look not found")
     await db.delete(look)
     await db.commit()

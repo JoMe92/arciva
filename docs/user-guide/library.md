@@ -39,7 +39,7 @@ Click the circle at the top right of a photo, which appears below the mouse, and
 - **Turn left**, **Turn right** or **Turn upright**, which finds the right direction itself
 - **Use AI ratings**, if the [AI functions](suggestions.md#descriptions-and-suggested-ratings) are on
 - **New collage, book or film…**, see [Collages, books and films](exporting.md#collages-books-and-films)
-- **Change date** and **Change place**
+- **Change capture date** and **Change place**
 - **Title and keywords**
 - **Move to trash**
 
@@ -53,7 +53,7 @@ Turning a photo or changing its date or texts applies everywhere: in the library
 
 ## Correct the capture date
 
-Select photos and choose **Change date** (under **More**, in a project: **Change capture date** under **Actions**).
+Select photos and choose **Change capture date** (under **More**, in a project under **Actions**).
 
 | Choice | Use it for |
 | --- | --- |

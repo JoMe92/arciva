@@ -180,3 +180,22 @@ it('names the reason when the phone refuses a file, and offers to try again', as
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
   await waitFor(() => expect(calls).toContainEqual(['tryAgain', {}]))
 })
+
+it.each([
+  [true, '638 photos copied to this phone'],
+  [false, '638 photos imported'],
+])('warns of erasing the card if files are missing, copy: %s', async (copy, title) => {
+  const failed = ['A.CR3', 'B.CR3'].map((name) => ({ name, reason: 'The file cannot be read.' }))
+  status = { name: 'DCIM', copy, photos: 640, done: 640, finished: true, failed }
+  setup()
+  expect(await screen.findByText(title)).toBeVisible()
+  expect(screen.getByText(/Do not erase the card yet/)).toBeVisible()
+  expect(screen.queryByText(/You can take the card out/)).toBeNull()
+})
+
+it('says that the card can go only if all files are copied', async () => {
+  status = { name: 'DCIM', copy: true, photos: 640, done: 640, finished: true, failed: [] }
+  setup()
+  expect(await screen.findByText('640 photos copied to this phone')).toBeVisible()
+  expect(screen.getByText(/You can take the card out/)).toBeVisible()
+})

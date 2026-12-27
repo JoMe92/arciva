@@ -6,6 +6,7 @@ import { openSuggestion, SuggestionBadge } from '../../ai/suggestions'
 import BlurredPhoto from '../../../components/BlurredPhoto'
 import { DiscardBadge } from '../../ai/discard'
 import { suggestsDiscard } from '../discardPhotos'
+import { GridPicture } from '../../../shared/components/GridPicture'
 import BrokenPhoto from '../../../components/BrokenPhoto'
 import PlaceSign, { placeText } from '../../../components/PlaceSign'
 import { SelectButton, SelectMark } from '../../../components/SelectMark'
@@ -26,8 +27,6 @@ type AssetTileProps = {
   /** Undefined if tiles open a photo instead of selecting it. */
   selected?: boolean
   disabled?: boolean
-  /** Shows a placeholder instead of loading the photo. */
-  passing?: boolean
   /** Not yet on the storage at home, so only this server has it. */
   goesHome?: boolean
   /** Without a connection: whether it opens from this phone. */
@@ -43,9 +42,8 @@ type AssetTileProps = {
 const Photo: React.FC<{
   tile: HubTile
   width: number
-  passing?: boolean
   className: string
-}> = ({ tile, width, passing, className }) => {
+}> = ({ tile, width, className }) => {
   const thumb = withBase(tile.primary.thumb_url)
   const picture = usePicture(thumb)
   const holdsBack = useHoldsBack()
@@ -55,9 +53,7 @@ const Photo: React.FC<{
         <BrokenPhoto />
       </div>
     )
-  // New photos have no thumbnail until the server has processed them.
-  if (!thumb || passing) return <div className={`bg-[var(--sand-100,#F3EBDD)] ${className}`} />
-  if (picture !== 'load')
+  if (thumb && picture !== 'load')
     return (
       <BlurredPhoto
         placeholder={tile.primary.placeholder}
@@ -66,16 +62,18 @@ const Photo: React.FC<{
       />
     )
   return (
-    <img
-      src={thumb}
-      // The browser picks the smallest size that looks sharp on this screen.
-      srcSet={holdsBack ? undefined : gridSrcSet(tile.primary)}
-      sizes={`${width}px`}
-      alt=""
-      loading="lazy"
-      decoding="async"
-      className={`bg-[var(--sand-100,#F3EBDD)] object-cover ${className}`}
-    />
+    <span className={`relative block overflow-hidden bg-surface-muted ${className}`}>
+      {/* New photos have no thumbnail until the server has processed them. */}
+      {thumb ? (
+        <GridPicture
+          src={thumb}
+          // The browser picks the smallest size that looks sharp on this screen.
+          srcSet={holdsBack ? undefined : gridSrcSet(tile.primary)}
+          sizes={`${width}px`}
+          className="h-full w-full object-cover"
+        />
+      ) : null}
+    </span>
   )
 }
 
@@ -125,7 +123,6 @@ export default function AssetTile({
   compact,
   selected,
   disabled,
-  passing,
   goesHome,
   place,
   width = compact ? 128 : 256,
@@ -216,7 +213,6 @@ export default function AssetTile({
         <>
           <Photo
             tile={tile}
-            passing={passing}
             width={64}
             className={`h-12 w-16 flex-shrink-0 rounded ${disabled ? 'opacity-40' : ''}`}
           />
@@ -248,7 +244,6 @@ export default function AssetTile({
         <>
           <Photo
             tile={tile}
-            passing={passing}
             width={width}
             className={`min-h-0 w-full flex-1 ${disabled ? 'opacity-40' : ''}`}
           />

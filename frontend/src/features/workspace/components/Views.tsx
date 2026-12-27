@@ -50,6 +50,8 @@ import { PREVIEW_LONG_EDGE, useSharpPart } from '../../../shared/hooks/useSharpP
 import { isBroken, problemOf, typeLabel } from '../photoFacts'
 import VideoPlayer from '../../../shared/components/VideoPlayer'
 import { SelectButton, SelectMark } from '../../../components/SelectMark'
+import { useMayDrawEdits } from '../../../shared/hooks/useFastScroll'
+import { GridPicture, PhotoArea } from '../../../shared/components/GridPicture'
 import { SwipeNeighbours } from '../../../shared/components/SwipeNeighbours'
 import { DOUBLE_TAP_MS, useSingleTap } from '../../../shared/hooks/useSingleTap'
 import { useSwipeTrack } from '../../../shared/hooks/useSwipeTrack'
@@ -132,7 +134,7 @@ export function GridView({
         itemKey={(photo) => photo.id}
         pinch
       >
-        {(p, idx, passing, tileWidth) => {
+        {(p, idx, tileWidth) => {
           const selected = selecting && Boolean(selectedIds?.has(p.id))
           const tile = (
             <button
@@ -153,15 +155,13 @@ export function GridView({
               aria-pressed={selecting ? selected : undefined}
               className={`relative aspect-square overflow-hidden rounded-md bg-[var(--placeholder-bg-beige,#F3EBDD)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus ${p.rejected ? 'opacity-45' : ''} ${selected ? SELECTED_FRAME : ''}`}
             >
-              {passing ? null : (
-                <GridImage
-                  photo={p}
-                  state={adjustmentsOf?.(p.id)}
-                  sizes={`${Math.round(tileWidth)}px`}
-                  alt=""
-                  fit="object-cover"
-                />
-              )}
+              <GridImage
+                photo={p}
+                state={adjustmentsOf?.(p.id)}
+                sizes={`${Math.round(tileWidth)}px`}
+                alt=""
+                fit="object-cover"
+              />
               {problemOf(p) ? (
                 <BrokenBadge photo={p} />
               ) : p.type === 'VIDEO' || p.exported || p.onPhone ? (
@@ -216,7 +216,7 @@ export function GridView({
       listKey={listKey}
       itemKey={(photo) => photo.id}
     >
-      {(p, idx, passing) => (
+      {(p, idx) => (
         <div
           onContextMenu={(event) => onMenu?.(idx, event)}
           className={`group border bg-[var(--surface,#FFFFFF)] flex flex-col transition-shadow ${
@@ -252,15 +252,13 @@ export function GridView({
                 .filter(Boolean)
                 .join(', ')}
             >
-              {passing ? null : (
-                <GridImage
-                  photo={p}
-                  state={adjustmentsOf?.(p.id)}
-                  sizes={`${Math.round(size * 1.25)}px`}
-                  alt={p.name}
-                  fit="object-contain"
-                />
-              )}
+              <GridImage
+                photo={p}
+                state={adjustmentsOf?.(p.id)}
+                sizes={`${Math.round(size * 1.25)}px`}
+                alt={p.name}
+                fit="object-contain"
+              />
             </button>
             <ThumbContent p={p} place={placeOf(p)} />
             <StackButton
@@ -323,7 +321,7 @@ function Thumb({
   photo: Photo
   /** The caller develops the scan. */
   ownFilm?: boolean
-} & React.ImgHTMLAttributes<HTMLImageElement>) {
+} & Partial<React.ComponentProps<typeof GridPicture>>) {
   // A scan of film is shown as the photo it was developed to.
   const developed = useFilmThumb(ownFilm ? undefined : photo.id, photo.thumbSrc ?? undefined)
   const src = developed ?? file
@@ -341,15 +339,13 @@ function Thumb({
       />
     )
   // The scan would only flash until the photo is there.
-  if (developed === undefined) return null
+  if (developed === undefined) return <PhotoArea ratio={image.ratio} />
   if (!src || failed === src) return <PendingPhoto name={photo.name || t('Photo')} />
   return (
-    <img
+    <GridPicture
       {...image}
       src={src}
       srcSet={holdsBack ? undefined : srcSet}
-      loading="lazy"
-      decoding="async"
       onError={() => {
         loadedGridImages.delete(photo.id)
         setFailed(src)
@@ -439,7 +435,8 @@ function GridImage({
   const image = useThumbRender(
     photo.id,
     development ? profilePreviewUrl(photo.previewSrc, development, 'thumb') : loaded,
-    adjustments ?? (development ? NO_ADJUSTMENTS : null)
+    adjustments ?? (development ? NO_ADJUSTMENTS : null),
+    useMayDrawEdits()
   )
   return (
     <>
@@ -456,6 +453,8 @@ function GridImage({
         srcSet={photo.gridSrcSet ?? undefined}
         sizes={isFilm ? sizeForCrop(sizes, state) : sizes}
         alt={alt}
+        ratio={fit === 'object-contain' ? photo.aspectRatio : null}
+        covered={Boolean(image)}
         // A negative would only flash until the photo is there.
         className={`h-full w-full ${fit} ${image || isFilm ? 'invisible' : ''}`}
       />

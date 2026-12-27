@@ -65,7 +65,7 @@ export function CropControls({ draft, onChange, onCancel, onDone, panel }: CropC
   const { angle, ratio, ratioId } = draft
   const [turns, setTurns] = useState(0)
   // As high as the button that was in their place, and narrow enough for the panel.
-  const small = panel ? 'btn--compact' : ''
+  const small = panel ? 'btn--compact px-3' : ''
   const row = panel ? '' : 'lg:w-[640px]'
   return (
     <section

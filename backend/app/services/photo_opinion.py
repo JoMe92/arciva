@@ -174,12 +174,22 @@ def _line(value: Any) -> str:
     return " ".join(str(value).split())[:_MAX_LETTERS].strip()
 
 
+def _number(value: Any) -> int:
+    # JSON of an assistant can have `Infinity`, and `true` would count as 1.
+    if isinstance(value, bool):
+        raise ValueError
+    try:
+        return int(value)
+    except OverflowError:
+        raise ValueError from None
+
+
 def _worth(answer: dict[str, Any]) -> Worth:
     kind, reason = answer["kind"], answer["why_delete"]
     sentence = _line(answer["delete_reason"])
     if kind not in KINDS or reason not in (*DISCARD_REASONS, "nothing") or not sentence:
         raise ValueError
-    missed = max(0, min(int(answer["would_miss"]), 100))
+    missed = max(0, min(_number(answer["would_miss"]), 100))
     return Worth(kind, missed, None if reason == "nothing" else reason, sentence)
 
 
@@ -197,8 +207,8 @@ async def look_at(
     try:
         description = " ".join(str(answer["description"]).split())
         words = [" ".join(str(word).lower().split()) for word in answer["search_words"]]
-        degrees = int(answer["rotate_clockwise"])
-        scores = [max(0, min(int(answer[name]), 100)) for name in SCORES]
+        degrees = _number(answer["rotate_clockwise"])
+        scores = [max(0, min(_number(answer[name]), 100)) for name in SCORES]
         reasons = {name: _line(answer["reasons"][name]) for name in SCORES}
         intent = _line(answer["intent"])
         improve = [*filter(None, map(_line, answer["improve"]))][:_MAX_IMPROVE]

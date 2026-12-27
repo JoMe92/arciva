@@ -9,15 +9,16 @@ from __future__ import annotations
 from collections.abc import Sequence
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, and_, exists, func, or_, select, update
+from sqlalchemy import ColumnElement, and_, exists, false, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from .. import models, schemas
 from . import recognition_settings, thing_kinds
-from .pairing import find_partner
+from .app_settings import get_app_setting
+from .pairing import find_partner, same_shot
 from .photo_opinion import Worth
-from .photo_source import PHONE
+from .photo_source import PHONE, UNKNOWN
 
 #: A photo that is missed less than this gets a suggestion. Measured, see
 #: `openspec/changes/phone-photos/design.md`.
@@ -45,36 +46,105 @@ async def suggested(db: AsyncSession, user_id: UUID) -> ColumnElement[bool]:
     """A condition on ``Asset``. It reads what is known now, so that a name for a person,
     a star or edits of the phone end a suggestion at once."""
     asset = models.Asset
+    # The settings of `photo_analysis`, which needs this module.
+    settings = await get_app_setting(db, f"photo_analysis:{user_id}", {})
+    if not settings.get("enabled"):
+        return false()
     # Names of their own, as most lists ask for some of these tables, too.
     analysis = aliased(models.PhotoAnalysis)
     link, state = aliased(models.ProjectAsset), aliased(models.MetadataState)
     thing, subject = aliased(models.PhotoThing), aliased(models.Subject)
+    scan, other = aliased(models.PhotoScan), aliased(models.Asset)
+    # What was found in the other file of a RAW and JPEG pair counts for both.
+    looked_at = func.coalesce(
+        select(scan.same_as)
+        .where(scan.asset_id == asset.id)
+        .correlate(asset)
+        .scalar_subquery(),
+        asset.id,
+    )
     reason = analysis.details["discard"]["reason"].as_string()
     accident = reason == "accident"
     # A contract looks dull and is important.
     careful: list[ColumnElement[bool]] = [
-        or_(asset.kind.is_(None), asset.kind != "document", accident)
+        or_(asset.kind.is_(None), asset.kind != "document", accident),
+    ]
+    # What counts for the other files of the same shot. They are often scanned and edited
+    # apart from this one, and cameras round their time in different ways.
+    on_other: list[ColumnElement[bool]] = [
+        other.edits_pending.is_(True),
+        other.keep.is_(True),
+        and_(other.kind == "document", ~accident),
+        exists()
+        .where(
+            thing.asset_id == other.id,
+            thing.user_id == user_id,
+            thing.hidden.is_(False),
+            subject.id == thing.subject_id,
+            subject.kind == thing_kinds.PERSON,
+            subject.name.is_not(None),
+        )
+        .correlate(other),
+        exists()
+        .where(
+            link.asset_id == other.id,
+            link.removed_at.is_(None),
+            state.link_id == link.id,
+            or_(state.rating > 0, state.picked, state.rejected),
+        )
+        .correlate(other),
     ]
     if not (await recognition_settings.load_settings(db, user_id)).people:
         # Nobody can say who it is.
-        somebody = exists().where(
-            thing.asset_id == asset.id,
-            thing.kind == thing_kinds.PERSON,
-            thing.hidden.is_(False),
+        somebody = (
+            exists().where(
+                thing.asset_id == looked_at,
+                thing.user_id == user_id,
+                thing.kind == thing_kinds.PERSON,
+                thing.hidden.is_(False),
+            )
+            # Two levels below the list, SQLAlchemy would look at all photos here.
+            .correlate(asset)
         )
         careful.append(or_(~somebody, accident))
+        on_other.append(
+            and_(
+                exists()
+                .where(
+                    thing.asset_id == other.id,
+                    thing.user_id == user_id,
+                    thing.kind == thing_kinds.PERSON,
+                    thing.hidden.is_(False),
+                )
+                .correlate(other),
+                ~accident,
+            )
+        )
+    # In `careful`, as only few photos come so far.
+    careful.append(
+        ~exists()
+        .where(
+            # Again, so that the index is used.
+            other.user_id == user_id,
+            same_shot(asset, other),
+            func.coalesce(or_(*on_other), False),
+        )
+        .correlate(asset, analysis)
+    )
     return and_(
         asset.source == PHONE,
         func.coalesce(asset.keep, False).is_(False),
         func.coalesce(asset.edits_pending, False).is_(False),
         exists().where(
             analysis.asset_id == asset.id,
+            analysis.user_id == user_id,
             analysis.discard < MISSED_FROM,
             reason.is_not(None),
             *careful,
         ),
         ~exists().where(
-            thing.asset_id == asset.id,
+            thing.asset_id == looked_at,
+            thing.user_id == user_id,
             thing.hidden.is_(False),
             subject.id == thing.subject_id,
             subject.kind == thing_kinds.PERSON,
@@ -164,6 +234,15 @@ async def count_groups(db: AsyncSession, user_id: UUID) -> schemas.SortOut:
     found = (
         await db.execute(select(func.count(), size).where(*shown, condition))
     ).one()
+    lost = (
+        await db.execute(
+            select(func.count(), size).where(
+                asset.user_id == user_id,
+                asset.status == models.AssetStatus.READY,
+                asset.source == UNKNOWN,
+            )
+        )
+    ).one()
     # Those that nobody has sorted yet are in the filter for photos, too.
     unsorted, photos = by_kind.pop(None, (0, 0)), by_kind.get("photo", (0, 0))
     if any(unsorted):
@@ -173,4 +252,5 @@ async def count_groups(db: AsyncSession, user_id: UUID) -> schemas.SortOut:
         everything=group(*total),
         suggested=group(*found),
         kinds={kind: group(*values) for kind, values in by_kind.items()},
+        unknown=group(*lost),
     )

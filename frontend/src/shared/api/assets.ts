@@ -43,6 +43,8 @@ export type AssetListItem = {
   metadata_state?: Pick<MetadataState, 'edits'> | null
   /** Imported from a folder for finished photos, so it is no original. */
   exported?: boolean
+  /** The AI suggests to delete this phone photo. Missing if the server is older. */
+  ai_discard?: boolean
   /** Missing if the server is older, or if nobody has said. */
   source?: PhotoSource
   kind?: string | null

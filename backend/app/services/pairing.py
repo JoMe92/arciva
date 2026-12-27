@@ -23,7 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
 from ..constants import JPEG_EXTENSIONS, RAW_EXTENSIONS
-from ..sql import as_stored
+from ..sql import as_stored, file_name, moved, stem_of
 from .app_settings import get_app_setting, set_app_setting
 from .folders import origin_condition, shot_folders
 from .metadata_states import has_rating
@@ -52,8 +52,75 @@ def _split(filename: str | None) -> tuple[str | None, str | None]:
 _SAME_SHOT = timedelta(seconds=1)
 
 
+#: Comes after everything that a file extension begins with.
+_AFTER_EXTENSIONS = "~"
+
+
 def is_raw(asset: models.Asset) -> bool:
     return _split(asset.original_filename)[1] == "raw"
+
+
+def same_shot(
+    asset: type[models.Asset], other: type[models.Asset]
+) -> ColumnElement[bool]:
+    """The other files of a shot, as `find_files_of_shot` finds them."""
+    seconds = int(_SAME_SHOT.total_seconds())
+    name = stem_of(asset.original_filename)
+    return and_(
+        other.user_id == asset.user_id,
+        # The index of the names leads to the few files that can be meant.
+        name != "",
+        file_name(other.original_filename) >= name,
+        file_name(other.original_filename) < name + _AFTER_EXTENSIONS,
+        stem_of(other.original_filename) == name,
+        other.id != asset.id,
+        other.taken_at.between(
+            moved(asset.taken_at, -seconds), moved(asset.taken_at, seconds)
+        ),
+    )
+
+
+async def find_same_shot(
+    db: AsyncSession, asset: models.Asset, *conditions: ColumnElement[bool]
+) -> list[models.Asset]:
+    """All JPEG and RAW files with this name and capture time, also those in the trash
+    and this one."""
+    if not _split(asset.original_filename)[1]:
+        return []
+    return [
+        photo
+        for photo in await find_files_of_shot(db, asset, *conditions)
+        if _split(photo.original_filename)[1]
+    ]
+
+
+async def find_files_of_shot(
+    db: AsyncSession, asset: models.Asset, *conditions: ColumnElement[bool]
+) -> list[models.Asset]:
+    """The same with files of every format, such as the HEIC file next to a DNG."""
+    name = _split(asset.original_filename)[0]
+    if not name or not asset.taken_at:
+        return []
+    # SQLite only knows the lower case of ASCII. Without the name, this reads every photo.
+    if name.isascii() and len(name) < models.FILE_NAME_LENGTH:
+        start = f"{name.lower()}."
+        file = file_name(models.Asset.original_filename)
+        conditions += (file >= start, file < start + _AFTER_EXTENSIONS)
+    photos = await db.scalars(
+        select(models.Asset).where(
+            models.Asset.user_id == asset.user_id,
+            models.Asset.taken_at.between(
+                asset.taken_at - _SAME_SHOT, asset.taken_at + _SAME_SHOT
+            ),
+            *conditions,
+        ),
+        execution_options=_WITH_REMOVED,
+    )
+    return [
+        photo
+        for photo in photos
+        if (_split(photo.original_filename)[0] or "").lower() == name.lower()
+    ]
 
 
 async def find_partner(db: AsyncSession, asset: models.Asset) -> models.Asset | None:
@@ -62,25 +129,17 @@ async def find_partner(db: AsyncSession, asset: models.Asset) -> models.Asset | 
     Cameras use names again, so the capture time has to be the same, too. As in a
     project, there is no pair if several files fit.
     """
-    name, kind = _split(asset.original_filename)
-    if not name or not kind or not asset.taken_at:
-        return None
-    photos = await db.scalars(
-        select(models.Asset).where(
-            models.Asset.user_id == asset.user_id,
-            models.Asset.status == models.AssetStatus.READY,
-            models.Asset.taken_at.between(
-                asset.taken_at - _SAME_SHOT, asset.taken_at + _SAME_SHOT
-            ),
-            # An exported JPEG can look quite different from its original.
-            origin_condition("original"),
-        )
+    photos = await find_same_shot(
+        db,
+        asset,
+        models.Asset.trashed_at.is_(None),
+        models.Asset.status == models.AssetStatus.READY,
+        # An exported JPEG can look quite different from its original.
+        origin_condition("original"),
     )
     shot: dict[str, list[models.Asset]] = {"jpeg": [], "raw": []}
     for photo in photos:
-        other_name, other_kind = _split(photo.original_filename)
-        if other_kind and other_name and other_name.lower() == name.lower():
-            shot[other_kind].append(photo)
+        shot["raw" if is_raw(photo) else "jpeg"].append(photo)
     if len(shot["jpeg"]) != 1 or len(shot["raw"]) != 1:
         return None
     pair = {photo.id: photo for photo in (*shot["jpeg"], *shot["raw"])}

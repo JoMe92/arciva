@@ -1,0 +1,163 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import type { AiState } from '../../../shared/api/ai'
+import { askAboutPhoneAi, endPhoneAiQuestion } from '../../phone/aiQuestion'
+import PhoneAiQuestion from '../../phone/PhoneAiQuestion'
+import AiSettings from '../AiSettings'
+
+const mocks = vi.hoisted(() => ({ user: 'anna' }))
+vi.mock('../SearchSettings', () => ({ default: () => null }))
+vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ user: { id: mocks.user } }) }))
+
+let features: string[]
+let state: Partial<AiState>
+let findsDocuments: boolean
+let refuses: boolean
+let sent: [string, unknown][]
+
+beforeEach(() => {
+  localStorage.clear()
+  mocks.user = 'anna'
+  features = ['phone-ai']
+  findsDocuments = true
+  refuses = false
+  sent = []
+  state = {
+    program: 'Claude Code',
+    company: 'Anthropic',
+    installed: true,
+    signed_in: true,
+    enabled: true,
+    new: 0,
+    waiting: 0,
+    done: 5,
+    failed: 0,
+    unexplained: 0,
+    phone: 'no',
+  }
+  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+    const { pathname } = new URL(input, 'http://localhost')
+    if (pathname === '/v1/features') return Response.json({ features })
+    if (pathname === '/v1/assets/kinds')
+      return Response.json({ unsorted: 0, finds_documents: findsDocuments })
+    if (init?.method && init.method !== 'GET') {
+      const body = init.body ? JSON.parse(String(init.body)) : null
+      sent.push([`${init.method} ${pathname}`, body])
+      if (refuses) return Response.json({ detail: 'Not now.' }, { status: 503 })
+      // What is allowed now counts as from before.
+      state = { ...state, phone: body.consent, new: body.consent === 'no' ? 0 : 7 }
+    }
+    return pathname.startsWith('/v1/ai')
+      ? Response.json(state)
+      : new Response('{}', { status: 404 })
+  })
+})
+afterEach(() => {
+  endPhoneAiQuestion()
+  vi.unstubAllGlobals()
+})
+
+const show = (node: React.ReactNode) =>
+  render(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      {node}
+    </QueryClientProvider>
+  )
+const choice = (name: RegExp) => screen.findByRole('radio', { name })
+
+it('allows phone photos only when it is saved, and offers those from before', async () => {
+  show(<AiSettings />)
+  expect(await choice(/^No/)).toBeChecked()
+  expect(screen.getByRole('group', { name: /photos of your phone/ })).toBeInTheDocument()
+  expect(screen.getByText(/is then sent to Anthropic/)).toBeInTheDocument()
+  fireEvent.click(await choice(/^Yes, without/))
+  expect(sent).toEqual([])
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(await screen.findByText(/^New photos of the phone are analyzed/)).toHaveTextContent(
+    'only sent if you choose'
+  )
+  expect(screen.getByRole('button', { name: 'Analyze 7 photos from before' })).toBeEnabled()
+  // Nothing was sent to the AI by itself.
+  expect(sent).toEqual([['PUT /v1/ai/phone', { consent: 'photos' }]])
+})
+
+it('says when documents cannot be left out yet', async () => {
+  findsDocuments = false
+  show(<AiSettings />)
+  fireEvent.click(await choice(/^Yes, without/))
+  expect(await screen.findByText(/cannot recognize documents yet/)).toBeInTheDocument()
+  fireEvent.click(await choice(/^Yes, all/))
+  expect(screen.queryByText(/cannot recognize documents yet/)).toBeNull()
+})
+
+it('keeps the choice if the server refuses it', async () => {
+  refuses = true
+  show(<AiSettings />)
+  fireEvent.click(await choice(/^Yes, all/))
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Not now.')
+  expect(await choice(/^Yes, all/)).toBeChecked()
+})
+
+it('has no choice with an older server, or while the AI is off', async () => {
+  features = []
+  delete state.phone
+  const { unmount } = show(<AiSettings />)
+  await screen.findByRole('button', { name: 'Turn off AI' })
+  expect(screen.queryByRole('radio')).toBeNull()
+  unmount()
+  features = ['phone-ai']
+  state.enabled = false
+  show(<AiSettings />)
+  await screen.findByRole('button', { name: 'Turn on AI' })
+  expect(screen.queryByRole('radio')).toBeNull()
+})
+
+it('asks each account once, and a closed question means no', async () => {
+  const first = show(<PhoneAiQuestion />)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  act(askAboutPhoneAi)
+  expect(await choice(/^No/)).toBeChecked()
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(sent).toEqual([])
+  first.unmount()
+
+  // The same account is not asked again, another one is.
+  askAboutPhoneAi()
+  const again = show(<PhoneAiQuestion />)
+  await new Promise((done) => setTimeout(done, 50))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  again.unmount()
+  mocks.user = 'ben'
+  show(<PhoneAiQuestion />)
+  expect(await screen.findByRole('dialog')).toBeInTheDocument()
+})
+
+it('sets what was answered, and stays open if that fails', async () => {
+  askAboutPhoneAi()
+  show(<PhoneAiQuestion />)
+  fireEvent.click(await choice(/^Yes, without/))
+  refuses = true
+  fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Not now.')
+  refuses = false
+  fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(sent.at(-1)).toEqual(['PUT /v1/ai/phone', { consent: 'photos' }])
+})
+
+it.each([
+  ['the server is older', () => (features = [])],
+  ['the AI is off', () => (state.enabled = false)],
+  ['it is allowed already', () => (state.phone = 'photos')],
+])('does not ask if %s', async (_, change) => {
+  change()
+  askAboutPhoneAi()
+  show(<PhoneAiQuestion />)
+  await new Promise((done) => setTimeout(done, 50))
+  expect(screen.queryByRole('dialog')).toBeNull()
+})

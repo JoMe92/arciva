@@ -52,6 +52,7 @@ const SERVER_ONLY = [
   'things',
   'subjects',
   'aiPicks',
+  'aiDiscards',
   'area',
 ] as const
 

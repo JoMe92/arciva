@@ -4,6 +4,8 @@ import { withBase } from '../../../shared/api/base'
 import type { ImageHubAsset } from '../../../shared/api/hub'
 import { openSuggestion, SuggestionBadge } from '../../ai/suggestions'
 import BlurredPhoto from '../../../components/BlurredPhoto'
+import { DiscardBadge } from '../../ai/discard'
+import { suggestsDiscard } from '../discardPhotos'
 import BrokenPhoto from '../../../components/BrokenPhoto'
 import PlaceSign, { placeText } from '../../../components/PlaceSign'
 import { SelectButton, SelectMark } from '../../../components/SelectMark'
@@ -90,7 +92,8 @@ function TileRating({ asset, className }: { asset: ImageHubAsset; className: str
         { [asset.asset_id]: { rating: asset.ai_rating, pick: Boolean(asset.ai_pick) } }
       )
     : null
-  if (!asset.rating && !suggestion) return null
+  const discard = suggestsDiscard(asset)
+  if (!asset.rating && !suggestion && !discard) return null
   return (
     <span
       title={
@@ -111,6 +114,7 @@ function TileRating({ asset, className }: { asset: ImageHubAsset; className: str
       ) : (
         <SuggestionBadge suggestion={suggestion} onPhoto wordClass="hidden @min-[7.5rem]:inline" />
       )}
+      {discard ? <DiscardBadge onPhoto /> : null}
     </span>
   )
 }
@@ -196,7 +200,7 @@ export default function AssetTile({
       onContextMenu={onContextMenu}
       disabled={disabled}
       aria-pressed={selected}
-      aria-label={`${name}, ${date}${primary.type === 'VIDEO' ? t(', video') : ''}${primary.exported ? t(', export') : ''}${primary.broken ? t(', could not be read') : ''}${onlyHere ? t(', only on this phone') : ''}${fromPhone ? t(', from the phone') : ''}${goesHome ? t(', not at home yet') : ''}${place ? `, ${placeText(place)}` : ''}${disabled ? t(', already in this project') : ''}`}
+      aria-label={`${name}, ${date}${primary.type === 'VIDEO' ? t(', video') : ''}${primary.exported ? t(', export') : ''}${primary.broken ? t(', could not be read') : ''}${onlyHere ? t(', only on this phone') : ''}${fromPhone ? t(', from the phone') : ''}${goesHome ? t(', not at home yet') : ''}${suggestsDiscard(primary) ? t(', suggested to delete') : ''}${place ? `, ${placeText(place)}` : ''}${disabled ? t(', already in this project') : ''}`}
       className={`relative flex h-full w-full min-w-0 overflow-hidden text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed ${
         list
           ? 'items-center gap-3 rounded-lg border bg-[var(--surface,#FFFFFF)] px-3'
@@ -228,6 +232,7 @@ export default function AssetTile({
                   : t('Only on this phone')
                 : type}
               {fromPhone ? ` · ${t('From the phone')}` : null}
+              {suggestsDiscard(primary) ? ` · ${t('Suggested to delete')}` : null}
             </span>
           </span>
           {place ? <PlaceSign place={place} className="h-5 w-5 text-text-muted" /> : null}

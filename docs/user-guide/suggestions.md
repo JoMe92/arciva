@@ -9,6 +9,7 @@ Arciva helps with the decisions that take the most time: how to correct a photo,
 | [Photos that lie on their side](#photos-that-lie-on-their-side) | On your server |
 | [People and things](#people-and-things) | On your server, or on [your computers that help it](../helpers.md) |
 | [Descriptions and suggested ratings](#descriptions-and-suggested-ratings) | Claude or ChatGPT |
+| [Suggested deletions](#suggested-deletions) | Claude or ChatGPT |
 | [Search by meaning](#search-by-meaning) | On your server, better with Claude or ChatGPT |
 | [Assistant](#assistant) | Claude or ChatGPT |
 
@@ -110,6 +111,28 @@ The AI describes in English and in detail what a photo shows, so that the search
 **Why this rating?** Below the stars, **Why 4 stars?** shows what the photo seems to aim for, the points and reasons for technique, composition and subject, and what could make it better. It also says whether you took over the stars or the assistant gave them. The AI is told to judge a photo by its own intention: grain or an unusual crop is not a fault if it suits the picture. Taste differs, and yours counts.
 
 Photos judged by earlier versions have no reasons. **Judge again** there, or **Judge … photos again, with reasons** in **Settings → AI**, asks once more. Your own stars stay.
+
+### Photos of your phone
+
+A phone also holds screenshots, letters and chats. The AI therefore does not see [photos of your phone](library.md#photos-of-your-phone) until you allow it, even if it is on for all others. The app asks once, after the first rule of the [backup](phone.md#back-up-the-photos-of-the-phone). You can change the answer at any time in **Settings → AI**:
+
+| Choice | What is sent |
+| --- | --- |
+| **No** | Nothing from the phone. This is the choice at first |
+| **Yes, without screenshots and documents** | Only photos that your server has recognized as something else. For that, turn on **Find animals and things**. Without it, the photos wait |
+| **Yes, all** | Everything from the phone |
+
+Choose **Save** after a change. New photos are then analyzed after the backup. Those from before are only sent if you choose **Analyze … from before**. With **No**, photos that still wait are not sent any more. A photo that the provider has already received cannot be called back. What the AI has said before stays.
+
+### Suggested deletions
+
+For photos of your phone, the AI also says how much you would miss them in a year. Photos you will hardly miss, such as an old timetable or a picture of the inside of a pocket, get an **X with a dashed border and a ✦**. Your own X has neither. The AI never deletes anything.
+
+- The large view says why, in one sentence. In a project, it is in the info of the photo.
+- **Keep** beside it ends the suggestion for good. **Undo** takes that back.
+- A suggestion also ends when you rate, pick or reject the photo.
+
+To go through all of them, choose **Filters → Suggested to delete** in the library, or [sort out the photos of your phone](library.md#sort-out-the-photos-of-your-phone).
 
 ### Search by meaning
 

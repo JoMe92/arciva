@@ -199,7 +199,8 @@ async def test_the_program_has_only_the_tools(client, program, monkeypatch):
 
 @pytest.mark.asyncio
 async def test_tools_need_the_key(client, program):
-    turn = type("T", (), {"end_steps": lambda self: asyncio.sleep(0), "lists": {}})()
+    parts = {"end_steps": lambda self: asyncio.sleep(0), "lists": {}, "user_id": USER}
+    turn = type("T", (), parts)()
     async with agent.serve_tools(client, turn) as (url, key):
         async with httpx.AsyncClient() as other:
             assert (await other.post(url)).status_code == 401

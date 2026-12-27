@@ -9,8 +9,9 @@ For those who build parts 1 to 3 at the same time. [design.md](design.md) says w
 | `GET /v1/features` | `{"features": ["photo-source", …]}`. An older server answers 404, which counts as an empty list. The names are in `backend/app/features.py` |
 | Begin of an upload | New: `source`, only `"phone"` or missing. An older server ignores it |
 | `POST /v1/uploads/from-phone` | `{"files": [{"asset_id", "sha256"}, …]}`, up to 1,000. Answer: `{"marked": 3}`. IDs of others, wrong checksums and `not-phone` are left out without an error |
-| `PUT /v1/assets/source` | `{"asset_ids": […], "source": "phone" \| "not-phone" \| null}`. Answer: what each photo had before, `{"before": {"<id>": "phone" \| "not-phone" \| null}}`, for undo |
-| Filter `source` | `"phone"` or `"not-phone"`. `not-phone` finds everything that is not `phone`, also photos without a value |
+| `PUT /v1/assets/source` | `{"asset_ids": […], "source": "phone" \| "not-phone" \| "unknown" \| null}`. Answer: what each photo had before, `{"before": {"<id>": "phone" \| "not-phone" \| "unknown" \| null}}`, for undo. Photos that were `unknown` then wait for the AI, as far as the user allows it |
+| Filter `source` | `"phone"` or `"not-phone"`. `not-phone` finds everything that is not `phone`, also photos without a value and `unknown` ones. `unknown` finds only those |
+| Source `unknown` | Only the server sets it, when a restored backup does not know a photo and the account has or had photos of a phone. An interface that does not know it treats it like no value: no sign, and part of `not-phone` |
 | Photos in lists and details | `source`, `kind`, `placeholder`. Missing means empty |
 
 `photo-source` stands for all of these. Without it, the interface shows neither the filter nor the actions, and the app does not mark photos from before.

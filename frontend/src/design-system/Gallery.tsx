@@ -26,6 +26,7 @@ import Tabs from '../components/Tabs'
 import StoneTrailLogo from '../components/StoneTrailLogo'
 import SwitchRow from '../components/SwitchRow'
 import ModalShell from '../components/modals/ModalShell'
+import { DiscardBadge } from '../features/ai/discard'
 import { SuggestionBadge } from '../features/ai/suggestions'
 import ProgressButton, { type ProgressSign } from '../features/hub/components/ProgressButton'
 import ImportBar from '../features/hub/components/ImportBar'
@@ -734,6 +735,7 @@ function Messages({ onNotice }: { onNotice: () => void }) {
         <StateSign word="Paused" tone="quiet" />
         <StateSign word="Needs an update" tone="warning" />
         <SuggestionBadge suggestion={{ rating: 4, pick: true }} />
+        <DiscardBadge />
         <button type="button" className="btn btn--secondary btn--compact" onClick={onNotice}>
           Show a notice
         </button>

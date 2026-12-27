@@ -1,5 +1,6 @@
 """What the AI may see of a phone, and what it suggests to delete."""
 
+import itertools
 import json
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -9,7 +10,12 @@ import pytest_asyncio
 from sqlalchemy import delete, select, update
 
 from backend.app import models
-from backend.app.services import photo_discard, recognition_settings
+from backend.app.services import (
+    agent_tools,
+    ai_consent,
+    photo_discard,
+    recognition_settings,
+)
 from backend.app.services.photo_opinion import SCORES, PhotoOpinion, Worth
 
 from test_agent_tools import chat  # noqa: F401
@@ -17,6 +23,7 @@ from test_image_pipeline import add_photo  # noqa: F401
 from test_photo_analysis import analysis, claude, import_photo  # noqa: F401
 from test_project_backup import second_account  # noqa: F401
 from test_object_tools import _with_preview
+from test_photo_merges import _scene, _view, _work, ready  # noqa: F401
 
 USER = uuid.UUID("12345678-1234-5678-1234-567812345678")
 PHONE = {"source": "phone", "kind": "photo", "kind_by": "model"}
@@ -34,7 +41,8 @@ async def switched_on(client, claude, analysis, TestSessionLocal):  # noqa: F811
     # Photos of other tests would wait, too.
     async with TestSessionLocal() as db:
         await db.execute(delete(models.PhotoAnalysis))
-        await db.execute(delete(models.Asset).where(models.Asset.source == "phone"))
+        marked = models.Asset.source.in_(("phone", "unknown"))
+        await db.execute(delete(models.Asset).where(marked))
         await db.commit()
     state = await _allow(client, "no")
     assert (await client.put("/v1/ai", json={"enabled": True})).status_code == 200
@@ -315,6 +323,10 @@ async def test_the_assistant_only_sees_what_is_allowed(
     assert "Adjusted" in said and "not allowed" in said
     await _allow(client, "photos")
     assert await look(photo) == "image"
+    # Nobody has noted who found the kind, so nobody may have looked.
+    nobody = await phone_photo(kind="photo", kind_by=None)
+    with pytest.raises(Exception, match="not allowed"):
+        await look(nobody)
 
 
 # What the AI suggests to delete
@@ -573,3 +585,412 @@ async def test_answers_about_a_phone_need_a_reason(claude):  # noqa: F811
 def test_the_limit_is_careful():
     # The lowest number of a measured photo worth keeping was 30, and it moved by 5.
     assert photo_discard.MISSED_FROM <= 25
+
+
+# What one photo tells about others
+
+# The same picture twice would be one photo, so each test has its own.
+_scenes = itertools.count(70)
+SHOT = {"taken_at": datetime(2026, 9, 1, 12, tzinfo=timezone.utc)}
+
+
+async def _change(sessions, *ids, **values):
+    async with sessions() as db:
+        await db.execute(
+            update(models.Asset).where(models.Asset.id.in_(ids)).values(**values)
+        )
+        await db.commit()
+
+
+async def _drain(analysis):  # noqa: F811
+    for _ in range(6):
+        if not await analysis.analyze_waiting({}):
+            return
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("source", ["phone", None])
+async def test_a_merged_photo_is_as_private_as_what_it_shows(
+    client,
+    switched_on,
+    analysis,  # noqa: F811
+    seen,
+    ready,  # noqa: F811
+    chat,  # noqa: F811
+    stored,
+    TestSessionLocal,
+    source,
+):
+    scene = _scene(next(_scenes))
+    ids = await ready(_view(scene, 0), _view(scene, 260))
+    first, second = map(uuid.UUID, ids)
+    await _change(TestSessionLocal, first, second, source="phone", kind="photo")
+    await _change(TestSessionLocal, second, kind="document", kind_by="user")
+    body = {"kind": "panorama", "asset_ids": ids}
+    made = await client.post(ready.url, json=body)
+    assert made.status_code == 201, made.text
+    merged = uuid.UUID(made.json()["asset_id"])
+    photo = (await stored(merged))[0]
+    assert (photo.source, photo.kind, photo.keep) == ("phone", "document", True)
+    assert (await _work(ready))["ok"]
+    if not source:
+        # As earlier versions made it.
+        await _change(TestSessionLocal, merged, source=None, kind=None, kind_by=None)
+    for consent in ("no", "photos"):
+        await _allow(client, consent)
+        await _describe(client, merged)
+        await _drain(analysis)
+        call = await chat()
+        with pytest.raises(Exception, match="not allowed"):
+            await call("look", photos=call.n(merged))
+        assert seen == []
+
+
+@pytest.mark.asyncio
+async def test_a_merged_photo_whose_sources_were_deleted_for_good(
+    client,
+    switched_on,
+    analysis,  # noqa: F811
+    seen,
+    ready,  # noqa: F811
+    phone_photo,
+    stored,
+    TestSessionLocal,
+):
+    scene = _scene(next(_scenes))
+    ids = await ready(_view(scene, 0), _view(scene, 260))
+    first, second = map(uuid.UUID, ids)
+    # One photo of a phone is enough, and it is the one that shows a document.
+    await _change(TestSessionLocal, second, source="phone", kind="document")
+    body = {"kind": "panorama", "asset_ids": ids}
+    merged = uuid.UUID((await client.post(ready.url, json=body)).json()["asset_id"])
+    assert (await _work(ready))["ok"]
+    async with TestSessionLocal() as db:
+        await db.execute(delete(models.Asset).where(models.Asset.id == second))
+        await db.commit()
+
+    # The files of a camera were sent as they came.
+    await _drain(analysis)
+
+    async def is_sent():
+        before = len(seen)
+        await _describe(client, merged, again=True)
+        await _drain(analysis)
+        return len(seen) > before
+
+    for consent in ("no", "photos"):
+        await _allow(client, consent)
+        assert not await is_sent()
+    # Earlier versions did not note where it came from. The user can still say so.
+    await _change(TestSessionLocal, merged, source=None, kind=None, kind_by=None)
+    assert not await is_sent()
+    answer = await client.put(
+        "/v1/assets/source", json={"asset_ids": [str(merged)], "source": "not-phone"}
+    )
+    assert answer.status_code == 200, answer.text
+    assert await is_sent()
+
+
+@pytest.mark.asyncio
+async def test_a_merged_photo_of_a_camera_in_an_account_without_a_phone(
+    client, switched_on, analysis, seen, ready, stored, TestSessionLocal  # noqa: F811
+):
+    async with TestSessionLocal() as db:
+        await db.execute(
+            delete(models.AppSetting).where(
+                models.AppSetting.key == f"{ai_consent.PREFIX}:{USER}"
+            )
+        )
+        await db.execute(
+            update(models.Asset)
+            .where(models.Asset.user_id == USER)
+            .values(source=None),
+            execution_options={"include_deleted": True},
+        )
+        await db.commit()
+    scene = _scene(next(_scenes))
+    ids = await ready(_view(scene, 0), _view(scene, 260))
+    body = {"kind": "panorama", "asset_ids": ids}
+    merged = uuid.UUID((await client.post(ready.url, json=body)).json()["asset_id"])
+    assert (await _work(ready))["ok"]
+    assert (await stored(merged))[0].source is None
+    async with TestSessionLocal() as db:
+        await db.execute(
+            delete(models.Asset).where(models.Asset.id == uuid.UUID(ids[0]))
+        )
+        await db.commit()
+    await _describe(client, merged)
+    await _drain(analysis)
+    assert seen
+
+
+@pytest.mark.asyncio
+async def test_a_photo_that_nobody_knows_any_more(
+    client, switched_on, analysis, seen, add_photo, TestSessionLocal  # noqa: F811
+):
+    """As the restore of a backup finds it on the drive."""
+    photo = (await _with_preview(add_photo)).id
+    await _change(TestSessionLocal, photo, source="unknown")
+    for consent, sent in (("no", False), ("photos", False), ("yes", True)):
+        await _allow(client, consent)
+        await _describe(client, photo)
+        assert (await client.get("/v1/ai")).json()["waiting"] == sent
+        await _drain(analysis)
+        assert bool(seen) is sent
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("answer, sent", [("not-phone", 1), ("phone", 0), (None, 1)])
+async def test_the_user_says_where_unknown_photos_are_from(
+    client,
+    switched_on,
+    analysis,  # noqa: F811
+    seen,
+    add_photo,  # noqa: F811
+    second_account,  # noqa: F811
+    TestSessionLocal,
+    answer,
+    sent,
+):
+    await _allow(client, "photos")
+    ids = [(await _with_preview(add_photo)).id for _ in range(2)]
+    known = (await _with_preview(add_photo)).id
+    await _change(TestSessionLocal, *ids, source="unknown")
+
+    async def found(source):
+        filters = json.dumps({"source": source})
+        params = {"filters": filters, "limit": 200}
+        page = (await client.get("/v1/image-hub/assets", params=params)).json()
+        return {asset["asset_id"] for asset in page["assets"]}
+
+    async def groups():
+        answer = (await client.get("/v1/assets/sort-out")).json()
+        return answer["unknown"]["photos"], answer["everything"]["photos"]
+
+    both = {str(id_) for id_ in ids}
+    assert await found("unknown") == both
+    # Like all others that nobody has marked.
+    assert both <= await found("not-phone") and not both & await found("phone")
+    before = await groups()
+    assert before[0] == 2
+    body = {"asset_ids": sorted([*both, str(known)]), "source": answer}
+    with second_account():
+        assert not await found("unknown")
+        assert await groups() == (0, 0)
+        assert (await client.put("/v1/assets/source", json=body)).json()["before"] == {}
+    said = (await client.put("/v1/assets/source", json=body)).json()["before"]
+    assert {id_ for id_, source in said.items() if source == "unknown"} == both
+    assert await groups() == (0, before[1] + (3 if answer == "phone" else 0))
+    # The AI looks at once at what it may see. The other one was not waiting for this.
+    await _drain(analysis)
+    assert len(seen) == 2 * sent
+    body = {"asset_ids": [str(ids[0])], "source": "unknown"}
+    assert (await client.put("/v1/assets/source", json=body)).status_code == 200
+    assert await found("unknown") == {str(ids[0])}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("phone_file", ["jpeg", "raw"])
+async def test_one_file_of_the_phone_is_enough_for_both(
+    client,
+    switched_on,
+    analysis,  # noqa: F811
+    seen,
+    phone_photo,
+    add_photo,  # noqa: F811
+    TestSessionLocal,
+    phone_file,
+):
+    await _allow(client, "no")
+    names = {"jpeg": "IMG_7.jpg", "raw": "IMG_7.dng"}
+    phone = await phone_photo(names.pop(phone_file), **SHOT)
+    (other,) = names.values()
+    camera = (await _with_preview(add_photo, name=other)).id
+    for id_, is_raw in ((phone, phone_file == "raw"), (camera, phone_file != "raw")):
+        await _change(TestSessionLocal, id_, format="RAW" if is_raw else "JPEG", **SHOT)
+    await _describe(client, phone, camera)
+    await _drain(analysis)
+    assert seen == []
+
+
+@pytest.mark.asyncio
+async def test_a_file_of_a_camera_does_not_speak_for_that_of_the_phone(
+    client,
+    switched_on,
+    analysis,  # noqa: F811
+    seen,
+    phone_photo,
+    add_photo,  # noqa: F811
+    TestSessionLocal,
+):
+    await _allow(client, "photos")
+    jpeg = await phone_photo("IMG_9.jpg", kind="photo", kind_by="rule", **SHOT)
+    raw = (await _with_preview(add_photo, name="IMG_9.dng")).id
+    await _change(TestSessionLocal, raw, format="RAW", **SHOT)
+    await _describe(client, raw)
+    await _drain(analysis)
+    assert seen == []
+    await _change(TestSessionLocal, jpeg, kind_by="model")
+    await _describe(client, raw)
+    await _drain(analysis)
+    assert len(seen) == 1
+
+
+@pytest.mark.asyncio
+async def test_a_document_in_the_trash_still_protects_its_other_file(
+    client, switched_on, analysis, seen, phone_photo  # noqa: F811
+):
+    await _allow(client, "photos")
+    jpeg = await phone_photo("IMG_8.jpg", kind="document", kind_by="user", **SHOT)
+    raw = await phone_photo("IMG_8.dng", format="RAW", **SHOT)
+    answer = await client.post("/v1/trash", json={"asset_ids": [str(jpeg)]})
+    assert answer.status_code == 200
+    await _describe(client, raw)
+    await _drain(analysis)
+    assert seen == []
+
+
+@pytest.mark.asyncio
+async def test_two_files_with_the_same_ending_protect_each_other(
+    client, switched_on, analysis, seen, phone_photo  # noqa: F811
+):
+    await _allow(client, "photos")
+    await phone_photo("IMG_5.jpg", kind="document", kind_by="user", **SHOT)
+    copy = await phone_photo("IMG_5.jpeg", **SHOT)
+    await _describe(client, copy)
+    await _drain(analysis)
+    assert seen == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("tool", ["look", "compare_photos"])
+async def test_no_sheet_is_sent_after_the_consent_has_ended(
+    client, switched_on, chat, phone_photo, monkeypatch, tool  # noqa: F811
+):
+    await _allow(client, "yes")
+    ids = [await phone_photo() for _ in range(3)]
+    call = await chat()
+    make = agent_tools.contact_sheet
+
+    def contact_sheet(cells, *cell):
+        sheets.append([bool(file) for _, file in cells])
+        return make(cells, *cell)
+
+    allows, answers, sheets = ai_consent.allows_picture, [], []
+
+    async def allows_picture(user_id, asset_id):
+        answers.append(await allows(user_id, asset_id))
+        if len(answers) == 2:
+            await _allow(client, "no")
+        return answers[-1]
+
+    monkeypatch.setattr(ai_consent, "allows_picture", allows_picture)
+    monkeypatch.setattr(agent_tools, "contact_sheet", contact_sheet)
+    result = await call.server.call_tool(tool, {"photos": call.n(*ids)})
+    content = getattr(result, "content", result)
+    assert sheets == [[True, True, False]]
+    assert [part.type for part in content if part.type == "image"] == []
+    assert "not allowed" in content[-1].text
+
+
+# Whom a suggestion has to respect
+
+
+@pytest.mark.asyncio
+async def test_a_person_in_the_photo_of_somebody_else_changes_nothing(
+    client, judged, add_photo, TestSessionLocal  # noqa: F811
+):
+    photo = await judged(GONE)
+    camera = (await _with_preview(add_photo)).id
+    other = uuid.uuid4()
+    async with TestSessionLocal() as db:
+        await db.execute(delete(models.PhotoThing))
+        settings = recognition_settings.ScanSettings(people=False)
+        await recognition_settings.save_settings(db, USER, settings)
+        email = f"{other}@example.com"
+        db.add(models.User(id=other, email=email, password_hash="x"))
+        await db.commit()
+    assert await _suggested(client, photo)
+    for owner in (USER, other):
+        await _change(TestSessionLocal, camera, user_id=owner)
+        async with TestSessionLocal() as db:
+            await db.execute(delete(models.PhotoThing))
+            person = {"kind": "person", "box": [0, 0, 1, 1]}
+            db.add(models.PhotoThing(asset_id=camera, user_id=owner, **person))
+            await db.commit()
+        assert await _suggested(client, photo)
+    async with TestSessionLocal() as db:
+        await db.execute(delete(models.PhotoThing))
+        db.add(models.PhotoThing(asset_id=photo, user_id=USER, **person))
+        await db.commit()
+    assert not await _suggested(client, photo)
+    async with TestSessionLocal() as db:
+        await db.execute(delete(models.PhotoThing))
+        await db.commit()
+
+
+@pytest_asyncio.fixture
+async def pair(client, switched_on, analysis, seen, phone_photo):  # noqa: F811
+    """The RAW file and the JPEG of a shot that nobody will miss."""
+    await _allow(client, "yes")
+    seen.worth = GONE._replace(kind="photo")
+    name = f"IMG_{uuid.uuid4().hex[:6]}"
+    raw = await phone_photo(f"{name}.dng", format="RAW", **SHOT)
+    jpeg = await phone_photo(f"{name}.jpg", **SHOT)
+    await _describe(client, raw, jpeg)
+    await _drain(analysis)
+    assert await _suggested(client, raw) and await _suggested(client, jpeg)
+    return raw, jpeg
+
+
+@pytest.mark.asyncio
+async def test_a_person_with_a_name_protects_both_files(client, pair, TestSessionLocal):
+    raw, jpeg = pair
+    done = {
+        "user_id": USER,
+        "status": models.AnalysisStatus.DONE,
+        "with_people": True,
+        "with_things": True,
+    }
+    async with TestSessionLocal() as db:
+        person = models.Subject(user_id=USER, kind="person", name="Anna")
+        db.add_all([person, models.PhotoScan(asset_id=jpeg, **done)])
+        await db.flush()
+        thing = {"kind": "person", "box": [0, 0, 1, 1], "subject_id": person.id}
+        db.add(models.PhotoThing(asset_id=jpeg, user_id=USER, **thing))
+        db.add(models.PhotoScan(asset_id=raw, same_as=jpeg, **done))
+        await db.commit()
+    assert not await _suggested(client, jpeg)
+    assert not await _suggested(client, raw)
+
+
+@pytest.mark.asyncio
+async def test_edits_on_their_way_protect_both_files(client, pair, TestSessionLocal):
+    raw, jpeg = pair
+    await _change(TestSessionLocal, jpeg, edits_pending=True)
+    assert not await _suggested(client, jpeg)
+    assert not await _suggested(client, raw)
+
+
+@pytest.mark.asyncio
+async def test_nothing_is_suggested_without_the_ai(client, judged):
+    photo = await judged(GONE)
+    assert await _suggested(client, photo)
+    await client.put("/v1/ai", json={"enabled": False})
+    assert not await _suggested(client, photo)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("number", [float("inf"), float("nan"), True])
+async def test_a_strange_number_counts_as_an_attempt(
+    client, switched_on, analysis, claude, phone_photo, stored, number  # noqa: F811
+):
+    await _allow(client, "yes")
+    claude.answer(
+        kind="note", why_delete="outdated", delete_reason="Old.", would_miss=number
+    )
+    photo = await phone_photo()
+    await _describe(client, photo)
+    paused = {}
+    await analysis.analyze_waiting(paused)
+    assert (await stored(photo))[1].attempts == 1 and not paused

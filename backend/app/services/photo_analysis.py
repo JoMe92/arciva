@@ -35,7 +35,7 @@ from .derivatives import GRID_VARIANT, find_file, find_preview
 from .pairing import find_partner, is_raw
 from .photo_index import DESCRIPTION_TAG, index_photo, photo_description
 from .photo_opinion import PhotoOpinion, look_at
-from .photo_source import PHONE
+from .photo_source import PHONE, UNKNOWN
 from .photo_suggestions import WEIGHTS, opinion_of
 from .shown_records import count_records
 from .turning import turn_photos
@@ -50,6 +50,8 @@ PAUSE_SECONDS = {assistants.SignedOut: 30, assistants.LimitReached: 900}
 OTHER_PAUSE_SECONDS = 60
 #: After the time a limit ends, as clocks differ a little.
 RESET_MARGIN_SECONDS = 10
+#: Until a photo is asked about again whose other file nobody has looked at yet.
+LOOK_AGAIN_SECONDS = 300
 
 
 class AnalysisSettings(NamedTuple):
@@ -188,6 +190,16 @@ async def queue_imported(db: AsyncSession, asset: models.Asset) -> None:
         await db.commit()
 
 
+async def queue_answered(
+    db: AsyncSession, user_id: UUID, asset_ids: Sequence[UUID]
+) -> None:
+    """The user has said where these photos come from, so the AI may see them now, or as
+    soon as their kind is known."""
+    if asset_ids and (await load_settings(db, user_id)).enabled:
+        await queue_photos(db, user_id, asset_ids)
+        await db.commit()
+
+
 async def forget_waiting(
     db: AsyncSession, user_id: UUID, which: ColumnElement[bool] | None = None
 ) -> None:
@@ -261,7 +273,7 @@ async def _count_hidden(
         .where(
             asset.user_id == user_id,
             asset.status == models.AssetStatus.READY,
-            asset.source == PHONE,
+            asset.source.in_((PHONE, UNKNOWN)),
             not_(ai_consent.may_see(consent)),
         )
         .group_by(analysis.status)
@@ -393,8 +405,12 @@ async def _may_start(
     return asset.id
 
 
+class LooksLater(Exception):
+    """Nobody knows yet what the other file of the shot shows. Only this photo waits."""
+
+
 async def analyze(asset_id: UUID) -> None:
-    """Raises ``NotReady`` if the photo should wait."""
+    """Raises ``NotReady`` if all photos should wait."""
     assistants.nobody_waits.set(True)
     async with SessionLocal() as db:
         asset = await db.get(models.Asset, asset_id)
@@ -414,6 +430,8 @@ async def analyze(asset_id: UUID) -> None:
         if asset is None:
             return
         if not await ai_consent.allows(db, asset):
+            if await ai_consent.may_be_allowed(db, asset):
+                raise LooksLater
             await forget_waiting(db, user_id, models.Asset.id == asset_id)
             await db.commit()
             return
@@ -514,7 +532,7 @@ async def _next_photos(
                 .where(
                     _WAITING,
                     models.PhotoAnalysis.user_id == user_id,
-                    models.Asset.id.not_in(list(running)),
+                    models.Asset.id.not_in([*running, *paused]),
                     ai_consent.may_see(consent),
                 )
                 # A phone has thousands of photos, and the newest matter most.
@@ -542,10 +560,16 @@ _WAITING = models.PhotoAnalysis.status == models.AnalysisStatus.WAITING
 async def _analyze_for(
     user_id: UUID, asset_id: UUID, paused_until: dict[UUID, float]
 ) -> None:
-    """Look at one photo. All photos of the user wait if there are no answers."""
+    """Look at one photo. All photos of the user wait if there are no answers.
+
+    `paused_until` has users, and photos that wait alone.
+    """
     clock = asyncio.get_running_loop().time
     try:
         await analyze(asset_id)
+    except LooksLater:
+        paused_until[asset_id] = clock() + LOOK_AGAIN_SECONDS
+        return
     except Exception as exc:
         pause: float = OTHER_PAUSE_SECONDS
         if isinstance(exc, assistants.NotReady):
@@ -573,7 +597,9 @@ async def start_waiting(
     if len(running) >= get_settings().ai_photos_at_once:
         return
     now = asyncio.get_running_loop().time()
-    paused = {user for user, until in paused_until.items() if until > now}
+    for id_ in [id_ for id_, until in paused_until.items() if until <= now]:
+        del paused_until[id_]
+    paused = set(paused_until)
     for user_id, asset_id in await _next_photos(paused, running):
         task = asyncio.create_task(_analyze_for(user_id, asset_id, paused_until))
         running[asset_id] = _Look(user_id, task)

@@ -327,13 +327,15 @@ class RatingBasis(BaseModel):
     at: UtcDatetime
 
 
-# Whether the backup of a phone sent a photo, or a user took that mark back.
-PhotoSource = Literal["phone", "not-phone"]
+# Whether the backup of a phone sent a photo, or a user took that mark back. "unknown"
+# could be from a phone, and nobody can tell any more.
+PhotoSource = Literal["phone", "not-phone", "unknown"]
 PhotoKind = Literal["photo", "screenshot", "document", "note", "received"]
 # What lists show: photos of a phone, only those of one kind, or all others.
 SourceFilter = Literal[
     "phone",
     "not-phone",
+    "unknown",
     "phone:photo",
     "phone:screenshot",
     "phone:document",
@@ -2157,6 +2159,8 @@ class SortOut(BaseModel):
     # What the AI suggests to delete, and the photos of each kind.
     suggested: SortOutGroup
     kinds: Dict[PhotoKind, SortOutGroup]
+    # Nobody knows whether these are from the phone, so they are not in `everything`.
+    unknown: SortOutGroup
 
 
 class KindBefore(BaseModel):

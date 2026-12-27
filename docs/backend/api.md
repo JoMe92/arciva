@@ -118,7 +118,7 @@ The catalog file is deleted once it is read, and its entries after 90 days. Rati
 | Request | Purpose |
 | --- | --- |
 | `GET /v1/assets/{id}` | Details and metadata |
-| `PUT /v1/assets/source` | Set the `source` of `asset_ids` by hand: `phone`, `not-phone` or `null`. Answers with what each had `before`, to take it back |
+| `PUT /v1/assets/source` | Set the `source` of `asset_ids` by hand: `phone`, `not-phone` or `null`. Answers with what each had `before`, to take it back. `unknown` is a photo that a restored backup did not know, and that could be from a phone |
 | `GET /v1/assets/kinds` | How many photos of a phone are `unsorted`, because they came before there were kinds, and whether documents can be found (`finds_documents`) |
 | `POST /v1/assets/kinds` | Sort these photos in the background |
 | `PUT /v1/assets/kinds` | Set the `kind` of phone photos by hand: `photo`, `screenshot`, `document`, `note` or `received`, or `null` to let the server find it out again. Answers with the kind that each had `before`, and who said it (`by`) |
@@ -146,7 +146,7 @@ A photo has one of these states: `UPLOADING`, `QUEUED`, `PROCESSING`, `READY`, `
 
 ## Library, looks and trash
 
-The filter `source` is `phone` for photos that the backup of a phone sent, or `not-phone` for all others. `phone:document` and the like show one kind of phone photos. It is one of the `filters` of the lists, a parameter of `facets`, `places`, `similar` and `alike`, and in the body of `/v1/ai/search`.
+The filter `source` is `phone` for photos that the backup of a phone sent, or `not-phone` for all others. `unknown` shows those of the others that could be from a phone. `phone:document` and the like show one kind of phone photos. It is one of the `filters` of the lists, a parameter of `facets`, `places`, `similar` and `alike`, and in the body of `/v1/ai/search`.
 
 With `aiDiscards`, the lists only show phone photos that the AI suggests to delete.
 

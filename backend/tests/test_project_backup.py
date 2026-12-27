@@ -241,8 +241,9 @@ async def test_source_and_kind_move_too(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("has_phone", [False, True])
 async def test_backups_of_earlier_versions_have_no_source(
-    client, project, second_account, TestSessionLocal
+    client, project, second_account, TestSessionLocal, has_phone
 ):
     def as_before(manifest):
         for photo in manifest["photos"]:
@@ -251,11 +252,16 @@ async def test_backups_of_earlier_versions_have_no_source(
 
     data = _changed((await _download(client, project[0])).content, as_before)
     with second_account():
+        if has_phone:
+            answer = await client.put("/v1/ai/phone", json={"consent": "no"})
+            assert answer.status_code in (200, 204), answer.text
         answer = await _restore(client, data)
     assert answer.status_code == 201, answer.text
+    # Nobody can tell where they come from. That matters only to an account with a phone.
+    source = "unknown" if has_phone else None
     async with TestSessionLocal() as db:
         for _, asset, _ in (await _photos(db, answer.json()["id"])).values():
-            assert (asset.source, asset.kind, asset.kind_by) == (None, None, None)
+            assert (asset.source, asset.kind, asset.kind_by) == (source, None, None)
 
 
 @pytest.mark.asyncio

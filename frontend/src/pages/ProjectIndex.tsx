@@ -465,39 +465,43 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
         </LoadFailed>
       )}
       {apiProjects && !filtered.length && !checking ? (
-        activeFilters.length ? (
-          <StateHint
-            message={say('No projects match your current filters.')}
-            actionLabel={say('Clear all')}
-            onAction={clearAll}
-          />
-        ) : archiveMode ? (
-          <EmptyState icon={<ArchiveIcon />} title={say('The archive is empty')}>
-            {say(
-              'Archive projects that are done. They leave the start page and keep their photos. Open the menu of a project on the start page and choose Archive.'
-            )}
-          </EmptyState>
-        ) : (
-          <EmptyState
-            icon={<FolderIcon />}
-            title={
-              baseProjects.length ? say('All projects are in the archive') : say('No projects yet')
-            }
-            action={{ label: say('Create project'), onSelect: openCreateModal }}
-            secondAction={
-              baseProjects.length
-                ? undefined
-                : { label: say('Import photos'), onSelect: choosePhotos }
-            }
-            extra={baseProjects.length ? undefined : <SwitchHint />}
-          >
-            {baseProjects.length
-              ? null
-              : say(
-                  'A project holds the photos of a trip, a client or a day, with their edits. You can also import photos first and sort them into projects later.'
-                )}
-          </EmptyState>
-        )
+        <div className="grid min-h-[50vh] place-items-center short:min-h-0">
+          {activeFilters.length ? (
+            <StateHint
+              message={say('No projects match your current filters.')}
+              actionLabel={say('Clear all')}
+              onAction={clearAll}
+            />
+          ) : archiveMode ? (
+            <EmptyState icon={<ArchiveIcon />} title={say('The archive is empty')}>
+              {say(
+                'Archive projects that are done. They leave the start page and keep their photos. Open the menu of a project on the start page and choose Archive.'
+              )}
+            </EmptyState>
+          ) : (
+            <EmptyState
+              icon={<FolderIcon />}
+              title={
+                baseProjects.length
+                  ? say('All projects are in the archive')
+                  : say('No projects yet')
+              }
+              action={{ label: say('Create project'), onSelect: openCreateModal }}
+              secondAction={
+                baseProjects.length
+                  ? undefined
+                  : { label: say('Import photos'), onSelect: choosePhotos }
+              }
+              extra={baseProjects.length ? undefined : <SwitchHint />}
+            >
+              {baseProjects.length
+                ? null
+                : say(
+                    'A project holds the photos of a trip, a client or a day, with their edits. You can also import photos first and sort them into projects later.'
+                  )}
+            </EmptyState>
+          )}
+        </div>
       ) : null}
     </>
   )

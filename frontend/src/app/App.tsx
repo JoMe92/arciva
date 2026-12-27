@@ -7,6 +7,7 @@ import OfflineNotice from '../components/OfflineNotice'
 import NewVersion from '../components/NewVersion'
 import OwnerQuestions from '../components/OwnerQuestions'
 import PageBoundary from '../components/PageBoundary'
+import PageLoading from '../components/PageLoading'
 import { PageNotices } from '../components/PageNotices'
 import PwaInstallPrompt from '../components/PwaInstallPrompt'
 import NewDeviceNotice from '../features/auth/NewDeviceNotice'
@@ -62,7 +63,7 @@ const AppRoutes: React.FC = () => (
       <NewVersion />
     </PageNotices>
     <PageBoundary>
-      <Suspense fallback={<div className="app-screen" />}>
+      <Suspense fallback={<PageLoading />}>
         <Routes>
           <Route path="/" element={<ProjectIndex key="projects" />} />
           <Route path="/archive" element={<ProjectIndex key="archive" archiveMode />} />

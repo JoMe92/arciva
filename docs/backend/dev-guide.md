@@ -38,8 +38,9 @@ This starts Redis and PostgreSQL if needed, the API on port 8000, the worker, an
 | `pixi run test-backend` | Backend tests |
 | `pixi run build-native` | Build the Rust module again |
 | `pixi run lint-frontend`, `pixi run build-frontend` | Check and build the web app |
-| Ctrl+C in the terminal of the stack | Stop everything. **Also deletes the PostgreSQL data of the development stack.** |
-| `pixi run down` | Only stop Redis and PostgreSQL, for example if they are left over. **Deletes the same data.** |
+| Ctrl+C in the terminal of the stack | Stop everything. The database keeps its data. |
+| `pixi run down` | Only stop Redis and PostgreSQL, for example if they are left over. The database keeps its data. |
+| `./dev.sh reset` | The same, and **delete the PostgreSQL data of the development stack** |
 | `./dev.sh ps`, `logs`, `doctor` | State, logs, and a check of the setup |
 
 Logs are in `.dev/logs`, as `backend`, `worker` and `frontend`, each with `.out.log` and `.err.log`. The API is documented at <http://localhost:8000/docs>.

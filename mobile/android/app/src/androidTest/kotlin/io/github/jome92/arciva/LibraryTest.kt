@@ -35,6 +35,7 @@ import io.github.jome92.arciva.library.Spot
 import io.github.jome92.arciva.library.Statement
 import io.github.jome92.arciva.library.inTransaction
 import java.io.File
+import java.io.IOException
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
@@ -353,35 +354,54 @@ class LibraryTest {
         BackupDatabase(context, "library-test-log.db").use { backup ->
             val log = BackupLog(backup, "account")
             val library = Library(context, store)
-            for (id in 1..3) log.keepChecksum(file(id), Checksum("s$id", 1))
-            log.finish(file(1), "p")
-            log.finish(file(3), "p")
-            log.finish(Sent("picked", "picked:4"), "p")
+            fun done(file: SourceFile, sha256: String) {
+                log.keepChecksum(file, Checksum(sha256, 1))
+                log.finish(file, "p")
+            }
+            done(file(1), "s1")
+            log.keepChecksum(file(2), Checksum("s2", 1))
+            done(file(3), "s3")
+            // Its number is not one of the gallery.
+            done(Sent("picked", "picked:4"), "s4")
+            // From before Android gave the numbers anew.
+            done(Sent("5.mp4", "content://media/external_primary/video/media/1", "old"), "s5")
+            done(file(6), "s6")
 
-            photo(ONE)
-            place(ONE, 1)
+            fun late(id: String, number: Long) {
+                photo(id)
+                place(id, number)
+            }
+            late(ONE, 1)
             mark(ONE, "p", 4, null, "{\"exposure\":1}", 5)
             change("c", ONE)
-            photo("sending")
-            place("sending", 2)
-            photo("changed")
-            place("changed", 3)
+            late("sending", 2)
+            late("changed", 3)
             run("UPDATE places SET version = '2' WHERE photo = 'changed'")
-            photo("new")
-            place("new", 4)
-            assertTrue(library.catchUp("", log))
-            assertEquals(listOf("s1", "s2", null, null), listOf(ONE, "sending", "changed", "new").map { store.photo("", it)!!.sha256 })
+            late("new", 4)
+            late("binned", 6)
 
-            // So the server is asked about it, and names its photo.
-            val forBackup: PhoneLibrary = BackupLibrary(store, "")
-            assertEquals(mapOf(ONE to "s1", "sending" to "s2"), forBackup.checksums(all = false))
-            forBackup.follow(mapOf(ONE to KnownFile("present", TWO)))
+            // Without an answer, nothing is written that the backup could take for a lost file.
+            assertThrows(IOException::class.java) { library.settle("", log) { throw IOException() } }
+            assertNull(store.photo("", ONE)!!.sha256)
+
+            val asked = mutableListOf<String>()
+            fun settle() = library.settle("", log) { checksums ->
+                asked += checksums
+                mapOf("s1" to KnownFile("present", TWO), "s2" to KnownFile("new", null), "s6" to KnownFile("trashed", "t")).filterKeys(checksums::contains)
+            }
+            settle()
+            assertEquals(listOf("s1", "s2", "s6"), asked.sorted())
             assertNull(store.photo("", ONE))
-            assertTrue(store.photo("", TWO)!!.onServer)
+            assertEquals(true to "s1", store.photo("", TWO)!!.run { onServer to sha256 })
             assertEquals(4, store.marks(TWO, "p")!!.rating)
             assertEquals(TWO, one("SELECT photo FROM changes"))
-            // Nothing is left that the backup is done with.
-            assertFalse(library.catchUp("", log))
+            assertEquals(false to "s2", store.photo("", "sending")!!.run { onServer to sha256 })
+            assertEquals(PhotoRow.TRASHED, store.photo("", "t")!!.state)
+            assertEquals(listOf(null, null), listOf("changed", "new").map { store.photo("", it)!!.sha256 })
+            // Nobody asks again.
+            asked.clear()
+            settle()
+            assertEquals(emptyList<String>(), asked)
         }
     }
 

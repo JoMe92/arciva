@@ -17,7 +17,7 @@ class WaitingChanges(val photos: Set<String>, val spots: Set<Spot>, val checksum
 data class Renamed(val from: String, val to: String)
 
 /** What the server has of the photo `id`. `state` is the one that its row gets. */
-class Said(val id: String, val assetId: String?, val state: String, val onServer: Boolean)
+class Said(val id: String, val assetId: String?, val state: String, val onServer: Boolean, /** For a row that has none yet. */ val sha256: String? = null)
 
 /**
  * The rows of the library. `scope` says whose they are: empty without a server, otherwise the
@@ -324,27 +324,14 @@ class LibraryStore(private val database: LibraryDatabase) {
         }
     }
 
-    /** The same for many photos in one step. */
-    fun keepChecksums(scope: String, checksums: Map<String, String>): List<Renamed> = if (checksums.isEmpty()) emptyList() else writing.run {
-        inTransaction {
-            compileStatement("UPDATE photos SET sha256 = ? WHERE scope = ? AND id = ? AND sha256 IS NULL").use {
-                for ((id, sha256) in checksums) {
-                    bind(it, listOf(sha256, scope, id))
-                    it.executeUpdateDelete()
-                }
-            }
-            mergeSameContent(scope)
-        }
-    }
-
     /** A file whose photo the server does not seem to have. */
-    class Unsent(val photo: String, val mediaId: Long, val version: String, val hasChecksum: Boolean)
+    class Unsent(val photo: String, val mediaId: Long, val version: String, val sha256: String?)
 
     fun unsent(scope: String): List<Unsent> = all(
-        "SELECT photos.id, mediaId, version, sha256 IS NOT NULL FROM photos JOIN places ON places.photo = photos.id" +
+        "SELECT photos.id, mediaId, version, sha256 FROM photos JOIN places ON places.photo = photos.id" +
             " WHERE scope = ? AND onServer = 0 AND state IN ('${PhotoRow.HERE}', '${PhotoRow.GONE}')",
         scope,
-    ) { Unsent(it.getString(0), it.getLong(1), it.getString(2), it.getInt(3) != 0) }
+    ) { Unsent(it.getString(0), it.getLong(1), it.getString(2), it.getString(3)) }
 
     private fun SQLiteDatabase.mergeSameContent(scope: String, only: String? = null): List<Renamed> {
         val several = if (only != null) {
@@ -375,7 +362,7 @@ class LibraryStore(private val database: LibraryDatabase) {
                 val now = photo(scope, renamed?.to ?: said.id)
                 // Only the gallery knows whether a file is gone, and which ones are old.
                 val state = if (now?.state == PhotoRow.GONE || now?.state == PhotoRow.OLD) now.state else said.state
-                val next = now?.copy(onServer = said.onServer, state = state)
+                val next = now?.copy(onServer = said.onServer, state = state, sha256 = now.sha256 ?: said.sha256)
                 if (next != null && next != now) {
                     save(next)
                     changed = true

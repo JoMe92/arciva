@@ -212,6 +212,23 @@ class PhoneIdsTest {
         assertEquals(PHONE_ID to "present", row.id to row.state)
     }
 
+    /** The library did not know yet that the server has it, and the user has taken it out of the project. */
+    @Test
+    fun `a photo that is there does not come back into its project`() {
+        val row = row()
+        run()
+        arciva.linked.clear()
+        row.state = "here"
+        run()
+        assertEquals(emptyList<String>(), arciva.linked)
+        assertEquals(1, arciva.stored.size)
+        assertEquals("present", row.state)
+        // The rule names another project now.
+        arciva.projects += "8"
+        run(project = "8")
+        assertEquals(1, arciva.linked.size)
+    }
+
     @Test
     fun `asks about photos from before`() {
         val row = row().apply { sha256 = sum }

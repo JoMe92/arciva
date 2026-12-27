@@ -6,15 +6,18 @@ import android.database.sqlite.SQLiteException
 import android.database.sqlite.SQLiteFullException
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
+import io.github.jome92.arciva.ArcivaApi
 import io.github.jome92.arciva.Server
+import io.github.jome92.arciva.WebCookies
 import io.github.jome92.arciva.backup.BackupLog
-import io.github.jome92.arciva.backup.BackupSchedule
 import io.github.jome92.arciva.offline.Offline
+import java.io.IOException
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -33,11 +36,13 @@ class LibraryPlugin : Plugin() {
     // nor for a file that is being read.
     private val rows = Executors.newSingleThreadExecutor()
     private val files = Executors.newSingleThreadExecutor()
+    private val asking = Executors.newSingleThreadExecutor()
     private val later = Handler(Looper.getMainLooper())
     private val told = AtomicBoolean(false)
 
     /** The library whose old rows were compared with the backup since the app was opened. */
-    private var caughtUp: String? = null
+    @Volatile
+    private var settled: String? = null
 
     private val listener = object : LibraryEvents.Listener {
         override fun renamed(photo: Renamed) =
@@ -62,6 +67,7 @@ class LibraryPlugin : Plugin() {
         later.removeCallbacksAndMessages(null)
         rows.shutdown()
         files.shutdown()
+        asking.shutdown()
     }
 
     private fun answer(call: PluginCall, on: ExecutorService, action: () -> JSObject) = on.execute {
@@ -103,10 +109,24 @@ class LibraryPlugin : Plugin() {
 
     private fun scope() = library.scope() ?: throw Refused("Nobody is logged in.")
 
-    /** The rows can be later than the backup, which asks the server about them. */
-    private fun catchUp(scope: String, account: String?) {
-        val origin = Server.saved(context) ?: return
-        if (library.catchUp(scope, BackupLog.of(context, origin, account ?: return))) BackupSchedule.run(context)
+    /**
+     * The rows can be later than the backup. This does not wait for its next run, which may be far
+     * away, and nobody waits for this.
+     */
+    private fun settle(scope: String, account: String) = asking.execute {
+        val origin = Server.saved(context) ?: return@execute
+        val api = ArcivaApi(origin, WebCookies(origin)) { Server.check(context, origin) }
+        // Somebody else may have logged in meanwhile.
+        val mine by lazy { api.account() == account }
+        try {
+            library.settle(scope, BackupLog.of(context, origin, account)) { if (mine) api.check(it) else emptyMap() }
+            settled = scope
+        } catch (error: IOException) {
+            // The next look at the gallery or the next backup asks again.
+            Log.i("Arciva", "The server was not asked about late photos", error)
+        } catch (error: RuntimeException) {
+            Log.w("Arciva", "The server could not be asked about late photos", error)
+        }
     }
 
     @PluginMethod
@@ -115,8 +135,7 @@ class LibraryPlugin : Plugin() {
         val account = Offline.owner?.account
         val found = library.refresh(scope, account)
         // Once for what an earlier start has left, then only for new rows.
-        if (found.added > 0 || caughtUp != scope) catchUp(scope, account)
-        caughtUp = scope
+        if (account != null && (found.written || settled != scope)) settle(scope, account)
         JSObject().put("added", found.added).put("gone", found.gone).put("back", found.back).put("replaced", found.replaced)
             .put("left", found.left)
     }

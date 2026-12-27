@@ -3,6 +3,7 @@ package io.github.jome92.arciva.library
 import android.content.Context
 import android.os.Build
 import android.os.SystemClock
+import io.github.jome92.arciva.KnownFile
 import io.github.jome92.arciva.Server
 import io.github.jome92.arciva.UnreadableFile
 import io.github.jome92.arciva.backup.BackupLog
@@ -37,7 +38,7 @@ class Library(private val context: Context, val store: LibraryStore = LibrarySto
         return scope
     }
 
-    class Refreshed(val added: Int, val gone: Int, val back: Int, val replaced: Int, /** Files that have to be read first. */ val left: Int, /** Not only changed files were looked at. */ val whole: Boolean = true)
+    class Refreshed(val added: Int, val gone: Int, val back: Int, val replaced: Int, /** Files that have to be read first. */ val left: Int, /** Not only changed files were looked at. */ val whole: Boolean = true, /** Rows are other than before. */ val written: Boolean = false)
 
     /**
      * Compares the rows with the gallery. Files are only read if a photo is looked for by its
@@ -139,35 +140,35 @@ class Library(private val context: Context, val store: LibraryStore = LibrarySto
         }
         LibraryEvents.renamed(renamed.orEmpty())
         if (!plan.isEmpty) LibraryEvents.changed()
-        return Refreshed(plan.added, plan.gone, plan.back, plan.replaced, plan.unread.size, whole = about == null)
+        return Refreshed(plan.added, plan.gone, plan.back, plan.replaced, plan.unread.size, whole = about == null, written = !plan.isEmpty)
     }
 
     /**
-     * Gives the rows what the backup has learned about their files. It can be done with a file
-     * before the gallery is read and the photo has a row, and it does not look at that file again.
-     * The photo would be shown twice for ever, as only its checksum finds the one on the server.
+     * Asks the server about photos that count as only on this phone, although the backup knows
+     * their files. It can be done with a file before the gallery is read and the photo has a row,
+     * and it does not look at that file again, so the photo would be shown twice for ever.
      *
-     * Returns whether the backup is done with photos that still count as only on this phone, so
-     * that it should ask the server about them.
+     * The checksum is only written together with the answer. On its own, it would tell the backup
+     * that the server has lost the file.
      */
-    fun catchUp(scope: String, log: BackupLog): Boolean {
+    fun settle(scope: String, log: BackupLog, check: (List<String>) -> Map<String, KnownFile>) {
         val unsent = store.unsent(scope)
-        if (unsent.isEmpty()) return false
-        // Android gives each number once, for all drives. Files that were picked have none.
-        val known = HashMap<Long, Known>()
-        for ((file, about) in log.known()) file.substringAfterLast('/').toLongOrNull()?.let { known[it] = about }
-        val checksums = HashMap<String, String>()
-        var done = false
+        if (unsent.isEmpty()) return
+        val known = HashMap<Pair<Long, String>, Known>()
+        // Files that somebody has picked have no number of the gallery.
+        for ((file, about) in log.known()) file.substringAfterLast('/').toLongOrNull()?.let { known[it to about.version] = about }
+        val late = HashMap<String, String>()
         for (file in unsent) {
-            val about = known[file.mediaId]?.takeIf { it.version == file.version && it.sha256 != null } ?: continue
-            if (!file.hasChecksum) checksums[file.photo] = about.sha256!!
-            done = done || about.done
+            val about = known[file.mediaId to file.version] ?: continue
+            val sha256 = file.sha256 ?: about.sha256 ?: continue
+            if (file.sha256 == null || about.done) late[file.photo] = sha256
         }
-        if (checksums.isNotEmpty()) {
-            LibraryEvents.renamed(store.keepChecksums(scope, checksums))
+        for (some in late.entries.chunked(ASKED_AT_ONCE)) {
+            val states = check(some.map { it.value }.distinct())
+            val said = some.mapNotNull { (photo, sha256) -> states[sha256]?.let { BackupLibrary.said(photo, it, sha256) } }
+            LibraryEvents.renamed(store.follow(scope, said) ?: continue)
             LibraryEvents.changed()
         }
-        return done
     }
 
     /** The rules of this library. Others wait until the user confirms them for this account. */
@@ -242,6 +243,7 @@ class Library(private val context: Context, val store: LibraryStore = LibrarySto
 
         /** With more changed files, reading all of them is not slower. */
         private const val MANY = 2_000
+        private const val ASKED_AT_ONCE = 1_000
         private const val ATTEMPTS = 3
         private const val READ_MS = 20_000L
         private val REFRESHING = Any()

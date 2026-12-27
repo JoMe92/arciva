@@ -63,7 +63,7 @@ You may swipe Arciva away from the list of recent apps, and the backup goes on. 
 - If you take a photo out of a project and later set up a new phone with the same photos and a rule for this project, the photo is put into it again.
 - After a change to another server, the rules wait until you turn on the backup again, and you have to choose their projects again.
 - Other people can use the app on the same phone, see [Several accounts on one phone](#several-accounts-on-one-phone).
-- **Free up space** deletes photos from the phone that are safely on the server. Arciva checks each one right before. Needs Android 11 or later.
+- **Free up space** deletes photos from the phone that are safely on the server. Arciva checks each one right before. Needs Android 11 or later. With **Also what I deleted in Arciva**, photos also go from the phone that you have deleted in Arciva for good, for example after sorting out, whatever their age. To delete only these, choose **None of them** above. They are nowhere any more afterwards. Android asks you once more before anything goes. It does not ask about files that it does not know as photos, often RAW files from a memory card, so Arciva asks about these itself. Photos in the trash of Arciva stay on the phone until you empty it. Arciva also empties it by itself after some time, and then these photos count as deleted for good.
 
 ### Photos that only the phone has
 
@@ -91,7 +91,7 @@ Good to know:
 | **Changed by another app** | Another app has saved a photo anew that you had rated or edited. **Take over** gives the new picture the stars, edits and projects of the old one, **Delete edits** removes them for good. |
 | **Photos that are gone** | They are not in the gallery any more, and the server never got them. If they come back, their stars and edits are still there. **Remove from Arciva…** deletes them for good. |
 | **In the trash of Arciva** | Restore them in the [trash](library.md#trash) to have them backed up again. |
-| **Deleted in Arciva** | They stay on the phone and are not sent again. To have one back, choose it under **Import photos** in a project. |
+| **Deleted in Arciva** | They stay on the phone and are not sent again. **Free up space** can delete them there, too. To have one back, choose it under **Import photos** in a project. |
 | **Photos of another server** | From the time before you changed the server. **Take over** copies projects, stars and edits to the new one, and they are sent with the photos. With **Begin empty** they stay locked on the phone, and you can still take them over later. Only photos from the time with the same email are shown. |
 
 If you use another email on the new server, choose **Take over photos of another login…** at the end of the page, and enter the email of before. If you used it with several servers, choose the photos you want; the others can follow in the same way.
@@ -126,6 +126,12 @@ Before a trip, load a project on Wi-Fi with **Keep on this phone**, or with **Ke
 ### Import a memory card
 
 Connect the card or drive to the phone, open **Import** in a project, and choose **Memory card or drive**. Android asks for a folder. On an SD card, choose `DCIM`. With **Copy to this phone first**, you can take the card out after the copies are made. Nothing on the card is changed.
+
+The copies are in the folder `DCIM/Arciva` of the phone. Android 15 does not take every RAW format there: not 3FR, CR3, DCR, FFF, IIQ, KDC, MEF, MOS, MRW, ORI, RAW, RWL, SR2, SRF and X3F. Those files are in `Documents/Arciva`. The gallery of the phone does not show them, but Arciva sends them like all others.
+
+- **Do not remove the app before they are sent.** After it was installed again, Android does not show it these files any more, and they are not backed up. They stay on the phone. To get them, import the folder `Documents/Arciva` as if it was a memory card.
+- **Erase the card only if nothing is missing.** If a file failed, Arciva names it and says that the card is still needed. **Try again** only copies what is missing.
+- **If you copied a card with an app from v0.52.0 to v0.54.0:** these versions left out the formats above, and still said that you can take the card out. If you have not erased the card yet, import it again into the same project. Arciva only copies what is missing.
 
 Photos of the card count as photos of your camera, so the AI may see them if it is on. Android also offers the storage of the phone here. Photos from there, and from folders called `Camera` or `Screenshots` on a card, could be [photos of your phone](library.md#photos-of-your-phone), and the AI only sees them if you have allowed all of these.
 

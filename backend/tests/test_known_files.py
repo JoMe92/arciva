@@ -218,6 +218,29 @@ async def test_accounts_learn_nothing_about_each_other(send, check, TestSessionL
 
 
 @pytest.mark.asyncio
+async def test_a_photo_deleted_by_another_account_is_not_deleted_here(
+    send, check, TestSessionLocal
+):
+    """The phone deletes what is `deleted`, so this must only be said to who did it."""
+    kept, gone = _photo(), _photo()
+    storage = PosixStorage.from_env()
+    asset_id = await send(kept)
+    mine = await send(gone)
+    async with TestSessionLocal() as db:
+        other = models.User(email=f"{uuid.uuid4()}@example.com", password_hash="-")
+        db.add(other)
+        await db.flush()
+        # The other account has deleted the first one, and never had the second one.
+        await remember_files(db, other.id, content_keys(_sha(kept), other.id), None)
+        await db.commit()
+        await trash.move_to_trash(db, [uuid.UUID(mine)], USER)
+        await trash.empty_trash(db, storage, user_id=USER, asset_ids=[uuid.UUID(mine)])
+        theirs = await check_files(db, storage, other.id, [_sha(kept), _sha(gone)])
+        assert [file.state for file in theirs] == ["deleted", "new"]
+    assert await check(kept, gone) == [("present", asset_id), ("deleted", None)]
+
+
+@pytest.mark.asyncio
 async def test_many_files_and_wrong_checksums(client):
     async def status(*checksums: str) -> int:
         body = {"checksums": list(checksums)}

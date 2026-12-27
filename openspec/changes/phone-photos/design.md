@@ -553,9 +553,15 @@ Today "Free up space" keeps a photo on the phone if it is in the trash or delete
 New, as a choice of its own in the same dialog: **"Also what I deleted in Arciva"**.
 
 - The server answers for each checksum `trashed` or `deleted`, which it can already do.
-- Photos in the trash are only offered once the trash was emptied, so that "Restore" never leaves a photo that exists nowhere.
+- The app reads each file once more right before, also those that the server still has. The checksum in the log is from the time of the backup, and some apps change a file without a new date. A changed file stays.
+- To read 1,000 files takes minutes. So right before Android asks, the app looks once more, without reading: at the time of the last change that Android itself keeps for each file, at the changes that wait, and at the server. What is not as it was stays.
+- **A gap remains:** the question of Android names files, not their contents. A file that another app changes while this question is on the screen goes with its change. No app can prevent that, as Android itself deletes the files after the answer.
+- Photos in the trash are only offered once the trash was emptied, by the user or by Arciva itself after its time, so that "Restore" never leaves a photo that exists nowhere.
 - Photos with changes of the phone are left out, as "Free up space" leaves every photo that has a waiting change.
-- The dialog says how many these are, and Android asks once more. It asks once for up to 2,000 photos.
+- The age that the user chooses counts only for photos that the server has. Those that were deleted go whatever their age: who has just sorted out has mostly young photos. With "None of them", only these go.
+- The dialog says how many these are, that they are nowhere any more afterwards, and Android asks once more. It asks once for up to 1,000 photos, as before.
+- **Android asks only about files that it knows as photos.** RAW files of a camera from a memory card are often none for it, and the app can delete those that it has copied itself. They wait for the answer about the others, and a no keeps them as well. If the last copy of such a file would go, the dialog of Arciva asks once more, with their number, and says that Android does not ask. The app keeps these files unless the interface says that the user has agreed to at least as many. After the answer, the app looks once more whether each of them is as before.
+- An app from before does not know this. The interface offers it only if the app says that it can.
 - Before Android 11 nothing is deleted from the phone, and the app says so.
 
 ## Data

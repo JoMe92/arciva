@@ -37,4 +37,12 @@ class RememberedTest {
         assertEquals(listOf("photo"), get(1))
         assertEquals(2, reads)
     }
+
+    @Test
+    fun forgetsWhatTheStateDoesNotShow() {
+        get(1)
+        photos.forget()
+        assertEquals(emptyList<String>(), get(1, emptyList()))
+        assertEquals(2, reads)
+    }
 }

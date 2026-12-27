@@ -133,7 +133,7 @@ it('leaves the room below the list to the mask or to the sliders of the layer', 
   newLayer(/^Whole photo/)
   expect(screen.getByRole('tab', { name: 'Light' })).toHaveAttribute('aria-selected', 'true')
   fireEvent.click(photo())
-  expect(parts()).toEqual(['Light', 'Color', 'Crop', 'Detail', 'Retouch'])
+  expect(parts()).toEqual(['Light', 'Color', 'Crop', 'Detail', 'Looks', 'Retouch'])
 })
 
 it('waits for a tap before there is a layer for an object', () => {

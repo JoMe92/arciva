@@ -41,6 +41,7 @@ from .routers import (
     photo_stacks,
     smart_albums,
     looks,
+    layer_presets,
     color_profiles,
     creations,
     database_place,
@@ -317,6 +318,7 @@ def create_app() -> FastAPI:
     app.include_router(settings.router)
     app.include_router(hub.router)
     app.include_router(looks.router)
+    app.include_router(layer_presets.router)
     app.include_router(color_profiles.router)
     app.include_router(color_profiles.photos_router)
     app.include_router(color_profiles.tables_router)

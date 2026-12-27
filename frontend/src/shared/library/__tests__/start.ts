@@ -39,10 +39,15 @@ export async function loadPage(phone: FakePhone) {
 }
 
 /** The same, with the library of this account. */
-export async function start(phone: FakePhone, server: FakeServer, account = 'account') {
+export async function start(
+  phone: FakePhone,
+  server: FakeServer,
+  account = 'account',
+  email = 'me@example.com'
+) {
   server.account = account
   const page = await loadPage(phone)
-  await page.openLibrary(account)
+  await page.openLibrary(account, email)
   await page.lookAtGallery()
   return page
 }

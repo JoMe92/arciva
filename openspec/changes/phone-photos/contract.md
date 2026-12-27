@@ -103,6 +103,7 @@ One SQLite file, whose tables the app makes and upgrades, as the backup reads so
 | `checksum({ids})` | Reads the files and stores `sha256`. Answer: `{ids: {id: sha256}}` |
 | `status()` | `{version, scope, photos, waiting, gone, broken}`. `broken`: a file that could not be read was put aside, and the library is new. `gone` leaves out photos that the server has |
 
+- `loginMark({email})` answers `{mark}`: always the same text for the same email on this phone, however it was typed. The secret for it stays in the app. The interface keeps it as `login` in `facts`, and compares it.
 - `run` fails with the code `refused` (not one of these statements), `full`, `storage` or `failed`.
 - Rows are objects with the names of the columns. Long lists are read in pages.
 - Android 8 has SQLite 3.18: no `ON CONFLICT … DO UPDATE`, no `RETURNING`, no window functions.
@@ -126,6 +127,7 @@ Of the content of `changes`, the app only reads `times` of `phone-marks`, for th
 | Table | What the interface puts there |
 | --- | --- |
 | `facts` | `library.<other scope>` with `apart` (the user began empty, the other library stays locked) or `taken` (it was taken over). Without a row, the user is still asked |
+| `facts` | `login`: the mark of the email with which the library was used, written with each login and start. Only a library with the same mark is offered after a change of the server, or that of the phone itself (empty scope). One without this row is never offered |
 | `projects` | A project made on the phone: `confirmed` 0, and a change `project`. The project of a rule: `confirmed` 0, and no change, because the backup makes it. A project of the server that a photo of the phone is in: `confirmed` 1. `gone` 1 when the server does not list it any more, or when the rule says `projectGone`. `dataJson`: `{client, note, tags, archived}` |
 | `inProjects` | **The app makes no rows here.** After each look at the gallery, the interface puts the photos of a rule into its project. `rating`, `label` and `flag` are empty until the user sets them, and `none` or 0 after they are taken away. `editsJson`: `{"quick_fix": {…}}`, or `{}` if the user has taken away all edits |
 

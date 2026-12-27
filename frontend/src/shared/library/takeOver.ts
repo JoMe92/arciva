@@ -1,10 +1,14 @@
 import type { Library } from './library'
 import { FIELDS } from './projects'
-import { NEW_ID, type Step } from './rows'
+import { loginMark, NEW_ID, type Step } from './rows'
 
 /**
  * The libraries of other servers and accounts on this phone. Each stays as it is, and nobody sees
  * its rows. The user can take one over into the library that is open.
+ *
+ * Several people can use one phone, and move to the same new server. An account has another ID
+ * there, so each library remembers a mark of the email it was used with. Nobody hears of a library
+ * of another email, unless they name it.
  */
 
 export type OtherLibrary = {
@@ -21,18 +25,38 @@ const COPIED = 'copied.at/'
 /** And which project became which. */
 const COPIED_PROJECT = 'copied.project/'
 
+/** Whose library it is, in `facts`. Without it, nobody hears of the library. */
+const LOGIN = 'login'
+
+export const noteLogin = async (lib: Library, email: string) => {
+  if (lib.alone) return
+  await lib.write([
+    {
+      sql: 'INSERT OR REPLACE INTO facts (scope, name, value) VALUES (?, ?, ?)',
+      values: [lib.scope, LOGIN, await loginMark(email)],
+    },
+  ])
+}
+
 const serverOf = (scope: string) => scope.slice(0, scope.lastIndexOf(' ') + 1).trim()
 
 /**
- * Libraries that may be offered. Those of other accounts of this server are left out: they belong
- * to somebody else, who should not even be named.
+ * Libraries that may be offered: those of the same login on other servers, and that of the phone
+ * itself. Everything else belongs to somebody else, who should not even be named. With `email`,
+ * only those of this other login, as the user knows it.
  */
-export async function otherLibraries(lib: Library): Promise<OtherLibrary[]> {
+export async function otherLibraries(lib: Library, email?: string): Promise<OtherLibrary[]> {
+  const mark = email === undefined ? null : await loginMark(email)
   const rows = await lib.allRows<{ scope: string; photos: number; changed: number }>(
     `SELECT scope, count(*) AS photos, sum(EXISTS (SELECT 1 FROM inProjects i
        WHERE i.photo = photos.id AND coalesce(i.rating, i.label, i.flag, i.editsJson) IS NOT NULL))
        AS changed
-     FROM photos WHERE scope <> ? GROUP BY scope ORDER BY scope`,
+     FROM photos WHERE scope <> ? AND (${mark === null ? "scope = '' OR" : ''} scope IN
+       (SELECT scope FROM facts WHERE name = '${LOGIN}' AND value =
+         coalesce(?, (SELECT value FROM facts WHERE scope = ? AND name = '${LOGIN}'))))
+     GROUP BY scope ORDER BY scope`,
+    lib.scope,
+    mark,
     lib.scope
   )
   const others = rows
@@ -245,11 +269,11 @@ function copySteps(from: string, to: string, since: number, now: number): Step[]
 /**
  * Takes another library over into the open one, in one step. One that began without a server
  * keeps its IDs if the open library is still empty. In every other case, photos and projects get
- * new IDs, and what the phone knows of them is sent again.
+ * new IDs, and what the phone knows of them is sent again. `email` as for `otherLibraries`.
  */
-export async function takeOver(lib: Library, from: string): Promise<void> {
+export async function takeOver(lib: Library, from: string, email?: string): Promise<void> {
   if (from === lib.scope) return
-  const allowed = (await otherLibraries(lib)).some(({ scope }) => scope === from)
+  const allowed = (await otherLibraries(lib, email)).some(({ scope }) => scope === from)
   if (!allowed) throw new Error('This library cannot be taken over.')
   const own = await lib.one<{ n: number }>(
     'SELECT count(*) AS n FROM photos WHERE scope = ?',

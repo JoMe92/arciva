@@ -274,8 +274,11 @@ Photos that no rule covers stay on the phone only, with their changes. The page 
 **Whose library it is.** The library remembers the server, by its key, and the account it was connected with.
 
 - Only the same account on the same server takes it over without a question.
-- For another server the app asks: start with an empty library, while the old one is kept apart and locked, or take over the photos with new IDs for photos and projects.
+- **After a change of the server**, the account has another ID, and two people with one phone may both move to the new server. So the library also remembers with which login it was used: a mark of the email, made with a secret that stays in the app. The email itself is not kept.
+- With the same email on the other server, the app asks: start with an empty library, while the old one is kept apart and locked, or take over the photos with new IDs for photos and projects.
 - The answer is kept with the library in the app, not in the page. After "Begin empty", "This phone" still offers to take the old one over. The old library itself stays as it was in both cases.
+- With another email, the app says nothing: no question, no number, no name of a server. "This phone" always has "Take over photos of another login…", which asks for the email of the other login. If there is nothing to take over for it, the answer is always the same, whether there is such a library or not. So nobody loses edits who uses another email on the new server, and nobody learns by chance of somebody else. It is no protection from a person who knows the email and has the unlocked phone: that person also sees the photos in its gallery.
+- A library that does not say whose it is, is not offered.
 - Another account on the same server starts with an empty library, and the old one is kept apart and locked. It sees no photo, project or change of it.
 
 **Logging out** asks what happens with the library of the phone: it stays on the phone without an account, or it is removed from Arciva. Staying is the first choice, because it is the only copy of the edits. What was kept of the server is removed in both cases, as today.

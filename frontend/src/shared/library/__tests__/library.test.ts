@@ -25,7 +25,7 @@ async function start(account = 'account') {
   closeLast = library.closeLibrary
   const { send, NO_CONNECTION } = await import('../../api/send')
   const box = await import('../../saving/outbox')
-  await library.openLibrary(account)
+  await library.openLibrary(account, 'me@example.com')
   await library.lookAtGallery()
   const ask = async (path: string, method = 'GET', body?: unknown) => {
     const answer = await send(path, {

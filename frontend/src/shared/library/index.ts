@@ -84,9 +84,10 @@ export function startLibrary() {
 
 /**
  * Before anything of this account is shown. Then its changes that wait are known, and none of
- * another account. The app has to know the account already, see `keepFor`.
+ * another account. The app has to know the account already, see `keepFor`. With the email, the
+ * library is found again after a change of the server, see `takeOver.ts`.
  */
-export async function openLibrary(account: string): Promise<void> {
+export async function openLibrary(account: string, email?: string): Promise<void> {
   const found = await parts
   if (!found) return
   try {
@@ -98,6 +99,10 @@ export async function openLibrary(account: string): Promise<void> {
   }
   const lib = found.currentLibrary()
   if (!lib) return
+  if (email)
+    await found
+      .noteLogin(lib, email)
+      .catch((error) => console.warn('Nobody knows whose library this is', error))
   await openOutbox(account, found.keptChanges(lib))
   void found.look()
 }
@@ -169,16 +174,23 @@ export const otherLibraries = () =>
     return others.map((other) => ({ ...other, apart: decided.get(other.scope) === 'apart' }))
   })
 
+/** Libraries that this phone had with another login. Empty as well if there is none to take over. */
+export const librariesOf = (email: string) =>
+  withLibrary<OtherLibrary[]>([], (found, lib) => found.otherLibraries(lib, email))
+
 /** The user begins with an empty library. The other one can still be taken over later. */
 export const leaveLibrary = (scope: string) =>
   withLibrary<void>(undefined, async (_, lib) => {
     await (await import('./apart')).decide(lib, scope, 'apart')
   })
 
-/** Takes over one of `otherLibraries`, with new IDs if needed. The old one stays, and locked. */
-export const takeOverLibrary = (scope: string) =>
+/**
+ * Takes over one of `otherLibraries`, or with `email` one of `librariesOf`, with new IDs if needed.
+ * The old one stays, and locked.
+ */
+export const takeOverLibrary = (scope: string, email?: string) =>
   withLibrary<void>(undefined, async (found, lib) => {
-    await found.takeOver(lib, scope)
+    await found.takeOver(lib, scope, email)
     await (await import('./apart')).decide(lib, scope, 'taken')
     await found.look()
   })

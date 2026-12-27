@@ -6,6 +6,7 @@ import EmptyState from '../components/EmptyState'
 import FreeSpaceDialog from '../components/FreeSpaceDialog'
 import Loading from '../components/Loading'
 import PageTitle from '../components/PageTitle'
+import OtherLogin from '../features/phone/OtherLogin'
 import PhoneLeftovers from '../features/phone/PhoneLeftovers'
 import StateSign from '../components/StateSign'
 import SwitchRow from '../components/SwitchRow'
@@ -18,6 +19,7 @@ import { countPhotos as photos } from '../shared/countPhotos'
 import { formatBytes, formatPercent } from '../shared/format'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import { PhoneIcon } from '../shared/icons/PhoneIcon'
+import { useLibraryOpen } from '../shared/library'
 import { hasPlugin } from '../shared/native'
 import { t } from '../shared/i18n'
 import LoadFailed from '../components/LoadFailed'
@@ -166,6 +168,7 @@ function Rules({ status }: { status: BackupStatus }) {
 export default function ThisPhone() {
   const { compact } = useCompactLayout()
   const { data, error, refetch } = useBackup()
+  const libraryOpen = useLibraryOpen()
   return (
     <div className="app-screen flex flex-col bg-surface-subtle text-text">
       <AppHeader title={t('This phone')} />
@@ -182,6 +185,7 @@ export default function ThisPhone() {
             <>
               {data.rules ? <Rules status={data} /> : <SimpleBackup data={data} />}
               <PhoneLeftovers />
+              {libraryOpen ? <OtherLogin /> : null}
             </>
           ) : error ? (
             <LoadFailed onRetry={refetch}>{error.message}</LoadFailed>

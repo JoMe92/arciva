@@ -87,7 +87,9 @@ Good to know:
 | **Photos that are gone** | They are not in the gallery any more, and the server never got them. If they come back, their stars and edits are still there. **Remove from Arciva…** deletes them for good. |
 | **In the trash of Arciva** | Restore them in the [trash](library.md#trash) to have them backed up again. |
 | **Deleted in Arciva** | They stay on the phone and are not sent again. To have one back, choose it under **Import photos** in a project. |
-| **Photos of another server** | From the time before you changed the server. **Take over** copies projects, stars and edits to the new one, and they are sent with the photos. With **Begin empty** they stay locked on the phone, and you can still take them over later. |
+| **Photos of another server** | From the time before you changed the server. **Take over** copies projects, stars and edits to the new one, and they are sent with the photos. With **Begin empty** they stay locked on the phone, and you can still take them over later. Only photos from the time with the same email are shown. |
+
+If you use another email on the new server, choose **Take over photos of another login…** at the end of the page, and enter the email of before.
 
 ### Work without a connection
 

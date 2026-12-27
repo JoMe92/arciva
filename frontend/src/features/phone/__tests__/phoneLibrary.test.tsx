@@ -13,6 +13,7 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { FakePhone, idOf } from '../../../shared/library/__tests__/fakePhone'
 import { FakeServer } from '../../../shared/library/__tests__/fakeServer'
 import { openLibrary, startLibrary } from '../../../shared/library'
+import OtherLogin from '../OtherLogin'
 import PhoneLeftovers from '../PhoneLeftovers'
 import PhoneQuestions from '../PhoneQuestions'
 
@@ -31,7 +32,7 @@ beforeEach(async () => {
   for (const table of ['photos', 'projects', 'inProjects', 'changes', 'facts'])
     phone.db.exec(`DELETE FROM ${table}`)
   new FakeServer().project(P)
-  await openLibrary('account')
+  await openLibrary('account', 'me@example.com')
   phone.db.exec(
     `INSERT INTO projects (id, scope, title, confirmed) VALUES ('${P}', 'server account', 'Trip', 1)`
   )
@@ -145,8 +146,49 @@ it('asks once what happens with the edits of a photo that was changed', async ()
   )
 })
 
+/** Whose library it is, as the app has noted it. */
+const usedWith = (email: string, scope: string) =>
+  phone.db.exec(
+    `INSERT INTO facts (scope, name, value) VALUES ('${scope}', 'login', 'mark of ${email}')`
+  )
+
+it('says the same about an email without a library, and about one of somebody else', async () => {
+  rated(ONE, {}, 'server somebody')
+  usedWith('somebody@example.com', 'server somebody')
+  rated(TWO, {}, 'other account')
+  usedWith('before@example.com', 'other account')
+  const { container } = show(
+    <>
+      <PhoneQuestions />
+      <PhoneLeftovers />
+      <OtherLogin />
+    </>
+  )
+  await new Promise((done) => setTimeout(done, 200))
+  // Neither numbers nor a server.
+  expect(container).toHaveTextContent(/^Take over photos of another login…$/)
+  fireEvent.click(screen.getByRole('button', { name: 'Take over photos of another login…' }))
+  const field = screen.getByLabelText('Email of the other login')
+  for (const email of ['wrong@example.com', 'somebody@example.com']) {
+    fireEvent.change(field, { target: { value: email } })
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'There is nothing to take over for this email.'
+    )
+  }
+  fireEvent.change(field, { target: { value: 'Before@example.com' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+  const dialog = await screen.findByRole('dialog', { name: 'Photos of another server' })
+  expect(within(dialog).queryByText('Begin empty')).not.toBeInTheDocument()
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Take over' }))
+  await waitFor(() => expect(count('photos', "scope = 'server account'")).toBe(1))
+  expect(count('photos', "scope = 'other account'")).toBe(1)
+})
+
 it('asks about the library of another server until there is an answer', async () => {
   rated(ONE, {}, 'other account')
+  usedWith('me@example.com', 'other account')
   const news = 'This phone has photos of another server'
   const page = show(<PhoneQuestions />)
   expect(await screen.findByText(news)).toBeInTheDocument()

@@ -35,6 +35,9 @@ const call = <T>(method: string, options: object = {}) =>
   callNative<T>('ArcivaLibrary', method, options)
 
 export const status = () => call<LibraryStatus>('status')
+/** The same text for the same email on this phone. Nobody can read the email from it. */
+export const loginMark = async (email: string) =>
+  (await call<{ mark: string }>('loginMark', { email })).mark
 export const refresh = () => call<Refreshed>('refresh')
 export const checksum = async (ids: string[]) =>
   (await call<{ ids: Record<string, string> }>('checksum', { ids })).ids

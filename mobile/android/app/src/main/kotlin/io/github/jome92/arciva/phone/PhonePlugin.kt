@@ -228,6 +228,7 @@ class PhonePlugin : Plugin() {
 
     private fun end(call: PluginCall, deletion: Deletion<PhonePhoto>, answer: JSObject, allowed: Boolean) {
         val ended = deletion.end(allowed)
+        if (ended.deleted > 0) PhoneMedia.forget()
         call.resolve(answer.put("deleted", ended.deleted).put("kept", ended.kept).put("unasked", ended.unasked).put("cancelled", !allowed))
     }
 

@@ -227,6 +227,9 @@ class PhoneMedia(context: Context) {
     }
 
     companion object {
+        /** After the app has deleted photos. Android counts new and changed ones only. */
+        fun forget() = all.forget()
+
         /** With 50,000 photos, reading them takes 10 seconds, and the interface asks every few seconds. */
         private val all = Remembered<List<PhonePhoto>>()
 

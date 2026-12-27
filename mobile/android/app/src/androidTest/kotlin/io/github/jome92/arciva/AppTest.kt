@@ -35,6 +35,7 @@ import io.github.jome92.arciva.card.PhoneCopies
 import io.github.jome92.arciva.data.PhoneData
 import io.github.jome92.arciva.offline.Offline
 import io.github.jome92.arciva.phone.PhonePictures
+import io.github.jome92.arciva.share.SharedPhotos
 import java.io.File
 import java.security.KeyPair
 import java.security.KeyPairGenerator
@@ -424,6 +425,84 @@ class AppTest {
         } finally {
             shell("rm $target")
         }
+    }
+
+    /** As if another app had shared a photo while this account, or nobody, was known. */
+    private fun putShared(number: Int, known: String?) {
+        val key = "1766600000000-%04d.image.jpeg".format(number)
+        val folder = SharedPhotos.folder(context)
+        folder.begin(key).apply { mkdirs() }.resolve("$number.jpg").writeText("$number")
+        folder.keep(key, known) { null }
+    }
+
+    private fun sharedNow() = await("Capacitor.nativePromise('ArcivaShare', 'photos', {}).then(x => x.photos.map((p) => p.name).join())")
+
+    private fun use(account: String) = await("Capacitor.nativePromise('ArcivaOffline', 'use', {account: '$account'})")
+
+    @Test
+    fun sharedPhotosAreOnlyForTheirAccount() {
+        openSignedIn()
+        putShared(1, Offline.known(context))
+        assertEquals("ok:1.jpg", sharedNow())
+        val picture = "fetch('/_phone/shared/1766600000000-0001.image.jpeg').then(r => r.status)"
+        assertEquals("ok:200", await(picture))
+
+        // The login ends on the server, and somebody else logs in.
+        signedIn = false
+        assertEquals("ok:401", await("fetch('/auth/me').then(r => r.status)"))
+        assertNull(Offline.known(context))
+        assertEquals("ok:", sharedNow())
+        use("other")
+        assertEquals("ok:", sharedNow())
+        assertEquals("ok:404", await(picture))
+        // It is still there for its own account.
+        use("me")
+        assertEquals("ok:1.jpg", sharedNow())
+
+        // After a logout, it is gone, and what comes now is for the next login.
+        await("Capacitor.nativePromise('ArcivaOffline', 'clear', {})")
+        putShared(2, null)
+        assertEquals("ok:", sharedNow())
+        use("other")
+        assertEquals("ok:2.jpg", sharedNow())
+        use("me")
+        assertEquals("ok:", sharedNow())
+    }
+
+    @Test
+    fun anotherServerGetsNoSharedPhotos() {
+        openSignedIn()
+        putShared(1, Offline.known(context))
+        run("Capacitor.nativePromise('ArcivaServer', 'disconnect', {}); 1")
+        waitFor("choice of the server", "location.host", "\"arciva.invalid\"")
+        assertNull(Offline.known(context))
+        assertFalse(File(context.noBackupFilesDir, "shared").walk().any(File::isFile))
+        assertFalse(File(context.filesDir, "answers").walk().any(File::isFile))
+    }
+
+    /** The app has ended right after the account had left, before anything was deleted. */
+    @Test
+    fun aLogoutThatBrokeOffIsFinishedAtTheNextStart() {
+        openSignedIn()
+        putShared(1, Offline.known(context))
+        val answers = File(context.filesDir, "answers")
+        assertTrue(answers.walk().any(File::isFile))
+        // A folder that was only partly deleted, and a copy as an earlier version kept it.
+        File(answers, "gone-1/list/aa").apply { mkdirs() }.resolve("a").writeText("a")
+        File(context.noBackupFilesDir, "shared/1766600000000-0009.image.jpeg").apply { mkdirs() }.resolve("9.jpg").writeText("9")
+        Offline.owner!!.leave()
+
+        reachable = false
+        run("window.isOld = true")
+        open()
+        waitFor("login", "!window.isOld && !!document.querySelector('input[type=password]')")
+        val left = { listOf(answers, File(context.noBackupFilesDir, "shared")).flatMap { it.walk().filter(File::isFile) } }
+        val end = System.currentTimeMillis() + 20_000
+        while (left().isNotEmpty() && System.currentTimeMillis() < end) Thread.sleep(250)
+        assertEquals(emptyList<File>(), left())
+        use("other")
+        assertEquals("ok:", sharedNow())
+        assertEquals("ok:503", await("fetch('/v1/projects').then(r => r.status)"))
     }
 
     @Test

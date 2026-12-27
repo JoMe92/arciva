@@ -201,6 +201,18 @@ The app SHALL import, show, edit and export photos without a connection, and SHA
 - **WHEN** a user logs out, and an answer of the server arrives only afterwards
 - **THEN** it is not kept for anybody
 
+#### Scenario: Logout that breaks off
+- **WHEN** the app ends in the middle of a logout or of leaving a server, and starts again without a connection
+- **THEN** nothing of the account can be seen, the app asks for the login or the server, and deletes what is left
+
+#### Scenario: Login that has ended
+- **WHEN** the login of an account ends on the server, and the same account logs in again
+- **THEN** what was kept for it is still there
+
+#### Scenario: Kept answer that is deleted while it is asked for
+- **WHEN** a logout, or a newer picture that needs the place, deletes a kept answer at the moment in which it is shown
+- **THEN** it counts as not kept, and the app goes on
+
 #### Scenario: Little free space
 - **WHEN** a user looks at pictures while the phone has less than 500 MB of free space
 - **THEN** they are shown, but not kept
@@ -313,6 +325,14 @@ The app SHALL take photos and videos that other apps share, and SHALL ask where 
 #### Scenario: From the gallery
 - **WHEN** a user shares three photos in the gallery with Arciva
 - **THEN** the app shows them, and imports them into the library or the chosen project
+
+#### Scenario: Shared photos and another account
+- **WHEN** photos were shared, but not imported, and somebody else logs in, after a logout, after the login has ended on the server, or on another server
+- **THEN** the app shows and imports them only for the account that was known when they came, also if they could not be deleted before
+
+#### Scenario: Shared before the login
+- **WHEN** photos are shared while nobody is logged in
+- **THEN** they wait for the account that logs in next, and for no other
 
 #### Scenario: Photo that cannot be read
 - **WHEN** one of the shared photos cannot be read

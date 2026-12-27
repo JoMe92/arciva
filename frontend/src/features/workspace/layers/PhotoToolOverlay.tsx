@@ -240,7 +240,7 @@ export function Handle({
           dy: event.clientY - box.top - top,
           moved: false,
         }
-        event.currentTarget.setPointerCapture(event.pointerId)
+        event.currentTarget.setPointerCapture?.(event.pointerId)
       }}
       onPointerMove={(event) => {
         if (dragRef.current?.id !== event.pointerId || !onMove) return

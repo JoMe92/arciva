@@ -1,4 +1,5 @@
 import { t } from '../../../shared/i18n'
+import { formatPercent } from '../../../shared/format'
 import { withGuides } from '../perspective/framing'
 import type { LineTool } from '../perspective/useLineTool'
 import { useEditPanel } from './editContext'
@@ -9,8 +10,6 @@ const MODES = [
   { mode: 'horizontal', label: t('Horizontal') },
   { mode: 'both', label: t('Both', undefined, 'directions') },
 ] as const
-
-const percent = (value: number) => `${Math.round(value * 100)} %`
 
 /**
  * Straightens a photo with lines that lie on it. Everything keeps its place, also before there are
@@ -104,7 +103,7 @@ export function PerspectiveControls({ tool }: { tool: LineTool }) {
         max={1.2}
         steps={120}
         initial={1}
-        format={percent}
+        format={(strength) => formatPercent(strength)}
         onChange={(strength) => set({ strength })}
         {...sliderEvents}
         disabled={disabled || lines.length < 2}

@@ -15,7 +15,8 @@ const ARROW_STEP = 0.002
 
 type Screen = { width: number; height: number }
 
-const within = (value: number) => Math.max(0, Math.min(value, 1))
+/** Inside of the photo, and rounded to less than a pixel. */
+const within = (value: number) => Math.round(Math.max(0, Math.min(value, 1)) * 1e5) / 1e5
 
 /** The part of a line that can be seen, as straightening moves ends out of the picture. */
 export function visiblePart(from: Position, to: Position): [Position, Position] | null {

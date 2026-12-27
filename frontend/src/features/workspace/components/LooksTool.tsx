@@ -238,8 +238,9 @@ export function LooksTool({
         </p>
       ) : null}
 
-      {/* Stays in sight below a long list, and in its place without a look. */}
-      <div className="sticky bottom-0 z-10 -mx-1 bg-surface px-1 pb-1 pt-2">
+      {/* Stays in sight below a long list, and in its place without a look. It covers the
+          padding of the panel on a phone, where pictures would show below it. */}
+      <div className="sticky -bottom-3 z-10 -mx-1 bg-surface px-1 pb-4 pt-2">
         <SliderControl
           label={t('Strength')}
           value={used?.strength ?? 1}

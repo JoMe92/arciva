@@ -387,6 +387,8 @@ async def test_a_repeated_call_does_nothing_twice(chat, library, halfway):
     assert await library.exposures() == dict.fromkeys(library.photos, 0.3)
 
 
+# Two seconds count as a standstill here. Other tests beside it can take that long.
+@pytest.mark.alone
 @pytest.mark.asyncio
 async def test_only_a_standstill_ends_an_answer(chat, library, monkeypatch):
     monkeypatch.setattr(agent, "STALL_SECONDS", 2)

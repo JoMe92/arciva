@@ -176,7 +176,7 @@ async def change_kind(
 ) -> schemas.KindChanged:
     """Say by hand what phone photos show. Photos of others are left out."""
     before = await photo_kinds.set_kind(
-        db, current_user.id, body.asset_ids, body.kind, body.by or "user"
+        db, current_user.id, body.asset_ids, body.kind, body.by
     )
     return schemas.KindChanged(
         before={

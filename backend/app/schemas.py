@@ -222,10 +222,13 @@ class AiState(BaseModel):
 
 class AiSwitch(BaseModel):
     enabled: bool
+    # Whom the page belongs to. In another tab, somebody else can have logged in.
+    account: Optional[UUID] = None
 
 
 class AiPhone(BaseModel):
     consent: PhoneConsent
+    account: Optional[UUID] = None
 
 
 class AiProgram(BaseModel):
@@ -2138,8 +2141,8 @@ class SourceChanged(BaseModel):
 class KindChange(PhotoIds):
     # Null lets Arciva find it out again.
     kind: Optional[PhotoKind]
-    # To take a change back: the AI had said it, and only it could find it again.
-    by: Optional[Literal["ai"]] = None
+    # Only to take a change back: who had said it before. The others find it out again.
+    by: Optional[Literal["ai", "user"]] = None
 
 
 class KeepChange(PhotoIds):

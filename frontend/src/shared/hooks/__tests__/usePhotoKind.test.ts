@@ -28,7 +28,7 @@ it('takes back what a user or the AI said, and lets Arciva find out the rest aga
   await pushStep.mock.calls[0][0].undo()
   expect(change.mock.calls).toEqual([
     [['a', 'c'], null],
-    [['b'], 'photo'],
+    [['b'], 'photo', 'user'],
     [['d'], 'document', 'ai'],
     [['e'], 'photo', 'ai'],
   ])

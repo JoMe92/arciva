@@ -58,14 +58,9 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const show = (node: React.ReactNode) =>
-  render(
-    <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-    >
-      {node}
-    </QueryClientProvider>
-  )
+const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } })
+const show = (node: React.ReactNode, client = newClient()) =>
+  render(<QueryClientProvider client={client}>{node}</QueryClientProvider>)
 const choice = (name: RegExp) => screen.findByRole('radio', { name })
 
 it('allows phone photos only when it is saved, and offers those from before', async () => {
@@ -81,7 +76,34 @@ it('allows phone photos only when it is saved, and offers those from before', as
   )
   expect(screen.getByRole('button', { name: 'Analyze 7 photos from before' })).toBeEnabled()
   // Nothing was sent to the AI by itself.
-  expect(sent).toEqual([['PUT /v1/ai/phone', { consent: 'photos' }]])
+  expect(sent).toEqual([['PUT /v1/ai/phone', { consent: 'photos', account: 'anna' }]])
+})
+
+it('does not show a late answer to the account that has logged in meanwhile', async () => {
+  const client = newClient()
+  const before = show(<AiSettings />, client)
+  fireEvent.click(await choice(/^Yes, all/))
+  let answer = () => {}
+  const known = globalThis.fetch
+  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+    if (init?.method === 'PUT') {
+      await new Promise<void>((done) => (answer = done))
+      return Response.json({ ...state, phone: 'yes' })
+    }
+    return known(input, init)
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await screen.findByRole('button', { name: 'Saving…' })
+  before.unmount()
+  client.clear()
+  mocks.user = 'ben'
+  show(<AiSettings />, client)
+  expect(await choice(/^No/)).toBeChecked()
+  await act(async () => {
+    answer()
+    await new Promise((done) => setTimeout(done, 50))
+  })
+  expect(await choice(/^No/)).toBeChecked()
 })
 
 it('says when documents cannot be left out yet', async () => {
@@ -147,7 +169,7 @@ it('sets what was answered, and stays open if that fails', async () => {
   refuses = false
   fireEvent.click(screen.getByRole('button', { name: 'Done' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-  expect(sent.at(-1)).toEqual(['PUT /v1/ai/phone', { consent: 'photos' }])
+  expect(sent.at(-1)).toEqual(['PUT /v1/ai/phone', { consent: 'photos', account: 'anna' }])
 })
 
 it.each([

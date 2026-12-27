@@ -1,23 +1,32 @@
 import { useId, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation } from '@tanstack/react-query'
 import ModalShell from '../../components/modals/ModalShell'
 import { allowPhonePhotos, phoneConsentOf, type PhoneConsent } from '../../shared/api/ai'
 import { useServerCan } from '../../shared/hooks/useServerCan'
 import { t } from '../../shared/i18n'
 import ConsentChoice from '../ai/ConsentChoice'
-import { AI_KEY, useAi } from '../ai/useAi'
+import { useAi, useTakeAiState } from '../ai/useAi'
 import { useAuth } from '../auth/AuthContext'
 import { endPhoneAiQuestion, rememberAsked, useAiQuestionWanted, wasAsked } from './aiQuestion'
 
-function Question({ company, onClose }: { company: string; onClose: () => void }) {
+function Question({
+  account,
+  company,
+  onClose,
+}: {
+  account: string
+  company: string
+  onClose: () => void
+}) {
   const form = useId()
-  const queryClient = useQueryClient()
+  const { onMutate, onSuccess } = useTakeAiState()
   const [value, setValue] = useState<PhoneConsent>('no')
   const save = useMutation({
-    mutationFn: allowPhonePhotos,
-    onSuccess: (state) => {
-      queryClient.setQueryData(AI_KEY, state)
+    mutationFn: (consent: PhoneConsent) => allowPhonePhotos(consent, account),
+    onMutate,
+    onSuccess: (state, consent, before) => {
+      onSuccess(state, consent, before)
       onClose()
     },
   })
@@ -68,6 +77,7 @@ function IfOpen() {
   if (!user || !can || !ai?.enabled || phoneConsentOf(ai) !== 'no' || wasAsked(user.id)) return null
   return (
     <Question
+      account={user.id}
       company={ai.company}
       onClose={() => {
         rememberAsked(user.id)

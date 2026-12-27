@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
 from ..storage import PosixStorage
-from . import annotations, device_changes, photo_stacks
+from . import ai_consent, annotations, device_changes, photo_stacks
 from .folders import take_over_folders
 from .known_files import content_keys, hand_over_files, retire_ids
 from .links import link_asset_to_project
@@ -82,6 +82,7 @@ async def adopt_duplicate_asset(
     )
     if duplicate_asset.edits_pending:
         existing_asset.edits_pending = True
+    await ai_consent.demand(db, existing_asset, ai_consent.demand_of(duplicate_asset))
     # Importing a photo again takes it out of the trash.
     existing_asset.trashed_at = None
     link_rows = (

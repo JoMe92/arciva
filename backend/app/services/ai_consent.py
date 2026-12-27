@@ -11,15 +11,26 @@ from collections.abc import Callable, Collection, Sequence
 from typing import Any, NamedTuple
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, and_, false, func, not_, or_, select, true
-from sqlalchemy.exc import DBAPIError
+from sqlalchemy import (
+    ColumnElement,
+    and_,
+    case,
+    false,
+    func,
+    inspect,
+    not_,
+    null,
+    or_,
+    select,
+    true,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from .. import db as database
 from .. import models
 from ..constants import VIDEO_FORMATS
-from ..schemas import PhoneConsent
+from ..schemas import PhoneConsent, PhotoKind
 from .app_settings import get_app_setting, set_app_setting
 from .pairing import find_files_of_shot, same_shot
 from .photo_source import PHONE, UNKNOWN
@@ -30,6 +41,8 @@ PREFIX = "photo_analysis_phone"
 #: Set as soon as a photo of a phone is deleted for good, which may have been the last one.
 _HAD_PHONE = "had_phone_photos"
 _LEFT_OUT = ("screenshot", "document")
+#: In `needs_consent`: it was "yes", and the user has said since then what the photo shows.
+SAID = "said"
 # SQLite limits the number of values in one statement.
 _BATCH = 500
 _WITH_REMOVED = {"include_deleted": True}
@@ -56,12 +69,32 @@ def _enough(consent: PhoneConsent) -> ColumnElement[bool]:
     needs = func.coalesce(asset.needs_consent, "no")
     if consent == "no":
         return needs == "no"
-    # The user has looked at this very photo since then.
+    # As long as nobody has taken it back.
     said = and_(
+        needs == SAID,
         func.coalesce(asset.kind_by, "") == "user",
         func.coalesce(asset.kind, "").not_in(("", *_LEFT_OUT)),
     )
-    return or_(needs != "yes", said)
+    return or_(needs.in_(("no", "photos")), said)
+
+
+def demand_of(asset: models.Asset) -> PhoneConsent:
+    """What the photo has noted, see `_enough`."""
+    needs = asset.needs_consent
+    if needs == SAID:
+        said = asset.kind_by == "user" and asset.kind not in (None, *_LEFT_OUT)
+        return "photos" if said else "yes"
+    if not needs or needs == "no":
+        return "no"
+    return "photos" if needs == "photos" else "yes"
+
+
+def after_kind(kind: PhotoKind | None, *, undone: bool) -> ColumnElement[str]:
+    """`needs_consent` of a photo once the user has said what it shows. Taking that back
+    also takes back what it had allowed."""
+    needs = models.Asset.needs_consent
+    looked = kind is not None and kind not in _LEFT_OUT and not undone
+    return case((needs.in_(("yes", SAID)), SAID if looked else "yes"), else_=needs)
 
 
 def may_wait(consent: PhoneConsent) -> ColumnElement[bool]:
@@ -158,7 +191,11 @@ async def has_phone(db: AsyncSession, user_id: UUID) -> bool:
     asset = models.Asset
     found = await db.scalar(
         select(asset.id)
-        .where(asset.user_id == user_id, asset.source.in_((PHONE, UNKNOWN)))
+        .where(
+            asset.user_id == user_id,
+            # Also one that came with a project, and says it of a file that stayed behind.
+            or_(asset.source.in_((PHONE, UNKNOWN)), asset.needs_consent.is_not(None)),
+        )
         .limit(1),
         execution_options=_WITH_REMOVED,
     )
@@ -184,10 +221,7 @@ async def demanded_by_others(
     if not photos or not await has_phone(db, photos[0].user_id):
         return {}
     found: dict[UUID, PhoneConsent] = {
-        photo.id: needs
-        for photo in photos
-        for needs in _ORDER
-        if photo.needs_consent == needs
+        photo.id: demand_of(photo) for photo in photos if photo.needs_consent
     }
     depends = await _that_depend(db, photos[0].user_id, [photo.id for photo in photos])
     for photo in photos:
@@ -321,12 +355,21 @@ async def _keep_in_mind(
 
 
 async def _note(db: AsyncSession, asset: models.Asset, needs: PhoneConsent) -> None:
-    known = next((one for one in _ORDER if one == asset.needs_consent), "no")
-    if _ORDER.index(needs) <= _ORDER.index(known):
+    if _ORDER.index(needs) <= _ORDER.index(demand_of(asset)):
         return
     # Before the next photo is asked, which can depend on this one.
     asset.needs_consent = needs
     await db.flush()
+
+
+class Marks(NamedTuple):
+    """What a photo says about itself."""
+
+    user_id: UUID
+    source: str | None
+    kind: str | None
+    kind_by: str | None
+    needs: PhoneConsent
 
 
 class Remembered(NamedTuple):
@@ -335,6 +378,7 @@ class Remembered(NamedTuple):
     users: frozenset[UUID]
     had_phone: frozenset[UUID]
     answers: dict[UUID, PhoneConsent]
+    photos: dict[UUID, Marks]
 
 
 _ORDER: tuple[PhoneConsent, ...] = ("no", "photos", "yes")
@@ -342,7 +386,7 @@ _ORDER: tuple[PhoneConsent, ...] = ("no", "photos", "yes")
 
 async def before_restore(db: AsyncSession) -> Remembered:
     users = frozenset(await db.scalars(select(models.User.id)))
-    asset, setting = models.Asset, models.AppSetting
+    setting = models.AppSetting
     answers: dict[UUID, PhoneConsent] = {}
     had_phone: set[UUID] = set()
     for prefix in (PREFIX, _HAD_PHONE):
@@ -356,16 +400,44 @@ async def before_restore(db: AsyncSession) -> Remembered:
             had_phone.add(user_id)
             if prefix == PREFIX:
                 answers[user_id] = await load(db, user_id)
-    try:
-        with_phone = await db.scalars(
-            select(asset.user_id).where(asset.source.in_((PHONE, UNKNOWN))).distinct(),
-            execution_options=_WITH_REMOVED,
+    photos = await _marks(db)
+    had_phone.update(marks.user_id for marks in photos.values())
+    return Remembered(users, frozenset(had_phone), answers, photos)
+
+
+async def _marks(db: AsyncSession) -> dict[UUID, Marks]:
+    """Of the photos that are, or could be, from a phone."""
+    asset = models.Asset
+    connection = await db.connection()
+    # An earlier version does not know all of them.
+    there = await connection.run_sync(
+        lambda sync: {
+            column["name"] for column in inspect(sync).get_columns(asset.__tablename__)
+        }
+    )
+    names = ("source", "kind", "kind_by", "needs_consent")
+    if "source" not in there:
+        return {}
+    marked = asset.source.in_((PHONE, UNKNOWN))
+    if "needs_consent" in there:
+        marked = or_(marked, asset.needs_consent.is_not(None))
+    columns = (
+        getattr(asset, name) if name in there else null().label(name) for name in names
+    )
+    rows = await db.execute(
+        select(asset.id, asset.user_id, *columns).where(marked),
+        execution_options=_WITH_REMOVED,
+    )
+    return {
+        id_: Marks(
+            user_id,
+            source,
+            kind,
+            by,
+            demand_of(models.Asset(kind=kind, kind_by=by, needs_consent=needs)),
         )
-        had_phone.update(with_phone.all())
-    except DBAPIError:
-        # A database of an earlier version, which knows no photos of a phone.
-        await db.rollback()
-    return Remembered(users, frozenset(had_phone), answers)
+        for id_, user_id, source, kind, by, needs in rows
+    }
 
 
 async def doubt_others(db: AsyncSession, before: Remembered | None) -> None:
@@ -377,8 +449,9 @@ async def doubt_others(db: AsyncSession, before: Remembered | None) -> None:
 
 
 async def after_restore(db: AsyncSession, before: Remembered) -> None:
-    """The backup can be older than the first photo of the phone, and than the last answer
-    of the user. The more careful answer counts. It is not committed."""
+    """The backup can be older than the first photo of the phone, than the last answer of
+    the user, and than what was said about a photo. What is more careful counts. It is not
+    committed."""
     users = set(await db.scalars(select(models.User.id)))
     for user_id in before.had_phone & users:
         await set_app_setting(db, f"{_HAD_PHONE}:{user_id}", True)
@@ -386,6 +459,31 @@ async def after_restore(db: AsyncSession, before: Remembered) -> None:
         if user_id in users:
             both = (answer, await load(db, user_id))
             await save(db, user_id, min(both, key=_ORDER.index))
+    ids = list(before.photos)
+    for start in range(0, len(ids), _BATCH):
+        photos = await db.scalars(
+            select(models.Asset).where(
+                models.Asset.id.in_(ids[start : start + _BATCH]),
+            ),
+            execution_options=_WITH_REMOVED,
+        )
+        for photo in photos.all():
+            marks = before.photos[photo.id]
+            if marks.user_id == photo.user_id:
+                await _take_back(db, photo, marks)
+
+
+async def _take_back(db: AsyncSession, photo: models.Asset, marks: Marks) -> None:
+    """The backup can be older than what was said about a photo since then."""
+    if marks.source in (PHONE, UNKNOWN):
+        photo.source = marks.source
+    if (
+        photo.source == PHONE
+        and photo.kind not in _LEFT_OUT
+        and (marks.kind in _LEFT_OUT or not photo.kind)
+    ):
+        photo.kind, photo.kind_by = marks.kind, marks.kind_by
+    await _note(db, photo, marks.needs)
 
 
 async def _merged_from(

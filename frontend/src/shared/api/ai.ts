@@ -42,14 +42,18 @@ export const phoneConsentOf = (state: AiState | undefined): PhoneConsent => stat
 const path = '/v1/ai'
 
 export const getAi = () => request<AiState>(path)
-export const switchAi = (enabled: boolean) =>
+/** The account is the one of the page: in another tab, somebody else can have logged in. */
+export const switchAi = (enabled: boolean, account?: string) =>
   request<AiState>(path, {
     method: 'PUT',
-    body: JSON.stringify({ enabled }),
+    body: JSON.stringify({ enabled, account }),
   })
 /** Only for a server with `phone-ai`. Photos that are allowed now are not sent by themselves. */
-export const allowPhonePhotos = (consent: PhoneConsent) =>
-  request<AiState>(`${path}/phone`, { method: 'PUT', body: JSON.stringify({ consent }) })
+export const allowPhonePhotos = (consent: PhoneConsent, account?: string) =>
+  request<AiState>(`${path}/phone`, {
+    method: 'PUT',
+    body: JSON.stringify({ consent, account }),
+  })
 /** Asks for all photos that have no description yet. */
 export const analyzeLibrary = () => request<AiState>(`${path}/photos`, { method: 'POST' })
 

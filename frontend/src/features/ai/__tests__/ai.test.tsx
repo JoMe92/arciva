@@ -9,6 +9,7 @@ import { AI_KEY } from '../useAi'
 
 // It has its own tests and its own requests.
 vi.mock('../SearchSettings', () => ({ default: () => null }))
+vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ user: { id: 'anna' } }) }))
 
 const SIGNED_OUT: AiState = {
   program: 'Claude Code',
@@ -65,7 +66,7 @@ describe('AI', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Analyze 3 photos from before' }))
     expect(await screen.findByText('0 of 3 photos analyzed')).toBeTruthy()
     expect(calls[0][0]).toMatch(/^PUT .*\/v1\/ai$/)
-    expect(calls[0][1]).toEqual({ enabled: true })
+    expect(calls[0][1]).toEqual({ enabled: true, account: 'anna' })
     expect(calls[1][0]).toMatch(/^POST .*\/v1\/ai\/photos$/)
   })
 

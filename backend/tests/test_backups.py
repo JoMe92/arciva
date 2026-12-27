@@ -526,6 +526,48 @@ async def test_a_backup_can_be_older_than_the_phone(servers, version):
         assert queued == (0 if version == "this one" else 1)
 
 
+PHOTO = {"source": "phone", "kind": "photo", "kind_by": "model"}
+LETTER = {"source": "phone", "kind": "document", "kind_by": "user"}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "consent, in_backup, now, after",
+    [
+        ("no", {}, PHOTO, PHOTO),
+        ("photos", PHOTO, LETTER, LETTER),
+        ("photos", LETTER, PHOTO, LETTER),
+        ("photos", PHOTO, {"needs_consent": "yes"}, {"needs_consent": "yes"}),
+        ("photos", PHOTO, {"source": "unknown"}, {"source": "unknown"}),
+        ("no", {}, {"source": "not-phone"}, {}),
+    ],
+)
+async def test_what_was_said_about_a_photo_survives_a_restore(
+    servers, consent, in_backup, now, after
+):
+    old, _ = servers
+    photo = await old.photo(old.anna, "one.jpg", _jpeg())
+
+    async def change(values):
+        async with old.session() as db:
+            row = await db.get(models.Asset, photo.id)
+            for name, value in values.items():
+                setattr(row, name, value)
+            await ai_consent.save(db, old.anna, consent)
+            await db.commit()
+
+    await change(in_backup)
+    assert await backups.back_up()
+    [backup] = backups.found_in(Path(old.settings.originals_dir) / backups.FOLDER)
+    await change(now)
+    await backup_restore.restore(backup, old.engine, replace=True, tell=lambda _: None)
+    async with old.session() as db:
+        row = await db.get(models.Asset, photo.id)
+        assert {name: getattr(row, name) for name in after} == after
+        # Only the last one says nothing of a phone.
+        assert await ai_consent.allows(db, row) is (not after)
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     "in_backup, now, after",

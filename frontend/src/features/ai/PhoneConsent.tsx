@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import {
   allowPhonePhotos,
   phoneConsentOf,
@@ -10,22 +10,25 @@ import { fetchKindsState } from '../../shared/api/photoKind'
 import { useServerCan } from '../../shared/hooks/useServerCan'
 import { t } from '../../shared/i18n'
 import ConsentChoice from './ConsentChoice'
-import { AI_KEY } from './useAi'
+import { useTakeAiState } from './useAi'
+import { useAuth } from '../auth/AuthContext'
 
 const WIDTH: Record<Consent, number> = { no: 0, photos: 1, yes: 2 }
 
 /** In the settings: what the AI may see of a phone. Nothing is sent before it is saved. */
 export default function PhoneConsent({ state }: { state: AiState }) {
   const can = useServerCan('phone-ai')
-  const queryClient = useQueryClient()
+  const { user } = useAuth()
+  const { onMutate, onSuccess } = useTakeAiState()
   const saved = phoneConsentOf(state)
   // Only with a button: the arrow keys go through all answers.
   const [chosen, setChosen] = useState<Consent | null>(null)
   const value = chosen ?? saved
   const save = useMutation({
-    mutationFn: ({ next }: { next: Consent; wider: boolean }) => allowPhonePhotos(next),
-    onSuccess: (answer) => {
-      queryClient.setQueryData(AI_KEY, answer)
+    mutationFn: ({ next }: { next: Consent; wider: boolean }) => allowPhonePhotos(next, user?.id),
+    onMutate,
+    onSuccess: (answer, change, before) => {
+      onSuccess(answer, change, before)
       setChosen(null)
     },
   })

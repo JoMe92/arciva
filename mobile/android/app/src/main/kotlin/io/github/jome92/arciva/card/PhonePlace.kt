@@ -23,6 +23,14 @@ data class PhonePlace(val folder: String, val type: String) {
             return if (fits) listOf(PhonePlace(folder, known), besides) else listOf(besides)
         }
 
+        /** Whether Android can have given this name to a file with the other one, if that was taken. */
+        fun isNameOf(name: String, wanted: String): Boolean {
+            if (name.equals(wanted, ignoreCase = true)) return true
+            val (stem, extension) = wanted.substringBeforeLast('.') to wanted.substringAfterLast('.')
+            val number = name.removePrefix("$stem (").removeSuffix(").$extension")
+            return number.isNotEmpty() && number.all(Char::isDigit) && name == "$stem ($number).$extension"
+        }
+
         private fun isMedia(type: String) = type.startsWith("image/") || type.startsWith("video/")
     }
 }

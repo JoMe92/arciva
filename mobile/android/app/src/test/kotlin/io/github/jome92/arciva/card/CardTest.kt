@@ -58,6 +58,14 @@ class CardTest {
         )
     }
 
+    @Test
+    fun knowsTheNamesThatAndroidGives() {
+        for (name in listOf("IMG_1.CR3", "img_1.cr3", "IMG_1 (1).CR3", "IMG_1 (12).CR3")) assertTrue(name, PhonePlace.isNameOf(name, "IMG_1.CR3"))
+        for (name in listOf("IMG_1.JPG", "IMG_11.CR3", "IMG_1 ().CR3", "IMG_1 (a).CR3", "IMG_1 (1).JPG", "")) {
+            assertFalse(name, PhonePlace.isNameOf(name, "IMG_1.CR3"))
+        }
+    }
+
     /** The JPEG and the RAW file of one photo are one pair, wherever Android wants them. */
     @Test
     fun filesBesidesTheGalleryBelongToTheSameImport() {

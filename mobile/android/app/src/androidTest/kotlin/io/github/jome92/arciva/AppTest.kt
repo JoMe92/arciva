@@ -747,6 +747,75 @@ class AppTest {
     }
 
     /**
+     * Cameras begin again with the same names, and RAW files without compression have the same size.
+     * What the app counts as copied must be on the phone, or the user erases the only photo.
+     */
+    @Test
+    fun copiesOtherPhotosWithTheSameNames() {
+        assumeTrue(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+        val folder = File(TestCard.root(context), "DCIM/100CANON").apply { mkdirs() }
+        val names = listOf("IMG_1.CR3", "IMG_1.CR2", "IMG_1.JPG")
+        val title = "Cards ${System.currentTimeMillis()}"
+        val tree = DocumentsContract.buildTreeDocumentUri("${context.packageName}.testcard", "/")
+        val options = JSONObject().put("tree", "$tree").put("name", "Card").put("account", "me")
+            .put("project", "7").put("title", title).put("copy", true).put("photos", names.size)
+        fun put(card: Int) = names.forEachIndexed { index, name ->
+            File(folder, name).apply {
+                writeBytes(ByteArray(5_000) { (it * 7 + card * 50 + index).toByte() })
+                setLastModified(1_700_000_000_000 + card * 86_400_000L)
+            }
+        }
+        fun import() {
+            val start = "Capacitor.nativePromise('ArcivaCard', 'start', $options).then(x => x.copy)"
+            // The import before says that it has finished a moment before Android has ended its work.
+            val end = System.currentTimeMillis() + 60_000
+            var answer = await(start)
+            while (answer == "error:Another import is still running." && System.currentTimeMillis() < end) {
+                Thread.sleep(250)
+                answer = await(start)
+            }
+            assertEquals("ok:true", answer)
+            val finished = "Capacitor.nativePromise('ArcivaCard', 'status', {}).then(x => x.finished + ' ' + x.done + ' ' + x.failed.length)"
+            while (await(finished) != "ok:true 3 0" && System.currentTimeMillis() < end) Thread.sleep(250)
+            assertEquals("ok:true 3 0", await(finished))
+        }
+        fun copies() = PhoneMedia(context).photos().filter { it.folder == "${BackupQueue.IMPORTS}/$title/DCIM/100CANON" }
+        fun bytes() = copies().map { photo -> photo.open().use { it.readBytes() }.toList() }.toSet()
+        fun wanted(card: Int) = names.indices.map { index -> List(5_000) { (it * 7 + card * 50 + index).toByte() } }.toSet()
+        try {
+            Server.save(context, origin)
+            openSignedIn()
+            put(1)
+            import()
+            assertEquals(wanted(1), bytes())
+            put(2)
+            import()
+            assertEquals(6, copies().size)
+            assertEquals(wanted(1) + wanted(2), bytes())
+            // Both cards once more bring nothing new.
+            import()
+            put(1)
+            import()
+            assertEquals(6, copies().size)
+            // Somebody deletes the copies before they are sent.
+            copies().forEach { assertEquals(1, context.contentResolver.delete(it.uri, null, null)) }
+            import()
+            assertEquals(wanted(1), bytes())
+        } finally {
+            TestCard.root(context).deleteRecursively()
+            BackupSettings(context).forgetImports()
+            BackupSchedule.update(context)
+            for (place in listOf(BackupQueue.IMPORTS, BackupQueue.IMPORTS_BESIDES)) {
+                context.contentResolver.delete(
+                    MediaStore.Files.getContentUri("external"),
+                    "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?",
+                    arrayOf("$place/$title%"),
+                )
+            }
+        }
+    }
+
+    /**
      * Android knows only some RAW formats, and accepts no others among the photos. Each copy keeps
      * its name, also if there is a file with the same name already, and the backup finds it.
      */
@@ -757,7 +826,7 @@ class AppTest {
         val folder = "${BackupQueue.IMPORTS}/$title/100CANON"
         val formats = ("3fr arw cr2 cr3 crw dcr dng erf fff iiq kdc mef mos mrw nef nrw orf ori pef raf raw rw2 rwl sr2 " +
             "srf srw x3f jpg heic hif avif tif mov mp4 mts m2ts").uppercase().split(' ')
-        val copies = PhoneCopies(context.contentResolver) { false }
+        val copies = PhoneCopies(context) { false }
         fun file(format: String, size: Int) = object : SourceFile {
             override val key = "IMG_1.$format"
             override val version = "$size"
@@ -772,10 +841,11 @@ class AppTest {
             for (format in formats) {
                 for (size in listOf(700, 900)) {
                     val file = file(format, size)
-                    assertFalse("$format $size", copies.has(file, folder))
-                    assertTrue(format, copies.copy(file, folder, 1_700_000_000_000) {})
+                    assertNull("$format $size", copies.find(file, folder))
+                    assertNotNull(format, copies.copy(file, folder, 1_700_000_000_000) {})
                 }
-                assertTrue(format, copies.has(file(format, 700), folder))
+                assertNotNull(format, copies.find(file(format, 700), folder))
+                assertNotNull(format, copies.find(file(format, 900), folder))
             }
             // Android looks into the files a little later.
             Thread.sleep(3_000)

@@ -11,6 +11,15 @@ from backend.app.services.knowledge import photography
 _MAIN = Path(__file__).resolve().parents[2]
 _TRANSLATIONS = sorted(_MAIN.glob("frontend/src/locales/*/server.ts"))
 _VALUE = re.compile(r"\{[^{}]*\}")
+_CARD_IMPORT = _MAIN.joinpath(
+    "mobile/android/app/src/main/kotlin/io/github/jome92/arciva/card/CardWorker.kt"
+)
+
+
+def _sentences_of_the_app() -> set[str]:
+    """The app for phones says itself why a file of a memory card failed."""
+    code = _CARD_IMPORT.read_text("utf-8")
+    return set(re.findall(r'const val \w+ =\s+"([^"]+)"', code))
 
 
 def _sentences_of_the_server() -> set[str]:
@@ -42,7 +51,7 @@ def _keys(path: Path) -> list[str]:
 def test_translated_sentences_are_still_used(path: Path) -> None:
     keys = _keys(path)
     assert len(keys) > 100
-    known = _sentences_of_the_server()
+    known = _sentences_of_the_server() | _sentences_of_the_app()
     assert [key for key in keys if _VALUE.sub("{}", key) not in known] == []
 
 

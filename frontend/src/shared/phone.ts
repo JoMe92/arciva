@@ -31,6 +31,18 @@ export type BackedUp = {
   possible: boolean
   photos: number
   bytes: number
+  /** Whether the app can also delete what was deleted in Arciva. Missing in older apps. */
+  deletedToo?: boolean
+}
+
+export type WithDeleted = {
+  /** All that would go, with those that the user has deleted in Arciva. */
+  photos: number
+  bytes: number
+  /** So many of them are deleted in Arciva. */
+  deleted: number
+  /** They stay until the trash is empty. */
+  inTrash: number
 }
 
 export type Freed = {
@@ -39,6 +51,8 @@ export type Freed = {
   kept: number
   /** They stay, because changes of them wait. Missing in older apps. */
   withChanges?: number
+  /** They stay, because they are in the trash. Only if the deleted ones were wanted. */
+  inTrash?: number
   /** Whether there are photos that were not looked at. */
   more: boolean
   cancelled?: boolean
@@ -75,13 +89,19 @@ export const phoneOriginal = (assetId: string, pixels: number) =>
 export const BACKED_UP_KEY = ['phone-backed-up']
 export const fetchBackedUp = (days: number) => call<BackedUp>('backedUp', { days })
 
-/** Deletes photos from the phone that the server has. Android asks about 1000 at a time. */
-export async function freeSpace(days: number): Promise<Freed> {
-  let deleted = 0
+/** The same with the photos that were deleted in Arciva. The app asks the server about each one. */
+export const fetchWithDeleted = (days: number) => call<WithDeleted>('withDeleted', { days })
+
+/**
+ * Deletes photos from the phone that the server has, and if wanted also those that the user has
+ * deleted there. Android asks about 1000 at a time.
+ */
+export async function freeSpace(days: number, deleted = false): Promise<Freed> {
+  let gone = 0
   for (;;) {
-    const step = await call<Freed>('free', { days })
-    deleted += step.deleted
+    const step = await call<Freed>('free', deleted ? { days, deleted } : { days })
+    gone += step.deleted
     // Each step looks at those again that stay.
-    if (!step.more || step.cancelled || !step.deleted) return { ...step, deleted }
+    if (!step.more || step.cancelled || !step.deleted) return { ...step, deleted: gone }
   }
 }

@@ -99,6 +99,19 @@ const texts: Texts = {
   'Older than a year': 'Älter als ein Jahr',
   'Older than 3 months': 'Älter als 3 Monate',
   'Older than 30 days': 'Älter als 30 Tage',
+  'None of them': 'Keine davon',
+  'Also what I deleted in Arciva': 'Auch was ich in Arciva gelöscht habe',
+  'Of every age. Photos in the trash stay until you empty it.':
+    'Egal wie alt. Fotos im Papierkorb bleiben, bis du ihn leerst.',
+  'Asking your server about each photo…': 'Dein Server wird nach jedem Foto gefragt…',
+  '{value} of them is deleted in Arciva, and is gone for good afterwards.':
+    '{value} davon ist in Arciva gelöscht und danach endgültig weg.',
+  '{value} of them are deleted in Arciva, and are gone for good afterwards.':
+    '{value} davon sind in Arciva gelöscht und danach endgültig weg.',
+  '{value} stays, because it is still in the trash of Arciva.':
+    '{value} bleibt, weil es noch im Papierkorb von Arciva ist.',
+  '{value} stay, because they are still in the trash of Arciva.':
+    '{value} bleiben, weil sie noch im Papierkorb von Arciva sind.',
   '1 photo or video': '1 Foto oder Video',
   '{count} photos and videos': '{count} Fotos und Videos',
   'Deleting…': 'Wird gelöscht…',

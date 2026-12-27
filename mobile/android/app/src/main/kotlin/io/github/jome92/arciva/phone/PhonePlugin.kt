@@ -32,6 +32,7 @@ import io.github.jome92.arciva.backup.networkOf
 import io.github.jome92.arciva.library.LibraryDatabase
 import io.github.jome92.arciva.library.LibraryStore
 import io.github.jome92.arciva.offline.Offline
+import io.github.jome92.arciva.pageThread
 import io.github.jome92.arciva.whileOpen
 import java.io.IOException
 import java.util.concurrent.TimeUnit
@@ -42,8 +43,15 @@ class PhonePlugin : Plugin() {
     private class Deletion(val call: PluginCall, val photos: List<PhonePhoto>, val answer: JSObject)
 
     private val settings by lazy { BackupSettings(context) }
+
+    /** Of its own, as the server is asked about all photos. */
+    private val asking = pageThread()
     private lateinit var question: ActivityResultLauncher<IntentSenderRequest>
+
+    @Volatile
     private var deletion: Deletion? = null
+
+    override fun handleOnDestroy() = asking.shutdown()
 
     override fun load() {
         question = bridge.registerForActivityResult(StartIntentSenderForResult()) { result ->
@@ -102,54 +110,89 @@ class PhonePlugin : Plugin() {
     /** How much space the photos take that were backed up and are older than `days`. */
     @PluginMethod
     fun backedUp(call: PluginCall) {
-        val photos = backedUp(call.getInt("days") ?: 0)
+        val photos = backedUp().filter(olderThan(call.getInt("days") ?: 0))
         call.resolve(
             JSObject()
                 .put("possible", Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
+                // An app from before would not know what `deleted` asks for.
+                .put("deletedToo", true)
                 .put("photos", photos.size)
                 .put("bytes", photos.sumOf(PhonePhoto::size)),
         )
     }
 
-    private fun backedUp(days: Int): List<PhonePhoto> {
+    private fun backedUp(): List<PhonePhoto> {
         val files = BackupFiles(context, settings)
-        if (!files.media.isPermitted()) return emptyList()
+        return if (files.media.isPermitted()) backup(files).backedUp else emptyList()
+    }
+
+    private fun olderThan(days: Int): (PhonePhoto) -> Boolean {
         val limit = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(days.toLong())
-        return backup(files).backedUp.filter { it.taken <= limit }
+        return { it.taken <= limit }
+    }
+
+    /** What `free` with `deleted` would take. Only the server knows it, so it is asked about each photo. */
+    @PluginMethod
+    fun withDeleted(call: PluginCall) = asking.execute {
+        val isOld = olderThan(call.getInt("days") ?: 0)
+        val found = find(call, Int.MAX_VALUE, deletedToo = true, isOld) ?: return@execute
+        call.resolve(
+            JSObject().put("photos", found.safe.size).put("bytes", found.safe.sumOf(PhonePhoto::size))
+                .put("deleted", found.deleted).put("inTrash", found.inTrash),
+        )
     }
 
     /**
-     * Deletes photos that the server has. Android asks the user once more. Call it again as long
-     * as the answer says that there are more.
+     * Deletes photos that the server has, and with `deleted` also those that the user has deleted
+     * there for good. Android asks the user once more. Call it again as long as the answer says
+     * that there are more.
      */
     @PluginMethod
-    fun free(call: PluginCall) {
+    fun free(call: PluginCall) = asking.execute {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            return@execute call.reject("This does not work on this phone.")
+        }
+        if (deletion != null) return@execute call.reject("Android is still asking about other photos.")
+        val deletedToo = call.getBoolean("deleted") ?: false
+        val found = find(call, AT_ONCE, deletedToo, olderThan(call.getInt("days") ?: 0)) ?: return@execute
+        val answer = JSObject().put("kept", found.kept).put("withChanges", found.withChanges)
+            .put("inTrash", found.inTrash).put("more", found.more)
+        delete(Deletion(call, found.safe, answer))
+    }
+
+    /** What can go at this moment. Null if nobody can say it, which the page then hears. */
+    private fun find(
+        call: PluginCall,
+        limit: Int,
+        deletedToo: Boolean,
+        isWanted: (PhonePhoto) -> Boolean,
+    ): SpaceOnPhone.Found<PhonePhoto>? {
+        val refuse = { reason: String? ->
+            call.reject(reason)
+            null
+        }
         val origin = Server.saved(context)
         val account = account
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || origin == null || account == null) {
-            return call.reject("This does not work on this phone.")
-        }
-        if (deletion != null) return call.reject("Android is still asking about other photos.")
+        if (origin == null || account == null) return refuse("This does not work on this phone.")
         val changes = try {
             LibraryStore(LibraryDatabase.of(context)).waiting()
         } catch (_: SQLiteException) {
-            return call.reject("The phone cannot say which photos have changes that wait. Nothing was deleted.")
+            return refuse("The phone cannot say which photos have changes that wait. Nothing was deleted.")
         }
-        val found = try {
+        return try {
             val api = ArcivaApi(origin, WebCookies(origin)) { Server.check(context, origin) }
-            if (api.account() != account) return call.reject("The backup belongs to another account.")
+            if (api.account() != account) return refuse("The backup belongs to another account.")
             val log = log(account)
             val space = SpaceOnPhone<PhonePhoto>(api, { log.checksum(it)?.sha256 }) { photo, sha256, assetId ->
                 photo.spot in changes.spots || sha256 in changes.checksums || assetId in changes.photos
             }
-            space.find(backedUp(call.getInt("days") ?: 0), AT_ONCE)
+            // Without the deleted ones, the server hears only about those that are old enough.
+            space.find(backedUp().filter { deletedToo || isWanted(it) }, limit, deletedToo, isWanted)
         } catch (error: ApiError) {
-            return call.reject(error.message)
+            refuse(error.message)
         } catch (_: IOException) {
-            return call.reject("The server does not answer. Nothing was deleted.")
+            refuse("The server does not answer. Nothing was deleted.")
         }
-        val answer = JSObject().put("kept", found.kept).put("withChanges", found.withChanges).put("more", found.more)
-        delete(Deletion(call, found.safe, answer))
     }
 
     @RequiresApi(Build.VERSION_CODES.R)

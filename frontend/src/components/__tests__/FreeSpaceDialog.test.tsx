@@ -5,11 +5,13 @@ import FreeSpaceDialog from '../FreeSpaceDialog'
 
 const app = window as Window & { Capacitor?: unknown }
 let possible: boolean
+let deletedToo: boolean | undefined
 let steps: object[]
 let calls: [method: string, options: object][]
 
 beforeEach(() => {
   possible = true
+  deletedToo = undefined
   steps = []
   calls = []
   app.Capacitor = {
@@ -17,7 +19,15 @@ beforeEach(() => {
     nativePromise: async (_plugin: string, method: string, options: { days: number }) => {
       calls.push([method, options])
       if (method === 'free') return steps.shift()
-      return { possible, photos: options.days ? 1500 : 2000, bytes: 3 * 1024 ** 3 }
+      if (method === 'withDeleted')
+        return {
+          photos: options.days > 365 ? 200 : 1700,
+          bytes: 1024 ** 3,
+          deleted: 200,
+          inTrash: 7,
+        }
+      const photos = options.days > 365 ? 0 : options.days ? 1500 : 2000
+      return { possible, photos, bytes: 3 * 1024 ** 3, deletedToo }
     },
   }
 })
@@ -60,6 +70,34 @@ it('asks no more after the user has refused', async () => {
   expect(await screen.findByText('Nothing was deleted.')).toBeInTheDocument()
   expect(calls.at(-1)).not.toBeUndefined()
   expect(calls.filter(([method]) => method === 'free')).toEqual([['free', { days: 0 }]])
+})
+
+it('deletes what was deleted in Arciva only if asked, and also alone', async () => {
+  deletedToo = true
+  steps = [{ deleted: 200, kept: 0, inTrash: 7, more: false }]
+  show()
+  await screen.findByText(/1,500/)
+  const also = screen.getByRole('checkbox', { name: /Also what I deleted in Arciva/ })
+  expect(also).not.toBeChecked()
+  expect(calls.map(([method]) => method)).not.toContain('withDeleted')
+  fireEvent.click(also)
+  expect(await screen.findByText(/1,700 photos and videos, 1 GB/)).toBeInTheDocument()
+  expect(screen.getByText(/200 of them are deleted in Arciva, and are gone/)).toBeInTheDocument()
+  expect(screen.getByText(/7 photos and videos stay, because they are still in/)).toBeVisible()
+  fireEvent.click(screen.getByRole('radio', { name: 'None of them' }))
+  expect(await screen.findByText(/^200 photos and videos, 1 GB/)).toBeInTheDocument()
+  fireEvent.click(button())
+  expect(await screen.findByText(/200 photos and videos deleted/)).toBeInTheDocument()
+  expect(calls.filter(([method]) => method === 'free')).toEqual([
+    ['free', { days: 36500, deleted: true }],
+  ])
+})
+
+it('offers nothing of it with an app from before', async () => {
+  show()
+  await screen.findByText(/1,500/)
+  expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+  expect(screen.queryByRole('radio', { name: 'None of them' })).not.toBeInTheDocument()
 })
 
 it('says on an iPhone what stays, and what iCloud does', async () => {

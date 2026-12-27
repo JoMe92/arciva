@@ -69,6 +69,29 @@ class SpaceOnPhoneTest {
     }
 
     @Test
+    fun `what the user has deleted goes as well if they want it`() {
+        states += mapOf("old" to "present", "trash" to "trashed", "gone" to "deleted", "edited" to "deleted", "lost" to "new")
+        val photos = listOf("old", "young", "trash", "gone", "edited", "lost", "changed")
+        val isOld = { photo: String -> photo != "young" }
+
+        val both = space().find(photos, 10, deletedToo = true, isOld)
+        assertEquals(listOf("old", "gone"), both.safe)
+        assertEquals(1, both.deleted)
+        assertEquals(1, both.inTrash)
+        assertEquals(1, both.withChanges)
+        assertEquals(2, both.kept)
+
+        // Of every age, also without those that the server has.
+        val only = space().find(photos, 10, deletedToo = true) { false }
+        assertEquals(listOf("gone"), only.safe)
+        assertEquals(0, only.kept)
+
+        val without = space().find(photos, 10, deletedToo = false, isOld)
+        assertEquals(listOf("old"), without.safe)
+        assertEquals(0, without.deleted)
+    }
+
+    @Test
     fun `goes on where the last question to Android ended`() {
         states["x"] = "new"
         val photos = (1..500).map { "p$it" }

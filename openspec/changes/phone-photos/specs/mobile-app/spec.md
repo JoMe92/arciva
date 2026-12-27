@@ -68,6 +68,14 @@ If the user asks for it, the app SHALL delete photos from the phone that the use
 - **WHEN** a photo was taken out of the trash before
 - **THEN** it stays on the phone
 
+#### Scenario: Still in the trash
+- **WHEN** a photo is in the trash of Arciva
+- **THEN** it stays on the phone, and the app says so
+
+#### Scenario: Only what was deleted
+- **WHEN** a user wants to keep all photos on the phone that the server has
+- **THEN** they can choose that only the deleted ones go, whatever their age
+
 ### Requirement: Saving mobile data
 On a metered network, the app SHALL send changes and ask for lists, and SHALL load pictures only as far as the user has allowed it: not at all, up to an amount per month, or without a limit. It SHALL send originals on a metered network only for rules of the backup that allow mobile data, or if the user asks. It SHALL count what it uses on metered networks and show it. The user SHALL be able to forbid mobile data altogether, and then nothing SHALL cross a metered network, also not for such rules.
 

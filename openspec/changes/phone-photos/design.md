@@ -551,7 +551,9 @@ New, as a choice of its own in the same dialog: **"Also what I deleted in Arciva
 - The server answers for each checksum `trashed` or `deleted`, which it can already do.
 - Photos in the trash are only offered once the trash was emptied, so that "Restore" never leaves a photo that exists nowhere.
 - Photos with changes of the phone are left out, as "Free up space" leaves every photo that has a waiting change.
-- The dialog says how many these are, and Android asks once more. It asks once for up to 2,000 photos.
+- The age that the user chooses counts only for photos that the server has. Those that were deleted go whatever their age: who has just sorted out has mostly young photos. With "None of them", only these go.
+- The dialog says how many these are, that they are nowhere any more afterwards, and Android asks once more. It asks once for up to 1,000 photos, as before.
+- An app from before does not know this. The interface offers it only if the app says that it can.
 - Before Android 11 nothing is deleted from the phone, and the app says so.
 
 ## Data

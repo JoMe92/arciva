@@ -61,7 +61,7 @@ You may swipe Arciva away from the list of recent apps, and the backup goes on. 
 - If you take a photo out of a project and later set up a new phone with the same photos and a rule for this project, the photo is put into it again.
 - After a change to another server, the rules wait until you turn on the backup again, and you have to choose their projects again.
 - Other people can use the app on the same phone, see [Several accounts on one phone](#several-accounts-on-one-phone).
-- **Free up space** deletes photos from the phone that are safely on the server. Arciva checks each one right before. Needs Android 11 or later.
+- **Free up space** deletes photos from the phone that are safely on the server. Arciva checks each one right before. Needs Android 11 or later. With **Also what I deleted in Arciva**, photos also go from the phone that you have deleted in Arciva for good, for example after sorting out, whatever their age. To delete only these, choose **None of them** above. They are nowhere any more afterwards. Photos in the trash of Arciva stay on the phone until you empty it.
 
 ### Photos that only the phone has
 
@@ -89,7 +89,7 @@ Good to know:
 | **Changed by another app** | Another app has saved a photo anew that you had rated or edited. **Take over** gives the new picture the stars, edits and projects of the old one, **Delete edits** removes them for good. |
 | **Photos that are gone** | They are not in the gallery any more, and the server never got them. If they come back, their stars and edits are still there. **Remove from Arciva…** deletes them for good. |
 | **In the trash of Arciva** | Restore them in the [trash](library.md#trash) to have them backed up again. |
-| **Deleted in Arciva** | They stay on the phone and are not sent again. To have one back, choose it under **Import photos** in a project. |
+| **Deleted in Arciva** | They stay on the phone and are not sent again. **Free up space** can delete them there, too. To have one back, choose it under **Import photos** in a project. |
 | **Photos of another server** | From the time before you changed the server. **Take over** copies projects, stars and edits to the new one, and they are sent with the photos. With **Begin empty** they stay locked on the phone, and you can still take them over later. Only photos from the time with the same email are shown. |
 
 If you use another email on the new server, choose **Take over photos of another login…** at the end of the page, and enter the email of before. If you used it with several servers, choose the photos you want; the others can follow in the same way.

@@ -113,7 +113,7 @@ Below these choices, **New layer** has templates. One press makes a layer with a
 
 | Template | What to do |
 | --- | --- |
-| **Dodge & Burn** | Paint softly to make light and shadow stronger. Every stroke adds a little. **Lighten** and **Darken**, or `O`, change what the brush does. **Shadows**, **Midtones** and **Highlights** limit it to these tones, also afterwards. |
+| **Dodge & Burn** | Paint softly to make light and shadow stronger. Every stroke adds a little. **Lighten** and **Darken**, or `O`, change what the brush does. **Shadows**, **Middle** and **Highlights** limit it to these tones, also afterwards. |
 | **Darken the sky** | Drag from the top of the sky to where it ends. |
 | **Brighten a face** | Drag from the middle of the face outwards. |
 | **Softer skin** | Paint over the skin, and leave out eyes and lips. |

@@ -277,7 +277,7 @@ export function useLocalEdits({
       const { layers } = state
       const tones = template === LAYER_TEMPLATES[0]
       // There is no use in a second pair.
-      const known = tones && layers.findLast(({ preset }) => preset === DODGE)
+      const known = tones && layers.filter(({ preset }) => preset === DODGE).at(-1)
       if (known) return paintTone(known)
       if (layers.length + template.layers.length > MAX_LAYERS) return
       const made = layersFrom(template, layers)

@@ -196,7 +196,7 @@ function MaskTools(props: MaskToolsProps) {
 const TONES: { value: Tones; label: string }[] = [
   { value: 'all', label: t('All') },
   { value: 'shadows', label: t('Shadows') },
-  { value: 'midtones', label: t('Midtones') },
+  { value: 'midtones', label: t('Middle') },
   { value: 'highlights', label: t('Highlights') },
 ]
 

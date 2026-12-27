@@ -400,12 +400,23 @@ describe('a photo that was shown twice', () => {
     await ask(...mark(P, [ONE], { rating: 5 }))
     await ask(...mark(Q, [ONE], { picked: true }))
     await ask(...edit(P, ONE, GRAIN))
+    const version = { name: 'Before', adjustments: GRAIN }
+    await ask(`/v1/projects/${P}/assets/${ONE}/versions`, 'PUT', version)
     // The backup has compared them.
     phone.uploaded(ONE, TWO)
     expect(await sendLibrary()).toBe(true)
     expect(server.marks(P, TWO)).toMatchObject({ rating: 5, edits: { quick_fix: GRAIN } })
     expect(server.marks(Q, TWO)).toMatchObject({ flag: 'picked' })
     expect(await shown()).toHaveLength(1)
+    expect(server.versions).toEqual([{ photo: TWO, name: 'Before' }])
+    // The phone has never seen the edits of the server. So it says that it knows of none, and if
+    // there are some, the server keeps those that lose as a version.
+    const [sent] = server
+      .asked('POST', /device-changes/)
+      .flatMap(({ body }) => body.photos)
+      .filter(({ edits }: any) => edits) as any[]
+    expect(sent.edits).toMatchObject({ base: null, now: GRAIN })
+    expect(Date.parse(sent.edits.changed_at)).toBeGreaterThan(Date.now() - 60_000)
     expect(changes()).toEqual([])
   })
 })

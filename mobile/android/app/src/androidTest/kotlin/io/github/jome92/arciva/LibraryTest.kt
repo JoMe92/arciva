@@ -257,6 +257,46 @@ class LibraryTest {
     }
 
     @Test
+    fun ofTwoEditsTheLaterOnesCountAndTheOthersAreAVersion() {
+        fun edits(value: Int) = "{\"quick_fix\":{\"exposure\":{\"exposure\":$value}}}"
+        fun edited(id: String, photo: String) =
+            run("INSERT INTO changes (id, scope, kind, project, photo, at) VALUES (?, '', 'phone-edits', 'p', ?, 1766600000000)", id, photo)
+        fun versions() = rows("SELECT photo, dataJson FROM changes WHERE kind = 'version'")
+        photo(ONE)
+        photo(TWO)
+        mark(ONE, "p", null, null, edits(1), 10)
+        mark(TWO, "p", null, null, edits(2), 20)
+        edited("1", ONE)
+        edited("2", TWO)
+        store.follow("", listOf(Said(ONE, TWO, "here", true)))
+        assertEquals(edits(2), one("SELECT editsJson FROM inProjects"))
+        val version = versions().getJSONObject(0)
+        assertEquals(TWO, version.getString("photo"))
+        JSONObject(version.getString("dataJson")).run {
+            assertEquals("{\"exposure\":{\"exposure\":1}}", getJSONObject("adjustments").toString())
+            assertTrue(getString("name").startsWith("${Build.MODEL}, 20"))
+        }
+
+        // The other way round, and with edits that are the same or already on the server.
+        run("DELETE FROM changes")
+        photo(ONE)
+        mark(ONE, "p", null, null, edits(3), 30)
+        edited("3", TWO)
+        store.follow("", listOf(Said(ONE, TWO, "here", true)))
+        assertEquals(edits(3), one("SELECT editsJson FROM inProjects"))
+        assertEquals(1, versions().length())
+        run("DELETE FROM changes")
+        for ((value, waits) in listOf(3 to true, 4 to false)) {
+            photo(ONE)
+            mark(ONE, "p", null, null, edits(value), 40L + value)
+            if (waits) edited("4", TWO)
+            store.follow("", listOf(Said(ONE, TWO, "here", true)))
+            assertEquals(0, versions().length())
+            run("DELETE FROM changes")
+        }
+    }
+
+    @Test
     fun anotherAccountKeepsItsRows() {
         photo(ONE)
         photo(TWO, scope = "key other")

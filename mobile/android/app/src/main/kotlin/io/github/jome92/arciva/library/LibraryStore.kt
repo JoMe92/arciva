@@ -5,6 +5,11 @@ import android.database.Cursor
 import android.database.sqlite.SQLiteCursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteProgram
+import android.os.Build
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 import java.util.UUID
 import org.json.JSONArray
 import org.json.JSONException
@@ -390,6 +395,7 @@ class LibraryStore(private val database: LibraryDatabase) {
         execSQL("UPDATE places SET photo = ? WHERE photo = ?", arrayOf(to, from))
         for ((project, marks) in all("SELECT project, $MARKS FROM inProjects WHERE photo = ?", from) { it.getString(0) to markOf(it, 1) }) {
             val other = marks(to, project)
+            if (other != null) keepOlderEdits(scope, project, to to other, from to marks)
             val row = ContentValues().apply {
                 val merged = if (other == null) marks else MarkRow.merge(other, marks.copy(markedAt = markedAt(from, project)))
                 put("project", project)
@@ -413,6 +419,30 @@ class LibraryStore(private val database: LibraryDatabase) {
             }
         }
         return Renamed(from, to)
+    }
+
+    /** As on the server: if both photos were edited, the later edits count, and the others become a version. */
+    private fun SQLiteDatabase.keepOlderEdits(scope: String, project: String, one: Pair<String, MarkRow>, two: Pair<String, MarkRow>) {
+        val (new, old) = if ((two.second.updatedAt ?: 0) > (one.second.updatedAt ?: 0)) two to one else one to two
+        val edits = editsOf(old.second.edits) ?: return
+        val kept = editsOf(new.second.edits) ?: return
+        if (edits.toString() == kept.toString()) return
+        // Edits that no change waits for are those of the server, which looks after them itself.
+        val at = first(
+            "SELECT at FROM changes WHERE scope = ? AND kind = 'phone-edits' AND project = ? AND photo = ? ORDER BY at DESC LIMIT 1", scope, project, old.first,
+        ) { it.getLong(0) } ?: return
+        // The names that the server gives look the same.
+        val time = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date(at))
+        execSQL(
+            "INSERT INTO changes (id, scope, kind, project, photo, dataJson, at) VALUES (?, ?, 'version', ?, ?, ?, ?)",
+            arrayOf(newId(), scope, project, one.first, JSONObject().put("name", "${Build.MODEL}, $time UTC").put("adjustments", edits).toString(), at),
+        )
+    }
+
+    private fun editsOf(json: String?): JSONObject? = try {
+        json?.let(::JSONObject)?.optJSONObject("quick_fix")?.takeIf { it.length() > 0 }
+    } catch (_: JSONException) {
+        null
     }
 
     // What the backup and "Free up space" ask for.

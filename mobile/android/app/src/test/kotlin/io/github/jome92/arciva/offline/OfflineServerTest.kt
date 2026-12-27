@@ -43,6 +43,7 @@ class OfflineServerTest {
     private val asked = CopyOnWriteArrayList<String>()
     private val changes = mutableListOf<Boolean>()
     private var now = 1_000_000L
+    private var onStore = {}
     private val owner = object : Owner {
         override var account: String? = null
         override var ended: String? = null
@@ -51,7 +52,10 @@ class OfflineServerTest {
             ended = null
         }
 
-        override fun store(account: String) = AnswerStore(folder.root.resolve(account))
+        override fun store(account: String): AnswerStore {
+            onStore()
+            return AnswerStore(folder.root.resolve(account))
+        }
     }
     private var isOther = false
     private var crosses = State.FULL
@@ -371,6 +375,27 @@ class OfflineServerTest {
         assertTrue(folder.root.walk().any(File::isFile))
         folder.root.putAway { true }.forEach { it.deleteRecursively() }
         assertFalse(folder.root.walk().any(File::isFile))
+    }
+
+    @Test
+    fun `a logout removes the account before it deletes anything`() {
+        for (isEnded in listOf(false, true)) {
+            onStore = {}
+            get("/auth/me")
+            get("/v1/projects")
+            if (isEnded) {
+                owner.ended = "me"
+                owner.account = null
+            }
+            var here: List<String?>? = null
+            onStore = {
+                here = listOf(owner.account, owner.ended)
+                assertTrue(folder.root.resolve("me/list").walk().any(File::isFile))
+            }
+            offline.clear()
+            assertEquals(listOf(null, null), here)
+            assertFalse(folder.root.resolve("me").exists())
+        }
     }
 
     @Test

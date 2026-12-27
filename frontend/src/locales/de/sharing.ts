@@ -142,7 +142,6 @@ export default {
   'Set up now': 'Jetzt einrichten',
   'Show the setup': 'Einrichtung anzeigen',
   'Set up galleries on the internet': 'Galerien im Internet einrichten',
-  'Back to the gallery': 'Zurück zur Galerie',
   'Only on this computer': 'Nur auf diesem Computer',
   'In your own network': 'Im eigenen Netzwerk',
   'At the address of this server': 'Unter der Adresse dieses Servers',
@@ -236,7 +235,6 @@ export default {
   '{n} visitors are still choosing.': '{n} Besucher wählen noch aus.',
 
   // State
-  'Uploaded photos': 'Hochgeladene Fotos',
   '{finished} of {total} photos are ready. Then they are uploaded.':
     '{finished} von {total} Fotos sind fertig. Danach werden sie hochgeladen.',
   '{uploaded} of {total} photos are uploaded. The link works after that.':

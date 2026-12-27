@@ -32,6 +32,7 @@ import io.github.jome92.arciva.backup.networkOf
 import io.github.jome92.arciva.library.LibraryDatabase
 import io.github.jome92.arciva.library.LibraryStore
 import io.github.jome92.arciva.offline.Offline
+import io.github.jome92.arciva.whileOpen
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
@@ -160,7 +161,7 @@ class PhonePlugin : Plugin() {
         if (known.isEmpty()) return wanted.call.resolve(wanted.answer)
         val request = MediaStore.createDeleteRequest(context.contentResolver, known.map(PhonePhoto::uri))
         deletion = Deletion(wanted.call, known, wanted.answer)
-        activity.runOnUiThread { question.launch(IntentSenderRequest.Builder(request).build()) }
+        whileOpen { question.launch(IntentSenderRequest.Builder(request).build()) }
     }
 
     private fun deleteOwn(uri: Uri) = try {

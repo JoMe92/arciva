@@ -88,7 +88,7 @@ The phone keeps photos, projects and changes itself, so that they can be rated a
 | `BackupLibrary.kt` | The library for a run of the backup |
 | `LibraryPictures.kt` | Answers `/_phone/library/<id>` |
 | `LibraryPlugin.kt` | The plugin `ArcivaLibrary` |
-| `PageThread.kt` | The threads of plugins. A call that comes after its page is gone does nothing. |
+| `PageThread.kt` | The threads of plugins, and their questions to the user. A call that comes after its page is gone does nothing. |
 
 The other half is in `frontend/src/shared/library/`: it answers the requests of the interface for these photos, merges its lists with those of the server, and sends the changes after the upload. `index.ts` is all that the pages need of it. If a request of the server changes that is in `backend/tests/fixtures/phone_library.json`, a test asks for the same change there ([contract](../../openspec/changes/phone-photos/contract.md#answers-of-the-local-library)).
 

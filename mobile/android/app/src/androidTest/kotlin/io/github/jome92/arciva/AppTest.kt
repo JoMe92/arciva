@@ -39,6 +39,7 @@ import java.util.Base64
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import okhttp3.mockwebserver.Dispatcher
@@ -716,6 +717,52 @@ class AppTest {
                 arrayOf("${BackupQueue.IMPORTS}/$title%"),
             )
         }
+    }
+
+    /**
+     * What a page asked just before Android closes it is only done afterwards. An error there ends
+     * the whole app, and with it this test. The plugins wait here until the page is gone.
+     */
+    @Test
+    fun survivesQuestionsOfAPageThatIsGone() {
+        openSignedIn()
+        val calls = listOf(
+            "'ArcivaShare', 'photos', {late: true}",
+            "'ArcivaLibrary', 'run', {steps: [], late: true}",
+            "'ArcivaBackup', 'status', {late: true}",
+            "'ArcivaBackup', 'pick', {late: true}",
+            "'ArcivaCard', 'choose', {late: true}",
+        )
+        val gone = CountDownLatch(1)
+        val asked = CountDownLatch(calls.size)
+        val done = CountDownLatch(1)
+        lateinit var activity: MainActivity
+        instrumentation.runOnMainSync {
+            activity = ActivityLifecycleMonitorRegistry.getInstance()
+                .getActivitiesInStage(Stage.RESUMED).filterIsInstance<MainActivity>().first()
+            val usual = activity.bridge.getCallInterceptor("message")!!
+            activity.bridge.registerInterceptor("message") { call ->
+                usual.intercept(call)
+                if (call.optJSONObject("options")?.has("late") == true) asked.countDown()
+            }
+            activity.bridge.execute { gone.await(60, TimeUnit.SECONDS) }
+        }
+        try {
+            for (call in calls) run("Capacitor.nativePromise($call); 1")
+            assertTrue("The calls did not arrive", asked.await(30, TimeUnit.SECONDS))
+            instrumentation.runOnMainSync {
+                activity.bridge.execute(done::countDown)
+                activity.finish()
+            }
+            val end = System.currentTimeMillis() + 30_000
+            while (!activity.isDestroyed && System.currentTimeMillis() < end) Thread.sleep(100)
+            // Also waits until the plugins have heard of it.
+            instrumentation.runOnMainSync { assertTrue("The page is still there", activity.isDestroyed) }
+        } finally {
+            gone.countDown()
+        }
+        assertTrue("The calls were not done", done.await(30, TimeUnit.SECONDS))
+        instrumentation.runOnMainSync {}
     }
 
     /** Only then may long work show a notification of its own. Otherwise it holds a job. */

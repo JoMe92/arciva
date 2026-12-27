@@ -1,7 +1,7 @@
 import type { Library } from './library'
 import { editsOf, marksOf, type LinkRow, type MarkValues } from './photos'
 
-/** Changes of photos of the phone that the server does not have yet, although it has the photo. */
+/** Changes of photos of the phone that the server does not have yet. */
 
 export type Waiting = Partial<MarkValues> & { edits?: Record<string, unknown> | null }
 
@@ -26,11 +26,15 @@ export const timesOf = ({ dataJson, at }: { dataJson: string | null; at: number 
   dataOf<{ times: MarkTimes }>(dataJson).times ??
   Object.fromEntries(NAMES.map((name) => [name, at]))
 
-/** What counts until the change has arrived, by `project/photo`. */
+/**
+ * What counts until the change has arrived, by `project/photo`. Also for photos that the phone
+ * believes the server does not have: if the answer to an upload was lost, the server already
+ * lists the photo, and without this its edits would seem to be gone until the next backup.
+ */
 export async function waitingMarks(lib: Library, project?: string): Promise<Map<string, Waiting>> {
   const rows = await lib.allRows<LinkRow & { kind: string; dataJson: string | null; at: number }>(
     `SELECT changes.kind, changes.dataJson, changes.at, link.* FROM changes
-     JOIN photos ON photos.id = changes.photo AND photos.onServer = 1 AND photos.scope = changes.scope
+     JOIN photos ON photos.id = changes.photo AND photos.scope = changes.scope
      JOIN inProjects link ON link.photo = changes.photo AND link.project = changes.project
      WHERE changes.scope = ? AND changes.kind IN ('phone-marks', 'phone-edits')
      ${project ? 'AND changes.project = ?' : ''} ORDER BY changes.id`,

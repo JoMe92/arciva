@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 from collections import OrderedDict
 from pathlib import Path
 from typing import NamedTuple
@@ -34,6 +35,21 @@ class PhotoKey(NamedTuple):
     deep: bool = False
 
 
+def without_film_grain(adjustments: str | None) -> tuple[str | None, str | None]:
+    """The adjustments without the grain of a film, and this grain.
+
+    Grain is the last step and belongs to places of the photo. If only the visible part
+    gets it, a change of it does not need the whole photo again.
+    """
+    edits = json.loads(adjustments) if adjustments else {}
+    grain = edits.get("grain") or {}
+    if not grain.get("profile"):
+        return adjustments, None
+    # Without any, the photo would have the grain of its look.
+    edits["grain"] = {"amount": 0, "size": "medium"}
+    return json.dumps(edits), json.dumps(grain) if grain.get("amount") else None
+
+
 class FullPhotos:
     """The photos that were looked at last."""
 
@@ -51,8 +67,9 @@ class FullPhotos:
         photo_width: int,
     ) -> bytes:
         """A JPEG. Raises ValueError if the photo or the part cannot be shown."""
-        photo = await self._photo(key)
-        return await asyncio.to_thread(photo.region, part, photo_width)
+        adjustments, grain = without_film_grain(key.adjustments)
+        photo = await self._photo(key._replace(adjustments=adjustments))
+        return await asyncio.to_thread(photo.region, part, photo_width, grain)
 
     async def whole(self, key: PhotoKey, long_edge: int) -> bytes:
         """The whole photo as a JPEG that is not larger than `long_edge`."""

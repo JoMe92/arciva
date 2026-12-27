@@ -364,6 +364,7 @@ mod tests {
             width,
             height,
             icc: Some(b"a color profile".to_vec()),
+            film: Default::default(),
         }
     }
 

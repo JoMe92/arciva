@@ -201,11 +201,13 @@ it('says that the card can go only if all files are copied', async () => {
   expect(screen.getByText(/You can take the card out/)).toBeVisible()
 })
 
-it.each(['no-space', 'card-gone'])('never lets the card go after "%s"', async (problem) => {
+it.each(['no-space', 'card-gone', 'unexpected'])('never lets the card go after "%s"', async (problem) => {
   status = { name: 'DCIM', copy: true, photos: 640, done: 12, finished: true, problem, besides: 3 }
   setup()
   expect(await screen.findByText('The import has stopped')).toBeVisible()
   expect(screen.queryByText(/You can take the card out|Only Arciva can see/)).toBeNull()
+  expect(screen.queryByText(problem)).toBeNull()
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled()
 })
 
 it('warns as well if the card had fewer files at the end than at the choice', async () => {

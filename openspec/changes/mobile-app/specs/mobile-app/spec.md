@@ -130,8 +130,16 @@ The app SHALL import photos and videos from a folder of a connected memory card 
 - **THEN** they are copied again, and only what is on the phone counts as copied
 
 #### Scenario: Card is pulled out
-- **WHEN** the card is pulled out during the import
-- **THEN** the import stops with a message, and goes on with the missing files once it is connected again
+- **WHEN** the card is pulled out during the import, between two files or in the middle of one, or is not there when the import starts
+- **THEN** the import stops with one message about the card, and "Try again" goes on with the missing files once it is connected again
+
+#### Scenario: A file disappears during the import
+- **WHEN** a file of the card, or a photo that the backup sends, cannot be opened any more
+- **THEN** the import or the backup goes on with the others, and names the file as one that cannot be read
+
+#### Scenario: Error that nobody expected
+- **WHEN** the import of a card ends with an error of the app
+- **THEN** the interface says that the import has stopped, and offers to try again. It never shows an import as running that is not
 
 #### Scenario: Too little space on the phone
 - **WHEN** the files do not fit on the phone

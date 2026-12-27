@@ -28,6 +28,7 @@ const PROBLEMS: Record<string, string> = {
   choice: t(
     'You have chosen to use no mobile data. The photos wait for Wi-Fi and then go on by themselves.'
   ),
+  unexpected: t('Something went wrong in the app. What has arrived stays. Try it again.'),
   'no-connection': t('The server does not answer. The import tries it again by itself.'),
 }
 

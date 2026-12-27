@@ -284,8 +284,7 @@ describe('dialogs', () => {
     const found = Object.entries(SOURCES).flatMap(([path, text]) =>
       [...text.matchAll(silent)].map((match) => `${path}: ${match[2]}`)
     )
-    // The headings in the info of a photo.
-    expect(found.filter((name) => !name.includes('/PhotoDetailsDialog.tsx'))).toEqual([])
+    expect(found).toEqual([])
   })
 
   it('go back from a view of the whole window with one arrow (DLG-11)', () => {

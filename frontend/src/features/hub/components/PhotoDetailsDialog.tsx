@@ -75,11 +75,11 @@ export default function PhotoDetailsDialog({
         {canChange ? (
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={onChangeTexts} className="btn btn--secondary">
-              {t('Title and keywords')}
+              {t('Title and keywords…')}
             </button>
             {analogTools || Object.keys(data?.film ?? {}).length ? (
               <button type="button" onClick={onChangeFilmData} className="btn btn--secondary">
-                {t('Film data')}
+                {t('Film data…')}
               </button>
             ) : null}
           </div>

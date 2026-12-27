@@ -195,8 +195,11 @@ class BackupLog(private val database: BackupDatabase, private val account: Strin
         }
     }
 
-    /** Without a checksum, for what is only copied. */
-    fun keepDone(file: SourceFile) = replace(file, Entry.DONE) { put("done_at", System.currentTimeMillis()) }
+    /** For a copy on this phone. `place` names it, see `PhoneCopies`, and is in [Known.assetId] later. */
+    fun keepCopy(file: SourceFile, place: String) = replace(file, Entry.DONE) {
+        put("asset_id", place)
+        put("done_at", System.currentTimeMillis())
+    }
 
     override fun fail(file: SourceFile, reason: String, tooLarge: Boolean) = replace(file, Entry.FAILED) {
         put("reason", reason)

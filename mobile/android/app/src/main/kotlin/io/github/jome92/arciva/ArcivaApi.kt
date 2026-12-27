@@ -241,10 +241,14 @@ class ArcivaApi(
 /** A file of the device cannot be read. The connection is fine, so other files can go on. */
 class UnreadableFile(cause: Exception) : Exception(cause.message, cause)
 
+/**
+ * Only for opening a file or reading a part of it. If a card or a file has disappeared, Android
+ * answers with many kinds of exceptions, and an own mistake must not look like a damaged file.
+ */
 inline fun <T> readFile(read: () -> T): T = try {
     read()
 } catch (error: IOException) {
     throw UnreadableFile(error)
-} catch (error: SecurityException) {
+} catch (error: RuntimeException) {
     throw UnreadableFile(error)
 }

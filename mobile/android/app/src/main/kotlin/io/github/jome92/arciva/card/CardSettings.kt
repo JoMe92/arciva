@@ -79,6 +79,11 @@ class CardSettings(context: Context) {
         get() = stored.getInt("done", 0)
         set(value) = stored.edit { putInt("done", value) }
 
+    /** How many copies only this app sees, and not after it was installed again. */
+    var besides: Int
+        get() = stored.getInt("besides", 0)
+        set(value) = stored.edit { putInt("besides", value) }
+
     /** What was still to be sent at the last look, for the question about mobile data. */
     var bytesLeft: Long
         get() = stored.getLong("bytesLeft", 0)

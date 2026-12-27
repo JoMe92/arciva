@@ -11,15 +11,15 @@ from backend.app.services.knowledge import photography
 _MAIN = Path(__file__).resolve().parents[2]
 _TRANSLATIONS = sorted(_MAIN.glob("frontend/src/locales/*/server.ts"))
 _VALUE = re.compile(r"\{[^{}]*\}")
-_ANSWERS_OF_THE_APP = _MAIN.joinpath(
-    "mobile/android/app/src/main/kotlin/io/github/jome92/arciva/ServerRequests.kt"
-)
+_APP = _MAIN / "mobile/android/app/src/main/kotlin/io/github/jome92/arciva"
+_ANSWERS_OF_THE_APP = (_APP / "ServerRequests.kt", _APP / "card/CardWorker.kt")
 
 
 def _sentences_of_the_app() -> set[str]:
-    """The app for phones answers in place of the server when it holds a request back."""
-    code = _ANSWERS_OF_THE_APP.read_text("utf-8")
-    return set(re.findall(r'const val \w+ = "([^"]+)"', code))
+    """The app for phones answers in place of the server when it holds a request back, and
+    says why a file of a memory card failed."""
+    code = "".join(path.read_text("utf-8") for path in _ANSWERS_OF_THE_APP)
+    return set(re.findall(r'const val \w+ =\s+"([^"]+)"', code))
 
 
 def _sentences_of_the_server() -> set[str]:

@@ -82,7 +82,7 @@ class BackupDatabase @VisibleForTesting constructor(context: Context, name: Stri
 }
 
 /** `assetId` only if this phone has sent the file. */
-class Known(val version: String, val sha256: String?, val assetId: String?)
+class Known(val version: String, val sha256: String?, val assetId: String?, /** Nothing is left to do for the file. */ val done: Boolean = false)
 
 class BackupLog(private val database: BackupDatabase, private val account: String) : BackupMemory {
     private val key = "account = ? AND file = ?"
@@ -123,7 +123,7 @@ class BackupLog(private val database: BackupDatabase, private val account: Strin
                 while (row.moveToNext()) {
                     // An upload that has only begun may still get another ID.
                     val done = row.getString(4) == Entry.DONE
-                    put(row.getString(0), Known(row.getString(1), row.getString(2), if (done) row.getString(3) else null))
+                    put(row.getString(0), Known(row.getString(1), row.getString(2), if (done) row.getString(3) else null, done))
                 }
             }
         }

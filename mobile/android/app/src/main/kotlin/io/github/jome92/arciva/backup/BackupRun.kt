@@ -55,6 +55,9 @@ class BackupRun(
             var last: String? = null
             val sender = Sender(
                 api, memory, ::mustStop, memory, library,
+                wasLinked = { file ->
+                    entries[file.key]?.run { state == Entry.DONE && version == file.version && project != null && project == file.project } == true
+                },
                 onFinished = { file, reason -> queued[file.key]?.let { onFinished(it, reason) } },
             ) { file, sent ->
                 if (file.key != last) {

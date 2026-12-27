@@ -50,23 +50,24 @@ class BackupLibrary(private val store: LibraryStore, private val scope: String) 
         follow(mapOf(photo.id to known))
     }
 
+    override fun checksums(all: Boolean): Map<String, String> = attempt { store.checksums(scope, all) }.orEmpty()
+
     override fun follow(photos: Map<String, KnownFile>) =
         tell(attempt { store.follow(scope, photos.map { (id, known) -> said(id, known) }) })
 
-    private fun said(id: String, known: KnownFile) = Said(
-        id,
-        known.assetId,
-        when (known.state) {
-            ArcivaApi.TRASHED -> PhotoRow.TRASHED
-            ArcivaApi.DELETED -> PhotoRow.DELETED
-            else -> PhotoRow.HERE
-        },
-        onServer = known.state == ArcivaApi.PRESENT,
-    )
+    companion object {
+        private const val TAG = "Arciva"
 
-    override fun checksums(all: Boolean): Map<String, String> = attempt { store.checksums(scope, all) }.orEmpty()
-
-    private companion object {
-        const val TAG = "Arciva"
+        fun said(id: String, known: KnownFile, sha256: String? = null) = Said(
+            id,
+            known.assetId,
+            when (known.state) {
+                ArcivaApi.TRASHED -> PhotoRow.TRASHED
+                ArcivaApi.DELETED -> PhotoRow.DELETED
+                else -> PhotoRow.HERE
+            },
+            onServer = known.state == ArcivaApi.PRESENT,
+            sha256,
+        )
     }
 }

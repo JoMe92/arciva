@@ -5,8 +5,8 @@ import { editsOf, marksOf, type LinkRow, type MarkValues } from './photos'
 
 export type Waiting = Partial<MarkValues> & { edits?: Record<string, unknown> | null }
 
-const NAMES = ['rating', 'label', 'flag'] as const
-export type MarkName = (typeof NAMES)[number]
+export const MARKS = ['rating', 'label', 'flag'] as const
+export type MarkName = (typeof MARKS)[number]
 export type MarkTimes = Partial<Record<MarkName, number>>
 
 /** The content of a waiting change of marks or edits. Broken text counts as none. */
@@ -24,7 +24,7 @@ export function dataOf<T extends object>(json: string | null): Partial<T> {
  */
 export const timesOf = ({ dataJson, at }: { dataJson: string | null; at: number }): MarkTimes =>
   dataOf<{ times: MarkTimes }>(dataJson).times ??
-  Object.fromEntries(NAMES.map((name) => [name, at]))
+  Object.fromEntries(MARKS.map((name) => [name, at]))
 
 /**
  * What counts until the change has arrived, by `project/photo`. Also for photos that the phone
@@ -57,7 +57,7 @@ export async function waitingMarks(lib: Library, project?: string): Promise<Map<
 
 const withTimes = (link: LinkRow, times: MarkTimes): LinkRow => ({
   ...link,
-  ...Object.fromEntries(NAMES.filter((name) => !(name in times)).map((name) => [name, null])),
+  ...Object.fromEntries(MARKS.filter((name) => !(name in times)).map((name) => [name, null])),
 })
 
 /** Only what somebody has said on the phone. The rest stays as the server has it. */

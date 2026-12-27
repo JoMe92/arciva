@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AiState } from '../../../shared/api/ai'
 import AiSettings from '../AiSettings'
@@ -68,6 +68,19 @@ describe('AI', () => {
     expect(calls[0][0]).toMatch(/^PUT .*\/v1\/ai$/)
     expect(calls[0][1]).toEqual({ enabled: true, account: 'anna' })
     expect(calls[1][0]).toMatch(/^POST .*\/v1\/ai\/photos$/)
+  })
+
+  it('loads the lists again when it is switched, as they have its suggestions', async () => {
+    const { client } = show(<AiSettings />, ON)
+    const lists = [
+      ['imagehub-assets', 'all'],
+      ['ai-suggestions', 'project'],
+    ]
+    lists.forEach((key) => client.setQueryData(key, {}))
+    fireEvent.click(screen.getByRole('button', { name: 'Turn off AI' }))
+    await waitFor(() =>
+      lists.forEach((key) => expect(client.getQueryState(key)?.isInvalidated).toBe(true))
+    )
   })
 
   it('tells why photos wait', () => {

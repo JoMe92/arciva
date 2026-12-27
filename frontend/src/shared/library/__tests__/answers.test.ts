@@ -1,6 +1,34 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import recorded from '../../../../../backend/tests/fixtures/phone_library.json'
 import { FakePhone } from './fakePhone'
+
+interface Recorded {
+  photos: {
+    id: string
+    name: string
+    type: string
+    width: number
+    height: number
+    taken: string
+    added: string
+  }[]
+  questions: {
+    name: string
+    method: string
+    path: string
+    status: number
+    answer: unknown
+    body?: unknown
+  }[]
+}
+
+// Not a normal import: the build of the image also checks the types of the tests, and has no
+// folder `backend`.
+const FILES = Object.values(
+  import.meta.glob<Recorded>('../../../../../backend/tests/fixtures/phone_library.json', {
+    import: 'default',
+    eager: true,
+  })
+)
 
 /**
  * The local library answers like the real server. Both get the same questions, and the answers of
@@ -63,6 +91,9 @@ afterEach(() => {
 })
 
 it('answers like the server', async () => {
+  expect(FILES, 'phone_library.json').toHaveLength(1)
+  const [recorded] = FILES
+  expect(recorded.questions.length).toBeGreaterThan(0)
   for (const { id, name, type, width, height, taken, added } of recorded.photos)
     phone.photo({
       id,

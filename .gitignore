@@ -74,6 +74,9 @@ deploy/Caddyfile
 # Keys that sign the app for Android
 *.keystore
 
+# Written by .github/actions/native-module
+/native-wheel/
+
 # Written by tools/sbom
 /sbom/
 /mobile/android/**/*.lockfile

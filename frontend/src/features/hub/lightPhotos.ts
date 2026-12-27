@@ -16,6 +16,8 @@ const RETRY_AFTER_MS = 5_000
 
 const KINDS: ImageHubAssetType[] = ['JPEG', 'RAW', 'VIDEO']
 const IMPORT_DATE = 4
+/** Set by the local library of the app, see `shared/library/lists.ts`. */
+const ON_PHONE = 8
 
 /**
  * A photo of a list with hundreds of thousands of them. The list knows only what it needs
@@ -47,6 +49,9 @@ export class LightPhoto implements ImageHubAsset {
   get created_at() {
     return this.bits & IMPORT_DATE ? new Date(this.time).toISOString() : null
   }
+  get on_phone() {
+    return Boolean(this.bits & ON_PHONE)
+  }
   get is_paired() {
     return this.pair_id !== null
   }
@@ -56,6 +61,27 @@ export class LightPhoto implements ImageHubAsset {
     const photo = new LightPhoto(this.asset_id, this.time, this.bits, this.pair_id, this.projects)
     photo.details = details
     return photo
+  }
+
+  withId(id: string): LightPhoto {
+    const photo = new LightPhoto(id, this.time, this.bits, this.pair_id, this.projects)
+    photo.details = this.details && renamedPhoto(this.details, id)
+    return photo
+  }
+}
+
+/** The photo after its ID has changed, with the addresses of its pictures. */
+export function renamedPhoto(photo: ImageHubAsset, to: string): ImageHubAsset {
+  if (photo instanceof LightPhoto) return photo.withId(to)
+  const from = photo.asset_id
+  const next = (url?: string | null) => url?.replace(from, to) ?? url
+  return {
+    ...photo,
+    asset_id: to,
+    thumb_url: next(photo.thumb_url),
+    medium_url: next(photo.medium_url),
+    grid_url: next(photo.grid_url),
+    preview_url: next(photo.preview_url),
   }
 }
 
@@ -139,6 +165,8 @@ export function unpackPhotos(list: CompactPhotoList, memberOf?: string | null): 
 /** Photos that are shown without details, with the project whose ratings come first. */
 const wanted = new Map<LightPhoto, string | undefined>()
 const asked = new Set<LightPhoto>()
+/** Those whose details could not be loaded the last time. */
+const missed = new WeakSet<ImageHubAsset>()
 const listeners = new Set<() => void>()
 let running = 0
 let timer: number | undefined
@@ -168,7 +196,11 @@ function askForSome(): boolean {
         photos.forEach((photo) => wanted.delete(photo))
         return 0
       },
-      () => RETRY_AFTER_MS
+      () => {
+        photos.forEach((photo) => missed.add(photo))
+        listeners.forEach((listener) => listener())
+        return RETRY_AFTER_MS
+      }
     )
     .then((delay) => {
       photos.forEach((photo) => asked.delete(photo))
@@ -207,6 +239,10 @@ function subscribe(listener: () => void) {
     listeners.delete(listener)
   }
 }
+
+/** Whether nobody can say what this photo is, for example without a connection. */
+export const useIsMissed = (photo: ImageHubAsset) =>
+  useSyncExternalStore(subscribe, () => isUnknown(photo) && missed.has(photo))
 
 /** Loads the details of a tile as long as it is shown. */
 export function useKnownTile<T extends HubTile | undefined>(

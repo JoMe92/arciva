@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { changePairSettings, fetchPairSettings, PAIR_SETTINGS_KEY } from '../shared/api/settings'
 import { t } from '../shared/i18n'
+import Section from './Section'
+import SwitchRow from './SwitchRow'
 
 /** Shows RAW and JPEG of a shot as one photo, in the library and in all projects. */
 export default function PairSettings() {
@@ -18,27 +20,17 @@ export default function PairSettings() {
   })
   const enabled = change.isPending ? change.variables : (data?.stack_pairs ?? false)
   return (
-    <section className="space-y-3 border-t border-border pt-5">
-      <h3 className="text-[15px] font-semibold">{t('RAW and JPEG')}</h3>
-      <label className="flex min-h-control max-w-sm items-center justify-between gap-3 text-body">
-        {t('Stack RAW and JPEG pairs')}
-        <input
-          type="checkbox"
-          role="switch"
-          className="switch"
-          checked={enabled}
-          disabled={!data || change.isPending}
-          onChange={(event) => change.mutate(event.target.checked)}
-        />
-      </label>
-      <p className="text-caption text-text-muted">
-        {t('Both files of a shot are shown as one photo, in the library and in all projects.')}
-      </p>
-      {change.error ? (
-        <p role="alert" className="text-caption text-danger">
-          {change.error.message}
-        </p>
-      ) : null}
-    </section>
+    <Section
+      title={t('RAW and JPEG')}
+      hint={t('Both files of a shot are shown as one photo, in the library and in all projects.')}
+    >
+      <SwitchRow
+        label={t('Stack RAW and JPEG pairs')}
+        error={change.error?.message}
+        checked={enabled ?? false}
+        disabled={!data || change.isPending}
+        onChange={(stacked) => change.mutate(stacked)}
+      />
+    </Section>
   )
 }

@@ -24,7 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, photo_owner, schemas
 from ..originals import OriginalLost, OriginalsUnavailable
-from ..storage import PosixStorage
+from ..storage import PosixStorage, has_content
 from . import helpers, leases, photo_scan, raw_development, recognition_models
 from . import makings, renderings, thing_kinds
 from .derivatives import DERIVATIVE_SIZES, RAW_PREVIEW_VARIANT
@@ -252,7 +252,7 @@ async def _render_task(db: AsyncSession, held: Held) -> Task | None:
     if files is None:
         await leases.give_back(db, held)
         return None
-    if not all([await asyncio.to_thread(path.is_file) for path in files.values()]):
+    if not all([await asyncio.to_thread(has_content, path) for path in files.values()]):
         await leases.leave_to_server(db, held, "A file is missing.")
         return None
     return Task(await renderings.details_of(db, held), files)

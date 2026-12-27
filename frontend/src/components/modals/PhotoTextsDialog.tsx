@@ -2,9 +2,11 @@ import { useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { getAsset } from '../../shared/api/assets'
 import type { PhotoTextsChange } from '../../shared/api/hub'
+import Loading from '../Loading'
 import ModalShell from './ModalShell'
 import { t } from '../../shared/i18n'
 import { countPhotos } from '../../shared/countPhotos'
+import LoadFailed from '../LoadFailed'
 
 const FORM_ID = 'photo-texts-form'
 const EMPTY = { title: '', caption: '', copyright: '', keywords: '', remove: '' }
@@ -44,7 +46,7 @@ type Props = {
 export default function PhotoTextsDialog(props: Props) {
   const [first] = props.photoIds
   const single = props.photoIds.length === 1
-  const { data, error } = useQuery({
+  const { data, error, refetch } = useQuery({
     queryKey: ['photo-texts', first],
     queryFn: () => getAsset(first),
     enabled: single,
@@ -66,13 +68,11 @@ export default function PhotoTextsDialog(props: Props) {
   return (
     <ModalShell title={t('Title and keywords')} onClose={props.onClose}>
       {error ? (
-        <p role="alert" className="field-error">
+        <LoadFailed onRetry={refetch}>
           {t('The texts of the photo could not be loaded.')}
-        </p>
+        </LoadFailed>
       ) : (
-        <p role="status" className="field-hint">
-          {t('Loading…')}
-        </p>
+        <Loading>{t('Loading the texts…')}</Loading>
       )}
     </ModalShell>
   )

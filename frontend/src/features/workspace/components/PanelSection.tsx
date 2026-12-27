@@ -33,12 +33,12 @@ export function PanelSection({
         onClick={onToggle}
         className="flex min-h-11 items-center gap-2 px-4 text-left text-sm font-semibold text-[var(--text,#1F1E1B)] hover:bg-[var(--surface-subtle,#FBF7EF)] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
       >
-        <span className="text-[var(--text-muted,#6B645B)]">{icon}</span>
-        {label}
         <ChevronRightIcon
-          className={`ml-auto h-3.5 w-3.5 text-[var(--text-muted,#6B645B)] transition-transform ${open ? 'rotate-90' : ''}`}
+          className={`h-4 w-4 text-text-muted transition-transform ${open ? 'rotate-90' : ''}`}
           aria-hidden="true"
         />
+        <span className="text-text-muted">{icon}</span>
+        {label}
       </button>
       <div id={`${id}-content`} hidden={!open} className="px-4 pb-4 pt-1">
         {children}

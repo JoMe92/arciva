@@ -14,6 +14,7 @@ import io.github.jome92.arciva.backup.BackupSettings
 import io.github.jome92.arciva.backup.GalleryState
 import io.github.jome92.arciva.backup.PhoneLibrary
 import io.github.jome92.arciva.backup.PhoneMedia
+import io.github.jome92.arciva.backup.RuleOwners
 import io.github.jome92.arciva.backup.SourceFile
 import io.github.jome92.arciva.backup.FileOrigin
 import io.github.jome92.arciva.library.BackupLibrary
@@ -284,10 +285,35 @@ class LibraryTest {
         photo("b", scope = "https://x you")
         change("1", "a", scope = "https://x me")
         store.keepFact("https://x me", "n", "v")
+        photo("c", scope = "https://x:8080 me")
         store.moveScope("https://x me", "key me")
         assertEquals(listOf(1, 1), store.counts("key me").run { listOf(photos, waiting) })
         assertEquals("v", store.fact("key me", "n"))
-        assertEquals(1, store.counts("https://x you").photos)
+        // Otherwise it would be offered to the first account, as one of another server.
+        assertEquals(1, store.counts("key you").photos)
+        assertEquals(0, store.counts("https://x you").photos)
+        assertEquals(1, store.counts("https://x:8080 me").photos)
+        // A row that is there already stays as it is.
+        store.keepFact("https://x me", "n", "old")
+        store.moveScope("https://x me", "key me")
+        assertEquals("v", store.fact("key me", "n"))
+    }
+
+    @Test
+    fun marksHaveTheTimeOfTheOldestThatWaits() {
+        photo(ONE)
+        mark(ONE, "p", 4, "Red", "{\"exposure\":1}", 90)
+        fun note(id: String, project: String, data: String?, at: Int) = run(
+            "INSERT INTO changes (id, scope, kind, project, photo, dataJson, at) VALUES (?, '', 'phone-marks', ?, ?, ?, ?)", id, project, ONE, data, at,
+        )
+        assertNull(store.marks(ONE, "p")!!.markedAt)
+        note("1", "p", null, 50)
+        note("2", "q", null, 10)
+        assertEquals(50L, store.marks(ONE, "p")!!.markedAt)
+        note("3", "p", "{\"times\":{\"rating\":40,\"label\":30},\"base\":{\"rating\":1}}", 60)
+        assertEquals(30L, store.marks(ONE, "p")!!.markedAt)
+        note("4", "p", "broken", 70)
+        assertEquals(30L, store.marks(ONE, "p")!!.markedAt)
     }
 
     private class Sent(override val name: String) : SourceFile {
@@ -306,7 +332,7 @@ class LibraryTest {
         mark(ONE, "p", 4, "Blue", "{\"exposure\":1}", 1_766_600_000_000)
         val library: PhoneLibrary = BackupLibrary(store, "")
         val wish = library.wish(Sent("a.jpg"), "s", "p")!!
-        assertEquals(listOf(ONE, 4, "Blue", "none", true), listOf(wish.assetId, wish.marks?.rating, wish.marks?.colorLabel, wish.marks?.flag, wish.editsFollow))
+        assertEquals(listOf(ONE, 4, "Blue", null, true), listOf(wish.assetId, wish.marks?.rating, wish.marks?.colorLabel, wish.marks?.flag, wish.editsFollow))
         assertNull(library.wish(Sent("a.jpg"), "s", "q")!!.marks)
         assertNull(library.wish(Sent("b.jpg"), "t", "p"))
         assertEquals(mapOf(ONE to "s"), library.checksums(all = false))
@@ -403,8 +429,9 @@ class LibraryTest {
     @Test
     fun followsTheGalleryWithoutReadingAllOfIt() {
         assumeTrue(Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
-        val rules = BackupSettings(context).rules
-        BackupSettings(context).rules = emptyList()
+        val settings = BackupSettings(context)
+        val rules = settings.rulesFor(RuleOwners.PHONE)
+        settings.save(RuleOwners.PHONE, emptyList())
         for (permission in PhoneMedia.permissions()) {
             InstrumentationRegistry.getInstrumentation().uiAutomation.grantRuntimePermission(context.packageName, permission)
         }
@@ -437,7 +464,7 @@ class LibraryTest {
             assertFalse(refresh().whole)
         } finally {
             pictures.forEach { context.contentResolver.delete(it, null, null) }
-            BackupSettings(context).rules = rules
+            settings.save(RuleOwners.PHONE, rules)
         }
     }
 

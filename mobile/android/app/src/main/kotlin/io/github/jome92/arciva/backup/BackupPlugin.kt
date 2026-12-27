@@ -24,6 +24,7 @@ import io.github.jome92.arciva.offline.Offline
 import io.github.jome92.arciva.text
 import java.io.IOException
 import java.util.UUID
+import java.util.concurrent.Executors
 import org.json.JSONObject
 
 /** Lets the interface show and change the backup of the phone. */
@@ -49,13 +50,28 @@ import org.json.JSONObject
 class BackupPlugin : Plugin() {
     private val settings by lazy { BackupSettings(context) }
 
-    @PluginMethod
-    fun status(call: PluginCall) = call.resolve(status())
+    // It takes seconds with a large gallery and is asked for again and again. All plugins share
+    // one thread, so a change of the user would wait for it there.
+    private val states = Executors.newSingleThreadExecutor()
 
-    /** Asks for the photos of the phone, and for a notification while they are sent. */
+    @PluginMethod
+    fun status(call: PluginCall) = states.execute {
+        try {
+            call.resolve(status())
+        } catch (error: RuntimeException) {
+            call.reject("The state of the backup cannot be read.", error)
+        }
+    }
+
+    override fun handleOnDestroy() = states.shutdown()
+
+    /**
+     * Asks for the photos of the phone, and for a notification while they are sent. With `brief`,
+     * the answer is only whether the user agreed.
+     */
     @PluginMethod
     fun allow(call: PluginCall) {
-        if (PhoneMedia(context).isPermitted()) return call.resolve(status())
+        if (PhoneMedia(context).isPermitted()) return allowed(call)
         val alias = when {
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> "photos-33"
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q -> "photos-29"
@@ -75,7 +91,11 @@ class BackupPlugin : Plugin() {
 
     // The backup also works without the notification.
     @PermissionCallback
-    private fun afterNotifications(call: PluginCall) = bridge.execute { call.resolve(status()) }
+    private fun afterNotifications(call: PluginCall) = bridge.execute { allowed(call) }
+
+    private fun allowed(call: PluginCall) = call.resolve(
+        if (call.getBoolean("brief") == true) JSObject().put("permitted", PhoneMedia(context).isPermitted()) else status(),
+    )
 
     /** As before there were rules: it changes the first one. */
     @PluginMethod
@@ -83,28 +103,39 @@ class BackupPlugin : Plugin() {
         val mobileData = call.getBoolean("mobileData")
         val albums = call.getArray("albums")?.toList<String>()?.toSet()
         val enabled = call.getBoolean("enabled")
-        val rules = settings.rules
+        val account = viewer ?: throw Refused("Nobody is logged in.")
+        val rules = settings.rulesFor(account)
         if (mobileData != null || albums != null || (enabled == true && rules.isEmpty())) {
             val first = rules.firstOrNull() ?: Rule(BackupRules.FIRST, null, null, null, mobileData = false, from = null)
-            save(first.copy(albums = albums ?: first.albums, mobileData = mobileData ?: first.mobileData))
+            val changed = first.copy(albums = albums ?: first.albums, mobileData = mobileData ?: first.mobileData)
+            settings.save(account, withRule(rules, changed))
         }
         when (enabled) {
-            true -> connect()
-            false -> settings.disconnect()
+            true -> settings.connect(whoIsThere())
+            false -> settings.disconnect(account)
             null -> Unit
         }
     }
 
+    /** Answers with the ID only. The new state takes seconds with a large gallery. */
     @PluginMethod
-    fun saveRule(call: PluginCall) = answer(call) {
+    fun saveRule(call: PluginCall) {
+        val id = call.data.text("id")
+        val saved = id ?: UUID.randomUUID().toString()
+        answer(call, { JSObject().put("id", saved) }) { saveRule(call, id, saved) }
+    }
+
+    private fun saveRule(call: PluginCall, id: String?, savedId: String) {
         val given = call.data
-        val rules = settings.rules
-        val old = given.text("id")?.let { id -> rules.firstOrNull { it.id == id } ?: throw Refused("This rule is not there any more.") }
+        val account = viewer ?: throw Refused("Nobody is logged in.")
+        // A new rule begins a list of its own. The albums on offer only count once they are chosen.
+        val rules = if (id == null && settings.isOffer(account)) emptyList() else settings.rulesFor(account)
+        val old = id?.let { rules.firstOrNull { it.id == id } ?: throw Refused("This rule is not there any more.") }
         val project = given.text("project")
         // It becomes part of an address.
         if (project != null && !PROJECT.matches(project)) throw Refused("Unknown project")
         val rule = Rule(
-            old?.id ?: UUID.randomUUID().toString(),
+            savedId,
             call.getArray("albums")?.toList<String>()?.toSet() ?: old?.albums,
             project,
             given.text("title"),
@@ -114,33 +145,32 @@ class BackupPlugin : Plugin() {
         )
         // Rules that wait for a confirmation do not start because of another one.
         // Without a server, the rules say which albums are in the library of the phone.
-        if (rules.isEmpty() && Server.saved(context) != null) connect()
+        val starts = rules.isEmpty() && Server.saved(context) != null
+        // Whatever can fail comes first. Until the last line, the backup of somebody else goes on.
+        val saved = withRule(rules, rule)
+        if (starts && whoIsThere() != account) throw Refused("Somebody else is logged in now.")
         if (project != null && project != old?.project) {
-            // Rules that wait for a confirmation go to whoever is logged in.
-            for (account in setOfNotNull(settings.account, Offline.owner?.account)) {
-                val log = log(account)
-                log.forgetGone(project)
-                // If the user deletes it before the first run, it must not be created again.
-                if (call.getBoolean("projectExists") == true) log.keepMade(project)
-            }
+            val log = log(account)
+            log.forgetGone(project)
+            // If the user deletes it before the first run, it must not be created again.
+            if (call.getBoolean("projectExists") == true) log.keepMade(project)
         }
-        save(rule)
+        if (starts) settings.connect(account, saved) else settings.save(account, saved)
     }
 
     @PluginMethod
     fun removeRule(call: PluginCall) = answer(call) {
-        settings.rules = settings.rules.filterNot { it.id == call.getString("id") }
-        if (settings.rules.isEmpty()) settings.disconnect()
+        settings.remove(viewer ?: throw Refused("Nobody is logged in."), call.getString("id"))
     }
 
     /** The rules were made for another server or account. */
     @PluginMethod
-    fun confirmRules(call: PluginCall) = answer(call) { connect() }
+    fun confirmRules(call: PluginCall) = answer(call) { settings.connect(whoIsThere()) }
 
     private class Refused(message: String) : Exception(message)
 
     /** What runs at the moment still has the old settings, so it starts again. */
-    private fun answer(call: PluginCall, change: () -> Unit) {
+    private fun answer(call: PluginCall, reply: () -> JSObject = ::status, change: () -> Unit) {
         try {
             change()
         } catch (error: Refused) {
@@ -152,22 +182,24 @@ class BackupPlugin : Plugin() {
         }
         BackupSchedule.update(context)
         BackupSchedule.run(context, ExistingWorkPolicy.REPLACE)
-        call.resolve(status())
+        call.resolve(reply())
     }
 
-    private fun save(rule: Rule) {
+    /** Who uses the app now. Everything that the interface hears is for this account only. */
+    private val viewer get() = if (Server.saved(context) == null) RuleOwners.PHONE else Offline.owner?.account
+
+    private fun withRule(rules: List<Rule>, rule: Rule): List<Rule> {
         val media = PhoneMedia(context)
-        val photos = if (media.isPermitted()) media.photos() else emptyList()
-        settings.rules = BackupRules.save(settings.rules, rule, albumsOfCamera(photos))
+        return BackupRules.save(rules, rule, if (media.isPermitted()) media.cameraAlbums() else emptySet())
     }
 
     private fun albumsOfCamera(photos: List<PhonePhoto>) =
         photos.filter(PhonePhoto::isCamera).mapTo(mutableSetOf(), PhonePhoto::albumId)
 
     /** The photos go to whoever is logged in now. */
-    private fun connect() {
+    private fun whoIsThere(): String {
         val origin = Server.saved(context) ?: throw Refused("No server is chosen.")
-        val account = try {
+        return try {
             ArcivaApi(origin, WebCookies(origin)) { Server.check(context, origin) }.account()
         } catch (error: ApiError) {
             throw error
@@ -175,7 +207,6 @@ class BackupPlugin : Plugin() {
             // Without a connection, the phone still knows it. Each run asks the server again.
             Offline.owner?.account ?: throw error
         }
-        settings.connect(account)
     }
 
     private fun log(account: String) = BackupLog.of(context, Server.saved(context), account)
@@ -183,12 +214,13 @@ class BackupPlugin : Plugin() {
     /** Tries files again that failed. With a rule, it is the first backup that the user waits for. */
     @PluginMethod
     fun run(call: PluginCall) {
-        (settings.imports.map(ImportFolder::account) + settings.account + Offline.owner?.account)
-            .filterNotNull().distinct().forEach { log(it).forgetFailures() }
+        val account = viewer
+        account?.let { log(it).forgetFailures() }
         BackupSchedule.run(context, ExistingWorkPolicy.REPLACE)
         val rule = settings.rules.firstOrNull { it.id == call.getString("rule") }
-        if (rule != null && settings.enabled && PhoneMedia(context).isPermitted()) {
-            BackupTransfer.start(context, rule, waitingBytes(rule))
+        if (rule != null && account == settings.account && PhoneMedia(context).isPermitted()) {
+            val bytes = waitingBytes(rule)
+            if (bytes > 0) BackupTransfer.start(context, rule, bytes)
         }
         call.resolve(status())
     }
@@ -227,7 +259,7 @@ class BackupPlugin : Plugin() {
         // Some files have to be copied, and this is the thread of the interface.
         bridge.execute {
             // Whoever is logged in now, also if the backup is off or belongs to somebody else.
-            val account = Offline.owner?.account ?: settings.account ?: return@execute call.reject("Nobody is logged in.")
+            val account = Offline.owner?.account ?: return@execute call.reject("Nobody is logged in.")
             val choice = Rule(
                 "", emptySet(), call.getString("project"), call.getString("title"),
                 call.getBoolean("mobileData") ?: false, from = null,
@@ -241,30 +273,31 @@ class BackupPlugin : Plugin() {
     }
 
     private fun status(): JSObject {
-        val rules = settings.rules
-        val answer = JSObject()
-            .put("enabled", settings.enabled)
-            .put("mobileData", rules.any(Rule::mobileData))
-            .put("problem", settings.problem)
-            .put("completedAt", settings.completedAt)
+        val account = viewer
         val files = BackupFiles(context, settings)
         val permitted = files.media.isPermitted()
-        answer.put("permitted", permitted)
+        val backup = files.of(account, Server.saved(context))
+        val seen = backup.seen
+        val (rules, enabled) = seen
+        val answer = JSObject()
+            .put("enabled", enabled)
+            // Whose rules these are. Null until this account has turned the backup on.
+            .put("account", if (enabled) account else JSONObject.NULL)
+            .put("othersBackup", seen.othersBackup)
+            .put("offer", seen.isOffer)
+            .put("mobileData", rules.any(Rule::mobileData))
+            .put("problem", seen.problem)
+            .put("completedAt", seen.completedAt)
+            .put("permitted", permitted)
 
-        val origin = Server.saved(context)
-        val account = settings.account ?: Offline.owner?.account ?: settings.imports.lastOrNull()?.account
-        val log = log(account.orEmpty())
-        val entries = if (account == null) emptyMap() else log.entries()
-        val photos = files.photos()
-        val queue = files.queue(photos, if (permitted) rules else emptyList(), origin, account)
-        val conditions = Conditions(settings.enabled, permitted, settings.problem, networkOf(context))
-        val ofRule = queue.files.groupBy(Queued::rule)
-        val camera = albumsOfCamera(photos)
+        val queue = backup.queue
+        val conditions = Conditions(enabled, permitted, seen.problem, networkOf(context))
+        val camera = albumsOfCamera(backup.photos)
         answer.put(
             "rules",
             JSArray(
                 rules.map { rule ->
-                    val count = BackupCount.of(ofRule[rule.id].orEmpty(), entries, log)
+                    val count = backup.of(rule)
                     JSObject().put("id", rule.id).put("albums", JSArray(rule.albums ?: camera))
                         .put("mobileData", rule.mobileData)
                         .put("project", rule.project ?: JSONObject.NULL).put("title", rule.title ?: JSONObject.NULL)
@@ -274,26 +307,27 @@ class BackupPlugin : Plugin() {
                         .put("failed", failures(count.failed)).put("leftOut", queue.leftOut[rule.id] ?: 0)
                         .put("lastAt", count.lastAt)
                         .put("waitsFor", conditions.waitsFor(rule.mobileData, count.waiting) ?: JSONObject.NULL)
-                        .put("projectGone", rule.project?.let(log::isGone) ?: false)
+                        .put("projectGone", rule.project?.let(backup::isGone) ?: false)
                 },
             ),
         )
         // Without the permission, Android shows only what the app has copied from cards.
         if (!permitted && queue.files.isEmpty()) return answer
 
-        val albums = photos.groupBy(PhonePhoto::albumId).map { (id, inside) ->
+        val albums = backup.photos.groupBy(PhonePhoto::albumId).map { (id, inside) ->
             val rule = BackupRules.of(rules, id, inside.first().isCamera)
             JSObject().put("id", id).put("name", inside.first().albumName).put("photos", inside.size)
                 // Without rules, it is the proposal for the first one.
                 .put("chosen", rule != null || (rules.isEmpty() && inside.first().isCamera))
                 .put("rule", rule?.id)
         }
-        val all = BackupCount.of(queue.files, entries, log)
-        BackupWork.progress?.let {
+        val all = backup.all
+        val progress = BackupWork.progress?.takeIf { it.account == account }
+        progress?.let {
             answer.put("sending", JSObject().put("name", it.name).put("sent", it.sent).put("size", it.size))
         }
         // The server says its limit only with a file that is too large.
-        val limit = all.tooLarge.firstNotNullOfOrNull { entries[it.key]?.reason?.let { reason -> LIMIT.find(reason) } }
+        val limit = all.tooLarge.firstNotNullOfOrNull { backup.entries[it.key]?.reason?.let { reason -> LIMIT.find(reason) } }
         limit?.let { answer.put("limitBytes", it.groupValues[1].toLong() * 1024 * 1024) }
         return answer
             .put("albums", JSArray(albums))
@@ -302,7 +336,7 @@ class BackupPlugin : Plugin() {
             .put("failed", failures(all.failed))
             .put("tooLarge", JSArray(all.tooLarge.map { JSObject().put("name", it.name).put("size", it.size) }))
             .put("uncovered", queue.uncovered)
-            .put("running", BackupWork.turn.isTaken)
+            .put("running", BackupWork.turn.isTaken && (progress != null || enabled))
     }
 
     private fun failures(failed: List<Pair<SourceFile, String>>) =

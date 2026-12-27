@@ -1,0 +1,62 @@
+name: CI cache
+
+# A pull request sees only its own caches and those of `develop` and `main`. Without this
+# workflow, each one would build the native module and download all packages again, and the
+# copies would push each other out. Releases do not use them.
+on:
+  push:
+    branches: [ main, develop ]
+    paths:
+      - 'native/**'
+      - 'backend/requirements*.txt'
+      - 'packaging/requirements.txt'
+      - '.github/actions/native-module/**'
+      - '.github/workflows/ci-cache.yml'
+  schedule:
+    # The computers of GitHub get a new Rust or Python every few weeks.
+    - cron: '23 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-cache-${{ github.ref }}
+
+jobs:
+  fill:
+    name: ${{ matrix.runner }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # Those of desktop.yml. backend-ci.yml fills its own on every push.
+        runner: [ubuntu-24.04, ubuntu-24.04-arm, windows-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # On a schedule, GitHub starts it for `main`, but pull requests need `develop`.
+          ref: ${{ github.event_name == 'schedule' && 'develop' || github.ref }}
+          persist-credentials: false
+      # The same values as in desktop.yml, or the name of the cache is another one.
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        id: python
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: |
+            backend/requirements.txt
+            backend/requirements-tests.txt
+            packaging/requirements.txt
+      - name: Download the packages
+        if: steps.python.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          pip download --require-hashes --dest "$RUNNER_TEMP/packages" \
+            -r backend/requirements.txt -r backend/requirements-tests.txt \
+            -r packaging/requirements.txt
+      - uses: ./.github/actions/native-module
+        with:
+          cache: 'true'
+          install: 'false'

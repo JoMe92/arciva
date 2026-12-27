@@ -11,14 +11,17 @@ Edits belong to the project. In another project, the same photo can look differe
 - **Saving:** Arciva saves by itself. The header shows **Saving…** and then **Saved**. Without a connection, your edits and ratings stay on this device, even if you close the page. The header then says how many photos are not saved yet, and Arciva sends them as soon as it can. If you edited the same photo on another device meanwhile, the later edit counts, and the other one is kept as a version of the photo. `Ctrl`+`S` sends them at once.
 - **Undo and redo:** `Ctrl`+`Z` and `Ctrl`+`Shift`+`Z`.
 - **Before and after:** hold the compare button or `B`. For both side by side, press the button next to it or `Y`, and drag the line.
-- **Histogram:** press the button at the edge of the photo or `H`. It shows how much of the photo is dark (left) or bright (right), and what part is pure black or white. **Mark in photo** (`J`) shows these places: red where highlights have lost their detail, blue where shadows have.
+- **Zoom:** double-click a place in the photo or press `Z` to see it at 100 %, where every pixel of the photo is one of the screen. A photo that is hardly larger than the screen is shown at 2.5 times its size instead. Do it again for the whole photo. `+` and `-`, the mouse wheel and the buttons on the photo zoom in steps.
+- **Histogram:** it is above the tools, with how the photo was taken. `H` hides it. On a phone, the button beside **Undo** shows it on the photo. It shows how much of the photo is dark (left) or bright (right), and what part is pure black or white. **Mark in photo** (`J`) shows these places: red where highlights have lost their detail, blue where shadows have.
 - **Enter a value:** click or tap the number next to a slider, type, and press `Enter`. `Esc` keeps the old value.
+- **Fine steps:** hold `Alt` while you drag a slider, and it moves ten times slower. If you reached it with `Tab`, the arrow keys move it, with `Shift` by ten steps and with `Alt` by a tenth of one.
 - **Reset one value:** press the arrow next to the number. It is there as soon as the value is changed.
-- **Several photos:** select them and switch on **Edit all … selected photos** in the **Edit** tab. Your next changes then apply to all of them, and the line below says to how many. **Reset** above the tools, on a phone at the end, then removes the edits of all these photos, and a message offers **Undo**. In the grid, you see the result on all thumbnails while you move a slider.
+- **Reset everything:** **Reset all** above the tools, on a phone at the end, removes all edits of the photo with its crop. The development of a scan stays. A message offers **Undo**.
+- **Several photos:** select them and switch on **Edit all … selected photos** in the **Edit** tab. Your next changes then apply to all of them, and the line below says to how many. **Reset … photos** then removes the edits of all these photos. In the grid, you see the result on all thumbnails while you move a slider.
 - **Copy edits:** press `C` on the finished photo, select others, and press `V`. Both are also above the tools and under **Actions** below the photos, on a phone in the menu **⋮**. A message says how many photos have changed and offers **Undo**. Crop, geometry and repairs of the other photos stay.
 - **Copy only some edits:** press `Shift`+`V` instead, or choose **Paste some edits…** in the same place, and tick what you want to transfer, for example only the colours, or the crop as well. All other edits of the photos stay as they are.
 
-Scans of negatives and slides have their own tools, which come before these: see [Film studio](film.md).
+Scans of negatives and slides have one more tool, **Film development**, which comes before all others, in the part **Light**. It is hidden until you switch on **Analog photography** in the menu **⋮**, see [Analog photography](film.md).
 
 ## Automatic corrections
 
@@ -28,28 +31,39 @@ Scans of negatives and slides have their own tools, which come before these: see
 
 | Tool | What you can change |
 | --- | --- |
-| **Exposure** | Exposure (up to ±2 stops), contrast, highlights, shadows, whites and blacks (the brightest and the darkest tones), and brightness, which leaves black and white as they are. |
+| **Exposure** | Exposure (up to ±4 stops), contrast, highlights, shadows, whites and blacks (the brightest and the darkest tones), and brightness, which leaves black and white as they are. |
 | **Color** | Temperature, tint, vibrance, saturation. |
 | **Crop & Align** | Aspect ratio, frame, angle, and straightening. Drag the frame, then confirm with `Enter`, or cancel with `Esc`. |
 | **Looks** | Finished styles: Vivid, Warm, Faded and Mono, plus your own. You see each on your photo, and choose how strong it is. |
 | **Profile** | Only for RAW photos: the look of the camera, on which all other edits build. See [RAW photos](raw.md#choose-a-camera-profile). |
 | **Lookup Table** | The colours of a `.cube` file or of another style, with a strength. See [Lookup tables](color-profiles.md#lookup-tables). |
 | **Levels** | Which tones become black, middle and white, for all colours or for one channel. |
-| **Curves** | Brightness curve for all colours, or for red, green and blue alone. **Light** changes the brightness and keeps the colours. |
+| **Curves** | Brightness curve for all colours, or for red, green and blue alone. **Light** changes the brightness and keeps the colours. Press on the line and drag to bend it. Below, you can enter the values of the chosen point or delete it. |
 | **HSL** | Hue, saturation and luminance of eight colours, for example only the blue of the sky. |
 | **Point Color** | Only the colours similar to one that you tap in the photo. See [Change a single colour](#change-a-single-colour). |
 | **Black & White** | A photo in shades of gray. For each of eight colours you choose how bright it becomes. |
 | **Color Grading** | A colour for the dark, the middle and the bright tones, or for all, chosen on a colour wheel. |
-| **Split Toning** | One colour for the shadows and one for the highlights, and the balance between them. |
-| **Detail & Denoise** | Sharpening, on request only at edges, texture (below 0 it smooths skin), clarity, dehaze, noise reduction for brightness and colour, and removing purple and green fringes at edges. |
+| **Split Toning** | One colour for the shadows and one for the highlights. Only for photos that have it from before, because **Color Grading** does the same and more. |
+| **Detail & Denoise** | Sharpening, on request only at edges, texture (below 0 it smooths skin), clarity (below 0 it softens the photo), dehaze, noise reduction for brightness and colour, and removing purple and green fringes at edges. |
 | **Grain** | Film grain: amount, and fine, medium or coarse. |
 | **Vignette** | Darker or lighter corners: amount, midpoint, roundness, feather. |
 | **Geometry** | Correct leaning lines and the distortion of a lens. |
 | **Versions** | Several developments of the same photo, each with a name. See [Versions of a photo](#versions-of-a-photo). |
 
-The tools are in six parts: **Light**, **Color**, **Crop**, **Detail**, **Looks**, and **Retouch** (on a phone **Local**, with the layers). Arciva remembers on this device where you were and which tools are open. A dot beside a name shows that you have changed something there.
+The tools are in six parts:
 
-A tool with changes has two more buttons beside its name: hold the eye to see the photo without this tool, or press the arrow to reset it.
+| Part | Tools |
+| --- | --- |
+| **Light** | Film development (for scans), Exposure, Levels, Curves |
+| **Color** | Color, Profile, HSL, Point Color, Black & White, Color Grading, Split Toning |
+| **Crop** | Crop & Align, Geometry |
+| **Detail** | Detail & Denoise, Grain, Vignette |
+| **Looks** | Looks, Lookup Table, Versions |
+| **Retouch**, on a phone **Local** | [Repairs](#retouch-remove-heal-clone-and-dust), on a phone also the [layers](#layers-change-only-a-part) |
+
+Arciva remembers on this device where you were and which tools are open. A dot beside a name shows that you have changed something there.
+
+A tool with changes has two more buttons beside its name: hold the eye to see the photo without this tool, or press the arrow to reset it. **Crop & Align** only has the arrow. **Exposure** and **Color** also have **Auto**, see [Automatic corrections](#automatic-corrections).
 
 A good order is profile (for RAW photos), crop, exposure, colour, and details last.
 
@@ -88,7 +102,7 @@ On a computer, the layers are at the top of **Edit** and stay there while you sc
 | **Color** | All places with the colour that you tap. |
 | **Object** | What you tap in the photo, such as a person or a car. Tap again to add places, or choose **Take away**. **Smaller** and **Larger** switch between a part and the whole. |
 
-3. Use the other tools as usual. They change only the chosen layer. Those with a coloured edge work on it, and the gray ones are only for the whole photo. **Photo**, below the layers, leads back to the whole photo.
+3. Use the other tools as usual. They change only the chosen layer. Those with a coloured edge work on it, and the gray ones are only for the whole photo. **Photo**, below the layers, leads back to the whole photo. On a phone, only the tools that work on a layer are shown then, and **Whole photo** above them leads back.
 
 In the list, the layer on top lies on the others. The check mark shows or hides a layer, the small picture is its mask, and a dot says that it changes something. Drag a layer by its dots to move it, and double-click its name to change it. **⋮** has the rest: duplicate, invert or clear the mask, copy the mask of another layer, delete.
 

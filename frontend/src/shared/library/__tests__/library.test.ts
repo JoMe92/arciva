@@ -11,15 +11,21 @@ const [ONE, TWO, THREE] = ['1111', '2222', '3333'].map(idOf)
 let phone: FakePhone
 let server: FakeServer
 
+let closeLast = async () => {}
+
 /** The page as after a start of the app. */
 async function start(account = 'account') {
+  // Timers of the page before would still send something.
+  await closeLast()
+  server.account = account
   phone.forgetPage()
   vi.resetModules()
   const library = await import('../index')
   library.startLibrary()
+  closeLast = library.closeLibrary
   const { send, NO_CONNECTION } = await import('../../api/send')
   const box = await import('../../saving/outbox')
-  await library.openLibrary(account)
+  await library.openLibrary(account, 'me@example.com')
   await library.lookAtGallery()
   const ask = async (path: string, method = 'GET', body?: unknown) => {
     const answer = await send(path, {
@@ -41,7 +47,8 @@ beforeEach(() => {
   server = new FakeServer()
   server.project(P)
 })
-afterEach(() => {
+afterEach(async () => {
+  await closeLast()
   phone.remove()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
@@ -126,7 +133,7 @@ describe('lists of server and phone', () => {
       )
       expect(found).toEqual(all.slice(offset).map((id) => idOf(id.slice(0, 8))))
       expect([...bytes(body.kinds)]).toEqual(
-        all.slice(offset).map((_, index) => ((index + offset) % 3 === 1 ? 0 : 1))
+        all.slice(offset).map((_, index) => ((index + offset) % 3 === 1 ? 8 : 1))
       )
       expect([...new Uint32Array(bytes(body.members).buffer)]).toEqual(
         all.slice(offset).map((_, index) => index)
@@ -237,6 +244,23 @@ describe('changes of photos of the phone', () => {
     expect(await waitingChanges()).toEqual([])
     expect(changes()).toEqual([])
     expect(events).toContainEqual({ type: 'saved', projectId: Q, assetIds: [ONE] })
+  })
+
+  it('are shown although the phone does not know yet that the upload has ended', async () => {
+    const { ask } = await start()
+    await ask(...rate(P, [ONE], 5))
+    await ask(...edit(P, ONE, GRAIN))
+    // The server has the photo, but its answer to the phone was lost.
+    server.photo(ONE, JUNE, { project: P })
+    const shown = { id: ONE, rating: 5, metadata_state: { edits: { quick_fix: GRAIN } } }
+    const { body } = await ask(`/v1/projects/${P}/assets?sort=newest`)
+    expect(body).toHaveLength(1)
+    expect(body).toMatchObject([shown])
+    expect(await ask(`/v1/assets/${ONE}?project_id=${P}`)).toMatchObject({
+      body: { rating: 5, metadata_state: { edits: { quick_fix: GRAIN } } },
+    })
+    const page = await ask(`/v1/image-hub/assets?limit=10&project_id=${P}`)
+    expect(page.body.assets).toMatchObject([{ asset_id: ONE, rating: 5 }])
   })
 
   it('go to the photo that counts if the server had the file from a computer', async () => {
@@ -496,13 +520,19 @@ describe('whose library it is', () => {
     server.photo(ONE, JUNE)
     phone.uploaded(ONE)
     const real = fetch
+    // The first one may be asked again before it goes on.
     let goOn: (() => void) | undefined
+    const mayGoOn = new Promise<void>((done) => (goOn = done))
+    let waits = false
     vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
-      if (/assets:link/.test(url)) await new Promise<void>((done) => (goOn = done))
+      if (/assets:link/.test(url)) {
+        waits = true
+        await mayGoOn
+      }
       return real(url, init)
     })
     const sending = sendLibrary()
-    await vi.waitFor(() => expect(goOn).toBeTruthy())
+    await vi.waitFor(() => expect(waits).toBe(true))
     await closeLibrary()
     goOn!()
     await sending
@@ -592,6 +622,39 @@ describe('changes that wait', () => {
     expect(localStorage).toHaveLength(0)
     expect(next.box.waitingMarks(P, THREE)).toEqual({ rating: 1 })
     expect(changes('marks')).toHaveLength(2)
+  })
+
+  it('are put together if the file of the app could not be read once', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    server.photo(TWO, JUNE, { project: P })
+    server.offline = true
+    const first = await start()
+    first.box.noteServerPhotos(P, [{ id: TWO, rating: 1 }] as never)
+    first.box.queueMarks(P, [TWO], { rating: 5 })
+    await vi.waitFor(() => expect(changes('marks')).toHaveLength(1))
+    phone.failure = Object.assign(new Error('storage'), { code: 'storage' })
+    const second = await start().catch(() => null)
+    const box = second?.box ?? (await import('../../saving/outbox'))
+    box.queueMarks(P, [TWO], { picked: true })
+    phone.failure = null
+    const third = await start()
+    expect(third.box.waitingMarks(P, TWO)).toEqual({ rating: 5, picked: true, rejected: false })
+    const rows = phone.rows<{ dataJson: string }>('SELECT dataJson FROM changes')
+    expect(rows.map(({ dataJson }) => JSON.parse(dataJson))).toMatchObject([
+      { marks: { rating: 5, picked: true }, base: { rating: 1 } },
+    ])
+  })
+
+  it('are put together if two photos have become one', async () => {
+    server.offline = true
+    const insert = phone.db.prepare(
+      "INSERT INTO changes (id, scope, kind, project, photo, dataJson, at) VALUES (?, 'server account', 'marks', ?, ?, ?, ?)"
+    )
+    insert.run('1', P, TWO, JSON.stringify({ marks: { rating: 5 } }), 10)
+    insert.run('2', P, TWO, JSON.stringify({ marks: { picked: true } }), 20)
+    const { box } = await start()
+    expect(box.waitingMarks(P, TWO)).toEqual({ rating: 5, picked: true, rejected: false })
+    expect(changes('marks')).toHaveLength(1)
   })
 
   it('belong to their account', async () => {

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import SegmentedChoice from '../../../components/SegmentedChoice'
+import SwitchRow from '../../../components/SwitchRow'
 import {
   MAX_POINT_COLORS,
   type GradingPart,
@@ -12,7 +13,9 @@ import {
   type QuickFixLevelsState,
 } from '../quickFixState'
 import type { LocalEdits } from '../layers/useLocalEdits'
+import { useShownTones } from '../shownPixels'
 import { ColorWheel } from './ColorWheel'
+import { ToneCurves } from './PhotoTonesPanel'
 import { QuickFixGroup } from './QuickFixGroup'
 import { formatSigned, SliderControl, type SliderEvents } from './QuickFixSlider'
 import { useRemembered } from '../../../shared/hooks/useRemembered'
@@ -33,6 +36,8 @@ const LEVEL_CHANNELS: { value: LevelChannel; label: string }[] = [
   { value: 'blue', label: t('Blue') },
 ]
 const tone = (value: number) => String(Math.round(value * 255))
+const isUnchanged = ({ black, gamma, white, outBlack, outWhite }: LevelRange) =>
+  [black, gamma - 1, white - 1, outBlack, outWhite - 1].every((part) => Math.abs(part) < 1e-3)
 /** Black always stays a little below white. */
 const GAP = 0.02
 
@@ -48,6 +53,7 @@ export function LevelsTool({
     'master'
   )
   const range = state[channel]
+  const { open, tones } = useShownTones()
   const set = (change: Partial<LevelRange>) =>
     onChange((prev) => ({ ...prev, [channel]: { ...prev[channel], ...change } }))
   const common = { disabled, format: tone, steps: 255, min: 0, max: 1, ...sliderEvents }
@@ -57,10 +63,18 @@ export function LevelsTool({
         <SegmentedChoice
           label={t('Channel of the levels')}
           name="levels-channel"
-          options={LEVEL_CHANNELS}
+          options={LEVEL_CHANNELS.map((option) => ({
+            ...option,
+            changed: !isUnchanged(state[option.value]),
+          }))}
           value={channel}
           onChange={setChannel}
         />
+        {open ? (
+          <div className="overflow-hidden rounded-field bg-photo-backdrop">
+            <ToneCurves tones={tones} only={channel === 'master' ? undefined : channel} />
+          </div>
+        ) : null}
         <SliderControl
           {...common}
           label={t('Black point')}
@@ -123,19 +137,12 @@ export function BlackWhiteTool({
   return (
     <QuickFixGroup name="Black & White" title={t('Black & White')}>
       <div className="space-y-4">
-        <label className="flex min-h-control items-center gap-2.5 text-body">
-          <input
-            type="checkbox"
-            checked={state.enabled}
-            disabled={disabled}
-            onChange={(event) => {
-              const enabled = event.target.checked
-              onChange((prev) => ({ ...prev, enabled }))
-            }}
-            className="accent-primary"
-          />
-          {t('Show in black and white')}
-        </label>
+        <SwitchRow
+          label={t('Show in black and white')}
+          checked={state.enabled}
+          disabled={disabled}
+          onChange={(enabled) => onChange((prev) => ({ ...prev, enabled }))}
+        />
         {state.enabled ? (
           <>
             <p className="field-hint">{t('How bright each color becomes.')}</p>
@@ -186,7 +193,10 @@ export function ColorGradingTool({
         <SegmentedChoice
           label={t('Tones to color')}
           name="grading-part"
-          options={PARTS}
+          options={PARTS.map((option) => ({
+            ...option,
+            changed: state[option.value].saturation > 1e-3 || state[option.value].luminance !== 0,
+          }))}
           value={part}
           onChange={setPart}
         />

@@ -1,3 +1,4 @@
+import ViewSegments from '../../../components/ViewSegments'
 import { PhoneIcon } from '../../../shared/icons/PhoneIcon'
 import SourceSelect from '../../../components/SourceSelect'
 import React, { useState, useRef, useEffect, useCallback, useLayoutEffect } from 'react'
@@ -38,12 +39,18 @@ import LogoutIcon from '../../../shared/icons/LogoutIcon'
 import ShortcutsDialog from '../../../components/ShortcutsDialog'
 import { OverflowMenu, type OverflowMenuItem } from '../../../components/OverflowMenu'
 import StoneTrailLogo from '../../../components/StoneTrailLogo'
-import { useTheme } from '../../../shared/theme'
 import { countLabel } from '../../hub/utils'
 import { ClearFiltersButton } from '../../../components/ActiveFilters'
 import SaveStatus from '../../../components/SaveStatus'
 import { WorkspaceFilterControls, ColorTag } from '../types'
-import { apart, photoItems, shareItems, usable, type PhotoActions } from './photoActions'
+import {
+  apart,
+  photoItems,
+  shareItems,
+  slideshowLabel,
+  usable,
+  type PhotoActions,
+} from './photoActions'
 import PhotoFinderFields from './PhotoFinderFields'
 import { OverlayDialog, CountBadge, StarIcon } from './Common'
 import { COLOR_MAP } from '../utils'
@@ -82,8 +89,9 @@ export function TopBar({
   keepOnPhone,
   onPhonePhotos,
   onUndo,
-  filmStudio = false,
-  onToggleFilmStudio,
+  analogTools = false,
+  onToggleAnalogTools,
+  onDevelopFilm,
   onCompare,
   onSlideshow,
   photoPosition,
@@ -122,9 +130,12 @@ export function TopBar({
   onPhonePhotos?: () => void
   /** Phones have no undo key; the Edit panel has its own buttons. */
   onUndo?: () => void
-  /** Whether the tools for scans of film are open. */
-  filmStudio?: boolean
-  onToggleFilmStudio?: () => void
+  /** Whether the tools for scans of film are offered. */
+  analogTools?: boolean
+  /** Undefined if the server cannot remember it. */
+  onToggleAnalogTools?: () => void
+  /** Turns the selected scans into photos. */
+  onDevelopFilm?: () => void
   /** Undefined unless the selected photos can be compared. */
   onCompare?: () => void
   /** Undefined while there are no photos to show. */
@@ -143,7 +154,6 @@ export function TopBar({
   const filtersButtonRef = useRef<HTMLButtonElement | null>(null)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
   const [filtersAnchorRect, setFiltersAnchorRect] = useState<DOMRect | null>(null)
-  const { mode, setPreference } = useTheme()
 
   const syncFiltersAnchor = useCallback(() => {
     if (!filtersButtonRef.current) return
@@ -238,24 +248,16 @@ export function TopBar({
   const room = useRoomBesideAgent()
   // Before the name of the project is cut to a few letters.
   const roomy = usePageFrom(1400)
+  const wide = usePageFrom(1680)
   const canExport = selectedCount > 0
 
   const shares = shareItems(actions)
+  /** As on the start page, where there is room for it. */
+  const settingsInHeader = !compact && !narrow
   /** A phone shows what belongs to the open photo, and the rest over all photos. */
   const photoOpen = compact && photoPosition !== undefined
 
   const allItems: OverflowMenuItem[] = [
-    ...(compact && onToggleFilmStudio
-      ? [
-          {
-            key: 'film-studio',
-            label: t('Film studio'),
-            icon: <FilmIcon className="h-5 w-5" />,
-            onSelect: onToggleFilmStudio,
-            checked: filmStudio,
-          },
-        ]
-      : []),
     ...(compact && onUndo
       ? [
           {
@@ -273,6 +275,17 @@ export function TopBar({
             label: t('Auto'),
             icon: <WandIcon className="h-5 w-5" />,
             onSelect: () => onQuickFix('all'),
+            disabled: !canExport,
+          },
+        ]
+      : []),
+    ...(compact && onDevelopFilm
+      ? [
+          {
+            key: 'develop-film',
+            label: t('Develop film scans'),
+            icon: <FilmIcon className="h-5 w-5" />,
+            onSelect: onDevelopFilm,
             disabled: !canExport,
           },
         ]
@@ -308,10 +321,7 @@ export function TopBar({
     {
       key: 'slideshow',
       shortcut: 'S',
-      label:
-        selectedCount > 1
-          ? t('Slideshow of {selectedCount} photos', { selectedCount })
-          : t('Slideshow'),
+      label: slideshowLabel(actions),
       icon: <PlayIcon className="h-5 w-5" aria-hidden="true" />,
       onSelect: () => onSlideshow?.(),
       disabled: !onSlideshow,
@@ -325,7 +335,7 @@ export function TopBar({
           {
             key: 'stack',
             separated: true,
-            label: t('Stack RAW pairs'),
+            label: t('Stack RAW and JPEG pairs'),
             icon: <StackIcon className="h-5 w-5" />,
             onSelect: () => onToggleStackPairs(!stackPairsEnabled),
             disabled: stackTogglePending,
@@ -340,6 +350,17 @@ export function TopBar({
       onSelect: () => onNextAfterRatingChange?.(!nextAfterRating),
       checked: nextAfterRating,
     },
+    ...(onToggleAnalogTools
+      ? [
+          {
+            key: 'analog',
+            label: t('Analog photography'),
+            icon: <FilmIcon className="h-5 w-5" />,
+            onSelect: onToggleAnalogTools,
+            checked: analogTools,
+          },
+        ]
+      : []),
     ...(compact
       ? []
       : [
@@ -352,13 +373,17 @@ export function TopBar({
             onSelect: () => setShortcutsOpen(true),
           },
         ]),
-    {
-      key: 'settings',
-      separated: compact,
-      label: t('Settings'),
-      icon: <SettingsIcon className="h-5 w-5" />,
-      onSelect: onOpenSettings,
-    },
+    ...(settingsInHeader
+      ? []
+      : [
+          {
+            key: 'settings',
+            separated: compact,
+            label: t('Settings'),
+            icon: <SettingsIcon className="h-5 w-5" />,
+            onSelect: onOpenSettings,
+          },
+        ]),
     ...(photoOpen
       ? []
       : [
@@ -404,12 +429,12 @@ export function TopBar({
         onBlur={handleBlur}
         disabled={renamePending}
         aria-label={t('Project name')}
-        className="h-10 w-full max-w-md rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-4 text-sm font-semibold text-[var(--text,#1F1E1B)] focus:outline-none focus:ring-2 focus:ring-focus"
+        className="field field--search field--compact max-w-md font-semibold"
       />
       {renameError ? (
         <span
           role="alert"
-          className="absolute left-0 top-full z-10 mt-1 rounded-lg bg-[var(--surface,#FFFFFF)] px-2 py-1 text-xs text-[var(--danger,#C73A37)] shadow"
+          className="field-error absolute left-0 top-full z-10 rounded-lg bg-surface px-2 py-1 shadow"
         >
           {renameError}
         </span>
@@ -484,7 +509,7 @@ export function TopBar({
               >
                 <FilterIcon className="h-5 w-5" aria-hidden="true" />
                 {filterCount ? (
-                  <span className="absolute -right-0.5 -top-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-semibold text-primary-contrast">
+                  <span className="badge badge--news absolute -right-0.5 -top-0.5">
                     {filterCount}
                   </span>
                 ) : null}
@@ -504,14 +529,8 @@ export function TopBar({
     )
   }
 
-  const viewButtonClasses = (target: 'grid' | 'detail') =>
-    `inline-flex h-9 ${narrow ? 'w-14' : 'w-[72px]'} items-center justify-center text-[13px] font-medium transition-colors ${
-      view === target
-        ? 'bg-[var(--sand-100,#F3EBDD)] text-[var(--text,#1F1E1B)]'
-        : 'text-[var(--text-muted,#6B645B)] hover:text-[var(--text,#1F1E1B)]'
-    }`
   const pillLabel = narrow ? 'sr-only' : undefined
-  const pillClasses = `${narrow ? 'min-w-9 px-2' : 'px-4'} inline-flex h-9 flex-shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-[13px] font-medium text-[var(--text,#1F1E1B)] transition-colors hover:border-[var(--text-muted,#6B645B)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50`
+  const pillClasses = `btn btn--secondary btn--compact whitespace-nowrap ${narrow ? 'min-w-9 px-2' : ''}`
 
   return (
     <header className="z-40 flex-shrink-0 border-b border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)]">
@@ -525,7 +544,7 @@ export function TopBar({
             type="button"
             onClick={onBack}
             data-testid="topbar-back"
-            className="whitespace-nowrap rounded-lg px-1 font-medium transition-colors hover:text-[var(--text,#1F1E1B)]"
+            className="btn btn--plain btn--compact px-2"
           >
             {t('Projects')}
           </button>
@@ -553,46 +572,15 @@ export function TopBar({
             />
           </label>
         ) : null}
-        <div
-          role="group"
-          aria-label={t('View')}
-          className="inline-flex flex-shrink-0 items-center overflow-hidden rounded-full border border-[var(--border,#E1D3B9)]"
-        >
-          <button
-            type="button"
-            className={`${viewButtonClasses('grid')} border-r border-[var(--border,#E1D3B9)]`}
-            onClick={() => onChangeView('grid')}
-            aria-pressed={view === 'grid'}
-            data-testid="topbar-view-grid"
-          >
-            {t('Grid')}
-          </button>
-          <button
-            type="button"
-            className={viewButtonClasses('detail')}
-            onClick={() => onChangeView('detail')}
-            aria-pressed={view === 'detail'}
-            data-testid="topbar-view-detail"
-          >
-            {t('Detail')}
-          </button>
-        </div>
-        {onToggleFilmStudio ? (
-          <button
-            type="button"
-            onClick={onToggleFilmStudio}
-            aria-pressed={filmStudio}
-            aria-label={t('Film studio')}
-            title={t('Film studio: develop scans of negatives and slides (N)')}
-            className={`${pillClasses} max-2xl:w-9 max-2xl:px-0 ${
-              filmStudio ? 'border-[var(--primary,#A56A4A)]! bg-[var(--sand-100,#F3EBDD)]!' : ''
-            }`}
-            data-testid="topbar-film-studio"
-          >
-            <FilmIcon className="h-4 w-4" />
-            <span className="max-2xl:hidden">{t('Film studio')}</span>
-          </button>
-        ) : null}
+        <ViewSegments
+          label={t('View')}
+          options={[
+            { value: 'grid', label: t('Grid'), testId: 'topbar-view-grid' },
+            { value: 'detail', label: t('Detail'), testId: 'topbar-view-detail' },
+          ]}
+          value={view}
+          onChange={onChangeView}
+        />
         <button
           type="button"
           ref={filtersButtonRef}
@@ -605,11 +593,7 @@ export function TopBar({
         >
           <FilterIcon className="h-4 w-4" aria-hidden="true" />
           <span className={pillLabel}>{t('Filters')}</span>
-          {filterCount ? (
-            <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-semibold text-primary-contrast">
-              {filterCount}
-            </span>
-          ) : null}
+          {filterCount ? <span className="badge badge--news">{filterCount}</span> : null}
         </button>
         {onCompare && !narrow ? (
           <button
@@ -625,12 +609,24 @@ export function TopBar({
         {onQuickFix ? (
           <OverflowMenu
             label={t('Automatic corrections')}
-            items={AUTO_ACTIONS.map(({ key, label }) => ({
-              key,
-              label,
-              separated: key === 'all',
-              onSelect: () => onQuickFix(key),
-            }))}
+            items={[
+              ...AUTO_ACTIONS.map(({ key, label }) => ({
+                key: key as string,
+                label,
+                separated: key === 'all',
+                onSelect: () => onQuickFix(key),
+              })),
+              ...(onDevelopFilm
+                ? [
+                    {
+                      key: 'develop-film',
+                      label: t('Develop film scans'),
+                      separated: true,
+                      onSelect: onDevelopFilm,
+                    },
+                  ]
+                : []),
+            ]}
             trigger={{
               content: (
                 <>
@@ -675,6 +671,18 @@ export function TopBar({
           />
         ) : null}
         <AgentButton compact={!roomy} />
+        {settingsInHeader ? (
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            className={`${pillClasses} ${wide ? '' : 'w-9 px-0!'}`}
+            aria-label={t('Settings')}
+            title={t('Settings')}
+          >
+            <SettingsIcon className="h-4 w-4" aria-hidden="true" />
+            {wide ? t('Settings') : null}
+          </button>
+        ) : null}
         <OverflowMenu items={menuItems} />
       </div>
       {dialogs}
@@ -714,21 +722,6 @@ function WandIcon(props: React.SVGProps<SVGSVGElement>) {
   )
 }
 
-function MoonIcon(props: React.SVGProps<SVGSVGElement>) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      strokeLinejoin="round"
-      {...props}
-    >
-      <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z" />
-    </svg>
-  )
-}
-
 export function FiltersDialog({
   controls,
   onReset,
@@ -741,11 +734,7 @@ export function FiltersDialog({
   anchorRect?: DOMRect | null
 }) {
   const showButton = (className: string) => (
-    <button
-      type="button"
-      onClick={onClose}
-      className={`h-11 rounded-full bg-[var(--primary,#A56A4A)] px-5 text-[13px] font-semibold text-[var(--primary-contrast,#FFFFFF)] ${className}`}
-    >
+    <button type="button" onClick={onClose} className={`btn btn--primary ${className}`}>
       {controls.resultCount === null
         ? t('Show photos')
         : controls.resultCount
@@ -766,15 +755,15 @@ export function FiltersDialog({
           <button
             type="button"
             onClick={onReset}
-            className="h-11 px-2 text-[13px] font-medium text-[var(--river-500,#6B7C7A)] hover:underline lg:h-9"
+            className="btn btn--plain btn--compact whitespace-nowrap"
           >
-            {t('Reset')}
+            {t('Clear all')}
           </button>
           {/* A phone on its side has no height to spare for a footer. */}
-          {showButton('hidden short:block')}
+          {showButton('hidden short:inline-flex')}
         </>
       }
-      footer={showButton('w-full lg:h-9')}
+      footer={showButton('w-full')}
       anchorRect={anchorRect}
     >
       {controls.dateFilterActive ? (
@@ -788,7 +777,7 @@ export function FiltersDialog({
                 controls.clearDateFilter()
                 onClose()
               }}
-              className="font-medium text-[var(--river-500,#6B7C7A)] hover:underline"
+              className="btn btn--plain btn--compact"
             >
               {t('Clear')}
             </button>
@@ -809,72 +798,59 @@ export function FiltersDialog({
           </div>
           <ColorFilter value={controls.filterColor} onChange={controls.setFilterColor} />
         </div>
-        <div className="grid grid-cols-2 gap-2 text-[13px]">
-          <label className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--border,#E1D3B9)] px-4 lg:min-h-9">
-            <input
-              type="checkbox"
-              checked={controls.showJPEG}
-              onChange={(event) => controls.setShowJPEG(event.target.checked)}
-              className="accent-[var(--text,#1F1E1B)]"
-            />
+        <div className="flex flex-wrap gap-2" role="group" aria-label={t('Type')}>
+          <FilterChip on={controls.showJPEG} onChange={controls.setShowJPEG}>
             {'JPEG'}
-          </label>
-          <label className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--border,#E1D3B9)] px-4 lg:min-h-9">
-            <input
-              type="checkbox"
-              checked={controls.showRAW}
-              onChange={(event) => controls.setShowRAW(event.target.checked)}
-              className="accent-[var(--text,#1F1E1B)]"
-            />
+          </FilterChip>
+          <FilterChip on={controls.showRAW} onChange={controls.setShowRAW}>
             {'RAW'}
-          </label>
-          <label className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--border,#E1D3B9)] px-4 lg:min-h-9">
-            <input
-              type="checkbox"
-              checked={controls.showVideos}
-              onChange={(event) => controls.setShowVideos(event.target.checked)}
-              className="accent-[var(--text,#1F1E1B)]"
-            />
+          </FilterChip>
+          <FilterChip on={controls.showVideos} onChange={controls.setShowVideos}>
             {t('Videos')}
-          </label>
-          <label className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--border,#E1D3B9)] px-4 lg:min-h-9">
-            <input
-              type="checkbox"
-              checked={controls.showExports}
-              onChange={(event) => controls.setShowExports(event.target.checked)}
-              className="accent-[var(--text,#1F1E1B)]"
-            />
+          </FilterChip>
+          <FilterChip on={controls.showExports} onChange={controls.setShowExports}>
             {t('Exports')}
-          </label>
-          {controls.hasPhonePhotos || controls.source ? (
-            <SourceSelect
-              label={t('Phone photos')}
-              value={controls.source}
-              onChange={controls.setSource}
-              className="min-h-11 rounded-full border border-border bg-surface px-4 lg:min-h-9"
-            />
-          ) : null}
-          <label className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--border,#E1D3B9)] px-4 lg:min-h-9">
-            <input
-              type="checkbox"
-              checked={controls.onlyPicked}
-              onChange={(event) => controls.setOnlyPicked(event.target.checked)}
-              className="accent-[var(--text,#1F1E1B)]"
-            />
-            {t('Picks only')}
-          </label>
-          <label className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--border,#E1D3B9)] px-4 lg:min-h-9">
-            <input
-              type="checkbox"
-              checked={controls.hideRejected}
-              onChange={(event) => controls.setHideRejected(event.target.checked)}
-              className="accent-[var(--text,#1F1E1B)]"
-            />
-            {t('Hide rejects')}
-          </label>
+          </FilterChip>
         </div>
+        <div className="flex flex-wrap gap-2">
+          <FilterChip on={controls.onlyPicked} onChange={controls.setOnlyPicked}>
+            {t('Picks only')}
+          </FilterChip>
+          <FilterChip on={controls.hideRejected} onChange={controls.setHideRejected}>
+            {t('Hide rejects')}
+          </FilterChip>
+        </div>
+        {controls.hasPhonePhotos || controls.source ? (
+          <SourceSelect
+            label={t('Phone photos')}
+            value={controls.source}
+            onChange={controls.setSource}
+            className="field field--compact"
+          />
+        ) : null}
       </div>
     </OverlayDialog>
+  )
+}
+
+function FilterChip({
+  on,
+  onChange,
+  children,
+}: {
+  on: boolean
+  onChange: (on: boolean) => void
+  children: React.ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={() => onChange(!on)}
+      className="chip max-lg:min-h-control"
+    >
+      {children}
+    </button>
   )
 }
 
@@ -887,21 +863,13 @@ function MinStarRow({
 }) {
   const stars = [0, 1, 2, 3, 4, 5] as const
   return (
-    <div
-      className="flex overflow-hidden rounded-full border border-[var(--border,#E1D3B9)]"
-      role="group"
-      aria-label={t('Minimum rating')}
-    >
+    <div className="flex gap-1.5" role="group" aria-label={t('Minimum rating')}>
       {stars.map((s) => (
         <button
           key={s}
           type="button"
           aria-pressed={value === s}
-          className={`inline-flex h-11 flex-1 items-center justify-center gap-0.5 text-[13px] font-medium lg:h-9 ${
-            value === s
-              ? 'bg-[var(--sand-100,#F3EBDD)] text-[var(--text,#1F1E1B)]'
-              : 'text-[var(--text-muted,#6B645B)]'
-          }`}
+          className="chip min-w-0 flex-1 justify-center gap-0.5 px-1 max-lg:min-h-control"
           onClick={() => onChange(s)}
           aria-label={
             s === 0 ? t('Any rating') : count(s, 'At least {n} star', 'At least {n} stars')
@@ -938,7 +906,7 @@ function ColorFilter({
     'None',
   ]
   return (
-    <div className="flex flex-wrap gap-1" role="group" aria-label={t('Color label')}>
+    <div className="flex flex-wrap gap-2" role="group" aria-label={t('Color label')}>
       {options.map((option) => (
         <button
           key={option}
@@ -947,18 +915,10 @@ function ColorFilter({
           aria-label={option === 'None' ? t('No color label') : colorName(option)}
           title={option === 'None' ? t('No color label') : colorName(option)}
           onClick={() => onChange(option)}
-          className={`inline-flex h-11 min-w-11 items-center justify-center rounded-full border text-[13px] font-medium lg:h-9 lg:min-w-9 ${
-            value === option ? 'border-[var(--text,#1F1E1B)]' : 'border-transparent'
-          } ${option === 'Any' ? 'px-3' : ''}`}
+          className={option === 'Any' ? 'chip max-lg:min-h-control' : 'color-swatch lg:h-9 lg:w-9'}
+          style={option === 'Any' ? undefined : { backgroundColor: COLOR_MAP[option] }}
         >
-          {option === 'Any' ? (
-            t('Any')
-          ) : (
-            <span
-              className="h-6 w-6 rounded-full border border-[var(--border-strong,#C8BFAF)] lg:h-5 lg:w-5"
-              style={{ backgroundColor: COLOR_MAP[option] }}
-            />
-          )}
+          {option === 'Any' ? t('Any') : null}
         </button>
       ))}
     </div>

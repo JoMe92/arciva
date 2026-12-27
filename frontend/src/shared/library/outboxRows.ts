@@ -1,4 +1,4 @@
-import type { Entry, KeptChanges } from '../saving/outbox'
+import { together, type Entry, type KeptChanges } from '../saving/outbox'
 import type { Library } from './library'
 import { NEW_ID, parts, type Step } from './rows'
 
@@ -60,13 +60,18 @@ export const keptChanges = (lib: Library): KeptChanges => ({
        WHERE scope = ? AND kind IN ('edits', 'marks') ORDER BY at, id`,
       lib.scope
     )
-    // Two photos that became one can have two rows. The later one counts.
-    const kept = new Map(rows.map(entryOf).map((entry) => [keyOf(entry), entry]))
-    const newer = fromBrowser
-      .map((entry) => ({ ...entry, assetId: lib.idOf(entry.assetId) }))
-      .filter((entry) => (kept.get(keyOf(entry))?.at ?? -1) < entry.at)
-    await lib.write(newer.flatMap((entry) => steps(lib, entry)))
-    for (const entry of newer) kept.set(keyOf(entry), entry)
+    const kept = new Map<string, Entry>()
+    const different = new Set<string>()
+    const add = (entry: Entry, isNew: boolean) => {
+      const key = keyOf(entry)
+      const other = kept.get(key)
+      kept.set(key, other ? together(other, entry) : entry)
+      if (other || isNew) different.add(key)
+    }
+    // Two photos that became one can have two rows.
+    for (const row of rows) add(entryOf(row), false)
+    for (const entry of fromBrowser) add({ ...entry, assetId: lib.idOf(entry.assetId) }, true)
+    await lib.write([...different].flatMap((key) => steps(lib, kept.get(key)!)))
     return [...kept.values()]
   },
   async save(changed, removed) {

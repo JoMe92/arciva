@@ -35,12 +35,12 @@ With `http://`, others in the network can read your password and photos on the w
 
 ### Back up the photos of the phone
 
-1. Open the menu **⋮** and choose **This phone**, then **Set up the backup**.
+1. Open the menu **⋮** of the library and choose **This phone**, then **Set up the backup**. Allow Arciva to see all photos.
 2. Choose the albums. At first, it is only the camera.
 3. Choose a **project**, or make a new one. In a project you can rate and edit the photos. Without one, they only go to your library.
-4. Choose **Save**, and allow Arciva to see all photos.
+4. Choose **Save**.
 
-New photos and videos are then sent by themselves, also while the app is closed. Until then, they are in your library with **On phone** or **Waits for Wi-Fi**.
+New photos and videos are then sent by themselves, also while the app is closed. Until then, they are in your library with **On phone** or **Waits for Wi-Fi**, and you can [work with them already](#photos-that-only-the-phone-has).
 
 **Several rules.** With **Add rule**, other albums can go to another project. An album belongs to one rule. Each rule has two choices of its own:
 
@@ -51,15 +51,57 @@ You can also begin at a project: choose **Photos of this phone** in its menu **�
 
 **This phone** shows for each rule how many photos are backed up, how many wait and why, and which ones could not be sent. It also counts photos that belong to no rule, and files that are larger than your server accepts. A first backup of many photos takes several days, or one evening if you leave Arciva open.
 
+You may swipe Arciva away from the list of recent apps, and the backup goes on. Only **Force stop** in the settings of Android ends it, until you open Arciva again.
+
 - Photos you delete in Arciva stay on the phone, and are not sent again.
 - If you delete the project of a rule, new photos go to your library, and the rule asks for another project.
 - If you take a photo out of a project and later set up a new phone with the same photos and a rule for this project, the photo is put into it again.
-- After a change of the server or the account, the rules wait until you turn on the backup again.
+- After a change to another server, the rules wait until you turn on the backup again, and you have to choose their projects again.
+- Other people can use the app on the same phone, see [Several accounts on one phone](#several-accounts-on-one-phone).
 - **Free up space** deletes photos from the phone that are safely on the server. Arciva checks each one right before. Needs Android 11 or later.
+
+### Photos that only the phone has
+
+You do not have to wait for the backup. Photos of the albums you have chosen are in your library at once, with **On phone** on their picture. Add them to a project to rate and edit them. Your stars and edits follow by themselves as soon as the server has the photo and Arciva is open.
+
+Some things need the server, and are not offered for such a photo until it has arrived:
+
+- **Auto**, turning, masks and retouching, and developing film
+- date, place, title and keywords, stacks, and merging photos
+- galleries, printing, contact sheets and films. These windows say how many photos they leave out.
+
+Good to know:
+
+- **Editing** such photos needs Android 10 or later. You can rate them on every phone.
+- **RAW photos** show the picture that the camera has put into the file, and Arciva says how large it is if it is small. The server develops the file itself, so colours and details can change a little when it has arrived.
+- **Videos** can be rated. **Play in the gallery** opens them in the gallery of the phone.
+- **Export:** if one of the photos is only on the phone, the phone makes the files itself, as JPEG with up to 24 megapixels. Photos of the server among them have up to 2048 pixels.
+- To remove or delete a photo that only the phone has, use the gallery of the phone.
+
+**This phone** also shows what needs your attention:
+
+| Card | Meaning |
+| --- | --- |
+| **Changes that wait** | Stars and edits that your server does not have yet, with the reason. **Free up space** leaves these photos on the phone. |
+| **Changed by another app** | Another app has saved a photo anew that you had rated or edited. **Take over** gives the new picture the stars, edits and projects of the old one, **Delete edits** begins anew. |
+| **Photos that are gone** | They are not in the gallery any more, and the server never got them. If they come back, their stars and edits are still there. **Remove from Arciva…** deletes them for good. |
+| **In the trash of Arciva** | Restore them in the [trash](library.md#trash) to have them backed up again. |
+| **Deleted in Arciva** | They stay on the phone and are not sent again. To have one back, choose it under **Import photos** in a project. |
+| **Photos of another server** | From the time before you changed the server. **Take over** copies projects, stars and edits to the new one, and they are sent with the photos. With **Begin empty** they stay locked on the phone, and you can still take them over later. Only photos from the time with the same email are shown. |
+
+If you use another email on the new server, choose **Take over photos of another login…** at the end of the page, and enter the email of before.
 
 ### Work without a connection
 
-Open a project, and choose **Keep on this phone** in its menu **⋮**. Leave Arciva open until everything is loaded. Without a connection, you can then look at the photos, rate and edit them, and export them as JPEG. Your changes are sent when the server is back.
+Open a project, and choose **Keep on this phone** in its menu **⋮**. Leave Arciva open until everything is loaded. Without a connection, you can then look at the photos, rate and edit them, and export them as JPEG. Your changes are sent when the server is back. **Remove from this phone** in the same menu ends this.
+
+Photos that you have looked at before often open as well. The app keeps about 2 GB of them, the newest ones, and clears up when it starts.
+
+While there is no connection, a sign on each photo and project says whether it is worth opening:
+
+- **Phone with a check mark:** opens from this phone. For a project, this means all its photos.
+- **Cloud:** opens only with the server. Videos always need it, and so do photos that were backed up from this phone but not opened in Arciva yet. You still find those in the gallery of the phone.
+- **A project without a sign:** some of its photos open. The signs inside show which ones.
 
 ### Import a memory card
 
@@ -68,6 +110,19 @@ Connect the card or drive to the phone, open **Import** in a project, and choose
 ### Lock the app
 
 **Settings → General → Lock Arciva on this phone** asks for your fingerprint, face or the code of the phone when you open Arciva, and after a minute away.
+
+### Several accounts on one phone
+
+Several people can take turns in the app, each with an account of their own. Only one of them can have the backup: the photos of the phone go to that account, and only while it is logged in.
+
+- Each account has its own rules. Nobody sees the projects of another account, what it has backed up, or which files failed. Everybody sees the names of the albums, as they belong to the phone.
+- If you turn on the backup for your account, that of the other one waits until they turn it on again. Arciva says so before.
+
+**If two accounts have used the app from v0.50.0 to v0.52.0 on one phone:** these versions had one backup for both. The second account saw how many photos were backed up and the names of files that failed. It could change the albums and the network, or turn the backup off. If it turned the backup on for itself, photos of the chosen albums went to its library from then on. Install the new version of the app, and then:
+
+1. Log in with the account that should get the photos, and open **This phone**. **Back up new photos and videos** has to be on.
+2. Look at each rule: the albums, and whether mobile data may be used. **Change** corrects them.
+3. Photos that went to the library of the other account stay there. Look there, and delete what does not belong there.
 
 ### Update or remove the app
 
@@ -79,7 +134,7 @@ Connect the card or drive to the phone, open **Import** in a project, and choose
 
 Installing requires an `https://` address. If yours starts with `http://`, ask whoever runs the server to set up [an encrypted connection](../installation.md#use-it-from-a-phone-or-another-computer).
 
-- **Android (Chrome):** open Arciva and accept the offer to install it, or choose **Install app** in the browser menu.
+- **Android (Chrome):** open Arciva and accept the offer to install it, or choose **Install app** in the browser menu. After **Not now**, the offer waits in the settings of Arciva under **General**.
 - **iPhone and iPad (Safari):** tap **Share**, then **Add to Home Screen**.
 
 Arciva needs a connection to the server then. Without one, it opens, but does not show new photos.
@@ -105,11 +160,11 @@ To work with several photos, choose **Select** in the grid and tap them. The bar
 
 ## Get photos from the phone into Arciva
 
-- **In the app for Android:** open **Import** in a project and choose **From this device**. You can close the app afterwards. The photos are sent like those of the backup, with mobile data only if the rule of the project allows it.
+- **In the app for Android:** open **Import** in a project and choose **From this device**. You can close the app afterwards. The photos are sent like those of the backup, with mobile data only if the rule of the project allows it. If the project has no rule, they wait for Wi-Fi.
 - **In a browser, or into the library:** keep Arciva open until the upload is done, because phones stop apps in the background.
 - **By itself:** with the [backup of the app for Android](#back-up-the-photos-of-the-phone).
 - **From other apps (Android, if Arciva is installed in one of the two ways):** share photos in your gallery and choose **Arciva**. It asks where the photos should go before it imports them.
 
 ## Get photos out
 
-Export up to ten photos and choose **Share** to send them to a messenger or save them in your gallery.
+Export up to ten photos and choose **Share or save to photos** to send them to a messenger or save them in your gallery.

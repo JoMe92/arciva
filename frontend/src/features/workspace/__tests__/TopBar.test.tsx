@@ -162,11 +162,11 @@ describe('TopBar layout', () => {
       'Turn upright',
       'Change capture date',
       'Title and keywords',
-      'Add to project…',
+      'Add 3 photos to project…',
       'New project from 3 photos…',
       'Remove from project',
       'Move to trash',
-      'Stack RAW pairs',
+      'Stack RAW and JPEG pairs',
       'Next photo after rating',
       'Settings',
       'User guide',
@@ -194,7 +194,7 @@ describe('TopBar layout', () => {
     expect(screen.getByRole('menuitem', { name: 'Move to trash' })).toBeInTheDocument()
     expect(screen.getByRole('menuitem', { name: 'Settings' })).toBeInTheDocument()
     expect(screen.queryByRole('menuitem', { name: 'Log out' })).toBeNull()
-    expect(screen.queryByRole('menuitemcheckbox', { name: 'Stack RAW pairs' })).toBeNull()
+    expect(screen.queryByRole('menuitemcheckbox', { name: 'Stack RAW and JPEG pairs' })).toBeNull()
   })
 
   it('has a menu for sharing on a desktop, and leaves the photos to the bar below', () => {
@@ -212,6 +212,40 @@ describe('TopBar layout', () => {
     expect(onPrint).toHaveBeenCalledOnce()
   })
 
+  it('says how many photos it takes, also while only one of them is selected', () => {
+    const props = { onSlideshow: vi.fn(), onPrint: vi.fn(), onShareGallery: vi.fn() }
+    render(
+      <ThemeProvider>
+        <TopBar {...baseProps} {...props} view="grid" selectedCount={1} shownCount={23} />
+      </ThemeProvider>
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Share and print' }))
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      'Print 1 photo',
+      'Share gallery of 23 photos',
+    ])
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+    expect(screen.getByRole('menuitem', { name: 'Slideshow of 23 photos' })).toBeInTheDocument()
+  })
+
+  it.each([
+    [1440, true],
+    [1100, false],
+  ])('has the settings in the header where there is room (%s px)', (width, inHeader) => {
+    vi.stubGlobal('innerWidth', width)
+    const onOpenSettings = vi.fn()
+    render(
+      <ThemeProvider>
+        <TopBar {...baseProps} view="grid" onOpenSettings={onOpenSettings} />
+      </ThemeProvider>
+    )
+    if (!inHeader) fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+    fireEvent.click(screen.getByRole(inHeader ? 'button' : 'menuitem', { name: 'Settings' }))
+    expect(onOpenSettings).toHaveBeenCalledOnce()
+    vi.unstubAllGlobals()
+  })
+
   it('resets the filters from the header where there is no row for them', () => {
     const onResetFilters = vi.fn()
     const bar = (resetInHeader: boolean) => (
@@ -227,9 +261,9 @@ describe('TopBar layout', () => {
       </ThemeProvider>
     )
     const { rerender } = render(bar(false))
-    expect(screen.queryByRole('button', { name: 'Clear all filters' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Clear all' })).toBeNull()
     rerender(bar(true))
-    fireEvent.click(screen.getByRole('button', { name: 'Clear all filters' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Clear all' }))
     expect(onResetFilters).toHaveBeenCalledOnce()
   })
 
@@ -250,7 +284,12 @@ describe('TopBar layout', () => {
     const names = Array.from(screen.getByRole('menu').querySelectorAll('button')).map(
       (item) => item.textContent
     )
-    expect(names).toEqual(['Stack RAW pairs', 'Next photo after rating', 'Settings', 'User guide'])
+    expect(names).toEqual([
+      'Stack RAW and JPEG pairs',
+      'Next photo after rating',
+      'Settings',
+      'User guide',
+    ])
   })
 
   it('starts one automatic correction', () => {
@@ -281,28 +320,46 @@ describe('TopBar layout', () => {
   })
 })
 
-it('switches the film studio on and off', () => {
+it('shows the tools for film only to those who want them', () => {
   mockMatchMedia()
-  const onToggleFilmStudio = vi.fn()
-  const bar = (layout: 'desktop' | 'mobile', filmStudio: boolean) => (
+  const onToggleAnalogTools = vi.fn()
+  const onDevelopFilm = vi.fn()
+  const bar = (layout: 'desktop' | 'mobile', analogTools: boolean) => (
     <ThemeProvider>
       <TopBar
         {...baseProps}
         view="grid"
         layout={layout}
-        filmStudio={filmStudio}
-        onToggleFilmStudio={onToggleFilmStudio}
+        selectedCount={2}
+        onQuickFix={vi.fn()}
+        analogTools={analogTools}
+        onToggleAnalogTools={onToggleAnalogTools}
+        onDevelopFilm={analogTools ? onDevelopFilm : undefined}
       />
     </ThemeProvider>
   )
   const { rerender } = render(bar('desktop', false))
-  const button = screen.getByRole('button', { name: 'Film studio' })
-  expect(button).toHaveAttribute('aria-pressed', 'false')
-  fireEvent.click(button)
-  expect(onToggleFilmStudio).toHaveBeenCalledTimes(1)
+  fireEvent.click(screen.getByRole('button', { name: 'Automatic corrections' }))
+  expect(screen.queryByRole('menuitem', { name: 'Develop film scans' })).toBeNull()
+  fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+  fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+  const choice = screen.getByRole('menuitemcheckbox', { name: 'Analog photography' })
+  expect(choice).toHaveAttribute('aria-checked', 'false')
+  fireEvent.click(choice)
+  expect(onToggleAnalogTools).toHaveBeenCalledTimes(1)
 
+  rerender(bar('desktop', true))
+  fireEvent.click(screen.getByRole('button', { name: 'Automatic corrections' }))
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Develop film scans' }))
+  expect(onDevelopFilm).toHaveBeenCalledTimes(1)
+
+  // Phones have both in one menu.
   rerender(bar('mobile', true))
   fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
-  fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Film studio' }))
-  expect(onToggleFilmStudio).toHaveBeenCalledTimes(2)
+  expect(screen.getByRole('menuitemcheckbox', { name: 'Analog photography' })).toHaveAttribute(
+    'aria-checked',
+    'true'
+  )
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Develop film scans' }))
+  expect(onDevelopFilm).toHaveBeenCalledTimes(2)
 })

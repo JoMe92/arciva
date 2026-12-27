@@ -39,8 +39,10 @@ class BackupRun(
         val rounds = mutableMapOf<String, Int>()
         while (true) {
             val entries = memory.entries()
+            // Asked again in each round, as an upload takes its photo out of it.
+            val missing = library?.checksums(all = false)?.values?.toSet().orEmpty()
             val waiting = queue().filter { file ->
-                (file.mobileData || !mobile) && BackupQueue.isWaiting(file, entries[file.key], memory) &&
+                (file.mobileData || !mobile) && BackupQueue.isWaiting(file, entries[file.key], memory, missing) &&
                     // Nobody pays for a file that is sent again and again because of an error.
                     (rounds["${file.key} ${file.version}"] ?: 0) < ROUNDS
             }
@@ -89,6 +91,13 @@ class BackupRun(
         private const val ROUNDS = 3
         private val REFUSED = setOf(400, 404, 409, 422)
         private const val AT_ONCE = 1_000
+
+        /**
+         * These projects may belong to another account. As if they had been made already, nobody
+         * creates them with a name from there. If this account does not have one, its photos go into
+         * the library of this account, and the rule asks for a project.
+         */
+        fun doubt(memory: BackupMemory, projects: Set<String>) = projects.forEach(memory::keepMade)
 
         /**
          * Tells the server once which photos from before came from this phone. An older server

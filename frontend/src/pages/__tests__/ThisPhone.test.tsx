@@ -37,6 +37,7 @@ beforeEach(() => {
   calls = []
   status = {
     enabled: true,
+    account: 'user',
     mobileData: false,
     permitted: true,
     completedAt: 0,
@@ -51,7 +52,7 @@ beforeEach(() => {
     nativePromise: async (plugin: string, method: string, options: Record<string, unknown>) => {
       if (plugin !== 'ArcivaBackup') return {}
       calls.push([method, options])
-      return status
+      return method === 'saveRule' ? { id: options.id ?? 'r2' } : status
     },
   }
   vi.stubGlobal(
@@ -213,17 +214,82 @@ it('says what to do if the user does not allow the photos', async () => {
 })
 
 it('starts the first backup of a new rule as a transfer of its own', async () => {
-  const answer = (app.Capacitor as { nativePromise: (...args: unknown[]) => unknown }).nativePromise
-  Object.assign(app.Capacitor as object, {
-    nativePromise: (plugin: string, method: string, options: object) => {
-      if (method === 'saveRule')
-        status = { ...status, rules: [rule(), rule({ id: 'r2', albums: ['2'], waiting: 3 })] }
-      return answer(plugin, method, options)
-    },
-  })
   show()
   fireEvent.click(await screen.findByRole('button', { name: 'Add rule' }))
   fireEvent.click(screen.getByRole('checkbox', { name: /Screenshots/ }))
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(calls).toContainEqual(['run', { rule: 'r2' }]))
+})
+
+it('closes the dialog of a rule without waiting for the count of its photos', async () => {
+  show()
+  fireEvent.click(await screen.findByRole('button', { name: 'Add rule' }))
+  // The gallery is large: from now on, the state does not come.
+  const answer = (app.Capacitor as { nativePromise: (...args: unknown[]) => unknown }).nativePromise
+  Object.assign(app.Capacitor as object, {
+    nativePromise: (plugin: string, method: string, options: { brief?: boolean }) =>
+      method === 'saveRule' || options.brief
+        ? answer(plugin, method, options)
+        : new Promise(() => {}),
+  })
+  fireEvent.click(screen.getByRole('checkbox', { name: /Camera/ }))
+  fireEvent.click(screen.getByRole('checkbox', { name: /Screenshots/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  // It is there at once, and the other rule has lost its album.
+  expect(screen.getByRole('region', { name: 'Only back up' })).toHaveTextContent(
+    'Camera, Screenshots'
+  )
+  expect(screen.getByRole('region', { name: 'Everyday' })).toHaveTextContent('No album')
+})
+
+const anotherAccount = () => {
+  // What the app says while somebody else backs up this phone.
+  status = {
+    ...status,
+    enabled: false,
+    account: null,
+    othersBackup: true,
+    rules: [rule({ project: null, title: null, done: 0, waiting: 10, waitsFor: 'not-connected' })],
+  }
+}
+
+it('offers the albums of another account without its projects', async () => {
+  anotherAccount()
+  show()
+  expect(await screen.findByText(/^Another account backs up this phone/)).toBeInTheDocument()
+  expect(screen.getByRole('switch')).not.toBeChecked()
+  expect(screen.queryByText(/Everyday/)).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Add rule' }))
+  const dialog = within(await screen.findByRole('dialog'))
+  fireEvent.click(dialog.getByLabelText(/Camera/))
+  expect(dialog.getByText('Moves here from “Only back up”')).toBeInTheDocument()
+  fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }))
+  fireEvent.click(screen.getByRole('switch'))
+  await waitFor(() => expect(calls.map(([method]) => method)).toContain('confirmRules'))
+})
+
+it.each([undefined, 'somebody-else'])(
+  'shows no rules if an app does not say that they are of this account (%s)',
+  async (account) => {
+    status.account = account
+    status.done = 7
+    status.failed = [{ name: 'private.mp4', reason: 'Not a film.' }]
+    show()
+    expect(
+      await screen.findByText(account ? /^Another account backs up/ : /^Update the app/)
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/Everyday|private/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Free up space' })).toBeNull()
+  }
+)
+
+it('takes the first account back to its own rules', async () => {
+  anotherAccount()
+  // The app has kept them, and waits for the switch.
+  status.othersBackup = false
+  status.rules = [rule({ waitsFor: 'not-connected' })]
+  show()
+  expect(await screen.findByRole('region', { name: 'Everyday' })).toBeInTheDocument()
+  expect(screen.getByText(/^The rules wait/)).toBeInTheDocument()
 })

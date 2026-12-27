@@ -21,8 +21,13 @@ import { useThumbRender } from '../worker/useThumbRender'
 import { COLOR_MAP, developedPreview } from '../utils'
 import { FilmEditsContext, finishedThumb, useFilmThumb } from '../film/filmThumb'
 import { profilePreviewUrl } from '../../../shared/api/profiles'
-import type { CropDraft } from '../cropUtils'
+import { finishedSize, type CropDraft } from '../cropUtils'
+import { tellShownPixels } from '../shownPixels'
+import { coversPhotos, isTyping } from '../../../shared/keyboard'
 import BrokenPhoto from '../../../components/BrokenPhoto'
+import { pictureFailed, useUnreadable } from '../../../shared/phonePictures'
+import PlaceSign, { placeText } from '../../../components/PlaceSign'
+import { usePhotoPlaces, type PhotoPlace } from '../../../shared/photoPlaces'
 import { RawPlaceholderFrame } from '../../../components/RawPlaceholder'
 import PendingPhoto from '../../../components/PendingPhoto'
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, StackIcon } from './icons'
@@ -44,6 +49,8 @@ import { PREVIEW_LONG_EDGE, useSharpPart } from '../../../shared/hooks/useSharpP
 import { isBroken, problemOf, typeLabel } from '../photoFacts'
 import VideoPlayer from '../../../shared/components/VideoPlayer'
 import { SelectButton, SelectMark } from '../../../components/SelectMark'
+import { useMayDrawEdits } from '../../../shared/hooks/useFastScroll'
+import { GridPicture, PhotoArea } from '../../../shared/components/GridPicture'
 import { SwipeNeighbours } from '../../../shared/components/SwipeNeighbours'
 import { DOUBLE_TAP_MS, useSingleTap } from '../../../shared/hooks/useSingleTap'
 import { useSwipeTrack } from '../../../shared/hooks/useSwipeTrack'
@@ -56,6 +63,10 @@ import {
 } from '../../ai/suggestions'
 import { t, count as countOf } from '../../../shared/i18n'
 import { colorName } from '../../../shared/colorName'
+
+/** Above the photo, which would hide a ring of the tile itself. */
+const SELECTED_FRAME =
+  'after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:ring-[3px] after:ring-inset after:ring-primary'
 
 export function GridView({
   items,
@@ -95,6 +106,18 @@ export function GridView({
   handle?: React.RefObject<GridHandle | null>
 }) {
   const thumbSize = useThumbSize()
+  const fileOf = useCallback(
+    (photo: Photo) =>
+      // What is only on this phone has a sign that says so, and opens in any case.
+      isBroken(photo) || photo.onPhone
+        ? undefined
+        : // Films are never kept.
+          photo.type === 'VIDEO'
+          ? null
+          : (developedPreview(photo, adjustmentsOf?.(photo.id)) ?? undefined),
+    [adjustmentsOf]
+  )
+  const placeOf = usePhotoPlaces(items, fileOf)
   if (compact) {
     return (
       <PhotoGridLayout
@@ -110,7 +133,7 @@ export function GridView({
         itemKey={(photo) => photo.id}
         pinch
       >
-        {(p, idx, passing, tileWidth) => {
+        {(p, idx, tileWidth) => {
           const selected = selecting && Boolean(selectedIds?.has(p.id))
           const tile = (
             <button
@@ -122,30 +145,40 @@ export function GridView({
                 selecting
                   ? t('Select {name}', { name: p.name || t('photo') })
                   : t('Open {title}', { title: p.name || t('photo') }),
+                p.onPhone && t('only on this phone'),
                 problemOf(p),
+                placeText(placeOf(p)),
               ]
                 .filter(Boolean)
                 .join(', ')}
               aria-pressed={selecting ? selected : undefined}
-              className={`relative aspect-square overflow-hidden rounded-md bg-[var(--placeholder-bg-beige,#F3EBDD)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus ${p.rejected ? 'opacity-45' : ''}`}
+              className={`relative aspect-square overflow-hidden rounded-md bg-[var(--placeholder-bg-beige,#F3EBDD)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus ${p.rejected ? 'opacity-45' : ''} ${selected ? SELECTED_FRAME : ''}`}
             >
-              {passing ? null : (
-                <GridImage
-                  photo={p}
-                  state={adjustmentsOf?.(p.id)}
-                  sizes={`${Math.round(tileWidth)}px`}
-                  alt=""
-                  fit="object-cover"
-                />
-              )}
+              <GridImage
+                photo={p}
+                state={adjustmentsOf?.(p.id)}
+                sizes={`${Math.round(tileWidth)}px`}
+                alt=""
+                fit="object-cover"
+              />
               {problemOf(p) ? (
                 <BrokenBadge photo={p} />
-              ) : p.type === 'VIDEO' || p.exported ? (
-                <span className="pointer-events-none badge badge--photo absolute left-1 top-1">
-                  {typeLabel(p)}
+              ) : p.type === 'VIDEO' || p.exported || p.onPhone ? (
+                <span className="pointer-events-none absolute left-1 top-1 flex flex-col items-start gap-1">
+                  {p.type === 'VIDEO' || p.exported ? (
+                    <span className="badge badge--photo">{typeLabel(p)}</span>
+                  ) : null}
+                  {p.onPhone ? (
+                    <span
+                      // Below the circle for selecting, which would cover its end.
+                      className={`badge badge--photo ${selecting && p.type !== 'VIDEO' && !p.exported ? 'mt-7' : ''}`}
+                    >
+                      {t('On phone')}
+                    </span>
+                  ) : null}
                 </span>
               ) : null}
-              <CompactThumbBadges photo={p} />
+              <CompactThumbBadges photo={p} place={placeOf(p)} />
               {selecting ? (
                 <span className="absolute right-1.5 top-1.5">
                   <SelectMark selected={selected} />
@@ -182,7 +215,7 @@ export function GridView({
       listKey={listKey}
       itemKey={(photo) => photo.id}
     >
-      {(p, idx, passing) => (
+      {(p, idx) => (
         <div
           onContextMenu={(event) => onMenu?.(idx, event)}
           className={`group border bg-[var(--surface,#FFFFFF)] flex flex-col transition-shadow ${
@@ -211,19 +244,22 @@ export function GridView({
                 })
               }
               onDoubleClick={() => onOpen(idx)}
-              aria-label={t('Open {value}', { value: p.name || t('photo') })}
+              aria-label={[
+                t('Open {value}', { value: p.name || t('photo') }),
+                placeText(placeOf(p)),
+              ]
+                .filter(Boolean)
+                .join(', ')}
             >
-              {passing ? null : (
-                <GridImage
-                  photo={p}
-                  state={adjustmentsOf?.(p.id)}
-                  sizes={`${Math.round(size * 1.25)}px`}
-                  alt={p.name}
-                  fit="object-contain"
-                />
-              )}
+              <GridImage
+                photo={p}
+                state={adjustmentsOf?.(p.id)}
+                sizes={`${Math.round(size * 1.25)}px`}
+                alt={p.name}
+                fit="object-contain"
+              />
             </button>
-            <ThumbContent p={p} />
+            <ThumbContent p={p} place={placeOf(p)} />
             <StackButton
               photo={p}
               onToggle={onToggleStack}
@@ -284,26 +320,26 @@ function Thumb({
   photo: Photo
   /** The caller develops the scan. */
   ownFilm?: boolean
-} & React.ImgHTMLAttributes<HTMLImageElement>) {
+} & Partial<React.ComponentProps<typeof GridPicture>>) {
   // A scan of film is shown as the photo it was developed to.
   const developed = useFilmThumb(ownFilm ? undefined : photo.id, photo.thumbSrc ?? undefined)
   const src = developed ?? file
   // A new address is a new chance, for example after the photo was processed again.
   const [failed, setFailed] = useState<string | null>(null)
-  if (isBroken(photo)) return <BrokenPhoto />
+  const unreadable = useUnreadable(photo.thumbSrc)
+  if (isBroken(photo) || unreadable) return <BrokenPhoto />
   // The scan would only flash until the photo is there.
-  if (developed === undefined) return null
+  if (developed === undefined) return <PhotoArea ratio={image.ratio} />
   if (!src || failed === src) return <PendingPhoto name={photo.name || t('Photo')} />
   return (
-    <img
+    <GridPicture
       {...image}
       src={src}
       srcSet={srcSet}
-      loading="lazy"
-      decoding="async"
       onError={() => {
         loadedGridImages.delete(photo.id)
         setFailed(src)
+        void pictureFailed(src)
       }}
     />
   )
@@ -337,9 +373,7 @@ function StackButton({
 
 function StackBadge({ stack }: { stack: NonNullable<Photo['stack']> }) {
   return (
-    <span
-      className={`inline-flex items-center gap-1 rounded-full bg-photo-control px-2 py-0.5 text-[11px] font-semibold text-on-photo ${stack.open && !stack.top ? 'opacity-70' : ''}`}
-    >
+    <span className={`badge badge--photo ${stack.open && !stack.top ? 'opacity-70' : ''}`}>
       <StackIcon className="h-4 w-4" aria-hidden="true" />
       {stack.top ? stack.count : null}
     </span>
@@ -387,12 +421,13 @@ function GridImage({
     [isVideo, state]
   )
   const isFilm = Boolean(state?.film) && !isVideo
-  const development = photo.type === 'RAW' ? developmentOf(state) : null
+  const development = photo.type === 'RAW' && !photo.onPhone ? developmentOf(state) : null
   const loaded = loadedGridImage(photo)
   const image = useThumbRender(
     photo.id,
     development ? profilePreviewUrl(photo.previewSrc, development, 'thumb') : loaded,
-    adjustments ?? (development ? NO_ADJUSTMENTS : null)
+    adjustments ?? (development ? NO_ADJUSTMENTS : null),
+    useMayDrawEdits()
   )
   return (
     <>
@@ -409,6 +444,8 @@ function GridImage({
         srcSet={photo.gridSrcSet ?? undefined}
         sizes={isFilm ? sizeForCrop(sizes, state) : sizes}
         alt={alt}
+        ratio={fit === 'object-contain' ? photo.aspectRatio : null}
+        covered={Boolean(image)}
         // A negative would only flash until the photo is there.
         className={`h-full w-full ${fit} ${image || isFilm ? 'invisible' : ''}`}
       />
@@ -425,16 +462,18 @@ const NO_ADJUSTMENTS = {}
 const sizeForCrop = (sizes: string, state: QuickFixState | null | undefined) =>
   `${Math.round(parseInt(sizes, 10) / (state?.crop.rect?.width ?? 1))}px`
 
-function CompactThumbBadges({ photo }: { photo: Photo }) {
+function CompactThumbBadges({ photo, place }: { photo: Photo; place?: PhotoPlace }) {
   const suggestion = openSuggestion(photo, useContext(SuggestionsContext))
-  const fromPhone = photo.source === 'phone'
+  // Two phones on one photo would only confuse, and "On phone" says more.
+  const fromPhone = photo.source === 'phone' && !place && !photo.onPhone
   if (
     !photo.rating &&
     !photo.picked &&
     photo.tag === 'None' &&
     !photo.hasEdits &&
     !suggestion &&
-    !fromPhone
+    !fromPhone &&
+    !place
   )
     return null
   return (
@@ -448,6 +487,7 @@ function CompactThumbBadges({ photo }: { photo: Photo }) {
       <SuggestionBadge suggestion={suggestion} onPhoto />
       {photo.picked ? <CheckIcon className="h-3.5 w-3.5" aria-label={t('Picked')} /> : null}
       {photo.hasEdits ? <span title={t('Has adjustments')}>±</span> : null}
+      {place ? <PlaceSign place={place} /> : null}
       {fromPhone ? <PhoneIcon className="h-3.5 w-3.5" aria-label={t('From the phone')} /> : null}
       {photo.tag !== 'None' ? (
         <span
@@ -518,7 +558,6 @@ export function DetailView({
   photoOnly = false,
   onPhotoOnlyChange,
   split = false,
-  compareScan = false,
   aids,
   onToggleAid,
 }: {
@@ -556,9 +595,8 @@ export function DetailView({
   onPhotoOnlyChange?: (photoOnly: boolean) => void
   /** Shows the photo without edits beside the edited one. */
   split?: boolean
-  /** The photo without edits is the scan of the film, not the developed photo. */
-  compareScan?: boolean
   aids?: PhotoAids
+  /** Without it, the histogram is not on the photo. */
   onToggleAid?: (aid: keyof PhotoAids) => void
 }) {
   const singleTap = useSingleTap(() => onPhotoOnlyChange?.(!photoOnly))
@@ -629,15 +667,16 @@ export function DetailView({
   const [containerSize, setContainerSize] = useState({ width: 0, height: 0 })
   const [pan, setPan] = useState({ x: 0, y: 0 })
   const [isDragging, setIsDragging] = useState(false)
-  // Far enough to see the real pixels of the photo.
+  const finished = finishedSize(assetDimensions, quickFixState?.crop)
+  /** Every pixel of the photo is one of the screen. Null while the size is not known. */
   const realZoom =
-    assetDimensions?.width && assetDimensions.height && containerSize.width && containerSize.height
-      ? Math.max(
-          assetDimensions.width / containerSize.width,
-          assetDimensions.height / containerSize.height
-        ) / window.devicePixelRatio
-      : 1
-  const maxZoom = Math.max(usualMaxZoom, realZoom)
+    finished && containerSize.width && containerSize.height
+      ? Math.max(finished.width / containerSize.width, finished.height / containerSize.height) /
+        window.devicePixelRatio
+      : null
+  const maxZoom = Math.max(usualMaxZoom, realZoom ?? 1)
+  /** Where a double click and `Z` lead, unless the photo is zoomed already. */
+  const closeZoom = realZoom && realZoom > minZoom * 1.05 ? realZoom : 2.5
   const clampZoomValue = useCallback(
     (value: number) => {
       if (!Number.isFinite(value)) return minZoom
@@ -843,6 +882,7 @@ export function DetailView({
   const pinchPointersRef = useRef(new Map<number, { x: number; y: number }>())
   const pinchRef = useRef<{ distance: number; zoom: number; middle: Point } | null>(null)
   const [pinching, setPinching] = useState(false)
+  const byMouse = useRef(false)
   const lastTapRef = useRef({ time: 0, x: 0, y: 0 })
   const touchStartRef = useRef<Point>({ x: 0, y: 0 })
   const fingers = () => {
@@ -889,12 +929,28 @@ export function DetailView({
     const last = lastTapRef.current
     if (tap.time - last.time < DOUBLE_TAP_MS && distance(last) < 40) {
       lastTapRef.current = { time: 0, x: 0, y: 0 }
-      zoomTo(zoomValue > minZoom ? minZoom : 2.5, tap)
+      zoomTo(zoomValue > minZoom ? minZoom : closeZoom, tap)
     } else {
       lastTapRef.current = tap
       singleTap.tapped()
     }
   }
+
+  useEffect(() => {
+    if (!onZoomChange || cropModeActive || !cur || cur.type === 'VIDEO') return
+    const pressKey = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return
+      if (isTyping(event.target) || coversPhotos()) return
+      const now = zoomRef.current
+      if (event.key === '+' || event.key === '=') zoomTo(now * zoomStep)
+      else if (event.key === '-') zoomTo(now / zoomStep)
+      else if (event.key === 'z') zoomTo(now > minZoom + 0.001 ? minZoom : closeZoom)
+      else return
+      event.preventDefault()
+    }
+    window.addEventListener('keydown', pressKey)
+    return () => window.removeEventListener('keydown', pressKey)
+  }, [closeZoom, cropModeActive, cur, minZoom, onZoomChange, zoomStep, zoomTo])
 
   const interactionCursor =
     cropModeActive || zoomValue <= 1 ? 'default' : isDragging ? 'grabbing' : 'grab'
@@ -961,10 +1017,7 @@ export function DetailView({
 
   // Sliders make a new state all the time, but rarely change what the original needs.
   const splitShown = split && !cropModeActive && !working && Boolean(quickFixState)
-  const originalState =
-    splitShown && quickFixState
-      ? { ...withoutLook(quickFixState), ...(compareScan && { film: null }) }
-      : null
+  const originalState = splitShown && quickFixState ? withoutLook(quickFixState) : null
   const originalPayloadText = JSON.stringify(originalState && renderedPayload(originalState))
   const originalPayload = useMemo(() => JSON.parse(originalPayloadText), [originalPayloadText])
   const originalSrc = cur && originalState ? developedPreview(cur, originalState) : null
@@ -979,11 +1032,18 @@ export function DetailView({
     rendered?.image ?? null,
     // Until the first render is there, the pixels would be those of the original.
     quickFixPayload ? null : developedSrc,
-    (aidsShown && Boolean(aids?.histogram)) || Boolean(local?.showFaint)
+    (aidsShown && (editing || Boolean(aids?.histogram || aids?.clipping))) ||
+      Boolean(local?.showFaint)
   )
+  useEffect(() => {
+    tellShownPixels(cur && aidsShown && editing ? { image: shownPixels } : null)
+  }, [aidsShown, cur, editing, shownPixels])
+  useEffect(() => () => tellShownPixels(null), [])
 
+  const unreadable = useUnreadable(cur?.thumbSrc)
   const detailImage = useMemo(() => {
     if (!cur) return null
+    if (unreadable) return <BrokenPhoto large codes={cur.metadataWarnings} />
 
     if (rendered) return <RenderedImage image={rendered.image} alt={cur.name} />
 
@@ -1010,6 +1070,7 @@ export function DetailView({
               })
             }
           }}
+          onError={() => void pictureFailed(displaySrc)}
           // The image of the grid is already cached and holds the place meanwhile.
           style={
             {
@@ -1030,7 +1091,7 @@ export function DetailView({
         <PendingPhoto name={cur.name || t('Photo')} large />
       </div>
     )
-  }, [cur, developedSrc, quickFixState, renderError, rendered])
+  }, [cur, developedSrc, quickFixState, renderError, rendered, unreadable])
 
   // Neighbours are loaded ahead, so moving to the next photo is instant. The photo
   // itself comes first.
@@ -1072,7 +1133,7 @@ export function DetailView({
     height: scaledHeight,
   }
 
-  const isRaw = cur?.type === 'RAW'
+  const isRaw = cur?.type === 'RAW' && !cur.onPhone
   const sharpAdjustments = useMemo(() => {
     const development = isRaw ? developmentOf(quickFixState) : null
     return development ? { ...quickFixPayload, ...development } : quickFixPayload
@@ -1087,6 +1148,7 @@ export function DetailView({
     enabled:
       !cropModeActive &&
       !adjusting &&
+      !cur?.onPhone &&
       zoomValue > 1 &&
       Math.max(assetDimensions?.width ?? 0, assetDimensions?.height ?? 0) > PREVIEW_LONG_EDGE,
   })
@@ -1129,6 +1191,7 @@ export function DetailView({
               assetId={cur.id}
               name={cur.name}
               poster={cur.previewSrc}
+              onPhone={cur.onPhone}
               onPrevious={compact && canPrev ? () => setIndex(index - 1) : undefined}
               onNext={compact && canNext ? () => setIndex(index + 1) : undefined}
             />
@@ -1153,7 +1216,16 @@ export function DetailView({
                         ? 'none'
                         : 'auto',
                   }}
+                  onDoubleClick={(event) => {
+                    // A finger has a double tap of its own.
+                    if (!byMouse.current || working || cropModeActive) return
+                    zoomTo(zoomValue > minZoom ? minZoom : closeZoom, {
+                      x: event.clientX,
+                      y: event.clientY,
+                    })
+                  }}
                   onPointerDown={(event) => {
+                    byMouse.current = event.pointerType !== 'touch'
                     handleTouchDown(event)
                     if (pinchRef.current) return
                     handlePointerDown(event)
@@ -1306,6 +1378,7 @@ export function DetailView({
                 aids={aids}
                 onToggle={onToggleAid}
                 compact={compact}
+                withButton={!(compact && editing)}
               />
             ) : null}
             {compact || cropModeActive || !onZoomChange ? null : (
@@ -1313,6 +1386,8 @@ export function DetailView({
                 zoom={zoomValue}
                 minZoom={minZoom}
                 maxZoom={maxZoom}
+                realZoom={realZoom}
+                closeZoom={closeZoom}
                 step={zoomStep}
                 onZoom={(next) => zoomTo(next)}
                 visible={visiblePart}
@@ -1350,19 +1425,19 @@ export function DetailView({
             >
               <button
                 type="button"
-                aria-label={t('Previous image')}
+                aria-label={t('Previous photo')}
                 onClick={() => canPrev && setIndex(Math.max(0, index - 1))}
                 disabled={!canPrev}
-                className="pointer-events-auto inline-flex h-control w-control items-center justify-center rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)] shadow-[0_10px_30px_rgba(31,30,27,0.18)] transition hover:bg-[var(--surface-hover,#F4EBDD)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-40 disabled:shadow-none"
+                className="icon-button pointer-events-auto shadow-lg"
               >
                 <ChevronLeftIcon className="h-4 w-4" aria-hidden="true" />
               </button>
               <button
                 type="button"
-                aria-label={t('Next image')}
+                aria-label={t('Next photo')}
                 onClick={() => canNext && setIndex(Math.min(items.length - 1, index + 1))}
                 disabled={!canNext}
-                className="pointer-events-auto inline-flex h-control w-control items-center justify-center rounded-full border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)] shadow-[0_10px_30px_rgba(31,30,27,0.18)] transition hover:bg-[var(--surface-hover,#F4EBDD)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-40 disabled:shadow-none"
+                className="icon-button pointer-events-auto shadow-lg"
               >
                 <ChevronRightIcon className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -1390,6 +1465,8 @@ export function DetailView({
               >
                 {items.slice(strip.start, strip.end).map((p, offset) => {
                   const i = strip.start + offset
+                  // On a phone, the selection only follows the photo that is shown.
+                  const selected = !compact && Boolean(selectedIds?.has(p.id))
                   return (
                     <div
                       key={p.id}
@@ -1410,13 +1487,13 @@ export function DetailView({
                             setIndex(i)
                           }
                         }}
-                        className={`relative overflow-hidden rounded border focus:outline-none focus:ring-2 focus:ring-[var(--sand-200,#EDE1C6)] ${
-                          selectedIds?.has(p.id)
-                            ? 'border-[var(--charcoal-800,#1F1E1B)] shadow-[0_0_0_1px_var(--charcoal-800,#1F1E1B)]'
-                            : i === index
-                              ? 'border-[var(--text,#1F1E1B)]'
-                              : 'border-[var(--border,#E1D3B9)]'
-                        }`}
+                        aria-current={i === index ? 'true' : undefined}
+                        aria-pressed={onSelect && !compact ? selected : undefined}
+                        className={`relative overflow-hidden rounded border focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus ${
+                          i === index
+                            ? 'border-text shadow-[0_0_0_1px_var(--text)]'
+                            : 'border-border'
+                        } ${selected ? SELECTED_FRAME : ''}`}
                         style={{ width: THUMB, height: THUMB }}
                         aria-label={[
                           t('View {name}', { name: p.name }),
@@ -1435,6 +1512,11 @@ export function DetailView({
                           />
                         </div>
                         {problemOf(p) ? <BrokenBadge photo={p} /> : null}
+                        {selected ? (
+                          <span className="absolute bottom-1 right-1">
+                            <SelectMark selected />
+                          </span>
+                        ) : null}
                         {/* Too small for a button of its own: the menu and Shift + S open it. */}
                         {p.stack ? (
                           <span className="absolute right-1 top-1 flex">
@@ -1476,7 +1558,7 @@ export function DetailView({
   )
 }
 
-export function ThumbContent({ p }: { p: Photo }) {
+export function ThumbContent({ p, place }: { p: Photo; place?: PhotoPlace }) {
   return (
     <div className="pointer-events-none absolute top-1 left-1 flex items-center gap-1 text-[11px]">
       {/* Most photos are JPEG files, so only the others are named. */}
@@ -1485,12 +1567,22 @@ export function ThumbContent({ p }: { p: Photo }) {
           {typeLabel(p)}
         </span>
       )}
+      {p.onPhone ? (
+        <span className="px-1 py-0.5 rounded border border-[var(--border,#E1D3B9)] bg-[var(--surface-frosted,#F8F0E4)]">
+          {t('On phone')}
+        </span>
+      ) : null}
       {p.hasEdits ? (
         <span
           className="px-1 py-0.5 rounded border border-[var(--border,#E1D3B9)] bg-[var(--surface-frosted,#F8F0E4)]"
           title={t('Has adjustments')}
         >
           ±
+        </span>
+      ) : null}
+      {place ? (
+        <span className="badge badge--photo">
+          <PlaceSign place={place} />
         </span>
       ) : null}
     </div>

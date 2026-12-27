@@ -1,9 +1,14 @@
 import type { Library } from './library'
-import { NEW_ID, type Step } from './rows'
+import { FIELDS } from './projects'
+import { loginMark, NEW_ID, type Step } from './rows'
 
 /**
  * The libraries of other servers and accounts on this phone. Each stays as it is, and nobody sees
  * its rows. The user can take one over into the library that is open.
+ *
+ * Several people can use one phone, and move to the same new server. An account has another ID
+ * there, so each library remembers a mark of the email it was used with. Nobody hears of a library
+ * of another email, unless they name it.
  */
 
 export type OtherLibrary = {
@@ -15,23 +20,82 @@ export type OtherLibrary = {
   changed: number
 }
 
+/** Remembers in the open library when another one was copied, by the scope of that one. */
+const COPIED = 'copied.at/'
+/** And which project became which. */
+const COPIED_PROJECT = 'copied.project/'
+
+/** Whose library it is, in `facts`. Without it, nobody hears of the library. */
+const LOGIN = 'login'
+
+export const noteLogin = async (lib: Library, email: string) => {
+  if (lib.alone) return
+  await lib.write([
+    {
+      sql: 'INSERT OR REPLACE INTO facts (scope, name, value) VALUES (?, ?, ?)',
+      values: [lib.scope, LOGIN, await loginMark(email)],
+    },
+  ])
+}
+
 const serverOf = (scope: string) => scope.slice(0, scope.lastIndexOf(' ') + 1).trim()
 
 /**
- * Libraries that may be offered. Those of other accounts of this server are left out: they belong
- * to somebody else, who should not even be named.
+ * Libraries that may be offered: those of the same login on other servers, and that of the phone
+ * itself. Everything else belongs to somebody else, who should not even be named. With `email`,
+ * only those of this other login, as the user knows it.
  */
-export async function otherLibraries(lib: Library): Promise<OtherLibrary[]> {
+export async function otherLibraries(lib: Library, email?: string): Promise<OtherLibrary[]> {
+  const mark = email === undefined ? null : await loginMark(email)
   const rows = await lib.allRows<{ scope: string; photos: number; changed: number }>(
     `SELECT scope, count(*) AS photos, sum(EXISTS (SELECT 1 FROM inProjects i
        WHERE i.photo = photos.id AND coalesce(i.rating, i.label, i.flag, i.editsJson) IS NOT NULL))
        AS changed
-     FROM photos WHERE scope <> ? GROUP BY scope ORDER BY scope`,
+     FROM photos WHERE scope <> ? AND (${mark === null ? "scope = '' OR" : ''} scope IN
+       (SELECT scope FROM facts WHERE name = '${LOGIN}' AND value =
+         coalesce(?, (SELECT value FROM facts WHERE scope = ? AND name = '${LOGIN}'))))
+     GROUP BY scope ORDER BY scope`,
+    lib.scope,
+    mark,
     lib.scope
   )
-  return rows
+  const others = rows
     .map((row) => ({ ...row, server: serverOf(row.scope) }))
     .filter(({ server }) => server !== serverOf(lib.scope))
+  const copied = await copiedAt(lib)
+  const offered: OtherLibrary[] = []
+  for (const other of others) {
+    const at = copied.get(other.scope)
+    if (at === undefined || (await hasNews(lib, other.scope, at))) offered.push(other)
+  }
+  return offered
+}
+
+/**
+ * When each library was copied into the open one. A second time would make all of its projects
+ * twice, so it is only offered again if it has something that is newer.
+ */
+async function copiedAt(lib: Library): Promise<Map<string, number>> {
+  const rows = await lib.allRows<{ name: string; value: string }>(
+    `SELECT name, value FROM facts WHERE scope = ? AND name LIKE '${COPIED}%' ORDER BY name`,
+    lib.scope
+  )
+  return new Map(rows.map(({ name, value }) => [name.slice(COPIED.length), Number(value)]))
+}
+
+/**
+ * Photos alone are no news, as the open library finds them in the gallery as well. Their time also
+ * comes from the clock of the phone or of a camera app, and can be in the future.
+ */
+async function hasNews(lib: Library, from: string, since: number): Promise<boolean> {
+  const row = await lib.one<{ news: number }>(
+    `SELECT EXISTS (SELECT 1 FROM projects WHERE scope = ? AND coalesce(updatedAt, createdAt) > ?)
+       OR EXISTS (SELECT 1 FROM changes WHERE scope = ? AND at > ?)
+       OR EXISTS (SELECT 1 FROM inProjects i JOIN photos ON photos.id = i.photo
+                  WHERE photos.scope = ? AND coalesce(i.updatedAt, i.addedAt) > ?) AS news`,
+    ...[1, 2, 3].flatMap(() => [from, since])
+  )
+  return Boolean(row?.news)
 }
 
 /** The rows of the statement name the old and the new ID of a photo or project. */
@@ -49,8 +113,44 @@ function moveSteps(from: string, to: string): Step[] {
   ]
 }
 
-/** Copies with new IDs. The other library keeps its rows, and stays locked. */
-function copySteps(from: string, to: string): Step[] {
+/** What was said later about projects of an earlier copy, such as a new title. */
+function renameSteps(from: string, to: string, since: number): Step[] {
+  const source = (column: string) =>
+    `(SELECT old.${column} FROM projects old JOIN facts f ON f.scope = ?
+        AND f.name = 'take.project/' || old.id AND f.value = projects.id WHERE old.scope = ?)`
+  const isNewer = `projects.scope = ? AND ${source('updatedAt')} > max(?, coalesce(projects.updatedAt, 0))`
+  const which = [to, to, from, since]
+  const changed = JSON.stringify({ changed: FIELDS })
+  return [
+    {
+      sql: `UPDATE changes SET dataJson = ? WHERE scope = ? AND kind = 'project'
+            AND dataJson IS NOT NULL AND project IN (SELECT id FROM projects WHERE ${isNewer})`,
+      values: [changed, to, ...which],
+    },
+    {
+      sql: `INSERT INTO changes (id, scope, kind, project, dataJson, at)
+            SELECT ${NEW_ID}, scope, 'project', id, ?, ${source('updatedAt')} FROM projects
+            WHERE ${isNewer} AND NOT EXISTS (SELECT 1 FROM changes c WHERE c.scope = projects.scope
+              AND c.kind = 'project' AND c.project = projects.id)`,
+      values: [changed, to, from, ...which],
+    },
+    {
+      sql: `UPDATE projects SET title = ${source('title')}, dataJson = ${source('dataJson')},
+              updatedAt = ${source('updatedAt')} WHERE ${isNewer}`,
+      values: [to, from, to, from, to, from, ...which],
+    },
+  ]
+}
+
+/**
+ * Copies with new IDs. The other library keeps its rows, and stays locked. `since` is the time of
+ * an earlier copy: its projects are used again, and only what is newer is copied and sent.
+ */
+function copySteps(from: string, to: string, since: number, now: number): Step[] {
+  const keepFact = (name: string, value: string): Step => ({
+    sql: 'INSERT OR REPLACE INTO facts (scope, name, value) VALUES (?, ?, ?)',
+    values: [to, name, value],
+  })
   const forget: Step = {
     sql: "DELETE FROM facts WHERE scope = ? AND name LIKE 'take.%'",
     values: [to],
@@ -60,11 +160,11 @@ function copySteps(from: string, to: string): Step[] {
           SELECT ${NEW_ID}, ?, '${kind}', i.project, i.photo, coalesce(i.updatedAt, i.addedAt, 0)
           FROM inProjects i JOIN projects p ON p.id = i.project AND p.scope = ?
           JOIN photos ON photos.id = i.photo AND photos.scope = ?
-          WHERE (${condition}) AND i.project IN
+          WHERE (${condition}) AND coalesce(i.updatedAt, i.addedAt, 0) > ? AND i.project IN
             (SELECT value FROM facts WHERE scope = ? AND name LIKE 'take.project/%')
           AND NOT EXISTS (SELECT 1 FROM changes c WHERE c.scope = p.scope AND c.kind = '${kind}'
                           AND c.project = i.project AND c.photo = i.photo)`,
-    values: [to, to, to, to],
+    values: [to, to, to, since, to],
   })
   return [
     forget,
@@ -82,8 +182,11 @@ function copySteps(from: string, to: string): Step[] {
     },
     {
       sql: `INSERT INTO facts (scope, name, value)
-            SELECT ?, 'take.project/' || id, ${NEW_ID} FROM projects WHERE scope = ?`,
-      values: [to, from],
+            SELECT ?, 'take.project/' || old.id, coalesce(
+              (SELECT f.value FROM facts f JOIN projects p ON p.id = f.value AND p.scope = f.scope
+               WHERE f.scope = ? AND f.name = '${COPIED_PROJECT}' || old.id AND p.gone = 0),
+              ${NEW_ID}) FROM projects old WHERE old.scope = ?`,
+      values: [to, to, from],
     },
     {
       // What another server says about its trash does not count here.
@@ -102,25 +205,45 @@ function copySteps(from: string, to: string): Step[] {
             WHERE photo IN (SELECT id FROM photos WHERE scope = ?)`,
       values: [to, from],
     },
+    ...renameSteps(from, to, since),
     {
-      sql: `INSERT INTO projects (id, scope, title, dataJson, createdAt, updatedAt, confirmed, gone)
+      sql: `INSERT OR IGNORE INTO projects (id, scope, title, dataJson, createdAt, updatedAt, confirmed, gone)
             SELECT ${mapped('project', 'projects.id')}, ?, title, dataJson, createdAt, updatedAt, 0, 0
             FROM projects WHERE scope = ?`,
       values: [to, to, from],
     },
     {
-      sql: `INSERT OR IGNORE INTO inProjects (project, photo, rating, label, flag, editsJson, addedAt, updatedAt)
-            SELECT ${mapped('project', 'i.project')}, ${mapped('photo', 'i.photo')}, i.rating, i.label,
-              i.flag, i.editsJson, i.addedAt, i.updatedAt
-            FROM inProjects i JOIN photos ON photos.id = i.photo AND photos.scope = ?
-            JOIN projects ON projects.id = i.project AND projects.scope = ?`,
-      values: [to, to, from, from],
+      // A photo of an earlier copy takes over what was said later there.
+      sql: `INSERT OR REPLACE INTO inProjects (project, photo, rating, label, flag, editsJson, addedAt, updatedAt)
+            SELECT n.project, n.photo, coalesce(n.rating, k.rating), coalesce(n.label, k.label),
+              coalesce(n.flag, k.flag), coalesce(n.editsJson, k.editsJson),
+              coalesce(k.addedAt, n.addedAt), n.updatedAt
+            FROM (SELECT ${mapped('project', 'i.project')} AS project,
+                ${mapped('photo', 'i.photo')} AS photo, i.rating, i.label, i.flag, i.editsJson,
+                i.addedAt, i.updatedAt
+              FROM inProjects i JOIN photos ON photos.id = i.photo AND photos.scope = ?
+              JOIN projects ON projects.id = i.project AND projects.scope = ?
+              WHERE coalesce(i.updatedAt, i.addedAt, 0) > ?) n
+            LEFT JOIN inProjects k ON k.project = n.project AND k.photo = n.photo
+            WHERE coalesce(k.updatedAt, -1) < coalesce(n.updatedAt, 0)`,
+      values: [to, to, from, from, since],
+    },
+    {
+      // A change that waits since the earlier copy does not name what has just come.
+      sql: `UPDATE changes SET dataJson = NULL, at = (SELECT i.updatedAt FROM inProjects i
+              WHERE i.project = changes.project AND i.photo = changes.photo)
+            WHERE scope = ? AND kind IN ('phone-marks', 'phone-edits')
+            AND project IN (SELECT value FROM facts WHERE scope = ? AND name LIKE 'take.project/%')
+            AND at < (SELECT i.updatedAt FROM inProjects i
+              WHERE i.project = changes.project AND i.photo = changes.photo)`,
+      values: [to, to],
     },
     {
       sql: `INSERT INTO changes (id, scope, kind, project, at)
             SELECT ${NEW_ID}, ?, 'project', id, coalesce(createdAt, 0) FROM projects WHERE scope = ?
-            AND id IN (SELECT value FROM facts WHERE scope = ? AND name LIKE 'take.project/%')`,
-      values: [to, to, to],
+            AND id IN (SELECT value FROM facts WHERE scope = ? AND name LIKE 'take.project/%')
+            AND id NOT IN (SELECT value FROM facts WHERE scope = ? AND name LIKE '${COPIED_PROJECT}%')`,
+      values: [to, to, to, to],
     },
     change('link', '1'),
     change('phone-marks', 'coalesce(i.rating, i.label, i.flag) IS NOT NULL'),
@@ -129,9 +252,16 @@ function copySteps(from: string, to: string): Step[] {
       sql: `INSERT INTO changes (id, scope, kind, project, photo, dataJson, at)
             SELECT ${NEW_ID}, ?, kind, ${mapped('project', 'project')}, ${mapped('photo', 'photo')},
               dataJson, at
-            FROM changes WHERE scope = ? AND kind IN ('version', 'look')`,
-      values: [to, to, to, from],
+            FROM changes WHERE scope = ? AND kind IN ('version', 'look') AND at > ?`,
+      values: [to, to, to, from, since],
     },
+    {
+      sql: `INSERT OR REPLACE INTO facts (scope, name, value)
+            SELECT scope, '${COPIED_PROJECT}' || substr(name, ${'take.project/'.length + 1}), value
+            FROM facts WHERE scope = ? AND name LIKE 'take.project/%'`,
+      values: [to],
+    },
+    keepFact(COPIED + from, String(now)),
     forget,
   ]
 }
@@ -139,17 +269,22 @@ function copySteps(from: string, to: string): Step[] {
 /**
  * Takes another library over into the open one, in one step. One that began without a server
  * keeps its IDs if the open library is still empty. In every other case, photos and projects get
- * new IDs, and what the phone knows of them is sent again.
+ * new IDs, and what the phone knows of them is sent again. `email` as for `otherLibraries`.
  */
-export async function takeOver(lib: Library, from: string): Promise<void> {
+export async function takeOver(lib: Library, from: string, email?: string): Promise<void> {
   if (from === lib.scope) return
-  const allowed = (await otherLibraries(lib)).some(({ scope }) => scope === from)
+  const allowed = (await otherLibraries(lib, email)).some(({ scope }) => scope === from)
   if (!allowed) throw new Error('This library cannot be taken over.')
   const own = await lib.one<{ n: number }>(
     'SELECT count(*) AS n FROM photos WHERE scope = ?',
     lib.scope
   )
-  await lib.write(from === '' && !own?.n ? moveSteps(from, lib.scope) : copySteps(from, lib.scope))
+  const since = (await copiedAt(lib)).get(from) ?? -1
+  await lib.write(
+    from === '' && !own?.n
+      ? moveSteps(from, lib.scope)
+      : copySteps(from, lib.scope, since, Date.now())
+  )
   lib.held.clear()
   lib.noteAll()
 }

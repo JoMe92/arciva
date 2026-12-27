@@ -3,18 +3,16 @@ import { useQuery } from '@tanstack/react-query'
 import ModalShell from '../../components/modals/ModalShell'
 import { listProjects } from '../../shared/api/projects'
 import {
-  addRule,
   fetchBackup,
-  saveRule,
   type BackupAlbum,
   type BackupRule,
   type BackupStatus,
 } from '../../shared/backup'
 import { newId } from '../../shared/newId'
-import { LOCALE } from '../../shared/language'
+import { formatDate, formatNumber } from '../../shared/format'
 import { t } from '../../shared/i18n'
 import { problems } from './problems'
-import { useBackupChange, withPermission } from './useBackup'
+import { useBackupChange, useSaveRule, withPermission } from './useBackup'
 import { ruleTitle } from './waits'
 
 const LIBRARY = ''
@@ -36,7 +34,7 @@ export default function RuleDialog({
   /** The project that the user comes from. It cannot be chosen then. */
   project?: { id: string; title: string }
   onClose: () => void
-  onSaved?: (status: BackupStatus) => void
+  onSaved?: () => void
 }) {
   const albums = status.albums ?? []
   const others = (status.rules ?? []).filter(({ id }) => id !== rule?.id)
@@ -58,7 +56,7 @@ export default function RuleDialog({
     queryFn: listProjects,
     enabled: !given,
   })
-  const save = useBackupChange()
+  const save = useSaveRule(problems()['not-permitted'])
   const permission = useBackupChange()
 
   const { permitted } = status
@@ -94,19 +92,18 @@ export default function RuleDialog({
       from: onlyNew ? (rule?.from ?? startOfToday()) : null,
     }
     save.mutate(
-      withPermission(
-        () => (rule ? saveRule({ id: rule.id, ...choice }) : addRule(choice, status.rules ?? [])),
-        problems()['not-permitted']
-      ),
+      { ...choice, ...(rule && { id: rule.id }) },
       {
-        onSuccess: (saved) => {
-          onSaved?.(saved)
+        onSuccess: () => {
+          onSaved?.()
           onClose()
         },
       }
     )
   }
   const takenBy = (album: BackupAlbum) => others.find(({ id }) => id === album.rule)
+  // The first own rule turns the backup on, and only one account can have it.
+  const takesOver = status.othersBackup && !rule && (status.offer || !status.rules?.length)
   const error = missing ?? save.error?.message ?? permission.error?.message
   return (
     <ModalShell
@@ -118,6 +115,13 @@ export default function RuleDialog({
       primaryDisabled={save.isPending}
     >
       <form id={form} noValidate onSubmit={submit} className="space-y-5">
+        {takesOver ? (
+          <p className="message">
+            {t(
+              'Another account backs up this phone at the moment. With this rule, you turn on the backup for your account, and theirs waits until they turn it on again.'
+            )}
+          </p>
+        ) : null}
         {albums.length ? (
           <fieldset>
             <legend className="field-label mb-1">{t('Albums')}</legend>
@@ -141,7 +145,7 @@ export default function RuleDialog({
                       </span>
                     ) : null}
                   </span>
-                  <span className="text-caption text-text-muted">{album.photos}</span>
+                  <span className="text-caption text-text-muted">{formatNumber(album.photos)}</span>
                 </label>
               )
             })}
@@ -207,7 +211,7 @@ export default function RuleDialog({
             />
             {rule?.from != null
               ? t('Only photos that came to the phone since {day}', {
-                  day: new Date(rule.from).toLocaleDateString(LOCALE, { dateStyle: 'medium' }),
+                  day: formatDate(rule.from),
                 })
               : t('Only new photos from today')}
           </label>

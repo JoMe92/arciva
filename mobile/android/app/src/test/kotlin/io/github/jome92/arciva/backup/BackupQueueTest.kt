@@ -85,6 +85,19 @@ class BackupQueueTest {
     }
 
     @Test
+    fun `a file that the server has lost is sent again`() {
+        val sent = Entry("1", Entry.DONE, project = "7", sha256 = "s")
+        fun waits(file: Queued, missing: Set<String>, entry: Entry = sent) = BackupQueue.isWaiting(file, entry, Log(), missing)
+        val file = BackupQueue.of(listOf(GalleryPhoto("a.jpg")), listOf(camera)).files.single()
+        assertTrue(waits(file, setOf("s")))
+        assertFalse(waits(file, setOf("t")))
+        assertFalse(waits(file, setOf("s"), Entry("1", Entry.FAILED, "bad", sha256 = "s")))
+        // It would come back from the trash.
+        val card = Queued(GalleryPhoto("a.jpg"), null, "7", null, mobileData = false, asked = true)
+        assertFalse(waits(card, setOf("s")))
+    }
+
+    @Test
     fun `counts say what is left`() {
         val log = Log()
         val names = listOf("done", "new", "elsewhere", "bad", "large")

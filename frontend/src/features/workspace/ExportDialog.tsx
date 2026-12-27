@@ -1,3 +1,7 @@
+import DeleteQuestion from '../../components/DeleteQuestion'
+import Disclosure from '../../components/Disclosure'
+import List, { ListRow } from '../../components/List'
+import OptionCards from '../../components/OptionCards'
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import ModalShell from '../../components/modals/ModalShell'
@@ -31,7 +35,7 @@ import { countPhotos } from '../../shared/countPhotos'
 const MAX_SHARED = 10
 const SHOWN_PHOTOS = 12
 
-export type ExportablePhoto = Pick<Photo, 'id' | 'thumbSrc' | 'pairedAssetType'> & {
+export type ExportablePhoto = Pick<Photo, 'id' | 'thumbSrc' | 'pairedAssetType' | 'onPhone'> & {
   /** The photo has edits that the library does not show. */
   edited?: boolean
 }
@@ -48,7 +52,7 @@ type ExportDialogProps = {
   /** Leads to the image for social media, if one can be made of these photos. */
   onSocialImage?: () => void
   onClose: () => void
-  /** Makes the files without the server, while there is no connection. */
+  /** Makes the files without the server: without a connection, and for photos it does not have. */
   onDevice?: (
     settings: ExportSettingsSnapshot,
     options: Parameters<typeof exportOnDevice>[3]
@@ -56,10 +60,6 @@ type ExportDialogProps = {
 }
 
 type Result = { count: number; images: File[]; download: ExportedFile[]; toHome?: boolean }
-
-const pill = 'inline-flex h-11 items-center justify-center rounded-full border px-5 text-[14px]'
-const quiet = `${pill} border-[var(--border,#E1D3B9)]`
-const primary = `${pill} border-transparent bg-[var(--primary,#A56A4A)] text-[var(--primary-contrast,#FFFFFF)] disabled:opacity-50`
 
 export function ExportDialog({ isOpen, ...props }: ExportDialogProps) {
   // Each export starts afresh.
@@ -77,14 +77,24 @@ function ExportContent({
 }: Omit<ExportDialogProps, 'isOpen'>) {
   const formId = useId()
   const connected = useSyncExternalStore(subscribeConnection, isConnected)
-  const make = connected ? undefined : onDevice
+  const onlyHere = photos.filter(({ onPhone }) => onPhone).length
+  const make = connected && !onlyHere ? undefined : onDevice
   const { presets, addPreset, removePreset } = useExportPresets()
-  const [settings, setSettings] = useState(lastExportSettings)
+  const [settings, setSettings] = useState(() => {
+    const last = lastExportSettings()
+    // The phone makes nothing else.
+    return onlyHere ? { ...last, outputFormat: 'JPEG' as const } : last
+  })
   const [includeEdits, setIncludeEdits] = useState(true)
+  const purposes = [...EXPORT_PURPOSES, ...presets].filter(
+    ({ settings: { outputFormat } }) => !onlyHere || outputFormat === 'JPEG'
+  )
   const home = useHomeWaiting()
   const [wantsHome, setWantsHome] = useState(false)
-  const toHome = wantsHome && home.connected
+  const offersHome = home.connected && !make
+  const toHome = wantsHome && offersHome
   const [settingsOpen, setSettingsOpen] = useState(() => !findPreset(presets, settings))
+  const [deleting, setDeleting] = useState(false)
   const [presetName, setPresetName] = useState<string | null>(null)
   const [progress, setProgress] = useState<{ completed: number; total: number } | null>(null)
   const [result, setResult] = useState<Result | null>(null)
@@ -175,7 +185,7 @@ function ExportContent({
         subtitle={`${countPhotos(result.count - skipped.length)}${result.images.length || result.toHome ? '' : ` ${t('in a ZIP archive')}`}`}
         onClose={onClose}
         footerRight={
-          <button type="button" onClick={onClose} className={quiet}>
+          <button type="button" onClick={onClose} className="btn btn--secondary">
             {t('Done')}
           </button>
         }
@@ -185,7 +195,7 @@ function ExportContent({
             <CheckIcon className="h-7 w-7" aria-hidden="true" />
           </span>
           <SkippedPhotos names={skipped} />
-          <p className="text-[14px]">
+          <p className="text-body">
             {result.toHome
               ? home.there
                 ? countOf(
@@ -208,16 +218,20 @@ function ExportContent({
           </p>
           <div className="flex w-full flex-wrap justify-center gap-2">
             {shareable ? (
-              <button type="button" onClick={() => void share()} className={primary}>
+              <button type="button" onClick={() => void share()} className="btn btn--primary">
                 {t('Share or save to photos')}
               </button>
             ) : null}
-            <button type="button" onClick={() => download(result.download)} className={quiet}>
+            <button
+              type="button"
+              onClick={() => download(result.download)}
+              className="btn btn--secondary"
+            >
               {downloaded && !result.toHome ? t('Download again') : t('Download')}
             </button>
           </div>
           {error ? (
-            <p role="alert" className="text-[13px] text-[var(--danger,#C73A37)]">
+            <p role="alert" className="message message--danger">
               {error}
             </p>
           ) : null}
@@ -233,26 +247,22 @@ function ExportContent({
         onClose={onClose}
         closeDisabled
         footerRight={
-          <button type="button" onClick={() => abortRef.current?.abort()} className={quiet}>
+          <button
+            type="button"
+            onClick={() => abortRef.current?.abort()}
+            className="btn btn--secondary"
+          >
             {t('Cancel export')}
           </button>
         }
       >
         <div className="py-4 short:py-1">
-          <div
-            role="progressbar"
+          <progress
             aria-label={t('Exported photos')}
-            aria-valuenow={progress.completed}
-            aria-valuemin={0}
-            aria-valuemax={progress.total}
-            className="h-2 overflow-hidden rounded-full bg-[var(--border,#E1D3B9)]"
-          >
-            <div
-              className="h-full rounded-full bg-[var(--primary,#A56A4A)] transition-[width]"
-              style={{ width: `${(100 * progress.completed) / progress.total}%` }}
-            />
-          </div>
-          <p className="mt-2 text-[14px] text-[var(--text-muted,#6B645B)]">
+            max={Math.max(progress.total, 1)}
+            value={progress.completed}
+          />
+          <p className="mt-1.5 text-footnote tabular-nums text-text-muted">
             {t('{completed} of {total} photos', {
               completed: progress.completed,
               total: progress.total,
@@ -271,23 +281,31 @@ function ExportContent({
       primaryLabel={t('Export')}
       primaryDisabled={!count || incomplete || Boolean(exportSettingsError(settings))}
     >
-      <form id={formId} onSubmit={start} className="space-y-4">
+      {/* The settings say what is wrong. A slider may stand between two steps. */}
+      <form id={formId} noValidate onSubmit={start} className="space-y-4">
         {incomplete ? (
           <p role="status" className="message">
             {t('Not all photos are loaded yet. The export can start as soon as they are.')}
           </p>
         ) : null}
         {error ? (
-          <p role="alert" className="text-[13px] text-[var(--danger,#C73A37)]">
+          <p role="alert" className="message message--danger">
             {error}
           </p>
         ) : null}
         {make ? (
           <p className="message">
-            {t(
-              'Without a connection, this phone makes JPEG files with your edits: from its own photos with up to {DEVICE_MEGAPIXELS} megapixels, from all others with up to {DEVICE_EDGE} pixels. Watermarks and contact sheets need the server.',
-              { DEVICE_MEGAPIXELS, DEVICE_EDGE }
-            )}
+            {connected
+              ? countOf(
+                  onlyHere,
+                  '{n} photo is only on this phone, so the phone makes the files itself: JPEG with your edits, from its own photos with up to {DEVICE_MEGAPIXELS} megapixels, from all others with up to {DEVICE_EDGE} pixels. Videos, watermarks and contact sheets need the server.',
+                  '{n} photos are only on this phone, so the phone makes the files itself: JPEG with your edits, from its own photos with up to {DEVICE_MEGAPIXELS} megapixels, from all others with up to {DEVICE_EDGE} pixels. Videos, watermarks and contact sheets need the server.',
+                  { DEVICE_MEGAPIXELS, DEVICE_EDGE }
+                )
+              : t(
+                  'Without a connection, this phone makes JPEG files with your edits: from its own photos with up to {DEVICE_MEGAPIXELS} megapixels, from all others with up to {DEVICE_EDGE} pixels. Watermarks and contact sheets need the server.',
+                  { DEVICE_MEGAPIXELS, DEVICE_EDGE }
+                )}
           </p>
         ) : null}
         <div className="flex gap-1.5 overflow-hidden short:hidden" aria-hidden="true">
@@ -303,163 +321,152 @@ function ExportContent({
           ))}
         </div>
 
-        <fieldset className="grid gap-2 short:grid-cols-3 sm:grid-cols-3">
-          <legend className="sr-only">{t('Purpose')}</legend>
-          {[...EXPORT_PURPOSES, ...presets].map((item) => (
-            <label
-              key={item.id}
-              className="flex min-h-11 cursor-pointer items-start gap-2.5 rounded-2xl border border-[var(--border,#E1D3B9)] px-3 py-2.5 has-checked:border-[var(--primary,#A56A4A)] has-checked:bg-[var(--surface-subtle,#FBF7EF)] has-focus-visible:outline has-focus-visible:outline-2 has-focus-visible:outline-focus"
-            >
-              <input
-                type="radio"
-                name="purpose"
-                checked={chosen?.id === item.id}
-                onChange={() =>
-                  setSettings({
-                    ...item.settings,
-                    // Only a preset of one's own decides about the place.
-                    includeLocation:
-                      ('hint' in item ? undefined : item.settings.includeLocation) ??
-                      settings.includeLocation,
-                  })
-                }
-                className="mt-0.5 accent-[var(--primary,#A56A4A)]"
-              />
-              <span className="min-w-0">
-                <span className="block text-[14px] font-semibold">{item.name}</span>
-                {'hint' in item ? (
-                  <span className="block text-[12px] text-[var(--text-muted,#6B645B)]">
-                    {item.hint as string}
-                  </span>
-                ) : null}
-              </span>
-            </label>
-          ))}
-        </fieldset>
+        <OptionCards
+          legend={t('Purpose')}
+          name="purpose"
+          options={purposes.map((item) => ({
+            value: item.id,
+            title: item.name,
+            text: 'hint' in item ? (item.hint as string) : undefined,
+          }))}
+          value={chosen?.id ?? null}
+          onChange={(id) => {
+            const item = purposes.find((purpose) => purpose.id === id)!
+            setSettings({
+              ...item.settings,
+              // Only a preset of one's own decides about the place.
+              includeLocation:
+                ('hint' in item ? undefined : item.settings.includeLocation) ??
+                settings.includeLocation,
+            })
+          }}
+        />
         {onSocialImage ? (
-          <button
-            type="button"
-            onClick={onSocialImage}
-            className="flex min-h-11 w-full items-center gap-2.5 rounded-2xl border border-border px-3 py-2.5 text-left hover:border-text-muted"
-          >
-            <span className="min-w-0 flex-1">
-              <span className="block text-[14px] font-semibold">{t('Social media image')}</span>
-              <span className="block text-[12px] text-text-muted">
-                {t('With a frame or filled, for posts and stories: 4:5, 3:4, 1:1, 9:16')}
-              </span>
-            </span>
-            <ChevronRightIcon className="h-4 w-4 flex-none" aria-hidden="true" />
-          </button>
+          <List>
+            <ListRow
+              title={t('Social media image')}
+              detail={t('With a frame or filled, for posts and stories: 4:5, 3:4, 1:1, 9:16')}
+              onOpen={onSocialImage}
+            />
+          </List>
         ) : null}
 
         {photos.some((photo) => photo.edited) ? (
-          <label className="flex min-h-11 items-center gap-2.5 text-[14px]">
+          <label className="flex min-h-control items-center gap-2.5 text-body">
             <input
               type="checkbox"
               checked={includeEdits}
               onChange={(event) => setIncludeEdits(event.target.checked)}
-              className="flex-none accent-[var(--primary,#A56A4A)]"
+              className="flex-none accent-primary"
             />
             <span>
               {count === 1
                 ? rich('With my edits<0>From the project it was added to last</0>', [
-                    <span className="block text-[12px] text-[var(--text-muted,#6B645B)]" />,
+                    <span className="field-hint block" />,
                   ])
                 : rich('With my edits<0>From the project each photo was added to last</0>', [
-                    <span className="block text-[12px] text-[var(--text-muted,#6B645B)]" />,
+                    <span className="field-hint block" />,
                   ])}
             </span>
           </label>
         ) : null}
 
-        <label className="flex min-h-11 items-center gap-2.5 text-[14px]">
+        <label className="flex min-h-control items-center gap-2.5 text-body">
           <input
             type="checkbox"
             checked={settings.includeLocation}
             onChange={(event) => change({ includeLocation: event.target.checked })}
-            className="accent-[var(--primary,#A56A4A)]"
+            className="flex-none accent-primary"
           />
           {countOf(count, 'Include where it was taken', 'Include where they were taken')}
         </label>
 
-        {home.connected ? (
-          <label className="flex min-h-11 items-center gap-2.5 text-[14px]">
+        {offersHome ? (
+          <label className="flex min-h-control items-center gap-2.5 text-body">
             <input
               type="checkbox"
               checked={wantsHome}
               onChange={(event) => setWantsHome(event.target.checked)}
-              className="flex-none accent-[var(--primary,#A56A4A)]"
+              className="flex-none accent-primary"
             />
             <span>
               {rich(
                 'Store on the storage at home<0>In the folder arciva-exports, instead of a download</0>',
-                [<span className="block text-[12px] text-[var(--text-muted,#6B645B)]" />]
+                [<span className="field-hint block" />]
               )}
             </span>
           </label>
         ) : null}
 
-        <details
-          className="group rounded-2xl border border-[var(--border,#E1D3B9)]"
+        <Disclosure
+          title={chosen ? t('Settings') : t('Own settings')}
           open={settingsOpen}
-          onToggle={(event) => setSettingsOpen(event.currentTarget.open)}
+          onToggle={setSettingsOpen}
         >
-          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-[14px] font-semibold">
-            <ChevronRightIcon
-              className="h-4 w-4 transition-transform group-open:rotate-90"
-              aria-hidden="true"
-            />
-            {chosen ? t('Settings') : t('Own settings')}
-          </summary>
-          <div className="space-y-3 px-3 pb-3">
-            <ExportSettingsForm
-              settings={settings}
-              onChange={change}
-              hasPairs={photos.some((photo) => photo.pairedAssetType)}
-            />
-            {presetName !== null ? (
-              <div className="flex gap-2">
-                <input
-                  autoFocus
-                  aria-label={t('Name of the preset')}
-                  placeholder={t('Name of the preset')}
-                  value={presetName}
-                  onChange={(event) => setPresetName(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key !== 'Enter') return
-                    // Enter would start the export.
-                    event.preventDefault()
-                    if (!presetName.trim()) return
-                    addPreset(presetName, settings)
-                    setPresetName(null)
-                  }}
-                  className="h-11 min-w-0 flex-1 rounded-[14px] border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] px-3 text-[14px]"
-                />
-                <button
-                  type="button"
-                  disabled={!presetName.trim()}
-                  onClick={() => {
-                    addPreset(presetName, settings)
-                    setPresetName(null)
-                  }}
-                  className={`${quiet} disabled:opacity-50`}
-                >
-                  {t('Save')}
-                </button>
-              </div>
-            ) : ownPreset ? (
-              <button type="button" onClick={() => removePreset(ownPreset.id)} className={quiet}>
-                {t('Delete preset “{name}”', { name: ownPreset.name })}
+          <ExportSettingsForm
+            settings={settings}
+            onChange={change}
+            hasPairs={photos.some((photo) => photo.pairedAssetType)}
+          />
+          {presetName !== null ? (
+            <div className="flex gap-2">
+              <input
+                autoFocus
+                aria-label={t('Name of the preset')}
+                placeholder={t('Name of the preset')}
+                value={presetName}
+                onChange={(event) => setPresetName(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key !== 'Enter') return
+                  // Enter would start the export.
+                  event.preventDefault()
+                  if (!presetName.trim()) return
+                  addPreset(presetName, settings)
+                  setPresetName(null)
+                }}
+                className="field min-w-0 flex-1"
+              />
+              <button
+                type="button"
+                disabled={!presetName.trim()}
+                onClick={() => {
+                  addPreset(presetName, settings)
+                  setPresetName(null)
+                }}
+                className="btn btn--secondary"
+              >
+                {t('Save')}
               </button>
-            ) : chosen ? null : (
-              <button type="button" onClick={() => setPresetName('')} className={quiet}>
-                {t('Save as preset…')}
+            </div>
+          ) : ownPreset ? (
+            deleting ? (
+              <DeleteQuestion
+                deleteLabel={t('Delete the preset')}
+                onKeep={() => setDeleting(false)}
+                onDelete={() => {
+                  setDeleting(false)
+                  removePreset(ownPreset.id)
+                }}
+              >
+                {t('The preset “{name}” will be deleted for good.', { name: ownPreset.name })}
+              </DeleteQuestion>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setDeleting(true)}
+                className="btn btn--danger-plain"
+              >
+                {t('Delete preset “{name}”…', { name: ownPreset.name })}
               </button>
-            )}
-          </div>
-        </details>
+            )
+          ) : chosen ? null : (
+            <button type="button" onClick={() => setPresetName('')} className="btn btn--secondary">
+              {t('Save as preset…')}
+            </button>
+          )}
+        </Disclosure>
 
-        <p className="text-[13px] text-[var(--text-muted,#6B645B)]">
+        <p className="text-footnote text-text-muted">
           {toHome
             ? t('You find the files in a folder at home.')
             : asImages

@@ -322,6 +322,7 @@ async def test_one_password_for_many_accounts(browser, account):
     assert (await _login(browser(address="2001:db8:1::1"), account)).status_code == 200
 
 
+@pytest.mark.alone
 @pytest.mark.asyncio
 async def test_many_logins_do_not_block_the_server(
     browser, account, monkeypatch, test_engine
@@ -617,6 +618,22 @@ async def test_devices(browser, account):
     assert (await computer.post("/auth/devices:log-out-others")).status_code == 204
     assert (await phone.get("/auth/me")).status_code == 401
     assert (await computer.get("/auth/me")).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_each_account_chooses_the_tools_for_film(browser, account, owner):
+    phone, computer = browser(), browser()
+    assert (await _login(phone, account)).json()["analog_tools"] is False
+    await _login(computer, account)
+
+    changed = await phone.patch("/auth/me", json={"analog_tools": True})
+    assert changed.json()["analog_tools"] is True
+    assert (await computer.get("/auth/me")).json()["analog_tools"] is True
+    assert (await owner.get("/auth/me")).json()["analog_tools"] is False
+
+    assert (await phone.patch("/auth/me", json={})).status_code == 422
+    stranger = await browser().patch("/auth/me", json={"analog_tools": True})
+    assert stranger.status_code == 401
 
 
 @pytest.mark.asyncio

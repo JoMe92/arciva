@@ -3,7 +3,9 @@ import creations from './creations'
 import develop from './develop'
 import devices from './devices'
 import library from './library'
+import phone from './phone'
 import fromServer from './server'
+import sharing from './sharing'
 import start from './start'
 import visitor from './visitor'
 import workspace from './workspace'
@@ -17,8 +19,10 @@ export default {
     ...workspace,
     ...develop,
     ...devices,
+    ...phone,
     ...creations,
     ...assistant,
+    ...sharing,
   },
   fromServer,
 }

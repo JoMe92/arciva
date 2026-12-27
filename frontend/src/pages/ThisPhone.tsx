@@ -1,20 +1,28 @@
 import { useState } from 'react'
 import { AppHeader, BottomNav } from '../components/AppNav'
 import { SimpleBackup } from '../components/BackupSettings'
+import Disclosure from '../components/Disclosure'
 import EmptyState from '../components/EmptyState'
 import FreeSpaceDialog from '../components/FreeSpaceDialog'
+import Loading from '../components/Loading'
 import PageTitle from '../components/PageTitle'
+import OtherLogin from '../features/phone/OtherLogin'
+import PhoneLeftovers from '../features/phone/PhoneLeftovers'
+import StateSign from '../components/StateSign'
+import SwitchRow from '../components/SwitchRow'
 import RuleCard from '../features/phone/RuleCard'
 import RuleDialog from '../features/phone/RuleDialog'
 import { problems } from '../features/phone/problems'
 import { useBackup, useBackupChange, withPermission } from '../features/phone/useBackup'
 import { changeBackup, confirmRules, type BackupStatus } from '../shared/backup'
 import { countPhotos as photos } from '../shared/countPhotos'
-import { formatBytes } from '../shared/formatBytes'
+import { formatBytes, formatPercent } from '../shared/format'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import { PhoneIcon } from '../shared/icons/PhoneIcon'
+import { useLibraryOpen } from '../shared/library'
 import { hasPlugin } from '../shared/native'
 import { t } from '../shared/i18n'
+import LoadFailed from '../components/LoadFailed'
 
 const SHOWN = 20
 
@@ -29,9 +37,24 @@ function Rules({ status }: { status: BackupStatus }) {
   const problem =
     status.enabled && status.problem ? (problems()[status.problem] ?? status.problem) : null
   const { sending } = status
+  // An app from before does not say whose rules these are.
+  if (status.account === undefined && status.enabled && !rules.length)
+    return (
+      <p className="message">
+        {t('Update the app to see and change the rules of the backup here.')}
+      </p>
+    )
+  const others = status.othersBackup ? (
+    <p className="message">
+      {t(
+        'Another account backs up this phone at the moment. If you turn on the backup for your account, theirs waits until they turn it on again.'
+      )}
+    </p>
+  ) : null
   if (!rules.length)
     return (
-      <div className="m-auto">
+      <div className="m-auto space-y-4">
+        {others}
         <EmptyState
           icon={<PhoneIcon />}
           title={t('No backup yet')}
@@ -46,28 +69,29 @@ function Rules({ status }: { status: BackupStatus }) {
     )
   return (
     <>
-      <label className="flex min-h-control max-w-xl items-center justify-between gap-3 text-body">
-        {t('Back up new photos and videos')}
-        <input
-          type="checkbox"
-          role="switch"
-          className="switch"
+      <div className="max-w-xl">
+        <SwitchRow
+          label={t('Back up new photos and videos')}
           checked={status.enabled}
           disabled={change.isPending}
-          onChange={({ target }) =>
+          onChange={(wanted) =>
             change.mutate(
-              target.checked
+              wanted
                 ? withPermission(confirmRules, problems()['not-permitted'])
                 : () => changeBackup({ enabled: false })
             )
           }
         />
-      </label>
-      {status.enabled ? null : (
-        <p className="message">
-          {t('The rules wait. Turn the backup on to use them with this server and this account.')}
-        </p>
-      )}
+      </div>
+      {status.enabled
+        ? null
+        : (others ?? (
+            <p className="message">
+              {t(
+                'The rules wait. Turn the backup on to use them with this server and this account.'
+              )}
+            </p>
+          ))}
       {problem ? <p className="message message--warning">{problem}</p> : null}
       {change.error ? (
         <p role="alert" className="field-error">
@@ -77,7 +101,7 @@ function Rules({ status }: { status: BackupStatus }) {
       {sending ? (
         <p role="status" className="truncate text-footnote text-text-muted">
           {t('Sending now')}: {sending.name} ·{' '}
-          {Math.floor((100 * sending.sent) / Math.max(sending.size, 1))}%
+          {formatPercent(sending.sent / Math.max(sending.size, 1))}
         </p>
       ) : null}
       <div className="grid gap-3 lg:grid-cols-2">
@@ -94,23 +118,31 @@ function Rules({ status }: { status: BackupStatus }) {
           </p>
         ) : null}
         {tooLarge.length ? (
-          <details className="message message--warning">
-            <summary>
-              {status.limitBytes
-                ? t('{files} larger than the server accepts ({limit})', {
-                    files: photos(tooLarge.length),
-                    limit: formatBytes(status.limitBytes),
-                  })
-                : t('{files} larger than the server accepts', { files: photos(tooLarge.length) })}
-            </summary>
-            <ul className="mt-2 space-y-1 break-words">
+          <Disclosure
+            title={
+              <StateSign
+                tone="warning"
+                word={
+                  status.limitBytes
+                    ? t('{files} larger than the server accepts ({limit})', {
+                        files: photos(tooLarge.length),
+                        limit: formatBytes(status.limitBytes),
+                      })
+                    : t('{files} larger than the server accepts', {
+                        files: photos(tooLarge.length),
+                      })
+                }
+              />
+            }
+          >
+            <ul className="space-y-1 break-words text-footnote">
               {tooLarge.slice(0, SHOWN).map(({ name, size }, index) => (
                 <li key={index}>
                   {name}, {formatBytes(size)}
                 </li>
               ))}
             </ul>
-          </details>
+          </Disclosure>
         ) : null}
       </div>
       <div className="flex flex-wrap gap-2">
@@ -136,6 +168,7 @@ function Rules({ status }: { status: BackupStatus }) {
 export default function ThisPhone() {
   const { compact } = useCompactLayout()
   const { data, error, refetch } = useBackup()
+  const libraryOpen = useLibraryOpen()
   return (
     <div className="app-screen flex flex-col bg-surface-subtle text-text">
       <AppHeader title={t('This phone')} />
@@ -149,22 +182,15 @@ export default function ThisPhone() {
               </EmptyState>
             </div>
           ) : data ? (
-            data.rules ? (
-              <Rules status={data} />
-            ) : (
-              <SimpleBackup data={data} />
-            )
+            <>
+              {data.rules ? <Rules status={data} /> : <SimpleBackup data={data} />}
+              <PhoneLeftovers />
+              {libraryOpen ? <OtherLogin /> : null}
+            </>
           ) : error ? (
-            <div className="m-auto text-center text-body">
-              <p role="alert">{error.message}</p>
-              <button type="button" onClick={() => void refetch()} className="btn btn--plain">
-                {t('Try again')}
-              </button>
-            </div>
+            <LoadFailed onRetry={refetch}>{error.message}</LoadFailed>
           ) : (
-            <p role="status" className="m-auto text-body text-text-muted">
-              {t('Loading…')}
-            </p>
+            <Loading>{t('Loading the backup…')}</Loading>
           )}
         </div>
       </main>

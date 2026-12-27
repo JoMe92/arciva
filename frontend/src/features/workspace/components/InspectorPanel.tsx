@@ -13,9 +13,7 @@ import { InspectorRailButton, RailDivider } from './Buttons'
 import { withChanges } from './ChangeableFacts'
 import { colorName } from '../../../shared/colorName'
 import KeyDataGrid from './KeyDataGrid'
-import SegmentedChoice from '../../../components/SegmentedChoice'
 import Tabs from '../../../components/Tabs'
-import FilmIcon from '../../../shared/icons/FilmIcon'
 import { PanelSection } from './PanelSection'
 import { Photo, InspectorField, MetadataSummary, ProjectRef, ColorTag } from '../types'
 import { COLOR_MAP } from '../utils'
@@ -37,14 +35,21 @@ const RIGHT_METADATA_SECTION_ID = `${RIGHT_PANEL_ID}-metadata`
 
 type RightPanelTarget = 'keyData' | 'projects' | 'metadata'
 
-export type InspectorTab = 'details' | 'film' | 'quick-fix'
+export type InspectorTab = 'details' | 'quick-fix'
 
 type QuickFixControlsProps = {
   photo?: ProfilePhoto | null
+  /** Instead of all tools, why the open photo cannot be edited. */
+  blocked?: string
+  note?: React.ReactNode
+  /** Whether to offer the development of film. */
+  film?: boolean
+  /** Counts how often the user asked for it with its key. */
+  filmAsked?: number
   onStartCrop: () => void
-  onTurn: (quarters: 1 | 3) => void
+  onTurn?: (quarters: 1 | 3) => void
   onMirror: (axis: MirrorAxis) => void
-  onAuto: (action: QuickFixAction) => void
+  onAuto?: (action: QuickFixAction) => void
   cropping: boolean
   local?: LocalEdits
   quickFixState: QuickFixState | null
@@ -64,6 +69,8 @@ type QuickFixControlsProps = {
   canRedo?: boolean
   onUndo?: () => void
   onRedo?: () => void
+  histogram?: React.ReactNode
+  histogramSwitch?: { on: boolean; onToggle: () => void }
   onCopyEdits?: () => void
   onPasteEdits?: () => void
 }
@@ -86,7 +93,7 @@ function Description({ text }: { text: string }) {
           type="button"
           aria-expanded={open}
           onClick={() => setOpen((shown) => !shown)}
-          className="min-h-9 text-[var(--text-muted,#6B645B)] underline decoration-dotted underline-offset-4 hover:decoration-solid pointer-coarse:min-h-11"
+          className="btn btn--plain btn--compact px-0"
         >
           {open ? t('Show less') : t('Show more')}
         </button>
@@ -116,7 +123,7 @@ export function InspectorPanel({
   metadataError,
   mode = 'sidebar',
   quickFixControls,
-  filmPanel,
+  onChangeFilmData,
   activeTab: activeTabProp,
   onActiveTabChange,
   onLiveQuickFixChange,
@@ -146,8 +153,8 @@ export function InspectorPanel({
   metadataError: string | null
   mode?: 'sidebar' | 'mobile'
   quickFixControls?: QuickFixControlsProps | null
-  /** The tools of the film studio, while it is open. */
-  filmPanel?: React.ReactNode
+  /** Asks for the film data of the photo, or of all selected ones. */
+  onChangeFilmData?: () => void
   activeTab?: InspectorTab
   onActiveTabChange?: (tab: InspectorTab) => void
   onLiveQuickFixChange?: (state: QuickFixState | null) => void
@@ -313,13 +320,13 @@ export function InspectorPanel({
         <div className={panelShellClass}>
           {!isMobilePanel ? (
             <header className="flex-none border-b border-[var(--border,#EDE1C6)] px-3 py-2">
-              <div className="flex items-center gap-3 mb-2">
+              <div className="wide-bar mb-2 flex items-center gap-3">
                 <button
                   type="button"
                   aria-label={t('Collapse photo panel')}
                   aria-controls={RIGHT_PANEL_CONTENT_ID}
                   onClick={onCollapse}
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border,#EDE1C6)] text-[var(--text,#1F1E1B)] transition hover:border-[var(--text,#1F1E1B)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                  className="icon-button"
                 >
                   <ChevronRightIcon className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -333,7 +340,6 @@ export function InspectorPanel({
                 panelId={RIGHT_PANEL_CONTENT_ID}
                 tabs={[
                   { value: 'details', label: t('Info') },
-                  ...(filmPanel ? [{ value: 'film' as const, label: t('Film') }] : []),
                   { value: 'quick-fix', label: t('Edit') },
                 ]}
                 value={activeTab}
@@ -342,20 +348,6 @@ export function InspectorPanel({
             </header>
           ) : null}
           <div id={RIGHT_PANEL_CONTENT_ID} className="flex min-h-0 flex-1 flex-col">
-            {isMobilePanel && filmPanel && activeTab !== 'details' ? (
-              <div className={`shrink-0 pb-2 ${activeTab === 'film' ? 'px-3 pt-3' : ''}`}>
-                <SegmentedChoice
-                  label={t('Tools')}
-                  name="film-studio-tools"
-                  options={[
-                    { value: 'film', label: t('Film') },
-                    { value: 'quick-fix', label: t('Fine-tune') },
-                  ]}
-                  value={activeTab}
-                  onChange={setActiveTab}
-                />
-              </div>
-            ) : null}
             {activeTab === 'details' ? (
               <div className="flex flex-1 min-h-0 flex-col overflow-y-auto overflow-x-hidden">
                 <PanelSection
@@ -368,12 +360,14 @@ export function InspectorPanel({
                 >
                   <div className="mb-3 space-y-2 empty:hidden">
                     {metadataLoading ? (
-                      <p className="text-xs text-[var(--text-muted,#6B645B)]">
+                      <p role="status" className="text-xs text-[var(--text-muted,#6B645B)]">
                         {t('Loading details…')}
                       </p>
                     ) : null}
                     {metadataError ? (
-                      <p className="text-xs text-[var(--danger,#C73A37)]">{metadataError}</p>
+                      <p role="alert" className="message message--danger">
+                        {metadataError}
+                      </p>
                     ) : null}
                     {warnings}
                   </div>
@@ -383,6 +377,17 @@ export function InspectorPanel({
                   {hasSelection ? (
                     <>
                       <KeyDataGrid rows={keyDataRows} />
+                      {onChangeFilmData ? (
+                        <button
+                          type="button"
+                          onClick={onChangeFilmData}
+                          className="btn btn--secondary btn--compact mt-3 w-full"
+                        >
+                          {selectionCount > 1
+                            ? t('Film data of {selectionCount} photos', { selectionCount })
+                            : t('Change film data')}
+                        </button>
+                      ) : null}
                       {about ? <div className="mt-3">{about}</div> : null}
                     </>
                   ) : (
@@ -428,16 +433,21 @@ export function InspectorPanel({
               </div>
             ) : quickFixControls?.photo?.type === 'VIDEO' ? (
               <p className="p-3 text-body text-text-muted">
-                {t('Videos can be watched, rated and exported, but not edited.')}
+                {quickFixControls.photo.onPhone
+                  ? t('Videos of the phone can be rated, and the gallery plays them.')
+                  : t('Videos can be watched, rated and exported, but not edited.')}
               </p>
-            ) : activeTab === 'film' ? (
-              filmPanel
+            ) : quickFixControls?.blocked ? (
+              <p className="p-3 text-body text-text-muted">{quickFixControls.blocked}</p>
             ) : (
               <QuickFixPanel
                 compact={isMobilePanel}
                 hasSelection={hasSelection}
                 selectionCount={selectionCount}
                 photo={quickFixControls?.photo}
+                note={quickFixControls?.note}
+                film={quickFixControls?.film}
+                filmAsked={quickFixControls?.filmAsked}
                 onStartCrop={quickFixControls?.onStartCrop ?? (() => {})}
                 onTurn={quickFixControls?.onTurn}
                 onMirror={quickFixControls?.onMirror}
@@ -462,6 +472,8 @@ export function InspectorPanel({
                 canRedo={quickFixControls?.canRedo}
                 onUndo={quickFixControls?.onUndo}
                 onRedo={quickFixControls?.onRedo}
+                histogram={quickFixControls?.histogram}
+                histogramSwitch={quickFixControls?.histogramSwitch}
                 onCopyEdits={quickFixControls?.onCopyEdits}
                 onPasteEdits={quickFixControls?.onPasteEdits}
               />
@@ -478,14 +490,6 @@ export function InspectorPanel({
           {collapsed ? (
             <InspectorRail
               onExpand={onExpand}
-              onFilm={
-                filmPanel
-                  ? () => {
-                      setActiveTab('film')
-                      onExpand()
-                    }
-                  : undefined
-              }
               onKeyData={() => handleRailSelect('keyData')}
               onProjects={otherProjects.length ? () => handleRailSelect('projects') : undefined}
               onMetadata={() => handleRailSelect('metadata')}
@@ -512,13 +516,11 @@ function ColorLabelValue({ value }: { value: ColorTag }) {
 
 function InspectorRail({
   onExpand,
-  onFilm,
   onKeyData,
   onProjects,
   onMetadata,
 }: {
   onExpand: () => void
-  onFilm?: () => void
   onKeyData: () => void
   onProjects?: () => void
   onMetadata: () => void
@@ -538,13 +540,6 @@ function InspectorRail({
         <RailDivider />
       </div>
       <div className="mt-3 flex flex-1 flex-col items-center gap-2">
-        {onFilm ? (
-          <InspectorRailButton
-            icon={<FilmIcon className="h-4 w-4" />}
-            label={t('Film')}
-            onClick={onFilm}
-          />
-        ) : null}
         <InspectorRailButton
           icon={<InfoIcon className="h-4 w-4" />}
           label={t('Key data')}
@@ -591,7 +586,7 @@ function OtherProjects({
               await onUseAdjustments(project)
               setBusy(false)
             }}
-            className="inline-flex min-h-9 flex-none items-center rounded-full border border-[var(--border,#EDE1C6)] px-4 text-[12px] font-semibold text-[var(--text,#1F1E1B)] transition hover:border-[var(--text,#1F1E1B)] disabled:opacity-60"
+            className="btn btn--secondary btn--compact"
           >
             {t('Use adjustments')}
           </button>

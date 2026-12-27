@@ -5,14 +5,16 @@ import { formatBytes } from '../shared/formatBytes'
 import { isApple } from '../shared/native'
 import { BACKED_UP_KEY, fetchBackedUp, freeSpace } from '../shared/phone'
 import ModalShell from './modals/ModalShell'
+import OptionCards from './OptionCards'
 import { LOCALE } from '../shared/language'
 import { count as countOf, t } from '../shared/i18n'
+import LoadFailed from './LoadFailed'
 
 const AGES = [
-  { days: 365, label: t('Older than a year') },
-  { days: 90, label: t('Older than 3 months') },
-  { days: 30, label: t('Older than 30 days') },
-  { days: 0, label: t('All') },
+  { value: '365', title: t('Older than a year') },
+  { value: '90', title: t('Older than 3 months') },
+  { value: '30', title: t('Older than 30 days') },
+  { value: '0', title: t('All') },
 ]
 
 const photos = (count: number) =>
@@ -24,7 +26,7 @@ const photos = (count: number) =>
 export default function FreeSpaceDialog({ onClose }: { onClose: () => void }) {
   const queryClient = useQueryClient()
   const [days, setDays] = useState(30)
-  const { data, error } = useQuery({
+  const { data, error, refetch } = useQuery({
     queryKey: [...BACKED_UP_KEY, days],
     queryFn: () => fetchBackedUp(days),
   })
@@ -35,7 +37,7 @@ export default function FreeSpaceDialog({ onClose }: { onClose: () => void }) {
       void queryClient.invalidateQueries({ queryKey: BACKUP_KEY })
     },
   })
-  const failure = error ?? free.error
+  const failure = free.error
   const result = free.data
   return (
     <ModalShell
@@ -43,6 +45,7 @@ export default function FreeSpaceDialog({ onClose }: { onClose: () => void }) {
       onClose={onClose}
       closeDisabled={free.isPending}
       onPrimary={() => free.mutate()}
+      danger
       primaryLabel={free.isPending ? t('Deleting…') : t('Delete from this phone')}
       primaryDisabled={!data?.photos || !data.possible || free.isPending}
     >
@@ -55,24 +58,17 @@ export default function FreeSpaceDialog({ onClose }: { onClose: () => void }) {
             ? ` ${t('Live Photos, bursts and photos that you edited in the Photos app stay, because the server does not have everything of them. If you use iCloud Photos, the others also disappear from your other devices. iOS keeps deleted photos for 30 days under Recently Deleted, and frees the space afterwards.')}`
             : null}
         </p>
-        <label className="field-label">
-          {t('Photos')}
-          <select
-            value={days}
-            disabled={free.isPending}
-            onChange={({ target }) => {
-              setDays(Number(target.value))
-              free.reset()
-            }}
-            className="field"
-          >
-            {AGES.map(({ days: value, label }) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <OptionCards
+          legend={t('Photos')}
+          name="free-space-age"
+          options={AGES}
+          value={String(days)}
+          disabled={free.isPending}
+          onChange={(value) => {
+            setDays(Number(value))
+            free.reset()
+          }}
+        />
         {data && !data.possible ? (
           <p className="message message--warning">{t('This needs Android 11 or later.')}</p>
         ) : data && !result ? (
@@ -106,8 +102,19 @@ export default function FreeSpaceDialog({ onClose }: { onClose: () => void }) {
                     )}
               </p>
             ) : null}
+            {result.withChanges ? (
+              <p className="text-text-muted">
+                {countOf(
+                  result.withChanges,
+                  '{value} stays, because your server does not have its stars or edits yet.',
+                  '{value} stay, because your server does not have their stars or edits yet.',
+                  { value: photos(result.withChanges) }
+                )}
+              </p>
+            ) : null}
           </div>
         ) : null}
+        {error ? <LoadFailed onRetry={refetch}>{error.message}</LoadFailed> : null}
         {failure ? (
           <p role="alert" className="field-error">
             {failure.message}

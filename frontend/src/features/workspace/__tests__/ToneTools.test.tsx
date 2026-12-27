@@ -52,6 +52,13 @@ beforeEach(() =>
 )
 
 describe('Levels', () => {
+  it('marks the channels that are changed', () => {
+    const { levels } = createDefaultQuickFixState()
+    show(LevelsTool, { ...levels, blue: { ...levels.blue, black: 0.1 } })
+    expect(screen.getByRole('radio', { name: 'Blue changed' })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'Red' })).toBeInTheDocument()
+  })
+
   it('changes one channel, and keeps black below white', () => {
     const state = show(LevelsTool, createDefaultQuickFixState().levels)
     fireEvent.click(screen.getByRole('radio', { name: 'Blue' }))
@@ -67,7 +74,7 @@ describe('Black & White', () => {
   it('shows the mix only when it is on', () => {
     const state = show(BlackWhiteTool, createDefaultQuickFixState().blackWhite)
     expect(screen.queryByRole('slider')).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Show in black and white' }))
+    fireEvent.click(screen.getByRole('switch', { name: 'Show in black and white' }))
     slide('Blues', -50)
     expect(state.current).toMatchObject({ enabled: true, blue: -0.5, red: 0 })
   })

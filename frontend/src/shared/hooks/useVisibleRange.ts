@@ -11,8 +11,8 @@ type Options = {
 }
 
 /**
- * Which rows of a long list have to exist: those on the screen and as many again
- * before and after them, so that fast scrolling does not show gaps.
+ * Which rows of a long list have to exist: those on the screen, and two screens more, so
+ * that their photos are there before they are seen. Most of them are where the list moves.
  */
 export function useVisibleRange(
   scroller: HTMLElement | null,
@@ -22,6 +22,9 @@ export function useVisibleRange(
 
   useLayoutEffect(() => {
     if (!scroller || stride <= 0) return
+    let forwards = true
+    // As far as the list has come in this direction.
+    let farthest = 0
     const update = () => {
       const position = (horizontal ? scroller.scrollLeft : scroller.scrollTop) - offset
       const size =
@@ -31,8 +34,13 @@ export function useVisibleRange(
       // Steps of several rows, because every change renders the list.
       const step = Math.max(1, Math.floor(spare / 3))
       const first = Math.floor(position / stride / step) * step
-      const start = Math.max(0, first - spare)
-      const end = first + step + 2 * spare + 1
+      // A small step back is no new direction.
+      if ((farthest - position) * (forwards ? 1 : -1) > step * stride) forwards = !forwards
+      farthest = forwards ? Math.max(farthest, position) : Math.min(farthest, position)
+      const behind = Math.max(1, Math.floor(spare / 3))
+      const ahead = 2 * spare - behind
+      const start = Math.max(0, first - (forwards ? behind : ahead))
+      const end = first + step + spare + 1 + (forwards ? ahead : behind)
       setRange((prev) => (prev.start === start && prev.end === end ? prev : { start, end }))
     }
     update()

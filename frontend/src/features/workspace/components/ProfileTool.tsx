@@ -1,3 +1,4 @@
+import Loading from '../../../components/Loading'
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
@@ -7,6 +8,8 @@ import {
   type Development,
 } from '../../../shared/api/profiles'
 import { t } from '../../../shared/i18n'
+import { formatNumber } from '../../../shared/format'
+import LoadFailed from '../../../components/LoadFailed'
 
 const headingClasses = 'mb-2 text-xs font-medium text-[var(--text-muted,#6B645B)]'
 const noteClasses = 'text-xs text-[var(--text-muted,#6B645B)]'
@@ -27,6 +30,7 @@ export const profileTitle = (id: string | null) =>
 export type ProfilePhoto = {
   id: string
   type: 'JPEG' | 'RAW' | 'VIDEO'
+  onPhone?: boolean
   previewSrc?: string | null
   thumbSrc?: string | null
 }
@@ -55,7 +59,7 @@ export function ProfileTool({
     const timer = setTimeout(() => setSettled(true), SETTLED_MS)
     return () => clearTimeout(timer)
   }, [])
-  const { data, isError } = useQuery({
+  const { data, isError, refetch } = useQuery({
     enabled: settled,
     queryKey: ['photo-profiles', photo.id],
     queryFn: ({ signal }) => fetchPhotoProfiles(photo.id, signal),
@@ -64,13 +68,9 @@ export function ProfileTool({
   const [allShown, setAllShown] = useState(false)
 
   if (isError) {
-    return (
-      <p role="alert" className="text-xs text-[var(--danger,#C73A37)]">
-        {t('The profiles could not be loaded.')}
-      </p>
-    )
+    return <LoadFailed onRetry={refetch}>{t('The profiles could not be loaded.')}</LoadFailed>
   }
-  if (!data) return <p className={noteClasses}>{t('Loading profiles…')}</p>
+  if (!data) return <Loading>{t('Loading the profiles…')}</Loading>
   if (!data.available) {
     return (
       <p className={noteClasses}>
@@ -128,9 +128,7 @@ export function ProfileTool({
             className="absolute inset-0 h-full w-full object-cover"
           />
           {used ? (
-            <span className="absolute left-1 top-1 rounded bg-black/65 px-1.5 py-0.5 text-[11px] font-semibold text-white">
-              {t('In camera')}
-            </span>
+            <span className="badge badge--photo absolute left-1 top-1">{t('In camera')}</span>
           ) : null}
         </span>
         <span className="block truncate px-2 py-1.5 text-[12px] font-semibold text-[var(--text,#1F1E1B)]">
@@ -174,7 +172,7 @@ export function ProfileTool({
             onClick={() => setAllShown(true)}
             className="btn btn--secondary btn--compact w-full"
           >
-            {t('Show {length} from other cameras', { length: newer.length })}
+            {t('Show {length} from other cameras', { length: formatNumber(newer.length) })}
           </button>
         )
       ) : null}

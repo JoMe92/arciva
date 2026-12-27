@@ -19,4 +19,11 @@ export const coversPhotos = () => Boolean(document.querySelector('[role="dialog"
 export const isDeleteKey = (key: string) => key === 'Delete' || (key === 'Backspace' && isMac())
 
 /** How a shortcut is written for this computer. */
-export const keyLabel = (keys: string) => (isMac() ? keys.replace(/\bCtrl\b/g, 'Cmd') : keys)
+export const keyLabel = (keys: string) => (isMac() ? keys.replace(/\b(Ctrl|Strg)\b/g, 'Cmd') : keys)
+
+/** The same shortcut for `aria-keyshortcuts`, which has names of its own in every language. */
+export const ariaKeys = (keys: string) =>
+  keys
+    .replace(/ /g, '')
+    .replace(/\b(Ctrl|Strg)\b/g, isMac() ? 'Meta' : 'Control')
+    .replace(/\bUmschalt\b/g, 'Shift')

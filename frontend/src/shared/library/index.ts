@@ -4,6 +4,7 @@ import { hasPlugin, listenNative } from '../native'
 import { openOutbox, renamePhoto } from '../saving/outbox'
 import type { OddPhoto } from './gallery'
 import type { Library } from './library'
+import type { ReplacedPhoto } from './replaced'
 import type { SyncEvent, WaitingChange } from './sync'
 import type { OtherLibrary } from './takeOver'
 
@@ -13,7 +14,7 @@ import type { OtherLibrary } from './takeOver'
  */
 
 export { canDo, needsServerError, needsServerFor, type ServerAbility } from './abilities'
-export type { OddPhoto, OtherLibrary, SyncEvent, WaitingChange }
+export type { OddPhoto, OtherLibrary, ReplacedPhoto, SyncEvent, WaitingChange }
 export type { WaitingFor } from './sync'
 
 type Parts = typeof import('./open')
@@ -83,9 +84,10 @@ export function startLibrary() {
 
 /**
  * Before anything of this account is shown. Then its changes that wait are known, and none of
- * another account. The app has to know the account already, see `keepFor`.
+ * another account. The app has to know the account already, see `keepFor`. With the email, the
+ * library is found again after a change of the server, see `takeOver.ts`.
  */
-export async function openLibrary(account: string): Promise<void> {
+export async function openLibrary(account: string, email?: string): Promise<void> {
   const found = await parts
   if (!found) return
   try {
@@ -97,6 +99,10 @@ export async function openLibrary(account: string): Promise<void> {
   }
   const lib = found.currentLibrary()
   if (!lib) return
+  if (email)
+    await found
+      .noteLogin(lib, email)
+      .catch((error) => console.warn('Nobody knows whose library this is', error))
   await openOutbox(account, found.keptChanges(lib))
   void found.look()
 }
@@ -138,14 +144,54 @@ export const photosInState = (state: 'gone' | 'trashed' | 'deleted') =>
 export const dropChanges = (ids: readonly string[]) =>
   withLibrary<void>(undefined, (found, lib) => found.dropChanges(lib, ids))
 
-/** Libraries of other servers on this phone. Those of other accounts of this one are not named. */
-export const otherLibraries = () =>
-  withLibrary<OtherLibrary[]>([], (found, lib) => found.otherLibraries(lib))
+/** Photos whose file another app has changed, as long as their edits wait for an answer. */
+export const replacedPhotos = () =>
+  withLibrary<ReplacedPhoto[]>([], async (_, lib) =>
+    (await import('./replaced')).replacedPhotos(lib)
+  )
 
-/** Takes over one of `otherLibraries`, with new IDs if needed. The old one stays, and locked. */
-export const takeOverLibrary = (scope: string) =>
+/** With `take`, their edits go to what the files are now. Otherwise they are dropped. */
+export const settleReplaced = (ids: readonly string[], take: boolean) =>
   withLibrary<void>(undefined, async (found, lib) => {
-    await found.takeOver(lib, scope)
+    await (await import('./replaced')).settleReplaced(lib, ids, take)
+    await found.sync(lib)
+  })
+
+/** The name of the photo in the gallery, for `openInGallery`. Null if it is not there. */
+export const galleryIdOf = (id: string) =>
+  withLibrary<string | null>(null, async (_, lib) => (await import('./place')).galleryIdOf(lib, id))
+
+/**
+ * Libraries of other servers on this phone. Those of other accounts of this one are not named, and
+ * those that were taken over are not offered again. `apart` if the user has left it where it is.
+ */
+export const otherLibraries = () =>
+  withLibrary<(OtherLibrary & { apart: boolean })[]>([], async (found, lib) => {
+    const others = await found.otherLibraries(lib)
+    if (!others.length) return []
+    const decided = await (await import('./apart')).decisions(lib)
+    // One that was taken over is only here again because it has something new.
+    return others.map((other) => ({ ...other, apart: decided.get(other.scope) === 'apart' }))
+  })
+
+/** Libraries that this phone had with another login. Empty as well if there is none to take over. */
+export const librariesOf = (email: string) =>
+  withLibrary<OtherLibrary[]>([], (found, lib) => found.otherLibraries(lib, email))
+
+/** The user begins with an empty library. The other one can still be taken over later. */
+export const leaveLibrary = (scope: string) =>
+  withLibrary<void>(undefined, async (_, lib) => {
+    await (await import('./apart')).decide(lib, scope, 'apart')
+  })
+
+/**
+ * Takes over one of `otherLibraries`, or with `email` one of `librariesOf`, with new IDs if needed.
+ * The old one stays, and locked.
+ */
+export const takeOverLibrary = (scope: string, email?: string) =>
+  withLibrary<void>(undefined, async (found, lib) => {
+    await found.takeOver(lib, scope, email)
+    await (await import('./apart')).decide(lib, scope, 'taken')
     await found.look()
   })
 

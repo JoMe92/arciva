@@ -56,7 +56,7 @@ export function usePhotoDates({
         }
       }
       const step = {
-        description: t('Change date'),
+        description: t('Change capture date'),
         undo: put(true, t('Previous date of {count} restored.', { count: photos(count) })),
         redo: put(false, t('Date of {count} changed.', { count: photos(count) })),
       }

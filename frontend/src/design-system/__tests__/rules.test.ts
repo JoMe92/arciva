@@ -80,9 +80,9 @@ describe('rules of the design system', () => {
 
   // What older code still does. Lower the number when you repair some, never raise it.
   it.each([
-    ['colors with a value behind the comma', 914, () => total(found(/\[var\(--[\w-]+,\s*#/g))],
-    ['levels as numbers', 20, () => total(found(/\bz-\[\d+\]/g))],
-    ['buttons from single classes', 58, ownButtons],
+    ['colors with a value behind the comma', 356, () => total(found(/\[var\(--[\w-]+,\s*#/g))],
+    ['levels as numbers', 15, () => total(found(/\bz-\[\d+\]/g))],
+    ['buttons from single classes', 19, ownButtons],
   ])('has not more %s than before', (_, limit, count) => {
     expect(count()).toBeLessThanOrEqual(limit)
   })

@@ -10,11 +10,18 @@ import {
 } from '../shared/backup'
 import { Link } from 'react-router-dom'
 import { problems } from '../features/phone/problems'
-import { isApple } from '../shared/native'
 import { useBackup } from '../features/phone/useBackup'
+import { isApple } from '../shared/native'
+import Disclosure from './Disclosure'
 import FreeSpaceDialog from './FreeSpaceDialog'
+import List, { ListItem } from './List'
+import Section from './Section'
+import StateSign from './StateSign'
+import SwitchRow from './SwitchRow'
+import { formatPercent } from '../shared/format'
 import { t } from '../shared/i18n'
 import { countPhotos as photos } from '../shared/countPhotos'
+import LoadFailed from './LoadFailed'
 
 function summary({ enabled, photos: all = 0, done = 0, failed = [], running }: BackupStatus) {
   const waiting = all - done - failed.length
@@ -28,19 +35,13 @@ function summary({ enabled, photos: all = 0, done = 0, failed = [], running }: B
 
 /** The backup of the phone. Only the app for phones has it. */
 export default function BackupSettings({ onLeave }: { onLeave?: () => void }) {
-  const { data, error } = useBackup()
-  if (!data)
-    return error ? (
-      <p role="alert" className="field-error">
-        {error.message}
-      </p>
-    ) : null
+  const { data, error, refetch } = useBackup()
+  if (!data) return error ? <LoadFailed onRetry={refetch}>{error.message}</LoadFailed> : null
   // An app without rules has only these settings, such as the one for iPhone.
   if (!data.rules) return <SimpleBackup data={data} />
   const waiting = data.rules.reduce((sum, rule) => sum + rule.waiting, 0)
   return (
-    <section className="space-y-3 border-t border-border pt-5">
-      <h3 className="text-[15px] font-semibold">{t('Backup of this phone')}</h3>
+    <Section title={t('Backup of this phone')}>
       <p className="text-body">
         {!data.enabled
           ? t('The backup is off.')
@@ -51,7 +52,7 @@ export default function BackupSettings({ onLeave }: { onLeave?: () => void }) {
       <Link to="/this-phone" onClick={onLeave} className="btn btn--secondary">
         {t('Open “This phone”')}
       </Link>
-    </section>
+    </Section>
   )
 }
 
@@ -89,56 +90,56 @@ export function SimpleBackup({ data }: { data: BackupStatus }) {
     })
 
   return (
-    <section className="space-y-3 border-t border-border pt-5">
-      <h3 className="text-[15px] font-semibold">{t('Backup of this phone')}</h3>
-      <label className="flex min-h-control max-w-sm items-center justify-between gap-3 text-body">
-        {t('Back up new photos and videos')}
-        <input
-          type="checkbox"
-          role="switch"
-          className="switch"
-          checked={enabled}
-          disabled={change.isPending}
-          onChange={(event) => change.mutate({ enabled: event.target.checked })}
-        />
-      </label>
-      <p className="field-hint">
-        {t(
-          'They go to your library, also while the app is closed. Until then, you see them there with “On phone”. Photos you delete in Arciva stay on the phone and are not sent again.'
-        )}
-        {isApple()
-          ? ` ${t('iOS decides how often this happens in the background. Open Arciva now and then to be sure.')}`
-          : null}
-      </p>
+    <Section
+      title={t('Backup of this phone')}
+      hint={
+        <>
+          {t(
+            'They go to your library, also while the app is closed. Until then, you see them there with “On phone”. Photos you delete in Arciva stay on the phone and are not sent again.'
+          )}
+          {isApple()
+            ? ` ${t('iOS decides how often this happens in the background. Open Arciva now and then to be sure.')}`
+            : null}
+        </>
+      }
+    >
+      <SwitchRow
+        label={t('Back up new photos and videos')}
+        checked={enabled}
+        disabled={change.isPending}
+        onChange={(wanted) => change.mutate({ enabled: wanted })}
+      />
+      {data.othersBackup ? (
+        <p className="message">
+          {t(
+            'Another account backs up this phone at the moment. If you turn on the backup for your account, theirs waits until they turn it on again.'
+          )}
+        </p>
+      ) : null}
       {enabled ? (
         <>
-          <label className="flex min-h-control max-w-sm items-center justify-between gap-3 text-body">
-            {t('Also with mobile data')}
-            <input
-              type="checkbox"
-              role="switch"
-              className="switch"
-              checked={data.mobileData}
-              disabled={change.isPending}
-              onChange={(event) => change.mutate({ mobileData: event.target.checked })}
-            />
-          </label>
+          <SwitchRow
+            label={t('Also with mobile data')}
+            checked={data.mobileData ?? false}
+            disabled={change.isPending}
+            onChange={(mobileData) => change.mutate({ mobileData })}
+          />
           {albums.length ? (
-            <fieldset disabled={change.isPending} className="max-w-sm">
-              <legend className="field-label mb-1">{t('Albums')}</legend>
-              {albums.map(({ id, name, photos: count, chosen }) => (
-                <label key={id} className="flex min-h-control items-center gap-3 text-body">
-                  <input
-                    type="checkbox"
-                    checked={chosen}
-                    onChange={(event) => choose(id, event.target.checked)}
-                    className="h-4 w-4 shrink-0 accent-primary"
-                  />
-                  <span className="min-w-0 flex-1 truncate">{name}</span>
-                  <span className="text-caption text-text-muted">{count}</span>
-                </label>
-              ))}
-            </fieldset>
+            <Section title={t('Albums')}>
+              <List label={t('Albums')}>
+                {albums.map(({ id, name, photos: count, chosen }) => (
+                  <ListItem key={id}>
+                    <SwitchRow
+                      label={name}
+                      hint={photos(count)}
+                      checked={chosen}
+                      disabled={change.isPending}
+                      onChange={(wanted) => choose(id, wanted)}
+                    />
+                  </ListItem>
+                ))}
+              </List>
+            </Section>
           ) : null}
           {status ? (
             <div role="status" className="space-y-1 text-body">
@@ -146,39 +147,45 @@ export function SimpleBackup({ data }: { data: BackupStatus }) {
               {data.sending ? (
                 <p className="truncate text-caption text-text-muted">
                   {data.sending.name} ·{' '}
-                  {Math.floor((100 * data.sending.sent) / Math.max(data.sending.size, 1))}%
+                  {formatPercent(data.sending.sent / Math.max(data.sending.size, 1))}
                 </p>
               ) : null}
             </div>
           ) : null}
           {problem ? <p className="message message--warning">{problem}</p> : null}
           {failed.length ? (
-            <details className="message message--warning">
-              <summary>
-                {t('{value} could not be backed up', { value: photos(failed.length) })}
-              </summary>
-              <ul className="mt-2 space-y-1 break-words">
+            <Disclosure
+              title={
+                <StateSign
+                  word={t('{value} could not be backed up', { value: photos(failed.length) })}
+                  tone="warning"
+                />
+              }
+            >
+              <ul className="space-y-1 break-words text-footnote">
                 {failed.slice(0, 20).map(({ name, reason }, index) => (
                   <li key={index}>
                     {name}: {reason}
                   </li>
                 ))}
               </ul>
-            </details>
+            </Disclosure>
           ) : null}
-          <button
-            type="button"
-            className="btn btn--secondary"
-            disabled={data.running || run.isPending}
-            onClick={() => run.mutate()}
-          >
-            {t('Back up now')}
-          </button>{' '}
-          {data.done ? (
-            <button type="button" className="btn btn--secondary" onClick={() => setFreeing(true)}>
-              {t('Free up space')}
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="btn btn--secondary"
+              disabled={data.running || run.isPending}
+              onClick={() => run.mutate()}
+            >
+              {t('Back up now')}
             </button>
-          ) : null}
+            {data.done ? (
+              <button type="button" className="btn btn--secondary" onClick={() => setFreeing(true)}>
+                {t('Free up space')}
+              </button>
+            ) : null}
+          </div>
           {freeing ? <FreeSpaceDialog onClose={() => setFreeing(false)} /> : null}
         </>
       ) : null}
@@ -187,6 +194,6 @@ export function SimpleBackup({ data }: { data: BackupStatus }) {
           {failure.message}
         </p>
       ) : null}
-    </section>
+    </Section>
   )
 }

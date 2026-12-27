@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { AI_KEY } from '../../../ai/useAi'
@@ -14,7 +14,7 @@ vi.mock('../../../../shared/hooks/useCompactLayout', async (original) => ({
 
 const ACTIONS = ['Assistant', 'Info', 'Export', 'Move to trash']
 
-function show() {
+function show(onClose = vi.fn()) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   client.setQueryData(AI_KEY, { installed: true, enabled: true })
   const primary = { asset_id: '1', original_filename: 'a.jpg', type: 'JPEG', projects: [] }
@@ -29,15 +29,15 @@ function show() {
           onAdd={vi.fn()}
           onTurn={vi.fn()}
           onChangeDate={vi.fn()}
+          onChangePlace={vi.fn()}
           onExport={vi.fn()}
           onShowDetails={vi.fn()}
           onDelete={vi.fn()}
-          onClose={vi.fn()}
+          onClose={onClose}
         />
       </MemoryRouter>
     </QueryClientProvider>
   )
-  return ACTIONS.map((name) => screen.getByRole('button', { name }).textContent)
 }
 
 beforeEach(() => {
@@ -46,10 +46,35 @@ beforeEach(() => {
 
 it('says with words what can be done with the photo', () => {
   mocks.compact = false
-  expect(show()).toEqual(ACTIONS)
+  show()
+  const words = ACTIONS.map((name) => screen.getByRole('button', { name }).textContent)
+  expect(words).toEqual(ACTIONS)
 })
 
-it('has only icons on a phone, where there is no room', () => {
+it('has its actions with words at the bottom of a phone, and the rest in a menu', () => {
   mocks.compact = true
-  expect(show()).toEqual(ACTIONS.map(() => ''))
+  show()
+  const bar = within(screen.getByRole('group', { name: 'Photo' }))
+  const buttons = bar.getAllByRole('button').map((button) => button.textContent)
+  // What removes the photo is not beside what shares it.
+  expect(buttons).toEqual(['Add', 'Info', 'Export', 'More', 'Trash'])
+  fireEvent.click(bar.getByRole('button', { name: 'More actions' }))
+  for (const name of ['Turn left', 'Turn right', 'Change capture date', 'Change place'])
+    expect(screen.getByRole('menuitem', { name })).toBeInTheDocument()
+})
+
+it('leaves "Only the photo" with the first Escape, and the photo with the second', () => {
+  mocks.compact = false
+  const onClose = vi.fn()
+  show(onClose)
+  const dialog = screen.getByRole('dialog')
+  const hidden = () => Boolean(screen.getByRole('button', { name: 'Info' }).closest('.hidden'))
+  fireEvent.keyDown(dialog, { key: 'f' })
+  // The header stays in the page, but nobody sees it.
+  expect(hidden()).toBe(true)
+  fireEvent.keyDown(dialog, { key: 'Escape' })
+  expect(onClose).not.toHaveBeenCalled()
+  expect(hidden()).toBe(false)
+  fireEvent.keyDown(dialog, { key: 'Escape' })
+  expect(onClose).toHaveBeenCalledOnce()
 })

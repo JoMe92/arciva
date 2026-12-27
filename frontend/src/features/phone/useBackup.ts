@@ -1,16 +1,43 @@
+import { useMemo } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { allowBackup, BACKUP_KEY, fetchBackup, type BackupStatus } from '../../shared/backup'
+import {
+  allowBackup,
+  BACKUP_KEY,
+  backupFor,
+  fetchBackup,
+  runBackup,
+  saveRule,
+  withRule,
+  type BackupStatus,
+  type RuleToSave,
+} from '../../shared/backup'
+import { lookAtGallery } from '../../shared/library'
 import { hasPlugin } from '../../shared/native'
-import { PHONE_KEY } from '../../shared/phone'
+import { fetchPhonePhotos, PHONE_KEY } from '../../shared/phone'
+import { useAuth } from '../auth/AuthContext'
 
-/** The state of the backup. Only the app for phones has it. */
-export const useBackup = (enabled = true) =>
-  useQuery({
+/** The state of the backup, as far as this account may see it. Only the app for phones has it. */
+export function useBackup(enabled = true) {
+  const { user } = useAuth()
+  const query = useQuery({
     queryKey: BACKUP_KEY,
     queryFn: fetchBackup,
     enabled: enabled && hasPlugin('ArcivaBackup'),
     refetchInterval: ({ state }) => (state.data?.running ? 2_000 : 10_000),
   })
+  const status = query.data
+  // An older app only names the account together with the photos that wait.
+  const { data: waiting, isLoading: asking } = useQuery({
+    queryKey: PHONE_KEY,
+    queryFn: fetchPhonePhotos,
+    enabled: Boolean(status?.enabled) && status?.account === undefined && hasPlugin('ArcivaPhone'),
+  })
+  const data = useMemo(
+    () => (asking ? undefined : status && backupFor(status, user?.id, waiting?.account)),
+    [asking, status, user?.id, waiting?.account]
+  )
+  return { data, error: query.error, refetch: query.refetch }
+}
 
 /** Changes the backup and shows the state that the app answers with. */
 export function useBackupChange() {
@@ -21,6 +48,34 @@ export function useBackupChange() {
       queryClient.setQueryData(BACKUP_KEY, status)
       // Other photos may wait now, and for another reason.
       void queryClient.invalidateQueries({ queryKey: PHONE_KEY })
+      void lookAtGallery()
+    },
+  })
+}
+
+/** Saves a rule. The app counts its photos afterwards, which takes seconds with a large gallery. */
+export function useSaveRule(refused: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (rule: RuleToSave) => saveRule(rule, refused),
+    onSuccess: async ({ id }, rule) => {
+      // An answer from before would show the old rules again.
+      await queryClient.cancelQueries({ queryKey: BACKUP_KEY })
+      queryClient.setQueryData<BackupStatus>(
+        BACKUP_KEY,
+        (status) => status && withRule(status, rule, id)
+      )
+      // The first backup of a new rule starts at once as a transfer that the user watches, for
+      // which Android gives more time. Without the transfer, the usual runs send the photos.
+      const started = rule.id ? Promise.resolve() : runBackup(id).catch(() => {})
+      void started.then(() =>
+        Promise.all([
+          queryClient.invalidateQueries({ queryKey: BACKUP_KEY }),
+          queryClient.invalidateQueries({ queryKey: PHONE_KEY }),
+          // Also without Wi-Fi, the photos of the rule are in the lists at once.
+          lookAtGallery(),
+        ])
+      )
     },
   })
 }

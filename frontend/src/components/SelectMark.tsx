@@ -23,10 +23,13 @@ export function SelectMark({ selected }: { selected: boolean }) {
 export function SelectButton({
   name,
   selected,
+  row = false,
   onClick,
 }: {
   name: string
   selected: boolean
+  /** At the end of a row of a list, instead of the corner of a photo. */
+  row?: boolean
   onClick: (event: React.MouseEvent) => void
 }) {
   return (
@@ -37,9 +40,9 @@ export function SelectButton({
       aria-label={t('Select {name}', { name })}
       aria-pressed={selected}
       onClick={onClick}
-      className={`absolute right-0 top-0 flex h-control min-w-control items-start justify-end p-1.5 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 ${
-        selected ? '' : 'opacity-0'
-      }`}
+      className={`absolute right-0 top-0 flex min-w-control justify-end transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 ${
+        row ? 'h-full items-center px-3' : 'h-control items-start p-1.5'
+      } ${selected ? '' : 'opacity-0'}`}
     >
       <SelectMark selected={selected} />
     </button>

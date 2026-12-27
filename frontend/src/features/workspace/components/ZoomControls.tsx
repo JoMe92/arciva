@@ -1,5 +1,6 @@
 import type { PointerEvent, ReactNode } from 'react'
 import { MinusIcon, PlusIcon } from './icons'
+import { formatPercent } from '../../../shared/format'
 import { t } from '../../../shared/i18n'
 import { fixed } from '../../../shared/language'
 
@@ -13,6 +14,8 @@ export function ZoomControls({
   zoom,
   minZoom,
   maxZoom,
+  realZoom = null,
+  closeZoom = 2.5,
   step,
   onZoom,
   visible,
@@ -25,6 +28,10 @@ export function ZoomControls({
   zoom: number
   minZoom: number
   maxZoom: number
+  /** Where every pixel of the photo is one of the screen. Null while its size is not known. */
+  realZoom?: number | null
+  /** Where the button in the middle leads from the whole photo. */
+  closeZoom?: number
   step: number
   onZoom: (zoom: number) => void
   /** The visible part, as fractions of the photo. */
@@ -43,6 +50,10 @@ export function ZoomControls({
     const box = event.currentTarget.getBoundingClientRect()
     onMove((event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height)
   }
+  const closeName =
+    realZoom === closeZoom
+      ? t('Show at {percent}', { percent: formatPercent(1) })
+      : t('Look closely')
   const percent = (value: number) => `${value * 100}%`
   return (
     <div className="absolute bottom-3 right-3 z-20 flex flex-col items-end gap-2">
@@ -80,7 +91,7 @@ export function ZoomControls({
         <button
           type="button"
           aria-label={t('Zoom out')}
-          title={t('Zoom out')}
+          title={t('Zoom out (−)')}
           disabled={!zoomed}
           onClick={() => onZoom(zoom / step)}
           className={button}
@@ -89,17 +100,17 @@ export function ZoomControls({
         </button>
         <button
           type="button"
-          aria-label={t('Fit the photo')}
-          title={t('Fit the photo')}
-          onClick={() => onZoom(minZoom)}
-          className={`${button} min-w-14`}
+          aria-label={zoomed ? t('Fit the photo') : closeName}
+          title={zoomed ? t('Fit the photo (Z)') : t('{action} (Z)', { action: closeName })}
+          onClick={() => onZoom(zoomed ? minZoom : closeZoom)}
+          className={`${button} min-w-14 tabular-nums`}
         >
-          {zoomed ? `${fixed(zoom, 1)}×` : t('Fit')}
+          {realZoom ? formatPercent(zoom / realZoom) : zoomed ? `${fixed(zoom, 1)}×` : t('Fit')}
         </button>
         <button
           type="button"
           aria-label={t('Zoom in')}
-          title={t('Zoom in')}
+          title={t('Zoom in (+)')}
           disabled={zoom >= maxZoom - 0.001}
           onClick={() => onZoom(zoom * step)}
           className={button}

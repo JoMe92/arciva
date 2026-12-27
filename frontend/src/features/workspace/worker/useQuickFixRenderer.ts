@@ -15,6 +15,8 @@ type RenderRequest = {
   draft: boolean
 }
 
+/** A slider that rests, although it is still held, shows the photo in full quality. */
+const REST_MS = 350
 /** Photos that the user only passes by are not loaded ahead. */
 const LOAD_AHEAD_MS = 150
 
@@ -101,6 +103,12 @@ export function useQuickFixRenderer(
       setIsProcessing(false)
     }
     void run()
+    if (!draft) return
+    const timer = setTimeout(() => {
+      pendingRef.current = { asset, url, adjustments, draft: false }
+      void run()
+    }, REST_MS)
+    return () => clearTimeout(timer)
     // `asset` is rebuilt whenever photo data changes; its id and url identify the image.
   }, [assetId, url, adjustments, draft])
 

@@ -2,7 +2,10 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useLocation } from 'react-router-dom'
 import { AppHeader, BottomNav } from '../components/AppNav'
+import List from '../components/List'
+import Loading from '../components/Loading'
 import PageTitle from '../components/PageTitle'
+import Section from '../components/Section'
 import { useAuth } from '../features/auth/AuthContext'
 import LoggedIn from '../features/auth/Devices'
 import BackupCard from '../features/devices/BackupCard'
@@ -15,6 +18,7 @@ import WorkList from '../features/devices/WorkList'
 import { fetchHelpers, HELPERS_KEY } from '../shared/api/helpers'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import { t } from '../shared/i18n'
+import LoadFailed from '../components/LoadFailed'
 
 /** What the owner of the server sees: who works for it, and on what. */
 function OfTheServer() {
@@ -26,30 +30,25 @@ function OfTheServer() {
   })
   if (!data) {
     return error ? (
-      <div className="space-y-2">
-        <p role="alert" className="message message--danger">
-          {t('Could not load the devices. {message}', { message: error.message })}
-        </p>
-        <button type="button" className="btn btn--secondary" onClick={() => void refetch()}>
-          {t('Try again')}
-        </button>
-      </div>
+      <LoadFailed onRetry={refetch}>
+        {t('Could not load the devices. {message}', { message: error.message })}
+      </LoadFailed>
     ) : (
-      <p role="status" className="field-hint">
-        {t('Loading devices…')}
-      </p>
+      <Loading>{t('Loading the devices…')}</Loading>
     )
   }
   return (
     <>
       <DeviceMap data={data} />
-      <section className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-title2">{t('Computers that help')}</h2>
-          <button type="button" className="btn btn--primary" onClick={() => setConnecting(true)}>
+      <Section
+        page
+        title={t('Computers that help')}
+        side={
+          <button type="button" className="btn btn--secondary" onClick={() => setConnecting(true)}>
             {t('Connect a computer')}
           </button>
-        </div>
+        }
+      >
         {data.helpers.length ? (
           <ul className="grid items-start gap-3 lg:grid-cols-2">
             {data.helpers.map((helper) => (
@@ -57,13 +56,13 @@ function OfTheServer() {
             ))}
           </ul>
         ) : (
-          <p className="rounded-card border border-border bg-surface p-4 text-body text-text-muted">
-            {t(
+          <List
+            empty={t(
               'None yet. Developing RAW photos and recognising people takes long on a small server. A computer with more power does that several times faster, whenever it is on.'
             )}
-          </p>
+          />
         )}
-      </section>
+      </Section>
       <WorkList data={data} />
       <HomeStorage />
       <BackupCard />
@@ -91,7 +90,7 @@ export default function Devices() {
           {invited ? (
             <p role="status" className="message">
               {t(
-                'This link connects a computer. Paste it into the desktop application of Arciva there, under Settings → Devices → Help another Arciva.'
+                'This link connects a computer. Paste it into the desktop application of Arciva there, under Settings → Devices → Show devices → Help another Arciva.'
               )}
             </p>
           ) : null}
@@ -101,10 +100,9 @@ export default function Devices() {
               <HelpAnother />
             </>
           ) : null}
-          <section className="space-y-3">
-            <h2 className="text-title2">{t('Phones and browsers')}</h2>
+          <Section page title={t('Phones and browsers')}>
             <LoggedIn titled={false} />
-          </section>
+          </Section>
         </div>
       </main>
       {compact ? <BottomNav /> : null}

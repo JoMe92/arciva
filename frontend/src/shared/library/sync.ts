@@ -3,12 +3,14 @@ import { requireBase } from '../api/base'
 import type { MergedPhoto, PhotoChange, ServerMarks } from '../api/deviceChanges'
 import type { ProjectApiResponse } from '../api/projects'
 import { askServer } from '../api/send'
+import { sessionOf } from '../api/session'
 import { t } from '../i18n'
 import type { Library } from './library'
 import { adjustmentsOf, linkOf, type LinkRow } from './photos'
-import { goneStep, projectOf } from './projects'
+import { FIELDS, fieldsOf, goneStep, projectOf, valuesOf } from './projects'
 import { parts, type Step } from './rows'
-import { adopt } from './writes'
+import { dataOf, timesOf, type MarkName, type MarkTimes } from './waiting'
+import { adopt, latest } from './writes'
 
 /**
  * Sends what waits in the library, as soon as the server has the original: projects, photos in
@@ -52,6 +54,7 @@ type Kept = { base?: ServerMarks | Record<string, unknown> | null; drop?: boolea
 
 const AT_ONCE = 200
 const LINKS_AT_ONCE = 500
+const CHECKSUMS_AT_ONCE = 1_000
 /** What a photo is like when it arrives. */
 const UNTOUCHED: ServerMarks = { rating: 0, color_label: 'None', flag: 'none' }
 
@@ -81,13 +84,7 @@ function accepted(answer: Response): boolean {
   return false
 }
 
-const keptOf = ({ dataJson }: Change): Kept => {
-  try {
-    return (JSON.parse(dataJson ?? '{}') ?? {}) as Kept
-  } catch {
-    return {}
-  }
-}
+const keptOf = ({ dataJson }: Change): Kept => dataOf<Kept>(dataJson)
 
 /** Removes what was sent. What was changed meanwhile stays, and is based on what was sent. */
 const settled = (lib: Library, change: Change, base?: unknown): Step[] => [
@@ -112,17 +109,46 @@ const READY = `FROM changes
     OR NOT EXISTS (SELECT 1 FROM changes c WHERE c.kind = 'project' AND c.project = projects.id))
   WHERE changes.scope = ?`
 
+/** What the server says about the file of a photo that it does not know in a project. */
+type Whereabouts =
+  /** It has another ID, which is in `ids` now. */
+  | 'renamed'
+  /** The server has it by this ID. */
+  | 'there'
+  /** It does not have it, or it was deleted there. */
+  | 'away'
+  /** Nobody knows the checksum. */
+  | 'unknown'
+
+const NAMES: Record<MarkName, keyof ServerMarks> = {
+  rating: 'rating',
+  label: 'color_label',
+  flag: 'flag',
+}
+
+type Ready = {
+  changes: Change[]
+  change: PhotoChange
+  /** Marks that were set before those in `change`, the oldest first. */
+  earlier: NonNullable<PhotoChange['marks']>[]
+  /** What the server knows of the marks afterwards. */
+  marks: ServerMarks
+  times: MarkTimes
+}
+
 const heldKey = ({ project, photo }: Pick<Change, 'project' | 'photo'>) => `${project}/${photo}`
 
 class Sending {
   /** The ID that counts on the server, where the one here does not. */
   private readonly ids = new Map<string, string>()
+  private readonly gone = new Map<string, Promise<boolean>>()
 
   constructor(private readonly lib: Library) {}
 
-  /** With the login of the page, which may be that of another account after a logout. */
-  private ask = (...request: Parameters<typeof ask>) => {
-    if (this.lib.closed) throw new NotNow('The library is closed')
+  /** With the login of the page, which may be that of another account. */
+  private ask = async (...request: Parameters<typeof ask>) => {
+    const isMine = (await sessionOf(this.lib.account)) === 'mine'
+    if (this.lib.closed || !isMine) throw new NotNow('Not the login of this library')
     return ask(...request)
   }
 
@@ -154,25 +180,30 @@ class Sending {
     for (const change of changes) {
       const row = await projectOf(lib, change.project)
       if (!row || row.gone || lib.held.has(change.project)) continue
-      const { client = null, note = null, tags = [], archived } = JSON.parse(row.dataJson ?? '{}')
-      const wanted = { title: row.title ?? '', client, note, tags }
-      const made = await this.ask('/v1/projects', 'POST', { id: row.id, ...wanted })
-      if (!accepted(made)) {
-        lib.held.set(row.id, 'refused')
+      const fields = fieldsOf(change.dataJson)
+      const { archived: _, ...all } = valuesOf(row, FIELDS)
+      // Without a title, the library only knows that the server had it.
+      const answer = all.title
+        ? await this.ask('/v1/projects', 'POST', { id: row.id, ...all })
+        : await this.ask(`/v1/projects/${row.id}`)
+      if (!accepted(answer)) {
+        if (!all.title && answer.status === 404)
+          await lib.write([goneStep(lib, row.id), ...settled(lib, change)])
+        else lib.held.set(row.id, 'refused')
         continue
       }
-      const there = (await made.json()) as ProjectApiResponse
-      const differs =
-        there.title !== wanted.title ||
-        there.client !== client ||
-        there.note !== note ||
-        JSON.stringify(there.tags ?? []) !== JSON.stringify(tags) ||
-        Boolean(there.archived) !== Boolean(archived)
-      // The server had it already, and answers with what it was.
-      if (differs)
-        accepted(
-          await this.ask(`/v1/projects/${row.id}`, 'PATCH', { ...wanted, archived: Boolean(archived) })
-        )
+      // The server may have had it already, and answers with what it was. What the user has not
+      // changed on this phone stays like that.
+      const there = (await answer.json()) as ProjectApiResponse
+      const wanted = valuesOf(row, fields)
+      const other = fields.filter((name) => !isSame(there[name], wanted[name]))
+      if (other.length) {
+        const values = valuesOf(row, other)
+        if (!accepted(await this.ask(`/v1/projects/${row.id}`, 'PATCH', values))) {
+          lib.held.set(row.id, 'refused')
+          continue
+        }
+      }
       await lib.write([
         {
           sql: 'UPDATE projects SET confirmed = 1 WHERE scope = ? AND id = ?',
@@ -191,25 +222,50 @@ class Sending {
       for (const part of parts(changes, LINKS_AT_ONCE)) await this.link(project, part)
   }
 
-  private async link(project: string, changes: Change[], again = true): Promise<void> {
+  private async link(project: string, changes: Change[]): Promise<void> {
+    if (await this.linked(project, changes)) return
+    if (await this.isProjectGone(project)) return
+    // One unknown photo refuses all of them.
+    const where = await this.lookFor(changes)
+    const those = (...states: Whereabouts[]) =>
+      changes.filter((change) => states.includes(where.get(change)!))
+    await this.linkEach(project, those('renamed', 'there'))
+    await this.linkEach(project, those('unknown'))
+  }
+
+  /** Finds those that the server refuses with few requests. */
+  private async linkEach(project: string, changes: Change[]): Promise<void> {
+    if (!changes.length || (await this.linked(project, changes))) return
+    if (changes.length === 1) {
+      this.hold(changes[0], 'not-in-project')
+      return
+    }
+    for (const half of halves(changes)) await this.linkEach(project, half)
+  }
+
+  private async linked(project: string, changes: Change[]): Promise<boolean> {
     const answer = await this.ask(`/v1/projects/${project}/assets:link`, 'POST', {
       asset_ids: changes.map(({ photo }) => this.idOf(photo)),
     })
-    if (accepted(answer)) {
-      await this.lib.write(changes.flatMap((change) => settled(this.lib, change)))
-      this.lib.note(changes.map(({ photo }) => photo))
-      return
-    }
-    if (await this.isProjectGone(project)) return
-    if (changes.length > 1) {
-      // One unknown photo refuses all of them.
-      for (const change of changes) await this.link(project, [change])
-      return
-    }
-    if (again && (await this.lookFor(changes[0]))) await this.link(project, changes, false)
+    if (!accepted(answer)) return false
+    for (const part of parts(changes.flatMap((change) => settled(this.lib, change))))
+      await this.lib.write(part)
+    this.lib.note(changes.map(({ photo }) => photo))
+    return true
   }
 
-  private async isProjectGone(project: string): Promise<boolean> {
+  private hold = (change: Change, reason: WaitingFor) =>
+    void this.lib.held.set(heldKey(change), reason)
+
+  private isProjectGone(project: string): Promise<boolean> {
+    const known = this.gone.get(project)
+    if (known) return known
+    const asked = this.askForProject(project)
+    this.gone.set(project, asked)
+    return asked
+  }
+
+  private async askForProject(project: string): Promise<boolean> {
     const answer = await this.ask(`/v1/projects/${project}`)
     if (accepted(answer)) return false
     if (answer.status !== 404) return false
@@ -220,50 +276,60 @@ class Sending {
   }
 
   /**
-   * The server does not know the photo in this project. Its checksum says why: the photo has
-   * another ID now, or somebody has deleted it. Returns whether another attempt makes sense.
+   * The server does not know these photos in their projects. Their checksums say why: a photo has
+   * another ID now, or somebody has deleted it.
    */
-  private async lookFor(change: Change): Promise<boolean> {
+  private async lookFor(changes: Change[]): Promise<Map<Change, Whereabouts>> {
     const { lib } = this
-    const hold = (reason: WaitingFor) => void lib.held.set(heldKey(change), reason)
-    const row = await lib.one<{ sha256: string | null }>(
-      'SELECT sha256 FROM photos WHERE scope = ? AND id = ?',
-      lib.scope,
-      change.photo
+    const rows = await lib.rowsOf<{ id: string; sha256: string | null }>(
+      [...new Set(changes.map(({ photo }) => photo))],
+      'SELECT id, sha256 FROM photos WHERE scope = ? AND id IN (IN)',
+      lib.scope
     )
-    if (!row?.sha256) {
-      hold('not-in-project')
-      return false
-    }
-    const answer = await this.ask('/v1/uploads/check', 'POST', { checksums: [row.sha256] })
-    if (!accepted(answer)) {
-      hold('refused')
-      return false
-    }
-    type Checked = { state: string; asset_id?: string | null }
-    const [{ state, asset_id }] = ((await answer.json()) as { files: Checked[] }).files
-    if (state === 'present') {
-      if (asset_id && asset_id !== this.idOf(change.photo)) {
-        this.ids.set(change.photo, asset_id)
-        return true
-      }
-      if (!(await this.isProjectGone(change.project))) hold('not-in-project')
-      return false
+    const checksums = new Map(rows.map(({ id, sha256 }) => [id, sha256]))
+    const found = new Map<string, Whereabouts>()
+    const away: { photo: string; state: string }[] = []
+    const asked = rows.filter(({ sha256 }) => sha256)
+    for (const part of parts(asked, CHECKSUMS_AT_ONCE)) {
+      const answer = await this.ask('/v1/uploads/check', 'POST', {
+        checksums: part.map(({ id }) => checksums.get(id)),
+      })
+      if (!accepted(answer)) continue
+      type Checked = { state: string; asset_id?: string | null }
+      const { files } = (await answer.json()) as { files: Checked[] }
+      part.forEach(({ id }, index) => {
+        const { state, asset_id } = files[index]
+        if (state !== 'present') {
+          found.set(id, 'away')
+          away.push({ photo: id, state })
+        } else if (asset_id && asset_id !== this.idOf(id)) {
+          this.ids.set(id, asset_id)
+          found.set(id, 'renamed')
+        } else found.set(id, 'there')
+      })
     }
     // Then the backup has to bring the file (again), or the user decides on "This phone".
-    await lib.write([
-      {
-        sql: `UPDATE photos SET onServer = 0, state = CASE WHEN state = 'here' THEN ? ELSE state END
-              WHERE scope = ? AND id = ?`,
-        values: [
-          state === 'trashed' || state === 'deleted' ? state : 'here',
-          lib.scope,
-          change.photo,
-        ],
-      },
-    ])
-    lib.note([change.photo])
-    return false
+    const steps = away.map(({ photo, state }) => ({
+      sql: `UPDATE photos SET onServer = 0, state = CASE WHEN state = 'here' THEN ? ELSE state END
+            WHERE scope = ? AND id = ?`,
+      values: [state === 'trashed' || state === 'deleted' ? state : 'here', lib.scope, photo],
+    }))
+    for (const part of parts(steps)) await lib.write(part)
+    if (away.length) lib.note(away.map(({ photo }) => photo))
+    return new Map(changes.map((change) => [change, found.get(change.photo) ?? 'unknown']))
+  }
+
+  /** Those of the changes that another attempt can save. The others wait, with the reason. */
+  private async worthAnother(changes: Change[]): Promise<Set<Change>> {
+    const where = await this.lookFor(changes)
+    const renamed = new Set<Change>()
+    for (const change of changes) {
+      const state = where.get(change)
+      if (state === 'renamed') renamed.add(change)
+      else if (state !== 'away' && !(await this.isProjectGone(change.project)))
+        this.hold(change, 'not-in-project')
+    }
+    return renamed
   }
 
   private async marksAndEdits() {
@@ -277,45 +343,62 @@ class Sending {
     for (const part of parts([...photos.values()], AT_ONCE)) await this.merge(part)
   }
 
-  /** The changes of each photo together, as the server takes each photo once. */
+  /**
+   * The changes of each photo together. The server has one time for all marks of a photo, so marks
+   * that were set at different times go one after the other, the oldest first.
+   */
   private async merge(photos: Change[][], again = true): Promise<void> {
     const { lib } = this
-    type Ready = { changes: Change[]; change: PhotoChange }
     const ready: Ready[] = []
     for (const changes of photos) {
-      const change = await this.changeOf(changes)
-      if (change) ready.push({ changes, change })
+      const one = await this.changeOf(changes)
+      if (one) ready.push(one)
     }
     if (!ready.length) return
-    const answer = await this.ask('/v1/device-changes', 'POST', {
-      device: t('Phone'),
-      sent_at: new Date().toISOString(),
-      photos: ready.map(({ change }) => change),
-    })
-    if (!accepted(answer)) {
-      if (ready.length > 1) for (const { changes } of ready) await this.merge([changes])
-      else lib.held.set(heldKey(ready[0].changes[0]), 'refused')
-      return
+    let answer: Response
+    for (let round = 0; ; round++) {
+      const earlier = ready.flatMap(({ change, earlier }) =>
+        earlier[round] ? [{ ...change, edits: undefined, marks: earlier[round] }] : []
+      )
+      answer = await this.ask('/v1/device-changes', 'POST', {
+        device: t('Phone'),
+        sent_at: new Date().toISOString(),
+        photos: earlier.length ? earlier : ready.map(({ change }) => change),
+      })
+      if (!accepted(answer)) {
+        if (ready.length === 1) this.hold(ready[0].changes[0], 'refused')
+        else
+          for (const half of halves(ready))
+            await this.merge(
+              half.map(({ changes }) => changes),
+              again
+            )
+        return
+      }
+      if (!earlier.length) break
     }
     const results = (await answer.json()) as MergedPhoto[]
     const steps: Step[] = []
+    const marked: Ready[] = []
     const saved = new Map<string, string[]>()
     const versions = new Map<string, string[]>()
     const unknown: Change[][] = []
-    ready.forEach(({ changes, change }, index) => {
+    ready.forEach((one, index) => {
+      const { changes, change } = one
       const { result, version } = results[index]
       if (result === 'gone') return void unknown.push(changes)
-      if (result !== 'saved') return void lib.held.set(heldKey(changes[0]), 'refused')
-      for (const one of changes) {
-        const sent = one.kind === 'phone-marks' ? change.marks : change.edits
-        // Without it, `clearNote` has said it.
-        if (sent) steps.push(...settled(lib, one, sent.now))
-      }
+      if (result !== 'saved') return this.hold(changes[0], 'refused')
+      if (change.marks) marked.push(one)
+      // Without edits, `clearNote` has said it.
+      if (change.edits)
+        for (const row of changes)
+          if (row.kind === 'phone-edits') steps.push(...settled(lib, row, change.edits.now))
       const { project, photo } = changes[0]
       saved.set(project, [...(saved.get(project) ?? []), photo])
       if (version) versions.set(project, [...(versions.get(project) ?? []), photo])
     })
     for (const part of parts(steps)) await lib.write(part)
+    if (marked.length) await this.settleMarks(marked)
     saved.forEach((assetIds, projectId) => {
       lib.note(assetIds)
       tell({ type: 'saved', projectId, assetIds: assetIds.map(this.idOf) })
@@ -323,28 +406,87 @@ class Sending {
     versions.forEach((assetIds, projectId) =>
       tell({ type: 'merged', projectId, assetIds: assetIds.map(this.idOf) })
     )
-    const found: Change[][] = []
-    for (const changes of unknown)
-      if (again && (await this.lookFor(changes[0]))) found.push(changes)
-      else if (!again) lib.held.set(heldKey(changes[0]), 'not-in-project')
-    if (found.length) await this.merge(found, false)
+    if (!unknown.length) return
+    if (!again) {
+      for (const [change] of unknown) this.hold(change, 'not-in-project')
+      return
+    }
+    const renamed = await this.worthAnother(unknown.map(([change]) => change))
+    await this.merge(
+      unknown.filter(([change]) => renamed.has(change)),
+      false
+    )
   }
 
-  private async changeOf(changes: Change[]): Promise<PhotoChange | null> {
+  /** Marks that were set while the others were sent stay, with their own times. */
+  private settleMarks = (sent: Ready[]) =>
+    this.lib.inTurn(async () => {
+      const { lib } = this
+      const rows = sent.flatMap(({ changes, marks, times }) =>
+        changes
+          .filter(({ kind }) => kind === 'phone-marks')
+          .map((change) => ({ change, marks, times }))
+      )
+      const present = new Map(
+        (
+          await lib.rowsOf<Change>(
+            rows.map(({ change }) => change.id),
+            'SELECT * FROM changes WHERE scope = ? AND id IN (IN)',
+            lib.scope
+          )
+        ).map((row) => [row.id, row])
+      )
+      const steps = rows.flatMap(({ change, marks, times }): Step[] => {
+        const now = present.get(change.id)
+        if (!now) return []
+        const later = Object.entries(timesOf(now)).filter(
+          ([name, time]) => time > (times[name as MarkName] ?? 0)
+        )
+        if (now.at === change.at || !later.length) return settled(lib, { ...change, at: now.at })
+        return [
+          {
+            sql: 'UPDATE changes SET dataJson = ? WHERE scope = ? AND id = ?',
+            values: [
+              JSON.stringify({ times: Object.fromEntries(later), base: marks }),
+              lib.scope,
+              change.id,
+            ],
+          },
+        ]
+      })
+      for (const part of parts(steps)) await lib.write(part)
+    })
+
+  private async changeOf(changes: Change[]): Promise<Ready | null> {
     const { lib } = this
     const { project, photo } = changes[0]
     const link = await linkOf(lib, project, photo)
     const change: PhotoChange = { project_id: project, asset_id: this.idOf(photo) }
     // Two rows that became one photo can have the same kind twice.
-    const last = (kind: string) => changes.filter((one) => one.kind === kind).at(-1)
-    const marks = last('phone-marks')
-    if (marks)
-      change.marks = {
-        changed_at: new Date(marks.at).toISOString(),
-        base: { ...UNTOUCHED, ...(keptOf(marks).base as ServerMarks | undefined) },
-        now: serverMarks(link),
+    const marks = changes.filter(({ kind }) => kind === 'phone-marks')
+    const times = marks.map(timesOf).reduce(latest, {})
+    const base: ServerMarks = Object.assign(
+      { ...UNTOUCHED },
+      ...marks.map((one) => keptOf(one).base)
+    )
+    const all = serverMarks(link)
+    const now: ServerMarks = {}
+    const earlier: Ready['earlier'] = []
+    for (const at of [...new Set(Object.values(times))].sort((a, b) => a - b)) {
+      const names = (Object.keys(times) as MarkName[]).filter((name) => times[name] === at)
+      const set: ServerMarks = Object.fromEntries(
+        names.map((name) => [NAMES[name], all[NAMES[name]]]).filter(([, value]) => value != null)
+      )
+      Object.assign(now, set)
+      earlier.push({ changed_at: new Date(at).toISOString(), base, now: set })
+    }
+    if (marks.length)
+      change.marks = earlier.pop() ?? {
+        changed_at: new Date(marks[0].at).toISOString(),
+        base,
+        now: {},
       }
-    const edits = last('phone-edits')
+    const edits = changes.filter(({ kind }) => kind === 'phone-edits').at(-1)
     if (edits) {
       const { base = null, drop } = keptOf(edits)
       const now = adjustmentsOf(link?.editsJson ?? null)
@@ -357,7 +499,8 @@ class Sending {
         }
       else await this.clearNote(edits)
     }
-    return change.marks || change.edits ? change : null
+    if (!change.marks && !change.edits) return null
+    return { changes, change, earlier, marks: { ...base, ...now }, times }
   }
 
   /**
@@ -374,7 +517,7 @@ class Sending {
       const path = `/v1/projects/${change.project}/assets/quick-fix:batch`
       accepted(await this.ask(path, 'POST', { items: [{ asset_id: photo, adjustments }] }))
     } else if (!keptOf(change).drop) {
-      if (await this.lookFor(change)) await this.clearNote(change)
+      if ((await this.worthAnother([change])).size) await this.clearNote(change)
       return
     }
     await lib.write(settled(lib, change))
@@ -392,7 +535,7 @@ class Sending {
       )
       if (accepted(answer)) await lib.write(settled(lib, change))
       else if (answer.status !== 404) lib.held.set(change.id, 'refused')
-      else if (await this.lookFor(change)) {
+      else if ((await this.worthAnother([change])).size) {
         const next = await this.ask(
           `/v1/projects/${change.project}/assets/${this.idOf(change.photo)}/versions`,
           'PUT',
@@ -416,6 +559,14 @@ class Sending {
       else lib.held.set(change.id, 'refused')
     }
   }
+}
+
+const isSame = (one: unknown, two: unknown) =>
+  JSON.stringify(one ?? null) === JSON.stringify(two ?? null)
+
+const halves = <T>(all: T[]): T[][] => {
+  const middle = Math.ceil(all.length / 2)
+  return [all.slice(0, middle), all.slice(middle)]
 }
 
 function serverMarks(link: LinkRow | undefined): ServerMarks {

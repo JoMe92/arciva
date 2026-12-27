@@ -13,6 +13,7 @@ import io.github.jome92.arciva.backup.GalleryState
 import io.github.jome92.arciva.backup.PhoneMedia
 import io.github.jome92.arciva.backup.PhonePhoto
 import io.github.jome92.arciva.backup.Rule
+import io.github.jome92.arciva.backup.RuleOwners
 import io.github.jome92.arciva.offline.Offline
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArraySet
@@ -84,7 +85,7 @@ class Library(private val context: Context, val store: LibraryStore = LibrarySto
     }
 
     private fun refreshAll(scope: String, account: String?, rules: List<Rule>, before: GalleryState, end: Long): Refreshed {
-        val photos = media.read() ?: return Refreshed(0, 0, 0, 0, 0)
+        val photos = media.photosIfKnown() ?: return Refreshed(0, 0, 0, 0, 0)
         return follow(scope, account, rules, photos, before, GalleryState.of(context), end)!!
     }
 
@@ -145,7 +146,7 @@ class Library(private val context: Context, val store: LibraryStore = LibrarySto
         val settings = BackupSettings(context)
         return when {
             // The app starts with the camera, until the user chooses.
-            scope.isEmpty() -> settings.rules.ifEmpty { listOf(Rule(BackupRules.FIRST, null, null, null, mobileData = false, from = null)) }
+            scope.isEmpty() -> settings.rulesFor(RuleOwners.PHONE).ifEmpty { listOf(Rule(BackupRules.FIRST, null, null, null, mobileData = false, from = null)) }
             settings.account == account -> settings.rules
             else -> emptyList()
         }

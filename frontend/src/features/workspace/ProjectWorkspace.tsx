@@ -31,6 +31,10 @@ import {
 import { isRawFile, isVideoFile } from '../../shared/photoFiles'
 import { placeholderRatioForAspect, RATIO_DIMENSIONS } from '../../shared/placeholder'
 import type { Photo, ImgType, ColorTag, InteractionPatch } from './types'
+import { byIdNow, followKey, followList, followSet, photoIdNow } from './photoIds'
+import { PhoneEditNote, RawNote } from '../phone/PhoneNotes'
+import { canDo, onPhotoId, onSync, type ServerAbility } from '../../shared/library'
+import { canEditOnPhone } from '../../shared/phone'
 import { TopBar } from './components/TopBar'
 import { CompareDialog, MAX_COMPARED } from './components/CompareDialog'
 import { Slideshow } from './components/Slideshow'
@@ -131,8 +135,7 @@ import PhotoDateDialog from '../../components/modals/PhotoDateDialog'
 import PhotoPlaceDialog from '../../components/modals/PhotoPlaceDialog'
 import PhotoTextsDialog from '../../components/modals/PhotoTextsDialog'
 import FilmDataDialog from '../../components/modals/FilmDataDialog'
-import { FilmBar } from './film/FilmBar'
-import { FilmPanel } from './film/FilmPanel'
+import { FilmToolContext, openFilmTool, type FilmToolProps } from './film/FilmTool'
 import { FilmEditsContext } from './film/filmThumb'
 import { useFilmDeveloper, type FilmPart } from './film/useFilmDeveloper'
 import type { FilmKind } from './film/types'
@@ -157,6 +160,7 @@ import {
 import { acceptRatings, getSuggestions, takeBackRatings } from '../../shared/api/ai'
 import { useOpenPhotoPlace } from './useOpenPhotoPlace'
 import { usePhotoAids } from './usePhotoAids'
+import { HistogramBar } from './components/PhotoTonesPanel'
 import ExportDialog from './ExportDialog'
 import { exportOnDevice } from './deviceExport'
 import { MergeDialog } from './MergeDialog'
@@ -193,12 +197,13 @@ import { CompareButton, SplitButton, useEditShortcuts } from './components/Compa
 import SettingsDialog from '../../components/modals/SettingsDialog'
 import SortSelect, { SortProblem } from './components/SortSelect'
 import SelectionBar from './components/SelectionBar'
-import type { PhotoActions } from './components/photoActions'
+import { slideshowLabel, type PhotoActions } from './components/photoActions'
 import ToProjectDialog, { type ToProjectOptions } from './components/ToProjectDialog'
 import type { MergeKind } from '../../shared/api/photoMerges'
 import { gridSrcSet as buildGridSrcSet } from '../../shared/api/gridImages'
 import { withBase } from '../../shared/api/base'
 import { useAuth } from '../auth/AuthContext'
+import { useAnalogTools } from '../auth/useAnalogTools'
 import {
   CheckIcon,
   ExportIcon,
@@ -221,9 +226,10 @@ import { ProcessingNotice } from './components/ProcessingNotice'
 import NewCreationDialog, { type ChosenPhoto } from '../creations/NewCreationDialog'
 import { SocialMediaExportModal } from './modals/SocialMediaExportModal'
 import { nameDate, scaleOf } from '../../shared/dateScale'
-import { LOCALE } from '../../shared/language'
+import { formatDate, formatMonth, formatMonthYear } from '../../shared/format'
 import { useRemembered } from '../../shared/hooks/useRemembered'
 import { count, t } from '../../shared/i18n'
+import LoadFailed from '../../components/LoadFailed'
 
 const LEFT_MIN_WIDTH = 240
 const LEFT_MAX_WIDTH = 560
@@ -252,21 +258,15 @@ const RIGHT_PANEL_MIN_VIEWPORT = 1180
 type CompactNavState = { panel: MobileWorkspacePanel; photoOpen: boolean }
 const COMPACT_ROOT: CompactNavState = { panel: 'photos', photoOpen: false }
 
-function clampDetailZoom(value: number): number {
-  if (!Number.isFinite(value)) return DETAIL_MIN_ZOOM
-  return Math.min(DETAIL_MAX_ZOOM, Math.max(DETAIL_MIN_ZOOM, value))
-}
 const DATE_KEY_DELIM = '__'
 const UNKNOWN_VALUE = 'unknown'
-const MONTH_FORMATTER = new Intl.DateTimeFormat(LOCALE, { month: 'long' })
-const MONTH_OF_YEAR = new Intl.DateTimeFormat(LOCALE, { month: 'long', year: 'numeric' })
 
 function localizedMonthLabel(monthValue: string) {
   if (monthValue === UNKNOWN_VALUE) return t('Unknown month')
   const monthNumber = Number(monthValue)
   if (!Number.isFinite(monthNumber) || monthNumber < 1 || monthNumber > 12)
     return t('Unknown month')
-  return MONTH_FORMATTER.format(new Date(2000, monthNumber - 1, 1))
+  return formatMonth(new Date(2000, monthNumber - 1, 1))
 }
 
 type DateParts = {
@@ -325,7 +325,7 @@ type DateTreeBuildResult = {
 function monthOfYearLabel(year: string, month: string) {
   const known = year !== UNKNOWN_VALUE && month !== UNKNOWN_VALUE
   return known
-    ? MONTH_OF_YEAR.format(new Date(Number(year), Number(month) - 1, 1))
+    ? formatMonthYear(new Date(Number(year), Number(month) - 1, 1))
     : localizedMonthLabel(month)
 }
 
@@ -372,7 +372,7 @@ function datePartsOf(candidate: string): DateParts {
   const dayLabel =
     yearValue === UNKNOWN_VALUE || monthValue === UNKNOWN_VALUE || dayValue === UNKNOWN_VALUE
       ? t('Unknown day')
-      : `${yearValue}-${monthValue}-${dayValue}`
+      : formatDate(parsed)
 
   return {
     yearValue,
@@ -593,6 +593,8 @@ export function mapAssetToPhoto(item: AssetListItem, existing?: Photo): Photo {
         ? item.preview_order
         : (existing?.previewOrder ?? null),
     exported: item.exported ?? existing?.exported ?? false,
+    // Every answer says it, so what was known before does not count.
+    onPhone: item.on_phone ?? false,
     // Null is an answer too: somebody took the mark back.
     source: item.source === undefined ? existing?.source : item.source,
     kind: item.kind === undefined ? existing?.kind : item.kind,
@@ -674,15 +676,19 @@ function patchPhotoInteractions(photo: Photo, patch: InteractionPatch): Photo {
 function WorkspaceContexts({
   suggestions,
   filmEdits,
+  filmTool,
   children,
 }: {
   suggestions: Suggestions
   filmEdits: (photoId: string) => QuickFixState | undefined
+  filmTool: FilmToolProps | null
   children: React.ReactNode
 }) {
   return (
     <SuggestionsContext.Provider value={suggestions}>
-      <FilmEditsContext.Provider value={filmEdits}>{children}</FilmEditsContext.Provider>
+      <FilmEditsContext.Provider value={filmEdits}>
+        <FilmToolContext.Provider value={filmTool}>{children}</FilmToolContext.Provider>
+      </FilmEditsContext.Provider>
     </SuggestionsContext.Provider>
   )
 }
@@ -887,32 +893,15 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     hash: null,
   })
   const [applyToSelection, setApplyToSelection] = useState(true)
-  // A project with film usually has nothing else, so each remembers it.
-  const filmStudioKey = `workspace:film-studio:${id}`
-  const [filmStudio, setFilmStudio] = useState(() => localStorage.getItem(filmStudioKey) === '1')
-  const [lastInspectorTab, setLastInspectorTab] = useRemembered<InspectorTab>(
+  const [activeInspectorTab, setActiveInspectorTab] = useRemembered<InspectorTab>(
     'workspace-panel-tab',
     ['details', 'quick-fix'],
     'details'
   )
-  const [activeInspectorTab, setActiveInspectorTab] = useState<InspectorTab>(
-    filmStudio ? 'film' : lastInspectorTab
-  )
-  const toggleFilmStudio = useCallback(() => {
-    const open = !filmStudio
-    if (open) localStorage.setItem(filmStudioKey, '1')
-    else localStorage.removeItem(filmStudioKey)
-    setFilmStudio(open)
-    setActiveInspectorTab((tab) => (open ? 'film' : tab === 'film' ? 'quick-fix' : tab))
-  }, [filmStudio, filmStudioKey])
-  const handleInspectorTabChange = useCallback(
-    (tab: InspectorTab) => {
-      setActiveInspectorTab(tab)
-      // The film studio has a memory of its own, for each project.
-      if (tab !== 'film') setLastInspectorTab(tab)
-    },
-    [setLastInspectorTab]
-  )
+  const { analogTools, changeAnalogTools } = useAnalogTools()
+  const [filmAsked, setFilmAsked] = useState(0)
+  /** Shows the development of film, if it is offered. */
+  const showFilmToolRef = useRef(() => {})
   const steps = useHistory<void>()
   const { push: pushStep, undo: undoStep, redo: redoStep } = steps
   const [notice, setNotice] = useState<(Notice & { step?: HistoryItem<void> }) | null>(null)
@@ -1191,7 +1180,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     photosRef.current = photos
   }, [photos])
   const writeMarks = useCallback(
-    (marks: ReadonlyMap<string, InteractionPatch>) => {
+    (given: ReadonlyMap<string, InteractionPatch>) => {
+      const marks = new Map([...given].map(([assetId, patch]) => [photoIdNow(assetId), patch]))
       const write = (list: Photo[]) =>
         list.map((photo) => {
           const patch = marks.get(photo.id)
@@ -1228,8 +1218,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         description,
         undo: () => {
           // The photos may have been hidden, and the user wants to see them again.
-          currentPhotoIdRef.current = changed[0]?.id ?? currentPhotoIdRef.current
-          setSelectedPhotoIds(new Set(targetIds))
+          currentPhotoIdRef.current = changed[0]
+            ? photoIdNow(changed[0].id)
+            : currentPhotoIdRef.current
+          setSelectedPhotoIds(new Set([...targetIds].map(photoIdNow)))
           writeMarks(before)
         },
         redo: () => writeMarks(after),
@@ -1741,7 +1733,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
 
   useOpenPhotoPlace(visible, current, setCurrent, currentPhotoIdRef)
   // Another page may ask for a photo of this project.
-  const wantedPhotoId = (location.state as { photo?: string } | null)?.photo
+  const askedPhotoId = (location.state as { photo?: string } | null)?.photo
+  const wantedPhotoId = askedPhotoId && photoIdNow(askedPhotoId)
   const shownWantedRef = useRef<string | null>(null)
   // It may lie below others.
   const wantedStack = wantedPhotoId && stacks.byPhoto.get(wantedPhotoId)?.cover_id
@@ -1884,7 +1877,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const lastPhotoRef = useRef(wantedPhotoId ? null : (visit?.photoId ?? null))
   useEffect(() => {
     if (!id || !visible.length) return
-    const wanted = lastPhotoRef.current
+    const wanted = lastPhotoRef.current && photoIdNow(lastPhotoRef.current)
     if (wanted) {
       const index = visible.findIndex((photo) => photo.id === wanted)
       // It may only come with the rest of a long list. Whoever moves on does not wait.
@@ -1969,7 +1962,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         return
       }
       if (normalizedKey === 'n') {
-        toggleFilmStudio()
+        showFilmToolRef.current()
         return
       }
       if (normalizedKey === 'g') {
@@ -2031,7 +2024,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [applyChanges, setView, markWithKey, extendSelection, goTo, photoShown, toggleFilmStudio])
+  }, [applyChanges, setView, markWithKey, extendSelection, goTo, photoShown])
 
   const photosWait = useMemo(() => photos.some(isWaiting), [photos])
 
@@ -2070,9 +2063,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     if (liveQuickFix?.assetId === currentAssetId) return liveQuickFix.state
     const saved = quickFixStateByPhoto[currentAssetId] ?? null
     if (!comparing || !saved) return saved
-    // In the studio, the photo is compared with the scan.
-    return { ...withoutLook(saved), ...(filmStudio && { film: null }) }
-  }, [comparing, currentAssetId, filmStudio, liveQuickFix, quickFixStateByPhoto])
+    return withoutLook(saved)
+  }, [comparing, currentAssetId, liveQuickFix, quickFixStateByPhoto])
 
   useEffect(() => {
     if (!currentPhoto?.id) return
@@ -2082,7 +2074,13 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     })
   }, [currentPhoto?.id])
 
+  const lastOpenRef = useRef(currentAssetId)
   useEffect(() => {
+    const before = lastOpenRef.current
+    lastOpenRef.current = currentAssetId
+    // The same photo, and somebody may be cropping it.
+    if (before && photoIdNow(before) === currentAssetId) return
+    setDetailZoom(1)
     quickFixAdjustingRef.current = false
     // A crop that was not confirmed belongs to the photo that was left.
     setCropDraft(null)
@@ -2177,9 +2175,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   useEffect(() => {
     if (view === 'detail') gridPlaceRef.current.opened = current
   }, [current, view])
-  useEffect(() => {
-    setDetailZoom(1)
-  }, [currentAssetId])
   const scheduleQuickFixSaves = useCallback(
     (states: Record<string, QuickFixState>) => {
       if (!projectId) return
@@ -2194,6 +2189,17 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       )
     },
     [projectId]
+  )
+  const tellMerged = useCallback(
+    (photos: number) =>
+      setNotice({
+        message: count(
+          photos,
+          'A photo was also edited on another device. The later edits are shown, and the others are among its versions.',
+          '{n} photos were also edited on another device. The later edits are shown, and the others are among their versions.'
+        ),
+      }),
+    []
   )
   useOutboxEvents(
     useCallback(
@@ -2210,13 +2216,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           return
         }
         if (event.type === 'merged') {
-          setNotice({
-            message: count(
-              event.assetIds.length,
-              'A photo was also edited on another device. The later edits are shown, and the others are among its versions.',
-              '{n} photos were also edited on another device. The later edits are shown, and the others are among their versions.'
-            ),
-          })
+          tellMerged(event.assetIds.length)
           return
         }
         noteServerPhotos(id, event.items)
@@ -2237,8 +2237,57 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         setPhotos((prev) => mergePhotosFromItems(id, prev, event.items))
         prevPhotosRef.current = mergePhotosFromItems(id, prevPhotosRef.current, event.items)
       },
-      [id, queryClient, refreshAssets]
+      [id, queryClient, refreshAssets, tellMerged]
     )
+  )
+  // The server gives a photo of the phone the ID that counts. Whatever is open stays open.
+  const followPhotoId = useCallback(
+    ({ from, to }: { from: string; to: string }) => {
+      const follow = (list: Photo[]) => followList(list, from, to)
+      prevPhotosRef.current = follow(prevPhotosRef.current)
+      photosRef.current = follow(photosRef.current)
+      setPhotos(follow)
+      const followRef = (ref: { current: string | null }) => {
+        if (ref.current === from) ref.current = to
+      }
+      followRef(currentPhotoIdRef)
+      followRef(lastSelectedPhotoIdRef)
+      followRef(selectionAnchorRef)
+      setSelectedPhotoIds((ids) => followSet(ids, from, to))
+      const savedAt = quickFixSavedAtRef.current.get(from)
+      if (savedAt !== undefined) quickFixSavedAtRef.current.set(to, savedAt)
+      if (quickFixServerHashRef.current.assetId === from) {
+        quickFixServerHashRef.current = { ...quickFixServerHashRef.current, assetId: to }
+      }
+      latestQuickFixRef.current = followKey(latestQuickFixRef.current, from, to)
+      setQuickFixStateByPhoto((states) => followKey(states, from, to))
+      setLiveQuickFix((live) => (live?.assetId === from ? { ...live, assetId: to } : live))
+      setCropDraft((draft) => (draft?.assetId === from ? { ...draft, assetId: to } : draft))
+      const detail = queryClient.getQueryData<AssetDetail>(['asset-detail', from, id])
+      if (detail) {
+        // Shown until the server has answered.
+        queryClient.setQueryData<AssetDetail>(
+          ['asset-detail', to, id],
+          (known) => known ?? { ...detail, id: to },
+          { updatedAt: 0 }
+        )
+      }
+    },
+    [id, queryClient]
+  )
+  useEffect(() => onPhotoId(followPhotoId), [followPhotoId])
+  // The changes of the phone have arrived, and the server knows more about the photos.
+  useEffect(
+    () =>
+      onSync((event) => {
+        if (event.projectId !== id) return
+        if (event.type === 'merged') tellMerged(event.assetIds.length)
+        for (const assetId of event.assetIds) {
+          void queryClient.invalidateQueries({ queryKey: ['asset-detail', assetId, id] })
+        }
+        void refreshAssets()
+      }),
+    [id, queryClient, refreshAssets, tellMerged]
   )
   // Leaving the project saves what is still waiting.
   useEffect(() => () => void sendNow(), [])
@@ -2473,7 +2522,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     quickFixAdjustingRef.current = isAdjusting
   }, [])
   const setQuickFixStates = useCallback(
-    (states: Record<string, QuickFixState>) => {
+    (given: Record<string, QuickFixState>) => {
+      const states = byIdNow(given)
       setQuickFixStateByPhoto((prev) => ({ ...prev, ...states }))
       scheduleQuickFixSaves(states)
     },
@@ -2540,10 +2590,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         if (turningRef.current.has(id)) continue
         undoStates[id] = quickFixStateByPhoto[id] ?? createDefaultQuickFixState()
         // Only a reset changes everything.
-        redoStates[id] =
+        const next =
           scope === 'everything'
             ? { ...cloneQuickFixState(after), film: undoStates[id].film }
             : withChangeOfOpen(id, before, after)
+        redoStates[id] = possibleEdits(photoById.get(id), undoStates[id], next)
       }
       const changed = Object.keys(redoStates).some(
         (id) => !areQuickFixStatesEqual(undoStates[id], redoStates[id])
@@ -2562,6 +2613,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     [
       currentAssetId,
       editedTogether,
+      photoById,
       pushStep,
       quickFixStateByPhoto,
       restoreQuickFixStates,
@@ -2607,26 +2659,44 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     ) => {
       const undoStates: Record<string, QuickFixState> = {}
       const redoStates: Record<string, QuickFixState> = {}
-      for (const id of ids) {
+      let without = false
+      for (const given of ids) {
+        const id = photoIdNow(given)
         if (turningRef.current.has(id)) continue
         const own = quickFixStateByPhoto[id] ?? createDefaultQuickFixState()
-        const next = change(own, id)
+        const wanted = change(own, id)
+        const next = possibleEdits(photoById.get(id), own, wanted)
+        if (!areQuickFixStatesEqual(next, wanted)) without = true
         if (areQuickFixStatesEqual(own, next)) continue
         undoStates[id] = own
         redoStates[id] = next
       }
       const changed = Object.keys(redoStates).length
-      if (!changed) return null
-      const step: HistoryItem<void> = {
-        description,
-        undo: () => restoreQuickFixStates(undoStates),
-        redo: () => restoreQuickFixStates(redoStates),
+      let step: HistoryItem<void> | undefined
+      if (changed) {
+        step = {
+          description,
+          undo: () => restoreQuickFixStates(undoStates),
+          redo: () => restoreQuickFixStates(redoStates),
+        }
+        pushStep(step)
+        setQuickFixStates(redoStates)
       }
-      pushStep(step)
-      setQuickFixStates(redoStates)
-      return { step, changed }
+      if (without)
+        setNotice({
+          message: t('Masks and retouching were left out for photos that only this phone has.'),
+          step,
+        })
+      return { changed, without, step }
     },
-    [pushStep, quickFixStateByPhoto, restoreQuickFixStates, setQuickFixStates, turningRef]
+    [
+      photoById,
+      pushStep,
+      quickFixStateByPhoto,
+      restoreQuickFixStates,
+      setQuickFixStates,
+      turningRef,
+    ]
   )
   /** Each photo keeps its own crop and geometry. */
   const mirrorOpenPhoto = useCallback(
@@ -2664,15 +2734,24 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     notify: setNotice,
     pushStep,
   })
-  const autoAdjustSelection = (action: QuickFixAction) =>
-    autoAdjust(Array.from(selectedPhotoIds), action)
+  /** Whether the server has all of these photos. It cannot do anything for the others. */
+  const possibleFor = (ability: ServerAbility, list: Photo[]) =>
+    canDo(ability, { on_phone: list.some(({ onPhone }) => onPhone) })
+  const autoAdjustSelection = possibleFor('auto', selectedPhotos)
+    ? (action: QuickFixAction) => autoAdjust(Array.from(selectedPhotoIds), action)
+    : undefined
   const autoAdjustOpenPhoto = useCallback(
     (action: QuickFixAction) => {
       if (!currentAssetId) return
       const all = applyToSelection && selectedPhotoIds.has(currentAssetId)
-      autoAdjust(all ? Array.from(selectedPhotoIds) : [currentAssetId], action, true)
+      const chosen = all ? Array.from(selectedPhotoIds) : [currentAssetId]
+      autoAdjust(
+        chosen.filter((photoId) => !photoById.get(photoId)?.onPhone),
+        action,
+        true
+      )
     },
-    [applyToSelection, autoAdjust, currentAssetId, selectedPhotoIds]
+    [applyToSelection, autoAdjust, currentAssetId, photoById, selectedPhotoIds]
   )
   const analyze = useCallback(
     (ids: string[], kind: FilmKind | null) => analyzeFilm(projectId as string, ids, kind),
@@ -2689,12 +2768,21 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const developOpenPhoto = (kind: FilmKind | null, part?: FilmPart) => {
     if (!currentAssetId) return
     const all = applyToSelection && selectedPhotoIds.has(currentAssetId)
-    const chosen = selectedPhotos.filter(({ type }) => type !== 'VIDEO')
+    const chosen = selectedPhotos.filter(({ type, onPhone }) => type !== 'VIDEO' && !onPhone)
     develop(all ? chosen.map((photo) => photo.id) : [currentAssetId], kind, part)
   }
   const undeveloped = visible.filter(
-    ({ id: photoId, type }) => type !== 'VIDEO' && !quickFixStateByPhoto[photoId]?.film
+    ({ id: photoId, type, onPhone }) =>
+      type !== 'VIDEO' && !onPhone && !quickFixStateByPhoto[photoId]?.film
   )
+  const developAll = () => {
+    if (allLoaded()) develop(undeveloped.map((photo) => photo.id))
+  }
+  const developSelection = () => {
+    const chosen = undeveloped.filter(({ id: photoId }) => selectedPhotoIds.has(photoId))
+    if (chosen.length) develop(chosen.map((photo) => photo.id))
+    else setNotice({ message: t('The selected photos are developed already.') })
+  }
   const filmEdits = useCallback((id: string) => quickFixStateByPhoto[id], [quickFixStateByPhoto])
   /** Takes over adjustments and crop of the same photo in another project. */
   const applyAdjustmentsOf = async (source: { id: string; name: string }) => {
@@ -2702,11 +2790,12 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     const assetId = currentAssetId
     try {
       const detail = await getAsset(assetId, { projectId: source.id })
-      const next =
+      const theirs =
         quickFixStateFromApi(detail.metadata_state?.edits?.quick_fix ?? null) ??
         createDefaultQuickFixState()
       // The photo may have been changed while the other adjustments were loading.
-      const before = latestQuickFixRef.current[assetId] ?? createDefaultQuickFixState()
+      const before = latestQuickFixRef.current[photoIdNow(assetId)] ?? createDefaultQuickFixState()
+      const next = possibleEdits(photoById.get(photoIdNow(assetId)), before, theirs)
       if (areQuickFixStatesEqual(before, next)) {
         setNotice({
           message: t('The adjustments in “{name}” are the same.', { name: source.name }),
@@ -2783,7 +2872,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const turnOpenPhoto = useCallback(
     (quarters: 1 | 3) => {
       const open = visible.filter((photo) => photo.id === currentAssetId)
-      const list = applyToSelection && selectedPhotos.length ? selectedPhotos : open
+      const chosen = applyToSelection && selectedPhotos.length ? selectedPhotos : open
+      const list = chosen.filter(({ onPhone }) => !onPhone)
       turn(fileIdsOf(list), quarters, list.length)
     },
     [applyToSelection, currentAssetId, fileIdsOf, selectedPhotos, turn, visible]
@@ -2958,21 +3048,22 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   })
   const allFromPhone =
     selectedPhotos.length > 0 && selectedPhotos.every((photo) => photo.source === 'phone')
-  const toggleSource = canSource
-    ? () =>
-        void changeSource(
-          selectedPhotos.flatMap(({ id, pairedAssetId, isStacked }) =>
-            isStacked && pairedAssetId ? [id, pairedAssetId] : [id]
-          ),
-          allFromPhone ? 'not-phone' : 'phone',
-          selectedPhotos.length
-        )
-    : undefined
+  const toggleSource =
+    canSource && possibleFor('details', selectedPhotos)
+      ? () =>
+          void changeSource(
+            selectedPhotos.flatMap(({ id, pairedAssetId, isStacked }) =>
+              isStacked && pairedAssetId ? [id, pairedAssetId] : [id]
+            ),
+            allFromPhone ? 'not-phone' : 'phone',
+            selectedPhotos.length
+          )
+      : undefined
   const canKinds = useServerCan('photo-kinds')
   const changeKind = usePhotoKind({ refresh: refreshAfterDates, notify: setNotice, pushStep })
   const [sorting, setSorting] = useState<Photo[] | null>(null)
   const askForKind =
-    canKinds && allFromPhone
+    canKinds && allFromPhone && possibleFor('details', selectedPhotos)
       ? () => {
           setNotice(null)
           setSorting(selectedPhotos)
@@ -3003,8 +3094,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     setNotice(null)
     setFilmDataOf(list.map((photo) => photo.id))
   }
-  const changeOpenDate = currentPhoto ? () => askForDate([currentPhoto]) : undefined
-  const changeOpenPlace = currentPhoto ? () => askForPlace([currentPhoto]) : undefined
+  const openDetails = currentPhoto && possibleFor('details', [currentPhoto]) ? currentPhoto : null
+  const changeOpenDate = openDetails ? () => askForDate([openDetails]) : undefined
+  const changeOpenPlace = openDetails ? () => askForPlace([openDetails]) : undefined
   const handleStartCrop = useCallback(() => {
     if (!currentAssetId || !currentQuickFixState) return
     setView('detail')
@@ -3020,12 +3112,27 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     (!isMobileLayout || activeMobilePanel === 'edit')
   )
   useEffect(() => {
-    autoAdjustRef.current = cropping ? () => {} : autoAdjustSelection
+    autoAdjustRef.current = (!cropping && autoAdjustSelection) || (() => {})
   })
   const localUrl = currentPhoto
     ? developedPreview(currentPhoto, currentQuickFixState) || currentPhoto.thumbSrc
     : null
   const currentFilm = currentQuickFixState?.film
+  // A development can be changed and removed, even if the tools for film are hidden.
+  const filmOffered = analogTools || Boolean(currentFilm)
+  useEffect(() => {
+    showFilmToolRef.current = () => {
+      if (!filmOffered || cropping) return
+      if (currentPhoto?.onPhone) {
+        const message = t('Your server develops film. It can do so as soon as it has this photo.')
+        setNotice({ message })
+        return
+      }
+      openFilmTool(currentQuickFixState)
+      setActiveInspectorTab('quick-fix')
+      setFilmAsked((times) => times + 1)
+    }
+  })
   const localSource = useMemo(
     () =>
       currentAssetId && localUrl
@@ -3101,11 +3208,12 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
 
   const [readingChart, setReadingChart] = useState<Photo | null>(null)
   const readChart = useCallback(
-    () => setReadingChart(currentPhoto?.type === 'RAW' ? currentPhoto : null),
+    () =>
+      setReadingChart(currentPhoto?.type === 'RAW' && !currentPhoto.onPhone ? currentPhoto : null),
     [currentPhoto]
   )
-  const selectedRawIds = selectedPhotos.flatMap(({ id: photoId, type }) =>
-    type === 'RAW' ? photoId : []
+  const selectedRawIds = selectedPhotos.flatMap(({ id: photoId, type, onPhone }) =>
+    type === 'RAW' && !onPhone ? photoId : []
   )
   const applyChart = async (change: ChartChange, scope: ChartScope, camera: string | null) => {
     if (!readingChart || !projectId) return
@@ -3126,15 +3234,27 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     }))
     setNotice({ message: t('{value} calibrated.', { value: countLabel(ids.length) }) })
   }
+  const openOnPhone = Boolean(currentPhoto?.onPhone)
+  const blockedEdits =
+    openOnPhone && !canEditOnPhone()
+      ? t(
+          'Editing photos that only this phone has needs Android 10 or later. You can edit it as soon as your server has it.'
+        )
+      : undefined
   const quickFixControls = useMemo(
     () => ({
       photo: currentPhoto,
+      blocked: blockedEdits,
+      note: currentPhoto?.onPhone ? <PhoneEditNote photo={currentPhoto} /> : null,
+      film: filmOffered,
+      filmAsked,
       onStartCrop: handleStartCrop,
-      onTurn: turnOpenPhoto,
+      onTurn: openOnPhone ? undefined : turnOpenPhoto,
       onMirror: mirrorOpenPhoto,
-      onAuto: autoAdjustOpenPhoto,
+      onAuto: openOnPhone ? undefined : autoAdjustOpenPhoto,
       cropping,
-      local,
+      // Masks and repairs are pictures that only a server keeps.
+      local: openOnPhone ? undefined : local,
       quickFixState: currentQuickFixState,
       onQuickFixChange: applyQuickFixChange,
       onQuickFixGroupReset: handleQuickFixGroupReset,
@@ -3156,11 +3276,15 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     [
       applyQuickFixChange,
       autoAdjustOpenPhoto,
+      blockedEdits,
       cropping,
       currentPhoto,
+      openOnPhone,
       currentQuickFixState,
       editedCount,
       editedHaveEdits,
+      filmAsked,
+      filmOffered,
       handleApplyLook,
       handleQuickFixGlobalReset,
       handleQuickFixGroupReset,
@@ -3214,21 +3338,43 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   // A video has no edited picture that could be drawn, but can be in a film.
   const composedPhotos = actionCount > 1 ? selectedPhotos : visible.slice(current, current + 1)
   const socialPhotos = composedPhotos.filter(({ type }) => type !== 'VIDEO')
-  const spokenOf = actionCount > 1 || view === 'grid' ? selectedPhotos.slice(0, actionCount) : []
+  // The assistant asks the server, which does not know photos of the phone.
+  const spokenOf = (
+    actionCount > 1 || view === 'grid' ? selectedPhotos.slice(0, actionCount) : []
+  ).filter(({ onPhone }) => !onPhone)
+  const spokenPhoto = photoInWork && !openOnPhone ? currentPhoto : null
   useTellAgent({
     project_id: id,
-    photo_id: photoInWork ? currentPhoto?.id : undefined,
+    photo_id: spokenPhoto?.id,
     selected: spokenOf.map((photo) => photo.id),
     label:
       spokenOf.length > 1
         ? t('{length} selected photos', { length: spokenOf.length })
-        : (spokenOf[0]?.name ?? (photoInWork ? currentPhoto?.name : undefined) ?? projectName),
+        : (spokenOf[0]?.name ?? spokenPhoto?.name ?? projectName),
   })
   const comparable =
-    photoInWork &&
-    !cropping &&
-    (hasLook(currentQuickFixState) || Boolean(filmStudio && currentFilm))
+    photoInWork && !cropping && (hasLook(currentQuickFixState) || Boolean(currentFilm))
   const aidsOffered = photoInWork && !cropping && Boolean(currentPhoto)
+  /** Above the tools there is room for the histogram, so it does not cover the photo. */
+  const histogramInPanel =
+    !isMobileLayout &&
+    activeInspectorTab === 'quick-fix' &&
+    !rightPanelCollapsed &&
+    !photoOnlyWanted
+  const histogramAid = histogramInPanel ? 'panel' : 'histogram'
+  const histogramControls = {
+    histogram:
+      aidsOffered && aids.panel ? (
+        <HistogramBar
+          facts={photoFacts.find(({ label }) => label === t('Exposure'))?.value}
+          marked={aids.clipping}
+          onMark={() => toggleAid('clipping')}
+        />
+      ) : null,
+    histogramSwitch: aidsOffered
+      ? { on: aids.histogram, onToggle: () => toggleAid('histogram') }
+      : undefined,
+  }
   // In the grid of a phone the photo to copy from is the selected one.
   const copySourceId =
     view === 'grid' && selectedPhotoIds.size === 1
@@ -3244,7 +3390,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   }
   // Part of the history, so that the back gesture leaves the comparison.
   const comparedIds = (location.state as { compare?: string[] } | null)?.compare
-  const comparedPhotos = (comparedIds ?? []).flatMap((photoId) => photoById.get(photoId) ?? [])
+  const comparedPhotos = (comparedIds ?? []).flatMap(
+    (photoId) => photoById.get(photoIdNow(photoId)) ?? []
+  )
   const showComparison = (ids: string[], replace = false) =>
     navigate(
       { pathname: location.pathname, search: location.search },
@@ -3257,7 +3405,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   // Several selected photos, or all of them from the current one on. In the history as well.
   const slideshow = (location.state as { slideshow?: { ids: string[] | null } } | null)?.slideshow
   const slides = slideshow?.ids
-    ? slideshow.ids.flatMap((photoId) => photoById.get(photoId) ?? [])
+    ? slideshow.ids.flatMap((photoId) => photoById.get(photoIdNow(photoId)) ?? [])
     : visible
   const startSlideshow =
     visible.length && !cropping
@@ -3275,7 +3423,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           )
       : undefined
   // A crop alone would take away all other edits of the photos.
-  const stackable = actionCount > 0 && !cropping ? selectedPhotos : []
+  const stackable =
+    actionCount > 0 && !cropping && possibleFor('stacks', selectedPhotos) ? selectedPhotos : []
   const stacked = stackable.filter((photo) => photo.stack)
   const onlyStacked = stackable.length === 1 ? stackable[0].stack : undefined
   /** The photo on top stays when the others disappear below it. */
@@ -3313,28 +3462,29 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         : undefined,
     open: onlyStacked?.open ?? false,
   }
-  const canPasteEdits = actionCount > 0 && hasPortableLook(copiedEdits?.state)
+  // An old phone only has a small picture of its photos.
+  const editable = canEditOnPhone() || !selectedPhotos.some(({ onPhone }) => onPhone)
+  const canPasteEdits = actionCount > 0 && editable && hasPortableLook(copiedEdits?.state)
   /** Nothing in the grid shows how many photos a key has changed. */
-  const sayPasted = (done: ReturnType<typeof transferEdits>) =>
+  const sayPasted = ({ changed, without, step }: ReturnType<typeof transferEdits>) => {
+    // It has said what it left out.
+    if (without) return
     setNotice(
-      done
+      changed
         ? {
-            message: count(
-              done.changed,
-              'Edits pasted to {n} photo.',
-              'Edits pasted to {n} photos.'
-            ),
-            step: done.step,
+            message: count(changed, 'Edits pasted to {n} photo.', 'Edits pasted to {n} photos.'),
+            step,
           }
         : { message: t('The photos have these edits already.') }
     )
+  }
   const pasteEdits = () => {
     if (canPasteEdits && copiedEdits)
       sayPasted(transferLook(copiedEdits.state, selectedPhotoIds, t('Paste edits')))
   }
   const [pasting, setPasting] = useState<string[] | null>(null)
   const choosePaste =
-    actionCount > 0 && copiedEdits && !cropping
+    actionCount > 0 && copiedEdits && editable && !cropping
       ? () => {
           setNotice(null)
           setPasting(Array.from(selectedPhotoIds))
@@ -3370,16 +3520,27 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     if (!isMobileLayout) setView('detail')
     showPanel('quick-fix')
   }
+  // What only a server does is left out as soon as one of the photos is only on this phone.
+  const acting = actionCount > 0 && !cropping
+  const canChangeDetails = acting && possibleFor('details', selectedPhotos)
+  const turnChosen = acting && possibleFor('turn', selectedPhotos) ? turnSelection : undefined
+  const removeChosen =
+    acting && possibleFor('remove-from-project', selectedPhotos) ? handleRemovePhotos : undefined
+  const onServer = (list: Photo[]) => list.filter(({ onPhone }) => !onPhone)
+  const leftOutOf = (list: Photo[]) => list.length - onServer(list).length
+  const actedOn = actionCount > 0 ? selectedPhotos : visible
+  // On a computer, one photo is always selected. A gallery is meant for several.
+  const sharedPhotos = actionCount > 1 ? selectedPhotos : visible
   useEditShortcuts({
     onCopy: copyEdits,
     onPaste: pasteEdits,
     onPasteChosen: choosePaste,
-    onRemove: actionCount > 0 && !cropping ? () => handleRemovePhotos('project') : undefined,
+    onRemove: removeChosen && (() => removeChosen('project')),
     onCompare: comparable ? setComparing : undefined,
     onSplit: comparable ? () => setSplit((prev) => !prev) : undefined,
-    onHistogram: aidsOffered ? () => toggleAid('histogram') : undefined,
-    onClipping: aidsOffered && aids.histogram ? () => toggleAid('clipping') : undefined,
-    onTurn: actionCount > 0 && !cropping ? turnSelection : undefined,
+    onHistogram: aidsOffered ? () => toggleAid(histogramAid) : undefined,
+    onClipping: aidsOffered && aids[histogramAid] ? () => toggleAid('clipping') : undefined,
+    onTurn: turnChosen,
     onCompareSelected: compareSelected,
     onSlideshow: startSlideshow,
     onStack: stackActions.onStack,
@@ -3439,7 +3600,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       ? [
           {
             key: 'slideshow',
-            label: t('Slideshow'),
+            label: slideshowLabel({
+              selectedCount: actionCount,
+              shownCount: photosComplete ? visible.length : undefined,
+            }),
             icon: <PlayIcon className="h-5 w-5" />,
             shortcut: 'S',
             onSelect: startSlideshow,
@@ -3495,10 +3659,13 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         assetDimensions={currentAssetDimensions}
         cropDraft={cropping ? cropDraft : null}
         onCropDraftChange={setCropDraft}
-        compareScan={filmStudio}
         split={split && comparable && !comparing && !photoOnly}
-        aids={aids}
-        onToggleAid={toggleAid}
+        aids={{
+          histogram: aids.histogram && !histogramInPanel,
+          panel: aids.panel,
+          clipping: aids.clipping && aids[histogramAid],
+        }}
+        onToggleAid={histogramInPanel ? undefined : toggleAid}
       />
       {photoOnly ? (
         <div className="safe-top absolute right-2 top-2 z-20">
@@ -3515,7 +3682,17 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   )
   const aboutPhoto = currentPhoto ? (
     <div key={currentPhoto.id} className="space-y-3">
-      <InThisPhoto assetId={currentPhoto.id} />
+      {currentPhoto.onPhone ? (
+        <p className="message">
+          {currentPhoto.type === 'RAW' ? (
+            <RawNote src={currentPhoto.previewSrc} />
+          ) : (
+            t('Only this phone has it so far.')
+          )}
+        </p>
+      ) : (
+        <InThisPhoto assetId={currentPhoto.id} />
+      )}
       {suggestions[currentPhoto.id] ? (
         <RatingReasons
           assetId={currentPhoto.id}
@@ -3540,9 +3717,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     !isMobileLayout || !currentPhoto
       ? null
       : activeMobilePanel === 'edit'
-        ? activeInspectorTab === 'film'
-          ? 'film'
-          : 'quick-fix'
+        ? 'quick-fix'
         : activeMobilePanel === 'details'
           ? 'details'
           : null
@@ -3552,39 +3727,47 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       ? photoId
       : []
   )
-  const filmPanel = filmStudio ? (
-    <FilmPanel
-      compact={isMobileLayout}
-      state={currentPhoto ? currentQuickFixState : null}
-      source={localUrl ?? null}
-      selectionCount={selectedPhotos.length}
-      forSelection={applyToSelection}
-      busy={Boolean(developing)}
-      onDevelop={developOpenPhoto}
-      onChange={applyQuickFixChange}
-      onLive={handleLiveQuickFixChange}
-      local={local}
-      cropping={cropping}
-      onStartCrop={handleStartCrop}
-      onTurn={turnOpenPhoto}
-      onMirror={mirrorOpenPhoto}
-      onRetouch={() => {
-        setActiveInspectorTab('quick-fix')
-        selectLocalTool({ type: 'heal' })
-      }}
-      others={currentFilm ? rollIds.length : 0}
-      onUseForOthers={() =>
-        (rollOfSelection || allLoaded()) &&
-        transferEdits(rollIds, t('Use development'), (own) => ({ ...own, film: currentFilm! }))
-      }
-      facts={photoFacts.filter(({ label }) => FILM_FACTS.has(label))}
-      onEditData={() =>
-        currentPhoto && askForFilmData(selectedPhotos.length ? selectedPhotos : [currentPhoto])
-      }
-      onChangeDate={changeOpenDate}
-      onChangePlace={changeOpenPlace}
-    />
-  ) : null
+  const filmTool: FilmToolProps | null =
+    filmOffered && !openOnPhone
+      ? {
+          state: currentPhoto ? currentQuickFixState : null,
+          source: localUrl ?? null,
+          selectionCount: selectedPhotos.length,
+          forSelection: applyToSelection,
+          busy: Boolean(developing),
+          onDevelop: developOpenPhoto,
+          undeveloped: undeveloped.length,
+          onDevelopAll: developAll,
+          onChange: applyQuickFixChange,
+          onLive: handleLiveQuickFixChange,
+          local,
+          cropping,
+          others: currentFilm ? rollIds.length : 0,
+          onUseForOthers: () => {
+            if (rollOfSelection || allLoaded())
+              transferEdits(rollIds, t('Use development'), (own) => ({
+                ...own,
+                film: currentFilm!,
+              }))
+          },
+          asked: filmAsked,
+        }
+      : null
+  const toggleAnalogTools = () => {
+    const on = !analogTools
+    changeAnalogTools?.(on).then(
+      () =>
+        setNotice(
+          on ? { message: t('“Film development” is now the first tool under “Edit”.') } : null
+        ),
+      ({ message }: Error) =>
+        setNotice({ message: t('Could not be changed. {message}', { message }), failed: true })
+    )
+  }
+  const changeOpenFilmData =
+    currentPhoto && (analogTools || Object.keys(currentAssetDetail?.film ?? {}).length)
+      ? () => askForFilmData(selectedPhotos.length ? selectedPhotos : [currentPhoto])
+      : undefined
   const renderMobileInspector = (tab: InspectorTab) => (
     <InspectorPanel
       collapsed={false}
@@ -3608,12 +3791,13 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       mode="mobile"
       quickFixControls={{
         ...quickFixControls,
+        ...histogramControls,
         onCopyEdits: canCopyEdits ? copyEdits : undefined,
         onPasteEdits: canPasteEdits ? pasteEdits : undefined,
       }}
-      filmPanel={filmPanel}
+      onChangeFilmData={changeOpenFilmData}
       activeTab={tab}
-      onActiveTabChange={handleInspectorTabChange}
+      onActiveTabChange={setActiveInspectorTab}
       onLiveQuickFixChange={handleLiveQuickFixChange}
     />
   )
@@ -3635,12 +3819,13 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         .join(' · ')
   const photoActions: PhotoActions = {
     selectedCount: actionCount,
+    shownCount: photosComplete ? visible.length : undefined,
     onOpenSocialExport: socialPhotos.length ? () => setSocialExportOpen(true) : undefined,
     onCompose:
-      composedPhotos.length && !cropping
+      onServer(composedPhotos).length && !cropping
         ? () =>
             setComposing(
-              composedPhotos.map(({ id, aspectRatio, type }) => ({
+              onServer(composedPhotos).map(({ id, aspectRatio, type }) => ({
                 id,
                 video: type === 'VIDEO',
                 ratio: aspectRatio ?? undefined,
@@ -3650,24 +3835,24 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     onCopyEdits: canCopyEdits ? copyEdits : undefined,
     onPasteEdits: canPasteEdits ? pasteEdits : undefined,
     onPasteChosen: choosePaste,
-    onToProject: actionCount > 0 && !cropping ? askForProject : undefined,
-    onRemove: actionCount > 0 && !cropping ? handleRemovePhotos : undefined,
-    onTurn: actionCount > 0 && !cropping ? turnSelection : undefined,
-    onUpright: actionCount > 0 && !cropping ? uprightSelection : undefined,
-    onChangeDate: actionCount > 0 && !cropping ? () => askForDate(selectedPhotos) : undefined,
-    onChangePlace: actionCount > 0 && !cropping ? () => askForPlace(selectedPhotos) : undefined,
-    onToggleSource: actionCount > 0 && !cropping ? toggleSource : undefined,
-    onChangeKind: actionCount > 0 && !cropping ? askForKind : undefined,
+    onToProject: acting ? askForProject : undefined,
+    onRemove: removeChosen,
+    onTurn: turnChosen,
+    onUpright: turnChosen && uprightSelection,
+    onChangeDate: canChangeDetails ? () => askForDate(selectedPhotos) : undefined,
+    onChangePlace: canChangeDetails ? () => askForPlace(selectedPhotos) : undefined,
+    onToggleSource: acting ? toggleSource : undefined,
+    onChangeKind: acting ? askForKind : undefined,
     fromPhone: allFromPhone,
-    onChangeTexts: actionCount > 0 && !cropping ? () => askForTexts(selectedPhotos) : undefined,
+    onChangeTexts: canChangeDetails ? () => askForTexts(selectedPhotos) : undefined,
     onChangeFilmData:
-      actionCount > 0 && !cropping ? () => askForFilmData(selectedPhotos) : undefined,
+      analogTools && canChangeDetails ? () => askForFilmData(selectedPhotos) : undefined,
     onPrint:
-      visible.length && !cropping
+      onServer(actedOn).length && !cropping
         ? () => (actionCount > 0 || allLoaded()) && setPrinting(true)
         : undefined,
     onShareGallery:
-      visible.length && !cropping
+      onServer(sharedPhotos).length && !cropping
         ? () => (actionCount > 1 || allLoaded()) && setSharing(true)
         : undefined,
     onMerge: stackable.length > 1 ? (kind) => setMerging({ kind, photos: stackable }) : undefined,
@@ -3716,14 +3901,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const photosWorkspaceContent =
     !hasAny && !photosComplete ? (
       photosMissing ? (
-        <div role="alert" className="flex h-full items-center justify-center overflow-auto p-6">
-          <EmptyState
-            icon={<WarningIcon />}
-            title={t('The photos could not be loaded.')}
-            action={{ label: t('Try again'), onSelect: () => void refreshAssets() }}
-          >
+        <div className="flex h-full items-center justify-center overflow-auto p-6">
+          <LoadFailed onRetry={refreshAssets} className="max-w-xl">
+            {t('The photos could not be loaded.')}{' '}
             {t('The server did not answer as expected. Nothing was changed or deleted.')}
-          </EmptyState>
+          </LoadFailed>
         </div>
       ) : (
         <PhotoGridSkeleton
@@ -3792,7 +3974,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   if (projectGone) return <ProjectGone />
 
   return (
-    <WorkspaceContexts suggestions={suggestions} filmEdits={filmEdits}>
+    <WorkspaceContexts suggestions={suggestions} filmEdits={filmEdits} filmTool={filmTool}>
       <div
         className={`app-screen flex flex-col overflow-hidden text-[var(--text,#1F1E1B)] ${photoOnly ? 'app-screen--photo bg-black' : 'bg-[var(--surface-placeholder,#F3EBDD)]'}`}
       >
@@ -3830,8 +4012,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             onUndo={history.canUndo ? history.undo : undefined}
             onCompare={compareSelected}
             onSlideshow={startSlideshow}
-            filmStudio={filmStudio}
-            onToggleFilmStudio={cropping ? undefined : toggleFilmStudio}
+            analogTools={analogTools}
+            onToggleAnalogTools={changeAnalogTools && toggleAnalogTools}
+            onDevelopFilm={analogTools && !cropping ? developSelection : undefined}
             {...photoActions}
             actionsInBar={selectionBarShown}
             layout={isMobileLayout ? 'mobile' : 'desktop'}
@@ -3849,17 +4032,19 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             }}
           />
         )}
-        {filmStudio && hasAny && !photoOnly && !photoPanel && !cropping ? (
-          <FilmBar
-            total={visible.length}
-            open={undeveloped.length}
-            progress={developing}
-            soFar={soFar}
-            onDevelop={() => {
-              if (allLoaded()) develop(undeveloped.map((photo) => photo.id))
-            }}
-            onClose={toggleFilmStudio}
-          />
+        {developing && developing.all > 1 ? (
+          <div className="safe-x shrink-0 border-b border-border bg-surface">
+            <div className="space-y-1 px-4 py-2">
+              <progress
+                aria-label={t('Film development')}
+                value={developing.done}
+                max={developing.all}
+              />
+              <p role="status" className="text-footnote tabular-nums text-text-muted">
+                {t('Developing {done} of {all}…', { done: developing.done, all: developing.all })}
+              </p>
+            </div>
+          </div>
         ) : null}
         {notice ? (
           <NoticeBar
@@ -3874,19 +4059,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           <LoadingNotice loaded={photos.length} total={projectDetail?.asset_count} />
         )}
         {photosMissing && photos.length ? (
-          <div
-            role="alert"
-            className="safe-x flex shrink-0 items-center gap-3 border-b border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-sm text-[var(--text,#1F1E1B)]"
-          >
-            <span className="flex-1 py-2 pl-4">{t('Older photos could not be loaded.')}</span>
-            <button
-              type="button"
-              className="h-11 px-4 font-semibold underline"
-              onClick={() => refreshAssets()}
-            >
-              {t('Try again')}
-            </button>
-          </div>
+          <LoadFailed onRetry={refreshAssets} className="m-2 shrink-0">
+            {t('Older photos could not be loaded.')}
+          </LoadFailed>
         ) : null}
 
         {isMobileLayout ? (
@@ -4116,12 +4291,13 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                 metadataError={metadataErrorMessage}
                 quickFixControls={{
                   ...quickFixControls,
+                  ...histogramControls,
                   onCopyEdits: canCopyEdits ? copyEdits : undefined,
                   onPasteEdits: canPasteEdits ? pasteEdits : undefined,
                 }}
-                filmPanel={filmPanel}
+                onChangeFilmData={changeOpenFilmData}
                 activeTab={activeInspectorTab}
-                onActiveTabChange={handleInspectorTabChange}
+                onActiveTabChange={setActiveInspectorTab}
                 onLiveQuickFixChange={handleLiveQuickFixChange}
               />
             )}
@@ -4142,19 +4318,20 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
               onCopyEdits: canCopyEdits ? copyEdits : undefined,
               onPasteEdits: canPasteEdits && !onlyVideos ? pasteEdits : undefined,
               onPasteChosen: onlyVideos ? undefined : choosePaste,
-              onTurn: onlyVideos ? undefined : turnSelection,
+              onTurn: onlyVideos ? undefined : turnChosen,
               onCompare: compareSelected,
               stack: stackActions,
-              onChangeDate: () => askForDate(selectedPhotos),
-              onChangePlace: () => askForPlace(selectedPhotos),
+              onChangeDate: canChangeDetails ? () => askForDate(selectedPhotos) : undefined,
+              onChangePlace: canChangeDetails ? () => askForPlace(selectedPhotos) : undefined,
               onToggleSource: toggleSource,
               onChangeKind: askForKind,
               fromPhone: allFromPhone,
-              onChangeTexts: () => askForTexts(selectedPhotos),
-              onChangeFilmData: () => askForFilmData(selectedPhotos),
+              onChangeTexts: canChangeDetails ? () => askForTexts(selectedPhotos) : undefined,
+              onChangeFilmData:
+                analogTools && canChangeDetails ? () => askForFilmData(selectedPhotos) : undefined,
               onExport: () => setExportDialogOpen(true),
               onToProject: askForProject,
-              onRemove: handleRemovePhotos,
+              onRemove: removeChosen,
             }}
             onClose={closeMenu}
           />
@@ -4176,6 +4353,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             sourceId={id}
             sourceName={projectName}
             create={toProject.create}
+            canMove={Boolean(removeChosen)}
             onSend={sendToProject}
             onOpenProject={(project) => {
               setToProject(null)
@@ -4317,7 +4495,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         {generalSettingsOpen ? <SettingsDialog onClose={closeGeneralSettings} /> : null}
         <ExportDialog
           isOpen={exportDialogOpen}
-          photos={actionCount > 0 ? selectedPhotos : visible}
+          photos={actedOn}
           everything={actionCount === 0}
           incomplete={actionCount === 0 && !photosComplete}
           projectId={projectId ?? null}
@@ -4332,12 +4510,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           }
           onClose={() => setExportDialogOpen(false)}
           onDevice={(settings, options) =>
-            exportOnDevice(
-              actionCount > 0 ? selectedPhotos : visible,
-              quickFixStateByPhoto,
-              settings,
-              options
-            )
+            exportOnDevice(actedOn, quickFixStateByPhoto, settings, options)
           }
         />
         {merging && projectId ? (
@@ -4355,8 +4528,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         ) : null}
         {sharing ? (
           <ShareGalleryDialog
-            // On a computer, one photo is always selected. A gallery is meant for several.
-            photoIds={(actionCount > 1 ? selectedPhotos : visible).map(({ id }) => id)}
+            photoIds={onServer(sharedPhotos).map(({ id }) => id)}
+            leftOut={leftOutOf(sharedPhotos)}
             projectId={projectId ?? null}
             title={projectName}
             onClose={() => setSharing(false)}
@@ -4364,7 +4537,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         ) : null}
         {printing ? (
           <PrintDialog
-            photos={actionCount > 0 ? selectedPhotos : visible}
+            photos={onServer(actedOn)}
+            leftOut={leftOutOf(actedOn)}
             projectId={projectId ?? null}
             onClose={() => setPrinting(false)}
           />
@@ -4372,6 +4546,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         {composing ? (
           <NewCreationDialog
             photos={composing}
+            leftOut={leftOutOf(composedPhotos)}
             projectId={projectId ?? null}
             title={projectName}
             onClose={() => setComposing(null)}
@@ -4391,19 +4566,15 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
 
 const NO_SUGGESTIONS: Suggestions = {}
 
-/** What the film studio shows of the photo. */
-const FILM_FACTS = new Set([
-  t('Capture date'),
-  t('Place'),
-  t('Camera'),
-  t('Lens'),
-  t('Exposure'),
-  t('Film'),
-  t('Roll'),
-  t('Development'),
-  t('Lab'),
-  t('Scanner'),
-])
+/**
+ * What a photo can take over of other edits. Masks and repairs are pictures of the server, so one
+ * that only the phone has keeps its own, and an old phone cannot edit it at all.
+ */
+function possibleEdits(photo: Photo | undefined, own: QuickFixState, next: QuickFixState) {
+  if (!photo?.onPhone) return next
+  if (!canEditOnPhone()) return own
+  return { ...next, layers: own.layers, retouch: own.retouch }
+}
 
 const inferTypeFromName = (name: string): ImgType =>
   isRawFile(name) ? 'RAW' : isVideoFile(name) ? 'VIDEO' : 'JPEG'

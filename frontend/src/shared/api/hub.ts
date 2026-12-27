@@ -1,6 +1,6 @@
 import { read } from './early'
 import { errorFrom, request } from './request'
-import type { ColorLabelValue } from './assets'
+import type { ColorLabelValue, PhotoOrder } from './assets'
 import type { PhotoKind } from './photoKind'
 import type { PhotoSource } from './photoSource'
 import type { PhotoChanges } from '../hooks/useChanges'
@@ -134,6 +134,8 @@ export type FetchImageHubAssetsParams = {
   day?: number
   /** With the folders below it. */
   folder?: string
+  /** Without it, a project has the last added photos first, and everything else the newest. */
+  sort?: PhotoOrder
   cursor?: string | null
   view?: 'grid' | 'list'
   limit?: number
@@ -204,6 +206,7 @@ const listQuery = (params: FetchImageHubAssetsParams) => ({
   month: params.month,
   day: params.day,
   folder: params.folder,
+  sort: params.sort,
   cursor: params.cursor,
   filters: serializeFilters(params.filters),
 })

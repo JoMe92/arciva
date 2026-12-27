@@ -26,6 +26,7 @@ export function projectFromApi(proj: ProjectApiResponse): Project {
       if (!url) return null
       return {
         assetId: img.asset_id,
+        onPhone: img.on_phone,
         url,
         srcSet: gridSrcSet(img),
         order: idx,

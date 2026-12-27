@@ -25,7 +25,7 @@ class BackupWork(
     private val first: String? = null,
 ) {
     /** What is sent at the moment, for the interface. */
-    class Progress(val name: String, val sent: Long, val size: Long)
+    class Progress(val account: String, val name: String, val sent: Long, val size: Long)
 
     enum class End {
         DONE,
@@ -84,7 +84,16 @@ class BackupWork(
         val library = library(account, mine)
         val waits = library != null && library.hasChanges
         val rules = if (mine && permitted) settings.rules else emptyList()
-        fun queue() = files.queue(files.photos(), rules, origin, account).files.sortedByDescending { it.rule != null && it.rule == first }
+        var gallery: GalleryChange? = null
+        fun queue(): List<Queued> {
+            // Before the photos, so that one that comes in between counts as new.
+            gallery = files.media.newest()
+            return files.queue(files.photos(), rules, origin, account).files.sortedByDescending { it.rule != null && it.rule == first }
+        }
+        if (rules.isNotEmpty() && settings.doubted.isNotEmpty()) {
+            BackupRun.doubt(log, settings.doubted)
+            settings.trust()
+        }
         if (rules.isNotEmpty() && !log.marked) BackupRun.mark(api, log, files.photos())
         library?.let { askAgain(api, it) }
         val run = BackupRun(
@@ -93,16 +102,20 @@ class BackupWork(
                 if (reason == null) (file.file as? PickedFile)?.let { files.picked.forget(it, log) }
             },
         ) { file, sent, number, of ->
-            progress = Progress(file.name, sent, file.size)
+            progress = Progress(account, file.name, sent, file.size)
             // Only the interface sends them, so somebody has to open the app.
             show(if (waits) context.getString(R.string.backup_changes_wait, number, of) else "$number / $of")
         }
         if (!run.run()) return End.LATER
         if (mine && !permitted) return waits(Conditions.NOT_PERMITTED)
+        if (!mine) return End.DONE
+        val seen = gallery
         val entries = log.entries()
         // This run may have left files that wait for another network.
-        if (queue().none { BackupQueue.isWaiting(it, entries[it.key], log) }) {
-            settings.completedAt = System.currentTimeMillis()
+        val left = queue().any { BackupQueue.isWaiting(it, entries[it.key], log) }
+        if (!left) settings.completedAt = System.currentTimeMillis()
+        CatchUp.afterRun(left && mobile, planForWifi = { BackupSchedule.runWithWifi(context) }) {
+            seen?.let { settings.gallerySeen = it }
         }
         return End.DONE
     }

@@ -46,30 +46,31 @@ Each part can be released on its own. Parts 1 to 7 need no AI. Parts 4 and 5 nee
 - [x] 4.2 Move the calls of `fetch` outside `shared/api/` into it
 - [x] 4.4 Plugin that keeps rows in a SQLite file of the app, for Android. Survives a full phone and a restart in the middle of a write
 - [x] 4.5 Local library: photos of the chosen albums with an ID from the phone, their stars, flags, labels and edits
-- [ ] 4.6 Photos of the phone open in the large view and in the editor, with pictures from the app. Editing needs Android 10 or later, and older phones say so
+- [x] 4.6 Photos of the phone open in the large view and in the editor, with pictures from the app. Editing needs Android 10 or later, and older phones say so
 - [x] 4.7 Projects on the phone, and photos of the phone in projects of the server
 - [x] 4.8 The upload brings the ID of the phone. Changes follow after the original, and are merged if the server had the file
-- [ ] 4.9 "Free up space" leaves photos whose changes wait. "This phone" says how many changes wait, and the notification of the backup says that changes wait
+- [x] 4.9 "Free up space" leaves photos whose changes wait. "This phone" says how many changes wait, and the notification of the backup says that changes wait
 - [x] 4.10 The same tests ask the local library and the real server, and compare the answers
-- [ ] 4.13 A row finds its file again after a move, a rebuilt list of media and on a new phone. It gets its checksum at the latest with its first change
+- [x] 4.13 A row finds its file again after a move, a rebuilt list of media and on a new phone. It gets its checksum at the latest with its first change
+  - On the Redmi A3: photos renamed and moved to another album, with and without a rule. A rebuilt list of media and a new phone only in tests
 - [x] 4.14 Address for the decoded photo of the gallery, up to the limit of pixels, also for HEIC
-- [ ] 4.15 Films in the local library: rated and flagged, opened in the gallery
-- [ ] 4.16 The ID of the phone as a wish: the answer names the ID that counts, the local library follows in one step and tells the interface. Same ID again, ID of another account, two rows with the same content
-  - Done: rows, requests and the outbox follow. Open: open lists, the selection and the editor, with `onPhotoId`
-- [ ] 4.17 A file whose content changed gets a new row and ID, and the app asks about its edits
+- [x] 4.15 Films in the local library: rated and flagged, opened in the gallery
+- [x] 4.16 The ID of the phone as a wish: the answer names the ID that counts, the local library follows in one step and tells the interface. Same ID again, ID of another account, two rows with the same content
+- [x] 4.17 A file whose content changed gets a new row and ID, and the app asks about its edits
 - [x] 4.18 All waiting changes in the SQLite file, per server and account. The update carries the old ones over first
 - [x] 4.19 The upload carries stars, flag, label and "edits follow". The server keeps `assets.edits_pending` and clears it when the first edits arrive
-- [ ] 4.20 The requests of the first step, about 30, and what is hidden. Lists of server and phone merged, with tests for a filtered list and for pages across both
-  - Done: the answers, the merged lists and their tests. Open: hiding in the interface, with `canDo` and `phone_left_out`
-- [ ] 4.21 "Photos that are gone" on "This phone". Nothing is dropped by time
-- [ ] 4.22 States "In the trash of Arciva" and "Deleted in Arciva" for photos of the phone
-  - Done: such photos leave the lists, their changes stay and are named with the reason. Open: showing them
-- [ ] 4.23 The library remembers server and account. Another server: empty library, or take over with new IDs. Another account: empty library
-  - Done: libraries by server and account, and taking one over. Open: the question to the user
+- [x] 4.20 The requests of the first step, about 30, and what is hidden. Lists of server and phone merged, with tests for a filtered list and for pages across both
+- [x] 4.21 "Photos that are gone" on "This phone". Nothing is dropped by time
+- [x] 4.22 States "In the trash of Arciva" and "Deleted in Arciva" for photos of the phone
+- [x] 4.23 The library remembers server and account. Another server: empty library, or take over with new IDs. Another account: empty library
+- [x] 4.26 Two people with one phone who both move to another server: each is only offered the library of the same email. One of another email only after its user names it, and without a hint whether there is one
 - [x] 4.24 After the upload, the interface puts a photo into every project it has on the phone, and sends the changes of each project
 - [x] 4.25 Changes of a photo whose project was deleted wait on the phone, and "gone" drops none of them
 - [x] 4.11 Tests: restart with waiting changes, photo deleted or moved in the gallery, same file from a computer, second account
-- [ ] 4.12 Checked on the Redmi A3 with 50,000 photos in the gallery
+- [x] 4.12 Checked on the Redmi A3 with 50,000 photos in the gallery
+  - Android 15, generated photos, 2026-12-27. Saving a rule takes 0.6 to 0.9 s (41 to 45 s before), and the photos of a new rule for all 50,000 are there after 33 s. The state of the backup is there after 0.3 s (10 to 20 s before)
+  - Scrolling: 17 ms per frame in the median, 50 ms at the 95th percentile. After a jump, all pictures are there after 2.3 to 2.8 s
+  - Not tried: other versions of Android, RAW files other than DNG, mobile data
 
 ## 5. Without a server
 - [ ] 5.1 First page with "Use Arciva on this phone". Without a server, the interface has the address `arciva.invalid`. When one is connected, the address changes, and settings of the interface are carried over
@@ -127,4 +128,5 @@ Each part can be released on its own. Parts 1 to 7 need no AI. Parts 4 and 5 nee
 - [ ] 9.3 Checked on the Redmi A3
 
 ## 10. Later
+- [ ] 10.2 Android: read only what is new in the gallery for the queue of the backup, too. With 50,000 photos, reading all of them takes 16.5 s of each run of the closed app, and the comparison with the library 7.6 s (profile on the Redmi A3, 2026-12-27)
 - [ ] 10.1 The same rules, state, local library and deletion for the iPhone

@@ -1,4 +1,5 @@
 import { CopyIcon, PasteIcon } from './icons'
+import { keyLabel } from '../../../shared/keyboard'
 import { t } from '../../../shared/i18n'
 
 export function UndoIcon(props: React.SVGProps<SVGSVGElement>) {
@@ -44,13 +45,13 @@ export function EditActions({
   const actions = [
     {
       label: t('Undo'),
-      title: t('Undo (Ctrl+Z)'),
+      title: keyLabel(t('Undo (Ctrl+Z)')),
       icon: <UndoIcon className="h-4 w-4" />,
       onSelect: canUndo ? onUndo : undefined,
     },
     {
       label: t('Redo'),
-      title: t('Redo (Ctrl+Shift+Z)'),
+      title: keyLabel(t('Redo (Ctrl+Shift+Z)')),
       icon: <UndoIcon className="h-4 w-4 -scale-x-100" />,
       onSelect: canRedo ? onRedo : undefined,
     },

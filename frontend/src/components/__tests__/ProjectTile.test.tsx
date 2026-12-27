@@ -11,14 +11,24 @@ const project: Project = {
   assetCount: 1,
 }
 
-it('opens the project, and its settings from the menu only', () => {
+it('opens the project, and a menu with three dots', () => {
   const onOpen = vi.fn()
-  const onEdit = vi.fn()
-  render(<ProjectTile project={project} onOpen={onOpen} onEdit={onEdit} />)
+  const onSelect = vi.fn()
+  render(
+    <ProjectTile
+      project={project}
+      onOpen={onOpen}
+      menuItems={[{ key: 'settings', label: 'Project settings', onSelect }]}
+    />
+  )
   expect(screen.getByText('1 photo')).toBeInTheDocument()
 
-  fireEvent.click(screen.getByRole('button', { name: 'Edit Alps' }))
-  expect(onEdit).toHaveBeenCalledWith(project)
+  const dots = screen.getByRole('button', { name: 'Actions for Alps' })
+  // Its border would touch the one of the tile.
+  expect(dots).toHaveClass('icon-button--plain')
+  fireEvent.click(dots)
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Project settings' }))
+  expect(onSelect).toHaveBeenCalledOnce()
   expect(onOpen).not.toHaveBeenCalled()
 
   fireEvent.click(screen.getByRole('button', { name: 'Open Alps' }))

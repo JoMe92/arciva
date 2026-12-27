@@ -3,7 +3,7 @@
 A small server that is always on, such as a Raspberry Pi, is good at keeping your photos. Developing 2,000 RAW photos takes it long. A faster computer can do that work whenever it is on, and nobody has to think about it.
 
 - **One Arciva is the server.** It has the photos and the database, and you open it on all your devices.
-- **Other computers are helpers.** They develop RAW photos, [recognise people and things](user-guide/suggestions.md#people-and-things) render the photos of an export, make films and merge photos. They get each photo only for as long as they work on it, and keep nothing.
+- **Other computers are helpers.** They develop RAW photos, [recognise people and things](user-guide/suggestions.md#people-and-things), render the photos of an export, make films and merge photos. They get each photo only for as long as they work on it, and keep nothing.
 - **Nothing depends on a helper.** If it is switched off in the middle, another computer or the server does the photo again.
 
 Only the owner of the server sees and connects helpers. This page has the details. The [user guide](user-guide/devices.md) explains the same in short.
@@ -42,7 +42,7 @@ The library of the other computer, if it has one, stays as it is. The two are no
 | Working, Ready | All is well |
 | Paused | You have paused it. It finishes what it has begun |
 | Not there | It is off or asleep. It goes on by itself later |
-| Needs an update | It has another version than the server and gets no photos. Install the same version |
+| Needs an update | It has another version than the server, or its program was built differently, and gets no photos. Install the same package of the same version |
 | Resting | Several photos failed one after the other. It is tried again after 1 minute, then after 2, 4 and up to 30 minutes |
 
 - **Choose the work:** the switches of a helper turn each kind on and off.
@@ -110,7 +110,7 @@ On a computer without a screen, use the terminal:
 
 It runs until you press Ctrl + C. To start it with Linux, use a service like the one for [`arciva serve`](desktop.md#without-a-screen), with `helper` instead of `serve`. On Windows, use `arciva-server.exe` instead of `./arciva`.
 
-With Docker, on a computer that has no server. Replace `VERSION` with the version of the server:
+With Docker, on a computer that has no server. Replace `VERSION` with the version of the server. The image is private at the moment, so [log in first](installation.md#option-b-use-the-published-image):
 
 ```bash
 docker run --rm -it -v arciva-helper:/data ghcr.io/jome92/arciva:VERSION \

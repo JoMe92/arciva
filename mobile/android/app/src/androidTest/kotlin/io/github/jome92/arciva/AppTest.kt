@@ -1,5 +1,7 @@
 package io.github.jome92.arciva
 
+import android.app.job.JobInfo
+import android.app.job.JobScheduler
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -21,6 +23,8 @@ import io.github.jome92.arciva.backup.BackupSchedule
 import io.github.jome92.arciva.backup.BackupSettings
 import io.github.jome92.arciva.backup.BackupTransfer
 import io.github.jome92.arciva.backup.GalleryState
+import io.github.jome92.arciva.backup.KeepRunning
+import io.github.jome92.arciva.backup.LongWorker
 import io.github.jome92.arciva.backup.PhoneMedia
 import io.github.jome92.arciva.backup.Rule
 import io.github.jome92.arciva.phone.PhonePictures
@@ -47,6 +51,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -187,6 +192,18 @@ class AppTest {
         run("window.answer = null; ($promise).then(x => window.answer = 'ok:' + x, e => window.answer = 'error:' + e.message)")
         waitFor(promise, "typeof window.answer === 'string'")
         return run("window.answer")!!.trim('"')
+    }
+
+    /**
+     * Opens the app with the account "me". The page is there before the server has said who is
+     * logged in. The interface waits for that before it shows anything of the backup or a card.
+     */
+    private fun openSignedIn() {
+        signedIn = true
+        Server.save(context, origin)
+        open()
+        waitFor("page of the server", "location.origin", "\"$origin\"")
+        assertEquals("ok:me", await("fetch('/auth/me').then(r => r.json()).then(x => x.id)"))
     }
 
     /**
@@ -451,10 +468,7 @@ class AppTest {
             val found = CompletableFuture<Uri?>()
             MediaScannerConnection.scanFile(context, arrayOf(target), null) { _, uri -> found.complete(uri) }
             assertNotNull("not in the gallery", found.get(30, TimeUnit.SECONDS))
-            signedIn = true
-            Server.save(context, origin)
-            open()
-            waitFor("page of the server", "location.origin", "\"$origin\"")
+            openSignedIn()
             val status = await("Capacitor.nativePromise('ArcivaBackup', 'change', {enabled: true, mobileData: true}).then(x => x.enabled)")
             assertEquals("ok:true", status)
 
@@ -521,7 +535,7 @@ class AppTest {
             assertTrue(shell("ls $target").contains("backup-test"))
         } finally {
             BackupSettings(context).disconnect()
-            BackupSettings(context).rules = emptyList()
+            BackupSettings(context).save("me", emptyList())
             BackupSchedule.update(context)
             shell("rm $target")
         }
@@ -646,11 +660,13 @@ class AppTest {
         val tree = DocumentsContract.buildTreeDocumentUri("${context.packageName}.testcard", "/")
         val title = "Party ${System.currentTimeMillis()}"
         try {
-            signedIn = true
+            // The rules belong to an account of this server.
             Server.save(context, origin)
-            BackupSettings(context).rules = listOf(Rule("first", null, null, null, mobileData = true, from = null))
-            open()
-            waitFor("page of the server", "location.origin", "\"$origin\"")
+            BackupSettings(context).save("me", listOf(Rule("first", null, null, null, mobileData = true, from = null)))
+            openSignedIn()
+            // Nobody imports for an account that is not the one that uses the app.
+            val others = JSONObject().put("tree", "$tree").put("account", "you")
+            assertEquals("error:Somebody else is logged in now.", await("Capacitor.nativePromise('ArcivaCard', 'start', $others)"))
             for ((project, copy) in listOf("7" to true, "8" to false)) {
                 announced.clear()
                 arrived.clear()
@@ -671,7 +687,7 @@ class AppTest {
         } finally {
             TestCard.root(context).deleteRecursively()
             BackupSettings(context).forgetImports()
-            BackupSettings(context).rules = emptyList()
+            BackupSettings(context).save("me", emptyList())
             BackupSchedule.update(context)
             context.contentResolver.delete(
                 MediaStore.Files.getContentUri("external"),
@@ -679,6 +695,61 @@ class AppTest {
                 arrayOf("${BackupQueue.IMPORTS}/$title%"),
             )
         }
+    }
+
+    /** Only then may long work show a notification of its own. Otherwise it holds a job. */
+    @Test
+    fun knowsWhetherItIsOpen() {
+        Server.save(context, origin)
+        fun becomes(open: Boolean) {
+            val end = System.currentTimeMillis() + 30_000
+            while (LongWorker.isAppOpen != open && System.currentTimeMillis() < end) Thread.sleep(100)
+            assertEquals(open, LongWorker.isAppOpen)
+        }
+        open()
+        becomes(true)
+        waitForFocus()
+        // A second screen takes the place of the first one, which closes late.
+        open()
+        waitFor("page", "document.readyState === 'complete'")
+        Thread.sleep(3_000)
+        becomes(true)
+        shell("input keyevent KEYCODE_HOME")
+        becomes(false)
+    }
+
+    /** Without a job, Android would freeze the app in the background in the middle of a backup. */
+    @Test
+    fun longWorkHasAJobUntilItEnds() {
+        val jobs = context.getSystemService(JobScheduler::class.java)
+        val mine = { jobs.allPendingJobs.count { it.service.className == KeepRunning::class.java.name } }
+        val none = {
+            val end = System.currentTimeMillis() + 5_000
+            while (mine() > 0 && System.currentTimeMillis() < end) Thread.sleep(100)
+            assertEquals(0, mine())
+        }
+        repeat(2) {
+            val lost = KeepRunning.during(context, -9, JobInfo.NETWORK_TYPE_NONE) {
+                assertEquals(1, mine())
+                it.isLost
+            }
+            assertEquals(false, lost)
+            none()
+        }
+        // An error does not leave the job behind.
+        assertThrows(IllegalStateException::class.java) {
+            KeepRunning.during<Unit>(context, -9, JobInfo.NETWORK_TYPE_NONE) { throw IllegalStateException() }
+        }
+        none()
+        // Android takes it away, as it does after ten minutes. The work hears of it.
+        val lost = KeepRunning.during(context, -9, JobInfo.NETWORK_TYPE_NONE) {
+            jobs.cancel(-9)
+            val end = System.currentTimeMillis() + 5_000
+            while (!it.isLost && System.currentTimeMillis() < end) Thread.sleep(50)
+            it.isLost
+        }
+        assertEquals(true, lost)
+        none()
     }
 
     @Test

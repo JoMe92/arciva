@@ -59,7 +59,7 @@ export function PairChartDialog({
           </p>
         ) : null}
         {film ? (
-          <p className="field-hint">{t('The negative is developed as in the film studio.')}</p>
+          <p className="field-hint">{t('The negative is developed as in its project.')}</p>
         ) : null}
       </ChartFinder>
     </ModalShell>,

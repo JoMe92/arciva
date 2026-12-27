@@ -40,7 +40,7 @@ export default function SortSelect({
       {compact ? null : <span aria-hidden="true">{label}</span>}
       {/* The list of the system lies over it, which phones show in their own way. */}
       <select
-        aria-label={t('Sort')}
+        aria-label={t('Sort', undefined, 'the order')}
         value={order}
         onChange={(event) => setOrder(event.target.value as PhotoOrder)}
         className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
@@ -58,7 +58,7 @@ export default function SortSelect({
 /** Says that the photos kept their order. */
 export function SortProblem({ finder }: { finder: Pick<PhotoFinder, 'orderFailed'> }) {
   return finder.orderFailed ? (
-    <p role="alert" className="px-3 pb-1 text-footnote text-danger">
+    <p role="alert" className="field-error px-3 pb-1">
       {t('The order could not be changed. Please try again.')}
     </p>
   ) : null

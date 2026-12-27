@@ -2,6 +2,7 @@ import { useState } from 'react'
 import ModalShell from '../../../components/modals/ModalShell'
 import type { QuickFixGroupKey } from '../quickFixState'
 import { t } from '../../../shared/i18n'
+import { formatNumber } from '../../../shared/format'
 
 const FORM_ID = 'paste-edits-form'
 /** Chosen on purpose only, because every photo has its own. */
@@ -33,7 +34,7 @@ export function PasteEditsDialog({
   return (
     <ModalShell
       title={t('Paste some edits')}
-      subtitle={count > 1 ? t('To {count} photos', { count }) : undefined}
+      subtitle={count > 1 ? t('To {count} photos', { count: formatNumber(count) }) : undefined}
       onClose={onClose}
       formId={FORM_ID}
       primaryLabel={t('Paste')}

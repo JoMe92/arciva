@@ -24,7 +24,7 @@ import SharedIntoApp from '../features/hub/SharedIntoApp'
 import ImportNotice from '../features/hub/components/ImportNotice'
 import ImportStatus from '../features/hub/components/ImportStatus'
 import Splash from '../components/Splash'
-import { pages, sharedToken } from './pages'
+import { pages } from './pages'
 import { createQueryClient } from './queryClient'
 
 const ProjectIndex = lazy(pages.projects)
@@ -46,7 +46,6 @@ const Creations = lazy(pages.creations)
 const ColorProfiles = lazy(pages.colorProfiles)
 const FilmProfile = lazy(pages.filmProfile)
 const CreationEditor = lazy(pages.creationEditor)
-const SharedGallery = lazy(pages.sharedGallery)
 
 const NotFound = lazy(pages.notFound)
 
@@ -127,20 +126,12 @@ const ProtectedApp: React.FC = () => {
 
 export default function App() {
   const [client] = useState(createQueryClient)
-  const [token] = useState(() => sharedToken(window.location.pathname))
 
   return (
     <QueryClientProvider client={client}>
-      {token ? (
-        // Visitors have no account, so nothing here may ask for one.
-        <Suspense fallback={<div className="app-screen" />}>
-          <SharedGallery token={token} />
-        </Suspense>
-      ) : (
-        <AuthProvider>
-          <ProtectedApp />
-        </AuthProvider>
-      )}
+      <AuthProvider>
+        <ProtectedApp />
+      </AuthProvider>
     </QueryClientProvider>
   )
 }

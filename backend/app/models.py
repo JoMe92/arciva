@@ -1049,20 +1049,11 @@ class Gallery(Base):
     #: Whether visitors choose photos, and how many the owner expects.
     selection: Mapped[Optional[bool]] = mapped_column(Boolean, default=False)
     selection_limit: Mapped[Optional[int]] = mapped_column(Integer)
-    #: When visitors have finished their selection, and what they wrote.
-    selection_sent_at: Mapped[Optional[datetime]] = mapped_column(
-        DateTime(timezone=True)
-    )
-    selection_message: Mapped[Optional[str]] = mapped_column(Text)
-    #: When the owner last looked at a selection that was sent.
-    selection_seen_at: Mapped[Optional[datetime]] = mapped_column(
-        DateTime(timezone=True)
-    )
     #: The project the photos were shared from.
     project_id: Mapped[Optional[uuid.UUID]] = mapped_column(GUID)
     #: On the gallery host in the internet, instead of the address of this server.
     on_host: Mapped[Optional[bool]] = mapped_column(Boolean, default=False)
-    #: What visitors read there: a greeting, and who shares the photos.
+    #: What visitors read: a greeting, and who shares the photos.
     text: Mapped[Optional[str]] = mapped_column(Text)
     sender: Mapped[Optional[str]] = mapped_column(String(120))
     stars: Mapped[Optional[bool]] = mapped_column(Boolean, default=False)
@@ -1074,7 +1065,8 @@ class Gallery(Base):
     #: The checksum of the state on the gallery host. Empty: it is not there.
     published: Mapped[Optional[str]] = mapped_column(String(64))
     publish_problem: Mapped[Optional[str]] = mapped_column(Text)
-    #: What visitors said there, see services/gallery_host.py.
+    #: What visitors said on the gallery host, see services/gallery_host.py. At the
+    #: address of this server, it is in the tables below.
     feedback: Mapped[Optional[dict[str, Any]]] = mapped_column(
         JSON().with_variant(JSONB, "postgresql")
     )
@@ -1083,18 +1075,61 @@ class Gallery(Base):
     feedback_new: Mapped[Optional[bool]] = mapped_column(Boolean, default=False)
 
 
-class GalleryChoice(Base):
-    """What visitors chose or wrote about one photo of a gallery."""
+class GalleryVisitor(Base):
+    """Somebody who chose or wrote something in a gallery at this server."""
 
-    __tablename__ = "gallery_choices"
+    __tablename__ = "gallery_visitors"
 
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
     gallery_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("galleries.id", ondelete="CASCADE"), primary_key=True
+        ForeignKey("galleries.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    #: The fingerprint of the cookie. Empty: of an earlier version, where all visitors
+    #: had one selection. Whoever says a name first takes it over.
+    secret: Mapped[Optional[str]] = mapped_column(String(64), unique=True)
+    name: Mapped[str] = mapped_column(String(60), nullable=False)
+    sent_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    message: Mapped[str] = mapped_column(Text, nullable=False, default="")
+
+
+class GalleryMark(Base):
+    """What a visitor thinks of one photo."""
+
+    __tablename__ = "gallery_marks"
+
+    visitor_id: Mapped[int] = mapped_column(
+        ForeignKey("gallery_visitors.id", ondelete="CASCADE"), primary_key=True
     )
     #: The place in `Gallery.photos`, from 1.
-    number: Mapped[int] = mapped_column(Integer, primary_key=True)
+    number: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
     chosen: Mapped[bool] = mapped_column(Boolean, nullable=False)
-    note: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    stars: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class GalleryComment(Base):
+    """What was written about a photo, or about the whole gallery."""
+
+    __tablename__ = "gallery_comments"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    gallery_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("galleries.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    number: Mapped[Optional[int]] = mapped_column(Integer)
+    version: Mapped[Optional[int]] = mapped_column(Integer)
+    #: Empty: written by the owner of the gallery.
+    visitor_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("gallery_visitors.id", ondelete="CASCADE"), index=True
+    )
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+    #: A place on the photo, see `Shape` in backend/share/rules.py.
+    shape: Mapped[Optional[dict[str, Any]]] = mapped_column(
+        JSON(none_as_null=True).with_variant(JSONB(none_as_null=True), "postgresql")
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+    done: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 
 
 class EditVersion(Base):

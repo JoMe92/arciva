@@ -355,7 +355,14 @@ it('shows only some of thousands of photos at once', () => {
   expect(screen.getAllByRole('button', { pressed: true })).toHaveLength(360)
 })
 
-it('leaves picked files to the backup if the app knows rules, so that it can be closed', async () => {
+it.each([
+  ['its rule needs Wi-Fi', 'me', 'project', false, false],
+  ['its rule allows mobile data', 'me', 'project', true, true],
+  ['only another project may use mobile data', 'me', 'other', true, false],
+  ['only the library may use mobile data', 'me', null, true, false],
+  ['the rule is of another account', 'other', 'project', true, false],
+])('leaves picked files to the backup of the app: %s', async (...row) => {
+  const [, account, project, allowed, mobileData] = row
   const calls: [string, object][] = []
   const app = window as Window & { Capacitor?: unknown }
   app.Capacitor = {
@@ -364,15 +371,19 @@ it('leaves picked files to the backup if the app knows rules, so that it can be 
       calls.push([method, options])
       return method === 'pick'
         ? { files: 2 }
-        : { enabled: true, rules: [{ project: 'project', mobileData: false }] }
+        : { enabled: true, account, mobileData: allowed, rules: [{ project, mobileData: allowed }] }
     },
   }
   try {
     setup()
     await screen.findByText(/sent also while the app is closed/)
     fireEvent.click(screen.getByRole('button', { name: /^From this device/ }))
-    expect(await screen.findByText(/^2 photos go to this project as soon as/)).toBeInTheDocument()
-    expect(calls).toContainEqual(['pick', { project: 'project', title: null, mobileData: false }])
+    expect(
+      await screen.findByText(
+        mobileData ? /^2 photos on the way to this project/ : /^2 photos go to this project as soon as/
+      )
+    ).toBeInTheDocument()
+    expect(calls).toContainEqual(['pick', { project: 'project', title: null, mobileData }])
   } finally {
     delete app.Capacitor
   }

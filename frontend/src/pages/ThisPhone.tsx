@@ -20,6 +20,7 @@ import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import { PhoneIcon } from '../shared/icons/PhoneIcon'
 import { hasPlugin } from '../shared/native'
 import { t } from '../shared/i18n'
+import LoadFailed from '../components/LoadFailed'
 
 const SHOWN = 20
 
@@ -183,12 +184,7 @@ export default function ThisPhone() {
               <PhoneLeftovers />
             </>
           ) : error ? (
-            <div className="m-auto text-center text-body">
-              <p role="alert">{error.message}</p>
-              <button type="button" onClick={() => void refetch()} className="btn btn--secondary">
-                {t('Try again')}
-              </button>
-            </div>
+            <LoadFailed onRetry={refetch}>{error.message}</LoadFailed>
           ) : (
             <Loading>{t('Loading the backup…')}</Loading>
           )}

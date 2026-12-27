@@ -140,8 +140,8 @@ Desktop                                                    Phone
 │ ◍ Projects Library Archive          ◔ [Import] ✦ ⚙ ⋮   │ │ ◍ Library   ◔ ⇪ ✦ ⋮│
 │ All photos · Map · People · Similar · Collages · … Trash│ ├────────────────────┤
 ├────────────────────────────────────────────────────────┤ │ [All|Projects|…]   │
-│ [All|Projects|Dates|Folders]  Search…  [Grid|List] Filters│ │ 5,412 photos Select│
-│ Search by meaning…                                     │ │ Search…         ⚲ 2│
+│ [All|Projects|Dates|Folders]  Search… [Grid|List] ⇅ Filters│ │ 5,412 photos Select│
+│ Smart albums…                                          │ │ Search…       ⇅ ⚲ 2│
 │ active filters                                         │ │ active filters     │
 │ All photos   5,412 photos   Select                     │ │ ▢▢▢▢               │
 │ ▢ ▢ ▢ ▢ ▢ ▢ ▢                                          │ │ ▢▢▢▢               │
@@ -151,8 +151,8 @@ Desktop                                                    Phone
 ```
 
 - Header: "Import", filled.
-- Above the photos: where they come from ("All", "Projects", "Dates", "Folders"), the search, the view, and the filters. With "Projects", "Dates" or "Folders", a list of them stands at the left on a desktop and above the photos on a phone.
-- Choosing begins with "Select". The number of chosen photos stands in the row of the title; on a phone `ActionBar.tsx` takes the place of the navigation.
+- Above the photos: where they come from ("All", "Projects", "Dates", "Folders"), the search, the view, the order, and the filters. Smart albums stand between them and the photos. On a phone, the view and the smart albums are in sight while the filters are open. With "Projects", "Dates" or "Folders", a list of them stands at the left on a desktop and above the photos on a phone.
+- Choosing begins with "Select", and on a desktop also with the circle on a tile, Ctrl or Shift. The number of chosen photos stands in the row of the title; on a phone `ActionBar.tsx` takes the place of the navigation.
 - An open photo (`PhotoViewer.tsx`) fills the window: back at the top left, then its name, which photo of how many, the assistant, "Info", "Export" and "Move to trash"; below the photo "Add to project", turning, and the projects it is in. On a phone, the actions are in `ActionBar.tsx` below the photo, each with a word, and the rest is in its menu **More**. The trash opens its photos in the same view, with only "Restore" and "Delete for good".
 
 ## Views that fill the window
@@ -173,7 +173,7 @@ The way out follows DLG-11: a view that is opened from a grid goes back with an 
 
 A dialog is `ModalShell.tsx`: title and "×", content that scrolls, and a footer with "Cancel" at the left of the action, or with "Done" alone where it saves by itself (DLG-10). On a phone it is a sheet at the bottom ([Dialog](components.md#dialog)).
 
-- **Settings**, `GeneralSettingsDialog.tsx`: one page with the parts "General", "Account", "AI", "Photos" and "Server", and `SectionNav.tsx` above it, which leads to them. A part consists of sections with a title, one sentence, and the controls. The footer only has "Close", because every change counts at once.
+- **Settings**, `GeneralSettingsDialog.tsx`: one page with the parts "General", "Account", "AI", "Photos", "Sharing" and "Server", and `SectionNav.tsx` above it, which leads to them. A part consists of sections with a title, one sentence, and the controls. The footer only has "Done", because every change counts at once.
 - **Settings of a project**, `ProjectSettingsDialog.tsx`: name, description, client, tags, cover and backup. It saves by itself and says so in the footer, beside "Done". Archiving and deleting are at the left of the footer.
 - **Import**, `ImportDialog.tsx`: first where the photos come from, then what was found, then "Import". After that the import has its place in the header (`ImportStatus.tsx`), and `ImportQueueDialog.tsx` has its details.
 

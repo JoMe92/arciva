@@ -93,7 +93,7 @@ there on the phone. It is the same library, so changes on one side are there on 
 works while Arciva is open.
 
 - **Only this computer:** nobody else can open Arciva. This is the setting at first.
-- **My devices with Tailscale (recommended):** install [Tailscale](https://tailscale.com/download) on the
+- **My devices with Tailscale**, which we recommend: install [Tailscale](https://tailscale.com/download) on the
   computer and on the phone, and sign in to the same account. The connection is encrypted, and
   it also works when you travel.
 - **This home network:** needs no further program, but others in this network can read your password
@@ -104,7 +104,7 @@ works while Arciva is open.
 
 If Windows asks about the firewall, allow access in private networks.
 
-On an iPhone, **Share → Add to Home Screen** in Safari makes it look like an application.
+For Android, there is an [app](user-guide/phone.md#app-for-android). On an iPhone, **Share → Add to Home Screen** in Safari makes Arciva look like an application.
 
 ## Help another Arciva
 
@@ -223,5 +223,8 @@ Arciva also makes a [backup of the database](backup.md) every day. `arciva resto
 | Linux | Close Arciva, delete the old program folder and unpack the new package in its place | Delete the program folder and `~/.local/share/applications/arciva.desktop` |
 
 Your photos are in the [data folder](#data), not in the program folder. They stay in both cases. Make a backup before an update. **Settings → Updates** can tell you about new versions.
+
+- **v0.53.0 starts slower once:** it builds the indexes of the library again. With 300,000 photos on a Raspberry Pi 5, this took 18 to 39 seconds. Do not end Arciva meanwhile.
+- **Several computers:** update the server and its [helpers](helpers.md) together. A helper with another version gets no photos.
 
 To build the packages yourself, see [Development setup](backend/dev-guide.md#build-the-desktop-application).

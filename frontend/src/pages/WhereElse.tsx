@@ -17,6 +17,7 @@ import { answerMatches, fetchMatches, thingPicture, type ThingMatch } from '../s
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import PeopleIcon from '../shared/icons/PeopleIcon'
 import { t } from '../shared/i18n'
+import LoadFailed from '../components/LoadFailed'
 
 /** Other photos of a person or thing. The user says which of them are right. */
 export default function WhereElse() {
@@ -125,18 +126,9 @@ function Matches({ thingId }: { thingId: string }) {
             </div>
           </SelectedAtTop>
           {query.error ? (
-            <div className="m-auto text-center text-body">
-              <p role="alert">
-                {t('Could not compare the photos. {message}', { message: query.error.message })}
-              </p>
-              <button
-                type="button"
-                onClick={() => query.refetch()}
-                className="btn btn--secondary mt-2"
-              >
-                {t('Try again')}
-              </button>
-            </div>
+            <LoadFailed onRetry={() => query.refetch()}>
+              {t('Could not compare the photos. {message}', { message: query.error.message })}
+            </LoadFailed>
           ) : query.isLoading ? (
             <Loading>{t('Comparing your photos…')}</Loading>
           ) : (

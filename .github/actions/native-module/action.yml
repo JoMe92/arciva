@@ -1,0 +1,48 @@
+name: Native module
+description: Installs the module in native/, and builds it only if nobody has yet
+
+inputs:
+  cache:
+    description: >-
+      Whether to use what an earlier run has built from the same sources. Never for
+      releases: what that run has left there would get into them.
+    required: true
+  install:
+    description: Whether to install the module, or only to leave it for later runs
+    default: 'true'
+
+runs:
+  using: composite
+  steps:
+    # Everything that changes the result. There are no `restore-keys` on purpose: a module
+    # of other sources would be tested in place of this one.
+    - name: Name what it is built from
+      id: built-from
+      shell: bash
+      run: |
+        sources=$(git rev-parse HEAD:native)
+        rust=$(rustc -V | cut -d ' ' -f 2)
+        python=$(python -c 'import platform; print(platform.python_version())')
+        : "${ImageOS:?}"
+        echo "key=native-module-$ImageOS-$RUNNER_ARCH-py$python-rust$rust-$sources" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      id: built
+      if: inputs.cache == 'true'
+      with:
+        path: native-wheel
+        key: ${{ steps.built-from.outputs.key }}
+        lookup-only: ${{ inputs.install != 'true' }}
+    - name: Build
+      if: steps.built.outputs.cache-hit != 'true'
+      shell: bash
+      run: pip wheel --no-deps --wheel-dir native-wheel ./native
+    # At once, and not at the end of the job: a failed test does not make it wrong.
+    - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      if: inputs.cache == 'true' && steps.built.outputs.cache-hit != 'true'
+      with:
+        path: native-wheel
+        key: ${{ steps.built-from.outputs.key }}
+    - name: Install
+      if: inputs.install == 'true'
+      shell: bash
+      run: pip install --no-index --no-deps native-wheel/*.whl

@@ -7,6 +7,10 @@ The app SHALL let a user choose, for groups of albums, the project the photos go
 - **WHEN** the camera goes into "Phone photos" with Wi-Fi only, an album goes into another project with mobile data, and the phone has only mobile data, which is not forbidden altogether
 - **THEN** the photos of the album are sent, and those of the camera wait
 
+#### Scenario: Files picked in a project without a rule
+- **WHEN** a user picks files of the phone in a project that has no rule, and the rule of another project allows mobile data
+- **THEN** the files wait for a network that is not metered, and the app says so
+
 #### Scenario: Wi-Fi is back
 - **WHEN** the phone reaches a network that is not metered
 - **THEN** the waiting photos are sent, also while the app is closed

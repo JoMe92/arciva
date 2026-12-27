@@ -163,11 +163,16 @@ export function CompareDialog({
                   <CrossIcon className="h-5 w-5" />
                 </button>
               </div>
-              <div className="flex flex-shrink-0 items-center gap-1 px-2 py-0.5">
+              {/* In a narrow column the flags are in a row below the stars. */}
+              <div className="flex flex-shrink-0 flex-wrap items-center gap-x-1 px-2 py-0.5">
                 <span className="hidden min-w-0 flex-1 truncate text-xs text-white/70 @lg:block">
                   {photo.name}
                 </span>
-                <div role="group" aria-label={t('Rating')} className="hidden @min-[19rem]:flex">
+                <div
+                  role="group"
+                  aria-label={t('Rating')}
+                  className="flex w-full justify-center @min-[19rem]:w-auto"
+                >
                   {([1, 2, 3, 4, 5] as const).map((value) => (
                     <button
                       key={value}
@@ -178,13 +183,13 @@ export function CompareDialog({
                       }
                       aria-label={count(value, 'Rate {n} star', 'Rate {n} stars')}
                       aria-pressed={photo.rating >= value}
-                      className={`flex h-11 w-9 items-center justify-center ${photo.rating >= value ? 'text-[#E0A27F]' : 'text-white/45'}`}
+                      className={`flex h-11 w-9 min-w-0 items-center justify-center ${photo.rating >= value ? 'text-[#E0A27F]' : 'text-white/45'}`}
                     >
                       <StarIcon filled={photo.rating >= value} className="h-5 w-5" />
                     </button>
                   ))}
                 </div>
-                <div className="ml-auto flex gap-1">
+                <div className="mx-auto flex gap-1 @min-[19rem]:mr-0">
                   <button
                     type="button"
                     aria-label={t('Pick')}

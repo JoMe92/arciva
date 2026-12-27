@@ -42,8 +42,9 @@ import { withBase } from '../shared/api/base'
 import type { ImageHubAsset } from '../shared/api/hub'
 import { fetchSounds } from '../shared/api/sounds'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
-import { isTyping } from '../shared/keyboard'
+import { isTyping, keyLabel } from '../shared/keyboard'
 import { t } from '../shared/i18n'
+import LoadFailed from '../components/LoadFailed'
 
 const SAVE_LABELS: Record<SaveState, string> = {
   saved: t('Saved'),
@@ -76,12 +77,9 @@ export default function CreationEditor() {
     <div className="app-screen flex flex-col items-center justify-center gap-3 bg-surface-subtle p-6 text-center text-sm text-text">
       {query.error ? (
         <>
-          <p role="alert">
+          <LoadFailed onRetry={() => query.refetch()}>
             {t('Could not open the draft. {message}', { message: query.error.message })}
-          </p>
-          <button type="button" onClick={() => query.refetch()} className="btn btn--secondary">
-            {t('Try again')}
-          </button>
+          </LoadFailed>
           <Link to="/creations" className="btn btn--plain">
             {t('To all drafts')}
           </Link>
@@ -413,7 +411,7 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
                 onClick={undo}
                 disabled={!undo}
                 className="btn btn--plain btn--compact"
-                title={t('Undo (Ctrl + Z)')}
+                title={keyLabel(t('Undo (Ctrl + Z)'))}
               >
                 {t('Undo')}
               </button>
@@ -422,7 +420,7 @@ function Editor({ creation, onReload }: { creation: Creation; onReload: () => vo
                 onClick={redo}
                 disabled={!redo}
                 className="btn btn--plain btn--compact"
-                title={t('Redo (Ctrl + Shift + Z)')}
+                title={keyLabel(t('Redo (Ctrl + Shift + Z)'))}
               >
                 {t('Redo')}
               </button>

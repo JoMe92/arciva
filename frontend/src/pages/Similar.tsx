@@ -25,6 +25,7 @@ import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import SimilarIcon from '../shared/icons/SimilarIcon'
 import TrashIcon from '../shared/icons/TrashIcon'
 import { count, t } from '../shared/i18n'
+import LoadFailed from '../components/LoadFailed'
 
 /** As many as the server gives. */
 const MOST_GROUPS = 1000
@@ -172,18 +173,9 @@ export default function Similar() {
             </label>
           ) : null}
           {query.error ? (
-            <div className="m-auto text-center text-sm">
-              <p role="alert">
-                {t('Could not compare the photos. {message}', { message: query.error.message })}
-              </p>
-              <button
-                type="button"
-                onClick={() => query.refetch()}
-                className="btn btn--secondary mt-2"
-              >
-                {t('Try again')}
-              </button>
-            </div>
+            <LoadFailed onRetry={() => query.refetch()}>
+              {t('Could not compare the photos. {message}', { message: query.error.message })}
+            </LoadFailed>
           ) : query.isLoading ? (
             <Loading>{t('Comparing your photos…')}</Loading>
           ) : groups.length ? (
@@ -207,31 +199,33 @@ export default function Similar() {
                     className="rounded-card border border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] p-3"
                   >
                     <div className="mb-2 flex flex-wrap items-center gap-2">
-                      <h2 className="min-w-0 flex-1 text-sm font-semibold">
+                      <h2 className="min-w-0 flex-[1_1_10rem] text-sm font-semibold">
                         {countLabel(ids.length)}
                         <span className="block text-xs font-normal text-[var(--text-muted,#6B645B)]">
                           {photoDateLabel(group.shots[0].asset)}
                         </span>
                       </h2>
-                      <button
-                        type="button"
-                        aria-pressed={bestOnly}
-                        onClick={() => keepBest(group)}
-                        className={`btn btn--secondary btn--compact whitespace-nowrap ${
-                          bestOnly ? 'border-text bg-surface-muted' : ''
-                        }`}
-                      >
-                        {t('Mark the others')}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => void keepAll(group)}
-                        title={t('Keep all photos, and do not show this group again')}
-                        className="btn btn--secondary btn--compact whitespace-nowrap"
-                      >
-                        {t('Keep all')}
-                      </button>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          aria-pressed={bestOnly}
+                          onClick={() => keepBest(group)}
+                          className={`btn btn--secondary btn--compact whitespace-nowrap ${
+                            bestOnly ? 'border-text bg-surface-muted' : ''
+                          }`}
+                        >
+                          {t('Mark the others')}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void keepAll(group)}
+                          title={t('Keep all photos, and do not show this group again')}
+                          className="btn btn--secondary btn--compact whitespace-nowrap"
+                        >
+                          {t('Keep all')}
+                        </button>
+                      </div>
                     </div>
                     <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-4 lg:grid-cols-6 lg:gap-2">
                       {group.shots.map(({ asset }) => {

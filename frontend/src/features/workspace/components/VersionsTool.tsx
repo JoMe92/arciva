@@ -10,6 +10,7 @@ import {
 } from '../quickFixState'
 import DeleteQuestion from '../../../components/DeleteQuestion'
 import { t } from '../../../shared/i18n'
+import LoadFailed from '../../../components/LoadFailed'
 
 export type VersionsOf = {
   projectId: string
@@ -29,7 +30,11 @@ export function VersionsTool({
   const [name, setName] = useState('')
   const [deleting, setDeleting] = useState<string | null>(null)
   const queryKey = ['edit-versions', projectId, photoId]
-  const { data: versions = [], isError } = useQuery({
+  const {
+    data: versions = [],
+    isError,
+    refetch,
+  } = useQuery({
     queryKey,
     queryFn: () => fetchVersions(projectId, photoId),
   })
@@ -54,9 +59,7 @@ export function VersionsTool({
     ? t('The version could not be saved. {message}', { message: save.error.message })
     : remove.isError
       ? t('The version could not be deleted.')
-      : isError
-        ? t('The versions could not be loaded.')
-        : null
+      : null
 
   return (
     <div className="space-y-4 text-[var(--text,#1F1E1B)]">
@@ -135,6 +138,9 @@ export function VersionsTool({
         </button>
         <p className="field-hint">{t('With the crop, for this photo in this project.')}</p>
       </form>
+      {isError ? (
+        <LoadFailed onRetry={refetch}>{t('The versions could not be loaded.')}</LoadFailed>
+      ) : null}
       {failed ? (
         <p role="alert" className="field-error">
           {failed}

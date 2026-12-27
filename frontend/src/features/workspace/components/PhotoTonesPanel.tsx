@@ -123,7 +123,7 @@ export function PhotoTonesPanel({
       className={`${place} w-56 overflow-hidden rounded-card bg-photo-control text-on-photo`}
     >
       <ToneCurves tones={tones} />
-      <div className="flex justify-between px-3 pt-1 text-caption tabular-nums">
+      <div className="flex justify-between gap-2 px-3 pt-1 text-caption tabular-nums">
         <LostParts tones={tones} />
       </div>
       <div className="flex items-center justify-between pl-1">
@@ -145,8 +145,12 @@ export function PhotoTonesPanel({
 function LostParts({ tones }: { tones: PhotoTones | null }) {
   return (
     <>
-      <span>{t('Black {word}', { word: tones ? percent(tones.shadows) : '–' })}</span>
-      <span>{t('White {word}', { word: tones ? percent(tones.highlights) : '–' })}</span>
+      <span className="whitespace-nowrap">
+        {t('Black {word}', { word: tones ? percent(tones.shadows) : '–' })}
+      </span>
+      <span className="whitespace-nowrap">
+        {t('White {word}', { word: tones ? percent(tones.highlights) : '–' })}
+      </span>
     </>
   )
 }

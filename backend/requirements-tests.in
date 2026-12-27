@@ -1,0 +1,7 @@
+# Runs the tests in several processes. Not in requirements.in, because it lets another
+# program run code, and the image has no use for that. After a change, run in the main
+# folder:
+#   uv pip compile --universal --python-version 3.12 --generate-hashes \
+#     -c backend/requirements.txt backend/requirements-tests.in \
+#     -o backend/requirements-tests.txt
+pytest-xdist>=3.8

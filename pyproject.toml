@@ -21,3 +21,6 @@ asyncio_default_fixture_loop_scope = "session"
 # A test that never ends shows where it waits, and the others do not wait for it.
 faulthandler_timeout = 900
 faulthandler_exit_on_timeout = true
+markers = [
+    "alone: measures time, so CI does not run it next to other tests",
+]

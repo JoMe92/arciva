@@ -64,6 +64,7 @@ import {
 } from '../features/workspace/components/icons'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import { count as countOf, t as say } from '../shared/i18n'
+import LoadFailed from '../components/LoadFailed'
 
 function PlacedProjectTile(props: React.ComponentProps<typeof ProjectTile>) {
   return <ProjectTile {...props} place={useProjectPlace(props.project.id)} />
@@ -352,7 +353,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
     },
     {
       key: 'archive',
-      label: archiveMode ? say('Move back to the projects') : say('Archive', undefined, 'put away'),
+      label: archiveMode ? say('Unarchive') : say('Archive', undefined, 'put away'),
       icon: <ArchiveIcon className="h-5 w-5" />,
       onSelect: () => (archiveMode ? onUnarchive(project.id) : onArchive(project.id)),
     },
@@ -453,20 +454,11 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
   const stateBlocks = (
     <>
       {projectsError && (
-        <div role="alert" className="message message--danger mb-4">
-          <p>
-            {say('Could not load projects from server: {value}', {
-              value: projectsErrorObj?.message ?? say('Unknown error'),
-            })}
-          </p>
-          <button
-            type="button"
-            onClick={() => void loadAgain()}
-            className="btn btn--secondary mt-2"
-          >
-            {say('Try again')}
-          </button>
-        </div>
+        <LoadFailed onRetry={loadAgain} className="mb-4">
+          {say('Could not load the projects. {message}', {
+            message: projectsErrorObj?.message ?? say('Unknown error'),
+          })}
+        </LoadFailed>
       )}
       {apiProjects && !filtered.length && !checking ? (
         activeFilters.length ? (

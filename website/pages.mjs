@@ -36,6 +36,8 @@ export const SECTIONS = [
       { source: 'user-guide/faq.md', path: 'guide/faq/', nav: 'Questions and problems' },
       { source: 'self-hosting.md', path: 'operations/', nav: 'Running a server' },
       { source: 'backup.md', path: 'backup/', nav: 'Backup and taking over' },
+      { source: 'public-server.md', path: 'public-server/', nav: 'A server on the internet' },
+      { source: 'gallery-host.md', path: 'gallery-host/', nav: 'Gallery host' },
       { source: 'helpers.md', path: 'helpers/', nav: 'Several computers in detail' },
       { source: 'network-storage.md', path: 'network-storage/', nav: 'Originals on a NAS' },
       { source: 'home-storage.md', path: 'home-storage/', nav: 'Arciva online, originals at home' },

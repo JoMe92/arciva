@@ -14,7 +14,7 @@ The file is attached to each [GitHub release](https://github.com/JoMe92/arciva/r
 
 ## Backup of the phone
 
-Turn it on in the settings of Arciva. **Rules** say which albums go into which project and whether mobile data may be used. The settings of versions without rules become the first rule. The code is in `mobile/android/…/backup/`:
+Turn it on on the page **This phone** (menu **⋮**). **Rules** say which albums go into which project and whether mobile data may be used. The settings of versions without rules become the first rule. The code is in `mobile/android/…/backup/`:
 
 | File | Task |
 | --- | --- |
@@ -66,7 +66,7 @@ While the backup is on, the library shows photos that wait for it with **On phon
 | `PhonePlugin.kt` | Which photos wait, which are on the server, and the question of Android before photos are deleted |
 | `SpaceOnPhone.kt` | Asks the server whether it still has each file |
 
-**Free up space** in the settings of the backup deletes photos from the phone that are on the server. It needs Android 11 or later. Photos stay if they were changed after the backup, if they are in the trash of the server, or if changes for them wait in the local library. The answer of `free` counts the last ones as `withChanges`.
+**Free up space** on the page **This phone** deletes photos from the phone that are on the server. It needs Android 11 or later. Photos stay if they were changed after the backup, if they are in the trash of the server, or if changes for them wait in the local library. The answer of `free` counts the last ones as `withChanges`.
 
 ## Local library
 

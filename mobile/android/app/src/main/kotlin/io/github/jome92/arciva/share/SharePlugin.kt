@@ -7,6 +7,7 @@ import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
+import io.github.jome92.arciva.offline.Offline
 import io.github.jome92.arciva.pageThread
 
 /** Brings photos from the gallery and from other apps to the page that imports them. */
@@ -33,7 +34,9 @@ class SharePlugin : Plugin() {
         if (shared.isEmpty()) return
         intent.removeExtra(Intent.EXTRA_STREAM)
         hasNew = true
-        copies.execute { failed += photos.keep(shared) }
+        // Whose photos these are is decided now, and not when the copies are ready.
+        val owner = Offline.known(context)
+        copies.execute { failed += photos.keep(shared, owner) }
         bridge.triggerWindowJSEvent("arciva:shared")
     }
 

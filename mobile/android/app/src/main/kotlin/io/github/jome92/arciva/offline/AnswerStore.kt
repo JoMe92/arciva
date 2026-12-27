@@ -156,9 +156,12 @@ class AnswerStore(private val folder: File, private val leastSpace: Long = LEAST
         }
     }
 
-    fun clear() {
-        folder.deleteRecursively()
-        photos.remove(folder)
+    fun clear(delete: (File) -> Unit = { it.deleteRecursively() }) {
+        try {
+            folder.vanish(delete)
+        } finally {
+            photos.remove(folder)
+        }
     }
 
     companion object {

@@ -1,4 +1,6 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { ChevronRightIcon } from '../components/icons'
+import { isGroupOpen, rememberGroup } from '../components/openGroups'
 import { loadPixels } from '../layers/photoPixels'
 import type { CropRect } from '../types'
 import { developFilm, needsPlainValues } from './develop'
@@ -7,6 +9,8 @@ import type { FilmState } from './types'
 import { t } from '../../../shared/i18n'
 
 const EDGE = 220
+/** Under which the device remembers whether they are open. */
+const STYLES = 'Print style'
 
 /** The part of the scan that shows the picture. */
 function cut({ data, width, height }: ImageData, rect: CropRect | null): ImageData {
@@ -75,37 +79,61 @@ export function ProfileChoice({
     [film]
   )
   const chosen = profiles.find(({ id }) => id === film.profile)
+  const styles = profiles.filter(({ stock }) => !stock)
+  const chosenStyle = styles.find(({ id }) => id === film.profile)
+  const [showStyles, setShowStyles] = useState(() => isGroupOpen(STYLES, false))
+
+  const pictures = (list: typeof profiles) => (
+    <div className="grid grid-cols-3 gap-2">
+      {list.map(({ id, name, description, film: printed }) => (
+        <button
+          key={id}
+          type="button"
+          role="radio"
+          aria-checked={id === film.profile}
+          title={`${name}: ${description}`}
+          disabled={disabled}
+          onClick={() => onChange(id)}
+          className={`flex min-w-0 flex-col overflow-hidden rounded-xl border text-left disabled:opacity-60 ${
+            id === film.profile
+              ? 'border-[var(--primary,#A56A4A)] bg-[var(--sand-100,#F3EBDD)] ring-1 ring-[var(--primary,#A56A4A)]'
+              : 'border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)]'
+          }`}
+        >
+          <span className="relative block aspect-[3/2] w-full bg-[var(--surface-muted,#F3EBDD)]">
+            <Preview scan={scan} film={printed} />
+          </span>
+          <span className="line-clamp-2 px-1.5 py-1.5 text-[11px] font-semibold leading-tight text-[var(--text,#1F1E1B)]">
+            {name}
+          </span>
+        </button>
+      ))}
+    </div>
+  )
 
   return (
     <div>
-      <div
-        role="radiogroup"
-        aria-label={t('Development profile')}
-        className="grid grid-cols-3 gap-2"
-      >
-        {profiles.map(({ id, name, description, film: printed }) => (
-          <button
-            key={id}
-            type="button"
-            role="radio"
-            aria-checked={id === film.profile}
-            title={description}
-            disabled={disabled}
-            onClick={() => onChange(id)}
-            className={`flex min-w-0 flex-col overflow-hidden rounded-xl border text-left disabled:opacity-60 ${
-              id === film.profile
-                ? 'border-[var(--primary,#A56A4A)] bg-[var(--sand-100,#F3EBDD)] ring-1 ring-[var(--primary,#A56A4A)]'
-                : 'border-[var(--border,#EDE1C6)] bg-[var(--surface,#FFFFFF)]'
-            }`}
-          >
-            <span className="relative block aspect-[3/2] w-full bg-[var(--surface-muted,#F3EBDD)]">
-              <Preview scan={scan} film={printed} />
-            </span>
-            <span className="block truncate px-1.5 py-1.5 text-[11px] font-semibold text-[var(--text,#1F1E1B)]">
-              {name}
-            </span>
-          </button>
-        ))}
+      <div role="radiogroup" aria-label={t('Development profile')} className="space-y-2">
+        <h4 className="text-xs font-medium text-text">{t('Film')}</h4>
+        {pictures(profiles.filter(({ stock }) => stock))}
+        <button
+          type="button"
+          aria-expanded={showStyles}
+          onClick={() => {
+            setShowStyles(!showStyles)
+            rememberGroup(STYLES, !showStyles)
+          }}
+          className="flex min-h-9 w-full items-center gap-2 text-left text-xs font-semibold text-text"
+        >
+          <ChevronRightIcon
+            className={`h-4 w-4 text-text-muted transition-transform duration-200 ${showStyles ? 'rotate-90' : ''}`}
+          />
+          {t('Print style')}
+          {chosenStyle ? (
+            <span className="ml-auto truncate font-normal text-text-muted">{chosenStyle.name}</span>
+          ) : null}
+        </button>
+        {showStyles ? pictures(styles) : null}
       </div>
       <p className="mt-2 text-xs text-[var(--text-muted,#6B645B)]">
         {chosen ? (
@@ -113,7 +141,9 @@ export function ProfileChoice({
             <span className="font-semibold">{chosen.name}:</span> {chosen.description}.{' '}
           </>
         ) : null}
-        {t('The profiles are approximations by Arciva, not measurements of films or papers.')}
+        {t(
+          'The films and styles are approximations by Arciva, not measurements, and not made by the makers of the films.'
+        )}
       </p>
     </div>
   )

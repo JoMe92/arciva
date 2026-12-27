@@ -26,13 +26,13 @@ The screen, the magnified view and the export show the same result.
 Cameras offer looks such as Classic Chrome or Vivid. A JPEG has the look built in, a RAW file does not. With a profile, you choose it afterwards.
 
 1. Open a RAW photo in a project.
-2. Choose **Edit**, then the part **Color**, and there the tool **Profile**.
+2. Choose **Edit**, then the first part, **Develop**.
 3. Choose one of the pictures. They show your own photo in each profile.
 
-![A RAW photo with the tool Profile open](images/raw-profile.webp "Each picture shows the open photo in one profile.")
+![A RAW photo with the camera profiles open](images/raw-profile.webp "Each picture shows the open photo in one profile.")
 
 - **Arciva Standard** is used if you choose nothing. It is neutral, with natural colours, and suits all cameras.
-- **In camera** marks the look that was set when you took the photo. It is not chosen by itself.
+- **In camera** marks the look that was set when you took the photo. It stands right after the standard. It is not chosen by itself.
 - **Show … from other cameras** adds looks of the same maker that your camera does not have.
 - **≈** marks an approximation. It follows the description of the maker, while the others were measured from photos.
 
@@ -42,9 +42,9 @@ The profile comes first, and all other edits build on it. Choose it before you c
 
 It is saved, undone, reset, copied and exported like other edits. It is also part of [your own looks](editing.md#looks). A look without a profile leaves the profile of the photo as it is. The [assistant](suggestions.md#assistant) can set it too: "Use Classic Chrome for these photos."
 
-The tool only appears for RAW photos. JPEG and other finished pictures have no profile.
+JPEG and other finished pictures have no profile: there, **Develop** says that there is nothing to do.
 
-In the same tool, you can [calibrate your camera with a color chart](color-profiles.md#calibrate-a-camera), and choose [profiles of your own films](color-profiles.md#make-the-profile-of-a-film).
+Below the profiles, you can [calibrate your camera with a color chart](color-profiles.md#calibrate-a-camera), and choose [profiles of your own films](color-profiles.md#make-the-profile-of-a-film).
 
 ## Which profiles there are
 

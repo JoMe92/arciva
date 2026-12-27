@@ -353,6 +353,16 @@ const texts: Texts = {
   Vignette: 'Vignette',
   Geometry: 'Geometrie',
   Versions: 'Versionen',
+  Develop: 'Entwickeln',
+  'Your server can develop this photo as soon as it has it.':
+    'Dein Server kann dieses Foto entwickeln, sobald er es hat.',
+  'This photo is finished. Only a scan of film needs to be developed.':
+    'Dieses Foto ist fertig. Nur der Scan eines Films muss entwickelt werden.',
+  'This photo is finished. There is nothing to develop.':
+    'Dieses Foto ist fertig. Hier gibt es nichts zu entwickeln.',
+  'No tilted horizon was found.': 'Es wurde kein schiefer Horizont gefunden.',
+  'Your crop stays. Reset it to let Arciva straighten the photo.':
+    'Dein Zuschnitt bleibt. Setze ihn zurück, damit Arciva das Foto begradigen kann.',
   'Select a photo to start adjusting it.': 'Wähle ein Foto aus, um es zu bearbeiten.',
   'Undo (Ctrl+Z)': 'Rückgängig (Strg+Z)',
   'Redo (Ctrl+Shift+Z)': 'Wiederholen (Strg+Umschalt+Z)',
@@ -409,7 +419,6 @@ const texts: Texts = {
   'All edits': 'Alle Bearbeitungen',
   'Parts of the edits': 'Bereiche der Bearbeitung',
   'Light ¦ brightness': 'Licht',
-  'Local ¦ parts of a photo': 'Lokal',
   'Copy edits (C)': 'Bearbeitung kopieren (C)',
   'Paste edits (V)': 'Bearbeitung einfügen (V)',
   'There are no edits to copy.': 'Es gibt keine Bearbeitung zum Kopieren.',

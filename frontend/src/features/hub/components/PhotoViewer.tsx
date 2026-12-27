@@ -139,8 +139,11 @@ export default function PhotoViewer({
   }, [next, previous])
 
   const handleKeyDown = (event: React.KeyboardEvent) => {
-    if (event.key === 'Escape') onClose()
-    else if (event.key === 'ArrowLeft') step(-1)
+    if (event.key === 'Escape') {
+      // One thing with each press, the innermost first.
+      if (photoOnly) setPhotoOnly(false)
+      else onClose()
+    } else if (event.key === 'ArrowLeft') step(-1)
     else if (event.key === 'ArrowRight') step(1)
     else if (event.key.toLowerCase() === 'r' && !event.ctrlKey && !event.metaKey && !event.altKey)
       onTurn?.(event.shiftKey ? 3 : 1)
@@ -229,7 +232,7 @@ export default function PhotoViewer({
       key: 'date',
       more: true,
       separated: true,
-      label: t('Change date'),
+      label: t('Change capture date'),
       icon: <CalendarIcon className="h-5 w-5" />,
       onSelect: onChangeDate,
     })

@@ -28,8 +28,9 @@ In work, and not published yet. It shows the interface of Arciva, connects with 
 
 ## Backup
 
-It follows the rules of the [app for Android](android.md): only what the server does not know is sent, a break costs at most 8 MB, and what the user deleted in Arciva is not sent again.
+It works like that of the [app for Android](android.md): only what the server does not know is sent, a break costs at most 8 MB, and what the user deleted in Arciva is not sent again.
 
+- There are no rules with projects yet. The user chooses albums and whether mobile data may be used, for all photos together, and the photos go into the library. For another account than that of the backup, the interface hides its state (`backupFor` in `frontend/src/shared/backup.ts`).
 - It runs while the app is open, for a moment after it was closed, and when iOS gives it time. iOS decides when that is, usually at night while the device charges. If the user closes the app by swiping it away, iOS does not start it in the background.
 - Files are sent as they were taken. If a photo has a RAW file as well, both are sent. Photos that are only in iCloud are loaded first.
 - If a file of a photo could not be sent, the whole photo waits when the user tries it again.
@@ -52,6 +53,7 @@ The app keeps what the server answered, and shows it again if the server does no
 
 - Whoever logs out leaves nothing behind. An answer that arrives later is not kept, and neither is one for somebody who is not logged in any more.
 - For a RAW photo with a camera profile, the server is asked first, as an update of Arciva may develop it in another way.
+- Without a connection, the same signs as in the app for Android show which photos and projects open.
 - With less than 500 MB of free space, no more pictures are kept. They are still shown while there is a connection.
 - If there is an older answer, the app waits at most 20 seconds for the server. An error page of a proxy (502, 503 or 504) counts as no connection, but not an error that Arciva itself reports.
 

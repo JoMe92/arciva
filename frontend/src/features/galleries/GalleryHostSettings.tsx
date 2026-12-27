@@ -15,6 +15,7 @@ import {
   type GalleryHost,
 } from '../../shared/api/galleryHost'
 import { fromServer, rich, t } from '../../shared/i18n'
+import LoadFailed from '../../components/LoadFailed'
 
 const STEPS = {
   app: t('Reserving the address…'),
@@ -33,7 +34,7 @@ const proposedName = () => {
 /** Connects Arciva to the small server that shows galleries on the internet. */
 export default function GalleryHostSettings() {
   const queryClient = useQueryClient()
-  const { data, error } = useQuery({
+  const { data, error, refetch } = useQuery({
     queryKey: GALLERY_HOST_KEY,
     queryFn: fetchGalleryHost,
     refetchInterval: ({ state }) => (state.data?.setting_up ? 2_000 : 30_000),
@@ -51,9 +52,7 @@ export default function GalleryHostSettings() {
       )}
     >
       {error ? (
-        <p role="alert" className="message message--danger">
-          {error.message}
-        </p>
+        <LoadFailed onRetry={refetch}>{error.message}</LoadFailed>
       ) : !data ? null : data.setting_up ? (
         <p role="status" className="message">
           {data.step ? STEPS[data.step] : t('Setting up…')}

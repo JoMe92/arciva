@@ -17,7 +17,7 @@ Arciva knows the ColorChecker Classic with 24 patches, also the one in the Color
 Two copies of a camera do not see exactly the same colours, and lamps change them further. The chart shows how far off yours are.
 
 1. **Photograph the chart** as a RAW photo in the light of your series. It should lie evenly in the light, without reflections, and be at least a tenth of the picture wide. Nothing on it may be too bright.
-2. Import the photo, open it in a project, and choose **Edit**, then **Profile**, then **Use a color chart…**.
+2. Import the photo, open it in a project, and choose **Edit → Color → Profile**, then **Use a color chart…**.
 3. Arciva looks for the chart and marks its patches. Check that each mark lies on a patch. If not, choose **Correct the chart** and drag the round corners. If the chart was not found, you can look for a small one, or mark it yourself.
 4. Look at the result. Each patch is shown as it should be (top) and with the calibration (bottom). A sentence says how good it is. If something is wrong with the photo, for example a reflection, it is named together with what helps.
 5. Choose what to take from the chart:
@@ -54,7 +54,7 @@ One exposure is enough to try it out, but then brightness and contrast are a gue
 
 A lookup table says for each colour which other one it becomes. Many styles and film looks are offered as such files.
 
-- **Use one:** open a photo, choose **Edit**, then **Lookup Table**. It is applied after your other colours. **Strength** makes it weaker.
+- **Use one:** open a photo, choose **Edit → Looks → Lookup Table**. It is applied after your other colours. **Strength** makes it weaker.
 - **Import files:** in the same tool, or on the page **Color profiles**. Arciva reads `.cube` and `.3dl` files, and HaldCLUT pictures as PNG or TIFF.
 - **Make one of your edits:** edit a photo, open **Lookup Table**, enter a name and choose **Save**. The table contains exposure, colours, levels, curves, HSL, point colours, black and white, colour grading and split toning. It cannot contain what differs from place to place: crop, layers, sharpness, noise reduction, dehaze, grain and vignette.
 

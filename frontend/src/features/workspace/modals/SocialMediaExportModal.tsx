@@ -277,8 +277,8 @@ export function SocialMediaExportModal({ onClose, ...props }: Props) {
                 <button
                   key={step}
                   type="button"
-                  aria-label={step < 0 ? t('Previous image') : t('Next image')}
-                  title={step < 0 ? t('Previous image') : t('Next image')}
+                  aria-label={step < 0 ? t('Previous photo') : t('Next photo')}
+                  title={step < 0 ? t('Previous photo') : t('Next photo')}
                   disabled={busy || !photos[current + step]}
                   onClick={() => {
                     setProblem(null)

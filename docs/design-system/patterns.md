@@ -111,7 +111,7 @@ Who sends a message trusts that it arrives, and goes on. Arciva works the same w
 - The focus ring is `outline-2 outline-offset-2 outline-focus` with `focus-visible:`. Where there is no room it lies inside (`-outline-offset-2`). Never remove it without a replacement.
 - Use the elements of HTML before `role`. A `div` with `onClick` is not a button.
 - Shortcuts are one letter, do nothing while the user writes, are named in the `title` ("Export (E)"), and are in the [list for users](../user-guide/shortcuts.md) and in `shared/shortcuts.ts`, which `?` shows. Use `useShortcuts` for them.
-- One letter means the same on every page: E exports, I is the info, R turns, A adds to a project. With Shift, P, L and A go to the pages. Browsers keep many keys with Ctrl and Alt for themselves.
+- One letter means the same on every page: E exports, I is the info, R turns, L adds to a project, A opens the assistant. With Shift, P, L and A go to the pages Projects, Library and Archive. Browsers keep many keys with Ctrl and Alt for themselves.
 - Every page has one `h1`. Pictures have an `alt`, which is empty if the name is beside them.
 
 ## Wording
@@ -140,6 +140,9 @@ Who sends a message trusts that it arrives, and goes on. Arciva works the same w
 | Edit all (of the selected photos) | Batch |
 | Selection (what a client has chosen) | Choices, feedback |
 | Clear filters, and "Clear all" in the bar of the active filters | Reset filters |
+| Previous photo, Next photo | Previous image |
+| Change capture date | Change date |
+| Archive, Unarchive | Move back to the projects |
 | Keep (in a question before deleting) | Keep it, No |
 | Selected, "12 selected" | Marked, chosen |
 

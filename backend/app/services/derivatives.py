@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .. import models
 from ..files import replace_patiently
 from ..originals import OriginalAtHome
-from ..storage import PosixStorage
+from ..storage import PosixStorage, has_content
 from . import home_files, modern_photos, placeholders, videos
 from .raw_reader import RawReaderService
 
@@ -138,7 +138,7 @@ def find_full_size(asset: models.Asset, storage: PosixStorage) -> Path | None:
     ):
         return preview
     path = storage.path_from_key(asset.storage_uri) if asset.storage_uri else None
-    return path if path and path.exists() else None
+    return path if path and has_content(path) else None
 
 
 async def bring_full_size(asset: models.Asset, storage: PosixStorage) -> Path | None:

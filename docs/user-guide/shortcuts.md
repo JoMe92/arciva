@@ -1,6 +1,6 @@
 # Keyboard shortcuts and right-click
 
-Press `?` on any page to see its most important shortcuts. On a Mac, use `Cmd` instead of `Ctrl`.
+Press `?` on any page to see its shortcuts. On a Mac, use `Cmd` instead of `Ctrl`.
 
 ## Right-click
 
@@ -8,9 +8,9 @@ A right-click shows what you can do, with the shortcut beside it:
 
 | Right-click on | Shows |
 | --- | --- |
-| A photo in a project | Stars, pick, reject and label. Edit, copy and paste edits, turn, compare, stack, date, place, keywords, export, add to a project or make a new one, remove |
-| A photo in the library | Open, go to its project, add to a project, turn, date, place, keywords, export, trash |
-| A photo in the trash | Restore, delete for good |
+| A photo in a project | Stars, pick, reject and label. Edit, copy and paste edits, turn, compare, stack, date, place, keywords, film data, info, export, add to a project or make a new one, remove, trash |
+| A photo in the library | Open, select, go to its project, add to a project, turn, date, place, keywords, export, share a gallery, new collage, trash |
+| A photo in the trash | Open, select, restore, delete for good |
 | A project | Open, open in a new tab, settings, archive, delete |
 | A link | Open, open in a new tab, copy the link |
 | Anything else | What the page offers, the other pages, the shortcuts and the settings |
@@ -30,6 +30,7 @@ A right-click shows what you can do, with the shortcut beside it:
 | `Shift`+`L` | Library |
 | `Shift`+`A` | Archive |
 | `A` | Open or close the [assistant](suggestions.md#assistant), once it is switched on |
+| `Shift`+`F10` | Open the menu of what has the focus |
 
 ## In a project
 
@@ -85,7 +86,18 @@ While a layer is chosen, its mask has keys of its own. To see the photo without 
 
 While a mask or a repair is being made, `Esc` puts the tool away.
 
-While cropping: arrow keys move the frame, `Shift` with arrow keys changes its size, `Enter` confirms, `Esc` cancels.
+While cropping: arrow keys move the frame, `Shift` with arrow keys changes its size, `Enter` confirms, `Esc` cancels. To use the arrow keys, press `Tab` until the frame has the focus, or click it.
+
+## Sliders and curves
+
+These work on the slider or the point of a curve that has the focus. `Tab` leads there.
+
+| Key | Effect |
+| --- | --- |
+| Arrow keys | Move the slider by one step, or the point |
+| `Shift` with an arrow key | Move it ten times as far |
+| `Alt` with an arrow key | Move the slider by a tenth of a step |
+| `Delete` | Remove the point of the curve |
 
 ## Comparing photos
 
@@ -107,6 +119,7 @@ While cropping: arrow keys move the frame, `Shift` with arrow keys changes its s
 | Key | Effect |
 | --- | --- |
 | `/` | Search |
+| `Enter` in the search | [Search by meaning](suggestions.md#search-by-meaning), if it is ready |
 | Arrow keys, `Home`, `End` | Move between the photos, once one of them has the focus (`Tab` or a click) |
 | `Enter` | Open the photo |
 | `Space` | Select the photo |
@@ -139,7 +152,23 @@ While cropping: arrow keys move the frame, `Shift` with arrow keys changes its s
 | `Ctrl`+`A` | Select all photos that are shown |
 | `Shift`+click | Select all photos from the last one you clicked |
 
+## Trash
+
+| Key | Effect |
+| --- | --- |
+| Arrow keys, `Home`, `End` | Move between the photos, once one of them has the focus |
+| `Enter` | Open the photo |
+| `Space` | Select the photo |
+| `Shift` with an arrow key | Select all photos on the way |
+| `Ctrl`+`A` | Select all photos |
+| `Delete` | **Delete the selected photos for good.** Arciva asks before |
+| `Esc` | End the selection |
+
+In an open photo of the trash, `←` `→`, `+` / `-` / `0`, `F` and `Esc` work as in the library, and `Delete` deletes the photo for good, after a question.
+
 ## Similar photos
+
+These work in an open photo.
 
 | Key | Effect |
 | --- | --- |

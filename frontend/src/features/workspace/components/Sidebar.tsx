@@ -13,6 +13,7 @@ import Field from '../../../components/Field'
 import Loading from '../../../components/Loading'
 import { formatDate, formatNumber } from '../../../shared/format'
 import { t as say } from '../../../shared/i18n'
+import LoadFailed from '../../../components/LoadFailed'
 const LEFT_PANEL_ID = 'workspace-sidebar'
 const LEFT_PANEL_CONTENT_ID = `${LEFT_PANEL_ID}-content`
 const LEFT_OVERVIEW_SECTION_ID = `${LEFT_PANEL_ID}-overview`
@@ -278,16 +279,9 @@ export function Sidebar({
                   updateError={projectOverviewError}
                 />
               ) : onReloadProject ? (
-                <div role="alert" className="space-y-2 text-footnote">
-                  <p>{say('The project details could not be loaded.')}</p>
-                  <button
-                    type="button"
-                    onClick={onReloadProject}
-                    className="btn btn--secondary btn--compact"
-                  >
-                    {say('Try again')}
-                  </button>
-                </div>
+                <LoadFailed onRetry={onReloadProject}>
+                  {say('The project details could not be loaded.')}
+                </LoadFailed>
               ) : (
                 <Loading>{say('Loading project details…')}</Loading>
               )}

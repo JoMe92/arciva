@@ -1,6 +1,7 @@
 import { render } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { count, fromServer, rich, setTexts, t } from '../i18n'
+import de from '../../locales/de'
+import { count, fromServer, inSentence, rich, setTexts, t } from '../i18n'
 import { languageOfDevice } from '../language'
 
 afterEach(() => setTexts({}))
@@ -109,4 +110,26 @@ it('takes the first language of the device that Arciva has', () => {
   expect(languageOfDevice(['fr-FR', 'de-AT', 'en-US'])).toBe('de')
   expect(languageOfDevice(['en-US', 'de-DE'])).toBe('en')
   expect(languageOfDevice(['fr-FR'])).toBe('en')
+})
+
+describe('inSentence', () => {
+  it('writes a label in lower case, but not an abbreviation', () => {
+    expect(['White balance', 'HSL', 'RAW noise'].map(inSentence)).toEqual([
+      'white balance',
+      'HSL',
+      'RAW noise',
+    ])
+  })
+})
+
+describe('German', () => {
+  // The interface wins, so another word for the same text of the server would never be seen.
+  // If the two mean something else, the one of the interface needs a context.
+  it('has one translation for what both the server and the interface say', () => {
+    const texts: Record<string, string> = de.texts
+    const differs = Object.entries(de.fromServer).filter(
+      ([english, german]) => texts[english] && texts[english] !== german
+    )
+    expect(differs).toEqual([])
+  })
 })

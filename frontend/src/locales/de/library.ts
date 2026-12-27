@@ -431,8 +431,8 @@ const texts: Texts = {
   'Computers that help': 'Computer, die helfen',
   'None yet. Developing RAW photos and recognising people takes long on a small server. A computer with more power does that several times faster, whenever it is on.':
     'Noch keiner. RAW-Fotos zu entwickeln und Personen zu erkennen dauert auf einem kleinen Server lange. Ein stärkerer Computer macht das um ein Mehrfaches schneller, immer wenn er an ist.',
-  'This link connects a computer. Paste it into the desktop application of Arciva there, under Settings → Devices → Help another Arciva.':
-    'Dieser Link verbindet einen Computer. Füge ihn dort in die Desktop-App von Arciva ein, unter Einstellungen → Geräte → Einem anderen Arciva helfen.',
+  'This link connects a computer. Paste it into the desktop application of Arciva there, under Settings → Devices → Show devices → Help another Arciva.':
+    'Dieser Link verbindet einen Computer. Füge ihn dort in die Desktop-App von Arciva ein, unter Einstellungen → Geräte → Geräte anzeigen → Einem anderen Arciva helfen.',
   'Phones and browsers': 'Handys und Browser',
   // pages/FilmProfile.tsx
   '{text} On average {average}, and {before} with the standard profile.':
@@ -597,12 +597,9 @@ const texts: Texts = {
   'Could not restore the project: {reason}':
     'Das Projekt konnte nicht wiederhergestellt werden: {reason}',
   'Failed to delete project': 'Das Projekt konnte nicht gelöscht werden',
-  'Move back to the projects': 'Zurück zu den Projekten',
   'Delete project…': 'Projekt löschen…',
   'Archived projects are hidden from the start page. Their photos stay in the library.':
     'Archivierte Projekte erscheinen nicht auf der Startseite. Ihre Fotos bleiben in der Mediathek.',
-  'Could not load projects from server: {value}':
-    'Die Projekte konnten nicht vom Server geladen werden: {value}',
   'No projects match your current filters.': 'Keine Projekte passen zu deinen Filtern.',
   'The archive is empty': 'Das Archiv ist leer',
   'Archive projects that are done. They leave the start page and keep their photos. Open the menu of a project on the start page and choose Archive.':

@@ -1,7 +1,7 @@
 import { t } from './i18n'
 export type ShortcutSection = { title: string; keys: Array<[keys: string, effect: string]> }
 
-/** The same keys as in docs/user-guide/shortcuts.md, which has the rare ones as well. */
+/** The same keys as in docs/user-guide/shortcuts.md. Change both. */
 const EVERYWHERE: ShortcutSection = {
   title: t('Everywhere'),
   keys: [
@@ -26,7 +26,10 @@ const LIBRARY: ShortcutSection = {
   title: t('Library'),
   keys: [
     ['/', t('Search the photos')],
+    [t('Enter in the search'), t('Search by meaning, if it is ready')],
     [t('Arrow keys'), t('Move between photos')],
+    [t('Home / End'), t('First and last photo')],
+    [t('Enter', undefined, 'key'), t('Open the photo in the grid')],
     [t('Shift + arrow keys'), t('Select more photos in the grid')],
     [t('Space'), t('Select the photo with the frame')],
     [t('Ctrl + A'), t('Select all photos')],
@@ -49,6 +52,42 @@ const OPEN_PHOTO: ShortcutSection = {
     ['E', t('Export')],
     [t('R / Shift + R'), t('Turn right or left')],
     [t('Delete', undefined, 'key'), t('Move to the trash')],
+    [t('Esc'), t('Close')],
+  ],
+}
+
+const TRASH: ShortcutSection = {
+  title: t('Trash'),
+  keys: [
+    [t('Arrow keys'), t('Move between photos')],
+    [t('Home / End'), t('First and last photo')],
+    [t('Shift + arrow keys'), t('Select more photos in the grid')],
+    [t('Enter', undefined, 'key'), t('Open the photo in the grid')],
+    [t('Space'), t('Select the photo with the frame')],
+    [t('Ctrl + A'), t('Select all photos')],
+    [t('Delete', undefined, 'key'), t('Delete the selected photos for good, after a question')],
+    [t('Esc'), t('End the selection')],
+  ],
+}
+
+const OPEN_PHOTO_IN_TRASH: ShortcutSection = {
+  title: t('Open photo in the trash'),
+  keys: [
+    [t('Left / Right arrows'), t('Move between photos')],
+    ['+ / - / 0', t('Zoom in, zoom out, fit')],
+    ['F', t('Show only the photo')],
+    [t('Delete', undefined, 'key'), t('Delete the photo for good, after a question')],
+    [t('Esc'), t('Close')],
+  ],
+}
+
+const SIMILAR: ShortcutSection = {
+  title: t('Open photo in the similar photos'),
+  keys: [
+    [t('Left / Right arrows'), t('Move between photos')],
+    [t('X / Delete'), t('Mark for the trash, or remove the mark')],
+    ['+ / - / 0', t('Zoom in, zoom out, fit')],
+    [t('Esc'), t('Back to the groups')],
   ],
 }
 
@@ -72,6 +111,7 @@ const PROJECT: ShortcutSection[] = [
       ['J', t('Mark lost highlights and shadows (with the histogram)')],
       ['S', t('Slideshow')],
       ['Alt + [ / ]', t('Hide or show the left panel')],
+      [t('Esc'), t('Close, or show the controls again')],
     ],
   },
   {
@@ -92,10 +132,12 @@ const PROJECT: ShortcutSection[] = [
     title: t('Edit'),
     keys: [
       ['Q', t('Edit the photo')],
+      [t('Shift + Q'), t('Correct all photos automatically (grid)')],
       ['C / V', t('Copy edits and paste them to the selection')],
       [t('Shift + V'), t('Choose which edits to paste')],
       [t('R / Shift + R'), t('Turn the selection to the right or left')],
       [t('Ctrl + Z'), t('Undo edits, marks and stacks, with Shift redo')],
+      [t('Ctrl + S'), t('Save the edits now')],
       ['E', t('Export')],
       [t('Delete', undefined, 'key'), t('Remove the selection from the project')],
     ],
@@ -108,6 +150,40 @@ const PROJECT: ShortcutSection[] = [
       [t('Hold Alt'), t('Change between brush and eraser')],
       ['M', t('Show the mask always, while painting, or never')],
       ['[ / ]', t('Smaller or larger brush, also for repairs')],
+      [t('Esc'), t('Put the tool away')],
+    ],
+  },
+  {
+    title: t('Sliders and curves'),
+    keys: [
+      [t('Arrow keys'), t('Move the slider, or the chosen point of a curve')],
+      [t('Shift + arrow keys'), t('Move it ten times as far')],
+      [t('Alt + arrow keys'), t('Move the slider by a tenth of a step')],
+      [t('Delete', undefined, 'key'), t('Remove the chosen point of a curve')],
+    ],
+  },
+  {
+    title: t('While cropping'),
+    keys: [
+      [t('Arrow keys'), t('Move the frame')],
+      [t('Shift + arrow keys'), t('Change the size of the frame')],
+      [t('Enter', undefined, 'key'), t('Crop the photo')],
+      [t('Esc'), t('Cancel')],
+    ],
+  },
+  {
+    title: t('Comparing photos'),
+    keys: [
+      ['+ / - / 0', t('Zoom in, zoom out, fit')],
+      [t('Esc'), t('Close')],
+    ],
+  },
+  {
+    title: t('Slideshow'),
+    keys: [
+      [t('Space'), t('Pause or play')],
+      [t('Left / Right arrows'), t('Move between photos')],
+      [t('Esc'), t('Close')],
     ],
   },
 ]
@@ -136,6 +212,8 @@ export function shortcutsOf(pathname: string, analogTools = false): ShortcutSect
     return [...PROJECT, ...(analogTools ? [FILM] : []), EVERYWHERE]
   if (pathname.startsWith('/creations/')) return [CREATION, EVERYWHERE]
   if (pathname === '/library') return [LIBRARY, OPEN_PHOTO, EVERYWHERE]
+  if (pathname === '/trash') return [TRASH, OPEN_PHOTO_IN_TRASH, EVERYWHERE]
+  if (pathname === '/similar') return [SIMILAR, EVERYWHERE]
   if (pathname === '/' || pathname === '/archive') return [PROJECTS, EVERYWHERE]
   return [EVERYWHERE]
 }

@@ -233,6 +233,7 @@ import { nameDate, scaleOf } from '../../shared/dateScale'
 import { formatDate, formatMonth, formatMonthYear } from '../../shared/format'
 import { useRemembered } from '../../shared/hooks/useRemembered'
 import { count, t } from '../../shared/i18n'
+import LoadFailed from '../../components/LoadFailed'
 
 const LEFT_MIN_WIDTH = 240
 const LEFT_MAX_WIDTH = 560
@@ -3957,14 +3958,11 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const photosWorkspaceContent =
     !hasAny && !photosComplete ? (
       photosMissing ? (
-        <div role="alert" className="flex h-full items-center justify-center overflow-auto p-6">
-          <EmptyState
-            icon={<WarningIcon />}
-            title={t('The photos could not be loaded.')}
-            action={{ label: t('Try again'), onSelect: () => void refreshAssets() }}
-          >
+        <div className="flex h-full items-center justify-center overflow-auto p-6">
+          <LoadFailed onRetry={refreshAssets} className="max-w-xl">
+            {t('The photos could not be loaded.')}{' '}
             {t('The server did not answer as expected. Nothing was changed or deleted.')}
-          </EmptyState>
+          </LoadFailed>
         </div>
       ) : (
         <PhotoGridSkeleton
@@ -4122,19 +4120,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           <LoadingNotice loaded={photos.length} total={projectDetail?.asset_count} />
         )}
         {photosMissing && photos.length ? (
-          <div
-            role="alert"
-            className="safe-x flex shrink-0 items-center gap-3 border-b border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-sm text-[var(--text,#1F1E1B)]"
-          >
-            <span className="flex-1 py-2 pl-4">{t('Older photos could not be loaded.')}</span>
-            <button
-              type="button"
-              className="btn btn--secondary btn--compact"
-              onClick={() => refreshAssets()}
-            >
-              {t('Try again')}
-            </button>
-          </div>
+          <LoadFailed onRetry={refreshAssets} className="m-2 shrink-0">
+            {t('Older photos could not be loaded.')}
+          </LoadFailed>
         ) : null}
 
         {isMobileLayout ? (

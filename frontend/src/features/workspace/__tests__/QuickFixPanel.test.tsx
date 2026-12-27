@@ -73,7 +73,7 @@ describe('QuickFixPanel', () => {
       unmount()
       renderPanel(compact, undefined, { photo: { id: 'a', type: 'RAW' } })
       openTab('Develop')
-      expect(screen.getByRole('radiogroup', { name: 'Camera profile' })).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Manage color profiles' })).toBeInTheDocument()
     }
   )
 

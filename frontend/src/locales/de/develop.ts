@@ -293,8 +293,6 @@ const texts: Texts = {
   'Removes the development. The crop stays.': 'Entfernt die Entwicklung. Der Zuschnitt bleibt.',
   'Back to the scan': 'Zurück zum Scan',
   'Development profile': 'Entwicklungsprofil',
-  Tones: 'Töne',
-  Colors: 'Farben',
   'Finds the edges of the picture and straightens it':
     'Findet die Ränder des Bildes und richtet es gerade',
   'Crop to the film frame': 'Auf das Filmbild zuschneiden',

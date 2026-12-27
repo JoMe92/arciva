@@ -79,16 +79,13 @@ const OWN: Record<string, [count: number, why: string]> = {
     3,
     'stars, pick and reject, which carry their colour as in the bar for ratings',
   ],
-  'features/workspace/components/LooksTool.tsx': [
-    2,
-    'the picture of a look, and the bin in its corner, where a round button of 44 px would hide it',
-  ],
+  'features/workspace/components/LooksTool.tsx': [1, 'the picture of a look'],
   'pages/People.tsx': [1, 'the tile of a person'],
   'pages/SharedGallery.tsx': [2, 'the tile of a photo and its mark for choosing'],
   'pages/Similar.tsx': [2, 'the tile of a photo and its mark for selecting'],
 }
 
-const SHARED = /\b(btn|icon-button|chip|nav-link|color-swatch)\b/
+const SHARED = /\b(btn|icon-button|chip|tool-button|nav-link|color-swatch)\b/
 
 /** Every opening tag of a button, also when an arrow function in it has a ">". */
 function buttons(text: string): string[] {

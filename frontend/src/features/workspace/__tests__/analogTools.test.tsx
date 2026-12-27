@@ -89,7 +89,9 @@ it('is the first tool for those who do, and opens with N', async () => {
   user.analog_tools = true
   quickFix = { exposure: { exposure: 1 } }
   await edit()
-  expect(film()).toHaveAttribute('aria-expanded', 'false')
+  // Digital photos begin with the light, although the part for film is before it.
+  expect(film()).toBeNull()
+  expect(screen.getAllByRole('tab', { name: /^(Develop|Light)/ })[0]).toHaveTextContent('Develop')
   fireEvent.keyDown(window, { key: 'n' })
   await waitFor(() => expect(film()).toHaveAttribute('aria-expanded', 'true'))
   const [first] = screen.getAllByRole('button', { name: /^(Film development|Exposure|Looks)/ })
@@ -121,6 +123,7 @@ it('stays with photos that were developed', async () => {
   user.analog_tools = false
   quickFix = { film: { kind: 'bw', black: [0.8, 0.8, 0.8], white: [0.2, 0.2, 0.2] } }
   await edit()
+  fireEvent.click(screen.getByRole('tab', { name: /^Develop/ }))
   await waitFor(() => expect(film()).toHaveAttribute('aria-expanded', 'true'))
   expect(screen.getByRole('button', { name: 'Back to the scan' })).toBeInTheDocument()
 })

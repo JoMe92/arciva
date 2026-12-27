@@ -109,6 +109,7 @@ it('saves the colors of a photo as a table', async () => {
   state.exposure.exposure = 1
   state.grain.amount = 0.5
   showTables(state)
+  fireEvent.click(screen.getByRole('button', { name: /^Make one of the colors/ }))
   fireEvent.change(screen.getByPlaceholderText('Name'), { target: { value: ' Mine ' } })
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(api.lookupTableOfEdits).toHaveBeenCalled())

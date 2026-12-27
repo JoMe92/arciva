@@ -247,7 +247,8 @@ async def test_lists_and_searches_by_kind(client, add):  # noqa: F811
         for i, kind in enumerate(("screenshot", "document", "note", "received", None))
     }
     # Whoever takes the mark back does not see it among the screenshots.
-    await add("x.jpg", source="not-phone", kind="screenshot", camera=camera)
+    unmarked = await add("x.jpg", source="not-phone", kind="screenshot", camera=camera)
+    others = {unmarked[0], (await add("y.jpg", camera=camera))[0]}
 
     async def find(**filters):
         filters = json.dumps({"cameras": [camera], **filters})
@@ -260,6 +261,8 @@ async def test_lists_and_searches_by_kind(client, add):  # noqa: F811
         params = {"source": f"phone:{kind or 'photo'}"}
         facets = (await client.get(f"{HUB}/facets", params=params)).json()["cameras"]
         assert {f["name"]: f["asset_count"] for f in facets}[camera] == 1
+    others |= {ids[kind] for kind in ("note", "received", None)}
+    assert await find(source="no-screenshots-or-documents") == others
     for word, kind in (
         ("Screenshots", "screenshot"),
         ("Bildschirmfoto", "screenshot"),
@@ -272,3 +275,31 @@ async def test_lists_and_searches_by_kind(client, add):  # noqa: F811
     saved = await client.put("/v1/smart-albums", json=album)
     assert saved.json()["filters"] == album["filters"]
     await client.delete(f"/v1/smart-albums/{saved.json()['id']}")
+
+
+@pytest.mark.asyncio
+async def test_undo_keeps_what_the_ai_had_found(
+    client, add, look_like, kind_of, TestSessionLocal, second_account  # noqa: F811
+):
+    """The model sees a photo here, so only the AI knows that it is a letter."""
+    letter = (await add(source="phone"))[0]
+    await look_like(letter, PHOTO)
+    with second_account() as user_id:
+        other = (await add("IMG_2.jpg", source="phone", user_id=user_id))[0]
+    async with TestSessionLocal() as db:
+        for id_ in (letter, other):
+            asset = await db.get(models.Asset, uuid.UUID(id_))
+            asset.kind, asset.kind_by = "document", "ai"
+        await db.commit()
+    body = {"asset_ids": [letter, other], "kind": "note"}
+    before = (await client.put(KINDS, json=body)).json()["before"]
+    assert before == {letter: {"kind": "document", "by": "ai"}}
+    assert await kind_of(letter) == ("note", "user")
+    # What another account has is not changed by it either.
+    await client.put(KINDS, json={**body, "kind": "photo", "by": "ai"})
+    assert await kind_of(other) == ("document", "ai")
+    await client.put(KINDS, json={**body, **before[letter]})
+    assert await kind_of(letter) == ("document", "ai")
+    # Nobody can say that the rules or the model have found something.
+    answer = await client.put(KINDS, json={**body, "by": "model"})
+    assert answer.status_code == 422

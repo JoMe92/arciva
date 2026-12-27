@@ -3,8 +3,10 @@ import { createPortal } from 'react-dom'
 import { useMutation } from '@tanstack/react-query'
 import Field from '../../components/Field'
 import ModalShell from '../../components/modals/ModalShell'
+import OptionCards from '../../components/OptionCards'
+import { countPhotos } from '../../shared/countPhotos'
 import { librariesOf, type OtherLibrary } from '../../shared/library'
-import { t } from '../../shared/i18n'
+import { count, t } from '../../shared/i18n'
 import OtherLibraryDialog from './OtherLibraryDialog'
 
 /**
@@ -46,9 +48,12 @@ function EmailDialog({
   const search = useMutation({
     mutationFn: librariesOf,
     onSuccess: (libraries, searched) => {
-      if (libraries.length) onFound(libraries[0], searched)
+      if (libraries.length === 1) onFound(libraries[0], searched)
+      else setChosen(libraries[0]?.scope ?? null)
     },
   })
+  const [chosen, setChosen] = useState<string | null>(null)
+  const found = search.data ?? []
   const nothing = search.data?.length === 0
   return createPortal(
     <ModalShell
@@ -75,7 +80,9 @@ function EmailDialog({
         className="space-y-3 text-body"
         onSubmit={(event) => {
           event.preventDefault()
-          search.mutate(email)
+          const library = found.find(({ scope }) => scope === chosen)
+          if (library) onFound(library, email)
+          else search.mutate(email)
         }}
       >
         <p>
@@ -104,6 +111,19 @@ function EmailDialog({
             />
           )}
         </Field>
+        {found.length > 1 ? (
+          <OptionCards
+            legend={t('This login had photos with several servers. Which ones?')}
+            name="library"
+            options={found.map(({ scope, photos, changed }) => ({
+              value: scope,
+              title: countPhotos(photos),
+              text: count(changed, '{n} with stars or edits', '{n} with stars or edits'),
+            }))}
+            value={chosen}
+            onChange={setChosen}
+          />
+        ) : null}
       </form>
     </ModalShell>,
     document.body

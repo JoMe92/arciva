@@ -24,7 +24,7 @@ Each photo that the backup of the app sends from the gallery of a phone SHALL be
 - **THEN** only the photo of that account is marked
 
 ### Requirement: Kinds of phone photos
-Phone photos SHALL be sorted into photo, screenshot, document, note and received picture, on the server. Rules and the model SHALL do that without sending the photos anywhere. Only with the AI functions and the consent for phone photos SHALL the AI set or correct the kind. A user SHALL be able to change the kind, and nothing SHALL change it back.
+Phone photos SHALL be sorted into photo, screenshot, document, note and received picture, on the server. Rules and the model SHALL do that without sending the photos anywhere. Only with the AI functions and the consent for phone photos SHALL the AI set or correct the kind. A user SHALL be able to change the kind, and nothing SHALL change it back by itself. Undo SHALL bring back what the AI or the user had said before.
 
 #### Scenario: Screenshot
 - **WHEN** the backup sends a file of the album "Screenshots"
@@ -37,6 +37,10 @@ Phone photos SHALL be sorted into photo, screenshot, document, note and received
 #### Scenario: Document on the screen
 - **WHEN** a screenshot shows a letter
 - **THEN** it stays a screenshot
+
+#### Scenario: Without screenshots and documents
+- **WHEN** a user filters the library by "Without screenshots and documents"
+- **THEN** it leaves out the screenshots and documents of the phone, and shows all other photos, also those without a kind
 
 #### Scenario: Photos from before
 - **WHEN** an account has phone photos from before there were kinds

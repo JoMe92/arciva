@@ -25,13 +25,22 @@ export function usePhotoKind({
         await refresh(ids)
       }
       const restore = async () => {
-        const groups = new Map<PhotoKind | null, string[]>()
+        const groups = new Map<string, { was: KindBefore; ids: string[] }>()
         for (const [id, was] of Object.entries(before)) {
-          // What Arciva found out before, it finds out again.
-          const value = was.by === 'user' ? was.kind : null
-          groups.set(value, [...(groups.get(value) ?? []), id])
+          // The rules and the model find it out again. The AI would have to be asked again.
+          const said = was.by === 'user' || was.by === 'ai'
+          const key = said ? `${was.by} ${was.kind}` : ''
+          const group = groups.get(key) ?? {
+            was: said ? was : { kind: null, by: null },
+            ids: [],
+          }
+          group.ids.push(id)
+          groups.set(key, group)
         }
-        for (const [value, group] of groups) await changePhotoKind(group, value)
+        for (const { was, ids: group } of groups.values())
+          await (was.by === 'ai'
+            ? changePhotoKind(group, was.kind, 'ai')
+            : changePhotoKind(group, was.kind))
         await refresh(ids)
       }
       const attempt = async (action: () => Promise<void>, message: string) => {

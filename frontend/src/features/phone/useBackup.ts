@@ -11,7 +11,7 @@ import {
   type BackupStatus,
   type RuleToSave,
 } from '../../shared/backup'
-import { lookAtGallery } from '../../shared/library'
+import { isProjectOnServer, lookAtGallery } from '../../shared/library'
 import { hasPlugin } from '../../shared/native'
 import { fetchPhonePhotos, PHONE_KEY } from '../../shared/phone'
 import { useAuth } from '../auth/AuthContext'
@@ -57,7 +57,15 @@ export function useBackupChange() {
 export function useSaveRule(refused: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (rule: RuleToSave) => saveRule(rule, refused),
+    mutationFn: async (rule: RuleToSave) => {
+      // One that was made without a connection. Told that it exists, the backup would believe that
+      // somebody has deleted it.
+      const projectExists =
+        rule.projectExists && rule.project
+          ? await isProjectOnServer(rule.project)
+          : rule.projectExists
+      return saveRule({ ...rule, projectExists }, refused)
+    },
     onSuccess: async ({ id }, rule) => {
       // An answer from before would show the old rules again.
       await queryClient.cancelQueries({ queryKey: BACKUP_KEY })

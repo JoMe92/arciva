@@ -174,6 +174,74 @@ async def _least(db: AsyncSession, asset: models.Asset, rule: Rule) -> PhoneCons
     return "yes"
 
 
+async def demanded_by_others(
+    db: AsyncSession, photos: Sequence[models.Asset]
+) -> dict[UUID, PhoneConsent]:
+    """What must go along if photos leave without the files that protect them here.
+
+    What a photo says about itself is not part of it: the user can still correct that.
+    """
+    if not photos or not await has_phone(db, photos[0].user_id):
+        return {}
+    found: dict[UUID, PhoneConsent] = {
+        photo.id: needs
+        for photo in photos
+        for needs in _ORDER
+        if photo.needs_consent == needs
+    }
+    depends = await _that_depend(db, photos[0].user_id, [photo.id for photo in photos])
+    for photo in photos:
+        if photo.id not in depends:
+            continue
+        rule = may_wait if photo.source == PHONE else may_see
+        needs = await _least(db, photo, rule)
+        if needs != "no" and needs != await _own(db, photo, rule):
+            found[photo.id] = needs
+    return found
+
+
+async def _that_depend(
+    db: AsyncSession, user_id: UUID, ids: Sequence[UUID]
+) -> set[UUID]:
+    """Those with another file of the shot, and merged ones. Most photos have neither, and
+    asking for each of a large project takes minutes."""
+    asset, other, merge = models.Asset, aliased(models.Asset), models.PhotoMerge
+    found: set[UUID] = set()
+    for start in range(0, len(ids), _BATCH):
+        batch = ids[start : start + _BATCH]
+        for query in (
+            select(asset.id)
+            .join(other, same_shot(asset, other))
+            .where(
+                asset.id.in_(batch), asset.user_id == user_id, other.user_id == user_id
+            ),
+            select(merge.asset_id).where(merge.asset_id.in_(batch)),
+        ):
+            rows = await db.scalars(query, execution_options=_WITH_REMOVED)
+            found.update(rows)
+    return found
+
+
+async def _own(db: AsyncSession, asset: models.Asset, rule: Rule) -> PhoneConsent:
+    """As `_least`, but only for what the photo says about itself."""
+    answers: tuple[PhoneConsent, ...] = ("no", "photos")
+    for consent in answers:
+        if await db.scalar(
+            select(models.Asset.id).where(models.Asset.id == asset.id, rule(consent)),
+            execution_options=_WITH_REMOVED,
+        ):
+            return consent
+    return "yes"
+
+
+async def demand(
+    db: AsyncSession, asset: models.Asset, needs: PhoneConsent | None
+) -> None:
+    """Keep what another server or account said about it. It never becomes less."""
+    if needs:
+        await _note(db, asset, needs)
+
+
 async def remember(
     db: AsyncSession, user_id: UUID, asset_ids: Collection[UUID], *, gone: bool
 ) -> None:

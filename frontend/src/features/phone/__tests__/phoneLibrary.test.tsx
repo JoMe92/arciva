@@ -206,3 +206,30 @@ it('asks about the library of another server until there is an answer', async ()
   await waitFor(() => expect(card).not.toBeInTheDocument())
   expect(count('photos', "scope = 'other account'")).toBe(1)
 })
+
+it('lets the user choose if a login had photos with several servers', async () => {
+  rated(ONE, {}, 'first account')
+  usedWith('before@example.com', 'first account')
+  rated(TWO, {}, 'second account')
+  phone.photo({ id: THREE, scope: 'second account' })
+  usedWith('before@example.com', 'second account')
+  show(<OtherLogin />)
+  fireEvent.click(screen.getByRole('button', { name: 'Take over photos of another login…' }))
+  fireEvent.change(screen.getByLabelText('Email of the other login'), {
+    target: { value: 'before@example.com' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+  fireEvent.click(await screen.findByRole('radio', { name: /2 photos/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+  const dialog = await screen.findByRole('dialog', { name: 'Photos of another server' })
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Take over' }))
+  await waitFor(() => expect(count('photos', "scope = 'server account'")).toBe(2))
+})
+
+it('says that deleted edits are gone for good', async () => {
+  rated(ONE, { state: 'old', replacedBy: THREE })
+  phone.photo({ id: THREE })
+  show(<PhoneQuestions />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Decide…' }))
+  expect(screen.getByRole('dialog')).toHaveTextContent('This cannot be undone.')
+})

@@ -87,6 +87,10 @@ export default function ReplacedDialog({
         <p className="text-footnote text-text-muted">
           {t('A crop may not fit any more. The photo in the gallery stays as it is.')}
         </p>
+        <p className="text-footnote text-text-muted">
+          <strong>{t('Delete edits')}</strong>:{' '}
+          {t('Stars and edits of before are gone for good. This cannot be undone.')}
+        </p>
         {settle.error ? (
           <p role="alert" className="field-error">
             {settle.error.message}

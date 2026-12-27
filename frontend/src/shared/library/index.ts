@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { askLibraryFirst } from '../api/send'
 import { hasPlugin, listenNative } from '../native'
-import { openOutbox, renamePhoto } from '../saving/outbox'
+import { leaveOutbox, openOutbox, renamePhoto } from '../saving/outbox'
 import type { OddPhoto } from './gallery'
 import type { Library } from './library'
 import type { ReplacedPhoto } from './replaced'
@@ -90,6 +90,8 @@ export function startLibrary() {
 export async function openLibrary(account: string, email?: string): Promise<void> {
   const found = await parts
   if (!found) return
+  // What waits of another account must not go out with the login of this one.
+  await leaveOutbox(account)
   try {
     setOpen(await found.open(account))
   } catch (error) {
@@ -128,6 +130,10 @@ export const sendLibrary = () => withLibrary(true, (found, lib) => found.sync(li
 
 /** After a change of the rules, or for a list that should be up to date. */
 export const lookAtGallery = () => withLibrary<void>(undefined, (found) => found.look())
+
+/** Whether the server has a project, as far as this phone knows. */
+export const isProjectOnServer = (id: string) =>
+  withLibrary(true, (found, lib) => found.isOnServer(lib, id))
 
 /** Changes that wait, by photo and project, with the reason. Those of the outbox are not here. */
 export const waitingChanges = () =>

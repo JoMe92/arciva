@@ -23,7 +23,7 @@ This happens once if the update prepares the database for faster lists. With 300
 ## Editing and export
 
 **My RAW photo looks different from the JPEG of the camera.**
-The look of the camera is not part of a RAW file. Choose it in the tool **Profile**, see [RAW photos](raw.md#choose-a-camera-profile).
+The look of the camera is not part of a RAW file. Choose it in the tool **Camera profile** of the part **Develop**, see [RAW photos](raw.md#choose-a-camera-profile).
 
 **Do my edits change the original?**
 No, the image stays as you imported it. Only stars, colours and picks are added to the details of the file, see [Rate photos](choosing.md#rate-photos).

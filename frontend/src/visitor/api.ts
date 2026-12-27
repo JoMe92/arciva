@@ -35,6 +35,8 @@ export type Gallery = {
   imprint?: string
   privacy?: string
   downloads: 'web' | 'full' | null
+  /** Until the next day, because much was loaded. */
+  downloads_paused?: boolean
   selection: boolean
   selection_limit?: number | null
   stars: boolean

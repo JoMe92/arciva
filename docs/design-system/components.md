@@ -33,6 +33,7 @@ All of them have a visible focus, a pressed state and a disabled state. Keep the
 | set a value on a scale | [Slider](#slider) |
 | write | [Field](#fields), built with `Field.tsx` |
 | read more about it | [Link to the guide](#link-to-the-guide) |
+| run a command in a terminal | [Command](#command) |
 | go somewhere else | [Navigation](#navigation), or a link. Never a button that looks like an action |
 | answer or fill in before it goes on | [Dialog](#dialog) |
 | go to a date in a long list | [Date handle](#date-handle) |
@@ -113,6 +114,10 @@ All of them have a visible focus, a pressed state and a disabled state. Keep the
 ## Link to the guide
 
 `HelpLink.tsx` leads to a page of the guide. The addresses are in `GUIDES` in `shared/help.ts` and nowhere else, so that a page that moves is changed in one place. In a sentence it is underlined; where it stands alone, such as in news above the page, it is a `button`. It opens beside Arciva and does not tell the website where Arciva runs. What somebody has to know to go on stands on the page itself, not behind the link.
+
+## Command
+
+`CommandToCopy.tsx` shows a command as it is, in a box, and **Copy command** below it. Only the command is copied, without the text around it. Where the browser offers no clipboard, because the page has no HTTPS, it selects the command and says so. Above it stands where to run it.
 
 ## Segments
 

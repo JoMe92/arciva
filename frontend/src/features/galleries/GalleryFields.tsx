@@ -3,6 +3,7 @@ import Field from '../../components/Field'
 import SegmentedChoice from '../../components/SegmentedChoice'
 import { t } from '../../shared/i18n'
 import { formatDate } from '../../shared/format'
+import { GalleryNeed } from './GalleryNeed'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const PERIODS = [7, 30, 90, 365]
@@ -18,6 +19,7 @@ export const formatDay = (iso: string) => formatDate(iso)
 export function GalleryFields({
   options,
   keptEnd,
+  photoIds,
   hasPassword = false,
   onHost = false,
   onChange,
@@ -27,6 +29,8 @@ export function GalleryFields({
   hasPassword?: boolean
   /** The gallery host can do more than this server. */
   onHost?: boolean
+  /** Of a new gallery, to say what it needs on the gallery host. */
+  photoIds?: string[]
   /** The end that the gallery has already. Undefined for a new one. */
   keptEnd?: string | null
   onChange: (options: GalleryOptions) => void
@@ -167,6 +171,13 @@ export function GalleryFields({
               : t('2048 pixels wide or high.')}
           </p>
         </div>
+      ) : null}
+      {onHost && photoIds?.length ? (
+        <GalleryNeed
+          photoIds={photoIds}
+          fullSize={options.downloads && !!options.full_size}
+          downloads={options.downloads}
+        />
       ) : null}
       <label className="flex min-h-control items-center gap-2.5 text-body">
         <input

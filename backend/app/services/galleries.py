@@ -10,6 +10,7 @@ import asyncio
 import hashlib
 import logging
 import shutil
+from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
@@ -45,6 +46,11 @@ _FULL_SETTINGS = schemas.ExportJobSettings(
     sharpening=schemas.ExportSharpening.LOW,
 )
 
+#: What a pixel of a copy needs in bytes. Photos with much detail, so that the estimate is
+#: rather too high: with 24 megapixels, about 60 photos in full size are 1 GB.
+_BYTES = {THUMB: 0.4, PREVIEW: 0.4, FULL: 0.6}
+_USUAL_SIZE = (6000, 4000)
+
 #: Galleries this process makes. One that is neither here nor complete was interrupted.
 _rendering: set[UUID] = set()
 
@@ -60,6 +66,25 @@ def status(gallery: models.Gallery) -> str:
     if gallery.id in _rendering:
         return "rendering"
     return "ready" if len(gallery.photos) == gallery.total else "failed"
+
+
+def estimate(
+    sizes: Iterable[tuple[int | None, int | None]], full_size: bool
+) -> tuple[int, int]:
+    """How many bytes copies of these photos need, and those of them to download."""
+    stored = downloads = 0.0
+    for width, height in sizes:
+        if not width or not height:
+            width, height = _USUAL_SIZE
+        copies = {
+            size: width * height * min(1, edge / max(width, height)) ** 2 * _BYTES[size]
+            for size, edge in ((THUMB, _THUMB_EDGE), (PREVIEW, _SETTINGS.long_edge))
+        }
+        if full_size:
+            copies[FULL] = width * height * _BYTES[FULL]
+        stored += sum(copies.values())
+        downloads += copies[FULL if full_size else PREVIEW]
+    return round(stored), round(downloads)
 
 
 def folder(storage: PosixStorage, gallery_id: UUID) -> Path:

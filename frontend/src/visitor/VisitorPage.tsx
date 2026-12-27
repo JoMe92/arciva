@@ -146,7 +146,11 @@ function Open({ visit, gallery }: { visit: Visit; gallery: Gallery }) {
                 {gallery.text}
               </p>
             ) : null}
-            {gallery.downloads ? (
+            {gallery.downloads && gallery.downloads_paused ? (
+              <p className="field-hint mt-5">
+                {t('Much was loaded today. You can download the photos again tomorrow.')}
+              </p>
+            ) : gallery.downloads ? (
               <a href={`${addressOf(token)}/download`} download className="btn btn--secondary mt-5">
                 <DownloadIcon className="h-4 w-4" />
                 {t('Download all photos')}

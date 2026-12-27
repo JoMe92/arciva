@@ -75,6 +75,8 @@ const texts: Texts = {
   '{n} photos': '{n} Fotos',
   'available until {date}': 'verfügbar bis {date}',
   'Download all photos': 'Alle Fotos herunterladen',
+  'Much was loaded today. You can download the photos again tomorrow.':
+    'Heute wurde viel geladen. Morgen kannst du die Fotos wieder herunterladen.',
   'Which photos': 'Welche Fotos',
   'Nothing selected yet. Tap the circle on a photo.':
     'Noch nichts ausgewählt. Tippe auf den Kreis an einem Foto.',

@@ -166,3 +166,11 @@ it('has all its texts in the one file that visitors load', () => {
   const used = [...own, ...shared].flatMap(textsOf)
   expect(used.filter((text) => !(text in texts))).toEqual([])
 })
+
+it('says that downloads pause, and shows the photos all the same', async () => {
+  answers['GET '] = () => json({ ...GALLERY, downloads_paused: true })
+  render(<VisitorPage token="secret" />)
+  expect(await screen.findByText(/download the photos again tomorrow/)).toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: /Download/ })).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Open photo 1' })).toBeInTheDocument()
+})

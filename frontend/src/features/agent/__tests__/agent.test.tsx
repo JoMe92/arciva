@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import de from '../../../locales/de'
-import type { AgentAnswer, AgentPlace, AgentTurn } from '../../../shared/api/agent'
+import type { AgentAnswer, AgentChat, AgentPlace, AgentTurn } from '../../../shared/api/agent'
 import { setTexts } from '../../../shared/i18n'
 import { ThemeProvider } from '../../../shared/theme'
 import { AI_KEY } from '../../ai/useAi'
@@ -14,6 +14,7 @@ import { DEFAULT_WIDTH, setAgentWidth } from '../agentSize'
 import {
   askInAgent,
   forgetRequests,
+  setAgentChat,
   setAgentOpen,
   setAgentSettings,
   setDraft,
@@ -45,6 +46,7 @@ const ANSWER: AgentAnswer = {
   undo: 'none',
   new_projects: [],
   kept: 0,
+  old: false,
 }
 const PLACE: AgentPlace = {
   page: null,
@@ -57,10 +59,34 @@ const PLACE: AgentPlace = {
 const turn = (changes: Partial<AgentTurn> = {}): AgentTurn => ({
   ...ANSWER,
   id: 't1',
+  chat_id: 'c1',
   request: 'Brighter, please',
   created_at: '2026-12-23T10:00:00Z',
   ...changes,
 })
+const chat = (changes: Partial<AgentChat> = {}): AgentChat => ({
+  id: 'c1',
+  title: 'Brighter, please',
+  project_id: null,
+  project_title: null,
+  archived: false,
+  created_at: '2026-12-23T10:00:00Z',
+  updated_at: '2026-12-23T10:00:00Z',
+  ...changes,
+})
+
+/** What the server keeps. A test can change it. */
+let server: {
+  chats: AgentChat[]
+  turns: Record<string, AgentTurn[]>
+  /** A version from before there were several chats. */
+  single: boolean
+  earlier: number
+}
+const PROJECTS = [
+  { id: 'p1', title: 'Forest' },
+  { id: 'p2', title: 'Sea' },
+]
 
 const AI = { company: 'Anthropic', enabled: true }
 
@@ -96,21 +122,67 @@ function Over() {
   return null
 }
 
+/** Shows the chat of an account whose only chat has these requests. */
 function show(turns: AgentTurn[] = [], answers: Record<string, unknown> = {}, over = false) {
+  server = { chats: turns.length ? [chat()] : [], turns: { c1: turns }, single: false, earlier: 0 }
+  return open(answers, over)
+}
+
+function open(answers: Record<string, unknown> = {}, over = false) {
   const calls: [string, unknown][] = []
   vi.stubGlobal('EventSource', Events)
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
-    const path = url.replace(/^https?:\/\/[^/]+/, '')
+    const [path] = url.replace(/^https?:\/\/[^/]+/, '').split('?')
+    const [, asked] = /^\/v1\/agent\/chats\/([^/]+)/.exec(path) ?? []
     // Asked for again after a few seconds. Without the AI, the assistant would disappear.
     if (path === '/v1/ai') return Response.json(AI)
-    if (!init?.method) return Response.json({ turns })
-    calls.push([
-      `${init.method} ${path}`,
-      typeof init.body === 'string' ? JSON.parse(init.body) : undefined,
-    ])
-    if (init.method === 'DELETE' || /:(stop|decide)$/.test(path))
+    if (path === '/v1/projects') return Response.json(PROJECTS)
+    if (!init?.method) {
+      if (path === '/v1/agent/turns') return Response.json({ turns: server.turns.c1 ?? [] })
+      if (server.single) return Response.json({ detail: 'Not Found' }, { status: 404 })
+      if (!asked) {
+        const at = Object.values(server.turns)
+          .flat()
+          .find(({ state }) => state === 'working')
+        const working = at ? { chat_id: at.chat_id, turn_id: at.id } : null
+        return Response.json({ chats: server.chats, working })
+      }
+      if (!server.chats.some(({ id }) => id === asked))
+        return Response.json({ detail: 'There is no such chat.' }, { status: 404 })
+      return Response.json({ turns: server.turns[asked] ?? [], earlier: server.earlier })
+    }
+    const body: unknown = typeof init.body === 'string' ? JSON.parse(init.body) : undefined
+    calls.push([`${init.method} ${path}`, body])
+    if (init.method === 'DELETE') {
+      server.chats = server.chats.filter(({ id }) => id !== asked)
       return new Response(null, { status: 204 })
-    return Response.json(answers[path] ?? turn())
+    }
+    if (/:(stop|decide)$/.test(path)) return new Response(null, { status: 204 })
+    if (init.method === 'PATCH') {
+      const { project_id, ...change } = body as Partial<AgentChat>
+      const project = PROJECTS.find(({ id }) => id === project_id)
+      const place =
+        project_id === undefined ? {} : { project_id, project_title: project?.title ?? null }
+      server.chats = server.chats.map((old) =>
+        old.id === asked ? { ...old, ...change, ...place } : old
+      )
+      return Response.json(server.chats.find(({ id }) => id === asked))
+    }
+    if (path in answers) return Response.json(answers[path])
+    if (path !== '/v1/agent/turns') return Response.json(turn())
+    const { id, chat_id = 'c1', text, context } = body as {
+      id: string
+      chat_id?: string
+      text: string
+      context: { project_id?: string }
+    }
+    const made = turn({ id, chat_id, request: text })
+    server.turns[chat_id] = [...(server.turns[chat_id] ?? []), made]
+    if (!server.chats.some((known) => known.id === chat_id))
+      server.chats.unshift(
+        chat({ id: chat_id, title: text, project_id: context.project_id ?? null })
+      )
+    return Response.json(made)
   })
   setAgentOpen(true)
   const client = new QueryClient()
@@ -217,6 +289,7 @@ describe('Assistant', () => {
         'POST /v1/agent/turns',
         {
           id: expect.any(String),
+          chat_id: expect.any(String),
           text: 'Brighter, please',
           context: { project_id: 'p1', photo_id: 'a1' },
           pictures: [],
@@ -261,9 +334,10 @@ describe('Assistant', () => {
     const calls = show()
     const field = await screen.findByLabelText('Your request')
     const online = fetch
+    const lost: { id: string }[] = []
     vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
-      const response = await online(url, init)
-      if (init?.method !== 'POST') return response
+      if (init?.method !== 'POST') return online(url, init)
+      lost.push(JSON.parse(init.body as string) as { id: string })
       throw new TypeError('Failed to fetch')
     })
     fireEvent.change(field, { target: { value: 'Create a project' } })
@@ -272,26 +346,26 @@ describe('Assistant', () => {
     vi.stubGlobal('fetch', online)
     fireEvent.click(again)
     await screen.findByRole('button', { name: 'Stop' })
-    const [first, second] = calls.map(([, body]) => body as { id: string })
-    expect(first.id).toMatch(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/)
-    expect(second).toEqual(first)
+    expect(lost[0].id).toMatch(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/)
+    // Into the same chat as well.
+    expect(calls).toEqual([['POST /v1/agent/turns', lost[0]]])
   })
 
   it('finds a request that had arrived although its answer got lost', async () => {
-    const turns: AgentTurn[] = []
-    show(turns)
+    show()
     const field = await screen.findByLabelText('Your request')
     const online = fetch
     vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
-      if (init?.method !== 'POST') return online(url, init)
-      const { id, text } = JSON.parse(init.body as string) as { id: string; text: string }
-      turns.push(turn({ id, request: text }))
+      // The server does what it is asked to, and begins the chat with it.
+      const response = await online(url, init)
+      if (init?.method !== 'POST') return response
       throw new TypeError('Failed to fetch')
     })
     fireEvent.change(field, { target: { value: 'Create a project' } })
     fireEvent.keyDown(field, { key: 'Enter' })
     expect(await screen.findByRole('button', { name: 'Stop' })).toBeInTheDocument()
-    expect(screen.getAllByText('Create a project')).toHaveLength(1)
+    // Once as the request. The chat has its name from it as well.
+    expect(screen.getAllByText('Create a project', { selector: 'p' })).toHaveLength(1)
     expect(screen.queryByText(/^Not sent/)).toBeNull()
   })
 
@@ -323,6 +397,7 @@ describe('Assistant', () => {
       'POST /v1/agent/turns',
       {
         id: expect.any(String),
+        chat_id: expect.any(String),
         text: 'Give my photo the look of this picture',
         context: { project_id: 'p1', photo_id: 'a1' },
         pictures: ['e1'],
@@ -413,14 +488,16 @@ describe('Assistant', () => {
 
   it('understands a server that is older than the app of the phone', async () => {
     const old = (changes: Partial<AgentTurn>) => {
-      const { outcome, left, changed: number, ...known } = turn(changes)
-      void [outcome, left, number]
+      const { outcome, left, changed: number, chat_id, old: tooOld, ...known } = turn(changes)
+      void [outcome, left, number, chat_id, tooOld]
       return known as AgentTurn
     }
-    const calls = show([
+    const turns = [
       old({ id: 't0', state: 'done', text: 'It is brighter.' }),
       old({ steps: [{ label: 'Looked at a photo', state: 'done' }] }),
-    ])
+    ]
+    server = { chats: [], turns: { c1: turns }, single: true, earlier: 0 }
+    const calls = open()
     expect(await screen.findByText('It is brighter.')).toBeInTheDocument()
     const text = 'Move 2 photos to the trash?'
     const photos = [...'ab'].map((id) => ({ id, project_id: null }))
@@ -463,15 +540,6 @@ describe('Assistant', () => {
     expect(await screen.findByText(/One change stays/)).toBeTruthy()
     expect(calls).toEqual([[`POST ${path}`, {}]])
     expect(changed).toHaveBeenCalled()
-  })
-
-  it('asks before a new chat takes the way to undo away', async () => {
-    const calls = show([turn({ state: 'done', undo: 'possible' })])
-    fireEvent.click(await screen.findByRole('button', { name: 'New chat' }))
-    const dialog = within(screen.getByRole('dialog', { name: 'Start a new chat?' }))
-    expect(calls).toHaveLength(0)
-    fireEvent.click(dialog.getByRole('button', { name: 'New chat' }))
-    await waitFor(() => expect(calls.map(([call]) => call)).toEqual(['DELETE /v1/agent/turns']))
   })
 
   it('shows an answer as plain text, without pictures or links', async () => {
@@ -645,5 +713,237 @@ describe('Assistant', () => {
     dialog.remove()
     fireEvent.keyDown(document.body, { key: 'a' })
     expect(await screen.findByLabelText('Your request')).toBeTruthy()
+  })
+
+  describe('with several chats', () => {
+    const DONE = turn({ state: 'done', text: 'It is brighter.' })
+    const chats = () => fireEvent.click(screen.getByRole('button', { name: /^Chats/ }))
+    const choose = (title: string, action: string) => {
+      fireEvent.click(screen.getByRole('button', { name: `Actions for ${title}` }))
+      fireEvent.click(screen.getByRole('menuitem', { name: action }))
+    }
+
+    it('begins a new chat and keeps the one before', async () => {
+      const calls = show([DONE])
+      expect(await screen.findByText('It is brighter.')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'New chat' }))
+      expect(await screen.findByText(/go to Anthropic/)).toBeInTheDocument()
+      expect(screen.queryByText('It is brighter.')).toBeNull()
+      // Nothing is new about a chat without a request.
+      expect(screen.queryByRole('button', { name: 'New chat' })).toBeNull()
+      expect(calls).toEqual([])
+      const field = screen.getByLabelText('Your request')
+      fireEvent.change(field, { target: { value: 'Sort my photos' } })
+      fireEvent.keyDown(field, { key: 'Enter' })
+      await screen.findByRole('button', { name: 'Stop' })
+      const [[route, body]] = calls as [string, { chat_id: string }][]
+      expect(route).toBe('POST /v1/agent/turns')
+      expect(body.chat_id).toMatch(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/)
+      // Both are in the list, the one that was used last first.
+      chats()
+      const titles = screen
+        .getAllByRole('listitem')
+        .map((row) => row.querySelector('.font-semibold')?.textContent)
+      expect(titles).toEqual(['Sort my photos', 'Brighter, please'])
+      expect(screen.getByText('Working…')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: /^Brighter, please/ }))
+      expect(await screen.findByText('It is brighter.')).toBeInTheDocument()
+      expect(calls).toHaveLength(1)
+    })
+
+    it('keeps what is written with its chat', async () => {
+      show([DONE])
+      const field = (await screen.findByLabelText('Your request')) as HTMLTextAreaElement
+      fireEvent.change(field, { target: { value: 'And the others' } })
+      fireEvent.click(screen.getByRole('button', { name: 'New chat' }))
+      expect(field.value).toBe('')
+      fireEvent.change(field, { target: { value: 'Something new' } })
+      chats()
+      fireEvent.click(await screen.findByRole('button', { name: /^Brighter, please/ }))
+      expect(field.value).toBe('And the others')
+    })
+
+    it('opens the chat that was used last, also on a device that knows none', async () => {
+      server = {
+        chats: [chat({ id: 'c2', title: 'Sort my photos' }), chat()],
+        turns: { c1: [DONE], c2: [turn({ id: 't2', chat_id: 'c2', state: 'done', text: 'Sorted.' })] },
+        single: false,
+        earlier: 0,
+      }
+      open()
+      expect(await screen.findByText('Sorted.')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Chats (Sort my photos)' })).toBeInTheDocument()
+      cleanup()
+      // This device was in the other one.
+      act(() => setAgentChat('c1'))
+      open()
+      expect(await screen.findByText('It is brighter.')).toBeInTheDocument()
+      cleanup()
+      // One that was deleted elsewhere, or belongs to another account.
+      act(() => setAgentChat('gone'))
+      open()
+      expect(await screen.findByText('Sorted.')).toBeInTheDocument()
+    })
+
+    it('lists the chats of the open project first, and those in the archive apart', async () => {
+      server = {
+        chats: [
+          chat({ id: 'c4', title: 'Beach', project_id: 'p2', project_title: 'Sea' }),
+          chat({ id: 'c3', title: 'Anything' }),
+          chat({ id: 'c2', title: 'Old one', archived: true }),
+          chat({ title: 'Trees', project_id: 'p1', project_title: 'Forest' }),
+        ],
+        turns: { c1: [DONE] },
+        single: false,
+        earlier: 0,
+      }
+      const calls = open()
+      await screen.findByLabelText('Your request')
+      chats()
+      const titles = () =>
+        screen
+          .getAllByRole('list')
+          // The entry of the archive is a list without a name.
+          .filter((list) => list.getAttribute('aria-label'))
+          .map((list) => [
+            list.getAttribute('aria-label'),
+            ...within(list)
+              .getAllByRole('listitem')
+              .map((row) => row.querySelector('.font-semibold')?.textContent),
+          ])
+      expect(titles()).toEqual([
+        ['In this project', 'Trees'],
+        ['Sea', 'Beach'],
+        ['Without a project', 'Anything'],
+      ])
+      choose('Anything', 'Archive')
+      await waitFor(() => expect(titles()).toHaveLength(2))
+      expect(calls).toEqual([['PATCH /v1/agent/chats/c3', { archived: true }]])
+      fireEvent.click(screen.getByRole('button', { name: /^Archived chats/ }))
+      expect(screen.getByRole('button', { name: /^Old one/ })).toBeInTheDocument()
+      // It can be read there, and goes on once it is back.
+      fireEvent.click(screen.getByRole('button', { name: /^Anything/ }))
+      expect(await screen.findByText('This chat is in the archive.')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Unarchive' }))
+      await waitFor(() => expect(screen.queryByText('This chat is in the archive.')).toBeNull())
+      expect(calls[1]).toEqual(['PATCH /v1/agent/chats/c3', { archived: false }])
+    })
+
+    it('renames a chat and puts it into a project', async () => {
+      const calls = show([DONE])
+      await screen.findByText('It is brighter.')
+      chats()
+      choose('Brighter, please', 'Rename…')
+      const rename = within(screen.getByRole('dialog', { name: 'Rename chat' }))
+      fireEvent.change(rename.getByLabelText('Name'), { target: { value: ' Evening light ' } })
+      fireEvent.click(rename.getByRole('button', { name: 'Rename' }))
+      expect(await screen.findByRole('button', { name: /^Evening light/ })).toBeInTheDocument()
+      choose('Evening light', 'Move to a project…')
+      const move = within(await screen.findByRole('dialog', { name: 'Project of the chat' }))
+      await move.findByRole('option', { name: 'Sea' })
+      fireEvent.change(move.getByLabelText('Project'), { target: { value: 'p2' } })
+      fireEvent.click(move.getByRole('button', { name: 'Save' }))
+      expect(await screen.findByRole('list', { name: 'Sea' })).toBeInTheDocument()
+      expect(calls).toEqual([
+        ['PATCH /v1/agent/chats/c1', { title: 'Evening light' }],
+        ['PATCH /v1/agent/chats/c1', { project_id: 'p2' }],
+      ])
+    })
+
+    it('deletes a chat only after saying what stays', async () => {
+      const calls = show([DONE])
+      await screen.findByText('It is brighter.')
+      chats()
+      choose('Brighter, please', 'Delete…')
+      const dialog = within(screen.getByRole('dialog', { name: 'Delete chat' }))
+      expect(dialog.getByText(/changed in your photos stays, and can then no longer be undone/))
+        .toBeInTheDocument()
+      expect(calls).toEqual([])
+      fireEvent.click(dialog.getByRole('button', { name: 'Delete' }))
+      expect(await screen.findByText(/^No chats yet/)).toBeInTheDocument()
+      expect(calls).toEqual([['DELETE /v1/agent/chats/c1', undefined]])
+      // Whoever goes on writes into a new one.
+      fireEvent.click(screen.getByRole('button', { name: 'Chats' }))
+      expect(await screen.findByText(/go to Anthropic/)).toBeInTheDocument()
+    })
+
+    it('says in which chat it works, and takes no second request meanwhile', async () => {
+      server = {
+        chats: [chat(), chat({ id: 'c2', title: 'Sort my photos' })],
+        turns: { c1: [DONE], c2: [turn({ id: 't2', chat_id: 'c2', request: 'Sort my photos' })] },
+        single: false,
+        earlier: 0,
+      }
+      act(() => setAgentChat('c1'))
+      const calls = open()
+      // Whoever opens the assistant while it works sees that first.
+      expect(await screen.findByText('Thinking…')).toBeInTheDocument()
+      chats()
+      fireEvent.click(screen.getByRole('button', { name: /^Brighter, please/ }))
+      expect(await screen.findByText('It is brighter.')).toBeInTheDocument()
+      expect(screen.getByText('The assistant is working in another chat.')).toBeInTheDocument()
+      const field = screen.getByLabelText('Your request')
+      fireEvent.change(field, { target: { value: 'And darker' } })
+      fireEvent.keyDown(field, { key: 'Enter' })
+      expect(calls).toEqual([])
+      expect(field).toHaveProperty('value', 'And darker')
+      fireEvent.click(screen.getByRole('button', { name: 'Go to that chat' }))
+      expect(await screen.findByText('Thinking…')).toBeInTheDocument()
+      // The other chat does not follow where the answer leads.
+      chats()
+      fireEvent.click(screen.getByRole('button', { name: /^Brighter, please/ }))
+      const place = { ...PLACE, project_id: 'p9' }
+      await Events.last.say({ state: 'done', text: 'Sorted.', open: place })
+      expect(screen.getByTestId('path').textContent).toBe('/')
+      expect(screen.queryByText('The assistant is working in another chat.')).toBeNull()
+    })
+
+    it('says how many earlier requests a long chat leaves out, and what is too old', async () => {
+      server = {
+        chats: [chat()],
+        turns: { c1: [turn({ state: 'stopped', left: 5, undo: 'expired', old: true })] },
+        single: false,
+        earlier: 12,
+      }
+      open()
+      expect(await screen.findByText('12 earlier requests are not shown.')).toBeInTheDocument()
+      expect(screen.getByText('This answer is too old to be undone.')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+    })
+
+    it('says that a new chat deletes the old one on a server that keeps only one', async () => {
+      server = { chats: [], turns: { c1: [DONE] }, single: true, earlier: 0 }
+      const calls = open()
+      expect(await screen.findByText('It is brighter.')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /^Chats/ })).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: 'New chat' }))
+      const dialog = within(screen.getByRole('dialog', { name: 'Start a new chat?' }))
+      expect(dialog.getByText(/a new chat deletes this one/)).toBeInTheDocument()
+      expect(calls).toEqual([])
+      fireEvent.click(dialog.getByRole('button', { name: 'Delete and start anew' }))
+      expect(await screen.findByText(/go to Anthropic/)).toBeInTheDocument()
+      expect(calls).toEqual([['DELETE /v1/agent/turns', undefined]])
+      const field = screen.getByLabelText('Your request')
+      fireEvent.change(field, { target: { value: 'Brighter, please' } })
+      fireEvent.keyDown(field, { key: 'Enter' })
+      await screen.findByRole('button', { name: 'Stop' })
+      expect(calls[1][1]).not.toHaveProperty('chat_id')
+    })
+
+    it('is all there in German', async () => {
+      setTexts(de.texts, de.fromServer)
+      show([DONE])
+      await screen.findByText('It is brighter.')
+      fireEvent.click(screen.getByRole('button', { name: 'Chats (Brighter, please)' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Aktionen für Brighter, please' }))
+      const names = screen.getAllByRole('menuitem').map(({ textContent }) => textContent)
+      expect(names).toEqual([
+        'Umbenennen…',
+        'In ein Projekt verschieben…',
+        'Archivieren',
+        'Löschen…',
+      ])
+    })
   })
 })

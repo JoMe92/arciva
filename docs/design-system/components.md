@@ -397,6 +397,7 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 
 - `agentSize.ts` keeps the width and gives it to the styles. `index.css` turns it into `--agent-beside` and `--agent-below`, the room the chat takes at the right and at the bottom.
 - `.app-screen` ends above the chat by itself. A page that scrolls as a whole has `.app-page` instead. What is fixed to the screen but belongs to the page has the class `.beside-agent`, or `.above-agent` if it has the full width, such as a navigation.
+- `AgentChats.tsx` is the list of the chats, in the place of the conversation. The name of the chat in the header opens it. It is built from groups with a title (`groupChats`): the open project, the other projects, the rest. A row has the title, the time of the last request, and an `OverflowMenu` for rename, project, archive and delete; what needs a field or a second look is a `ModalShell`. It has to fit into 320 px.
 - A page has to work in half of a screen of 1024 px, and in half of the height of a phone. `useRoomBesideAgent` tells the width that is left, and `useNarrowPage` when a header has to show icons instead of names.
 
 ## Controls on photos

@@ -212,6 +212,15 @@ To compare a series, it measures the finished photos: brightness, contrast, lost
 
 You can close the chat during a long task. A dot on its button shows when it is done.
 
+**Several chats:** **New chat** begins another conversation and keeps the ones before. The name of the chat at the top opens the list of all chats, the one you used last first. A chat is named after its first request.
+
+- **Projects:** a chat that begins while a project is open belongs to this project, and the list shows the chats of the open project first. **Move to a project…** changes that. It only sorts the list: a request is always about the page that is open.
+- **Rename…** gives a chat another name.
+- **Archive** takes a chat out of the list. **Archived chats** shows them: you can read them there, and **Unarchive** puts one into the list again.
+- **Delete…** removes a chat with its requests and example pictures. What the assistant changed in your photos stays, and can then no longer be undone from the chat.
+
+The assistant remembers a conversation only in its own chat, and works on one request at a time. If it works in another chat, the chat says so and leads you there.
+
 **Many photos:** you can ask for thousands at once, for example "Edit all photos with 4 stars or more." The step shows how many are done, and you can use Arciva meanwhile. If the work is interrupted, the chat says how many photos were changed and how many are left. **Continue** goes on with exactly these, even after a restart of the server.
 
 **Whose stars?** If some of these photos only have stars that the AI suggested, the assistant asks first. It tells you how many photos you rated yourself, and you choose between all photos and only yours.
@@ -224,7 +233,7 @@ In the **Looks** tool, **By the assistant** has two shortcuts for this: **Match 
 
 ![The assistant asks before it moves two photos to the trash](images/ai-task.webp "The question shows the photos. Without an answer, nothing changes.")
 
-- You see each step, can stop at any time, and undo everything an answer changed at once.
+- You see each step, can stop at any time, and undo everything an answer changed at once. This works for your newest 30 answers. An older one says that it is too old to be undone.
 - It asks before it moves photos to the trash, removes them from a project, or changes more than 50.
 - It cannot delete anything for good, import from your device, change accounts or passwords, or reach the internet or your other files.
 - It only uses the normal editing tools. It never generates pictures or changes the original image.

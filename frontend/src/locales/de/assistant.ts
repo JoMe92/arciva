@@ -7,9 +7,6 @@ const texts: Texts = {
   Assistant: 'Assistent',
   'Set up the assistant': 'Assistenten einrichten',
   // features/agent/AgentPanel.tsx
-  'Start a new chat?': 'Neuen Chat beginnen?',
-  'This conversation is deleted, and with it the buttons that undo what the assistant changed. The changes stay.':
-    'Diese Unterhaltung wird gelöscht, und mit ihr die Knöpfe, die Änderungen des Assistenten rückgängig machen. Die Änderungen bleiben.',
   '{n} steps': '{n} Schritte',
   '{n} step': '{n} Schritt',
   'Make these photos a bit brighter': 'Mach diese Fotos etwas heller',
@@ -38,6 +35,18 @@ const texts: Texts = {
   'Give my photo the look of this picture': 'Gib meinem Foto den Look dieses Bildes',
   'New chat': 'Neuer Chat',
   'Half of the screen': 'Halber Bildschirm',
+  Chats: 'Chats',
+  'One earlier request is not shown.': 'Eine ältere Anfrage wird nicht angezeigt.',
+  '{n} earlier requests are not shown.': '{n} ältere Anfragen werden nicht angezeigt.',
+  'This chat is in the archive.': 'Dieser Chat ist im Archiv.',
+  'The assistant is working in another chat.': 'Der Assistent arbeitet in einem anderen Chat.',
+  'Go to that chat': 'Zu diesem Chat',
+  'Start a new chat?': 'Neuen Chat anfangen?',
+  'Delete and start anew': 'Löschen und neu anfangen',
+  'This server keeps one chat only, so a new chat deletes this one. What the assistant changed in your photos stays, and can then no longer be undone from the chat.':
+    'Dieser Server kennt nur einen Chat, deshalb löscht ein neuer Chat diesen. Was der Assistent an deinen Fotos geändert hat, bleibt und lässt sich dann nicht mehr über den Chat rückgängig machen.',
+  'This answer is too old to be undone.':
+    'Diese Antwort ist zu alt, um sie rückgängig zu machen.',
   'Close assistant': 'Assistenten schließen',
   'About: {label}': 'Es geht um: {label}',
   'Questions about this photo': 'Fragen zu diesem Foto',
@@ -75,6 +84,24 @@ const texts: Texts = {
   'Undo removes the {length} new projects, with everything you did in them since.':
     'Dabei werden die {length} neuen Projekte entfernt, mit allem, was du seitdem darin gemacht hast.',
   'Undoing…': 'Wird rückgängig gemacht…',
+  // features/agent/AgentChats.tsx
+  'In this project': 'In diesem Projekt',
+  'Without a project': 'Ohne Projekt',
+  'Working… ¦ the assistant': 'Arbeitet…',
+  'Move to a project…': 'In ein Projekt verschieben…',
+  'Back to the chats': 'Zurück zu den Chats',
+  'Archived chats': 'Archivierte Chats',
+  'The archive is empty.': 'Das Archiv ist leer.',
+  'No chats yet. Your first request begins one.':
+    'Noch keine Chats. Deine erste Anfrage beginnt einen.',
+  'Rename chat': 'Chat umbenennen',
+  'Project of the chat': 'Projekt des Chats',
+  'Delete chat': 'Chat löschen',
+  'No project': 'Kein Projekt',
+  'This only says where the list shows the chat. A request is always about the page that is open.':
+    'Das legt nur fest, wo die Liste den Chat zeigt. Eine Anfrage bezieht sich immer auf die Seite, die gerade offen ist.',
+  'Its requests and example pictures are deleted. What the assistant changed in your photos stays, and can then no longer be undone from this chat.':
+    'Seine Anfragen und Beispielbilder werden gelöscht. Was der Assistent an deinen Fotos geändert hat, bleibt und lässt sich dann nicht mehr über diesen Chat rückgängig machen.',
   // features/agent/AgentPhotos.tsx
   'Show {more} more photos': '{more} weitere Fotos anzeigen',
   'Open {name}': '{name} öffnen',

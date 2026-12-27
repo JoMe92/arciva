@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from uuid import uuid4
 
 from sqlalchemy import Connection, func, inspect, select, text
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -97,7 +98,7 @@ ADDED_COLUMNS = {
     "asset_metadata_states": ("rating_basis", "marked_at", "edited_at"),
     "export_jobs": ("skipped", "home_state"),
     "photo_scans": ("faces_wait_since", "people_look"),
-    "agent_turns": ("memory",),
+    "agent_turns": ("memory", "chat_id"),
 }
 
 
@@ -233,6 +234,43 @@ def _allow_exports_without_project(conn: Connection) -> None:
     logger.info("ensure_base_schema: exports no longer need a project")
 
 
+def _give_requests_a_chat(conn: Connection) -> None:
+    """Earlier versions had one chat for each account. Its requests stay together, as
+    the first chat of the account."""
+    from .services.agent_chats import title_of
+
+    turns = Base.metadata.tables["agent_turns"]
+    chats = Base.metadata.tables["agent_chats"]
+    rows = conn.execute(
+        select(turns.c.user_id, turns.c.request, turns.c.created_at)
+        .where(turns.c.chat_id.is_(None))
+        .order_by(turns.c.created_at)
+    ).all()
+    first: dict = {}
+    last: dict = {}
+    for user_id, request, asked_at in rows:
+        first.setdefault(user_id, (request, asked_at))
+        last[user_id] = asked_at
+    for user_id, (request, asked_at) in first.items():
+        chat_id = uuid4()
+        conn.execute(
+            chats.insert().values(
+                id=chat_id,
+                user_id=user_id,
+                title=title_of(request),
+                created_at=asked_at,
+                updated_at=last[user_id],
+            )
+        )
+        conn.execute(
+            turns.update()
+            .where(turns.c.user_id == user_id, turns.c.chat_id.is_(None))
+            .values(chat_id=chat_id)
+        )
+    if first:
+        logger.info("ensure_base_schema: %s chats from earlier versions", len(first))
+
+
 def _add_missing_indexes(conn: Connection) -> None:
     """`create_all` skips the indexes of tables that already exist."""
     for name in REPLACED_INDEXES:
@@ -303,6 +341,7 @@ async def _create_base_schema(engine: AsyncEngine) -> None:
         await conn.run_sync(_lock_schema)
         await conn.run_sync(Base.metadata.create_all)
         await conn.run_sync(_add_missing_columns)
+        await conn.run_sync(_give_requests_a_chat)
         await conn.run_sync(_allow_exports_without_project)
         await conn.run_sync(_add_missing_indexes)
         # After the indexes, which make this fast.

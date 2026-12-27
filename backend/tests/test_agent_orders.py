@@ -632,11 +632,12 @@ async def test_changes_are_taken_back_only_once(chat, library, monkeypatch):
     monkeypatch.setattr(agent_orders, "take_back", slowly)
     first = asyncio.create_task(chat.client.post(f"{path}:undo"))
     await begun.wait()
+    chat_id = (await chat.client.get("/v1/agent/turns")).json()["turns"][0]["chat_id"]
     for request in (
         chat.client.post(f"{path}:undo"),
         chat.client.post(f"{path}:continue"),
         chat.client.post("/v1/agent/turns", json={"text": "Work"}),
-        chat.client.delete("/v1/agent/turns"),
+        chat.client.delete(f"/v1/agent/chats/{chat_id}"),
     ):
         refused = await request
         assert refused.status_code == 409
@@ -650,10 +651,10 @@ async def test_changes_are_taken_back_only_once(chat, library, monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_answers_that_nobody_sees_any_more_go(
+async def test_old_answers_keep_their_words_but_cannot_be_taken_back(
     chat, library, monkeypatch, TestSessionLocal
 ):
-    monkeypatch.setattr(agent, "SHOWN_TURNS", 2)
+    monkeypatch.setattr(agent, "UNDO_TURNS", 2)
     async with TestSessionLocal() as db:
         other = models.User(email=f"{uuid.uuid4()}@example.com", password_hash="x")
         db.add(other)
@@ -669,14 +670,37 @@ async def test_answers_that_nobody_sees_any_more_go(
             rows = rows.where(order.turn_id == uuid.UUID(path.rsplit("/", 1)[1]))
             return await db.scalar(select(func.count()).select_from(rows.subquery()))
 
+    async def first():
+        turns = (await chat.client.get(f"/v1/agent/chats/{own}/turns")).json()["turns"]
+        return next(turn for turn in turns if path.endswith(turn["id"]))
+
     path = await chat.ask(FOUR_STARS, EDIT)
+    own = (await chat.client.get("/v1/agent/chats")).json()["chats"][0]["id"]
     await chat.decide(path)
     await chat.end(path)
     await chat.end(await chat.ask())
     assert await orders() == 60
-    await chat.end(await chat.ask())
+    assert ((await first())["undo"], (await first())["old"]) == ("possible", False)
+    # The third request is in another chat. The number counts for the account.
+    body = {"text": "Work", "chat_id": str(uuid.uuid4())}
+    other_chat = await chat.client.post("/v1/agent/turns", json=body)
+    await chat.end(f"/v1/agent/turns/{other_chat.json()['id']}")
     assert await orders() == 0
-    assert (await chat.client.post(f"{path}:undo")).status_code == 404
+    old = await first()
+    assert (old["undo"], old["old"], old["left"]) == ("expired", True, 0)
+    # What it said and did is still there.
+    assert old["steps"] and old["changed"] == 60 and old["request"] == "Work"
+    refused = await chat.client.post(f"{path}:undo")
+    assert refused.json()["detail"] == "There is nothing to take back."
+    async with TestSessionLocal() as db:
+        row = await db.get(models.AgentTurn, uuid.UUID(old["id"]))
+        assert (
+            row.undo == []
+            and await db.scalar(
+                select(models.AgentTurn.memory).where(models.AgentTurn.id == row.id)
+            )
+            is None
+        )
     # The changes stay, and so do the answers of others.
     assert len(await library.exposures()) == 60
     async with TestSessionLocal() as db:

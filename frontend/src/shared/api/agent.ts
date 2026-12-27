@@ -1,6 +1,6 @@
 import { withPermission } from '../mobileData'
 import { requireBase } from './base'
-import { errorFrom, request } from './request'
+import { errorFrom, request, type RequestError } from './request'
 import { send } from './send'
 
 export type AgentPhoto = { id: string; project_id: string | null }
@@ -57,14 +57,49 @@ export type AgentAnswer = {
   outcome: string[]
   /** Counts up whenever photos or projects were changed. */
   changes: number
-  undo: 'none' | 'possible' | 'done'
+  /** "expired": too old, and what was needed to take it back is gone. */
+  undo: 'none' | 'possible' | 'done' | 'expired'
   /** Taking it back removes these new projects. */
   new_projects: string[]
   /** After it was taken back: what somebody has changed again since. */
   kept: number
+  /** Too old to go on with. */
+  old: boolean
 }
 
-export type AgentTurn = AgentAnswer & { id: string; request: string; created_at: string }
+export type AgentTurn = AgentAnswer & {
+  id: string
+  /** Null from a server that knows one chat only. */
+  chat_id: string | null
+  request: string
+  created_at: string
+}
+
+export type AgentChat = {
+  id: string
+  title: string
+  /** Where the list shows the chat. Its requests are about the page that is open. */
+  project_id: string | null
+  project_title: string | null
+  archived: boolean
+  created_at: string
+  /** When the last request was asked. */
+  updated_at: string
+}
+
+export type AgentChats = {
+  chats: AgentChat[]
+  /** The request the assistant works on. An account has one at a time. */
+  working: { chat_id: string; turn_id: string } | null
+  /** The server is an earlier version, with one chat that "New chat" deletes. */
+  single: boolean
+}
+
+export type AgentTurns = {
+  turns: AgentTurn[]
+  /** Older requests of the chat that are not in the list. */
+  earlier: number
+}
 
 /** What the user sees while asking. */
 export type AgentContext = {
@@ -78,9 +113,14 @@ const post = <T>(url: string, body: unknown = {}) =>
   request<T>(url, { method: 'POST', body: JSON.stringify(body) })
 
 /** The phone apps bring this page along, so the server can be an earlier version. */
-type FromServer<T extends AgentAnswer> = Omit<T, 'question' | 'left' | 'outcome'> & {
+type FromServer<T extends AgentAnswer> = Omit<
+  T,
+  'question' | 'left' | 'outcome' | 'old' | 'chat_id'
+> & {
   left?: number
   outcome?: string[]
+  old?: boolean
+  chat_id?: string | null
   question:
     | (Omit<AgentQuestion, 'sentences' | 'choices' | 'photo_count'> & {
         text: string
@@ -94,6 +134,7 @@ const complete = <T extends AgentAnswer>({ question, ...answer }: FromServer<T>)
   ({
     left: 0,
     outcome: [],
+    old: false,
     ...answer,
     question: question && {
       sentences: [question.text],
@@ -102,21 +143,59 @@ const complete = <T extends AgentAnswer>({ question, ...answer }: FromServer<T>)
       ...question,
     },
   }) as unknown as T
-const turnFrom = (answer: Promise<FromServer<AgentTurn>>) => answer.then(complete<AgentTurn>)
+const whole = (from: FromServer<AgentTurn>): AgentTurn => {
+  const turn = complete<AgentTurn>(from)
+  return { ...turn, chat_id: turn.chat_id ?? null }
+}
+const turnFrom = (answer: Promise<FromServer<AgentTurn>>) => answer.then(whole)
 
-export const getTurns = () =>
-  request<{ turns: FromServer<AgentTurn>[] }>(path).then(({ turns }) => ({
-    turns: turns.map(complete<AgentTurn>),
+const chatsPath = '/v1/agent/chats'
+
+/** All chats of the account, with those in the archive, the one used last first. */
+export const getChats = (): Promise<AgentChats> =>
+  request<Partial<AgentChats>>(chatsPath).then(
+    ({ chats = [], working = null }) => ({ chats, working, single: false }),
+    (error: RequestError) => {
+      // A server from before there were several chats.
+      if (error.status !== 404) throw error
+      return { chats: [], working: null, single: true }
+    }
+  )
+/** The requests of a chat. Without one: of the only chat of an earlier server. */
+export const getTurns = (chat?: string): Promise<AgentTurns> =>
+  request<{ turns: FromServer<AgentTurn>[]; earlier?: number }>(
+    chat ? `${chatsPath}/${chat}/turns` : path
+  ).then(({ turns, earlier = 0 }) => ({
+    turns: turns.map(whole),
+    earlier,
   }))
-/** Sent again with the same id, a request that had arrived is not done twice. */
-export const askAgent = (id: string, text: string, context: AgentContext, pictures: string[]) =>
-  turnFrom(post(path, { id, text, context, pictures }))
+/** Renames a chat, puts it into a project or the archive, or takes it out again. */
+export const changeChat = (
+  id: string,
+  change: { title?: string; project_id?: string | null; archived?: boolean }
+) => request<AgentChat>(`${chatsPath}/${id}`, { method: 'PATCH', body: JSON.stringify(change) })
+/** Deletes a chat with its requests. What it changed stays. */
+export const deleteChat = (id: string) => request<void>(`${chatsPath}/${id}`, { method: 'DELETE' })
+/**
+ * Sent again with the same id, a request that had arrived is not done twice. A chat begins
+ * with its first request, so the page chooses its id as well.
+ */
+export const askAgent = (
+  id: string,
+  chat: string | null,
+  text: string,
+  context: AgentContext,
+  pictures: string[]
+) =>
+  turnFrom(post(path, { id, chat_id: chat ?? undefined, text, context, pictures })).then(
+    (turn) => ({ ...turn, chat_id: turn.chat_id ?? chat })
+  )
 export const pictureUrl = (id: string) => requireBase(`/v1/agent/pictures/${id}`)
-/** Sends an example picture. It stays out of the library. */
-export async function addPicture(file: File): Promise<{ id: string }> {
+/** Sends an example picture for a chat. It stays out of the library, and goes with the chat. */
+export async function addPicture(file: File, chat?: string | null): Promise<{ id: string }> {
   const path = '/v1/agent/pictures'
   const response = await withPermission(file.size, path, () =>
-    send(requireBase(path), {
+    send(requireBase(chat ? `${path}?chat_id=${chat}` : path), {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/octet-stream' },
@@ -126,7 +205,7 @@ export async function addPicture(file: File): Promise<{ id: string }> {
   if (!response.ok) throw await errorFrom(response)
   return response.json() as Promise<{ id: string }>
 }
-/** Forgets the chat. The changes stay. */
+/** Only for a server with one chat: deletes it. The changes stay. */
 export const forgetTurns = () => request<void>(path, { method: 'DELETE' })
 export const stopTurn = (id: string) => post<void>(`${path}/${id}:stop`)
 export const undoTurn = (id: string) => turnFrom(post(`${path}/${id}:undo`))

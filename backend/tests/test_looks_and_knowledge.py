@@ -274,7 +274,9 @@ async def test_example_pictures_belong_to_the_chat(
     await _follow(client, await _ask(client, "And the others?"))
     assert "Like this [attached: example-1]" in program.call()["asked"]
 
-    assert (await client.delete("/v1/agent/turns")).status_code == 204
+    assert (
+        await client.delete(f"/v1/agent/chats/{turn['chat_id']}")
+    ).status_code == 204
     assert (await client.get(f"/v1/agent/pictures/{picture}")).status_code == 404
     again = await client.post("/v1/agent/turns", json=body)
     assert again.status_code == 404

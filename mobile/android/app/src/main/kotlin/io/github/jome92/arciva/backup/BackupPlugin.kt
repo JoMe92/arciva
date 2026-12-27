@@ -22,9 +22,10 @@ import io.github.jome92.arciva.Server
 import io.github.jome92.arciva.WebCookies
 import io.github.jome92.arciva.data.PhoneData
 import io.github.jome92.arciva.offline.Offline
+import io.github.jome92.arciva.number
 import io.github.jome92.arciva.pageThread
-import io.github.jome92.arciva.whileOpen
 import io.github.jome92.arciva.text
+import io.github.jome92.arciva.whileOpen
 import java.io.IOException
 import java.util.UUID
 import org.json.JSONObject
@@ -142,8 +143,7 @@ class BackupPlugin : Plugin() {
             project,
             given.text("title"),
             call.getBoolean("mobileData") ?: false,
-            // Capacitor itself only knows small numbers and large ones, and refuses the other kind.
-            (given.opt("from") as? Number)?.toLong(),
+            given.number("from"),
         )
         // Rules that wait for a confirmation do not start because of another one.
         // Without a server, the rules say which albums are in the library of the phone.

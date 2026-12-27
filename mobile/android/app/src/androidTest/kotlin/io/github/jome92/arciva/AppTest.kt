@@ -767,6 +767,47 @@ class AppTest {
         instrumentation.runOnMainSync {}
     }
 
+    /** Goes through Capacitor, which does not take every number. */
+    @Test
+    fun keepsTheAmountOfTheMonth() {
+        openSignedIn()
+        val kept = context.getSharedPreferences("mobile-data", Context.MODE_PRIVATE)
+        try {
+            val megabyte = 1024L * 1024
+            for (amount in listOf(megabyte, 2048 * megabyte - 1, 2048 * megabyte, megabyte * megabyte)) {
+                val set = "Capacitor.nativePromise('ArcivaOffline', 'setData', {choice: 'pictures', limitBytes: $amount})"
+                assertEquals("ok:$amount", await("$set.then(x => x.data.limitBytes)"))
+                // What the next start of the app reads.
+                assertEquals(amount, kept.getLong("limit", 0))
+            }
+        } finally {
+            kept.edit().clear().commit()
+        }
+    }
+
+    /** Android closes a page only after the next one is there, which must still hear what happens. */
+    @Test
+    fun theNextPageHearsOfMobileData() {
+        openSignedIn()
+        lateinit var first: MainActivity
+        instrumentation.runOnMainSync {
+            first = ActivityLifecycleMonitorRegistry.getInstance()
+                .getActivitiesInStage(Stage.RESUMED).filterIsInstance<MainActivity>().first()
+        }
+        open()
+        val end = System.currentTimeMillis() + 30_000
+        while (!first.isDestroyed && System.currentTimeMillis() < end) Thread.sleep(100)
+        assertTrue("The first page is still there", first.isDestroyed)
+        waitFor("page of the server", "location.origin", "\"$origin\"")
+        try {
+            run("window.heard = 0; addEventListener('arciva:data', () => window.heard++)")
+            await("Capacitor.nativePromise('ArcivaOffline', 'setData', {choice: 'everything'}).then(() => 1)")
+            waitFor("news of mobile data", "window.heard > 0")
+        } finally {
+            context.getSharedPreferences("mobile-data", Context.MODE_PRIVATE).edit().clear().commit()
+        }
+    }
+
     /** Only then may long work show a notification of its own. Otherwise it holds a job. */
     @Test
     fun knowsWhetherItIsOpen() {

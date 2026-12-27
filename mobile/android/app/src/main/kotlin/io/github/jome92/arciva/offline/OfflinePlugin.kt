@@ -13,6 +13,7 @@ import io.github.jome92.arciva.card.CardWorker
 import io.github.jome92.arciva.data.Choice
 import io.github.jome92.arciva.data.PhoneData
 import io.github.jome92.arciva.data.State
+import io.github.jome92.arciva.number
 import io.github.jome92.arciva.pageClock
 import io.github.jome92.arciva.pageThread
 import java.io.IOException
@@ -126,7 +127,7 @@ class OfflinePlugin : Plugin() {
     fun setData(call: PluginCall) {
         val choice = Choice.entries.find { it.name.equals(call.getString("choice"), ignoreCase = true) }
             ?: return call.reject("There is no such choice.")
-        PhoneData.of(context).choose(choice, call.getLong("limitBytes"))
+        PhoneData.of(context).choose(choice, call.data.number("limitBytes"))
         // Rules that may use mobile data may have waited for it.
         BackupSchedule.run(context)
         call.resolve(status())
@@ -142,7 +143,7 @@ class OfflinePlugin : Plugin() {
     /** Before something large that the interface loads or sends itself. */
     @PluginMethod
     fun may(call: PluginCall) {
-        val (allowed, reason) = PhoneData.of(context).may(call.getLong("bytes") ?: 0)
+        val (allowed, reason) = PhoneData.of(context).may(call.data.number("bytes") ?: 0)
         call.resolve(JSObject().put("allowed", allowed).put("reason", reason ?: JSONObject.NULL))
     }
 

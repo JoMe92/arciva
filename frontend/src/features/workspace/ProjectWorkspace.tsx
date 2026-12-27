@@ -3716,7 +3716,8 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         <MissingPicture
           key={currentPhoto.id}
           {...pictureSizes}
-          className="absolute inset-x-2 top-2 z-10"
+          // Next to the button for the histogram, and above the histogram itself.
+          className={`absolute right-2 top-2 z-20 ${histogramInPanel ? 'left-2' : 'left-16'}`}
         />
       )}
       <DetailView

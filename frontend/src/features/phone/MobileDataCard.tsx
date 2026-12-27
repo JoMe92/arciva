@@ -7,6 +7,8 @@ import { changeMobileData, useMobileData } from '../../shared/mobileData'
 import { allowMobileData, setMobileData, type MobileDataChoice } from '../../shared/offline'
 
 const MB = 1024 * 1024
+/** A terabyte, which nobody reaches in a month. */
+const MOST_MB = 1024 * 1024
 
 const choices = (): { value: MobileDataChoice; title: string; text: string }[] => [
   { value: 'nothing', title: t('Nothing'), text: t('Changes wait until the next Wi-Fi.') },
@@ -31,9 +33,12 @@ export default function MobileDataCard() {
   if (!data) return null
   const { used, limitBytes, allowed } = data
   const saveAmount = () => {
+    // An empty field, a zero or a negative number changes nothing, and the old amount comes back.
     const megabytes = Number(amount)
-    if (amount !== null && megabytes > 0 && Number.isFinite(megabytes))
-      change.mutate(setMobileData('pictures', Math.round(megabytes * MB)))
+    if (megabytes > 0)
+      change.mutate(
+        setMobileData('pictures', Math.min(Math.max(Math.round(megabytes), 1), MOST_MB) * MB)
+      )
     setAmount(null)
   }
   return (
@@ -60,6 +65,7 @@ export default function MobileDataCard() {
             type="number"
             inputMode="numeric"
             min={1}
+            max={MOST_MB}
             className="field w-28"
             value={amount ?? Math.round(limitBytes / MB)}
             onChange={({ target }) => setAmount(target.value)}

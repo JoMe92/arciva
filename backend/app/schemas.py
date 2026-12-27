@@ -2138,6 +2138,8 @@ class SourceChanged(BaseModel):
 class KindChange(PhotoIds):
     # Null lets Arciva find it out again.
     kind: Optional[PhotoKind]
+    # To take a change back: the AI had said it, and only it could find it again.
+    by: Optional[Literal["ai"]] = None
 
 
 class KeepChange(PhotoIds):

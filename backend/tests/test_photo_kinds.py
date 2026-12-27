@@ -275,3 +275,31 @@ async def test_lists_and_searches_by_kind(client, add):  # noqa: F811
     saved = await client.put("/v1/smart-albums", json=album)
     assert saved.json()["filters"] == album["filters"]
     await client.delete(f"/v1/smart-albums/{saved.json()['id']}")
+
+
+@pytest.mark.asyncio
+async def test_undo_keeps_what_the_ai_had_found(
+    client, add, look_like, kind_of, TestSessionLocal, second_account  # noqa: F811
+):
+    """The model sees a photo here, so only the AI knows that it is a letter."""
+    letter = (await add(source="phone"))[0]
+    await look_like(letter, PHOTO)
+    with second_account() as user_id:
+        other = (await add("IMG_2.jpg", source="phone", user_id=user_id))[0]
+    async with TestSessionLocal() as db:
+        for id_ in (letter, other):
+            asset = await db.get(models.Asset, uuid.UUID(id_))
+            asset.kind, asset.kind_by = "document", "ai"
+        await db.commit()
+    body = {"asset_ids": [letter, other], "kind": "note"}
+    before = (await client.put(KINDS, json=body)).json()["before"]
+    assert before == {letter: {"kind": "document", "by": "ai"}}
+    assert await kind_of(letter) == ("note", "user")
+    # What another account has is not changed by it either.
+    await client.put(KINDS, json={**body, "kind": "photo", "by": "ai"})
+    assert await kind_of(other) == ("document", "ai")
+    await client.put(KINDS, json={**body, **before[letter]})
+    assert await kind_of(letter) == ("document", "ai")
+    # Nobody can say that the rules or the model have found something.
+    answer = await client.put(KINDS, json={**body, "by": "model"})
+    assert answer.status_code == 422

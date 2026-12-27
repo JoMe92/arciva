@@ -175,7 +175,9 @@ async def change_kind(
     current_user: models.User = Depends(get_current_user),
 ) -> schemas.KindChanged:
     """Say by hand what phone photos show. Photos of others are left out."""
-    before = await photo_kinds.set_kind(db, current_user.id, body.asset_ids, body.kind)
+    before = await photo_kinds.set_kind(
+        db, current_user.id, body.asset_ids, body.kind, body.by or "user"
+    )
     return schemas.KindChanged(
         before={
             id_: schemas.KindBefore(kind=was.kind, by=was.by)

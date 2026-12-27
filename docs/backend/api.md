@@ -121,7 +121,7 @@ The catalog file is deleted once it is read, and its entries after 90 days. Rati
 | `PUT /v1/assets/source` | Set the `source` of `asset_ids` by hand: `phone`, `not-phone` or `null`. Answers with what each had `before`, to take it back. `unknown` is a photo that a restored backup did not know, and that could be from a phone |
 | `GET /v1/assets/kinds` | How many photos of a phone are `unsorted`, because they came before there were kinds, and whether documents can be found (`finds_documents`) |
 | `POST /v1/assets/kinds` | Sort these photos in the background |
-| `PUT /v1/assets/kinds` | Set the `kind` of phone photos by hand: `photo`, `screenshot`, `document`, `note` or `received`, or `null` to let the server find it out again. Answers with the kind that each had `before`, and who said it (`by`) |
+| `PUT /v1/assets/kinds` | Set the `kind` of phone photos by hand: `photo`, `screenshot`, `document`, `note` or `received`, or `null` to let the server find it out again. Answers with the kind that each had `before`, and who said it (`by`). To take back a change of a kind that the AI had found, send `by` as `ai`, so that it does not count as said by the user |
 | `PUT /v1/assets/keep` | Keep phone photos (`keep`: true or false), so that nothing suggests to delete them. Counts for both files of a RAW and JPEG pair. Answers with the IDs that `changed` |
 | `GET /v1/assets/sort-out` | Number and size of all phone photos, of those `suggested` for deletion, and of each kind |
 | `GET /v1/assets/{id}/projects` | The projects that use the photo |

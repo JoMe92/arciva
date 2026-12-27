@@ -352,7 +352,11 @@ async def sort_unsorted(db: AsyncSession, user_id: UUID) -> int:
 
 
 async def set_kind(
-    db: AsyncSession, user_id: UUID, asset_ids: Iterable[UUID], kind: PhotoKind | None
+    db: AsyncSession,
+    user_id: UUID,
+    asset_ids: Iterable[UUID],
+    kind: PhotoKind | None,
+    said_by: KindBy = "user",
 ) -> dict[UUID, Kind]:
     """Say by hand what photos of a phone show, or let Arciva find it out again.
 
@@ -360,7 +364,7 @@ async def set_kind(
     left out. The other file of a pair keeps its own.
     """
     asset = models.Asset
-    by: KindBy | None = "user" if kind else None
+    by: KindBy | None = said_by if kind else None
     ids = list(dict.fromkeys(asset_ids))
     before: dict[UUID, Kind] = {}
     for start in range(0, len(ids), _BATCH):

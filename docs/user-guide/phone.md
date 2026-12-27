@@ -42,8 +42,6 @@ With `http://`, others in the network can read your password and photos on the w
 
 New photos and videos are then sent by themselves, also while the app is closed. Until then, they are in your library with **On phone** or **Waits for Wi-Fi**, and you can [work with them already](#photos-that-only-the-phone-has).
 
-**Known problem:** if the app is no longer running, the backup of new photos can start late. Open Arciva, and it catches up. No photo is lost.
-
 **Several rules.** With **Add rule**, other albums can go to another project. An album belongs to one rule. Each rule has two choices of its own:
 
 - **Also with mobile data:** otherwise the photos wait for Wi-Fi. A Wi-Fi that Android calls metered counts as mobile data.
@@ -52,6 +50,8 @@ New photos and videos are then sent by themselves, also while the app is closed.
 You can also begin at a project: choose **Photos of this phone** in its menu **⋮**, or **Back up photos of this phone into it** when you make a new project.
 
 **This phone** shows for each rule how many photos are backed up, how many wait and why, and which ones could not be sent. It also counts photos that belong to no rule, and files that are larger than your server accepts. A first backup of many photos takes several days, or one evening if you leave Arciva open.
+
+You may swipe Arciva away from the list of recent apps, and the backup goes on. Only **Force stop** in the settings of Android ends it, until you open Arciva again.
 
 - Photos you delete in Arciva stay on the phone, and are not sent again.
 - If you delete the project of a rule, new photos go to your library, and the rule asks for another project.

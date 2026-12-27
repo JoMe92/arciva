@@ -28,6 +28,7 @@
 
     <!-- No backup: it would contain the login. -->
     <application
+        android:name=".ArcivaApplication"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
@@ -63,6 +64,11 @@
 
         <service
             android:name=".backup.BackupTransfer"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <service
+            android:name=".backup.KeepRunning"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 

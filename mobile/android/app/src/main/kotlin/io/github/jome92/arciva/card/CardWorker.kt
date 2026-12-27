@@ -1,5 +1,6 @@
 package io.github.jome92.arciva.card
 
+import android.app.job.JobInfo
 import android.content.Context
 import android.net.Uri
 import android.os.Build
@@ -25,16 +26,21 @@ import java.io.IOException
 
 /** Imports a memory card or drive, as [CardSettings] says. */
 class CardWorker(context: Context, parameters: WorkerParameters) :
-    LongWorker(context, parameters, R.string.card_running, notificationId = 2) {
+    LongWorker(context, parameters, R.string.card_running, notificationId = 2, JobInfo.NETWORK_TYPE_NONE) {
     /** For the interface. */
     class Progress(val name: String, val done: Int, val total: Int, val bytes: Long, val totalBytes: Long)
 
     private val settings = CardSettings(context)
 
+    override fun again() = start(applicationContext)
+
     override fun doWork(): Result {
         val card = settings.current ?: return Result.success()
         settings.clearFailures()
-        showInForeground()
+        return keptRunning { import(card) }
+    }
+
+    private fun import(card: CardImport): Result {
         return try {
             val files = Card(applicationContext, Uri.parse(card.tree)).files(card.project)
             val finished = if (card.copy) copy(card, files) else send(card, files)
@@ -70,14 +76,14 @@ class CardWorker(context: Context, parameters: WorkerParameters) :
     private fun copy(card: CardImport, files: List<CardFile>): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) throw NoSpace()
         val log = BackupLog(BackupDatabase.of(applicationContext), "copies ${card.folder}")
-        val copies = PhoneCopies(applicationContext.contentResolver, ::isStopped)
+        val copies = PhoneCopies(applicationContext.contentResolver, ::mustStop)
         val count = Count(files)
         val backup = BackupSettings(applicationContext)
         // First, so that a photo is never copied without anybody knowing where it belongs.
         backup.addImport(card.account, card.folder, card.project, card.title)
         val entries = log.entries()
         for (file in files) {
-            if (isStopped) return false
+            if (mustStop) return false
             val folder = listOfNotNull(card.folder, file.folder).joinToString("/")
             val entry = entries[file.key]?.takeIf { it.version == file.version && it.state == Entry.DONE }
             if (entry == null && !copies.has(file, folder)) {
@@ -113,7 +119,7 @@ class CardWorker(context: Context, parameters: WorkerParameters) :
             entries[it.key]?.run { version == it.version && state == Entry.DONE } ?: false
         }
         done.forEach(count::finish)
-        val sender = Sender(api, log, ::isStopped, onFinished = { file, reason ->
+        val sender = Sender(api, log, ::mustStop, onFinished = { file, reason ->
             if (reason != null) {
                 if (!isThere(card)) throw CardGone()
                 settings.addFailure(file.name, reason)

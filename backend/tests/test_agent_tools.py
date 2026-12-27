@@ -11,7 +11,13 @@ import pytest_asyncio
 from PIL import Image
 
 from backend.app import models, schemas
-from backend.app.services import agent, agent_tools, guide, photo_analysis
+from backend.app.services import (
+    agent,
+    agent_orders,
+    agent_tools,
+    guide,
+    photo_analysis,
+)
 
 from test_image_pipeline import add_photo  # noqa: F401
 from test_object_tools import _with_preview
@@ -703,9 +709,52 @@ async def test_a_look_as_a_step_is_copied_and_saved_as_a_look(
     assert look["adjustments"]["color"]["temperature"] == -0.1
     await client.patch(f"/v1/looks/{look['id']}", json={"category": "Travel"})
     call = await chat(project_id=project, photo_id=second)
+
+    # Applied, it is a step again and leaves the values of the photo alone.
+    await call("adjust_photos", photos="open", contrast=1.3)
+    own = (await adjustments(second))["exposure"]
+    await call("apply_style", photos="open", look="mine")
+    applied = await adjustments(second)
+    assert applied["exposure"] == own and "color" not in applied
+    assert (applied["look"]["id"], applied["look"]["strength"]) == (look["id"], 1.0)
+    assert set(applied["look"]["adjustments"]) == {"clarity", "color"}
     await call("change_looks", remove="Mine")
     assert (await client.get("/v1/looks")).json() == []
     await call.undo()
     [back] = (await client.get("/v1/looks")).json()
     assert (back["name"], back["category"]) == ("Mine", "Travel")
     await client.delete(f"/v1/looks/{back['id']}")
+
+
+def test_a_look_over_a_photo():
+    def layer(name: str, **more) -> dict:
+        return {"id": name, "name": name, "mask": [], "adjustments": {}, **more}
+
+    painted = [{"type": "brush", "strokes": []}]
+    look = {
+        "id": "1",
+        "name": "Mine",
+        "adjustments": {
+            "profile": "velvia",
+            "grain": {"amount": 0.2, "size": "fine"},
+            "denoise": {"color": 0.4},
+            "layers": [layer("Edge"), layer("Face", mask=painted)],
+        },
+    }
+    before = {
+        "ownProfile": {"name": "Old"},
+        "exposure": {"exposure": 0.5},
+        "layers": [layer("Sky"), layer("Before", preset="look")],
+    }
+    action = {"kind": "look", "look": look}
+    after = agent_orders._edited(action, before, None)
+    assert after["profile"] == "velvia" and "ownProfile" not in after
+    assert after["exposure"] == before["exposure"] and "denoise" not in after
+    # What came with the look before is gone, and what the user made stays.
+    assert [x["name"] for x in after["layers"]] == ["Edge", "Sky"]
+    grain = after["look"]["adjustments"]["grain"]
+    assert grain["amount"] == 0.2 and 0 <= grain["seed"] < 2**32
+    assert "seed" not in look["adjustments"]["grain"]
+    schemas.QuickFixAdjustments.model_validate({**after, "ownProfile": None})
+    again = agent_orders._edited(action, after, None)
+    assert again["look"] == after["look"] and len(again["layers"]) == 2

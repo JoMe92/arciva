@@ -148,7 +148,23 @@ class Turn(Protocol):
 # What is done to a photo
 
 
+def _colors_back(adjustments: Adjustments) -> None:
+    """What the interface has set aside for black and white, as in `colorOrGray.ts`."""
+    aside = (adjustments.get("blackWhite") or {}).pop("aside", None) or {}
+    color = {k: aside[k] for k in ("saturation", "vibrance") if aside.get(k)}
+    if color:
+        own = {k: v for k, v in (adjustments.get("color") or {}).items() if v}
+        adjustments["color"] = {**color, **own}
+    for group in ("hsl", "pointColors"):
+        if aside.get(group) and not adjustments.get(group):
+            adjustments[group] = aside[group]
+
+
 def put_advanced(adjustments: Adjustments, advanced: Adjustments) -> None:
+    if "blackWhite" in advanced:
+        settings = advanced["blackWhite"]
+        if settings is None or settings.get("enabled") is False:
+            _colors_back(adjustments)
     for group, settings in advanced.items():
         if settings is None:
             adjustments.pop(group, None)

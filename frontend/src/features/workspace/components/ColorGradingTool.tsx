@@ -205,7 +205,10 @@ export function ColorGradingTool({
   onChange,
   disabled,
   sliderEvents,
+  title = t('Color Grading'),
 }: {
+  /** In black and white it tones the grays, and is called so. */
+  title?: string
   state: QuickFixColorGradingState
   onChange: (updater: (prev: QuickFixColorGradingState) => QuickFixColorGradingState) => void
   disabled: boolean
@@ -244,7 +247,7 @@ export function ColorGradingTool({
   const enlarged = PARTS.find(({ value }) => value === large)
   const common = { disabled, ...sliderEvents }
   return (
-    <QuickFixGroup name="Color Grading" title={t('Color Grading')}>
+    <QuickFixGroup name="Color Grading" title={title}>
       <div className="space-y-4">
         <div className="relative">
           <div

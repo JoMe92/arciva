@@ -3,6 +3,30 @@ import { useEditGroup, useEditPanel } from '../editContext'
 import { QuickFixGroup } from '../QuickFixGroup'
 import { SliderControl } from '../QuickFixSlider'
 
+export function WhiteBalance() {
+  const { state, set, common } = useEditGroup('color')
+  return (
+    <>
+      <SliderControl
+        label={t('Temperature')}
+        value={state.temperature}
+        min={-1}
+        max={1}
+        onChange={(temperature) => set({ temperature })}
+        {...common}
+      />
+      <SliderControl
+        label={t('Tint')}
+        value={state.tint}
+        min={-1}
+        max={1}
+        onChange={(tint) => set({ tint })}
+        {...common}
+      />
+    </>
+  )
+}
+
 export function ColorGroup() {
   const { state, set, common } = useEditGroup('color')
   const { disabled, onAuto } = useEditPanel()
@@ -14,22 +38,7 @@ export function ColorGroup() {
       onAuto={onAuto && !disabled ? () => onAuto('auto_white_balance') : undefined}
     >
       <div className="space-y-4">
-        <SliderControl
-          label={t('Temperature')}
-          value={state.temperature}
-          min={-1}
-          max={1}
-          onChange={(temperature) => set({ temperature })}
-          {...common}
-        />
-        <SliderControl
-          label={t('Tint')}
-          value={state.tint}
-          min={-1}
-          max={1}
-          onChange={(tint) => set({ tint })}
-          {...common}
-        />
+        <WhiteBalance />
         <SliderControl
           label={t('Vibrance')}
           value={state.vibrance}

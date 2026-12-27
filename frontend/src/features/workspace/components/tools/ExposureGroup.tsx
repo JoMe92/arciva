@@ -67,14 +67,21 @@ export function ExposureGroup() {
           onChange={(blacks) => set({ blacks })}
           {...common}
         />
-        <SliderControl
-          label={t('Brightness')}
-          value={state.brightness}
-          min={-1}
-          max={1}
-          onChange={(brightness) => set({ brightness })}
-          {...common}
-        />
+        <div>
+          <SliderControl
+            label={t('Midtones')}
+            value={state.brightness}
+            min={-1}
+            max={1}
+            onChange={(brightness) => set({ brightness })}
+            {...common}
+          />
+          <p className="field-hint">
+            {t(
+              'Exposure changes all tones, as more light would. Midtones leaves black and white as they are.'
+            )}
+          </p>
+        </div>
       </div>
     </QuickFixGroup>
   )

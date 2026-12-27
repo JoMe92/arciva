@@ -37,8 +37,18 @@ export type PointColor = {
   uniformity: number
 }
 
+/** Edits that only make sense in a photo with colors. */
+export type ColorsOnly = Pick<QuickFixColorState, 'saturation' | 'vibrance'> & {
+  hsl: QuickFixHslState
+  pointColors: PointColor[]
+}
+
 /** Shades of gray, in which every color can be darker (-1) or brighter (1). */
-export type QuickFixBlackWhiteState = { enabled: boolean } & Record<keyof QuickFixHslState, number>
+export type QuickFixBlackWhiteState = {
+  enabled: boolean
+  /** Waits here while the photo is black and white. See `colorOrGray.ts`. */
+  aside?: ColorsOnly
+} & Record<keyof QuickFixHslState, number>
 
 export type GradingWheel = { hue: number; saturation: number; luminance: number }
 
@@ -208,13 +218,33 @@ export const pointColorsFromPayload = (payload: any[]): PointColor[] =>
   payload.slice(0, MAX_POINT_COLORS).map(pointColorFromPayload)
 
 /** The mix is kept while black and white is switched off. */
-export const blackWhiteToPayload = (state: QuickFixBlackWhiteState) =>
-  deepEqual(state, BLACK_WHITE_DEFAULTS) ? {} : { blackWhite: { ...state } }
+export function blackWhiteToPayload(state: QuickFixBlackWhiteState) {
+  if (deepEqual(state, BLACK_WHITE_DEFAULTS)) return {}
+  const { aside, ...mix } = state
+  if (!aside) return { blackWhite: mix }
+  const { hsl, pointColors, ...amounts } = aside
+  return {
+    blackWhite: {
+      ...mix,
+      aside: { ...amounts, hsl, ...pointColorsToPayload(pointColors) },
+    },
+  }
+}
 
-export const blackWhiteFromPayload = (payload: any): QuickFixBlackWhiteState => ({
-  ...withNumbers(payload, BLACK_WHITE_DEFAULTS),
-  enabled: sanitizeBoolean(payload.enabled, true),
-})
+export function blackWhiteFromPayload(payload: any): QuickFixBlackWhiteState {
+  const { aside } = payload
+  return {
+    ...withNumbers(payload, BLACK_WHITE_DEFAULTS),
+    enabled: sanitizeBoolean(payload.enabled, true),
+    ...(aside && {
+      aside: {
+        ...withNumbers(aside, { saturation: 0, vibrance: 0 }),
+        hsl: hslFromPayload(aside.hsl),
+        pointColors: pointColorsFromPayload(aside.pointColors ?? []),
+      },
+    }),
+  }
+}
 
 export const colorGradingToPayload = (state: QuickFixColorGradingState) =>
   deepEqual(state, COLOR_GRADING_DEFAULTS) ? {} : { colorGrading: { ...state } }

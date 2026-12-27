@@ -3,6 +3,7 @@ import { mirrorCrop, type MirrorAxis } from '../cropUtils'
 import type { FilmState } from '../film/types'
 import { combineLayers } from '../layers/layerState'
 import { hasQuickFixAdjustments, isQuickFixGroupDefault } from './compare'
+import { colorsChangeGrays, showInBlackWhite, withMixOf } from './colorOrGray'
 import { cloneQuickFixState, createDefaultQuickFixState, DEFAULT_STATE } from './defaults'
 import type { QuickFixGroupKey, QuickFixState } from './types'
 import { deepEqual } from './values'
@@ -36,6 +37,17 @@ export function copyChangedGroups(
   after: QuickFixState,
   target: QuickFixState
 ): QuickFixState {
+  if (!deepEqual(before.blackWhite, after.blackWhite)) {
+    const { enabled } = after.blackWhite
+    const switched = before.blackWhite.enabled !== enabled
+    if (switched || (colorsChangeGrays(before) && !colorsChangeGrays(after))) {
+      // Every photo sets its own colors aside, so those of the open one are no change to pass on.
+      before = showInBlackWhite(before, enabled)
+      target = showInBlackWhite(target, enabled)
+    }
+    before = { ...before, blackWhite: after.blackWhite }
+    target = withMixOf(target, after)
+  }
   const next: Record<string, unknown> = { ...target }
   for (const group of Object.keys(after) as QuickFixGroupKey[]) {
     if (!deepEqual(before[group], after[group])) next[group] = after[group]
@@ -107,8 +119,9 @@ export function copyGroups(
   target: QuickFixState,
   groups: ReadonlySet<QuickFixGroupKey>
 ): QuickFixState {
-  const next: Record<string, unknown> = { ...target }
-  for (const group of groups) next[group] = source[group]
+  const start = groups.has('blackWhite') ? withMixOf(target, source) : target
+  const next: Record<string, unknown> = { ...start }
+  for (const group of groups) if (group !== 'blackWhite') next[group] = source[group]
   next.retouch = target.retouch
   if (groups.has('layers')) next.layers = combineLayers(source.layers, target.layers)
   return cloneQuickFixState(next as QuickFixState)

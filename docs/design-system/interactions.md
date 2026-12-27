@@ -74,7 +74,7 @@ The tools stand in seven parts, in the order of the work and the same on every d
 
 1. **Develop:** what makes a photo out of the file: the camera profile of a RAW file and its calibration, and the development of film for those who work with it. A finished photo gets one sentence.
 2. **Light:** exposure, levels, curves.
-3. **Color:** colour, HSL, point colour, black and white, colour grading.
+3. **Color:** first the choice between colour and black and white (`ColorOrGray.tsx`), which is always there. For colour: colour, HSL, point colour, colour grading. For black and white: the mix, toning. Tools that do not suit the choice are not shown, and their values do not act (`only` in `TOOLS`).
 4. **Crop:** crop and geometry.
 5. **Detail:** detail and noise, grain, vignette.
 6. **Looks:** looks and the lookup table.

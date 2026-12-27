@@ -32,6 +32,7 @@ export function atStrength(look: QuickFixState, share: number): QuickFixState {
   const plain = createDefaultQuickFixState()
   const curve = (points: CurvePoint[]) => points.map(({ x, y }) => ({ x, y: between(x, y, share) }))
   const { curves } = look
+  const { aside, ...mix } = look.blackWhite
   return {
     ...look,
     exposure: weaker(look.exposure, plain.exposure, share),
@@ -53,7 +54,8 @@ export function atStrength(look: QuickFixState, share: number): QuickFixState {
       luminanceShift: between(0, point.luminanceShift, share),
       uniformity: between(0, point.uniformity, share),
     })),
-    blackWhite: weaker(look.blackWhite, plain.blackWhite, share),
+    // It is on or off. What is set aside has no effect that could be weaker.
+    blackWhite: { ...weaker(mix, plain.blackWhite, share), ...(aside ? { aside } : {}) },
     colorGrading: weaker(look.colorGrading, plain.colorGrading, share, [
       'hue',
       'blending',

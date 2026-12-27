@@ -3182,14 +3182,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const openDetails = currentPhoto && possibleFor('details', [currentPhoto]) ? currentPhoto : null
   const changeOpenDate = openDetails ? () => askForDate([openDetails]) : undefined
   const changeOpenPlace = openDetails ? () => askForPlace([openDetails]) : undefined
-  const handleStartCrop = useCallback(() => {
-    if (!currentAssetId || !currentQuickFixState) return
-    setView('detail')
-    setDetailZoom(1)
-    setCropDraft(
-      createCropDraft(currentAssetId, currentQuickFixState.crop, currentDetailAspectRatio)
-    )
-  }, [currentAssetId, currentDetailAspectRatio, currentQuickFixState, setView])
   const cropping = Boolean(
     cropDraft &&
     cropDraft.assetId === currentAssetId &&
@@ -3290,6 +3282,42 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     return () => window.removeEventListener('keydown', handleKeyDown, { capture: true })
   }, [cancelCrop, confirmCrop, cropping])
   useBack(cropping, cancelCrop)
+  const startCropWith = useCallback(
+    (draft: CropDraft) => {
+      setView('detail')
+      setDetailZoom(1)
+      setCropDraft(draft)
+    },
+    [setView]
+  )
+  // Whoever goes to another part of the app on a phone is done, as with another part of the edits.
+  const selectPanel = (panel: MobileWorkspacePanel) => {
+    if (cropping && panel !== 'edit') confirmCrop()
+    selectMobilePanel(panel)
+  }
+  const savedCrop = currentQuickFixState?.crop
+  /** The controls stay in the panel, also before the frame is on the photo. */
+  const cropInPanel = useMemo(() => {
+    if (!currentAssetId || !savedCrop) return undefined
+    return {
+      draft:
+        cropping && cropDraft
+          ? cropDraft
+          : createCropDraft(currentAssetId, savedCrop, currentDetailAspectRatio),
+      onChange: cropping ? setCropDraft : startCropWith,
+      onCancel: cancelCrop,
+      onDone: confirmCrop,
+    }
+  }, [
+    cancelCrop,
+    confirmCrop,
+    cropDraft,
+    cropping,
+    currentAssetId,
+    currentDetailAspectRatio,
+    savedCrop,
+    startCropWith,
+  ])
 
   const [readingChart, setReadingChart] = useState<Photo | null>(null)
   const readChart = useCallback(
@@ -3333,7 +3361,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       note: currentPhoto?.onPhone ? <PhoneEditNote photo={currentPhoto} /> : null,
       film: filmOffered,
       filmAsked,
-      onStartCrop: handleStartCrop,
+      crop: cropInPanel,
       onTurn: openOnPhone ? undefined : turnOpenPhoto,
       onMirror: mirrorOpenPhoto,
       onAuto: openOnPhone ? undefined : autoAdjustOpenPhoto,
@@ -3374,7 +3402,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       handleQuickFixGlobalReset,
       handleQuickFixGroupReset,
       handleQuickFixAdjustingChange,
-      handleStartCrop,
+      cropInPanel,
       local,
       versions,
       readChart,
@@ -3811,7 +3839,6 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
         onChange={setCropDraft}
         onCancel={cancelCrop}
         onDone={confirmCrop}
-        side={isShortLayout}
       />
     ) : null
 
@@ -3861,7 +3888,9 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     changeAnalogTools?.(on).then(
       () =>
         setNotice(
-          on ? { message: t('“Film development” is now the first tool under “Edit”.') } : null
+          on
+            ? { message: t('“Film development” is now under “Edit”, in the part “Develop”.') }
+            : null
         ),
       ({ message }: Error) =>
         setNotice({ message: t('Could not be changed. {message}', { message }), failed: true })
@@ -3995,7 +4024,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   ) : (
     <MobileNav
       activePanel={activeMobilePanel}
-      onSelectPanel={selectMobilePanel}
+      onSelectPanel={selectPanel}
       onOpenExport={() => setExportDialogOpen(true)}
       canExport={visible.length > 0}
       hasPhoto={Boolean(currentPhoto)}
@@ -4184,7 +4213,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
 
         {isMobileLayout ? (
           <div className={`safe-x flex min-h-0 flex-1 ${isShortLayout ? '' : 'flex-col'}`}>
-            {isShortLayout && !cropping ? mobileNav : null}
+            {isShortLayout ? mobileNav : null}
             <main className="min-h-0 min-w-0 flex-1 overflow-hidden bg-[var(--surface,#FFFFFF)]">
               {activeMobilePanel === 'project' ? (
                 <div className="h-full overflow-y-auto">
@@ -4210,28 +4239,18 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                 </div>
               ) : photoPanel ? (
                 <div className={`flex h-full ${isShortLayout ? '' : 'flex-col'}`}>
-                  <div
-                    className={
-                      cropping
-                        ? 'min-h-0 min-w-0 flex-1'
-                        : isShortLayout
-                          ? 'min-w-0 flex-1'
-                          : 'h-[42%] flex-shrink-0'
-                    }
-                  >
+                  <div className={isShortLayout ? 'min-w-0 flex-1' : 'h-[42%] flex-shrink-0'}>
                     {renderDetailView(false)}
                   </div>
-                  {cropControls ?? (
-                    <div
-                      className={
-                        isShortLayout
-                          ? 'w-[min(46%,380px)] flex-shrink-0 border-l border-[var(--border,#E1D3B9)]'
-                          : 'min-h-0 flex-1 border-t border-[var(--border,#E1D3B9)]'
-                      }
-                    >
-                      {renderMobileInspector(photoPanel)}
-                    </div>
-                  )}
+                  <div
+                    className={
+                      isShortLayout
+                        ? 'w-[min(46%,380px)] flex-shrink-0 border-l border-[var(--border,#E1D3B9)]'
+                        : 'min-h-0 flex-1 border-t border-[var(--border,#E1D3B9)]'
+                    }
+                  >
+                    {renderMobileInspector(photoPanel)}
+                  </div>
                 </div>
               ) : (
                 <div className="flex h-full flex-col">
@@ -4268,7 +4287,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                 </div>
               )}
             </main>
-            {isShortLayout || cropping ? null : mobileNav}
+            {isShortLayout ? null : mobileNav}
           </div>
         ) : (
           <div
@@ -4357,7 +4376,14 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                 </>
               ) : null}
               <div className="flex-1 min-h-0 min-w-0 overflow-hidden">{photosWorkspaceContent}</div>
-              {cropping ? cropControls : hasAny && !photoOnly ? cullingBar : null}
+              {/* If the panel does not show the edits, nobody could confirm the crop there. */}
+              {cropping
+                ? rightPanelCollapsed || activeInspectorTab === 'details'
+                  ? cropControls
+                  : null
+                : hasAny && !photoOnly
+                  ? cullingBar
+                  : null}
             </main>
 
             {photoOnly ? null : (

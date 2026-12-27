@@ -38,7 +38,6 @@ function Page({ layers }: { layers: Layer[] }) {
     <QuickFixPanel
       hasSelection
       selectionCount={1}
-      onStartCrop={vi.fn()}
       cropping={false}
       local={edits}
       quickFixState={saved}

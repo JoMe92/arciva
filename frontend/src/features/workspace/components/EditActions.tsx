@@ -27,6 +27,7 @@ export function EditActions({
   onRedo,
   onCopy,
   onPaste,
+  versions,
   reset,
   busy,
 }: {
@@ -38,6 +39,8 @@ export function EditActions({
   onCopy?: () => void
   /** Undefined while nothing was copied. */
   onPaste?: () => void
+  /** The button for them, beside the one that resets. */
+  versions?: React.ReactNode
   /** Why nothing can be reset, or what happens. */
   reset: { label: string; hint: string; onReset?: () => void }
   busy: boolean
@@ -72,7 +75,7 @@ export function EditActions({
     <div
       role="group"
       aria-label={t('All edits')}
-      className="wide-bar relative flex flex-shrink-0 items-center gap-1 border-b border-border px-3 py-1.5"
+      className="wide-bar relative flex flex-shrink-0 flex-wrap items-center gap-1 border-b border-border px-3 py-1.5"
     >
       {actions.map(({ label, title, icon, onSelect }) => (
         <button
@@ -87,15 +90,18 @@ export function EditActions({
           {icon}
         </button>
       ))}
-      <button
-        type="button"
-        disabled={!reset.onReset}
-        onClick={reset.onReset}
-        title={reset.hint}
-        className="btn btn--secondary btn--compact ml-auto min-w-0 px-3"
-      >
-        <span className="truncate">{reset.label}</span>
-      </button>
+      <div className="ml-auto flex min-w-0 items-center gap-1">
+        {versions}
+        <button
+          type="button"
+          disabled={!reset.onReset}
+          onClick={reset.onReset}
+          title={reset.hint}
+          className="btn btn--secondary btn--compact min-w-0 px-3"
+        >
+          <span className="truncate">{reset.label}</span>
+        </button>
+      </div>
       {/* It takes no room, so that the sliders do not move. */}
       <span role="status" className="sr-only">
         {busy ? t('Updating the photo…') : ''}

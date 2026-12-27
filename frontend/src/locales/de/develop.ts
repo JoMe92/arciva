@@ -153,8 +153,8 @@ const texts: Texts = {
   // features/workspace/ProjectWorkspace.tsx
   'Developing {done} of {all}…': '{done} von {all} werden entwickelt…',
   'The selected photos are developed already.': 'Die ausgewählten Fotos sind schon entwickelt.',
-  '“Film development” is now the first tool under “Edit”.':
-    '„Filmentwicklung“ ist jetzt das erste Werkzeug unter „Bearbeiten“.',
+  '“Film development” is now under “Edit”, in the part “Develop”.':
+    '„Filmentwicklung“ ist jetzt unter „Bearbeiten“ im Bereich „Entwickeln“.',
   'Could not be changed. {message}': 'Das konnte nicht geändert werden. {message}',
   '{value} removed from “{projectName}”. Still in the library.':
     '{value} aus „{projectName}“ entfernt. Weiterhin in der Mediathek.',
@@ -267,8 +267,8 @@ const texts: Texts = {
   'Turns the scan of a negative into a photo': 'Macht aus dem Scan eines Negativs ein Foto',
   'Developing…': 'Wird entwickelt…',
   'Develop all {photos} shown': 'Alle {photos} der Liste entwickeln',
-  'Adjust print': 'Abzug anpassen',
-  'Adjust print and film base': 'Abzug und Filmbasis anpassen',
+  'Use for the whole roll ({n} other)': 'Für die ganze Rolle ({n} weiteres Foto)',
+  'Use for the whole roll ({n} others)': 'Für die ganze Rolle ({n} weitere Fotos)',
   'Choose a place in the photo that should be white.':
     'Wähle eine Stelle im Foto, die weiß sein soll.',
   'Choose a place in the photo that should be black.':
@@ -278,22 +278,23 @@ const texts: Texts = {
   'Develop film': 'Film entwickeln',
   'Arciva finds the picture in the scan, crops it, and turns a negative into a photo. The scan itself does not change.':
     'Arciva findet das Bild im Scan, schneidet es zu und macht aus einem Negativ ein Foto. Der Scan selbst bleibt unverändert.',
-  'What is on the scan': 'Was auf dem Scan ist',
+  'Kind of film': 'Art des Films',
+  'Black and white of the film': 'Schwarz und Weiß des Films',
+  'Room in the shadows': 'Spielraum in den Tiefen',
+  'Room in the highlights': 'Spielraum in den Lichtern',
+  'This photo still has contrast or saturation from an earlier version of this tool.':
+    'Dieses Foto hat noch Kontrast oder Sättigung aus einer früheren Version dieses Werkzeugs.',
+  'Remove them': 'Entfernen',
+  'Exposure, contrast and colors follow in “Light” and “Color”.':
+    'Belichtung, Kontrast und Farben folgen unter „Licht“ und „Farbe“.',
   'Develop {selectionCount}': '{selectionCount} entwickeln',
   'Develop photo': 'Foto entwickeln',
-  'Values of the scan': 'Werte des Scans',
-  'Film base': 'Filmbasis',
   'Finds brightness and colors again': 'Ermittelt Helligkeit und Farben neu',
   'Develop again': 'Neu entwickeln',
   'Show scan': 'Scan zeigen',
   'Removes the development. The crop stays.': 'Entfernt die Entwicklung. Der Zuschnitt bleibt.',
   'Back to the scan': 'Zurück zum Scan',
   'Development profile': 'Entwicklungsprofil',
-  Tones: 'Töne',
-  Colors: 'Farben',
-  'Finds the edges of the picture and straightens it':
-    'Findet die Ränder des Bildes und richtet es gerade',
-  'Find frame': 'Bild finden',
   'Pick black': 'Schwarz wählen',
   'Pick white': 'Weiß wählen',
   'The place you pick becomes neutral.': 'Die gewählte Stelle wird neutral.',
@@ -305,11 +306,29 @@ const texts: Texts = {
     'Mit den gleichen Werten für die ganze Rolle wirken ihre Fotos einheitlich, zum Beispiel bei gleichem Licht.',
   'Film development': 'Filmentwicklung',
   // features/workspace/film/ProfileChoice.tsx
-  'The profiles are approximations by Arciva, not measurements of films or papers.':
-    'Die Profile sind Annäherungen von Arciva, keine Messungen von Filmen oder Papieren.',
+  'The films and styles are approximations by Arciva, not measurements, and not made by the makers of the films.':
+    'Die Filme und Stile sind Annäherungen von Arciva, keine Messungen, und stammen nicht von den Filmherstellern.',
+  'Print style': 'Stil des Abzugs',
   // features/workspace/film/filmThumb.ts
   'The browser could not store the picture': 'Der Browser konnte das Bild nicht speichern',
   // features/workspace/film/profiles.ts
+  'Warm and golden, with strong yellows and reds': 'Warm und golden, mit kräftigem Gelb und Rot',
+  'Bright and lively, a little warm': 'Hell und lebendig, etwas warm',
+  'Soft, with natural skin and calm colors': 'Weich, mit natürlichen Hauttönen und ruhigen Farben',
+  'Clear and very colorful, for landscapes': 'Klar und sehr farbig, für Landschaften',
+  'Light and fresh, with cool greens': 'Hell und frisch, mit kühlem Grün',
+  'Strong greens and cool shadows': 'Kräftiges Grün und kühle Schatten',
+  'Blue shadows, for artificial light': 'Blaue Schatten, für Kunstlicht',
+  'Very strong colors and deep blacks': 'Sehr kräftige Farben und tiefes Schwarz',
+  'Neutral and clear': 'Neutral und klar',
+  'Clean colors, a little cool': 'Saubere Farben, etwas kühl',
+  'Rich reds and dark, warm shadows': 'Sattes Rot und dunkle, warme Schatten',
+  'Strong contrast and deep blacks': 'Starker Kontrast und tiefes Schwarz',
+  'Fine steps and clear highlights': 'Feine Abstufungen und klare Lichter',
+  'Soft contrast with open shadows': 'Weicher Kontrast mit offenen Schatten',
+  'Balanced, with a classic look': 'Ausgewogen, mit klassischer Wirkung',
+  'Pale blacks, for little light': 'Blasses Schwarz, für wenig Licht',
+  'Crisp middle tones and dark skies': 'Klare Mitteltöne und dunkler Himmel',
   'Portrait ¦ photo of a person': 'Porträt',
   Flat: 'Flach',
   'All tones, little contrast. A start for own edits':

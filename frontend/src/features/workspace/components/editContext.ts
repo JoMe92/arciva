@@ -1,11 +1,19 @@
 import { createContext, useContext } from 'react'
 import type { QuickFixAction } from '../autoActions'
-import type { MirrorAxis } from '../cropUtils'
+import type { CropDraft, MirrorAxis } from '../cropUtils'
 import type { LocalEdits } from '../layers/useLocalEdits'
 import type { QuickFixGroupKey, QuickFixState } from '../quickFixState'
 import type { ProfilePhoto } from './ProfileTool'
 import type { SliderEvents } from './QuickFixSlider'
 import type { VersionsOf } from './VersionsTool'
+
+export type CropInPanel = {
+  draft: CropDraft
+  /** Also starts to crop. */
+  onChange: (draft: CropDraft) => void
+  onCancel: () => void
+  onDone: () => void
+}
 
 type Updater = (prev: QuickFixState) => QuickFixState
 
@@ -40,7 +48,8 @@ export type EditPanel = {
   change: (updater: Updater) => void
   /** Undefined on a layer. */
   onAuto?: (action: QuickFixAction) => void
-  onStartCrop: () => void
+  /** Ratio, frame and angle, also before the frame is on the photo. */
+  crop?: CropInPanel
   onTurn?: (quarters: 1 | 3) => void
   onMirror?: (axis: MirrorAxis) => void
   onApplyLook?: (look: QuickFixState) => void

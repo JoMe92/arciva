@@ -33,9 +33,15 @@ function show(value: string | null, answer: () => Promise<PhotoProfiles>, disabl
   vi.mocked(fetchPhotoProfiles).mockImplementation(answer)
   const onChange = vi.fn()
   render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
       <ProfileTool
-        photo={{ id: 'a1', type: 'RAW', previewSrc: 'http://server/v1/assets/a1/preview?v=abc-p.r1' }}
+        photo={{
+          id: 'a1',
+          type: 'RAW',
+          previewSrc: 'http://server/v1/assets/a1/preview?v=abc-p.r1',
+        }}
         value={value}
         disabled={disabled}
         onChange={onChange}
@@ -52,7 +58,9 @@ describe('ProfileTool', () => {
     show(null, () => Promise.resolve(FUJI))
     expect(await screen.findByRole('radio', { name: 'Arciva Standard' })).toBeChecked()
     expect(screen.queryByRole('note')).toBeNull()
-    expect(screen.getByRole('radio', { name: 'Classic Chrome, set in the camera' })).not.toBeChecked()
+    expect(
+      screen.getByRole('radio', { name: 'Classic Chrome, set in the camera' })
+    ).not.toBeChecked()
   })
 
   it('switches to a profile and back to the standard', async () => {
@@ -70,6 +78,31 @@ describe('ProfileTool', () => {
       'src',
       'http://server/v1/assets/a1/developed/fujifilm-provia/thumb?v=abc-p.r1'
     )
+  })
+
+  it('has the look of the camera right after the standard', async () => {
+    show(null, () => Promise.resolve(FUJI))
+    await screen.findByRole('radio', { name: 'PROVIA' })
+    const names = screen.getAllByRole('radio').map((option) => option.getAttribute('aria-label'))
+    expect(names).toEqual(['Arciva Standard', 'Classic Chrome, set in the camera', 'PROVIA'])
+  })
+
+  it('keeps the profiles in place for the next photo, without its pictures', async () => {
+    vi.mocked(fetchPhotoProfiles).mockImplementation((id) =>
+      id === 'a1' ? Promise.resolve(FUJI) : new Promise(() => {})
+    )
+    const client = new QueryClient()
+    const tool = (id: string) => (
+      <QueryClientProvider client={client}>
+        <ProfileTool photo={{ id, type: 'RAW' }} value={null} disabled={false} onChange={vi.fn()} />
+      </QueryClientProvider>
+    )
+    const { rerender } = render(tool('a1'))
+    await screen.findByRole('radio', { name: 'PROVIA' })
+    rerender(tool('a2'))
+    const option = screen.getByRole('radio', { name: 'PROVIA' })
+    expect(option).toBeDisabled()
+    expect(option.querySelector('img')).toBeNull()
   })
 
   it('offers newer looks on request and says that they are approximated', async () => {

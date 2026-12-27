@@ -545,7 +545,7 @@
     content: '';
   }
 
-  @media (min-width: 640px) {
+  @media (min-width: 40rem) {
     .device-map {
       grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 1.5rem;
@@ -594,7 +594,7 @@
     max-width: 48rem;
   }
 
-  @media (min-width: 1024px) {
+  @media (min-width: 64rem) {
     .page {
       padding: 1.5rem;
     }

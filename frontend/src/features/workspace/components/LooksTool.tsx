@@ -86,13 +86,14 @@ export function LooksTool({
   })
 
   // They show the photo with its own edits below the look, and do not follow its strength.
-  const below = saved === undefined ? state : saved
+  const below = (saved === undefined ? state : saved) ?? createDefaultQuickFixState()
+  // As text, so that a new strength or an equal state does not render all of them again.
+  const ownEdits = JSON.stringify({ ...below, look: null })
   const tiles = useMemo(() => {
-    const photoState = below ?? createDefaultQuickFixState()
+    const photoState = JSON.parse(ownEdits) as QuickFixState
     const all: (Look | null)[] = [null, ...looks]
     return new Map(all.map((look) => [look?.id ?? '', applyLook(photoState, look, false)]))
-    // Only its other edits count, and a new strength must not render all of them again.
-  }, [JSON.stringify({ ...below, look: null }), looks])
+  }, [ownEdits, looks])
 
   const tile = (look: Look | null) => {
     const active = (used?.id ?? null) === (look?.id ?? null)

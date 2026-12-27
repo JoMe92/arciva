@@ -7,7 +7,7 @@ import { sessionOf } from '../api/session'
 import { t } from '../i18n'
 import type { Library } from './library'
 import { adjustmentsOf, linkOf, type LinkRow } from './photos'
-import { FIELDS, fieldsOf, goneStep, projectOf, valuesOf } from './projects'
+import { FIELDS, fieldsOf, goneStep, isMine, projectOf, valuesOf } from './projects'
 import { parts, type Step } from './rows'
 import { dataOf, timesOf, type MarkName, type MarkTimes } from './waiting'
 import { adopt, latest } from './writes'
@@ -141,7 +141,7 @@ const heldKey = ({ project, photo }: Pick<Change, 'project' | 'photo'>) => `${pr
 class Sending {
   /** The ID that counts on the server, where the one here does not. */
   private readonly ids = new Map<string, string>()
-  private readonly gone = new Map<string, Promise<boolean>>()
+  private readonly found = new Map<string, Promise<'there' | 'gone' | 'missing'>>()
 
   constructor(private readonly lib: Library) {}
 
@@ -164,7 +164,8 @@ class Sending {
 
   async all() {
     await this.projects()
-    await adopt(this.lib)
+    // Which projects are gone is only known for sure with the login of this library.
+    if (await isMine(this.lib)) await adopt(this.lib)
     await this.links()
     await this.marksAndEdits()
     await this.versions()
@@ -224,7 +225,7 @@ class Sending {
 
   private async link(project: string, changes: Change[]): Promise<void> {
     if (await this.linked(project, changes)) return
-    if (await this.isProjectGone(project)) return
+    if (await this.isProjectAway(project)) return
     // One unknown photo refuses all of them.
     const where = await this.lookFor(changes)
     const those = (...states: Whereabouts[]) =>
@@ -257,22 +258,20 @@ class Sending {
   private hold = (change: Change, reason: WaitingFor) =>
     void this.lib.held.set(heldKey(change), reason)
 
-  private isProjectGone(project: string): Promise<boolean> {
-    const known = this.gone.get(project)
-    if (known) return known
-    const asked = this.askForProject(project)
-    this.gone.set(project, asked)
-    return asked
+  /** Then it is not about the photos, and they wait without a reason of their own. */
+  private async isProjectAway(project: string): Promise<boolean> {
+    const known = this.found.get(project) ?? this.askForProject(project)
+    this.found.set(project, known)
+    return (await known) !== 'there'
   }
 
-  private async askForProject(project: string): Promise<boolean> {
+  private async askForProject(project: string) {
     const answer = await this.ask(`/v1/projects/${project}`)
-    if (accepted(answer)) return false
-    if (answer.status !== 404) return false
+    if (accepted(answer) || answer.status !== 404) return 'there'
     // The backup may not have made it yet.
-    if (!(await projectOf(this.lib, project))?.confirmed) return false
+    if (!(await projectOf(this.lib, project))?.confirmed) return 'missing'
     await this.lib.write([goneStep(this.lib, project)])
-    return true
+    return 'gone'
   }
 
   /**
@@ -326,7 +325,7 @@ class Sending {
     for (const change of changes) {
       const state = where.get(change)
       if (state === 'renamed') renamed.add(change)
-      else if (state !== 'away' && !(await this.isProjectGone(change.project)))
+      else if (state !== 'away' && !(await this.isProjectAway(change.project)))
         this.hold(change, 'not-in-project')
     }
     return renamed
@@ -534,7 +533,7 @@ class Sending {
         JSON.parse(change.dataJson ?? '{}')
       )
       if (accepted(answer)) await lib.write(settled(lib, change))
-      else if (answer.status !== 404) lib.held.set(change.id, 'refused')
+      else if (answer.status !== 404) this.hold(change, 'refused')
       else if ((await this.worthAnother([change])).size) {
         const next = await this.ask(
           `/v1/projects/${change.project}/assets/${this.idOf(change.photo)}/versions`,
@@ -542,6 +541,7 @@ class Sending {
           JSON.parse(change.dataJson ?? '{}')
         )
         if (accepted(next)) await lib.write(settled(lib, change))
+        else this.hold(change, 'refused')
       }
     }
   }
@@ -580,9 +580,18 @@ function serverMarks(link: LinkRow | undefined): ServerMarks {
 const RETRY_MS = 60_000
 /** Several changes often follow each other. */
 const SOON_MS = 2_000
+/** A backup says so with each photo, and would put it off until its end. */
+const LATEST_MS = 10_000
 const running = new WeakMap<Library, Promise<boolean>>()
 const again = new WeakSet<Library>()
 let timer: ReturnType<typeof setTimeout> | undefined
+/** Since when something waits for `syncSoon`. */
+let asked: number | null = null
+
+function stopTimer() {
+  clearTimeout(timer)
+  asked = null
+}
 
 /** Sends what can be sent now. Returns false if the server could not be reached. */
 export function sync(lib: Library): Promise<boolean> {
@@ -593,7 +602,7 @@ export function sync(lib: Library): Promise<boolean> {
     return now
   }
   const work = (async () => {
-    clearTimeout(timer)
+    stopTimer()
     try {
       do {
         again.delete(lib)
@@ -616,11 +625,19 @@ export function sync(lib: Library): Promise<boolean> {
 export function syncSoon(lib: Library) {
   if (lib.alone || lib.closed) return
   clearTimeout(timer)
-  timer = setTimeout(() => void sync(lib), SOON_MS)
+  asked ??= Date.now()
+  const wait = Math.min(SOON_MS, asked + LATEST_MS - Date.now())
+  timer = setTimeout(
+    () => {
+      asked = null
+      void sync(lib)
+    },
+    Math.max(0, wait)
+  )
 }
 
 /** No attempt is left, for example after a logout. */
-export const stopSync = () => clearTimeout(timer)
+export const stopSync = stopTimer
 
 export type WaitingChange = {
   photo: string

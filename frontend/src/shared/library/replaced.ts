@@ -1,6 +1,6 @@
 import type { Library } from './library'
 import { marks as places, NEW_ID, parts, type Step } from './rows'
-import { adopt } from './writes'
+import { adopt, takenSteps } from './writes'
 
 /**
  * Photos whose file another app has changed. The new content is a photo of its own, and what the
@@ -101,6 +101,21 @@ function overSteps(lib: Library, from: string, to: string, at: number): Step[] {
   ]
 }
 
+/** One after the other: several old contents can have become the same photo. */
+const takeOver = (lib: Library, photo: string, next: string, at: number) =>
+  lib.inTurn(async () => {
+    const projects = await lib.allRows<{ project: string }>(
+      `SELECT i.project FROM inProjects i JOIN projects p ON p.id = i.project AND p.scope = ?
+       WHERE i.photo = ? ORDER BY i.project`,
+      lib.scope,
+      photo
+    )
+    const steps: Step[] = []
+    for (const { project } of projects)
+      steps.push(...(await takenSteps(lib, { project, photo }, { project, photo: next }, at)))
+    await lib.write([...steps, ...overSteps(lib, photo, next, at), ...forgetSteps(lib, [photo])])
+  })
+
 /** The rows of the old content, which nobody asks for any more. */
 function forgetSteps(lib: Library, part: readonly string[]): Step[] {
   const mine = `(SELECT id FROM photos WHERE scope = ? AND state = 'old' AND id IN (${places(part)}))`
@@ -137,15 +152,17 @@ export async function settleReplaced(
   const wanted = new Set(ids)
   const found = (await replacedPhotos(lib)).filter(({ id }) => wanted.has(id))
   const at = Date.now()
-  // Few at a time, as one step for each photo has many statements.
-  for (const part of parts(found, 50))
-    await lib.write([
-      ...(take ? part.flatMap(({ id, next }) => overSteps(lib, id, next, at)) : []),
-      ...forgetSteps(
-        lib,
-        part.map(({ id }) => id)
-      ),
-    ])
+  if (take) for (const { id, next } of found) await takeOver(lib, id, next, at)
+  else
+    for (const part of parts(found))
+      await lib.write(
+        forgetSteps(
+          lib,
+          part.map(({ id }) => id)
+        )
+      )
+  // Their rows are gone for good. Whoever still asks for them must not wait for a new ID.
+  found.forEach(({ id }) => lib.seen.delete(id))
   lib.held.clear()
   await adopt(lib)
   lib.note(found.flatMap(({ id, next }) => [id, next]))

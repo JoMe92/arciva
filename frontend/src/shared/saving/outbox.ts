@@ -355,6 +355,11 @@ export async function openOutbox(user: string | null, app: KeptChanges | null = 
   if (!user && finishing) await finishing
 }
 
+/** Before a library of this account opens: whatever belongs to another one stops first. */
+export const leaveOutbox = async (next: string) => {
+  if (owner !== null && owner !== next) await openOutbox(null)
+}
+
 /** Together with an earlier change of the same photo, which says what both are based on. */
 function add(entry: Entry) {
   const key = keyOf(entry.kind, entry.projectId, entry.assetId)

@@ -1,6 +1,7 @@
 import type { AssetListItem, SavedEdits } from '../api/assets'
 import type { MergedPhoto, PhotoChange } from '../api/deviceChanges'
 import type { EditVersion } from '../api/editVersions'
+import { t } from '../i18n'
 import { IdChanges, type Library, type PhoneKind } from './library'
 import {
   adjustmentsOf,
@@ -12,10 +13,10 @@ import {
   type LinkRow,
   type MarkValues,
 } from './photos'
-import { askForProject, projectOf } from './projects'
+import { askForProject, projectChange, projectOf } from './projects'
 import { refusal, reply } from './reply'
 import { checksum, marks as places, NEW_ID, parts, type Step, type Value } from './rows'
-import { dataOf, timesOf, type MarkName, type MarkTimes } from './waiting'
+import { dataOf, MARKS, timesOf, type MarkName, type MarkTimes } from './waiting'
 
 /**
  * Stars, flags, labels and edits of photos that the server does not have yet, and photos put into
@@ -166,6 +167,16 @@ async function split(lib: Library, project: string, ids: readonly string[]): Pro
 
 /** Comes again in a moment, see `worthAnotherTry` in the outbox. */
 const later = () => refusal(503, 'The photo gets another ID.')
+
+/**
+ * The server has the photo, and an earlier change is on its way there. Files of edits can only go
+ * after it, so whoever asks comes again. Not if that change cannot be sent.
+ */
+const arrives = async (lib: Library, project: string, id: string) =>
+  !lib.alone &&
+  !lib.held.has(`${project}/${id}`) &&
+  Boolean((await photosById(lib, [id]))[0]?.onServer)
+const afterThat = () => refusal(503, t('The photo is just being saved. Try again in a moment.'))
 
 /** The app reads the file once, so that no change is without the checksum of its photo. */
 function wantChecksums(lib: Library, ids: readonly string[]) {
@@ -407,6 +418,9 @@ export async function applyEdits(
   if (!phone.length && !lost.length && !known.size) return sendRest(body)
   if (lost.length && !lib.alone) return later()
   const here = new Set(phone)
+  for (const { asset_id, adjustments } of all)
+    if (here.has(asset_id) && needsImages(adjustments) && (await arrives(lib, project, asset_id)))
+      return afterThat()
   const saved: string[] = []
   const refused: SavedEdits['refused'] = lost.map((asset_id) => ({ asset_id, reason: GONE }))
 
@@ -477,6 +491,9 @@ export async function mergeChanges(
   if (!phone.size && !known.size) return sendRest(body)
   const keyOf = ({ project_id, asset_id }: { project_id: string; asset_id: string }) =>
     `${project_id}/${asset_id}`
+  for (const photo of photos)
+    if (phone.has(keyOf(photo)) && needsImages(photo.edits?.now))
+      if (await arrives(lib, photo.project_id, photo.asset_id)) return afterThat()
   const results = new Map<string, MergedPhoto>()
   for (const photo of photos)
     if (phone.has(keyOf(photo))) results.set(keyOf(photo), await mergeOne(lib, photo, body.device))
@@ -545,7 +562,7 @@ async function mergeOne(
     const at = Date.parse(edits.changed_at)
     const current = adjustmentsOf(link.editsJson) ?? {}
     const next = cleaned(edits.now ?? {})
-    if (!same(next, current)) {
+    if (always || !same(next, current)) {
       if (!always && !same(cleaned(edits.base ?? {}), current)) {
         const [name, lost] =
           at < known ? [utcName(device, at), next] : [utcName('Arciva', known), current]
@@ -582,7 +599,10 @@ export async function linkPhotos(
   const server = ids.filter((id) => !rows.has(id) || rows.get(id)!.onServer)
   if (!phone.length && !lib.alone) {
     const row = await projectOf(lib, project)
-    if (row && !row.confirmed && !row.gone) await sendProject()
+    if (row && !row.confirmed && !row.gone) {
+      await lib.write([projectChange(lib, project, Date.now(), [])])
+      await sendProject()
+    }
     const answer = await sendRest(body)
     if (answer.ok) await joinOrphans(lib, project, ids, getProject)
     return answer
@@ -600,6 +620,8 @@ export async function linkPhotos(
     const { title } = (await answer!.json()) as { title: string }
     steps.push(knownProject(lib, project, title, now, true))
   }
+  // Only the backup would have made the project of a rule, with the first photo that it sends.
+  else if (!row.confirmed) steps.push(projectChange(lib, project, now, []))
   const missing = new Set(await unlinked(lib, project, phone))
   const added = phone.filter((id) => missing.has(id))
   for (const id of added) {
@@ -734,10 +756,68 @@ export async function adopt(lib: Library): Promise<void> {
         name: utcName('Arciva', lost?.updatedAt ?? Date.now()),
         adjustments,
       })
-    await lib.write(adoptSteps(lib, photo, old, next!))
+    await lib.inTurn(async () =>
+      lib.write([
+        ...(await takenSteps(lib, { project: old, photo }, { project: next!, photo })),
+        ...adoptSteps(lib, photo, old, next!),
+      ])
+    )
   }
   lib.held.clear()
   lib.note(found.map(({ photo }) => photo))
+}
+
+type Place = { project: string; photo: string }
+
+/**
+ * Marks move to a place that has none of the kind yet. If that has a waiting change of its own,
+ * the change has to name them, or they would count as sent. Before the marks are moved. With `at`,
+ * they were said just now.
+ */
+export async function takenSteps(
+  lib: Library,
+  from: Place,
+  to: Place,
+  at?: number
+): Promise<Step[]> {
+  type Row = { id: string; dataJson: string | null; at: number }
+  const changesOf = ({ project, photo }: Place) =>
+    lib.rows<Row>(
+      `SELECT id, dataJson, at FROM changes WHERE scope = ? AND kind = 'phone-marks'
+       AND project = ? AND photo = ? ORDER BY at, id`,
+      lib.scope,
+      project,
+      photo
+    )
+  const [old, own, before, now] = await Promise.all([
+    changesOf(from),
+    changesOf(to),
+    linkOf(lib, from.project, from.photo),
+    linkOf(lib, to.project, to.photo),
+  ])
+  if (!own.length || (!old.length && at === undefined)) return []
+  const times = old.map(timesOf).reduce(latest, {})
+  const latestOld = Math.max(0, ...old.map((row) => row.at))
+  const taken = Object.fromEntries(
+    MARKS.filter((name) => before?.[name] != null && now?.[name] == null).map((name) => [
+      name,
+      at ?? times[name] ?? latestOld,
+    ])
+  )
+  if (!Object.keys(taken).length) return []
+  const row = own.at(-1)!
+  return [
+    {
+      // Another time, so that an answer that is on its way does not remove it.
+      sql: 'UPDATE changes SET dataJson = ?, at = ? WHERE scope = ? AND id = ?',
+      values: [
+        JSON.stringify({ ...dataOf(row.dataJson), times: latest(timesOf(row), taken) }),
+        Math.max(row.at, latestOld) + 1,
+        lib.scope,
+        row.id,
+      ],
+    },
+  ]
 }
 
 const adoptSteps = (lib: Library, photo: string, old: string, next: string): Step[] => {
@@ -797,8 +877,9 @@ async function putVersion(
   await lib.write([
     old
       ? {
-          sql: 'UPDATE changes SET dataJson = ? WHERE scope = ? AND id = ?',
-          values: [dataJson, lib.scope, old.id],
+          // With its time, so that an answer for the old one does not remove it.
+          sql: 'UPDATE changes SET dataJson = ?, at = max(at + 1, ?) WHERE scope = ? AND id = ?',
+          values: [dataJson, Date.now(), lib.scope, old.id],
         }
       : {
           sql: `INSERT INTO changes (id, scope, kind, project, photo, dataJson, at)
@@ -819,13 +900,18 @@ export async function versions(
   body: Pick<EditVersion, 'name' | 'adjustments'>
 ): Promise<Response | null> {
   const { phone } = await split(lib, project, [photo])
-  if (!phone.length && !lib.alone) return null
+  const name = body.name?.trim().replace(/\s+/g, ' ')
+  // One of the same name still waits, and would replace a newer one on the server.
+  const waits =
+    method === 'PUT' && (await versionRows(lib, project, photo)).some((row) => row.name === name)
+  if (!phone.length && !waits && !lib.alone) return null
   if (!(await linkOf(lib, project, photo))) return refusal(404, 'Photo not found in this project')
   if (method === 'GET') return reply(await versionRows(lib, project, photo))
   if (method === 'PUT') {
-    const name = body.name?.trim().replace(/\s+/g, ' ')
     if (!name) return refusal(422, 'A version needs a name.')
-    if (needsImages(body.adjustments)) return refusal(422, NO_IMAGE)
+    if (needsImages(body.adjustments))
+      return (await arrives(lib, project, photo)) ? afterThat() : refusal(422, NO_IMAGE)
+    lib.release(project, [photo])
     return reply(await putVersion(lib, project, photo, { ...body, name }))
   }
   const [{ changed }] = await lib.write([

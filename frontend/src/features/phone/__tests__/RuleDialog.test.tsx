@@ -10,9 +10,11 @@ let answer: BackupStatus
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ user: { id: user } }) }))
 
 const look = vi.hoisted(() => vi.fn(async () => {}))
+const onServer = vi.hoisted(() => vi.fn(async (_: string) => true))
 vi.mock('../../../shared/library', async (original) => ({
   ...(await original<object>()),
   lookAtGallery: look,
+  isProjectOnServer: onServer,
 }))
 
 const app = window as Window & { Capacitor?: unknown }
@@ -129,4 +131,23 @@ it('looks at the library again after a rule was removed', async () => {
   )
   fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
   await waitFor(() => expect(look).toHaveBeenCalledTimes(1))
+})
+
+it.each([true, false])('says whether the server has the project: %s', async (there) => {
+  user = 'first'
+  onServer.mockResolvedValue(there)
+  const saved: object[] = []
+  app.Capacitor = {
+    isNativePlatform: () => true,
+    nativePromise: async (_: string, method: string, options: object) => {
+      if (method === 'saveRule') saved.push(options)
+      return answer
+    },
+  }
+  const dialog = await show()
+  fireEvent.click(dialog.getByLabelText(/Camera/))
+  fireEvent.click(dialog.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(saved).toHaveLength(1))
+  expect(onServer).toHaveBeenLastCalledWith('p2')
+  expect(saved[0]).toMatchObject({ project: 'p2', title: 'Alps', projectExists: there })
 })

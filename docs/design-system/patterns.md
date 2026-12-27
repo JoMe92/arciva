@@ -22,6 +22,7 @@ How elements work together. [Screens](screens.md) says what is where, [Interacti
 - **Empty or loading:** in the middle of the free room (`m-auto`), below the title: `EmptyState.tsx` and `Loading.tsx`. The page needs `min-h-full` for it.
 - Fixed bars use `.safe-top`, `.safe-bottom` and `.safe-x`, so that nothing lies under the notch or the home indicator. Elsewhere, `var(--safe-top)`, `--safe-right`, `--safe-bottom` and `--safe-left` say how much room is needed, not `env(safe-area-inset-top)`: the app for Android sets them itself.
 - Nothing scrolls sideways, except strips that are made for it.
+- **What is compared stands in sight together**, on every size (LAY-20), for example the four wheels of the colour grading. With too little room, it gets smaller or shows less, and a large view of one has the rest. Measure the area in which it scrolls, not the screen, as `useWheelLayout` in `wheelLayout.ts` does it.
 - The most important action on a phone is in reach of the thumb, at the bottom.
 - The same function has the same name, the same icon and the same place in its row, on every device and every page.
 

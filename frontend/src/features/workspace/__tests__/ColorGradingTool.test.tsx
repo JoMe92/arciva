@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ColorGradingTool } from '../components/ColorGradingTool'
 import * as Wheel from '../components/ColorWheel'
+import { goBackOnPage } from '../../../shared/back'
 import { rememberGroup } from '../components/openGroups'
 import type { SliderEvents } from '../components/QuickFixSlider'
 import { createDefaultQuickFixState, type QuickFixColorGradingState } from '../quickFixState'
@@ -135,6 +136,12 @@ describe('the four wheels', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reset Dark' }))
     expect(state.current).toMatchObject({ shadows: plain.shadows, highlights: tint })
   })
+
+  it('get the focus when a key reset them, as the button is gone', () => {
+    show({ shadows: { hue: 40, saturation: 0.3, luminance: 0 } })
+    fireEvent.click(screen.getByRole('button', { name: 'Reset Dark' }), { detail: 0 })
+    expect(screen.getByRole('slider', { name: 'Color, Dark' })).toHaveFocus()
+  })
 })
 
 describe('the keys of a wheel', () => {
@@ -184,6 +191,14 @@ describe('the large wheel', () => {
     act(() => back.click())
     expect(screen.getAllByRole('slider', { name: /^Color/ })).toHaveLength(4)
     expect(screen.getByRole('button', { name: 'Enlarge Mids' })).toHaveFocus()
+  })
+
+  it('ends when the phone goes back, which stays in the photo', () => {
+    show()
+    expect(goBackOnPage()).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: 'Enlarge Mids' }))
+    act(() => expect(goBackOnPage()).toBe(true))
+    expect(screen.getAllByRole('slider', { name: /^Color/ })).toHaveLength(4)
   })
 
   it('ends with Escape, which does not leave the photo as well', () => {

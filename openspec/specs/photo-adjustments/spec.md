@@ -422,7 +422,7 @@ At the top of the part "Color" there SHALL always be a choice between color and 
 - **THEN** black and white is chosen, and photos that got the look earlier look the same as before
 
 ### Requirement: Color wheels
-Color grading SHALL show the wheels for dark, middle, bright and all tones at the same time, each with its brightness and a reset, and blending and balance once for all. A wheel SHALL be able to be made large in the same area, without moving what is below it, and SHALL then show hue and saturation as numbers that can be typed. The wheels SHALL work with a mouse, a finger, the keyboard and a screen reader, from a panel width of 320 px on, for the whole photo and on layers.
+Color grading SHALL show the wheels for dark, middle, bright and all tones at the same time, all in sight without scrolling at every supported screen size with text of normal size, and blending and balance once for all. With enough room, each SHALL have its brightness and a reset; otherwise these MAY be only at the large wheel, and a mark SHALL show that a brightness is changed. A wheel SHALL be able to be made large in the same area, without moving what is below it, and SHALL then show hue and saturation as numbers that can be typed, its brightness and its reset, all in sight. The wheels SHALL work with a mouse, a finger, the keyboard and a screen reader, from a panel width of 320 px on, for the whole photo and on layers.
 
 #### Scenario: Drag
 - **WHEN** a user drags the mark on a color wheel
@@ -442,7 +442,7 @@ Color grading SHALL show the wheels for dark, middle, bright and all tones at th
 
 #### Scenario: Large wheel
 - **WHEN** a user presses the name of a wheel
-- **THEN** it takes the place of all four, hue and saturation can be typed, and "All wheels" or Escape leads back
+- **THEN** it takes the place of all four, hue and saturation can be typed, and "All wheels", Escape or the back of the phone leads back, without leaving the edit
 
 #### Scenario: Reset one wheel
 - **WHEN** a user resets one wheel

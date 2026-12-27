@@ -77,9 +77,9 @@ For a post or a story, turn the frame with the button at the end of the list: th
 
 ## Color grading
 
-**Color Grading** shows four colour wheels at once: **Dark**, **Mids**, **Bright** and **All**. The direction on a wheel is the hue, and the further the mark is from the middle, the stronger the colour. The slider below a wheel makes these tones darker or brighter, and the arrow beside the name resets the wheel.
+**Color Grading** shows four colour wheels at once: **Dark**, **Mids**, **Bright** and **All**. The direction on a wheel is the hue, and the further the mark is from the middle, the stronger the colour. The slider **Brightness** makes these tones darker or brighter, and the arrow resets the wheel. On a phone and in a low window, the wheels are smaller, so that you see all four. Press a name for the brightness; a dot beside the name says that you have changed it.
 
-- **For fine colours:** press the name of a wheel to make it large. Below it, you can type hue and saturation as numbers. **All wheels** leads back.
+- **For fine colours:** press the name of a wheel to make it large. There you can type hue and saturation as numbers. **All wheels** leads back.
 - **Blending** says how much the tones overlap, and **Balance** whether more of them count as dark or as bright.
 - **With the keyboard:** go to a wheel with `Tab`. `←` and `→` change the hue, `↑` and `↓` the saturation, with `Shift` ten times as far.
 

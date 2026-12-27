@@ -530,6 +530,8 @@ const texts: Texts = {
   'Brightness, {tones}': 'Helligkeit, {tones}',
   'Enlarge {label}': '{label} vergrößern',
   'All wheels': 'Alle Räder',
+  'Press a name for brightness and exact numbers.':
+    'Tippe auf einen Namen für Helligkeit und genaue Zahlen.',
   Blending: 'Überblendung',
   // features/workspace/components/ToneTools.tsx
   Range: 'Bereich',

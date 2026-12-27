@@ -138,6 +138,8 @@ const texts: Texts = {
   'Import from the card': 'Import von der Karte',
   'Imported from the card': 'Von der Karte importiert',
   '{value} failed: {name}. {reason}': '{value} fehlgeschlagen: {name}. {reason}',
+  'Do not erase the card yet. Some files are only there.':
+    'Lösche die Karte noch nicht. Einige Dateien gibt es nur dort.',
   // features/hub/components/DamagedPhotosNotice.tsx
   '{value} damaged': '{value} beschädigt',
   '{value} cannot be shown': '{value} nicht darstellbar',

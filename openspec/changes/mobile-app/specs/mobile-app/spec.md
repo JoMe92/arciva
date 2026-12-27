@@ -119,6 +119,7 @@ The app SHALL import photos and videos from a folder of a connected memory card 
 - **THEN** each file is on the phone with its name, extension and content unchanged, also if the folder has a file with this name
 - **AND** the backup sends all of them, as RAW files and with the same folder as the JPEGs
 - **AND** a file that the phone does not accept is named with this reason, and "Try again" copies only what is missing
+- **AND** as long as a file is missing, the app does not count it as copied, warns of erasing the card, and does not say that the card can be taken out
 
 #### Scenario: Card is pulled out
 - **WHEN** the card is pulled out during the import

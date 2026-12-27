@@ -23,12 +23,12 @@ const PROBLEMS: Record<string, string> = {
   'no-connection': t('The server does not answer. The import tries it again by itself.'),
 }
 
-function titleOf({ copy, done = 0, finished, problem }: Status) {
+function titleOf({ copy, done = 0, finished, problem, failed = [] }: Status) {
   if (finished && problem) return t('The import has stopped')
+  // The app counts what it has looked at, so also what failed.
+  const value = countLabel(Math.max(done - failed.length, 0))
   if (finished)
-    return copy
-      ? t('{value} copied to this phone', { value: countLabel(done) })
-      : t('{value} imported', { value: countLabel(done) })
+    return copy ? t('{value} copied to this phone', { value }) : t('{value} imported', { value })
   return copy ? t('Copying the photos…') : t('Importing the photos…')
 }
 
@@ -67,7 +67,10 @@ export default function CardStatus() {
   const note = problem
     ? (PROBLEMS[problem] ?? problem)
     : finished
-      ? copy
+      ? failed.length
+        ? // Somebody who empties the card now would lose them.
+          t('Do not erase the card yet. Some files are only there.')
+        : copy
         ? isApple()
           ? t(
               'You can take the card out. The photos are sent with Wi-Fi while Arciva is open. Until then, they are in the app Files.'

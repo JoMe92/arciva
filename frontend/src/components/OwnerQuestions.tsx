@@ -7,6 +7,7 @@ import {
   OWNER_QUESTIONS_KEY,
   UPDATE_CHECK_KEY,
 } from '../shared/api/settings'
+import { useOnNextPage } from '../shared/hooks/useOnNextPage'
 import HelpLink from './HelpLink'
 import { PageNotice } from './PageNotices'
 import { t } from '../shared/i18n'
@@ -30,7 +31,8 @@ export default function OwnerQuestions() {
     enabled: Boolean(user?.is_owner),
     staleTime: Infinity,
   })
-  if (!data) return null
+  const shown = useOnNextPage(Boolean(data?.updates || data?.open_folders.length))
+  if (!data || !shown) return null
   return (
     <>
       {data.open_folders.length ? <OpenFolders folders={data.open_folders} /> : null}

@@ -48,6 +48,14 @@ A message about what just happened SHALL stay long enough to use its action, SHA
 - **WHEN** more than one message above the page waits for an answer on a phone
 - **THEN** only one is shown, and the next follows when it is closed
 
+#### Scenario: Message that can wait
+- **WHEN** a question to the owner or a new version of the app comes while a page is shown
+- **THEN** the page stays where it is, and the message is shown above the next page
+
+#### Scenario: Message with large letters
+- **WHEN** a message above the page is longer than 45 % of the window
+- **THEN** it can be scrolled, and the page keeps the rest of the window
+
 #### Scenario: Slow reader
 - **WHEN** photos were removed and the user moves the pointer onto the message
 - **THEN** it stays with "Undo" until the pointer has left it

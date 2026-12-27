@@ -405,6 +405,10 @@ body {
 
 /* News above the page keeps clear of the notch, so the page does not have to. */
 .page-notices:not(:empty) {
+  /* With large letters, one message would fill a phone. The rest of it can be scrolled to. */
+  max-height: 45dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding-top: var(--safe-top);
   background-color: var(--surface, #ffffff);
 }

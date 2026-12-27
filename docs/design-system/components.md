@@ -288,7 +288,7 @@ A state is `StateSign.tsx`, an error `.field-error`, a problem that the user can
 
 ## News above the page
 
-`PageNotice` in `PageNotices.tsx`: something that waits for an answer, such as a login from a new device or damaged photos. It says what happened, offers one or two actions, and can always be closed, also by those who are not sure yet. The answer is `.btn--secondary`, a second choice `.btn--plain`, both with `.btn--compact`; no button repeats what "×" does. It takes its height from the page and never covers anything. On a phone, only the first one is shown, and the next follows when it is closed. `App.tsx` has the only `PageNotices`; put new ones there, and show them only on the pages they are about.
+`PageNotice` in `PageNotices.tsx`: something that waits for an answer, such as a login from a new device or damaged photos. It says what happened, offers one or two actions, and can always be closed, also by those who are not sure yet. The answer is `.btn--secondary`, a second choice `.btn--plain`, both with `.btn--compact`; no button repeats what "×" does. It takes its height from the page and never covers anything, at most 45 % of the window: with large letters, the rest is scrolled to. News that comes after the page and can wait, such as a question or a new version, asks `useOnNextPage` and is shown with the next page, so that nothing moves under a finger. Only what changes what the user may do now comes at once. On a phone, only the first one is shown, and the next follows when it is closed. `App.tsx` has the only `PageNotices`; put new ones there, and show them only on the pages they are about.
 
 ## State of saving
 

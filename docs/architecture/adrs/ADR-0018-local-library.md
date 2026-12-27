@@ -1,6 +1,6 @@
 # ADR-0018: The App for Phones Has a Library of Its Own
 
-**Status:** Accepted
+**Status:** Accepted, being built
 
 ## Context
 

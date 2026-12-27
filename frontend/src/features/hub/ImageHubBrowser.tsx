@@ -907,7 +907,7 @@ export default function ImageHubBrowser({
     {
       key: 'date',
       more: true,
-      label: t('Change date'),
+      label: t('Change capture date'),
       shortLabel: t('Date'),
       icon: <CalendarIcon className="h-5 w-5" aria-hidden="true" />,
       onSelect: () => askForDate(list),

@@ -499,7 +499,7 @@ const texts: Texts = {
   '{value} of {count} so far': '{value} von bisher {count}',
   // features/workspace/components/SortSelect.tsx
   'Sort: {label}': 'Sortierung: {label}',
-  Sort: 'Sortierung',
+  'Sort ¦ the order': 'Sortierung',
   'The order could not be changed. Please try again.':
     'Die Reihenfolge konnte nicht geändert werden. Bitte versuche es erneut.',
   // features/workspace/components/SplitView.tsx
@@ -561,7 +561,6 @@ const texts: Texts = {
   'Compare {selectedCount} photos': '{selectedCount} Fotos vergleichen',
   'Slideshow of {n} photo': 'Diashow mit {n} Foto',
   'Slideshow of {n} photos': 'Diashow mit {n} Fotos',
-  'Stack RAW pairs': 'RAW-Paare stapeln',
   'Next photo after rating': 'Nach dem Bewerten weiter',
   'Rename project': 'Projekt umbenennen',
   Breadcrumb: 'Navigationspfad',
@@ -606,8 +605,6 @@ const texts: Texts = {
   'Has adjustments': 'Bearbeitet',
   'Without edits': 'Ohne Bearbeitung',
   'Image paginator': 'Vor und zurück',
-  'Previous image': 'Vorheriges Bild',
-  'Next image': 'Nächstes Bild',
   'View {name}': '{name} ansehen',
   'stack of {count} photos': 'Stapel mit {count} Fotos',
   Incomplete: 'Unvollständig',

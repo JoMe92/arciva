@@ -17,7 +17,7 @@ arciva up -d --no-build
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `APP_ENV` | `dev` (template: `prod`) | `prod` sends the login cookie only over HTTPS and `localhost`. `dev` also allows plain HTTP and shows the description of the API at `/docs`. Use it only in a trusted network. |
-| `SECRET_KEY` | – | Signs the logins. Required, at least 16 characters: `openssl rand -hex 32`. Whoever knows it can forge logins. It also encrypts the links of galleries and the secrets of second factors in the database. Changing it logs everyone out, hides existing links, and makes second factors work only with a recovery code, so keep it with your backups. |
+| `SECRET_KEY` | – | Signs the logins. Required, at least 16 characters: `openssl rand -hex 32`. Whoever knows it can forge logins. It also encrypts secrets in the database: the links of galleries, second factors, the key of the [gallery host](gallery-host.md), and own keys for the search by meaning. Changing it logs everyone out, hides existing links, makes second factors work only with a recovery code, and ends the connection to the gallery host, to computers that help and to a storage at home. So keep it with your backups. |
 | `ALLOWED_HOSTS` | – (found out) | The names under which browsers open Arciva, separated by commas, for example `photos.example.com`. Others are refused. Set it on every server that has a public name. Without it, Arciva answers to IP addresses, to names of the own network such as `nas` or `nas.local`, to Tailscale, and to your domain as soon as a browser opens it over HTTPS, or one of the apps, a [helper](helpers.md) or the storage at home uses it. `*` allows every name. |
 | `CLIENT_ADDRESS_HEADER` | – | The header in which a service in front of the server names the visitor, for example `Fly-Client-IP` on Fly.io or `CF-Connecting-IP` with Cloudflare. **Only** if nobody can reach the server without this service: others could write any address into it. |
 | `REQUIRE_SECOND_FACTOR` | `false` | With `true`, an account without a [second factor](self-hosting.md#second-factor) can do nothing but set one up. Recommended for every [server on the internet](public-server.md). |
@@ -117,8 +117,11 @@ See [Suggestions and AI](user-guide/suggestions.md) for what these functions do 
 | --- | --- | --- |
 | `/data/media/originals` | Your photos, in [folders by year and month](network-storage.md#folders-and-names). A RAW file can have an `.xmp` file next to it with its rating. | **Yes** |
 | `/data/media/edits` | Masks of layers, and parts of photos without removed objects | **Yes** |
+| `/data/media/lookup-tables` | Lookup tables that edits use | **Yes** |
 | `/data/media/sounds` | Music that was uploaded for films | Useful |
 | `/data/media/derivatives` | Previews, can be created again | Useful |
+| `/data/media/galleries` | Copies of photos that visitors of a gallery see | Useful |
+| `/data/media/backups` | Copies of the database, unless there is [another drive](backup.md) for them | No, copy them to another disk |
 | `/data/media/uploads`, `/data/media/exports` | Temporary files | No |
 | `/data/db` | SQLite database, if used | **Yes**, if used |
 | `/data/logs` | Log files | No |

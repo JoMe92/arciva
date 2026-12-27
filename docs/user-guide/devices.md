@@ -93,14 +93,16 @@ There is always one server. You choose where it stands, and how you reach it:
 
 | Way | Choose it if | Keep in mind |
 | --- | --- | --- |
-| **At home, with Tailscale** (recommended) | Only you and your own devices need Arciva | Install [Tailscale](../installation.md#use-it-from-a-phone-or-another-computer) on each device. Others cannot open your galleries |
-| **At home, with an address on the internet** | You want to [share galleries](exporting.md#share-a-gallery) with others | Works only while the server and your internet connection are on |
+| **At home, with Tailscale** (recommended) | Only you and your own devices need Arciva | Install [Tailscale](../installation.md#use-it-from-a-phone-or-another-computer) on each device. Others cannot open your Arciva. For galleries, see below |
+| **At home, with an address on the internet** | Others should open your Arciva, or [galleries](exporting.md#share-a-gallery) on it | Works only while the server and your internet connection are on |
 | **On a rented computer,** for example with a hosting company such as Fly.io | Arciva should work even if your connection at home is off | All photos are with the company, and you pay for their space each month. Every import has to go up through your connection first |
 | **On a rented computer, with the [originals at home](#originals-at-home)** | The same, but your originals should live on your own NAS | Full size and exports need your connection at home |
 
+To share galleries on the internet, you do not have to open your Arciva: with each of these ways, it can send copies to a small [gallery host](../gallery-host.md).
+
 With all of them, your fast computer at home can help. Once connected, it always calls the server itself, so you do not have to open anything on it.
 
-All but the first need somebody who knows how to run a server, see [On the internet](../self-hosting.md#on-the-internet). There are no instructions for a certain company yet.
+All but the first need somebody who knows how to run a server, see [On the internet](../self-hosting.md#on-the-internet). [A server on the internet](../public-server.md) has the steps for a rented server, such as one of Hetzner, and for Fly.io.
 
 ## Originals at home
 

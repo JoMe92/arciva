@@ -222,7 +222,7 @@ function Buttons() {
               shortcut: 'E',
               onSelect: nothing,
             },
-            { key: 'stack', label: 'Stack RAW pairs', checked: true, onSelect: nothing },
+            { key: 'stack', label: 'Stack RAW and JPEG pairs', checked: true, onSelect: nothing },
             {
               key: 'settings',
               label: 'Settings',

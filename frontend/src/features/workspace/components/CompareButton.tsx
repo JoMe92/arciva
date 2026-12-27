@@ -21,7 +21,7 @@ export function CompareButton({
       aria-pressed={active}
       title={hasKey ? t('Hold to show the original (B)') : t('Hold to show the original')}
       {...holdHandlers(onChange)}
-      className="absolute right-3 top-3 z-20 btn btn--photo touch-none select-none [-webkit-touch-callout:none]"
+      className={`${active ? 'btn btn--photo' : 'icon-button icon-button--photo'} absolute right-3 top-3 z-20 touch-none select-none [-webkit-touch-callout:none]`}
     >
       <svg
         viewBox="0 0 24 24"
@@ -55,7 +55,7 @@ export function SplitButton({
       aria-pressed={active}
       title={t('Before and after side by side (Y)')}
       onClick={() => onChange(!active)}
-      className={`btn btn--photo absolute right-16 top-3 z-20 w-control px-0 ${active ? 'ring-2 ring-on-photo' : ''}`}
+      className={`icon-button icon-button--photo absolute right-16 top-3 z-20 ${active ? 'ring-2 ring-on-photo' : ''}`}
     >
       <svg
         viewBox="0 0 24 24"

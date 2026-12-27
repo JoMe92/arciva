@@ -17,6 +17,9 @@ The camera clock was probably wrong. Correct all of them in one step with [Move]
 **I deleted a photo by accident.**
 Open the trash in the library and choose **Restore**. After 30 days, or **Delete for good**, only a [backup](../backup.md) of the server helps.
 
+**Arciva takes longer to start after an update.**
+This happens once if the update prepares the database for faster lists. With 300,000 photos, version 0.53.0 needs about 20 to 40 seconds for it on a Raspberry Pi 5. Your photos do not change.
+
 ## Editing and export
 
 **My RAW photo looks different from the JPEG of the camera.**
@@ -60,7 +63,7 @@ There is no email for this. The owner of the server can [set a new one](../self-
 You probably use an `http://` address. The server needs [an encrypted connection](../installation.md#use-it-from-a-phone-or-another-computer).
 
 **Logging in is refused although the password is right.**
-After 10 wrong attempts, wait a minute. If somebody else tries passwords for your account, you can still log in on devices that you used before.
+After 10 wrong attempts, wait a minute, and after 60 up to an hour. If somebody else tries passwords for your account, you can still log in on devices that you used before.
 
 **I lost the phone with my codes.**
 Enter one of your recovery codes instead. Without them, the owner of the server can remove the second factor.

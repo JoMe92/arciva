@@ -19,10 +19,14 @@ backend/
 │   ├── services/        Logic, one file for each topic
 │   └── utils/           Small helpers
 ├── worker/worker.py     Background jobs
+├── desktop/             The desktop application
+├── helper/              Program for a computer that helps the server
+├── storage_agent/       Program for a storage at home
+├── share/               The gallery host, a server of its own
 ├── tools/               Commands for the server, such as set_password
 ├── migrations/          Old SQL files, no longer run
 ├── tests/               pytest
-├── requirements.in      Direct dependencies
+├── requirements.in      Direct dependencies, those of the tests are in requirements-tests.in
 └── requirements.txt     All of them with checksums, made from it
 native/                  Rust image pipeline, installed as arciva_imaging
 ```

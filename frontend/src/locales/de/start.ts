@@ -8,7 +8,6 @@ const texts: Texts = {
   'Active filters': 'Aktive Filter',
   'Remove filter: {label}': 'Filter entfernen: {label}',
   'Clear all': 'Alle zurücksetzen',
-  'Clear all filters': 'Alle Filter zurücksetzen',
   // components/AppLockSettings.tsx
   'App lock': 'App-Sperre',
   'Lock Arciva on this phone': 'Arciva auf diesem Handy sperren',
@@ -442,8 +441,8 @@ const texts: Texts = {
   'Preview image {value}': 'Vorschaubild {value}',
   Backup: 'Sicherung',
   'Download a backup': 'Sicherung herunterladen',
-  'One file with the photos, ratings, edits and versions of this project. Restore it under New project, here or in another Arciva.':
-    'Eine Datei mit den Fotos, Bewertungen, Bearbeitungen und Versionen dieses Projekts. Du stellst sie unter „Neues Projekt“ wieder her, hier oder in einem anderen Arciva.',
+  'One file with the photos, ratings, edits and versions of this project. To bring it back, choose “Restore a backup…” on the page of projects, here or in another Arciva.':
+    'Eine Datei mit den Fotos, Bewertungen, Bearbeitungen und Versionen dieses Projekts. Zum Zurückholen wählst du auf der Seite der Projekte „Sicherung wiederherstellen…“, hier oder in einem anderen Arciva.',
   // components/modals/RestoreBackup.tsx
   'Stop ¦ give up': 'Abbrechen',
   'Try it again.': 'Versuche es noch einmal.',
@@ -663,7 +662,6 @@ const texts: Texts = {
   'Previous film data of {count} restored.': 'Vorherige Filmdaten von {count} wiederhergestellt.',
   'Film data of {count} changed.': 'Filmdaten von {count} geändert.',
   // shared/hooks/usePhotoDates.ts
-  'Change date': 'Datum ändern',
   '{undated} without a date stayed the same.': '{undated} ohne Datum unverändert.',
   'Nothing to move.{missed}': 'Nichts zu verschieben.{missed}',
   'The dates were right already.': 'Das Datum stimmte schon.',
@@ -808,6 +806,35 @@ const texts: Texts = {
   'Shift + drag a corner': 'Umschalt + Ecke ziehen',
   'Keep the proportions': 'Seitenverhältnis beibehalten',
   'Undo, with Shift redo': 'Rückgängig machen, mit Umschalt wiederholen',
+  'Enter in the search': 'Eingabe in der Suche',
+  'Search by meaning, if it is ready': 'Nach Bedeutung suchen, wenn das bereit ist',
+  'Open photo in the trash': 'Geöffnetes Foto im Papierkorb',
+  'Delete the selected photos for good, after a question':
+    'Ausgewählte Fotos nach einer Rückfrage endgültig löschen',
+  'Delete the photo for good, after a question': 'Foto nach einer Rückfrage endgültig löschen',
+  'Open photo in the similar photos': 'Geöffnetes Foto bei den ähnlichen Fotos',
+  'X / Delete': 'X / Entf',
+  'Mark for the trash, or remove the mark':
+    'Für den Papierkorb vormerken oder die Vormerkung entfernen',
+  'Close, or show the controls again': 'Schließen oder die Bedienelemente wieder anzeigen',
+  'Shift + Q': 'Umschalt + Q',
+  'Correct all photos automatically (grid)': 'Alle Fotos automatisch korrigieren (Raster)',
+  'Ctrl + S': 'Strg + S',
+  'Save the edits now': 'Bearbeitungen sofort speichern',
+  'Put the tool away': 'Werkzeug weglegen',
+  'Sliders and curves': 'Regler und Kurven',
+  'Move the slider, or the chosen point of a curve':
+    'Regler oder gewählten Punkt einer Kurve bewegen',
+  'Move it ten times as far': 'Zehnmal so weit bewegen',
+  'Alt + arrow keys': 'Alt + Pfeiltasten',
+  'Move the slider by a tenth of a step': 'Regler um einen Zehntelschritt bewegen',
+  'Remove the chosen point of a curve': 'Gewählten Punkt einer Kurve entfernen',
+  'While cropping': 'Beim Zuschneiden',
+  'Move the frame': 'Rahmen verschieben',
+  'Change the size of the frame': 'Größe des Rahmens ändern',
+  'Crop the photo': 'Foto zuschneiden',
+  'Comparing photos': 'Beim Vergleichen',
+  'Pause or play': 'Anhalten oder abspielen',
 }
 
 export default texts

@@ -33,7 +33,7 @@ None of these is ever the only way (INPUT-1). What a hover shows is always there
 
 - This is the grid of a project, as the specifications `photo-grid`, `keyboard-shortcuts`, `context-menus` and `mobile-photo-workflow` describe it (INPUT-2, INPUT-3, SEL-1 to SEL-3).
 - A photo cannot be dragged. Nothing in Arciva is moved by dragging a tile.
-- In the library and the trash, a click opens the photo and "Select" begins to choose. Whether both grids should work the same is [not decided](#not-decided-yet).
+- In the library and the trash, a click opens the photo. "Select", the circle on the tile, Ctrl + click and Shift + click begin to choose there. Whether both grids should work the same is [not decided](#not-decided-yet).
 
 ## An open photo
 
@@ -70,15 +70,16 @@ The panel "Edit" beside an open photo, `QuickFixPanel.tsx`.
 
 ### Order
 
-The tools stand in the order in which a photo is usually worked on, the same on every device (EDIT-7, specification `photo-adjustments`):
+The tools stand in six parts, in the same order on every device (`TOOLS` in `editTools.ts`, EDIT-7, specification `photo-adjustments`):
 
-1. What sets the picture: exposure, colour, crop, looks, and the profile of a RAW file.
-2. What shapes tones and colours: levels, curves, single colours, black and white, colour grading, lookup table.
-3. What refines: detail and noise.
-4. What only changes a part: [layers](#layers-and-masks) and retouching.
-5. What comes last: grain, vignette, geometry, and the versions of the photo.
+1. **Light:** film development for those who work with film, exposure, levels, curves.
+2. **Color:** colour, the profile of a RAW file, HSL, point colour, black and white, colour grading.
+3. **Crop:** crop and geometry.
+4. **Detail:** detail and noise, grain, vignette.
+5. **Looks:** looks, lookup table, and the versions of the photo.
+6. **Local:** what only changes a part, [layers](#layers-and-masks) and retouching.
 
-On a desktop every tool is a section that opens and closes (`PanelSection.tsx`). The first ones are open, the rare ones closed, and what the user opened stays open on this device. On a phone one row has all tools, and only the chosen one is shown, with the photo above it (SCREEN-8). A tool that has changed something is marked with a dot.
+On a desktop every tool is a section that opens and closes (`QuickFixGroup.tsx`), and the layers stand above all parts. The first tool of each part is open, the rare ones closed, and what the user opened stays open on this device. On a phone one row has the tools of the part, and only the chosen one is shown, with the photo above it (SCREEN-8). A tool that has changed something is marked with a dot.
 
 ### A slider
 
@@ -94,7 +95,7 @@ On a desktop every tool is a section that opens and closes (`PanelSection.tsx`).
 
 - A value that was changed is bold, and has its reset beside it (EDIT-3).
 - A scale with a middle rests there, and shows its value with a sign: "+0.35" (EDIT-1).
-- Every section that sets values can reset them with "Reset" at its end. "Reset all" at the end of the panel resets the photo (EDIT-8).
+- Every tool that sets values has two buttons beside its title: the eye shows the photo without this tool while it is held, and the other one resets it. "Reset all" resets the photo. It is above the tools on a desktop, and at the end on a phone (EDIT-8).
 - With several photos chosen, a change goes to all of them, and the panel says so (SEL-6).
 
 ### Undo, copy, compare
@@ -150,7 +151,8 @@ Cropping is the exception, because a crop is only good as a whole: it has "Done"
 - **Limits** are said before they are reached: the button to add is disabled and says why (LAYER-8, BTN-6).
 - A mask is made of parts that add, subtract or intersect. The kinds are object, brush, linear and radial gradient, brightness and colour (specification `photo-layers`).
 - An object is found with one click on it. More clicks add to it or take away from it.
-- The order of layers is changed with buttons. Layers are not dragged, as nothing is in Arciva.
+- The order of layers is changed by dragging the handle of a row, or with the arrow keys on it.
+- Keys: B is the brush, E the eraser, and Alt changes between them while it is held. M shows the mask, and [ and ] change the size of the brush (`useLayerKeys.ts`).
 
 ## Panels
 
@@ -163,6 +165,5 @@ Here the same movement does different things, and no rule says which one is righ
 | What | How it differs | Finding |
 | --- | --- | --- |
 | A click on a photo in a grid | Chooses it in a project on a desktop, opens it in the library and the trash | D73 |
-| Shift + click without a choice | Chooses a range in a project, opens the photo in the library | D73 |
 | Escape with chosen photos | Ends choosing in the library, does nothing in a project | D73 |
 | Delete | Takes a photo out of the project in a project, moves it to the trash in the library | D73 |

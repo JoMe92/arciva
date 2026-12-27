@@ -192,4 +192,9 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name }}
-        run: gh release upload "$TAG" arciva-android.apk --repo "$GITHUB_REPOSITORY" --clobber
+        # A file of its own: `desktop.yml` writes SHA256SUMS, and either can finish first.
+        run: |
+          sha256sum arciva-android.apk > arciva-android.apk.sha256
+          sha256sum --check arciva-android.apk.sha256
+          gh release upload "$TAG" arciva-android.apk arciva-android.apk.sha256 \
+            --repo "$GITHUB_REPOSITORY" --clobber

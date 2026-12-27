@@ -126,7 +126,7 @@ If you allow more, choose **Save**. If you allow less, that counts at once. New 
 
 Descriptions that a photo already has count like the photo: with **No**, they stay on your server. You still find them by their words, the search by meaning and the assistant do not use them. If you allow it again, they do.
 
-**What the assistant still sees:** if you ask it for photos, it gets file names, dates, stars and projects, also of photos of your phone. Without them, it could not sort or rate anything. It says that it may not see the picture.
+**What the assistant still sees:** if you ask it for photos, it gets file names, dates, camera, size, your stars and projects, also of photos of your phone. Without them, it could not sort or rate anything. It says that it may not see the picture. Stars that the AI suggested when it still could see a photo are not shown to it any more. Only if you search for photos by such stars, the photos are still found.
 
 **Updated from version 0.53 or earlier?** Update the app as well, and open it once before you choose **Analyze … from before**. It then tells the server which photos came from the phone. Until then, the origin of all photos that were imported with their folder since 24 December 2026 is unknown, and the AI does not look at them. If photos of your computer are among them, **Settings → AI** says so and leads to **Sort out phone photos**. There, select them and choose **Not from the phone** under **More**.
 

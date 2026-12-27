@@ -37,6 +37,7 @@ from ..security import SESSION_COOKIE_NAME
 from . import agent_orders, agent_pictures, agent_tools, assistants
 from .agent_orders import Order, Place, State
 from .agent_tools import Api, Found, Numbers, build_server, count, done_label
+from .photo_analysis import require_switched_on
 
 logger = logging.getLogger(__name__)
 
@@ -54,6 +55,8 @@ REMEMBERED = 6
 
 #: Of an earlier answer, in letters.
 REMEMBERED_TEXT = 600
+
+SWITCHED_OFF = "The AI functions were switched off."
 
 INSTRUCTIONS = """\
 You are the assistant inside the photo library Arciva. You operate it for its user, only \
@@ -216,6 +219,14 @@ class Turn:
         if self._stopped:
             raise _Stopped("The user stopped this.")
         self.tell()
+
+    async def require_switched_on(self) -> None:
+        """Before anything goes to the program, which sends it on."""
+        try:
+            await require_switched_on(self.user_id)
+        except assistants.NotSwitchedOn as exc:
+            self.stop(SWITCHED_OFF)
+            raise ToolError(SWITCHED_OFF) from exc
 
     def can_undo(self, **change: Any) -> None:
         self.undo.append(change)
@@ -469,8 +480,10 @@ class Turn:
             self._decision.set_result((choice or "") if agreed else None)
         return True
 
-    def stop(self) -> None:
-        if self.task:
+    def stop(self, problem: str | None = None) -> None:
+        """`problem` is why, if it was not the user."""
+        if self.task and not self.task.done():
+            self.answer.problem = problem or self.answer.problem
             # Before the program has ended, or the tools would begin another batch.
             self._stopped = True
             self.task.cancel()
@@ -1002,7 +1015,15 @@ async def go_on(
     return row
 
 
+def stop_all(user_id: UUID, problem: str) -> None:
+    """Ends what the account has asked for. What is done already stays."""
+    for turn in _running.values():
+        if turn.user_id == user_id:
+            turn.stop(problem)
+
+
 async def _ask_program(turn: Turn, text: str, url: str, key: str) -> None:
+    await require_switched_on(turn.user_id)
     async for written in assistants.work(
         turn.user_id, instructions=INSTRUCTIONS, text=text, tools_url=url, key=key
     ):

@@ -78,7 +78,7 @@ Only for the owner, and changes need `own_password`:
 | `GET /v1/uploads/{asset_id}` | How many bytes were `received`, to go on after a break. Same header. |
 | `POST /v1/uploads/{asset_id}/from-window` | Only for the window of the desktop application: the server copies the file from a folder that was chosen there, see below. Takes `folder`, `path`, `offset`, `length` and `finish`, and answers like `PUT`. Same header. |
 | `POST /v1/uploads/complete` | Start the processing |
-| `POST /v1/uploads/from-phone` | Mark up to 1000 `files`, each with `asset_id` and `sha256`, as photos of a phone, for those that an earlier version of the app backed up. Answers with the number that was `marked` now. Leaves out photos of others, wrong checksums and photos that a user unmarked |
+| `POST /v1/uploads/from-phone` | Mark up to 1000 `files`, each with `asset_id` and `sha256`, as photos of a phone, for those that an earlier version of the app backed up. Answers with the number that was `marked` now. Leaves out photos of others, wrong checksums and photos that a user unmarked. `seen` takes up to 1000 checksums of files in the gallery that the app did not send itself: of these, only photos of `unknown` origin are marked |
 
 All three ways to announce a file also take what a phone knows about its photo:
 

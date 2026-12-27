@@ -105,6 +105,9 @@ class Sender(
                 val checksums = batch.mapNotNull { file -> attempt(file) { checksum(file) }?.let { file to it } }
                 if (checksums.isEmpty()) continue
                 val states = api.check(checksums.map { it.second.sha256 }.distinct())
+                saySeen(checksums.filter { (file, checksum) ->
+                    file.origin == FileOrigin.GALLERY && states[checksum.sha256]?.state in THERE
+                }.map { it.second.sha256 })
                 for ((file, checksum) in checksums) {
                     states[checksum.sha256]?.takeIf { it.state != ArcivaApi.NEW }?.let { library?.follow(file, checksum.sha256, it) }
                 }
@@ -135,6 +138,17 @@ class Sender(
             return true
         } catch (_: Stopped) {
             return false
+        }
+    }
+
+    /** Another app or an earlier installation has sent them, and the server may not know from where. */
+    private fun saySeen(checksums: List<String>) {
+        if (checksums.isEmpty() || UPLOAD_SOURCES !in features) return
+        try {
+            api.markSeen(checksums.distinct())
+        } catch (error: ApiError) {
+            // The photos are more important than where they come from.
+            if (error.status == 401) throw error
         }
     }
 
@@ -336,7 +350,7 @@ class Sender(
     }
 
     companion object {
-        private const val UPLOAD_SOURCES = "upload-sources"
+        const val UPLOAD_SOURCES = "upload-sources"
         private const val MAX_FILES = 50
         private const val MAX_BYTES = 500L * 1024 * 1024
 
@@ -345,5 +359,8 @@ class Sender(
 
         /** The user does not want the photo. */
         private val REMOVED = setOf(ArcivaApi.TRASHED, ArcivaApi.DELETED)
+
+        /** A photo in the trash can come back. */
+        private val THERE = setOf(ArcivaApi.PRESENT, ArcivaApi.TRASHED)
     }
 }

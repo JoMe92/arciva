@@ -8,6 +8,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Iterable, Mapping
 from datetime import datetime, timezone
+from typing import TypeVar
 from uuid import UUID
 
 from sqlalchemy import ColumnElement, and_, case, func, not_, null, or_, select, update
@@ -60,6 +61,8 @@ _DOUBTED = "photos_of_earlier_apps_doubted"
 _FIRST_APP = datetime(2026, 12, 24, tzinfo=timezone.utc)
 _GALLERY_FOLDERS = ("dcim", "pictures", "movies", "download", "android")
 _GALLERY_ALBUMS = ("camera", "screenshots", "whatsapp images", "download")
+
+Key = TypeVar("Key", UUID, str)
 
 _INCLUDE_DELETED = {"include_deleted": True}
 # SQLite limits the number of values in one statement.
@@ -162,7 +165,7 @@ async def doubt_at_start() -> None:
             await db.rollback()
 
 
-def _batches(ids: Iterable[UUID]) -> Iterable[list[UUID]]:
+def _batches(ids: Iterable[Key]) -> Iterable[list[Key]]:
     unique = list(dict.fromkeys(ids))
     return (unique[i : i + _BATCH] for i in range(0, len(unique), _BATCH))
 
@@ -200,6 +203,29 @@ async def mark_from_phone(
         marked += result.rowcount
     await db.commit()
     logger.info("photos from before: marked=%s of %s", marked, len(files))
+    return marked
+
+
+async def mark_seen(db: AsyncSession, user_id: UUID, checksums: Iterable[str]) -> int:
+    """These files are in the gallery of a phone, but another device or an earlier
+    installation of the app has sent them. That ends a doubt. A photo without a source
+    stays as it is: a computer can have brought it first."""
+    asset = models.Asset
+    keys = {key for checksum in checksums for key in content_keys(checksum, user_id)}
+    marked = 0
+    for batch in _batches(keys):
+        result = await db.execute(
+            update(asset)
+            .where(
+                asset.user_id == user_id,
+                asset.sha256.in_(batch),
+                asset.source == UNKNOWN,
+            )
+            .values(source=PHONE)
+            .execution_options(synchronize_session=False, **_INCLUDE_DELETED)
+        )
+        marked += result.rowcount
+    await db.commit()
     return marked
 
 

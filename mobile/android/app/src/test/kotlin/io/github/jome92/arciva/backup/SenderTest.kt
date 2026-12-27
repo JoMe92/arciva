@@ -74,6 +74,25 @@ class SenderTest {
     }
 
     @Test
+    fun saysWhichFilesOfTheServerAreInTheGallery() {
+        val files = listOf(FileOrigin.GALLERY to "present", FileOrigin.GALLERY to "trashed", FileOrigin.CARD to "present", FileOrigin.SAVED to "present")
+            .mapIndexed { number, (from, state) ->
+                object : Photo("$number.jpg", bytes(900, number + 1)) {
+                    override val origin = from
+                }.also { arciva.states[sha(it.bytes)] = state }
+            }
+        val fresh = object : Photo("new.jpg", bytes(900, 9)) {
+            override val origin = FileOrigin.GALLERY
+        }
+        // An older server does not know the question.
+        assertTrue(send(*files.toTypedArray()))
+        assertTrue(arciva.seen.isEmpty())
+        arciva.features += "upload-sources"
+        assertTrue(send(*files.toTypedArray(), fresh))
+        assertEquals(files.take(2).map { sha(it.bytes) }, arciva.seen)
+    }
+
+    @Test
     fun doesNotSendWhatTheServerKnows() {
         val photos = listOf("present", "trashed", "deleted").mapIndexed { index, state ->
             Photo("$state.jpg", bytes(1_000, index + 2)).also { arciva.states[sha(it.bytes)] = state }

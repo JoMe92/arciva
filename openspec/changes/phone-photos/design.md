@@ -59,7 +59,7 @@ A server that does not name `upload-sources` in its features refuses the last tw
 
 **An app that says nothing.** The app before version 0.53 backs up the gallery without a source. If the server took its photos for those of a camera, the AI would get them without being allowed to. So they become `unknown`. The server knows the app by the header `Sec-Arciva-Client`, which it sends since version 0.51.1, and before that by the name `Dalvik/…` that Android itself sends.
 
-**Photos that such an app has sent before the update.** Once, before the server or the worker can send the first photo, the server gives them the origin `unknown` as well. It only does so in accounts that have used the app for Android, for photos that came since there is an app with a backup, have no source yet and lie in a folder of the gallery, such as `DCIM/Camera` or `Pictures/…`. What the user has said stays, and so do photos from the drive of the user and copies of memory cards. The new app marks its photos by their checksum, which turns `unknown` into `phone`. With 100,000 photos on a Raspberry Pi 5, of which 60,000 are changed, this takes about 3 seconds, one time.
+**Photos that such an app has sent before the update.** Once, before the server or the worker can send the first photo, the server gives them the origin `unknown` as well. It only does so in accounts that have used the app for Android, for photos that came since there is an app with a backup, have no source yet and lie in a folder of the gallery, such as `DCIM/Camera` or `Pictures/…`. What the user has said stays, and so do photos from the drive of the user and copies of memory cards. The new app marks its photos by their checksum, which turns `unknown` into `phone`. It also does this for files of its gallery that it did not send itself, such as after it was installed again. For these, a photo without a source stays as it is, because a computer can have brought it first. With 100,000 photos on a Raspberry Pi 5, of which 60,000 are changed, this takes about 3 seconds, one time.
 
 Limits of this, also for the notes of the release:
 
@@ -67,7 +67,7 @@ Limits of this, also for the notes of the release:
 - An account is not found if it has no login of the app any more, neither one that is open nor one in the list of what happened with the account.
 - Photos that a computer has imported from a folder with such a name, for example `Pictures/2026`, become `unknown` too, if the account has used the app since then. "Sort out" shows them, and the settings of the AI lead there. One step says "Not from the phone" for all.
 
-For the first two, the user should update the app and open it once before choosing "Analyze … from before". Then the app marks them.
+For the first two, the user should update the app and open it once before choosing "Analyze … from before". Then the app marks them. This needs the app to remember what it has sent, so it must not be removed and installed again first.
 
 **A file that is already there.** If the server has the file from a computer, the source stays as it is. The first arrival decides.
 

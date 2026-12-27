@@ -710,7 +710,10 @@ class PhonePhoto(BaseModel):
 class PhonePhotosIn(BaseModel):
     """Photos that the app backed up before it could say where they come from."""
 
-    files: list[PhonePhoto] = Field(max_length=1000)
+    files: list[PhonePhoto] = Field(default=[], max_length=1000)
+    # Checksums of files in the gallery that the app found on the server, for example
+    # after it was installed again. This only answers what nobody knew.
+    seen: list[Sha256] = Field(default=[], max_length=1000)
 
 
 class PhonePhotosOut(BaseModel):

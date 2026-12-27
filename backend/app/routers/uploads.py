@@ -103,6 +103,8 @@ async def mark_phone_photos(
     """
     files = {file.asset_id: file.sha256 for file in body.files}
     marked = await photo_source.mark_from_phone(db, current_user.id, files)
+    if body.seen:
+        marked += await photo_source.mark_seen(db, current_user.id, body.seen)
     return schemas.PhonePhotosOut(marked=marked)
 
 

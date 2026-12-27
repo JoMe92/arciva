@@ -386,6 +386,26 @@ async def test_photos_from_before_are_marked(client, add, source_of):
 
 
 @pytest.mark.asyncio
+async def test_a_file_in_the_gallery_ends_a_doubt(
+    client, add, source_of, second_account  # noqa: F811
+):
+    """After the app was installed again, it does not know what it has sent."""
+    unknown = await add(source="unknown")
+    shared = await add(source="unknown", own_key=True)
+    trashed = await add(source="unknown", trashed_at=datetime.now(timezone.utc))
+    # A computer can have brought the one, and the user has spoken about the other.
+    others = [await add(), await add(source="not-phone")]
+    photos = [unknown, shared, trashed, *others]
+    seen = {"seen": [sha256 for _, sha256 in photos]}
+    with second_account():
+        answer = await client.post(FROM_BEFORE, json=seen)
+        assert answer.json() == {"marked": 0}
+    assert (await client.post(FROM_BEFORE, json=seen)).json() == {"marked": 3}
+    sources = [await source_of(id_) for id_, _ in photos]
+    assert sources == ["phone"] * 3 + [None, "not-phone"]
+
+
+@pytest.mark.asyncio
 async def test_photos_that_a_user_unmarked_stay_so(client, add, source_of):
     photo = await add(source="phone")
     assert await _set(client, [photo[0]], "not-phone") == {photo[0]: "phone"}

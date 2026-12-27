@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import ModalShell from '../../components/modals/ModalShell'
@@ -58,6 +58,11 @@ function Question({
       if (consent !== 'no') oweNo(account)
     },
   })
+  // On a phone on its side, it would be below the edge.
+  const problem = useRef<HTMLParagraphElement>(null)
+  useEffect(() => {
+    if (save.error) problem.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [save.error])
   const sayNo = () => {
     setValue('no')
     if (save.isPending && save.variables === 'no') return
@@ -103,7 +108,7 @@ function Question({
           {t('You can change this at any time in the settings, under AI.')}
         </p>
         {save.error ? (
-          <p role="alert" className="field-error">
+          <p ref={problem} role="alert" className="field-error">
             {t(
               'Your answer has not arrived, and the AI may be allowed to see the photos. Please try again.'
             )}{' '}

@@ -74,6 +74,11 @@ class ArcivaApi(
         request("POST", "/v1/uploads/from-phone", JSONObject().put("files", JSONArray(files)))
     }
 
+    /** The server has these files, and they are in the gallery of this phone. That ends its doubt where they come from. */
+    fun markSeen(checksums: List<String>) {
+        request("POST", "/v1/uploads/from-phone", JSONObject().put("seen", JSONArray(checksums)))
+    }
+
     fun begin(
         name: String,
         type: String,

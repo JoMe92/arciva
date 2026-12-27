@@ -15,8 +15,8 @@ export default function SortOutLink() {
     enabled: can === true,
     retry: false,
   })
-  if (!can || !data?.everything.photos) return null
-  const { everything, suggested } = data
+  if (!can || !data || !(data.everything.photos || data.unknown.photos)) return null
+  const { everything, suggested, unknown } = data
   return (
     <section
       aria-label={t('Sort out phone photos')}
@@ -29,6 +29,11 @@ export default function SortOutLink() {
         })}{' '}
         {suggested.photos
           ? t('The AI suggests to delete {count}.', { count: countPhotos(suggested.photos) })
+          : null}{' '}
+        {unknown.photos
+          ? t('It is not known whether {count} are from your phone.', {
+              count: countPhotos(unknown.photos),
+            })
           : null}
       </p>
       <Link to="/sort-out" className="btn btn--secondary">

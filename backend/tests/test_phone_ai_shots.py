@@ -2,7 +2,7 @@
 after it is gone."""
 
 import uuid
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from sqlalchemy import delete, func, select, update
@@ -81,8 +81,8 @@ async def _say(client, photo, kind, by=None):
     return answer.json()["before"][str(photo)]
 
 
-async def _ask(client, analysis, photo, **options):  # noqa: F811
-    await _describe(client, photo, **options)
+async def _ask(client, analysis, *photos, **options):  # noqa: F811
+    await _describe(client, *photos, **options)
     await _drain(analysis)
 
 
@@ -675,3 +675,96 @@ async def test_a_page_of_another_account_allows_nothing(
         assert (state["phone"], state["enabled"]) == ("no", False)
     answer = await client.put("/v1/ai/phone", json={"consent": "photos", **page})
     assert answer.status_code == 200 and answer.json()["phone"] == "photos"
+
+
+PIXEL = {
+    "jpeg": "PXL_20260503_101112131.RAW-01.COVER.jpg",
+    "moving": "PXL_20260503_101112131.RAW-01.MP.COVER.jpg",
+    "raw": "PXL_20260503_101112131.RAW-02.ORIGINAL.dng",
+}
+
+
+@pytest.mark.parametrize("jpeg", ["jpeg", "moving"])
+@pytest.mark.parametrize("left_out", ["jpeg", "raw"])
+async def test_both_files_of_a_pixel_protect_each_other(
+    client,
+    switched_on,  # noqa: F811
+    analysis,  # noqa: F811
+    seen,  # noqa: F811
+    phone_photo,  # noqa: F811
+    TestSessionLocal,
+    jpeg,
+    left_out,
+):
+    await _allow(client, "photos")
+    document = {"kind": "document", "kind_by": "user"}
+    files = {}
+    for part, name in (("jpeg", PIXEL[jpeg]), ("raw", PIXEL["raw"])):
+        files[part] = await phone_photo(name, **SHOT)
+    await _change(TestSessionLocal, files["raw"], format="RAW")
+    await _change(TestSessionLocal, files[left_out], **document)
+    await _ask(client, analysis, *files.values())
+    assert seen == []
+    async with TestSessionLocal() as db:
+        refused = await ai_consent.refused_by_others(db, USER, "photos")
+    assert set(files.values()) - {files[left_out]} <= refused
+
+
+@pytest.mark.parametrize("how", ["source", "kind"])
+async def test_a_raw_file_that_is_left_out_protects_its_jpeg(
+    client,
+    switched_on,  # noqa: F811
+    analysis,  # noqa: F811
+    seen,  # noqa: F811
+    phone_photo,  # noqa: F811
+    how,
+):
+    await _allow(client, "photos")
+    values = {
+        "source": {"source": "unknown"},
+        "kind": {"kind": "document", "kind_by": "user"},
+    }[how]
+    await phone_photo("IMG_31.dng", format="RAW", **SHOT, **values)
+    jpeg = await phone_photo("IMG_31.jpg", **SHOT)
+    await _ask(client, analysis, jpeg)
+    assert seen == []
+
+
+@pytest.mark.parametrize("source", ["phone", "unknown"])
+async def test_a_raw_file_waits_for_a_jpeg_that_arrives(
+    client,
+    switched_on,  # noqa: F811
+    analysis,  # noqa: F811
+    seen,  # noqa: F811
+    phone_photo,  # noqa: F811
+    second_account,  # noqa: F811
+    TestSessionLocal,
+    source,
+):
+    """Without its capture time, nobody knows that it belongs to the RAW file."""
+    await _allow(client, "photos")
+    status = models.AssetStatus
+    raw = await phone_photo("IMG_32.dng", format="RAW", **SHOT)
+    unread = {"source": source, "kind": None, "kind_by": None, "taken_at": None}
+    jpeg = await phone_photo("IMG_32.jpg", status=status.QUEUED, **unread)
+    await _describe(client, raw)
+    paused: dict = {}
+    for state in (status.QUEUED, status.PROCESSING, status.UPLOADING):
+        await _change(TestSessionLocal, jpeg, status=state)
+        paused.clear()
+        await analysis.analyze_waiting(paused)
+        assert seen == [] and raw in paused
+    # It keeps its place, and an upload that broke off does not hold it up for ever.
+    old = datetime.now(timezone.utc) - timedelta(days=2)
+    await _change(TestSessionLocal, jpeg, created_at=old)
+    await _drain(analysis)
+    assert len(seen) == 1
+
+    # Neither does a file that cannot be read, nor one of another account.
+    await _change(TestSessionLocal, jpeg, status=status.ERROR)
+    await _ask(client, analysis, raw, again=True)
+    assert len(seen) == 2
+    with second_account() as other:
+        await _change(TestSessionLocal, jpeg, status=status.QUEUED, user_id=other)
+    await _ask(client, analysis, raw, again=True)
+    assert len(seen) == 3

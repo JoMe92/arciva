@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from datetime import timedelta
+
 # Normalized extension sets used for JPEG/RAW detection and metadata writes.
 # All entries should be lowercase and include the leading dot.
 JPEG_EXTENSIONS: set[str] = {".jpg", ".jpeg"}
@@ -64,3 +66,6 @@ PHOTO_EXTENSIONS: set[str] = (
     | VIDEO_EXTENSIONS
     | {".avif", ".gif", ".heic", ".heif", ".hif", ".png", ".tif", ".tiff", ".webp"}
 )
+
+#: After this, nobody is uploading a photo any more.
+UPLOAD_TIME = timedelta(days=1)

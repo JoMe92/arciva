@@ -8,6 +8,7 @@ those out. Whatever sends a photo to the AI has to ask here.
 from __future__ import annotations
 
 from collections.abc import Callable, Collection, Sequence
+from datetime import datetime, timezone
 from typing import Any, NamedTuple
 from uuid import UUID
 
@@ -29,10 +30,11 @@ from sqlalchemy.orm import aliased
 
 from .. import db as database
 from .. import models
-from ..constants import VIDEO_FORMATS
+from ..constants import UPLOAD_TIME, VIDEO_FORMATS
 from ..schemas import Needs, PhoneConsent, PhotoKind
+from ..sql import one_of
 from .app_settings import get_app_setting, set_app_setting
-from .pairing import find_files_of_shot, same_shot
+from .pairing import find_files_of_shot, same_name, same_shot
 from .photo_source import DOUBT, PHONE, UNKNOWN
 
 #: Apart from the other settings of the analysis. The worker stores those, and could
@@ -55,6 +57,12 @@ async def load(db: AsyncSession, user_id: UUID) -> PhoneConsent:
     known = await get_app_setting(db, f"{PREFIX}:{user_id}")
     # Also for a value of a newer version, which this one does not understand.
     return known if known in ("yes", "photos") else "no"
+
+
+async def is_answered(db: AsyncSession, user_id: UUID) -> bool:
+    """Whether the user has said anything. Without an answer it is "no", but the app
+    still has to ask."""
+    return await get_app_setting(db, f"{PREFIX}:{user_id}") is not None
 
 
 async def save(db: AsyncSession, user_id: UUID, consent: PhoneConsent) -> None:
@@ -123,13 +131,111 @@ def may_see(consent: PhoneConsent) -> ColumnElement[bool]:
 
 
 async def allows(db: AsyncSession, asset: models.Asset) -> bool:
-    """Ask right before a photo is sent, with a session that has read nothing before.
+    """Ask right before a photo or its description is sent, with a session that has read
+    nothing before.
 
     What a photo shows can also be in others: in all files of the same shot, wherever they
     came from and also in the trash, and in the photos that it was merged from. None of
     them may be left out.
     """
-    return await _allowed(db, asset, await load(db, asset.user_id), may_see)
+    consent = await load(db, asset.user_id)
+    if not await _allowed(db, asset, consent, may_see):
+        return False
+    if consent == "yes":
+        return True
+    other = aliased(models.Asset)
+    query = select(other.id).join(models.Asset, same_name(models.Asset, other))
+    unread = await db.scalar(
+        query.where(models.Asset.id == asset.id, _arrives(other)).limit(1),
+        execution_options=_WITH_REMOVED,
+    )
+    return unread is None
+
+
+def _arrives(asset: type[models.Asset]) -> ColumnElement[bool]:
+    """Files of a phone that nobody has read yet. Without its capture time, such a file
+    is not known as a part of its shot, and could be a document.
+
+    One that failed holds up nothing, and neither does an upload that broke off, once it
+    is as old as those that `trash` deletes."""
+    status = models.AssetStatus
+    being_read = asset.status.in_((status.QUEUED, status.PROCESSING))
+    begun = and_(
+        asset.status == status.UPLOADING,
+        asset.created_at > datetime.now(timezone.utc) - UPLOAD_TIME,
+    )
+    return and_(
+        asset.source.in_((PHONE, UNKNOWN)),
+        asset.taken_at.is_(None),
+        or_(being_read, begun),
+    )
+
+
+async def refused_by_others(
+    db: AsyncSession, user_id: UUID, consent: PhoneConsent
+) -> set[UUID]:
+    """Photos that may not be sent because of another file, for a whole account at once.
+    As `allows`, together with `may_see` for the photo itself."""
+    lost, photo = models.Asset, aliased(models.Asset)
+    of_phone = func.coalesce(photo.source, "") == PHONE
+    blocks = or_(not_(may_wait(consent)), and_(not_(of_phone), not_(may_see(consent))))
+    refused: set[UUID] = set()
+    # From the few files that are left out to those that depend on them.
+    for query in (
+        select(photo.id).join(lost, same_shot(lost, photo)).where(blocks),
+        select(photo.id).join(lost, same_name(lost, photo)).where(_arrives(lost)),
+    ):
+        refused.update(
+            await db.scalars(
+                query.where(lost.user_id == user_id), execution_options=_WITH_REMOVED
+            )
+        )
+    merged = await db.scalars(
+        select(models.Asset)
+        .join(models.PhotoMerge, models.PhotoMerge.asset_id == models.Asset.id)
+        .where(models.Asset.user_id == user_id)
+    )
+    for asset in merged.all():
+        if not await _allowed(db, asset, consent, may_see):
+            refused.add(asset.id)
+    return refused
+
+
+async def may_describe(db: AsyncSession, user_id: UUID) -> list[ColumnElement[bool]]:
+    """Conditions for the photos whose description may be sent.
+
+    A description can have the text of a document word for word, so it needs the same
+    permission as the photo. It stays stored, and the search on this server uses it.
+    """
+    consent = await load(db, user_id)
+    if consent == "yes" or not await has_phone(db, user_id):
+        return []
+    refused = await refused_by_others(db, user_id, consent)
+    conditions = [may_see(consent)]
+    if refused:
+        conditions.append(not_(one_of(models.Asset.id, refused)))
+    return conditions
+
+
+async def describable(user_id: UUID, asset_ids: Collection[UUID]) -> set[UUID]:
+    """Those of the photos whose description may be sent now. Ask right before."""
+    async with database.SessionLocal() as db:
+        conditions = await may_describe(db, user_id)
+        found = await db.scalars(
+            select(models.Asset.id).where(
+                models.Asset.user_id == user_id,
+                one_of(models.Asset.id, asset_ids),
+                *conditions,
+            ),
+            execution_options=_WITH_REMOVED,
+        )
+        return set(found)
+
+
+def includes(now: PhoneConsent, before: str | None) -> bool:
+    """Whether all that this earlier answer allowed is still allowed. Without one, it was
+    a time when nobody asked, and everything was."""
+    return _ORDER.index(now) >= (_ORDER.index(before) if before in _ORDER else 2)
 
 
 async def may_be_allowed(db: AsyncSession, asset: models.Asset) -> bool:

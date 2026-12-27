@@ -218,8 +218,9 @@ class AiState(BaseModel):
     failed: int
     # Of those that are done: judged by an earlier version, which kept no reasons.
     unexplained: int
-    # Whether the AI may see the photos of a phone.
+    # Whether the AI may see the photos of a phone, and whether the user has said so.
     phone: PhoneConsent
+    phone_answered: bool
 
 
 class AiSwitch(BaseModel):
@@ -690,8 +691,9 @@ class UploadInitIn(BaseModel):
     folder: Optional[str] = Field(default=None, max_length=4000)
     # Finds a file that is already there, and errors on the way.
     sha256: Optional[Sha256] = None
-    # Only from the backup of a phone, for files of its gallery.
-    source: Optional[Literal["phone"]] = None
+    # From the app of a phone: "phone" for files of its gallery, "not-phone" for those of
+    # a card and those a user has picked, "unknown" if it cannot tell.
+    source: Optional[Literal["phone", "not-phone", "unknown"]] = None
     # The ID that the phone gave the photo. A wish: the answer has the one that counts.
     asset_id: Optional[UUID] = None
     # For the project of the upload. Without one, they are ignored.
@@ -708,7 +710,10 @@ class PhonePhoto(BaseModel):
 class PhonePhotosIn(BaseModel):
     """Photos that the app backed up before it could say where they come from."""
 
-    files: list[PhonePhoto] = Field(max_length=1000)
+    files: list[PhonePhoto] = Field(default=[], max_length=1000)
+    # Checksums of files in the gallery that the app found on the server, for example
+    # after it was installed again. This only answers what nobody knew.
+    seen: list[Sha256] = Field(default=[], max_length=1000)
 
 
 class PhonePhotosOut(BaseModel):

@@ -94,7 +94,8 @@ class Sender(
 ) {
     private class Stopped : Exception()
 
-    private val takesIds by lazy { PhoneLibrary.PHONE_IDS in api.features() }
+    private val features by lazy { api.features() }
+    private val takesIds get() = PhoneLibrary.PHONE_IDS in features
 
     /**
      * Returns whether all files were looked at. Throws if the connection breaks or if nobody is
@@ -106,6 +107,9 @@ class Sender(
                 val checksums = batch.mapNotNull { file -> attempt(file) { checksum(file) }?.let { file to it } }
                 if (checksums.isEmpty()) continue
                 val states = api.check(checksums.map { it.second.sha256 }.distinct())
+                saySeen(checksums.filter { (file, checksum) ->
+                    file.origin == FileOrigin.GALLERY && states[checksum.sha256]?.state in THERE
+                }.map { it.second.sha256 })
                 for ((file, checksum) in checksums) {
                     states[checksum.sha256]?.takeIf { it.state != ArcivaApi.NEW }?.let { library?.follow(file, checksum.sha256, it) }
                 }
@@ -137,6 +141,17 @@ class Sender(
             return true
         } catch (_: Stopped) {
             return false
+        }
+    }
+
+    /** Another app or an earlier installation has sent them, and the server may not know from where. */
+    private fun saySeen(checksums: List<String>) {
+        if (checksums.isEmpty() || UPLOAD_SOURCES !in features) return
+        try {
+            api.markSeen(checksums.distinct())
+        } catch (error: ApiError) {
+            // The photos are more important than where they come from.
+            if (error.status == 401) throw error
         }
     }
 
@@ -234,8 +249,19 @@ class Sender(
     private fun target(file: SourceFile) =
         file.project?.takeUnless { file.rule != null && projects?.isGone(it) == true }
 
+    /**
+     * What the AI may see depends on it. Without a word, the server takes the file for one of an
+     * older app, which could be from the gallery. An older server refuses the other two values.
+     */
+    private fun sourceOf(file: SourceFile) = when (file.origin) {
+        FileOrigin.GALLERY -> "phone"
+        FileOrigin.CARD, FileOrigin.PICKED -> "not-phone"
+        // Exports of any photo, and what other apps have shared.
+        FileOrigin.SAVED, FileOrigin.SHARED -> "unknown"
+    }.takeIf { it == "phone" || UPLOAD_SOURCES in features }
+
     private fun begin(file: SourceFile, checksum: Checksum): OpenUpload {
-        val source = "phone".takeIf { file.origin == FileOrigin.GALLERY }
+        val source = sourceOf(file)
         fun begin(project: String?): OpenUpload {
             val wish = library?.wish(file, checksum.sha256, project)?.takeIf { takesIds }
             return api.begin(file.name, file.type, file.folder, checksum.size, checksum.sha256, project, source, wish)
@@ -327,6 +353,7 @@ class Sender(
     }
 
     companion object {
+        const val UPLOAD_SOURCES = "upload-sources"
         private const val MAX_FILES = 50
         private const val MAX_BYTES = 500L * 1024 * 1024
 
@@ -335,5 +362,8 @@ class Sender(
 
         /** The user does not want the photo. */
         private val REMOVED = setOf(ArcivaApi.TRASHED, ArcivaApi.DELETED)
+
+        /** A photo in the trash can come back. */
+        private val THERE = setOf(ArcivaApi.PRESENT, ArcivaApi.TRASHED)
     }
 }

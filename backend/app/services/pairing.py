@@ -4,7 +4,7 @@ import asyncio
 import logging
 import os
 from datetime import datetime, timedelta
-from typing import Dict, Iterable, List, NamedTuple, Sequence, Tuple
+from typing import Callable, Dict, Iterable, List, NamedTuple, Sequence, Tuple, TypeVar
 from uuid import UUID, uuid4
 from weakref import WeakValueDictionary
 
@@ -23,21 +23,36 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
 from ..constants import JPEG_EXTENSIONS, RAW_EXTENSIONS
-from ..sql import as_stored, file_name, moved, stem_of
+from ..sql import SHOT_ENDS, SHOT_MARK, as_stored, file_name, moved, stem_of
 from .app_settings import get_app_setting, set_app_setting
 from .folders import origin_condition, shot_folders
 from .metadata_states import has_rating
 
 logger = logging.getLogger("arciva.pairing")
 
+_T = TypeVar("_T")
+
 #: Setting that is there once all projects of an earlier version have their pairs.
 PAIRS_MATCHED = "project_pairs_matched"
+#: The same for the files of a Pixel, which have different names.
+PIXEL_MATCHED = "pixel_pairs_matched"
 _WITH_REMOVED = {"include_deleted": True}
 _ATTEMPTS = 3
 
 
+def _same_name(stem: str) -> str:
+    """Without what a Pixel adds to the two files of a shot, as in `sql.stem_of`."""
+    lower = stem.lower()
+    mark = lower.find(SHOT_MARK)
+    # Not every small letter has as many characters as its capital one.
+    if mark > 0 and lower.endswith(SHOT_ENDS) and len(lower) == len(stem):
+        return stem[:mark]
+    return stem
+
+
 def _split(filename: str | None) -> tuple[str | None, str | None]:
-    """The name without folder and extension, and whether it is a JPEG or a RAW file."""
+    """The name of the shot without folder and extension, and whether it is a JPEG or a
+    RAW file."""
     stem, extension = os.path.splitext(os.path.basename(filename or ""))
     extension = extension.lower()
     kind = None
@@ -45,7 +60,7 @@ def _split(filename: str | None) -> tuple[str | None, str | None]:
         kind = "jpeg"
     elif extension in RAW_EXTENSIONS:
         kind = "raw"
-    return stem.strip() or None, kind
+    return _same_name(stem.strip()) or None, kind
 
 
 #: Both files of one shot note the same time, some RAW files with fractions of a second.
@@ -56,15 +71,30 @@ _SAME_SHOT = timedelta(seconds=1)
 _AFTER_EXTENSIONS = "~"
 
 
+def _own_name(filename: str | None) -> str:
+    """Of the file, also with what a Pixel adds."""
+    stem = os.path.splitext(os.path.basename(filename or ""))[0]
+    return stem.strip().lower()
+
+
+def _one_each(jpegs: Sequence[_T], raws: Sequence[_T], name: Callable[[_T], str]):
+    """The JPEG and the RAW file that are a pair, or None. Files with exactly the same name
+    come first: next to them, the one that a Pixel names in another way is one more copy.
+    """
+    if len(jpegs) == len(raws) == 1:
+        return jpegs[0], raws[0]
+    same = [(one, raw) for one in jpegs for raw in raws if name(one) == name(raw)]
+    return same[0] if len(same) == 1 else None
+
+
 def is_raw(asset: models.Asset) -> bool:
     return _split(asset.original_filename)[1] == "raw"
 
 
-def same_shot(
+def same_name(
     asset: type[models.Asset], other: type[models.Asset]
 ) -> ColumnElement[bool]:
-    """The other files of a shot, as `find_files_of_shot` finds them."""
-    seconds = int(_SAME_SHOT.total_seconds())
+    """Other files of the account with this name and any extension."""
     name = stem_of(asset.original_filename)
     return and_(
         other.user_id == asset.user_id,
@@ -74,6 +104,16 @@ def same_shot(
         file_name(other.original_filename) < name + _AFTER_EXTENSIONS,
         stem_of(other.original_filename) == name,
         other.id != asset.id,
+    )
+
+
+def same_shot(
+    asset: type[models.Asset], other: type[models.Asset]
+) -> ColumnElement[bool]:
+    """The other files of a shot, as `find_files_of_shot` finds them."""
+    seconds = int(_SAME_SHOT.total_seconds())
+    return and_(
+        same_name(asset, other),
         other.taken_at.between(
             moved(asset.taken_at, -seconds), moved(asset.taken_at, seconds)
         ),
@@ -140,9 +180,12 @@ async def find_partner(db: AsyncSession, asset: models.Asset) -> models.Asset | 
     shot: dict[str, list[models.Asset]] = {"jpeg": [], "raw": []}
     for photo in photos:
         shot["raw" if is_raw(photo) else "jpeg"].append(photo)
-    if len(shot["jpeg"]) != 1 or len(shot["raw"]) != 1:
+    files = _one_each(
+        shot["jpeg"], shot["raw"], lambda photo: _own_name(photo.original_filename)
+    )
+    if not files:
         return None
-    pair = {photo.id: photo for photo in (*shot["jpeg"], *shot["raw"])}
+    pair = {photo.id: photo for photo in files}
     # An export is no part of the pair of its original.
     return None if pair.pop(asset.id, None) is None else pair.popitem()[1]
 
@@ -227,17 +270,17 @@ async def library_pairs(
             asset.id.not_in(in_project),
         )
     )
-    shots: dict[tuple[str, datetime], dict[str, list[UUID]]] = {}
+    shots: dict[tuple[str, datetime], dict[str, list[tuple[UUID, str]]]] = {}
     for asset_id, filename, taken_at in rows:
         name, kind = _split(filename)
         if name and kind:
             shot = shots.setdefault((name.lower(), taken_at), {"jpeg": [], "raw": []})
-            shot[kind].append(asset_id)
+            shot[kind].append((asset_id, _own_name(filename)))
     pairs: dict[UUID, UUID] = {}
     for shot in shots.values():
-        if len(shot["jpeg"]) == len(shot["raw"]) == 1:
-            raw = shot["raw"][0]
-            pairs[raw] = pairs[shot["jpeg"][0]] = raw
+        if files := _one_each(shot["jpeg"], shot["raw"], lambda file: file[1]):
+            (jpeg, _), (raw, _) = files
+            pairs[raw] = pairs[jpeg] = raw
     return pairs
 
 
@@ -377,6 +420,28 @@ async def match_all_projects(db: AsyncSession) -> None:
     await db.commit()
 
 
+async def match_pixels(db: AsyncSession) -> None:
+    """For libraries from versions that did not know that the two files of a Pixel are one
+    shot. Only looks at these files, and only adds what is missing."""
+    if await get_app_setting(db, PIXEL_MATCHED):
+        return
+    asset = models.Asset
+    names = await db.execute(
+        select(asset.id, asset.original_filename).where(
+            func.lower(asset.original_filename).contains(SHOT_MARK, autoescape=True)
+        )
+    )
+    raws = [
+        id_
+        for id_, name in names
+        if _split(name)[1] == "raw" and _split(name)[0].lower() != _own_name(name)
+    ]
+    for start in range(0, len(raws), _MOST_NAMES):
+        await pair_photos(db, raws[start : start + _MOST_NAMES])
+    await set_app_setting(db, PIXEL_MATCHED, True)
+    await db.commit()
+
+
 async def _sync(db: AsyncSession, project_id: UUID, changed: Changed | None) -> None:
     lock = _syncing.setdefault(project_id, asyncio.Lock())
     async with lock:
@@ -404,7 +469,7 @@ def _name_condition(
     """
     stems = set()
     for name in names:
-        stem = os.path.splitext(name)[0]
+        stem = _same_name(os.path.splitext(name)[0])
         # SQLite only knows the capital letters of English.
         if (
             not stem.isascii()
@@ -533,8 +598,10 @@ async def _update_pairs(
     for key, bucket in buckets.items():
         jpeg_items = bucket["jpeg"]
         raw_items = bucket["raw"]
-        if len(jpeg_items) == 1 and len(raw_items) == 1:
-            targets[key] = (jpeg_items[0], raw_items[0])
+        if files := _one_each(
+            jpeg_items, raw_items, lambda item: _own_name(item[1].original_filename)
+        ):
+            targets[key] = files
         elif len(jpeg_items) > 1 or len(raw_items) > 1:
             ambiguous += 1
     if ambiguous:

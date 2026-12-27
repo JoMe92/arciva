@@ -86,7 +86,7 @@ The following functions use your own subscription to Claude or ChatGPT, through 
 
 ![The AI section in the settings](images/ai-settings.webp "The settings show how many photos were analyzed.")
 
-**What is sent:** a small version of each analyzed photo, your requests, and small versions of the photos the assistant looks at. They go to Anthropic (Claude) or OpenAI (Codex) and count towards your plan. Leave the functions off for photos that must not leave your server. Each account decides for itself, and **Turn off AI** stops it.
+**What is sent:** a small version of each analyzed photo, your requests, and small versions of the photos the assistant looks at. They go to Anthropic (Claude) or OpenAI (Codex) and count towards your plan. Leave the functions off for photos that must not leave your server. Each account decides for itself, and **Turn off AI** stops it at once: photos that wait are not sent, and a request to the assistant ends. What Claude or ChatGPT has received before cannot be called back.
 
 If the 5-hour or weekly limit of your plan is reached, a message says so and when it ends, if that is known. Photos wait and are then analyzed by themselves. The import does not wait for it. The assistant finishes the photos it is changing, but does not go on by itself with the rest of a request: choose **Continue** in the chat.
 
@@ -114,15 +114,21 @@ Photos judged by earlier versions have no reasons. **Judge again** there, or **J
 
 ### Photos of your phone
 
-A phone also holds screenshots, letters and chats. The AI therefore does not see [photos of your phone](library.md#photos-of-your-phone) until you allow it, even if it is on for all others. The app asks once, after the first rule of the [backup](phone.md#back-up-the-photos-of-the-phone). You can change the answer at any time in **Settings → AI**:
+A phone also holds screenshots, letters and chats. The AI therefore does not see [photos of your phone](library.md#photos-of-your-phone) until you allow it, even if it is on for all others. The app asks once, after the first rule of the [backup](phone.md#back-up-the-photos-of-the-phone), or after an update if you have a rule already. If you close the question, the answer is **No**. You can change the answer at any time in **Settings → AI**:
 
 | Choice | What is sent |
 | --- | --- |
-| **No** | Nothing from the phone. This is the choice at first |
+| **No** | No photo from the phone, and no description of one. This is the choice at first |
 | **Yes, without screenshots and documents** | Only photos that your server has recognized as something else. For that, turn on **Find animals and things**. Without it, the photos wait |
 | **Yes, all** | Everything from the phone |
 
-If you allow more, choose **Save**. If you allow less, that counts at once. New photos are then analyzed after the backup. Those from before are only sent if you choose **Analyze … from before**. With **No**, photos that still wait are not sent any more. A photo that the provider has already received cannot be called back. What the AI has said before stays, and the search and the assistant still use these texts.
+If you allow more, choose **Save**. If you allow less, that counts at once. New photos are then analyzed after the backup. Those from before are only sent if you choose **Analyze … from before**. With **No**, photos that still wait are not sent any more. A photo that the provider has already received cannot be called back.
+
+Descriptions that a photo already has count like the photo: with **No**, they stay on your server. The search for words still finds them, the search by meaning and the assistant do not use them. If you allow it again, they do.
+
+**What the assistant still sees:** if you ask it for photos, it gets file names, dates, stars and projects, also of photos of your phone. Without them, it could not sort or rate anything. It says that it may not see the picture.
+
+**Updated from version 0.53 or earlier?** Update the app as well, and open it once before you choose **Analyze … from before**. It then tells the server which photos came from the phone. Until then, their origin is unknown, and the AI does not look at them. If photos of your computer are among them, **Settings → AI** says so and leads to **Sort out phone photos**. There, select them and choose **Not from the phone** under **More**.
 
 ### Suggested deletions
 

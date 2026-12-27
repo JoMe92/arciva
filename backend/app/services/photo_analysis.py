@@ -24,6 +24,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from .. import db as database
 from .. import models, schemas
 from ..db import SessionLocal
 from ..deps import get_settings
@@ -69,6 +70,16 @@ def _key(user_id: UUID) -> str:
 
 async def load_settings(db: AsyncSession, user_id: UUID) -> AnalysisSettings:
     return AnalysisSettings(**await get_app_setting(db, _key(user_id), {}))
+
+
+async def require_switched_on(user_id: UUID) -> None:
+    """Asked right before something is sent, as the work before it can take a while.
+
+    Raises ``NotSwitchedOn``.
+    """
+    async with database.SessionLocal() as db:
+        if not (await load_settings(db, user_id)).enabled:
+            raise assistants.NotSwitchedOn("Please switch on the AI functions first.")
 
 
 async def save_settings(
@@ -410,6 +421,14 @@ class LooksLater(Exception):
     """Nobody knows yet what the other file of the shot shows. Only this photo waits."""
 
 
+async def _still_waits(db: AsyncSession, asset_id: UUID) -> bool:
+    """Whether nobody has switched the AI functions off since the photo was chosen."""
+    analysis = await db.get(models.PhotoAnalysis, asset_id)
+    if analysis is None or analysis.status != models.AnalysisStatus.WAITING:
+        return False
+    return (await load_settings(db, analysis.user_id)).enabled
+
+
 async def analyze(asset_id: UUID) -> None:
     """Raises ``NotReady`` if all photos should wait."""
     assistants.nobody_waits.set(True)
@@ -425,10 +444,18 @@ async def analyze(asset_id: UUID) -> None:
         storage = PosixStorage.from_env()
         file = find_file(asset, GRID_VARIANT, storage) or find_preview(asset, storage)
         opinion = await _opinion_of_partner(db, asset)
-    # Turning takes a moment, and the user may have changed something meanwhile.
+    error = "The photo has no preview."
+    jpeg = None
+    if file and not opinion:
+        try:
+            jpeg = await asyncio.to_thread(file[1].read_bytes)
+        except OSError as exc:
+            error = str(exc)
+            logger.warning("analyze: asset=%s not read: %s", asset_id, error)
+    # Last, as turning and reading can take a while.
     async with SessionLocal() as db:
         asset = await db.get(models.Asset, asset_id)
-        if asset is None:
+        if asset is None or not await _still_waits(db, asset_id):
             return
         if not await ai_consent.allows(db, asset):
             if await ai_consent.may_be_allowed(db, asset):
@@ -437,10 +464,8 @@ async def analyze(asset_id: UUID) -> None:
             await db.commit()
             return
         of_phone = asset.source == PHONE
-    error = "The photo has no preview."
-    if file and not opinion:
+    if jpeg:
         try:
-            jpeg = await asyncio.to_thread(file[1].read_bytes)
             opinion = await look_at(jpeg, user_id=user_id, of_phone=of_phone)
         except (OSError, ValueError, asyncio.TimeoutError) as exc:
             error = str(exc) or "The answer took too long."
@@ -489,7 +514,17 @@ async def _set_problem(user_id: UUID, problem: assistants.NotReady | None) -> No
         settings = await load_settings(db, user_id)
         if (settings.problem, settings.resets_at) != (text, resets_at):
             settings = settings._replace(problem=text, resets_at=resets_at)
-            await save_settings(db, user_id, settings)
+            # In one step, or it could undo that somebody switches off meanwhile.
+            stored = models.AppSetting
+            await db.execute(
+                update(stored)
+                .where(
+                    stored.key == _key(user_id),
+                    stored.value["enabled"].as_boolean(),
+                )
+                .values(value=settings._asdict())
+                .execution_options(synchronize_session=False)
+            )
             await db.commit()
 
 

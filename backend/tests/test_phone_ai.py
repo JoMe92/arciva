@@ -284,7 +284,10 @@ async def test_the_consent_belongs_to_one_account(
 ):
     await _allow(client, "yes")
     with second_account():
-        assert (await client.get("/v1/ai")).json()["phone"] == "no"
+        other = (await client.get("/v1/ai")).json()
+        assert (other["phone"], other["phone_answered"]) == ("no", False)
+        # Also a "no" is an answer, after which the app does not ask any more.
+        assert (await _allow(client, "no"))["phone_answered"]
         await _allow(client, "photos")
     assert (await client.get("/v1/ai")).json()["phone"] == "yes"
     # The switch for all photos does not change it.

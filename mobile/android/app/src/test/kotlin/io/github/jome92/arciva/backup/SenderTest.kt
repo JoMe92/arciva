@@ -51,9 +51,45 @@ class SenderTest {
         assertEquals(sha(photo.bytes), info.getString("sha256"))
         assertEquals(400_000, info.getInt("size_bytes"))
         assertEquals("DCIM/Camera", info.getString("folder"))
-        assertFalse("not from the gallery", info.has("source"))
+        assertFalse("an older server refuses other values than phone", info.has("source"))
         // The server prolonged the login.
         assertEquals(listOf("session=1; Path=/"), received)
+    }
+
+    /** Otherwise the server takes the file for one of an older app, and the AI never sees it. */
+    @Test
+    fun saysWhereEachFileComesFrom() {
+        arciva.features += "upload-sources"
+        val files = FileOrigin.entries.mapIndexed { number, from ->
+            object : Photo("$from.jpg", bytes(900, number + 1)) {
+                override val origin = from
+            }
+        }
+        assertTrue(send(*files.toTypedArray()))
+        val said = arciva.announced.associate { it.getString("filename").removeSuffix(".jpg") to it.getString("source") }
+        assertEquals(
+            mapOf("GALLERY" to "phone", "CARD" to "not-phone", "SHARED" to "unknown", "PICKED" to "not-phone", "SAVED" to "unknown"),
+            said,
+        )
+    }
+
+    @Test
+    fun saysWhichFilesOfTheServerAreInTheGallery() {
+        val files = listOf(FileOrigin.GALLERY to "present", FileOrigin.GALLERY to "trashed", FileOrigin.CARD to "present", FileOrigin.SAVED to "present")
+            .mapIndexed { number, (from, state) ->
+                object : Photo("$number.jpg", bytes(900, number + 1)) {
+                    override val origin = from
+                }.also { arciva.states[sha(it.bytes)] = state }
+            }
+        val fresh = object : Photo("new.jpg", bytes(900, 9)) {
+            override val origin = FileOrigin.GALLERY
+        }
+        // An older server does not know the question.
+        assertTrue(send(*files.toTypedArray()))
+        assertTrue(arciva.seen.isEmpty())
+        arciva.features += "upload-sources"
+        assertTrue(send(*files.toTypedArray(), fresh))
+        assertEquals(files.take(2).map { sha(it.bytes) }, arciva.seen)
     }
 
     @Test

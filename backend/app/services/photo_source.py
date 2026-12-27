@@ -7,13 +7,18 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Iterable, Mapping
+from datetime import datetime, timezone
+from typing import TypeVar
 from uuid import UUID
 
 from sqlalchemy import ColumnElement, and_, case, func, not_, null, or_, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from .. import db as database
 from .. import models
 from ..schemas import Needs, PhotoSource, SourceFilter
+from .app_settings import get_app_setting, set_app_setting
 from .known_files import content_keys
 
 logger = logging.getLogger("arciva.source")
@@ -48,6 +53,17 @@ KIND_WORDS: dict[str, SourceFilter] = {
     for word in words.split()
 }
 
+#: Values of the header `Sec-Arciva-Client`.
+_APPS = ("android", "ios")
+#: The setting that is there once `doubt_from_before` has run.
+_DOUBTED = "photos_of_earlier_apps_doubted"
+#: Before that day there was no app that sends the gallery.
+_FIRST_APP = datetime(2026, 12, 24, tzinfo=timezone.utc)
+_GALLERY_FOLDERS = ("dcim", "pictures", "movies", "download", "android")
+_GALLERY_ALBUMS = ("camera", "screenshots", "whatsapp images", "download")
+
+Key = TypeVar("Key", UUID, str)
+
 _INCLUDE_DELETED = {"include_deleted": True}
 # SQLite limits the number of values in one statement.
 _BATCH = 500
@@ -74,7 +90,82 @@ def source_condition(source: SourceFilter) -> ColumnElement[bool]:
     return models.Asset.source.is_distinct_from(PHONE)
 
 
-def _batches(ids: Iterable[UUID]) -> Iterable[list[UUID]]:
+def of_upload(
+    said: PhotoSource | None, client: str | None, agent: str | None
+) -> PhotoSource | None:
+    """The source of a new file. `client` and `agent` are headers of the request.
+
+    The app for Android before version 0.53 says nothing, although it mostly sends the
+    gallery. The first versions did not even name themselves, but the system did.
+    """
+    if said:
+        return said
+    is_app = client in _APPS or (not client and (agent or "").startswith("Dalvik/"))
+    return UNKNOWN if is_app else None
+
+
+def _of_the_gallery() -> ColumnElement[bool]:
+    """Folders of the gallery of Android, as the app sends them. Before Android 10, it
+    only knew the name of the last one."""
+    path = func.lower(models.AssetFolder.path)
+    inside = or_(*(path.startswith(f"{name}/") for name in _GALLERY_FOLDERS))
+    # Copies of memory cards.
+    card = or_(path == "dcim/arciva", path.startswith("dcim/arciva/"))
+    return and_(or_(inside, path.in_(_GALLERY_ALBUMS)), not_(card))
+
+
+async def doubt_from_before(db: AsyncSession, also: Iterable[UUID] = ()) -> int:
+    """Once, for photos that an app before version 0.53 backed up. They have no source
+    until the new app marks them, and must not be taken for photos of a camera.
+
+    Only in accounts that used the app for Android or are in `also`, by the name of the
+    folder. Returns how many there were. It is not committed.
+    """
+    if await get_app_setting(db, _DOUBTED):
+        return 0
+    asset, folder = models.Asset, models.AssetFolder
+    users = set(also)
+    for seen in (models.UserSession, models.SecurityEvent):
+        users.update(
+            await db.scalars(
+                select(seen.user_id)
+                .where(
+                    seen.user_id.is_not(None),
+                    seen.device.startswith("Arciva app on Android"),
+                )
+                .distinct()
+            )
+        )
+    result = await db.execute(
+        update(asset)
+        .where(
+            asset.source.is_(None),
+            asset.user_id.in_(users),
+            asset.created_at >= _FIRST_APP,
+            # What the drive of the user has brought, see `home_imports`.
+            asset.mime != "application/octet-stream",
+            asset.id.in_(select(folder.asset_id).where(_of_the_gallery())),
+        )
+        .values(source=UNKNOWN)
+        .execution_options(synchronize_session=False, **_INCLUDE_DELETED)
+    )
+    await set_app_setting(db, _DOUBTED, True)
+    logger.info("photos of earlier apps: unknown=%s", result.rowcount)
+    return result.rowcount
+
+
+async def doubt_at_start() -> None:
+    """Before the server or the worker can send a photo to an assistant."""
+    async with database.SessionLocal() as db:
+        try:
+            await doubt_from_before(db)
+            await db.commit()
+        except IntegrityError:
+            # The other of the two has just done the same.
+            await db.rollback()
+
+
+def _batches(ids: Iterable[Key]) -> Iterable[list[Key]]:
     unique = list(dict.fromkeys(ids))
     return (unique[i : i + _BATCH] for i in range(0, len(unique), _BATCH))
 
@@ -112,6 +203,29 @@ async def mark_from_phone(
         marked += result.rowcount
     await db.commit()
     logger.info("photos from before: marked=%s of %s", marked, len(files))
+    return marked
+
+
+async def mark_seen(db: AsyncSession, user_id: UUID, checksums: Iterable[str]) -> int:
+    """These files are in the gallery of a phone, but another device or an earlier
+    installation of the app has sent them. That ends a doubt. A photo without a source
+    stays as it is: a computer can have brought it first."""
+    asset = models.Asset
+    keys = {key for checksum in checksums for key in content_keys(checksum, user_id)}
+    marked = 0
+    for batch in _batches(keys):
+        result = await db.execute(
+            update(asset)
+            .where(
+                asset.user_id == user_id,
+                asset.sha256.in_(batch),
+                asset.source == UNKNOWN,
+            )
+            .values(source=PHONE)
+            .execution_options(synchronize_session=False, **_INCLUDE_DELETED)
+        )
+        marked += result.rowcount
+    await db.commit()
     return marked
 
 

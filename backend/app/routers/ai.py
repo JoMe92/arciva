@@ -14,6 +14,7 @@ from .. import models, schemas
 from ..db import get_db
 from ..security import get_current_user
 from ..services import (
+    agent,
     ai_consent,
     assistants,
     photo_analysis,
@@ -76,6 +77,7 @@ async def _state(db: AsyncSession, user: models.User) -> schemas.AiState:
         failed=counts.get(models.AnalysisStatus.FAILED, 0),
         unexplained=await photo_analysis.count_unexplained(db, user.id),
         phone=await ai_consent.load(db, user.id),
+        phone_answered=await ai_consent.is_answered(db, user.id),
     )
 
 
@@ -116,6 +118,8 @@ async def switch(
     if not body.enabled:
         await photo_analysis.forget_waiting(db, user.id)
     await db.commit()
+    if not body.enabled:
+        agent.stop_all(user.id, agent.SWITCHED_OFF)
     return await _state(db, user)
 
 
@@ -330,13 +334,18 @@ async def list_notes(
     db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> dict[UUID, schemas.AiNote]:
-    """In a few words what analyzed photos show, and how good they are."""
+    """In a few words what analyzed photos show, and how good they are.
+
+    For the assistant in the chat, so it leaves out what the AI may not see.
+    """
+    may_go = await ai_consent.may_describe(db, user.id)
     analysis = models.PhotoAnalysis
     rows = await db.execute(
         select(analysis.asset_id, analysis.search_words, analysis.score).where(
             one_of(analysis.asset_id, body.asset_ids),
             analysis.user_id == user.id,
             analysis.description.is_not(None),
+            analysis.asset_id.in_(select(models.Asset.id).where(*may_go)),
         )
     )
     return {

@@ -9,7 +9,8 @@ const texts: Texts = {
   'Loading the groups…': 'Gruppen werden geladen…',
   'Nothing has changed, the AI may see as much as before. Please try again.':
     'Nichts wurde geändert, die KI darf so viel sehen wie vorher. Bitte versuche es noch einmal.',
-  'Photos of the phone stay on your server.': 'Fotos vom Handy bleiben auf deinem Server.',
+  'Photos of the phone and their descriptions stay on your server. If you ask the assistant for photos, it still sees file names, dates, stars and projects.':
+    'Fotos vom Handy und ihre Beschreibungen bleiben auf deinem Server. Wenn du den Assistenten nach Fotos fragst, sieht er weiterhin Dateinamen, Datum, Sterne und Projekte.',
   'Yes, without screenshots and documents': 'Ja, ohne Screenshots und Dokumente',
   'They can show accounts, chats and codes. Arciva finds them on your server.':
     'Sie können Konten, Chats und Codes zeigen. Arciva erkennt sie auf deinem Server.',
@@ -28,6 +29,9 @@ const texts: Texts = {
   'AI for photos of the phone': 'KI für Fotos vom Handy',
   'The rule is saved, and the backup works in any case.':
     'Die Regel ist gespeichert, und die Sicherung läuft in jedem Fall.',
+  'The backup works in any case.': 'Die Sicherung läuft in jedem Fall.',
+  'Your answer has not arrived, and the AI may be allowed to see the photos. Please try again.':
+    'Deine Antwort ist nicht angekommen, und die KI darf die Fotos vielleicht sehen. Bitte versuche es noch einmal.',
   'You can change this at any time in the settings, under AI.':
     'Du kannst das jederzeit in den Einstellungen unter „KI“ ändern.',
 
@@ -69,7 +73,11 @@ const texts: Texts = {
     'Das Foto ist wieder da, weil das nicht geklappt hat. {reason}',
   'This could not be undone. {reason}': 'Das konnte nicht rückgängig gemacht werden. {reason}',
 
-  // features/phone/SortOutLink.tsx
+  // features/phone/SortOutLink.tsx, features/ai/UnknownOrigin.tsx
+  'It is not known whether {count} are from your phone.':
+    'Bei {count} ist nicht bekannt, ob sie von deinem Handy sind.',
+  'The AI does not look at them until you say so.':
+    'Die KI sieht sie sich nicht an, bis du es sagst.',
   '{count} from your phone in Arciva, {size}.': '{count} von deinem Handy in Arciva, {size}.',
   'The AI suggests to delete {count}.': 'Die KI schlägt vor, {count} zu löschen.',
 
@@ -87,8 +95,8 @@ const texts: Texts = {
   'Show all: {title}': 'Alle zeigen: {title}',
   'One by one': 'Einzeln',
   'Unknown origin': 'Unbekannte Herkunft',
-  'A restored backup did not know these photos. Select those from your phone and all others, and say so under “More”. Until then, the AI does not look at them.':
-    'Eine wiederhergestellte Sicherung kannte diese Fotos nicht. Wähle die von deinem Handy und die übrigen aus, und gib das unter „Mehr“ an. Bis dahin sieht die KI sie sich nicht an.',
+  'Arciva cannot tell whether these photos are from your phone. They came with an earlier version of the app, or a restored backup did not know them. Select those from your phone and all others, and say so under “More”. Until then, the AI does not look at them.':
+    'Arciva weiß nicht, ob diese Fotos von deinem Handy sind. Sie kamen mit einer früheren Version der App, oder eine wiederhergestellte Sicherung kannte sie nicht. Wähle die von deinem Handy und die übrigen aus, und gib das unter „Mehr“ an. Bis dahin sieht die KI sie sich nicht an.',
   'Several shots of a scene': 'Mehrere Aufnahmen einer Szene',
   'Arciva suggests the best one of each group. This needs no AI.':
     'Arciva schlägt das beste jeder Gruppe vor. Das braucht keine KI.',

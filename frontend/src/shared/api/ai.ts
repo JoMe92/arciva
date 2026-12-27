@@ -34,6 +34,8 @@ export type AiState = {
   unexplained: number
   /** Missing if the server is older, see `phoneConsentOf`. */
   phone?: PhoneConsent
+  /** Whether the user has said so. An older server does not tell, and then nobody is asked. */
+  phone_answered?: boolean
 }
 
 /** An older server never says it. What it may send, it has not asked for. */

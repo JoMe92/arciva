@@ -10,8 +10,10 @@ import { fetchKindsState } from '../../shared/api/photoKind'
 import { useServerCan } from '../../shared/hooks/useServerCan'
 import { t } from '../../shared/i18n'
 import ConsentChoice from './ConsentChoice'
+import UnknownOrigin from './UnknownOrigin'
 import { AI_KEY, useTakeAiState } from './useAi'
 import { useAuth } from '../auth/AuthContext'
+import { settleNo } from '../phone/aiQuestion'
 
 const WIDTH: Record<Consent, number> = { no: 0, photos: 1, yes: 2 }
 
@@ -35,6 +37,8 @@ export default function PhoneConsent({ state }: { state: AiState }) {
     onMutate,
     onSuccess: (answer, change, before) => {
       onSuccess(answer, change, before)
+      // This answer is newer than one that did not arrive.
+      if (user) settleNo(user.id)
       setChosen((now) => (now === change.next ? null : now))
     },
     onError: (_, change) => {
@@ -71,6 +75,7 @@ export default function PhoneConsent({ state }: { state: AiState }) {
           )}
         </p>
       ) : null}
+      {value !== 'yes' ? <UnknownOrigin /> : null}
       <div ref={end} className="space-y-2">
         {unsaved ? (
           <button

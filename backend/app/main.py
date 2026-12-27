@@ -70,7 +70,7 @@ from .routers.galleries import PRIVATE_PAGE
 from .logging_utils import setup_logging
 from .originals import OriginalLost, OriginalsUnavailable
 from .resources import RENDERED_AT_ONCE
-from .services import annotations, home_orders, identity, jobs, setup_code
+from .services import annotations, home_orders, identity, jobs, photo_source, setup_code
 from .services import export_jobs as export_jobs_service
 from .services import gallery_host as gallery_host_service
 from .schema_utils import ensure_base_schema
@@ -237,6 +237,7 @@ def create_app() -> FastAPI:
         startup_logger.info("Ensuring base schema on %s", db_label)
         await ensure_base_schema()
         startup_logger.info("Base schema ready on %s", db_label)
+        await photo_source.doubt_at_start()
         async with db.SessionLocal() as session:
             await setup_code.announce(session)
         exports = asyncio.create_task(export_jobs_service.continue_unfinished())

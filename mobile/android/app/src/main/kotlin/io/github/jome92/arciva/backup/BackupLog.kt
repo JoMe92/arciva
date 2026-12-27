@@ -251,13 +251,19 @@ class BackupLog(private val database: BackupDatabase, private val account: Strin
 
     override var marked: Boolean
         get() = confirmed(MARKED).isNotEmpty()
-        set(value) {
-            if (value) {
-                confirm(MARKED, "")
-            } else {
-                database.writableDatabase.delete("confirmed", "account = ? AND what = ?", arrayOf(account, MARKED))
-            }
+        set(value) = set(MARKED, value)
+
+    override var seen: Boolean
+        get() = confirmed(SEEN).isNotEmpty()
+        set(value) = set(SEEN, value)
+
+    private fun set(what: String, value: Boolean) {
+        if (value) {
+            confirm(what, "")
+        } else {
+            database.writableDatabase.delete("confirmed", "account = ? AND what = ?", arrayOf(account, what))
         }
+    }
 
     private fun confirmed(what: String): MutableSet<String> = database.readableDatabase
         .query("confirmed", arrayOf("id"), "account = ? AND what = ?", arrayOf(account, what), null, null, null)
@@ -276,6 +282,7 @@ class BackupLog(private val database: BackupDatabase, private val account: Strin
         private const val MADE = "project-made"
         private const val GONE = "project-gone"
         private const val MARKED = "marked"
+        private const val SEEN = "seen"
 
         /** The log of one account on one server. */
         fun of(context: Context, origin: String?, account: String) =

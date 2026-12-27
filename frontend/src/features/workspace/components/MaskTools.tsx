@@ -24,6 +24,16 @@ const TOOLS: { kind: Tool; label: string; key?: string }[] = [
   { kind: 'color', label: MASK_NAMES.color },
   { kind: 'image', label: MASK_NAMES.image },
 ]
+/** Below the icons, where the whole name has no room. */
+const SHORT_NAMES: Record<Tool, string> = {
+  brush: MASK_NAMES.brush,
+  eraser: t('Eraser'),
+  linear: t('Linear', undefined, 'gradient'),
+  radial: t('Radial', undefined, 'gradient'),
+  luma: MASK_NAMES.luma,
+  color: MASK_NAMES.color,
+  image: MASK_NAMES.image,
+}
 const PARTS: MaskType[] = ['image', 'brush', 'linear', 'radial', 'luma', 'color']
 const OPERATIONS = {
   add: t('Add area'),
@@ -57,11 +67,7 @@ export function MaskTools({ layer, local, disabled, onSlide, sliderEvents }: Mas
 
   return (
     <div className="space-y-2">
-      <div
-        role="group"
-        aria-label={t('Mask tools')}
-        className="wide-bar flex justify-between gap-0.5 overflow-x-auto p-0.5"
-      >
+      <div role="group" aria-label={t('Mask tools')} className="grid grid-cols-4 gap-1">
         {TOOLS.map(({ kind, label, key }) => (
           <button
             key={kind}
@@ -72,9 +78,10 @@ export function MaskTools({ layer, local, disabled, onSlide, sliderEvents }: Mas
             aria-keyshortcuts={key}
             title={key ? `${label} (${key})` : label}
             onClick={() => (active === kind ? local.selectTool(null) : local.startMask(kind))}
-            className={`icon-button ${active === kind ? 'bg-surface-muted text-text ring-1 ring-text' : ''}`}
+            className={`tool-button ${active === kind ? 'bg-surface-muted ring-1 ring-text' : ''}`}
           >
             <LineIcon path={MASK_PATHS[kind]} />
+            <span aria-hidden="true">{SHORT_NAMES[kind]}</span>
           </button>
         ))}
       </div>

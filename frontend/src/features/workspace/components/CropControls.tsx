@@ -22,6 +22,11 @@ type CropControlsProps = {
   onDone: () => void
   /** Beside the photo instead of below it. */
   side?: boolean
+  /**
+   * In the panel with the other tools, where they are also seen before cropping: the first
+   * change starts it. `active` says whether the frame is on the photo.
+   */
+  panel?: { active: boolean; disabled: boolean; cropped: boolean }
 }
 
 /** Width and height of an own ratio. The frame follows while they are typed. */
@@ -58,31 +63,44 @@ function OwnRatio({ draft, onChange }: Pick<CropControlsProps, 'draft' | 'onChan
   )
 }
 
-export function CropControls({ draft, onChange, onCancel, onDone, side }: CropControlsProps) {
+export function CropControls({
+  draft,
+  onChange,
+  onCancel,
+  onDone,
+  side,
+  panel,
+}: CropControlsProps) {
   const { angle, ratio, ratioId } = draft
   const [turns, setTurns] = useState(0)
+  const row = side || panel ? '' : 'lg:w-[640px]'
   return (
     <section
       aria-label={t('Crop')}
-      className={`touch-panel flex flex-shrink-0 flex-col gap-2 border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)] ${
-        side
-          ? 'w-[min(46%,380px)] justify-between overflow-y-auto border-l p-2'
-          : 'border-t px-3 pb-[max(0.75rem,var(--safe-bottom))] pt-2 lg:items-center'
-      }`}
+      className={
+        panel
+          ? 'flex flex-col gap-3'
+          : `touch-panel flex flex-shrink-0 flex-col gap-2 border-[var(--border,#E1D3B9)] bg-[var(--surface,#FFFFFF)] text-[var(--text,#1F1E1B)] ${
+              side
+                ? 'w-[min(46%,380px)] justify-between overflow-y-auto border-l p-2'
+                : 'border-t px-3 pb-[max(0.75rem,var(--safe-bottom))] pt-2 lg:items-center'
+            }`
+      }
     >
-      <div className={`flex items-center gap-2 ${side ? '' : 'lg:w-[640px]'}`}>
+      <div className={`flex items-center gap-2 ${row}`}>
         <div
           role="group"
           aria-label={t('Aspect ratio')}
-          className="no-scrollbar flex min-w-0 flex-1 gap-1 overflow-x-auto py-0.5"
+          className={`flex min-w-0 flex-1 gap-1 ${panel ? 'flex-wrap' : 'no-scrollbar overflow-x-auto py-0.5'}`}
         >
           {CROP_RATIO_OPTIONS.map(({ id, label }) => (
             <button
               key={id}
               type="button"
               aria-pressed={ratioId === id}
+              disabled={panel?.disabled}
               onClick={() => onChange(chooseRatio(draft, id))}
-              className={`btn btn--secondary px-3 ${
+              className={`btn btn--secondary px-3 ${panel ? 'btn--compact' : ''} ${
                 ratioId === id ? 'border-text bg-surface-muted' : ''
               }`}
             >
@@ -94,7 +112,7 @@ export function CropControls({ draft, onChange, onCancel, onDone, side }: CropCo
           type="button"
           aria-label={t('Turn frame')}
           title={t('Turn frame')}
-          disabled={ratio !== null && Math.abs(ratio - 1) < 0.01}
+          disabled={panel?.disabled || (ratio !== null && Math.abs(ratio - 1) < 0.01)}
           onClick={() => {
             setTurns((count) => count + 1)
             onChange(turnFrame(draft))
@@ -119,7 +137,7 @@ export function CropControls({ draft, onChange, onCancel, onDone, side }: CropCo
         // Turning the frame swaps the numbers, and another photo has its own.
         <OwnRatio key={`${draft.assetId} ${turns}`} draft={draft} onChange={onChange} />
       ) : null}
-      <div className={side ? '' : 'lg:w-[640px]'}>
+      <div className={row}>
         <SliderControl
           label={t('Angle')}
           value={angle}
@@ -127,25 +145,36 @@ export function CropControls({ draft, onChange, onCancel, onDone, side }: CropCo
           max={MAX_CROP_ANGLE}
           steps={MAX_CROP_ANGLE * 20}
           format={degrees}
-          disabled={false}
+          disabled={panel?.disabled ?? false}
           onChange={(next) => onChange({ ...draft, angle: Math.round(next * 10) / 10 })}
         />
       </div>
-      <div className={`flex items-center gap-2 ${side ? '' : 'lg:w-[640px]'}`}>
-        <button type="button" onClick={onCancel} className="btn btn--secondary">
-          {t('Cancel')}
-        </button>
+      {panel && !panel.active ? (
         <button
           type="button"
-          onClick={() => onChange(resetCropDraft(draft))}
-          className="btn btn--plain mx-auto"
+          disabled={panel.disabled}
+          onClick={() => onChange(draft)}
+          className="btn btn--secondary btn--compact w-full"
         >
-          {t('Reset')}
+          {panel.cropped ? t('Change crop') : t('Show the frame on the photo')}
         </button>
-        <button type="button" onClick={onDone} className="btn btn--primary">
-          {t('Done')}
-        </button>
-      </div>
+      ) : (
+        <div className={`flex items-center gap-2 ${row}`}>
+          <button type="button" onClick={onCancel} className="btn btn--secondary">
+            {t('Cancel')}
+          </button>
+          <button
+            type="button"
+            onClick={() => onChange(resetCropDraft(draft))}
+            className="btn btn--plain mx-auto"
+          >
+            {t('Reset')}
+          </button>
+          <button type="button" onClick={onDone} className="btn btn--primary">
+            {t('Done')}
+          </button>
+        </div>
+      )}
     </section>
   )
 }

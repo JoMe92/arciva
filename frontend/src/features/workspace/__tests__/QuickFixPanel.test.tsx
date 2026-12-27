@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { QuickFixPanel } from '../components/QuickFixPanel'
+import { createCropDraft } from '../cropUtils'
 import { createDefaultQuickFixState } from '../quickFixState'
 
 /** Enough of the layers for a panel in which none is chosen. */
@@ -49,7 +50,7 @@ describe('QuickFixPanel', () => {
   beforeEach(() => window.localStorage.clear())
   const openTab = (name: string) => fireEvent.click(screen.getByRole('tab', { name }))
 
-  it.each([true, false])('has six parts at most, in the same order (compact: %s)', (compact) => {
+  it.each([true, false])('has the same parts, in the same order (compact: %s)', (compact) => {
     renderPanel(compact, undefined, { onApplyLook: vi.fn(), local: LOCAL })
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent?.trim())).toEqual([
       'Light',
@@ -62,16 +63,42 @@ describe('QuickFixPanel', () => {
     expect(screen.getByRole('tab', { name: 'Detail changed' })).toBeInTheDocument()
   })
 
-  it('has the tool for film first, but does not begin with it on phones', () => {
-    renderPanel(true, undefined, { film: true })
-    const tools = screen.getByRole('group', { name: 'Tools' }).querySelectorAll('button')
-    expect([...tools].map((tool) => tool.textContent?.trim())).toEqual([
-      'Film',
-      'Exposure',
-      'Levels',
-      'Curves',
-    ])
-    expect(tools[1]).toHaveAttribute('aria-pressed', 'true')
+  it.each([true, false])(
+    'develops film and RAW files in a part before all others (compact: %s)',
+    (compact) => {
+      const { unmount } = renderPanel(compact, undefined, { film: true })
+      const tabs = () => screen.getAllByRole('tab').map((tab) => tab.textContent?.trim())
+      expect(tabs().slice(0, 2)).toEqual(['Develop', 'Light'])
+      expect(screen.getByRole('tab', { name: 'Light' })).toHaveAttribute('aria-selected', 'true')
+      unmount()
+      renderPanel(compact, undefined, { photo: { id: 'a', type: 'RAW' } })
+      openTab('Develop')
+      expect(screen.getByRole('radiogroup', { name: 'Camera profile' })).toBeInTheDocument()
+    }
+  )
+
+  it('has the controls for the crop in the panel, and is done when the user goes on', () => {
+    const crop = {
+      draft: createCropDraft('a', createDefaultQuickFixState().crop, 1.5),
+      onChange: vi.fn(),
+      onCancel: vi.fn(),
+      onDone: vi.fn(),
+    }
+    const { unmount } = renderPanel(false, undefined, { crop })
+    openTab('Crop')
+    // A ratio begins to crop, without another button before.
+    expect(screen.queryByRole('button', { name: 'Done' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '1:1' }))
+    expect(crop.onChange.mock.calls[0][0]).toMatchObject({ ratioId: '1:1' })
+    unmount()
+
+    window.localStorage.clear()
+    renderPanel(false, undefined, { crop, cropping: true })
+    expect(screen.getByRole('tab', { name: 'Crop' })).toHaveAttribute('aria-selected', 'true')
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(crop.onCancel).toHaveBeenCalledOnce()
+    openTab('Light')
+    expect(crop.onDone).toHaveBeenCalledOnce()
   })
 
   it('shows one tool at a time on phones and marks the changed ones', () => {

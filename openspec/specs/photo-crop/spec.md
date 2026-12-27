@@ -20,6 +20,21 @@ A user SHALL be able to choose any part of a photo with a frame on the photo, by
 - **WHEN** the crop mode is open on a phone
 - **THEN** the whole photo, the aspect ratios, the angle and Done are visible without scrolling the page
 
+#### Scenario: Controls on a wide screen
+- **WHEN** a user opens the part "Crop" on a wide screen
+- **THEN** ratio and angle are in the panel, the first change shows the frame on the photo, and the controls stay where they are
+
+### Requirement: Align with lines
+A user SHALL be able to draw up to four lines along edges of the photo that should be upright or level, and to move their ends by touch, mouse or keyboard. One line SHALL turn the photo, two of a kind SHALL correct the perspective as well. The photo SHALL follow each line, and the frame SHALL become small enough to show nothing beside the photo. The correction SHALL be the same settings as those of the sliders, so that it can be changed there.
+
+#### Scenario: Facade from below
+- **WHEN** a user draws a line along each side of a building that leans to the middle
+- **THEN** both sides are upright, and the photo has no empty corners
+
+#### Scenario: Horizon
+- **WHEN** a user draws one line along the horizon
+- **THEN** the horizon is level, and the perspective stays
+
 ### Requirement: Keep an aspect ratio
 The frame SHALL keep a chosen aspect ratio until another one is chosen.
 
@@ -62,7 +77,7 @@ A user SHALL be able to mirror a photo left to right and top to bottom. The phot
 - **THEN** each is mirrored with its own crop, as one step in the undo history
 
 ### Requirement: Confirm or cancel
-A crop SHALL be stored only when the user confirms it, and SHALL be one step in the undo history.
+A crop SHALL be stored only when the user confirms it or goes on to another part of the tools, and SHALL be one step in the undo history.
 
 #### Scenario: Cancel
 - **WHEN** a user changes the frame and cancels

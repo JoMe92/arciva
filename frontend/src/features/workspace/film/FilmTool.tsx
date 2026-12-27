@@ -32,19 +32,28 @@ const KINDS: { value: FilmKind; label: string }[] = [
 type NumberKey = {
   [K in keyof FilmState]: FilmState[K] extends number ? K : never
 }[keyof FilmState]
-type Slider = { key: NumberKey; label: string; min?: number; max?: number; center?: number }
+type Slider = { key: NumberKey; label: string }
 
-const TONES: Slider[] = [
-  { key: 'brightness', label: t('Brightness') },
-  { key: 'contrast', label: t('Contrast') },
-  { key: 'whites', label: t('Whites') },
-  { key: 'blacks', label: t('Blacks') },
+/**
+ * Only what the tools after it cannot do: which part of the film becomes black and white.
+ * Brightness, contrast and colors are in the parts "Light" and "Color", and only there.
+ */
+const ENDS: { end: 'black' | 'white'; pick: string; slider: Slider }[] = [
+  {
+    end: 'black',
+    pick: t('Pick black'),
+    slider: { key: 'blacks', label: t('Room in the shadows') },
+  },
+  {
+    end: 'white',
+    pick: t('Pick white'),
+    slider: { key: 'whites', label: t('Room in the highlights') },
+  },
 ]
-const COLORS: Slider[] = [
-  { key: 'temperature', label: t('Temperature') },
-  { key: 'tint', label: t('Tint') },
-  { key: 'saturation', label: t('Saturation'), min: 0, max: 2, center: 1 },
-]
+
+/** Earlier versions had sliders for them. */
+const hasOldPrint = ({ contrast, saturation }: FilmState) =>
+  contrast !== 0 || Math.abs(saturation - 1) > 1e-3
 
 export type FilmToolProps = {
   /** The open photo, or null without one. */
@@ -87,9 +96,9 @@ const groupName = (state: QuickFixState | null) =>
 /** The next drawing of the panel shows the tool and what is in it. */
 export function openFilmTool(state: QuickFixState | null) {
   rememberGroup(groupName(state), true)
-  rememberTool('light', t('Film development'))
+  rememberTool('develop', t('Film development'))
   try {
-    window.localStorage.setItem(TAB_KEY, 'light')
+    window.localStorage.setItem(TAB_KEY, 'develop')
   } catch {
     // An open panel changes to it anyway.
   }
@@ -113,7 +122,7 @@ export function FilmTool() {
         name={name}
         title={t('Film development')}
         subtitle={developed ? undefined : t('Turns the scan of a negative into a photo')}
-        defaultOpen={developed}
+        defaultOpen
         wholePhotoOnly
       >
         {developed ? <Development {...props} /> : <Undeveloped {...props} />}
@@ -135,7 +144,7 @@ export function FindFrameButton() {
       title={t('Finds the edges of the picture and straightens it')}
       className={`${buttonClasses} mt-2 w-full`}
     >
-      {t('Find frame')}
+      {t('Crop to the film frame')}
     </button>
   )
 }
@@ -152,7 +161,8 @@ function Undeveloped(props: FilmToolProps) {
         )}
       </p>
       <SegmentedChoice
-        label={t('What is on the scan')}
+        label={t('Kind of film')}
+        labelled
         name="film-kind-new"
         options={[{ value: 'auto', label: t('Auto') }, ...KINDS]}
         value={kind}
@@ -192,29 +202,13 @@ function Development(props: FilmToolProps) {
   const value = film.value
   if (!state || !value) return null
 
-  const sliders = (list: Slider[]) => (
-    <div className="space-y-2">
-      {list.map(({ key, label, min = -1, max = 1, center = 0 }) => (
-        <SliderControl
-          key={key}
-          label={label}
-          value={value[key]}
-          min={min}
-          max={max}
-          center={center}
-          disabled={cropping}
-          onChange={(next) => film.change({ [key]: next })}
-          {...film.events}
-        />
-      ))}
-    </div>
-  )
   const picking = local.tool?.type === 'film' ? local.tool.end : null
 
   return (
     <div className="space-y-3">
       <SegmentedChoice
-        label={t('What is on the scan')}
+        label={t('Kind of film')}
+        labelled
         name="film-kind"
         options={KINDS}
         value={value.kind}
@@ -283,36 +277,33 @@ function Development(props: FilmToolProps) {
         <ChevronRightIcon
           className={`h-4 w-4 text-text-muted transition-transform duration-200 ${adjusting ? 'rotate-90' : ''}`}
         />
-        {value.kind === 'slide' ? t('Adjust print') : t('Adjust print and film base')}
+        {t('Black and white of the film')}
       </button>
       {adjusting ? (
         <>
-          <h4 className={headingClasses}>{t('Tones')}</h4>
-          {sliders(TONES)}
-          {value.kind === 'bw' ? null : (
-            <>
-              <h4 className={headingClasses}>{t('Colors')}</h4>
-              {sliders(COLORS)}
-            </>
-          )}
-          <h4 className={headingClasses}>
-            {value.kind === 'slide' ? t('Values of the scan') : t('Film base')}
-          </h4>
-          <div className="grid grid-cols-2 gap-2">
-            {(['black', 'white'] as const).map((end) => (
+          {ENDS.map(({ end, pick, slider }) => (
+            <div key={end} className="space-y-1">
               <button
-                key={end}
                 type="button"
                 aria-pressed={picking === end}
                 disabled={cropping || local.working}
                 onClick={() => local.selectTool(picking === end ? null : { type: 'film', end })}
-                className={`${buttonClasses} aria-pressed:border-text aria-pressed:bg-surface-muted`}
+                className={`${buttonClasses} w-full aria-pressed:border-text aria-pressed:bg-surface-muted`}
               >
                 <DropperIcon className="h-4 w-4" />
-                {end === 'black' ? t('Pick black') : t('Pick white')}
+                {pick}
               </button>
-            ))}
-          </div>
+              <SliderControl
+                label={slider.label}
+                value={value[slider.key]}
+                min={-1}
+                max={1}
+                disabled={cropping}
+                onChange={(next) => film.change({ [slider.key]: next })}
+                {...film.events}
+              />
+            </div>
+          ))}
           <p className="text-xs text-text-muted" role="status">
             {picking
               ? picking === 'black'
@@ -325,13 +316,38 @@ function Development(props: FilmToolProps) {
           {local.error ? <p className="field-error">{local.error}</p> : null}
         </>
       ) : null}
+      {hasOldPrint(value) ? (
+        <div className="space-y-2 rounded-lg border border-border p-3">
+          <p className="text-xs text-text-muted">
+            {t('This photo still has contrast or saturation from an earlier version of this tool.')}
+          </p>
+          <button
+            type="button"
+            disabled={cropping}
+            onClick={() =>
+              onChange(
+                (prev) =>
+                  prev.film
+                    ? { ...prev, film: { ...prev.film, contrast: 0, saturation: 1 } }
+                    : prev,
+                t('Film development')
+              )
+            }
+            className={`${buttonClasses} w-full`}
+          >
+            {t('Remove them')}
+          </button>
+        </div>
+      ) : null}
+      <p className="field-hint">
+        {t('Exposure, contrast and colors follow in “Light” and “Color”.')}
+      </p>
     </div>
   )
 }
 
 const PRINT = 'Film print'
 const buttonClasses = 'btn btn--secondary btn--compact'
-const headingClasses = 'text-xs font-medium text-text'
 
 const COMMIT_MS = 350
 

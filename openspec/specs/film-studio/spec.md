@@ -14,7 +14,7 @@ Users SHALL be able to show and hide the tools for film with one switch, "Analog
 
 #### Scenario: Switch it on
 - **WHEN** a user chooses "Analog photography" in the menu ⋮
-- **THEN** "Film development" is the first tool under "Edit", in all projects and on all devices of the account
+- **THEN** "Film development" is in the part "Develop" under "Edit", in all projects and on all devices of the account
 
 #### Scenario: Developed photo without the tools
 - **WHEN** the switch is off and a user opens a developed photo
@@ -25,11 +25,11 @@ Users SHALL be able to show and hide the tools for film with one switch, "Analog
 - **THEN** the tools are offered, and the switch is not
 
 ### Requirement: One tool beside the others
-Developing SHALL be a tool in the list of all other tools and MUST NOT be a mode: digital and analog photos of one project SHALL be edited in the same place. As the first step of the edits, it SHALL be the first tool of the first part, light. For a photo that is not developed it SHALL be one closed line, unless the user opened it. Kind, profile and developing again SHALL be visible at once, and everything else behind one more line. The key N SHALL open it, whichever part is shown. On a phone, which shows one tool at a time, the tools MUST NOT begin with it unless the user chose it.
+Developing SHALL be a tool in the list of all other tools and MUST NOT be a mode: digital and analog photos of one project SHALL be edited in the same place. As the first step of the edits, it SHALL be the first tool of the first part, develop, which RAW photos share with their camera profile. Kind, film or print style and developing again SHALL be visible at once, and everything else behind one more line. The key N SHALL open it, whichever part is shown. On a phone, which shows one tool at a time, the tools MUST NOT begin with it unless the user chose it.
 
 #### Scenario: Mixed project
 - **WHEN** a user goes from a developed scan to a digital photo
-- **THEN** the development is one closed line above the usual tools
+- **THEN** the usual tools are in the same parts as before, and the development does not take room among them
 
 #### Scenario: Key
 - **WHEN** a user presses N on an open photo
@@ -85,21 +85,25 @@ Developing SHALL crop a scan to the picture, without holder, light around the fi
 - **THEN** the crop stays
 
 ### Requirement: Development profiles
-Users SHALL be able to choose how a photo is printed, from pictures of the open photo with each profile. Color film and black and white film SHALL have profiles of their own. The sliders SHALL stay when the profile changes. The values of a profile SHALL be stored with the photo, so that a later version of Arciva does not change it.
+Users SHALL be able to choose which film a photo looks like, or how it is printed, from pictures of the open photo with each profile. Films and print styles SHALL be told apart. Negatives in color, positives, and black and white film SHALL have profiles of their own. It SHALL say that they are approximations. The sliders SHALL stay when the profile changes. The values of a profile SHALL be stored with the photo, so that a later version of Arciva does not change it.
+
+#### Scenario: Known film
+- **WHEN** a user develops a color negative and chooses "Kodak Gold 200"
+- **THEN** the photo gets warm colors, and films in black and white are not offered
 
 #### Scenario: Compare profiles
 - **WHEN** a user opens the profiles of a photo
 - **THEN** each is shown with this photo
 
 ### Requirement: Adjust the development
-Users SHALL be able to change brightness, contrast, black and white, and for color film temperature, tint and saturation, on the scale of the film and before all other edits. They SHALL be able to pick the place of the scan that becomes black or white. While they do, the whole scan SHALL be visible, as the film base lies outside of the crop. Changes for several photos SHALL only transfer what was changed. The development of one photo SHALL be usable for others of the same kind.
+Users SHALL be able to pick the place of the scan that becomes black or white, and to leave more or less room in the shadows and highlights, on the scale of the film and before all other edits. Brightness, contrast and colors SHALL only be offered once, in the parts light and color. Contrast and saturation that a photo has from an earlier version SHALL stay, and SHALL be removable. While they do, the whole scan SHALL be visible, as the film base lies outside of the crop. Changes for several photos SHALL only transfer what was changed. The development of one photo SHALL be usable for others of the same kind.
 
 #### Scenario: Pick the film base
 - **WHEN** a user chooses "Pick black" and the clear edge of the film
 - **THEN** this value becomes black, and the photo is cropped as before
 
 #### Scenario: One value for several scans
-- **WHEN** a user raises the contrast of three selected scans
+- **WHEN** a user changes the room in the highlights of three selected scans
 - **THEN** each keeps its own film base
 
 ### Requirement: Compare with the scan

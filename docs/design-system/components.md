@@ -88,6 +88,8 @@ All of them have a visible focus, a pressed state and a disabled state. Keep the
 
 **Icon button:** `.icon-button`, 44 px and round, with a 20 px icon, an `aria-label` and a `title`. In a header for the mouse, `.wide-bar` makes all of them 36 px, as high as the other buttons there. On a photo or on the dark ground around it, add `.icon-button--photo`, which has the colours of `.btn--photo`. The "×" of a notice or of news has `.icon-button--plain`, without a border. A button without words is never a `.btn` with its width taken away.
 
+**Tool button:** `.tool-button`, an icon with its name below, for several tools that stand side by side, such as those for masks. Tools whose icons are not known from everywhere use it instead of icon buttons, so that nobody has to wait for a tooltip.
+
 **Filters:** the button always has `FilterIcon` and, where there is room, the word "Filters".
 
 **Link:** what opens a page is an `<a>` or `Link`, also if it looks like a button.
@@ -128,7 +130,7 @@ To switch a view in a bar ("Grid", "List"), segments are quieter: `ViewSegments.
 
 ## Tabs
 
-Tabs change what a panel shows ("Info", "Edit"), segments change how it is shown. `Tabs.tsx` takes at most six with one word each, brings the arrow keys, and marks a tab with changes by a dot (`changed`).
+Tabs change what a panel shows ("Info", "Edit"), segments change how it is shown. `Tabs.tsx` takes at most seven with one word each, in two rows on a desktop if they need them (`wrap`), brings the arrow keys, and marks a tab with changes by a dot (`changed`).
 
 ## Chip
 

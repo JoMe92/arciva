@@ -70,11 +70,27 @@ describe('Levels', () => {
   })
 })
 
+it('takes black and white from the photo, for the channel that is shown', () => {
+  const local = { tool: null, working: false, selectTool: vi.fn() } as unknown as LocalEdits
+  show(
+    (props: ToolProps<ReturnType<typeof createDefaultQuickFixState>['levels']>) => (
+      <LevelsTool {...props} local={local} />
+    ),
+    createDefaultQuickFixState().levels
+  )
+  fireEvent.click(screen.getByRole('radio', { name: 'Red' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Pick white' }))
+  expect(local.selectTool).toHaveBeenCalledWith({
+    type: 'tone',
+    target: { group: 'levels', channel: 'red', end: 'white' },
+  })
+})
+
 describe('Black & White', () => {
   it('shows the mix only when it is on', () => {
     const state = show(BlackWhiteTool, createDefaultQuickFixState().blackWhite)
     expect(screen.queryByRole('slider')).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('switch', { name: 'Show in black and white' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Black & White' }))
     slide('Blues', -50)
     expect(state.current).toMatchObject({ enabled: true, blue: -0.5, red: 0 })
   })
@@ -85,8 +101,9 @@ describe('Color Grading', () => {
     const onPointerDown = vi.fn()
     const grading = createDefaultQuickFixState().colorGrading
     const state = show(ColorGradingTool, grading, { onPointerDown })
-    fireEvent.click(screen.getByRole('radio', { name: 'Middle' }))
-    const wheel = screen.getByTestId('color-wheel')
+    const wheels = screen.getAllByTestId('color-wheel')
+    expect(wheels).toHaveLength(4)
+    const wheel = wheels[1]
     wheel.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100 }) as DOMRect
     fireEvent.pointerDown(wheel, { clientX: 75, clientY: 50 })
     expect(onPointerDown).toHaveBeenCalledOnce()
@@ -94,6 +111,12 @@ describe('Color Grading', () => {
     fireEvent.pointerMove(wheel, { clientX: 50, clientY: 300, buttons: 1 })
     expect(state.current.midtones).toMatchObject({ hue: 180, saturation: 1 })
     expect(state.current.shadows).toEqual(grading.shadows)
+    // The numbers are those of the wheel that was used last.
+    expect(screen.getByRole('button', { name: 'Middle changed' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    )
+    expect(screen.getByRole('slider', { name: 'Hue' })).toHaveValue('50')
   })
 })
 

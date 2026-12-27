@@ -78,11 +78,13 @@ export function TableTool({
   const fileRef = useRef<HTMLInputElement | null>(null)
   const files = useTableImport((added) => choose(added[0]))
   const [name, setName] = useState('')
+  const [saving, setSaving] = useState(false)
   const edits = editsForTable(state)
   const save = useMutation({
     mutationFn: () => lookupTableOfEdits(name.trim(), edits ?? {}),
     onSuccess: () => {
       setName('')
+      setSaving(false)
       return queryClient.invalidateQueries({ queryKey: TABLES_KEY })
     },
   })
@@ -174,7 +176,17 @@ export function TableTool({
       >
         {files.busy ? t('Importing…') : t('Import a lookup table…')}
       </button>
-      {edits ? (
+      {edits && !saving ? (
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => setSaving(true)}
+          className="btn btn--plain btn--compact w-full"
+        >
+          {t('Make one of the colors of this photo…')}
+        </button>
+      ) : null}
+      {edits && saving ? (
         <form
           onSubmit={(event) => {
             event.preventDefault()

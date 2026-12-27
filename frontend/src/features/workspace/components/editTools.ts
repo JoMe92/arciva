@@ -6,7 +6,7 @@ import {
 } from '../quickFixState'
 import { t } from '../../../shared/i18n'
 
-export type ToolTab = 'light' | 'color' | 'crop' | 'detail' | 'looks' | 'local'
+export type ToolTab = 'develop' | 'light' | 'color' | 'crop' | 'detail' | 'looks' | 'local'
 
 export type EditTool = {
   tab: ToolTab
@@ -18,6 +18,8 @@ export type EditTool = {
 }
 
 export const TOOL_TABS: { value: ToolTab; label: string }[] = [
+  // Only for photos that have something to develop: RAW files and scans of film.
+  { value: 'develop', label: t('Develop', undefined, 'part of the edits') },
   { value: 'light', label: t('Light', undefined, 'brightness') },
   { value: 'color', label: t('Color') },
   { value: 'crop', label: t('Crop') },
@@ -31,16 +33,16 @@ export const TOOL_TABS: { value: ToolTab; label: string }[] = [
  * and in each of them the first tool is the most frequent one.
  */
 export const TOOLS: EditTool[] = [
-  // All others build on it. It is offered only to those who work with film.
-  { tab: 'light', group: 'film', title: t('Film development'), label: t('Film') },
+  // All others build on them.
+  { tab: 'develop', group: 'film', title: t('Film development'), label: t('Film') },
+  { tab: 'develop', group: 'profile', title: t('Profile'), label: t('Profile') },
   { tab: 'light', group: 'exposure', title: t('Exposure'), label: t('Exposure') },
   { tab: 'light', group: 'levels', title: t('Levels'), label: t('Levels') },
   { tab: 'light', group: 'curves', title: t('Curves'), label: t('Curves') },
   { tab: 'color', group: 'color', title: t('Color'), label: t('Color') },
-  { tab: 'color', group: 'profile', title: t('Profile'), label: t('Profile') },
+  { tab: 'color', group: 'blackWhite', title: t('Black & White'), label: t('B&W') },
   { tab: 'color', group: 'hsl', title: 'HSL', label: 'HSL' },
   { tab: 'color', group: 'pointColors', title: t('Point Color'), label: t('Point color') },
-  { tab: 'color', group: 'blackWhite', title: t('Black & White'), label: t('B&W') },
   { tab: 'color', group: 'colorGrading', title: t('Color Grading'), label: t('Grading') },
   { tab: 'color', group: 'splitToning', title: t('Split Toning'), label: t('Split tone') },
   { tab: 'crop', group: 'crop', title: t('Crop & Align'), label: t('Crop') },

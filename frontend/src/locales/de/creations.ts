@@ -118,6 +118,7 @@ const texts: Texts = {
   'Choose a photo, not a video.': 'Wähle ein Foto, kein Video.',
   'Choose a RAW photo here.': 'Wähle hier ein RAW-Foto.',
   // features/color/TableTool.tsx
+  'Make one of the colors of this photo…': 'Aus den Farben dieses Fotos erstellen…',
   'Your lookup tables could not be loaded.': 'Deine Farbtabellen konnten nicht geladen werden.',
   'A lookup table (LUT) gives the finished photo the colors of a film or of a style. Import a file, or make one of the edits of a photo.':
     'Eine Farbtabelle (LUT) gibt dem fertigen Foto die Farben eines Films oder eines Stils. Importiere eine Datei oder erstelle eine aus den Bearbeitungen eines Fotos.',

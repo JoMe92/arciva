@@ -21,7 +21,7 @@ Edits belong to the project. In another project, the same photo can look differe
 - **Copy edits:** press `C` on the finished photo, select others, and press `V`. Both are also above the tools and under **Actions** below the photos, on a phone in the menu **⋮**. A message says how many photos have changed and offers **Undo**. Crop, geometry and repairs of the other photos stay.
 - **Copy only some edits:** press `Shift`+`V` instead, or choose **Paste some edits…** in the same place, and tick what you want to transfer, for example only the colours, or the crop as well. All other edits of the photos stay as they are.
 
-Scans of negatives and slides have one more tool, **Film development**, which comes before all others, in the part **Light**. It is hidden until you switch on **Analog photography** in the menu **⋮**, see [Analog photography](film.md).
+RAW photos and scans have one more part, **Develop**, before all others: there you choose the profile of the camera or develop a negative. The tool for film is hidden until you switch on **Analog photography** in the menu **⋮**, see [Analog photography](film.md).
 
 ## Automatic corrections
 
@@ -31,31 +31,32 @@ Scans of negatives and slides have one more tool, **Film development**, which co
 
 | Tool | What you can change |
 | --- | --- |
-| **Exposure** | Exposure (up to ±4 stops), contrast, highlights, shadows, whites and blacks (the brightest and the darkest tones), and brightness, which leaves black and white as they are. |
+| **Exposure** | Exposure (up to ±4 stops), contrast, highlights, shadows, whites and blacks (the brightest and the darkest tones), and midtones. **Exposure** brightens everything, like a longer exposure time, so bright places can become white. **Midtones** only changes what is between, and keeps black and white as they are. |
 | **Color** | Temperature, tint, vibrance, saturation. |
-| **Crop & Align** | Aspect ratio, frame, angle, and straightening. Drag the frame, then confirm with `Enter`, or cancel with `Esc`. |
+| **Crop & Align** | Aspect ratio, frame, angle, and straightening. Drag the frame, then confirm with `Enter`, or cancel with `Esc`. On a computer, choose a ratio or move the angle, and the frame appears. Going on to another part confirms as well. |
 | **Looks** | Finished styles: Vivid, Warm, Faded and Mono, plus your own. You see each on your photo, and choose how strong it is. |
 | **Profile** | Only for RAW photos: the look of the camera, on which all other edits build. See [RAW photos](raw.md#choose-a-camera-profile). |
 | **Lookup Table** | The colours of a `.cube` file or of another style, with a strength. See [Lookup tables](color-profiles.md#lookup-tables). |
-| **Levels** | Which tones become black, middle and white, for all colours or for one channel. |
-| **Curves** | Brightness curve for all colours, or for red, green and blue alone. **Light** changes the brightness and keeps the colours. Press on the line and drag to bend it. Below, you can enter the values of the chosen point or delete it. |
+| **Levels** | Which tones become black, middle and white, for all colours or for one channel. With **Pick black** and **Pick white**, tap the place in the photo that should be black or white. |
+| **Curves** | Brightness curve for all colours, or for red, green and blue alone. **Light** changes the brightness and keeps the colours. Press on the line and drag to bend it. Below, you can enter the values of the chosen point or delete it. **Pick a tone in the photo** makes a point for the place that you tap. |
 | **HSL** | Hue, saturation and luminance of eight colours, for example only the blue of the sky. |
 | **Point Color** | Only the colours similar to one that you tap in the photo. See [Change a single colour](#change-a-single-colour). |
-| **Black & White** | A photo in shades of gray. For each of eight colours you choose how bright it becomes. |
-| **Color Grading** | A colour for the dark, the middle and the bright tones, or for all, chosen on a colour wheel. |
+| **Black & White** | A photo in shades of gray. The choice is at the top of **Color**. For each of eight colours you choose how bright it becomes. |
+| **Color Grading** | A colour for the dark, the middle and the bright tones, or for all, each on its own colour wheel. Below the wheels are the numbers of the one you used last. |
 | **Split Toning** | One colour for the shadows and one for the highlights. Only for photos that have it from before, because **Color Grading** does the same and more. |
 | **Detail & Denoise** | Sharpening, on request only at edges, texture (below 0 it smooths skin), clarity (below 0 it softens the photo), dehaze, noise reduction for brightness and colour, and removing purple and green fringes at edges. |
 | **Grain** | Film grain: amount, and fine, medium or coarse. |
 | **Vignette** | Darker or lighter corners: amount, midpoint, roundness, feather. |
-| **Geometry** | Correct leaning lines and the distortion of a lens. |
+| **Geometry** | Correct leaning lines and the distortion of a lens. See [Straighten buildings](#straighten-buildings). |
 | **Versions** | Several developments of the same photo, each with a name. See [Versions of a photo](#versions-of-a-photo). |
 
-The tools are in six parts:
+The tools are in these parts:
 
 | Part | Tools |
 | --- | --- |
-| **Light** | Film development (for scans), Exposure, Levels, Curves |
-| **Color** | Color, Profile, HSL, Point Color, Black & White, Color Grading, Split Toning |
+| **Develop** | Film development (for scans), Profile (for RAW photos) |
+| **Light** | Exposure, Levels, Curves |
+| **Color** | Black & White, Color, HSL, Point Color, Color Grading, Split Toning |
 | **Crop** | Crop & Align, Geometry |
 | **Detail** | Detail & Denoise, Grain, Vignette |
 | **Looks** | Looks, Lookup Table, Versions |
@@ -75,6 +76,17 @@ For a post or a story, turn the frame with the button at the end of the list: th
 
 ![The tool Looks](images/tool-looks.webp "Looks") ![The tool Detail](images/tool-detail.webp "Detail") ![The tool Vignette](images/tool-effects.webp "Vignette")
 
+## Straighten buildings
+
+A building that is photographed from below leans to the middle. Correct it with lines:
+
+1. Open **Crop**, then **Geometry**, and choose **Align with lines**. The whole photo is shown.
+2. Draw a line on the photo along an edge that should be upright, such as the corner of a house. The photo turns.
+3. Draw a second one along another upright edge. The perspective is now corrected as well. The same works with level edges, up to four lines in all.
+4. Drag the ends of the lines until it fits, and press **Done**.
+
+Instead of drawing, **+ Upright** and **+ Level** place a line whose ends you can also move with the arrow keys. Arciva makes the crop smaller so that no empty corners are seen. **Vertical** and **Horizontal** below show the result and can be changed.
+
 ## Change a single colour
 
 1. Open **Point Color** and choose **Take a color**.
@@ -89,7 +101,7 @@ A layer has its own exposure, colours, levels, curves, HSL, point colours, black
 
 On a computer, the layers are at the top of **Edit** and stay there while you scroll. On a phone, they are the tool **Layers**.
 
-1. Press **+**. This makes a layer that applies nowhere yet, and the brush is ready. The arrow beside it has two other ways to begin: a layer that is filled, and **Tap an object**.
+1. Press **New layer**. This makes a layer that applies nowhere yet, and the brush is ready. The arrow beside it has two other ways to begin: a layer that is filled, and **Tap an object**.
 2. Paint on the photo, or choose another tool for the mask:
 
 | Tool | What it covers |
@@ -106,7 +118,7 @@ On a computer, the layers are at the top of **Edit** and stay there while you sc
 
 In the list, the layer on top lies on the others. The check mark shows or hides a layer, the small picture is its mask, and a dot says that it changes something. Drag a layer by its dots to move it, and double-click its name to change it. **⋮** has the rest: duplicate, invert or clear the mask, copy the mask of another layer, delete.
 
-The button with the ellipse, or `M`, decides when you see the mask: always, only while you change it, or never. Choose another colour there if red is hard to see on the photo.
+**Mask**, or `M`, decides when you see the mask: always, only while you change it, or never. Choose another colour there if red is hard to see on the photo.
 
 Under **Mask parts**, a mask can have several parts with **Add area**, **Subtract** and **Intersect**, for example a gradient for the sky without the tree in front of it. The opacity makes a whole layer weaker. [Keys for layers](shortcuts.md#in-a-project)
 
@@ -142,7 +154,7 @@ Dust on the sensor makes soft dark spots, mostly seen in the sky and with a smal
 
 Open **Looks**: each one is shown on your own photo. After you have chosen one, **Strength** makes it weaker, down to a hint.
 
-When you like a result, open **Looks** and save the edits of this photo as a look. It is then available in all projects and on all devices of your account. Crop, geometry, repairs, and layers with a brush or an object are not part of a look, because they belong to a single photo.
+When you like a result, open **Looks** and choose **Save my edits as a look…**. It is then available in all projects and on all devices of your account. Crop, geometry, repairs, and layers with a brush or an object are not part of a look, because they belong to a single photo. **⋮** on a look replaces it with the edits of the open photo, or deletes it.
 
 ## Versions of a photo
 

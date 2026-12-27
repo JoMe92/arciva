@@ -37,7 +37,9 @@ import {
   withNewPart,
 } from './layerState'
 import { useMaskDisplay } from './maskDisplay'
-import { hslOf, stepsBeforePointColors } from './pointColor'
+import { alignWithGuides, type Framing, type Guide } from './guides'
+import { toneIn, withCurvePoint, withLevelEnd, type ToneTarget } from './pickTone'
+import { hslOf, stepsBefore } from './pointColor'
 import { colorAt, loadPixels, photoPixels } from './photoPixels'
 import type { ImageMask, Layer, MaskPart, MaskType, Position, RetouchStep, Stroke } from './types'
 import { t } from '../../../shared/i18n'
@@ -52,6 +54,10 @@ export type PhotoTool =
   | { type: 'point'; index: number | null }
   /** Takes the value of a scan of film that becomes black or white. */
   | { type: 'film'; end: 'black' | 'white' }
+  /** Takes the brightness of a place for the levels or a curve. */
+  | { type: 'tone'; target: ToneTarget }
+  /** Draws lines along edges that should be upright or level. */
+  | { type: 'guides' }
   | { type: RetouchKind }
 
 /** How an object was found, as long as its mask is the same. */
@@ -74,7 +80,13 @@ type Session = {
   step: number | null
   /** The mask is being changed, so the photo shows where the layer applies. */
   showMask: boolean
+  /** The lines along edges, and what the photo was like before them. */
+  guides?: { lines: Guide[]; start: Framing } | null
 }
+
+/** Tools that belong to one place of the panel, and are of no use once it is not shown. */
+export const isPicking = (tool: PhotoTool | null) =>
+  tool !== null && ['point', 'film', 'tone', 'guides'].includes(tool.type)
 
 /** Gives back the step of the history, for a notice with "Undo". */
 type Change = (updater: (prev: QuickFixState) => QuickFixState, description?: string) => unknown
@@ -327,7 +339,14 @@ export function useLocalEdits({
       selectTool: (next: PhotoTool | null) =>
         update({
           tool: next,
-          step: next && ['mask', 'object', 'point'].includes(next.type) ? null : session.step,
+          guides:
+            next?.type === 'guides' && state
+              ? { lines: [], start: { crop: state.crop, geometry: state.geometry } }
+              : null,
+          step:
+            next && ['mask', 'object', 'point', 'tone', 'guides'].includes(next.type)
+              ? null
+              : session.step,
           showMask: next?.type === 'mask' || (next?.type === 'object' && session.showMask),
         }),
       selectStep: (step: number | null) => update({ step }),
@@ -405,7 +424,7 @@ export function useLocalEdits({
         update({ tool: null })
         void work(async () => {
           const original = colorAt(await photoPixels(source.url, 1024, source.film), place)
-          const steps = stepsBeforePointColors(latest.current.state ?? state, layerId)
+          const steps = stepsBefore('pointColors', latest.current.state ?? state, layerId)
           const signal = new AbortController().signal
           const color = hslOf(await renderColor(original, steps, signal))
           return (prev) => {
@@ -418,6 +437,42 @@ export function useLocalEdits({
             return unfocusLayer(prev, layerId, { ...focused, pointColors })
           }
         }, t('Choosing a color'))
+      },
+      /** Takes the brightness of a place, as the tool gets it. */
+      pickTone: (place: Position) => {
+        if (!source || !state || tool?.type !== 'tone' || !place.every(inPhoto)) return
+        const { target } = tool
+        const layerId = layer?.id ?? null
+        update({ tool: null })
+        void work(async () => {
+          const original = colorAt(await photoPixels(source.url, 1024, source.film), place)
+          const steps = stepsBefore(target.group, latest.current.state ?? state, layerId)
+          const color = await renderColor(original, steps, new AbortController().signal)
+          const tone = toneIn(target.channel, color)
+          return (prev) => {
+            const focused = focusLayer(prev, layerId)
+            const change =
+              target.group === 'levels'
+                ? { levels: withLevelEnd(focused.levels, target, tone) }
+                : {
+                    curves: {
+                      ...focused.curves,
+                      [target.channel]: withCurvePoint(focused.curves[target.channel], tone),
+                    },
+                  }
+            return unfocusLayer(prev, layerId, { ...focused, ...change })
+          }
+        }, t('Choosing a value'))
+      },
+      guides: session.guides?.lines ?? [],
+      /** `ratio` is that of the whole photo. The photo follows once a line is `done`. */
+      setGuides: (lines: Guide[], ratio: number, done = true) => {
+        const { guides } = session
+        if (!guides) return
+        setSession({ ...session, guides: { ...guides, lines } })
+        if (!done) return
+        const framing = alignWithGuides(lines, guides.start, ratio)
+        onChange((prev) => ({ ...prev, ...framing }), t('Align with lines'))
       },
       /** Takes the value at a place of the scan, such as the edge of the film, as an end. */
       pickFilmEnd: (place: Position) => {

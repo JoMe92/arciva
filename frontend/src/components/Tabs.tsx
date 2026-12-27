@@ -22,13 +22,14 @@ function moveBetweenTabs(event: React.KeyboardEvent<HTMLElement>) {
   next.click()
 }
 
-/** Parts of a panel, one of which is shown. At most six, with one word each. */
+/** Parts of a panel, one of which is shown. At most seven, with one word each. */
 export default function Tabs<T extends string>({
   label,
   tabs,
   value,
   onChange,
   panelId,
+  wrap = false,
 }: {
   label: string
   tabs: Tab<T>[]
@@ -36,6 +37,8 @@ export default function Tabs<T extends string>({
   onChange: (value: T) => void
   /** The element that shows the part. */
   panelId: string
+  /** Two rows instead of scrolling, where there is a mouse and room. */
+  wrap?: boolean
 }) {
   const barRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -51,7 +54,7 @@ export default function Tabs<T extends string>({
       role="tablist"
       aria-label={label}
       onKeyDown={moveBetweenTabs}
-      className="tabs"
+      className={`tabs ${wrap ? 'tabs--wrap' : ''}`}
     >
       {tabs.map((tab) => (
         <button

@@ -230,7 +230,13 @@ const texts: Texts = {
     'Gib diesem Foto den Look des Bildes, das ich anhänge',
   'Photographer…': 'Im Stil von…',
   'Develop this photo in the style of': 'Entwickle dieses Foto im Stil von',
-  'Save the edits of this photo as a look': 'Bearbeitung dieses Fotos als Look speichern',
+  'Save my edits as a look…': 'Bearbeitung als Look speichern…',
+  'Name of the look': 'Name des Looks',
+  'Saves tones, colors and effects. Crop and repairs stay with this photo.':
+    'Speichert Töne, Farben und Effekte. Zuschnitt und Retusche bleiben bei diesem Foto.',
+  'Edit the photo first. You can then use the same edits for other photos.':
+    'Bearbeite zuerst das Foto. Danach kannst du die Bearbeitung für andere Fotos verwenden.',
+  'Replace with the edits of this photo': 'Durch die Bearbeitung dieses Fotos ersetzen',
   // features/workspace/components/MobileComponents.tsx
   'Export ¦ short': 'Export',
   Use: 'Übernehmen',
@@ -409,6 +415,39 @@ const texts: Texts = {
   'All edits': 'Alle Bearbeitungen',
   'Parts of the edits': 'Bereiche der Bearbeitung',
   'Light ¦ brightness': 'Licht',
+  'Develop ¦ part of the edits': 'Entwicklung',
+  Midtones: 'Mitteltöne',
+  'Exposure brightens everything, like a longer exposure time. Midtones keeps black and white as they are.':
+    'Belichtung hellt alles auf, wie eine längere Belichtungszeit. Mitteltöne lässt Schwarz und Weiß, wie sie sind.',
+  'Color or black and white': 'Farbe oder Schwarz-Weiß',
+  'Values for “{part}”': 'Werte für „{part}“',
+  'Pick a tone in the photo': 'Ton im Foto wählen',
+  'Choose a place. Its tone becomes a point on the curve that you can drag.':
+    'Wähle eine Stelle. Ihr Ton wird ein Punkt auf der Kurve, den du ziehen kannst.',
+  'Choose the brightness of a place in the photo': 'Helligkeit einer Stelle im Foto wählen',
+  'Show the frame on the photo': 'Rahmen auf dem Foto zeigen',
+  'Styles for all your photos': 'Stile für alle deine Fotos',
+  'Colors from a .cube file': 'Farben aus einer .cube-Datei',
+  'Saved states of this photo': 'Gespeicherte Stände dieses Fotos',
+  // features/workspace/components/GuidesTool.tsx, features/workspace/layers/GuideLines.tsx
+  'Align with lines': 'An Linien ausrichten',
+  'Straightens buildings and horizons with lines that you draw on the photo.':
+    'Richtet Gebäude und Horizonte mit Linien gerade, die du ins Foto zeichnest.',
+  'Draw a line on the photo along an edge that should be upright or level.':
+    'Zeichne im Foto eine Linie an einer Kante entlang, die senkrecht oder waagerecht sein soll.',
+  'The photo is turned. A second line of the same kind also corrects the perspective.':
+    'Das Foto ist gedreht. Eine zweite Linie der gleichen Art korrigiert auch die Perspektive.',
+  'Drag the ends of the lines to adjust them.': 'Ziehe an den Enden der Linien, um sie anzupassen.',
+  'New line': 'Neue Linie',
+  '+ Upright': '+ Senkrecht',
+  '+ Level': '+ Waagerecht',
+  'Remove lines': 'Linien entfernen',
+  'End of upright line {value}': 'Ende der senkrechten Linie {value}',
+  'End of level line {value}': 'Ende der waagerechten Linie {value}',
+  'New layer': 'Neue Ebene',
+  Mask: 'Maske',
+  'Linear ¦ gradient': 'Linear',
+  'Radial ¦ gradient': 'Radial',
   'Local ¦ parts of a photo': 'Lokal',
   'Copy edits (C)': 'Bearbeitung kopieren (C)',
   'Paste edits (V)': 'Bearbeitung einfügen (V)',
@@ -536,7 +575,6 @@ const texts: Texts = {
   Blues: 'Blautöne',
   Purples: 'Lilatöne',
   Magentas: 'Magentatöne',
-  'Show in black and white': 'In Schwarz-Weiß anzeigen',
   'How bright each color becomes.': 'Wie hell jede Farbe wird.',
   Bright: 'Hell',
   'Tones to color': 'Welche Töne eingefärbt werden',

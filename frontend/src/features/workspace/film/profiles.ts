@@ -8,6 +8,8 @@ export type FilmProfile = {
   description: string
   kinds: FilmKind[]
   paper: FilmPaper
+  /** Follows a known film instead of a way to print. */
+  stock?: true
 }
 
 const NEUTRAL: FilmPaper = {
@@ -25,6 +27,15 @@ const profile = (
   kinds: FilmKind[],
   paper: Partial<FilmPaper>
 ): FilmProfile => ({ id, name, description, kinds, paper: { ...NEUTRAL, ...paper } })
+
+/** The names say which film it follows. They belong to their makers. */
+const stock = (
+  id: string,
+  name: string,
+  description: string,
+  kind: FilmKind,
+  paper: Partial<FilmPaper>
+): FilmProfile => ({ ...profile(`film-${id}`, name, description, [kind], paper), stock: true })
 
 const COLOR: FilmKind[] = ['color', 'slide']
 const BW: FilmKind[] = ['bw']
@@ -116,6 +127,93 @@ export const FILM_PROFILES: FilmProfile[] = [
     curve: [1.6, 1.05, 0.7],
     low: [0, 0.06, 0.16],
     high: [0.97, 0.99, 1],
+  }),
+  stock('gold-200', 'Kodak Gold 200', t('Warm and golden, with strong yellows and reds'), 'color', {
+    contrast: 0.38,
+    saturation: 1.16,
+    curve: [0.91, 0.99, 1.1],
+    high: [1, 0.99, 0.95],
+  }),
+  stock('ultramax-400', 'Kodak UltraMax 400', t('Bright and lively, a little warm'), 'color', {
+    contrast: 0.45,
+    saturation: 1.2,
+    curve: [0.94, 0.99, 1.05],
+    low: [0.01, 0.012, 0.018],
+  }),
+  stock('portra-400', 'Kodak Portra 400', t('Soft, with natural skin and calm colors'), 'color', {
+    contrast: 0.18,
+    saturation: 0.96,
+    curve: [0.94, 0.99, 1.02],
+    low: [0.022, 0.02, 0.022],
+    high: [1, 0.995, 0.975],
+  }),
+  stock('ektar-100', 'Kodak Ektar 100', t('Clear and very colorful, for landscapes'), 'color', {
+    contrast: 0.55,
+    saturation: 1.34,
+    curve: [0.97, 1.01, 1],
+  }),
+  stock('c200', 'Fujifilm C200', t('Light and fresh, with cool greens'), 'color', {
+    contrast: 0.32,
+    saturation: 1.04,
+    curve: [1.03, 0.96, 0.98],
+    low: [0.01, 0.018, 0.02],
+  }),
+  stock('superia-400', 'Fujifilm Superia 400', t('Strong greens and cool shadows'), 'color', {
+    contrast: 0.42,
+    saturation: 1.12,
+    curve: [1.04, 0.95, 0.99],
+    low: [0.008, 0.022, 0.024],
+  }),
+  stock('cinestill-800t', 'CineStill 800T', t('Blue shadows, for artificial light'), 'color', {
+    contrast: 0.28,
+    saturation: 1.02,
+    curve: [1.08, 1, 0.9],
+    low: [0.012, 0.024, 0.042],
+  }),
+  stock('velvia-50', 'Fujifilm Velvia 50', t('Very strong colors and deep blacks'), 'slide', {
+    contrast: 0.6,
+    saturation: 1.42,
+    curve: [0.99, 1.01, 0.98],
+  }),
+  stock('provia-100f', 'Fujifilm Provia 100F', t('Neutral and clear'), 'slide', {
+    contrast: 0.3,
+    saturation: 1.1,
+    curve: [1, 1, 0.98],
+  }),
+  stock('ektachrome-e100', 'Kodak Ektachrome E100', t('Clean colors, a little cool'), 'slide', {
+    contrast: 0.36,
+    saturation: 1.14,
+    curve: [1.03, 1, 0.95],
+  }),
+  stock('kodachrome-64', 'Kodachrome 64', t('Rich reds and dark, warm shadows'), 'slide', {
+    contrast: 0.52,
+    saturation: 1.1,
+    curve: [0.93, 1.02, 1.05],
+    high: [1, 0.99, 0.96],
+  }),
+  stock('tri-x-400', 'Kodak Tri-X 400', t('Strong contrast and deep blacks'), 'bw', {
+    contrast: 0.6,
+  }),
+  stock('tmax-100', 'Kodak T-Max 100', t('Fine steps and clear highlights'), 'bw', {
+    contrast: 0.42,
+    curve: [0.95, 0.95, 0.95],
+  }),
+  stock('hp5-400', 'Ilford HP5 Plus 400', t('Soft contrast with open shadows'), 'bw', {
+    contrast: 0.26,
+    curve: [0.94, 0.94, 0.94],
+    low: [0.018, 0.018, 0.018],
+  }),
+  stock('fp4-125', 'Ilford FP4 Plus 125', t('Balanced, with a classic look'), 'bw', {
+    contrast: 0.4,
+  }),
+  stock('delta-3200', 'Ilford Delta 3200', t('Pale blacks, for little light'), 'bw', {
+    contrast: 0.2,
+    low: [0.05, 0.05, 0.05],
+    high: [0.98, 0.98, 0.98],
+  }),
+  stock('acros-100', 'Fujifilm Acros 100', t('Crisp middle tones and dark skies'), 'bw', {
+    contrast: 0.5,
+    curve: [1.08, 1.08, 1.08],
   }),
 ]
 

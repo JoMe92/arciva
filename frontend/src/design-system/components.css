@@ -185,6 +185,16 @@
     scrollbar-width: none;
   }
 
+  /* All parts in sight, in two rows if one is too narrow. */
+  .tabs--wrap {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .tabs--wrap .tab {
+    flex: 1 0 auto;
+  }
+
   .tab {
     position: relative;
     min-height: 1.75rem;
@@ -694,6 +704,38 @@
       min-width: var(--spacing-control);
       height: var(--spacing-control);
     }
+  }
+
+  /* An icon with its name below, for tools that stand side by side. */
+  .tool-button {
+    display: flex;
+    min-width: 0;
+    min-height: var(--spacing-control);
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.125rem;
+    border-radius: var(--radius-item);
+    padding: 0.25rem 0.125rem;
+    color: var(--text);
+    font-size: var(--text-caption);
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+
+  .tool-button:hover:not(:disabled) {
+    background-color: var(--surface-muted);
+  }
+
+  .tool-button:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  .tool-button:disabled {
+    opacity: 0.5;
   }
 
   /* Hangs below its button. `Popover.tsx` measures where that is. */

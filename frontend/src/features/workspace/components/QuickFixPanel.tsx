@@ -54,9 +54,11 @@ import { CalibrationTool, OwnFilms } from '../../color/CalibrationTool'
 import { TableTool } from '../../color/TableTool'
 import { RetouchTool } from './RetouchTool'
 import { FilmTool, FindFrameButton } from '../film/FilmTool'
-import type { LocalEdits } from '../layers/useLocalEdits'
+import { isPicking, type LocalEdits } from '../layers/useLocalEdits'
 import type { QuickFixAction } from '../autoActions'
-import type { MirrorAxis } from '../cropUtils'
+import type { CropDraft, MirrorAxis } from '../cropUtils'
+import { CropControls } from './CropControls'
+import { GuidesTool } from './GuidesTool'
 import { keyLabel } from '../../../shared/keyboard'
 import { t } from '../../../shared/i18n'
 import { fixed } from '../../../shared/language'
@@ -77,6 +79,16 @@ type QuickFixPanelProps = {
   /** Counts how often the user asked for it with its key. See `openFilmTool`. */
   filmAsked?: number
   onStartCrop: () => void
+  /** The controls for the crop in the panel. Without it, they are beside the photo. */
+  crop?: {
+    draft: CropDraft
+    /** Also starts to crop. */
+    onChange: (draft: CropDraft) => void
+    onCancel: () => void
+    onDone: () => void
+  }
+  /** Width / height of the whole photo. */
+  photoRatio?: number
   /** Quarters of a full turn, clockwise. */
   onTurn?: (quarters: 1 | 3) => void
   onMirror?: (axis: MirrorAxis) => void
@@ -126,6 +138,8 @@ function QuickFixPanelComponent({
   film = false,
   filmAsked = 0,
   onStartCrop,
+  crop,
+  photoRatio,
   onTurn,
   onMirror,
   onAuto: onAutoPhoto,
@@ -167,7 +181,7 @@ function QuickFixPanelComponent({
   const [seenAsked, setSeenAsked] = useState(filmAsked)
   if (filmAsked !== seenAsked) {
     setSeenAsked(filmAsked)
-    setTab('light')
+    setTab('develop')
     setTools(lastTools())
   }
   const hasProfiles = photo?.type === 'RAW' && !photo.onPhone
@@ -191,7 +205,15 @@ function QuickFixPanelComponent({
       (!compact || !onLayer || isLayerTool(group))
   )
   const tabs = TOOL_TABS.filter(({ value }) => offered.some((tool) => tool.tab === value))
-  const tab = tabs.some(({ value }) => value === chosenTab) ? chosenTab : 'light'
+  const usualTab = tabs.some(({ value }) => value === chosenTab) ? chosenTab : 'light'
+  // Its controls must not disappear while the frame is on the photo.
+  const tab = crop && cropping ? 'crop' : usualTab
+  const changeTab = (next: ToolTab) => {
+    // Whoever goes on is done, and one step brings the earlier crop back.
+    if (crop && cropping && next !== 'crop') crop.onDone()
+    if (next !== tab && local && isPicking(local.tool)) local.selectTool(null)
+    setTab(next)
+  }
   const tools = offered.filter((tool) => tool.tab === tab)
   // On a phone, digital photos do not begin with the tool for film, although it is the first.
   const tool = (
@@ -509,6 +531,51 @@ function QuickFixPanelComponent({
 
       {film ? <FilmTool /> : null}
 
+      {hasProfiles ? (
+        <QuickFixGroup
+          name="Profile"
+          title={t('Profile')}
+          wholePhotoOnly
+          subtitle={quickFix.profile.own?.name ?? profileTitle(quickFix.profile.id)}
+        >
+          <div className="space-y-4">
+            <OwnFilms
+              previewSrc={photo.previewSrc}
+              value={quickFix.profile.own}
+              development={measured}
+              disabled={controlsDisabled}
+              onChange={(own) =>
+                handleQuickFixValueChange((prev) => ({ ...prev, profile: { id: null, own } }))
+              }
+            />
+            <ProfileTool
+              key={photo.id}
+              photo={photo}
+              value={quickFix.profile.id}
+              replaced={Boolean(quickFix.profile.own)}
+              development={measured}
+              disabled={controlsDisabled}
+              onChange={(id) => handleQuickFixValueChange((prev) => ({ ...prev, profile: { id } }))}
+            />
+            <div className="border-t border-border pt-4">
+              <CalibrationTool
+                photoId={photo.id}
+                calibration={quickFix.calibration.camera}
+                neutral={quickFix.calibration.neutral}
+                disabled={controlsDisabled}
+                onChange={(change) =>
+                  handleQuickFixValueChange((prev) => ({
+                    ...prev,
+                    calibration: { ...prev.calibration, ...change },
+                  }))
+                }
+                onUseChart={onUseChart}
+              />
+            </div>
+          </div>
+        </QuickFixGroup>
+      ) : null}
+
       <QuickFixGroup
         name="Exposure"
         title={t('Exposure')}
@@ -532,6 +599,25 @@ function QuickFixPanelComponent({
             {...sliderEvents}
             data-testid="quickfix-exposure-slider"
           />
+          <SliderControl
+            label={t('Midtones')}
+            value={displayedState.exposure.brightness}
+            min={-1}
+            max={1}
+            disabled={controlsDisabled}
+            onChange={(value) =>
+              updateLiveState((prev) => ({
+                ...prev,
+                exposure: { ...prev.exposure, brightness: value },
+              }))
+            }
+            {...sliderEvents}
+          />
+          <p className="field-hint">
+            {t(
+              'Exposure brightens everything, like a longer exposure time. Midtones keeps black and white as they are.'
+            )}
+          </p>
           <SliderControl
             label={t('Contrast')}
             value={displayedState.exposure.contrast}
@@ -604,22 +690,17 @@ function QuickFixPanelComponent({
             }
             {...sliderEvents}
           />
-          <SliderControl
-            label={t('Brightness')}
-            value={displayedState.exposure.brightness}
-            min={-1}
-            max={1}
-            disabled={controlsDisabled}
-            onChange={(value) =>
-              updateLiveState((prev) => ({
-                ...prev,
-                exposure: { ...prev.exposure, brightness: value },
-              }))
-            }
-            {...sliderEvents}
-          />
         </div>
       </QuickFixGroup>
+
+      <BlackWhiteTool
+        state={displayedState.blackWhite}
+        onChange={(updater) =>
+          updateLiveState((prev) => ({ ...prev, blackWhite: updater(prev.blackWhite) }))
+        }
+        disabled={controlsDisabled}
+        sliderEvents={sliderEvents}
+      />
 
       <QuickFixGroup
         name="Color"
@@ -686,16 +767,35 @@ function QuickFixPanelComponent({
         </div>
       </QuickFixGroup>
 
-      <QuickFixGroup name="Crop & Align" title={t('Crop & Align')} wholePhotoOnly>
+      <QuickFixGroup
+        name="Crop & Align"
+        title={t('Crop & Align')}
+        wholePhotoOnly
+        alwaysOpen={Boolean(crop && cropping)}
+      >
+        {crop ? (
+          <div className="mb-3 border-b border-border pb-3">
+            <CropControls
+              key={crop.draft.assetId}
+              draft={crop.draft}
+              onChange={crop.onChange}
+              onCancel={crop.onCancel}
+              onDone={crop.onDone}
+              panel={{ active: cropping, disabled: controlsDisabled, cropped }}
+            />
+          </div>
+        ) : null}
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            disabled={controlsDisabled || cropping}
-            onClick={onStartCrop}
-            className="btn btn--secondary btn--compact flex-1"
-          >
-            {cropped ? t('Change crop') : t('Crop photo')}
-          </button>
+          {crop ? null : (
+            <button
+              type="button"
+              disabled={controlsDisabled || cropping}
+              onClick={onStartCrop}
+              className="btn btn--secondary btn--compact flex-1"
+            >
+              {cropped ? t('Change crop') : t('Crop photo')}
+            </button>
+          )}
           {onAuto ? (
             <button
               type="button"
@@ -749,7 +849,12 @@ function QuickFixPanelComponent({
       </QuickFixGroup>
 
       {onApplyLook ? (
-        <QuickFixGroup name="Looks" title={t('Looks')} wholePhotoOnly>
+        <QuickFixGroup
+          name="Looks"
+          title={t('Looks')}
+          subtitle={t('Styles for all your photos')}
+          wholePhotoOnly
+        >
           <LooksTool
             state={quickFixState && wholeState}
             disabled={controlsDisabled}
@@ -761,51 +866,6 @@ function QuickFixPanelComponent({
         </QuickFixGroup>
       ) : null}
 
-      {hasProfiles ? (
-        <QuickFixGroup
-          name="Profile"
-          title={t('Profile')}
-          wholePhotoOnly
-          subtitle={quickFix.profile.own?.name ?? profileTitle(quickFix.profile.id)}
-        >
-          <div className="space-y-4">
-            <OwnFilms
-              previewSrc={photo.previewSrc}
-              value={quickFix.profile.own}
-              development={measured}
-              disabled={controlsDisabled}
-              onChange={(own) =>
-                handleQuickFixValueChange((prev) => ({ ...prev, profile: { id: null, own } }))
-              }
-            />
-            <ProfileTool
-              key={photo.id}
-              photo={photo}
-              value={quickFix.profile.id}
-              replaced={Boolean(quickFix.profile.own)}
-              development={measured}
-              disabled={controlsDisabled}
-              onChange={(id) => handleQuickFixValueChange((prev) => ({ ...prev, profile: { id } }))}
-            />
-            <div className="border-t border-border pt-4">
-              <CalibrationTool
-                photoId={photo.id}
-                calibration={quickFix.calibration.camera}
-                neutral={quickFix.calibration.neutral}
-                disabled={controlsDisabled}
-                onChange={(change) =>
-                  handleQuickFixValueChange((prev) => ({
-                    ...prev,
-                    calibration: { ...prev.calibration, ...change },
-                  }))
-                }
-                onUseChart={onUseChart}
-              />
-            </div>
-          </div>
-        </QuickFixGroup>
-      ) : null}
-
       <LevelsTool
         state={displayedState.levels}
         onChange={(updater) =>
@@ -813,6 +873,7 @@ function QuickFixPanelComponent({
         }
         disabled={controlsDisabled}
         sliderEvents={sliderEvents}
+        local={cropping ? undefined : local}
       />
 
       <QuickFixCurves
@@ -825,6 +886,7 @@ function QuickFixPanelComponent({
         }
         disabled={controlsDisabled}
         sliderEvents={sliderEvents}
+        local={cropping ? undefined : local}
       />
 
       <QuickFixHSL
@@ -847,15 +909,6 @@ function QuickFixPanelComponent({
         disabled={controlsDisabled}
         sliderEvents={sliderEvents}
         local={cropping ? undefined : local}
-      />
-
-      <BlackWhiteTool
-        state={displayedState.blackWhite}
-        onChange={(updater) =>
-          updateLiveState((prev) => ({ ...prev, blackWhite: updater(prev.blackWhite) }))
-        }
-        disabled={controlsDisabled}
-        sliderEvents={sliderEvents}
       />
 
       <ColorGradingTool
@@ -882,7 +935,7 @@ function QuickFixPanelComponent({
       <QuickFixGroup
         name="Lookup Table"
         title={t('Lookup Table')}
-        subtitle={quickFix.lut?.name}
+        subtitle={quickFix.lut?.name ?? t('Colors from a .cube file')}
         wholePhotoOnly
       >
         <TableTool
@@ -1077,7 +1130,12 @@ function QuickFixPanelComponent({
       ) : null}
 
       {versions ? (
-        <QuickFixGroup name="Versions" title={t('Versions')} wholePhotoOnly>
+        <QuickFixGroup
+          name="Versions"
+          title={t('Versions')}
+          subtitle={t('Saved states of this photo')}
+          wholePhotoOnly
+        >
           <VersionsTool
             key={versions.photoId}
             {...versions}
@@ -1188,6 +1246,9 @@ function QuickFixPanelComponent({
 
       <QuickFixGroup name="Geometry" title={t('Geometry')} wholePhotoOnly>
         <div className="space-y-4">
+          {local && photoRatio ? (
+            <GuidesTool local={local} ratio={photoRatio} disabled={controlsDisabled || cropping} />
+          ) : null}
           <SliderControl
             label={t('Vertical')}
             value={displayedState.geometry.vertical}
@@ -1280,7 +1341,8 @@ function QuickFixPanelComponent({
         changed: changedTools.some((changed) => changed.tab === value && offered.includes(changed)),
       }))}
       value={tab}
-      onChange={setTab}
+      onChange={changeTab}
+      wrap={!compact}
     />
   )
   const withContext = (children: React.ReactNode) => (

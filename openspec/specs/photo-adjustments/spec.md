@@ -165,7 +165,7 @@ A user SHALL be able to copy the edits of a photo and paste them to all selected
 - **THEN** "Undo last edit" is offered there
 
 ### Requirement: Looks
-A user SHALL be able to save the edits of a photo as a named look, apply it to photos of any project and delete it. Looks belong to the user and MUST NOT be visible to others. Crop, geometry and the development of film are not part of a look. Built-in looks SHALL be offered as well and cannot be deleted.
+A user SHALL be able to save the edits of a photo as a named look, apply it to photos of any project and delete it. Looks belong to the user and MUST NOT be visible to others. Crop, geometry and the development of film are not part of a look. Built-in looks SHALL be offered as well and cannot be deleted. Saving SHALL come before the looks, and the own looks before the built-in ones. The part looks SHALL say what looks, lookup tables and versions are for.
 
 #### Scenario: Save
 - **WHEN** a user saves the edits of a cropped photo as "Evening"
@@ -193,7 +193,7 @@ A user SHALL be able to save the edits of a photo as a named look, apply it to p
 
 #### Scenario: Nothing to save
 - **WHEN** the photo has no edits other than crop and geometry
-- **THEN** saving is not offered
+- **THEN** saving is disabled, and it says that the photo has to be edited first
 
 ### Requirement: Versions
 A user SHALL be able to keep all edits of a photo, with crop, geometry, repairs and layers, as a named version, bring it back and delete it. Versions belong to the photo in one project and MUST NOT be reachable by others. The original file is not changed or copied.
@@ -245,7 +245,7 @@ With Shift, an arrow key SHALL move a slider ten steps, with Alt a tenth of a st
 - **THEN** one undo takes the whole movement back
 
 ### Requirement: Points of a curve
-A point SHALL only be added on the line of a curve, where it does not change the photo before it is moved. The chosen point SHALL show its input and output as numbers that can be entered, and SHALL have a button to delete it. Both ends stay. Behind a curve and above the levels, the brightness of the photo SHALL be shown.
+A point SHALL only be added on the line of a curve, where it does not change the photo before it is moved. A user SHALL be able to choose a place in the photo, whose tone becomes a point on the line. The chosen point SHALL show its input and output as numbers that can be entered, and SHALL have a button to delete it. Both ends stay. Behind a curve and above the levels, the brightness of the photo SHALL be shown.
 
 #### Scenario: Press beside the line
 - **WHEN** a user presses into the empty corner of the curve
@@ -254,6 +254,10 @@ A point SHALL only be added on the line of a curve, where it does not change the
 #### Scenario: Drag a point
 - **WHEN** a user presses on the line and drags
 - **THEN** a new point follows, and one undo takes it back
+
+#### Scenario: Tone of the photo
+- **WHEN** a user chooses "Pick a tone in the photo" and taps the sky
+- **THEN** a point is on the curve at the brightness of the sky, and the photo does not change yet
 
 #### Scenario: Scroll on a phone
 - **WHEN** a user swipes up beside the line of the curve
@@ -271,7 +275,15 @@ The value of a slider SHALL be editable as a number. A number outside the range 
 - **THEN** the value stays as it was
 
 ### Requirement: Order of the tools
-The tools SHALL be in at most six parts, in the same order on every device: light, color, crop, detail, looks, and what changes a part of the photo. So the parts that most photos need, light, color and crop, come first, and in each part the most frequent tool. Only the development of film, if it is offered, comes before them (see `film-studio`). On a wide screen, only the first tool of a part SHALL be open at first. The device SHALL remember the part, which tools are open, and the chosen channel or color of a tool. A part and a tool with changes SHALL be marked, also while they are closed.
+The tools SHALL be in these parts, in the same order on every device: develop, light, color, crop, detail, looks, and what changes a part of the photo. Develop has what turns a file into a photo, the development of film (see `film-studio`) and the profile of the camera, and SHALL only be there for photos that have one of them. A photo SHALL NOT begin with it unless the user chose it. The parts that most photos need, light, color and crop, come next, and in each part the most frequent tool first. On a wide screen, all parts SHALL be in sight without scrolling. On a wide screen, only the first tool of a part SHALL be open at first. The device SHALL remember the part, which tools are open, and the chosen channel or color of a tool. A part and a tool with changes SHALL be marked, also while they are closed.
+
+#### Scenario: RAW photo
+- **WHEN** a user opens the part "Develop" of a RAW photo
+- **THEN** the profiles of its camera are shown
+
+#### Scenario: Photo without development
+- **WHEN** a user opens a JPEG and does not work with film
+- **THEN** the parts begin with light
 
 #### Scenario: Closed tool with changes
 - **WHEN** a photo has a vignette and its tool is closed
@@ -365,11 +377,15 @@ The server SHALL refuse edits with values that are no finite numbers or far outs
 - **THEN** rendering is refused before it starts, and other photos are shown as before
 
 ### Requirement: Tones and colors
-Users SHALL be able to change whites, blacks and brightness, levels for all colors or one channel, a brightness curve that keeps the colors, a black and white mix of eight colors, and the color of dark, middle, bright and all tones. Color ranges, channels and tones with changes SHALL be marked. Split toning, which color grading contains, SHALL only be offered for photos that have it. Texture, sharpening only at edges, and removing purple and green fringes SHALL be offered with the details. Layers SHALL offer the same, except for the fringes. Preview and export SHALL look the same.
+Users SHALL be able to change whites, blacks and brightness, levels for all colors or one channel, a brightness curve that keeps the colors, a black and white mix of eight colors, and the color of dark, middle, bright and all tones. Color ranges, channels and tones with changes SHALL be marked. The black and the white point of the levels SHALL be selectable with a place in the photo, for the channel that is shown. Whether a photo is in color or in black and white SHALL be a choice in sight at the beginning of the part color. Color grading SHALL show the wheels of all four tones at once. Next to exposure and midtones, it SHALL say what tells them apart. Split toning, which color grading contains, SHALL only be offered for photos that have it. Texture, sharpening only at edges, and removing purple and green fringes SHALL be offered with the details. Layers SHALL offer the same, except for the fringes. Preview and export SHALL look the same.
 
 #### Scenario: Color wheel
 - **WHEN** a user drags the mark on the color wheel
 - **THEN** the photo follows, hue and saturation are shown as numbers as well, and one undo takes the whole movement back
+
+#### Scenario: Pick the white point
+- **WHEN** a user chooses "Pick white" in the levels and taps a bright wall
+- **THEN** the white point is the brightness of the wall after exposure and color, and one undo takes it back
 
 #### Scenario: Levels
 - **WHEN** a user moves the black point beyond the white point

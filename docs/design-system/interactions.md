@@ -70,14 +70,15 @@ The panel "Edit" beside an open photo, `QuickFixPanel.tsx`.
 
 ### Order
 
-The tools stand in six parts, in the same order on every device (`TOOLS` in `editTools.ts`, EDIT-7, specification `photo-adjustments`):
+The tools stand in up to seven parts, in the same order on every device (`TOOLS` in `editTools.ts`, EDIT-7, specification `photo-adjustments`):
 
-1. **Light:** film development for those who work with film, exposure, levels, curves.
-2. **Color:** colour, the profile of a RAW file, HSL, point colour, black and white, colour grading.
-3. **Crop:** crop and geometry.
-4. **Detail:** detail and noise, grain, vignette.
-5. **Looks:** looks, lookup table, and the versions of the photo.
-6. **Local:** what only changes a part, [layers](#layers-and-masks) and retouching.
+1. **Develop:** film development for those who work with film, and the profile of a RAW file. Only for photos that have one of them.
+2. **Light:** exposure, levels, curves.
+3. **Color:** colour or black and white, colour, HSL, point colour, colour grading.
+4. **Crop:** crop and geometry.
+5. **Detail:** detail and noise, grain, vignette.
+6. **Looks:** looks, lookup table, and the versions of the photo.
+7. **Local:** what only changes a part, [layers](#layers-and-masks) and retouching.
 
 On a desktop every tool is a section that opens and closes (`QuickFixGroup.tsx`), and the layers stand above all parts. The first tool of each part is open, the rare ones closed, and what the user opened stays open on this device. On a phone one row has the tools of the part, and only the chosen one is shown, with the photo above it (SCREEN-8). A tool that has changed something is marked with a dot.
 
@@ -107,7 +108,7 @@ On a desktop every tool is a section that opens and closes (`QuickFixGroup.tsx`)
 
 ### Tools on the photo
 
-Cropping, the brush of a mask, the handles of a gradient, picking a colour, retouching: for a while, the pointer on the photo does something else than moving the photo (EDIT-9).
+Cropping, the brush of a mask, the handles of a gradient, picking a colour, retouching: for a while, the pointer on the photo does something else than moving the photo (EDIT-9). On a desktop, the controls for it stay in the panel, where the tool was started, and do not move below the photo.
 
 | | Rule |
 | --- | --- |

@@ -143,6 +143,7 @@ import { useFilmDeveloper, type FilmPart } from './film/useFilmDeveloper'
 import type { FilmKind } from './film/types'
 import { useAutoAdjust } from './useAutoAdjust'
 import { useLayerKeys } from './layers/useLayerKeys'
+import { uncropped } from './layers/guides'
 import { useLocalEdits } from './layers/useLocalEdits'
 import { useTurnPhotos } from './useTurnPhotos'
 import { useRoomBesideAgent } from '../agent/agentSize'
@@ -3291,6 +3292,39 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   }, [cancelCrop, confirmCrop, cropping])
   useBack(cropping, cancelCrop)
 
+  const startCropWith = useCallback(
+    (draft: CropDraft) => {
+      setView('detail')
+      setDetailZoom(1)
+      setCropDraft(draft)
+    },
+    [setView]
+  )
+  const savedCrop = currentQuickFixState?.crop
+  /** On a wide screen, the controls are in the panel, also before the frame is on the photo. */
+  const cropInPanel = useMemo(() => {
+    if (isMobileLayout || !currentAssetId || !savedCrop) return undefined
+    return {
+      draft:
+        cropping && cropDraft
+          ? cropDraft
+          : createCropDraft(currentAssetId, savedCrop, currentDetailAspectRatio),
+      onChange: cropping ? setCropDraft : startCropWith,
+      onCancel: cancelCrop,
+      onDone: confirmCrop,
+    }
+  }, [
+    cancelCrop,
+    confirmCrop,
+    cropDraft,
+    cropping,
+    currentAssetId,
+    currentDetailAspectRatio,
+    isMobileLayout,
+    savedCrop,
+    startCropWith,
+  ])
+
   const [readingChart, setReadingChart] = useState<Photo | null>(null)
   const readChart = useCallback(
     () =>
@@ -3334,6 +3368,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       film: filmOffered,
       filmAsked,
       onStartCrop: handleStartCrop,
+      photoRatio: currentDetailAspectRatio,
       onTurn: openOnPhone ? undefined : turnOpenPhoto,
       onMirror: mirrorOpenPhoto,
       onAuto: openOnPhone ? undefined : autoAdjustOpenPhoto,
@@ -3364,6 +3399,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
       blockedEdits,
       cropping,
       currentPhoto,
+      currentDetailAspectRatio,
       openOnPhone,
       currentQuickFixState,
       editedCount,
@@ -3739,7 +3775,10 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
           // The edge of the film is outside of the crop, but black is taken from it.
           localShown && localTool?.type === 'film' && effectiveQuickFixState
             ? { ...effectiveQuickFixState, crop: createDefaultQuickFixState().crop }
-            : effectiveQuickFixState
+            : // Edges that say what is upright may be outside of it as well.
+              localShown && localTool?.type === 'guides' && effectiveQuickFixState
+              ? { ...effectiveQuickFixState, crop: uncropped(effectiveQuickFixState.crop) }
+              : effectiveQuickFixState
         }
         adjusting={liveQuickFix?.assetId === currentAssetId}
         editing={editorShown}
@@ -3860,9 +3899,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     const on = !analogTools
     changeAnalogTools?.(on).then(
       () =>
-        setNotice(
-          on ? { message: t('“Film development” is now the first tool under “Edit”.') } : null
-        ),
+        setNotice(on ? { message: t('“Film development” is now under “Edit”, “Develop”.') } : null),
       ({ message }: Error) =>
         setNotice({ message: t('Could not be changed. {message}', { message }), failed: true })
     )
@@ -4357,7 +4394,12 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                 </>
               ) : null}
               <div className="flex-1 min-h-0 min-w-0 overflow-hidden">{photosWorkspaceContent}</div>
-              {cropping ? cropControls : hasAny && !photoOnly ? cullingBar : null}
+              {/* If the panel does not show the edits, nobody could confirm the crop there. */}
+              {cropping && (rightPanelCollapsed || activeInspectorTab === 'details')
+                ? cropControls
+                : hasAny && !photoOnly && !cropping
+                  ? cullingBar
+                  : null}
             </main>
 
             {photoOnly ? null : (
@@ -4410,6 +4452,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
                 quickFixControls={{
                   ...quickFixControls,
                   ...histogramControls,
+                  crop: cropInPanel,
                   onCopyEdits: canCopyEdits ? copyEdits : undefined,
                   onPasteEdits: canPasteEdits ? pasteEdits : undefined,
                 }}

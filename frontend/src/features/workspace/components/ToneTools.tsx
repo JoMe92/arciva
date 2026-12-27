@@ -1,6 +1,5 @@
-import { useState } from 'react'
+import { useContext, useState } from 'react'
 import SegmentedChoice from '../../../components/SegmentedChoice'
-import SwitchRow from '../../../components/SwitchRow'
 import {
   MAX_POINT_COLORS,
   type GradingPart,
@@ -12,12 +11,14 @@ import {
   type QuickFixHslState,
   type QuickFixLevelsState,
 } from '../quickFixState'
+import { LEVEL_GAP } from '../layers/pickTone'
 import type { LocalEdits } from '../layers/useLocalEdits'
 import { useShownTones } from '../shownPixels'
 import { ColorWheel } from './ColorWheel'
 import { ToneCurves } from './PhotoTonesPanel'
-import { QuickFixGroup } from './QuickFixGroup'
+import { ActiveGroupContext, QuickFixGroup, ShownGroupsContext } from './QuickFixGroup'
 import { formatSigned, SliderControl, type SliderEvents } from './QuickFixSlider'
+import { ToneDroppers } from './ToneDroppers'
 import { useRemembered } from '../../../shared/hooks/useRemembered'
 import { t } from '../../../shared/i18n'
 import { fixed } from '../../../shared/language'
@@ -38,15 +39,17 @@ const LEVEL_CHANNELS: { value: LevelChannel; label: string }[] = [
 const tone = (value: number) => String(Math.round(value * 255))
 const isUnchanged = ({ black, gamma, white, outBlack, outWhite }: LevelRange) =>
   [black, gamma - 1, white - 1, outBlack, outWhite - 1].every((part) => Math.abs(part) < 1e-3)
-/** Black always stays a little below white. */
-const GAP = 0.02
 
 export function LevelsTool({
   state,
   onChange,
   disabled,
   sliderEvents,
-}: ToolProps<QuickFixLevelsState>) {
+  local,
+}: ToolProps<QuickFixLevelsState> & {
+  /** Without it, no tone can be taken from the photo. */
+  local?: LocalEdits
+}) {
   const [channel, setChannel] = useRemembered(
     'workspace-levels-channel',
     LEVEL_CHANNELS.map(({ value }) => value),
@@ -75,11 +78,29 @@ export function LevelsTool({
             <ToneCurves tones={tones} only={channel === 'master' ? undefined : channel} />
           </div>
         ) : null}
+        {local ? (
+          <ToneDroppers
+            local={local}
+            disabled={disabled}
+            options={[
+              {
+                target: { group: 'levels', channel, end: 'black' },
+                label: t('Pick black'),
+                hint: t('Choose a place in the photo that should be black.'),
+              },
+              {
+                target: { group: 'levels', channel, end: 'white' },
+                label: t('Pick white'),
+                hint: t('Choose a place in the photo that should be white.'),
+              },
+            ]}
+          />
+        ) : null}
         <SliderControl
           {...common}
           label={t('Black point')}
           value={range.black}
-          onChange={(value) => set({ black: Math.min(value, range.white - GAP) })}
+          onChange={(value) => set({ black: Math.min(value, range.white - LEVEL_GAP) })}
         />
         <SliderControl
           {...common}
@@ -97,7 +118,7 @@ export function LevelsTool({
           label={t('White point')}
           initial={1}
           value={range.white}
-          onChange={(value) => set({ white: Math.max(value, range.black + GAP) })}
+          onChange={(value) => set({ white: Math.max(value, range.black + LEVEL_GAP) })}
         />
         <SliderControl
           {...common}
@@ -128,40 +149,68 @@ const MIXED: { key: keyof QuickFixHslState; label: string }[] = [
   { key: 'magenta', label: t('Magentas') },
 ]
 
+/**
+ * Whether the photo has colors comes before all that changes them, so on a wide screen the
+ * choice is always in sight, and the mix is a tool of its own as soon as it is of use.
+ */
 export function BlackWhiteTool({
   state,
   onChange,
   disabled,
   sliderEvents,
 }: ToolProps<QuickFixBlackWhiteState>) {
-  return (
-    <QuickFixGroup name="Black & White" title={t('Black & White')}>
-      <div className="space-y-4">
-        <SwitchRow
-          label={t('Show in black and white')}
-          checked={state.enabled}
+  const title = t('Black & White')
+  const oneByOne = useContext(ActiveGroupContext) !== null
+  const shown = useContext(ShownGroupsContext)
+  if (shown && !shown.includes(title)) return null
+  const choice = (
+    <SegmentedChoice
+      label={t('Color or black and white')}
+      name="black-white"
+      options={[
+        { value: 'color', label: t('Color') },
+        { value: 'gray', label: title },
+      ]}
+      value={state.enabled ? 'gray' : 'color'}
+      disabled={disabled}
+      onChange={(value) => onChange((prev) => ({ ...prev, enabled: value === 'gray' }))}
+    />
+  )
+  const mix = (
+    <>
+      <p className="field-hint">{t('How bright each color becomes.')}</p>
+      {MIXED.map(({ key, label }) => (
+        <SliderControl
+          key={key}
+          label={label}
+          min={-1}
+          max={1}
+          value={state[key]}
           disabled={disabled}
-          onChange={(enabled) => onChange((prev) => ({ ...prev, enabled }))}
+          onChange={(value) => onChange((prev) => ({ ...prev, [key]: value }))}
+          {...sliderEvents}
         />
-        {state.enabled ? (
-          <>
-            <p className="field-hint">{t('How bright each color becomes.')}</p>
-            {MIXED.map(({ key, label }) => (
-              <SliderControl
-                key={key}
-                label={label}
-                min={-1}
-                max={1}
-                value={state[key]}
-                disabled={disabled}
-                onChange={(value) => onChange((prev) => ({ ...prev, [key]: value }))}
-                {...sliderEvents}
-              />
-            ))}
-          </>
-        ) : null}
-      </div>
-    </QuickFixGroup>
+      ))}
+    </>
+  )
+  if (oneByOne)
+    return (
+      <QuickFixGroup name="Black & White" title={title}>
+        <div className="space-y-4">
+          {choice}
+          {state.enabled ? mix : null}
+        </div>
+      </QuickFixGroup>
+    )
+  return (
+    <>
+      <div className="shrink-0 border-b border-border px-4 pb-3 pt-1">{choice}</div>
+      {state.enabled ? (
+        <QuickFixGroup name="Black & White" title={title}>
+          <div className="space-y-4">{mix}</div>
+        </QuickFixGroup>
+      ) : null}
+    </>
   )
 }
 
@@ -190,23 +239,45 @@ export function ColorGradingTool({
   return (
     <QuickFixGroup name="Color Grading" title={t('Color Grading')}>
       <div className="space-y-4">
-        <SegmentedChoice
-          label={t('Tones to color')}
-          name="grading-part"
-          options={PARTS.map((option) => ({
-            ...option,
-            changed: state[option.value].saturation > 1e-3 || state[option.value].luminance !== 0,
-          }))}
-          value={part}
-          onChange={setPart}
-        />
-        <ColorWheel
-          hue={wheel.hue}
-          saturation={wheel.saturation}
-          disabled={disabled}
-          onChange={set}
-          sliderEvents={sliderEvents}
-        />
+        <div role="group" aria-label={t('Tones to color')} className="grid grid-cols-2 gap-3">
+          {PARTS.map(({ value, label }) => {
+            const { hue, saturation, luminance } = state[value]
+            const changed = saturation > 1e-3 || luminance !== 0
+            return (
+              <div key={value} className="min-w-0 space-y-1">
+                <ColorWheel
+                  hue={hue}
+                  saturation={saturation}
+                  disabled={disabled}
+                  onChange={(change) => {
+                    if (value !== part) setPart(value)
+                    onChange((prev) => ({ ...prev, [value]: { ...prev[value], ...change } }))
+                  }}
+                  sliderEvents={sliderEvents}
+                />
+                <button
+                  type="button"
+                  aria-pressed={value === part}
+                  onClick={() => setPart(value)}
+                  className="btn btn--plain btn--compact w-full gap-1 px-2 aria-pressed:bg-surface-muted"
+                >
+                  {label}
+                  {changed ? ' ' : null}
+                  {changed ? (
+                    <span
+                      role="img"
+                      aria-label={t('changed')}
+                      className="h-1.5 w-1.5 rounded-full bg-primary"
+                    />
+                  ) : null}
+                </button>
+              </div>
+            )
+          })}
+        </div>
+        <h4 className="text-xs font-medium text-text">
+          {t('Values for “{part}”', { part: PARTS.find(({ value }) => value === part)!.label })}
+        </h4>
         <SliderControl
           {...common}
           label={t('Hue')}
@@ -233,27 +304,24 @@ export function ColorGradingTool({
           value={wheel.luminance}
           onChange={(luminance) => set({ luminance })}
         />
-        {part === 'global' ? null : (
-          <>
-            <SliderControl
-              {...common}
-              label={t('Blending')}
-              min={0}
-              max={1}
-              initial={0.5}
-              value={state.blending}
-              onChange={(blending) => onChange((prev) => ({ ...prev, blending }))}
-            />
-            <SliderControl
-              {...common}
-              label={t('Balance')}
-              min={-1}
-              max={1}
-              value={state.balance}
-              onChange={(balance) => onChange((prev) => ({ ...prev, balance }))}
-            />
-          </>
-        )}
+        <div className="border-t border-border pt-2" />
+        <SliderControl
+          {...common}
+          label={t('Blending')}
+          min={0}
+          max={1}
+          initial={0.5}
+          value={state.blending}
+          onChange={(blending) => onChange((prev) => ({ ...prev, blending }))}
+        />
+        <SliderControl
+          {...common}
+          label={t('Balance')}
+          min={-1}
+          max={1}
+          value={state.balance}
+          onChange={(balance) => onChange((prev) => ({ ...prev, balance }))}
+        />
       </div>
     </QuickFixGroup>
   )

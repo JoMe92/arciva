@@ -2,7 +2,7 @@
 
 Arciva develops scans of film: it finds the picture in the scan, turns a negative into a photo, and stores what a scan cannot know, such as the camera and the film. Everything else, from rating to exporting, works as with digital photos, also in the same project.
 
-![A developed photo with the profiles beside it](images/film-photo.webp "Film development is the first tool under Edit")
+![A developed photo with the profiles beside it](images/film-photo.webp "Film development is in the part Develop")
 
 ## Show the tools for film
 
@@ -18,9 +18,7 @@ If you developed scans or entered film data with an earlier version, it is alrea
 
 [Import](importing.md) the scans into a project. JPEG, TIFF with 8 or 16 bits, and RAW files of a camera all work.
 
-Open a scan and go to **Edit**. **Film development** is the first tool, in the part **Light**, because all others build on it. The key `N` opens it from everywhere in the project. Choose **Develop photo**. Arciva looks at the scan: color negative, black and white negative or positive, the film base, the edges of the picture, brightness and color cast. If it takes the scan for something else, choose the right kind under **What is on the scan**.
-
-For digital photos, the tool stays one closed line above the others.
+Open a scan and go to **Edit**. **Film development** is in the first part, **Develop**, because all others build on it. The key `N` opens it from everywhere in the project. Choose **Develop photo**. Arciva looks at the scan: color negative, black and white negative or positive, the film base, the edges of the picture, brightness and color cast. If it takes the scan for something else, choose the right one under **Kind of film**.
 
 ## Develop a whole roll
 
@@ -39,21 +37,23 @@ Or open one of the scans and choose **Develop all … shown** in the tool. Photo
 
 | In the tool | What it does |
 | --- | --- |
-| **What is on the scan** | **Color** and **B&W** for negatives, or **Positive** for a slide, or a scan that was inverted already. |
-| **Development profile** | How the photo is printed. Each profile is shown with your photo. |
+| **Kind of film** | **Color** and **B&W** for negatives, or **Positive** for a slide, or a scan that was inverted already. |
+| **Film** | Gives the photo the character of a known film, such as Kodak Gold 200. Each is shown with your photo. |
+| **Print style** | Instead of a film, how the photo is printed, for example **Flat** as a start for own edits. |
 | **Develop again** | Finds all values anew. |
 | **Back to the scan** | Removes the development. The crop stays. |
 | **Use this development for … others** | Gives the same values to the selected photos, or to all that are shown. |
 
-**Adjust print and film base** opens the rest. For a positive, it is called **Adjust print**:
+**Black and white of the film** opens the rest:
 
 | Part | What it does |
 | --- | --- |
-| **Tones** | Brightness, contrast, whites and blacks of the print. |
-| **Colors** | Temperature, tint and saturation. Not for black and white film. |
-| **Film base**, for a positive **Values of the scan** | **Pick black** takes the film base from a place in the photo, best from the clear edge. In a positive, choose a place that should be black. **Pick white** takes the brightest place of the scene. Use them if the colors of a scan are far off. |
+| **Pick black** and **Pick white** | **Pick black** takes the film base from a place in the photo, best from the clear edge. In a positive, choose a place that should be black. **Pick white** takes the brightest place of the scene. Use them if the colors of a scan are far off. |
+| **Room in the shadows** and **Room in the highlights** | Brings back tones that became pure black or white. |
 
-When a photo is developed, **Find frame** is with the other tools for cropping, under **Crop & Align**. It crops to the picture and straightens it, and also replaces a crop of your own. For film that was scanned from the wrong side, mirror the photo there.
+Exposure, contrast, temperature and saturation are in **Light** and **Color**, as for any other photo. A photo that got contrast or saturation in this tool with an earlier version keeps it, and **Remove them** takes it away.
+
+When a photo is developed, **Crop to the film frame** is with the other tools for cropping, under **Crop & Align**. It crops to the picture and straightens it, and also replaces a crop of your own. For film that was scanned from the wrong side, mirror the photo there.
 
 For fine work, continue with the tools below: exposure, curves, layers and so on work on the developed photo. Develop first, then remove dust and objects: a repair keeps the look the photo had at that time.
 
@@ -63,11 +63,17 @@ The compare button and `B` show the scan.
 
 Arciva finds values for each photo. If photos were taken in the same light and should look the same, develop one of them to your taste, and choose **Use this development for … others**.
 
-With several photos selected and **Edit all** switched on, a slider changes only its own value in all of them. Each photo keeps its own film base.
+With several photos selected and **Edit all** switched on, a slider of the tool changes only its own value in all of them. Each photo keeps its own film base.
 
-### Profiles
+### Films and print styles
 
-For color: **Flat**, **Lab print**, **Portrait**, **Vivid**, **Golden**, **Cool green**, **Cinema** and **Faded print**. For black and white: **Flat**, **Normal paper**, **Hard paper**, **Warm paper**, **Selenium**, **Sepia** and **Cyanotype**. They are our own approximations of well-known looks, not measurements of single films.
+| Kind | Films |
+| --- | --- |
+| Color negative | Kodak Gold 200, UltraMax 400, Portra 400 and Ektar 100, Fujifilm C200 and Superia 400, CineStill 800T |
+| Positive | Fujifilm Velvia 50 and Provia 100F, Kodak Ektachrome E100, Kodachrome 64 |
+| Black and white | Kodak Tri-X 400 and T-Max 100, Ilford HP5 Plus 400, FP4 Plus 125 and Delta 3200, Fujifilm Acros 100 |
+
+Print styles for color: **Flat**, **Lab print**, **Portrait**, **Vivid**, **Golden**, **Cool green**, **Cinema** and **Faded print**. For black and white: **Flat**, **Normal paper**, **Hard paper**, **Warm paper**, **Selenium**, **Sepia** and **Cyanotype**. All of them are our own approximations, not measurements, and do not come from the makers of the films.
 
 ## Add what the scan does not know
 

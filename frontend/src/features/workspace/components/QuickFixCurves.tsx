@@ -4,6 +4,8 @@ import { QuickFixCurvesState, CurvePoint } from '../quickFixState'
 import { QuickFixGroup } from './QuickFixGroup'
 import { SliderControl, SliderControlProps } from './QuickFixSlider'
 import { CurveEditor } from './CurveEditor'
+import { ToneDroppers } from './ToneDroppers'
+import type { LocalEdits } from '../layers/useLocalEdits'
 import { highestTone } from '../photoTones'
 import { useShownTones } from '../shownPixels'
 import { t } from '../../../shared/i18n'
@@ -16,6 +18,8 @@ type QuickFixCurvesProps = {
     SliderControlProps,
     'onPointerDown' | 'onPointerUp' | 'onPointerCancel' | 'onBlur'
   >
+  /** Without it, no tone can be taken from the photo. */
+  local?: LocalEdits
 }
 
 const isStraight = (points: CurvePoint[]) => points.every(({ x, y }) => Math.abs(x - y) < 1e-3)
@@ -30,7 +34,13 @@ const CHANNELS: { id: Channel; label: string; color: string }[] = [
   { id: 'blue', label: t('Blue'), color: '#3B82F6' }, // blue-500
 ]
 
-export function QuickFixCurves({ state, onChange, disabled, sliderEvents }: QuickFixCurvesProps) {
+export function QuickFixCurves({
+  state,
+  onChange,
+  disabled,
+  sliderEvents,
+  local,
+}: QuickFixCurvesProps) {
   const [activeChannel, setActiveChannel] = useRemembered(
     'workspace-curve-channel',
     CHANNELS.map(({ id }) => id),
@@ -88,6 +98,20 @@ export function QuickFixCurves({ state, onChange, disabled, sliderEvents }: Quic
           disabled={disabled}
           sliderEvents={sliderEvents}
         />
+
+        {local ? (
+          <ToneDroppers
+            local={local}
+            disabled={disabled}
+            options={[
+              {
+                target: { group: 'curves', channel: activeChannel },
+                label: t('Pick a tone in the photo'),
+                hint: t('Choose a place. Its tone becomes a point on the curve that you can drag.'),
+              },
+            ]}
+          />
+        ) : null}
 
         <SliderControl
           label={t('Intensity')}

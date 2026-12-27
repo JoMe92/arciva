@@ -3,6 +3,7 @@ import type { QuickFixState } from '../quickFixState'
 import type { PhotoSource, QuickFixAdjustments } from '../worker/client'
 import { brushRadius, extendStroke, startStroke, strokePath } from './brush'
 import { isDust, middleOf } from './dust'
+import { GuideLines } from './GuideLines'
 import { isReversed } from './layerState'
 import { MaskShade } from './MaskShade'
 import type { PhotoMap } from './photoMap'
@@ -36,7 +37,8 @@ export function PhotoToolOverlay(props: OverlayProps) {
   const layer = state.layers[layerIndex]
   const partIndex = tool?.type === 'mask' ? tool.part : -1
   const part = layer?.mask[partIndex]
-  const retouching = tool !== null && !['mask', 'object', 'point', 'film'].includes(tool.type)
+  const retouching =
+    tool !== null && !['mask', 'object', 'point', 'film', 'tone', 'guides'].includes(tool.type)
   const removing = tool?.type === 'remove' && local.removeBy === 'object'
   const tapping = part?.type === 'image' || tool?.type === 'object' || removing
   const change = (next: MaskPart, done: boolean) => local.changePart(partIndex, next, done)
@@ -54,7 +56,11 @@ export function PhotoToolOverlay(props: OverlayProps) {
       {part?.type === 'brush' || (retouching && !removing) ? (
         <BrushArea {...props} part={part} />
       ) : null}
-      {part?.type === 'color' || tool?.type === 'point' || tool?.type === 'film' ? (
+      {tool?.type === 'guides' ? <GuideLines {...{ map, width, height, local }} /> : null}
+      {part?.type === 'color' ||
+      tool?.type === 'point' ||
+      tool?.type === 'film' ||
+      tool?.type === 'tone' ? (
         <div
           role="button"
           aria-label={
@@ -62,7 +68,9 @@ export function PhotoToolOverlay(props: OverlayProps) {
               ? tool.end === 'black'
                 ? t('Choose a place that becomes black')
                 : t('Choose a place that becomes white')
-              : t('Choose the color of a place in the photo')
+              : tool?.type === 'tone'
+                ? t('Choose the brightness of a place in the photo')
+                : t('Choose the color of a place in the photo')
           }
           className="absolute inset-0 cursor-crosshair"
           onClick={(event) => {
@@ -70,6 +78,7 @@ export function PhotoToolOverlay(props: OverlayProps) {
             const [x, y] = [event.clientX - box.left, event.clientY - box.top]
             const place = map.toPhoto(x / width, y / height)
             if (tool?.type === 'film') local.pickFilmEnd(place)
+            else if (tool?.type === 'tone') local.pickTone(place)
             else if (tool?.type === 'point') local.pickPointColor(place)
             else local.pickColor(partIndex, place)
           }}
@@ -106,14 +115,14 @@ export function PhotoToolOverlay(props: OverlayProps) {
   )
 }
 
-type FrameProps = { map: PhotoMap; width: number; height: number }
+export type FrameProps = { map: PhotoMap; width: number; height: number }
 
-const screenOf = ({ map, width, height }: FrameProps, [u, v]: Position): Position => {
+export const screenOf = ({ map, width, height }: FrameProps, [u, v]: Position): Position => {
   const [x, y] = map.toFrame(u, v)
   return [x * width, y * height]
 }
 
-function Lines({
+export function Lines({
   width,
   height,
   children,
@@ -158,7 +167,7 @@ function Points({ points, ...frame }: FrameProps & { points: LocalEdits['points'
 }
 
 /** A round mark that can be dragged, also with the arrow keys. */
-function Handle({
+export function Handle({
   at,
   frame,
   label,

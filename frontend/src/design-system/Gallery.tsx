@@ -214,6 +214,10 @@ function Buttons() {
         <button type="button" className="icon-button" aria-label="Info" title="Info">
           <InfoIcon className="h-5 w-5" aria-hidden="true" />
         </button>
+        <button type="button" className="tool-button">
+          <InfoIcon className="h-5 w-5" aria-hidden="true" />
+          Radial
+        </button>
         <OverflowMenu
           items={[
             {

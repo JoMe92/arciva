@@ -1,12 +1,10 @@
 const KEY = 'workspace-edit-groups'
 /** In each part of the panel, only the first tool is open. The rest would fill the screen. */
 const CLOSED_AT_FIRST = [
-  'Profile',
   'Levels',
   'Curves',
   'HSL',
   'Point Color',
-  'Black & White',
   'Color Grading',
   'Split Toning',
   'Lookup Table',

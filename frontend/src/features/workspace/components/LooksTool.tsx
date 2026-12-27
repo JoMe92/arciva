@@ -16,7 +16,7 @@ import {
   type QuickFixState,
 } from '../quickFixState'
 import DeleteQuestion from '../../../components/DeleteQuestion'
-import TrashIcon from '../../../shared/icons/TrashIcon'
+import { MoreIcon, OverflowMenu } from '../../../components/OverflowMenu'
 import { formatPercent } from '../../../shared/format'
 import { t } from '../../../shared/i18n'
 import LoadFailed from '../../../components/LoadFailed'
@@ -45,6 +45,7 @@ export function LooksTool({
 }) {
   const queryClient = useQueryClient()
   const [name, setName] = useState('')
+  const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState<string | null>(null)
   const {
     data: saved = [],
@@ -56,6 +57,7 @@ export function LooksTool({
     mutationFn: saveLook,
     onSuccess: () => {
       setName('')
+      setSaving(false)
       return refresh()
     },
   })
@@ -110,6 +112,15 @@ export function LooksTool({
   const asked = saved.find((look) => look.id === deleting)
   const trimmed = name.trim()
   const replaces = saved.some((look) => look.name === trimmed)
+  const canSave = hasPortableLook(state)
+  const saveAs = (as: string) => {
+    // Crop and geometry belong to this photo only.
+    if (state)
+      save.mutate({
+        name: as,
+        adjustments: quickFixStateToPayload(withFraming(state, createDefaultQuickFixState())) ?? {},
+      })
+  }
   const failed = save.isError
     ? t('The look could not be saved.')
     : remove.isError
@@ -118,6 +129,61 @@ export function LooksTool({
 
   return (
     <div className="space-y-4 text-[var(--text,#1F1E1B)]">
+      {saving && canSave ? (
+        <form
+          className="space-y-2 rounded-lg border border-border bg-surface-subtle p-3"
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (trimmed) saveAs(trimmed)
+          }}
+        >
+          <label className="field-label">
+            {t('Name of the look')}
+            <input
+              autoFocus
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              maxLength={60}
+              placeholder={t('Name')}
+              enterKeyHint="done"
+              autoComplete="off"
+              className="field"
+            />
+          </label>
+          <p className="field-hint">
+            {t('Saves tones, colors and effects. Crop and repairs stay with this photo.')}
+          </p>
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => setSaving(false)} className="btn btn--plain">
+              {t('Cancel')}
+            </button>
+            <button
+              type="submit"
+              disabled={!trimmed || save.isPending}
+              className="btn btn--secondary"
+            >
+              {replaces ? t('Replace') : t('Save')}
+            </button>
+          </div>
+        </form>
+      ) : (
+        <div className="space-y-1">
+          <button
+            type="button"
+            disabled={disabled || !canSave}
+            onClick={() => setSaving(true)}
+            className="btn btn--secondary btn--compact w-full"
+          >
+            {t('Save my edits as a look…')}
+          </button>
+          {canSave ? null : (
+            <p className="field-hint">
+              {t('Edit the photo first. You can then use the same edits for other photos.')}
+            </p>
+          )}
+        </div>
+      )}
+
       {saved.length ? (
         <div role="group" aria-label={t('Your looks')}>
           <h4 className={headingClasses}>{t('Your looks')}</h4>
@@ -125,16 +191,35 @@ export function LooksTool({
             {looks.map((look) => (
               <div key={look.id} className="relative flex min-w-0">
                 {applyButton(look)}
-                {/* In the corner of a small picture, where a round button of 44 px would hide it. */}
-                <button
-                  type="button"
-                  onClick={() => setDeleting(look.id)}
-                  aria-label={t('Delete {name}', { name: look.name })}
-                  title={t('Delete {name}', { name: look.name })}
-                  className={`absolute right-0 top-0 inline-flex h-8 w-8 items-center justify-center rounded-bl-lg pointer-coarse:h-control pointer-coarse:w-control ${photo?.thumbSrc ? 'bg-photo-control text-on-photo' : 'text-text-muted'}`}
+                <span
+                  className={`absolute right-0 top-0 rounded-bl-lg ${photo?.thumbSrc ? 'bg-photo-control text-on-photo' : 'text-text-muted'}`}
                 >
-                  <TrashIcon className="h-4 w-4" />
-                </button>
+                  <OverflowMenu
+                    label={t('Actions for {name}', { name: look.name })}
+                    disabled={disabled}
+                    trigger={{
+                      content: <MoreIcon className="h-4 w-4" aria-hidden="true" />,
+                      className:
+                        'inline-flex h-8 w-8 items-center justify-center pointer-coarse:h-control pointer-coarse:w-control',
+                    }}
+                    items={[
+                      ...(canSave
+                        ? [
+                            {
+                              key: 'replace',
+                              label: t('Replace with the edits of this photo'),
+                              onSelect: () => saveAs(look.name),
+                            },
+                          ]
+                        : []),
+                      {
+                        key: 'delete',
+                        label: t('Delete {name}', { name: look.name }),
+                        onSelect: () => setDeleting(look.id),
+                      },
+                    ]}
+                  />
+                </span>
               </div>
             ))}
           </div>
@@ -154,7 +239,7 @@ export function LooksTool({
       ) : null}
 
       <div role="group" aria-label={t('Built-in looks')}>
-        {saved.length ? <h4 className={headingClasses}>{t('Built in')}</h4> : null}
+        <h4 className={headingClasses}>{t('Built in')}</h4>
         <div className={gridClasses}>
           {BUILT_IN_LOOKS.map((look) => (
             <div key={look.name} className="flex min-w-0">
@@ -206,41 +291,6 @@ export function LooksTool({
         </div>
       ) : null}
 
-      {hasPortableLook(state) ? (
-        <form
-          onSubmit={(event) => {
-            event.preventDefault()
-            // Crop and geometry belong to this photo only.
-            const look = withFraming(state, createDefaultQuickFixState())
-            if (trimmed)
-              save.mutate({ name: trimmed, adjustments: quickFixStateToPayload(look) ?? {} })
-          }}
-        >
-          <label className="block">
-            <span className={`block ${headingClasses}`}>
-              {t('Save the edits of this photo as a look')}
-            </span>
-            <span className="flex gap-2">
-              <input
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                maxLength={60}
-                placeholder={t('Name')}
-                enterKeyHint="done"
-                autoComplete="off"
-                className="field min-w-0 flex-1"
-              />
-              <button
-                type="submit"
-                disabled={!trimmed || save.isPending}
-                className="btn btn--secondary"
-              >
-                {replaces ? t('Replace') : t('Save')}
-              </button>
-            </span>
-          </label>
-        </form>
-      ) : null}
       {isError ? (
         <LoadFailed onRetry={refetch}>{t('Your looks could not be loaded.')}</LoadFailed>
       ) : null}

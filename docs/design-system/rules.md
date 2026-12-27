@@ -258,7 +258,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | EDIT-4 | A value can be typed: Enter saves, Escape leaves it as it was, and a number outside of the scale becomes its end | [A slider](interactions.md#a-slider) | Eye |
 | EDIT-5 | One movement of a slider is one step for undo, however long it takes | [A slider](interactions.md#a-slider) | Eye |
 | EDIT-6 | After a slider was moved with the mouse or a finger, the keys belong to the photos again. A slider reached with Tab keeps the arrow keys | [Keys](interactions.md#keys) | Eye |
-| EDIT-7 | The tools stand in six parts, in the same order on every device. The first of each part is open, the rare ones closed, and what the user opened stays open. A tool that changed something is marked | [Order](interactions.md#order) | Eye |
+| EDIT-7 | The tools stand in up to seven parts, in the same order on every device. The first of each part is open, the rare ones closed, and what the user opened stays open. A tool that changed something is marked | [Order](interactions.md#order) | Eye |
 | EDIT-8 | Every tool that sets values can reset them, with a button beside its title | [A slider](interactions.md#a-slider) | Eye |
 | EDIT-9 | A tool on the photo is started by a button that stays pressed, shows what the pointer will do, leaves the pointer and the keys nothing else to do meanwhile, and ends with Escape or the same button. Only one is on at a time, and its controls are in sight | [Tools on the photo](interactions.md#tools-on-the-photo) | Eye |
 | EDIT-10 | `Ctrl+Z` takes back the last step, whatever it was, and a notice says what it was | [Undo, copy, compare](interactions.md#undo-copy-compare) | Eye |

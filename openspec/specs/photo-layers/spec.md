@@ -5,6 +5,13 @@ Change only a part of a photo, with adjustments that apply where a mask covers i
 
 ## Requirements
 
+### Requirement: Tools with names
+The tools for masks SHALL show their names at all times, not only while the pointer is on them.
+
+#### Scenario: Radial gradient
+- **WHEN** a layer is chosen
+- **THEN** "Radial" is readable below the icon, on phones and computers
+
 ### Requirement: Layers
 The editor SHALL let users add up to 16 layers to a photo, name, reorder, hide and delete them, and set their opacity. The adjustments of a layer SHALL apply only where its mask covers the photo.
 

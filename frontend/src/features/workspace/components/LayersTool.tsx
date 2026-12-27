@@ -78,53 +78,62 @@ export function LayersTool(props: LayersToolProps) {
             ) : null}
           </button>
         )}
-        {state.layers.length ? (
-          <button
-            type="button"
-            aria-expanded={displayOpen}
-            aria-label={t('Show the mask')}
-            title={t('Show the mask (M)')}
-            onClick={() => {
-              setDisplayOpen(!displayOpen)
-              if (!open) setOpen(true)
-            }}
-            className={`icon-button ${displayOpen ? 'bg-surface-muted' : ''}`}
-          >
-            <LineIcon path={PATHS.mask} />
-          </button>
-        ) : null}
+      </div>
+      <div className="flex flex-wrap items-center gap-1">
         <button
           type="button"
           disabled={disabled || full}
           aria-label={addLabel}
           title={addLabel}
           onClick={() => add('empty')}
-          className="icon-button"
+          className="btn btn--secondary btn--compact gap-1 px-3"
         >
-          <LineIcon path={PATHS.plus} />
+          <LineIcon path={PATHS.plus} className="h-4 w-4" />
+          {t('New layer')}
         </button>
-        <OverflowMenu
-          label={t('Other new layers')}
-          disabled={disabled || full}
-          trigger={{
-            content: <LineIcon path={PATHS.down} className="h-4 w-4" />,
-            className: 'icon-button',
-          }}
-          items={[
-            { key: 'filled', label: t('Filled: the whole photo'), onSelect: () => add(null) },
-            { key: 'object', label: t('Tap an object'), onSelect: () => add('image') },
-          ]}
-        />
-        <button
-          type="button"
-          disabled={disabled || !layer}
-          aria-label={t('Delete layer')}
-          title={layer ? t('Delete layer') : t('Choose a layer first')}
-          onClick={() => layer && local.removeLayer(layer.id)}
-          className="icon-button"
-        >
-          <LineIcon path={PATHS.bin} />
-        </button>
+        <span className="wide-bar">
+          <OverflowMenu
+            label={t('Other new layers')}
+            disabled={disabled || full}
+            trigger={{
+              content: <LineIcon path={PATHS.down} className="h-4 w-4" />,
+              className: 'icon-button',
+            }}
+            items={[
+              { key: 'filled', label: t('Filled: the whole photo'), onSelect: () => add(null) },
+              { key: 'object', label: t('Tap an object'), onSelect: () => add('image') },
+            ]}
+          />
+        </span>
+        {state.layers.length ? (
+          <>
+            <button
+              type="button"
+              aria-expanded={displayOpen}
+              aria-label={t('Show the mask')}
+              title={t('Show the mask (M)')}
+              onClick={() => {
+                setDisplayOpen(!displayOpen)
+                if (!open) setOpen(true)
+              }}
+              className={`btn btn--plain btn--compact gap-1 px-2 ${displayOpen ? 'bg-surface-muted' : ''}`}
+            >
+              <LineIcon path={PATHS.mask} className="h-4 w-4" />
+              {t('Mask')}
+            </button>
+            <button
+              type="button"
+              disabled={disabled || !layer}
+              aria-label={t('Delete layer')}
+              title={layer ? t('Delete layer') : t('Choose a layer first')}
+              onClick={() => layer && local.removeLayer(layer.id)}
+              className="btn btn--plain btn--compact gap-1 px-2"
+            >
+              <LineIcon path={PATHS.bin} className="h-4 w-4" />
+              {t('Delete')}
+            </button>
+          </>
+        ) : null}
       </div>
 
       {shown && displayOpen && state.layers.length ? (

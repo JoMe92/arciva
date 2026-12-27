@@ -22,6 +22,8 @@ The formats are the JSON of `QuickFixAdjustments`. Unknown fields must not break
 }
 ```
 
+- The corners form a convex shape, clockwise. The server refuses all others.
+- When the photo is turned, the server turns corners and lines too: vertical becomes horizontal, and `aspect` gets the other sign.
 - Corners work before the sliders `vertical` and `horizontal`, which stay under "By hand".
 - Lines are saved in fractions of the upright photo, before the perspective and after the lens.
 - The corners are calculated in one place, in the crate, as a function for WASM and for the server.
@@ -39,7 +41,8 @@ The formats are the JSON of `QuickFixAdjustments`. Unknown fields must not break
   "roughness": 0.5,    // 0 to 1
   "format": "small" | "medium" | "large",  // the film: 35 mm, 6×7 and 4×5
   "color": 0.0,        // 0 gray to 1 independent colors
-  "shadows": 1.0, "midtones": 1.0, "highlights": 1.0   // 0 to 1
+  "shadows": 1.0, "midtones": 1.0, "highlights": 1.0,  // 0 to 1
+  "seed": 12345        // a whole number from 0 to 2^32 - 1
 }
 ```
 
@@ -47,7 +50,8 @@ Profiles: `bw-fine-50`, `bw-classic-400`, `bw-modern-100`, `bw-modern-400`, `bw-
 
 - The size belongs to the uncropped photo: its long side is that of the film. So preview, zoomed part and export show the same grain, and a crop makes it larger, as with film.
 - A picture that is too small for the grain shows less of it, as if the large one was made smaller, and not coarser grain.
-- Where a photo gets which grain depends on `seed`, which the interface sets once for each photo.
+- Where a photo gets which grain depends on `seed`, which the interface sets once for each photo. Saved looks have none, and photos that get edits of another one keep their own.
+- Only `amount` and `size` are always there. The server does not fill in the other fields, so the renderer has to know their standard.
 
 ## Look
 
@@ -62,13 +66,18 @@ Profiles: `bw-fine-50`, `bw-classic-400`, `bw-modern-100`, `bw-modern-400`, `bw-
 - A copy of the values, so that a photo does not change when the look is edited or deleted.
 - It works after the user's own light and color and before the layers. Its result is mixed with the picture before it by `strength`.
 - `grain` and `vignette` of the look run where those of the photo run, with their amount multiplied by `strength`. If the user has set their own, these count and not those of the look. The table of the look runs before the one of the user.
+- `null` or a missing `look` in a request are different, see below.
 - A camera profile cannot be mixed in. A look with one sets it in Develop, and says so.
 - Looks that were saved so far are applied as a step without being converted. Photos that got a look earlier keep their sliders.
+
+### Older pages
+
+A page from before these formats sends edits without them. If a request to save edits has no `look`, the server therefore keeps `look`, `geometry.corners`, `geometry.guides` and all new fields of `grain`. A page that knows them always sends `look`, with `null` for none. `saveManyEdits` does this by itself.
 
 ## Saved looks and templates
 
 - `looks` gets `category` (text, up to 40, may be empty). `PATCH /v1/looks/{id}` changes name, category and adjustments.
-- `layer_presets`: account, name (unique for the account), settings, position. `GET`, `POST`, `PATCH`, `DELETE` under `/v1/layer-presets`.
+- `layer_presets`: account, name (unique for the account), settings, position. `GET`, `POST`, `PATCH`, `DELETE` under `/v1/layer-presets`. A `position` in `PATCH` moves a template to this place. At most 200 for each account.
 
 ```jsonc
 {

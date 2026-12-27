@@ -86,6 +86,20 @@ describe('useAutoAdjust', () => {
     expect(cropped.apply).not.toHaveBeenCalled()
   })
 
+  it('does not tilt a photo again whose lines were made straight', async () => {
+    const own = createDefaultQuickFixState()
+    own.geometry.corners = [
+      [0, 0],
+      [1, 0],
+      [1, 1],
+      [0, 1],
+    ]
+    const { run, apply, notify } = setup({ a: DARK }, { a: own })
+    await run(['a'], 'auto_crop', true)
+    expect(apply).not.toHaveBeenCalled()
+    expect(notify.mock.lastCall![0].message).toMatch(/was set with lines/)
+  })
+
   it('says by how much it straightened a photo, with a way back', async () => {
     const { run, notify, apply } = setup({ a: DARK })
     await run(['a'], 'auto_crop', true)

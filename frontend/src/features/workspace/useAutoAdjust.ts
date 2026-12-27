@@ -1,7 +1,14 @@
 import { useCallback, useRef, type RefObject } from 'react'
 import { countLabel } from '../hub/utils'
 import type { SuggestedAdjustments } from '../../shared/api/assets'
-import { correctedParts, isUncropped, withSuggestion, type QuickFixAction } from './autoActions'
+import {
+  correctedParts,
+  hasStraightLines,
+  isUncropped,
+  straightAlready,
+  withSuggestion,
+  type QuickFixAction,
+} from './autoActions'
 import { createDefaultQuickFixState, type QuickFixState } from './quickFixState'
 import { t } from '../../shared/i18n'
 import { formatNumber } from '../../shared/format'
@@ -96,7 +103,9 @@ export function useAutoAdjust({
             : action !== 'auto_crop'
               ? t('There is nothing to correct in this photo.')
               : found[ids[0]].crop
-                ? t('The crop fits already.')
+                ? hasStraightLines(statesRef.current[ids[0]] ?? createDefaultQuickFixState())
+                  ? straightAlready()
+                  : t('The crop fits already.')
                 : t('Arciva found no clear lines that are tilted. The photo stays as it is.'),
         })
       } else if (!one) {

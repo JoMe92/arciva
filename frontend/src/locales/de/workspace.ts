@@ -410,6 +410,8 @@ const texts: Texts = {
   'Arciva found no clear lines that are tilted. The photo stays as it is.':
     'Arciva hat keine deutlichen schiefen Linien gefunden. Das Foto bleibt, wie es ist.',
   'Straightened by {angle}.': 'Um {angle} begradigt.',
+  'The perspective of this photo was set with lines, so the crop stays.':
+    'Die Perspektive dieses Fotos ist mit Linien eingestellt, deshalb bleibt der Zuschnitt.',
   'Straightened by {angle}, in place of your crop.':
     'Um {angle} begradigt, anstelle deines Zuschnitts.',
   '{n} photo changed.': '{n} Foto geändert.',

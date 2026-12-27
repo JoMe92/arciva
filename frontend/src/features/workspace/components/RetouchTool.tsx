@@ -152,16 +152,6 @@ export function RetouchTool({
           )}
         </>
       ) : null}
-      {local.working ? (
-        <p role="status" className="text-xs">
-          {local.progress ?? t('Working…')}
-        </p>
-      ) : null}
-      {local.error ? (
-        <p role="alert" className="message message--danger">
-          {local.error}
-        </p>
-      ) : null}
       {kind && chosen && local.step !== null ? (
         <div className="space-y-2 border-t border-[var(--border,#EDE1C6)] pt-3">
           <div className="flex items-center justify-between gap-2">

@@ -123,6 +123,8 @@ For **Heal** and **Clone**, Arciva finds the source itself. Drag it on the photo
 
 **Remove** works best for small and medium things in front of an even background. Large areas get a little soft. Choose the camera profile of a RAW photo before you remove something, because the new part keeps the colours of that time.
 
+While Arciva works, the place stays marked, and a message beside it says what happens and for how long already. **Cancel** or `Esc` stops it, and the photo stays as it was. If something fails, the message offers **Try again**. Meanwhile you can paint over the next place, which then waits for its turn.
+
 ### Remove dust
 
 Dust on the sensor makes soft dark spots, mostly seen in the sky and with a small aperture such as f/16.
@@ -136,7 +138,7 @@ Dust on the sensor makes soft dark spots, mostly seen in the sky and with a smal
 
 ### Where this is computed
 
-**Object** and **Remove** use models that run on your own devices, and no photo goes to another service. Phones and computers with a suitable graphics chip compute themselves, if Arciva is opened with `https`. The first time, they load the models from your server (up to 135 MB). For all others, the server computes. On a Raspberry Pi 5 the first tap in a photo then takes about 20 seconds, further ones one second, and removing something about 5 seconds. **Dust** is always searched for on your server, with a small model that comes with Arciva.
+**Object** and **Remove** use models that run on your own devices, and no photo goes to another service. Phones and computers with a suitable graphics chip compute themselves, if Arciva is opened with `https`. The first time, they load the models from your server (up to 135 MB). For all others, the server computes. On a Raspberry Pi 5, looking at a photo for the first time then takes up to about 20 seconds. That begins as soon as you open the tool, so part of it is over when you tap. Further taps take one second, and removing something about 5 seconds. **Dust** is always searched for on your server, with a small model that comes with Arciva.
 
 ## Looks
 

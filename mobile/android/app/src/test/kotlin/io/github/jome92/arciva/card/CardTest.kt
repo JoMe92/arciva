@@ -41,6 +41,43 @@ class CardTest {
         assertFalse(Card.isRemovable(null, "1A2B-3C4D:DCIM"))
     }
 
+    /** What Android 15 says about these names, see `copiesEachRawFormat` in `AppTest` for the rest. */
+    @Test
+    fun onlyFilesThatAndroidKnowsGoIntoTheGallery() {
+        val folder = "DCIM/Arciva/Trip/100CANON"
+        val besides = "Documents/Arciva/Trip/100CANON"
+        assertEquals(
+            listOf(PhonePlace(folder, "image/x-canon-cr2"), PhonePlace(besides, PhonePlace.UNKNOWN)),
+            PhonePlace.of("A.CR2", "image/x-canon-cr2", folder, "image/x-canon-cr2"),
+        )
+        assertEquals(listOf(PhonePlace(besides, PhonePlace.UNKNOWN)), PhonePlace.of("A.CR3", "image/x-raw", folder, null))
+        // Not a photo for Android, but any other type would change the name.
+        assertEquals(
+            listOf(PhonePlace(besides, "application/x-director")),
+            PhonePlace.of("A.DCR", "image/x-raw", folder, "application/x-director"),
+        )
+    }
+
+    @Test
+    fun knowsTheNamesThatAndroidGives() {
+        for (name in listOf("IMG_1.CR3", "img_1.cr3", "IMG_1 (1).CR3", "IMG_1 (12).CR3")) assertTrue(name, PhonePlace.isNameOf(name, "IMG_1.CR3"))
+        for (name in listOf("IMG_1.JPG", "IMG_11.CR3", "IMG_1 ().CR3", "IMG_1 (a).CR3", "IMG_1 (1).JPG", "")) {
+            assertFalse(name, PhonePlace.isNameOf(name, "IMG_1.CR3"))
+        }
+    }
+
+    /** The JPEG and the RAW file of one photo are one pair, wherever Android wants them. */
+    @Test
+    fun filesBesidesTheGalleryBelongToTheSameImport() {
+        val imports = listOf(ImportFolder("DCIM/Arciva/Trip", "me", "7", null))
+        val folder = BackupQueue.folderOf("Documents/Arciva/Trip/100CANON")
+        assertEquals("DCIM/Arciva/Trip/100CANON", folder)
+        assertEquals("7", BackupQueue.importOf(folder, imports)?.project)
+        for (other in listOf("Documents/Arciva 2/Trip", "Documents/Trip", "DCIM/Arciva/Trip", "DCIM/Camera")) {
+            assertEquals(other, BackupQueue.folderOf(other))
+        }
+    }
+
     @Test
     fun copiesFindTheirProject() {
         val imports = listOf(ImportFolder("DCIM/Arciva/Party", "me", "7", null))

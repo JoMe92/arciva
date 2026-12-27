@@ -230,14 +230,14 @@ export function LayersTool(props: LayersToolProps) {
           onSlide={slideLayer}
         />
       ) : null}
-      {local.working ? (
+      {local.working && !local.works.length ? (
         <p role="status" className="text-xs">
-          {local.progress ?? t('Working…')}
+          {t('Working…')}
         </p>
       ) : null}
-      {local.error ? (
+      {local.failure && !local.failure.place ? (
         <p role="alert" className="text-xs text-danger">
-          {local.error}
+          {local.failure.message}
         </p>
       ) : null}
     </section>

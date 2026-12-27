@@ -181,6 +181,11 @@ const texts: Texts = {
   // components/NoticeBar.tsx
   Undo: 'Rückgängig',
   'Close message': 'Meldung schließen',
+  // components/WorkMessage.tsx
+  '{value} s': '{value} s',
+  'Loading the model': 'Modell wird geladen',
+  'Loading the model, {value}': 'Modell wird geladen, {value}',
+  '{value} more after this': 'Danach noch {value}',
   // components/OfflineNotice.tsx
   'Another account is logged in. Try again.':
     'Ein anderes Konto ist angemeldet. Versuche es noch einmal.',

@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   createLayerLook,
   focusLayer,
@@ -18,7 +18,7 @@ import {
   type ObjectPoint,
 } from '../../../shared/api/editTools'
 import { answersBySize, bestAnswer, exactMask } from '../models/objectMask'
-import { findObject } from '../models/objectModels'
+import { findObject, prepareFilling, prepareFinding } from '../models/objectModels'
 import { removeFromPhoto, type Unwanted } from '../models/removal'
 import { findHealSource, renderColor, type PhotoSource } from '../worker/client'
 import type { BrushSettings } from './brush'
@@ -40,6 +40,7 @@ import { useMaskDisplay } from './maskDisplay'
 import { hslOf, stepsBeforePointColors } from './pointColor'
 import { colorAt, loadPixels, photoPixels } from './photoPixels'
 import type { ImageMask, Layer, MaskPart, MaskType, Position, RetouchStep, Stroke } from './types'
+import { NothingFound, useEditWork, type Job } from './useEditWork'
 import { t } from '../../../shared/i18n'
 
 export type RetouchKind = 'heal' | 'clone' | 'remove' | 'dust'
@@ -80,6 +81,8 @@ type Session = {
 type Change = (updater: (prev: QuickFixState) => QuickFixState, description?: string) => unknown
 type NewPart = Exclude<MaskType, 'image'>
 const PREVIEW_EDGE = 1024
+/** Who only looks through photos with an open tool does not prepare each of them. */
+const PREPARE_AFTER_MS = 300
 
 const inPhoto = (value: number) => value >= 0 && value <= 1
 
@@ -114,9 +117,10 @@ export function useLocalEdits({
   /** The other one of brush and eraser, as long as a key is held. */
   const [swapped, setSwapped] = useState(false)
   const [display, setDisplay] = useMaskDisplay()
-  const [working, setWorking] = useState(0)
-  const [error, setError] = useState<string | null>(null)
-  const [progress, setProgress] = useState<string | null>(null)
+  const { works, working, failure, outcome, work, cancel, forgetFailure } = useEditWork(
+    assetId,
+    onChange
+  )
   const [finding, setFinding] = useState<Finding | null>(null)
   const [searched, setSearched] = useState<DustSearch | null>(null)
   const dust = searched?.assetId === assetId ? searched : null
@@ -136,11 +140,10 @@ export function useLocalEdits({
     session.tool?.type === 'mask' && !layer?.mask[session.tool.part] ? null : session.tool
 
   // What takes a while continues with the state of that time.
-  const latest = useRef({ assetId, state, onChange })
+  const latest = useRef({ state })
   useLayoutEffect(() => {
-    latest.current = { assetId, state, onChange }
+    latest.current = { state }
   })
-  const jobs = useRef<Promise<unknown>>(Promise.resolve())
 
   const chosenPart = tool?.type === 'mask' ? layer?.mask[tool.part] : undefined
   const currentFinding =
@@ -153,12 +156,30 @@ export function useLocalEdits({
       ['heal', 'clone', 'remove', 'dust'].includes(tool.type) &&
       !(tool.type === 'remove' && removeBy === 'object'))
 
+  const findsObjects = tool?.type === 'object' || (tool?.type === 'remove' && removeBy === 'object')
+  const fillsGaps = tool?.type === 'remove'
+  // The models are loaded while the user still looks for the place.
+  useEffect(() => {
+    if (!source || !(findsObjects || fillsGaps)) return
+    const control = new AbortController()
+    const { signal } = control
+    const timer = setTimeout(() => {
+      // If that fails, the tool says so once it is used.
+      if (fillsGaps) prepareFilling(signal).catch(() => undefined)
+      if (findsObjects) prepareFinding(source, signal).catch(() => undefined)
+    }, PREPARE_AFTER_MS)
+    return () => {
+      clearTimeout(timer)
+      control.abort()
+    }
+  }, [source, findsObjects, fillsGaps])
+
   const update = useCallback(
     (change: Partial<Session>) => {
-      setError(null)
+      forgetFailure()
       setSession({ ...session, ...change })
     },
-    [session]
+    [forgetFailure, session]
   )
 
   const changeLayer = useCallback(
@@ -171,39 +192,6 @@ export function useLocalEdits({
         description
       ),
     [onChange]
-  )
-
-  /** Runs one after another, and not at all once another photo is open. */
-  const work = useCallback(
-    (job: () => Promise<((prev: QuickFixState) => QuickFixState) | null>, description: string) => {
-      const forAsset = assetId
-      setWorking((count) => count + 1)
-      setError(null)
-      const run = jobs.current.then(async () => {
-        try {
-          const change = await job()
-          if (change && latest.current.assetId === forAsset)
-            latest.current.onChange(change, description)
-          // The next job needs the state with this change.
-          await new Promise((done) => setTimeout(done, 30))
-        } catch (reason) {
-          console.error(`${description} failed`, reason)
-          if (latest.current.assetId === forAsset)
-            setError(
-              // The server lacks something and says what.
-              (reason as { status?: number }).status === 503 && reason instanceof Error
-                ? reason.message
-                : t('{description} did not work. Please try again.', { description })
-            )
-        } finally {
-          setWorking((count) => count - 1)
-          setProgress(null)
-        }
-      })
-      jobs.current = run
-      return run
-    },
-    [assetId]
   )
 
   return useMemo(() => {
@@ -308,10 +296,14 @@ export function useLocalEdits({
       brush,
       erase: erase !== swapped,
       setSwapped,
-      working: working > 0,
-      /** What is being waited for, if that takes long. */
-      progress,
-      error,
+      working,
+      /** What the photo shows as being worked on. The first one runs. */
+      works,
+      /** What did not work. The photo shows it if it has a `place`. */
+      failure,
+      forgetFailure,
+      outcome,
+      cancelWork: cancel,
       removeBy,
       setRemoveBy,
       /** Where the chosen object was tapped. */
@@ -330,6 +322,8 @@ export function useLocalEdits({
           step: next && ['mask', 'object', 'point'].includes(next.type) ? null : session.step,
           showMask: next?.type === 'mask' || (next?.type === 'object' && session.showMask),
         }),
+      /** One step back: ends what is being worked on, and otherwise the tool. */
+      leave: () => (works.length ? cancel() : update({ tool: null })),
       selectStep: (step: number | null) => update({ step }),
       addLayer,
       changeLayer,
@@ -392,7 +386,7 @@ export function useLocalEdits({
       pickColor: (index: number, place: Position) => {
         if (!source || layer?.mask[index]?.type !== 'color' || !place.every(inPhoto)) return
         const part = layer.mask[index]
-        void work(async () => {
+        work(async () => {
           const color = colorAt(await photoPixels(source.url, 1024, source.film), place)
           return withPart(index, { ...part, color } as MaskPart)
         }, t('Choosing a color'))
@@ -403,10 +397,9 @@ export function useLocalEdits({
         const { index } = tool
         const layerId = layer?.id ?? null
         update({ tool: null })
-        void work(async () => {
+        work(async ({ signal }) => {
           const original = colorAt(await photoPixels(source.url, 1024, source.film), place)
           const steps = stepsBeforePointColors(latest.current.state ?? state, layerId)
-          const signal = new AbortController().signal
           const color = hslOf(await renderColor(original, steps, signal))
           return (prev) => {
             const focused = focusLayer(prev, layerId)
@@ -424,7 +417,7 @@ export function useLocalEdits({
         if (!source || tool?.type !== 'film' || !place.every(inPhoto)) return
         const { end } = tool
         update({ tool: null })
-        void work(async () => {
+        work(async () => {
           const plain = needsPlainValues(state?.film)
           const value = colorAt(await loadPixels(source.url, 1024, plain), place)
           return (prev) => (prev.film ? { ...prev, film: withEnd(prev.film, end, value) } : prev)
@@ -437,17 +430,16 @@ export function useLocalEdits({
         const old = index === null ? null : layer?.mask[index]
         if (index === null ? tool?.type !== 'object' : old?.type !== 'image') return
         const op = tool?.type === 'object' ? tool.op : null
-        void work(async () => {
+        const job: Job = async ({ signal, report }) => {
           const before = currentFinding?.points ?? []
           const [x, y] = place
           const points = [...before.slice(-39), { x, y, keep: !erase || !before.length }]
-          const found = await findObject(source, points, setProgress)
+          const found = await findObject(source, points, report, signal)
           const answer = bestAnswer(found)
-          if (answer === null) {
-            setError(t('Nothing was found here. Please tap another place.'))
-            return null
-          }
+          if (answer === null)
+            throw new NothingFound(t('Nothing was found here. Please tap another place.'))
           const image = await storeMask(found, answer)
+          signal.throwIfAborted()
           setFinding({ image, points, found, answer })
           if (index !== null) return withPart(index, { ...(old as ImageMask), image })
           const part: MaskPart = { type: 'image', image, quarters: 0, feather: 0 }
@@ -477,7 +469,11 @@ export function useLocalEdits({
           }
           show({ layerId: created.id, tool: { type: 'mask', part: 0 } })
           return (prev) => ({ ...prev, layers: [...prev.layers, created] })
-        }, t('Finding the object'))
+        }
+        work(job, t('Finding the object'), {
+          title: t('Finding the object…'),
+          place: { point: place },
+        })
       },
       /** If there is an answer that is smaller (-1) or larger (1) than the chosen one. */
       canResize: (by: 1 | -1) => {
@@ -491,8 +487,9 @@ export function useLocalEdits({
         const answer = answers[answers.indexOf(currentFinding.answer) + by]
         const { part: index } = tool
         if (answer === undefined || chosenPart?.type !== 'image') return
-        void work(async () => {
+        work(async ({ signal }) => {
           const image = await storeMask(currentFinding.found, answer)
+          signal.throwIfAborted()
           setFinding({ ...currentFinding, image, answer })
           return withPart(index, { ...chosenPart, image })
         }, t('Changing the object'))
@@ -501,30 +498,33 @@ export function useLocalEdits({
       remove: (what: Stroke | Position) => {
         if (!source || !state) return
         if (Array.isArray(what) && !what.every(inPhoto)) return
-        void work(async () => {
+        const job: Job = async ({ signal, report }) => {
           const photo = await photoPixels(source.url, PREVIEW_EDGE, source.film)
           let unwanted: Unwanted
           if (Array.isArray(what)) {
             const [x, y] = what
-            const found = await findObject(source, [{ x, y, keep: true }], setProgress)
+            const found = await findObject(source, [{ x, y, keep: true }], report, signal)
             const answer = bestAnswer(found)
-            if (answer === null) {
-              setError(t('Nothing was found here. Please paint over it.'))
-              return null
-            }
+            if (answer === null)
+              throw new NothingFound(t('Nothing was found here. Please paint over it.'))
             const { width, height } = photo
             unwanted = { mask: await exactMask(found.masks[answer], photo), width, height }
           } else unwanted = { strokes: [what] }
           const current = latest.current.state ?? state
           const ratio = photo.width / photo.height
-          const patch = await removeFromPhoto(source, current, unwanted, ratio, setProgress)
+          const patch = await removeFromPhoto(source, current, unwanted, ratio, report, signal)
+          signal.throwIfAborted()
           if (!patch) return null
           setSession((prev) => ({
             ...(prev?.assetId === assetId ? prev : session),
             step: latest.current.state?.retouch.length ?? null,
           }))
           return (prev) => ({ ...prev, retouch: [...prev.retouch, patch] })
-        }, t('Removing'))
+        }
+        work(job, t('Removing'), {
+          title: t('Removing the object…'),
+          place: Array.isArray(what) ? { point: what } : { stroke: what },
+        })
       },
       /** What was found, or null before the photo was searched. */
       dust,
@@ -534,18 +534,19 @@ export function useLocalEdits({
       /** Finds the dust in the photo and covers all of it. */
       removeDust: () => {
         if (!source || !state || working) return
-        void work(async () => {
-          setProgress(t('Looking for dust…'))
+        const job: Job = async ({ signal }) => {
           const [spots, photo] = await Promise.all([
-            findDust(source.assetId),
+            findDust(source.assetId, signal),
             photoPixels(source.url, PREVIEW_EDGE, source.film),
           ])
+          signal.throwIfAborted()
           const ratio = photo.width / photo.height
           const sensitivity = dust?.sensitivity ?? DEFAULT_SENSITIVITY
           setSearched({ assetId: source.assetId, spots, ratio, sensitivity })
           setSession((prev) => ({ ...(prev?.assetId === assetId ? prev : session), step: null }))
           return (prev) => coverDust(prev, spots, sensitivity, ratio)
-        }, t('Removing dust'))
+        }
+        work(job, t('Removing dust'), { title: t('Looking for dust…'), place: 'photo' })
       },
       /** Takes more or fewer of the spots that were found, for `onSlide`. */
       changeSensitivity: (sensitivity: number) => {
@@ -563,14 +564,14 @@ export function useLocalEdits({
       },
       addRepair: (type: 'heal' | 'clone', stroke: Stroke) => {
         if (!source || !state) return
-        void work(
-          async () => {
-            const signal = new AbortController().signal
+        work(
+          async ({ signal }) => {
             let offset = (await findHealSource(source, [stroke], signal)) ?? placeBeside(stroke)
             if (type === 'heal' && dust?.spots.length) {
               const photo = await photoPixels(source.url, PREVIEW_EDGE, source.film)
               offset = avoidDust(stroke, offset, dust.spots, photo)
             }
+            signal.throwIfAborted()
             setSession((prev) => {
               const base = prev?.assetId === assetId ? prev : session
               // The marks of a chosen repair would cover the next spot of dust to paint.
@@ -580,7 +581,11 @@ export function useLocalEdits({
             const step: RetouchStep = { type, strokes: [stroke], offset: [...offset], opacity: 1 }
             return (prev) => ({ ...prev, retouch: [...prev.retouch, step] })
           },
-          type === 'heal' ? t('Healing') : t('Copying')
+          type === 'heal' ? t('Healing') : t('Copying'),
+          {
+            title: type === 'heal' ? t('Healing the place…') : t('Copying…'),
+            place: { stroke },
+          }
         )
       },
       changeStep: (index: number, step: RetouchStep, done = true) =>
@@ -603,20 +608,22 @@ export function useLocalEdits({
   }, [
     assetId,
     brush,
+    cancel,
     changeLayer,
     chosenPart,
     currentFinding,
     display,
     dust,
     erase,
-    error,
+    failure,
     faintShown,
+    forgetFailure,
     layer,
     onChange,
     onDeleted,
     onLive,
+    outcome,
     paints,
-    progress,
     removeBy,
     session,
     setDisplay,
@@ -627,6 +634,7 @@ export function useLocalEdits({
     update,
     work,
     working,
+    works,
   ])
 }
 

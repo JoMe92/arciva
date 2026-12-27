@@ -204,6 +204,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | FB-14 | A page or list that loads shows grey shapes of its content where they are known. Otherwise it is one sentence, "Loading the galleries…", from `Loading.tsx`, in the place of the content | [Progress](components.md#progress) | `states.test.ts` |
 | FB-15 | A short fact is a `.badge`: plain on the page, `.badge--photo` on a photo, `.badge--ai` for a suggestion, `.badge--news` for what nobody has looked at. A number at a button is `CountBadge`. Whether something is on, off or connected is a `StateSign` | [Badge](components.md#badge) | `states.test.ts` |
 | FB-16 | Content that could not be loaded says so in its place with `LoadFailed.tsx`: what is missing, and "Try again" | [Message](components.md#message) | `loadFailed.test.tsx` |
+| FB-17 | Work at one place, such as a part of a photo, says there what happens, with "Cancel". The place stays marked until the result is there, and the message does not cover it. It is said only once, not in a panel as well | [Progress](components.md#progress) | `PhotoToolOverlay.test.tsx`, `besidePlace.test.ts` |
 
 ## Sending and saving
 

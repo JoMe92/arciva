@@ -971,6 +971,35 @@
     }
   }
 
+  /* The place on a photo that is worked on, until the result is there. */
+  .work-place {
+    animation: work-place 1.8s ease-in-out infinite;
+  }
+
+  @keyframes work-place {
+    50% {
+      opacity: 0.45;
+    }
+  }
+
+  /* What takes less than this only shows its place. */
+  .work-message {
+    animation: work-message var(--duration-medium) 300ms backwards;
+  }
+
+  @keyframes work-message {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .work-place,
+    .work-message {
+      animation: none;
+    }
+  }
+
   @media (pointer: coarse) {
     .btn--compact,
     .field--compact,

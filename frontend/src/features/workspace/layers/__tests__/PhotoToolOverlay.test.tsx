@@ -29,6 +29,9 @@ describe('marks of dust', () => {
       brush: { size: 0.5, softness: 0.5, opacity: 1 },
       step: null,
       layer: null,
+      works: [],
+      failure: null,
+      outcome: null,
       selectStep: vi.fn(),
       addRepair: vi.fn(),
     }
@@ -43,6 +46,7 @@ describe('marks of dust', () => {
           adjustments={null}
           source={{ url: '/photo', assetId: 'a' }}
           local={local as unknown as LocalEdits}
+          viewer={{ left: 0, top: 0, right: 400, bottom: 300 }}
           adjusting={false}
         />
       </div>
@@ -77,5 +81,78 @@ describe('marks of dust', () => {
     fireEvent.pointerUp(area, { pointerId: 2, pointerType: 'touch', isPrimary: false })
     expect(touched).toHaveBeenCalledTimes(2)
     expect(local.addRepair).not.toHaveBeenCalled()
+  })
+})
+
+describe('work at the photo', () => {
+  const stroke = { points: [0.5, 0.2, 0.6, 0.2], radius: 0.05, hardness: 1, opacity: 1 }
+  const show = (values: object) => {
+    const local = {
+      tool: { type: 'remove' },
+      removeBy: 'paint',
+      brush: { size: 0.5, softness: 0.5, opacity: 1 },
+      step: null,
+      layer: null,
+      works: [],
+      failure: null,
+      outcome: null,
+      remove: vi.fn(),
+      cancelWork: vi.fn(),
+      forgetFailure: vi.fn(),
+      ...values,
+    }
+    const touched = vi.fn()
+    render(
+      <div onPointerDown={touched}>
+        <PhotoToolOverlay
+          map={map}
+          state={createDefaultQuickFixState()}
+          width={400}
+          height={300}
+          adjustments={null}
+          source={{ url: '/photo', assetId: 'a' }}
+          local={local as unknown as LocalEdits}
+          viewer={{ left: 0, top: 0, right: 400, bottom: 300 }}
+          adjusting={false}
+        />
+      </div>
+    )
+    return { local, touched }
+  }
+  const work = {
+    id: 1,
+    title: 'Removing the object…',
+    place: { stroke },
+    since: null,
+    loaded: null,
+  }
+
+  it('keeps the place marked and says beside it what happens, with "Cancel"', () => {
+    const { local, touched } = show({ works: [work, { ...work, id: 2 }] })
+    expect(screen.getByTestId('work-place')).toHaveClass('work-place')
+    expect(screen.getByTestId('work-place').querySelectorAll('path')).toHaveLength(2)
+    expect(screen.getByRole('status')).toHaveTextContent(/^Removing the object…$/)
+    expect(screen.getByText('1 more after this')).toBeInTheDocument()
+    const cancel = screen.getByRole('button', { name: 'Cancel' })
+    fireEvent.pointerDown(cancel, { pointerId: 1, isPrimary: true })
+    fireEvent.click(cancel)
+    expect(local.cancelWork).toHaveBeenCalledOnce()
+    // The message neither paints nor moves the photo.
+    expect(touched).not.toHaveBeenCalled()
+    expect(local.remove).not.toHaveBeenCalled()
+  })
+
+  it('says what did not work, and offers it again', () => {
+    const again = vi.fn()
+    show({ failure: { message: 'Removing did not work.', place: { stroke }, again } })
+    expect(screen.getByRole('alert')).toHaveTextContent('Removing did not work.')
+    expect(screen.getByTestId('work-place')).not.toHaveClass('work-place')
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(again).toHaveBeenCalledOnce()
+  })
+
+  it('announces the end', () => {
+    show({ outcome: 'cancelled' })
+    expect(screen.getByRole('status')).toHaveTextContent('Cancelled. The photo is as it was.')
   })
 })

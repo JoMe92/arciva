@@ -87,9 +87,10 @@ TOPICS: dict[str, Topic] = {
     ),
     "edit": Topic(
         "Open a photo in a project and choose “Edit”: “Exposure”, “Color”, “Curves”, "
-        "“HSL”, “Detail”, “Split tone”, “Grain”, “Vignette”, “Geometry”. Sliders save "
-        "by themselves. “Auto” corrects exposure or color with values that suit the "
-        "photo. “Undo” and “Redo” are above, “Reset all” removes every edit. The button "
+        "“HSL”, “Detail”, “Split tone”, “Grain”, “Vignette”, “Geometry”. At the "
+        "top of the part “Color” is the choice between “Color” and “Black & White”. "
+        "Sliders save by themselves. “Auto” corrects exposure or color with values that "
+        "suit the photo. “Undo” and “Redo” are above, “Reset all” removes every edit. The button "
         "“Hold to show the original” compares.",
         "photo",
         ("Edit",),

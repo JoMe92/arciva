@@ -365,15 +365,61 @@ The server SHALL refuse edits with values that are no finite numbers or far outs
 - **THEN** rendering is refused before it starts, and other photos are shown as before
 
 ### Requirement: Tones and colors
-Users SHALL be able to change whites, blacks and brightness, levels for all colors or one channel, a brightness curve that keeps the colors, a black and white mix of eight colors, and the color of dark, middle, bright and all tones. Color ranges, channels and tones with changes SHALL be marked. Split toning, which color grading contains, SHALL only be offered for photos that have it. Texture, sharpening only at edges, and removing purple and green fringes SHALL be offered with the details. Layers SHALL offer the same, except for the fringes. Preview and export SHALL look the same.
+Users SHALL be able to change whites, blacks and midtones, levels for all colors or one channel, a brightness curve that keeps the colors, a black and white mix of eight colors, and the color of dark, middle, bright and all tones. Color ranges, channels and tones with changes SHALL be marked. Split toning, which color grading contains, SHALL only be offered for photos that have it. Texture, sharpening only at edges, and removing purple and green fringes SHALL be offered with the details. Layers SHALL offer the same, except for the fringes. Preview and export SHALL look the same.
 
 #### Scenario: Levels
 - **WHEN** a user moves the black point beyond the white point
 - **THEN** the black point stays below it
 
+#### Scenario: Exposure or midtones
+- **WHEN** a user looks at the sliders for exposure
+- **THEN** one sentence says that exposure changes all tones, and midtones leaves black and white as they are
+
+### Requirement: Tones from the photo
+The black point and the white point of the levels, and a point on a curve, SHALL be able to be taken from a place in the photo, for the chosen channel, on the whole photo and on layers. The tone SHALL be the one that the tool gets, after the edits that come earlier. Escape SHALL end the choice without a change.
+
+#### Scenario: Black from the photo
+- **WHEN** a user chooses "Pick black" and taps a place in the photo
+- **THEN** this place becomes black, and black stays below white
+
+#### Scenario: Tone on the curve
+- **WHEN** a user picks a tone in the photo for a curve
+- **THEN** the curve has a point there, and the photo looks the same until the point is moved
+
+#### Scenario: Another channel
+- **WHEN** a user chooses another channel while a tone is being picked
+- **THEN** a tap on the photo does not change the channel before
+
+### Requirement: Color or black and white
+At the top of the part "Color" there SHALL always be a choice between color and black and white, for the whole photo and for a layer. Below it, only the tools that suit the choice SHALL be shown: temperature, tint, vibrance, saturation, HSL, point color and color grading for color; the mix of eight colors, filters as a start for it and toning with the color wheels for black and white, with temperature and tint under "More". Values of the other side SHALL be kept but SHALL NOT act: saturation, vibrance, HSL and point colors are set aside while a photo is black and white. Photos that were saved with both SHALL look the same as before, and the tools SHALL say so and offer to set the colors aside.
+
 #### Scenario: Switch off black and white
-- **WHEN** a user switches black and white off and on again
-- **THEN** the photo has its colors in between, and the mix is the same as before
+- **WHEN** a user switches to black and white and back to color
+- **THEN** the photo has the same colors as before, and the mix is kept for the next time
+
+#### Scenario: Photo with little saturation
+- **WHEN** a photo with a saturation of −100 is switched to black and white
+- **THEN** each of the eight colors can still be made brighter or darker
+
+#### Scenario: Filter
+- **WHEN** a user chooses the red filter
+- **THEN** the sliders of the mix have its values and can be changed, and a blue sky is darker
+
+#### Scenario: Several photos
+- **WHEN** a user edits several selected photos together and switches to black and white
+- **THEN** each of them is black and white, and gets its own colors back later
+
+#### Scenario: Profile without colors
+- **WHEN** the camera profile of a RAW photo is black and white, such as ACROS
+- **THEN** the tools say that there are no colors to mix, and "Use a color profile" brings the colors back
+
+#### Scenario: Black and white negative
+- **WHEN** a scan was developed as a black and white negative
+- **THEN** the tools say that it has no colors to change, and offer to tone it
+
+#### Scenario: Look "Mono"
+- **WHEN** a user applies the look "Mono"
+- **THEN** black and white is chosen, and photos that got the look earlier look the same as before
 
 ### Requirement: Color wheels
 Color grading SHALL show the wheels for dark, middle, bright and all tones at the same time, each with its brightness and a reset, and blending and balance once for all. A wheel SHALL be able to be made large in the same area, without moving what is below it, and SHALL then show hue and saturation as numbers that can be typed. The wheels SHALL work with a mouse, a finger, the keyboard and a screen reader, from a panel width of 320 px on, for the whole photo and on layers.

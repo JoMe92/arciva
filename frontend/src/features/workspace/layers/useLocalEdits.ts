@@ -37,7 +37,8 @@ import {
   withNewPart,
 } from './layerState'
 import { useMaskDisplay } from './maskDisplay'
-import { hslOf, stepsBeforePointColors } from './pointColor'
+import { toneIn, withCurvePoint, withLevelEnd, type ToneTarget } from './pickTone'
+import { hslOf, stepsBefore } from './pointColor'
 import { colorAt, loadPixels, photoPixels } from './photoPixels'
 import type { ImageMask, Layer, MaskPart, MaskType, Position, RetouchStep, Stroke } from './types'
 import { t } from '../../../shared/i18n'
@@ -52,6 +53,8 @@ export type PhotoTool =
   | { type: 'point'; index: number | null }
   /** Takes the value of a scan of film that becomes black or white. */
   | { type: 'film'; end: 'black' | 'white' }
+  /** Takes the brightness of a place for the levels or a curve. */
+  | { type: 'tone'; target: ToneTarget }
   | { type: RetouchKind }
 
 /** How an object was found, as long as its mask is the same. */
@@ -327,7 +330,8 @@ export function useLocalEdits({
       selectTool: (next: PhotoTool | null) =>
         update({
           tool: next,
-          step: next && ['mask', 'object', 'point'].includes(next.type) ? null : session.step,
+          step:
+            next && ['mask', 'object', 'point', 'tone'].includes(next.type) ? null : session.step,
           showMask: next?.type === 'mask' || (next?.type === 'object' && session.showMask),
         }),
       selectStep: (step: number | null) => update({ step }),
@@ -405,7 +409,7 @@ export function useLocalEdits({
         update({ tool: null })
         void work(async () => {
           const original = colorAt(await photoPixels(source.url, 1024, source.film), place)
-          const steps = stepsBeforePointColors(latest.current.state ?? state, layerId)
+          const steps = stepsBefore('pointColors', latest.current.state ?? state, layerId)
           const signal = new AbortController().signal
           const color = hslOf(await renderColor(original, steps, signal))
           return (prev) => {
@@ -418,6 +422,32 @@ export function useLocalEdits({
             return unfocusLayer(prev, layerId, { ...focused, pointColors })
           }
         }, t('Choosing a color'))
+      },
+      /** Takes the brightness of a place, as the levels or the curve get it. */
+      pickTone: (place: Position) => {
+        if (!source || !state || tool?.type !== 'tone' || !place.every(inPhoto)) return
+        const { target } = tool
+        const layerId = layer?.id ?? null
+        update({ tool: null })
+        void work(async () => {
+          const original = colorAt(await photoPixels(source.url, 1024, source.film), place)
+          const steps = stepsBefore(target, latest.current.state ?? state, layerId)
+          const color = await renderColor(original, steps, new AbortController().signal)
+          const tone = toneIn(target.channel, color)
+          return (prev) => {
+            const focused = focusLayer(prev, layerId)
+            const change =
+              target.group === 'levels'
+                ? { levels: withLevelEnd(focused.levels, target, tone) }
+                : {
+                    curves: {
+                      ...focused.curves,
+                      [target.channel]: withCurvePoint(focused.curves[target.channel], tone),
+                    },
+                  }
+            return unfocusLayer(prev, layerId, { ...focused, ...change })
+          }
+        }, t('Choosing a value'))
       },
       /** Takes the value at a place of the scan, such as the edge of the film, as an end. */
       pickFilmEnd: (place: Position) => {

@@ -6,7 +6,7 @@ Each part is a pull request of its own.
 
 ## A. Order
 - [ ] A.1 Develop as its own part, and the bar with a symbol and a word
-- [ ] A.2 Color or Black & White first
+- [x] A.2 Color or Black & White first
 - [ ] A.3 One "Auto" for the crop
 - [ ] A.4 Waiting at the place that is worked on, with "Cancel"
 

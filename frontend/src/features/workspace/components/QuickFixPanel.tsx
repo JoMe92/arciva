@@ -166,8 +166,10 @@ function QuickFixPanelComponent({
   const onLayer = layerId !== null
   // Color grading does the same and more. Photos that were toned with it can still change it.
   const splitToned = !isQuickFixGroupDefault(focusLayer(quickFix, layerId), 'splitToning')
+  const mode = focusLayer(quickFix, layerId).blackWhite.enabled ? 'gray' : 'color'
   const offered = TOOLS.filter(
-    ({ title, group }) =>
+    ({ title, group, only }) =>
+      (!only || only === mode) &&
       (group !== 'splitToning' || splitToned) &&
       (group !== 'profile' || hasProfiles) &&
       (group !== 'film' || film) &&

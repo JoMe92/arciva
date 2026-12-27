@@ -1,4 +1,5 @@
 import { colorEqual, hslEqual, splitToningEqual } from './color'
+import { showInBlackWhite } from './colorOrGray'
 import { cropEqual, geometryEqual } from './crop'
 import { cloneQuickFixState, createDefaultQuickFixState, DEFAULT_STATE } from './defaults'
 import { detailEqual, grainEqual, vignetteEqual } from './detail'
@@ -110,5 +111,7 @@ export function hasQuickFixAdjustments(state: QuickFixState | null | undefined):
 }
 
 export function resetQuickFixGroup(state: QuickFixState, group: QuickFixGroupKey): QuickFixState {
-  return { ...cloneQuickFixState(state), [group]: createDefaultQuickFixState()[group] }
+  // The colors come back with what was set aside for them.
+  const start = group === 'blackWhite' ? showInBlackWhite(state, false) : state
+  return { ...cloneQuickFixState(start), [group]: createDefaultQuickFixState()[group] }
 }

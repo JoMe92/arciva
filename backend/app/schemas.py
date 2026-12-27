@@ -2369,6 +2369,17 @@ class PointColor(BaseModel):
     uniformity: Share = 0.0
 
 
+class ColorsAside(BaseModel):
+    """Edits of colors that wait while a photo is black and white. They change nothing."""
+
+    saturation: Amount = 0.0
+    vibrance: Amount = 0.0
+    hsl: Optional[HslSettings] = None
+    pointColors: Annotated[List[PointColor], Field(max_length=8)] = Field(
+        default_factory=list
+    )
+
+
 class BlackWhiteSettings(BaseModel):
     """Shades of gray, in which every color can be darker or brighter."""
 
@@ -2381,6 +2392,8 @@ class BlackWhiteSettings(BaseModel):
     blue: Change = 0.0
     purple: Change = 0.0
     magenta: Change = 0.0
+    #: The interface puts them back when the photo gets its colors again.
+    aside: Optional[ColorsAside] = None
 
 
 class GradingWheel(BaseModel):

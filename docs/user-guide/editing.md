@@ -31,17 +31,17 @@ Scans of negatives and slides have one more tool, **Film development**, which co
 
 | Tool | What you can change |
 | --- | --- |
-| **Exposure** | Exposure (up to ±4 stops), contrast, highlights, shadows, whites and blacks (the brightest and the darkest tones), and brightness, which leaves black and white as they are. |
+| **Exposure** | Exposure (up to ±4 stops), contrast, highlights, shadows, whites and blacks (the brightest and the darkest tones), and midtones. **Exposure** changes all tones, as more light would. **Midtones** makes a photo brighter or darker and leaves black and white as they are. |
 | **Color** | Temperature, tint, vibrance, saturation. |
 | **Crop & Align** | Aspect ratio, frame, angle, and straightening. Drag the frame, then confirm with `Enter`, or cancel with `Esc`. |
 | **Looks** | Finished styles: Vivid, Warm, Faded and Mono, plus your own. You see each on your photo, and choose how strong it is. |
 | **Profile** | Only for RAW photos: the look of the camera, on which all other edits build. See [RAW photos](raw.md#choose-a-camera-profile). |
 | **Lookup Table** | The colours of a `.cube` file or of another style, with a strength. See [Lookup tables](color-profiles.md#lookup-tables). |
-| **Levels** | Which tones become black, middle and white, for all colours or for one channel. |
-| **Curves** | Brightness curve for all colours, or for red, green and blue alone. **Light** changes the brightness and keeps the colours. Press on the line and drag to bend it. Below, you can enter the values of the chosen point or delete it. |
+| **Levels** | Which tones become black, middle and white, for all colours or for one channel. With **Pick black** or **Pick white**, tap the place in the photo that should be black or white. |
+| **Curves** | Brightness curve for all colours, or for red, green and blue alone. **Light** changes the brightness and keeps the colours. Press on the line and drag to bend it. Below, you can enter the values of the chosen point or delete it. With **Pick a tone in the photo**, tap a place, and its tone becomes a point that you can drag. |
 | **HSL** | Hue, saturation and luminance of eight colours, for example only the blue of the sky. |
 | **Point Color** | Only the colours similar to one that you tap in the photo. See [Change a single colour](#change-a-single-colour). |
-| **Black & White** | A photo in shades of gray. For each of eight colours you choose how bright it becomes. |
+| **Black & White** | A photo in shades of gray. For each of eight colours you choose how bright it becomes. See [Colour or black and white](#colour-or-black-and-white). |
 | **Color Grading** | A colour for the dark, the middle and the bright tones, and for all, each on a colour wheel. See [Color grading](#color-grading). |
 | **Split Toning** | One colour for the shadows and one for the highlights. Only for photos that have it from before, because **Color Grading** does the same and more. |
 | **Detail & Denoise** | Sharpening, on request only at edges, texture (below 0 it smooths skin), clarity (below 0 it softens the photo), dehaze, noise reduction for brightness and colour, and removing purple and green fringes at edges. |
@@ -55,7 +55,7 @@ The tools are in six parts:
 | Part | Tools |
 | --- | --- |
 | **Light** | Film development (for scans), Exposure, Levels, Curves |
-| **Color** | Color, Profile, HSL, Point Color, Black & White, Color Grading, Split Toning |
+| **Color** | For colour: Color, Profile, HSL, Point Color, Color Grading. For black and white: Black & White, Profile, Toning |
 | **Crop** | Crop & Align, Geometry |
 | **Detail** | Detail & Denoise, Grain, Vignette |
 | **Looks** | Looks, Lookup Table, Versions |
@@ -82,6 +82,21 @@ For a post or a story, turn the frame with the button at the end of the list: th
 - **For fine colours:** press the name of a wheel to make it large. Below it, you can type hue and saturation as numbers. **All wheels** leads back.
 - **Blending** says how much the tones overlap, and **Balance** whether more of them count as dark or as bright.
 - **With the keyboard:** go to a wheel with `Tab`. `←` and `→` change the hue, `↑` and `↓` the saturation, with `Shift` ten times as far.
+
+## Colour or black and white
+
+At the top of the part **Color** you choose between **Color** and **Black & White**. Below it are only the tools that suit your choice. Switching loses nothing: what you changed on the other side waits there and does not act until you go back.
+
+In black and white:
+
+1. Choose a **Color filter** to start with. It works like coloured glass in front of the lens: **Yellow**, **Orange** and **Red** make a blue sky darker, each more than the one before, and **Green** makes leaves brighter.
+2. Change how bright each of the eight colours becomes. Temperature and tint are under **More**, because they change which colours there are to mix.
+3. Under **Toning**, tint the grays with the same wheels as in [Color grading](#color-grading), for example warm in the dark tones.
+
+A layer has the same choice, for example to leave only one thing in colour.
+
+- **Nothing to mix?** With a camera profile such as ACROS or Monochrome, a RAW photo has no colours any more. Choose **Use a color profile**, and the mix works. A black and white negative has no colours at all, but you can tone it.
+- **Older photos** can have changed colours and black and white at the same time. They look as before. **Set colors aside** makes the mix work alone.
 
 ## Change a single colour
 

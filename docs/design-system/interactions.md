@@ -73,7 +73,7 @@ The panel "Edit" beside an open photo, `QuickFixPanel.tsx`.
 The tools stand in six parts, in the same order on every device (`TOOLS` in `editTools.ts`, EDIT-7, specification `photo-adjustments`):
 
 1. **Light:** film development for those who work with film, exposure, levels, curves.
-2. **Color:** colour, the profile of a RAW file, HSL, point colour, black and white, colour grading.
+2. **Color:** first the choice between colour and black and white (`ColorOrGray.tsx`), which is always there. For colour: colour, the profile of a RAW file, HSL, point colour, colour grading. For black and white: the mix, the profile, toning. Tools that do not suit the choice are not shown, and their values do not act (`only` in `TOOLS`).
 3. **Crop:** crop and geometry.
 4. **Detail:** detail and noise, grain, vignette.
 5. **Looks:** looks, lookup table, and the versions of the photo.

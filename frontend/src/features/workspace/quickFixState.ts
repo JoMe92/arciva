@@ -33,6 +33,7 @@ export {
   hslEqual,
   splitToningEqual,
 } from './edits/color'
+export { showInBlackWhite, colorsChangeGrays } from './edits/colorOrGray'
 export {
   type QuickFixCropState,
   type QuickFixGeometryState,

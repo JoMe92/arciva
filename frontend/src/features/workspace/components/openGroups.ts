@@ -6,7 +6,6 @@ const CLOSED_AT_FIRST = [
   'Curves',
   'HSL',
   'Point Color',
-  'Black & White',
   'Color Grading',
   'Split Toning',
   'Lookup Table',

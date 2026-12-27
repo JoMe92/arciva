@@ -548,8 +548,10 @@ const texts: Texts = {
   Blues: 'Blautöne',
   Purples: 'Lilatöne',
   Magentas: 'Magentatöne',
-  'Show in black and white': 'In Schwarz-Weiß anzeigen',
-  'How bright each color becomes.': 'Wie hell jede Farbe wird.',
+  'Color filter': 'Farbfilter',
+  'None ¦ filter': 'Keiner',
+  'Sets how bright each color becomes. You can change it below.':
+    'Legt fest, wie hell jede Farbe wird. Unten kannst du es ändern.',
   'Chosen colors': 'Gewählte Farben',
   'Take a color from the photo, and change only colors that are similar to it.':
     'Nimm eine Farbe aus dem Foto auf und ändere nur Farben, die ihr ähnlich sind.',
@@ -559,6 +561,34 @@ const texts: Texts = {
   'Even out makes similar colors more alike, for example red spots on skin.':
     'Angleichen macht ähnliche Farben einheitlicher, zum Beispiel bei roten Flecken auf der Haut.',
   'Remove this color': 'Diese Farbe entfernen',
+  // features/workspace/components/ToneDroppers.tsx, for the levels and curves
+  'Choose a place in the photo that should be black.':
+    'Wähle eine Stelle im Foto, die schwarz sein soll.',
+  'Choose a place in the photo that should be white.':
+    'Wähle eine Stelle im Foto, die weiß sein soll.',
+  'Pick a tone in the photo': 'Ton im Foto wählen',
+  'Choose a place. Its tone becomes a point on the curve that you can drag.':
+    'Wähle eine Stelle. Ihr Ton wird ein Punkt auf der Kurve, den du ziehen kannst.',
+  'Choose the brightness of a place in the photo': 'Helligkeit einer Stelle im Foto wählen',
+  // features/workspace/components/tools/ColorOrGray.tsx and parts/ColorPart.tsx
+  'Color or black and white': 'Farbe oder Schwarz-Weiß',
+  Toning: 'Tonung',
+  'Mix ¦ of colors': 'Mischer',
+  'Changes which colors there are to mix.': 'Ändert, welche Farben es zu mischen gibt.',
+  'A black and white negative has no colors to change or to mix. You can tone it.':
+    'Ein Schwarz-Weiß-Negativ hat keine Farben, die sich ändern oder mischen lassen. Tonen geht.',
+  'Use a color profile': 'Farbprofil verwenden',
+  'The profile “{name}” has already taken the colors out of this photo, so there is nothing to change or to mix.':
+    'Das Profil „{name}“ hat diesem Foto die Farben schon genommen. Es gibt nichts zu ändern oder zu mischen.',
+  'The whole photo is black and white, so this layer has no colors to change or to mix.':
+    'Das ganze Foto ist schwarz-weiß. Diese Ebene hat keine Farben, die sich ändern oder mischen lassen.',
+  'Set colors aside': 'Farbwerte zurücklegen',
+  'Saturation, vibrance, HSL or point colors of this photo still change its grays. Set aside, they only come back with “Color”.':
+    'Sättigung, Dynamik, HSL oder Punktfarben dieses Fotos ändern noch seine Grautöne. Zurückgelegt kommen sie erst mit „Farbe“ wieder.',
+  // features/workspace/components/tools/ExposureGroup.tsx
+  Midtones: 'Mitteltöne',
+  'Exposure changes all tones, as more light would. Midtones leaves black and white as they are.':
+    'Belichtung ändert alle Töne, wie mehr Licht. Mitteltöne lässt Schwarz und Weiß, wie sie sind.',
   // features/workspace/components/TopBar.tsx
   Videos: 'Videos',
   'Back to projects': 'Zurück zu den Projekten',

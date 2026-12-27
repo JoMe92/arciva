@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { QuickFixPanel } from '../components/QuickFixPanel'
-import { createDefaultQuickFixState } from '../quickFixState'
+import { createDefaultQuickFixState, createLayerLook, type QuickFixState } from '../quickFixState'
 
 /** Enough of the layers for a panel in which none is chosen. */
 const LOCAL = {
@@ -166,6 +166,119 @@ describe('QuickFixPanel', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  describe('color or black and white', () => {
+    /** A panel that keeps what is changed. */
+    function openColor(
+      compact: boolean,
+      edit: (state: QuickFixState) => void = () => {},
+      props: Partial<React.ComponentProps<typeof QuickFixPanel>> = {}
+    ) {
+      const initial = createDefaultQuickFixState()
+      edit(initial)
+      const latest = { current: initial }
+      function Host() {
+        const [state, setState] = React.useState(initial)
+        React.useEffect(() => {
+          latest.current = state
+        }, [state])
+        return (
+          <QuickFixPanel
+            compact={compact}
+            hasSelection
+            selectionCount={1}
+            onStartCrop={vi.fn()}
+            cropping={false}
+            quickFixState={state}
+            onQuickFixChange={setState}
+            onQuickFixGroupReset={vi.fn()}
+            onQuickFixGlobalReset={vi.fn()}
+            {...props}
+          />
+        )
+      }
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <MemoryRouter>
+            <Host />
+          </MemoryRouter>
+        </QueryClientProvider>
+      )
+      fireEvent.click(screen.getByRole('tab', { name: /^Color/ }))
+      return latest
+    }
+    const choose = (name: string) => fireEvent.click(screen.getByRole('radio', { name }))
+    const tools = () =>
+      [...screen.getByRole('group', { name: 'Tools' }).querySelectorAll('button')].map((tool) =>
+        tool.textContent?.replace('changed', '').trim()
+      )
+
+    it('shows only the tools that suit it, and keeps the values', () => {
+      const state = openColor(true, (edits) => {
+        edits.color.vibrance = 0.4
+      })
+      expect(tools()).toEqual(['Color', 'HSL', 'Point color', 'Grading'])
+      choose('Black & White')
+      expect(tools()).toEqual(['Mix', 'Toning'])
+      expect(state.current.blackWhite.enabled).toBe(true)
+      expect(state.current.color.vibrance).toBe(0)
+      choose('Color')
+      expect(state.current.color.vibrance).toBe(0.4)
+    })
+
+    it('has the temperature under "More", and calls the wheels toning', () => {
+      openColor(false, (edits) => {
+        edits.blackWhite.enabled = true
+      })
+      expect(screen.getByRole('button', { name: /^Toning/ })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'HSL' })).not.toBeInTheDocument()
+      const more = screen.getByText('More').closest('details')!
+      expect(within(more).getByRole('slider', { name: 'Temperature' })).toBeInTheDocument()
+    })
+
+    it('says when hidden colors still change the grays, and sets them aside', () => {
+      const state = openColor(false, (edits) => {
+        edits.blackWhite.enabled = true
+        edits.color.saturation = -1
+      })
+      fireEvent.click(screen.getByRole('button', { name: 'Set colors aside' }))
+      expect(state.current.color.saturation).toBe(0)
+      expect(state.current.blackWhite.aside?.saturation).toBe(-1)
+      expect(screen.queryByRole('button', { name: 'Set colors aside' })).not.toBeInTheDocument()
+    })
+
+    it('offers a color profile when that of the camera is gray', () => {
+      const state = openColor(
+        false,
+        (edits) => {
+          edits.profile = { id: 'fujifilm-acros' }
+          edits.blackWhite.enabled = true
+        },
+        { photo: { id: 'p', type: 'RAW' } }
+      )
+      expect(screen.getByText(/The profile “Acros” has already/)).toBeInTheDocument()
+      expect(screen.getByRole('slider', { name: 'Blues' })).toBeDisabled()
+      fireEvent.click(screen.getByRole('button', { name: 'Use a color profile' }))
+      expect(state.current.profile).toEqual({ id: null })
+      expect(screen.getByRole('slider', { name: 'Blues' })).toBeEnabled()
+    })
+
+    it('switches a layer alone, and says when the photo has no colors for it', () => {
+      const layer = { id: 'a', name: 'Sky', enabled: true, opacity: 1, mask: [] }
+      const local = { ...LOCAL, layer: { ...layer, look: createLayerLook() } } as typeof LOCAL
+      const state = openColor(
+        true,
+        (edits) => {
+          edits.layers = [{ ...layer, look: createLayerLook() }]
+        },
+        { local }
+      )
+      choose('Black & White')
+      expect(state.current.blackWhite.enabled).toBe(false)
+      expect(state.current.layers[0].look.blackWhite.enabled).toBe(true)
+      expect(tools()).toEqual(['Mix', 'Toning'])
+    })
   })
 
   it('offers split toning only for photos that have it', () => {

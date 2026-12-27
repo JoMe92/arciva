@@ -49,6 +49,20 @@ Profiles: `bw-fine-50`, `bw-classic-400`, `bw-modern-100`, `bw-modern-400`, `bw-
 - A picture that is too small for the grain shows less of it, as if the large one was made smaller, and not coarser grain.
 - Where a photo gets which grain depends on `seed`, which the interface sets once for each photo.
 
+## Black and white
+
+```jsonc
+"blackWhite": {
+  "enabled": true, "red": 0, …, "magenta": 0,
+  // New. Edits of colors that wait while the photo is black and white. The renderer ignores it.
+  "aside": { "saturation": 0.3, "vibrance": 0, "hsl": { … }, "pointColors": [ … ] }
+}
+```
+
+- The renderer applies saturation, vibrance, HSL and point colors before the conversion, so they would change the grays although their tools are hidden. The interface moves them here and back, in `edits/colorOrGray.ts`. The assistant does the same when it switches black and white off.
+- Photos that have both without `aside` stay as they are.
+- `aside` is the same on layers and in looks. It has no strength.
+
 ## Look
 
 ```jsonc

@@ -197,6 +197,14 @@ They only choose, and nothing opens. What starts something at once is an [action
 
 `.color-swatch` is a round button of 44 px that shows a colour. The chosen one of a group has `aria-pressed="true"` and a ring. Name every swatch with an `aria-label`.
 
+## Taking a value from the photo
+
+`ToneDroppers.tsx`: buttons with a pipette and words, `.btn--secondary .btn--compact`, which take a tone from a place in the photo, such as "Pick black" in the levels. Two of them stand side by side.
+
+- While one waits for a tap, it has `aria-pressed="true"`, and a sentence below says what to choose. Pressing it again or Escape ends it.
+- It ends as well when the button is no longer there, for example with another channel. Nobody taps on a photo without knowing what for.
+- After the tap it is over. The photo has a pointer like a cross while it waits.
+
 ## Menu
 
 `OverflowMenu.tsx`, with three dots or a button with a text. It brings the arrow keys, Escape, and the return of the focus.

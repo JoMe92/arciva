@@ -37,7 +37,7 @@ export const BUILT_IN_LOOKS: { name: string; state: QuickFixState }[] = [
     name: t('Mono'),
     state: look((state) => {
       state.exposure.contrast = 1.1
-      state.color.saturation = -1
+      state.blackWhite.enabled = true
     }),
   },
 ]

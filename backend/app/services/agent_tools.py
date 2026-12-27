@@ -1072,7 +1072,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
 
         exposure: -4 to 4 stops, 0.3 is a little brighter. contrast: 0.2 to 2, neutral 1.
         Others: -1 to 1, neutral 0; dehaze and sharpen only 0 to 1. temperature above 0
-        is warmer. saturation -1 is black and white.
+        is warmer. For black and white, set advanced blackWhite {enabled: true}.
 
         relative: adds the values to those each photo has now. Use it for "a bit
         brighter", and for several photos.

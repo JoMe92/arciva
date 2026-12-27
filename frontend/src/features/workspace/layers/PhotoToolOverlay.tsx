@@ -36,7 +36,8 @@ export function PhotoToolOverlay(props: OverlayProps) {
   const layer = state.layers[layerIndex]
   const partIndex = tool?.type === 'mask' ? tool.part : -1
   const part = layer?.mask[partIndex]
-  const retouching = tool !== null && !['mask', 'object', 'point', 'film'].includes(tool.type)
+  const retouching =
+    tool !== null && !['mask', 'object', 'point', 'film', 'tone'].includes(tool.type)
   const removing = tool?.type === 'remove' && local.removeBy === 'object'
   const tapping = part?.type === 'image' || tool?.type === 'object' || removing
   const change = (next: MaskPart, done: boolean) => local.changePart(partIndex, next, done)
@@ -54,7 +55,10 @@ export function PhotoToolOverlay(props: OverlayProps) {
       {part?.type === 'brush' || (retouching && !removing) ? (
         <BrushArea {...props} part={part} />
       ) : null}
-      {part?.type === 'color' || tool?.type === 'point' || tool?.type === 'film' ? (
+      {part?.type === 'color' ||
+      tool?.type === 'point' ||
+      tool?.type === 'film' ||
+      tool?.type === 'tone' ? (
         <div
           role="button"
           aria-label={
@@ -62,7 +66,9 @@ export function PhotoToolOverlay(props: OverlayProps) {
               ? tool.end === 'black'
                 ? t('Choose a place that becomes black')
                 : t('Choose a place that becomes white')
-              : t('Choose the color of a place in the photo')
+              : tool?.type === 'tone'
+                ? t('Choose the brightness of a place in the photo')
+                : t('Choose the color of a place in the photo')
           }
           className="absolute inset-0 cursor-crosshair"
           onClick={(event) => {
@@ -70,6 +76,7 @@ export function PhotoToolOverlay(props: OverlayProps) {
             const [x, y] = [event.clientX - box.left, event.clientY - box.top]
             const place = map.toPhoto(x / width, y / height)
             if (tool?.type === 'film') local.pickFilmEnd(place)
+            else if (tool?.type === 'tone') local.pickTone(place)
             else if (tool?.type === 'point') local.pickPointColor(place)
             else local.pickColor(partIndex, place)
           }}

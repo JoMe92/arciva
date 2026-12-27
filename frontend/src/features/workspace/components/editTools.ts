@@ -15,6 +15,8 @@ export type EditTool = {
   title: string
   /** In the bar of a phone. */
   label: string
+  /** Only for a photo with colors, or only for one in black and white. */
+  only?: 'color' | 'gray'
 }
 
 export const TOOL_TABS: { value: ToolTab; label: string }[] = [
@@ -36,12 +38,31 @@ export const TOOLS: EditTool[] = [
   { tab: 'light', group: 'exposure', title: t('Exposure'), label: t('Exposure') },
   { tab: 'light', group: 'levels', title: t('Levels'), label: t('Levels') },
   { tab: 'light', group: 'curves', title: t('Curves'), label: t('Curves') },
-  { tab: 'color', group: 'color', title: t('Color'), label: t('Color') },
+  { tab: 'color', group: 'color', title: t('Color'), label: t('Color'), only: 'color' },
+  {
+    tab: 'color',
+    group: 'blackWhite',
+    title: t('Black & White'),
+    label: t('Mix ¦ of colors'),
+    only: 'gray',
+  },
   { tab: 'color', group: 'profile', title: t('Profile'), label: t('Profile') },
-  { tab: 'color', group: 'hsl', title: 'HSL', label: 'HSL' },
-  { tab: 'color', group: 'pointColors', title: t('Point Color'), label: t('Point color') },
-  { tab: 'color', group: 'blackWhite', title: t('Black & White'), label: t('B&W') },
-  { tab: 'color', group: 'colorGrading', title: t('Color Grading'), label: t('Grading') },
+  { tab: 'color', group: 'hsl', title: 'HSL', label: 'HSL', only: 'color' },
+  {
+    tab: 'color',
+    group: 'pointColors',
+    title: t('Point Color'),
+    label: t('Point color'),
+    only: 'color',
+  },
+  {
+    tab: 'color',
+    group: 'colorGrading',
+    title: t('Color Grading'),
+    label: t('Grading'),
+    only: 'color',
+  },
+  { tab: 'color', group: 'colorGrading', title: t('Toning'), label: t('Toning'), only: 'gray' },
   { tab: 'color', group: 'splitToning', title: t('Split Toning'), label: t('Split tone') },
   { tab: 'crop', group: 'crop', title: t('Crop & Align'), label: t('Crop') },
   { tab: 'crop', group: 'geometry', title: t('Geometry'), label: t('Geometry') },

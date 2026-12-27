@@ -55,10 +55,13 @@ describe('scrolling fast', () => {
     const { result } = renderHook(() => useFastScroll(scroller))
     scroll(scrollTo, 0, 3)
     expect(result.current.now).toBe(false)
+    // Images still load, but drawing the edits would cost frames.
+    expect(result.current.edits.now).toBe(true)
     scroll(scrollTo, 2400, 10)
     expect(result.current.now).toBe(true)
-    scroll(scrollTo, 10400, 2)
+    scroll(scrollTo, 10400, 1)
     expect(result.current.now).toBe(false)
+    expect(result.current.edits.now).toBe(false)
   })
 
   it('ends when the list stands still', () => {
@@ -68,5 +71,6 @@ describe('scrolling fast', () => {
     expect(result.current.now).toBe(true)
     act(() => void vi.advanceTimersByTime(200))
     expect(result.current.now).toBe(false)
+    expect(result.current.edits.now).toBe(false)
   })
 })

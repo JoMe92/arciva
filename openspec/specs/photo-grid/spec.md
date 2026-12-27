@@ -122,7 +122,7 @@ While its image loads, a photo in the grid of a project, in the library and in t
 - **THEN** they are there without fading in
 
 ### Requirement: Only images that are still needed
-The system SHALL load the images nearest to the screen first, wherever the user is by then, and SHALL NOT request the image of a tile that has left the grid before its turn. While a grid moves too fast to look at photos, it SHALL NOT request images of new tiles, and images that are on the screen SHALL stay.
+The system SHALL load the images nearest to the screen first, wherever the user is by then, and SHALL NOT request the image of a tile that has left the grid before its turn. While a grid moves too fast to look at photos, it SHALL NOT request images of new tiles, and images that are on the screen SHALL stay. Already at a lower speed, it SHALL put off drawing the edits of new tiles, and show edits that were drawn before.
 
 #### Scenario: Pull the handle
 - **WHEN** a user pulls the handle for dates across thousands of photos and lets go
@@ -135,3 +135,7 @@ The system SHALL load the images nearest to the screen first, wherever the user 
 #### Scenario: Slower again
 - **WHEN** a fast movement slows down
 - **THEN** the grid requests images before it stands still
+
+#### Scenario: Edited photos
+- **WHEN** a user scrolls fast through a project whose photos are all edited
+- **THEN** the grid shows the images without their edits, and draws the edits as soon as it is slower

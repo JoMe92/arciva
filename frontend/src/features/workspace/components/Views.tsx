@@ -48,6 +48,7 @@ import { PREVIEW_LONG_EDGE, useSharpPart } from '../../../shared/hooks/useSharpP
 import { isBroken, problemOf, typeLabel } from '../photoFacts'
 import VideoPlayer from '../../../shared/components/VideoPlayer'
 import { SelectButton, SelectMark } from '../../../components/SelectMark'
+import { useMayDrawEdits } from '../../../shared/hooks/useFastScroll'
 import { GridPicture, PhotoArea } from '../../../shared/components/GridPicture'
 import { SwipeNeighbours } from '../../../shared/components/SwipeNeighbours'
 import { DOUBLE_TAP_MS, useSingleTap } from '../../../shared/hooks/useSingleTap'
@@ -410,7 +411,8 @@ function GridImage({
   const image = useThumbRender(
     photo.id,
     development ? profilePreviewUrl(photo.previewSrc, development, 'thumb') : loaded,
-    adjustments ?? (development ? NO_ADJUSTMENTS : null)
+    adjustments ?? (development ? NO_ADJUSTMENTS : null),
+    useMayDrawEdits()
   )
   return (
     <>

@@ -115,13 +115,16 @@ class FilesPlugin : Plugin() {
             call.resolve()
         } catch (_: IOException) {
             call.reject(NO_SPACE)
+        } catch (_: RuntimeException) {
+            // An error that nobody catches would end the app.
+            call.reject("This phone does not accept the file.")
         }
     }
 
     @RequiresApi(Build.VERSION_CODES.Q)
     private fun saveShared(item: Outgoing) = try {
         saveShared(item, item.type)
-    } catch (_: IllegalArgumentException) {
+    } catch (_: RuntimeException) {
         // The gallery does not accept every RAW format.
         saveShared(item, "application/octet-stream")
     }
@@ -142,13 +145,14 @@ class FilesPlugin : Plugin() {
         }
         val resolver = context.contentResolver
         val uri: Uri = resolver.insert(collection, values) ?: throw IOException()
+        var complete = false
         try {
             resolver.openOutputStream(uri)?.use { out -> item.file.inputStream().use { it.copyTo(out) } }
                 ?: throw IOException()
             resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
-        } catch (error: IOException) {
-            resolver.delete(uri, null, null)
-            throw error
+            complete = true
+        } finally {
+            if (!complete) resolver.delete(uri, null, null)
         }
     }
 

@@ -138,6 +138,11 @@ const texts: Texts = {
   'Import from the card': 'Import von der Karte',
   'Imported from the card': 'Von der Karte importiert',
   '{value} failed: {name}. {reason}': '{value} fehlgeschlagen: {name}. {reason}',
+  '{value} copied to this phone, {missing} missing': '{value} aufs Handy kopiert, {missing} fehlen',
+  '{value} imported, {missing} missing': '{value} importiert, {missing} fehlen',
+  '{names} and {value} more': '{names} und {value} weitere',
+  'Only Arciva can see some of the RAW files. Do not remove the app before they are sent.':
+    'Einige RAW-Dateien sieht nur Arciva. Entferne die App nicht, bevor sie gesendet sind.',
   'Do not erase the card yet. Some files are only there.':
     'Lösche die Karte noch nicht. Einige Dateien gibt es nur dort.',
   // features/hub/components/DamagedPhotosNotice.tsx

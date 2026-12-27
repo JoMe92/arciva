@@ -4,7 +4,6 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.database.sqlite.SQLiteException
-import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
 import androidx.activity.result.ActivityResultLauncher
@@ -115,7 +114,7 @@ class PhonePlugin : Plugin() {
         val files = BackupFiles(context, settings)
         if (!files.media.isPermitted()) return emptyList()
         val limit = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(days.toLong())
-        return backup(files).backedUp.filter { it.taken <= limit }
+        return backup(files).backedUp.filter { it.taken <= limit && isKnown(it) }
     }
 
     /**
@@ -154,21 +153,19 @@ class PhonePlugin : Plugin() {
 
     @RequiresApi(Build.VERSION_CODES.R)
     private fun delete(wanted: Deletion) {
-        // Android asks only about files that it knows as photos. Others can go if the app made them.
-        val (known, others) = wanted.photos.partition { !PhonePictures.idOf(it.uri).startsWith("file/") }
-        val gone = others.count { deleteOwn(it.uri) }
-        wanted.answer.put("deleted", gone).put("kept", wanted.answer.getInt("kept") + others.size - gone)
+        val known = wanted.photos
+        wanted.answer.put("deleted", 0)
         if (known.isEmpty()) return wanted.call.resolve(wanted.answer)
         val request = MediaStore.createDeleteRequest(context.contentResolver, known.map(PhonePhoto::uri))
         deletion = Deletion(wanted.call, known, wanted.answer)
         whileOpen { question.launch(IntentSenderRequest.Builder(request).build()) }
     }
 
-    private fun deleteOwn(uri: Uri) = try {
-        context.contentResolver.delete(uri, null, null) > 0
-    } catch (_: SecurityException) {
-        false
-    }
+    /**
+     * Whether Android has it as a photo. It asks the user only about those. The others stay, such as
+     * RAW files in the documents, because nobody would ask about them.
+     */
+    private fun isKnown(photo: PhonePhoto) = !PhonePictures.idOf(photo.uri).startsWith("file/")
 
     private companion object {
         /** So many addresses fit into one question to Android. */

@@ -30,7 +30,8 @@ class PhoneCopies(private val resolver: ContentResolver, private val stopped: ()
         val uri = PhonePlace.of(file.name, file.type, folder, typeOf(file.name)).firstNotNullOfOrNull { place ->
             try {
                 resolver.insert(collection(place), values(file, place, modified)) ?: throw IOException()
-            } catch (_: IllegalArgumentException) {
+            } catch (_: RuntimeException) {
+                // Android refuses in many ways: the type, the folder, or too many files with this name.
                 null
             }
         } ?: throw NotAccepted()
@@ -44,10 +45,18 @@ class PhoneCopies(private val resolver: ContentResolver, private val stopped: ()
             resolver.update(uri, ContentValues().apply { put(MediaColumns.IS_PENDING, 0) }, null, null)
             complete = true
             return true
+        } catch (_: IllegalArgumentException) {
+            throw NotAccepted()
+        } catch (_: IllegalStateException) {
+            throw NotAccepted()
         } finally {
             if (!complete) resolver.delete(uri, null, null)
         }
     }
+
+    /** Whether the copy goes where only this app sees it, see [PhonePlace]. */
+    fun isBesides(file: SourceFile, folder: String) =
+        PhonePlace.of(file.name, file.type, folder, typeOf(file.name)).first().folder != folder
 
     /** Whether this phone has the copy already, for example because the log was lost. */
     fun has(file: SourceFile, folder: String): Boolean {

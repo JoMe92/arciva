@@ -125,13 +125,14 @@ it('names the reason when the phone refuses a file, and offers to try again', as
 })
 
 it.each([
-  [true, '638 photos copied to this phone'],
-  [false, '638 photos imported'],
+  [true, '638 photos copied to this phone, 2 missing'],
+  [false, '638 photos imported, 2 missing'],
 ])('warns of erasing the card if files are missing, copy: %s', async (copy, title) => {
   const failed = ['A.CR3', 'B.CR3'].map((name) => ({ name, reason: 'The file cannot be read.' }))
   status = { name: 'DCIM', copy, photos: 640, done: 640, finished: true, failed }
   setup()
   expect(await screen.findByText(title)).toBeVisible()
+  expect(screen.getByText(/2 photos failed: A\.CR3, B\.CR3\./)).toBeVisible()
   expect(screen.getByText(/Do not erase the card yet/)).toBeVisible()
   expect(screen.queryByText(/You can take the card out/)).toBeNull()
 })
@@ -141,4 +142,24 @@ it('says that the card can go only if all files are copied', async () => {
   setup()
   expect(await screen.findByText('640 photos copied to this phone')).toBeVisible()
   expect(screen.getByText(/You can take the card out/)).toBeVisible()
+})
+
+it.each(['no-space', 'card-gone'])('never lets the card go after "%s"', async (problem) => {
+  status = { name: 'DCIM', copy: true, photos: 640, done: 12, finished: true, problem, besides: 3 }
+  setup()
+  expect(await screen.findByText('The import has stopped')).toBeVisible()
+  expect(screen.queryByText(/You can take the card out|Only Arciva can see/)).toBeNull()
+})
+
+it('warns as well if the card had fewer files at the end than at the choice', async () => {
+  status = { name: 'DCIM', copy: true, photos: 640, done: 600, finished: true, failed: [] }
+  setup()
+  expect(await screen.findByText('600 photos copied to this phone, 40 missing')).toBeVisible()
+  expect(screen.getByText(/Do not erase the card yet/)).toBeVisible()
+})
+
+it('says that some copies are lost for the app if it is removed', async () => {
+  status = { name: 'DCIM', copy: true, photos: 9, done: 9, finished: true, besides: 3 }
+  setup()
+  expect(await screen.findByText(/Do not remove the app before they are sent/)).toBeVisible()
 })

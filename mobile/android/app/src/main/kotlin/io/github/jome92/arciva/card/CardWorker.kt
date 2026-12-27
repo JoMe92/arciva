@@ -83,6 +83,7 @@ class CardWorker(context: Context, parameters: WorkerParameters) :
         val isCard = Card.isRemovable(Uri.parse(card.tree))
         backup.addImport(card.account, card.folder, card.project, card.title, isCard)
         val entries = log.entries()
+        settings.besides = files.count { copies.isBesides(it, card.folder) }
         for (file in files) {
             if (mustStop) return false
             val folder = listOfNotNull(card.folder, file.folder).joinToString("/")

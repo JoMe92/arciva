@@ -71,6 +71,11 @@ class CardSettings(context: Context) {
         get() = stored.getInt("done", 0)
         set(value) = stored.edit { putInt("done", value) }
 
+    /** How many copies only this app sees, and not after it was installed again. */
+    var besides: Int
+        get() = stored.getInt("besides", 0)
+        set(value) = stored.edit { putInt("besides", value) }
+
     val failures: JSONArray get() = JSONArray(stored.getString("failures", "[]"))
 
     fun addFailure(name: String, reason: String) = stored.edit {

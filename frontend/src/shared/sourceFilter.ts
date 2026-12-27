@@ -3,18 +3,22 @@ import type { PhotoKind } from './api/photoKind'
 import { isKind } from './photoKinds'
 
 /**
- * All photos, only those of a phone, or only one kind of them, or all others. `unknown` are
- * those of the others that could be from a phone.
+ * All photos, only those of a phone, or only one kind of them, or without some of them, or
+ * all others. `unknown` are those of the others that could be from a phone.
  */
 export type SourceFilter = ImageHubAssetFilters['source']
 
 const KEY = 'arciva:photo-source'
+export const NO_PAPERS = 'no-screenshots-or-documents'
 
 /** The kind in `phone:document`. */
 export const kindIn = (source: SourceFilter): PhotoKind | undefined => {
   const kind = source?.split(':')[1]
   return isKind(kind) ? kind : undefined
 }
+
+/** A server with `photo-source` but without `photo-kinds` refuses these. */
+export const needsKinds = (source: SourceFilter) => source === NO_PAPERS || !!kindIn(source)
 
 /** Whether the filter shows a photo, as the server decides it. */
 export function showsSource(
@@ -24,6 +28,8 @@ export function showsSource(
   if (!filter) return true
   if (filter === 'not-phone') return photo.source !== 'phone'
   if (filter === 'unknown') return photo.source === 'unknown'
+  if (filter === NO_PAPERS)
+    return !(photo.source === 'phone' && ['screenshot', 'document'].includes(photo.kind ?? ''))
   const kind = kindIn(filter)
   return photo.source === 'phone' && (!kind || (photo.kind ?? 'photo') === kind)
 }
@@ -35,7 +41,7 @@ export function showsSource(
 export function rememberedSource(): SourceFilter {
   try {
     const value = localStorage.getItem(KEY)
-    return value === 'phone' || value === 'not-phone' ? value : undefined
+    return value === 'phone' || value === 'not-phone' || value === NO_PAPERS ? value : undefined
   } catch {
     return undefined
   }

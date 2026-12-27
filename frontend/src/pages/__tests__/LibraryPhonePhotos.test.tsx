@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -156,4 +156,18 @@ it('asks about photos of unknown origin, for many at once', async () => {
   await waitFor(() =>
     expect(changes).toEqual([{ asset_ids: ['first', 'second'], source: 'not-phone' }])
   )
+})
+
+it('remembers to leave out screenshots and documents, but not for an older server', async () => {
+  rememberSource('no-screenshots-or-documents')
+  features = ['photo-source', 'photo-kinds']
+  open()
+  await screen.findByRole('button', { name: /Without screenshots and documents/ })
+  expect(lists.at(-1)).toEqual({ source: 'no-screenshots-or-documents' })
+  cleanup()
+  features = ['photo-source']
+  open()
+  await tile('mobile')
+  await waitFor(() => expect(lists.at(-1)).toBeNull())
+  expect(screen.queryByText('Without screenshots and documents')).toBeNull()
 })

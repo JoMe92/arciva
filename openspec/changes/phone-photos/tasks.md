@@ -128,4 +128,5 @@ Each part can be released on its own. Parts 1 to 7 need no AI. Parts 4 and 5 nee
 - [ ] 9.3 Checked on the Redmi A3
 
 ## 10. Later
+- [ ] 10.2 Android: read only what is new in the gallery for the queue of the backup, too. With 50,000 photos, reading all of them takes 16.5 s of each run of the closed app, and the comparison with the library 7.6 s (profile on the Redmi A3, 2026-12-27)
 - [ ] 10.1 The same rules, state, local library and deletion for the iPhone

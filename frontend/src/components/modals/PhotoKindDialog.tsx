@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import type { PhotoKind } from '../../shared/api/photoKind'
-import { countPhotos } from '../../shared/countPhotos'
-import { t } from '../../shared/i18n'
+import { count, t } from '../../shared/i18n'
 import { isKind, kindLabelOf, PHOTO_KINDS } from '../../shared/photoKinds'
 import OptionCards from '../OptionCards'
 import ModalShell from './ModalShell'
@@ -10,7 +9,7 @@ const FORM_ID = 'photo-kind-form'
 
 /** What photos of a phone show, if Arciva was wrong about it. */
 export default function PhotoKindDialog({
-  count,
+  count: photos,
   kinds,
   onChange,
   onClose,
@@ -52,7 +51,7 @@ export default function PhotoKindDialog({
     >
       <form id={FORM_ID} onSubmit={submit} className="space-y-3">
         <OptionCards
-          legend={t('What do {photos} show?', { photos: countPhotos(count) })}
+          legend={count(photos, 'What does the photo show?', 'What do the {n} photos show?')}
           name="kind"
           dense
           options={[

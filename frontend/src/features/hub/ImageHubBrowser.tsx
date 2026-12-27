@@ -148,6 +148,7 @@ import { count as countOf, t } from '../../shared/i18n'
 import { colorName } from '../../shared/colorName'
 import { rememberedFilters, rememberSource, type SourceFilter } from '../../shared/sourceFilter'
 import { useServerCan } from '../../shared/hooks/useServerCan'
+import { useKnownSource } from '../../shared/hooks/useSourceFilter'
 import { usePhotoSource } from '../../shared/hooks/usePhotoSource'
 import { usePhotoKind } from '../../shared/hooks/usePhotoKind'
 import PhotoKindDialog from '../../components/modals/PhotoKindDialog'
@@ -342,14 +343,15 @@ export default function ImageHubBrowser({
   )
   const canSource = useServerCan('photo-source')
   const canDiscard = useServerCan('phone-ai')
+  const knownSource = useKnownSource(chosenFilters.source)
   // An older server ignores these filters, and the page must not name them then.
   const filters = useMemo(
     () => ({
       ...chosenFilters,
-      ...(canSource === false && { source: undefined }),
+      source: knownSource,
       ...(canDiscard === false && { aiDiscards: undefined }),
     }),
-    [canDiscard, canSource, chosenFilters]
+    [canDiscard, chosenFilters, knownSource]
   )
   const chooseSource = (source: SourceFilter) => {
     rememberSource(source)

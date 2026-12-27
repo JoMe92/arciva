@@ -126,13 +126,16 @@ TOPICS: dict[str, Topic] = {
         ("More actions", "Analog photography"),
     ),
     "looks": Topic(
-        "Open a photo in a project, “Edit”, “Looks”: built-in looks, your own saved ones, "
-        "and “By the assistant”. “Match a picture” takes a picture that is attached to "
-        "the chat with the paper clip “Attach an example picture”: its look is measured "
-        "and the photo developed until it fits. “Photographer…” does it in the style of a "
-        "known photographer. The values can be changed afterwards with all sliders.",
+        "Open a photo in a project, “Edit”, “Looks”: built-in looks and your own saved "
+        "ones. A look lies over the edits of the photo and moves no slider. “Strength” "
+        "makes it weaker, “None” takes it away, “+ Save…” keeps the edits as a look. "
+        "“Look from the assistant…” has two ways: “Like another picture…” takes a "
+        "picture that is attached to the chat with the paper clip “Attach an example "
+        "picture”: its look is measured and the photo developed until it fits. “In the "
+        "style of…” does it in the style of a known photographer. The values of these "
+        "two can be changed afterwards with all sliders.",
         "photo",
-        ("Edit", "Looks", "Match a picture"),
+        ("Edit", "Looks", "Look from the assistant…"),
     ),
     "color chart": Topic(
         "For true colors, photograph a ColorChecker Classic as a RAW photo. Open it in a "

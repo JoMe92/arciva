@@ -1349,8 +1349,8 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         original: bool = False,
         project: str | None = None,
     ) -> Any:
-        """Copy the exact values of another photo, or put a saved look by its name over
-        the photo's own. The crop stays. Or original: remove all adjustments."""
+        """Copy the exact values of another photo, or add a saved look by its name.
+        The crop stays. Or original: remove all adjustments."""
         if sum(map(bool, (from_photo, look, original))) != 1:
             raise ToolError("Give either from_photo, look or original.")
         source, style = None, None

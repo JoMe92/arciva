@@ -21,4 +21,10 @@ class Remembered<T : Any> {
         if (state != null && value != null) last = SoftReference(Copy(state, value))
         return value
     }
+
+    /** After a change that the state does not show. */
+    @Synchronized
+    fun forget() {
+        last = null
+    }
 }

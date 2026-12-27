@@ -1081,6 +1081,8 @@ class Gallery(Base):
     feedback_number: Mapped[Optional[int]] = mapped_column(Integer)
     #: The owner has not looked at it.
     feedback_new: Mapped[Optional[bool]] = mapped_column(Boolean, default=False)
+    #: The gallery whose selection this one delivers, finished. It may be gone.
+    delivers_id: Mapped[Optional[uuid.UUID]] = mapped_column(GUID)
 
 
 class GalleryChoice(Base):

@@ -18,7 +18,7 @@ The owner of a server SHALL be able to connect a gallery host, a separate progra
 
 #### Scenario: No gallery host
 - **WHEN** no gallery host is connected
-- **THEN** galleries work at the address of the server, and the dialog says how to connect one
+- **THEN** galleries work at the address of the server, and the owner of the server can connect one in the dialog that shares photos
 
 ### Requirement: Connection to the gallery host
 Only the owner of the server SHALL connect, change or disconnect the gallery host. The connection SHALL be encrypted, and every request SHALL carry a random key. The gallery host SHALL keep only a fingerprint of the key, and no secret that gives access to the server. A server SHALL reach only its own galleries on a shared host.

@@ -559,7 +559,10 @@ export default function ImageHubBrowser({
     return (pages[0]?.total ?? 0) - leftOut
   }, [assetQuery.data, onlyHere, serverOnly, tiles])
   const totalLabel = !unanswered
-    ? countLabel(total)
+    ? // "0 photos" would be wrong as long as nobody knows.
+      assetQuery.isLoading && !onlyHere
+      ? ''
+      : countLabel(total)
     : meaning.pending
       ? t('Searching…')
       : t('No answer')

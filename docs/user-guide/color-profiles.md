@@ -17,7 +17,7 @@ Arciva knows the ColorChecker Classic with 24 patches, also the one in the Color
 Two copies of a camera do not see exactly the same colours, and lamps change them further. The chart shows how far off yours are.
 
 1. **Photograph the chart** as a RAW photo in the light of your series. It should lie evenly in the light, without reflections, and be at least a tenth of the picture wide. Nothing on it may be too bright.
-2. Import the photo, open it in a project, and choose **Edit → Color → Profile**, then **Use a color chart…**.
+2. Import the photo, open it in a project, and choose **Edit → Develop → Calibration**, then **Use a color chart…**.
 3. Arciva looks for the chart and marks its patches. Check that each mark lies on a patch. If not, choose **Correct the chart** and drag the round corners. If the chart was not found, you can look for a small one, or mark it yourself.
 4. Look at the result. Each patch is shown as it should be (top) and with the calibration (bottom). A sentence says how good it is. If something is wrong with the photo, for example a reflection, it is named together with what helps.
 5. Choose what to take from the chart:
@@ -43,7 +43,7 @@ This is for people who like to experiment. You photograph the same chart in the 
 
 Everything is saved at once, so you can go on another day when the film is developed.
 
-- **For RAW photos,** the profile appears in the tool **Profile** under **Your films**.
+- **For RAW photos,** the profile appears under **Edit → Develop** in **Your films**.
 - **For all other photos,** choose **Make a lookup table**.
 
 One exposure is enough to try it out, but then brightness and contrast are a guess. With five, Arciva also finds out how exact the shutter of the old camera is. A film looks different in each light, so make one profile for each.

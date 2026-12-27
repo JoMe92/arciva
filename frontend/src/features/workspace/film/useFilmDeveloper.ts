@@ -80,7 +80,7 @@ export function useFilmDeveloper({
       }
       const count = Object.keys(after).length
       const step = {
-        description: part === 'all' ? t('Develop film') : t('Find frame'),
+        description: part === 'all' ? t('Develop film') : t('Crop'),
         undo: () => inOrder(() => apply(before)),
         redo: () => inOrder(() => apply(after)),
       }

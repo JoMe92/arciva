@@ -165,7 +165,9 @@ A user SHALL be able to copy the edits of a photo and paste them to all selected
 - **THEN** "Undo last edit" is offered there
 
 ### Requirement: Looks
-A user SHALL be able to save the edits of a photo as a named look, apply it to photos of any project and delete it. Looks belong to the user and MUST NOT be visible to others. Crop, geometry with its perspective, and the development of film are not part of a look, and a look contains no other look. Built-in looks SHALL be offered as well and cannot be deleted.
+A user SHALL be able to save the edits of a photo as a named look, apply it to photos of any project and delete it. Looks belong to the user and MUST NOT be visible to others. Crop, geometry with its perspective, and the development of film are not part of a look, and a look contains no other look. Built-in looks SHALL be offered as well, for color, black and white and film, and cannot be deleted.
+
+A look SHALL be a step of its own over the edits of the user, with a strength. Applying it, changing it for another one, making it weaker or taking it away MUST NOT change the values of any other tool, except for the camera profile of a RAW photo and for values that the photo has already. The preview, the enlarged photo, the small pictures and all exports SHALL show the same. If the user has set grain or a vignette, these SHALL count and not those of the look. Photos that got a look before it was a step SHALL keep their values and look as before.
 
 #### Scenario: Save
 - **WHEN** a user saves the edits of a cropped photo as "Evening"
@@ -175,28 +177,62 @@ A user SHALL be able to save the edits of a photo as a named look, apply it to p
 - **WHEN** a user saves a look under a name that one of their looks has
 - **THEN** that look is replaced, and stays in its group
 
+#### Scenario: Choose the parts
+- **WHEN** a user saves a look and unticks the vignette
+- **THEN** the look has all other edits of the photo, but no vignette
+
+#### Scenario: Save on top of a look
+- **WHEN** a photo has a look and own edits, and the user saves both as a look
+- **THEN** the own values count, and the other tools have the values of the look, as strong as they are
+
 #### Scenario: Groups and names
-- **WHEN** a look gets another name, another group or other values through the API
+- **WHEN** a look gets another name, another group or other values
 - **THEN** photos that have it stay as they are, and a name that another look of the user has is refused
 
 #### Scenario: Apply
 - **WHEN** a user taps a look
-- **THEN** the photo has exactly the edits of the look, keeps its own crop and geometry, and one undo brings the earlier edits back
+- **THEN** the photo has this look over its own edits, all sliders stay where they are, and one undo takes the look away
+
+#### Scenario: Values that the photo has already
+- **WHEN** a user saves the edits of a photo as a look and taps it on the same photo
+- **THEN** the photo does not change: the values move from the sliders into the look at 100 %, edits that are not part of the look stay, and one undo brings the sliders back
+- **AND** if the look has only some of the edits, differences that cannot be seen are allowed, because the others now work before the look
+- **AND** if the photo had another look with values in the same tool as its own edits, the own ones count, as in the saved look
+
+#### Scenario: Values that differ
+- **WHEN** a photo has other values than the look in one of the parts that the look has
+- **THEN** all sliders stay, and the look is added over them
+
+#### Scenario: Edit afterwards
+- **WHEN** a photo has a look and the user changes the exposure
+- **THEN** the look stays marked and as strong as before
+
+#### Scenario: Take it away
+- **WHEN** a photo has own edits and a look, and the user chooses "None"
+- **THEN** the photo looks as it did with the own edits alone
+
+#### Scenario: Look with a camera profile
+- **WHEN** a look with a camera profile is applied to a RAW photo
+- **THEN** the profile is set in "Develop", and a message says so. Other photos keep what they have
+
+#### Scenario: Find a look
+- **WHEN** the user chooses the group "Black & White"
+- **THEN** the built-in looks and the own ones of this group are shown, and "None" stays the first picture
 
 #### Scenario: See before choosing
 - **WHEN** the user opens the looks for a photo
-- **THEN** each look is shown on this photo
+- **THEN** each look is shown on this photo with its other edits, and the photo itself does not wait for these pictures
 
 #### Scenario: Weaker look
 - **WHEN** a look is applied and its strength is set to 50 %
-- **THEN** its values are halfway between no edits and the full look, and one undo takes the movement of the slider back
+- **THEN** the photo is halfway between its own edits and the full look, and one undo takes the movement of the slider back
 
 #### Scenario: Apply to a selection
 - **WHEN** several photos are selected, "Edit all" is on and a look is tapped
 - **THEN** all selected photos have the look, and one undo takes it back for all of them
 
 #### Scenario: Nothing to save
-- **WHEN** the photo has no edits other than crop and geometry
+- **WHEN** the photo has no look and no edits other than crop and geometry
 - **THEN** saving is not offered
 
 ### Requirement: Formats of edits
@@ -240,6 +276,10 @@ A user SHALL be able to give a photo the grain of a kind of film, chosen by its 
 #### Scenario: Each photo has its own pattern
 - **WHEN** the grain of a photo is copied to three others
 - **THEN** all have the same film, but none has its grains at the places of another, and a photo that had a pattern keeps it
+
+#### Scenario: The grain of a photo becomes a look
+- **WHEN** a user saves the edits of a photo with grain as a look, and taps this look
+- **THEN** the look takes the place of the sliders, the photo keeps its pattern and looks the same, and grain that was switched off is no part of the look
 
 #### Scenario: Grain of a look
 - **WHEN** a photo has no grain of its own, and its look brings one
@@ -325,11 +365,15 @@ The value of a slider SHALL be editable as a number. A number outside the range 
 - **THEN** the value stays as it was
 
 ### Requirement: Order of the tools
-The tools SHALL be in at most six parts, in the same order on every device: light, color, crop, detail, looks, and what changes a part of the photo. So the parts that most photos need, light, color and crop, come first, and in each part the most frequent tool. Only the development of film, if it is offered, comes before them (see `film-studio`). On a wide screen, only the first tool of a part SHALL be open at first. The device SHALL remember the part, which tools are open, and the chosen channel or color of a tool. A part and a tool with changes SHALL be marked, also while they are closed.
+The tools SHALL be in parts, in the order of the work and the same on every device: develop, light, color, crop, detail, looks and retouch. "Develop" has what makes a photo out of the file: the profile of the camera, the calibration and the development of film (see `camera-profiles` and `film-studio`). In each part, the most frequent tool comes first. Each part SHALL have a symbol and a word. The parts MUST NOT change with the kind of the photo. If they do not fit beside each other, the bar SHALL show that it goes on. On a wide screen, only the first tool of a part SHALL be open at first. The device SHALL remember the part, which tools are open, and the chosen channel or color of a tool. A part and a tool with changes SHALL be marked, also while they are closed.
 
 #### Scenario: Closed tool with changes
 - **WHEN** a photo has a vignette and its tool is closed
 - **THEN** the name of the tool is marked as changed
+
+#### Scenario: Photos of different kinds
+- **WHEN** a user goes from a RAW photo to a JPEG while "Develop" is open
+- **THEN** "Develop" stays open and says that there is nothing to develop, and the bar has the same parts
 
 ### Requirement: One tool at a time
 A tool with changes SHALL offer in its head to reset it, and to show the photo without it for as long as a button is held. Holding SHALL NOT change the edits. The crop cannot be hidden, because the photo would change its shape.
@@ -339,7 +383,7 @@ A tool with changes SHALL offer in its head to reset it, and to show the photo w
 - **THEN** the photo is shown without the vignette and with all other edits, and with it again after letting go
 
 ### Requirement: Actions for all edits
-On a wide screen, undo, redo, copy, paste and reset all edits SHALL stay in sight above the tools. Copying and pasting SHALL be confirmed, with the number of photos that changed and with undo.
+On a wide screen, undo, redo, copy, paste, the versions and reset all edits SHALL stay in sight above the tools. On a phone, undo and redo SHALL stay in sight, and the versions and reset all edits SHALL be below the tools of every part. Copying and pasting SHALL be confirmed, with the number of photos that changed and with undo.
 
 #### Scenario: Paste to three photos
 - **WHEN** a user copies the edits of a photo, selects three others and presses V
@@ -386,11 +430,15 @@ The app SHALL derive automatic corrections of exposure, white balance and horizo
 - **THEN** its crop stays as it is
 
 ### Requirement: Automatic corrections within reach
-The tools for exposure and color SHALL offer "Auto", and the crop tool "Straighten", on every device.
+The tools for exposure, color and crop SHALL offer "Auto" beside their title, on every device. In the crop tool, it crops a developed scan of film to its picture and straightens it, and straightens the horizon of any other photo.
 
 #### Scenario: Phone
 - **WHEN** a user opens the exposure tool on a phone
 - **THEN** "Auto" is there without opening a menu
+
+#### Scenario: Nothing to straighten
+- **WHEN** a user presses "Auto" of the crop tool, and the photo has no tilted horizon or a crop of the user
+- **THEN** the photo stays as it is, and a message says which of both it was
 
 ### Requirement: Result of an automatic correction
 The app SHALL say what was corrected or that there is nothing to correct, and SHALL undo the correction of all photos in one step.

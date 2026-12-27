@@ -1,4 +1,5 @@
 import { sanitizeNumber } from './values'
+import type { QuickFixLookState } from './looks'
 
 /** Detail, grain and vignette. */
 
@@ -128,16 +129,17 @@ export const withOwnSeed = (
   // The simple grain of older photos has none, and has to look as it always did.
   grain.profile || grain.seed !== undefined ? { ...grain, seed: own.seed ?? newSeed() } : grain
 
+/** For values that are compared or saved as a look, where the pattern of a photo does not count. */
+export const withoutSeed = ({ seed: _seed, ...grain }: QuickFixGrainState): QuickFixGrainState =>
+  grain
+
 export type GrainOfLook = { name: string; grain: QuickFixGrainState }
 
 /** The grain that the look of a photo brings along. It counts if the photo has none itself. */
-export function grainOfLook(state: object): GrainOfLook | null {
-  const { look } = state as {
-    look?: { name?: string; strength?: number; adjustments?: Record<string, unknown> } | null
-  }
-  if (!look?.adjustments?.grain || look.strength === 0) return null
+export function grainOfLook({ look }: { look: QuickFixLookState | null }): GrainOfLook | null {
+  if (!look?.adjustments.grain || look.strength === 0) return null
   const grain = grainFromPayload(look.adjustments.grain)
-  return grain.amount > 0 ? { name: look.name ?? '', grain } : null
+  return grain.amount > 0 ? { name: look.name, grain } : null
 }
 
 export const vignetteEqual = (a: QuickFixVignetteState, b: QuickFixVignetteState) =>

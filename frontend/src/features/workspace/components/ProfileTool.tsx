@@ -1,6 +1,6 @@
 import Loading from '../../../components/Loading'
 import { useEffect, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import {
   fetchPhotoProfiles,
   profilePreviewUrl,
@@ -57,13 +57,15 @@ export function ProfileTool({
   disabled: boolean
   onChange: (profile: string | null) => void
 }) {
-  const [settled, setSettled] = useState(false)
+  const [settledOn, setSettledOn] = useState<string | null>(null)
   useEffect(() => {
-    const timer = setTimeout(() => setSettled(true), SETTLED_MS)
+    const timer = setTimeout(() => setSettledOn(photo.id), SETTLED_MS)
     return () => clearTimeout(timer)
-  }, [])
-  const { data, isError, refetch } = useQuery({
-    enabled: settled,
+  }, [photo.id])
+  const { data, isError, isPlaceholderData, refetch } = useQuery({
+    enabled: settledOn === photo.id,
+    // Most photos beside each other are from one camera: its profiles stay in place.
+    placeholderData: keepPreviousData,
     queryKey: ['photo-profiles', photo.id],
     queryFn: ({ signal }) => fetchPhotoProfiles(photo.id, signal),
     staleTime: Infinity,
@@ -83,7 +85,10 @@ export function ProfileTool({
   }
 
   const [standard, ...others] = data.profiles
-  const own = others.filter((profile) => profile.in_camera)
+  // The look that was set in the camera is what most people compare with.
+  const own = others
+    .filter((profile) => profile.in_camera)
+    .sort((a, b) => Number(b.id === data.used) - Number(a.id === data.used))
   const newer = others.filter((profile) => !profile.in_camera)
   const current = data.profiles.find((profile) => profile.id === value)
   // Also after the profile was copied from a photo of another camera.
@@ -92,7 +97,7 @@ export function ProfileTool({
   const option = (profile: CameraProfile) => {
     const id = profile === standard ? null : profile.id
     const active = !replaced && (value === id || (id === null && !current))
-    const used = profile.id === data.used
+    const used = !isPlaceholderData && profile.id === data.used
     return (
       <button
         key={profile.id}
@@ -107,7 +112,7 @@ export function ProfileTool({
           .filter(Boolean)
           .join(', ')}
         title={profile.description}
-        disabled={disabled}
+        disabled={disabled || isPlaceholderData}
         onClick={() => onChange(id)}
         className={`flex min-w-0 flex-col overflow-hidden rounded-xl border text-left disabled:opacity-60 ${
           active
@@ -116,20 +121,24 @@ export function ProfileTool({
         }`}
       >
         <span className="relative block aspect-[3/2] w-full bg-[var(--surface-muted,#F3EBDD)]">
-          <img
-            src={
-              profilePreviewUrl(
-                photo.previewSrc,
-                { ...development, profile: profile.id },
-                'thumb'
-              ) ?? undefined
-            }
-            alt=""
-            loading="lazy"
-            decoding="async"
-            draggable={false}
-            className="absolute inset-0 h-full w-full object-cover"
-          />
+          {isPlaceholderData ? null : (
+            <img
+              src={
+                profilePreviewUrl(
+                  photo.previewSrc,
+                  { ...development, profile: profile.id },
+                  'thumb'
+                ) ?? undefined
+              }
+              alt=""
+              loading="lazy"
+              decoding="async"
+              // The photo itself comes first.
+              fetchPriority="low"
+              draggable={false}
+              className="absolute inset-0 h-full w-full object-cover"
+            />
+          )}
           {used ? (
             <span className="badge badge--photo absolute left-1 top-1">{t('In camera')}</span>
           ) : null}

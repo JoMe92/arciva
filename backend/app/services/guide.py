@@ -95,9 +95,9 @@ TOPICS: dict[str, Topic] = {
         ("Edit",),
     ),
     "crop": Topic(
-        "Open a photo in a project, choose “Edit”, then “Crop photo” (on phones first "
-        "the tool “Crop”). Drag the frame, choose an aspect ratio such as “1:1”, set the "
-        "angle, and confirm with “Done”. “Straighten” finds the horizon by itself. "
+        "Open a photo in a project, choose “Edit”, the part “Crop” and “Crop "
+        "photo”. Drag the frame, choose an aspect ratio such as “1:1”, set the angle, and "
+        "confirm with “Done”. “Auto” beside “Crop & Align” straightens the horizon. "
         "“Change crop” changes it again later, nothing is lost.",
         "photo",
         ("Edit", "Crop", "Crop photo"),
@@ -113,33 +113,37 @@ TOPICS: dict[str, Topic] = {
     "film": Topic(
         "Scans of negatives and slides: switch on “Analog photography” in “More "
         "actions” or in the settings, it is off for digital photographers. Then “Film "
-        "development” is the first tool under “Edit” of a photo in a project. “Develop "
-        "photo” turns a negative into a photo and crops it to the picture. For a whole "
-        "roll, select the photos and choose “Auto” (on phones “More actions”), “Develop "
-        "film scans”. “Development profile” changes the look, and “Adjust print and "
-        "film base” has “Brightness”, “Contrast”, “Temperature” and “Pick black”, which "
-        "takes the film base from the clear edge if colors are off. “Find frame” is "
-        "under “Crop & Align”. “Film data” adds film, camera, lens, exposure and frame "
-        "numbers to the selected photos. The scans themselves do not change.",
+        "development” is under “Edit” of a photo in a project, in the part “Develop”. "
+        "“Develop photo” turns a negative into a photo and crops it to the picture. For "
+        "a whole roll, select the photos and choose “Auto” (on phones “More actions”), "
+        "“Develop film scans”. “Film” gives it the look of a known film such as Kodak "
+        "Gold 200, “Print style” that of a paper. “Pick black” takes the film base from "
+        "the clear edge if colors are off. Brightness, contrast and colors are in the "
+        "parts “Light” and “Color”. “Auto” beside “Crop & Align” "
+        "finds the picture again. “Film data” adds film, camera, lens, exposure and "
+        "frame numbers to the selected photos. The scans themselves do not change.",
         "project",
         ("More actions", "Analog photography"),
     ),
     "looks": Topic(
-        "Open a photo in a project, “Edit”, “Looks”: built-in looks, your own saved ones, "
-        "and “By the assistant”. “Match a picture” takes a picture that is attached to "
-        "the chat with the paper clip “Attach an example picture”: its look is measured "
-        "and the photo developed until it fits. “Photographer…” does it in the style of a "
-        "known photographer. The values can be changed afterwards with all sliders.",
+        "Open a photo in a project, “Edit”, “Looks”: built-in looks and your own saved "
+        "ones. A look lies over the edits of the photo and moves no slider. “Strength” "
+        "makes it weaker, “None” takes it away, “+ Save…” keeps the edits as a look. "
+        "“Look from the assistant…” has two ways: “Like another picture…” takes a "
+        "picture that is attached to the chat with the paper clip “Attach an example "
+        "picture”: its look is measured and the photo developed until it fits. “In the "
+        "style of…” does it in the style of a known photographer. The values of these "
+        "two can be changed afterwards with all sliders.",
         "photo",
-        ("Edit", "Looks", "Match a picture"),
+        ("Edit", "Looks", "Look from the assistant…"),
     ),
     "color chart": Topic(
         "For true colors, photograph a ColorChecker Classic as a RAW photo. Open it in a "
-        "project, “Edit”, “Profile”, “Use a color chart…”: the camera is calibrated, for "
-        "this photo, the selected ones, or all of this camera. “New film profile” on the "
-        "page “Color profiles” of the library compares photos of the chart by a camera "
-        "and on film, and gives other photos the colors of the film. Nothing changes "
-        "until it is applied.",
+        "project, “Edit”, “Develop”, “Calibration”, “Use a color chart…”: the camera is "
+        "calibrated, for this photo, the selected ones, or all of this camera. “New film "
+        "profile” on the page “Color profiles” of the library compares photos of the "
+        "chart by a camera and on film, and gives other photos the colors of the film. "
+        "Nothing changes until it is applied.",
         "library",
         ("Color profiles",),
     ),
@@ -152,10 +156,11 @@ TOPICS: dict[str, Topic] = {
         ("Edit", "Lookup Table"),
     ),
     "versions": Topic(
-        "Open a photo in a project, “Edit”, “Versions”: give the edits a name and save "
-        "them. Then edit on, for example in black and white, and save that as well. A "
-        "tap on a version brings all its edits back, with the crop. Versions belong to "
-        "the photo in this project.",
+        "Open a photo in a project, “Edit”, “Versions” beside “Reset all” (on phones "
+        "below the tools): give the edits a name and save them. Then edit on, "
+        "for example in black and white, and save that as well. A tap on a version "
+        "brings all its edits back, with the crop. Versions belong to the photo in this "
+        "project.",
         "photo",
         ("Edit", "Versions"),
     ),

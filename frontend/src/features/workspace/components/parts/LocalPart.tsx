@@ -1,7 +1,7 @@
 import { LayersGroup } from '../tools/LayersGroup'
 import { RetouchGroup } from '../tools/RetouchGroup'
 
-/** What the part "Local" of the edit panel offers, in this order. */
+/** What the part "Retouch" of the edit panel offers, in this order. */
 export function LocalPart() {
   return (
     <>

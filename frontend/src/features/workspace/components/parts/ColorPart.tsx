@@ -3,7 +3,6 @@ import { QuickFixHSL } from '../QuickFixHSL'
 import { QuickFixSplitToning } from '../QuickFixSplitToning'
 import { BlackWhiteTool, ColorGradingTool, PointColorTool } from '../ToneTools'
 import { ColorGroup } from '../tools/ColorGroup'
-import { ProfileGroup } from '../tools/ProfileGroup'
 
 /** What the part "Color" of the edit panel offers, in this order. */
 export function ColorPart() {
@@ -16,7 +15,6 @@ export function ColorPart() {
   return (
     <>
       <ColorGroup />
-      <ProfileGroup />
       <QuickFixHSL {...hsl} />
       <PointColorTool {...pointColors} local={cropping ? undefined : local} />
       <BlackWhiteTool {...blackWhite} />

@@ -130,6 +130,9 @@ To switch a view in a bar ("Grid", "List"), segments are quieter: `ViewSegments.
 
 Tabs change what a panel shows ("Info", "Edit"), segments change how it is shown. `Tabs.tsx` takes at most six with one word each, brings the arrow keys, and marks a tab with changes by a dot (`changed`).
 
+- With `icon`, a symbol stands above the word, which is smaller then. So up to eight fit, as in the bar of the edit panel. Either all tabs of a bar have one, or none.
+- A bar that does not fit scrolls sideways and fades out on the side where it goes on: `.scrolls-on` with the hook `useScrollEdges`. The row of tools on a phone uses it as well.
+
 ## Chip
 
 `.chip` turns a tag or a filter on and off. It is a `button` with `aria-pressed`, which also gives it the chosen look. Chips wrap into more rows, with 8 px between them. In a filter, a rating is a row of chips and a color a row of `.color-swatch`; in the bar of the library, which has no room for them, both are a `select`. A chip never starts an action; that is a compact button, `btn btn--secondary btn--compact`, such as a town that was found or a saved version.
@@ -348,6 +351,7 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 
 - **Project:** `ProjectTile.tsx`. A tap anywhere opens it, the menu is a button of its own.
 - **Photo:** `AssetTile.tsx`. The photo fills the tile. At the top left is the type, at the bottom left the rating, at the top right the mark for choosing.
+- **Look:** in `LooksTool.tsx`. The photo with the look, its name below, and a line in `--primary` around the chosen one. A tap applies it. The first tile is always "None", which takes it away. The user's own looks have their menu in the top right corner, on `bg-photo-control`, so that it can be seen on every photo. Groups stand above as chips, the strength below.
 - **Photo that is not on this phone:** `BlurredPhoto.tsx` shows its colors, blurred, with a cloud. Only the app for phones uses it, while mobile data is saved. It is no error, so never use the sign of `BrokenPhoto.tsx` for it.
 - **Opens without the server?** `PlaceSign.tsx`, only in the app and only without a connection: a cloud for what needs the server, a phone with a check mark for what opens from the phone. `OfflineNotice.tsx` has the words for the cloud. It takes the place of the plain phone, which says where a photo came from.
 - **Photo that could not be read:** `BrokenPhoto.tsx` takes the place of the picture, with a sign and words. Never an empty area: it looks as if the photo were still loading.

@@ -1349,8 +1349,8 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         original: bool = False,
         project: str | None = None,
     ) -> Any:
-        """Copy exactly the slider values of another photo or a saved look, by its name.
-        Their crop stays. Or original: remove all adjustments."""
+        """Copy the exact values of another photo, or add a saved look by its name.
+        The crop stays. Or original: remove all adjustments."""
         if sum(map(bool, (from_photo, look, original))) != 1:
             raise ToolError("Give either from_photo, look or original.")
         source, style = None, None
@@ -1363,10 +1363,12 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
             done = "Copied adjustments to {}"
         else:
             found = await find_look(look or "")
-            style, title = found["adjustments"], _quoted(found["name"])
+            title = _quoted(found["name"])
             doing, asking = f"Applying {title} to {{}}", "Apply the look to {}?"
             done = f"Applied {title} to {{}}"
         action = {"kind": "style", "style": style}
+        if look:
+            action = {"kind": "look", "look": found}
         words = {"doing": doing, "asking": asking, "done": done}
         return await developed(*await develop(photos, project, action, words, source))
 

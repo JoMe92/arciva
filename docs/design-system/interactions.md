@@ -70,16 +70,19 @@ The panel "Edit" beside an open photo, `QuickFixPanel.tsx`.
 
 ### Order
 
-The tools stand in six parts, in the same order on every device (`TOOLS` in `editTools.ts`, EDIT-7, specification `photo-adjustments`):
+The tools stand in seven parts, in the order of the work and the same on every device (`TOOL_TABS` and `TOOLS` in `editTools.ts`, EDIT-7, specification `photo-adjustments`):
 
-1. **Light:** film development for those who work with film, exposure, levels, curves.
-2. **Color:** colour, the profile of a RAW file, HSL, point colour, black and white, colour grading.
-3. **Crop:** crop and geometry.
-4. **Detail:** detail and noise, grain, vignette.
-5. **Looks:** looks, lookup table, and the versions of the photo.
-6. **Local:** what only changes a part, [layers](#layers-and-masks) and retouching.
+1. **Develop:** what makes a photo out of the file: the camera profile of a RAW file and its calibration, and the development of film for those who work with it. A finished photo gets one sentence.
+2. **Looks:** looks and the lookup table. A look decides the direction, so it comes before the fine work.
+3. **Light:** exposure, levels, curves.
+4. **Color:** colour, HSL, point colour, black and white, colour grading.
+5. **Crop:** crop and geometry.
+6. **Detail:** detail and noise, grain, vignette.
+7. **Retouch:** repairs, and on a phone the [layers](#layers-and-masks).
 
-On a desktop every tool is a section that opens and closes (`QuickFixGroup.tsx`), and the layers stand above all parts. The first tool of each part is open, the rare ones closed, and what the user opened stays open on this device. On a phone one row has the tools of the part, and only the chosen one is shown, with the photo above it (SCREEN-8). A tool that has changed something is marked with a dot.
+The bar has a symbol and a word for each part, and the same parts for every photo, so that nothing moves from one photo to the next. "Versions" belong to all parts and stand beside "Reset all".
+
+On a desktop every tool is a section that opens and closes (`QuickFixGroup.tsx`), and the layers stand above all parts. The first tool of each part is open, the rare ones closed, and what the user opened stays open on this device. On a phone one row has the tools of the part, and only the chosen one is shown, with the photo above it (SCREEN-8). Undo and redo stand at the end of this row. "Develop" is the exception: it is done from top to bottom, so a phone shows its tools below each other as well. A tool that has changed something is marked with a dot.
 
 ### A slider
 
@@ -117,7 +120,7 @@ Cropping, the brush of a mask, the handles of a gradient, picking a colour, reto
 | End | Escape, the same button again, or opening another photo. The controls of a tool that is on are always in sight |
 | Result | Every stroke or drag counts at once and is one step for undo |
 
-Cropping is the exception, because a crop is only good as a whole: it has "Done" and "Cancel", Enter and Escape, and is one step (specification `photo-crop`). While cropping, the photo is shown whole, the rest is dimmed, and the controls of the crop stand where the rating was.
+Cropping is the exception, because a crop is only good as a whole: it has "Done" and "Cancel", Enter and Escape, and is one step (specification `photo-crop`). While cropping, the photo is shown whole, the rest is dimmed, and the controls stay where they are, in the part "Crop" of the panel. Going on to another part confirms the crop.
 
 ## Layers and masks
 

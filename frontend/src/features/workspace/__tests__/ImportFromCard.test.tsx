@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { CardStatus as Status } from '../../../shared/card'
 import CardStatus from '../../hub/components/CardStatus'
+import { setTexts } from '../../../shared/i18n'
 import ImportDialog from '../components/ImportDialog'
 
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ user: { id: 'me' } }) }))
@@ -102,4 +103,23 @@ it('goes on after the card was pulled out', async () => {
   expect(screen.getByText('12 of 640')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Stop' }))
   await waitFor(() => expect(screen.queryByLabelText('Import from the card')).toBeNull())
+})
+
+it('names the reason when the phone refuses a file, and offers to try again', async () => {
+  const reason =
+    'This phone does not accept this kind of file. Import the card without copying it to the phone first.'
+  status = {
+    name: 'DCIM',
+    copy: true,
+    photos: 640,
+    done: 640,
+    finished: true,
+    failed: [{ name: 'IMG_1.CR3', reason }],
+  }
+  setTexts({}, { [reason]: 'Dieses Handy nimmt sie nicht an.' })
+  setup()
+  expect(await screen.findByText(/IMG_1\.CR3\. Dieses Handy nimmt sie nicht an\./)).toBeVisible()
+  setTexts({}, {})
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  await waitFor(() => expect(calls).toContainEqual(['tryAgain', {}]))
 })

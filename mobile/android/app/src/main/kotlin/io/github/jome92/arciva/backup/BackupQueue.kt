@@ -48,6 +48,19 @@ class BackupQueue(
         /** Here is what was copied from memory cards. */
         const val IMPORTS = "DCIM/Arciva"
 
+        /** And here those that Android does not accept there, see `PhonePlace`. */
+        const val IMPORTS_BESIDES = "Documents/Arciva"
+
+        /** The folder for such files of an import. */
+        fun besides(folder: String) = IMPORTS_BESIDES + folder.removePrefix(IMPORTS)
+
+        /**
+         * Photos of one import have one folder for all others, wherever Android wants them. The
+         * server finds the RAW file and the JPEG of a photo by it, and the backup the project.
+         */
+        fun folderOf(path: String) =
+            if (path.isIn(IMPORTS_BESIDES)) IMPORTS + path.removePrefix(IMPORTS_BESIDES) else path
+
         /**
          * Here `FilesPlugin` saves exports and originals. They can be of any camera. Before
          * Android 10, only the name of the last folder is known.

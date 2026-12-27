@@ -14,6 +14,7 @@ from uuid import UUID
 from fastapi.responses import FileResponse
 from ..constants import VIDEO_FORMATS
 from ..db import get_db
+from ..leaving import unless_left
 from ..middleware import STREAMED
 from .. import models, schemas
 from ..security import get_current_user
@@ -607,6 +608,7 @@ async def get_region(
 )
 async def find_dust(
     asset_id: UUID,
+    request: Request,
     db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ) -> schemas.FoundDustOut:
@@ -620,8 +622,8 @@ async def find_dust(
         raise HTTPException(404, "The original is not available.")
     key = PhotoKey(source, None, asset.turn or 0, profile)
     try:
-        photo = await full_photos.whole(key, dust.LONG_EDGE)
-        found = await dust.find(photo)
+        photo = await unless_left(request, full_photos.whole(key, dust.LONG_EDGE))
+        found = await unless_left(request, dust.find(photo))
     except (RawPyAdapterError, ValueError, OSError) as exc:
         logger.warning("find_dust: asset=%s failed: %s", asset_id, exc)
         raise HTTPException(422, "This photo cannot be searched.") from None

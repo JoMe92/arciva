@@ -58,6 +58,36 @@ The editor SHALL find the spots that dust on the sensor leaves in a photo, and c
 - **WHEN** nothing is found
 - **THEN** the editor says so and changes nothing
 
+### Requirement: Waiting at the place
+While something is removed, healed or copied, an object is found, or dust is searched, the photo SHALL show what is worked on and say beside it what happens. The message SHALL lie in the visible part of the photo, SHALL not cover the place where there is other room, and SHALL be announced to screen readers.
+
+#### Scenario: Something is removed
+- **WHEN** a user has painted over something
+- **THEN** the painted place stays marked until the result is there, and a message beside it says what happens and for how many seconds, with "Cancel"
+
+#### Scenario: A model is loaded
+- **WHEN** the device loads a model for the first time
+- **THEN** the message has a bar with the part that is loaded
+
+#### Scenario: Cancel
+- **WHEN** a user presses "Cancel" or Escape while something is worked on
+- **THEN** the device or the server stops the work, the photo stays as it was, and a late result is not used
+
+#### Scenario: Another photo
+- **WHEN** a user opens another photo while something is worked on
+- **THEN** the work ends in the same way
+
+#### Scenario: It fails
+- **WHEN** the work fails
+- **THEN** a message at the same place says what failed and offers to try it again
+
+### Requirement: Prepared models
+When a user opens a tool that removes or finds objects, the editor SHALL load its model, and look at the photo before an object is tapped. This SHALL end when the tool is closed. With mobile data that is limited, no model SHALL be loaded.
+
+#### Scenario: First object
+- **WHEN** a user opens the tool, looks for an object and taps it
+- **THEN** the time since the tool was opened counts towards finding it
+
 ### Requirement: Originals stay
 Repairs SHALL never change the file of a photo.
 

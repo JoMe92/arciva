@@ -378,6 +378,10 @@ const texts: Texts = {
   'The mask is not shown.': 'Die Maske ist nicht zu sehen.',
   // features/workspace/layers/photoPixels.ts
   'The browser has no canvas': 'Der Browser hat keine Zeichenfläche',
+  // features/workspace/layers/useEditWork.ts and WorkOnPhoto.tsx
+  'Done.': 'Fertig.',
+  '{description} did not work.': '„{description}“ hat nicht geklappt.',
+  'Cancelled. The photo is as it was.': 'Abgebrochen. Das Foto ist wie vorher.',
   // features/workspace/layers/useLocalEdits.ts
   'Change layer': 'Ebene ändern',
   '{description} did not work. Please try again.':
@@ -392,10 +396,14 @@ const texts: Texts = {
   'Nothing was found here. Please tap another place.':
     'Hier wurde nichts gefunden. Bitte tippe auf eine andere Stelle.',
   'Finding the object': 'Objekt finden',
+  'Finding the object…': 'Objekt wird gesucht…',
   'Changing the object': 'Objekt ändern',
   'Nothing was found here. Please paint over it.':
     'Hier wurde nichts gefunden. Bitte übermale die Stelle.',
   Removing: 'Entfernen',
+  'Removing the object…': 'Objekt wird entfernt…',
+  'Healing the place…': 'Stelle wird repariert…',
+  'Copying…': 'Stelle wird geklont…',
   'Looking for dust…': 'Staub wird gesucht…',
   'Removing dust': 'Staub entfernen',
   'Delete dust repairs': 'Staubreparaturen löschen',
@@ -437,7 +445,6 @@ const texts: Texts = {
   // features/workspace/models/objectModels.ts
   'No answer': 'Keine Antwort',
   'The worker failed': 'Der Hintergrundprozess ist abgestürzt',
-  'Loading the model, {value}': 'Modell wird geladen, {value}',
   // features/workspace/photoFacts.ts
   unknown: 'unbekannt',
   Yes: 'Ja',

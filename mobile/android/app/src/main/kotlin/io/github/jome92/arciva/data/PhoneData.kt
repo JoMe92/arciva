@@ -86,6 +86,9 @@ object PhoneData {
         allowedLook()
     }
 
+    /** The page is gone, or somebody has logged out: what was allowed there ends. "15 minutes" stay. */
+    fun forgetPage(context: Context) = of(context).forgetPage()
+
     private fun networkNow(connections: ConnectivityManager) = NetworkNow(
         connected = connections.activeNetwork != null,
         metered = connections.activeNetwork != null && connections.isActiveNetworkMetered,

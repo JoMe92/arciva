@@ -50,6 +50,8 @@ class OfflinePlugin : Plugin() {
     }
 
     override fun load() {
+        // What was allowed for a page counts no longer than the page.
+        PhoneData.forgetPage(context)
         PhoneData.listener = onData
         Offline.onPicture = onPicture
         asked.execute { PhoneData.correct(context) }
@@ -70,12 +72,15 @@ class OfflinePlugin : Plugin() {
             bridge.triggerWindowJSEvent("arciva:connection", "{connected: $connected}")
         }
         bridge.triggerWindowJSEvent("arciva:data", JSONObject().put("data", status.get("data")).toString())
-        if (PhoneData.of(context).status().state != State.FULL) return
+        if (!mayFill()) return
         while (true) {
             val (project, path) = held.poll() ?: return
             loading.execute { load(project, path) }
         }
     }
+
+    /** Whole projects do not use what the user has allowed for some minutes, to look at photos. */
+    private fun mayFill() = PhoneData.of(context).status().let { it.state == State.FULL && it.allowed == null }
 
     private fun tellPictures() {
         isPlanned.set(false)
@@ -130,6 +135,9 @@ class OfflinePlugin : Plugin() {
         PhoneData.of(context).choose(choice, call.data.number("limitBytes"))
         // Rules that may use mobile data may have waited for it.
         BackupSchedule.run(context)
+        // So may the import of a card.
+        val card = CardSettings(context)
+        if (card.current?.copy == false && !card.finished && card.problem in HOLDS) CardWorker.start(context)
         call.resolve(status())
     }
 
@@ -143,8 +151,22 @@ class OfflinePlugin : Plugin() {
     /** Before something large that the interface loads or sends itself. */
     @PluginMethod
     fun may(call: PluginCall) {
-        val (allowed, reason) = PhoneData.of(context).may(call.data.number("bytes") ?: 0)
+        val (allowed, reason) = PhoneData.of(context).may(call.data.number("bytes"))
         call.resolve(JSObject().put("allowed", allowed).put("reason", reason ?: JSONObject.NULL))
+    }
+
+    /** The user has said yes to one action. It names the addresses that belong to it. */
+    @PluginMethod
+    fun permit(call: PluginCall) {
+        val paths = call.getArray("paths")?.toList<String>().orEmpty()
+        call.resolve(JSObject().put("id", PhoneData.of(context).permits.add(paths, call.getBoolean("once") == true)))
+    }
+
+    /** The action is over. */
+    @PluginMethod
+    fun release(call: PluginCall) {
+        PhoneData.of(context).permits.end(call.getString("id"))
+        call.resolve()
     }
 
     /** The photos that have a picture on this phone, and how many of them each known project has. */
@@ -177,19 +199,25 @@ class OfflinePlugin : Plugin() {
         val loaded = AtomicInteger()
         val left = AtomicInteger(paths.size)
         val failed = AtomicInteger()
+        // What comes now could not be kept, and would cost the same again.
+        val isFull = AtomicBoolean(false)
         val data = PhoneData.of(context)
         val wasUsedUp = data.isUsedUp
         fun answer() {
             // Says at once that the month is used up, if this has done it.
             data.look()
             val skipped = paths.size - loaded.get() - failed.get()
-            call.resolve(JSObject().put("loaded", loaded.get()).put("failed", failed.get()).put("skipped", skipped))
+            call.resolve(JSObject().put("loaded", loaded.get()).put("failed", failed.get()).put("skipped", skipped).put("full", isFull.get()))
         }
         if (paths.isEmpty()) return answer()
         for (path in paths) {
             asked.execute {
                 try {
                     if (!wasUsedUp && data.isUsedUp) return@execute
+                    if (context.filesDir.usableSpace <= AnswerStore.LEAST_SPACE) {
+                        isFull.set(true)
+                        return@execute
+                    }
                     (if (Offline.server?.load(path, asked = true) == true) loaded else failed).incrementAndGet()
                 } catch (_: IOException) {
                     failed.incrementAndGet()
@@ -221,6 +249,7 @@ class OfflinePlugin : Plugin() {
         waiting.clear()
         held.clear()
         Offline.server?.clear()
+        PhoneData.forgetPage(context)
         lookWhoIsThere()
         call.resolve()
     }
@@ -252,7 +281,7 @@ class OfflinePlugin : Plugin() {
 
     private fun load(project: String, path: String) {
         val open = waiting[project] ?: return
-        if (AnswerStore.Kind.PICTURE == OfflineServer.kindOf(path) && PhoneData.of(context).status().state != State.FULL) {
+        if (AnswerStore.Kind.PICTURE == OfflineServer.kindOf(path) && !mayFill()) {
             held += project to path
             return
         }
@@ -289,6 +318,9 @@ class OfflinePlugin : Plugin() {
     }
 
     private companion object {
+        /** Why an import of a card waits for another network or for the user. */
+        val HOLDS = setOf("wifi", "month", "choice")
+
         /** One question of the interface is about one screen or one project. */
         const val MOST_PATHS = 1_000
         val PROJECT_PHOTOS = Regex("/v1/projects/([0-9a-f-]{36})/assets(\\?.*)?")

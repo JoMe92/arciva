@@ -53,7 +53,12 @@ class MobileData(
         val pictures: Long,
         val uploads: Long,
         val allowed: Allowed?,
+        /** The same for large files. Mobile data that is allowed for a project is for its pictures only. */
+        val large: State,
     )
+
+    /** For single actions, see [Weight]. */
+    val permits = Permits()
 
     private var allowed: Allowed? = null
     private var last: List<Any?>? = null
@@ -67,6 +72,7 @@ class MobileData(
         val (state, reason) = decide(now, still != null)
         return Status(
             now, state, reason, memory.choice, memory.limit, memory.total, memory.pictures, memory.uploads, still,
+            large = decide(now, still != null && still.project == null).first,
         )
     }
 
@@ -85,7 +91,7 @@ class MobileData(
     /** The network, a setting or the time has changed. Tells the interface if it makes a difference. */
     fun look(): Status {
         val status = status()
-        val seen = listOf(status.network, status.state, status.reason, status.allowed?.until, status.allowed?.project)
+        val seen = listOf(status.network, status.state, status.reason, status.allowed?.until, status.allowed?.project, status.large)
         val isNew = synchronized(this) { (seen != last).also { last = seen } }
         if (isNew) onChange()
         return status
@@ -112,6 +118,13 @@ class MobileData(
         look()
     }
 
+    /** Ends what was allowed for a project or a single action. Nobody would end it any more. */
+    fun forgetPage() {
+        permits.endAll()
+        synchronized(this) { if (allowed?.project != null) allowed = null }
+        look()
+    }
+
     /**
      * How many bytes the backup may still send on the present network. Null without a limit. Its
      * rules ask for mobile data themselves, so only "nothing" and the amount of the month count.
@@ -132,16 +145,53 @@ class MobileData(
     /** The user wants nothing at all to cross a network that costs money. */
     val isForbidden get() = memory.choice == Choice.NOTHING
 
-    /** Whether something of this size may be loaded or sent without a question. */
-    fun may(bytes: Long): Pair<Boolean, String?> {
+    /**
+     * Whether something of this size may be loaded or sent without a question. Null if nobody knows
+     * the size: then it could be more than what is left of the month.
+     */
+    fun may(bytes: Long?): Pair<Boolean, String?> = synchronized(this) {
         val status = status()
-        val left = if (status.allowed == null) left() else null
-        return when {
-            status.state != State.FULL -> false to status.reason
-            left != null && bytes > left -> false to "month"
+        val (state, reason) = decide(status.network, status.allowed != null && status.allowed.project == null)
+        val left = if (status.allowed != null && status.allowed.project == null) null else left()
+        when {
+            state != State.FULL -> false to reason
+            left != null && bytes == null -> false to "unknown"
+            left != null && bytes!! > left -> false to "month"
             else -> true to null
         }
     }
+
+    /** The last look at a question of the interface before it leaves the phone. */
+    fun lets(weight: Weight, path: String): Boolean {
+        val status = status()
+        return when {
+            !status.network.metered -> true
+            status.choice == Choice.NOTHING -> false
+            weight == Weight.SMALL -> true
+            weight == Weight.PART -> status.state == State.FULL || permits.covers(path)
+            else -> status.large == State.FULL || permits.covers(path)
+        }
+    }
+
+    /**
+     * Whether work that goes on without the interface may use the present network. `isAsked`: the
+     * user has said yes to exactly this. `pastLimit`: knowing that it is more than what is left.
+     * Null if it may, or why not.
+     */
+    fun whyNot(isAsked: Boolean, pastLimit: Boolean): String? {
+        val status = status()
+        return when {
+            !status.network.metered -> null
+            status.choice == Choice.NOTHING -> "choice"
+            isAsked && pastLimit -> null
+            status.choice == Choice.PICTURES && status.total >= status.limit -> "month"
+            isAsked || status.large == State.FULL -> null
+            else -> "wifi"
+        }
+    }
+
+    /** Of the system, which loads it for the app. Its bytes are not among those of the app. */
+    fun addDownload(bytes: Long) = add { memory.total += bytes }
 
     fun addPicture(bytes: Long) = add { memory.pictures += bytes }
 

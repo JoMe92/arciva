@@ -1,7 +1,9 @@
 package io.github.jome92.arciva.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 private const val MB = 1_000_000L
@@ -200,5 +202,87 @@ class MobileDataTest {
         // As the question before a picture.
         assertEquals(State.SAVING, data.look().state)
         assertEquals(before + 1, changes)
+    }
+
+    @Test
+    fun `what is allowed for a project is for its pictures only, and ends with the page`() {
+        data.allow(null, "one")
+        assertEquals(State.FULL to null, state())
+        assertEquals(false to "metered", data.may(5))
+        assertFalse(data.lets(Weight.LARGE, "/v1/uploads/a"))
+        assertTrue(data.lets(Weight.PART, "/v1/assets/a/region"))
+        data.forgetPage()
+        assertEquals(State.SAVING to "metered", state())
+        // The user has seen a time for this one.
+        data.allow(15, null)
+        data.forgetPage()
+        assertEquals(State.FULL to null, state())
+        assertTrue(data.may(null).first)
+    }
+
+    @Test
+    fun `asks if nobody knows the size, and there is an amount for the month`() {
+        data.choose(Choice.PICTURES, 100 * MB)
+        assertEquals(true to null, data.may(MB))
+        assertEquals(false to "unknown", data.may(null))
+        data.choose(Choice.EVERYTHING, null)
+        assertEquals(true to null, data.may(null))
+        data.choose(Choice.LISTS, null)
+        assertEquals(false to "metered", data.may(null))
+    }
+
+    @Test
+    fun `lets out something large only with a permission for it`() {
+        val film = "/v1/assets/a/video"
+        assertTrue(data.lets(Weight.SMALL, "/v1/projects"))
+        assertFalse(data.lets(Weight.PART, "/v1/assets/a/region"))
+        assertFalse(data.lets(Weight.LARGE, film))
+        val permit = data.permits.add(listOf(film))
+        assertTrue(data.lets(Weight.LARGE, film))
+        assertFalse(data.lets(Weight.LARGE, "/v1/assets/b/video"))
+        data.permits.end(permit)
+        assertFalse(data.lets(Weight.LARGE, film))
+
+        // A download is there once, and goes on without the page.
+        data.permits.add(listOf(film), once = true)
+        assertTrue(data.permits.take(film))
+        assertFalse(data.permits.take(film))
+        data.permits.add(listOf("/v1/uploads/"))
+        assertTrue(data.lets(Weight.LARGE, "/v1/uploads/a"))
+        data.choose(Choice.NOTHING, null)
+        assertFalse(data.lets(Weight.LARGE, "/v1/uploads/a"))
+        assertFalse(data.lets(Weight.SMALL, "/v1/projects"))
+        network = wifi
+        assertTrue(data.lets(Weight.LARGE, film))
+    }
+
+    @Test
+    fun `work without the interface goes on only as far as the user has said`() {
+        assertEquals("wifi", data.whyNot(isAsked = false, pastLimit = false))
+        assertNull(data.whyNot(isAsked = true, pastLimit = false))
+        data.choose(Choice.PICTURES, 10 * MB)
+        assertNull(data.whyNot(isAsked = false, pastLimit = false))
+        counted += 11 * MB
+        assertEquals("month", data.whyNot(isAsked = true, pastLimit = false))
+        assertNull(data.whyNot(isAsked = true, pastLimit = true))
+        data.choose(Choice.NOTHING, null)
+        assertEquals("choice", data.whyNot(isAsked = true, pastLimit = true))
+        network = wifi
+        assertNull(data.whyNot(isAsked = false, pastLimit = false))
+    }
+
+    @Test
+    fun `counts no upload backwards`() {
+        val counter = UploadCounter(data::addUpload)
+        counter.note("a", 0)
+        counter.note("a", 5 * MB)
+        // It broke off, and the server has less than was sent.
+        counter.note("a", 3 * MB)
+        counter.note("a", 6 * MB)
+        assertEquals(8 * MB, data.status().uploads)
+        // The rest of a file from an earlier run.
+        counter.note("b", 4 * MB)
+        counter.note("b", 5 * MB)
+        assertEquals(9 * MB, data.status().uploads)
     }
 }

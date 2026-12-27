@@ -1,0 +1,51 @@
+{
+  "large": [
+    "GET /v1/assets/{asset_id}/video",
+    "GET /v1/edit-models/{name}",
+    "GET /v1/export-jobs/{job_id}/download",
+    "GET /v1/image-hub/originals.zip",
+    "GET /v1/projects/{project_id}/backup.zip",
+    "GET /v1/sounds/{sound_id}/file",
+    "GET /v1/window-folders/download",
+    "POST /v1/agent/pictures",
+    "POST /v1/lookup-tables",
+    "POST /v1/moves/catalogs",
+    "POST /v1/projects/backups",
+    "POST /v1/sounds",
+    "PUT /v1/uploads/{asset_id}"
+  ],
+  "part": [
+    "POST /v1/assets/{asset_id}/region"
+  ],
+  "small": [
+    "GET /v1/agent/pictures/{picture_id}",
+    "GET /v1/agent/turns/{turn_id}/events",
+    "GET /v1/assets/{asset_id}/edit-images/{name}",
+    "GET /v1/creations/font.ttf",
+    "GET /v1/image-hub/assets",
+    "GET /v1/image-hub/assets/compact",
+    "GET /v1/image-hub/projects",
+    "GET /v1/lookup-tables/content/{content}",
+    "GET /v1/projects/{project_id}/assets",
+    "GET /v1/projects/{project_id}/assets/changes",
+    "GET /v1/things/{thing_id}/picture",
+    "POST /auth/logout",
+    "POST /v1/assets/{asset_id}/edit-images",
+    "POST /v1/assets/{asset_id}/mask-view",
+    "POST /v1/edit-tools/fill",
+    "POST /v1/projects/{project_id}/merges:preview",
+    "POST /v1/shared/{token}/visit"
+  ],
+  "others": [
+    "DELETE /v1/helper/me",
+    "DELETE /v1/storage/me",
+    "GET /v1/helper/work/{lease_id}/files/{name}",
+    "GET /v1/storage/orders/{order_id}/content",
+    "POST /v1/helper/bye",
+    "POST /v1/helper/work/{lease_id}/renew",
+    "POST /v1/storage/number",
+    "PUT /v1/helper/work/{lease_id}/files/{name}",
+    "PUT /v1/storage/incoming/{digest}/{name}",
+    "PUT /v1/storage/orders/{order_id}/content"
+  ]
+}

@@ -64,7 +64,9 @@ class MainActivity : BridgeActivity() {
         Offline.open(this, server) { PhoneData.listener() }
         lock = AppLock(this, bridge.webView)
         bridge.webViewClient = ServerRequests(bridge)
-        bridge.webView.setDownloadListener { url, _, disposition, type, _ -> download(url, disposition, type) }
+        bridge.webView.setDownloadListener { url, _, disposition, type, length ->
+            download(url, disposition, type, length.takeIf { it > 0 })
+        }
         // While the app is open, Android lets a long backup run without a break.
         BackupSchedule.update(this)
         BackupSchedule.run(this)
@@ -107,14 +109,29 @@ class MainActivity : BridgeActivity() {
         if (page.canGoBack()) page.goBack() else moveTaskToBack(true)
     }
 
-    /** Files of the server, such as all originals at once. The system downloads them, also when the app is closed. */
-    private fun download(url: String, disposition: String?, type: String?) {
+    /**
+     * Files of the server, such as all originals at once. The system downloads them, also when the
+     * app is closed. All downloads come here, so here is the question about mobile data as well.
+     */
+    private fun download(url: String, disposition: String?, type: String?, bytes: Long?) {
         if (!URLUtil.isNetworkUrl(url)) return
+        val data = PhoneData.of(this)
+        val status = data.status()
+        // On another network, it waits. One that began on Wi-Fi would go on at the bus stop.
+        var alsoMetered = status.choice == Choice.EVERYTHING && !status.network.saver
+        if (status.network.metered) {
+            if (!data.permits.take(Uri.parse(url).path.orEmpty()) && !data.may(bytes).first) {
+                val question = JSONObject().put("url", url).put("bytes", bytes ?: JSONObject.NULL)
+                return bridge.triggerWindowJSEvent("arciva:download", question.toString())
+            }
+            alsoMetered = true
+            data.addDownload(bytes ?: 0)
+        }
         val name = FilesPlugin.fileName(URLUtil.guessFileName(url, disposition, type))
         val request = DownloadManager.Request(Uri.parse(url))
             .setTitle(name)
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-            .setAllowedOverMetered(PhoneData.of(this).status().choice != Choice.NOTHING)
+            .setAllowedOverMetered(alsoMetered)
         if (ServerAddress.origin(url) == Server.saved(this)) {
             CookieManager.getInstance().getCookie(url)?.let { request.addRequestHeader("Cookie", it) }
         }

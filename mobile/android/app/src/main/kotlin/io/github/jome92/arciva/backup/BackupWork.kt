@@ -11,6 +11,7 @@ import io.github.jome92.arciva.Server
 import io.github.jome92.arciva.WebCookies
 import io.github.jome92.arciva.data.MobileData
 import io.github.jome92.arciva.data.PhoneData
+import io.github.jome92.arciva.data.UploadCounter
 import io.github.jome92.arciva.library.BackupLibrary
 import io.github.jome92.arciva.library.Library
 import io.github.jome92.arciva.library.LibraryStore
@@ -103,16 +104,14 @@ class BackupWork(
         if (rules.isNotEmpty() && !(log.marked && log.seen)) BackupRun.mark(api, log, files.photos())
         library?.let { askAgain(api, it, log) }
         // What was sent since the last look, for the numbers of the month.
-        var counting: String? = null
-        var countedTo = 0L
+        val counter = UploadCounter(data::addUpload)
         val run = BackupRun(
             api, log, ::queue, mobile, Metered(context)::now, Room(data)::now, stopped, library?.forBackup,
             onFinished = { file, reason ->
                 if (reason == null) (file.file as? PickedFile)?.let { files.picked.forget(it, log) }
             },
         ) { file, sent, number, of ->
-            if (counting != file.key) counting = file.key else data.addUpload(sent - countedTo)
-            countedTo = sent
+            counter.note(file.key, sent)
             progress = Progress(account, file.name, sent, file.size)
             // Only the interface sends them, so somebody has to open the app.
             show(if (waits) context.getString(R.string.backup_changes_wait, number, of) else "$number / $of")

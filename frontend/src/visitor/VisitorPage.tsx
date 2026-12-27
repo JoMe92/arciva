@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Field from '../components/Field'
 import Loading from '../components/Loading'
 import { SelectMark } from '../components/SelectMark'
@@ -8,6 +8,7 @@ import { formatDate, formatNumber } from '../shared/format'
 import { count, rich, t } from '../shared/i18n'
 import { addressOf, ask, photoUrl, type Gallery, type Photo, type Refused } from './api'
 import { NameDialog, SendDialog } from './Dialogs'
+import { Guide, purposeOf, rememberClosed, sendLabel, wasClosed } from './Guide'
 import { Comments, Composer } from './Talk'
 import { useGallery, type Visit } from './useGallery'
 import { Viewer } from './Viewer'
@@ -98,6 +99,16 @@ function Open({ visit, gallery }: { visit: Visit; gallery: Gallery }) {
   const [open, setOpen] = useState<{ number: number; among: number[] } | null>(null)
   const [filter, setFilter] = useState<Filter>('all')
   const [sending, setSending] = useState(false)
+  const sent = !!gallery.me?.sent
+  // Nothing is left to do after sending.
+  const purpose = gallery.selection && sent ? null : purposeOf(gallery)
+  const [guided, setGuided] = useState(() => !!purpose && !wasClosed(purpose))
+  /** A tap on a photo selects it instead of opening it. */
+  const [selecting, setSelecting] = useState(false)
+  /** Where a range with Shift begins. */
+  const last = useRef<number | null>(null)
+  /** Photos whose selection was just taken back, all at once. */
+  const [cleared, setCleared] = useState<number[]>([])
   const { photos, comments } = gallery
   const cover = photos.find((photo) => photo.number === gallery.cover)
   const talked = new Map<number, number>()
@@ -111,6 +122,35 @@ function Open({ visit, gallery }: { visit: Visit; gallery: Gallery }) {
     comments: photos.filter((photo) => talked.has(photo.number)),
   }
   const shown = lists[filter]
+  const selected = shown.filter((photo) => photo.chosen)
+  const canSelect = gallery.selection && !sent
+  const isSelecting = selecting && canSelect
+  /** What has arrived already, but does not say that the visitor is done. */
+  const said = comments.some((comment) => comment.mine) || photos.some((photo) => photo.stars > 0)
+
+  const toggle = (photo: Photo, range: boolean) => {
+    setCleared([])
+    const numbers = shown.map(({ number }) => number)
+    const from = numbers.indexOf(last.current ?? -1)
+    const to = numbers.indexOf(photo.number)
+    last.current = photo.number
+    if (!range || from < 0) void visit.mark(photo, { chosen: !photo.chosen })
+    else void visit.choose(numbers.slice(Math.min(from, to), Math.max(from, to) + 1), true)
+  }
+  const selectAll = () => {
+    setCleared([])
+    void visit.choose(
+      shown.map(({ number }) => number),
+      true
+    )
+  }
+  const clear = async () =>
+    setCleared(
+      await visit.choose(
+        selected.map(({ number }) => number),
+        false
+      )
+    )
   const filters: [Filter, string][] = [['all', t('All')]]
   if (gallery.selection) filters.push(['chosen', t('Selected')])
   if (gallery.comments_allowed || talked.size) filters.push(['comments', t('With comments')])
@@ -161,8 +201,19 @@ function Open({ visit, gallery }: { visit: Visit; gallery: Gallery }) {
           </div>
         </header>
         <main className="safe-x">
+          {guided && purpose ? (
+            <div className="px-4">
+              <Guide
+                gallery={gallery}
+                onClose={() => {
+                  setGuided(false)
+                  rememberClosed(purpose)
+                }}
+              />
+            </div>
+          ) : null}
           {filters.length > 1 ? (
-            <div className="no-scrollbar flex overflow-x-auto px-3 pb-4 *:mx-auto *:flex-shrink-0">
+            <div className="no-scrollbar flex overflow-x-auto px-3 pb-2 *:mx-auto *:flex-shrink-0">
               <ViewSegments
                 label={t('Which photos')}
                 options={filters.map(([value, name]) => ({
@@ -174,6 +225,68 @@ function Open({ visit, gallery }: { visit: Visit; gallery: Gallery }) {
               />
             </div>
           ) : null}
+          {purpose ? (
+            // Stays in sight, so that "Done" is there after a long way down.
+            <div className="sticky top-0 z-10 flex min-h-control flex-wrap items-center justify-center gap-2 bg-surface-subtle px-3 py-2">
+              {isSelecting ? (
+                <>
+                  <button
+                    type="button"
+                    disabled={selected.length === shown.length}
+                    onClick={selectAll}
+                    className="btn btn--secondary"
+                  >
+                    {t('Select all ({n})', { n: formatNumber(shown.length) })}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!selected.length}
+                    onClick={() => void clear()}
+                    className="btn btn--secondary"
+                  >
+                    {t('Clear selection ({n})', { n: formatNumber(selected.length) })}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelecting(false)}
+                    className="btn btn--primary"
+                  >
+                    {t('Done')}
+                  </button>
+                </>
+              ) : (
+                <>
+                  {canSelect && photos.length ? (
+                    <button
+                      type="button"
+                      onClick={() => setSelecting(true)}
+                      className="btn btn--secondary"
+                    >
+                      {t('Select')}
+                    </button>
+                  ) : null}
+                  {guided ? null : (
+                    <button
+                      type="button"
+                      onClick={() => setGuided(true)}
+                      className="btn btn--plain"
+                    >
+                      {t('How it works')}
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+          ) : null}
+          {isSelecting ? (
+            <p className="field-hint px-4 pb-3 text-center">
+              {t('Tap the photos that you like.')}
+              <span className="pointer-coarse:hidden">
+                {' '}
+                {t('With Shift, a click selects all in between.')}
+              </span>
+            </p>
+          ) : null}
           {shown.length ? (
             // Rows of equal height: each photo grows with its shape.
             <ul className="flex flex-wrap gap-1 px-1 pb-8 [--row:8rem] sm:[--row:13rem] lg:gap-2 lg:px-6 lg:[--row:17rem]">
@@ -184,6 +297,8 @@ function Open({ visit, gallery }: { visit: Visit; gallery: Gallery }) {
                   gallery={gallery}
                   photo={photo}
                   comments={talked.get(photo.number) ?? 0}
+                  selecting={isSelecting}
+                  onToggle={(range) => toggle(photo, range)}
                   onOpen={() =>
                     setOpen({ number: photo.number, among: shown.map(({ number }) => number) })
                   }
@@ -240,24 +355,45 @@ function Open({ visit, gallery }: { visit: Visit; gallery: Gallery }) {
           {visit.notice}
         </p>
       ) : null}
+      {cleared.length ? (
+        <div role="status" className="message mx-3 mb-2 flex flex-wrap items-center gap-2">
+          <span className="flex-1">
+            {count(
+              cleared.length,
+              '{n} photo is no longer selected.',
+              '{n} photos are no longer selected.'
+            )}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setCleared([])
+              void visit.choose(cleared, true)
+            }}
+            className="btn btn--secondary"
+          >
+            {t('Undo')}
+          </button>
+        </div>
+      ) : null}
       {gallery.selection ? (
         <div className="safe-x safe-bottom border-t border-border bg-surface">
-          <div className="flex items-center gap-3 px-4 py-2 lg:px-6">
-            <p role="status" className="min-w-0 flex-1 text-body">
-              {gallery.me?.sent ? (
-                t('Your selection was sent. Thank you.')
+          <div className="flex items-center gap-x-3 gap-y-2 px-4 py-2 max-sm:flex-col max-sm:items-stretch lg:px-6">
+            <p role="status" className="min-w-0 flex-1 text-body max-sm:text-center">
+              {sent ? (
+                <Sent chosen={chosen} at={gallery.me?.sent_at} />
               ) : (
                 <Chosen chosen={chosen} limit={gallery.selection_limit} />
               )}
             </p>
-            {gallery.me?.sent ? null : (
+            {sent ? null : (
               <button
                 type="button"
-                disabled={!chosen}
+                disabled={!chosen && !said}
                 onClick={() => setSending(true)}
-                className="btn btn--primary"
+                className="btn btn--primary min-w-0 sm:max-w-sm"
               >
-                {t('Send selection')}
+                <span className="truncate">{sendLabel(gallery.sender)}</span>
               </button>
             )}
           </div>
@@ -274,12 +410,30 @@ function Open({ visit, gallery }: { visit: Visit; gallery: Gallery }) {
         />
       ) : null}
       {sending ? (
-        <SendDialog visit={visit} chosen={chosen} onClose={() => setSending(false)} />
+        <SendDialog
+          visit={visit}
+          gallery={gallery}
+          chosen={chosen}
+          onClose={() => setSending(false)}
+        />
       ) : null}
       {visit.asksName ? <NameDialog visit={visit} sender={gallery.sender} /> : null}
     </div>
   )
 }
+
+/** Stays, so that nobody wonders later whether it has worked. */
+const Sent = ({ chosen, at }: { chosen: number; at?: string | null }) => (
+  <>
+    <strong>
+      {at
+        ? t('Selection sent on {date}.', { date: formatDate(at) })
+        : t('Your selection was sent.')}
+    </strong>{' '}
+    {chosen ? `${count(chosen, '{n} photo.', '{n} photos.')} ` : null}
+    {t('You do not have to do anything else.')}
+  </>
+)
 
 function Chosen({ chosen, limit }: { chosen: number; limit?: number | null }) {
   const strong = [<strong className="tabular-nums" />]
@@ -297,15 +451,22 @@ function Tile({
   gallery,
   photo,
   comments,
+  selecting,
+  onToggle,
   onOpen,
 }: {
   visit: Visit
   gallery: Gallery
   photo: Photo
   comments: number
+  /** The whole photo selects, not only its circle. */
+  selecting: boolean
+  onToggle: (range: boolean) => void
   onOpen: () => void
 }) {
   const { number, width, height, chosen, stars } = photo
+  const locked = !!gallery.me?.sent
+  const select = t('Select photo {value}', { value: number })
   return (
     <li
       style={{
@@ -317,8 +478,13 @@ function Tile({
     >
       <button
         type="button"
-        onClick={onOpen}
-        aria-label={t('Open photo {value}', { value: number })}
+        onClick={(event) => {
+          const keys = event.shiftKey || event.ctrlKey || event.metaKey
+          if (selecting || (keys && gallery.selection && !locked)) onToggle(event.shiftKey)
+          else onOpen()
+        }}
+        aria-pressed={selecting ? chosen : undefined}
+        aria-label={selecting ? select : t('Open photo {value}', { value: number })}
         className="block h-full w-full overflow-hidden rounded-tile bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
       >
         <img
@@ -334,13 +500,17 @@ function Tile({
           className="pointer-events-none absolute inset-0 rounded-tile border-3 border-primary"
         />
       ) : null}
-      {gallery.selection ? (
+      {selecting ? (
+        <span className="pointer-events-none absolute right-0 top-0 flex h-control w-control items-center justify-center">
+          <SelectMark selected={chosen} />
+        </span>
+      ) : gallery.selection && (!locked || chosen) ? (
         <button
           type="button"
           aria-pressed={chosen}
-          aria-label={t('Select photo {value}', { value: number })}
-          disabled={!!gallery.me?.sent}
-          onClick={() => void visit.mark(photo, { chosen: !chosen })}
+          aria-label={select}
+          disabled={locked}
+          onClick={(event) => onToggle(event.shiftKey)}
           className="absolute right-0 top-0 flex h-control w-control items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-focus"
         >
           <SelectMark selected={chosen} />

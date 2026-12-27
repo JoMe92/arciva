@@ -179,7 +179,6 @@ const texts: Texts = {
   Later: 'Später',
   'Load it': 'Laden',
   // components/NoticeBar.tsx
-  Undo: 'Rückgängig',
   'Close message': 'Meldung schließen',
   // components/OfflineNotice.tsx
   'Another account is logged in. Try again.':

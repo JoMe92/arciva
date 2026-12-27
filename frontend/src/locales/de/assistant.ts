@@ -1,6 +1,7 @@
 import type { Texts } from '../../shared/i18n'
 
 const texts: Texts = {
+  Send: 'Senden',
   // features/agent/Agent.tsx
   'Assistant, working': 'Assistent, arbeitet',
   'Assistant, finished': 'Assistent, fertig',

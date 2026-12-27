@@ -266,6 +266,19 @@ class Store:
             )
             self.note_feedback(db, gallery.id)
 
+    def choose(
+        self, gallery: Shared, me: Visitor, numbers: list[int], chosen: bool
+    ) -> None:
+        with self.open() as db:
+            db.execute("BEGIN IMMEDIATE")
+            self._not_sent(db, me)
+            db.executemany(
+                "INSERT INTO marks (visitor_id, number, chosen, stars)"
+                " VALUES (?, ?, ?, 0) ON CONFLICT DO UPDATE SET chosen = excluded.chosen",
+                [(me.id, number, chosen) for number in numbers],
+            )
+            self.note_feedback(db, gallery.id)
+
     def send(self, gallery: Shared, me: Visitor, message: str) -> None:
         with self.open() as db:
             db.execute("BEGIN IMMEDIATE")

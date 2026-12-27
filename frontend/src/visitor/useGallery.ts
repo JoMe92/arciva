@@ -92,6 +92,38 @@ export function useGallery(token: string) {
     }
   }
 
+  /** Many photos in one request. Resolves to those that changed. */
+  const choose = async (numbers: number[], chosen: boolean): Promise<number[]> => {
+    if (!(await named())) return []
+    const changing = (gallery?.photos ?? [])
+      .filter((photo) => numbers.includes(photo.number) && photo.chosen !== chosen)
+      .map(({ number }) => number)
+    if (!changing.length) return []
+    const put = (value: boolean) =>
+      setGallery(
+        (now) =>
+          now && {
+            ...now,
+            photos: now.photos.map((photo) =>
+              changing.includes(photo.number) ? { ...photo, chosen: value } : photo
+            ),
+          }
+      )
+    setNotice(null)
+    changes.current++
+    put(chosen)
+    try {
+      await ask(token, '/marks', 'PUT', { numbers: changing, chosen })
+      return changing
+    } catch (reason) {
+      put(!chosen)
+      setNotice((reason as Error).message)
+      return []
+    } finally {
+      changes.current++
+    }
+  }
+
   /** True if the comment has arrived. */
   const comment = async (number: number | null, text: string, shape: Shape | null) => {
     if (!(await named())) return false
@@ -110,7 +142,13 @@ export function useGallery(token: string) {
   const send = async (message: string) => {
     await ask(token, '/send', 'POST', { message })
     changes.current++
-    setGallery((now) => now && { ...now, me: now.me && { ...now.me, sent: true } })
+    setGallery(
+      (now) =>
+        now && {
+          ...now,
+          me: now.me && { ...now.me, sent: true, sent_at: new Date().toISOString() },
+        }
+    )
   }
 
   return {
@@ -123,6 +161,7 @@ export function useGallery(token: string) {
     named,
     answerName,
     mark,
+    choose,
     comment,
     takeBack,
     send,

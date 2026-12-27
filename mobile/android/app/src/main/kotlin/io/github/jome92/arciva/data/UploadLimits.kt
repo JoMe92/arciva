@@ -11,9 +11,10 @@ class NetworkGate(private val whyNot: () -> String?, private val clock: () -> Lo
     var reason: String? = null
         private set
 
-    fun isShut(): Boolean {
+    /** `atOnce` after a connection broke off: that is how the end of Wi-Fi often shows first. */
+    fun isShut(atOnce: Boolean = false): Boolean {
         val now = clock()
-        if (reason == null && askedAt.let { it == null || now - it >= PAUSE_MS }) {
+        if (reason == null && (atOnce || askedAt.let { it == null || now - it >= PAUSE_MS })) {
             reason = whyNot()
             askedAt = now
         }

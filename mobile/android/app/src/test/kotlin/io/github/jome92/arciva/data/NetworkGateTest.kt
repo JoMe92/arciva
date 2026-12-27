@@ -26,6 +26,16 @@ class NetworkGateTest {
     }
 
     @Test
+    fun `looks at once after a connection broke off`() {
+        assertFalse(gate.isShut())
+        why = "wifi"
+        now = 10
+        assertFalse(gate.isShut())
+        assertTrue(gate.isShut(atOnce = true))
+        assertEquals("wifi", gate.reason)
+    }
+
+    @Test
     fun `stays shut, and is shut from the start without a permission`() {
         why = "month"
         assertTrue(gate.isShut())

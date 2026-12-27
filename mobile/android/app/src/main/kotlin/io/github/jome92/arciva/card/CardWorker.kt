@@ -48,12 +48,12 @@ class CardWorker(context: Context, parameters: WorkerParameters) :
     }
 
     private fun import(card: CardImport): Result {
+        // Also counts what this sends while the app is closed.
+        val data = PhoneData.of(applicationContext)
+        val gate = NetworkGate({ data.whyNot(card.mobileData, card.pastLimit) }, SystemClock::elapsedRealtime)
         return try {
             val files = Card(applicationContext, Uri.parse(card.tree)).files(card.project)
             if (card.copy) return if (copy(card, files)) end(null) else Result.retry()
-            // Also counts what this sends while the app is closed.
-            val data = PhoneData.of(applicationContext)
-            val gate = NetworkGate({ data.whyNot(card.mobileData, card.pastLimit) }, SystemClock::elapsedRealtime)
             when {
                 // Not even a question to the server.
                 !gate.isShut() && send(card, files, data, gate) -> end(null)
@@ -74,6 +74,8 @@ class CardWorker(context: Context, parameters: WorkerParameters) :
             settings.problem = "other-server"
             Result.retry()
         } catch (_: IOException) {
+            // A copy to the phone needs no network at all.
+            if (!card.copy && gate.isShut(atOnce = true)) return waitForWifi(gate.reason)
             settings.problem = "no-connection"
             Result.retry()
         } finally {

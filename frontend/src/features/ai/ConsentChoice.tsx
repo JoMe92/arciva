@@ -8,7 +8,7 @@ const CHOICES: OptionCard<PhoneConsent>[] = [
     value: 'no',
     title: t('No'),
     text: t(
-      'Photos of the phone and their descriptions stay on your server. If you ask the assistant for photos, it still sees file names, dates, stars and projects.'
+      'Photos of the phone and their descriptions stay on your server. If you ask the assistant for photos, it still sees file names, dates, camera, size, your stars and projects.'
     ),
   },
   {

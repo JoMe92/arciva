@@ -11,6 +11,7 @@ import {
   type BackupStatus,
   type RuleToSave,
 } from '../../shared/backup'
+import { lookAtGallery } from '../../shared/library'
 import { hasPlugin } from '../../shared/native'
 import { fetchPhonePhotos, PHONE_KEY } from '../../shared/phone'
 import { useAuth } from '../auth/AuthContext'
@@ -47,6 +48,7 @@ export function useBackupChange() {
       queryClient.setQueryData(BACKUP_KEY, status)
       // Other photos may wait now, and for another reason.
       void queryClient.invalidateQueries({ queryKey: PHONE_KEY })
+      void lookAtGallery()
     },
   })
 }
@@ -70,6 +72,8 @@ export function useSaveRule(refused: string) {
         Promise.all([
           queryClient.invalidateQueries({ queryKey: BACKUP_KEY }),
           queryClient.invalidateQueries({ queryKey: PHONE_KEY }),
+          // Also without Wi-Fi, the photos of the rule are in the lists at once.
+          lookAtGallery(),
         ])
       )
     },

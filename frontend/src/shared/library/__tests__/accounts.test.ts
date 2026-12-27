@@ -305,6 +305,13 @@ describe('a library that was taken over', () => {
     expect(await next.otherLibraries()).toHaveLength(1)
   })
 
+  it('is not offered again for a photo whose time is in the future', async () => {
+    phone.db.exec(`UPDATE photos SET added = ${Date.now() + DAY}`)
+    const { otherLibraries, takeOverLibrary } = await start(phone, server)
+    await takeOverLibrary((await otherLibraries())[0].scope)
+    expect(await otherLibraries()).toEqual([])
+  })
+
   it('is offered again with something new, which goes to the same project', async () => {
     const first = await start(phone, server)
     const [{ scope }] = await first.otherLibraries()

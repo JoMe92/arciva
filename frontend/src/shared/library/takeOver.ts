@@ -59,14 +59,17 @@ async function copiedAt(lib: Library): Promise<Map<string, number>> {
   return new Map(rows.map(({ name, value }) => [name.slice(COPIED.length), Number(value)]))
 }
 
+/**
+ * Photos alone are no news, as the open library finds them in the gallery as well. Their time also
+ * comes from the clock of the phone or of a camera app, and can be in the future.
+ */
 async function hasNews(lib: Library, from: string, since: number): Promise<boolean> {
   const row = await lib.one<{ news: number }>(
-    `SELECT EXISTS (SELECT 1 FROM photos WHERE scope = ? AND added > ?)
-       OR EXISTS (SELECT 1 FROM projects WHERE scope = ? AND coalesce(updatedAt, createdAt) > ?)
+    `SELECT EXISTS (SELECT 1 FROM projects WHERE scope = ? AND coalesce(updatedAt, createdAt) > ?)
        OR EXISTS (SELECT 1 FROM changes WHERE scope = ? AND at > ?)
        OR EXISTS (SELECT 1 FROM inProjects i JOIN photos ON photos.id = i.photo
                   WHERE photos.scope = ? AND coalesce(i.updatedAt, i.addedAt) > ?) AS news`,
-    ...[1, 2, 3, 4].flatMap(() => [from, since])
+    ...[1, 2, 3].flatMap(() => [from, since])
   )
   return Boolean(row?.news)
 }

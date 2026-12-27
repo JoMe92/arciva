@@ -54,19 +54,31 @@ class PhonePhoto(
 }
 
 /** The gallery of the phone. */
-class PhoneMedia(private val context: Context) {
+class PhoneMedia(context: Context) {
+    // What is read lives longer than a screen.
+    private val context: Context = context.applicationContext
+
     fun isPermitted() = permissions().all {
         ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
     }
 
     /** The newest first. Without files that other apps are still writing. */
-    fun photos(): List<PhonePhoto> = read().orEmpty()
+    fun photos(): List<PhonePhoto> = photosIfKnown().orEmpty()
 
-    /** Null if Android does not answer. With `ids`, only these. */
-    fun read(ids: Collection<Long>? = null): List<PhonePhoto>? {
-        if (ids != null) return ids.chunked(IDS_AT_ONCE).flatMap { query(" AND ${FileColumns._ID} IN (${it.joinToString()})") ?: return null }
-        return query("")
+    /** Null if Android does not answer. */
+    fun photosIfKnown(): List<PhonePhoto>? = all.get(state()) { query("") }
+
+    /** Another one after every change of what [photos] says. Null if nobody can tell. */
+    private fun state(): Any? {
+        // With only some photos allowed, the user can change them without a change of the list.
+        if (!isPermitted()) return null
+        val gallery = GalleryState.of(context)
+        return gallery.generation?.let { listOf(gallery.version, it, gallery.volumes) }
     }
+
+    /** Only these. Null if Android does not answer. */
+    fun read(ids: Collection<Long>): List<PhonePhoto>? =
+        ids.chunked(IDS_AT_ONCE).flatMap { query(" AND ${FileColumns._ID} IN (${it.joinToString()})") ?: return null }
 
     /** What is new or was changed after this state of the list, see [GalleryState.generation]. */
     @RequiresApi(Build.VERSION_CODES.R)
@@ -194,6 +206,9 @@ class PhoneMedia(private val context: Context) {
     }
 
     companion object {
+        /** With 50,000 photos, reading them takes 10 seconds, and the interface asks every few seconds. */
+        private val all = Remembered<List<PhonePhoto>>()
+
         // Older versions of Android have these columns as well, only without a name for them.
         private const val PATH = "_data"
         private const val ORIENTATION = "orientation"

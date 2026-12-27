@@ -26,6 +26,7 @@ import { tellShownPixels } from '../shownPixels'
 import { coversPhotos, isTyping } from '../../../shared/keyboard'
 import BlurredPhoto from '../../../components/BlurredPhoto'
 import BrokenPhoto from '../../../components/BrokenPhoto'
+import { pictureFailed, useUnreadable } from '../../../shared/phonePictures'
 import PlaceSign, { placeText } from '../../../components/PlaceSign'
 import { usePhotoPlaces, type PhotoPlace } from '../../../shared/photoPlaces'
 import { RawPlaceholderFrame } from '../../../components/RawPlaceholder'
@@ -110,7 +111,8 @@ export function GridView({
   const thumbSize = useThumbSize()
   const fileOf = useCallback(
     (photo: Photo) =>
-      isBroken(photo)
+      // What is only on this phone has a sign that says so, and opens in any case.
+      isBroken(photo) || photo.onPhone
         ? undefined
         : // Films are never kept.
           photo.type === 'VIDEO'
@@ -329,7 +331,8 @@ function Thumb({
   const [failed, setFailed] = useState<string | null>(null)
   const picture = usePicture(photo.thumbSrc)
   const holdsBack = useHoldsBack()
-  if (isBroken(photo)) return <BrokenPhoto />
+  const unreadable = useUnreadable(photo.thumbSrc)
+  if (isBroken(photo) || unreadable) return <BrokenPhoto />
   if (picture !== 'load')
     return (
       <BlurredPhoto
@@ -349,6 +352,7 @@ function Thumb({
       onError={() => {
         loadedGridImages.delete(photo.id)
         setFailed(src)
+        void pictureFailed(src)
       }}
     />
   )
@@ -1051,8 +1055,10 @@ export function DetailView({
   }, [aidsShown, cur, editing, shownPixels])
   useEffect(() => () => tellShownPixels(null), [])
 
+  const unreadable = useUnreadable(cur?.thumbSrc)
   const detailImage = useMemo(() => {
     if (!cur) return null
+    if (unreadable) return <BrokenPhoto large codes={cur.metadataWarnings} />
 
     if (rendered) return <RenderedImage image={rendered.image} alt={cur.name} />
 
@@ -1079,6 +1085,7 @@ export function DetailView({
               })
             }
           }}
+          onError={() => void pictureFailed(displaySrc)}
           // The image of the grid is already cached and holds the place meanwhile.
           style={
             {
@@ -1099,7 +1106,7 @@ export function DetailView({
         <PendingPhoto name={cur.name || t('Photo')} large />
       </div>
     )
-  }, [cur, developedSrc, quickFixState, renderError, rendered])
+  }, [cur, developedSrc, quickFixState, renderError, rendered, unreadable])
 
   // Neighbours are loaded ahead, so moving to the next photo is instant. The photo
   // itself comes first.

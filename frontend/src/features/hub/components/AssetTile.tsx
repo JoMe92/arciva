@@ -8,6 +8,7 @@ import { DiscardBadge } from '../../ai/discard'
 import { suggestsDiscard } from '../discardPhotos'
 import { GridPicture } from '../../../shared/components/GridPicture'
 import BrokenPhoto from '../../../components/BrokenPhoto'
+import { pictureFailed, useUnreadable } from '../../../shared/phonePictures'
 import PlaceSign, { placeText } from '../../../components/PlaceSign'
 import { SelectButton, SelectMark } from '../../../components/SelectMark'
 import type { HubTile, HubViewMode } from '../types'
@@ -47,7 +48,8 @@ const Photo: React.FC<{
   const thumb = withBase(tile.primary.thumb_url)
   const picture = usePicture(thumb)
   const holdsBack = useHoldsBack()
-  if (tile.primary.broken)
+  const unreadable = useUnreadable(thumb)
+  if (tile.primary.broken || unreadable)
     return (
       <div className={className}>
         <BrokenPhoto />
@@ -71,6 +73,7 @@ const Photo: React.FC<{
           srcSet={holdsBack ? undefined : gridSrcSet(tile.primary)}
           sizes={`${width}px`}
           className="h-full w-full object-cover"
+          onError={() => void pictureFailed(thumb)}
         />
       ) : null}
     </span>
@@ -177,9 +180,7 @@ export default function AssetTile({
     )
 
   const phoneBadge = onlyHere ? (
-    <span
-      className={`${badge} absolute left-1.5 ${compact ? 'bottom-1' : 'bottom-[3.75rem]'}`}
-    >
+    <span className={`${badge} absolute left-1.5 ${compact ? 'bottom-1' : 'bottom-[3.75rem]'}`}>
       {tile.phone?.problem
         ? t('Not backed up')
         : tile.phone?.waitsFor === 'wifi'

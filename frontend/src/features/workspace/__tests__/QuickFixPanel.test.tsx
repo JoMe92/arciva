@@ -59,11 +59,11 @@ describe('QuickFixPanel', () => {
     renderPanel(compact, undefined, { onApplyLook: vi.fn(), local: LOCAL })
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent?.trim())).toEqual([
       'Develop',
+      'Looks',
       'Light',
       'Color',
       'Crop',
       'Detail',
-      'Looks',
       'Retouch',
     ])
     expect(screen.getByRole('tab', { name: 'Detail changed' })).toBeInTheDocument()

@@ -84,7 +84,7 @@ describe('LooksTool', () => {
     await screen.findByRole('button', { name: 'Evening' })
     expect(screen.getByRole('slider', { name: 'Strength' })).toBeDisabled()
     fireEvent.click(look('Evening'))
-    fireEvent.change(screen.getByRole('slider', { name: 'Strength' }), { target: { value: 0.4 } })
+    fireEvent.change(screen.getByRole('slider', { name: 'Strength' }), { target: { value: 40 } })
     expect(state().look?.strength).toBeCloseTo(0.4)
     expect(look('Evening')).toHaveAttribute('aria-pressed', 'true')
   })

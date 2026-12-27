@@ -96,8 +96,9 @@ export const LOOK_PARTS: { key: string; label: string; groups: QuickFixGroupKey[
  */
 export function editsForLook(state: QuickFixState): QuickFixState {
   const plain = createDefaultQuickFixState()
+  const strength = state.look?.strength ?? 1
   const used = state.look && quickFixStateFromApi(state.look.adjustments)
-  const below = used && state.look ? atStrength(used, state.look.strength) : plain
+  const below = used ? atStrength(used, strength) : plain
   const next: Record<string, unknown> = { ...plain }
   for (const group of LOOK_PARTS.flatMap(({ groups }) => groups))
     next[group] = (isQuickFixGroupDefault(state, group) ? below : state)[group]
@@ -108,8 +109,7 @@ export function editsForLook(state: QuickFixState): QuickFixState {
     ...edits,
     detail: { ...edits.detail, ...none },
     // `atStrength` leaves the table as it is.
-    lut:
-      lut && lut === below.lut ? { ...lut, intensity: lut.intensity * state.look!.strength } : lut,
+    lut: lut && lut === below.lut ? { ...lut, intensity: lut.intensity * strength } : lut,
   }
 }
 

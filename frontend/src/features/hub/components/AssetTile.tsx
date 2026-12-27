@@ -248,7 +248,8 @@ export default function AssetTile({
             width={width}
             className={`min-h-0 w-full flex-1 ${disabled ? 'opacity-40' : ''}`}
           />
-          {typeBadge}
+          {/* A small tile has room for one of them, and only this one says why it is grey. */}
+          {disabled && compact ? null : typeBadge}
           {phoneBadge}
           <TileRating
             asset={primary}

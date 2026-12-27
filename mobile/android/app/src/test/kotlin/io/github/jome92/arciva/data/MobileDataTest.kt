@@ -175,4 +175,30 @@ class MobileDataTest {
         data.look()
         assertEquals(before + 1, changes)
     }
+
+    @Test
+    fun `tells when the month is used up in the middle of loading`() {
+        data.choose(Choice.PICTURES, 10 * MB)
+        val before = changes
+        data.addPicture(4 * MB)
+        data.addUpload(4 * MB)
+        assertEquals(before, changes)
+        data.addPicture(3 * MB)
+        assertEquals(State.SAVING to "month", state())
+        assertEquals(before + 1, changes)
+        // Once is enough.
+        data.addPicture(MB)
+        data.look()
+        assertEquals(before + 1, changes)
+    }
+
+    @Test
+    fun `tells when lists use up the month`() {
+        data.choose(Choice.PICTURES, 10 * MB)
+        val before = changes
+        counted += 11 * MB
+        // As the question before a picture.
+        assertEquals(State.SAVING, data.look().state)
+        assertEquals(before + 1, changes)
+    }
 }

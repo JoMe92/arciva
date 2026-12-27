@@ -40,7 +40,8 @@ object Offline {
         server = OfflineServer(
             origin, WebCookies(origin), known,
             checkServer = { Server.check(app, origin) },
-            mayCross = { data.status().state },
+            // Lists count for the month, too, so the interface may not know yet that it is used up.
+            mayCross = { data.look().state },
             onPicture = { path, bytes, isKept ->
                 data.addPicture(bytes.toLong())
                 if (isKept) onPicture(path)

@@ -83,11 +83,12 @@ class MobileData(
     }
 
     /** The network, a setting or the time has changed. Tells the interface if it makes a difference. */
-    fun look() {
+    fun look(): Status {
         val status = status()
         val seen = listOf(status.network, status.state, status.reason, status.allowed?.until, status.allowed?.project)
         val isNew = synchronized(this) { (seen != last).also { last = seen } }
         if (isNew) onChange()
+        return status
     }
 
     fun choose(choice: Choice, limit: Long?) {
@@ -142,18 +143,21 @@ class MobileData(
         }
     }
 
-    @Synchronized
-    fun addPicture(bytes: Long) = add(network()) { memory.pictures += bytes }
+    fun addPicture(bytes: Long) = add { memory.pictures += bytes }
 
-    @Synchronized
-    fun addUpload(bytes: Long) = add(network()) { memory.uploads += bytes }
+    fun addUpload(bytes: Long) = add { memory.uploads += bytes }
 
-    private fun add(now: NetworkNow, action: () -> Unit) {
-        count(now)
-        if (!now.metered) return
-        action()
-        // If Android does not count.
-        memory.total = maxOf(memory.total, memory.pictures + memory.uploads)
+    private fun add(action: () -> Unit) {
+        synchronized(this) {
+            val now = network()
+            count(now)
+            if (!now.metered) return
+            action()
+            // If Android does not count.
+            memory.total = maxOf(memory.total, memory.pictures + memory.uploads)
+        }
+        // This can have been the last of the month.
+        look()
     }
 
     /** Android knows the bytes on mobile data for sure, but only hours later. */

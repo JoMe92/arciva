@@ -57,13 +57,19 @@ object PhoneData {
             }
         }
         connections.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
-            override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) = data.look()
-            override fun onLost(network: Network) = data.look()
+            override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+                data.look()
+            }
+            override fun onLost(network: Network) {
+                data.look()
+            }
         })
         ContextCompat.registerReceiver(
             app,
             object : BroadcastReceiver() {
-                override fun onReceive(context: Context, intent: Intent) = data.look()
+                override fun onReceive(context: Context, intent: Intent) {
+                    data.look()
+                }
             },
             IntentFilter(ConnectivityManager.ACTION_RESTRICT_BACKGROUND_CHANGED),
             ContextCompat.RECEIVER_NOT_EXPORTED,

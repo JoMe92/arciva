@@ -92,7 +92,6 @@ export function LooksTool({
     const all: (Look | null)[] = [null, ...looks]
     return new Map(all.map((look) => [look?.id ?? '', applyLook(photoState, look, false)]))
     // Only its other edits count, and a new strength must not render all of them again.
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- compared by their content
   }, [JSON.stringify({ ...below, look: null }), looks])
 
   const tile = (look: Look | null) => {

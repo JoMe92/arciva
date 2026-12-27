@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -28,7 +28,9 @@ function renderTool(edit?: (state: QuickFixState) => void) {
   let now = first
   function Tool() {
     const [state, setState] = useState(first)
-    now = state
+    useEffect(() => {
+      now = state
+    }, [state])
     return (
       <LooksTool
         state={state}

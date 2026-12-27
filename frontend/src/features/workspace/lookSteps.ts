@@ -115,7 +115,7 @@ export function editsForLook(state: QuickFixState): QuickFixState {
 
 /** The parts that the edits of this photo have. */
 export const partsOf = (state: QuickFixState | null | undefined) => {
-  if (!state || (!hasPortableLook(state) && !state.look)) return []
+  if (!state || !(state.look || hasPortableLook(state))) return []
   const edits = editsForLook(state)
   return LOOK_PARTS.filter(({ groups }) =>
     groups.some((group) => !isQuickFixGroupDefault(edits, group))

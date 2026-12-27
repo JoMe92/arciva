@@ -238,8 +238,8 @@ async def test_group_that_stays_and_source(
 
 @pytest.mark.asyncio
 async def test_other_account(
-    client, add_shot, as_other, TestSessionLocal
-):  # noqa: F811
+    client, add_shot, as_other, TestSessionLocal  # noqa: F811
+):
     mine = [await add_shot(f"e{i}.jpg", (5, i)) for i in range(2)]
     other = as_other()
     theirs = models.Asset(
@@ -303,7 +303,8 @@ async def test_every_account_sees_only_its_own_groups(app, client, TestSessionLo
             ]
             for shift, photo in enumerate(photos):
                 path = storage.derivative_path(photo.sha256, "thumb_256", "jpg")
-                path.write_bytes(_scene(4, shift))
+                # No other test has this scene: photos stay in the account.
+                path.write_bytes(_scene(8, shift))
             db.add_all(photos)
             ids[user_id] = {str(photo.id) for photo in photos}
         await db.commit()

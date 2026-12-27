@@ -3,6 +3,7 @@ package io.github.jome92.arciva.library
 import android.content.Context
 import android.os.Build
 import android.os.SystemClock
+import io.github.jome92.arciva.ArcivaApi
 import io.github.jome92.arciva.KnownFile
 import io.github.jome92.arciva.Server
 import io.github.jome92.arciva.UnreadableFile
@@ -158,14 +159,19 @@ class Library(private val context: Context, val store: LibraryStore = LibrarySto
         // Files that somebody has picked have no number of the gallery.
         for ((file, about) in log.known()) file.substringAfterLast('/').toLongOrNull()?.let { known[it to about.version] = about }
         val late = HashMap<String, String>()
+        val done = HashSet<String>()
         for (file in unsent) {
             val about = known[file.mediaId to file.version] ?: continue
             val sha256 = file.sha256 ?: about.sha256 ?: continue
             if (file.sha256 == null || about.done) late[file.photo] = sha256
+            if (about.done) done += file.photo
         }
         for (some in late.entries.chunked(ASKED_AT_ONCE)) {
             val states = check(some.map { it.value }.distinct())
-            val said = some.mapNotNull { (photo, sha256) -> states[sha256]?.let { BackupLibrary.said(photo, it, sha256) } }
+            val said = some.mapNotNull { (photo, sha256) ->
+                // An upload may have ended since the question. The backup says itself what came of it.
+                states[sha256]?.takeUnless { it.state == ArcivaApi.NEW && photo !in done }?.let { BackupLibrary.said(photo, it, sha256) }
+            }
             LibraryEvents.renamed(store.follow(scope, said) ?: continue)
             LibraryEvents.changed()
         }

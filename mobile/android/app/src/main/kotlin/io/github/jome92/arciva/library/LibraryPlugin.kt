@@ -116,15 +116,19 @@ class LibraryPlugin : Plugin() {
     private fun settle(scope: String, account: String) = asking.execute {
         val origin = Server.saved(context) ?: return@execute
         val api = ArcivaApi(origin, WebCookies(origin)) { Server.check(context, origin) }
-        // Somebody else may have logged in meanwhile.
-        val mine by lazy { api.account() == account }
         try {
-            library.settle(scope, BackupLog.of(context, origin, account)) { if (mine) api.check(it) else emptyMap() }
+            library.settle(scope, BackupLog.of(context, origin, account)) { checksums ->
+                api.check(checksums).also {
+                    // Somebody else may have logged in meanwhile, whose photos these are then.
+                    if (api.account() != account) throw IOException("Another account is logged in.")
+                }
+            }
             settled = scope
         } catch (error: IOException) {
             // The next look at the gallery or the next backup asks again.
             Log.i("Arciva", "The server was not asked about late photos", error)
-        } catch (error: RuntimeException) {
+        } catch (error: Exception) {
+            // Also an answer of something between the phone and the server. The app must go on.
             Log.w("Arciva", "The server could not be asked about late photos", error)
         }
     }

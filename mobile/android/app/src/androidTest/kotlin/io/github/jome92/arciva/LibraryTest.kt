@@ -395,13 +395,14 @@ class LibraryTest {
             assertEquals(true to "s1", store.photo("", TWO)!!.run { onServer to sha256 })
             assertEquals(4, store.marks(TWO, "p")!!.rating)
             assertEquals(TWO, one("SELECT photo FROM changes"))
-            assertEquals(false to "s2", store.photo("", "sending")!!.run { onServer to sha256 })
+            // It is still being sent, and the answer may be older than the end of that.
+            assertEquals(false to null, store.photo("", "sending")!!.run { onServer to sha256 })
             assertEquals(PhotoRow.TRASHED, store.photo("", "t")!!.state)
             assertEquals(listOf(null, null), listOf("changed", "new").map { store.photo("", it)!!.sha256 })
-            // Nobody asks again.
+            // Nobody asks again about what is settled.
             asked.clear()
             settle()
-            assertEquals(emptyList<String>(), asked)
+            assertEquals(listOf("s2"), asked)
         }
     }
 

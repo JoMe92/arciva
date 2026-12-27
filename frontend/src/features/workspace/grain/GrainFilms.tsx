@@ -26,6 +26,9 @@ const GROUPS: { value: Group; label: string }[] = [
 ]
 /** Kept while the application runs, for photos without grain. */
 let lastGroup: Group = 'blackWhite'
+const rememberGroup = (group: Group) => {
+  lastGroup = group
+}
 
 const groupOf = (grain: QuickFixGrainState): Group | null =>
   filmOf(grain)?.group ?? (grain.amount > 0 ? 'simple' : null)
@@ -93,7 +96,7 @@ export function GrainFilms() {
   )
 
   const choose = (grain: QuickFixGrainState) => {
-    lastGroup = group
+    rememberGroup(group)
     setChosen(null)
     change((prev) => ({
       ...prev,

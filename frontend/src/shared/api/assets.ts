@@ -46,6 +46,8 @@ export type AssetListItem = {
   /** Missing if the server is older, or if nobody has said. */
   source?: PhotoSource
   kind?: string | null
+  /** A tiny blurred picture (ThumbHash). Missing if the server is older. */
+  placeholder?: string | null
   /** Quarters of a full turn. Edits are for the turned photo. */
   turn?: number
   /** Only the phone has it, see `shared/library`. The server never says this. */

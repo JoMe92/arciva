@@ -1,6 +1,7 @@
 /// <reference lib="webworker" />
 import * as ort from 'onnxruntime-web/webgpu'
 import wasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url'
+import { MODELS } from './keptModels'
 import type { FoundObject, ObjectPoint } from '../../../shared/api/editTools'
 
 export type ModelJob =
@@ -29,15 +30,13 @@ const MEAN = [0.485, 0.456, 0.406]
 const STD = [0.229, 0.224, 0.225]
 /** As on the server, see object_tools.py. */
 const LIMIT = 8
-const CACHE = 'arciva-models'
 
 type Loading = (part: number) => void
 const sessions = new Map<string, Promise<ort.InferenceSession>>()
 let seen: { photo: string; embeddings: ort.InferenceSession.ReturnType } | null = null
 
 async function read(url: string, onBytes: (count: number, total: number) => void) {
-  // The cache of the browser may be too small for such files.
-  const cache = await caches.open(CACHE).catch(() => null)
+  const cache = await caches.open(MODELS).catch(() => null)
   const kept = await cache?.match(url)
   if (kept) return new Uint8Array(await kept.arrayBuffer())
   // The addresses are constants of our own page. The call stays here and not in loadFile(), so

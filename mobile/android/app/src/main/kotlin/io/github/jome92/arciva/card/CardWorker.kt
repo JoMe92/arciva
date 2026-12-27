@@ -4,7 +4,10 @@ import android.app.job.JobInfo
 import android.content.Context
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
+import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
@@ -22,6 +25,10 @@ import io.github.jome92.arciva.backup.Entry
 import io.github.jome92.arciva.backup.LongWorker
 import io.github.jome92.arciva.backup.Sender
 import io.github.jome92.arciva.backup.SourceFile
+import io.github.jome92.arciva.data.MobileData
+import io.github.jome92.arciva.data.NetworkGate
+import io.github.jome92.arciva.data.PhoneData
+import io.github.jome92.arciva.data.UploadCounter
 import java.io.IOException
 
 /** Imports a memory card or drive, as [CardSettings] says. */
@@ -41,10 +48,18 @@ class CardWorker(context: Context, parameters: WorkerParameters) :
     }
 
     private fun import(card: CardImport): Result {
+        // Also counts what this sends while the app is closed.
+        val data = PhoneData.of(applicationContext)
+        val gate = NetworkGate({ data.whyNot(card.mobileData, card.pastLimit) }, SystemClock::elapsedRealtime)
         return try {
             val files = Card(applicationContext, Uri.parse(card.tree)).files(card.project)
-            val finished = if (card.copy) copy(card, files) else send(card, files)
-            if (finished) end(null) else Result.retry()
+            if (card.copy) return if (copy(card, files)) end(null) else Result.retry()
+            when {
+                // Not even a question to the server.
+                !gate.isShut() && send(card, files, data, gate) -> end(null)
+                gate.reason != null -> waitForWifi(gate.reason)
+                else -> Result.retry()
+            }
         } catch (error: ApiError) {
             if (error.status == 401) return end("signed-out")
             settings.problem = error.message
@@ -60,6 +75,8 @@ class CardWorker(context: Context, parameters: WorkerParameters) :
             Result.retry()
         } catch (_: IOException) {
             settings.problem = "no-connection"
+            // A copy to the phone needs no network at all.
+            if (!card.copy && gate.isShutSoon(::pause)) return waitForWifi(gate.reason)
             Result.retry()
         } finally {
             progress = null
@@ -70,6 +87,18 @@ class CardWorker(context: Context, parameters: WorkerParameters) :
     private fun end(problem: String?): Result {
         settings.problem = problem
         settings.finished = true
+        return Result.success()
+    }
+
+    private fun pause(): Boolean {
+        SystemClock.sleep(1_000)
+        return !mustStop
+    }
+
+    /** What has arrived stays. The rest follows by itself, or as soon as the user allows it. */
+    private fun waitForWifi(reason: String?): Result {
+        settings.problem = reason
+        start(applicationContext, onlyFree = true)
         return Result.success()
     }
 
@@ -108,7 +137,7 @@ class CardWorker(context: Context, parameters: WorkerParameters) :
         return true
     }
 
-    private fun send(card: CardImport, files: List<CardFile>): Boolean {
+    private fun send(card: CardImport, files: List<CardFile>, data: MobileData, gate: NetworkGate): Boolean {
         val origin = Server.saved(applicationContext) ?: throw IOException()
         val api = ArcivaApi(origin, WebCookies(origin)) { Server.check(applicationContext, origin) }
         if (api.account() != card.account) throw OtherAccount()
@@ -120,13 +149,18 @@ class CardWorker(context: Context, parameters: WorkerParameters) :
             entries[it.key]?.run { version == it.version && state == Entry.DONE } ?: false
         }
         done.forEach(count::finish)
-        val sender = Sender(api, log, ::mustStop, onFinished = { file, reason ->
+        settings.problem = null
+        val counter = UploadCounter(data::addUpload)
+        val sender = Sender(api, log, { mustStop || gate.isShut() }, onFinished = { file, reason ->
             if (reason != null) {
                 if (!isThere(card)) throw CardGone()
                 settings.addFailure(file.name, reason)
             }
             count.finish(file)
-        }) { file, sent -> count.show(file, sent) }
+        }) { file, sent ->
+            counter.note(file.key, sent)
+            count.show(file, sent)
+        }
         return sender.send(waiting.asSequence())
     }
 
@@ -151,6 +185,7 @@ class CardWorker(context: Context, parameters: WorkerParameters) :
             done++
             bytes += file.size
             settings.done = done
+            settings.bytesLeft = totalBytes - bytes
             progress = Progress(file.name, done, total, bytes, totalBytes)
         }
     }
@@ -166,12 +201,17 @@ class CardWorker(context: Context, parameters: WorkerParameters) :
         var progress: Progress? = null
             private set
 
-        /** A run that has already begun starts again, and goes on with what is left. */
-        fun start(context: Context) {
+        /**
+         * A run that has already begun starts again, and goes on with what is left. With `onlyFree`,
+         * as soon as there is a network that costs nothing.
+         */
+        fun start(context: Context, onlyFree: Boolean = false) {
+            val network = if (onlyFree) NetworkType.UNMETERED else NetworkType.NOT_REQUIRED
             WorkManager.getInstance(context).enqueueUniqueWork(
                 RUN,
                 ExistingWorkPolicy.REPLACE,
-                OneTimeWorkRequestBuilder<CardWorker>().build(),
+                OneTimeWorkRequestBuilder<CardWorker>()
+                    .setConstraints(Constraints.Builder().setRequiredNetworkType(network).build()).build(),
             )
         }
     }

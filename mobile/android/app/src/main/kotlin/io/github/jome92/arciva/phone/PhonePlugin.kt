@@ -29,6 +29,7 @@ import io.github.jome92.arciva.backup.Entry
 import io.github.jome92.arciva.backup.PhoneMedia
 import io.github.jome92.arciva.backup.PhonePhoto
 import io.github.jome92.arciva.backup.networkOf
+import io.github.jome92.arciva.data.PhoneData
 import io.github.jome92.arciva.library.LibraryDatabase
 import io.github.jome92.arciva.library.LibraryStore
 import io.github.jome92.arciva.offline.Offline
@@ -72,14 +73,16 @@ class PhonePlugin : Plugin() {
         val account = account
         if (account == null || !files.media.isPermitted()) return call.resolve(answer.put("photos", JSArray()))
         val backup = backup(files)
-        val conditions = Conditions(connected = true, permitted = true, backup.seen.problem, networkOf(context))
+        val data = PhoneData.of(context)
+        val conditions =
+            Conditions(connected = true, permitted = true, backup.seen.problem, networkOf(context), data.left(), data.isForbidden)
         val photos = backup.missing.mapNotNull { (queued, entry) ->
             // Files that the user has picked are not photos of the gallery.
             val photo = queued.file as? PhonePhoto ?: return@mapNotNull null
             val waiting = if (entry?.state == Entry.FAILED) 0 else 1
             JSObject().put("id", PhonePictures.idOf(photo.uri)).put("name", photo.name).put("type", photo.type)
                 .put("taken", photo.taken).put("size", photo.size).put("problem", entry?.reason)
-                .put("rule", queued.rule).put("waitsFor", conditions.waitsFor(queued.mobileData, waiting))
+                .put("rule", queued.rule).put("waitsFor", conditions.waitsFor(queued.mobileData, waiting, queued.size))
         }
         call.resolve(answer.put("account", account).put("photos", JSArray(photos)))
     }

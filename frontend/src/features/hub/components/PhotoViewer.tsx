@@ -31,6 +31,7 @@ import { useKnownTile } from '../lightPhotos'
 import type { HubTile } from '../types'
 import { photoDateLabel } from '../utils'
 import { canDo } from '../../../shared/library'
+import MissingPicture, { useBestPicture } from '../../phone/MissingPicture'
 import { DiscardNote } from '../../ai/discard'
 import { suggestsDiscard } from '../discardPhotos'
 import { rawText } from '../../phone/rawText'
@@ -100,6 +101,15 @@ export default function PhotoViewer({
   const isVideo = photo.type === 'VIDEO'
   // Some things need the server, which does not have a photo of the phone yet.
   const canTrash = canDo('trash', photo)
+  const pictureSizes = {
+    thumb: withBase(photo.thumb_url),
+    grid: withBase(photo.grid_url),
+    preview: withBase(photo.preview_url),
+    placeholder: photo.placeholder,
+  }
+  const preview = useBestPicture(pictureSizes) ?? null
+  const placeholder =
+    preview === pictureSizes.preview ? (pictureSizes.grid ?? pictureSizes.thumb) : preview
   const onExport = canDo('server-export', photo) ? given.onExport : undefined
   const onTurn = canDo('turn', photo) ? given.onTurn : undefined
   const changes = canDo('details', photo) ? given : {}
@@ -144,8 +154,7 @@ export default function PhotoViewer({
       onTurn?.(event.shiftKey ? 3 : 1)
     else if (isDeleteKey(event.key)) {
       if (canTrash) onDelete()
-    }
-    else if (event.ctrlKey || event.metaKey) return
+    } else if (event.ctrlKey || event.metaKey) return
     else if (event.key.toLowerCase() === 'f' && !event.altKey && !isVideo) setPhotoOnly(!photoOnly)
     else if (event.key.toLowerCase() === 'e' && !event.altKey) onExport?.()
     else if (event.key.toLowerCase() === 'l' && !event.altKey && !event.shiftKey) onAdd?.()
@@ -290,8 +299,6 @@ export default function PhotoViewer({
   ]
 
   const position = `${formatNumber(index + 1)} / ${formatNumber(total)}`
-  const placeholder = withBase(photo.grid_url ?? photo.thumb_url)
-  const preview = withBase(photo.preview_url)
   // Compact screens are swiped, and have no room to spare. Without controls there are the keys.
   // Beside the chat there is no room for words.
   const small = compact || narrow
@@ -403,6 +410,13 @@ export default function PhotoViewer({
             <AgentButton onPhoto compact />
           </div>
         ) : null}
+        {isVideo || photoOnly ? null : (
+          <MissingPicture
+            key={`missing-${photo.asset_id}`}
+            {...pictureSizes}
+            className="absolute inset-x-3 top-1 z-10"
+          />
+        )}
         {isVideo ? (
           <VideoPlayer
             key={photo.asset_id}

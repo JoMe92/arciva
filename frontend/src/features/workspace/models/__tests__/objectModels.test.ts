@@ -85,4 +85,17 @@ describe('findObject', () => {
     expect(await findObject(source, points, () => undefined)).toBe('from the server')
     expect(workers.started).toBe(0)
   })
+
+  it('loads no model with mobile data, as the server can do it', async () => {
+    const mobileData = await import('../../../../shared/mobileData')
+    vi.spyOn(mobileData, 'mayCost').mockReturnValue(true)
+    const ask = vi.spyOn(mobileData, 'reasonToAsk').mockResolvedValue('metered')
+    const { findObject } = await import('../objectModels')
+    expect(await findObject(source, points, () => undefined)).toBe('from the server')
+    expect(workers.started).toBe(0)
+    // On Wi-Fi again.
+    ask.mockResolvedValue(null)
+    workers.answer = ({ id }) => [{ id, type: 'result', result: found }]
+    expect(await findObject(source, points, () => undefined)).toBe(found)
+  })
 })

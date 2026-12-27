@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
+  askForCard,
   CARD_KEY,
   closeCardImport,
   fetchCardImport,
@@ -20,8 +21,20 @@ const PROBLEMS: Record<string, string> = {
   'other-account': t('This import belongs to another account. Log in with it and try again.'),
   'card-gone': t('The card or drive is not connected. Put it in again and go on.'),
   'no-space': t('The phone has not enough space left for the copies.'),
+  wifi: t('This phone is on mobile data. The photos wait for Wi-Fi and then go on by themselves.'),
+  month: t(
+    'The mobile data of this month is used up. The photos wait for Wi-Fi and then go on by themselves.'
+  ),
+  choice: t(
+    'You have chosen to use no mobile data. The photos wait for Wi-Fi and then go on by themselves.'
+  ),
   'no-connection': t('The server does not answer. The import tries it again by itself.'),
 }
+
+/** Waits for Wi-Fi, or for the user to allow mobile data. */
+const HOLDS = ['wifi', 'month']
+const holdsFor = (problem: string | null | undefined) =>
+  HOLDS.includes(problem ?? '') || problem === 'choice'
 
 function titleOf({ copy, done = 0, finished, problem }: Status) {
   if (finished && problem) return t('The import has stopped')
@@ -29,6 +42,7 @@ function titleOf({ copy, done = 0, finished, problem }: Status) {
     return copy
       ? t('{value} copied to this phone', { value: countLabel(done) })
       : t('{value} imported', { value: countLabel(done) })
+  if (holdsFor(problem)) return t('The import waits for Wi-Fi')
   return copy ? t('Copying the photos…') : t('Importing the photos…')
 }
 
@@ -45,7 +59,13 @@ export default function CardStatus() {
     onSuccess: (status: Status) => queryClient.setQueryData(CARD_KEY, status),
   }
   const close = useMutation({ mutationFn: closeCardImport, ...save })
-  const retry = useMutation({ mutationFn: retryCardImport, ...save })
+  const retry = useMutation({
+    mutationFn: async ({ copy, bytesLeft = 0, totalBytes = 0 }: Status) => {
+      const answer = copy ? {} : await askForCard(bytesLeft || totalBytes)
+      return answer ? retryCardImport(answer) : fetchCardImport()
+    },
+    ...save,
+  })
 
   const running = Boolean(data?.name && !data.finished)
   const wasRunning = useRef(false)
@@ -81,7 +101,8 @@ export default function CardStatus() {
         : isApple()
           ? t('Leave the card in, and Arciva open.')
           : t('Leave the card in. The import goes on while you do something else.')
-  const canRetry = finished && (problem || failed.length)
+  const canAllow = !finished && HOLDS.includes(problem ?? '')
+  const canRetry = canAllow || (finished && (problem || failed.length))
 
   return (
     <div
@@ -128,9 +149,9 @@ export default function CardStatus() {
             type="button"
             className="btn btn--secondary btn--compact"
             disabled={retry.isPending}
-            onClick={() => retry.mutate()}
+            onClick={() => retry.mutate(data)}
           >
-            {t('Try again')}
+            {canAllow ? t('Use mobile data') : t('Try again')}
           </button>
         ) : null}
       </div>

@@ -96,6 +96,9 @@ import AddToProjectDialog from './components/AddToProjectDialog'
 import PhotoDetailsDialog from './components/PhotoDetailsDialog'
 import PhotoViewer from './components/PhotoViewer'
 import PhonePhotoDialog from './components/PhonePhotoDialog'
+import SavingRow from '../phone/SavingRow'
+import { usePhotosHere } from '../phone/usePhotosHere'
+import { useHoldsBack } from '../../shared/mobileData'
 import { usePhonePhotos, withPhonePhotos } from './phonePhotos'
 import { suggestsDiscard, useKeepInLibrary } from './discardPhotos'
 import DiscardFilter from './components/DiscardFilter'
@@ -170,6 +173,10 @@ const MOST_AT_ONCE = 20_000
 const RETRY_AFTER_MS = 10_000
 /** Tiles before the end at which the viewer asks for the next page. */
 const LOAD_AHEAD = 5
+/** Pictures that one tap loads with mobile data: about what is on the screen. */
+const LOAD_AT_ONCE = 60
+/** The place moves in steps, so that scrolling does not draw the page again and again. */
+const SHOWN_STEP = 12
 
 const SOURCES: { value: HubBrowserTab; label: string }[] = [
   { value: 'all', label: t('All') },
@@ -488,7 +495,7 @@ export default function ImageHubBrowser({
     // load thousands of photos again.
     staleTime: Infinity,
   })
-  const tiles = useMemo(
+  const allTiles = useMemo(
     () =>
       groupAssetsByPair(
         assetQuery.data?.pages.flatMap(({ assets }) =>
@@ -496,6 +503,29 @@ export default function ImageHubBrowser({
         ) ?? []
       ),
     [assetQuery.data, serverOnly]
+  )
+  // Which photos have a picture on this phone, while no others may be loaded.
+  const holdsBack = useHoldsBack()
+  const [onlyHere, setOnlyHere] = useState(false)
+  const photosHere = usePhotosHere(holdsBack || onlyHere)
+  const [tilesHere, onlyOnServer] = useMemo(() => {
+    if (!photosHere) return [allTiles, undefined]
+    const here = allTiles.filter(
+      ({ primary, assetIds }) => primary.on_phone || assetIds.some((id) => photosHere.ids.has(id))
+    )
+    return [here, allTiles.length - here.length]
+  }, [allTiles, photosHere])
+  const tiles = onlyHere ? tilesHere : allTiles
+  /** About the first photo on the screen. */
+  const [firstShown, setFirstShown] = useState(0)
+  const shownPictures = useMemo(
+    () =>
+      holdsBack
+        ? tiles
+            .slice(firstShown, firstShown + LOAD_AT_ONCE)
+            .flatMap(({ primary }) => withBase(primary.thumb_url) ?? [])
+        : [],
+    [firstShown, holdsBack, tiles]
   )
   // Photos of the phone have none of what can be filtered, and only a date to be sorted by.
   const phonePhotos = usePhonePhotos()
@@ -519,12 +549,13 @@ export default function ImageHubBrowser({
     onTilesLoaded?.(tiles)
   }, [onTilesLoaded, tiles])
   const total = useMemo(() => {
+    if (onlyHere) return tiles.length
     const pages = assetQuery.data?.pages ?? []
     const leftOut = serverOnly
       ? pages.flatMap(({ assets }) => assets.filter((asset) => asset.on_phone)).length
       : 0
     return (pages[0]?.total ?? 0) - leftOut
-  }, [assetQuery.data, serverOnly])
+  }, [assetQuery.data, onlyHere, serverOnly, tiles])
   const totalLabel = !unanswered
     ? countLabel(total)
     : meaning.pending
@@ -574,9 +605,16 @@ export default function ImageHubBrowser({
   const handleScrollMetrics = useCallback(
     ({ scrollTop, scrollHeight, clientHeight }: VirtualMetrics) => {
       if (scrollTop + 2 * clientHeight >= scrollHeight) loadMore()
+      if (!holdsBack || !scrollHeight) return
+      const first = (scrollTop / scrollHeight) * tiles.length
+      setFirstShown(Math.floor(first / SHOWN_STEP) * SHOWN_STEP)
     },
-    [loadMore]
+    [holdsBack, loadMore, tiles.length]
   )
+  // Few of the photos may be on this phone, and an empty grid never asks for more.
+  useEffect(() => {
+    if (onlyHere && tiles.length < LOAD_AT_ONCE) loadMore()
+  }, [allTiles, loadMore, onlyHere, tiles.length])
 
   // The open photo is part of the history, so going back closes it.
   const openPhotoId =
@@ -1347,11 +1385,14 @@ export default function ImageHubBrowser({
       label: t('Area on the map'),
       onRemove: () => change({ area: undefined }),
     })
+  if (onlyHere)
+    currentFilters.push({ label: t('Only on this phone'), onRemove: () => setOnlyHere(false) })
   const filterCount = currentFilters.length
   const typed = search.trim()
   // The button counts only what its panel holds.
   if (typed) currentFilters.unshift({ label: `“${typed}”`, onRemove: () => setSearch('') })
   const clearFilters = () => {
+    setOnlyHere(false)
     rememberSource(undefined)
     setFilters(createDefaultFilters())
   }
@@ -1942,6 +1983,15 @@ export default function ImageHubBrowser({
               </div>
             ) : null}
 
+            {unanswered || loading ? null : (
+              <SavingRow
+                paths={shownPictures}
+                onlyOnServer={onlyHere ? 0 : onlyOnServer}
+                onlyHere={onlyHere}
+                onOnlyHere={setOnlyHere}
+                className="mb-2 flex-shrink-0"
+              />
+            )}
             <div className="min-h-0 flex-1">
               {unanswered ? (
                 <MeaningSearchState meaning={meaning} />
@@ -2020,7 +2070,7 @@ export default function ImageHubBrowser({
                       : undefined
                   }
                 />
-              ) : filtersPayload ? (
+              ) : filtersPayload || onlyHere ? (
                 message(
                   <>
                     <p>{t('No photos match the search and filters.')}</p>

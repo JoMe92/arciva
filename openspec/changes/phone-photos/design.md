@@ -356,7 +356,7 @@ A photo is in one of these places, and its tile says which:
 | On the server, picture on the phone | Picture | Look, rate, edit with the preview |
 | On the server, nothing on the phone | **Blurred colours and a cloud** | Rate, flag, move to a project or the trash |
 
-**The blurred tile.** Each photo gets a tiny picture that is part of the list (`assets.placeholder`). It is a ThumbHash: about 25 bytes, under the MIT licence, with Rust and JavaScript code of its author. It keeps the shape and colours of the photo, so the timeline keeps its form, and nobody takes a grey field for a missing photo. The placeholder is only in the pages of `/assets`, not in the compact list of all photos. A tap offers "Load this photo", with its size.
+**The blurred tile.** Each photo gets a tiny picture that is part of the list (`assets.placeholder`). It is a ThumbHash: about 25 bytes, under the MIT licence. The server makes it in Python with the smallest preview, and the interface shows it with the JavaScript code of its author. It keeps the shape and colours of the photo, so the timeline keeps its form, and nobody takes a grey field for a missing photo. The placeholder is only in the pages of `/assets`, not in the compact list of all photos. A tap offers "Load this photo", with its size.
 
 **What is on the phone.** Only the app knows which pictures it has kept. It gets a call that answers, for a list of photos, which sizes are here, and an event when that changes. A photo "has a picture" if the smallest size is here, and its tile asks for exactly that one.
 
@@ -368,6 +368,8 @@ A photo is in one of these places, and its tile says which:
 - "Only on this phone" is a filter: the photos that have a picture on this phone. The interface applies it with the answer of the app, not the server.
 - The list of projects says "320 photos · 40 on this phone".
 - For a while, mobile data can be allowed: "for 15 minutes" or "for this project". It still counts against the month.
+- **Large files need a permission in the app, too.** The interface asks, and the app refuses what nobody has allowed. So a place that forgets to ask fails closed, not open. A test lists all addresses with files.
+- **What began on Wi-Fi stays on Wi-Fi:** an upload by hand, the import of a card and a download wait when the network becomes metered, keep what they have, and go on later.
 - **Films:** in Saving, a film of the server is only played after a tap that names its size.
 
 ### Which size for what

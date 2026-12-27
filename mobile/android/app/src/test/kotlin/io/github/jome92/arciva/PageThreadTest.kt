@@ -25,4 +25,14 @@ class PageThreadTest {
         // What was asked before still gets done, in its order.
         assertEquals(listOf(1, 2), done)
     }
+
+    @Test
+    fun aClockOfAPageThatHasGoneDoesNothing() {
+        var done = 0
+        val clock = pageClock()
+        clock.shutdownNow()
+        clock.schedule({ done += 1 }, 0, TimeUnit.SECONDS)
+        assertTrue(clock.awaitTermination(10, TimeUnit.SECONDS))
+        assertEquals(0, done)
+    }
 }

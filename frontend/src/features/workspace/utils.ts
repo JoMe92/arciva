@@ -12,7 +12,7 @@ import { formatDate, formatMonth } from '../../shared/format'
 /** The preview of a photo as its RAW file is developed, before all other edits. */
 export const developedPreview = (photo: Photo, state: QuickFixState | null | undefined) =>
   // The app has one picture of a RAW file, and no server that develops it.
-  photo.type === 'RAW' && !photo.onPhone
+  photo.type === 'RAW' && !photo.onPhone && !photo.reduced
     ? profilePreviewUrl(photo.previewSrc, developmentOf(state))
     : (photo.previewSrc ?? null)
 

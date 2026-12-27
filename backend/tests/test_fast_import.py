@@ -245,7 +245,7 @@ def _shot(number: int, name: str) -> bytes:
     if name.endswith(".DNG"):
         # Lying on its side, it is developed during the import and not afterwards.
         orientation = 6 if name.startswith("lying") else 1
-        return _raw(0.21 + number / 50, orientation, picture)
+        return _raw(0.2125 + number / 50, orientation, picture)
     # LibRaw cannot open it at all, and other programs find the picture in it.
     return picture + bytes([number]) * 500
 
@@ -288,7 +288,9 @@ async def test_a_stored_fingerprint_of_the_picture_merges_nothing(
 ):
     """Earlier versions have left such fingerprints in the database."""
     assert not await _develop_all()
-    before, new = _shot(3, "before.DNG"), _shot(4, "new.DNG")
+    # Files of its own for each run, as the library stays.
+    first = 5 if can_be_developed else 3
+    before, new = _shot(first, "before.DNG"), _shot(first + 1, "new.DNG")
     old = await add_photo(before, "before.DNG", imported=False)
     assert (await worker.ingest_asset({}, str(old.id))).get("ok")
     assert not await _develop_all()

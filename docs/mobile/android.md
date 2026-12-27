@@ -158,10 +158,12 @@ Connect the card or drive, open the import, and choose "Memory card or drive". A
 | --- | --- |
 | `Card.kt` | Photos and videos in all folders of the card |
 | `CardWorker.kt` | One import, directly or over the phone |
-| `PhoneCopies.kt` | Copies into `DCIM/Arciva/<project>`, and compares each copy with the card |
+| `PhoneCopies.kt`, `PhonePlace.kt` | Copies into `DCIM/Arciva/<project>`, and compares each copy with the card |
 
 - **Directly:** the files are read from the card and sent with the `Sender` of the backup.
 - **Copied first (Android 10 and later):** the card can be taken out after the copies. The backup sends them later, also if it is off for all other photos, and puts them into the project.
+- **What counts as copied:** only a file whose copy is on the phone at this moment. The log of the import names the copy and its state. Without the log, or after a change, the app compares the content. The name and the size are not enough: a card that was used again has the same names, and RAW files of one camera often have the same size.
+- **RAW formats that Android does not know:** Android 15 takes only files into `DCIM` that it knows as photos or videos, which is not so for 3FR, CR3, DCR, FFF, IIQ, KDC, MEF, MOS, MRW, ORI, RAW, RWL, SR2, SRF and X3F. `PhonePlace.kt` puts these into `Documents/Arciva/<project>`. To the backup and the server they have the same folder as the others of their import, so that the RAW file and the JPEG of a photo stay one pair. Gallery apps do not show them. After the app was installed again, it does not see those that were not sent yet, because Android shows such files only to the app that wrote them. So the notice about the import says not to remove the app before.
 - If the card is pulled out, the import stops and goes on where it was. Nothing on the card is ever changed.
 - Debug builds have a `TestCard`, because an emulator has no slot for a card. Users do not see it.
 

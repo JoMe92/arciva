@@ -1,5 +1,7 @@
 package io.github.jome92.arciva
 
+import android.app.job.JobInfo
+import android.app.job.JobScheduler
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -20,6 +22,8 @@ import io.github.jome92.arciva.backup.BackupQueue
 import io.github.jome92.arciva.backup.BackupSchedule
 import io.github.jome92.arciva.backup.BackupSettings
 import io.github.jome92.arciva.backup.BackupTransfer
+import io.github.jome92.arciva.backup.KeepRunning
+import io.github.jome92.arciva.backup.LongWorker
 import io.github.jome92.arciva.backup.PhoneMedia
 import io.github.jome92.arciva.backup.Rule
 import io.github.jome92.arciva.phone.PhonePictures
@@ -44,6 +48,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -163,6 +168,20 @@ class AppTest {
             Thread.sleep(250)
         }
         throw AssertionError("$what: expected $expected, but got $last. Page: ${run("document.body.innerText")}")
+    }
+
+    /** Android gives keys to the window with the focus, which comes later than the page. */
+    private fun waitForFocus() {
+        val end = System.currentTimeMillis() + 60_000
+        var focus = false
+        while (!focus && System.currentTimeMillis() < end) {
+            instrumentation.runOnMainSync {
+                focus = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
+                    .any { it is MainActivity && it.hasWindowFocus() }
+            }
+            if (!focus) Thread.sleep(250)
+        }
+        assertTrue("The app has no focus", focus)
     }
 
     /** Waits for a promise, which evaluateJavascript cannot do. */
@@ -326,6 +345,7 @@ class AppTest {
                 document.body.append(dialog)
             })()""",
         )
+        waitForFocus()
         shell("input keyevent KEYCODE_BACK")
         waitFor("closed dialog", "document.querySelector('[role=dialog]') === null")
         // Then there is nothing left, and only an app in front answers.
@@ -565,6 +585,61 @@ class AppTest {
                 arrayOf("${BackupQueue.IMPORTS}/$title%"),
             )
         }
+    }
+
+    /** Without a job, Android would freeze the app in the background in the middle of a backup. */
+    /** Only then may long work show a notification of its own. Otherwise it holds a job. */
+    @Test
+    fun knowsWhetherItIsOpen() {
+        Server.save(context, origin)
+        fun becomes(open: Boolean) {
+            val end = System.currentTimeMillis() + 30_000
+            while (LongWorker.isAppOpen != open && System.currentTimeMillis() < end) Thread.sleep(100)
+            assertEquals(open, LongWorker.isAppOpen)
+        }
+        open()
+        becomes(true)
+        waitForFocus()
+        // A second screen takes the place of the first one, which closes late.
+        open()
+        waitFor("page", "document.readyState === 'complete'")
+        Thread.sleep(3_000)
+        becomes(true)
+        shell("input keyevent KEYCODE_HOME")
+        becomes(false)
+    }
+
+    @Test
+    fun longWorkHasAJobUntilItEnds() {
+        val jobs = context.getSystemService(JobScheduler::class.java)
+        val mine = { jobs.allPendingJobs.count { it.service.className == KeepRunning::class.java.name } }
+        val none = {
+            val end = System.currentTimeMillis() + 5_000
+            while (mine() > 0 && System.currentTimeMillis() < end) Thread.sleep(100)
+            assertEquals(0, mine())
+        }
+        repeat(2) {
+            val lost = KeepRunning.during(context, -9, JobInfo.NETWORK_TYPE_NONE) {
+                assertEquals(1, mine())
+                it.isLost
+            }
+            assertEquals(false, lost)
+            none()
+        }
+        // An error does not leave the job behind.
+        assertThrows(IllegalStateException::class.java) {
+            KeepRunning.during<Unit>(context, -9, JobInfo.NETWORK_TYPE_NONE) { throw IllegalStateException() }
+        }
+        none()
+        // Android takes it away, as it does after ten minutes. The work hears of it.
+        val lost = KeepRunning.during(context, -9, JobInfo.NETWORK_TYPE_NONE) {
+            jobs.cancel(-9)
+            val end = System.currentTimeMillis() + 5_000
+            while (!it.isLost && System.currentTimeMillis() < end) Thread.sleep(50)
+            it.isLost
+        }
+        assertEquals(true, lost)
+        none()
     }
 
     @Test

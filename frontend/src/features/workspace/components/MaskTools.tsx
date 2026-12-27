@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import Popover from '../../../components/Popover'
 import SegmentedChoice from '../../../components/SegmentedChoice'
 import SwitchRow from '../../../components/SwitchRow'
@@ -35,6 +35,11 @@ type MaskToolsProps = {
 export function MaskTools(props: MaskToolsProps) {
   const { layer, local, disabled, compact, onSlide, sliderEvents } = props
   const [moreShown, setMoreShown] = useState(false)
+  const moreRef = useRef<HTMLDivElement>(null)
+  // On a phone, it is below what can be seen.
+  useEffect(() => {
+    if (moreShown) moreRef.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' })
+  }, [moreShown])
   const at = local.tool?.type === 'mask' ? local.tool.part : null
   const part = at === null ? undefined : layer.mask[at]
   const active = local.tool?.type === 'object' ? 'image' : part?.type
@@ -157,7 +162,11 @@ export function MaskTools(props: MaskToolsProps) {
           />
         </div>
       </div>
-      {compact && moreShown ? more() : null}
+      {compact && moreShown ? (
+        <div ref={moreRef} className="scroll-mt-2 pt-2">
+          {more()}
+        </div>
+      ) : null}
     </div>
   )
 }

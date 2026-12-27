@@ -53,7 +53,8 @@ export function LayersTool(props: LayersToolProps) {
   const toolsOnly = compact && !listWanted && Boolean(layer || finding)
 
   return (
-    <section aria-label={t('Layers')} className="space-y-2 text-text">
+    // On a phone, the tool around it has the same name already.
+    <section aria-label={compact ? undefined : t('Layers')} className="space-y-2 text-text">
       <div className="wide-bar flex items-center gap-2">
         {toolsOnly ? (
           <button

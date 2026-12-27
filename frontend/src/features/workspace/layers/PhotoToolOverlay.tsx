@@ -149,7 +149,8 @@ function ToolHint({
       className="photo-hint"
       style={{
         left: (seen.left + seen.right) / 2,
-        top: seen.top + 12,
+        // The buttons for comparing are at the top.
+        bottom: height - seen.bottom + 12,
         maxWidth: viewer.right - viewer.left - 16,
       }}
     >

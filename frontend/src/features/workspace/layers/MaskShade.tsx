@@ -29,6 +29,8 @@ export function MaskShade({
   const { url, assetId } = source
   const wantedRef = useRef<{ adjustments: QuickFixAdjustments; index: number } | null>(null)
   const runningRef = useRef(false)
+  /** As large as a photo, so it is not made again for each movement. */
+  const imageRef = useRef<ImageData | null>(null)
   const colorRef = useRef(color)
 
   useEffect(() => {
@@ -52,9 +54,11 @@ export function MaskShade({
           )
           const canvas = canvasRef.current
           if (!canvas) break
-          canvas.width = mask.width
-          canvas.height = mask.height
-          const image = new ImageData(mask.width, mask.height)
+          let image = imageRef.current
+          if (image?.width !== mask.width || image.height !== mask.height)
+            image = imageRef.current = new ImageData(mask.width, mask.height)
+          if (canvas.width !== mask.width) canvas.width = mask.width
+          if (canvas.height !== mask.height) canvas.height = mask.height
           const colors = shadeColors(colorRef.current)
           const pixels = new Uint32Array(image.data.buffer)
           for (let at = 0; at < pixels.length; at++) pixels[at] = colors[mask.data[at]]

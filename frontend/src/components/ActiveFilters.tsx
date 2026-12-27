@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useRef, type ReactNode } from 'react'
 import { FilterIcon } from '../features/workspace/components/icons'
 import { t } from '../shared/i18n'
 
@@ -16,12 +16,15 @@ export default function ActiveFilters({
   filters,
   summary,
   onClear,
+  action,
   className = '',
 }: {
   filters: ActiveFilter[]
   /** What is left, for example "4 of 23 photos". */
   summary: string
   onClear: () => void
+  /** What else can be done with these filters. */
+  action?: ReactNode
   className?: string
 }) {
   const clearRef = useRef<HTMLButtonElement>(null)
@@ -54,6 +57,7 @@ export default function ActiveFilters({
           </button>
         ))}
       </div>
+      {action}
       <button
         ref={clearRef}
         type="button"

@@ -82,6 +82,7 @@ import type { ProjectApiResponse } from '../../shared/api/projects'
 import ActionBar, { type BarAction } from '../../components/ActionBar'
 import { MoreIcon, OverflowMenu } from '../../components/OverflowMenu'
 import NoticeBar from '../../components/NoticeBar'
+import NoResults from '../../components/NoResults'
 import EmptyState from '../../components/EmptyState'
 import ImportProgress from './components/ImportProgress'
 import { useImporting } from './importPhotos'
@@ -450,6 +451,7 @@ export default function ImageHubBrowser({
   })
   // Words that are searched by their meaning, or by a photo, cannot be looked up again.
   const albumFilters = meaning.active || alike ? undefined : filtersPayload
+  const [namingAlbum, setNamingAlbum] = useState(false)
   const { data: albums = [] } = useQuery({
     queryKey: ALBUMS_KEY,
     queryFn: fetchAlbums,
@@ -1400,6 +1402,17 @@ export default function ImageHubBrowser({
     setSearch('')
     clearFilters()
   }
+  // With the filters: in their bar, or in the open panel. A phone has room for it only there.
+  const saveAlbumButton =
+    albumFilters && !activeAlbum && !namingAlbum ? (
+      <button
+        type="button"
+        onClick={() => setNamingAlbum(true)}
+        className="btn btn--plain btn--compact whitespace-nowrap"
+      >
+        {t('Save as album…')}
+      </button>
+    ) : null
   const sourceLabel =
     tab === 'all'
       ? (activeAlbum?.name ?? (filters.area ? t('Area on the map') : t('All photos')))
@@ -1609,6 +1622,8 @@ export default function ImageHubBrowser({
             albums={albums}
             active={activeAlbum}
             filters={albumFilters}
+            naming={namingAlbum}
+            onNaming={setNamingAlbum}
             onOpen={(album) => {
               setTab('all')
               setSearch(album?.filters.search ?? '')
@@ -1637,6 +1652,7 @@ export default function ImageHubBrowser({
                   ? `${activeAlbum.name} · ${totalLabel}`
                   : totalLabel
             }
+            action={compact ? null : saveAlbumButton}
             onClear={clearAll}
           />
         )}
@@ -1862,6 +1878,7 @@ export default function ImageHubBrowser({
               ))}
             </div>
             <div className="col-span-full flex flex-wrap items-center justify-end gap-2 empty:hidden">
+              {saveAlbumButton}
               {filterCount ? (
                 <button
                   type="button"
@@ -2071,19 +2088,12 @@ export default function ImageHubBrowser({
                   }
                 />
               ) : filtersPayload || onlyHere ? (
-                message(
-                  <>
-                    <p>{t('No photos match the search and filters.')}</p>
-                    {meaning.available && !meaning.active ? (
-                      <button type="button" onClick={meaning.ask} className="btn btn--primary">
-                        {t('Search by meaning')}
-                      </button>
-                    ) : null}
-                    <button type="button" onClick={clearAll} className="btn btn--plain">
-                      {t('Show all photos')}
-                    </button>
-                  </>
-                )
+                <div className="h-full overflow-auto">
+                  <NoResults
+                    onReset={clearAll}
+                    onSearchMeaning={meaning.available && !meaning.active ? meaning.ask : undefined}
+                  />
+                </div>
               ) : arriving ? (
                 <div className="flex h-full items-center justify-center overflow-auto">
                   <ImportProgress />

@@ -15,8 +15,6 @@ const texts: Texts = {
     'Es sind noch nicht alle Fotos geladen. Passende Fotos erscheinen hier, sobald sie da sind.',
   'No photo has these words. The search by meaning looks at what the photos show.':
     'Kein Foto enthält diese Wörter. Die Suche nach Bedeutung achtet darauf, was auf den Fotos zu sehen ist.',
-  'Your filters hide all photos. Try lowering the minimum rating or clearing the color/type filters.':
-    'Deine Filter blenden alle Fotos aus. Verringere die Mindestbewertung oder entferne die Filter für Farbe und Dateityp.',
   // features/workspace/components/CompareButton.tsx
   'Hold to show the original': 'Gedrückt halten, um das Original zu sehen',
   'Hold to show the original (B)': 'Gedrückt halten, um das Original zu sehen (B)',

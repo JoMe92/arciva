@@ -21,9 +21,7 @@ export default function NoResults({
             ? t('Not all photos are loaded yet. Matching photos appear here as soon as they are.')
             : onSearchMeaning
               ? t('No photo has these words. The search by meaning looks at what the photos show.')
-              : t(
-                  'Your filters hide all photos. Try lowering the minimum rating or clearing the color/type filters.'
-                )}
+              : t('No photos match the search and filters.')}
         </div>
         {onSearchMeaning && !incomplete ? (
           <button type="button" onClick={onSearchMeaning} className="btn btn--primary">

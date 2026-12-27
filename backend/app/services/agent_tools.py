@@ -1095,7 +1095,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         {amount, radius, threshold, masking: 0 to 1, 1 only for edges}, crop {rotation
         in degrees, aspect_ratio, rect {x, y, width, height} as fractions}, geometry
         {vertical, horizontal: -1 to 1, flipVertical, flipHorizontal}, distortion {k1,
-        k2}, look {strength: 0 to 1} of the look a photo has as a step of its own.
+        k2}, look {strength}.
         profile: the look of the camera, only for RAW photos, such as
         fujifilm-classic-chrome or sony-neutral; a wrong name lists all.
         """

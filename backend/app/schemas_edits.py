@@ -640,8 +640,11 @@ class LookStepAdjustments(LayerAdjustments):
 
 
 class LookStep(BaseModel):
-    """A look over the user's own light and color, below the layers. Its values are here,
-    so that the photo stays as it is when the look is changed or deleted."""
+    """A look over the user's own light and color, below the layers.
+
+    Its values are here, so that the photo stays as it is when the look is changed or
+    deleted.
+    """
 
     #: Only to show which one it is: of a saved look, or the name of a built-in one.
     id: Optional[str] = Field(default=None, max_length=80)

@@ -17,9 +17,9 @@ import io.github.jome92.arciva.Server
 import io.github.jome92.arciva.WebCookies
 import io.github.jome92.arciva.backup.BackupLog
 import io.github.jome92.arciva.offline.Offline
+import io.github.jome92.arciva.pageThread
 import java.io.IOException
 import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import org.json.JSONArray
 import org.json.JSONObject
@@ -34,9 +34,9 @@ class LibraryPlugin : Plugin() {
 
     // Plugins share one thread, on which others wait for the network. Rows must not wait for that,
     // nor for a file that is being read.
-    private val rows = Executors.newSingleThreadExecutor()
-    private val files = Executors.newSingleThreadExecutor()
-    private val asking = Executors.newSingleThreadExecutor()
+    private val rows = pageThread()
+    private val files = pageThread()
+    private val asking = pageThread()
     private val later = Handler(Looper.getMainLooper())
     private val told = AtomicBoolean(false)
 

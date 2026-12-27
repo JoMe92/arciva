@@ -21,10 +21,11 @@ import io.github.jome92.arciva.ArcivaApi
 import io.github.jome92.arciva.Server
 import io.github.jome92.arciva.WebCookies
 import io.github.jome92.arciva.offline.Offline
+import io.github.jome92.arciva.pageThread
+import io.github.jome92.arciva.whileOpen
 import io.github.jome92.arciva.text
 import java.io.IOException
 import java.util.UUID
-import java.util.concurrent.Executors
 import org.json.JSONObject
 
 /** Lets the interface show and change the backup of the phone. */
@@ -52,7 +53,7 @@ class BackupPlugin : Plugin() {
 
     // It takes seconds with a large gallery and is asked for again and again. All plugins share
     // one thread, so a change of the user would wait for it there.
-    private val states = Executors.newSingleThreadExecutor()
+    private val states = pageThread()
 
     @PluginMethod
     fun status(call: PluginCall) = states.execute {
@@ -77,13 +78,13 @@ class BackupPlugin : Plugin() {
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q -> "photos-29"
             else -> "photos-26"
         }
-        requestPermissionForAlias(alias, call, "afterPhotos")
+        whileOpen { requestPermissionForAlias(alias, call, "afterPhotos") }
     }
 
     @PermissionCallback
     private fun afterPhotos(call: PluginCall) {
         if (PhoneMedia(context).isPermitted() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            requestPermissionForAlias("notifications", call, "afterNotifications")
+            whileOpen { requestPermissionForAlias("notifications", call, "afterNotifications") }
         } else {
             afterNotifications(call)
         }
@@ -242,10 +243,12 @@ class BackupPlugin : Plugin() {
             .setType("*/*")
             .putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("image/*", "video/*"))
             .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
-        try {
-            startActivityForResult(call, intent, "picked")
-        } catch (_: ActivityNotFoundException) {
-            call.reject("No app of this phone can open it.")
+        whileOpen {
+            try {
+                startActivityForResult(call, intent, "picked")
+            } catch (_: ActivityNotFoundException) {
+                call.reject("No app of this phone can open it.")
+            }
         }
     }
 

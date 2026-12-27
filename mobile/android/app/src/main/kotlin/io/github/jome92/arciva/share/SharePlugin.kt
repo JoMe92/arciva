@@ -7,7 +7,7 @@ import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
-import java.util.concurrent.Executors
+import io.github.jome92.arciva.pageThread
 
 /** Brings photos from the gallery and from other apps to the page that imports them. */
 @CapacitorPlugin(name = "ArcivaShare")
@@ -15,7 +15,7 @@ class SharePlugin : Plugin() {
     private val photos by lazy { SharedPhotos(context) }
 
     /** One after another: whoever asks for the photos waits until they are copied. */
-    private val copies = Executors.newSingleThreadExecutor()
+    private val copies = pageThread()
 
     /** How many could not be copied. Only used one after another. */
     private var failed = 0

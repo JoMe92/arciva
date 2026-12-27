@@ -276,7 +276,7 @@ const texts: Texts = {
   'White {word}': 'Weiß {word}',
   'Marks white places in red and black ones in blue (J)':
     'Markiert weiße Stellen rot und schwarze blau (J)',
-  'Mark in photo': 'Im Foto markieren',
+  'Mark in photo': 'Markieren',
   'Hide the histogram': 'Histogramm ausblenden',
   'Hide (H)': 'Ausblenden (H)',
   // features/workspace/components/ProcessingNotice.tsx

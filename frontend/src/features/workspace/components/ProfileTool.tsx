@@ -8,7 +8,7 @@ import {
   type CameraProfile,
   type Development,
 } from '../../../shared/api/profiles'
-import { t } from '../../../shared/i18n'
+import { fromServer, t } from '../../../shared/i18n'
 import { formatNumber } from '../../../shared/format'
 import LoadFailed from '../../../components/LoadFailed'
 
@@ -121,7 +121,7 @@ export function ProfileTool({
         ]
           .filter(Boolean)
           .join(', ')}
-        title={profile.description}
+        title={fromServer(profile.description)}
         disabled={disabled || isPlaceholderData}
         onClick={() => onChange(id)}
         className={`flex min-w-0 flex-col overflow-hidden rounded-xl border text-left disabled:opacity-60 ${
@@ -201,7 +201,7 @@ export function ProfileTool({
       <p className={noteClasses}>
         {replaced ? null : (
           <>
-            <span className="font-semibold">{shown.name}:</span> {shown.description}.
+            <span className="font-semibold">{shown.name}:</span> {fromServer(shown.description)}.
           </>
         )}
         {data.profiles.some((profile) => !profile.measured)

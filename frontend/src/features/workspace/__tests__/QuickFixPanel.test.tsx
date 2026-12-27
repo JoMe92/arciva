@@ -251,7 +251,6 @@ describe('QuickFixPanel', () => {
             compact={compact}
             hasSelection
             selectionCount={1}
-            onStartCrop={vi.fn()}
             cropping={false}
             quickFixState={state}
             onQuickFixChange={setState}

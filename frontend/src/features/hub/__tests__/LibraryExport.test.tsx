@@ -100,6 +100,9 @@ it('shows camera and exposure, and leads to the date', async () => {
   fireEvent.click(screen.getByRole('button', { name: /Change capture date/ }))
   expect(onChangeDate).toHaveBeenCalled()
 
+  // Nothing is entered here, so "×" is the only way out that has a button (D187).
+  expect(screen.getAllByRole('button', { name: /^(Close|Cancel|Done)/ })).toHaveLength(1)
+
   expect(screen.queryByRole('button', { name: 'Film data' })).toBeNull()
   rerender(dialog(true))
   expect(screen.getByRole('button', { name: 'Film data' })).toBeInTheDocument()

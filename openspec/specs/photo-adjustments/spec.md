@@ -321,7 +321,9 @@ The hue of a color range SHALL be shifted by at most 30 degrees to both sides.
 - **THEN** the shift is 30 degrees
 
 ### Requirement: Automatic corrections that suit the photo
-The app SHALL derive automatic corrections of exposure, white balance and horizon from the photo itself, and SHALL leave parts alone that need no correction or that offer nothing to go by. Other edits and a crop that somebody chose SHALL stay.
+The app SHALL derive automatic corrections of exposure, white balance and horizon from the photo itself, and SHALL leave parts alone that need no correction or that offer nothing to go by. Other edits SHALL stay. A photo SHALL only be straightened if its upright lines, or parallel level ones, clearly say by how much, and by at most 7.5 degrees: the lines of a wall seen from the side, or those that run together because the camera looked up, are not a tilted horizon.
+
+A crop that somebody chose SHALL be replaced only by "Auto" of the crop tool and by "Straighten", for scans of film as for any other photo, and one step SHALL bring it back. "All corrections" and developing a scan SHALL leave it.
 
 #### Scenario: Dark photo
 - **WHEN** a user corrects the exposure of a photo that is too dark
@@ -343,8 +345,20 @@ The tools for exposure, color and crop SHALL offer "Auto" beside their title, on
 - **THEN** "Auto" is there without opening a menu
 
 #### Scenario: Nothing to straighten
-- **WHEN** a user presses "Auto" of the crop tool, and the photo has no tilted horizon or a crop of the user
-- **THEN** the photo stays as it is, and a message says which of both it was
+- **WHEN** a user presses "Auto" of the crop tool, and the photo has no clear lines that are tilted
+- **THEN** the photo and its crop stay as they are, and a message says so
+
+#### Scenario: Straightened photo
+- **WHEN** "Auto" of the crop tool straightens a photo
+- **THEN** a message says by how many degrees, says if it took the place of an own crop, and offers to undo it
+
+#### Scenario: The crop fits
+- **WHEN** a user presses "Auto" of the crop tool, and the photo or the scan has just this crop already
+- **THEN** a message says that the crop fits, and not that nothing was found
+
+#### Scenario: Wall seen from the side
+- **WHEN** a user straightens an upright photo of a house whose rows of windows run to one side
+- **THEN** the photo stays as it is
 
 ### Requirement: Result of an automatic correction
 The app SHALL say what was corrected or that there is nothing to correct, and SHALL undo the correction of all photos in one step.

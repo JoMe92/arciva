@@ -206,6 +206,7 @@ _CANON_STYLES = {
     0x84: "neutral",
     0x85: "faithful",
     0x86: "monochrome",
+    0x87: "auto",
     0x88: "fine detail",
 }
 
@@ -288,6 +289,19 @@ def used_look(metadata: Mapping[str, Any] | None) -> str | None:
         look = _matching(name, _NIKON_USED)
     profile = f"{maker}-{look}"
     return profile if look and profile in PROFILES else None
+
+
+def chose_itself(metadata: Mapping[str, Any] | None) -> bool:
+    """Whether the camera chose a look for every photo, and does not say which one."""
+    maker = _maker(metadata)
+    name = ""
+    if maker == "canon":
+        name = _named(_tag(metadata, "MakerNotes:PictureStyle"), _CANON_STYLES)
+    elif maker == "nikon":
+        name = _tag(
+            metadata, "MakerNotes:PictureControlBase", "MakerNotes:PictureControlName"
+        )
+    return name.lower() == "auto"
 
 
 class OfferedProfile(NamedTuple):

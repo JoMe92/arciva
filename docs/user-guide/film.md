@@ -51,7 +51,7 @@ Or open one of the scans and choose **Develop all … shown** in the tool. Photo
 
 These are the black and the white of the film. Exposure, contrast, temperature and saturation are in **Light** and **Color**, as for any other photo.
 
-A photo that got such values in this tool with an earlier version looks as before. If it has contrast or saturation of this kind, **Remove them** takes them away. **Develop again** finds brightness and colors anew.
+A photo that got such values in this tool with an earlier version looks as before. If it has contrast or saturation of this kind, **Remove contrast and saturation** takes them away. **Develop again** finds brightness and colors anew.
 
 When a photo is developed, **Auto** beside **Crop & Align** crops it to the picture and straightens it. It also replaces a crop of your own. For film that was scanned from the wrong side, mirror the photo there.
 

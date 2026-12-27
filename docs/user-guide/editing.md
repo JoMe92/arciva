@@ -33,7 +33,7 @@ Scans of negatives and slides have one more tool, **Film development**, in the p
 | --- | --- |
 | **Exposure** | Exposure (up to ±4 stops), contrast, highlights, shadows, whites and blacks (the brightest and the darkest tones), and brightness, which leaves black and white as they are. |
 | **Color** | Temperature, tint, vibrance, saturation. |
-| **Crop & Align** | Aspect ratio, frame and angle. The first change, or **Crop photo**, shows the frame on the photo. Drag it, then confirm with `Enter` or **Done**, or cancel with `Esc`. Going on to another part confirms as well. **Auto** straightens the horizon. In a developed scan, it finds the picture and straightens it. |
+| **Crop & Align** | Aspect ratio, frame and angle. The first change, or **Crop photo**, shows the frame on the photo. Drag it, then confirm with `Enter` or **Done**, or cancel with `Esc`. Going on to another part confirms as well. **Auto** straightens the photo by its clear lines, or says that it found none. In a developed scan, it finds the picture and straightens it. Both replace a crop of your own, and **Undo** in the message brings it back. |
 | **Looks** | Finished styles: Vivid, Warm, Faded and Mono, plus your own. You see each on your photo, and choose how strong it is. |
 | **Camera profile** | Only for RAW photos: the look of the camera, on which all other edits build. See [RAW photos](raw.md#choose-a-camera-profile). |
 | **Calibration** | Only for RAW photos: exact colours with a color chart. See [Calibrate a camera](color-profiles.md#calibrate-a-camera). |

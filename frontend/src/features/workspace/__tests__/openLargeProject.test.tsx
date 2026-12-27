@@ -1,7 +1,8 @@
 import { act, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { useEffect } from 'react'
 import ProjectWorkspace from '../ProjectWorkspace'
 import { FIRST_PHOTOS, type AssetListItem } from '../../../shared/api/assets'
 import { openOutbox, outboxState } from '../../../shared/saving/outbox'
@@ -100,6 +101,15 @@ function serve(assetCount: number) {
   )
 }
 
+let browserBack = () => {}
+function BrowserButtons() {
+  const navigate = useNavigate()
+  useEffect(() => {
+    browserBack = () => void navigate(-1)
+  })
+  return null
+}
+
 function open(address = '/projects/p') {
   return render(
     <ThemeProvider>
@@ -107,6 +117,7 @@ function open(address = '/projects/p') {
         client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
       >
         <MemoryRouter initialEntries={[address]}>
+          <BrowserButtons />
           <Routes>
             <Route path="/projects/:id" element={<ProjectWorkspace />} />
           </Routes>
@@ -399,5 +410,11 @@ it('crops a photo on a phone that was not opened in the grid before', async () =
   act(() => void window.dispatchEvent(back))
   expect(back.defaultPrevented).toBe(true)
   await waitFor(() => expect(screen.queryByRole('button', { name: 'Done' })).toBeNull())
-  expect(screen.getByRole('button', { name: 'Crop photo' })).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Crop photo' }))
+  expect(await screen.findByRole('button', { name: 'Done' })).toBeInTheDocument()
+
+  // The browser of a phone goes back to the photos, and nothing of the frame is left.
+  await act(async () => browserBack())
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit' }))
+  expect(await screen.findByRole('button', { name: 'Crop photo' })).toBeInTheDocument()
 })

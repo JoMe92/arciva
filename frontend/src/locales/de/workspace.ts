@@ -333,7 +333,7 @@ const texts: Texts = {
   Flip: 'Umklappen',
   Exposure: 'Belichtung',
   Straighten: 'Begradigen',
-  'Crop & Align': 'Zuschneiden & Ausrichten',
+  'Crop & Align': 'Zuschnitt & Winkel',
   'Noise and color fringes are only for the whole photo.':
     'Rauschen und Farbsäume gibt es nur für das ganze Foto.',
   Looks: 'Looks',
@@ -357,13 +357,18 @@ const texts: Texts = {
   Develop: 'Entwickeln',
   'Your server can develop this photo as soon as it has it.':
     'Dein Server kann dieses Foto entwickeln, sobald er es hat.',
-  'This photo is finished. Only a scan of film needs to be developed.':
-    'Dieses Foto ist fertig. Nur der Scan eines Films muss entwickelt werden.',
+  'Is this a scan? Then develop it here.': 'Ist das ein Scan? Dann entwickle ihn hier.',
   'This photo is finished. There is nothing to develop.':
     'Dieses Foto ist fertig. Hier gibt es nichts zu entwickeln.',
-  'No tilted horizon was found.': 'Es wurde kein schiefer Horizont gefunden.',
-  'Your crop stays. Reset it to let Arciva straighten the photo.':
-    'Dein Zuschnitt bleibt. Setze ihn zurück, damit Arciva das Foto begradigen kann.',
+  'Arciva found no clear lines that are tilted. The photo stays as it is.':
+    'Arciva hat keine deutlichen schiefen Linien gefunden. Das Foto bleibt, wie es ist.',
+  'Straightened by {angle}.': 'Um {angle} begradigt.',
+  'Straightened by {angle}, in place of your crop.':
+    'Um {angle} begradigt, anstelle deines Zuschnitts.',
+  '{n} photo changed.': '{n} Foto geändert.',
+  '{n} photos changed.': '{n} Fotos geändert.',
+  'The others have this development already.': 'Die anderen haben diese Entwicklung schon.',
+  'The camera was set to “Auto”.': 'Die Kamera stand auf „Auto“.',
   'Select a photo to start adjusting it.': 'Wähle ein Foto aus, um es zu bearbeiten.',
   'Undo (Ctrl+Z)': 'Rückgängig (Strg+Z)',
   'Redo (Ctrl+Shift+Z)': 'Wiederholen (Strg+Umschalt+Z)',

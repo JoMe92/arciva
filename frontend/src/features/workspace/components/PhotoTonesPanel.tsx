@@ -199,7 +199,13 @@ export function HistogramBar({
         <LostParts tones={tones} />
         <MarkButton on={marked} onToggle={onMark} />
       </div>
-      {facts ? <p className="px-3 pb-2 text-caption tabular-nums">{facts}</p> : null}
+      {/* Also without them, so that the tools keep their place from photo to photo. */}
+      <p
+        className="min-h-6 truncate px-3 pb-2 text-caption tabular-nums"
+        title={facts ?? undefined}
+      >
+        {facts}
+      </p>
     </div>
   )
 }

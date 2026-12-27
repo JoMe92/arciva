@@ -271,6 +271,8 @@ const texts: Texts = {
   'Use for the whole roll ({n} others)': 'Für die ganze Rolle ({n} weitere Fotos)',
   'Choose a place in the photo that should be white.':
     'Wähle eine Stelle im Foto, die weiß sein soll.',
+  'Choose a place in the photo that should be black: best the clear edge of the film, beside the picture.':
+    'Wähle eine Stelle im Foto, die schwarz sein soll: am besten den klaren Filmrand neben dem Bild.',
   'Choose a place in the photo that should be black.':
     'Wähle eine Stelle im Foto, die schwarz sein soll.',
   Positive: 'Positiv',
@@ -284,7 +286,7 @@ const texts: Texts = {
   'Room in the highlights': 'Spielraum in den Lichtern',
   'This photo still has contrast or saturation from an earlier version of this tool.':
     'Dieses Foto hat noch Kontrast oder Sättigung aus einer früheren Version dieses Werkzeugs.',
-  'Remove them': 'Entfernen',
+  'Remove contrast and saturation': 'Kontrast und Sättigung entfernen',
   'Exposure, contrast and colors follow in “Light” and “Color”.':
     'Belichtung, Kontrast und Farben folgen unter „Licht“ und „Farbe“.',
   'Develop {selectionCount}': '{selectionCount} entwickeln',
@@ -369,6 +371,11 @@ const texts: Texts = {
   '{missed} could not be analysed.{reason}': 'Für {missed} war keine Analyse möglich.{reason}',
   'No edge was found around the picture.': 'Um das Bild herum wurde kein Rand gefunden.',
   'No edges were found.': 'Es wurden keine Ränder gefunden.',
+  'The crop fits already.': 'Der Zuschnitt passt schon.',
+  'The crops fit already.': 'Die Zuschnitte passen schon.',
+  'Cropped to the picture.': 'Auf das Bild zugeschnitten.',
+  'Cropped to the picture, in place of your crop.':
+    'Auf das Bild zugeschnitten, anstelle deines Zuschnitts.',
   // features/workspace/layers/PhotoToolOverlay.tsx
   'Choose a place that becomes white': 'Stelle wählen, die weiß wird',
   'Choose a place that becomes black': 'Stelle wählen, die schwarz wird',

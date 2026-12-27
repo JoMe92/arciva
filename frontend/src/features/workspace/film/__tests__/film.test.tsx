@@ -1,4 +1,4 @@
-import { act, fireEvent, render, renderHook, screen } from '@testing-library/react'
+import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react'
 import { vi } from 'vitest'
 import type { FilmAnalysis } from '../../../../shared/api/assets'
 import type { LocalEdits } from '../../layers/useLocalEdits'
@@ -79,14 +79,17 @@ describe('development', () => {
 })
 
 describe('useFilmDeveloper', () => {
-  const setup = (analyze: (ids: string[]) => Promise<Record<string, FilmAnalysis>>) => {
+  const setup = (
+    analyze: (ids: string[]) => Promise<Record<string, FilmAnalysis>>,
+    states: Record<string, QuickFixState> = {}
+  ) => {
     const apply = vi.fn()
     const notify = vi.fn()
     const pushStep = vi.fn()
     const { result } = renderHook(() =>
       useFilmDeveloper({
         analyze,
-        statesRef: { current: {} },
+        statesRef: { current: states },
         apply,
         inOrder: (task) => void task(),
         notify,
@@ -112,6 +115,26 @@ describe('useFilmDeveloper', () => {
     expect(pushStep).toHaveBeenCalledTimes(1)
     pushStep.mock.calls[0][0].undo()
     expect(apply.mock.calls[1][0]['0'].film).toBeNull()
+  })
+
+  it('tells a crop that fits from a scan without an edge', async () => {
+    const fits = setup(async () => ({ a: found }), { a: developed() })
+    await act(async () => fits.result.current.develop(['a'], 'color', 'frame'))
+    expect(fits.apply).not.toHaveBeenCalled()
+    expect(fits.notify.mock.calls[0][0].message).toBe('The crop fits already.')
+
+    const none = setup(async () => ({ a: { ...found, crop: null } }), { a: developed() })
+    await act(async () => none.result.current.develop(['a'], 'color', 'frame'))
+    expect(none.notify.mock.calls[0][0].message).toBe('No edge was found around the picture.')
+
+    const own = developed()
+    own.crop = { rotation: 0, aspectRatio: null, rect: { x: 0, y: 0, width: 0.5, height: 0.5 } }
+    const cropped = setup(async () => ({ a: found }), { a: own })
+    await act(async () => cropped.result.current.develop(['a'], 'color', 'frame'))
+    const { message, step } = cropped.notify.mock.calls[0][0]
+    expect(message).toBe('Cropped to the picture, in place of your crop.')
+    step.undo()
+    expect(cropped.apply.mock.lastCall![0].a).toEqual(own)
   })
 
   it('says when nothing could be reached', async () => {
@@ -242,6 +265,8 @@ describe('FilmTool', () => {
     const local = { ...props.local, tool: { type: 'film', end: 'black' } } as LocalEdits
     rerender(tool({ ...props, local }))
     expect(button('Pick black')).toHaveAttribute('aria-pressed', 'true')
+    // The hint about the edge stays while it is needed.
+    expect(screen.getByRole('status')).toHaveTextContent(/should be black.*clear edge of the film/)
     unmount()
     expect(props.local.selectTool).toHaveBeenLastCalledWith(null)
   })
@@ -259,14 +284,14 @@ describe('FilmTool', () => {
     const { rerender } = render(tool(toolProps({ state: developed() })))
     const sliders = screen.getAllByRole('slider').map((slider) => slider.getAttribute('aria-label'))
     expect(sliders).toEqual(['Room in the shadows', 'Room in the highlights'])
-    expect(screen.queryByRole('button', { name: 'Remove them' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Remove contrast and saturation' })).toBeNull()
 
     const state = developed({ contrast: 0.4, saturation: 1.3 })
     // They are still stored, and still in the photo.
     expect(quickFixStateFromApi(quickFixStateToPayload(state))?.film).toEqual(state.film)
     const props = toolProps({ state })
     rerender(tool(props))
-    fireEvent.click(button('Remove them'))
+    fireEvent.click(button('Remove contrast and saturation'))
     const [update] = vi.mocked(props.onChange).mock.calls[0]
     expect(update(state).film).toEqual({ ...state.film, contrast: 0, saturation: 1 })
   })
@@ -283,5 +308,17 @@ describe('FilmTool', () => {
     expect(update(props.state!).film).toMatchObject({ profile: 'film-gold-200', temperature: 0.2 })
     fireEvent.click(button('Print style Lab print'))
     expect(screen.getByRole('radio', { name: 'Cinema' })).toBeInTheDocument()
+
+    // Tab stops once in each group, and the arrow keys choose.
+    const films = within(screen.getByRole('radiogroup', { name: 'Film' })).getAllByRole('radio')
+    expect(films.map((film) => film.tabIndex)).toEqual([0, ...films.slice(1).map(() => -1)])
+    films[0].focus()
+    fireEvent.keyDown(films[0], { key: 'ArrowRight' })
+    expect(films[1]).toHaveFocus()
+    expect(props.onChange).toHaveBeenCalledTimes(2)
+    fireEvent.keyDown(films[1], { key: 'ArrowLeft' })
+    fireEvent.keyDown(films[0], { key: 'ArrowUp' })
+    expect(films.at(-1)).toHaveFocus()
+    expect(screen.getByRole('radio', { name: 'Lab print' })).toHaveAttribute('tabindex', '0')
   })
 })

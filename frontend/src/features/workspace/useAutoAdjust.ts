@@ -1,12 +1,8 @@
 import { useCallback, useRef, type RefObject } from 'react'
 import { countLabel } from '../hub/utils'
 import type { SuggestedAdjustments } from '../../shared/api/assets'
-import { correctedParts, withSuggestion, type QuickFixAction } from './autoActions'
-import {
-  createDefaultQuickFixState,
-  isQuickFixGroupDefault,
-  type QuickFixState,
-} from './quickFixState'
+import { correctedParts, isUncropped, withSuggestion, type QuickFixAction } from './autoActions'
+import { createDefaultQuickFixState, type QuickFixState } from './quickFixState'
 import { t } from '../../shared/i18n'
 import { formatNumber } from '../../shared/format'
 
@@ -94,17 +90,14 @@ export function useAutoAdjust({
         const which = one ? t('The photo') : countLabel(missed)
         notify({ message: t('{which} could not be analysed.{reason}', { which, reason }) })
       } else if (!count) {
-        const cropped = ids.some(
-          (id) => statesRef.current[id] && !isQuickFixGroupDefault(statesRef.current[id], 'crop')
-        )
         notify({
           message: !one
             ? t('There is nothing to correct in these photos.')
             : action !== 'auto_crop'
               ? t('There is nothing to correct in this photo.')
-              : cropped
-                ? t('Your crop stays. Reset it to let Arciva straighten the photo.')
-                : t('No tilted horizon was found.'),
+              : found[ids[0]].crop
+                ? t('The crop fits already.')
+                : t('Arciva found no clear lines that are tilted. The photo stays as it is.'),
         })
       } else if (!one) {
         const rest = ids.length - count - missed
@@ -114,6 +107,16 @@ export function useAutoAdjust({
           : ''
         notify({
           message: t('{value} corrected.', { value: countLabel(count) }) + others + left + unsaved,
+          step,
+        })
+      } else if (action === 'auto_crop') {
+        // It can go wrong, and an own crop is gone, so "Undo" is beside it.
+        const [id] = Object.keys(after)
+        const angle = `${formatNumber(Math.abs(after[id].crop.rotation), 1)}°`
+        notify({
+          message: isUncropped(before[id])
+            ? t('Straightened by {angle}.', { angle })
+            : t('Straightened by {angle}, in place of your crop.', { angle }),
           step,
         })
       } else if (!quiet) {

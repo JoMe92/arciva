@@ -1,5 +1,5 @@
 import SwitchRow from '../../../components/SwitchRow'
-import React, { memo, useMemo, useState } from 'react'
+import React, { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   ActiveGroupContext,
   ChangedGroupsContext,
@@ -18,6 +18,7 @@ import {
   resetQuickFixGroup,
   unfocusLayer,
 } from '../quickFixState'
+import { CropBar } from './CropControls'
 import { EditActions, UndoIcon } from './EditActions'
 import {
   isLayerTool,
@@ -193,6 +194,12 @@ function QuickFixPanelComponent({
   const tools = offered.filter((tool) => tool.tab === tab)
   const stacked = isStacked(tab)
   const tool = (tools.find(({ title }) => title === chosenTools[tab]) ?? tools[0]).title
+  const panelRef = useRef<HTMLDivElement>(null)
+  const photoId = photo?.id
+  // What somebody reads next begins at the top, before the browser draws it.
+  useLayoutEffect(() => {
+    if (panelRef.current) panelRef.current.scrollTop = 0
+  }, [tab, tool, photoId])
   const onAuto = onLayer ? undefined : onAutoPhoto
   const chooseTool = (title: string, button: HTMLElement) => {
     if (inCrop && title !== tool) crop?.onDone()
@@ -328,6 +335,7 @@ function QuickFixPanelComponent({
 
   const panel = (
     <div
+      ref={panelRef}
       id={TOOLS_ID}
       className={`flex flex-1 min-h-0 flex-col overflow-y-auto overflow-x-hidden ${
         compact ? 'gap-3 px-1 py-3' : ''
@@ -399,6 +407,16 @@ function QuickFixPanelComponent({
     </div>
   )
 
+  const cropBar =
+    crop && (inCrop || (tab === 'crop' && !onLayer && (!compact || tool === t('Crop & Align')))) ? (
+      <CropBar
+        {...crop}
+        active={inCrop}
+        disabled={controlsDisabled}
+        cropped={!isQuickFixGroupDefault(quickFix, 'crop')}
+      />
+    ) : null
+
   const changedTools = TOOLS.filter(
     ({ group }) => group && quickFixState && !isQuickFixGroupDefault(displayedState, group)
   )
@@ -458,6 +476,7 @@ function QuickFixPanelComponent({
         ) : null}
         <div className="flex-shrink-0 px-2 py-2">{tabBar}</div>
         {panel}
+        {cropBar}
       </div>
     )
 
@@ -503,6 +522,7 @@ function QuickFixPanelComponent({
       <ActiveGroupContext.Provider value={stacked ? null : tool}>
         {panel}
       </ActiveGroupContext.Provider>
+      {cropBar}
     </div>
   )
 }

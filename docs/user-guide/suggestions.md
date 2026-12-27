@@ -31,6 +31,8 @@ Arciva measures the brightness, the colours and the lines of a photo and suggest
 
 The result is ordinary slider values in the **Edit** tab. Change them as you like. If Arciva finds nothing to improve, it leaves the photo alone.
 
+**Straighten** goes by upright walls, posts and horizons, and turns a photo by at most 7.5 degrees. If the lines contradict each other, as in a view up a tower, it changes nothing. A crop of your own is replaced by **Straighten**, and stays with **All corrections**.
+
 Automatic corrections do not know what you intended. A silhouette or a foggy morning may become too bright. Use **Undo** in that case.
 
 ## Best of similar photos

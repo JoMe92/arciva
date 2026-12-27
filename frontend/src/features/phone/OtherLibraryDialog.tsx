@@ -5,16 +5,21 @@ import { countPhotos } from '../../shared/countPhotos'
 import { count, t } from '../../shared/i18n'
 import { useLibraryAction } from './usePhoneLibrary'
 
-/** Asks what happens with a library that this phone had with another server. */
+/**
+ * Asks what happens with a library that this phone had with another server. With `email`, the user
+ * has looked for one of another login, and there is nothing to decide about.
+ */
 export default function OtherLibraryDialog({
   library,
+  email,
   onClose,
 }: {
   library: OtherLibrary
+  email?: string
   onClose: () => void
 }) {
   const settle = useLibraryAction((take: boolean) =>
-    (take ? takeOverLibrary : leaveLibrary)(library.scope)
+    take ? takeOverLibrary(library.scope, email) : leaveLibrary(library.scope)
   )
   const answer = (take: boolean) => settle.mutate(take, { onSuccess: onClose })
   return createPortal(
@@ -28,10 +33,10 @@ export default function OtherLibraryDialog({
           <button
             type="button"
             disabled={settle.isPending}
-            onClick={() => answer(false)}
+            onClick={() => (email ? onClose() : answer(false))}
             className="btn btn--secondary"
           >
-            {t('Begin empty')}
+            {email ? t('Cancel') : t('Begin empty')}
           </button>
           <button
             type="button"
@@ -61,10 +66,12 @@ export default function OtherLibraryDialog({
           <strong>{t('Take over')}</strong>:{' '}
           {t('Projects, stars and edits are copied, and go to this server with the photos.')}
         </p>
-        <p>
-          <strong>{t('Begin empty')}</strong>:{' '}
-          {t('They stay locked on this phone. You can still take them over under “This phone”.')}
-        </p>
+        {email ? null : (
+          <p>
+            <strong>{t('Begin empty')}</strong>:{' '}
+            {t('They stay locked on this phone. You can still take them over under “This phone”.')}
+          </p>
+        )}
         {settle.error ? (
           <p role="alert" className="field-error">
             {settle.error.message}

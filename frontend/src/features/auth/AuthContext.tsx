@@ -46,7 +46,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     authApi
       .me()
       .then(async (current) => {
-        await openLibrary(current.id)
+        await openLibrary(current.id, current.email)
         if (active) {
           setUser(current)
         }
@@ -73,7 +73,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       async (current) => {
         // The app ended in the middle of a login. What it kept is that of the account before.
         if (user?.id !== current.id) await keepFor(current.id)
-        await openLibrary(current.id)
+        await openLibrary(current.id, current.email)
         if (user && user.id !== current.id) queryClient.clear()
         setUser(current)
       },
@@ -107,7 +107,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     async (email: string, password: string, code?: string) => {
       const nextUser = await authApi.login({ email: normalizeEmail(email), password, code })
       await keepFor(nextUser.id)
-      await openLibrary(nextUser.id)
+      await openLibrary(nextUser.id, nextUser.email)
       queryClient.clear()
       setUser(nextUser)
     },
@@ -122,7 +122,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setup_code: setupCode,
       })
       await keepFor(nextUser.id)
-      await openLibrary(nextUser.id)
+      await openLibrary(nextUser.id, nextUser.email)
       queryClient.clear()
       setUser(nextUser)
     },

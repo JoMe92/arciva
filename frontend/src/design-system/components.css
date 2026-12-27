@@ -873,7 +873,7 @@
     }
 
     .histogram-bar__curves {
-      width: 7rem;
+      width: 0;
       height: auto;
       min-height: 100%;
       flex: 1;
@@ -881,7 +881,8 @@
 
     .histogram-bar__values {
       flex-wrap: wrap;
-      flex: 0 1 10.5rem;
+      flex: none;
+      width: 12rem;
       column-gap: 0.5rem;
       padding: 0.25rem 0.625rem 0;
       row-gap: 0;

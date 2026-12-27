@@ -87,7 +87,8 @@ function MaskTools(props: MaskToolsProps) {
           </button>
         ))}
       </div>
-      <div className="flex items-center justify-between gap-1">
+      {/* Longer words, as in German, need a second line in a narrow panel. */}
+      <div className="flex flex-wrap items-center justify-between gap-1">
         <ViewSegments
           label={t('What the tools do')}
           options={[
@@ -97,44 +98,46 @@ function MaskTools(props: MaskToolsProps) {
           value={local.erase ? 'remove' : 'add'}
           onChange={(value) => local.setRemoving(value === 'remove')}
         />
-        <button
-          type="button"
-          disabled={!layer.mask.length}
-          aria-pressed={local.showMask}
-          aria-keyshortcuts="M"
-          title={t('Covers the photo in a color where the layer applies (M)')}
-          onClick={() => local.toggleMask(!local.showMask)}
-          className="btn btn--plain btn--compact px-2 aria-pressed:bg-surface-muted"
-        >
-          <span
-            aria-hidden="true"
-            className="h-3 w-3 flex-shrink-0 rounded-full border-2"
-            style={{
-              borderColor: `rgb(${color.join(' ')})`,
-              background: local.showMask ? `rgb(${color.join(' ')})` : undefined,
-            }}
-          />
-          {t('Show mask')}
-        </button>
-        {compact ? (
+        <div className="flex flex-auto items-center justify-between gap-1">
           <button
             type="button"
-            aria-expanded={moreShown}
-            onClick={() => setMoreShown(!moreShown)}
-            className="btn btn--plain btn--compact px-2 aria-expanded:bg-surface-muted"
+            disabled={!layer.mask.length}
+            aria-pressed={local.showMask}
+            aria-keyshortcuts="M"
+            title={t('Covers the photo in a color where the layer applies (M)')}
+            onClick={() => local.toggleMask(!local.showMask)}
+            className="btn btn--plain btn--compact px-2 aria-pressed:bg-surface-muted"
           >
-            {t('More')}
+            <span
+              aria-hidden="true"
+              className="h-3 w-3 flex-shrink-0 rounded-full border-2"
+              style={{
+                borderColor: `rgb(${color.join(' ')})`,
+                background: local.showMask ? `rgb(${color.join(' ')})` : undefined,
+              }}
+            />
+            {t('Show mask')}
           </button>
-        ) : (
-          <Popover
-            label={t('More for the mask')}
-            name={t('More for the mask')}
-            button={t('More')}
-            className="btn btn--plain btn--compact px-2"
-          >
-            {more}
-          </Popover>
-        )}
+          {compact ? (
+            <button
+              type="button"
+              aria-expanded={moreShown}
+              onClick={() => setMoreShown(!moreShown)}
+              className="btn btn--plain btn--compact px-2 aria-expanded:bg-surface-muted"
+            >
+              {t('More')}
+            </button>
+          ) : (
+            <Popover
+              label={t('More for the mask')}
+              name={t('More for the mask')}
+              button={t('More')}
+              className="btn btn--plain btn--compact px-2"
+            >
+              {more}
+            </Popover>
+          )}
+        </div>
       </div>
       <div className="layer-controls">
         {part?.type === 'image' ? <ObjectReach {...{ local, disabled }} /> : null}

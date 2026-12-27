@@ -39,6 +39,8 @@ export type PhotoProfiles = {
   camera: string | null
   /** The look the camera was set to. */
   used: string | null
+  /** The camera chose the look by itself, and does not say which. Unknown to older servers. */
+  automatic?: boolean
   /** The standard profile comes first. */
   profiles: CameraProfile[]
 }

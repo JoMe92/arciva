@@ -90,7 +90,7 @@ Developing SHALL crop a scan to the picture, without holder, light around the fi
 
 #### Scenario: Ask for it
 - **WHEN** a user presses "Auto" of the crop tool on a developed scan
-- **THEN** the photo is cropped to the picture and straightened, also in place of an own crop, or a message says that no edge was found
+- **THEN** the photo is cropped to the picture and straightened, also in place of an own crop, or a message says that the crop fits already or that no edge was found
 
 ### Requirement: Development profiles
 Users SHALL be able to choose which film a photo looks like, or how it is printed, from pictures of the open photo with each profile. Films with known names SHALL come first, and print styles SHALL be told apart from them. Negatives in color, positives, and black and white film SHALL have films of their own. It SHALL say that they are approximations and not made by the makers of the films. The sliders SHALL stay when the profile changes. The values of a profile SHALL be stored with the photo, so that a later version of Arciva does not change it.
@@ -116,7 +116,7 @@ Users SHALL be able to pick the place of the scan that becomes black or white, a
 
 #### Scenario: Contrast from an earlier version
 - **WHEN** a user opens a photo that got contrast in the film tool of an earlier version
-- **THEN** the photo looks as before, and "Remove them" takes this contrast away as one step to undo
+- **THEN** the photo looks as before, and "Remove contrast and saturation" takes this contrast away as one step to undo
 
 ### Requirement: Compare with the scan
 Comparing SHALL show a developed photo as the scan it was made from, like any photo without its edits.

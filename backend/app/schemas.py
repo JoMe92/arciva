@@ -2475,6 +2475,8 @@ class PhotoProfilesOut(BaseModel):
     camera: Optional[str] = None
     #: The look the camera was set to.
     used: Optional[str] = None
+    #: The camera chose the look by itself, and does not say which one.
+    automatic: bool = False
     #: The standard comes first.
     profiles: List[CameraProfileOut]
 

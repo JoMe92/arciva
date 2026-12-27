@@ -15,7 +15,7 @@ function NothingToDevelop() {
       {photo.onPhone
         ? t('Your server can develop this photo as soon as it has it.')
         : hasFilm
-          ? t('This photo is finished. Only a scan of film needs to be developed.')
+          ? t('Is this a scan? Then develop it here.')
           : t('This photo is finished. There is nothing to develop.')}
     </p>
   )

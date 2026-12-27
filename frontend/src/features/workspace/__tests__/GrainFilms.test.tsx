@@ -85,7 +85,7 @@ describe('the library of grain', () => {
     expect(pressed()).toEqual(['None'])
     press('Portrait 400')
     const { seed, ...grain } = state.grain
-    expect(grain).toEqual({ amount: 0.5, size: 'medium', profile: 'neg-portrait-400' })
+    expect(grain).toEqual({ amount: 0.35, size: 'medium', profile: 'neg-portrait-400' })
     expect(seed).toEqual(expect.any(Number))
     update()
     expect(pressed()).toEqual(['Portrait 400'])

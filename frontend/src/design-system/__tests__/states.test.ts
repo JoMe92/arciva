@@ -131,6 +131,8 @@ describe('waiting', () => {
       // The button for more of them.
       'features/hub/components/ProjectList.tsx': 1,
       'features/workspace/components/InspectorPanel.tsx': 1,
+      // A line beside the button that zooms, while the tool stays usable.
+      'features/workspace/grain/GrainFilms.tsx': 1,
       // How much of a long list is there.
       'features/workspace/components/LoadingPhotos.tsx': 1,
       'features/workspace/components/MobileComponents.tsx': 1,

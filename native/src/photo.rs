@@ -620,18 +620,20 @@ impl Finished {
         let (to_width, to_height) = (side(part_width), side(part_height));
         let grained = grain
             .map(|grain| {
-                let (x, y) = (left.floor(), top.floor());
-                let end = |value: f64, size: u32| (value.ceil() as u32).min(size);
+                // The filter also reads pixels around the part.
+                let around = (3.0 / scale).ceil() + 1.0;
+                let start = |value: f64| (value - around).max(0.0) as u32;
+                let end = |value: f64, size: u32| ((value + around).ceil() as u32).min(size);
+                let (x, y) = (start(left), start(top));
                 let right = end(left + part_width, width);
                 let bottom = end(top + part_height, height);
-                let (x, y) = (x as u32, y as u32);
-                self.with_grain(grain, [x, y, right - x, bottom - y])
+                let cut = self.with_grain(grain, [x, y, right - x, bottom - y])?;
+                Ok::<_, String>((cut, left - x as f64, top - y as f64))
             })
             .transpose()?;
-        let source = grained.as_ref().unwrap_or(&self.image);
-        let (left, top) = match grained {
-            Some(_) => (left.fract(), top.fract()),
-            None => (left, top),
+        let (source, left, top) = match &grained {
+            Some((cut, left, top)) => (cut, *left, *top),
+            None => (&self.image, left, top),
         };
         let source = ImageRef::new(
             source.width(),
@@ -1019,8 +1021,15 @@ mod tests {
             ([0.9, 0.9, 0.3, 0.3], 630),
         ] {
             let expected = whole.region(part, width, None).unwrap();
-            assert!(expected == plain.region(part, width, Some(grain)).unwrap());
-            assert!(expected != plain.region(part, width, None).unwrap());
+            let furthest = |grain| {
+                let pixels = |jpeg: &[u8]| decode(jpeg).unwrap().image.into_rgb8().into_raw();
+                let found = pixels(&plain.region(part, width, grain).unwrap());
+                let pairs = pixels(&expected).into_iter().zip(found);
+                pairs.map(|(a, b)| a.abs_diff(b)).max().unwrap()
+            };
+            // The place in the cut is rounded in another way than that in the photo.
+            assert!(furthest(Some(grain)) <= 3);
+            assert!(furthest(None) > 20);
         }
         assert!(plain.region([0.0, 0.0, 1.0, 1.0], 630, Some("{")).is_err());
     }

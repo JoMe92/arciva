@@ -17,7 +17,7 @@ import { FILM_GROUPS, filmOf, GRAIN_FILMS, grainName, SIMPLE_SIZES, type FilmGro
 import { useGrainPart, useGrainSamples } from './useGrainSamples'
 
 /** What a film gets if the photo had no grain. */
-const START_AMOUNT = 0.5
+const START_AMOUNT = 0.35
 
 type Group = FilmGroup | 'simple'
 const GROUPS: { value: Group; label: string }[] = [

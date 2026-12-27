@@ -52,7 +52,7 @@ beforeEach(() => {
     nativePromise: async (plugin: string, method: string, options: Record<string, unknown>) => {
       if (plugin !== 'ArcivaBackup') return {}
       calls.push([method, options])
-      return status
+      return method === 'saveRule' ? { id: options.id ?? 'r2' } : status
     },
   }
   vi.stubGlobal(
@@ -214,19 +214,33 @@ it('says what to do if the user does not allow the photos', async () => {
 })
 
 it('starts the first backup of a new rule as a transfer of its own', async () => {
-  const answer = (app.Capacitor as { nativePromise: (...args: unknown[]) => unknown }).nativePromise
-  Object.assign(app.Capacitor as object, {
-    nativePromise: (plugin: string, method: string, options: object) => {
-      if (method === 'saveRule')
-        status = { ...status, rules: [rule(), rule({ id: 'r2', albums: ['2'], waiting: 3 })] }
-      return answer(plugin, method, options)
-    },
-  })
   show()
   fireEvent.click(await screen.findByRole('button', { name: 'Add rule' }))
   fireEvent.click(screen.getByRole('checkbox', { name: /Screenshots/ }))
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(calls).toContainEqual(['run', { rule: 'r2' }]))
+})
+
+it('closes the dialog of a rule without waiting for the count of its photos', async () => {
+  show()
+  fireEvent.click(await screen.findByRole('button', { name: 'Add rule' }))
+  // The gallery is large: from now on, the state does not come.
+  const answer = (app.Capacitor as { nativePromise: (...args: unknown[]) => unknown }).nativePromise
+  Object.assign(app.Capacitor as object, {
+    nativePromise: (plugin: string, method: string, options: { brief?: boolean }) =>
+      method === 'saveRule' || options.brief
+        ? answer(plugin, method, options)
+        : new Promise(() => {}),
+  })
+  fireEvent.click(screen.getByRole('checkbox', { name: /Camera/ }))
+  fireEvent.click(screen.getByRole('checkbox', { name: /Screenshots/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  // It is there at once, and the other rule has lost its album.
+  expect(screen.getByRole('region', { name: 'Only back up' })).toHaveTextContent(
+    'Camera, Screenshots'
+  )
+  expect(screen.getByRole('region', { name: 'Everyday' })).toHaveTextContent('No album')
 })
 
 const anotherAccount = () => {

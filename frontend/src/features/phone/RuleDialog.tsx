@@ -3,9 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import ModalShell from '../../components/modals/ModalShell'
 import { listProjects } from '../../shared/api/projects'
 import {
-  addRule,
   fetchBackup,
-  saveRule,
   type BackupAlbum,
   type BackupRule,
   type BackupStatus,
@@ -14,7 +12,7 @@ import { newId } from '../../shared/newId'
 import { formatDate, formatNumber } from '../../shared/format'
 import { t } from '../../shared/i18n'
 import { problems } from './problems'
-import { useBackupChange, withPermission } from './useBackup'
+import { useBackupChange, useSaveRule, withPermission } from './useBackup'
 import { ruleTitle } from './waits'
 
 const LIBRARY = ''
@@ -36,7 +34,7 @@ export default function RuleDialog({
   /** The project that the user comes from. It cannot be chosen then. */
   project?: { id: string; title: string }
   onClose: () => void
-  onSaved?: (status: BackupStatus) => void
+  onSaved?: () => void
 }) {
   const albums = status.albums ?? []
   const others = (status.rules ?? []).filter(({ id }) => id !== rule?.id)
@@ -58,7 +56,7 @@ export default function RuleDialog({
     queryFn: listProjects,
     enabled: !given,
   })
-  const save = useBackupChange()
+  const save = useSaveRule(problems()['not-permitted'])
   const permission = useBackupChange()
 
   const { permitted } = status
@@ -94,13 +92,10 @@ export default function RuleDialog({
       from: onlyNew ? (rule?.from ?? startOfToday()) : null,
     }
     save.mutate(
-      withPermission(
-        () => (rule ? saveRule({ id: rule.id, ...choice }) : addRule(choice, status.rules ?? [])),
-        problems()['not-permitted']
-      ),
+      { ...choice, ...(rule && { id: rule.id }) },
       {
-        onSuccess: (saved) => {
-          onSaved?.(saved)
+        onSuccess: () => {
+          onSaved?.()
           onClose()
         },
       }

@@ -10,6 +10,8 @@ import android.os.Build
 import android.provider.MediaStore
 import android.provider.MediaStore.Files.FileColumns
 import android.provider.MediaStore.MediaColumns
+import android.content.ContentResolver
+import android.os.Bundle
 import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import io.github.jome92.arciva.library.Spot
@@ -79,6 +81,21 @@ class PhoneMedia(private val context: Context) {
         buildSet { while (row.moveToNext()) add(row.getLong(0)) }
     }
 
+    /** The albums of the camera, without reading every photo. */
+    fun cameraAlbums(): Set<String> {
+        val withPath = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+        val columns = listOfNotNull(BUCKET_ID, BUCKET_NAME, MediaColumns.RELATIVE_PATH.takeIf { withPath })
+        return files(columns.toTypedArray(), "", null, oneOfEach = columns)?.use { row ->
+            buildSet {
+                while (row.moveToNext()) {
+                    val name = row.getString(1) ?: "Phone"
+                    val folder = if (withPath) row.getString(2)?.trim('/')?.ifEmpty { null } else name
+                    if (BackupQueue.isCamera(folder, name)) add(row.getString(0) ?: "")
+                }
+            }
+        }.orEmpty()
+    }
+
     private fun query(only: String): List<PhonePhoto>? {
         val withPath = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
         val columns = listOfNotNull(
@@ -137,16 +154,24 @@ class PhoneMedia(private val context: Context) {
         return photos
     }
 
-    private fun files(columns: Array<String>, only: String, order: String?): Cursor? = context.contentResolver.query(
-        MediaStore.Files.getContentUri("external"),
-        columns,
+    /** `oneOfEach` leaves out rows with the same values. Before Android 11, all rows come. */
+    private fun files(columns: Array<String>, only: String, order: String?, oneOfEach: List<String> = emptyList()): Cursor? {
         // Android does not know every RAW format as an image.
-        "(${FileColumns.MEDIA_TYPE} IN (?, ?)" +
+        val where = "(${FileColumns.MEDIA_TYPE} IN (?, ?)" +
             (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) " OR ${MediaColumns.RELATIVE_PATH} LIKE '${BackupQueue.IMPORTS}/%'" else "") +
-            ") AND ${MediaColumns.SIZE} > 0$only",
-        arrayOf("${FileColumns.MEDIA_TYPE_IMAGE}", "${FileColumns.MEDIA_TYPE_VIDEO}"),
-        order,
-    )
+            ") AND ${MediaColumns.SIZE} > 0$only"
+        val types = arrayOf("${FileColumns.MEDIA_TYPE_IMAGE}", "${FileColumns.MEDIA_TYPE_VIDEO}")
+        val all = MediaStore.Files.getContentUri("external")
+        if (oneOfEach.isEmpty() || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            return context.contentResolver.query(all, columns, where, types, order)
+        }
+        val how = Bundle().apply {
+            putString(ContentResolver.QUERY_ARG_SQL_SELECTION, where)
+            putStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, types)
+            putString(ContentResolver.QUERY_ARG_SQL_GROUP_BY, oneOfEach.joinToString())
+        }
+        return context.contentResolver.query(all, columns, how, null)
+    }
 
     companion object {
         // Older versions of Android have these columns as well, only without a name for them.

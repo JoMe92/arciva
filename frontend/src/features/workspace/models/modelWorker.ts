@@ -10,14 +10,17 @@ export type ModelJob =
       /** Names the photo, whose content is only looked at once. */
       photo: string
       image: ImageData
+      /** Without any, the photo is only looked at, which takes longest. */
       points: ObjectPoint[]
     }
   /** Fills the transparent places. */
   | { type: 'fill'; image: ImageData }
+  /** Opens what `fill` needs, before somebody has painted. */
+  | { type: 'open' }
 export type ModelRequest = { id: number; job: ModelJob; urls: Record<string, string> }
 export type ModelAnswer =
   | { id: number; type: 'loading'; done: number }
-  | { id: number; type: 'result'; result: FoundObject | Uint8Array }
+  | { id: number; type: 'result'; result: FoundObject | Uint8Array | null }
   | { id: number; type: 'error'; message: string }
 
 const scope = self as unknown as DedicatedWorkerGlobalScope
@@ -116,13 +119,14 @@ async function find(
   { photo, image, points }: Extract<ModelJob, { type: 'find' }>,
   urls: Record<string, string>,
   loading: Loading
-): Promise<FoundObject> {
+): Promise<FoundObject | null> {
   await checkGpu(true)
   if (seen?.photo !== photo) {
     const encoder = await session('vision_encoder_fp16.onnx', urls, loading)
     seen = { photo, embeddings: await encoder.run({ pixel_values: stretched(image) }) }
   }
   const decoder = await session('prompt_encoder_mask_decoder_fp16.onnx', urls, () => undefined)
+  if (!points.length) return null
   const places = Float32Array.from(points.flatMap(({ x, y }) => [x * SIDE, y * SIDE]))
   const labels = BigInt64Array.from(points, ({ keep }) => (keep ? 1n : 0n))
   const { iou_scores, pred_masks } = await decoder.run({
@@ -146,8 +150,13 @@ async function find(
   }
 }
 
-async function fill(image: ImageData, urls: Record<string, string>, loading: Loading) {
+async function openFill(urls: Record<string, string>, loading: Loading) {
   await checkGpu(false)
+  return session('migan.onnx', urls, loading)
+}
+
+async function fill(image: ImageData, urls: Record<string, string>, loading: Loading) {
+  const model = await openFill(urls, loading)
   const { data, width, height } = image
   const count = width * height
   const colors = new Uint8Array(3 * count)
@@ -156,7 +165,6 @@ async function fill(image: ImageData, urls: Record<string, string>, loading: Loa
     for (let color = 0; color < 3; color++) colors[color * count + at] = data[at * 4 + color]
     keep[at] = data[at * 4 + 3] < 128 ? 0 : 255
   }
-  const model = await session('migan.onnx', urls, loading)
   const { result } = await model.run({
     image: new ort.Tensor('uint8', colors, [1, 3, height, width]),
     mask: new ort.Tensor('uint8', keep, [1, 1, height, width]),
@@ -169,15 +177,20 @@ async function fill(image: ImageData, urls: Record<string, string>, loading: Loa
   return pixels
 }
 
+async function run(job: ModelJob, urls: Record<string, string>, loading: Loading) {
+  if (job.type === 'find') return find(job, urls, loading)
+  if (job.type === 'fill') return fill(job.image, urls, loading)
+  await openFill(urls, loading)
+  return null
+}
+
 let queue: Promise<unknown> = Promise.resolve()
 scope.onmessage = ({ data: { id, job, urls } }: MessageEvent<ModelRequest>) => {
   const send = (answer: ModelAnswer) => scope.postMessage(answer)
   const loading: Loading = (done) => send({ id, type: 'loading', done })
   queue = queue.then(async () => {
     try {
-      const result =
-        job.type === 'find' ? await find(job, urls, loading) : await fill(job.image, urls, loading)
-      send({ id, type: 'result', result })
+      send({ id, type: 'result', result: await run(job, urls, loading) })
     } catch (error) {
       send({ id, type: 'error', message: error instanceof Error ? error.message : String(error) })
     }

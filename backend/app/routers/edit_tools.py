@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
 from ..db import get_db
+from ..leaving import unless_left
 from ..middleware import STREAMED
 from ..security import get_current_user
 from ..services import derivatives, edit_images, edit_models, object_tools, selections
@@ -115,6 +116,7 @@ async def view_mask(
 async def find_object(
     asset_id: UUID,
     body: schemas.FindObjectIn,
+    request: Request,
     db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ):
@@ -122,12 +124,30 @@ async def find_object(
     key, preview = await _preview_of(db, asset_id, user)
     points = [(point.x, point.y, point.keep) for point in body.points]
     try:
-        scores, masks = await object_tools.find_object(key, preview, points)
+        scores, masks = await unless_left(
+            request, object_tools.find_object(key, preview, points)
+        )
     except edit_models.ModelUnavailable:
         raise HTTPException(503, _NOT_LOADED) from None
     return schemas.FoundObjectOut(
         scores=scores, masks=[base64.b64encode(mask).decode() for mask in masks]
     )
+
+
+@router.post("/assets/{asset_id}/objects/prepare", status_code=204)
+async def prepare_objects(
+    asset_id: UUID,
+    request: Request,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    user: models.User = Depends(get_current_user),
+) -> None:
+    """Looks at a photo as soon as somebody wants to choose an object in it, so that the
+    first one is found as fast as the next ones."""
+    key, preview = await _preview_of(db, asset_id, user)
+    try:
+        await unless_left(request, object_tools.look_at(key, preview))
+    except edit_models.ModelUnavailable:
+        raise HTTPException(503, _NOT_LOADED) from None
 
 
 @router.post(
@@ -149,7 +169,7 @@ async def fill(request: Request):
         if len(data) > object_tools.MAX_FILL_BYTES:
             raise HTTPException(413, "The image is too large.")
     try:
-        png = await object_tools.fill(bytes(data))
+        png = await unless_left(request, object_tools.fill(bytes(data)))
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from None
     except edit_models.ModelUnavailable:

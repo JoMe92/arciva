@@ -1,16 +1,21 @@
 """Finding and removing objects. The models are replaced, as they are large."""
 
+import asyncio
 import base64
 import hashlib
+import threading
+import time
 import uuid
 from io import BytesIO
 
 import httpx
 import numpy as np
 import pytest
+from fastapi import HTTPException
 from PIL import Image, ImageCms
 
 from backend.app import models
+from backend.app.leaving import unless_left
 from backend.app.services import edit_images, edit_models, model_files, object_tools
 from backend.app.services.edit_models import ModelFile
 from backend.app.services.derivatives import LARGE_PREVIEW_VARIANT, THUMB_VARIANT
@@ -48,7 +53,7 @@ class FakeModel:
     def __init__(self, name):
         self.name = name
 
-    def run(self, outputs, inputs):
+    def run(self, outputs, inputs, options=None):
         self.asked.append((self.name, inputs))
         if self.name == "vision_encoder.onnx":
             return [np.zeros((1, 2, 2, 2), np.float32)] * 3
@@ -66,6 +71,23 @@ def model(monkeypatch):
     monkeypatch.setattr(FakeModel, "asked", [])
     object_tools._seen.clear()
     return FakeModel
+
+
+class SlowModel:
+    """Calculates until it is told to stop, like a real one."""
+
+    def __init__(self):
+        self.started = threading.Event()
+        self.stopped = threading.Event()
+
+    def run(self, outputs, inputs, options):
+        self.started.set()
+        for _ in range(1000):
+            if options.terminate:
+                self.stopped.set()
+                raise RuntimeError("Exiting due to terminate flag being set to true.")
+            time.sleep(0.01)
+        raise AssertionError("nobody has stopped it")
 
 
 @pytest.mark.asyncio
@@ -95,6 +117,66 @@ async def test_find_object(client, add_photo, model):  # noqa: F811
 
 
 @pytest.mark.asyncio
+async def test_prepare_before_the_first_tap(client, add_photo, model):  # noqa: F811
+    asset = await _with_preview(add_photo)
+    url = f"/v1/assets/{asset.id}/objects"
+    assert (await client.post(f"{url}/prepare")).status_code == 204
+    body = {"points": [{"x": 0.5, "y": 0.5}]}
+    assert (await client.post(url, json=body)).status_code == 200
+    assert [name for name, _ in model.asked].count("vision_encoder.onnx") == 1
+
+
+@pytest.mark.asyncio
+async def test_model_stops_when_nobody_waits(monkeypatch):
+    slow = SlowModel()
+    monkeypatch.setattr(object_tools, "_session", lambda name: slow)
+    image = Image.new("RGBA", (40, 30), (0, 0, 0, 0))
+    work = asyncio.create_task(object_tools.fill(_png(image)))
+    assert await asyncio.to_thread(slow.started.wait, 5)
+    # What waits behind it does not begin at all.
+    waiting = asyncio.create_task(object_tools.fill(_png(image)))
+    await asyncio.sleep(0)
+    waiting.cancel()
+    work.cancel()
+    for task in (work, waiting):
+        with pytest.raises(asyncio.CancelledError):
+            await task
+    assert await asyncio.to_thread(slow.stopped.wait, 5)
+
+
+@pytest.mark.asyncio
+async def test_work_ends_with_the_request():
+    class Leaving:
+        async def is_disconnected(self):
+            return True
+
+    class Staying:
+        async def is_disconnected(self):
+            return False
+
+    ended = asyncio.Event()
+
+    async def work():
+        try:
+            await asyncio.sleep(60)
+        finally:
+            ended.set()
+
+    async def broken():
+        raise ValueError("no image")
+
+    async def quick():
+        return 7
+
+    with pytest.raises(HTTPException):
+        await unless_left(Leaving(), work())
+    assert ended.is_set()
+    assert await unless_left(Staying(), quick()) == 7
+    with pytest.raises(ValueError):
+        await unless_left(Staying(), broken())
+
+
+@pytest.mark.asyncio
 async def test_objects_of_others(
     client, add_photo, model, TestSessionLocal  # noqa: F811
 ):
@@ -109,6 +191,8 @@ async def test_objects_of_others(
         await session.commit()
     body = {"points": [{"x": 0.5, "y": 0.5}]}
     response = await client.post(f"/v1/assets/{asset.id}/objects", json=body)
+    assert response.status_code == 404
+    response = await client.post(f"/v1/assets/{asset.id}/objects/prepare")
     assert response.status_code == 404
     assert not model.asked
 

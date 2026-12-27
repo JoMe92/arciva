@@ -3247,7 +3247,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     onNotice: noticeOfMask,
   })
   const localTool = local.tool
-  const selectLocalTool = local.selectTool
+  const leaveLocalTool = local.leave
   // Handles and brushes need the photo itself.
   useEffect(() => {
     if (localTool) setView('detail')
@@ -3257,13 +3257,13 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     const handleKeyDown = (event: KeyboardEvent) => {
       const target = event.target instanceof HTMLElement ? event.target : null
       if (event.key !== 'Escape' || target?.closest('[role="dialog"], input[type="text"]')) return
-      selectLocalTool(null)
+      leaveLocalTool()
       event.stopImmediatePropagation()
     }
     window.addEventListener('keydown', handleKeyDown, { capture: true })
     return () => window.removeEventListener('keydown', handleKeyDown, { capture: true })
-  }, [localTool, photoInWork, selectLocalTool])
-  useBack(Boolean(localTool) && photoInWork, () => selectLocalTool(null))
+  }, [localTool, photoInWork, leaveLocalTool])
+  useBack(Boolean(localTool) && photoInWork, leaveLocalTool)
 
   const cancelCrop = useCallback(() => setCropDraft(null), [])
   const confirmCrop = useCallback(() => {

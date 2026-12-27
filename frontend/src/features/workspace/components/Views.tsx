@@ -1375,6 +1375,12 @@ export function DetailView({
                           adjustments={quickFixPayload}
                           source={{ url: workerAsset.preview_url, assetId: cur.id }}
                           local={local}
+                          viewer={{
+                            left: -photoBox.left,
+                            top: -photoBox.top,
+                            right: containerSize.width - photoBox.left,
+                            bottom: containerSize.height - photoBox.top,
+                          }}
                           adjusting={adjusting && !working}
                         />
                       </div>

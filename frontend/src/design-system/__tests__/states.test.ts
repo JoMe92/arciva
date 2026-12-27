@@ -46,7 +46,6 @@ describe('badges', () => {
     expectNoMoreThan(pills, {
       'features/hub/components/AssetTile.tsx': 4,
       'features/workspace/components/Views.tsx': 1,
-      'features/workspace/layers/PhotoToolOverlay.tsx': 1,
       // A button.
       'features/workspace/components/CompareButton.tsx': 1,
     })
@@ -120,6 +119,8 @@ describe('waiting', () => {
     })
     expectNoMoreThan(own, {
       'components/Splash.tsx': 1,
+      // The bar of a model, and the number below it.
+      'components/WorkMessage.tsx': 2,
       // The word of a sign.
       'features/devices/DeviceMap.tsx': 1,
       'features/hub/ImageHubBrowser.tsx': 2,

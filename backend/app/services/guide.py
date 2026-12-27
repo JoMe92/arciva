@@ -8,7 +8,9 @@ from __future__ import annotations
 
 from typing import Literal, NamedTuple
 
-Page = Literal["projects", "library", "archive", "trash", "similar", "settings"]
+Page = Literal[
+    "projects", "library", "people", "archive", "trash", "similar", "settings"
+]
 
 
 class Topic(NamedTuple):
@@ -62,6 +64,14 @@ TOPICS: dict[str, Topic] = {
         "Each project has its own “Filters” with search, and “Sort” above the photos.",
         "library",
         ("Search photos",),
+    ),
+    "people": Topic(
+        "“People and things” in the library shows who and what Arciva recognises on the "
+        "server. Tap somebody to see all photos, the least certain first; select wrong "
+        "ones and choose “Not this person”. What looks like them leaves too. “Unknown "
+        "faces” have nobody yet: select and name them. “Is this the same person?” joins "
+        "two groups. Each answer improves the next guesses. Turned on in the settings, AI.",
+        "people",
     ),
     "albums": Topic(
         "In the library, search or set “Filters”, then “Save as album” and a name. The "

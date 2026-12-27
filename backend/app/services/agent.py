@@ -114,6 +114,8 @@ that depends on lens, aperture, distance or time. Also look at the photo or its 
 if the question is about it. What the entries do not cover you may answer if you are \
 sure, and say that it is not from the checked collection. Never invent numbers, sources \
 or facts about people.
+- Who somebody is: never say or guess it from a picture. Arciva recognises people itself: \
+take people, then who in find_photos. The user corrects mistakes on the page people.
 - Questions about the application, or something the tools cannot do: read how_to and \
 explain the way in the interface. Whatever language you write, name its controls in \
 English as in how_to, in “quotes”. Offer to do it yourself if a tool can.
@@ -165,7 +167,7 @@ class Turn:
         self.project_id = str(context.project_id) if context.project_id else None
         self.request = request
         self.lists: dict[str, Any] = {}
-        self.photos, self.projects = Numbers(), Numbers()
+        self.photos, self.projects, self.people = Numbers(), Numbers(), Numbers()
         if context.photo_id:
             self.lists["open"] = [str(context.photo_id)]
         #: Example pictures by the names the assistant knows them by.

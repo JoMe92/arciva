@@ -15,6 +15,7 @@ export const pages = {
   similar: () => import('../pages/Similar'),
   sortOut: () => import('../pages/SortOut'),
   people: () => import('../pages/People'),
+  person: () => import('../pages/Person'),
   whereElse: () => import('../pages/WhereElse'),
   map: () => import('../pages/PhotoMap'),
   switch: () => import('../pages/Switch'),
@@ -64,6 +65,8 @@ export function startPage(pathname: string) {
   } else if (pathname === '/people') {
     requestEarly('/v1/subjects')
     code = pages.people
+  } else if (pathname.startsWith('/people/')) {
+    code = pages.person
   } else if (pathname.startsWith('/where-else/')) {
     code = pages.whereElse
   } else if (pathname === '/map') {

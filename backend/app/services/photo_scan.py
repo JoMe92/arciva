@@ -48,6 +48,7 @@ from . import (
     subjects,
     thing_kinds,
 )
+from .app_settings import get_app_setting, set_app_setting
 from .derivatives import find_preview
 from .leases import Held
 from .model_files import ModelUnavailable
@@ -68,6 +69,8 @@ MAX_ATTEMPTS = 3
 #: Raised when people are found in a better way. The user is then offered to have older
 #: photos looked at again.
 PEOPLE_LOOK = 2
+#: Raised when faces are grouped in a better way. The groups are then made anew.
+GROUPING = 1
 POLL_SECONDS = 5
 #: How long to wait after the models could not be loaded.
 PAUSE_SECONDS = 300
@@ -672,6 +675,35 @@ async def group_waiting() -> None:
             await _group(db, user_id, list(waiting_photos), faces[user_id])
 
 
+async def rebuild_old_groups() -> None:
+    """Groups the faces of all accounts anew whose groups were made in an earlier way."""
+    async with SessionLocal() as db:
+        setting = models.AppSetting
+        rows = await db.execute(
+            select(setting.key, setting.value).where(setting.key.startswith(PREFIX))
+        )
+        users = [
+            UUID(key.removeprefix(PREFIX))
+            for key, value in rows
+            if (known := ScanSettings(**value)).people and known.grouping != GROUPING
+        ]
+    for user_id in users:
+        async with SessionLocal() as db:
+            started = time.monotonic()
+            if not await subjects.rebuild_groups(db, user_id):
+                continue
+            settings = await hold_settings(db, user_id)
+            if settings.people:
+                await save_settings(db, user_id, settings._replace(grouping=GROUPING))
+            await db.commit()
+            logger.info("faces grouped anew in %.0f s", time.monotonic() - started)
+
+
+async def group_faces_again() -> None:
+    await rebuild_old_groups()
+    await group_waiting()
+
+
 async def scan_photo(held: Held) -> None:
     """Raises ``ModelUnavailable`` if the photo should wait."""
     async with SessionLocal() as db:
@@ -790,6 +822,23 @@ async def hand_over(db: AsyncSession, asset_ids: Sequence[UUID]) -> None:
         )
 
 
+# --- the graphics card of this server ---
+
+GRAPHICS = "photo_scan_graphics"
+
+
+async def load_graphics(db: AsyncSession) -> str | None:
+    """The name of the graphics card, if this server uses one."""
+    return await get_app_setting(db, GRAPHICS)
+
+
+async def _note_graphics(card: str | None) -> None:
+    async with SessionLocal() as db:
+        if await load_graphics(db) != card:
+            await set_app_setting(db, GRAPHICS, card)
+            await db.commit()
+
+
 # --- the loop ---
 
 
@@ -875,13 +924,16 @@ async def _prepare_searches() -> None:
         _words_due = time.monotonic() + PAUSE_SECONDS
 
 
-async def scan_forever(is_quiet: Callable[[], bool]) -> None:
+async def scan_forever(
+    is_quiet: Callable[[], bool], card_in_use: Callable[[], str | None] = lambda: None
+) -> None:
     """Runs beside the jobs of the worker, whenever no photo is imported."""
     while True:
         pause: float = 0
         try:
             await _prepare_searches()
             if is_quiet() and await scan_next():
+                await _note_graphics(card_in_use())
                 continue
             pause = POLL_SECONDS
             recognition_models.release()

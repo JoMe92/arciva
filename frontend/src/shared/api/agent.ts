@@ -9,7 +9,7 @@ export type SettingsSection = 'general' | 'account' | 'ai' | 'photos' | 'sharing
 
 /** Where to lead the user. A project or a photo has a page of its own. */
 export type AgentPlace = {
-  page: 'projects' | 'library' | 'archive' | 'trash' | 'similar' | 'settings' | null
+  page: 'projects' | 'library' | 'people' | 'archive' | 'trash' | 'similar' | 'settings' | null
   /** The part of the settings, if it is about one. */
   section: SettingsSection | null
   project_id: string | null

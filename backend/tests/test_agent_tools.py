@@ -405,7 +405,7 @@ async def test_costs_little_before_anything_is_asked(chat):
     size = sum(
         len(tool.description) + len(json.dumps(tool.input_schema)) for tool in tools
     )
-    assert size + len(agent.INSTRUCTIONS) < 23_500
+    assert size + len(agent.INSTRUCTIONS) < 24_000
     assert not [tool.name for tool in tools if tool.output_schema]
     assert "anyOf" not in json.dumps([tool.input_schema for tool in tools])
 
@@ -658,3 +658,50 @@ async def test_knows_what_a_rating_is_based_on(
     await call("rate_photos", photos="open", stars=3)
     details = await call.details(asset.id)
     assert details["in_project"]["stars_by"] == "the user, or not known"
+
+
+@pytest.mark.asyncio
+async def test_finds_people_that_arciva_recognised(
+    chat, client, add_photo, TestSessionLocal  # noqa: F811
+):
+    from backend.app.services import photo_scan
+
+    photos = [await add_photo(_photo((870 + n, 500))) for n in range(3)]
+    async with TestSessionLocal() as db:
+        await photo_scan.forget_all(db, USER)
+        settings = photo_scan.ScanSettings(things=True, people=True)
+        await photo_scan.save_settings(db, USER, settings)
+        anna = models.Subject(user_id=USER, kind="person", name="Anna")
+        nobody = models.Subject(user_id=USER, kind="person")
+        db.add_all([anna, nobody])
+        await db.flush()
+        for photo, who in zip(photos, (anna, anna, nobody)):
+            thing = models.PhotoThing(
+                asset_id=photo.id, user_id=USER, kind="person", subject_id=who.id
+            )
+            thing.label, thing.box = "Person", [0.4, 0.2, 0.2, 0.6]
+            db.add(thing)
+        await db.commit()
+    try:
+        call = await chat()
+        said = await call("people")
+        assert "|Anna|person|2" in said and "|no name yet|person|1" in said
+        assert "2 photos" in await call("find_photos", who=["anna"])
+        number = re.search(r"S(\d+)\|no name", said)[0].split("|")[0]
+        assert "1 photo" in await call("find_photos", who=[number])
+        seen = await call("people", photo=call.n(photos[0].id))
+        assert "Anna (a guess)|Person|50% from left, 50% down|find_photos who" in seen
+        with pytest.raises(Exception, match="Nobody is called"):
+            await call("find_photos", who=["Ben"])
+
+        # Without the names, if the user wants that.
+        body = {"things": True, "people": True, "tell_names": False}
+        assert (await client.put("/v1/recognition", json=body)).status_code == 200
+        call = await chat()
+        assert "Anna" not in await call("people")
+        assert "Anna" not in await call("people", photo=call.n(photos[0].id))
+    finally:
+        async with TestSessionLocal() as db:
+            await photo_scan.forget_all(db, USER)
+            await photo_scan.save_settings(db, USER, photo_scan.ScanSettings())
+            await db.commit()

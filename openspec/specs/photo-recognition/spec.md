@@ -103,6 +103,18 @@ The system SHALL group faces by itself, and SHALL only suggest which photos show
 - **WHEN** a new version finds people in a better way
 - **THEN** the settings offer to look at the older photos again, and only assignments by the system may change
 
+#### Scenario: Large group
+- **WHEN** a group has hundreds of faces, also some of other people
+- **THEN** a new face is compared with at most 60 of them, those the user confirmed first, so that the group does not take in more and more strangers
+
+#### Scenario: Similar to a refused face
+- **WHEN** a user says that a face is not this person
+- **THEN** other faces of this person that nobody confirmed and that are closer to the refused one leave as well, the user learns how many, and no later face like it joins
+
+#### Scenario: Groups of an earlier version
+- **WHEN** a new version groups faces in a better way
+- **THEN** the server makes the groups anew by itself without looking at the photos again, and names, answers and hidden people stay
+
 #### Scenario: Two with one name
 - **WHEN** a user gives a person the name of another person
 - **THEN** both become one
@@ -110,6 +122,32 @@ The system SHALL group faces by itself, and SHALL only suggest which photos show
 #### Scenario: Looked at again
 - **WHEN** a photo is analyzed again
 - **THEN** names, answers and removed things stay as they were
+
+### Requirement: Correct a person
+Each person, animal and thing SHALL have a page with all its photos. What nobody confirmed SHALL come first, the least certain at the top. The user SHALL be able to select several photos and say that they belong there, do not belong there, or show somebody else.
+
+#### Scenario: Wrong photos
+- **WHEN** a user opens a person, selects photos of others and chooses "Not this person"
+- **THEN** they leave the person at once, and the photos themselves stay in the library
+
+#### Scenario: Name for a group
+- **WHEN** a user names a group in which nothing is confirmed
+- **THEN** the face shown for the group counts as confirmed, and other faces like it join
+
+#### Scenario: Unknown faces
+- **WHEN** clear faces belong to nobody
+- **THEN** the user finds them on a page of their own, and can give several of them a name at once
+
+### Requirement: Ask about similar groups
+The system SHALL ask whether two groups are the same person if their faces are similar and they are not together in photos. It SHALL never join them by itself.
+
+#### Scenario: Yes
+- **WHEN** the user says that both are the same
+- **THEN** they become one, the name stays, and the two faces shown are examples from then on
+
+#### Scenario: No
+- **WHEN** the user says that they are not
+- **THEN** this is not asked again
 
 ### Requirement: Mark by hand
 The user SHALL be able to mark a thing that was not found, and to use it like all others.
@@ -119,11 +157,26 @@ The user SHALL be able to mark a thing that was not found, and to use it like al
 - **THEN** other photos of it can be found
 
 ### Requirement: Names stay in the library
-Names of people and things and their vectors SHALL NOT be in exports, shared galleries, project backups, logs or requests to an AI. Deleting a photo for good SHALL delete what was found in it, unless its other file stays.
+Names of people and things and their vectors SHALL NOT be in exports, shared galleries, project backups or logs. Vectors SHALL NOT be in requests to an AI. Names SHALL only be in what the assistant is told, and only while the user allows it; this is allowed until the user turns it off in the settings, where the page says to whom the names go. Deleting a photo for good SHALL delete what was found in it, unless its other file stays.
 
 #### Scenario: Shared gallery
 - **WHEN** a user shares a photo of a named person
 - **THEN** visitors do not see the name
+
+#### Scenario: Assistant without names
+- **WHEN** a user has turned off that the assistant learns the names
+- **THEN** it can still find other photos of somebody in a photo, and only learns that the person has a name
+
+### Requirement: Graphics card
+The worker of a server SHALL recognise people and things on a graphics card if there is one that passes the trial of the [helpers](../compute-helpers/spec.md), unless `USE_GRAPHICS_CARD` turns it off. The settings SHALL say which card is used.
+
+#### Scenario: No card
+- **WHEN** there is no graphics card, or it is slower or calculates something else
+- **THEN** the processor does the work, and no photo fails
+
+#### Scenario: Driver ends the program
+- **WHEN** the worker has ended three times in a row while the card was calculating
+- **THEN** the card is not used any more
 
 ### Requirement: Accounts stay separate
 Things, names and vectors SHALL only be visible to and compared within the account they belong to.

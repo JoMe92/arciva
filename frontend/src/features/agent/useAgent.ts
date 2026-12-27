@@ -43,6 +43,7 @@ const PATHS = {
   archive: '/archive',
   trash: '/trash',
   similar: '/similar',
+  people: '/people',
 }
 
 /** Leads the user to a page and highlights there what to press. */

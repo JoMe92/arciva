@@ -36,6 +36,7 @@ const ThisPhone = lazy(pages.thisPhone)
 const Similar = lazy(pages.similar)
 const SortOut = lazy(pages.sortOut)
 const People = lazy(pages.people)
+const Person = lazy(pages.person)
 const WhereElse = lazy(pages.whereElse)
 const PhotoMap = lazy(pages.map)
 const Switch = lazy(pages.switch)
@@ -74,6 +75,7 @@ const AppRoutes: React.FC = () => (
           <Route path="/similar" element={<Similar />} />
           <Route path="/sort-out" element={<SortOut />} />
           <Route path="/people" element={<People />} />
+          <Route path="/people/:subjectId" element={<Person />} />
           <Route path="/where-else/:thingId" element={<WhereElse />} />
           <Route path="/map" element={<PhotoMap />} />
           <Route path="/switch" element={<Switch />} />

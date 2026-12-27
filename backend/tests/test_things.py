@@ -649,6 +649,7 @@ async def test_a_problem_of_the_models_does_not_bring_the_consent_back(
 
     async def _hold(db, user_id):
         # After it was read for the first time.
+        monkeypatch.setattr(photo_scan, "hold_settings", hold)
         await _switch(client, people=False)
         return await hold(db, user_id)
 
@@ -899,9 +900,10 @@ async def test_older_photos_are_looked_at_in_the_new_way(
     async with TestSessionLocal() as db:
         assert await photo_scan.queue_photos(db, USER_ID, ids) == 0
     assert (await client.get("/v1/recognition")).json()["done"] == 3
-    for photo in photos:
-        for thing in await _things(client, photo):
-            assert (thing["subject"] or {}).get("name") != "Anna"
+    # Only where the user has said so: in the photo that was shown for the name.
+    seen_things = [thing for p in photos for thing in await _things(client, p)]
+    anna = [t for t in seen_things if (t["subject"] or {}).get("name") == "Anna"]
+    assert [thing["confirmed"] for thing in anna] == [True]
 
 
 @pytest.mark.asyncio
@@ -1051,3 +1053,243 @@ def test_words():
     assert thing_kinds.kind_of("Dog") == "animal"
     assert thing_kinds.kind_of("Person") == "person"
     assert all(thing_kinds.group_of(label) for label in thing_kinds.DETECTED[1:])
+
+
+# --- correcting who somebody is ---
+
+
+def _apart(seed: int, center: np.ndarray, closeness: float) -> np.ndarray:
+    """A face with this closeness to `center`, in a direction of its own."""
+    other = np.random.default_rng(seed).normal(size=128)
+    other -= (other @ center) * center
+    other /= np.linalg.norm(other)
+    return (closeness * center + (1 - closeness**2) ** 0.5 * other).astype("f4")
+
+
+def _group_of(vectors, owners, clear=None, confirmed=None) -> subjects._Faces:
+    count = len(vectors)
+    return subjects._Faces(
+        [uuid.UUID(int=n + 1).hex for n in range(count)],
+        [str(n) for n in range(count)],
+        owners,
+        clear or [True] * count,
+        np.array(vectors, np.float32),
+        confirmed or [False] * count,
+    )
+
+
+def test_a_large_group_does_not_take_in_strangers():
+    """With all faces as examples, three of them are close to nearly everybody."""
+    random = np.random.default_rng(3)
+    anna = _towards(0, 1, 1, 128)
+    crowd = random.normal(size=(1500, 128))
+    crowd /= np.linalg.norm(crowd, axis=1, keepdims=True)
+    # Somebody new, and three odd faces in the group that look like them.
+    stranger = _towards(5, 6, 1, 128)
+    odd = [_apart(n, stranger, 0.7) for n in range(3)]
+    group = [_apart(n, anna, 0.8) for n in range(40)] + [*crowd, *odd]
+    owner = uuid.uuid4()
+    faces = _group_of(
+        [*group, stranger, _apart(99, anna, 0.8)], [owner.hex] * len(group) + [None] * 2
+    )
+    new = [uuid.UUID(id_) for id_ in faces.ids[-2:]]
+    assert subjects._find_owners(faces, {}, new) == {owner: [new[1]]}
+
+
+def test_unclear_faces_are_no_examples():
+    anna, ben = _towards(0, 1, 1, 128), _towards(2, 3, 1, 128)
+    owner = uuid.uuid4()
+    vectors = [anna, anna, anna, ben, ben, ben, ben]
+    clear = [True] * 3 + [False] * 3 + [True]
+    owners = [owner.hex] * 6 + [None]
+    new = [uuid.UUID(int=7)]
+    faces = _group_of(vectors, owners, clear)
+    assert not subjects._find_owners(faces, {}, new)
+    # Unless the user said that it is the same person.
+    said = [False] * 3 + [True] * 3 + [False]
+    faces = _group_of(vectors, owners, clear, said)
+    assert subjects._find_owners(faces, {}, new) == {owner: new}
+
+
+def test_what_looks_like_a_refused_face_does_not_join():
+    anna = _towards(0, 1, 1, 128)
+    sister = _apart(1, anna, 0.6)
+    owner = uuid.uuid4()
+    faces = _group_of([anna] * 3 + [sister] * 2, [owner.hex] * 3 + [None] * 2)
+    new = [uuid.UUID(int=5)]
+    # She brings the other one like her along.
+    joined = subjects._find_owners(faces, {}, new)
+    assert set(joined[owner]) == {uuid.UUID(int=4), *new}
+    assert not subjects._find_owners(faces, {owner: {uuid.UUID(int=4)}}, new)
+
+
+async def _group(client, name=None) -> dict:
+    groups = (await client.get("/v1/subjects")).json()
+    return next(group for group in groups if group["name"] == name)
+
+
+async def _photos(client, subject_id, **params) -> dict:
+    response = await client.get(f"/v1/subjects/{subject_id}/photos", params=params)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+@pytest_asyncio.fixture
+async def mixed(client, scan, seen, people):
+    """Anna in four photos, and somebody who looks like her in three."""
+    await _switch(client, people=True)
+    anna = people[0]
+    sister = _apart(1, anna, 0.62)
+    days = iter(NOON + timedelta(days=n) for n in range(100))
+    own = [await scan(whose=anna, taken_at=next(days)) for _ in range(4)]
+    # Less clear, so that the picture of the group is one of Anna.
+    seen.faces = [FACE._replace(score=0.93)]
+    others = [
+        await scan(whose=_apart(n, sister, 0.97), taken_at=next(days)) for n in range(3)
+    ]
+    return own, others
+
+
+@pytest.mark.asyncio
+async def test_all_photos_of_somebody(client, mixed):
+    own, others = mixed
+    group = await _group(client)
+    page = await _photos(client, group["id"])
+    assert (page["total"], page["confirmed"], page["next_cursor"]) == (7, 0, None)
+    # The least certain first, so that mistakes are found at once.
+    first = [photo["asset"]["asset_id"] for photo in page["photos"][:3]]
+    assert set(first) == {str(photo.id) for photo in others}
+    part = await _photos(client, group["id"], limit=5)
+    rest = await _photos(client, group["id"], cursor=part["next_cursor"])
+    assert part["photos"] + rest["photos"] == page["photos"]
+
+
+@pytest.mark.asyncio
+async def test_a_refused_face_takes_similar_ones_along(
+    client, mixed, monkeypatch, TestSessionLocal
+):
+    own, _ = mixed
+    group = await _group(client)
+    named = await client.patch(f"/v1/subjects/{group['id']}", json={"name": "Anna"})
+    assert named.status_code == 200
+    page = await _photos(client, group["id"])
+    # The one whose picture the user saw is who is meant.
+    assert page["confirmed"] == 1
+    assert page["photos"][-1]["asset"]["asset_id"] in {str(photo.id) for photo in own}
+
+    url = f"/v1/subjects/{group['id']}/answers"
+    wrong = page["photos"][0]["thing_id"]
+    taken = await client.post(url, json={"different": [wrong]})
+    assert taken.json() == {"others": 2}
+    page = await _photos(client, group["id"])
+    left = {photo["asset"]["asset_id"] for photo in page["photos"]}
+    assert left == {str(photo.id) for photo in own}
+    unknown = (await client.get("/v1/subjects/unknown")).json()
+    assert unknown["total"] == 3 and unknown["subject"] is None
+
+    # The worker finds out who the others are. They do not come back.
+    assert await _waiting(TestSessionLocal) == 3
+    await photo_scan.group_waiting()
+    assert (await _group(client))["asset_count"] == 3
+    assert (await _group(client, "Anna"))["asset_count"] == 4
+
+
+@pytest.mark.asyncio
+async def test_several_faces_get_a_name(client, mixed):
+    group = await _group(client)
+    await client.patch(f"/v1/subjects/{group['id']}", json={"name": "Anna"})
+    page = await _photos(client, group["id"])
+    body = {"things": [p["thing_id"] for p in page["photos"][:3]], "name": "Eva"}
+    eva = await client.put("/v1/things/name", json=body)
+    assert eva.status_code == 200, eva.text
+    page = await _photos(client, eva.json()["id"])
+    assert (page["total"], page["confirmed"]) == (3, 3)
+    assert (await _group(client, "Anna"))["asset_count"] == 4
+
+
+@pytest.mark.asyncio
+async def test_asks_whether_two_groups_are_the_same(client, scan, seen, people):
+    await _switch(client, people=True)
+    days = iter(NOON + timedelta(days=n) for n in range(100))
+    front = people[0]
+    side = _apart(1, front, 0.42)
+    for whose in (front, side):
+        for _ in range(3):
+            await scan(whose=whose, taken_at=next(days))
+    url = "/v1/subjects/questions"
+    (question,) = (await client.get(url)).json()
+    known, other = question["known"]["id"], question["other"]["id"]
+
+    # No: it is not asked again.
+    body = {"different": [question["other_thing_id"]]}
+    assert (
+        await client.post(f"/v1/subjects/{known}/answers", json=body)
+    ).status_code == 200
+    assert (await client.get(url)).json() == []
+    assert len((await client.get("/v1/subjects")).json()) == 2
+
+    # Yes, after all.
+    seen_faces = [question["known_thing_id"], question["other_thing_id"]]
+    body = {"other": other, "seen": seen_faces}
+    merged = await client.post(f"/v1/subjects/{known}/merge", json=body)
+    assert merged.status_code == 200, merged.text
+    page = await _photos(client, known)
+    assert (page["total"], page["confirmed"]) == (6, 2)
+    # Both sides are examples now.
+    await scan(whose=_apart(7, side, 0.9), taken_at=next(days))
+    assert (await _photos(client, known))["total"] == 7
+
+
+@pytest.mark.asyncio
+async def test_groups_of_an_earlier_version_are_made_anew(
+    client, scan, seen, people, TestSessionLocal
+):
+    await _switch(client, people=True)
+    days = iter(NOON + timedelta(days=n) for n in range(100))
+    for whose in people:
+        for _ in range(3):
+            await scan(whose=whose, taken_at=next(days))
+    thing = models.PhotoThing
+    groups = (await client.get("/v1/subjects")).json()
+    async with TestSessionLocal() as db:
+        # Everybody in one group, as it happened before.
+        await db.execute(
+            update(thing)
+            .where(thing.user_id == USER_ID, thing.subject_id.is_not(None))
+            .values(subject_id=uuid.UUID(groups[0]["id"]))
+        )
+        await db.commit()
+    assert (await _group(client))["asset_count"] == 6
+    await photo_scan.rebuild_old_groups()
+    after = (await client.get("/v1/subjects")).json()
+    assert [group["asset_count"] for group in after] == [3, 3]
+
+    # Only once, and a name keeps its person.
+    await client.patch(f"/v1/subjects/{after[0]['id']}", json={"name": "Anna"})
+    async with TestSessionLocal() as db:
+        settings = await photo_scan.load_settings(db, USER_ID)
+        assert settings.grouping == photo_scan.GROUPING
+        await photo_scan.save_settings(db, USER_ID, settings._replace(grouping=0))
+        await db.commit()
+    await photo_scan.rebuild_old_groups()
+    assert (await _group(client, "Anna"))["asset_count"] == 3
+    assert (await _group(client))["asset_count"] == 3
+
+
+@pytest.mark.asyncio
+async def test_nobody_else_corrects_people(client, mixed, as_other):
+    group = await _group(client)
+    page = await _photos(client, group["id"])
+    face = page["photos"][0]["thing_id"]
+    as_other()
+    await _switch(client, people=True)
+    url = f"/v1/subjects/{group['id']}"
+    assert (await client.get(f"{url}/photos")).status_code == 404
+    body = {"different": [face]}
+    assert (await client.post(f"{url}/answers", json=body)).status_code == 404
+    body = {"other": group["id"]}
+    assert (await client.post(f"{url}/merge", json=body)).status_code == 404
+    body = {"things": [face], "name": "Eva"}
+    assert (await client.put("/v1/things/name", json=body)).status_code == 404
+    assert (await client.get("/v1/subjects/unknown")).json()["total"] == 0
+    assert (await client.get("/v1/subjects/questions")).json() == []

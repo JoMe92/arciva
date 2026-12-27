@@ -18,7 +18,7 @@ it('decides like the server which photos are shown', () => {
   expect(shown('unknown')).toEqual([lost])
   expect(shown('phone:document')).toEqual([letter])
   expect(shown('phone:photo')).toEqual([unsorted])
-  expect(shown(NO_PAPERS)).toEqual([camera, unsorted, taken])
+  expect(shown(NO_PAPERS)).toEqual([camera, unsorted, taken, lost])
 })
 
 it('does not start with only one kind the next time', () => {

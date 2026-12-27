@@ -47,6 +47,10 @@ Phone photos SHALL only be sent to the AI after the user has allowed it for them
 - **WHEN** a RAW file of a camera waits for the AI, and nobody knows yet what its JPEG file of the phone shows
 - **THEN** it keeps its place in the queue, and other photos do not wait for it
 
+#### Scenario: Project of another account
+- **WHEN** a project moves to another account with its archive, but without the JPEG file of a shot, which is a document
+- **THEN** the RAW file still knows this there, and only the answer of the new account counts
+
 #### Scenario: Merged photo
 - **WHEN** a user merges phone photos into a panorama and has not allowed phone photos for the AI
 - **THEN** the panorama is not sent either

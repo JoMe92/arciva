@@ -101,6 +101,8 @@ class SavedPhoto(BaseModel):
     kind: schemas.PhotoKind | None = None
     kind_by: schemas.KindBy | None = None
     keep: bool | None = None
+    #: What the AI needs to see it, because of files that may stay behind.
+    needs_consent: schemas.PhoneConsent | None = None
     is_preview: bool = False
     preview_order: int | None = None
     #: The photo on top of the stack.
@@ -206,6 +208,7 @@ async def collect(
     ):
         folders[asset_id].append(path)
 
+    demanded = await ai_consent.demanded_by_others(db, [photo for _, photo, _ in rows])
     photos, files = [], []
     for number, (row, photo, rated) in enumerate(rows, start=1):
         name = photo.original_filename or f"photo-{number}"
@@ -230,6 +233,7 @@ async def collect(
                 "kind": photo.kind,
                 "kind_by": photo.kind_by,
                 "keep": photo.keep,
+                "needs_consent": demanded.get(photo.id),
                 "is_preview": row.is_preview,
                 "preview_order": row.preview_order,
                 "stack": str(row.stack_id) if row.stack_id else None,
@@ -623,6 +627,7 @@ async def restore(
             if is_new:
                 waiting.append(str(asset.id))
             assets[photo.id] = asset
+            await ai_consent.demand(db, asset, photo.needs_consent)
             await _remember_folders(db, asset, photo.folders)
             link = links[asset.id] = models.ProjectAsset(
                 project_id=project.id,

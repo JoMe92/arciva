@@ -80,8 +80,8 @@ def seen(analysis, monkeypatch):  # noqa: F811
 def phone_photo(add_photo, TestSessionLocal):  # noqa: F811
     """A photo with a file, as the backup of a phone sent it."""
 
-    async def _add(name="p.jpg", **values):
-        asset = await _with_preview(add_photo, name=name)
+    async def _add(name="p.jpg", data=None, **values):
+        asset = await _with_preview(add_photo, data, name)
         async with TestSessionLocal() as db:
             await db.execute(
                 update(models.Asset)

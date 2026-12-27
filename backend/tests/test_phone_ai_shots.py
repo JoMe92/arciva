@@ -10,6 +10,7 @@ from sqlalchemy import delete, func, select, update
 from backend.app import models
 from backend.app.services import ai_consent, photo_kinds, recognition_settings
 from backend.app.services import photo_analysis as pa
+from backend.app.services.dedup import adopt_duplicate_asset
 from backend.app.services.trash import delete_for_good
 from backend.app.storage import PosixStorage
 
@@ -39,6 +40,13 @@ from test_phone_ai import (  # noqa: F401
     switched_on,
 )
 from test_photo_kinds import PHOTO, look_like  # noqa: F401
+from test_project_backup import (  # noqa: F401
+    _download,
+    _jpeg,
+    _photos,
+    _restore,
+    second_account,
+)
 
 pytestmark = pytest.mark.asyncio
 
@@ -387,3 +395,71 @@ async def test_another_photo_of_the_same_second_does_not_count(
     good = await phone_photo("IMG_other.jpg", **SHOT)
     await _change(TestSessionLocal, good, keep=True)
     assert await _suggested(client, raw) and await _suggested(client, jpeg)
+
+
+@pytest.mark.parametrize("from_phone", [False, True])
+async def test_a_move_takes_along_what_stays_behind(
+    client,
+    switched_on,  # noqa: F811
+    phone_photo,  # noqa: F811
+    second_account,  # noqa: F811
+    TestSessionLocal,
+    from_phone,
+):
+    """Only the RAW file is in the project, and its JPEG shows a document."""
+    # What the first account allows does not count for the second one.
+    await _allow(client, "yes")
+    document = {"kind": "document", "kind_by": "user"}
+    await phone_photo("IMG_41.jpg", **document, **SHOT)
+    raw = await phone_photo("IMG_41.dng", format="RAW", **SHOT)
+    alone = await phone_photo("IMG_42.jpg", _jpeg(color=(4, 2, 0)))
+    if not from_phone:
+        await _change(TestSessionLocal, raw, source=None, kind=None, kind_by=None)
+    created = await client.post("/v1/projects", json={"title": "Moves away"})
+    base = f"/v1/projects/{created.json()['id']}"
+    body = {"asset_ids": [str(raw), str(alone)]}
+    linked = await client.post(f"{base}/assets:link", json=body)
+    assert linked.status_code < 300, linked.text
+    data = (await _download(client, base)).content
+    with second_account() as user_id:
+        answer = await _restore(client, data)
+        assert answer.status_code == 201, answer.text
+        for consent, moved in (("no", False), ("photos", False), ("yes", True)):
+            await _allow(client, consent)
+            async with TestSessionLocal() as db:
+                photos = await _photos(db, answer.json()["id"])
+                there = photos["IMG_41.dng"][1]
+                assert there.user_id == user_id and there.id != raw
+                assert there.needs_consent == "yes"
+                assert await ai_consent.allows(db, there) is moved
+                # It needs nothing but the usual answer.
+                other = photos["IMG_42.jpg"][1]
+                assert other.needs_consent is None
+                assert await ai_consent.allows(db, other) is (consent != "no")
+
+
+async def test_a_copy_from_a_computer_does_not_free_a_photo(
+    client,
+    switched_on,  # noqa: F811
+    analysis,  # noqa: F811
+    seen,  # noqa: F811
+    phone_photo,  # noqa: F811
+    add_photo,  # noqa: F811
+    stored,  # noqa: F811
+    TestSessionLocal,
+):
+    """Two uploads of the same file end as one photo."""
+    await _allow(client, "photos")
+    letter = await phone_photo("IMG_43.jpg", kind="document", kind_by="user")
+    copy = (await _with_preview(add_photo, name="IMG_43.jpg")).id
+    async with TestSessionLocal() as db:
+        await adopt_duplicate_asset(
+            db,
+            duplicate_asset=await db.get(models.Asset, copy),
+            existing_asset=await db.get(models.Asset, letter),
+            storage=PosixStorage.from_env(),
+        )
+    assert (await stored(copy))[0] is None
+    await _ask(client, analysis, letter)
+    assert seen == []
+    assert (await stored(letter))[0].source == "phone"

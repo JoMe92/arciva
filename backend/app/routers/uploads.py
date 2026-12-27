@@ -1,5 +1,5 @@
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterable
 from datetime import datetime, timezone
 import logging
 from typing import Any
@@ -106,6 +106,14 @@ async def mark_phone_photos(
     return schemas.PhonePhotosOut(marked=marked)
 
 
+def _say_source(request: Request, files: Iterable[schemas.UploadInitIn]) -> None:
+    """Without this, files of an older app would count as photos of a camera."""
+    headers = request.headers
+    client, agent = headers.get("sec-arciva-client"), headers.get("user-agent")
+    for info in files:
+        info.source = photo_source.of_upload(info.source, client, agent)
+
+
 @router.post(
     "/projects/{project_id}/uploads/init",
     response_model=schemas.UploadInitOut,
@@ -114,9 +122,11 @@ async def mark_phone_photos(
 async def upload_init(
     project_id: UUID,
     body: schemas.UploadInitIn,
+    request: Request,
     db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ):
+    _say_source(request, [body])
     await ensure_project_access(db, project_id=project_id, user_id=current_user.id)
     _check_size(body.size_bytes)
     [begun] = await uploads.begin(
@@ -132,9 +142,11 @@ async def upload_init(
 )
 async def upload_init_direct(
     body: schemas.UploadInitIn,
+    request: Request,
     db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ):
+    _say_source(request, [body])
     _check_size(body.size_bytes)
     [begun] = await uploads.begin(db, PosixStorage.from_env(), current_user.id, [body])
     return _begun(begun)
@@ -143,6 +155,7 @@ async def upload_init_direct(
 @router.post("/uploads/begin", response_model=schemas.UploadsBeginOut, status_code=201)
 async def begin_uploads(
     body: schemas.UploadsBeginIn,
+    request: Request,
     db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ):
@@ -150,6 +163,7 @@ async def begin_uploads(
 
     For a large import, asking for each file costs more time than sending it.
     """
+    _say_source(request, body.files)
     if body.project_id:
         await ensure_project_access(
             db, project_id=body.project_id, user_id=current_user.id

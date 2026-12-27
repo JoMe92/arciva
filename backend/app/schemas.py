@@ -690,8 +690,9 @@ class UploadInitIn(BaseModel):
     folder: Optional[str] = Field(default=None, max_length=4000)
     # Finds a file that is already there, and errors on the way.
     sha256: Optional[Sha256] = None
-    # Only from the backup of a phone, for files of its gallery.
-    source: Optional[Literal["phone"]] = None
+    # From the app of a phone: "phone" for files of its gallery, "not-phone" for those of
+    # a card and those a user has picked, "unknown" if it cannot tell.
+    source: Optional[Literal["phone", "not-phone", "unknown"]] = None
     # The ID that the phone gave the photo. A wish: the answer has the one that counts.
     asset_id: Optional[UUID] = None
     # For the project of the upload. Without one, they are ignored.

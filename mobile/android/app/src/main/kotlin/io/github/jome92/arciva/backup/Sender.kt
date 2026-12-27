@@ -92,7 +92,8 @@ class Sender(
 ) {
     private class Stopped : Exception()
 
-    private val takesIds by lazy { PhoneLibrary.PHONE_IDS in api.features() }
+    private val features by lazy { api.features() }
+    private val takesIds get() = PhoneLibrary.PHONE_IDS in features
 
     /**
      * Returns whether all files were looked at. Throws if the connection breaks or if nobody is
@@ -231,8 +232,19 @@ class Sender(
     private fun target(file: SourceFile) =
         file.project?.takeUnless { file.rule != null && projects?.isGone(it) == true }
 
+    /**
+     * What the AI may see depends on it. Without a word, the server takes the file for one of an
+     * older app, which could be from the gallery. An older server refuses the other two values.
+     */
+    private fun sourceOf(file: SourceFile) = when (file.origin) {
+        FileOrigin.GALLERY -> "phone"
+        FileOrigin.CARD, FileOrigin.PICKED -> "not-phone"
+        // Exports of any photo, and what other apps have shared.
+        FileOrigin.SAVED, FileOrigin.SHARED -> "unknown"
+    }.takeIf { it == "phone" || UPLOAD_SOURCES in features }
+
     private fun begin(file: SourceFile, checksum: Checksum): OpenUpload {
-        val source = "phone".takeIf { file.origin == FileOrigin.GALLERY }
+        val source = sourceOf(file)
         fun begin(project: String?): OpenUpload {
             val wish = library?.wish(file, checksum.sha256, project)?.takeIf { takesIds }
             return api.begin(file.name, file.type, file.folder, checksum.size, checksum.sha256, project, source, wish)
@@ -324,6 +336,7 @@ class Sender(
     }
 
     companion object {
+        private const val UPLOAD_SOURCES = "upload-sources"
         private const val MAX_FILES = 50
         private const val MAX_BYTES = 500L * 1024 * 1024
 

@@ -10,10 +10,13 @@ from collections.abc import Iterable, Mapping
 from uuid import UUID
 
 from sqlalchemy import ColumnElement, and_, case, func, not_, null, or_, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from .. import db as database
 from .. import models
 from ..schemas import Needs, PhotoSource, SourceFilter
+from .app_settings import get_app_setting, set_app_setting
 from .known_files import content_keys
 
 logger = logging.getLogger("arciva.source")
@@ -48,6 +51,13 @@ KIND_WORDS: dict[str, SourceFilter] = {
     for word in words.split()
 }
 
+#: Values of the header `Sec-Arciva-Client`.
+_APPS = ("android", "ios")
+#: The setting that is there once `doubt_from_before` has run.
+_DOUBTED = "photos_of_earlier_apps_doubted"
+_GALLERY_FOLDERS = ("dcim", "pictures", "movies", "download", "android")
+_GALLERY_ALBUMS = ("camera", "screenshots", "whatsapp images", "download")
+
 _INCLUDE_DELETED = {"include_deleted": True}
 # SQLite limits the number of values in one statement.
 _BATCH = 500
@@ -72,6 +82,78 @@ def source_condition(source: SourceFilter) -> ColumnElement[bool]:
         return and_(models.Asset.source == PHONE, models.Asset.kind == kind)
     # A plain comparison would leave out the photos without a value.
     return models.Asset.source.is_distinct_from(PHONE)
+
+
+def of_upload(
+    said: PhotoSource | None, client: str | None, agent: str | None
+) -> PhotoSource | None:
+    """The source of a new file. `client` and `agent` are headers of the request.
+
+    The app for Android before version 0.53 says nothing, although it mostly sends the
+    gallery. The first versions did not even name themselves, but the system did.
+    """
+    if said:
+        return said
+    is_app = client in _APPS or (not client and (agent or "").startswith("Dalvik/"))
+    return UNKNOWN if is_app else None
+
+
+def _of_the_gallery() -> ColumnElement[bool]:
+    """Folders of the gallery of Android, as the app sends them. Before Android 10, it
+    only knew the name of the last one."""
+    path = func.lower(models.AssetFolder.path)
+    inside = or_(*(path.startswith(f"{name}/") for name in _GALLERY_FOLDERS))
+    # Copies of memory cards.
+    card = or_(path == "dcim/arciva", path.startswith("dcim/arciva/"))
+    return and_(or_(inside, path.in_(_GALLERY_ALBUMS)), not_(card))
+
+
+async def doubt_from_before(db: AsyncSession, also: Iterable[UUID] = ()) -> int:
+    """Once, for photos that an app before version 0.53 backed up. They have no source
+    until the new app marks them, and must not be taken for photos of a camera.
+
+    Only in accounts that used the app for Android or are in `also`, and only by the name
+    of the folder. Returns how many there were. It is not committed.
+    """
+    if await get_app_setting(db, _DOUBTED):
+        return 0
+    asset, folder = models.Asset, models.AssetFolder
+    users = set(also)
+    for seen in (models.UserSession, models.SecurityEvent):
+        users.update(
+            await db.scalars(
+                select(seen.user_id)
+                .where(
+                    seen.user_id.is_not(None),
+                    seen.device.startswith("Arciva app on Android"),
+                )
+                .distinct()
+            )
+        )
+    result = await db.execute(
+        update(asset)
+        .where(
+            asset.source.is_(None),
+            asset.user_id.in_(users),
+            asset.id.in_(select(folder.asset_id).where(_of_the_gallery())),
+        )
+        .values(source=UNKNOWN)
+        .execution_options(synchronize_session=False, **_INCLUDE_DELETED)
+    )
+    await set_app_setting(db, _DOUBTED, True)
+    logger.info("photos of earlier apps: unknown=%s", result.rowcount)
+    return result.rowcount
+
+
+async def doubt_at_start() -> None:
+    """Before the server or the worker can send a photo to an assistant."""
+    async with database.SessionLocal() as db:
+        try:
+            await doubt_from_before(db)
+            await db.commit()
+        except IntegrityError:
+            # The other of the two has just done the same.
+            await db.rollback()
 
 
 def _batches(ids: Iterable[UUID]) -> Iterable[list[UUID]]:

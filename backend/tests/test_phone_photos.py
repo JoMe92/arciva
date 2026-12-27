@@ -7,11 +7,11 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 import pytest_asyncio
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from backend.app import models
-from backend.app.services import library_lists
+from backend.app.services import library_lists, photo_source
 from backend.app.services.known_files import content_keys
 
 from test_known_files import _photo as _new_file, send, worker  # noqa: F401
@@ -150,7 +150,7 @@ async def test_all_ways_to_begin_an_upload_take_the_source(client, source_of):
     for url in (one, "/v1/uploads/init"):
         begun = await client.post(url, json=_file(_new_file(), **phone))
         assert await source_of(begun.json()["asset_id"]) == "phone"
-        # An app from before.
+        # A computer.
         begun = await client.post(url, json=_file(_new_file()))
         assert await source_of(begun.json()["asset_id"]) is None
 
@@ -162,9 +162,125 @@ async def test_all_ways_to_begin_an_upload_take_the_source(client, source_of):
     assert [await source_of(id_) for id_ in ids] == ["phone", "phone", None]
 
 
+DALVIK = "Dalvik/2.1.0 (Linux; U; Android 14; Phone Build/AP2A)"
+BROWSER = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/140 ArcivaApp/0.52"
+
+
 @pytest.mark.asyncio
-@pytest.mark.parametrize("source", ["not-phone", "camera", ""])
-async def test_an_upload_can_only_come_from_a_phone(client, source):
+@pytest.mark.parametrize(
+    "headers, said, stored",
+    [
+        # Versions 0.51.1 to 0.52, and those before them.
+        ({"Sec-Arciva-Client": "android"}, None, "unknown"),
+        ({"User-Agent": DALVIK}, None, "unknown"),
+        # The new app says it for each file.
+        ({"Sec-Arciva-Client": "android"}, "phone", "phone"),
+        ({"Sec-Arciva-Client": "android"}, "not-phone", "not-phone"),
+        ({"Sec-Arciva-Client": "android"}, "unknown", "unknown"),
+        # Pages, also on a phone and inside the app, and other programs of Arciva.
+        ({"User-Agent": BROWSER}, None, None),
+        ({"Sec-Arciva-Client": "helper"}, None, None),
+    ],
+)
+@pytest.mark.parametrize("many", [False, True])
+async def test_an_app_that_says_nothing_is_not_a_camera(
+    client, source_of, headers, said, stored, many
+):
+    body = _file(_new_file(), **({"source": said} if said else {}))
+    if many:
+        begun = await client.post(
+            "/v1/uploads/begin", json={"files": [body]}, headers=headers
+        )
+        id_ = begun.json()["files"][0]["upload"]["asset_id"]
+    else:
+        begun = await client.post("/v1/uploads/init", json=body, headers=headers)
+        id_ = begun.json()["asset_id"]
+    assert await source_of(id_) == stored
+
+
+@pytest.fixture
+def earlier(TestSessionLocal):
+    """Photos of an account from before, by folder. Returns their sources afterwards."""
+
+    async def run(device, folders, *, event=False, source=None):
+        async with TestSessionLocal() as db:
+            await db.execute(
+                delete(models.AppSetting).where(
+                    models.AppSetting.key == photo_source._DOUBTED
+                )
+            )
+            user = models.User(
+                email=f"{uuid.uuid4().hex}@example.com", password_hash="x"
+            )
+            db.add(user)
+            await db.flush()
+            if event:
+                db.add(
+                    models.SecurityEvent(user_id=user.id, kind="login", device=device)
+                )
+            else:
+                db.add(
+                    models.UserSession(
+                        user_id=user.id,
+                        token_hash=uuid.uuid4().hex,
+                        expires_at=datetime.now(timezone.utc),
+                        device=device,
+                    )
+                )
+            ids = []
+            for folder in folders:
+                asset = models.Asset(
+                    user_id=user.id,
+                    original_filename="a.jpg",
+                    mime="image/jpeg",
+                    size_bytes=1,
+                    format="JPEG",
+                    status=models.AssetStatus.READY,
+                    source=source,
+                )
+                db.add(asset)
+                await db.flush()
+                ids.append(asset.id)
+                if folder:
+                    db.add(
+                        models.AssetFolder(
+                            asset_id=asset.id, user_id=user.id, path=folder
+                        )
+                    )
+            await db.commit()
+            # The server and the worker both do it, and only the first changes something.
+            await photo_source.doubt_from_before(db)
+            await db.commit()
+            assert not await photo_source.doubt_from_before(db)
+            db.expire_all()
+            return [(await db.get(models.Asset, id_)).source for id_ in ids]
+
+    return run
+
+
+APP = "Arciva app on Android (Phone)"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("event", [False, True])
+async def test_photos_of_an_earlier_app_are_not_from_a_camera(earlier, event):
+    of_the_phone = ["DCIM/Camera", "Pictures/Screenshots", "WhatsApp Images"]
+    others = ["DCIM/Arciva/Party", "2024/Trip", None]
+    found = await earlier(APP, [*of_the_phone, *others], event=event)
+    assert found == ["unknown"] * 3 + [None] * 3
+
+
+@pytest.mark.asyncio
+async def test_photos_of_a_computer_keep_no_source(earlier):
+    folders = ["DCIM/Camera", "Pictures/2024"]
+    assert await earlier("Firefox on Windows", folders) == [None, None]
+    assert await earlier("Chrome on Android", folders) == [None, None]
+    assert await earlier(APP, folders, source="not-phone") == ["not-phone"] * 2
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("source", ["camera", "Phone", ""])
+async def test_an_upload_has_a_known_source(client, source):
     body = _file(_new_file(), source=source)
     assert (await client.post("/v1/uploads/init", json=body)).status_code == 422
 

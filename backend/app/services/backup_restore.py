@@ -28,7 +28,7 @@ from ..schemas import Needs, PhotoSource
 from ..storage import ORIGINALS_KEY, PosixStorage, copy_checked
 from ..utils.assets import detect_asset_format
 from ..version import VERSION
-from . import ai_consent, backup_copy, backups, lost_previews
+from . import ai_consent, backup_copy, backups, lost_previews, photo_source
 from .app_settings import set_app_setting
 from .original_places import EXPORTS, INCOMING, REMOVED, TWICE
 from .photo_source import UNKNOWN
@@ -316,6 +316,8 @@ async def restore(
         await set_app_setting(db, backups.WANTED, False)
         if known:
             await ai_consent.after_restore(db, known)
+        # The backup can be from before photos had a source.
+        await photo_source.doubt_from_before(db, known.had_phone if known else ())
         # It counts the queue of a worker that does not exist here.
         await db.execute(
             update(models.Asset)

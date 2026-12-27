@@ -306,22 +306,24 @@ class BackupRunTest {
 
     @Test
     fun copiesOfCardsKeepTheirProject() {
+        arciva.features += "upload-sources"
         photos += GalleryPhoto("a.jpg", "party", folder = "DCIM/Arciva/Party")
         state(photos[0], "trashed")
         assertTrue(run(imports = listOf(ImportFolder("DCIM/Arciva/Party", "me", "9", "Party"))))
         // The user has asked for this import.
         assertEquals(listOf("/v1/projects/9/uploads/init"), arciva.paths)
-        assertFalse(arciva.announced.single().has("source"))
+        assertEquals("not-phone", arciva.announced.single().getString("source"))
         assertEquals(listOf("9"), arciva.created)
     }
 
     /** Otherwise "Without phone photos" would hide the export of a photo of a camera. */
     @Test
     fun picturesThatArcivaSavedAreNoPhotosOfThePhone() {
+        arciva.features += "upload-sources"
         photos += GalleryPhoto("export.jpg", "saved", folder = "Pictures/Arciva")
         rules = listOf(rules[0].copy(albums = setOf("saved")))
         assertTrue(run())
-        assertFalse(arciva.announced.single().has("source"))
+        assertEquals("unknown", arciva.announced.single().getString("source"))
         assertEquals("7", log.project("export.jpg"))
     }
 

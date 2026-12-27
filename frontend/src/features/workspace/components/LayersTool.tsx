@@ -118,7 +118,11 @@ export function LayersTool(props: LayersToolProps) {
             label={t('Copy mask from')}
             actions={state.layers
               .filter(({ id }) => id !== target.id)
-              .map(({ id, name }) => ({ key: id, title: name || t('Layer') }))}
+              .map(({ id, name }) => ({
+                key: id,
+                icon: <LineIcon path={PATHS.layer} />,
+                title: name || t('Layer'),
+              }))}
             onSelect={(from) => {
               setCopyTo(null)
               local.copyMask(target.id, from)

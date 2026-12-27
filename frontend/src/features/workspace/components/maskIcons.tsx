@@ -21,6 +21,7 @@ export function LineIcon({ path, className = 'h-5 w-5' }: { path: string; classN
 export const PATHS = {
   plus: 'M12 5v14M5 12h14',
   bin: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
+  layer: 'M12 4 3 9l9 5 9-5-9-5ZM3 14l9 5 9-5',
   grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
 } as const
 

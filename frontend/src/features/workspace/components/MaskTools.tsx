@@ -51,8 +51,10 @@ export function MaskTools(props: MaskToolsProps) {
       ),
     }))
   }
-  const more = <More {...{ layer, local, disabled, part, at }} sliders={sliders.slice(inSight)} />
-
+  // It would lie on the photo, which most of what is chosen in it needs next.
+  const more = (close?: () => void) => (
+    <More {...{ layer, local, disabled, part, at }} sliders={sliders.slice(inSight)} onDone={close} />
+  )
   return (
     <div className="space-y-1.5">
       <div role="group" aria-label={t('Mask tools')} className="grid grid-cols-6 gap-0.5">
@@ -116,7 +118,7 @@ export function MaskTools(props: MaskToolsProps) {
             button={t('More')}
             className="btn btn--plain btn--compact px-2"
           >
-            {() => more}
+            {more}
           </Popover>
         )}
       </div>
@@ -151,7 +153,7 @@ export function MaskTools(props: MaskToolsProps) {
           />
         </div>
       </div>
-      {compact && moreShown ? more : null}
+      {compact && moreShown ? more() : null}
     </div>
   )
 }
@@ -291,10 +293,12 @@ function More({
   part,
   at,
   sliders,
+  onDone,
 }: Pick<MaskToolsProps, 'layer' | 'local' | 'disabled'> & {
   part: MaskPart | undefined
   at: number | null
   sliders: SliderControlProps[]
+  onDone?: () => void
 }) {
   const { mask } = layer
   return (
@@ -326,9 +330,10 @@ function More({
                   <button
                     type="button"
                     aria-pressed={at === index}
-                    onClick={() =>
+                    onClick={() => {
                       local.selectTool(at === index ? null : { type: 'mask', part: index })
-                    }
+                      onDone?.()
+                    }}
                     className="min-h-9 min-w-0 flex-1 truncate px-3 text-left text-xs font-semibold pointer-coarse:min-h-11"
                   >
                     {signOf(entry.op, !index)}
@@ -358,12 +363,18 @@ function More({
           <NewArea
             label={local.erase ? t('Take away another area') : t('Add another area')}
             disabled={disabled}
-            onChoose={(type) => local.addPart(type, local.erase ? 'subtract' : 'add')}
+            onChoose={(type) => {
+              local.addPart(type, local.erase ? 'subtract' : 'add')
+              onDone?.()
+            }}
           />
           <NewArea
             label={t('Only where another area is as well')}
             disabled={disabled}
-            onChoose={(type) => local.addPart(type, 'intersect')}
+            onChoose={(type) => {
+              local.addPart(type, 'intersect')
+              onDone?.()
+            }}
           />
         </>
       ) : null}

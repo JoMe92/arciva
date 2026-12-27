@@ -125,7 +125,7 @@ export function partFor(
       if (mask[at].type === 'brush') return { at }
     }
   } else {
-    const at = mask.findLastIndex((part) => part.type === type && takes(part) === remove)
+    const at = mask.map((part) => part.type === type && takes(part) === remove).lastIndexOf(true)
     if (at >= 0) return { at }
   }
   const rest = mask.length > 1 && isUnused(mask.at(-1)) ? mask.slice(0, -1) : mask

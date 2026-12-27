@@ -5,6 +5,14 @@ import { MASK_COLORS, type MaskColor } from './maskDisplay'
 
 const STRENGTH = 0.55
 
+/** One color for each value of the mask, as setting it byte by byte takes ten times as long. */
+function shadeColors(color: MaskColor): Uint32Array {
+  const { rgb } = MASK_COLORS.find(({ value }) => value === color)!
+  const bytes = new Uint8ClampedArray(256 * 4)
+  for (let value = 0; value < 256; value++) bytes.set([...rgb, value * STRENGTH], value * 4)
+  return new Uint32Array(bytes.buffer)
+}
+
 /** Covers the photo in a color where a layer applies. */
 export function MaskShade({
   source,
@@ -46,12 +54,10 @@ export function MaskShade({
           if (!canvas) break
           canvas.width = mask.width
           canvas.height = mask.height
-          const shade = MASK_COLORS.find(({ value }) => value === colorRef.current)!.rgb
           const image = new ImageData(mask.width, mask.height)
-          for (let pixel = 0; pixel < mask.data.length; pixel++) {
-            image.data.set(shade, pixel * 4)
-            image.data[pixel * 4 + 3] = mask.data[pixel] * STRENGTH
-          }
+          const colors = shadeColors(colorRef.current)
+          const pixels = new Uint32Array(image.data.buffer)
+          for (let at = 0; at < pixels.length; at++) pixels[at] = colors[mask.data[at]]
           canvas.getContext('2d')?.putImageData(image, 0, 0)
         } catch (error) {
           if (!signal.aborted) console.error('The mask could not be shown', error)

@@ -192,8 +192,8 @@ const texts: Texts = {
   Until: 'Bis',
   // features/devices/HomeStorage.tsx
   'Storage at home': 'Speicher zu Hause',
-  'Connect another': 'Weiteren verbinden',
-  'Connect a storage': 'Speicher verbinden',
+  'Connect another…': 'Weiteren verbinden…',
+  'Connect a storage…': 'Speicher verbinden…',
   'Could not load the storage at home. {message}':
     'Der Speicher zu Hause konnte nicht geladen werden. {message}',
   'None. If this server runs at a provider, a NAS or computer at home can keep all originals and a backup. It calls this server, so nothing has to be opened at home.':

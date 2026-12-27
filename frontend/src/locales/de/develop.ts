@@ -274,7 +274,7 @@ const texts: Texts = {
   'Choose a place in the photo that should be black.':
     'Wähle eine Stelle im Foto, die schwarz sein soll.',
   Positive: 'Positiv',
-  'Film data of {selectionCount} photos': 'Filmdaten von {selectionCount} Fotos',
+  'Film data of {selectionCount} photos…': 'Filmdaten von {selectionCount} Fotos…',
   'Develop film': 'Film entwickeln',
   'Arciva finds the picture in the scan, crops it, and turns a negative into a photo. The scan itself does not change.':
     'Arciva findet das Bild im Scan, schneidet es zu und macht aus einem Negativ ein Foto. Der Scan selbst bleibt unverändert.',

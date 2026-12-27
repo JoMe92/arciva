@@ -59,7 +59,7 @@ it('has its actions with words at the bottom of a phone, and the rest in a menu'
   // What removes the photo is not beside what shares it.
   expect(buttons).toEqual(['Add', 'Info', 'Export', 'More', 'Trash'])
   fireEvent.click(bar.getByRole('button', { name: 'More actions' }))
-  for (const name of ['Turn left', 'Turn right', 'Change capture date', 'Change place'])
+  for (const name of ['Turn left', 'Turn right', 'Change capture date…', 'Change place…'])
     expect(screen.getByRole('menuitem', { name })).toBeInTheDocument()
 })
 

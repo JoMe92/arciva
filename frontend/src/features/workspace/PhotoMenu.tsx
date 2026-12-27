@@ -165,13 +165,13 @@ export function buildPhotoMenu(actions: PhotoActions, photos = 1): MenuItem[] {
     [
       {
         key: 'date',
-        label: t('Change capture date'),
+        label: t('Change capture date…'),
         icon: <CalendarIcon className={ICON} />,
         onSelect: actions.onChangeDate,
       },
       {
         key: 'place',
-        label: t('Change place'),
+        label: t('Change place…'),
         icon: <MapIcon className={ICON} />,
         onSelect: actions.onChangePlace,
       },
@@ -189,19 +189,19 @@ export function buildPhotoMenu(actions: PhotoActions, photos = 1): MenuItem[] {
       },
       {
         key: 'kind',
-        label: t('Kind of photo'),
+        label: t('Kind of photo…'),
         icon: <LayoutListIcon className={ICON} />,
         onSelect: actions.onChangeKind,
       },
       {
         key: 'texts',
-        label: t('Title and keywords'),
+        label: t('Title and keywords…'),
         icon: <LabelIcon className={ICON} />,
         onSelect: actions.onChangeTexts,
       },
       {
         key: 'film-data',
-        label: t('Film data'),
+        label: t('Film data…'),
         icon: <FilmIcon className={ICON} />,
         onSelect: actions.onChangeFilmData,
       },

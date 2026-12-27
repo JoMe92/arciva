@@ -274,6 +274,20 @@ describe('dialogs', () => {
     }
   })
 
+  it('are announced with "…" by the entry that opens them (MENU-3, D184)', () => {
+    const names =
+      'Change capture date|Change place|Title and keywords|Film data|Change film data|' +
+      'Kind of photo|Merge to HDR|Merge to panorama|Social media image|Print|' +
+      'New collage, book or film|Connect a computer|Connect a storage|Connect another'
+    // An entry has a `label`, a button its text, and the title of a dialog is neither.
+    const silent = new RegExp(`(label: |^\\s+\\{)t\\('(${names})'\\)`, 'gm')
+    const found = Object.entries(SOURCES).flatMap(([path, text]) =>
+      [...text.matchAll(silent)].map((match) => `${path}: ${match[2]}`)
+    )
+    // The headings in the info of a photo.
+    expect(found.filter((name) => !name.includes('/PhotoDetailsDialog.tsx'))).toEqual([])
+  })
+
   it('go back from a view of the whole window with one arrow (DLG-11)', () => {
     for (const [path, label] of [
       ['features/hub/components/SimilarViewer.tsx', 'Back to the groups'],

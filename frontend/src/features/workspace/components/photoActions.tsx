@@ -116,7 +116,7 @@ export function shareItems({
       ? [
           {
             key: 'canvas',
-            label: t('Social media image'),
+            label: t('Social media image…'),
             icon: <FrameIcon className="h-5 w-5" />,
             onSelect: onOpenSocialExport,
             disabled: !selectedCount,
@@ -135,7 +135,7 @@ export function shareItems({
       : []),
     {
       key: 'print',
-      label: printed ? count(printed, 'Print {n} photo', 'Print {n} photos') : t('Print'),
+      label: printed ? count(printed, 'Print {n} photo…', 'Print {n} photos…') : t('Print…'),
       icon: <PrintIcon className="h-5 w-5" aria-hidden="true" />,
       onSelect: () => onPrint?.(),
       disabled: !onPrint,
@@ -219,14 +219,14 @@ export function photoItems({
     },
     {
       key: 'date',
-      label: t('Change capture date'),
+      label: t('Change capture date…'),
       icon: <CalendarIcon className="h-5 w-5" />,
       onSelect: () => onChangeDate?.(),
       disabled: !onChangeDate,
     },
     {
       key: 'place',
-      label: t('Change place'),
+      label: t('Change place…'),
       icon: <MapIcon className="h-5 w-5" />,
       onSelect: () => onChangePlace?.(),
       disabled: !onChangePlace,
@@ -255,7 +255,7 @@ export function photoItems({
       ? [
           {
             key: 'kind',
-            label: t('Kind of photo'),
+            label: t('Kind of photo…'),
             icon: <LayoutListIcon className="h-5 w-5" />,
             onSelect: onChangeKind,
           },
@@ -263,14 +263,14 @@ export function photoItems({
       : []),
     {
       key: 'texts',
-      label: t('Title and keywords'),
+      label: t('Title and keywords…'),
       icon: <LabelIcon className="h-5 w-5" />,
       onSelect: () => onChangeTexts?.(),
       disabled: !onChangeTexts,
     },
     {
       key: 'film-data',
-      label: t('Film data'),
+      label: t('Film data…'),
       icon: <FilmIcon className="h-5 w-5" />,
       onSelect: () => onChangeFilmData?.(),
       disabled: !onChangeFilmData,
@@ -278,14 +278,14 @@ export function photoItems({
     {
       key: 'merge-hdr',
       separated: true,
-      label: t('Merge to HDR'),
+      label: t('Merge to HDR…'),
       icon: <MergeIcon className="h-5 w-5" />,
       onSelect: () => onMerge?.('hdr'),
       disabled: !onMerge,
     },
     {
       key: 'merge-panorama',
-      label: t('Merge to panorama'),
+      label: t('Merge to panorama…'),
       icon: <PanoramaIcon className="h-5 w-5" />,
       onSelect: () => onMerge?.('panorama'),
       disabled: !onMerge,

@@ -237,7 +237,7 @@ export default function PhotoViewer({
       key: 'date',
       more: true,
       separated: true,
-      label: t('Change capture date'),
+      label: t('Change capture date…'),
       icon: <CalendarIcon className="h-5 w-5" />,
       onSelect: onChangeDate,
     })
@@ -245,7 +245,7 @@ export default function PhotoViewer({
     facts.push({
       key: 'place',
       more: true,
-      label: t('Change place'),
+      label: t('Change place…'),
       icon: <MapIcon className="h-5 w-5" />,
       onSelect: onChangePlace,
     })
@@ -253,7 +253,7 @@ export default function PhotoViewer({
     facts.push({
       key: 'texts',
       more: true,
-      label: t('Title and keywords'),
+      label: t('Title and keywords…'),
       icon: <LabelIcon className="h-5 w-5" />,
       onSelect: onChangeTexts,
     })

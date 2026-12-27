@@ -350,6 +350,7 @@ const texts: Texts = {
   'Half frame': 'Halbformat',
   'Black and white': 'Schwarzweiß',
   'Film data': 'Filmdaten',
+  'Film data…': 'Filmdaten…',
   'The film data of the photo could not be loaded.':
     'Die Filmdaten des Fotos konnten nicht geladen werden.',
   'Please enter numbers for ISO, aperture and frame.':
@@ -433,6 +434,7 @@ const texts: Texts = {
     'Die Originale bleiben unverändert. Exporte enthalten den Ort nur, wenn du das auswählst.',
   // components/modals/PhotoTextsDialog.tsx
   'Title and keywords': 'Titel und Stichwörter',
+  'Title and keywords…': 'Titel und Stichwörter…',
   'The texts of the photo could not be loaded.':
     'Die Texte des Fotos konnten nicht geladen werden.',
   'The texts could not be changed.': 'Die Texte konnten nicht geändert werden.',
@@ -681,6 +683,7 @@ const texts: Texts = {
   'The file has no track with times.': 'Die Datei enthält keinen Track mit Uhrzeiten.',
   // shared/hooks/useFilmData.ts
   'Change film data': 'Filmdaten ändern',
+  'Change film data…': 'Filmdaten ändern…',
   'The photos had this film data already.': 'Die Fotos hatten diese Filmdaten schon.',
   'The film data could not be changed. {reason}':
     'Die Filmdaten konnten nicht geändert werden. {reason}',
@@ -696,6 +699,7 @@ const texts: Texts = {
   'Date of {count} changed.{missed}': 'Datum von {count} geändert.{missed}',
   // shared/hooks/usePhotoPlaces.ts
   'Change place': 'Ort ändern',
+  'Change place…': 'Ort ändern…',
   'No photo fits. Check the time zone, or whether the photos have a place already.':
     'Kein Foto passt. Prüfe die Zeitzone und ob die Fotos schon einen Ort haben.',
   'The places were right already.': 'Der Ort stimmte schon.',

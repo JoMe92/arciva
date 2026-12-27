@@ -46,21 +46,26 @@ export function WorkMessage({
   onCancel: () => void
 }) {
   const seconds = useSeconds(since)
+  const time = seconds ? t('{value} s', { value: seconds }) : null
   return (
     <div role="group" aria-label={title} className={`${CARD} work-message w-72`}>
       <div className={INSIDE}>
         <div className={ROW}>
-          <p className="min-w-0 flex-1 basis-36 text-headline @max-[14rem]:basis-18 @max-[14rem]:text-footnote @max-[14rem]:font-semibold">
+          <p className="min-w-0 flex-1 basis-36 text-headline @max-[14rem]:basis-full @max-[14rem]:text-footnote @max-[14rem]:font-semibold">
             {title}{' '}
-            {seconds ? (
-              <span className="whitespace-nowrap font-normal tabular-nums text-text-muted">
-                {t('{value} s', { value: seconds })}
+            {time ? (
+              <span className="whitespace-nowrap font-normal tabular-nums text-text-muted @max-[14rem]:hidden">
+                {time}
               </span>
             ) : null}
           </p>
           <button type="button" onClick={onCancel} className="btn btn--secondary btn--compact">
             {t('Cancel')}
           </button>
+          {/* With large letters, there is room for it beside the button. */}
+          <span className="hidden text-footnote tabular-nums text-text-muted @max-[14rem]:inline">
+            {time}
+          </span>
         </div>
         {loaded === null ? null : (
           <div className="mt-2">

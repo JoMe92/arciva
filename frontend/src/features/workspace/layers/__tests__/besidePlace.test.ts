@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { besidePlace, type Box } from '../besidePlace'
+import { besidePlace, covers as liesOn, type Box } from '../besidePlace'
 
 const size = { width: 288, height: 64 }
 const visible: Box = { left: 0, top: 0, right: 800, bottom: 600 }
@@ -49,4 +49,11 @@ describe('the message beside a place', () => {
     expect(besidePlace(size, null, visible)).toEqual({ left: 256, top: 528 })
     expect(isInside(besidePlace(size, around(400, 300, 500), visible), visible)).toBe(true)
   })
+})
+
+it('says whether a message lies on the place', () => {
+  const place = { left: 100, top: 100, right: 140, bottom: 140 }
+  expect(liesOn({ width: 50, height: 50 }, { left: 60, top: 60 }, place)).toBe(true)
+  expect(liesOn({ width: 50, height: 50 }, { left: 40, top: 40 }, place)).toBe(false)
+  expect(liesOn({ width: 50, height: 50 }, { left: 60, top: 60 }, null)).toBe(false)
 })

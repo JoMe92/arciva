@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState, type SVGProps } from 'react'
 import { WorkFailed, WorkMessage } from '../../../components/WorkMessage'
-import { besidePlace, shared, type Box } from './besidePlace'
+import { besidePlace, covers, shared, type Box } from './besidePlace'
 import { strokePath } from './brush'
 import type { PhotoMap } from './photoMap'
 import type { LocalEdits } from './useLocalEdits'
@@ -120,7 +120,11 @@ export function WorkOnPhoto({
   // A narrow photo has no room for it.
   const hasRoom =
     seen && seen.right - seen.left >= size.width && seen.bottom - seen.top >= size.height
-  const at = place && besidePlace(size, boxOf(place, frame), hasRoom ? seen : viewer)
+  const box = place ? boxOf(place, frame) : null
+  const onPhoto = place && hasRoom ? besidePlace(size, box, seen) : null
+  // The gray around the photo is only used if the message would lie on the place otherwise.
+  const at =
+    onPhoto && !covers(size, onPhoto, box) ? onPhoto : place && besidePlace(size, box, viewer)
   const ended =
     outcome === 'done'
       ? t('Done.')

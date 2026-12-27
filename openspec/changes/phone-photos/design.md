@@ -57,7 +57,7 @@
 
 A server that does not name `upload-sources` in its features refuses the last two values, so the app leaves them out there. Uploads of a computer or a browser say nothing, and stay without a source.
 
-**An app that says nothing.** The app before version 0.53 backs up the gallery without a source. If the server took its photos for those of a camera, the AI would get them without being allowed to. So they become `unknown`. The server knows the app by the header `Sec-Arciva-Client`, which it sends since version 0.52, and before that by the name `Dalvik/…` that Android itself sends.
+**An app that says nothing.** The app before version 0.53 backs up the gallery without a source. If the server took its photos for those of a camera, the AI would get them without being allowed to. So they become `unknown`. The server knows the app by the header `Sec-Arciva-Client`, which it sends since version 0.51.1, and before that by the name `Dalvik/…` that Android itself sends.
 
 **Photos that such an app has sent before the update.** Once, before the server or the worker can send the first photo, the server gives them the origin `unknown` as well. It only does so in accounts that have used the app for Android, for photos that came since there is an app with a backup, have no source yet and lie in a folder of the gallery, such as `DCIM/Camera` or `Pictures/…`. What the user has said stays, and so do photos from the drive of the user and copies of memory cards. The new app marks its photos by their checksum, which turns `unknown` into `phone`. With 100,000 photos on a Raspberry Pi 5, of which 60,000 are changed, this takes about 3 seconds, one time.
 

@@ -95,6 +95,7 @@ These work on the slider or the point of a curve that has the focus. `Tab` leads
 | Key | Effect |
 | --- | --- |
 | Arrow keys | Move the slider by one step, or the point |
+| `←` `→` and `↑` `↓` on a colour wheel | Change its hue and its saturation |
 | `Shift` with an arrow key | Move it ten times as far |
 | `Alt` with an arrow key | Move the slider by a tenth of a step |
 | `Delete` | Remove the point of the curve |

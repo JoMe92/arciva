@@ -852,6 +852,8 @@ const texts: Texts = {
   'Sliders and curves': 'Regler und Kurven',
   'Move the slider, or the chosen point of a curve':
     'Regler oder gewählten Punkt einer Kurve bewegen',
+  'On a color wheel: change the hue (← →) or the saturation (↑ ↓)':
+    'Auf einem Farbrad: Farbton (← →) oder Sättigung (↑ ↓) ändern',
   'Move it ten times as far': 'Zehnmal so weit bewegen',
   'Alt + arrow keys': 'Alt + Pfeiltasten',
   'Move the slider by a tenth of a step': 'Regler um einen Zehntelschritt bewegen',

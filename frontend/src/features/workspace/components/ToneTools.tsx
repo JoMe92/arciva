@@ -3,24 +3,24 @@ import SegmentedChoice from '../../../components/SegmentedChoice'
 import SwitchRow from '../../../components/SwitchRow'
 import {
   MAX_POINT_COLORS,
-  type GradingPart,
   type LevelChannel,
   type LevelRange,
   type PointColor,
   type QuickFixBlackWhiteState,
-  type QuickFixColorGradingState,
   type QuickFixHslState,
   type QuickFixLevelsState,
 } from '../quickFixState'
 import type { LocalEdits } from '../layers/useLocalEdits'
 import { useShownTones } from '../shownPixels'
-import { ColorWheel } from './ColorWheel'
 import { ToneCurves } from './PhotoTonesPanel'
 import { QuickFixGroup } from './QuickFixGroup'
 import { formatSigned, SliderControl, type SliderEvents } from './QuickFixSlider'
 import { useRemembered } from '../../../shared/hooks/useRemembered'
 import { t } from '../../../shared/i18n'
 import { fixed } from '../../../shared/language'
+
+/** For the panel, which looks for all tools of tones and colors here. */
+export { ColorGradingTool } from './ColorGradingTool'
 
 type ToolProps<T> = {
   state: T
@@ -160,100 +160,6 @@ export function BlackWhiteTool({
             ))}
           </>
         ) : null}
-      </div>
-    </QuickFixGroup>
-  )
-}
-
-const PARTS: { value: GradingPart; label: string }[] = [
-  { value: 'shadows', label: t('Dark') },
-  { value: 'midtones', label: t('Middle') },
-  { value: 'highlights', label: t('Bright') },
-  { value: 'global', label: t('All', undefined, 'tones') },
-]
-
-export function ColorGradingTool({
-  state,
-  onChange,
-  disabled,
-  sliderEvents,
-}: ToolProps<QuickFixColorGradingState>) {
-  const [part, setPart] = useRemembered(
-    'workspace-grading-part',
-    PARTS.map(({ value }) => value),
-    'shadows'
-  )
-  const wheel = state[part]
-  const set = (change: Partial<typeof wheel>) =>
-    onChange((prev) => ({ ...prev, [part]: { ...prev[part], ...change } }))
-  const common = { disabled, ...sliderEvents }
-  return (
-    <QuickFixGroup name="Color Grading" title={t('Color Grading')}>
-      <div className="space-y-4">
-        <SegmentedChoice
-          label={t('Tones to color')}
-          name="grading-part"
-          options={PARTS.map((option) => ({
-            ...option,
-            changed: state[option.value].saturation > 1e-3 || state[option.value].luminance !== 0,
-          }))}
-          value={part}
-          onChange={setPart}
-        />
-        <ColorWheel
-          hue={wheel.hue}
-          saturation={wheel.saturation}
-          disabled={disabled}
-          onChange={set}
-          sliderEvents={sliderEvents}
-        />
-        <SliderControl
-          {...common}
-          label={t('Hue')}
-          min={0}
-          max={360}
-          steps={360}
-          format={(value) => `${Math.round(value)}°`}
-          value={wheel.hue}
-          onChange={(hue) => set({ hue })}
-        />
-        <SliderControl
-          {...common}
-          label={t('Saturation')}
-          min={0}
-          max={1}
-          value={wheel.saturation}
-          onChange={(saturation) => set({ saturation })}
-        />
-        <SliderControl
-          {...common}
-          label={t('Brightness')}
-          min={-1}
-          max={1}
-          value={wheel.luminance}
-          onChange={(luminance) => set({ luminance })}
-        />
-        {part === 'global' ? null : (
-          <>
-            <SliderControl
-              {...common}
-              label={t('Blending')}
-              min={0}
-              max={1}
-              initial={0.5}
-              value={state.blending}
-              onChange={(blending) => onChange((prev) => ({ ...prev, blending }))}
-            />
-            <SliderControl
-              {...common}
-              label={t('Balance')}
-              min={-1}
-              max={1}
-              value={state.balance}
-              onChange={(balance) => onChange((prev) => ({ ...prev, balance }))}
-            />
-          </>
-        )}
       </div>
     </QuickFixGroup>
   )

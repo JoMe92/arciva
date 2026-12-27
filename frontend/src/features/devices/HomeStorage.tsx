@@ -9,13 +9,14 @@ import ConnectStorageDialog from './ConnectStorageDialog'
 import StorageCard from './StorageCard'
 import { photos } from './words'
 import { t } from '../../shared/i18n'
+import LoadFailed from '../../components/LoadFailed'
 
 /** A NAS at home that keeps the originals of a server somewhere else. */
 export default function HomeStorage() {
   const queryClient = useQueryClient()
   const [connecting, setConnecting] = useState<{ replaces?: string } | null>(null)
   const [asking, setAsking] = useState(false)
-  const { data, error } = useQuery({
+  const { data, error, refetch } = useQuery({
     queryKey: HOME_KEY,
     queryFn: fetchHomeStorage,
     refetchInterval: 5_000,
@@ -42,9 +43,9 @@ export default function HomeStorage() {
     >
       {!data ? (
         error ? (
-          <p role="alert" className="field-error">
+          <LoadFailed onRetry={refetch}>
             {t('Could not load the storage at home. {message}', { message: error.message })}
-          </p>
+          </LoadFailed>
         ) : (
           <Loading>{t('Loading the storage at home…')}</Loading>
         )

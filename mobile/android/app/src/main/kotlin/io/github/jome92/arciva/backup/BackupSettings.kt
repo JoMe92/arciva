@@ -184,6 +184,11 @@ class BackupSettings(private val stored: SharedPreferences, private val server: 
         get() = stored.getLong(COMPLETED, 0)
         set(value) = stored.edit { putLong(COMPLETED, value) }
 
+    /** The newest change of the gallery that a run has seen which went to its end. */
+    var gallerySeen: GalleryChange?
+        get() = GalleryChange.read(stored.getString(GALLERY_SEEN, null))
+        set(value) = stored.edit { putString(GALLERY_SEEN, value?.write()) }
+
     private companion object {
         val LOCK = Any()
         const val RULES = "rules"
@@ -191,6 +196,7 @@ class BackupSettings(private val stored: SharedPreferences, private val server: 
         const val SERVER = "server"
         const val PROBLEM = "problem"
         const val COMPLETED = "completed-at"
+        const val GALLERY_SEEN = "gallery-seen"
 
         /** Whose rules those in `rules` are, and the rules of all others. */
         const val OWNER = "rules-owner"

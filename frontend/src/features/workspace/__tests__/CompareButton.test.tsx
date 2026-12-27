@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { CompareButton, useEditShortcuts } from '../components/CompareButton'
+import { CompareButton, SplitButton, useEditShortcuts } from '../components/CompareButton'
 import { createDefaultQuickFixState, hasLook, withFraming, withoutLook } from '../quickFixState'
 
 afterEach(cleanup)
@@ -21,6 +21,22 @@ describe('comparing', () => {
     expect(onChange).toHaveBeenLastCalledWith(true)
     fireEvent.pointerUp(button)
     expect(onChange).toHaveBeenLastCalledWith(false)
+  })
+
+  it('has two round buttons, so that they do not lie over each other', () => {
+    const view = render(
+      <>
+        <SplitButton active={false} onChange={vi.fn()} />
+        <CompareButton active={false} onChange={vi.fn()} />
+      </>
+    )
+    for (const button of screen.getAllByRole('button')) {
+      expect(button.classList).toContain('icon-button')
+      expect(button.classList).not.toContain('btn')
+    }
+    view.rerender(<CompareButton active onChange={vi.fn()} />)
+    // With its word, it needs more than the width of a circle.
+    expect(screen.getByText('Original').closest('button')?.classList).toContain('btn')
   })
 
   it('has keys that do not disturb typing', () => {

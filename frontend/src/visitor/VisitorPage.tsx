@@ -11,6 +11,7 @@ import { NameDialog, SendDialog } from './Dialogs'
 import { Comments, Composer } from './Talk'
 import { useGallery, type Visit } from './useGallery'
 import { Viewer } from './Viewer'
+import LoadFailed from '../components/LoadFailed'
 
 type Filter = 'all' | 'chosen' | 'comments'
 
@@ -37,14 +38,7 @@ export default function VisitorPage({ token }: { token: string }) {
           </p>
         </>
       ) : (
-        <>
-          <p role="alert" className="message message--danger">
-            {failure.message}
-          </p>
-          <button type="button" onClick={() => void visit.load()} className="btn btn--secondary">
-            {t('Try again')}
-          </button>
-        </>
+        <LoadFailed onRetry={() => visit.load()}>{failure.message}</LoadFailed>
       )}
     </main>
   )

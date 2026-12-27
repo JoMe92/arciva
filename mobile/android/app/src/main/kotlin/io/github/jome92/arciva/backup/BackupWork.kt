@@ -84,7 +84,12 @@ class BackupWork(
         val library = library(account, mine)
         val waits = library != null && library.hasChanges
         val rules = if (mine && permitted) settings.rules else emptyList()
-        fun queue() = files.queue(files.photos(), rules, origin, account).files.sortedByDescending { it.rule != null && it.rule == first }
+        var gallery: GalleryChange? = null
+        fun queue(): List<Queued> {
+            // Before the photos, so that one that comes in between counts as new.
+            gallery = files.media.newest()
+            return files.queue(files.photos(), rules, origin, account).files.sortedByDescending { it.rule != null && it.rule == first }
+        }
         if (rules.isNotEmpty() && settings.doubted.isNotEmpty()) {
             BackupRun.doubt(log, settings.doubted)
             settings.trust()
@@ -103,10 +108,14 @@ class BackupWork(
         }
         if (!run.run()) return End.LATER
         if (mine && !permitted) return waits(Conditions.NOT_PERMITTED)
+        if (!mine) return End.DONE
+        val seen = gallery
         val entries = log.entries()
         // This run may have left files that wait for another network.
-        if (mine && queue().none { BackupQueue.isWaiting(it, entries[it.key], log) }) {
-            settings.completedAt = System.currentTimeMillis()
+        val left = queue().any { BackupQueue.isWaiting(it, entries[it.key], log) }
+        if (!left) settings.completedAt = System.currentTimeMillis()
+        CatchUp.afterRun(left && mobile, planForWifi = { BackupSchedule.runWithWifi(context) }) {
+            seen?.let { settings.gallerySeen = it }
         }
         return End.DONE
     }

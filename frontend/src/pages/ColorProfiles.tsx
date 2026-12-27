@@ -32,6 +32,7 @@ import { triggerBrowserDownload } from '../shared/downloads'
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import TrashIcon from '../shared/icons/TrashIcon'
 import { t } from '../shared/i18n'
+import LoadFailed from '../components/LoadFailed'
 
 type Entry = { id: string; name: string; kind: 'profile' | 'table' }
 type Task = { do: 'rename' | 'delete'; entry: Entry }
@@ -136,16 +137,9 @@ export default function ColorProfiles() {
         <div className="page page--reading flex min-h-full flex-col gap-8">
           <PageTitle>{t('Color profiles')}</PageTitle>
           {error ? (
-            <div role="alert" className="message message--danger">
-              <p>{t('Could not load the color profiles. {message}', { message: error.message })}</p>
-              <button
-                type="button"
-                onClick={() => void refresh()}
-                className="btn btn--secondary mt-2"
-              >
-                {t('Try again')}
-              </button>
-            </div>
+            <LoadFailed onRetry={refresh}>
+              {t('Could not load the color profiles. {message}', { message: error.message })}
+            </LoadFailed>
           ) : !calibrations || !films || !tables.data ? (
             <Loading>{t('Loading the color profiles…')}</Loading>
           ) : (

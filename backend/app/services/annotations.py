@@ -14,7 +14,7 @@ from ..constants import EMBEDDED_RAW_EXTENSIONS, RAW_EXTENSIONS, VIDEO_EXTENSION
 from ..exiftool import OWN_TAGS, ExifToolError, ExifToolPool
 from ..imaging import _get_exiftool_cmd
 from ..originals import OriginalsUnavailable
-from ..storage import PosixStorage, placeholder
+from ..storage import PosixStorage, has_content, placeholder
 
 logger = logging.getLogger("arciva.annotations")
 
@@ -33,12 +33,13 @@ def _resolve_asset_path(asset: models.Asset, storage: PosixStorage) -> Path | No
         except OriginalsUnavailable:
             # The database has the rating. The file gets it with the next change.
             return None
-        if path and (path.exists() or placeholder(path).exists()):
+        # While a photo is imported, there is only its name. The import writes later.
+        if path and (has_content(path) or placeholder(path).exists()):
             return path
     if asset.sha256:
         ext = Path(asset.original_filename or "").suffix or ".bin"
         candidate = storage.originals / f"{asset.sha256}{ext.lower()}"
-        if candidate.exists():
+        if has_content(candidate):
             return candidate
     return None
 

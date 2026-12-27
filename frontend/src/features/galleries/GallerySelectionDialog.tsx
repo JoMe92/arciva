@@ -9,6 +9,7 @@ import { fetchSelection, reopenSelection, type Gallery } from '../../shared/api/
 import { createProject } from '../../shared/api/projects'
 import { countLabel } from '../hub/utils'
 import { t } from '../../shared/i18n'
+import LoadFailed from '../../components/LoadFailed'
 
 /** As many as the server marks in one request. */
 const MARKED_AT_ONCE = 200
@@ -64,7 +65,7 @@ export function GallerySelectionDialog({
     },
   })
   const busy = pick.isPending || collect.isPending || reopen.isPending
-  const error = query.error ?? pick.error ?? collect.error ?? reopen.error
+  const error = pick.error ?? collect.error ?? reopen.error
 
   return createPortal(
     <ModalShell
@@ -75,7 +76,9 @@ export function GallerySelectionDialog({
       done
     >
       {!selection ? (
-        query.error ? null : (
+        query.error ? (
+          <LoadFailed onRetry={() => query.refetch()}>{query.error.message}</LoadFailed>
+        ) : (
           <Loading>{t('Loading the selection…')}</Loading>
         )
       ) : (

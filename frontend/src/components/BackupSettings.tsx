@@ -21,6 +21,7 @@ import SwitchRow from './SwitchRow'
 import { formatPercent } from '../shared/format'
 import { t } from '../shared/i18n'
 import { countPhotos as photos } from '../shared/countPhotos'
+import LoadFailed from './LoadFailed'
 
 function summary({ enabled, photos: all = 0, done = 0, failed = [], running }: BackupStatus) {
   const waiting = all - done - failed.length
@@ -34,13 +35,8 @@ function summary({ enabled, photos: all = 0, done = 0, failed = [], running }: B
 
 /** The backup of the phone. Only the app for phones has it. */
 export default function BackupSettings({ onLeave }: { onLeave?: () => void }) {
-  const { data, error } = useBackup()
-  if (!data)
-    return error ? (
-      <p role="alert" className="field-error">
-        {error.message}
-      </p>
-    ) : null
+  const { data, error, refetch } = useBackup()
+  if (!data) return error ? <LoadFailed onRetry={refetch}>{error.message}</LoadFailed> : null
   // An app without rules has only these settings, such as the one for iPhone.
   if (!data.rules) return <SimpleBackup data={data} />
   const waiting = data.rules.reduce((sum, rule) => sum + rule.waiting, 0)

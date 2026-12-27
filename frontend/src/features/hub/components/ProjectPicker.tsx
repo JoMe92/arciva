@@ -6,6 +6,7 @@ import { ChevronRightIcon, PlusIcon } from '../../workspace/components/icons'
 import { withBase } from '../../../shared/api/base'
 import { listProjects, type ProjectApiResponse } from '../../../shared/api/projects'
 import { t } from '../../../shared/i18n'
+import LoadFailed from '../../../components/LoadFailed'
 
 /** Fewer projects are found faster by looking. */
 const MANY_PROJECTS = 10
@@ -77,12 +78,9 @@ export default function ProjectPicker({
         </form>
       ) : null}
       {error && !data ? (
-        <div role="alert" className="message message--danger">
-          <p>{t('Could not load the projects. {message}', { message: error.message })}</p>
-          <button type="button" onClick={() => void refetch()} className="btn btn--secondary mt-2">
-            {t('Try again')}
-          </button>
-        </div>
+        <LoadFailed onRetry={refetch}>
+          {t('Could not load the projects. {message}', { message: error.message })}
+        </LoadFailed>
       ) : null}
       {all.length > MANY_PROJECTS ? (
         <input

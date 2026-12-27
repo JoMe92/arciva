@@ -10,6 +10,7 @@ import { LOCALE } from '../../shared/language'
 import { countPhotos as photos } from '../../shared/countPhotos'
 import Section from '../../components/Section'
 import StateSign from '../../components/StateSign'
+import LoadFailed from '../../components/LoadFailed'
 
 const muted = 'text-footnote text-text-muted'
 
@@ -19,7 +20,7 @@ const checkOften = (state: AiState | undefined) =>
 
 /** Unlocks descriptions, suggested ratings and the search by meaning. */
 export default function AiSettings() {
-  const { data: state, error } = useAi(checkOften)
+  const { data: state, error, refetch } = useAi(checkOften)
   const queryClient = useQueryClient()
   const takeAnswer = {
     onSuccess: (next: AiState) => queryClient.setQueryData(AI_KEY, next),
@@ -28,7 +29,7 @@ export default function AiSettings() {
   const library = useMutation({ mutationFn: analyzeLibrary, ...takeAnswer })
   const again = useMutation({ mutationFn: () => judgeAgain(), ...takeAnswer })
   const busy = onOff.isPending || library.isPending || again.isPending
-  const failure = onOff.error ?? library.error ?? again.error ?? (state ? null : error)
+  const failure = onOff.error ?? library.error ?? again.error
 
   return (
     <>
@@ -111,6 +112,7 @@ export default function AiSettings() {
             <p className={muted}>{t('An earlier version kept no reasons. Your own stars stay.')}</p>
           </div>
         ) : null}
+        {error && !state ? <LoadFailed onRetry={refetch}>{error.message}</LoadFailed> : null}
         {failure ? (
           <p role="alert" className="field-error">
             {failure.message}

@@ -61,6 +61,7 @@ Only for the owner, and changes need `own_password`:
 | `POST /v1/projects/{id}/assets:turn` | Turn photos |
 | `POST /v1/projects/{id}/assets/interactions:apply` | Set stars, label, pick, reject |
 | `PATCH /v1/projects/{id}/assets/{asset_id}/quick-fix` | Save the edits |
+| `POST /v1/projects/{id}/assets/quick-fix:batch` | Save the edits of many photos at once. Photos that cannot take theirs are named in `refused` |
 | `POST /v1/projects/{id}/assets/suggested-adjustments` | Automatic corrections |
 | `POST /v1/projects/{id}/assets/film-analysis` | Values that develop scans of film, and where the picture is. Nothing is saved |
 | `PUT /v1/projects/{id}/assets/{asset_id}/preview` | Choose the cover |
@@ -161,12 +162,14 @@ With `aiDiscards`, the lists only show phone photos that the AI suggests to dele
 | `GET /v1/backup`, `POST /v1/backup` | The last [backup](../backup.md) of the database, and making one now. Only for the owner |
 | `GET /v1/helpers`, `POST /v1/helpers/code`, `PATCH`, `DELETE /v1/helpers/{id}` | [Computers that help](../helpers.md): their state and work, a code to connect one, changing and removing it. Only for the owner |
 | `POST /v1/helpers/{id}/wake` | Wakes one that sleeps. Answers before it is known whether that works |
+| `PUT /v1/helpers/settings`, `POST /v1/helpers/try-again` | Whether the server works as well while others help, and begin failed work once more. Only for the owner |
 | `GET`, `POST`, `PATCH`, `DELETE /v1/helping` | This computer as a helper of another Arciva: its state, connecting, pause, hours and graphics card. Only in the desktop application |
 | `GET /v1/processing` | Whether a worker is running that processes imported photos, how many photos of the user wait, and which ones were damaged lately, with the reasons and their projects |
 | `GET`, `PUT /v1/settings/pairs` | Whether RAW and JPEG of a shot are one photo, in the library and in all projects |
 | `GET /v1/image-hub/places` | Where photos were taken, with their number. The filter `area` finds the photos |
 | `GET /v1/image-hub/similar` | Groups of similar photos |
 | `POST /v1/image-hub/similar/keep` | All photos of a group stay, so it is not shown again. `kept: false` brings it back |
+| `GET`, `PUT /v1/settings/image-hub` | What a photo gets when it is added to another project, as `metadata_inheritance` |
 | `GET`, `PUT /v1/recognition` | State of the recognition, turn things and people on or off. What is turned off is deleted. |
 | `POST`, `DELETE /v1/recognition/photos` | Look at photos from before, or stop with those that wait |
 | `GET`, `POST /v1/assets/{id}/things` | People, animals and things in a photo, or mark one by hand |
@@ -281,7 +284,10 @@ All of these are limited to the account that asks. `/docs` on a development serv
 | `GET /v1/agent/turns/{id}/events` | Progress of an answer, as a stream |
 | `POST /v1/agent/turns/{id}:stop`, `:decide`, `:undo` | Stop, answer a question (with the `id` of one of its `choices`, if there are any), undo an answer. A large one takes a while, and everything else in the chat is answered with 409 until then. |
 | `POST /v1/agent/turns/{id}:continue` | Go on with the last answer after an interruption. Its `outcome` says what became of the photos, and `left` how many wait. |
-| `POST /v1/assets:find-turns` | Find photos that are not upright |
+| `POST /v1/agent/pictures`, `GET /v1/agent/pictures/{id}` | An example picture for a question in the chat. The file is the body of the request. |
+| `GET`, `PATCH /v1/ai/search/settings` | How the search by meaning is prepared, and who answers it |
+| `PUT`, `DELETE /v1/ai/search/key` | An own key for the service that compares texts. It is tried before it is saved, and stored encrypted |
+| `POST /v1/image-hub/assets:find-turns` | Find photos that are not upright |
 
 ## Storage at home
 
@@ -292,13 +298,19 @@ The settings of a [storage at home](../home-storage.md). Only for the owner, exc
 | `GET /v1/home-storage` | The storages, their state, limits, and photos with a problem |
 | `POST /v1/home-storage/code` | A code to connect one, or to replace one with `replaces`. Needs the password |
 | `POST /v1/home-storage/{id}/confirm` | The six words are the same |
+| `PATCH /v1/home-storage/{id}` | Gives it another name |
+| `POST /v1/home-storage/{id}/check` | Reads all files there again and compares them |
 | `DELETE /v1/home-storage/{id}` | Ends the connection. The files at home stay |
 | `PUT /v1/home-storage/settings` | `only_at_home`: whether originals leave the server |
 | `GET /v1/home-storage/waiting` | The photos of the account that are not at home yet |
 
-`/v1/storage/*` is for the program at home. Each request is signed with its key as in RFC 9421, over method, path, query and content. A signature counts once and for some minutes. `POST /v1/storage/next` waits for the next order, which the server has signed. `POST /v1/storage/number` ends connecting: the storage shows the random number whose checksum it has sent with `/v1/storage/connect`, and the six words follow from it. The kinds are `store`, `read`, `move`, `note`, `put_aside`, `check`, `backup` and `export`. Files travel in pieces of 8 MB below `/v1/storage/orders/{id}/content`, and `/v1/storage/orders/{id}/done` tells the result. `/v1/storage/incoming` takes previews and data of photos that were copied into the folder at home. Its answers are signed as well.
+`/v1/storage/*` is for the program at home. Each request is signed with its key as in RFC 9421, over method, path, query and content. A signature counts once and for some minutes. `POST /v1/storage/next` waits for the next order, which the server has signed. `POST /v1/storage/number` ends connecting: the storage shows the random number whose checksum it has sent with `/v1/storage/connect`, and the six words follow from it. The kinds are `store`, `read`, `move`, `note`, `put_aside`, `check`, `backup` and `export`. Files travel in pieces of 8 MB below `/v1/storage/orders/{id}/content`, and `/v1/storage/orders/{id}/done` tells the result. `/v1/storage/incoming` takes previews and data of photos that were copied into the folder at home. Its answers are signed as well. `POST /v1/storage/hello` tells the server that the storage is there, and `DELETE /v1/storage/me` ends the connection.
 
 Requests that need an original that is only at home wait for it for up to 90 seconds. If the storage is away, they answer 503.
+
+## Programs that help
+
+`/v1/helper/*` is for the program on a [computer that helps](../helpers.md). `POST /v1/helper/connect` takes the code and answers with a token, which all other requests need. `hello` and `bye` tell that it comes and goes, and `DELETE /v1/helper/me` ends the connection. `POST /v1/helper/claim` asks for work. The files of this work are below `/v1/helper/work/{lease}/files/{name}`, `renew` keeps it for longer, and `finish` tells the result.
 
 ## Server
 

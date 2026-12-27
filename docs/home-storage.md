@@ -10,6 +10,7 @@ Is this right for you?
 | --- | --- |
 | Arciva on your own devices only | A server at home with [Tailscale](installation.md#use-it-from-a-phone-or-another-computer). It is simpler and cheaper |
 | The originals of a server at home on a NAS | [Originals on a NAS](network-storage.md) |
+| Only galleries on the internet, and Arciva at home | A [gallery host](gallery-host.md) |
 | Galleries and library reachable for others, originals at home | **This page** |
 
 ## What is where
@@ -49,6 +50,8 @@ PGID=1000
 TZ=Europe/Berlin
 ```
 
+The image is private at the moment, so [log in first](installation.md#option-b-use-the-published-image). Then:
+
 ```bash
 docker compose -f docker-compose.storage.yml up -d
 ```
@@ -59,7 +62,7 @@ Without Docker, use the [desktop application](desktop.md): `arciva storage conne
 
 ### 2. Connect it
 
-1. On the server, choose **Settings → Devices → Show devices → Connect a storage**. Enter your password. A command appears. It works once, for 10 minutes.
+1. On the server, choose **Settings → Devices → Show devices → Connect a storage**. Enter your password, and choose **Show the code**. A command appears. It works once, for 10 minutes.
 2. Run it at home. With Docker, put this in front, and use `/photos` as the folder:
 
    ```bash
@@ -71,7 +74,7 @@ Without Docker, use the [desktop application](desktop.md): `arciva storage conne
 
 The words prove that nobody is between both, not even the provider of a proxy. If they differ, end the connection.
 
-Now all originals go home, the newest first. **Settings → Devices** shows how many are left.
+Now all originals go home, the newest first. The page **Devices** shows how many are on the way.
 
 ### 3. Decide what the server keeps
 
@@ -151,7 +154,7 @@ At home, you have all originals and the backups of the server in `arciva-backups
 1. Install Arciva there with the same `SECRET_KEY`, but do not start it.
 2. Copy the newest folder from `arciva-backups`, and the folders `edits`, `lookup-tables` and `sounds` beside it, into one new folder on the server. The last two are only there if you have used lookup tables or music.
 3. Bring it back with `--from` and this new folder, see [Backup](backup.md#take-over-with-another-computer). The command lists all originals as missing. That is right, as they are at home.
-4. Start Arciva, and log in with your old password. **Settings → Devices** shows the storage as **Not there**.
+4. Start Arciva, and log in with your old password. The page **Devices** shows the storage as **Not there**.
    - If the new server has **the same address** as the old one, the storage connects again by itself. This can take a few minutes.
    - With **a new address**, run `arciva storage disconnect` at home. It cannot tell the old server any more, which is fine. Then choose **Replace** in the menu of the storage on the page, and connect with the same folder. The program can keep running meanwhile.
 5. The server asks for each photo whether it is there, and makes the previews again. For this, all originals come up once, within the limit for reading. Raise it for this time.
@@ -174,13 +177,13 @@ Afterwards, install the app on the phone again with the new address, and connect
 
 ### From a rented server to your home
 
-1. Wait until **Settings → Devices** shows that all photos are at home, and choose **Back up now**. Wait until the storage has this backup.
+1. Wait until the page **Devices** shows that all photos are at home, and choose **Back up now**. Wait until the storage has this backup.
 2. Stop the rented server, then the storage.
 3. Take over at home as described [above](#if-the-server-is-gone).
 
 ## Several storages
 
-Connect a second storage, for example in another house, for one more copy. It gets everything the first one gets. The server fetches originals only from the first, so photos that are only at home go to the second one by way of the server.
+Connect a second storage with **Connect another**, for example in another house, for one more copy. It gets everything the first one gets. The server fetches originals only from the first, so photos that are only at home go to the second one by way of the server.
 
 A [helper](helpers.md) on the same computer as the storage takes originals directly from the folder. If it is another computer that can open the folder, tell it once: `arciva helper --originals /mnt/photos`.
 

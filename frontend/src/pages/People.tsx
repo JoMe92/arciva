@@ -23,6 +23,7 @@ import {
 import { useCompactLayout } from '../shared/hooks/useCompactLayout'
 import PeopleIcon from '../shared/icons/PeopleIcon'
 import { t } from '../shared/i18n'
+import LoadFailed from '../components/LoadFailed'
 
 const titleOf = ({ name, kind }: Subject) =>
   name ?? (kind === 'person' ? t('Who is this?') : t('Without a name'))
@@ -52,16 +53,9 @@ export default function People() {
         <div className="page flex min-h-full flex-col gap-6">
           <PageTitle>{t('People and things')}</PageTitle>
           {query.error ? (
-            <div role="alert" className="m-auto flex flex-col items-center gap-3 text-body">
+            <LoadFailed onRetry={() => query.refetch()}>
               {t('Could not load people and things. {message}', { message: query.error.message })}
-              <button
-                type="button"
-                onClick={() => void query.refetch()}
-                className="btn btn--secondary"
-              >
-                {t('Try again')}
-              </button>
-            </div>
+            </LoadFailed>
           ) : query.isLoading ? (
             <Loading>{t('Loading people and things…')}</Loading>
           ) : sections.length ? (

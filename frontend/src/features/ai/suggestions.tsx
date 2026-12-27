@@ -28,10 +28,13 @@ export const suggestionLabel = ({ rating, pick }: AiSuggestion) =>
 export function SuggestionBadge({
   suggestion,
   onPhoto = false,
+  wordClass = '',
 }: {
   suggestion: AiSuggestion | null
   /** On top of a photo instead of the page. */
   onPhoto?: boolean
+  /** Where there is no room for the word, such as on a small tile. */
+  wordClass?: string
 }) {
   if (!suggestion) return null
   return (
@@ -43,7 +46,11 @@ export function SuggestionBadge({
     >
       <SparkIcon className="h-2.5 w-2.5" />
       {suggestion.rating}
-      {suggestion.pick ? <span aria-hidden="true">{t('· Pick')}</span> : null}
+      {suggestion.pick ? (
+        <span aria-hidden="true" className={wordClass}>
+          {t('· Pick')}
+        </span>
+      ) : null}
     </span>
   )
 }

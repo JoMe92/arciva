@@ -306,6 +306,8 @@ async def make_file(db: AsyncSession, asset: models.Asset, target: Path) -> bool
     originals = [
         await home_files.bring(storage, source.storage_uri) for source in sources
     ]
+    if None in originals:
+        raise MergeError("Some of the photos are gone.")
     photos = [
         (s.original_filename, path, s.turn or 0, _focal(s.metadata_json))
         for s, path in zip(sources, originals)

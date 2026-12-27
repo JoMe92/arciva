@@ -1,3 +1,4 @@
+import LoadFailed from '../../components/LoadFailed'
 import { useQuery } from '@tanstack/react-query'
 import { getOpinion, type AiWorth, type DiscardReason } from '../../shared/api/ai'
 import { CloseIcon } from '../workspace/components/icons'
@@ -59,7 +60,7 @@ export function DiscardNote({
   /** Below a photo on a dark ground instead of on the page. */
   onPhoto?: boolean
 }) {
-  const { data, error } = useQuery({
+  const { data, error, refetch } = useQuery({
     // The same answer as for the reasons of the stars, and refreshed together with it.
     queryKey: ['ai-suggestions', 'opinion', assetId],
     queryFn: () => getOpinion(assetId),
@@ -80,7 +81,9 @@ export function DiscardNote({
           {worth ? reasonOf(worth) : t('AI suggests to delete it')}
         </p>
         {worth?.sentence ? <p>{worth.sentence}</p> : null}
-        {error ? <p>{t('The reasons could not be loaded.')}</p> : null}
+        {error ? (
+          <LoadFailed onRetry={refetch}>{t('The reasons could not be loaded.')}</LoadFailed>
+        ) : null}
       </div>
       {onKeep ? (
         <button

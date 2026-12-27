@@ -28,6 +28,7 @@ import { count, t } from '../shared/i18n'
 import { CommentIcon, StarIcon } from '../shared/icons/FeedbackIcons'
 import LinkIcon from '../shared/icons/LinkIcon'
 import { Comments, Composer } from '../visitor/Talk'
+import LoadFailed from '../components/LoadFailed'
 
 type Filter = 'all' | 'chosen' | 'comments'
 
@@ -60,16 +61,7 @@ export default function GalleryPage() {
           {gallery ? (
             <Open gallery={gallery} />
           ) : query.error ? (
-            <div className="p-6 text-center text-body">
-              <p role="alert">{query.error.message}</p>
-              <button
-                type="button"
-                onClick={() => query.refetch()}
-                className="btn btn--secondary mt-2"
-              >
-                {t('Try again')}
-              </button>
-            </div>
+            <LoadFailed onRetry={() => query.refetch()}>{query.error.message}</LoadFailed>
           ) : (
             <Loading>{t('Loading the gallery…')}</Loading>
           )}

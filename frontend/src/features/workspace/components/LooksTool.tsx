@@ -19,6 +19,7 @@ import DeleteQuestion from '../../../components/DeleteQuestion'
 import TrashIcon from '../../../shared/icons/TrashIcon'
 import { formatPercent } from '../../../shared/format'
 import { t } from '../../../shared/i18n'
+import LoadFailed from '../../../components/LoadFailed'
 
 const LOOKS_KEY = ['looks']
 const headingClasses = 'mb-2 text-xs font-medium text-[var(--text-muted,#6B645B)]'
@@ -45,7 +46,11 @@ export function LooksTool({
   const queryClient = useQueryClient()
   const [name, setName] = useState('')
   const [deleting, setDeleting] = useState<string | null>(null)
-  const { data: saved = [], isError } = useQuery({ queryKey: LOOKS_KEY, queryFn: fetchLooks })
+  const {
+    data: saved = [],
+    isError,
+    refetch,
+  } = useQuery({ queryKey: LOOKS_KEY, queryFn: fetchLooks })
   const refresh = () => queryClient.invalidateQueries({ queryKey: LOOKS_KEY })
   const save = useMutation({
     mutationFn: saveLook,
@@ -109,9 +114,7 @@ export function LooksTool({
     ? t('The look could not be saved.')
     : remove.isError
       ? t('The look could not be deleted.')
-      : isError
-        ? t('Your looks could not be loaded.')
-        : null
+      : null
 
   return (
     <div className="space-y-4 text-[var(--text,#1F1E1B)]">
@@ -237,6 +240,9 @@ export function LooksTool({
             </span>
           </label>
         </form>
+      ) : null}
+      {isError ? (
+        <LoadFailed onRetry={refetch}>{t('Your looks could not be loaded.')}</LoadFailed>
       ) : null}
       {failed ? (
         <p role="alert" className="message message--danger">

@@ -9,8 +9,8 @@ The library shows all photos of your account, whether or not they are in a proje
 - **Source:** all photos, the photos of a project, a date, or the [folders](importing.md#a-whole-folder) they were imported from.
 - **Search:** name, folder, camera, date, or what was [found in the photo](suggestions.md#people-and-things), also combined, for example `fujifilm may 2024`. Months also work in German, and accents do not matter: `umlaut` finds `Ümläut`. Every word must fit, but words like `a`, `on` or `auf` do not count, and `women` also finds `woman`.
 - **Filters:** file type, originals or [exports](importing.md#originals-and-exports), with, without or only [photos of your phone](#photos-of-your-phone), stars, colour label, camera, lens, a period of time, and [who or what is in the photo](suggestions.md#people-and-things).
-- **Order:** newest or oldest first, last added first, or by file name. Photos that are only on your phone appear among the others while the newest are first. A search by meaning always has the best results first.
-- **View:** grid or list, on a phone in the **Filters**. Drag the handle at the edge of a long list to jump to a date. It names what the photos of the list do not share: month and year, only the month within one year, weekday and day within one month, and the time within one day.
+- **Order:** newest or oldest first, last added first, or by file name. The photos of a project begin with those added last, until you choose another order. On a phone, the order is a button with two arrows. Photos that are only on your phone appear among the others while the newest are first. A search by meaning always has the best results first.
+- **View:** grid or list, on a phone in the **Filters**. Drag the handle at the edge of a long list to jump to a date, while the photos are sorted by date. It names what the photos of the list do not share: month and year, only the month within one year, weekday and day within one month, and the time within one day.
 
 As long as a search or a filter is active, a bar above the photos says so. It names every filter and how many photos are left. Tap a filter to remove only that one, or **Clear all** to see everything again. On a phone on its side, tap **×** next to the filter button instead.
 
@@ -49,7 +49,7 @@ Photos that only the phone has are left out until the server has them. What you 
 
 A search with filters that you need again can be kept: search or set the **Filters**, choose **Save as album…** and enter a name. Your albums are on all devices of your account, in a row above the photos. On a phone, open the **Filters** to see them; the row stays while something is searched or filtered. A tap opens one, a second tap shows all photos again.
 
-An album is not a copy. It always shows the photos that match now, so new ones appear by themselves, for example all RAW photos of one camera with four stars and up. To change it, open it, change the filters and save them under the same name. **Delete album** removes only the album, never photos.
+An album is not a copy. It always shows the photos that match now, so new ones appear by themselves, for example all RAW photos of one camera with four stars and up. To change it, open it, change the filters, choose **Save as album…** again, enter the same name and choose **Replace**. **Delete album** removes only the album, never photos.
 
 A search by [meaning](suggestions.md) cannot be saved, only a search for words.
 
@@ -60,12 +60,15 @@ If you come back within a few minutes, the library is as you left it.
 Click the circle at the top right of a photo, which appears below the mouse, and then more photos. Or choose **Select** first, on a phone as well, and then tap the photos or **Select all**. `Ctrl` with a click also selects, and `Shift` with a click selects all photos on the way from the last one. The most common actions are above the photos, on a phone at the bottom, and all others under **More**. You can then:
 
 - **Add to project**, an existing or a new one. **Undo** in the message takes them out again
-- **Export**
+- **Export**, or **Share gallery** to [show them to others](exporting.md#share-a-gallery)
 - **Turn left**, **Turn right** or **Turn upright**, which finds the right direction itself
 - **Use AI ratings**, if the [AI functions](suggestions.md#descriptions-and-suggested-ratings) are on
-- **Change date**
+- **New collage, book or film…**, see [Collages, books and films](exporting.md#collages-books-and-films)
+- **Change capture date** and **Change place**
 - **Title and keywords**
 - **Move to trash**
+
+**With the keyboard:** press `Tab` until a photo has a frame, and move with the arrow keys. `Enter` opens the photo, `Space` selects it, and `Shift` with an arrow key selects all on the way. `Ctrl`+`A` selects all photos, and `Esc` ends the selection. [Keyboard shortcuts](shortcuts.md#library) has the keys for the actions.
 
 One action can change up to 20,000 photos. For more, select them in parts, for example by year.
 
@@ -75,7 +78,7 @@ Turning a photo or changing its date or texts applies everywhere: in the library
 
 ## Correct the capture date
 
-Select photos and choose **Change date** (under **More**, in a project: **Change capture date** under **Actions**).
+Select photos and choose **Change capture date** (under **More**, in a project under **Actions**).
 
 | Choice | Use it for |
 | --- | --- |
@@ -127,7 +130,7 @@ Exported photos contain the place only [if you want it](exporting.md).
 
 ![Three groups of similar photos](images/similar.webp "Each group has a suggestion.")
 
-**Similar photos** groups shots that look alike, such as a burst. Open a group to compare them. Arciva marks one as **Suggested**. Select what can go, or press **Mark the others** to select all but the suggested one. **Move to trash** at the bottom then moves all selected photos. Check the suggestion first, you know best which one matters.
+**Similar photos** groups shots that look alike, such as a burst. Arciva marks one of each group as **Suggested**. Click a photo to see it large, and step through the group: if you zoom in, the next photo shows the same place. Select what can go, or press **Mark the others** to select all but the suggested one. **Move to trash** at the top, on a phone at the bottom, then moves all selected photos, and **Undo** brings them back. Check the suggestion first, you know best which one matters.
 
 If all photos of a group should stay, press **Keep all**. The group is done and only comes back when another similar photo joins it. **Show more groups** at the end loads the next ones.
 
@@ -137,7 +140,7 @@ Photos in the trash do not appear in projects, in the library or in exports.
 
 ![The trash with two photos](images/trash.webp "Select photos to restore them.")
 
-Click a photo to see it large before you decide. Select several the same way as in the library.
+Click a photo to see it large before you decide. You can restore it or delete it for good right there. Select several the same way as in the library, also with the keyboard.
 
 - **Restore** puts them back, also into their projects and with their edits.
 - **Delete for good** and **Empty trash** cannot be undone.

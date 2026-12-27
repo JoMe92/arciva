@@ -236,6 +236,7 @@ async def test_asks_before_the_trash(client, program, add_photo):  # noqa: F811
     assert (await client.get(f"/v1/assets/{photo}")).status_code == 200
 
 
+@pytest.mark.alone
 @pytest.mark.asyncio
 async def test_a_tool_shows_that_it_is_at_work(
     client, program, TestSessionLocal, monkeypatch

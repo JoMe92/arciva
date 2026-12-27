@@ -15,6 +15,7 @@ import MapIcon from '../shared/icons/MapIcon'
 import { useSourceFilter } from '../shared/hooks/useSourceFilter'
 import SourceSelect from '../components/SourceSelect'
 import { t } from '../shared/i18n'
+import LoadFailed from '../components/LoadFailed'
 
 /** The library shows the rest. */
 const PHOTOS = 60
@@ -53,15 +54,10 @@ export default function PhotoMap() {
       <main className="safe-x flex min-h-0 flex-1 flex-col lg:flex-row">
         {compact ? null : <h1 className="sr-only">{t('Map')}</h1>}
         {error && !places.data ? (
-          <div className="m-auto text-center text-sm">
-            <p role="alert">{t('Could not load the map. {message}', { message: error.message })}</p>
-            <button
-              type="button"
-              onClick={() => places.refetch()}
-              className="btn btn--secondary mt-2"
-            >
-              {t('Try again')}
-            </button>
+          <div className="m-auto p-4">
+            <LoadFailed onRetry={() => places.refetch()}>
+              {t('Could not load the map. {message}', { message: error.message })}
+            </LoadFailed>
           </div>
         ) : !places.data ? (
           <Loading>{t('Loading the map…')}</Loading>
@@ -112,9 +108,9 @@ export default function PhotoMap() {
               ) : null}
               <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3 lg:px-4">
                 {photos.error ? (
-                  <p role="alert" className="text-sm">
+                  <LoadFailed onRetry={() => photos.refetch()}>
                     {t('Could not load the photos. {message}', { message: photos.error.message })}
-                  </p>
+                  </LoadFailed>
                 ) : photos.data && !tiles.length ? (
                   <p className="text-sm text-[var(--text-muted,#6B645B)]">
                     {t('No photos in this part of the map. Move it, or zoom out.')}

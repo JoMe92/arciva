@@ -105,7 +105,7 @@ const texts: Texts = {
   'assets not linked to project: {missing}': 'Einige dieser Fotos sind nicht mehr im Projekt.',
   'Photo not found': 'Dieses Foto gibt es nicht mehr.',
   'Photo not found in this project': 'Dieses Foto ist nicht mehr im Projekt.',
-  'The photo is no longer in this project.': 'Dieses Foto ist nicht mehr im Projekt.',
+  'The photo is no longer in this project.': 'Das Foto ist nicht mehr in diesem Projekt.',
   'Some photos are not in this project.': 'Einige Fotos sind nicht in diesem Projekt.',
   'This is no video.': 'Das ist kein Video.',
   'The original is not available.': 'Das Original ist nicht verfügbar.',
@@ -120,7 +120,7 @@ const texts: Texts = {
   'This part cannot be shown.': 'Dieser Ausschnitt lässt sich nicht zeigen.',
   'This photo cannot be searched.': 'Dieses Foto lässt sich nicht durchsuchen.',
   'These values cannot be used.': 'Diese Werte sind nicht möglich.',
-  'A file of these edits is missing.': 'Eine Datei dieser Bearbeitung fehlt.',
+  'A file of these edits is missing.': 'Eine Datei dieser Bearbeitungen fehlt.',
   'The photo was changed meanwhile': 'Das Foto wurde inzwischen geändert.',
   'The photo was changed on another device meanwhile.':
     'Das Foto wurde inzwischen auf einem anderen Gerät geändert.',
@@ -193,7 +193,7 @@ const texts: Texts = {
     '{number} Originale liegen nur dort. Schalte zuerst „Originale nur zu Hause“ aus und warte, bis alle zurück sind, oder ersetze diesen Speicher.',
 
   // Projects, versions and backups
-  'Project not found': 'Dieses Projekt gibt es nicht.',
+  'Project not found': 'Projekt nicht gefunden',
   'Project title confirmation mismatch': 'Der eingegebene Name passt nicht zum Projekt.',
   'Version not found': 'Diese Version gibt es nicht mehr.',
   'A photo can have {max} versions. Delete one first.':
@@ -240,7 +240,7 @@ const texts: Texts = {
   'The watermark cannot show these characters: {missing}':
     'Diese Zeichen kann das Wasserzeichen nicht darstellen: {missing}',
   'There is no room for the photos. Choose fewer photos per page, a smaller margin or larger paper.':
-    'Für die Fotos ist kein Platz. Wähle weniger Fotos pro Seite, einen kleineren Rand oder größeres Papier.',
+    'Die Fotos passen nicht auf die Seite. Wähle weniger Fotos pro Seite, einen kleineren Rand oder größeres Papier.',
   'Export job not found': 'Diesen Export gibt es nicht mehr.',
   'Export job not completed': 'Dieser Export ist noch nicht fertig.',
   'Export artifact unavailable': 'Die exportierte Datei gibt es nicht mehr.',
@@ -571,15 +571,15 @@ const texts: Texts = {
   'Only my photo': 'Nur mein Foto',
   Sort: 'Verteilen',
   'Have {photos} described by {name}?': '{photos} von {name} beschreiben lassen?',
-  'Have {photos} judged again by {name}?': '{photos} von {name} neu bewerten lassen?',
+  'Have {photos} judged again by {name}?': '{photos} von {name} neu beurteilen lassen?',
   'This counts towards your plan.': 'Das zählt zum Verbrauch deines Tarifs.',
   'Your own stars stay.': 'Deine eigenen Sterne bleiben.',
   Describe: 'Beschreiben',
-  'Judge again': 'Neu bewerten',
+  'Judge again': 'Neu beurteilen',
   'Looked for photos without a description': 'Fotos ohne Beschreibung gesucht',
   'Has {photos} described in the background': 'Lässt {photos} im Hintergrund beschreiben',
   'Looked for photos to judge again': 'Fotos für eine neue Bewertung gesucht',
-  'Has {photos} judged again in the background': 'Lässt {photos} im Hintergrund neu bewerten',
+  'Has {photos} judged again in the background': 'Lässt {photos} im Hintergrund neu beurteilen',
   'Looked at your library': 'Mediathek angesehen',
   'Searching your photos': 'Durchsucht deine Fotos',
   'Searching {title}': 'Sucht {title}',

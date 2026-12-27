@@ -2,11 +2,13 @@ package io.github.jome92.arciva.backup
 
 import android.content.Context
 import android.provider.MediaStore
+import android.util.Log
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.Operation
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.Worker
@@ -71,17 +73,42 @@ object BackupSchedule {
         }
     }
 
-    private fun enqueue(context: Context, name: String, policy: ExistingWorkPolicy) {
+    /** Returns once it is planned. */
+    fun runWithWifi(context: Context) {
+        enqueue(context, RUN, ExistingWorkPolicy.KEEP).result.get()
+    }
+
+    private fun enqueue(context: Context, name: String, policy: ExistingWorkPolicy): Operation {
         val (request, network) = if (name == MOBILE) {
             OneTimeWorkRequestBuilder<MobileBackupWorker>() to NetworkType.CONNECTED
         } else {
             OneTimeWorkRequestBuilder<BackupWorker>() to NetworkType.UNMETERED
         }
         val constraints = Constraints.Builder().setRequiredNetworkType(network).build()
-        WorkManager.getInstance(context).enqueueUniqueWork(name, policy, request.setConstraints(constraints).build())
+        return WorkManager.getInstance(context).enqueueUniqueWork(name, policy, request.setConstraints(constraints).build())
     }
 
-    fun watch(context: Context, policy: ExistingWorkPolicy) {
+    /** Not on the thread of the interface, as it waits for WorkManager. */
+    fun catchUp(context: Context) {
+        val settings = BackupSettings(context)
+        try {
+            CatchUp(
+                enabled = settings::enabled,
+                // WorkManager does one thing after the other. So its cleaning up is over after that.
+                watch = { watch(context, ExistingWorkPolicy.KEEP).result.get() },
+                newest = PhoneMedia(context)::newest,
+                seen = settings::gallerySeen,
+                // A login starts a run by itself.
+                waitsForUser = { settings.problem in listOf(Conditions.SIGNED_OUT, Conditions.OTHER_ACCOUNT) },
+                run = { run(context) },
+            ).afterStart()
+        } catch (error: Exception) {
+            // Otherwise the app could not be opened any more. Opening it starts a run as well.
+            Log.w("BackupSchedule", "Could not look for new photos", error)
+        }
+    }
+
+    fun watch(context: Context, policy: ExistingWorkPolicy): Operation {
         val constraints = Constraints.Builder()
             .addContentUriTrigger(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, true)
             .addContentUriTrigger(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, true)
@@ -89,7 +116,7 @@ object BackupSchedule {
             .setTriggerContentUpdateDelay(30, TimeUnit.SECONDS)
             .setTriggerContentMaxDelay(5, TimeUnit.MINUTES)
             .build()
-        WorkManager.getInstance(context).enqueueUniqueWork(
+        return WorkManager.getInstance(context).enqueueUniqueWork(
             NEW_PHOTOS,
             policy,
             OneTimeWorkRequestBuilder<NewPhotosWorker>().setConstraints(constraints).build(),

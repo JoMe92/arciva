@@ -8,6 +8,7 @@ import ModalShell from './modals/ModalShell'
 import OptionCards from './OptionCards'
 import { LOCALE } from '../shared/language'
 import { count as countOf, t } from '../shared/i18n'
+import LoadFailed from './LoadFailed'
 
 const AGES = [
   { value: '365', title: t('Older than a year') },
@@ -25,7 +26,7 @@ const photos = (count: number) =>
 export default function FreeSpaceDialog({ onClose }: { onClose: () => void }) {
   const queryClient = useQueryClient()
   const [days, setDays] = useState(30)
-  const { data, error } = useQuery({
+  const { data, error, refetch } = useQuery({
     queryKey: [...BACKED_UP_KEY, days],
     queryFn: () => fetchBackedUp(days),
   })
@@ -36,7 +37,7 @@ export default function FreeSpaceDialog({ onClose }: { onClose: () => void }) {
       void queryClient.invalidateQueries({ queryKey: BACKUP_KEY })
     },
   })
-  const failure = error ?? free.error
+  const failure = free.error
   const result = free.data
   return (
     <ModalShell
@@ -113,6 +114,7 @@ export default function FreeSpaceDialog({ onClose }: { onClose: () => void }) {
             ) : null}
           </div>
         ) : null}
+        {error ? <LoadFailed onRetry={refetch}>{error.message}</LoadFailed> : null}
         {failure ? (
           <p role="alert" className="field-error">
             {failure.message}

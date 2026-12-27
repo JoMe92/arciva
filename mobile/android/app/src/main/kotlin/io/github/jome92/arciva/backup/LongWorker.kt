@@ -1,8 +1,12 @@
 package io.github.jome92.arciva.backup
 
+import android.app.ActivityManager
+import android.app.job.JobInfo
 import android.content.Context
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.PowerManager
+import android.os.SystemClock
 import androidx.annotation.StringRes
 import androidx.core.content.edit
 import androidx.work.ForegroundInfo
@@ -17,26 +21,54 @@ abstract class LongWorker(
     parameters: WorkerParameters,
     @StringRes title: Int,
     private val notificationId: Int,
+    /** A network of [JobInfo]. If it is gone, the work stops. */
+    private val network: Int,
 ) : Worker(context, parameters) {
     private val notification = ProgressNotification(context, title, notificationId)
 
     /**
-     * Without it, Android stops the work after ten minutes. It does not allow it if the app is
-     * closed. Then the work goes on in parts.
+     * With a notification, Android lets the work run without a break. It does not allow it if the app is
+     * closed. Then the work has a job, and goes on in parts of ten minutes.
      */
-    protected fun showInForeground() {
-        // Android would refuse it. The work goes on in parts until somebody opens the app.
-        if (isTimeUp(applicationContext)) return
+    protected fun keptRunning(work: () -> Result): Result {
+        if (showInForeground()) return work()
+        val begun = SystemClock.elapsedRealtime()
+        val result = KeepRunning.during(applicationContext, -notificationId, network) {
+            kept = it
+            work()
+        } ?: return Result.retry()
+        // Trying again waits longer and longer, and this was no failure. But not if Android gave it
+        // hardly any time: then it would start again and again.
+        val hadTime = SystemClock.elapsedRealtime() - begun > PART_MS
+        if (result != Result.retry() || kept?.isLost != true || isStopped || !hadTime) return result
+        again()
+        return Result.success()
+    }
+
+    @Volatile
+    private var kept: Kept<*>? = null
+
+    /** Asked during the work. What is sent stays, and the next run goes on with the rest. */
+    protected val mustStop get() = isStopped || kept?.isLost == true
+
+    /** Plans the same work anew. */
+    protected abstract fun again()
+
+    private fun showInForeground(): Boolean {
+        // Android would refuse it. WorkManager would not notice: it would not let Android stop the work
+        // any more, and keep the phone awake.
+        if (isTimeUp(applicationContext) || !mayShow(applicationContext)) return false
         val notification = this.notification.make(null)
         val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             ForegroundInfo(notificationId, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         } else {
             ForegroundInfo(notificationId, notification)
         }
-        try {
+        return try {
             setForegroundAsync(info).get()
+            true
         } catch (_: ExecutionException) {
-            return
+            false
         }
     }
 
@@ -55,6 +87,7 @@ abstract class LongWorker(
 
     companion object {
         private const val TIME_UP = "time-up"
+        private const val PART_MS = 60_000L
         private const val DAY_MS = 24 * 60 * 60 * 1000L
 
         private fun limits(context: Context) = context.getSharedPreferences("work", Context.MODE_PRIVATE)
@@ -62,6 +95,14 @@ abstract class LongWorker(
         private fun isTimeUp(context: Context): Boolean {
             val since = System.currentTimeMillis() - limits(context).getLong(TIME_UP, 0)
             return since in 0 until DAY_MS
+        }
+
+        /** Since Android 12, only while somebody sees the app, or if the user lets it use the battery freely. */
+        private fun mayShow(context: Context): Boolean {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
+            val app = ActivityManager.RunningAppProcessInfo().also(ActivityManager::getMyMemoryState)
+            return app.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE ||
+                context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName)
         }
 
         /** The time of Android starts again when somebody opens the app. */

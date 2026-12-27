@@ -184,7 +184,7 @@ it('does not call a project empty that could not be loaded', async () => {
   serve(TOTAL)
   open()
   await act(async () => fail())
-  expect(await screen.findByText('The photos could not be loaded.')).toBeInTheDocument()
+  expect(await screen.findByText(/The photos could not be loaded\./)).toBeInTheDocument()
   expect(screen.queryByText(EMPTY)).toBeNull()
 })
 

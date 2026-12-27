@@ -1,6 +1,7 @@
 package io.github.jome92.arciva.phone
 
 import io.github.jome92.arciva.ArcivaApi
+import io.github.jome92.arciva.KnownFile
 
 /**
  * Finds copies on the phone that nobody needs, because the server has the same file, or because
@@ -20,7 +21,14 @@ class SpaceOnPhone<T : Any>(
      * change a file without a new date, and then nobody else has the new one.
      */
     private val isUnchanged: (photo: T, sha256: String) -> Boolean,
+    /** Another one after each change of the file, and quick to get. Null if nobody can tell. */
+    private val stateOf: (T) -> Any?,
 ) {
+    /** A photo that can go, and what was true when that was found out. */
+    private class Checked(val sha256: String, val isDeleted: Boolean, val state: Any)
+
+    private val checked = HashMap<T, Checked>()
+
     class Found<T>(
         val safe: List<T>,
         /** So many of them are nowhere any more afterwards. */
@@ -50,6 +58,8 @@ class SpaceOnPhone<T : Any>(
             for ((photo, sha256) in batch.zip(checksums)) {
                 if (safe.size >= limit) break
                 looked++
+                // From before the file is read, so that a change meanwhile is seen as well.
+                val state by lazy { stateOf(photo) }
                 val known = sha256?.let(states::get)
                 val isDeleted = deletedToo && known?.state == ArcivaApi.DELETED
                 when {
@@ -57,8 +67,9 @@ class SpaceOnPhone<T : Any>(
                     !isDeleted && !isWanted(photo) -> Unit
                     known == null || !isDeleted && known.state != ArcivaApi.PRESENT -> kept++
                     hasChanges(photo, sha256, known.assetId) -> withChanges++
-                    !isUnchanged(photo, sha256) -> kept++
+                    state == null || !isUnchanged(photo, sha256) -> kept++
                     else -> {
+                        checked[photo] = Checked(sha256, isDeleted, state!!)
                         safe += photo
                         if (isDeleted) deleted++
                     }
@@ -66,6 +77,25 @@ class SpaceOnPhone<T : Any>(
             }
         }
         return Found(safe, deleted, kept, withChanges, inTrash, more = looked < photos.size)
+    }
+
+    /**
+     * To read many files takes minutes. So this looks once more, without reading them, at what
+     * `find` has found: those stay whose file or whose state on the server is another one now.
+     */
+    fun again(found: Found<T>): Found<T> {
+        val states = found.safe.map { checked.getValue(it).sha256 }.distinct().chunked(BATCH).map(api::check)
+            .fold(emptyMap<String, KnownFile>()) { all, some -> all + some }
+        val safe = found.safe.filter { photo ->
+            val before = checked.getValue(photo)
+            val known = states[before.sha256]
+            known?.state == (if (before.isDeleted) ArcivaApi.DELETED else ArcivaApi.PRESENT) &&
+                !hasChanges(photo, before.sha256, known.assetId) && stateOf(photo) == before.state
+        }
+        return Found(
+            safe, safe.count { checked.getValue(it).isDeleted }, found.kept + found.safe.size - safe.size,
+            found.withChanges, found.inTrash, found.more,
+        )
     }
 
     private companion object {

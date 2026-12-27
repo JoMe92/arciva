@@ -41,16 +41,24 @@ class SpaceOnPhoneTest {
     @After
     fun stop() = server.shutdown()
 
+    /** Photos whose file was written once more, or cannot be opened. */
+    private val written = mutableSetOf<String>()
+    private val closed = mutableSetOf<String>()
+
     private fun space(): SpaceOnPhone<String> {
         val cookies = object : Cookies {
             override fun read(): String? = null
             override fun write(header: String) = Unit
         }
         val api = ArcivaApi(server.url("").toString().trimEnd('/'), cookies)
-        return SpaceOnPhone(api, { it.takeIf { it != "changed" } }, { photo, _, assetId -> photo == "edited" || assetId == "rated" }) { photo, _ ->
-            read += photo
-            photo != "replaced"
-        }
+        return SpaceOnPhone(
+            api, { it.takeIf { it != "changed" } }, { photo, _, assetId -> photo == "edited" || assetId == "rated" },
+            { photo, _ ->
+                read += photo
+                photo != "replaced"
+            },
+            { photo -> if (photo in closed) null else photo in written },
+        )
     }
 
     @Test
@@ -109,6 +117,28 @@ class SpaceOnPhoneTest {
         assertEquals("the changed one, and one that this account never had", 2, found.kept)
         assertEquals(1, found.inTrash)
         assertEquals("reads nothing that stays anyway", listOf("a", "gone", "replaced"), read)
+    }
+
+    @Test
+    fun `what has changed while the files were read stays`() {
+        states += mapOf("gone" to "deleted", "back" to "deleted")
+        val photos = listOf("a", "gone", "back", "thrown", "lost", "written", "closed", "unreadable")
+        closed += "unreadable"
+        val space = space()
+        val found = space.find(photos, 10, deletedToo = true)
+        assertEquals(photos - "unreadable", found.safe)
+        assertEquals(1, found.kept)
+        read.clear()
+
+        assertEquals(found.safe, space.again(found).safe)
+        states += mapOf("back" to "present", "thrown" to "trashed", "lost" to "new")
+        written += "written"
+        closed += "closed"
+        val again = space.again(found)
+        assertEquals(listOf("a", "gone"), again.safe)
+        assertEquals(1, again.deleted)
+        assertEquals(6, again.kept)
+        assertEquals("reads no file a second time", emptyList<String>(), read)
     }
 
     @Test

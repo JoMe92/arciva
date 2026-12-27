@@ -550,6 +550,8 @@ New, as a choice of its own in the same dialog: **"Also what I deleted in Arciva
 
 - The server answers for each checksum `trashed` or `deleted`, which it can already do.
 - The app reads each file once more right before, also those that the server still has. The checksum in the log is from the time of the backup, and some apps change a file without a new date. A changed file stays.
+- To read 1,000 files takes minutes. So right before Android asks, the app looks once more, without reading: at the time of the last change that Android itself keeps for each file, at the changes that wait, and at the server. What is not as it was stays.
+- **A gap remains:** the question of Android names files, not their contents. A file that another app changes while this question is on the screen goes with its change. No app can prevent that, as Android itself deletes the files after the answer.
 - Photos in the trash are only offered once the trash was emptied, so that "Restore" never leaves a photo that exists nowhere.
 - Photos with changes of the phone are left out, as "Free up space" leaves every photo that has a waiting change.
 - The age that the user chooses counts only for photos that the server has. Those that were deleted go whatever their age: who has just sorted out has mostly young photos. With "None of them", only these go.

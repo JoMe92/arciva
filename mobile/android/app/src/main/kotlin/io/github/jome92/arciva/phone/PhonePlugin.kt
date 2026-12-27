@@ -136,7 +136,7 @@ class PhonePlugin : Plugin() {
     @PluginMethod
     fun withDeleted(call: PluginCall) = asking.execute {
         val isOld = olderThan(call.getInt("days") ?: 0)
-        val found = find(call, Int.MAX_VALUE, deletedToo = true, isOld) { _, _ -> true } ?: return@execute
+        val found = find(call, Int.MAX_VALUE, deletedToo = true, isOld, reads = false) ?: return@execute
         call.resolve(
             JSObject().put("photos", found.safe.size).put("bytes", found.safe.sumOf(PhonePhoto::size))
                 .put("deleted", found.deleted).put("inTrash", found.inTrash),
@@ -155,20 +155,23 @@ class PhonePlugin : Plugin() {
         }
         if (deletion != null) return@execute call.reject("Android is still asking about other photos.")
         val deletedToo = call.getBoolean("deleted") ?: false
-        val found = find(call, AT_ONCE, deletedToo, olderThan(call.getInt("days") ?: 0), ::isUnchanged)
+        val found = find(call, AT_ONCE, deletedToo, olderThan(call.getInt("days") ?: 0), reads = true)
             ?: return@execute
         val answer = JSObject().put("kept", found.kept).put("withChanges", found.withChanges)
             .put("inTrash", found.inTrash).put("more", found.more)
         delete(Deletion(call, found.safe, answer))
     }
 
-    /** What can go at this moment. Null if nobody can say it, which the page then hears. */
+    /**
+     * What can go at this moment. Null if nobody can say it, which the page then hears. Only with
+     * `reads`, the files are compared with what was backed up, which takes long.
+     */
     private fun find(
         call: PluginCall,
         limit: Int,
         deletedToo: Boolean,
         isWanted: (PhonePhoto) -> Boolean,
-        isUnchanged: (PhonePhoto, String) -> Boolean,
+        reads: Boolean,
     ): SpaceOnPhone.Found<PhonePhoto>? {
         val refuse = { reason: String? ->
             call.reject(reason)
@@ -177,12 +180,9 @@ class PhonePlugin : Plugin() {
         val origin = Server.saved(context)
         val account = account
         if (origin == null || account == null) return refuse("This does not work on this phone.")
-        val changes = try {
-            LibraryStore(LibraryDatabase.of(context)).waiting()
-        } catch (_: SQLiteException) {
-            return refuse("The phone cannot say which photos have changes that wait. Nothing was deleted.")
-        }
         return try {
+            val store = LibraryStore(LibraryDatabase.of(context))
+            var changes = store.waiting()
             val api = ArcivaApi(origin, WebCookies(origin)) { Server.check(context, origin) }
             if (api.account() != account) return refuse("The backup belongs to another account.")
             val log = log(account)
@@ -192,10 +192,16 @@ class PhonePlugin : Plugin() {
                 { photo, sha256, assetId ->
                     photo.spot in changes.spots || sha256 in changes.checksums || assetId in changes.photos
                 },
-                isUnchanged,
+                { photo, sha256 -> !reads || isUnchanged(photo, sha256) },
+                { photo -> if (reads && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) photo.state() else true },
             )
             // Without the deleted ones, the server hears only about those that are old enough.
-            space.find(backedUp().filter { deletedToo || isWanted(it) }, limit, deletedToo, isWanted)
+            val found = space.find(backedUp().filter { deletedToo || isWanted(it) }, limit, deletedToo, isWanted)
+            if (!reads) return found
+            changes = store.waiting()
+            space.again(found)
+        } catch (_: SQLiteException) {
+            refuse("The phone cannot say which photos have changes that wait. Nothing was deleted.")
         } catch (error: ApiError) {
             refuse(error.message)
         } catch (_: IOException) {

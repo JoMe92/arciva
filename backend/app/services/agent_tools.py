@@ -1070,7 +1070,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         """Develop photos with sliders. Everything not given stays as it is. For a single
         photo the answer has the finished picture, so no other look is needed.
 
-        exposure: -4 to 4 stops, 0.3 is a little brighter. contrast: 0.2 to 2, neutral 1.
+        exposure: -4 to 4 stops, 0.3 is a bit brighter. contrast: 0.2 to 2, neutral 1.
         Others: -1 to 1, neutral 0; dehaze and sharpen only 0 to 1. temperature above 0
         is warmer. saturation -1 is black and white.
 
@@ -1097,7 +1097,7 @@ def build_server(client: httpx.AsyncClient, turn: Turn) -> MCPServer:
         {vertical, horizontal: -1 to 1, flipVertical, flipHorizontal}, distortion {k1,
         k2}, look {strength}.
         profile: the look of the camera, only for RAW photos, such as
-        fujifilm-classic-chrome or sony-neutral; a wrong name lists all.
+        fujifilm-classic-chrome or sony-neutral; a wrong one lists all.
         """
         given = locals()
         values = {name: given[name] for name in SLIDERS if given[name] is not None}

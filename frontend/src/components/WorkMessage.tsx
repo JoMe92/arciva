@@ -15,7 +15,7 @@ function useSeconds(since: number | null): number {
 }
 
 const CARD =
-  'w-72 max-w-full rounded-card border border-border bg-surface p-3 text-left text-text shadow-popover'
+  'max-w-full rounded-card border border-border bg-surface p-3 text-left text-text shadow-popover'
 
 /**
  * Beside the place that is worked on: what happens, for how long already, and "Cancel". For
@@ -40,7 +40,7 @@ export function WorkMessage({
 }) {
   const seconds = useSeconds(since)
   return (
-    <div role="group" aria-label={title} className={`${CARD} work-message`}>
+    <div role="group" aria-label={title} className={`${CARD} work-message w-72`}>
       <div className="flex items-center gap-3">
         <p className="min-w-0 flex-1 text-headline">
           {title}{' '}
@@ -83,9 +83,15 @@ export function WorkFailed({
   onClose: () => void
 }) {
   return (
-    <div role="alert" className={CARD}>
-      <div className="flex gap-1">
-        <p className="min-w-0 flex-1 self-center text-body font-semibold">{message}</p>
+    // Wide and low, as a photo on a phone has little height beside the place.
+    <div role="alert" className={`${CARD} w-88`}>
+      <div className="flex items-center gap-2">
+        <p className="min-w-0 flex-1 text-body font-semibold">{message}</p>
+        {onRetry ? (
+          <button type="button" onClick={onRetry} className="btn btn--secondary btn--compact">
+            {t('Try again')}
+          </button>
+        ) : null}
         <button
           type="button"
           aria-label={t('Close message')}
@@ -96,11 +102,6 @@ export function WorkFailed({
           <CloseIcon className="h-5 w-5" aria-hidden="true" />
         </button>
       </div>
-      {onRetry ? (
-        <button type="button" onClick={onRetry} className="btn btn--secondary btn--compact">
-          {t('Try again')}
-        </button>
-      ) : null}
     </div>
   )
 }

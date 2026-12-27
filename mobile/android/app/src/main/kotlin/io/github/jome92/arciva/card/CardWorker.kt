@@ -5,6 +5,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
+import android.util.Log
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
@@ -43,8 +44,16 @@ class CardWorker(context: Context, parameters: WorkerParameters) :
 
     override fun doWork(): Result {
         val card = settings.current ?: return Result.success()
-        settings.clearFailures()
-        return keptRunning { import(card) }
+        return try {
+            settings.clearFailures()
+            keptRunning { import(card) }
+        } catch (error: Throwable) {
+            // Whoever has stopped it does not wait for an answer, and another import may have begun.
+            if (isStopped) throw error
+            // Otherwise the interface would say forever that the import goes on.
+            Log.e("ArcivaCard", "The import has stopped", error)
+            end("unexpected")
+        }
     }
 
     private fun import(card: CardImport): Result {
@@ -52,7 +61,7 @@ class CardWorker(context: Context, parameters: WorkerParameters) :
         val data = PhoneData.of(applicationContext)
         val gate = NetworkGate({ data.whyNot(card.mobileData, card.pastLimit) }, SystemClock::elapsedRealtime)
         return try {
-            val files = Card(applicationContext, Uri.parse(card.tree)).files(card.project)
+            val files = filesOf(card)
             if (card.copy) return if (copy(card, files)) end(null) else Result.retry()
             when {
                 // Not even a question to the server.
@@ -83,6 +92,13 @@ class CardWorker(context: Context, parameters: WorkerParameters) :
         }
     }
 
+    private fun filesOf(card: CardImport) = try {
+        Card(applicationContext, Uri.parse(card.tree)).files(card.project)
+    } catch (_: IOException) {
+        // Not the connection to the server.
+        throw CardGone()
+    }
+
     /** With a problem, the user has to do something and starts it again. */
     private fun end(problem: String?): Result {
         settings.problem = problem
@@ -105,32 +121,42 @@ class CardWorker(context: Context, parameters: WorkerParameters) :
     private fun copy(card: CardImport, files: List<CardFile>): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) throw NoSpace()
         val log = BackupLog(BackupDatabase.of(applicationContext), "copies ${card.folder}")
-        val copies = PhoneCopies(applicationContext.contentResolver, ::mustStop)
+        val copies = PhoneCopies(applicationContext, ::mustStop)
         val count = Count(files)
         val backup = BackupSettings(applicationContext)
         // First, so that a photo is never copied without anybody knowing where it belongs.
         val isCard = Card.isRemovable(Uri.parse(card.tree))
         backup.addImport(card.account, card.folder, card.project, card.title, isCard)
-        val entries = log.entries()
+        val known = log.known()
+        settings.besides = files.count { copies.isBesides(it, card.folder) }
         for (file in files) {
             if (mustStop) return false
             val folder = listOfNotNull(card.folder, file.folder).joinToString("/")
-            val entry = entries[file.key]?.takeIf { it.version == file.version && it.state == Entry.DONE }
-            if (entry == null && !copies.has(file, folder)) {
+            val before = known[file.key]?.takeIf { it.version == file.version && it.done }
+            // The user may have deleted the copy since then. Then it is made again, also if the server
+            // has the photo: only the server could say so, and the card may be erased after this.
+            if (before?.assetId?.let(copies::isThere) != true) {
                 try {
-                    if (!copies.copy(file, folder, file.modified) { count.show(file, it) }) return false
+                    val place = copies.find(file, folder)
+                        ?: copies.copy(file, folder, file.modified) { count.show(file, it) }
+                        ?: return false
+                    log.keepCopy(file, place)
                 } catch (error: UnreadableFile) {
                     // One bad file, or somebody has pulled out the card.
                     if (!isThere(card)) throw CardGone()
-                    log.fail(file, "The file cannot be read.", tooLarge = false)
-                    settings.addFailure(file.name, "The file cannot be read.")
+                    log.fail(file, UNREADABLE, tooLarge = false)
+                    settings.addFailure(file.name, UNREADABLE)
+                    count.finish(file)
+                    continue
+                } catch (_: NotAccepted) {
+                    log.fail(file, NOT_ACCEPTED, tooLarge = false)
+                    settings.addFailure(file.name, NOT_ACCEPTED)
                     count.finish(file)
                     continue
                 } catch (_: IOException) {
                     throw NoSpace()
                 }
             }
-            log.keepDone(file)
             count.finish(file)
         }
         BackupSchedule.run(applicationContext, policy = ExistingWorkPolicy.APPEND_OR_REPLACE)
@@ -196,6 +222,9 @@ class CardWorker(context: Context, parameters: WorkerParameters) :
 
     companion object {
         const val RUN = "card"
+        private const val UNREADABLE = "The file cannot be read."
+        private const val NOT_ACCEPTED =
+            "This phone does not accept this kind of file. Import the card without copying it to the phone first."
 
         @Volatile
         var progress: Progress? = null

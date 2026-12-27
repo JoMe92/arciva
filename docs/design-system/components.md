@@ -175,13 +175,25 @@ They only choose, and nothing opens. What starts something at once is an [action
 `SliderControl` in `QuickFixSlider.tsx` for every value on a scale: edits, the margin of a print, the volume of music. No other element has an `input` of the type `range`. The label is on the left and the value on the right. Values with a middle start there. A click on the value makes it a field for a number. A changed value is bold, with a button beside it that resets it; a double click on the slider does the same. With Shift, an arrow key moves ten steps, with Alt a tenth of one.
 
 - The photo changes while the slider moves, but only the end is one step for undo.
+- Where several sliders have the same label, `spokenLabel` tells them apart for screen readers: "Brightness, Dark".
 - Give the value a unit where there is one, through `format`.
 - On touch screens the area is 44 px high; the panel has the class `.touch-panel`, and in a dialog a `div` around the sliders.
 - In a form, `initial` is the usual value, to which it resets, and `onChange` rounds to what can be saved.
 
 ## Color wheel and swatch
 
-`ColorWheel.tsx`, with `.color-wheel` and `.color-wheel__mark`: the direction is the hue, the distance from the middle the saturation. It is hidden from screen readers, because the sliders for hue and saturation below it do the same.
+`ColorWheel.tsx`, with `.color-wheel` and `.color-wheel__mark`: the direction is the hue, the distance from the middle the saturation. It fills the width of what is around it.
+
+- **Mouse and finger:** a press puts the mark there, and a drag moves it. A press on the mark only holds it, so the colour does not jump. The page does not scroll while a finger is on the wheel, so leave room beside and below it for scrolling. A double click resets it, as with a slider.
+- **Keys:** it is one stop for Tab, with the focus ring. Left and right turn the hue by 1°, up and down change the saturation by 1, with Shift ten times as much.
+- **Screen readers:** it is a `slider`. `label` says which colour it is, "Color, Dark", and its value has both numbers.
+- One movement is one step for undo, through `sliderEvents` (EDIT-5).
+
+**Several wheels** stand in a grid of two columns, as in `ColorGradingTool.tsx`, each at most 144 px wide, so that a panel of 320 px has room for them. Below each are its name, its reset and its brightness.
+
+- The name is a button that makes the wheel large. The large one covers the area of all of them and is exactly as high, so nothing below it moves. It shows hue and saturation as numbers that can be typed.
+- "All wheels" or Escape leads back, and the focus returns to the name.
+- Only the wheel that changes is drawn again: a drag does this for every picture of the screen.
 
 `.color-swatch` is a round button of 44 px that shows a colour. The chosen one of a group has `aria-pressed="true"` and a ring. Name every swatch with an `aria-label`.
 

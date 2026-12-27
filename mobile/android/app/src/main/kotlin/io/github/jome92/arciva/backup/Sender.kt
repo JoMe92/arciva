@@ -51,16 +51,14 @@ data class Checksum(val sha256: String, val size: Long) {
         fun of(file: SourceFile, check: () -> Unit = {}): Checksum {
             val digest = MessageDigest.getInstance("SHA-256")
             var size = 0L
-            readFile {
-                file.open().use { stream ->
-                    val buffer = ByteArray(ArcivaApi.BUFFER)
-                    while (true) {
-                        check()
-                        val length = stream.read(buffer)
-                        if (length < 0) break
-                        digest.update(buffer, 0, length)
-                        size += length
-                    }
+            readFile { file.open() }.use { stream ->
+                val buffer = ByteArray(ArcivaApi.BUFFER)
+                while (true) {
+                    check()
+                    val length = readFile { stream.read(buffer) }
+                    if (length < 0) break
+                    digest.update(buffer, 0, length)
+                    size += length
                 }
             }
             return Checksum(digest.digest().joinToString("") { "%02x".format(it) }, size)

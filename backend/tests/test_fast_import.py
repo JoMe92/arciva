@@ -4,13 +4,15 @@ import asyncio
 from io import BytesIO
 from uuid import uuid4
 
+import arciva_imaging
 import numpy as np
 import pytest
 from PIL import Image
 from sqlalchemy import select
 
 from backend.app import models
-from backend.app.services import annotations, helpers, leases, raw_development
+from backend.app.services import annotations, helpers, leases, photo_readings
+from backend.app.services import raw_development
 from backend.app.services.metadata_states import ensure_states_for_links
 from backend.app.storage import PosixStorage
 
@@ -235,6 +237,100 @@ async def test_same_photo_with_other_metadata_is_merged(
     # What the user has done to a photo does not disappear.
     for photo in (rated, named, saved):
         assert (await load(photo.id)).developed is None
+
+
+def _shot(number: int, name: str) -> bytes:
+    """Different photos that contain the same picture of the camera."""
+    picture = _picture((200, 40, 60))
+    if name.endswith(".DNG"):
+        # Lying on its side, it is developed during the import and not afterwards.
+        orientation = 6 if name.startswith("lying") else 1
+        return _raw(0.2125 + number / 50, orientation, picture)
+    # LibRaw cannot open it at all, and other programs find the picture in it.
+    return picture + bytes([number]) * 500
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("name", ["later.DNG", "lying.DNG", "unknown.X3F"])
+async def test_raw_files_with_the_same_picture_are_all_kept(
+    name, add_photo, worker, load, monkeypatch  # noqa: F811
+):
+    assert not await _develop_all()
+    monkeypatch.setattr(raw_development.RawReaderService, "develop", lambda *_: None)
+    contents = [_shot(number, name) for number in (1, 2, 1)]
+    assert contents[0] == contents[2] != contents[1]
+    photos, answers = [], []
+    for content in contents:
+        photo = await add_photo(content, name, imported=False)
+        photos.append(photo)
+        answers.append(await worker.ingest_asset({}, str(photo.id)))
+    assert not await _develop_all()
+
+    storage = PosixStorage.from_env()
+    for photo, content in zip(photos[:2], contents):
+        asset = await load(photo.id)
+        assert asset.status.value == "READY" and asset.pixel_hash is None
+        assert storage.path_from_key(asset.storage_uri).read_bytes() == content
+    # The same file is still recognised.
+    assert answers[2].get("duplicate_of") == str(photos[0].id)
+    assert await load(photos[2].id) is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("can_be_developed", [False, True])
+async def test_a_stored_fingerprint_of_the_picture_merges_nothing(
+    can_be_developed,
+    add_photo,  # noqa: F811
+    worker,
+    load,
+    monkeypatch,
+    TestSessionLocal,
+):
+    """Earlier versions have left such fingerprints in the database."""
+    assert not await _develop_all()
+    # Files of its own for each run, as the library stays.
+    first = 5 if can_be_developed else 3
+    before, new = _shot(first, "before.DNG"), _shot(first + 1, "new.DNG")
+    old = await add_photo(before, "before.DNG", imported=False)
+    assert (await worker.ingest_asset({}, str(old.id))).get("ok")
+    assert not await _develop_all()
+    _, _, of_the_picture, _ = arciva_imaging.process_photo(
+        _picture((200, 40, 60)), [256], 0, None
+    )
+    async with TestSessionLocal() as db:
+        (await db.get_one(models.Asset, old.id)).pixel_hash = of_the_picture
+        await db.commit()
+
+    if not can_be_developed:
+        service = raw_development.RawReaderService
+        monkeypatch.setattr(service, "develop", lambda *_: None)
+    photo = await add_photo(new, "new.DNG", imported=False)
+    assert (await worker.ingest_asset({}, str(photo.id))).get("ok")
+    assert not await _develop_all()
+    storage = PosixStorage.from_env()
+    for photo_id, content in ((old.id, before), (photo.id, new)):
+        asset = await load(photo_id)
+        assert storage.path_from_key(asset.storage_uri).read_bytes() == content
+
+
+def test_warnings_do_not_stay_for_the_next_photo(tmp_path):
+    damaged, whole = tmp_path / "damaged.jpg", tmp_path / "whole.jpg"
+    content = _picture((90, 80, 70))
+    damaged.write_bytes(content[: len(content) * 2 // 3])
+    whole.write_bytes(content)
+    incomplete = photo_readings.broken_photos.INCOMPLETE
+    assert incomplete in photo_readings.read_photo(damaged).facts["warnings"]
+    assert incomplete not in photo_readings.read_photo(whole).facts["warnings"]
+
+
+def test_only_developed_raw_files_have_a_fingerprint_at_home(tmp_path, monkeypatch):
+    path = tmp_path / "a.DNG"
+    path.write_bytes(_raw(0.27))
+    facts = photo_readings.read_photo(path).facts
+    assert facts["developed"] and facts["pixel_hash"]
+    monkeypatch.setattr(photo_readings.RawReaderService, "develop", lambda *_: None)
+    facts = photo_readings.read_photo(path).facts
+    assert not facts["developed"] and facts["pixel_hash"] is None
 
 
 async def _states(db, asset_id):

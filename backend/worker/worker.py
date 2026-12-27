@@ -472,9 +472,11 @@ async def _ingest_asset(asset_id: str):
             )
 
             why_unreadable: str | None = None
+            is_developed = False
 
             async def _pixels():
                 nonlocal raw_preview_bytes, develop_later, why_unreadable
+                nonlocal is_developed
                 try:
                     if develop_later:
                         photo = await _process_photo_async(raw_preview_bytes)
@@ -493,6 +495,7 @@ async def _ingest_asset(asset_id: str):
                                 developed, asset.turn or 0, DEVELOPED_QUALITY
                             )
                             raw_preview_bytes = whole[0]
+                            is_developed = True
                             return *photo, smaller
                     if is_modern:
                         raw_preview_bytes = await asyncio.to_thread(
@@ -561,8 +564,9 @@ async def _ingest_asset(asset_id: str):
                 elif (width > height) != (pixel_width > pixel_height):
                     # A photo that is processed again stays the way it was turned.
                     width, height = height, width
-                if develop_later:
-                    # Not comparable to those of other RAW photos.
+                if is_raw_candidate and not is_developed:
+                    # Only of a picture in the file. Another photo can have the same one, and
+                    # a merge deletes an original.
                     pixel_hash = None
             else:
                 warnings.append(broken_photos.NO_PICTURE)

@@ -4,6 +4,7 @@ import io.github.jome92.arciva.ApiError
 import io.github.jome92.arciva.ArcivaApi
 import io.github.jome92.arciva.Cookies
 import io.github.jome92.arciva.OpenUpload
+import java.io.ByteArrayInputStream
 import java.io.IOException
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
@@ -119,6 +120,42 @@ class SenderTest {
         send(Photo("copy.jpg", bytes(1_000)))
         assertEquals(1, arciva.stored.size)
         assertEquals(listOf("a.jpg", "copy.jpg"), log.finished)
+    }
+
+    /** Such as a photo that the user deletes while the backup runs. Android says it in many ways. */
+    @Test
+    fun aFileThatDisappearsDoesNotStopTheOthers() {
+        for (error in listOf(IllegalArgumentException("not a child"), IllegalStateException(), SecurityException(), IOException())) {
+            val name = error.javaClass.simpleName
+            // Before it is read, in its middle, and between its checksum and its upload.
+            val lost = listOf(
+                object : Photo("$name-1.jpg", bytes(900, 3)) {
+                    override fun open(): ByteArrayInputStream = throw error
+                },
+                object : Photo("$name-2.jpg", bytes(900, 4)) {
+                    override fun open() = object : ByteArrayInputStream(bytes) {
+                        override fun read(buffer: ByteArray): Int = throw error
+                    }
+                },
+                object : Photo("$name-3.jpg", bytes(900, 5)) {
+                    override fun open() = if (opened > 0) throw error else super.open()
+                },
+            )
+            assertTrue(send(lost[0], lost[1], lost[2], Photo("$name.jpg", bytes(900, name.length))))
+            assertEquals("$name.jpg", log.finished.last())
+            assertEquals(lost.map { it.name }.toSet(), log.failed.keys.filter { it.startsWith("$name-") }.toSet())
+        }
+        assertEquals(setOf("The file cannot be read."), log.failed.values.toSet())
+        assertEquals(4, log.finished.size)
+    }
+
+    /** It would say that the photo is damaged, and nobody would find the mistake. */
+    @Test
+    fun anOwnMistakeIsNoUnreadableFile() {
+        val photo = Photo("a.jpg", bytes(900))
+        assertThrows(IllegalStateException::class.java) { send(photo, stopped = { error("a mistake") }) }
+        assertThrows(IllegalStateException::class.java) { Checksum.of(photo) { error("a mistake") } }
+        assertTrue(log.failed.isEmpty())
     }
 
     @Test

@@ -20,7 +20,7 @@ from backend.app import models, photo_owner
 from backend.app.decoding import pool
 from backend.app.exiftool import ExifTool
 from backend.app.services import lost_previews, raw_development
-from backend.app.services.annotations import write_photo_metadata
+from backend.app.services.annotations import finish_writing, write_photo_metadata
 from backend.app.storage import PosixStorage
 from backend.helper import tasks
 
@@ -101,6 +101,8 @@ async def libraries(
 
     for module in (worker, lost_previews):
         monkeypatch.setattr(module, "SessionLocal", TestSessionLocal)
+    # Ratings of an earlier test may still be on their way into its files, by the same program.
+    await finish_writing()
     # The real one, as it is what notes the account of a request.
     monkeypatch.setitem(app.dependency_overrides, security.get_current_user, signed_in)
     second = browser()

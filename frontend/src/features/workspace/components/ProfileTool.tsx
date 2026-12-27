@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import {
   fetchPhotoProfiles,
+  fetchProfileNames,
   profilePreviewUrl,
   type CameraProfile,
   type Development,
@@ -59,7 +60,14 @@ export function ProfileTool({
     const timer = setTimeout(() => setSettledOn(photo.id), SETTLED_MS)
     return () => clearTimeout(timer)
   }, [photo.id])
-  const { data, isError, isPlaceholderData, refetch } = useQuery({
+  const names = useQuery({
+    enabled: settledOn === photo.id,
+    queryKey: ['photo-profiles', photo.id, 'names'],
+    queryFn: ({ signal }) => fetchProfileNames(photo.id, signal),
+    staleTime: Infinity,
+    retry: false,
+  })
+  const checked = useQuery({
     enabled: settledOn === photo.id,
     // Most photos beside each other are from one camera: its profiles stay in place.
     placeholderData: keepPreviousData,
@@ -67,6 +75,11 @@ export function ProfileTool({
     queryFn: ({ signal }) => fetchPhotoProfiles(photo.id, signal),
     staleTime: Infinity,
   })
+  const { isError, refetch } = checked
+  // The names are there long before the file is read.
+  const early = checked.isPlaceholderData || !checked.data ? names.data : undefined
+  const data = early ?? checked.data
+  const isPlaceholderData = !early && checked.isPlaceholderData
   const [allShown, setAllShown] = useState(false)
 
   if (isError) {

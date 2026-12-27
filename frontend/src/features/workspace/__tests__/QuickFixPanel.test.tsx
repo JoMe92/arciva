@@ -119,7 +119,7 @@ describe('QuickFixPanel', () => {
       onCancel: vi.fn(),
       onDone: vi.fn(),
     }
-    const { unmount } = renderPanel(compact, undefined, { crop })
+    const { unmount } = renderPanel(compact, vi.fn(), { crop })
     openTab('Crop')
     // The first change starts it.
     fireEvent.click(screen.getByRole('button', { name: '1:1' }))
@@ -127,10 +127,12 @@ describe('QuickFixPanel', () => {
     unmount()
 
     window.localStorage.clear()
-    renderPanel(compact, undefined, { crop, cropping: true })
+    renderPanel(compact, vi.fn(), { crop, cropping: true })
     expect(screen.getByRole('tab', { name: 'Crop' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByRole('button', { name: 'Done' })).toBeInTheDocument()
     expect(crop.onDone).not.toHaveBeenCalled()
+    // Whatever is not possible now keeps its place, so that nothing below it moves.
+    expect(screen.getByRole('button', { name: 'Auto crop & align' })).toBeDisabled()
     openTab('Light')
     expect(crop.onDone).toHaveBeenCalledTimes(1)
   })

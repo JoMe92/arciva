@@ -205,8 +205,10 @@
     align-items: center;
     justify-content: center;
     gap: 0.125rem;
-    padding-inline: 0.125rem;
+    padding-inline: 0.0625rem;
     font-size: var(--text-caption2);
+    /* Lighter than other tabs, so that seven German words fit into the panel. */
+    font-weight: 500;
     line-height: var(--text-caption2--line-height);
   }
 

@@ -48,6 +48,7 @@ const texts: Texts = {
   Reject: 'Aussortieren',
   // features/workspace/components/CropControls.tsx
   Crop: 'Zuschneiden',
+  'Crop ¦ part of the edits': 'Zuschnitt',
   'Own ratio': 'Eigenes Seitenverhältnis',
   Ratio: 'Verhältnis',
   'Width of the ratio': 'Breite im Verhältnis',

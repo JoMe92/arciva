@@ -25,7 +25,7 @@ A RAW photo SHALL be developed with a camera profile, on which all other edits b
 - **THEN** the photo is shown in "Arciva Standard"
 
 ### Requirement: Choice of profiles
-The editor SHALL show the photo in each profile that it offers, and SHALL name the look that was used in the camera. The pictures SHALL be visible as soon as the part "Develop" of a RAW photo is open. Loading them MUST NOT hold up the photo itself.
+The editor SHALL show the photo in each profile that it offers, and SHALL name the look that was used in the camera. The pictures SHALL be visible as soon as the part "Develop" of a RAW photo is open. Loading them MUST NOT hold up the photo itself. The names MUST NOT wait until the RAW file is read.
 
 #### Scenario: Looks of the camera
 - **WHEN** a user opens the profiles of a photo from a known camera

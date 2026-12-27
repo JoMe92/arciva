@@ -3477,16 +3477,17 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
   const histogramAid = histogramInPanel ? 'panel' : 'histogram'
   const histogramControls = {
     histogram:
-      aidsOffered && aids.panel ? (
+      (aidsOffered || cropping) && aids.panel ? (
         <HistogramBar
           facts={photoFacts.find(({ label }) => label === t('Exposure'))?.value}
           marked={aids.clipping}
           onMark={() => toggleAid('clipping')}
         />
       ) : null,
-    histogramSwitch: aidsOffered
-      ? { on: aids.histogram, onToggle: () => toggleAid('histogram') }
-      : undefined,
+    histogramSwitch:
+      aidsOffered || cropping
+        ? { on: aids.histogram, disabled: cropping, onToggle: () => toggleAid('histogram') }
+        : undefined,
   }
   // In the grid of a phone the photo to copy from is the selected one.
   const copySourceId =

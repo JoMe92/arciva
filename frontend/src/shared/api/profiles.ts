@@ -46,6 +46,10 @@ export type PhotoProfiles = {
 export const fetchPhotoProfiles = (assetId: string, signal?: AbortSignal) =>
   request<PhotoProfiles>(`/v1/assets/${assetId}/profiles`, { signal })
 
+/** The same at once, before the server has read the file. Older servers read it anyway. */
+export const fetchProfileNames = (assetId: string, signal?: AbortSignal) =>
+  request<PhotoProfiles>(`/v1/assets/${assetId}/profiles?check=false`, { signal })
+
 /** With this profile, a photo looks the same as without one. */
 const STANDARD = 'arciva-standard'
 

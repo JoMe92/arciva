@@ -71,7 +71,7 @@ type QuickFixControlsProps = {
   onUndo?: () => void
   onRedo?: () => void
   histogram?: React.ReactNode
-  histogramSwitch?: { on: boolean; onToggle: () => void }
+  histogramSwitch?: { on: boolean; disabled?: boolean; onToggle: () => void }
   onCopyEdits?: () => void
   onPasteEdits?: () => void
 }

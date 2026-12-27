@@ -489,19 +489,27 @@ async def _all_pixels(
 @router.get("/assets/{asset_id}/profiles", response_model=schemas.PhotoProfilesOut)
 async def list_profiles(
     asset_id: UUID,
+    check: bool = Query(default=True),
     db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ):
-    """The camera profiles for a RAW photo, those of its camera first."""
+    """The camera profiles for a RAW photo, those of its camera first.
+
+    `check=false` answers at once. Whether the file can be developed, and whether its
+    colors are known, then counts as true: this takes as long as reading the file."""
     asset = await _ready_asset(db, asset_id, current_user)
     await db.close()
-    source = await raw_file(asset, PosixStorage.from_env())
-    if not source:
-        return schemas.PhotoProfilesOut(available=False, profiles=[])
-    photo = await developer.read(source)
+    readable, colors_known = True, True
+    if check or asset.format != "RAW":
+        source = await raw_file(asset, PosixStorage.from_env())
+        if not source:
+            return schemas.PhotoProfilesOut(available=False, profiles=[])
+        photo = await developer.read(source)
+        readable = photo is not None
+        colors_known = photo is None or photo.colors_known
     return schemas.PhotoProfilesOut(
-        available=photo is not None,
-        colors_known=photo is None or photo.colors_known,
+        available=readable,
+        colors_known=colors_known,
         camera=asset.camera,
         used=camera_profiles.used_look(asset.metadata_json),
         profiles=[

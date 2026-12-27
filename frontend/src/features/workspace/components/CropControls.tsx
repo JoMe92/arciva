@@ -64,6 +64,8 @@ function OwnRatio({ draft, onChange }: Pick<CropControlsProps, 'draft' | 'onChan
 export function CropControls({ draft, onChange, onCancel, onDone, panel }: CropControlsProps) {
   const { angle, ratio, ratioId } = draft
   const [turns, setTurns] = useState(0)
+  // As high as the button that was in their place, and narrow enough for the panel.
+  const small = panel ? 'btn--compact' : ''
   const row = panel ? '' : 'lg:w-[640px]'
   return (
     <section
@@ -148,17 +150,17 @@ export function CropControls({ draft, onChange, onCancel, onDone, panel }: CropC
         </button>
       ) : (
         <div className={`flex items-center gap-2 ${row}`}>
-          <button type="button" onClick={onCancel} className="btn btn--secondary">
+          <button type="button" onClick={onCancel} className={`btn btn--secondary ${small}`}>
             {t('Cancel')}
           </button>
           <button
             type="button"
             onClick={() => onChange(resetCropDraft(draft))}
-            className="btn btn--plain mx-auto"
+            className={`btn btn--plain mx-auto ${small}`}
           >
             {t('Reset')}
           </button>
-          <button type="button" onClick={onDone} className="btn btn--primary">
+          <button type="button" onClick={onDone} className={`btn btn--primary ${small}`}>
             {t('Done')}
           </button>
         </div>

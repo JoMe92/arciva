@@ -20,7 +20,8 @@ export function CropGroup() {
       title={t('Crop & Align')}
       wholePhotoOnly
       alwaysOpen={cropping}
-      onAuto={disabled || cropping ? undefined : auto}
+      onAuto={disabled ? undefined : auto}
+      autoWaits={cropping}
     >
       {crop ? (
         <CropControls

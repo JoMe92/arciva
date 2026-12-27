@@ -104,7 +104,7 @@ type QuickFixPanelProps = {
   /** How bright the photo is, above the tools. */
   histogram?: React.ReactNode
   /** Shows it on the photo instead, which leaves the room to the tools of a phone. */
-  histogramSwitch?: { on: boolean; onToggle: () => void }
+  histogramSwitch?: { on: boolean; disabled?: boolean; onToggle: () => void }
   /** Undefined if there is nothing to copy or to paste. */
   onCopyEdits?: () => void
   onPasteEdits?: () => void
@@ -222,7 +222,14 @@ function QuickFixPanelComponent({
     unfocusLayer(state, layerId, resetQuickFixGroup(focusLayer(state, layerId), group))
   const actionsOf = (title: string): ToolActions => {
     const group = TOOLS.find((known) => known.title === title)?.group
-    if (!group || group === 'layers' || controlsDisabled || cropping) return {}
+    if (!group || group === 'layers' || controlsDisabled) return {}
+    // The buttons keep their place, so that the controls of the crop do not move.
+    if (cropping)
+      return {
+        waiting: true,
+        onReset: () => {},
+        onHide: NOT_HIDDEN.includes(group) ? undefined : () => {},
+      }
     return {
       onReset: () => {
         if (onLayer) change((prev) => withoutTool(prev, group))
@@ -249,6 +256,7 @@ function QuickFixPanelComponent({
           <button
             type="button"
             aria-pressed={histogramSwitch.on}
+            disabled={histogramSwitch.disabled}
             onClick={histogramSwitch.onToggle}
             aria-label={t('Histogram')}
             title={t('Histogram')}

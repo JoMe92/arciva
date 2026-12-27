@@ -29,7 +29,7 @@ export const TOOL_TABS: { value: ToolTab; label: string; icon: typeof LightIcon 
   { value: 'develop', label: t('Develop'), icon: DevelopIcon },
   { value: 'light', label: t('Light', undefined, 'brightness'), icon: LightIcon },
   { value: 'color', label: t('Color'), icon: ColorIcon },
-  { value: 'crop', label: t('Crop'), icon: CropIcon },
+  { value: 'crop', label: t('Crop', undefined, 'part of the edits'), icon: CropIcon },
   { value: 'detail', label: t('Detail'), icon: DetailIcon },
   // Belongs after "Develop" as soon as a look no longer replaces the values of the other tools.
   { value: 'looks', label: t('Looks'), icon: LooksIcon },

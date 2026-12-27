@@ -1045,16 +1045,19 @@ export function DetailView({
   const { rendered: original } = useQuickFixRenderer(originalAsset, originalPayload)
 
   const aidsShown = Boolean(aids && cur) && !cropModeActive && !photoOnly
+  const inPanel = Boolean(aids && cur && editing) && !photoOnly
   const shownPixels = useShownPixels(
     rendered?.image ?? null,
     // Until the first render is there, the pixels would be those of the original.
     quickFixPayload ? null : developedSrc,
-    (aidsShown && (editing || Boolean(aids?.histogram || aids?.clipping))) ||
+    inPanel ||
+      (aidsShown && Boolean(aids?.histogram || aids?.clipping)) ||
       Boolean(local?.showFaint)
   )
   useEffect(() => {
-    tellShownPixels(cur && aidsShown && editing ? { image: shownPixels } : null)
-  }, [aidsShown, cur, editing, shownPixels])
+    // Also while cropping: the histogram in the panel stays, so that nothing below it moves.
+    tellShownPixels(cur && inPanel ? { image: shownPixels } : null)
+  }, [cur, inPanel, shownPixels])
   useEffect(() => () => tellShownPixels(null), [])
 
   const unreadable = useUnreadable(cur?.thumbSrc)
@@ -1329,7 +1332,7 @@ export function DetailView({
                         }}
                       />
                     ) : null}
-                    {shownPixels && aids?.clipping && scaledWidth ? (
+                    {shownPixels && aidsShown && aids?.clipping && scaledWidth ? (
                       <div className="pointer-events-none absolute" style={photoBox}>
                         <ClippingShade image={shownPixels} />
                       </div>

@@ -474,7 +474,10 @@ describe('Library', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Filters (2)' }))
 
     const bar = await screen.findByRole('group', { name: 'Active filters' })
-    await waitFor(() => expect(bar).toHaveTextContent('240 photos'))
+    expect(bar).toHaveTextContent('“alps”')
+    // In the row that is there anyway, beside the number, so that no photo moves (D188).
+    await waitFor(() => expect(bar.parentElement).toHaveTextContent('240 photos'))
+    expect(screen.queryByRole('heading', { name: 'All photos' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Remove filter: RAW' }))
     await waitFor(() =>
       expect(fetchAssets).toHaveBeenLastCalledWith(

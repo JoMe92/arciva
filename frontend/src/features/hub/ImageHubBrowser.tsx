@@ -1453,6 +1453,8 @@ export default function ImageHubBrowser({
   const summaryOnTop = compact && mode === 'page'
   // While something is filtered, the row with the filters has the number of photos.
   const titleRow = !summaryOnTop || tab !== 'all' || (short && !!filtersPayload)
+  // Wide screens have that row anyway. A second one would push the photos down.
+  const filtersInRow = !compact && currentFilters.length > 0 && !filtersOpen
   const pickedLabel =
     compact && !pickedTiles.length
       ? t('Select photos')
@@ -1555,7 +1557,8 @@ export default function ImageHubBrowser({
 
   return (
     <>
-      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden lg:gap-3">
+      {/* The room at the edges is for the ring of the focus, which would be cut off. */}
+      <div className="-m-1 flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-1 lg:gap-3">
         <div
           className={`flex-wrap items-center gap-2 lg:gap-3 ${libraryEmpty ? 'hidden' : 'flex'}`}
         >
@@ -1645,17 +1648,16 @@ export default function ImageHubBrowser({
         {short && compact ? null : <AnalysisPaused className="px-2" />}
 
         {/* The open panel shows its filters itself. */}
-        {filtersOpen || (short && compact) ? null : (
+        {filtersOpen || filtersInRow || (short && compact) ? null : (
           <ActiveFilters
             filters={currentFilters}
             summary={
               loading
                 ? t('Loading…')
-                : compact && tab === 'all' && activeAlbum
+                : tab === 'all' && activeAlbum
                   ? `${activeAlbum.name} · ${totalLabel}`
                   : totalLabel
             }
-            action={compact ? null : saveAlbumButton}
             onClear={clearAll}
           />
         )}
@@ -1970,7 +1972,7 @@ export default function ImageHubBrowser({
             {titleRow && !libraryEmpty ? (
               <div
                 // Wider screens show the number of photos next to the search.
-                className={`flex min-h-11 items-center justify-between gap-3 pb-1 text-sm lg:min-h-9 ${summaryOnTop && tab === 'all' ? 'sm:hidden' : ''}`}
+                className={`flex min-h-11 items-center justify-between gap-3 pb-1 text-sm ${summaryOnTop && tab === 'all' ? 'sm:hidden' : ''}`}
               >
                 {compact && tab !== 'all' ? (
                   <button
@@ -1988,11 +1990,24 @@ export default function ImageHubBrowser({
                       aria-hidden="true"
                     />
                   </button>
-                ) : (
-                  <h2 className="truncate font-semibold" aria-live="polite">
+                ) : filtersInRow && tab === 'all' && !activeAlbum ? null : (
+                  // "All photos" would be wrong beside filters.
+                  <h2
+                    className={`truncate font-semibold ${filtersInRow ? 'max-w-[30%] shrink-0' : ''}`}
+                    aria-live="polite"
+                  >
                     {sourceLabel}
                   </h2>
                 )}
+                {filtersInRow ? (
+                  <ActiveFilters
+                    inRow
+                    filters={currentFilters}
+                    // Selected photos have their actions in this row.
+                    action={pickedTiles.length ? null : saveAlbumButton}
+                    onClear={clearAll}
+                  />
+                ) : null}
                 {summaryOnTop ? (
                   <span className="flex-shrink-0 text-xs text-[var(--text-muted,#6B645B)] sm:hidden">
                     {totalLabel}

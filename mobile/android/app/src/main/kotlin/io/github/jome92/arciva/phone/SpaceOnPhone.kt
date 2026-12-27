@@ -16,8 +16,8 @@ class SpaceOnPhone<T : Any>(
     /** Whether changes of the photo wait on this phone. The server says which ID it has there. */
     private val hasChanges: (photo: T, sha256: String, assetId: String?) -> Boolean = { _, _, _ -> false },
     /**
-     * Whether the file still has this checksum. Asked for what is nowhere else any more: the
-     * checksum is from the time of the backup, and some apps change a file without a new date.
+     * Whether the file still has this checksum, which is from the time of the backup. Some apps
+     * change a file without a new date, and then nobody else has the new one.
      */
     private val isUnchanged: (photo: T, sha256: String) -> Boolean,
 ) {
@@ -57,7 +57,7 @@ class SpaceOnPhone<T : Any>(
                     !isDeleted && !isWanted(photo) -> Unit
                     known == null || !isDeleted && known.state != ArcivaApi.PRESENT -> kept++
                     hasChanges(photo, sha256, known.assetId) -> withChanges++
-                    isDeleted && !isUnchanged(photo, sha256) -> kept++
+                    !isUnchanged(photo, sha256) -> kept++
                     else -> {
                         safe += photo
                         if (isDeleted) deleted++

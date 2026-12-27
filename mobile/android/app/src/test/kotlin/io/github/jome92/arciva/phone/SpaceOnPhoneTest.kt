@@ -96,14 +96,19 @@ class SpaceOnPhoneTest {
     }
 
     @Test
-    fun `a file that is nowhere else goes only if it is still the same`() {
-        states += mapOf("gone" to "deleted", "replaced" to "deleted", "trash" to "trashed", "other" to "new")
+    fun `a file goes only if it is still the one that was backed up`() {
+        states += mapOf("gone" to "deleted", "trash" to "trashed", "other" to "new")
+        for (state in listOf("present", "deleted")) {
+            states["replaced"] = state
+            assertEquals(listOf("a"), space().find(listOf("a", "replaced"), 10, deletedToo = true).safe)
+            read.clear()
+        }
         val found = space().find(listOf("a", "gone", "replaced", "trash", "other"), 10, deletedToo = true)
         assertEquals(listOf("a", "gone"), found.safe)
         assertEquals(1, found.deleted)
         assertEquals("the changed one, and one that this account never had", 2, found.kept)
         assertEquals(1, found.inTrash)
-        assertEquals("reads nothing that the server still has", listOf("gone", "replaced"), read)
+        assertEquals("reads nothing that stays anyway", listOf("a", "gone", "replaced"), read)
     }
 
     @Test

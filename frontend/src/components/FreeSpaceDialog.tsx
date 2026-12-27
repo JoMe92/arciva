@@ -152,14 +152,14 @@ export default function FreeSpaceDialog({ onClose }: { onClose: () => void }) {
                 {isApple()
                   ? countOf(
                       result.kept,
-                      '{value} stays, because the server does not have it any more, or iOS does not allow it.',
-                      '{value} stay, because the server does not have them any more, or iOS does not allow it.',
+                      '{value} stays, because the server does not have exactly this file, or iOS does not allow it.',
+                      '{value} stay, because the server does not have exactly these files, or iOS does not allow it.',
                       { value: photos(result.kept) }
                     )
                   : countOf(
                       result.kept,
-                      '{value} stays, because the server does not have it any more, or Android does not allow it.',
-                      '{value} stay, because the server does not have them any more, or Android does not allow it.',
+                      '{value} stays, because the server does not have exactly this file, or Android does not allow it.',
+                      '{value} stay, because the server does not have exactly these files, or Android does not allow it.',
                       { value: photos(result.kept) }
                     )}
               </p>

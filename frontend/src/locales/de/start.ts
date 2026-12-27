@@ -125,14 +125,14 @@ const texts: Texts = {
   'There is nothing to delete.': 'Es gibt nichts zu löschen.',
   '{value} deleted from this phone.': '{value} von diesem Handy gelöscht.',
   'Nothing was deleted.': 'Es wurde nichts gelöscht.',
-  '{value} stays, because the server does not have it any more, or iOS does not allow it.':
-    '{value} bleibt, weil der Server es nicht mehr hat oder iOS es nicht erlaubt.',
-  '{value} stay, because the server does not have them any more, or iOS does not allow it.':
-    '{value} bleiben, weil der Server sie nicht mehr hat oder iOS es nicht erlaubt.',
-  '{value} stays, because the server does not have it any more, or Android does not allow it.':
-    '{value} bleibt, weil der Server es nicht mehr hat oder Android es nicht erlaubt.',
-  '{value} stay, because the server does not have them any more, or Android does not allow it.':
-    '{value} bleiben, weil der Server sie nicht mehr hat oder Android es nicht erlaubt.',
+  '{value} stays, because the server does not have exactly this file, or iOS does not allow it.':
+    '{value} bleibt, weil der Server genau diese Datei nicht hat oder iOS es nicht erlaubt.',
+  '{value} stay, because the server does not have exactly these files, or iOS does not allow it.':
+    '{value} bleiben, weil der Server genau diese Dateien nicht hat oder iOS es nicht erlaubt.',
+  '{value} stays, because the server does not have exactly this file, or Android does not allow it.':
+    '{value} bleibt, weil der Server genau diese Datei nicht hat oder Android es nicht erlaubt.',
+  '{value} stay, because the server does not have exactly these files, or Android does not allow it.':
+    '{value} bleiben, weil der Server genau diese Dateien nicht hat oder Android es nicht erlaubt.',
   // components/AnalogSettings.tsx
   'Show the tools for film': 'Werkzeuge für Film zeigen',
   'Develops scans of negatives and slides, and adds film and camera. Counts on all your devices. Developed photos stay as they are.':

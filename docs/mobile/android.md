@@ -70,7 +70,7 @@ While the backup is on, the library shows photos that wait for it with **On phon
 | `PhonePlugin.kt` | Which photos wait, which are on the server, and the question of Android before photos are deleted |
 | `SpaceOnPhone.kt` | Asks the server whether it still has each file |
 
-**Free up space** on the page **This phone** deletes photos from the phone that are on the server. It needs Android 11 or later. With `deleted`, also those that the user has deleted on the server for good: their file is read once more right before, and stays if it is not the one that was backed up. Photos stay if they were changed after the backup, if they are in the trash of the server, or if changes for them wait in the local library. The answer of `free` counts the last ones as `withChanges`. With `deleted: true`, photos also go for which the server answers `deleted`, whatever their age. Those in the trash stay and are counted as `inTrash`. `withDeleted` says before how many these are.
+**Free up space** on the page **This phone** deletes photos from the phone that are on the server. It needs Android 11 or later. Each file is read once more right before, and stays if it is not the one that was backed up. Photos also stay if they were changed after the backup, if they are in the trash of the server, or if changes for them wait in the local library. The answer of `free` counts the last ones as `withChanges`. With `deleted: true`, photos also go for which the server answers `deleted`, whatever their age. Those in the trash stay and are counted as `inTrash`. `withDeleted` says before how many these are.
 
 ## Local library
 

@@ -58,7 +58,7 @@ The app SHALL show for each rule how many photos are backed up, wait and failed,
 - **THEN** the page names it with the reason, and offers to try again
 
 ### Requirement: Delete from the phone what was deleted in Arciva
-If the user asks for it, the app SHALL delete photos from the phone that the user has deleted for good in Arciva. The server SHALL confirm this for each file right before.
+If the user asks for it, the app SHALL delete photos from the phone that the user has deleted for good in Arciva. The server SHALL confirm this for each file right before. Whatever the app deletes from the phone SHALL be exactly the file that was backed up, by its checksum.
 
 #### Scenario: After sorting out
 - **WHEN** a user has deleted 200 phone photos in Arciva and chooses to delete them from the phone as well
@@ -67,6 +67,10 @@ If the user asks for it, the app SHALL delete photos from the phone that the use
 #### Scenario: Restored
 - **WHEN** a photo was taken out of the trash before
 - **THEN** it stays on the phone
+
+#### Scenario: Changed without a trace
+- **WHEN** another app has changed the file since the backup, but not its date
+- **THEN** it stays on the phone, whether the server still has the old file or not
 
 #### Scenario: Still in the trash
 - **WHEN** a photo is in the trash of Arciva

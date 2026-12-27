@@ -24,6 +24,8 @@ The app is not in the Play Store. You get it as a file from GitHub.
 2. Open the file. Android asks whether your browser may install apps. Allow it, go back, and choose **Install**. The words differ a little between phones. You can take the permission back afterwards.
 3. Google Play Protect may say that it does not know the app. Only continue if you got the file from the page above.
 
+If you download the app on a computer first, you can check that the file is complete. Download [arciva-android.apk.sha256](https://github.com/JoMe92/arciva/releases/latest/download/arciva-android.apk.sha256) into the same folder. On Linux, `sha256sum --check arciva-android.apk.sha256` must answer **OK**. On Windows (`Get-FileHash arciva-android.apk`) and macOS (`shasum -a 256 arciva-android.apk`), compare the result with the one in the file. This finds damaged downloads, but does not prove where the file comes from. Releases up to v0.54.0 have no such file.
+
 ### Connect it with your server
 
 1. Open Arciva and enter the address that opens Arciva in a browser, for example `photos.example.com`. The [desktop application](../desktop.md#phone-and-other-devices) shows its address in the settings.

@@ -62,6 +62,10 @@ Phone photos SHALL only be sent to the AI after the user has allowed it for them
 - **WHEN** the assistant looks for photos with a word that is only in a description it may not read
 - **THEN** it does not find the photo, and the user still does
 
+#### Scenario: Suggested stars after a no
+- **WHEN** the assistant reads the details of a photo that the AI rated before the user said "no"
+- **THEN** it gets neither the suggested stars nor their reasons, and the stars of the user stay
+
 #### Scenario: Second attempt
 - **WHEN** a service for texts fails, the user takes the consent back, and the question would go to another service
 - **THEN** the descriptions are not sent again

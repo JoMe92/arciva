@@ -1,6 +1,6 @@
 {
   "name": "arciva-frontend",
-  "version": "0.53.2",
+  "version": "0.54.0",
   "private": true,
   "dependencies": {
     "@JoMe92/quickfix-renderer": "^0.7.0",

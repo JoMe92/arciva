@@ -201,7 +201,7 @@ Releases from v0.52.0 on are signed with the key that has this SHA-256 fingerpri
 
 Keep the file and its password in a safe place outside of the repository. Without them, nobody can update the installed app: users would have to remove it first.
 
-With the two secrets, `android.yml` attaches `arciva-android.apk` to each GitHub release. If it is started by hand, the app is in `arciva-apk`. Without them, it only builds the version for tests.
+With the two secrets, `android.yml` attaches `arciva-android.apk` to each GitHub release, and its checksum as `arciva-android.apk.sha256`. If it is started by hand, the app is in `arciva-apk`. Without them, it only builds the version for tests.
 
 ## Build it
 

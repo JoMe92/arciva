@@ -1,3 +1,3 @@
 """The version of this server. Helpers need the same one."""
 
-VERSION = "0.53.2"
+VERSION = "0.54.0"

@@ -3,6 +3,8 @@ package io.github.jome92.arciva.library
 import android.content.Context
 import android.os.Build
 import android.os.SystemClock
+import io.github.jome92.arciva.ArcivaApi
+import io.github.jome92.arciva.KnownFile
 import io.github.jome92.arciva.Server
 import io.github.jome92.arciva.UnreadableFile
 import io.github.jome92.arciva.backup.BackupLog
@@ -10,6 +12,7 @@ import io.github.jome92.arciva.backup.BackupRules
 import io.github.jome92.arciva.backup.BackupSettings
 import io.github.jome92.arciva.backup.Checksum
 import io.github.jome92.arciva.backup.GalleryState
+import io.github.jome92.arciva.backup.Known
 import io.github.jome92.arciva.backup.PhoneMedia
 import io.github.jome92.arciva.backup.PhonePhoto
 import io.github.jome92.arciva.backup.Rule
@@ -36,7 +39,7 @@ class Library(private val context: Context, val store: LibraryStore = LibrarySto
         return scope
     }
 
-    class Refreshed(val added: Int, val gone: Int, val back: Int, val replaced: Int, /** Files that have to be read first. */ val left: Int, /** Not only changed files were looked at. */ val whole: Boolean = true)
+    class Refreshed(val added: Int, val gone: Int, val back: Int, val replaced: Int, /** Files that have to be read first. */ val left: Int, /** Not only changed files were looked at. */ val whole: Boolean = true, /** Rows are other than before. */ val written: Boolean = false)
 
     /**
      * Compares the rows with the gallery. Files are only read if a photo is looked for by its
@@ -138,7 +141,40 @@ class Library(private val context: Context, val store: LibraryStore = LibrarySto
         }
         LibraryEvents.renamed(renamed.orEmpty())
         if (!plan.isEmpty) LibraryEvents.changed()
-        return Refreshed(plan.added, plan.gone, plan.back, plan.replaced, plan.unread.size, whole = about == null)
+        return Refreshed(plan.added, plan.gone, plan.back, plan.replaced, plan.unread.size, whole = about == null, written = !plan.isEmpty)
+    }
+
+    /**
+     * Asks the server about photos that count as only on this phone, although the backup knows
+     * their files. It can be done with a file before the gallery is read and the photo has a row,
+     * and it does not look at that file again, so the photo would be shown twice for ever.
+     *
+     * The checksum is only written together with the answer. On its own, it would tell the backup
+     * that the server has lost the file.
+     */
+    fun settle(scope: String, log: BackupLog, check: (List<String>) -> Map<String, KnownFile>) {
+        val unsent = store.unsent(scope)
+        if (unsent.isEmpty()) return
+        val known = HashMap<Pair<Long, String>, Known>()
+        // Files that somebody has picked have no number of the gallery.
+        for ((file, about) in log.known()) file.substringAfterLast('/').toLongOrNull()?.let { known[it to about.version] = about }
+        val late = HashMap<String, String>()
+        val done = HashSet<String>()
+        for (file in unsent) {
+            val about = known[file.mediaId to file.version] ?: continue
+            val sha256 = file.sha256 ?: about.sha256 ?: continue
+            if (file.sha256 == null || about.done) late[file.photo] = sha256
+            if (about.done) done += file.photo
+        }
+        for (some in late.entries.chunked(ASKED_AT_ONCE)) {
+            val states = check(some.map { it.value }.distinct())
+            val said = some.mapNotNull { (photo, sha256) ->
+                // An upload may have ended since the question. The backup says itself what came of it.
+                states[sha256]?.takeUnless { it.state == ArcivaApi.NEW && photo !in done }?.let { BackupLibrary.said(photo, it, sha256) }
+            }
+            LibraryEvents.renamed(store.follow(scope, said) ?: continue)
+            LibraryEvents.changed()
+        }
     }
 
     /** The rules of this library. Others wait until the user confirms them for this account. */
@@ -213,6 +249,7 @@ class Library(private val context: Context, val store: LibraryStore = LibrarySto
 
         /** With more changed files, reading all of them is not slower. */
         private const val MANY = 2_000
+        private const val ASKED_AT_ONCE = 1_000
         private const val ATTEMPTS = 3
         private const val READ_MS = 20_000L
         private val REFRESHING = Any()

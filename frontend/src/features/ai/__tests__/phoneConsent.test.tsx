@@ -58,14 +58,9 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const show = (node: React.ReactNode) =>
-  render(
-    <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-    >
-      {node}
-    </QueryClientProvider>
-  )
+const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } })
+const show = (node: React.ReactNode, client = newClient()) =>
+  render(<QueryClientProvider client={client}>{node}</QueryClientProvider>)
 const choice = (name: RegExp) => screen.findByRole('radio', { name })
 
 it('allows phone photos only when it is saved, and offers those from before', async () => {
@@ -81,7 +76,121 @@ it('allows phone photos only when it is saved, and offers those from before', as
   )
   expect(screen.getByRole('button', { name: 'Analyze 7 photos from before' })).toBeEnabled()
   // Nothing was sent to the AI by itself.
-  expect(sent).toEqual([['PUT /v1/ai/phone', { consent: 'photos' }]])
+  expect(sent).toEqual([['PUT /v1/ai/phone', { consent: 'photos', account: 'anna' }]])
+})
+
+it('sends no more photos as soon as less is chosen', async () => {
+  state.phone = 'yes'
+  show(<AiSettings />)
+  fireEvent.click(await choice(/^No/))
+  expect(await screen.findByText('Saved')).toBeInTheDocument()
+  expect(sent).toEqual([['PUT /v1/ai/phone', { consent: 'no', account: 'anna' }]])
+  // To allow it again needs the button.
+  fireEvent.click(await choice(/^Yes, without/))
+  expect(await screen.findByRole('button', { name: 'Save' })).toBeEnabled()
+  expect(sent).toHaveLength(1)
+})
+
+it('can be taken back while the answer before is still on its way', async () => {
+  show(<AiSettings />)
+  fireEvent.click(await choice(/^Yes, all/))
+  let answer = () => {}
+  const known = globalThis.fetch
+  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+    if (init?.method === 'PUT' && String(init.body).includes('yes'))
+      await new Promise<void>((done) => (answer = done))
+    return known(input, init)
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await screen.findByRole('button', { name: 'Saving…' })
+  fireEvent.click(await choice(/^No/))
+  await act(async () => answer())
+  expect(await screen.findByText('Saved')).toBeInTheDocument()
+  expect(sent.map(([, body]) => (body as { consent: string }).consent)).toEqual(['yes', 'no'])
+  expect(await choice(/^No/)).toBeChecked()
+})
+
+it.each(['an error', 'no connection'])(
+  'does not claim to have taken it back after %s',
+  async (what) => {
+    state.phone = 'yes'
+    show(<AiSettings />)
+    await choice(/^No/)
+    refuses = true
+    const known = globalThis.fetch
+    if (what === 'no connection')
+      vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+        if (init?.method === 'PUT') throw new TypeError('Failed to fetch')
+        return known(input, init)
+      })
+    fireEvent.click(await choice(/^No/))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Nothing has changed')
+    expect(await choice(/^Yes, all/)).toBeChecked()
+    expect(screen.queryByText('Saved')).toBeNull()
+    // The next attempt works.
+    refuses = false
+    vi.stubGlobal('fetch', known)
+    fireEvent.click(await choice(/^No/))
+    expect(await screen.findByText('Saved')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(await choice(/^No/)).toBeChecked()
+  }
+)
+
+it('shows what counts if only the answer got lost', async () => {
+  state.phone = 'yes'
+  show(<AiSettings />)
+  await choice(/^No/)
+  const known = globalThis.fetch
+  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+    const answer = await known(input, init)
+    if (init?.method === 'PUT') throw new TypeError('Failed to fetch')
+    return answer
+  })
+  fireEvent.click(await choice(/^No/))
+  await waitFor(() => expect(state.phone).toBe('no'))
+  await waitFor(() => expect(screen.getByRole('radio', { name: /^No/ })).toBeChecked())
+  expect(await screen.findByText('Saved')).toBeInTheDocument()
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
+it('changes nothing if the settings are only closed', async () => {
+  state.phone = 'photos'
+  const page = show(<AiSettings />)
+  expect(await choice(/^Yes, without/)).toBeChecked()
+  page.unmount()
+  // A choice of more that was not saved counts for nothing either.
+  const again = show(<AiSettings />)
+  fireEvent.click(await choice(/^Yes, all/))
+  again.unmount()
+  expect(sent).toEqual([])
+})
+
+it('does not show a late answer to the account that has logged in meanwhile', async () => {
+  const client = newClient()
+  const before = show(<AiSettings />, client)
+  fireEvent.click(await choice(/^Yes, all/))
+  let answer = () => {}
+  const known = globalThis.fetch
+  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+    if (init?.method === 'PUT') {
+      await new Promise<void>((done) => (answer = done))
+      return Response.json({ ...state, phone: 'yes' })
+    }
+    return known(input, init)
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await screen.findByRole('button', { name: 'Saving…' })
+  before.unmount()
+  client.clear()
+  mocks.user = 'ben'
+  show(<AiSettings />, client)
+  expect(await choice(/^No/)).toBeChecked()
+  await act(async () => {
+    answer()
+    await new Promise((done) => setTimeout(done, 50))
+  })
+  expect(await choice(/^No/)).toBeChecked()
 })
 
 it('says when documents cannot be left out yet', async () => {
@@ -147,7 +256,7 @@ it('sets what was answered, and stays open if that fails', async () => {
   refuses = false
   fireEvent.click(screen.getByRole('button', { name: 'Done' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-  expect(sent.at(-1)).toEqual(['PUT /v1/ai/phone', { consent: 'photos' }])
+  expect(sent.at(-1)).toEqual(['PUT /v1/ai/phone', { consent: 'photos', account: 'anna' }])
 })
 
 it.each([

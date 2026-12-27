@@ -51,6 +51,22 @@ Phone photos SHALL only be sent to the AI after the user has allowed it for them
 - **WHEN** a project moves to another account with its archive, but without the JPEG file of a shot, which is a document
 - **THEN** the RAW file still knows this there, and only the answer of the new account counts
 
+#### Scenario: Archive of an earlier version
+- **WHEN** a user imports the archive of a project that was made before photos noted what they need
+- **THEN** its photos without an origin are of unknown origin, and the AI does not see its photos of a phone without the consent for all of them, or before the user has said what they show
+
+#### Scenario: Said before the deletion
+- **WHEN** the user has said that a RAW file is a photo, and later deletes its JPEG file for good, which is a document
+- **THEN** the RAW file is not sent before the user says it again
+
+#### Scenario: Another account in another tab
+- **WHEN** a page is still open for one account, another account logs in in another tab, and the user allows phone photos on the older page
+- **THEN** the server refuses it, and nothing changes for either account
+
+#### Scenario: Marked after the backup
+- **WHEN** a restore replaces a server on which a photo was marked as from a phone or as a document after the backup was made
+- **THEN** the photo keeps this mark
+
 #### Scenario: Merged photo
 - **WHEN** a user merges phone photos into a panorama and has not allowed phone photos for the AI
 - **THEN** the panorama is not sent either
@@ -78,8 +94,8 @@ Phone photos SHALL only be sent to the AI after the user has allowed it for them
 - **THEN** photos that the restored backup does not know go to the AI as before
 
 #### Scenario: Consent taken back
-- **WHEN** a user takes the consent back while phone photos wait for the AI
-- **THEN** none of them is sent any more
+- **WHEN** a user chooses a narrower answer in the settings while phone photos wait for the AI
+- **THEN** it counts at once without another button, and none of the photos that it leaves out is sent any more
 
 #### Scenario: The assistant looks
 - **WHEN** the assistant in the chat wants to see a phone photo that the user has not allowed

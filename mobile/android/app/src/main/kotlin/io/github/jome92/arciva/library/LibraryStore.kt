@@ -5,6 +5,11 @@ import android.database.Cursor
 import android.database.sqlite.SQLiteCursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteProgram
+import android.os.Build
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 import java.util.UUID
 import org.json.JSONArray
 import org.json.JSONException
@@ -17,7 +22,7 @@ class WaitingChanges(val photos: Set<String>, val spots: Set<Spot>, val checksum
 data class Renamed(val from: String, val to: String)
 
 /** What the server has of the photo `id`. `state` is the one that its row gets. */
-class Said(val id: String, val assetId: String?, val state: String, val onServer: Boolean)
+class Said(val id: String, val assetId: String?, val state: String, val onServer: Boolean, /** For a row that has none yet. */ val sha256: String? = null)
 
 /**
  * The rows of the library. `scope` says whose they are: empty without a server, otherwise the
@@ -324,6 +329,15 @@ class LibraryStore(private val database: LibraryDatabase) {
         }
     }
 
+    /** A file whose photo the server does not seem to have, or that nobody can ask about without a checksum. */
+    class Unsent(val photo: String, val mediaId: Long, val version: String, val sha256: String?)
+
+    fun unsent(scope: String): List<Unsent> = all(
+        "SELECT photos.id, mediaId, version, sha256 FROM photos JOIN places ON places.photo = photos.id" +
+            " WHERE scope = ? AND (onServer = 0 OR sha256 IS NULL) AND state IN ('${PhotoRow.HERE}', '${PhotoRow.GONE}')",
+        scope,
+    ) { Unsent(it.getString(0), it.getLong(1), it.getString(2), it.getString(3)) }
+
     private fun SQLiteDatabase.mergeSameContent(scope: String, only: String? = null): List<Renamed> {
         val several = if (only != null) {
             listOf(only)
@@ -353,7 +367,7 @@ class LibraryStore(private val database: LibraryDatabase) {
                 val now = photo(scope, renamed?.to ?: said.id)
                 // Only the gallery knows whether a file is gone, and which ones are old.
                 val state = if (now?.state == PhotoRow.GONE || now?.state == PhotoRow.OLD) now.state else said.state
-                val next = now?.copy(onServer = said.onServer, state = state)
+                val next = now?.copy(onServer = said.onServer, state = state, sha256 = now.sha256 ?: said.sha256)
                 if (next != null && next != now) {
                     save(next)
                     changed = true
@@ -381,6 +395,7 @@ class LibraryStore(private val database: LibraryDatabase) {
         execSQL("UPDATE places SET photo = ? WHERE photo = ?", arrayOf(to, from))
         for ((project, marks) in all("SELECT project, $MARKS FROM inProjects WHERE photo = ?", from) { it.getString(0) to markOf(it, 1) }) {
             val other = marks(to, project)
+            if (other != null) keepOlderEdits(scope, project, to to other, from to marks)
             val row = ContentValues().apply {
                 val merged = if (other == null) marks else MarkRow.merge(other, marks.copy(markedAt = markedAt(from, project)))
                 put("project", project)
@@ -404,6 +419,30 @@ class LibraryStore(private val database: LibraryDatabase) {
             }
         }
         return Renamed(from, to)
+    }
+
+    /** As on the server: if both photos were edited, the later edits count, and the others become a version. */
+    private fun SQLiteDatabase.keepOlderEdits(scope: String, project: String, one: Pair<String, MarkRow>, two: Pair<String, MarkRow>) {
+        val (new, old) = if ((two.second.updatedAt ?: 0) > (one.second.updatedAt ?: 0)) two to one else one to two
+        val edits = editsOf(old.second.edits) ?: return
+        // Without any, the older ones stay. After a reset there are some, and they are empty.
+        if (new.second.edits == null || edits.toString() == editsOf(new.second.edits)?.toString()) return
+        // Edits that no change waits for are those of the server, which looks after them itself.
+        val at = first(
+            "SELECT at FROM changes WHERE scope = ? AND kind = 'phone-edits' AND project = ? AND photo = ? ORDER BY at DESC LIMIT 1", scope, project, old.first,
+        ) { it.getLong(0) } ?: return
+        // The names that the server gives look the same.
+        val time = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date(at))
+        execSQL(
+            "INSERT INTO changes (id, scope, kind, project, photo, dataJson, at) VALUES (?, ?, 'version', ?, ?, ?, ?)",
+            arrayOf(newId(), scope, project, one.first, JSONObject().put("name", "${Build.MODEL}, $time UTC").put("adjustments", edits).toString(), at),
+        )
+    }
+
+    private fun editsOf(json: String?): JSONObject? = try {
+        json?.let(::JSONObject)?.optJSONObject("quick_fix")?.takeIf { it.length() > 0 }
+    } catch (_: JSONException) {
+        null
     }
 
     // What the backup and "Free up space" ask for.

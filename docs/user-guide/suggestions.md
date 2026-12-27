@@ -122,7 +122,7 @@ A phone also holds screenshots, letters and chats. The AI therefore does not see
 | **Yes, without screenshots and documents** | Only photos that your server has recognized as something else. For that, turn on **Find animals and things**. Without it, the photos wait |
 | **Yes, all** | Everything from the phone |
 
-Choose **Save** after a change. New photos are then analyzed after the backup. Those from before are only sent if you choose **Analyze … from before**. With **No**, photos that still wait are not sent any more. A photo that the provider has already received cannot be called back. What the AI has said before stays.
+If you allow more, choose **Save**. If you allow less, that counts at once. New photos are then analyzed after the backup. Those from before are only sent if you choose **Analyze … from before**. With **No**, photos that still wait are not sent any more. A photo that the provider has already received cannot be called back. What the AI has said before stays, and the search and the assistant still use these texts.
 
 ### Suggested deletions
 

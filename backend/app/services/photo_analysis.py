@@ -17,6 +17,7 @@ from sqlalchemy import (
     exists,
     func,
     not_,
+    or_,
     select,
     text,
     update,
@@ -273,7 +274,7 @@ async def _count_hidden(
         .where(
             asset.user_id == user_id,
             asset.status == models.AssetStatus.READY,
-            asset.source.in_((PHONE, UNKNOWN)),
+            or_(asset.source.in_((PHONE, UNKNOWN)), asset.needs_consent.is_not(None)),
             not_(ai_consent.may_see(consent)),
         )
         .group_by(analysis.status)

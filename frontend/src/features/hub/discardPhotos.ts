@@ -1,5 +1,10 @@
 import { useCallback } from 'react'
-import { useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query'
+import {
+  useQueryClient,
+  type InfiniteData,
+  type QueryClient,
+  type QueryKey,
+} from '@tanstack/react-query'
 import type { ImageHubAsset, ImageHubAssetFilters, ImageHubAssetsPage } from '../../shared/api/hub'
 import { useKeepPhotos } from '../../shared/hooks/useKeepPhotos'
 import { openDiscard } from '../ai/discard'
@@ -24,10 +29,11 @@ export async function endSuggestions(queryClient: QueryClient, ids: string[]) {
   const lists = queryClient.getQueriesData<InfiniteData<ImageHubAssetsPage>>({
     queryKey: ['imagehub-assets'],
   })
+  const changed: [QueryKey, unknown, unknown][] = []
   for (const [key, data] of lists) {
     if (!data) continue
     const filters = key[2] as ImageHubAssetFilters | undefined
-    queryClient.setQueryData(
+    const shown = queryClient.setQueryData(
       key,
       filters?.aiDiscards
         ? withoutAssets(data, kept)
@@ -43,6 +49,11 @@ export async function endSuggestions(queryClient: QueryClient, ids: string[]) {
             })),
           }
     )
+    changed.push([key, data, shown])
+  }
+  return () => {
+    for (const [key, data, shown] of changed)
+      if (queryClient.getQueryData(key) === shown) queryClient.setQueryData(key, data)
   }
 }
 

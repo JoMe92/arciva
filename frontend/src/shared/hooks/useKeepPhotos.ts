@@ -12,8 +12,8 @@ export function useKeepPhotos({
   notify,
   pushStep,
 }: {
-  /** Shows at once that nothing is suggested any more. */
-  show: (ids: string[]) => Promise<unknown> | void
+  /** Shows at once that nothing is suggested any more. Returns how to take that back. */
+  show: (ids: string[]) => Promise<() => void> | (() => void)
   /** Loads what the server says, also after an error. */
   refresh: (ids: string[]) => Promise<unknown> | void
   notify: (notice: { message: string; failed?: boolean; step?: Step }) => void
@@ -35,11 +35,13 @@ export function useKeepPhotos({
       })
       /** Whether it worked. */
       const keep = async () => {
-        await show(ids)
+        const showAgain = await show(ids)
         try {
           changed = (await keepPhotos(ids, true)).changed
           return true
         } catch (error) {
+          // Without a connection, nothing can be loaded that would bring it back.
+          showAgain()
           failed(error)
           return false
         } finally {

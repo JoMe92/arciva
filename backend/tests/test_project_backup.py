@@ -247,7 +247,7 @@ async def test_backups_of_earlier_versions_have_no_source(
 ):
     def as_before(manifest):
         for photo in manifest["photos"]:
-            for name in ("source", "kind", "kind_by", "keep"):
+            for name in ("source", "kind", "kind_by", "keep", "needs_consent"):
                 del photo[name]
 
     data = _changed((await _download(client, project[0])).content, as_before)
@@ -257,11 +257,10 @@ async def test_backups_of_earlier_versions_have_no_source(
             assert answer.status_code in (200, 204), answer.text
         answer = await _restore(client, data)
     assert answer.status_code == 201, answer.text
-    # Nobody can tell where they come from. That matters only to an account with a phone.
-    source = "unknown" if has_phone else None
+    # Nobody can tell where they come from, also if this account has no phone.
     async with TestSessionLocal() as db:
         for _, asset, _ in (await _photos(db, answer.json()["id"])).values():
-            assert (asset.source, asset.kind, asset.kind_by) == (source, None, None)
+            assert (asset.source, asset.kind, asset.kind_by) == ("unknown", None, None)
 
 
 @pytest.mark.asyncio

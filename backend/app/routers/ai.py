@@ -38,6 +38,14 @@ _SERVICE_KEY = re.compile(r"[!-~]{12,500}")
 router = APIRouter(prefix="/v1/ai", tags=["ai"])
 
 
+def _check_account(shown: UUID | None, user: models.User) -> None:
+    """What somebody allows must not count for another account."""
+    if shown not in (None, user.id):
+        raise HTTPException(
+            409, "Another account is logged in by now. Please reload the page."
+        )
+
+
 async def _state(db: AsyncSession, user: models.User) -> schemas.AiState:
     settings = await photo_analysis.load_settings(db, user.id)
     counts = await photo_analysis.count_photos(db, user.id)
@@ -99,6 +107,7 @@ async def switch(
     user: models.User = Depends(get_current_user),
 ) -> schemas.AiState:
     """Switches the AI functions on or off."""
+    _check_account(body.account, user)
     if body.enabled and not await assistants.signed_in(user.id):
         raise HTTPException(409, f"Please sign in to {assistants.name()} first.")
     await photo_analysis.save_settings(
@@ -118,6 +127,7 @@ async def allow_phone_photos(
 ) -> schemas.AiState:
     """Whether the AI may see the photos of a phone. It can be said before the AI
     functions are switched on."""
+    _check_account(body.account, user)
     await photo_analysis.allow_phone(db, user.id, body.consent)
     await db.commit()
     return await _state(db, user)
@@ -341,13 +351,27 @@ async def list_suggestions(
     db: AsyncSession = Depends(get_db, scope="function"),
     user: models.User = Depends(get_current_user),
 ) -> dict[UUID, dict]:
-    """Suggested ratings and picks of the photos in a project."""
+    """Suggested ratings, picks and rejects of the photos in a project."""
     await ensure_project_access(db, project_id=project_id, user_id=user.id)
     photos = select(models.ProjectAsset.asset_id).where(
         models.ProjectAsset.project_id == project_id
     )
     found = await photo_suggestions.load_suggestions(db, user.id, photos)
-    return {id_: suggestion._asdict() for id_, suggestion in found.items()}
+    if not found:
+        return {}
+    discards = set(
+        await db.scalars(
+            select(models.Asset.id).where(
+                models.Asset.id.in_(photos),
+                models.Asset.user_id == user.id,
+                await photo_discard.suggested(db, user.id),
+            )
+        )
+    )
+    return {
+        id_: {**suggestion._asdict(), "discard": id_ in discards}
+        for id_, suggestion in found.items()
+    }
 
 
 @router.post("/ratings:accept", response_model=schemas.AiRatingsAccepted)

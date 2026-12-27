@@ -38,9 +38,9 @@ export function usePhotoKind({
           groups.set(key, group)
         }
         for (const { was, ids: group } of groups.values())
-          await (was.by === 'ai'
-            ? changePhotoKind(group, was.kind, 'ai')
-            : changePhotoKind(group, was.kind))
+          await (was.by === 'ai' || was.by === 'user'
+            ? changePhotoKind(group, was.kind, was.by)
+            : changePhotoKind(group, null))
         await refresh(ids)
       }
       const attempt = async (action: () => Promise<void>, message: string) => {

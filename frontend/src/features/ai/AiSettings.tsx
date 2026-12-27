@@ -4,7 +4,9 @@ import { withReset } from './limitReset'
 import PhoneConsent from './PhoneConsent'
 import SearchSettings from './SearchSettings'
 import SignIn from './SignIn'
-import { AI_KEY, useAi } from './useAi'
+import { useAi, useTakeAiState } from './useAi'
+import { useAuth } from '../auth/AuthContext'
+import { refreshLibrary } from '../hub/libraryUpdates'
 import { t } from '../../shared/i18n'
 import { LOCALE } from '../../shared/language'
 import { countPhotos as photos } from '../../shared/countPhotos'
@@ -21,11 +23,18 @@ const checkOften = (state: AiState | undefined) =>
 /** Unlocks descriptions, suggested ratings and the search by meaning. */
 export default function AiSettings() {
   const { data: state, error, refetch } = useAi(checkOften)
+  const { user } = useAuth()
   const queryClient = useQueryClient()
-  const takeAnswer = {
-    onSuccess: (next: AiState) => queryClient.setQueryData(AI_KEY, next),
-  }
-  const onOff = useMutation({ mutationFn: switchAi, ...takeAnswer })
+  const takeAnswer = useTakeAiState()
+  const onOff = useMutation({
+    mutationFn: (enabled: boolean) => switchAi(enabled, user?.id),
+    ...takeAnswer,
+    onSuccess: (next, enabled, before) => {
+      takeAnswer.onSuccess(next, enabled, before)
+      // What the AI suggests is only shown while it is on.
+      void refreshLibrary(queryClient)
+    },
+  })
   const library = useMutation({ mutationFn: analyzeLibrary, ...takeAnswer })
   const again = useMutation({ mutationFn: () => judgeAgain(), ...takeAnswer })
   const busy = onOff.isPending || library.isPending || again.isPending

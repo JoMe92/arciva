@@ -121,7 +121,7 @@ The catalog file is deleted once it is read, and its entries after 90 days. Rati
 | `PUT /v1/assets/source` | Set the `source` of `asset_ids` by hand: `phone`, `not-phone` or `null`. Answers with what each had `before`, to take it back. `unknown` is a photo that a restored backup did not know, and that could be from a phone |
 | `GET /v1/assets/kinds` | How many photos of a phone are `unsorted`, because they came before there were kinds, and whether documents can be found (`finds_documents`) |
 | `POST /v1/assets/kinds` | Sort these photos in the background |
-| `PUT /v1/assets/kinds` | Set the `kind` of phone photos by hand: `photo`, `screenshot`, `document`, `note` or `received`, or `null` to let the server find it out again. Answers with the kind that each had `before`, and who said it (`by`). To take back a change of a kind that the AI had found, send `by` as `ai`, so that it does not count as said by the user |
+| `PUT /v1/assets/kinds` | Set the `kind` of phone photos by hand: `photo`, `screenshot`, `document`, `note` or `received`, or `null` to let the server find it out again. Answers with the kind that each had `before`, and who said it (`by`). To take a change back, send who had said it before (`by`: `ai` or `user`), so that it does not count as a new answer of the user |
 | `PUT /v1/assets/keep` | Keep phone photos (`keep`: true or false), so that nothing suggests to delete them. Counts for both files of a RAW and JPEG pair. Answers with the IDs that `changed` |
 | `GET /v1/assets/sort-out` | Number and size of all phone photos, of those `suggested` for deletion, and of each kind |
 | `GET /v1/assets/{id}/projects` | The projects that use the photo |
@@ -274,11 +274,11 @@ All of these are limited to the account that asks. `/docs` on a development serv
 | Request | Effect |
 | --- | --- |
 | `GET`, `PUT /v1/ai` | State of the AI functions, switch them on or off |
-| `PUT /v1/ai/phone` | Whether the AI may see the photos of a phone (`consent`): `no`, `yes`, or `photos` for all but screenshots and documents. `GET /v1/ai` has it as `phone` |
+| `PUT /v1/ai/phone` | Whether the AI may see the photos of a phone (`consent`): `no`, `yes`, or `photos` for all but screenshots and documents. `GET /v1/ai` has it as `phone`. With `account`, the ID of the account that the page shows, the answer is 409 if somebody else is logged in by now. `PUT /v1/ai` takes it as well |
 | `POST /v1/ai/photos` | Analyze photos from before, or with `again` judge photos once more |
 | `GET /v1/ai/photos/{id}` | The reasons of a suggested rating. For phone photos also `worth`: how much the owner would miss it in a year (`missed`, 0 to 100), why it could go, and whether it is `suggested` for deletion |
 | `POST /v1/ai/search` | Search by meaning. The answer names the `conditions` read from the question, and `without` takes some of them back. The search goes on if the connection ends. The same question gets the answer of the running search, or the one from the last ten minutes. |
-| `GET /v1/ai/suggestions`, `POST /v1/ai/notes` | Suggested ratings, descriptions |
+| `GET /v1/ai/suggestions`, `POST /v1/ai/notes` | Suggested ratings and picks of the photos in a project, and which could go (`discard`). Descriptions |
 | `POST /v1/ai/ratings:accept`, `:take-back` | Use suggested ratings, undo it |
 | `GET`, `POST`, `DELETE /v1/agent/turns` | The chat of the assistant. A request with the `id` of an earlier one is not started again, but answered with that one. The latest 30 are kept. |
 | `GET /v1/agent/turns/{id}/events` | Progress of an answer, as a stream |

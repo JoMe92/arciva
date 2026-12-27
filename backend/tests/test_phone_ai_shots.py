@@ -41,6 +41,7 @@ from test_phone_ai import (  # noqa: F401
 )
 from test_photo_kinds import PHOTO, look_like  # noqa: F401
 from test_project_backup import (  # noqa: F401
+    _changed,
     _download,
     _jpeg,
     _photos,
@@ -71,6 +72,13 @@ async def _panorama(client, ready, ids):  # noqa: F811
     assert answer.status_code == 201, answer.text
     assert (await _work(ready))["ok"]
     return uuid.UUID(answer.json()["asset_id"])
+
+
+async def _say(client, photo, kind, by=None):
+    body = {"asset_ids": [str(photo)], "kind": kind, "by": by}
+    answer = await client.put("/v1/assets/kinds", json=body)
+    assert answer.status_code == 200, answer.text
+    return answer.json()["before"][str(photo)]
 
 
 async def _ask(client, analysis, photo, **options):  # noqa: F811
@@ -123,10 +131,35 @@ async def test_a_document_that_is_gone_protects_its_raw_file(
     assert (await stored(raw))[0].needs_consent == "yes"
     await _ask(client, analysis, raw)
     assert seen == []
-    # The user has looked at this file.
-    await _change(TestSessionLocal, raw, kind="photo", kind_by="user")
+    # The user has looked at this file, and then takes it back.
+    await _say(client, raw, "photo")
+    async with TestSessionLocal() as db:
+        assert await ai_consent.allows(db, await db.get(models.Asset, raw))
+    await _say(client, raw, "photo", by="user")
+    await _ask(client, analysis, raw)
+    assert seen == []
+    await _say(client, raw, "photo")
     await _ask(client, analysis, raw)
     assert len(seen) == 1
+
+
+async def test_what_the_user_said_before_a_deletion_is_not_enough(
+    client,
+    switched_on,  # noqa: F811
+    analysis,  # noqa: F811
+    seen,  # noqa: F811
+    phone_photo,  # noqa: F811
+    TestSessionLocal,
+):
+    await _allow(client, "photos")
+    document = {"kind": "document", "kind_by": "user"}
+    jpeg = await phone_photo("IMG_27.jpg", **document, **SHOT)
+    raw = await phone_photo("IMG_27.dng", format="RAW", kind_by="user", **SHOT)
+    await _ask(client, analysis, raw)
+    assert seen == []
+    await _purge(TestSessionLocal, jpeg)
+    await _ask(client, analysis, raw)
+    assert seen == []
 
 
 async def test_a_photo_of_the_phone_that_is_gone_protects_the_file_of_a_camera(
@@ -452,6 +485,8 @@ async def test_a_copy_from_a_computer_does_not_free_a_photo(
     await _allow(client, "photos")
     letter = await phone_photo("IMG_43.jpg", kind="document", kind_by="user")
     copy = (await _with_preview(add_photo, name="IMG_43.jpg")).id
+    # It came with an archive, and its own shot had shown a document, too.
+    await _change(TestSessionLocal, copy, needs_consent="yes")
     async with TestSessionLocal() as db:
         await adopt_duplicate_asset(
             db,
@@ -462,4 +497,181 @@ async def test_a_copy_from_a_computer_does_not_free_a_photo(
     assert (await stored(copy))[0] is None
     await _ask(client, analysis, letter)
     assert seen == []
-    assert (await stored(letter))[0].source == "phone"
+    photo = (await stored(letter))[0]
+    assert (photo.source, photo.needs_consent) == ("phone", "yes")
+
+
+async def test_archives_of_version_0_53_do_not_free_a_photo(
+    client,
+    switched_on,  # noqa: F811
+    phone_photo,  # noqa: F811
+    second_account,  # noqa: F811
+    TestSessionLocal,
+):
+    """They name the source, but not what the JPEG file demands that stayed behind."""
+    document = {"kind": "document", "kind_by": "user"}
+    await phone_photo("IMG_51.jpg", **document, **SHOT)
+    await phone_photo("IMG_52.jpg", **document, **SHOT)
+    camera = await phone_photo("IMG_51.dng", format="RAW", **SHOT)
+    await _change(TestSessionLocal, camera, source=None, kind=None, kind_by=None)
+    phone = await phone_photo("IMG_52.dng", _jpeg(color=(4, 2, 0)), **SHOT)
+    created = await client.post("/v1/projects", json={"title": "Of 0.53"})
+    base = f"/v1/projects/{created.json()['id']}"
+    body = {"asset_ids": [str(camera), str(phone)]}
+    await client.post(f"{base}/assets:link", json=body)
+
+    def as_before(manifest):
+        for photo in manifest["photos"]:
+            del photo["needs_consent"], photo["keep"]
+
+    data = _changed((await _download(client, base)).content, as_before)
+    with second_account():
+        answer = await _restore(client, data)
+        assert answer.status_code == 201, answer.text
+        for consent, sent in (("no", False), ("photos", False), ("yes", True)):
+            await _allow(client, consent)
+            async with TestSessionLocal() as db:
+                photos = await _photos(db, answer.json()["id"])
+                for name, source in (("51", "unknown"), ("52", "phone")):
+                    there = photos[f"IMG_{name}.dng"][1]
+                    assert there.source == source
+                    assert await ai_consent.allows(db, there) is sent
+        # The model does not notice that it is a letter.
+        await _allow(client, "photos")
+        ids = [str(photos[f"IMG_{name}.dng"][1].id) for name in ("51", "52")]
+
+        async def says(source):
+            body = {"asset_ids": ids[:1], "source": source}
+            answer = await client.put("/v1/assets/source", json=body)
+            assert answer.status_code == 200, answer.text
+            if source == "phone":
+                values = {"kind": "photo", "kind_by": "model"}
+                await _change(TestSessionLocal, uuid.UUID(ids[0]), **values)
+            async with TestSessionLocal() as db:
+                photo = await db.get(models.Asset, uuid.UUID(ids[0]))
+                return await ai_consent.allows(db, photo)
+
+        assert not await says("phone")
+        await _say(client, ids[0], "photo")
+        async with TestSessionLocal() as db:
+            photo = await db.get(models.Asset, uuid.UUID(ids[0]))
+            assert await ai_consent.allows(db, photo)
+
+
+async def test_a_doubt_ends_when_the_user_says_it_is_not_from_a_phone(
+    client, switched_on, phone_photo, TestSessionLocal  # noqa: F811
+):
+    await _allow(client, "no")
+    photo = await phone_photo(
+        source="unknown", kind=None, kind_by=None, needs_consent="doubt"
+    )
+
+    async def allowed_after(source):
+        body = {"asset_ids": [str(photo)], "source": source}
+        assert (await client.put("/v1/assets/source", json=body)).status_code == 200
+        async with TestSessionLocal() as db:
+            return await ai_consent.allows(db, await db.get(models.Asset, photo))
+
+    assert await allowed_after("not-phone")
+    assert not await allowed_after("unknown")
+    assert not await allowed_after("phone")
+    # What a file demands that is known does not end like this.
+    await _change(TestSessionLocal, photo, needs_consent="yes")
+    assert not await allowed_after("not-phone")
+    # It is not offered for an analysis either.
+    async with TestSessionLocal() as db:
+        await db.execute(
+            delete(models.PhotoAnalysis).where(models.PhotoAnalysis.asset_id == photo)
+        )
+        await db.commit()
+    before = (await client.get("/v1/ai")).json()["new"]
+    await _change(TestSessionLocal, photo, needs_consent=None)
+    assert (await client.get("/v1/ai")).json()["new"] == before + 1
+
+
+@pytest.mark.parametrize("way", ["archive", "duplicate"])
+async def test_what_the_user_said_can_be_taken_back_after_a_move(
+    client,
+    switched_on,  # noqa: F811
+    phone_photo,  # noqa: F811
+    TestSessionLocal,
+    way,
+):
+    await _allow(client, "photos")
+    raw = await phone_photo("IMG_61.dng", needs_consent="yes")
+    await _say(client, raw, "photo")
+    if way == "duplicate":
+        there = await phone_photo("IMG_62.dng", kind_by="user")
+        async with TestSessionLocal() as db:
+            await adopt_duplicate_asset(
+                db,
+                duplicate_asset=await db.get(models.Asset, raw),
+                existing_asset=await db.get(models.Asset, there),
+                storage=PosixStorage.from_env(),
+            )
+    else:
+        created = await client.post("/v1/projects", json={"title": "Moves"})
+        base = f"/v1/projects/{created.json()['id']}"
+        await client.post(f"{base}/assets:link", json={"asset_ids": [str(raw)]})
+        data = (await _download(client, base)).content
+        # As in another account, which does not have the photo.
+        await _purge(TestSessionLocal, raw)
+        answer = await _restore(client, data)
+        async with TestSessionLocal() as db:
+            there = (await _photos(db, answer.json()["id"]))["IMG_61.dng"][1].id
+
+    async def allowed():
+        async with TestSessionLocal() as db:
+            return await ai_consent.allows(db, await db.get(models.Asset, there))
+
+    assert await allowed()
+    await _say(client, there, None)
+    await _change(TestSessionLocal, there, kind="photo", kind_by="model")
+    assert not await allowed()
+
+
+async def test_an_account_without_a_phone_keeps_what_a_moved_photo_demands(
+    TestSessionLocal,
+):
+    async with TestSessionLocal() as db:
+        user = models.User(email=f"{uuid.uuid4()}@example.com", password_hash="x")
+        db.add(user)
+        await db.flush()
+        values = {"mime": "image/jpeg", "size_bytes": 1, "format": "JPEG"}
+        values |= {"user_id": user.id, "status": models.AssetStatus.READY}
+        raw = models.Asset(
+            original_filename="R.dng", needs_consent="yes", **SHOT, **values
+        )
+        merged = models.Asset(original_filename="R-Panorama.jpg", **values)
+        db.add_all([raw, merged])
+        await db.flush()
+        db.add(
+            models.PhotoMerge(
+                asset_id=merged.id,
+                user_id=user.id,
+                kind="panorama",
+                source_ids=[str(raw.id)],
+            )
+        )
+        await db.commit()
+        # It moves on to a third account.
+        assert await ai_consent.demanded_by_others(db, [raw]) == {raw.id: "yes"}
+        ids = raw.id, merged.id
+    await _purge(TestSessionLocal, ids[0])
+    async with TestSessionLocal() as db:
+        assert not await ai_consent.allows(db, await db.get(models.Asset, ids[1]))
+
+
+async def test_a_page_of_another_account_allows_nothing(
+    client, switched_on, second_account  # noqa: F811
+):
+    """In another tab, somebody else has logged in since the page was opened."""
+    page = {"account": str(USER)}
+    with second_account():
+        for path, body in (("", {"enabled": True}), ("/phone", {"consent": "yes"})):
+            answer = await client.put(f"/v1/ai{path}", json={**body, **page})
+            assert answer.status_code == 409
+        state = (await client.get("/v1/ai")).json()
+        assert (state["phone"], state["enabled"]) == ("no", False)
+    answer = await client.put("/v1/ai/phone", json={"consent": "photos", **page})
+    assert answer.status_code == 200 and answer.json()["phone"] == "photos"

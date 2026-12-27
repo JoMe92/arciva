@@ -31,7 +31,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .. import models
 from ..constants import VIDEO_FORMATS
 from ..schemas import KindBy, PhotoKind
-from . import subjects
+from . import ai_consent, subjects
 from .photo_source import PHONE
 
 logger = logging.getLogger("arciva.kinds")
@@ -356,15 +356,17 @@ async def set_kind(
     user_id: UUID,
     asset_ids: Iterable[UUID],
     kind: PhotoKind | None,
-    said_by: KindBy = "user",
+    undo_to: KindBy | None = None,
 ) -> dict[UUID, Kind]:
     """Say by hand what photos of a phone show, or let Arciva find it out again.
+
+    `undo_to` is who had said it, if this takes a change back.
 
     Returns what each of them had before. Photos of others, and those of a camera, are
     left out. The other file of a pair keeps its own.
     """
     asset = models.Asset
-    by: KindBy | None = said_by if kind else None
+    by: KindBy | None = (undo_to or "user") if kind else None
     ids = list(dict.fromkeys(asset_ids))
     before: dict[UUID, Kind] = {}
     for start in range(0, len(ids), _BATCH):
@@ -379,7 +381,11 @@ async def set_kind(
         await db.execute(
             update(asset)
             .where(asset.id.in_(known))
-            .values(kind=kind, kind_by=by)
+            .values(
+                kind=kind,
+                kind_by=by,
+                needs_consent=ai_consent.after_kind(kind, undone=undo_to is not None),
+            )
             .execution_options(synchronize_session=False)
         )
         before |= known

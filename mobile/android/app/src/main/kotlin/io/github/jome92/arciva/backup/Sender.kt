@@ -84,6 +84,8 @@ class Sender(
     /** Needed for files of rules. */
     private val projects: Projects? = null,
     private val library: PhoneLibrary? = null,
+    /** It was in its project before. If it is not there any more, somebody has taken it out. */
+    private val wasLinked: (file: SourceFile) -> Boolean = { false },
     /** The server has the file, or the reason why it does not get it. */
     private val onFinished: (file: SourceFile, reason: String?) -> Unit = { _, _ -> },
     /** Whether there is still room for this file. Otherwise it is left for another run. */
@@ -111,7 +113,9 @@ class Sender(
                     file.rule != null && states[checksum.sha256]?.state == ArcivaApi.PRESENT
                 }
                 // Quick, so these do not wait for the large files.
-                link(there.map { (file, checksum) -> file to states[checksum.sha256]!!.assetId })
+                val (linked, open) = there.partition { wasLinked(it.first) }
+                linked.forEach { (file) -> finish(file, file.project) }
+                link(open.map { (file, checksum) -> file to states[checksum.sha256]!!.assetId })
                 val sent = mutableSetOf<String>()
                 for ((file, checksum) in others) {
                     checkStopped()

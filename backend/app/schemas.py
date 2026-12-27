@@ -190,6 +190,8 @@ class SecurityEventOut(BaseModel):
 
 # For the photos of a phone: none, all, or without screenshots and documents.
 PhoneConsent = Literal["no", "photos", "yes"]
+# What a photo itself demands, see `ai_consent`.
+Needs = Literal["no", "photos", "said", "doubt", "yes"]
 
 
 class AiState(BaseModel):
@@ -222,10 +224,13 @@ class AiState(BaseModel):
 
 class AiSwitch(BaseModel):
     enabled: bool
+    # Whom the page belongs to. In another tab, somebody else can have logged in.
+    account: Optional[UUID] = None
 
 
 class AiPhone(BaseModel):
     consent: PhoneConsent
+    account: Optional[UUID] = None
 
 
 class AiProgram(BaseModel):
@@ -390,6 +395,8 @@ class AlikePhotos(BaseModel):
 class AiSuggestion(BaseModel):
     rating: int
     pick: bool
+    # The owner of the phone will hardly miss it.
+    discard: bool = False
 
 
 class AiNote(BaseModel):
@@ -2138,8 +2145,8 @@ class SourceChanged(BaseModel):
 class KindChange(PhotoIds):
     # Null lets Arciva find it out again.
     kind: Optional[PhotoKind]
-    # To take a change back: the AI had said it, and only it could find it again.
-    by: Optional[Literal["ai"]] = None
+    # Only to take a change back: who had said it before. The others find it out again.
+    by: Optional[Literal["ai", "user"]] = None
 
 
 class KeepChange(PhotoIds):

@@ -10,10 +10,14 @@ import android.os.Build
 import android.provider.MediaStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.jome92.arciva.backup.BackupDatabase
+import io.github.jome92.arciva.backup.BackupLog
 import io.github.jome92.arciva.backup.BackupSettings
+import io.github.jome92.arciva.backup.Checksum
 import io.github.jome92.arciva.backup.GalleryState
 import io.github.jome92.arciva.backup.PhoneLibrary
 import io.github.jome92.arciva.backup.PhoneMedia
+import io.github.jome92.arciva.backup.PhonePhoto
 import io.github.jome92.arciva.backup.RuleOwners
 import io.github.jome92.arciva.backup.SourceFile
 import io.github.jome92.arciva.backup.FileOrigin
@@ -32,6 +36,7 @@ import io.github.jome92.arciva.library.Spot
 import io.github.jome92.arciva.library.Statement
 import io.github.jome92.arciva.library.inTransaction
 import java.io.File
+import java.io.IOException
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
@@ -253,6 +258,63 @@ class LibraryTest {
     }
 
     @Test
+    fun ofTwoEditsTheLaterOnesCountAndTheOthersAreAVersion() {
+        fun edits(value: Int) = "{\"quick_fix\":{\"exposure\":{\"exposure\":$value}}}"
+        fun edited(id: String, photo: String) =
+            run("INSERT INTO changes (id, scope, kind, project, photo, at) VALUES (?, '', 'phone-edits', 'p', ?, 1766600000000)", id, photo)
+        fun versions() = rows("SELECT photo, dataJson FROM changes WHERE kind = 'version'")
+        photo(ONE)
+        photo(TWO)
+        mark(ONE, "p", null, null, edits(1), 10)
+        mark(TWO, "p", null, null, edits(2), 20)
+        edited("1", ONE)
+        edited("2", TWO)
+        store.follow("", listOf(Said(ONE, TWO, "here", true)))
+        assertEquals(edits(2), one("SELECT editsJson FROM inProjects"))
+        val version = versions().getJSONObject(0)
+        assertEquals(TWO, version.getString("photo"))
+        JSONObject(version.getString("dataJson")).run {
+            assertEquals("{\"exposure\":{\"exposure\":1}}", getJSONObject("adjustments").toString())
+            assertTrue(getString("name").startsWith("${Build.MODEL}, 20"))
+        }
+
+        // The other way round, and with edits that are the same or already on the server.
+        run("DELETE FROM changes")
+        photo(ONE)
+        mark(ONE, "p", null, null, edits(3), 30)
+        edited("3", TWO)
+        store.follow("", listOf(Said(ONE, TWO, "here", true)))
+        assertEquals(edits(3), one("SELECT editsJson FROM inProjects"))
+        assertEquals(1, versions().length())
+        run("DELETE FROM changes")
+        for ((value, waits) in listOf(3 to true, 4 to false)) {
+            photo(ONE)
+            mark(ONE, "p", null, null, edits(value), 40L + value)
+            if (waits) edited("4", TWO)
+            store.follow("", listOf(Said(ONE, TWO, "here", true)))
+            assertEquals(0, versions().length())
+            run("DELETE FROM changes")
+        }
+    }
+
+    @Test
+    fun editsThatWereResetOnTheOtherPhotoLaterAreAVersion() {
+        val edits = "{\"quick_fix\":{\"exposure\":{\"exposure\":1}}}"
+        // Never edited, and all edits taken back.
+        for ((later, left, versions) in listOf(Triple(null, edits, 0L), Triple("{}", "{}", 1L))) {
+            for (table in listOf("photos", "inProjects", "changes")) run("DELETE FROM $table")
+            photo(ONE)
+            photo(TWO)
+            mark(ONE, "p", null, null, edits, 10)
+            mark(TWO, "p", 3, null, later, 20)
+            run("INSERT INTO changes (id, scope, kind, project, photo, at) VALUES ('1', '', 'phone-edits', 'p', ?, 1766600000000)", ONE)
+            store.follow("", listOf(Said(ONE, TWO, "here", true)))
+            assertEquals(left, one("SELECT editsJson FROM inProjects"))
+            assertEquals(versions, one("SELECT count(*) FROM changes WHERE kind = 'version'"))
+        }
+    }
+
+    @Test
     fun anotherAccountKeepsItsRows() {
         photo(ONE)
         photo(TWO, scope = "key other")
@@ -316,9 +378,7 @@ class LibraryTest {
         assertEquals(30L, store.marks(ONE, "p")!!.markedAt)
     }
 
-    private class Sent(override val name: String) : SourceFile {
-        override val key = name
-        override val version = "1"
+    private class Sent(override val name: String, override val key: String = name, override val version: String = "1") : SourceFile {
         override val type = "image/jpeg"
         override val folder: String? = null
         override val origin = FileOrigin.GALLERY
@@ -343,6 +403,94 @@ class LibraryTest {
         assertEquals(PhotoRow.TRASHED to false, store.photo("", TWO)!!.run { state to onServer })
         library.follow(mapOf(TWO to KnownFile("deleted", null)))
         assertEquals(PhotoRow.DELETED, store.photo("", TWO)!!.state)
+    }
+
+    /** The backup can be done with a file before the gallery is read and the photo has a row. */
+    @Test
+    fun aRowThatIsLaterThanTheBackupFindsThePhotoOfTheServer() {
+        fun file(id: Int, version: String = "1") = Sent("$id.jpg", "content://media/external_primary/images/media/$id", version)
+        BackupDatabase(context, "library-test-log.db").use { backup ->
+            val log = BackupLog(backup, "account")
+            val library = Library(context, store)
+            fun done(file: SourceFile, sha256: String) {
+                log.keepChecksum(file, Checksum(sha256, 1))
+                log.finish(file, "p")
+            }
+            done(file(1), "s1")
+            log.keepChecksum(file(2), Checksum("s2", 1))
+            done(file(3), "s3")
+            // Its number is not one of the gallery.
+            done(Sent("picked", "picked:4"), "s4")
+            // From before Android gave the numbers anew.
+            done(Sent("5.mp4", "content://media/external_primary/video/media/1", "old"), "s5")
+            done(file(6), "s6")
+
+            fun late(id: String, number: Long) {
+                photo(id)
+                place(id, number)
+            }
+            late(ONE, 1)
+            mark(ONE, "p", 4, null, "{\"exposure\":1}", 5)
+            change("c", ONE)
+            late("sending", 2)
+            late("changed", 3)
+            run("UPDATE places SET version = '2' WHERE photo = 'changed'")
+            late("new", 4)
+            late("binned", 6)
+
+            // Without an answer, nothing is written that the backup could take for a lost file.
+            assertThrows(IOException::class.java) { library.settle("", log) { throw IOException() } }
+            assertNull(store.photo("", ONE)!!.sha256)
+
+            val asked = mutableListOf<String>()
+            fun settle() = library.settle("", log) { checksums ->
+                asked += checksums
+                mapOf("s1" to KnownFile("present", TWO), "s2" to KnownFile("new", null), "s6" to KnownFile("trashed", "t")).filterKeys(checksums::contains)
+            }
+            settle()
+            assertEquals(listOf("s1", "s2", "s6"), asked.sorted())
+            assertNull(store.photo("", ONE))
+            assertEquals(true to "s1", store.photo("", TWO)!!.run { onServer to sha256 })
+            assertEquals(4, store.marks(TWO, "p")!!.rating)
+            assertEquals(TWO, one("SELECT photo FROM changes"))
+            // It is still being sent, and the answer may be older than the end of that.
+            assertEquals(false to null, store.photo("", "sending")!!.run { onServer to sha256 })
+            assertEquals(PhotoRow.TRASHED, store.photo("", "t")!!.state)
+            assertEquals(listOf(null, null), listOf("changed", "new").map { store.photo("", it)!!.sha256 })
+            // Nobody asks again about what is settled.
+            asked.clear()
+            settle()
+            assertEquals(listOf("s2"), asked)
+        }
+    }
+
+    @Test
+    fun aRowThatIsWrittenDuringAnUploadGetsItsChecksum() {
+        val uri = Uri.parse("content://media/external_primary/images/media/1")
+        val spot = Spot("external_primary", 1)
+        val file = PhonePhoto(context, uri, "$ONE.jpg", "image/jpeg", "DCIM/Camera/", 5, 1, 1, 1, "7", "Camera", spot, 4, 3)
+        val library: PhoneLibrary = BackupLibrary(store, "")
+        library.keepChecksum(file, "s")
+        // The gallery is only read now.
+        photo(ONE)
+        place(ONE, 1)
+        run("UPDATE places SET version = ?", file.version)
+        library.follow(file, "s", KnownFile("present", TWO))
+        assertEquals(true to "s", store.photo("", TWO)!!.run { onServer to sha256 })
+
+        // An older version of the app left it out.
+        run("UPDATE photos SET sha256 = NULL")
+        BackupDatabase(context, "library-test-log.db").use { backup ->
+            val log = BackupLog(backup, "account")
+            log.keepChecksum(file, Checksum("s", 5))
+            log.finish(file, TWO)
+            val asked = mutableListOf<String>()
+            repeat(2) {
+                Library(context, store).settle("", log) { some -> some.associateWith { KnownFile("present", TWO) }.also { asked += some } }
+            }
+            assertEquals(listOf("s"), asked)
+        }
+        assertEquals(true to "s", store.photo("", TWO)!!.run { onServer to sha256 })
     }
 
     @Test

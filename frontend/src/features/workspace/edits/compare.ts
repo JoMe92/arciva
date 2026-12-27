@@ -4,6 +4,7 @@ import { cloneQuickFixState, createDefaultQuickFixState, DEFAULT_STATE } from '.
 import { detailEqual, grainEqual, vignetteEqual } from './detail'
 import { curvesEqual, exposureEqual } from './light'
 import type { QuickFixGroupKey, QuickFixState } from './types'
+import { lookEqual, withoutLayersOfLook } from './looks'
 import { deepEqual } from './values'
 
 /** Whether edits are the same, and whether there are any. */
@@ -19,6 +20,7 @@ export function areQuickFixStatesEqual(
     deepEqual(a.profile, b.profile) &&
     deepEqual(a.calibration, b.calibration) &&
     deepEqual(a.lut, b.lut) &&
+    lookEqual(a.look, b.look) &&
     cropEqual(a.crop, b.crop) &&
     exposureEqual(a.exposure, b.exposure) &&
     colorEqual(a.color, b.color) &&
@@ -48,6 +50,8 @@ export function isQuickFixGroupDefault(state: QuickFixState, group: QuickFixGrou
       return !state.calibration.camera && !state.calibration.neutral
     case 'lut':
       return !state.lut
+    case 'look':
+      return !state.look
     case 'crop':
       return cropEqual(state.crop, DEFAULT_STATE.crop)
     case 'exposure':
@@ -90,6 +94,7 @@ export function hasQuickFixAdjustments(state: QuickFixState | null | undefined):
     !isQuickFixGroupDefault(state, 'profile') ||
     !isQuickFixGroupDefault(state, 'calibration') ||
     !isQuickFixGroupDefault(state, 'lut') ||
+    !isQuickFixGroupDefault(state, 'look') ||
     !isQuickFixGroupDefault(state, 'crop') ||
     !isQuickFixGroupDefault(state, 'exposure') ||
     !isQuickFixGroupDefault(state, 'color') ||
@@ -110,5 +115,6 @@ export function hasQuickFixAdjustments(state: QuickFixState | null | undefined):
 }
 
 export function resetQuickFixGroup(state: QuickFixState, group: QuickFixGroupKey): QuickFixState {
-  return { ...cloneQuickFixState(state), [group]: createDefaultQuickFixState()[group] }
+  const next = { ...cloneQuickFixState(state), [group]: createDefaultQuickFixState()[group] }
+  return group === 'look' ? { ...next, layers: withoutLayersOfLook(next.layers) } : next
 }

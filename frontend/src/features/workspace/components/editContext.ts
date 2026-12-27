@@ -2,6 +2,7 @@ import { createContext, useContext } from 'react'
 import type { QuickFixAction } from '../autoActions'
 import type { CropDraft, MirrorAxis } from '../cropUtils'
 import type { LocalEdits } from '../layers/useLocalEdits'
+import type { Look } from '../lookSteps'
 import type { QuickFixGroupKey, QuickFixState } from '../quickFixState'
 import type { ProfilePhoto } from './ProfileTool'
 import type { SliderEvents } from './QuickFixSlider'
@@ -52,7 +53,7 @@ export type EditPanel = {
   crop?: CropInPanel
   onTurn?: (quarters: 1 | 3) => void
   onMirror?: (axis: MirrorAxis) => void
-  onApplyLook?: (look: QuickFixState) => void
+  onApplyLook?: (look: Look | null) => void
   onUseChart?: () => void
   /** Resets a group of the photo. */
   onResetGroup: (group: QuickFixGroupKey) => void

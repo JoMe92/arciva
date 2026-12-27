@@ -30,12 +30,27 @@ let draftImage: { data: Uint8Array; width: number; height: number } | null = nul
 // was given, until it is freed itself. Removing a table here does not free that.
 const tables = new Map<string, { data: Float32Array; size: number }>();
 let currentTable: string | null = null;
+// Those that the renderer has for looks. Versions before the step for looks have no place for them.
+type WithLooks = { set_look_lut?(table: { data: Float32Array; size: number } | null, name?: string): void };
+const tablesOfLooks = new Set<string>();
 
 async function useTable(name: string | undefined) {
     const table = name === undefined ? undefined : tables.get(name);
     if (!renderer || !name || !table || name === currentTable) return;
     await renderer.set_lut(table, name);
     currentTable = name;
+}
+
+function useTableOfLook(name: string | undefined) {
+    const table = name === undefined ? undefined : tables.get(name);
+    if (!renderer || !name || !table || tablesOfLooks.has(name)) return;
+    (renderer as WithLooks).set_look_lut?.(table, name);
+    tablesOfLooks.add(name);
+}
+
+function forgetTable(name: string) {
+    tables.delete(name);
+    if (tablesOfLooks.delete(name)) (renderer as WithLooks | null)?.set_look_lut?.(null, name);
 }
 
 function readPixels(image: ImageBitmap, width: number, height: number): Uint8Array {
@@ -91,6 +106,7 @@ ctx.onmessage = async (e: MessageEvent) => {
                     }
                     renderer = null;
                     currentTable = null;
+                    tablesOfLooks.clear();
                 }
 
                 await initializeWasm();
@@ -208,6 +224,7 @@ ctx.onmessage = async (e: MessageEvent) => {
                 // procOpts.sourceId = ... (if we were using renderer caching)
 
                 await useTable(adjustments?.lut?.externalId);
+                useTableOfLook(adjustments?.look?.adjustments?.lut?.externalId);
                 const result = renderer.process_frame(developed(data, adjustments?.film), width, height, adjustments, procOpts);
                 const finalResult = (result instanceof Promise) ? await result : result;
 
@@ -260,7 +277,7 @@ ctx.onmessage = async (e: MessageEvent) => {
             }
 
             case 'REMOVE_TABLE':
-                tables.delete(msg.payload.name);
+                forgetTable(msg.payload.name);
                 break;
 
             case 'SET_NAMED_IMAGE': {

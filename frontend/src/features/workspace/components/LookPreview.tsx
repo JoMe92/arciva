@@ -1,36 +1,36 @@
-import { useLayoutEffect, useMemo, useRef } from 'react'
+import { memo, useLayoutEffect, useMemo, useRef } from 'react'
 import { createDefaultQuickFixState, renderedPayload, type QuickFixState } from '../quickFixState'
 import { useThumbRender } from '../worker/useThumbRender'
 
-/** The small picture of a photo as it would look with a look. */
-export function LookPreview({
+/** Enough for a third of a phone with three pixels for each of its points. */
+const EDGE = 360
+
+/** The small picture of a photo with other edits, such as a look. */
+export const LookPreview = memo(function LookPreview({
   photoId,
   src,
   name,
-  look,
-  film,
+  state,
 }: {
   photoId: string
   src: string
+  /** Differs for each picture of the same photo. */
   name: string
-  look: QuickFixState
-  /** A scan is developed first. */
-  film: QuickFixState['film']
+  state: QuickFixState
 }) {
   // Layers may need masks of the photo in full size, which a tile does not show anyway.
   const adjustments = useMemo(
     () =>
       renderedPayload({
-        ...look,
-        film,
+        ...state,
         crop: createDefaultQuickFixState().crop,
         layers: [],
         retouch: [],
       }),
-    [film, look]
+    [state]
   )
-  // The grid keeps one picture for each photo, so a look has a name of its own.
-  const image = useThumbRender(`${photoId}:look:${name}`, src, adjustments)
+  // The grid keeps one picture for each photo, so this one has a name of its own.
+  const image = useThumbRender(`${photoId}:look:${name}`, src, adjustments, true, EDGE)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   useLayoutEffect(() => {
     const canvas = canvasRef.current
@@ -47,4 +47,4 @@ export function LookPreview({
       ) : null}
     </span>
   )
-}
+})

@@ -5,6 +5,7 @@ import { combineLayers } from '../layers/layerState'
 import { hasQuickFixAdjustments, isQuickFixGroupDefault } from './compare'
 import { cloneQuickFixState, createDefaultQuickFixState, DEFAULT_STATE } from './defaults'
 import type { QuickFixGroupKey, QuickFixState } from './types'
+import { lookEqual, withOwnGrain } from './looks'
 import { deepEqual } from './values'
 
 /** Edits that go to another photo, or to the other side of this one. */
@@ -47,6 +48,12 @@ export function copyChangedGroups(
     )
     next.film = { ...target.film, ...Object.fromEntries(changes) }
   }
+  if (before.look && after.look && target.look) {
+    // Only the strength was moved, and another photo may have another look.
+    const { strength } = after.look
+    if (lookEqual({ ...before.look, strength }, after.look))
+      next.look = { ...target.look, strength }
+  }
   next.retouch = target.retouch
   if (next.layers !== target.layers) next.layers = combineLayers(after.layers, target.layers)
   return cloneQuickFixState(next as QuickFixState)
@@ -62,6 +69,7 @@ export function withFraming(look: QuickFixState, framing: QuickFixState): QuickF
   return cloneQuickFixState({
     ...look,
     profile,
+    look: withOwnGrain(look.look, framing.look),
     film: framing.film,
     calibration: framing.calibration,
     crop: framing.crop,
@@ -76,6 +84,7 @@ const COPIED_GROUPS: { group: QuickFixGroupKey; title: string }[] = [
   { group: 'film', title: t('Film development') },
   { group: 'profile', title: t('Profile') },
   { group: 'calibration', title: t('Calibration') },
+  { group: 'look', title: t('Look') },
   { group: 'exposure', title: t('Exposure') },
   { group: 'color', title: t('Color') },
   { group: 'levels', title: t('Levels') },
@@ -109,6 +118,7 @@ export function copyGroups(
 ): QuickFixState {
   const next: Record<string, unknown> = { ...target }
   for (const group of groups) next[group] = source[group]
+  if (groups.has('look')) next.look = withOwnGrain(source.look, target.look)
   next.retouch = target.retouch
   if (groups.has('layers')) next.layers = combineLayers(source.layers, target.layers)
   return cloneQuickFixState(next as QuickFixState)

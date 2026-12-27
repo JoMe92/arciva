@@ -187,6 +187,9 @@ const texts: Texts = {
   'The adjustments of “{name}” could not be loaded.':
     'Die Bearbeitung aus „{name}“ konnte nicht geladen werden.',
   'Apply look': 'Look anwenden',
+  'Remove look': 'Look entfernen',
+  '“{name}” also set the camera profile in “Develop”.':
+    '„{name}“ hat auch das Kameraprofil in „Entwickeln“ gesetzt.',
   'Apply version': 'Version anwenden',
   'The photos could not be changed.': 'Die Fotos konnten nicht geändert werden.',
   'The photos could not be changed. {reason}': 'Die Fotos konnten nicht geändert werden. {reason}',
@@ -242,6 +245,20 @@ const texts: Texts = {
   Warm: 'Warm',
   Faded: 'Verblasst',
   Mono: 'Mono',
+  Cool: 'Kühl',
+  'Golden light': 'Goldenes Licht',
+  Cinema: 'Kino',
+  Pastel: 'Pastell',
+  'Strong ¦ look': 'Hart',
+  'Soft ¦ look': 'Weich',
+  'Dark sky': 'Dunkler Himmel',
+  Sepia: 'Sepia',
+  'Portrait film': 'Porträtfilm',
+  'Slide film ¦ look': 'Diafilm',
+  'Instant picture': 'Sofortbild',
+  // features/workspace/lookSteps.ts
+  'Levels and curves': 'Tonwerte und Kurven',
+  'Sharpness and clarity': 'Schärfe und Klarheit',
   // features/workspace/cropUtils.ts
   Free: 'Frei',
   Own: 'Eigenes',

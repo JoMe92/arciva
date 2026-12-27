@@ -21,6 +21,7 @@ import { COLOR_MAP } from '../utils'
 import { QuickFixPanel } from './QuickFixPanel'
 import type { ProfilePhoto } from './ProfileTool'
 import type { QuickFixGroupKey, QuickFixState } from '../quickFixState'
+import type { Look } from '../lookSteps'
 import type { QuickFixAction } from '../autoActions'
 import type { CropInPanel } from './editContext'
 import type { MirrorAxis } from '../cropUtils'
@@ -59,7 +60,7 @@ type QuickFixControlsProps = {
   onQuickFixGlobalReset: () => void
   editedCount?: number
   canReset?: boolean
-  onApplyLook?: (look: QuickFixState) => void
+  onApplyLook?: (look: Look | null) => void
   onUseChart?: () => void
   versions?: VersionsOf
   previewBusy: boolean

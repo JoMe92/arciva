@@ -39,7 +39,7 @@ import {
   levelsFromPayload,
   levelsToPayload,
 } from './light'
-import { lutFromPayload, lutToPayload } from './looks'
+import { lookFromPayload, lookToPayload, lutFromPayload, lutToPayload } from './looks'
 import type { QuickFixState } from './types'
 import { sanitizeNumber } from './values'
 
@@ -51,6 +51,7 @@ export function quickFixStateToPayload(state: QuickFixState): any | null {
     ...filmToPayload(state.film),
     ...developmentOf(state),
     ...lutToPayload(state.lut),
+    ...lookToPayload(state.look),
     ...cropToPayload(state.crop),
     ...exposureToPayload(state.exposure),
     ...colorToPayload(state.color),
@@ -97,6 +98,7 @@ export function quickFixStateFromApi(payload: unknown): QuickFixState | null {
   next.profile = profileFromPayload(p)
   next.calibration = calibrationFromPayload(p)
   next.lut = lutFromPayload(p.lut)
+  next.look = lookFromPayload(p.look)
   if (p.crop) next.crop = cropFromPayload(p.crop)
   if (p.exposure) next.exposure = exposureFromPayload(p.exposure)
   if (p.color) next.color = colorFromPayload(p.color)
@@ -122,6 +124,7 @@ export function quickFixStateFromApi(payload: unknown): QuickFixState | null {
       opacity: sanitizeNumber(layer.opacity, 1),
       look: lookOf(quickFixStateFromApi(layer.adjustments) ?? createDefaultQuickFixState()),
       mask: layer.mask ?? [],
+      ...(layer.preset && { preset: layer.preset }),
     }))
   }
 

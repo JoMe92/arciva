@@ -47,7 +47,7 @@ export {
   grainEqual,
   vignetteEqual,
 } from './edits/detail'
-export { type QuickFixLutState } from './edits/looks'
+export { type QuickFixLookState, type QuickFixLutState } from './edits/looks'
 export {
   LAYER_GROUPS,
   createLayerLook,

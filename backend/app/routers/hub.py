@@ -19,6 +19,7 @@ from ..constants import VIDEO_FORMATS
 from ..db import get_db
 from ..security import get_current_user
 from ..services import (
+    ai_consent,
     library,
     library_lists,
     originals_archive,
@@ -41,6 +42,7 @@ from ..services.film_data import change_film_data, known_film_data
 from ..services.photo_texts import change_texts
 from ..services.place_changes import change_places
 from ..services.photo_index import PHOTO_DATE, search_condition
+from ..services import photo_discard
 from ..services.photo_places import area_condition, count_places, map_tiles
 from ..services.photo_source import source_condition
 from ..services.photo_suggestions import (
@@ -212,6 +214,11 @@ async def _filter_conditions(
                 [tuple(row) for row in rows],
                 await folder_paths(db, user_id),
                 await subjects.search_words(db, user_id, str(search)),
+                readable=(
+                    await ai_consent.may_describe(db, user_id)
+                    if data.get("reader") == "assistant"
+                    else ()
+                ),
             )
         )
     if cameras := data.get("cameras"):
@@ -247,6 +254,8 @@ async def _filter_conditions(
             conditions.append(stars_condition(user_id, min(ratings), project_id))
     if data.get("aiPicks"):
         conditions.append(await pick_condition(db, user_id))
+    if data.get("aiDiscards"):
+        conditions.append(await photo_discard.suggested(db, user_id))
     if only := data.get("only"):
         if only not in _ONLY:
             raise HTTPException(422, f"only must be one of {', '.join(_ONLY)}")
@@ -315,7 +324,7 @@ async def _date_buckets(
 @router.get("/facets", response_model=schemas.ImageHubFacets)
 async def list_hub_facets(
     project_id: UUID | None = Query(None),
-    source: schemas.PhotoSource | None = Query(None),
+    source: schemas.SourceFilter | None = Query(None),
     db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ) -> schemas.ImageHubFacets:
@@ -689,7 +698,7 @@ async def list_hub_assets(
 
 @router.get("/places", response_model=schemas.PhotoPlaces)
 async def list_photo_places(
-    source: schemas.PhotoSource | None = Query(None),
+    source: schemas.SourceFilter | None = Query(None),
     db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ) -> schemas.PhotoPlaces:
@@ -711,7 +720,7 @@ async def list_photo_places(
 @router.get("/similar", response_model=schemas.SimilarPhotos)
 async def list_similar_photos(
     limit: int = Query(30, ge=1, le=1000),
-    source: schemas.PhotoSource | None = Query(None),
+    source: schemas.SourceFilter | None = Query(None),
     db: AsyncSession = Depends(get_db, scope="function"),
     current_user: models.User = Depends(get_current_user),
 ) -> schemas.SimilarPhotos:

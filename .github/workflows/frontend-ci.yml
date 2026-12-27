@@ -8,6 +8,9 @@ on:
       # The rules of the design system read these.
       - 'docs/design-system/**'
       - 'backend/tests/*.py'
+      # The tests of the local library read these.
+      - 'backend/tests/fixtures/phone_library.json'
+      - 'mobile/android/app/src/main/kotlin/io/github/jome92/arciva/library/LibraryDatabase.kt'
       - '.github/workflows/frontend-ci.yml'
   push:
     branches: [ main, develop ]
@@ -16,6 +19,9 @@ on:
       # The rules of the design system read these.
       - 'docs/design-system/**'
       - 'backend/tests/*.py'
+      # The tests of the local library read these.
+      - 'backend/tests/fixtures/phone_library.json'
+      - 'mobile/android/app/src/main/kotlin/io/github/jome92/arciva/library/LibraryDatabase.kt'
       - '.github/workflows/frontend-ci.yml'
 
 permissions:

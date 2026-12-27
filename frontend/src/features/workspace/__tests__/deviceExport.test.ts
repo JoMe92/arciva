@@ -91,3 +91,21 @@ it('uses the originals of the phone for a large export', async () => {
     delete photos[0].turn
   }
 })
+
+it('takes the whole photo of the phone, and no poster of a video', async () => {
+  const onSkipped = vi.fn()
+  await exportOnDevice(
+    [
+      { id: 'here', name: 'beach.dng', type: 'RAW', onPhone: true } as Photo,
+      { id: 'film', name: 'walk.mp4', type: 'VIDEO', onPhone: true } as Photo,
+    ],
+    {},
+    { sizeMode: 'original', longEdge: 1000, jpegQuality: 90 },
+    { signal: new AbortController().signal, onProgress: vi.fn(), onSkipped }
+  )
+  expect(String(vi.mocked(fetch).mock.calls[0][0])).toMatch(
+    /\/_phone\/library\/here\?pixels=24000000$/
+  )
+  expect(fetch).toHaveBeenCalledTimes(1)
+  expect(onSkipped).toHaveBeenCalledWith(['walk.mp4'])
+})

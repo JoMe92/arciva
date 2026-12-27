@@ -13,7 +13,7 @@ from PIL import Image, ImageCms
 from backend.app import models
 from backend.app.services import edit_images, edit_models, model_files, object_tools
 from backend.app.services.edit_models import ModelFile
-from backend.app.services.derivatives import LARGE_PREVIEW_VARIANT
+from backend.app.services.derivatives import LARGE_PREVIEW_VARIANT, THUMB_VARIANT
 from backend.app.storage import PosixStorage
 
 from test_image_pipeline import add_photo  # noqa: F401
@@ -31,12 +31,12 @@ def _png(image: Image.Image) -> bytes:
         return buffer.getvalue()
 
 
-async def _with_preview(add_photo, data=None):  # noqa: F811
+async def _with_preview(add_photo, data=None, name="photo.jpg"):  # noqa: F811
     data = data or _photo()
-    asset = await add_photo(data)
+    asset = await add_photo(data, name)
     storage = PosixStorage.from_env()
-    path = storage.derivative_path(asset.sha256, LARGE_PREVIEW_VARIANT, "jpg")
-    path.write_bytes(data)
+    for variant in (LARGE_PREVIEW_VARIANT, THUMB_VARIANT):
+        storage.derivative_path(asset.sha256, variant, "jpg").write_bytes(data)
     return asset
 
 

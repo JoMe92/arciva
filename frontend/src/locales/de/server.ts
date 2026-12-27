@@ -389,6 +389,8 @@ const texts: Texts = {
   '{name} cannot be reached at the moment. The key was not saved.':
     '{name} ist gerade nicht erreichbar. Der Schlüssel wurde nicht gespeichert.',
   '{name} cannot be reached at the moment.': '{name} ist gerade nicht erreichbar.',
+  'Another account is logged in by now. Please reload the page.':
+    'Inzwischen ist ein anderes Konto angemeldet. Bitte lade die Seite neu.',
   '{name} does not accept the key. Check the key and your credit there.':
     '{name} nimmt den Schlüssel nicht an. Prüfe den Schlüssel und dein Guthaben dort.',
   '{program} is not installed on the server.': '{program} ist auf dem Server nicht installiert.',

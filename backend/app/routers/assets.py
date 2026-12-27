@@ -36,7 +36,11 @@ from ..services import (
     jobs,
     library,
     lookup_tables,
+    photo_analysis,
+    photo_discard,
+    photo_kinds,
     photo_source,
+    recognition_settings,
     quick_fixes,
     suggestions,
     videos,
@@ -126,7 +130,81 @@ async def change_source(
     before = await photo_source.set_source(
         db, current_user.id, body.asset_ids, body.source
     )
+    if body.source == photo_source.PHONE:
+        await photo_kinds.sort_photos(db, current_user.id, before)
+        await db.commit()
+    # These have waited for this answer since they came. All others were asked about once.
+    if body.source != photo_source.UNKNOWN:
+        unknown = [id_ for id_, old in before.items() if old == photo_source.UNKNOWN]
+        await photo_analysis.queue_answered(db, current_user.id, unknown)
     return schemas.SourceChanged(before=before)
+
+
+async def _kinds_state(db: AsyncSession, user: models.User) -> schemas.KindsState:
+    settings = await recognition_settings.load_settings(db, user.id)
+    return schemas.KindsState(
+        unsorted=await photo_kinds.count_unsorted(db, user.id),
+        finds_documents=settings.things,
+    )
+
+
+@router.get("/assets/kinds", response_model=schemas.KindsState)
+async def kinds_state(
+    db: AsyncSession = Depends(get_db, scope="function"),
+    current_user: models.User = Depends(get_current_user),
+) -> schemas.KindsState:
+    return await _kinds_state(db, current_user)
+
+
+@router.post("/assets/kinds", response_model=schemas.KindsState, status_code=202)
+async def sort_kinds(
+    db: AsyncSession = Depends(get_db, scope="function"),
+    current_user: models.User = Depends(get_current_user),
+) -> schemas.KindsState:
+    """Find the kind of phone photos from before there were kinds."""
+    state = await _kinds_state(db, current_user)
+    if state.unsorted:
+        await jobs.enqueue("sort_phone_photos", str(current_user.id))
+    return state
+
+
+@router.put("/assets/kinds", response_model=schemas.KindChanged)
+async def change_kind(
+    body: schemas.KindChange,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    current_user: models.User = Depends(get_current_user),
+) -> schemas.KindChanged:
+    """Say by hand what phone photos show. Photos of others are left out."""
+    before = await photo_kinds.set_kind(
+        db, current_user.id, body.asset_ids, body.kind, body.by
+    )
+    return schemas.KindChanged(
+        before={
+            id_: schemas.KindBefore(kind=was.kind, by=was.by)
+            for id_, was in before.items()
+        }
+    )
+
+
+@router.get("/assets/sort-out", response_model=schemas.SortOut)
+async def sort_out(
+    db: AsyncSession = Depends(get_db, scope="function"),
+    current_user: models.User = Depends(get_current_user),
+) -> schemas.SortOut:
+    """How many photos of a phone could go, and what there is of each kind."""
+    return await photo_discard.count_groups(db, current_user.id)
+
+
+@router.put("/assets/keep", response_model=schemas.KeepChanged)
+async def keep_photos(
+    body: schemas.KeepChange,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    current_user: models.User = Depends(get_current_user),
+) -> schemas.KeepChanged:
+    """The user wants to keep these phone photos, so nothing suggests to delete them."""
+    changed = await photo_discard.keep(db, current_user.id, body.asset_ids, body.keep)
+    await db.commit()
+    return schemas.KeepChanged(changed=changed)
 
 
 @router.get("/assets/{asset_id}", response_model=schemas.AssetDetail)
@@ -1068,6 +1146,7 @@ async def save_quick_fix(
 
     try:
         metadata.edits = quick_fixes.merged_edits(metadata.edits, body)
+        await quick_fixes.edits_arrived(db, [asset_id])
         await db.commit()
         await db.refresh(metadata)
     except HTTPException:

@@ -42,6 +42,12 @@ def _tell_about_drive(result: Compared | None) -> None:
         return
     if result.added:
         print(f"{result.added} photos are newer than the backup. They are imported.")
+    for email, count in result.in_doubt.items():
+        print(
+            f"{email}: nobody can tell whether {count} new photos are from a phone. "
+            "The AI does not look at them until this account says it, in the library "
+            "under Filters, Sort out phone photos, Unknown origin."
+        )
     if result.found_again:
         print(f"{result.found_again} photos were in another folder.")
     if result.unknown:

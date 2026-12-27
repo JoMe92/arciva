@@ -42,6 +42,7 @@ from ..storage import PosixStorage
 from . import (
     helpers,
     leases,
+    photo_kinds,
     recognition_models,
     shown_records,
     subjects,
@@ -86,8 +87,6 @@ _SAME_FACE = 0.3
 _SAME_THING = 0.75
 #: Whoever stored the faces of a photo is no longer busy with them after this.
 GROUPED_WITHIN = timedelta(minutes=10)
-#: What `kind` is for the photo as a whole.
-WHOLE = "photo"
 
 _worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="photo-scan")
 
@@ -426,7 +425,7 @@ def look_at(image: Image.Image, settings: ScanSettings) -> list[Seen]:
     describe = recognition_models.describe
     seen: list[Seen] = []
     if settings.things:
-        seen.append(Seen(WHOLE, None, None, (0, 0, 1, 1), describe(image)))
+        seen.append(Seen(thing_kinds.WHOLE, None, None, (0, 0, 1, 1), describe(image)))
         for thing in things:
             look = describe(recognition_models.cut_out(image, thing.box))
             kind = thing_kinds.kind_of(thing.label)
@@ -564,6 +563,8 @@ async def prepare(db: AsyncSession, held: Held) -> Look | None:
         scan.status = models.AnalysisStatus.DONE
         scan.with_people, scan.with_things = settings.people, settings.things
         scan.people_look = PEOPLE_LOOK if settings.people else None
+        await db.flush()
+        await photo_kinds.sort_photos(db, asset.user_id, [asset_id])
         await leases.give_back(db, held)
         return None
     # Its other file is not ready any more.
@@ -609,6 +610,7 @@ async def store(held: Held, look: Look, seen: list[Seen] | None) -> bool:
                 for one in seen
             ]
         faces = await _store(db, asset, look.quarters, seen)
+        await photo_kinds.after_look(db, asset)
         scan.status = models.AnalysisStatus.DONE
         scan.with_people = settings.people and now.people
         scan.people_look = PEOPLE_LOOK if scan.with_people else None
@@ -731,7 +733,7 @@ async def mark(
         select(thing).where(
             thing.asset_id == asset_id,
             thing.user_id == asset.user_id,
-            thing.kind != WHOLE,
+            thing.kind != thing_kinds.WHOLE,
             (thing.kind == thing_kinds.PERSON) == is_person,
         )
     )

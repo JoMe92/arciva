@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -39,7 +39,13 @@ beforeEach(() => {
         const filters = JSON.parse(url.searchParams.get('filters') ?? 'null')
         lists.push(filters)
         const assets = Object.entries(sources)
-          .filter(([, source]) => !filters?.source || (filters.source === 'phone') === !!source)
+          .filter(
+            ([, source]) =>
+              !filters?.source ||
+              (filters.source === 'unknown'
+                ? source === 'unknown'
+                : filters.source.startsWith('phone') === (source === 'phone'))
+          )
           .filter(([id]) => !filters?.ids || filters.ids.includes(id))
           .map(([id, source]) => ({
             asset_id: id,
@@ -62,13 +68,13 @@ afterEach(() => {
   localStorage.clear()
 })
 
-function open() {
+function open(filters?: object) {
   render(
     <ThemeProvider>
       <QueryClientProvider
         client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
       >
-        <MemoryRouter initialEntries={['/library']}>
+        <MemoryRouter initialEntries={[{ pathname: '/library', state: filters }]}>
           <Library />
         </MemoryRouter>
       </QueryClientProvider>
@@ -111,4 +117,57 @@ it('offers and names nothing that an older server does not know', async () => {
   await openFilters()
   expect(screen.queryByLabelText('Phone photos')).toBeNull()
   expect(screen.queryByText('Without phone photos')).toBeNull()
+})
+
+it('filters by one kind, but starts with the last choice about all of them', async () => {
+  features = ['photo-source', 'photo-kinds']
+  open()
+  await tile('mobile')
+  await openFilters()
+  fireEvent.change(await screen.findByLabelText('Phone photos'), {
+    target: { value: 'phone:document' },
+  })
+  await waitFor(() => expect(lists.at(-1)).toEqual({ source: 'phone:document' }))
+  expect(await screen.findByLabelText('Phone photos')).toHaveValue('phone:document')
+  expect(rememberedSource()).toBeUndefined()
+})
+
+it('offers no kinds that an older server does not know', async () => {
+  open()
+  await tile('mobile')
+  await openFilters()
+  await screen.findByLabelText('Phone photos')
+  expect(screen.queryByRole('option', { name: 'Only documents' })).toBeNull()
+})
+
+it('asks about photos of unknown origin, for many at once', async () => {
+  sources = { camera: null, first: 'unknown', second: 'unknown' }
+  open({ source: 'unknown' })
+  await tile('first')
+  expect(lists.at(-1)).toEqual({ source: 'unknown' })
+  expect(screen.queryByRole('button', { name: /^camera/ })).toBeNull()
+  // They have no sign, as nobody knows it.
+  expect(await tile('first')).not.toHaveAccessibleName(/from the phone/)
+  expect(rememberedSource()).toBeUndefined()
+  fireEvent.keyDown(window, { key: 'a', ctrlKey: true })
+  fireEvent.click(await screen.findByRole('button', { name: /^More actions for/ }))
+  expect(await screen.findByRole('menuitem', { name: 'From the phone' })).toBeVisible()
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Not from the phone' }))
+  await waitFor(() =>
+    expect(changes).toEqual([{ asset_ids: ['first', 'second'], source: 'not-phone' }])
+  )
+})
+
+it('remembers to leave out screenshots and documents, but not for an older server', async () => {
+  rememberSource('no-screenshots-or-documents')
+  features = ['photo-source', 'photo-kinds']
+  open()
+  await screen.findByRole('button', { name: /Without screenshots and documents/ })
+  expect(lists.at(-1)).toEqual({ source: 'no-screenshots-or-documents' })
+  cleanup()
+  features = ['photo-source']
+  open()
+  await tile('mobile')
+  await waitFor(() => expect(lists.at(-1)).toBeNull())
+  expect(screen.queryByText('Without screenshots and documents')).toBeNull()
 })

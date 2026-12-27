@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
 from ..imaging import capture_date
+from . import ai_consent
 from .pairing import library_pairs, stacks_pairs
 
 _CHUNK = 500
@@ -104,6 +105,8 @@ async def change_dates(
                     )
                 )
     if changed:
+        moved = [photo.asset_id for photo in changed if photo.previous]
+        await ai_consent.remember(db, user_id, moved, gone=False)
         await db.execute(
             update(asset),
             [

@@ -16,7 +16,7 @@ from ...adapters.raw_py import RawPyAdapterError
 from ...constants import RAW_EXTENSIONS
 from ...decoding.raw import RawDecoder
 from ...storage import PosixStorage
-from .. import home_files
+from .. import home_files, quick_fixes
 from ..links import link_asset_to_project
 from ..metadata_states import ensure_state_for_link
 from ..photo_index import DESCRIPTION_TAG, index_photo, photo_description
@@ -112,6 +112,7 @@ async def _bring_over(
             _fill(state, version)
             if not state.edits and version.edits:
                 state.edits = _edits(asset, version, facts)
+                await quick_fixes.edits_arrived(db, [asset.id])
     for row in rows:
         if row.move_photo_id:
             photo = await db.get(models.MovePhoto, row.move_photo_id)

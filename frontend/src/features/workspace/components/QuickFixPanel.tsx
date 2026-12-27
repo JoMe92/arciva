@@ -70,6 +70,8 @@ type QuickFixPanelProps = {
   selectionCount: number
   /** The open photo. RAW photos have camera profiles. */
   photo?: ProfilePhoto | null
+  /** What there is to know about the open photo before it is edited. */
+  note?: React.ReactNode
   /** Whether to offer the development of film. What it works with is in a context. */
   film?: boolean
   /** Counts how often the user asked for it with its key. See `openFilmTool`. */
@@ -120,6 +122,7 @@ function QuickFixPanelComponent({
   hasSelection,
   selectionCount,
   photo = null,
+  note,
   film = false,
   filmAsked = 0,
   onStartCrop,
@@ -167,7 +170,7 @@ function QuickFixPanelComponent({
     setTab('light')
     setTools(lastTools())
   }
-  const hasProfiles = photo?.type === 'RAW'
+  const hasProfiles = photo?.type === 'RAW' && !photo.onPhone
   // The tool stays chosen for the next RAW photo.
   const layerId = local?.layer?.id ?? null
   // The sliders act on the chosen layer. What concerns the whole photo is gray then, and is not
@@ -465,6 +468,9 @@ function QuickFixPanelComponent({
         compact ? 'gap-3 px-1 py-3' : ''
       }`}
     >
+      {note && !disableMessage ? (
+        <div className={compact ? 'px-1' : 'px-4 py-2'}>{note}</div>
+      ) : null}
       {disableMessage ? (
         <div className="px-4 py-3 text-xs text-[var(--text-muted,#6B645B)]">{disableMessage}</div>
       ) : null}

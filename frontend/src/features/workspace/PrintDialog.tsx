@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import ModalShell from '../../components/modals/ModalShell'
 import SegmentedChoice from '../../components/SegmentedChoice'
 import { SkippedPhotos } from './SkippedPhotos'
+import { LeftOutNote } from '../phone/PhoneNotes'
 import { exportSelectedPhotos, fetchExportedFile, type PrintLayout } from '../../shared/api/exports'
 import { triggerBrowserDownload } from '../../shared/downloads'
 import { isNative } from '../../shared/native'
@@ -43,10 +44,13 @@ type Progress = { completed: number; total: number }
 /** Arranges photos on paper and makes a PDF of it, which every device can print. */
 export function PrintDialog({
   photos,
+  leftOut = 0,
   projectId,
   onClose,
 }: {
   photos: PrintablePhoto[]
+  /** Photos that the server does not have yet. */
+  leftOut?: number
   projectId: string | null
   onClose: () => void
 }) {
@@ -202,6 +206,7 @@ export function PrintDialog({
         </div>
         <div className="space-y-3">
           {problem}
+          <LeftOutNote number={leftOut} />
           <div className="grid grid-cols-2 gap-3">
             <label className="field-label">
               {t('Paper')}

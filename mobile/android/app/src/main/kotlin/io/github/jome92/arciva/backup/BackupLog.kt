@@ -81,13 +81,16 @@ class BackupDatabase @VisibleForTesting constructor(context: Context, name: Stri
     }
 }
 
+/** `assetId` only if this phone has sent the file. */
+class Known(val version: String, val sha256: String?, val assetId: String?, /** Nothing is left to do for the file. */ val done: Boolean = false)
+
 class BackupLog(private val database: BackupDatabase, private val account: String) : BackupMemory {
     private val key = "account = ? AND file = ?"
 
     /** All files that were looked at, by their key. */
     override fun entries(): Map<String, Entry> = database.readableDatabase
         .query(
-            "files", arrayOf("file", "version", "state", "reason", "project", "done_at", "too_large"),
+            "files", arrayOf("file", "version", "state", "reason", "project", "done_at", "too_large", "sha256"),
             "account = ?", arrayOf(account), null, null, null,
         )
         .use { row ->
@@ -95,20 +98,43 @@ class BackupLog(private val database: BackupDatabase, private val account: Strin
                 while (row.moveToNext()) {
                     val entry = Entry(
                         row.getString(1), row.getString(2), row.getString(3), row.getString(4), row.getLong(5),
-                        row.getInt(6) != 0,
+                        row.getInt(6) != 0, row.getString(7),
                     )
                     put(row.getString(0), entry)
                 }
             }
         }
 
-    /** The key and the version of the file that became this photo on the server. */
-    fun fileOf(assetId: String): Pair<String, String>? = database.readableDatabase
+    /** What is known of the present version of each file, by its key. With `files`, only of these. */
+    fun known(files: Collection<String>): Map<String, Known> =
+        files.chunked(500).flatMap { some ->
+            known(" AND file IN (${some.joinToString { "?" }})", some).entries
+        }.associate { it.toPair() }
+
+    fun known(): Map<String, Known> = known("", emptyList())
+
+    private fun known(only: String, values: List<String>): Map<String, Known> = database.readableDatabase
+        .query(
+            "files", arrayOf("file", "version", "sha256", "asset_id", "state"), "account = ?$only", arrayOf(account, *values.toTypedArray()),
+            null, null, null,
+        )
+        .use { row ->
+            buildMap {
+                while (row.moveToNext()) {
+                    // An upload that has only begun may still get another ID.
+                    val done = row.getString(4) == Entry.DONE
+                    put(row.getString(0), Known(row.getString(1), row.getString(2), if (done) row.getString(3) else null, done))
+                }
+            }
+        }
+
+    /** The key and the version of each file that became this photo on the server. Copies are one photo. */
+    fun filesOf(assetId: String): List<Pair<String, String>> = database.readableDatabase
         .query(
             "files", arrayOf("file", "version"), "account = ? AND asset_id = ? AND state = ?",
             arrayOf(account, assetId, Entry.DONE), null, null, null,
         )
-        .use { row -> if (row.moveToFirst()) row.getString(0) to row.getString(1) else null }
+        .use { row -> buildList { while (row.moveToNext()) add(row.getString(0) to row.getString(1)) } }
 
     /** Only an upload that this phone began has left the ID of a photo, also in older versions. */
     override fun sentByPhone(): List<SentFile> = database.readableDatabase
@@ -225,13 +251,19 @@ class BackupLog(private val database: BackupDatabase, private val account: Strin
 
     override var marked: Boolean
         get() = confirmed(MARKED).isNotEmpty()
-        set(value) {
-            if (value) {
-                confirm(MARKED, "")
-            } else {
-                database.writableDatabase.delete("confirmed", "account = ? AND what = ?", arrayOf(account, MARKED))
-            }
+        set(value) = set(MARKED, value)
+
+    override var seen: Boolean
+        get() = confirmed(SEEN).isNotEmpty()
+        set(value) = set(SEEN, value)
+
+    private fun set(what: String, value: Boolean) {
+        if (value) {
+            confirm(what, "")
+        } else {
+            database.writableDatabase.delete("confirmed", "account = ? AND what = ?", arrayOf(account, what))
         }
+    }
 
     private fun confirmed(what: String): MutableSet<String> = database.readableDatabase
         .query("confirmed", arrayOf("id"), "account = ? AND what = ?", arrayOf(account, what), null, null, null)
@@ -250,6 +282,7 @@ class BackupLog(private val database: BackupDatabase, private val account: Strin
         private const val MADE = "project-made"
         private const val GONE = "project-gone"
         private const val MARKED = "marked"
+        private const val SEEN = "seen"
 
         /** The log of one account on one server. */
         fun of(context: Context, origin: String?, account: String) =

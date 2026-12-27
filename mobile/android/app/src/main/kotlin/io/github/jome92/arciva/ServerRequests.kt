@@ -5,6 +5,7 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import com.getcapacitor.Bridge
 import com.getcapacitor.BridgeWebViewClient
+import io.github.jome92.arciva.library.LibraryPictures
 import io.github.jome92.arciva.offline.Offline
 import io.github.jome92.arciva.offline.OfflineServer
 import io.github.jome92.arciva.phone.PhonePictures
@@ -21,6 +22,7 @@ class ServerRequests(bridge: Bridge) : BridgeWebViewClient(bridge) {
     private val context = bridge.context
     private val pictures = PhonePictures(context)
     private val shared = SharedPhotos(context)
+    private val library = LibraryPictures(context)
 
     /** Runs on a thread of its own, so waiting for the network is fine. */
     override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
@@ -29,7 +31,10 @@ class ServerRequests(bridge: Bridge) : BridgeWebViewClient(bridge) {
         if (path.startsWith("/_capacitor_")) return answer(404, "Not Found", "There is nothing at this address.")
         val origin = Server.saved(context)
         // Photos of the phone and the login are only for the interface and its server.
-        if (origin == null || ServerAddress.origin("${request.url.scheme}://${request.url.encodedAuthority}") != origin) {
+        val asked = ServerAddress.origin("${request.url.scheme}://${request.url.encodedAuthority}")
+        // The library also works without a server.
+        if (path.startsWith(LibraryPictures.PATH) && asked == (origin ?: Server.NONE)) return library.answer(request.url)
+        if (origin == null || asked != origin) {
             return super.shouldInterceptRequest(view, request)
         }
         return when {

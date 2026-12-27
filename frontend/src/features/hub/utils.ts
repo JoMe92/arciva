@@ -7,7 +7,7 @@ import type {
   MapArea,
   TurnedPhoto,
 } from '../../shared/api/hub'
-import { changedPhoto, isUnknown } from './lightPhotos'
+import { changedPhoto, isUnknown, renamedPhoto } from './lightPhotos'
 import type { HubFilterState, HubTile, ImgType } from './types'
 import { formatCount, formatDate, formatMonthYear } from '../../shared/format'
 import { t } from '../../shared/i18n'
@@ -47,6 +47,7 @@ export function buildFilters(
   if (filters.dateFrom) payload.dateFrom = filters.dateFrom
   if (filters.dateTo) payload.dateTo = filters.dateTo
   if (filters.aiPicks) payload.aiPicks = true
+  if (filters.aiDiscards) payload.aiDiscards = true
   if (filters.origin) payload.origin = filters.origin
   if (filters.source) payload.source = filters.source
   if (filters.area) payload.area = filters.area
@@ -70,6 +71,7 @@ export function filtersOfAlbum(album: ImageHubAssetFilters): HubFilterState {
     dateFrom: album.dateFrom,
     dateTo: album.dateTo,
     aiPicks: album.aiPicks,
+    aiDiscards: album.aiDiscards,
     origin: album.origin,
     source: album.source,
     area: album.area,
@@ -151,6 +153,42 @@ export function withoutAssets(
     0
   )
   return { ...data, pages: pages.map((page) => ({ ...page, total: page.total - removed })) }
+}
+
+/** The tile after the ID of one of its photos has changed. */
+export function withPhotoId(tile: HubTile, from: string, to: string): HubTile {
+  if (!tile.assetIds.includes(from)) return tile
+  const follow = (photo: ImageHubAsset) =>
+    photo.asset_id === from ? renamedPhoto(photo, to) : photo
+  return {
+    ...tile,
+    id: tile.id === from ? to : tile.id,
+    assetIds: tile.assetIds.map((id) => (id === from ? to : id)),
+    primary: follow(tile.primary),
+    secondary: tile.secondary && follow(tile.secondary),
+  }
+}
+
+/** Loaded pages of the library after the ID of a photo has changed. */
+export function withPhotoIds(
+  data: InfiniteData<ImageHubAssetsPage>,
+  from: string,
+  to: string
+): InfiniteData<ImageHubAssetsPage> {
+  const has = (id: string) =>
+    data.pages.some(({ assets }) => assets.some(({ asset_id }) => asset_id === id))
+  if (!has(from)) return data
+  // The server had the same file already, and so two photos became one.
+  if (has(to)) return withoutAssets(data, new Set([from]))
+  return {
+    ...data,
+    pages: data.pages.map((page) => ({
+      ...page,
+      assets: page.assets.map((asset) =>
+        asset.asset_id === from ? renamedPhoto(asset, to) : asset
+      ),
+    })),
+  }
 }
 
 /** Loaded pages of the library after photos were added to a project. */

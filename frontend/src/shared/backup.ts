@@ -124,20 +124,49 @@ const call = (method: string, options: object = {}) =>
 export const BACKUP_KEY = ['phone-backup']
 export const fetchBackup = () => call('status')
 export const allowBackup = () => call('allow')
+/** Without the state of the backup, which takes seconds with a large gallery. */
+const allowBriefly = () =>
+  callNative<Pick<BackupStatus, 'permitted'>>('ArcivaBackup', 'allow', { brief: true })
 export const changeBackup = (change: BackupChange) => call('change', change)
 export const runBackup = (rule?: string) => call('run', rule ? { rule } : {})
-/** Without an ID, it is a new rule. */
-export const saveRule = (rule: RuleChoice & { id?: string; projectExists?: boolean }) =>
-  call('saveRule', rule)
-/**
- * Makes a rule. Its first backup starts at once as a transfer that the user watches, for which
- * Android gives more time than for the usual runs.
- */
-export async function addRule(rule: Parameters<typeof saveRule>[0], before: BackupRule[]) {
-  const saved = await saveRule(rule)
-  const added = saved.rules?.find(({ id }) => !before.some((one) => one.id === id))
-  // Without the transfer, the usual runs send the photos.
-  return added?.waiting ? runBackup(added.id).catch(() => saved) : saved
+export type RuleToSave = RuleChoice & { id?: string; projectExists?: boolean }
+/** Without an ID, it is a new rule. `refused` is the message if the user does not allow the photos. */
+export async function saveRule(rule: RuleToSave, refused: string) {
+  if (!(await allowBriefly()).permitted) throw new Error(refused)
+  return callNative<{ id: string }>('ArcivaBackup', 'saveRule', rule)
+}
+
+/** The state right after a rule was saved, until the app has counted its photos. */
+export function withRule(
+  status: BackupStatus,
+  { projectExists: _, ...rule }: RuleToSave,
+  id: string
+): BackupStatus {
+  // Albums on offer are no rules yet.
+  const before = status.offer && !rule.id ? [] : (status.rules ?? [])
+  const old = before.find((one) => one.id === id)
+  const counted = {
+    photos: 0,
+    done: 0,
+    waiting: 0,
+    waitingBytes: 0,
+    failed: [],
+    leftOut: 0,
+    lastAt: 0,
+  }
+  const saved = { ...counted, waitsFor: null, projectGone: false, ...old, ...rule, id }
+  const others = before.map((one) =>
+    one.id === id
+      ? saved
+      : { ...one, albums: one.albums.filter((album) => !rule.albums.includes(album)) }
+  )
+  return {
+    ...status,
+    // The first rule turns the backup on.
+    enabled: status.enabled || !before.length,
+    offer: false,
+    rules: old ? others : [...others, saved],
+  }
 }
 export const removeRule = (id: string) => call('removeRule', { id })
 /** Starts the rules on another server or for another account. */

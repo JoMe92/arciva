@@ -13,6 +13,9 @@ interface BackupMemory : SentLog, Projects {
 
     /** Whether the server knows which photos from before came from this phone. */
     var marked: Boolean
+
+    /** The same for files that were on the server before this phone looked. */
+    var seen: Boolean
 }
 
 class SentFile(val key: String, val version: String, val photo: SentPhoto)
@@ -27,6 +30,7 @@ class BackupRun(
     private val mobile: Boolean,
     private val metered: () -> Boolean,
     private val stopped: () -> Boolean = { false },
+    private val library: PhoneLibrary? = null,
     private val onFinished: (file: Queued, reason: String?) -> Unit = { _, _ -> },
     private val onProgress: (file: SourceFile, sent: Long, number: Int, of: Int) -> Unit = { _, _, _, _ -> },
 ) {
@@ -38,8 +42,10 @@ class BackupRun(
         val rounds = mutableMapOf<String, Int>()
         while (true) {
             val entries = memory.entries()
+            // Asked again in each round, as an upload takes its photo out of it.
+            val missing = library?.checksums(all = false)?.values?.toSet().orEmpty()
             val waiting = queue().filter { file ->
-                (file.mobileData || !mobile) && BackupQueue.isWaiting(file, entries[file.key], memory) &&
+                (file.mobileData || !mobile) && BackupQueue.isWaiting(file, entries[file.key], memory, missing) &&
                     // Nobody pays for a file that is sent again and again because of an error.
                     (rounds["${file.key} ${file.version}"] ?: 0) < ROUNDS
             }
@@ -51,7 +57,10 @@ class BackupRun(
             var number = 0
             var last: String? = null
             val sender = Sender(
-                api, memory, ::mustStop, memory,
+                api, memory, ::mustStop, memory, library,
+                wasLinked = { file ->
+                    entries[file.key]?.run { state == Entry.DONE && version == file.version && project != null && project == file.project } == true
+                },
                 onFinished = { file, reason -> queued[file.key]?.let { onFinished(it, reason) } },
             ) { file, sent ->
                 if (file.key != last) {
@@ -101,13 +110,21 @@ class BackupRun(
          * cannot keep it and is asked again in the next run.
          */
         fun mark(api: ArcivaApi, memory: BackupMemory, photos: List<GalleryFile>) {
-            if (memory.marked) return
+            if (memory.marked && memory.seen) return
             try {
-                if (PHOTO_SOURCE !in api.features()) return
+                val features = api.features()
                 val here = photos.filter { it.origin == FileOrigin.GALLERY }.associate { it.key to it.version }
-                memory.sentByPhone().filter { here[it.key] == it.version }.map(SentFile::photo)
-                    .chunked(AT_ONCE).forEach(api::markFromPhone)
-                memory.marked = true
+                if (!memory.marked && PHOTO_SOURCE in features) {
+                    memory.sentByPhone().filter { here[it.key] == it.version }.map(SentFile::photo)
+                        .chunked(AT_ONCE).forEach(api::markFromPhone)
+                    memory.marked = true
+                }
+                // Those that come later are told by the `Sender`.
+                if (!memory.seen && Sender.UPLOAD_SOURCES in features) {
+                    memory.entries().filter { (key, entry) -> entry.state == Entry.DONE && here[key] == entry.version }
+                        .values.mapNotNull(Entry::sha256).distinct().chunked(AT_ONCE).forEach(api::markSeen)
+                    memory.seen = true
+                }
             } catch (error: ApiError) {
                 // The photos are more important than where they come from.
                 if (error.status == 401) throw error

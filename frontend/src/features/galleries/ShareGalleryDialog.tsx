@@ -17,6 +17,7 @@ import { useAuth } from '../auth/AuthContext'
 import { GalleryState } from './GalleryState'
 import { GalleryFields, inDays, USUAL_DAYS } from './GalleryFields'
 import { GalleryLink, LinkReach } from './GalleryLink'
+import { LeftOutNote } from '../phone/PhoneNotes'
 import { rich, t } from '../../shared/i18n'
 import { countPhotos } from '../../shared/countPhotos'
 
@@ -27,11 +28,14 @@ const POLL_MS = 1500
 /** Makes a gallery of photos, and gives the link to it. */
 export function ShareGalleryDialog({
   photoIds,
+  leftOut = 0,
   projectId,
   title,
   onClose,
 }: {
   photoIds: string[]
+  /** Photos that the server does not have yet. */
+  leftOut?: number
   projectId: string | null
   title: string
   onClose: () => void
@@ -155,6 +159,7 @@ export function ShareGalleryDialog({
             'Everybody with the link can see these photos, without an account. They see copies with your edits, 2048 pixels wide or high, without place and camera data. Your originals and all other photos stay private.'
           )}
         </p>
+        <LeftOutNote number={leftOut} />
         {list.data?.length ? (
           <Field label={t('Gallery')}>
             {(field) => (

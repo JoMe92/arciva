@@ -1,6 +1,7 @@
 import { read } from './early'
 import { errorFrom, request } from './request'
 import type { ColorLabelValue, PhotoOrder } from './assets'
+import type { PhotoKind } from './photoKind'
 import type { PhotoSource } from './photoSource'
 import type { PhotoChanges } from '../hooks/useChanges'
 import type { AiState } from './ai'
@@ -31,6 +32,8 @@ export type ImageHubAsset = {
   source?: PhotoSource
   /** Of a photo of a phone, such as "screenshot". */
   kind?: string | null
+  /** Only the phone has it, see `shared/library`. The server never says this. */
+  on_phone?: boolean
   /** The file could not be read, so there is no picture of it. */
   broken?: boolean
   width?: number | null
@@ -47,6 +50,8 @@ export type ImageHubAsset = {
   rating?: number | null
   ai_rating?: number | null
   ai_pick?: boolean
+  /** The AI suggests to delete this phone photo. Missing if the server is older. */
+  ai_discard?: boolean
   label?: ColorLabelValue | null
   projects?: {
     project_id: string
@@ -75,6 +80,8 @@ export type ImageHubAssetsPage = {
   total: number
   next_cursor?: string | null
   buckets?: ImageHubDateBucket[]
+  /** Photos that only the phone has are missing, as it cannot answer one of the filters. */
+  phone_left_out?: boolean
 }
 
 /** In degrees. West is greater than east if the area crosses the date line. */
@@ -103,10 +110,13 @@ export type ImageHubAssetFilters = {
   search?: string
   /** Only what the AI finds good enough for a portfolio. */
   aiPicks?: boolean
+  /** Only phone photos that the AI suggests to delete. Only for a server with `phone-ai`. */
+  aiDiscards?: boolean
   /** Finished photos, or all others. */
   origin?: 'original' | 'export'
-  /** Photos of a phone, or all others. Only for a server with `photo-source`. */
-  source?: 'phone' | 'not-phone'
+  /** Photos of a phone, or all others. Only for a server with `photo-source`,
+   *  and kinds of them for one with `photo-kinds`. */
+  source?: 'phone' | 'not-phone' | 'unknown' | 'no-screenshots-or-documents' | `phone:${PhotoKind}`
   /** Taken in this part of the map. */
   area?: MapArea
   /** Only these photos, in this order. */
@@ -159,6 +169,7 @@ function serializeFilters(filters?: ImageHubAssetFilters) {
   if (filters.dateTo) payload.dateTo = filters.dateTo
   if (filters.search?.trim()) payload.search = filters.search.trim()
   if (filters.aiPicks) payload.aiPicks = true
+  if (filters.aiDiscards) payload.aiDiscards = true
   if (filters.origin) payload.origin = filters.origin
   if (filters.source) payload.source = filters.source
   if (filters.area) payload.area = filters.area

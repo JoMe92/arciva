@@ -52,6 +52,7 @@ import {
   type ProjectCreatePayload,
 } from '../shared/api/projects'
 import { updateAssetPreview } from '../shared/api/assets'
+import { canDo } from '../shared/library'
 import DeleteModal from '../components/modals/DeleteModal'
 import {
   ChevronRightIcon,
@@ -366,13 +367,17 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
           },
         ]
       : []),
-    {
-      key: 'delete',
-      separated: true,
-      label: say('Delete project…'),
-      icon: <TrashIcon className="h-5 w-5" />,
-      onSelect: () => handleRequestDelete(project),
-    },
+    ...(canDo('delete-project')
+      ? [
+          {
+            key: 'delete',
+            separated: true,
+            label: say('Delete project…'),
+            icon: <TrashIcon className="h-5 w-5" />,
+            onSelect: () => handleRequestDelete(project),
+          },
+        ]
+      : []),
   ]
   const searchProjects = () => {
     searchRef.current?.focus()
@@ -691,7 +696,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
         }}
         existingTags={allTags}
         onSelectCover={handleSelectPrimary}
-        onRequestDelete={handleRequestDelete}
+        onRequestDelete={canDo('delete-project') ? handleRequestDelete : undefined}
       />
       <CreateModal
         open={modalOpen}

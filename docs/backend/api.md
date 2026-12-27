@@ -72,13 +72,21 @@ Only for the owner, and changes need `own_password`:
 | --- | --- |
 | `POST /v1/uploads/check` | Which of up to 1000 files the account has. Takes `checksums` (SHA-256, lowercase hex), answers with a `state` for each: `new`, `present`, `trashed` or `deleted`. |
 | `POST /v1/projects/{id}/uploads/init` | Announce a file for a project |
-| `POST /v1/uploads/init` | Announce a file for the library. Both take the `folder` of the file, its `sha256`, and `source: "phone"` from the backup of a phone. If the answer says `known`, the account has the file: skip the bytes and complete it. |
+| `POST /v1/uploads/init` | Announce a file for the library. Both take the `folder` of the file, its `sha256`, and the `source`: `phone` from the backup of a phone, `not-phone` if it is from a memory card or drive, or `unknown`. Without it, a file from the app is `unknown`, also if its page sends it (`ArcivaApp` in the `User-Agent`), and any other file has no source. If the answer says `known`, the account has the file: skip the bytes and complete it. |
 | `POST /v1/uploads/begin` | Announce up to 50 `files` at once, with an optional `project_id`. For large imports. The answer has for each file, in the same order, either an `upload` as above, the `existing_id` of the photo if the account has the file (then nothing is left to do), or an `error` with its `status`: 413 if the file is too large, 507 if there is no space left for it. If there is none for any of them, the whole answer is 507. |
 | `PUT /v1/uploads/{asset_id}` | Send the bytes, with the header `X-Upload-Token`. With `Upload-Finish: true`, the processing starts at once, and `complete` below is not needed. With `Upload-Offset`, the body is the part from there on, and the answer says whether the file is `complete`. |
 | `GET /v1/uploads/{asset_id}` | How many bytes were `received`, to go on after a break. Same header. |
 | `POST /v1/uploads/{asset_id}/from-window` | Only for the window of the desktop application: the server copies the file from a folder that was chosen there, see below. Takes `folder`, `path`, `offset`, `length` and `finish`, and answers like `PUT`. Same header. |
 | `POST /v1/uploads/complete` | Start the processing |
-| `POST /v1/uploads/from-phone` | Mark up to 1000 `files`, each with `asset_id` and `sha256`, as photos of a phone, for those that an earlier version of the app backed up. Answers with the number that was `marked` now. Leaves out photos of others, wrong checksums and photos that a user unmarked |
+| `POST /v1/uploads/from-phone` | Mark up to 1000 `files`, each with `asset_id` and `sha256`, as photos of a phone, for those that an earlier version of the app backed up. Answers with the number that was `marked` now. Leaves out photos of others, wrong checksums and photos that a user unmarked. `seen` takes up to 1000 checksums of files in the gallery that the app did not send itself: of these, only photos of `unknown` origin are marked |
+
+All three ways to announce a file also take what a phone knows about its photo:
+
+| Field | Meaning |
+| --- | --- |
+| `asset_id` | The ID that the phone gave the photo. It is a wish: use the `asset_id` or `existing_id` of the answer. With the same ID, `sha256` and size again, the upload goes on, and only the new token is valid. If the ID is taken otherwise, the photo gets a new one, and the answer does not say why. If the answer says `known`, its `asset_id` is only for this upload, and `complete` answers with the ID of the photo. |
+| `marks` | `rating`, `color_label`, `flag` (`picked`, `rejected` or `none`) and `at`, the time of the change with its time zone. For the project of the upload, and ignored without one. If the photo has marks there already, both are merged as with `/v1/device-changes`. |
+| `edits_follow` | `true` if the phone sends edits when the upload is complete. The server remembers it until the first edits for the photo are saved, in any project, also empty ones. |
 
 The window of the desktop application chooses and reads folders with these routes. A server answers them with 409, and everybody but the window on this computer gets 403. A chosen folder belongs to the account that chose it, until the application closes. Paths begin below it, and nothing outside of it can be reached, also not through links.
 
@@ -110,7 +118,12 @@ The catalog file is deleted once it is read, and its entries after 90 days. Rati
 | Request | Purpose |
 | --- | --- |
 | `GET /v1/assets/{id}` | Details and metadata |
-| `PUT /v1/assets/source` | Set the `source` of `asset_ids` by hand: `phone`, `not-phone` or `null`. Answers with what each had `before`, to take it back |
+| `PUT /v1/assets/source` | Set the `source` of `asset_ids` by hand: `phone`, `not-phone` or `null`. Answers with what each had `before`, to take it back. `unknown` is a photo that could be from a phone, but nobody can tell: a restored backup did not know it, or an earlier app sent it |
+| `GET /v1/assets/kinds` | How many photos of a phone are `unsorted`, because they came before there were kinds, and whether documents can be found (`finds_documents`) |
+| `POST /v1/assets/kinds` | Sort these photos in the background |
+| `PUT /v1/assets/kinds` | Set the `kind` of phone photos by hand: `photo`, `screenshot`, `document`, `note` or `received`, or `null` to let the server find it out again. Answers with the kind that each had `before`, and who said it (`by`). To take a change back, send who had said it before (`by`: `ai` or `user`), so that it does not count as a new answer of the user |
+| `PUT /v1/assets/keep` | Keep phone photos (`keep`: true or false), so that nothing suggests to delete them. Counts for both files of a RAW and JPEG pair. Answers with the IDs that `changed` |
+| `GET /v1/assets/sort-out` | Number and size of all phone photos, of those `suggested` for deletion, of each kind, and of those of `unknown` origin |
 | `GET /v1/assets/{id}/projects` | The projects that use the photo |
 | `GET /v1/assets/{id}/thumbs/256` | Small preview |
 | `GET /v1/assets/{id}/preview` | Large preview |
@@ -133,7 +146,9 @@ A photo has one of these states: `UPLOADING`, `QUEUED`, `PROCESSING`, `READY`, `
 
 ## Library, looks and trash
 
-The filter `source` is `phone` for photos that the backup of a phone sent, or `not-phone` for all others. It is one of the `filters` of the lists, a parameter of `facets`, `places`, `similar` and `alike`, and in the body of `/v1/ai/search`.
+The filter `source` is `phone` for photos that the backup of a phone sent, or `not-phone` for all others. `unknown` shows those of the others that could be from a phone. `phone:document` and the like show one kind of phone photos. `no-screenshots-or-documents` shows all photos except the screenshots and documents of a phone. It is one of the `filters` of the lists, a parameter of `facets`, `places`, `similar` and `alike`, and in the body of `/v1/ai/search`. With the filter `reader: "assistant"`, `search` does not find a photo by a text that the assistant may not read.
+
+With `aiDiscards`, the lists only show phone photos that the AI suggests to delete.
 
 | Request | Purpose |
 | --- | --- |
@@ -259,10 +274,11 @@ All of these are limited to the account that asks. `/docs` on a development serv
 | Request | Effect |
 | --- | --- |
 | `GET`, `PUT /v1/ai` | State of the AI functions, switch them on or off |
+| `PUT /v1/ai/phone` | Whether the AI may see the photos of a phone (`consent`): `no`, `yes`, or `photos` for all but screenshots and documents. `GET /v1/ai` has it as `phone`, and `phone_answered` says whether the user has answered at all. A photo that may not be sent also keeps its description on the server. With `account`, the ID of the account that the page shows, the answer is 409 if somebody else is logged in by now. `PUT /v1/ai` takes it as well |
 | `POST /v1/ai/photos` | Analyze photos from before, or with `again` judge photos once more |
-| `GET /v1/ai/photos/{id}` | The reasons of a suggested rating |
+| `GET /v1/ai/photos/{id}` | The reasons of a suggested rating. For phone photos also `worth`: how much the owner would miss it in a year (`missed`, 0 to 100), why it could go, and whether it is `suggested` for deletion |
 | `POST /v1/ai/search` | Search by meaning. The answer names the `conditions` read from the question, and `without` takes some of them back. The search goes on if the connection ends. The same question gets the answer of the running search, or the one from the last ten minutes. |
-| `GET /v1/ai/suggestions`, `POST /v1/ai/notes` | Suggested ratings, descriptions |
+| `GET /v1/ai/suggestions`, `POST /v1/ai/notes` | Suggested ratings and picks of the photos in a project, and which could go (`discard`). Descriptions |
 | `POST /v1/ai/ratings:accept`, `:take-back` | Use suggested ratings, undo it |
 | `GET`, `POST`, `DELETE /v1/agent/turns` | The chat of the assistant. A request with the `id` of an earlier one is not started again, but answered with that one. The latest 30 are kept. |
 | `GET /v1/agent/turns/{id}/events` | Progress of an answer, as a stream |
@@ -306,7 +322,7 @@ Requests that need an original that is only at home wait for it for up to 90 sec
 
 `GET /v1/storage-space` tells how full the disk with the photos is, and about how many more photos fit. The estimate rests on the latest 200 photos of the account with their previews, and leaves 1 GB free.
 
-`GET /v1/features` names what the server can do, for apps that are newer than it. `photo-source` stands for everything about the `source` of photos, `library-order` for the parameter `sort` of the library.
+`GET /v1/features` names what the server can do, for apps that are newer than it. `photo-source` stands for everything about the `source` of photos, `upload-sources` for `not-phone` and `unknown` in an upload, `photo-kinds` for their kinds, `phone-ai` for what the AI may see of a phone and suggests to delete, `phone-ids` for `asset_id`, `marks` and `edits_follow` of an upload, and `library-order` for the parameter `sort` of the library.
 
 `GET /health` answers without login. With a random number as `nonce`, the answer has the public key of the server as `identity` and a signature of the number as `proof`. The app for phones and the desktop application use this to recognise their server without HTTPS. The key follows from `SECRET_KEY`.
 

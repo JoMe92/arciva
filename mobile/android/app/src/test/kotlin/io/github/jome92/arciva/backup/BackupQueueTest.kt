@@ -46,10 +46,21 @@ class BackupQueueTest {
     }
 
     @Test
-    fun `a copy of a card is no photo of the phone, also in a rule`() {
-        val copy = GalleryPhoto("a.jpg", "party", folder = "DCIM/Arciva/Party")
-        val queue = BackupQueue.of(listOf(copy), listOf(Rule("r", setOf("party"), null, null, false, null)))
-        assertEquals(FileOrigin.CARD, queue.files.single().origin)
+    fun `a copy is of a camera only if its import says so`() {
+        val rules = listOf(Rule("r", setOf("party"), null, null, false, null))
+        fun originOf(folder: String, vararg imports: ImportFolder) =
+            BackupQueue.of(listOf(GalleryPhoto("a.jpg", "party", folder = folder)), rules, imports.toList()).files.single().origin
+        val card = ImportFolder("DCIM/Arciva/Party", "me", "9", "Party", isCard = true)
+        assertEquals(FileOrigin.CARD, originOf("DCIM/Arciva/Party", card))
+        assertEquals(FileOrigin.CARD, originOf("DCIM/Arciva/Party/DCIM/100_FUJI", card))
+        // A project can have any name.
+        assertEquals(FileOrigin.CARD, originOf("DCIM/Arciva/Camera/100", ImportFolder("DCIM/Arciva/Camera", "me", "9", "Camera", isCard = true)))
+        // The card was in a phone.
+        assertEquals(FileOrigin.FOLDER, originOf("DCIM/Arciva/Party/DCIM/Camera", card))
+        assertEquals(FileOrigin.FOLDER, originOf("DCIM/Arciva/Party/Pictures/Screenshots/2024", card))
+        // From the storage of the phone, or an earlier version, or nobody knows the import any more.
+        assertEquals(FileOrigin.FOLDER, originOf("DCIM/Arciva/Party", ImportFolder("DCIM/Arciva/Party", "me", "9", "Party")))
+        assertEquals(FileOrigin.FOLDER, originOf("DCIM/Arciva/Party"))
         assertEquals(FileOrigin.GALLERY, BackupQueue.originOf("DCIM/Arcivat"))
     }
 
@@ -82,6 +93,19 @@ class BackupQueueTest {
         assertFalse(waits(Entry("1", Entry.DONE, project = "8"), camera.copy(project = null)))
         projects.keepGone("7")
         assertFalse(waits(Entry("1", Entry.DONE)))
+    }
+
+    @Test
+    fun `a file that the server has lost is sent again`() {
+        val sent = Entry("1", Entry.DONE, project = "7", sha256 = "s")
+        fun waits(file: Queued, missing: Set<String>, entry: Entry = sent) = BackupQueue.isWaiting(file, entry, Log(), missing)
+        val file = BackupQueue.of(listOf(GalleryPhoto("a.jpg")), listOf(camera)).files.single()
+        assertTrue(waits(file, setOf("s")))
+        assertFalse(waits(file, setOf("t")))
+        assertFalse(waits(file, setOf("s"), Entry("1", Entry.FAILED, "bad", sha256 = "s")))
+        // It would come back from the trash.
+        val card = Queued(GalleryPhoto("a.jpg"), null, "7", null, mobileData = false, asked = true)
+        assertFalse(waits(card, setOf("s")))
     }
 
     @Test

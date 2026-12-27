@@ -46,6 +46,9 @@ type PhotoActions = {
   onChangePlace?: () => void
   /** Marks the photos as from the phone, or takes the mark away. Missing if the server cannot. */
   onToggleSource?: () => void
+  /** The other answer, if nobody knows it about some of them. */
+  onNotFromPhone?: () => void
+  onChangeKind?: () => void
   /** All of them are marked. */
   fromPhone?: boolean
   onChangeTexts?: () => void
@@ -177,6 +180,18 @@ export function buildPhotoMenu(actions: PhotoActions, photos = 1): MenuItem[] {
         label: actions.fromPhone ? t('Not from the phone') : t('From the phone'),
         icon: <PhoneIcon className={ICON} />,
         onSelect: actions.onToggleSource,
+      },
+      {
+        key: 'not-source',
+        label: t('Not from the phone'),
+        icon: <PhoneIcon className={ICON} />,
+        onSelect: actions.onNotFromPhone,
+      },
+      {
+        key: 'kind',
+        label: t('Kind of photo'),
+        icon: <LayoutListIcon className={ICON} />,
+        onSelect: actions.onChangeKind,
       },
       {
         key: 'texts',

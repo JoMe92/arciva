@@ -35,7 +35,7 @@ import { countPhotos } from '../../shared/countPhotos'
 const MAX_SHARED = 10
 const SHOWN_PHOTOS = 12
 
-export type ExportablePhoto = Pick<Photo, 'id' | 'thumbSrc' | 'pairedAssetType'> & {
+export type ExportablePhoto = Pick<Photo, 'id' | 'thumbSrc' | 'pairedAssetType' | 'onPhone'> & {
   /** The photo has edits that the library does not show. */
   edited?: boolean
 }
@@ -52,7 +52,7 @@ type ExportDialogProps = {
   /** Leads to the image for social media, if one can be made of these photos. */
   onSocialImage?: () => void
   onClose: () => void
-  /** Makes the files without the server, while there is no connection. */
+  /** Makes the files without the server: without a connection, and for photos it does not have. */
   onDevice?: (
     settings: ExportSettingsSnapshot,
     options: Parameters<typeof exportOnDevice>[3]
@@ -77,13 +77,22 @@ function ExportContent({
 }: Omit<ExportDialogProps, 'isOpen'>) {
   const formId = useId()
   const connected = useSyncExternalStore(subscribeConnection, isConnected)
-  const make = connected ? undefined : onDevice
+  const onlyHere = photos.filter(({ onPhone }) => onPhone).length
+  const make = connected && !onlyHere ? undefined : onDevice
   const { presets, addPreset, removePreset } = useExportPresets()
-  const [settings, setSettings] = useState(lastExportSettings)
+  const [settings, setSettings] = useState(() => {
+    const last = lastExportSettings()
+    // The phone makes nothing else.
+    return onlyHere ? { ...last, outputFormat: 'JPEG' as const } : last
+  })
   const [includeEdits, setIncludeEdits] = useState(true)
+  const purposes = [...EXPORT_PURPOSES, ...presets].filter(
+    ({ settings: { outputFormat } }) => !onlyHere || outputFormat === 'JPEG'
+  )
   const home = useHomeWaiting()
   const [wantsHome, setWantsHome] = useState(false)
-  const toHome = wantsHome && home.connected
+  const offersHome = home.connected && !make
+  const toHome = wantsHome && offersHome
   const [settingsOpen, setSettingsOpen] = useState(() => !findPreset(presets, settings))
   const [deleting, setDeleting] = useState(false)
   const [presetName, setPresetName] = useState<string | null>(null)
@@ -96,7 +105,6 @@ function ExportContent({
   useEffect(() => () => abortRef.current?.abort(), [])
   useEffect(() => () => result?.download.forEach(({ url }) => URL.revokeObjectURL(url)), [result])
 
-  const purposes = [...EXPORT_PURPOSES, ...presets]
   const chosen = findPreset(presets, settings)
   const ownPreset = presets.find((preset) => preset.id === chosen?.id)
   const change = (patch: Partial<ExportSettingsSnapshot>) =>
@@ -287,10 +295,17 @@ function ExportContent({
         ) : null}
         {make ? (
           <p className="message">
-            {t(
-              'Without a connection, this phone makes JPEG files with your edits: from its own photos with up to {DEVICE_MEGAPIXELS} megapixels, from all others with up to {DEVICE_EDGE} pixels. Watermarks and contact sheets need the server.',
-              { DEVICE_MEGAPIXELS, DEVICE_EDGE }
-            )}
+            {connected
+              ? countOf(
+                  onlyHere,
+                  '{n} photo is only on this phone, so the phone makes the files itself: JPEG with your edits, from its own photos with up to {DEVICE_MEGAPIXELS} megapixels, from all others with up to {DEVICE_EDGE} pixels. Videos, watermarks and contact sheets need the server.',
+                  '{n} photos are only on this phone, so the phone makes the files itself: JPEG with your edits, from its own photos with up to {DEVICE_MEGAPIXELS} megapixels, from all others with up to {DEVICE_EDGE} pixels. Videos, watermarks and contact sheets need the server.',
+                  { DEVICE_MEGAPIXELS, DEVICE_EDGE }
+                )
+              : t(
+                  'Without a connection, this phone makes JPEG files with your edits: from its own photos with up to {DEVICE_MEGAPIXELS} megapixels, from all others with up to {DEVICE_EDGE} pixels. Watermarks and contact sheets need the server.',
+                  { DEVICE_MEGAPIXELS, DEVICE_EDGE }
+                )}
           </p>
         ) : null}
         <div className="flex gap-1.5 overflow-hidden short:hidden" aria-hidden="true">
@@ -366,7 +381,7 @@ function ExportContent({
           {countOf(count, 'Include where it was taken', 'Include where they were taken')}
         </label>
 
-        {home.connected ? (
+        {offersHome ? (
           <label className="flex min-h-control items-center gap-2.5 text-body">
             <input
               type="checkbox"

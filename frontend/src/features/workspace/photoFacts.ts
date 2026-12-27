@@ -2,6 +2,7 @@ import type { AssetDetail } from '../../shared/api/assets'
 import type { FilmData } from '../../shared/api/hub'
 import { captureTime } from '../../shared/captureTime'
 import { extensionOf, pictureFormat } from '../../shared/photoFiles'
+import { isKind, kindLabelOf } from '../../shared/photoKinds'
 import type { InspectorField, Photo } from './types'
 import {
   formatBytes,
@@ -144,7 +145,13 @@ export function buildPhotoFacts(
     [t('Origin'), detail?.exported ? t('Export, not the original') : null],
     [
       t('From', undefined, 'source'),
-      detail?.source === 'phone' ? t('Phone', undefined, 'source') : null,
+      detail?.source === 'phone'
+        ? [t('Phone', undefined, 'source'), isKind(detail.kind) ? kindLabelOf(detail.kind) : null]
+            .filter(Boolean)
+            .join(' · ')
+        : detail?.source === 'unknown'
+          ? t('It is not known whether this is from your phone')
+          : null,
     ],
     [t('File size'), detail ? formatBytes(detail.size_bytes) : null],
     [t('Keywords'), detail?.keywords?.join(', ') || null],

@@ -30,6 +30,7 @@ export const profileTitle = (id: string | null) =>
 export type ProfilePhoto = {
   id: string
   type: 'JPEG' | 'RAW' | 'VIDEO'
+  onPhone?: boolean
   previewSrc?: string | null
   thumbSrc?: string | null
 }

@@ -25,6 +25,7 @@ import { finishedSize, type CropDraft } from '../cropUtils'
 import { tellShownPixels } from '../shownPixels'
 import { coversPhotos, isTyping } from '../../../shared/keyboard'
 import BrokenPhoto from '../../../components/BrokenPhoto'
+import { pictureFailed, useUnreadable } from '../../../shared/phonePictures'
 import PlaceSign, { placeText } from '../../../components/PlaceSign'
 import { usePhotoPlaces, type PhotoPlace } from '../../../shared/photoPlaces'
 import { RawPlaceholderFrame } from '../../../components/RawPlaceholder'
@@ -60,6 +61,7 @@ import {
   SuggestionBadge,
   SuggestionsContext,
 } from '../../ai/suggestions'
+import { openDiscard, PhotoDiscard } from '../../ai/discard'
 import { t, count as countOf } from '../../../shared/i18n'
 import { colorName } from '../../../shared/colorName'
 
@@ -107,7 +109,8 @@ export function GridView({
   const thumbSize = useThumbSize()
   const fileOf = useCallback(
     (photo: Photo) =>
-      isBroken(photo)
+      // What is only on this phone has a sign that says so, and opens in any case.
+      isBroken(photo) || photo.onPhone
         ? undefined
         : // Films are never kept.
           photo.type === 'VIDEO'
@@ -143,6 +146,7 @@ export function GridView({
                 selecting
                   ? t('Select {name}', { name: p.name || t('photo') })
                   : t('Open {title}', { title: p.name || t('photo') }),
+                p.onPhone && t('only on this phone'),
                 problemOf(p),
                 placeText(placeOf(p)),
               ]
@@ -160,9 +164,19 @@ export function GridView({
               />
               {problemOf(p) ? (
                 <BrokenBadge photo={p} />
-              ) : p.type === 'VIDEO' || p.exported ? (
-                <span className="pointer-events-none badge badge--photo absolute left-1 top-1">
-                  {typeLabel(p)}
+              ) : p.type === 'VIDEO' || p.exported || p.onPhone ? (
+                <span className="pointer-events-none absolute left-1 top-1 flex flex-col items-start gap-1">
+                  {p.type === 'VIDEO' || p.exported ? (
+                    <span className="badge badge--photo">{typeLabel(p)}</span>
+                  ) : null}
+                  {p.onPhone ? (
+                    <span
+                      // Below the circle for selecting, which would cover its end.
+                      className={`badge badge--photo ${selecting && p.type !== 'VIDEO' && !p.exported ? 'mt-7' : ''}`}
+                    >
+                      {t('On phone')}
+                    </span>
+                  ) : null}
                 </span>
               ) : null}
               <CompactThumbBadges photo={p} place={placeOf(p)} />
@@ -313,7 +327,8 @@ function Thumb({
   const src = developed ?? file
   // A new address is a new chance, for example after the photo was processed again.
   const [failed, setFailed] = useState<string | null>(null)
-  if (isBroken(photo)) return <BrokenPhoto />
+  const unreadable = useUnreadable(photo.thumbSrc)
+  if (isBroken(photo) || unreadable) return <BrokenPhoto />
   // The scan would only flash until the photo is there.
   if (developed === undefined) return <PhotoArea ratio={image.ratio} />
   if (!src || failed === src) return <PendingPhoto name={photo.name || t('Photo')} />
@@ -325,6 +340,7 @@ function Thumb({
       onError={() => {
         loadedGridImages.delete(photo.id)
         setFailed(src)
+        void pictureFailed(src)
       }}
     />
   )
@@ -406,7 +422,7 @@ function GridImage({
     [isVideo, state]
   )
   const isFilm = Boolean(state?.film) && !isVideo
-  const development = photo.type === 'RAW' ? developmentOf(state) : null
+  const development = photo.type === 'RAW' && !photo.onPhone ? developmentOf(state) : null
   const loaded = loadedGridImage(photo)
   const image = useThumbRender(
     photo.id,
@@ -449,14 +465,15 @@ const sizeForCrop = (sizes: string, state: QuickFixState | null | undefined) =>
 
 function CompactThumbBadges({ photo, place }: { photo: Photo; place?: PhotoPlace }) {
   const suggestion = openSuggestion(photo, useContext(SuggestionsContext))
-  // Two phones on one photo would only confuse.
-  const fromPhone = photo.source === 'phone' && !place
+  // Two phones on one photo would only confuse, and "On phone" says more.
+  const fromPhone = photo.source === 'phone' && !place && !photo.onPhone
   if (
     !photo.rating &&
     !photo.picked &&
     photo.tag === 'None' &&
     !photo.hasEdits &&
     !suggestion &&
+    !openDiscard(photo) &&
     !fromPhone &&
     !place
   )
@@ -470,6 +487,7 @@ function CompactThumbBadges({ photo, place }: { photo: Photo; place?: PhotoPlace
         </span>
       ) : null}
       <SuggestionBadge suggestion={suggestion} onPhoto />
+      <PhotoDiscard photo={photo} onPhoto />
       {photo.picked ? <CheckIcon className="h-3.5 w-3.5" aria-label={t('Picked')} /> : null}
       {photo.hasEdits ? <span title={t('Has adjustments')}>±</span> : null}
       {place ? <PlaceSign place={place} /> : null}
@@ -1025,8 +1043,10 @@ export function DetailView({
   }, [aidsShown, cur, editing, shownPixels])
   useEffect(() => () => tellShownPixels(null), [])
 
+  const unreadable = useUnreadable(cur?.thumbSrc)
   const detailImage = useMemo(() => {
     if (!cur) return null
+    if (unreadable) return <BrokenPhoto large codes={cur.metadataWarnings} />
 
     if (rendered) return <RenderedImage image={rendered.image} alt={cur.name} />
 
@@ -1053,6 +1073,7 @@ export function DetailView({
               })
             }
           }}
+          onError={() => void pictureFailed(displaySrc)}
           // The image of the grid is already cached and holds the place meanwhile.
           style={
             {
@@ -1073,7 +1094,7 @@ export function DetailView({
         <PendingPhoto name={cur.name || t('Photo')} large />
       </div>
     )
-  }, [cur, developedSrc, quickFixState, renderError, rendered])
+  }, [cur, developedSrc, quickFixState, renderError, rendered, unreadable])
 
   // Neighbours are loaded ahead, so moving to the next photo is instant. The photo
   // itself comes first.
@@ -1115,7 +1136,7 @@ export function DetailView({
     height: scaledHeight,
   }
 
-  const isRaw = cur?.type === 'RAW'
+  const isRaw = cur?.type === 'RAW' && !cur.onPhone
   const sharpAdjustments = useMemo(() => {
     const development = isRaw ? developmentOf(quickFixState) : null
     return development ? { ...quickFixPayload, ...development } : quickFixPayload
@@ -1130,6 +1151,7 @@ export function DetailView({
     enabled:
       !cropModeActive &&
       !adjusting &&
+      !cur?.onPhone &&
       zoomValue > 1 &&
       Math.max(assetDimensions?.width ?? 0, assetDimensions?.height ?? 0) > PREVIEW_LONG_EDGE,
   })
@@ -1172,6 +1194,7 @@ export function DetailView({
               assetId={cur.id}
               name={cur.name}
               poster={cur.previewSrc}
+              onPhone={cur.onPhone}
               onPrevious={compact && canPrev ? () => setIndex(index - 1) : undefined}
               onNext={compact && canNext ? () => setIndex(index + 1) : undefined}
             />
@@ -1513,6 +1536,7 @@ export function DetailView({
                             </span>
                           ) : null}
                           <PhotoSuggestion photo={p} />
+                          <PhotoDiscard photo={p} />
                           {p.tag !== 'None' ? (
                             <span
                               className="h-2 w-2 rounded-full"
@@ -1547,6 +1571,11 @@ export function ThumbContent({ p, place }: { p: Photo; place?: PhotoPlace }) {
           {typeLabel(p)}
         </span>
       )}
+      {p.onPhone ? (
+        <span className="px-1 py-0.5 rounded border border-[var(--border,#E1D3B9)] bg-[var(--surface-frosted,#F8F0E4)]">
+          {t('On phone')}
+        </span>
+      ) : null}
       {p.hasEdits ? (
         <span
           className="px-1 py-0.5 rounded border border-[var(--border,#E1D3B9)] bg-[var(--surface-frosted,#F8F0E4)]"
@@ -1619,6 +1648,7 @@ export function ThumbCaption({ p }: { p: Photo }) {
           </span>
         ) : null}
         <PhotoSuggestion photo={p} />
+        <PhotoDiscard photo={p} />
         {p.tag !== 'None' ? (
           <span
             role="img"

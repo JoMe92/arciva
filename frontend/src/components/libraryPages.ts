@@ -10,7 +10,7 @@ import { t } from '../shared/i18n'
 
 /** Everything that belongs to the library. The title of each page is its name here. */
 export const LIBRARY_PAGES = [
-  { to: '/library', label: t('All photos'), Icon: LibraryIcon },
+  { to: '/library', label: t('All photos'), Icon: LibraryIcon, also: '/sort-out' },
   { to: '/map', label: t('Map'), Icon: MapIcon },
   { to: '/people', label: t('People and things'), Icon: PeopleIcon, also: '/where-else' },
   { to: '/similar', label: t('Similar photos'), Icon: SimilarIcon },

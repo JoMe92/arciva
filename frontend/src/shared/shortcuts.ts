@@ -91,6 +91,17 @@ const SIMILAR: ShortcutSection = {
   ],
 }
 
+const ONE_BY_ONE: ShortcutSection = {
+  title: t('Sort out one by one'),
+  keys: [
+    [t('Up arrow'), t('Keep the photo')],
+    [t('Down arrow'), t('Move to the trash')],
+    [t('Left / Right arrows'), t('Move between photos')],
+    [t('Ctrl + Z'), t('Take back the last decision')],
+    ['+ / - / 0', t('Zoom in, zoom out, fit')],
+  ],
+}
+
 const PROJECT: ShortcutSection[] = [
   {
     title: t('Look and move'),
@@ -214,6 +225,7 @@ export function shortcutsOf(pathname: string, analogTools = false): ShortcutSect
   if (pathname === '/library') return [LIBRARY, OPEN_PHOTO, EVERYWHERE]
   if (pathname === '/trash') return [TRASH, OPEN_PHOTO_IN_TRASH, EVERYWHERE]
   if (pathname === '/similar') return [SIMILAR, EVERYWHERE]
+  if (pathname === '/sort-out') return [ONE_BY_ONE, EVERYWHERE]
   if (pathname === '/' || pathname === '/archive') return [PROJECTS, EVERYWHERE]
   return [EVERYWHERE]
 }

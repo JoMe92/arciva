@@ -1,13 +1,21 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { BackupRule, BackupStatus } from '../../../shared/backup'
 import RuleDialog from '../RuleDialog'
-import { useBackup } from '../useBackup'
+import { useBackup, useBackupChange } from '../useBackup'
 
 let user = 'first'
 let answer: BackupStatus
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ user: { id: user } }) }))
+
+const look = vi.hoisted(() => vi.fn(async () => {}))
+const onServer = vi.hoisted(() => vi.fn(async (_: string) => true))
+vi.mock('../../../shared/library', async (original) => ({
+  ...(await original<object>()),
+  lookAtGallery: look,
+  isProjectOnServer: onServer,
+}))
 
 const app = window as Window & { Capacitor?: unknown }
 const status = {
@@ -98,4 +106,48 @@ it('changes an offered rule without a word about the backup, which stays as it i
     </QueryClientProvider>
   )
   expect(screen.queryByText(takesOver)).toBeNull()
+})
+
+it('shows the photos of a new rule in the library at once, also if they wait for Wi-Fi', async () => {
+  user = 'first'
+  look.mockClear()
+  const dialog = await show()
+  fireEvent.click(dialog.getByLabelText(/Camera/))
+  expect(look).not.toHaveBeenCalled()
+  fireEvent.click(dialog.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(look).toHaveBeenCalled())
+})
+
+it('looks at the library again after a rule was removed', async () => {
+  look.mockClear()
+  function Remove() {
+    const change = useBackupChange()
+    return <button onClick={() => change.mutate(async () => answer)}>Remove</button>
+  }
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <Remove />
+    </QueryClientProvider>
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
+  await waitFor(() => expect(look).toHaveBeenCalledTimes(1))
+})
+
+it.each([true, false])('says whether the server has the project: %s', async (there) => {
+  user = 'first'
+  onServer.mockResolvedValue(there)
+  const saved: object[] = []
+  app.Capacitor = {
+    isNativePlatform: () => true,
+    nativePromise: async (_: string, method: string, options: object) => {
+      if (method === 'saveRule') saved.push(options)
+      return answer
+    },
+  }
+  const dialog = await show()
+  fireEvent.click(dialog.getByLabelText(/Camera/))
+  fireEvent.click(dialog.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(saved).toHaveLength(1))
+  expect(onServer).toHaveBeenLastCalledWith('p2')
+  expect(saved[0]).toMatchObject({ project: 'p2', title: 'Alps', projectExists: there })
 })

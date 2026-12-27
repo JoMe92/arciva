@@ -82,6 +82,25 @@ def as_rows(vectors: Sequence[bytes]) -> np.ndarray:
     return joined.reshape(len(vectors), -1).astype(np.float32)
 
 
+def looks(user_id: UUID) -> Select[tuple[UUID, bytes]]:
+    """Each photo with what it looks like. Of a pair, one file has it for both."""
+    asset, scan = models.Asset, models.PhotoScan
+    thing, vector = models.PhotoThing, models.ThingVector
+    return (
+        select(asset.id, vector.vector)
+        .join(scan, scan.asset_id == asset.id)
+        .join(thing, thing.asset_id == func.coalesce(scan.same_as, scan.asset_id))
+        .join(vector, vector.thing_id == thing.id)
+        .where(
+            asset.user_id == user_id,
+            asset.status == models.AssetStatus.READY,
+            thing.user_id == user_id,
+            thing.kind == thing_kinds.WHOLE,
+            vector.model == LOOK_MODEL,
+        )
+    )
+
+
 async def _refused(db: AsyncSession, user_id: UUID) -> dict[UUID, set[UUID]]:
     """For each subject, the things that are something else."""
     refusal = models.ThingRefusal

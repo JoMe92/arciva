@@ -1,19 +1,19 @@
 package io.github.jome92.arciva.backup
 
 /** The newest change of the photos on this phone. */
-data class GalleryState(
+data class GalleryChange(
     /** Android numbers the changes anew if it has to build the gallery again. */
     val gallery: String,
     val change: Long,
 ) {
-    fun isNewerThan(seen: GalleryState?) = seen == null || gallery != seen.gallery || change > seen.change
+    fun isNewerThan(seen: GalleryChange?) = seen == null || gallery != seen.gallery || change > seen.change
 
     fun write() = "$change $gallery"
 
     companion object {
-        fun read(text: String?): GalleryState? {
+        fun read(text: String?): GalleryChange? {
             val (change, gallery) = text?.split(" ", limit = 2)?.takeIf { it.size == 2 } ?: return null
-            return change.toLongOrNull()?.let { GalleryState(gallery, it) }
+            return change.toLongOrNull()?.let { GalleryChange(gallery, it) }
         }
     }
 }
@@ -28,8 +28,8 @@ class CatchUp(
     /** Waits for the next change of the gallery. Returns once that is planned. */
     private val watch: () -> Unit,
     /** Null if the app may not see the photos. */
-    private val newest: () -> GalleryState?,
-    private val seen: () -> GalleryState?,
+    private val newest: () -> GalleryChange?,
+    private val seen: () -> GalleryChange?,
     /** The last run cannot go on without the user, so another one could not either. */
     private val waitsForUser: () -> Boolean,
     /** Changes nothing if a run is planned already. */

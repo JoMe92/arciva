@@ -128,13 +128,13 @@ class BackupLog(private val database: BackupDatabase, private val account: Strin
             }
         }
 
-    /** The key and the version of the file that became this photo on the server. */
-    fun fileOf(assetId: String): Pair<String, String>? = database.readableDatabase
+    /** The key and the version of each file that became this photo on the server. Copies are one photo. */
+    fun filesOf(assetId: String): List<Pair<String, String>> = database.readableDatabase
         .query(
             "files", arrayOf("file", "version"), "account = ? AND asset_id = ? AND state = ?",
             arrayOf(account, assetId, Entry.DONE), null, null, null,
         )
-        .use { row -> if (row.moveToFirst()) row.getString(0) to row.getString(1) else null }
+        .use { row -> buildList { while (row.moveToNext()) add(row.getString(0) to row.getString(1)) } }
 
     /** Only an upload that this phone began has left the ID of a photo, also in older versions. */
     override fun sentByPhone(): List<SentFile> = database.readableDatabase

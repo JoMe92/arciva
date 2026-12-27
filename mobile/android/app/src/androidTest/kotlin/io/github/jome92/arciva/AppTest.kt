@@ -18,6 +18,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
+import io.github.jome92.arciva.backup.BackupLog
 import io.github.jome92.arciva.backup.BackupQueue
 import io.github.jome92.arciva.backup.BackupSchedule
 import io.github.jome92.arciva.backup.BackupSettings
@@ -27,6 +28,7 @@ import io.github.jome92.arciva.backup.KeepRunning
 import io.github.jome92.arciva.backup.LongWorker
 import io.github.jome92.arciva.backup.PhoneMedia
 import io.github.jome92.arciva.backup.Rule
+import io.github.jome92.arciva.offline.Offline
 import io.github.jome92.arciva.phone.PhonePictures
 import java.io.File
 import java.security.KeyPair
@@ -35,6 +37,7 @@ import java.security.MessageDigest
 import java.security.Signature
 import java.util.Base64
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
@@ -71,7 +74,9 @@ class AppTest {
     private var reachable = true
     private val announced = CopyOnWriteArrayList<JSONObject>()
     private val paths = CopyOnWriteArrayList<String>()
-    private val arrived = CopyOnWriteArrayList<ByteArray>()
+
+    /** The bytes of each upload, by the ID that this server gave the photo. */
+    private val arrived = ConcurrentHashMap<Int, ByteArray>()
 
     /** Which server answers. Without a key, it is one of an older version. */
     @Volatile
@@ -118,13 +123,16 @@ class AppTest {
                 }
                 "/v1/uploads/complete" -> json.setBody("""{"status": "QUEUED"}""")
                 "/auth/me" -> if (signedIn) json.setBody("""{"id": "me", "email": "me@example.com"}""") else json.setResponseCode(401).setBody("""{"detail": "Not logged in"}""")
-                "/v1/uploads/${announced.size}" -> {
-                    arrived += request.body.readByteArray()
-                    json.setBody("""{"complete": true}""")
-                }
-                else -> json.setResponseCode(404).setBody("""{"detail": "From the server"}""")
+                else -> upload(request)?.let(json::setBody) ?: json.setResponseCode(404).setBody("""{"detail": "From the server"}""")
             }
         }
+    }
+
+    /** Every photo gets a new ID, also one that is announced again after a break. */
+    private fun upload(request: RecordedRequest): String? {
+        val number = UPLOAD.matchEntire(request.path.orEmpty())?.groupValues?.get(1)?.toInt() ?: return null
+        if (request.method == "PUT") arrived[number] = request.body.readByteArray()
+        return JSONObject().put("received", arrived[number]?.size ?: 0).put("complete", arrived.containsKey(number)).toString()
     }
 
     @Before
@@ -487,16 +495,26 @@ class AppTest {
             val settings = BackupSettings(context)
             while (settings.completedAt == 0L && System.currentTimeMillis() < end) Thread.sleep(250)
             assertTrue("not finished: ${settings.problem}", settings.completedAt > 0)
-            val number = announced.indexOfFirst { it.getString("filename") == target.substringAfterLast('/') }
-            assertTrue("not announced: $announced", number >= 0)
-            assertEquals("DCIM/Camera", announced[number].getString("folder"))
-            assertEquals("phone", announced[number].getString("source"))
-            assertArrayEquals(photo.readBytes(), arrived[number])
+            val numbers = (1..announced.size).filter { announced[it - 1].getString("filename") == target.substringAfterLast('/') }
+            assertEquals("not announced once: $announced", 1, numbers.size)
+            val number = numbers.single()
+            assertEquals("DCIM/Camera", announced[number - 1].getString("folder"))
+            assertEquals("phone", announced[number - 1].getString("source"))
+            assertArrayEquals("$number of $announced", photo.readBytes(), arrived[number])
 
             // Without a connection, an export uses the file that became this photo of the server.
             for ((address, expected) in listOf("" to "300x200", "?pixels=15000" to "150x100")) {
-                val picture = "createImageBitmap(await (await fetch('/_phone/original/${number + 1}$address')).blob())"
-                assertEquals("ok:$expected", await("(async () => { const p = await $picture; return p.width + 'x' + p.height })()"))
+                val answer = await(
+                    """(async () => {
+                        const r = await fetch('/_phone/original/$number$address'), b = await r.blob()
+                        const p = await createImageBitmap(b).catch(e => ({width: e.message, height: ''}))
+                        return [r.status, b.type, b.size > 0 ? 'filled' : 'empty', p.width + 'x' + p.height].join(' ')
+                    })()""",
+                )
+                // All that decides about the answer. Once it was not a picture, and nobody could tell why.
+                val known = BackupLog.of(context, origin, "me").filesOf("$number")
+                val now = "size and time ${shell("stat -c '%s %Y' $target").trim()}, account ${Offline.owner?.account} of ${settings.account}"
+                assertEquals("$address, backup $known, $now", "ok:200 image/jpeg filled $expected", answer)
             }
             assertEquals("ok:404", await("fetch('/_phone/original/abc').then(r => r.status)"))
 
@@ -681,7 +699,7 @@ class AppTest {
                 val state = await("Capacitor.nativePromise('ArcivaCard', 'status', {}).then(x => JSON.stringify(x))")
                 assertEquals("copy $copy: $state", 2, arrived.size)
                 assertEquals(setOf("DSCF1.RAF", "DSCF1.JPG"), announced.map { it.getString("filename") }.toSet())
-                assertArrayEquals(photo, arrived[announced.indexOfFirst { it.getString("filename") == "DSCF1.RAF" }])
+                assertArrayEquals(photo, arrived[1 + announced.indexOfFirst { it.getString("filename") == "DSCF1.RAF" }])
                 assertEquals(2, paths.count { it == "/v1/projects/$project/uploads/init" })
                 val finished = "Capacitor.nativePromise('ArcivaCard', 'status', {}).then(x => x.finished)"
                 while (await(finished) != "ok:true" && System.currentTimeMillis() < end) Thread.sleep(250)
@@ -792,5 +810,6 @@ class AppTest {
 
     private companion object {
         const val DNG_ORIENTATION = 126
+        val UPLOAD = Regex("/v1/uploads/([0-9]+)")
     }
 }

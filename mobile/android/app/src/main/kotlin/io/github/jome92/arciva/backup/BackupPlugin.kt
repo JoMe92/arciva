@@ -21,10 +21,10 @@ import io.github.jome92.arciva.ArcivaApi
 import io.github.jome92.arciva.Server
 import io.github.jome92.arciva.WebCookies
 import io.github.jome92.arciva.offline.Offline
+import io.github.jome92.arciva.pageThread
 import io.github.jome92.arciva.text
 import java.io.IOException
 import java.util.UUID
-import java.util.concurrent.Executors
 import org.json.JSONObject
 
 /** Lets the interface show and change the backup of the phone. */
@@ -52,7 +52,7 @@ class BackupPlugin : Plugin() {
 
     // It takes seconds with a large gallery and is asked for again and again. All plugins share
     // one thread, so a change of the user would wait for it there.
-    private val states = Executors.newSingleThreadExecutor()
+    private val states = pageThread()
 
     @PluginMethod
     fun status(call: PluginCall) = states.execute {

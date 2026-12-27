@@ -21,6 +21,7 @@ class SpaceOnPhoneTest {
     private val server = MockWebServer()
     private val states = mutableMapOf<String, String>()
     private var questions = 0
+    private val read = mutableListOf<String>()
 
     @Before
     fun start() {
@@ -46,7 +47,10 @@ class SpaceOnPhoneTest {
             override fun write(header: String) = Unit
         }
         val api = ArcivaApi(server.url("").toString().trimEnd('/'), cookies)
-        return SpaceOnPhone(api, { it.takeIf { it != "changed" } }) { photo, _, assetId -> photo == "edited" || assetId == "rated" }
+        return SpaceOnPhone(api, { it.takeIf { it != "changed" } }, { photo, _, assetId -> photo == "edited" || assetId == "rated" }) { photo, _ ->
+            read += photo
+            photo != "replaced"
+        }
     }
 
     @Test
@@ -89,6 +93,17 @@ class SpaceOnPhoneTest {
         val without = space().find(photos, 10, deletedToo = false, isOld)
         assertEquals(listOf("old"), without.safe)
         assertEquals(0, without.deleted)
+    }
+
+    @Test
+    fun `a file that is nowhere else goes only if it is still the same`() {
+        states += mapOf("gone" to "deleted", "replaced" to "deleted", "trash" to "trashed", "other" to "new")
+        val found = space().find(listOf("a", "gone", "replaced", "trash", "other"), 10, deletedToo = true)
+        assertEquals(listOf("a", "gone"), found.safe)
+        assertEquals(1, found.deleted)
+        assertEquals("the changed one, and one that this account never had", 2, found.kept)
+        assertEquals(1, found.inTrash)
+        assertEquals("reads nothing that the server still has", listOf("gone", "replaced"), read)
     }
 
     @Test

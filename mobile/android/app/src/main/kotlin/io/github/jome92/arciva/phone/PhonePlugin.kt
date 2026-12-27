@@ -28,6 +28,7 @@ import io.github.jome92.arciva.backup.Conditions
 import io.github.jome92.arciva.backup.Entry
 import io.github.jome92.arciva.backup.PhoneMedia
 import io.github.jome92.arciva.backup.PhonePhoto
+import io.github.jome92.arciva.backup.Checksum
 import io.github.jome92.arciva.backup.networkOf
 import io.github.jome92.arciva.library.LibraryDatabase
 import io.github.jome92.arciva.library.LibraryStore
@@ -135,7 +136,7 @@ class PhonePlugin : Plugin() {
     @PluginMethod
     fun withDeleted(call: PluginCall) = asking.execute {
         val isOld = olderThan(call.getInt("days") ?: 0)
-        val found = find(call, Int.MAX_VALUE, deletedToo = true, isOld) ?: return@execute
+        val found = find(call, Int.MAX_VALUE, deletedToo = true, isOld) { _, _ -> true } ?: return@execute
         call.resolve(
             JSObject().put("photos", found.safe.size).put("bytes", found.safe.sumOf(PhonePhoto::size))
                 .put("deleted", found.deleted).put("inTrash", found.inTrash),
@@ -154,7 +155,8 @@ class PhonePlugin : Plugin() {
         }
         if (deletion != null) return@execute call.reject("Android is still asking about other photos.")
         val deletedToo = call.getBoolean("deleted") ?: false
-        val found = find(call, AT_ONCE, deletedToo, olderThan(call.getInt("days") ?: 0)) ?: return@execute
+        val found = find(call, AT_ONCE, deletedToo, olderThan(call.getInt("days") ?: 0), ::isUnchanged)
+            ?: return@execute
         val answer = JSObject().put("kept", found.kept).put("withChanges", found.withChanges)
             .put("inTrash", found.inTrash).put("more", found.more)
         delete(Deletion(call, found.safe, answer))
@@ -166,6 +168,7 @@ class PhonePlugin : Plugin() {
         limit: Int,
         deletedToo: Boolean,
         isWanted: (PhonePhoto) -> Boolean,
+        isUnchanged: (PhonePhoto, String) -> Boolean,
     ): SpaceOnPhone.Found<PhonePhoto>? {
         val refuse = { reason: String? ->
             call.reject(reason)
@@ -183,9 +186,14 @@ class PhonePlugin : Plugin() {
             val api = ArcivaApi(origin, WebCookies(origin)) { Server.check(context, origin) }
             if (api.account() != account) return refuse("The backup belongs to another account.")
             val log = log(account)
-            val space = SpaceOnPhone<PhonePhoto>(api, { log.checksum(it)?.sha256 }) { photo, sha256, assetId ->
-                photo.spot in changes.spots || sha256 in changes.checksums || assetId in changes.photos
-            }
+            val space = SpaceOnPhone<PhonePhoto>(
+                api,
+                { log.checksum(it)?.sha256 },
+                { photo, sha256, assetId ->
+                    photo.spot in changes.spots || sha256 in changes.checksums || assetId in changes.photos
+                },
+                isUnchanged,
+            )
             // Without the deleted ones, the server hears only about those that are old enough.
             space.find(backedUp().filter { deletedToo || isWanted(it) }, limit, deletedToo, isWanted)
         } catch (error: ApiError) {
@@ -193,6 +201,15 @@ class PhonePlugin : Plugin() {
         } catch (_: IOException) {
             refuse("The server does not answer. Nothing was deleted.")
         }
+    }
+
+    /** Reads the whole file. If that fails, nobody knows, and it stays. */
+    private fun isUnchanged(photo: PhonePhoto, sha256: String) = try {
+        Checksum.of(photo).sha256 == sha256
+    } catch (_: IOException) {
+        false
+    } catch (_: SecurityException) {
+        false
     }
 
     @RequiresApi(Build.VERSION_CODES.R)

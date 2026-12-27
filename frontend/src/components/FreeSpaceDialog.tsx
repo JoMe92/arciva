@@ -1,12 +1,11 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { BACKUP_KEY } from '../shared/backup'
-import { formatBytes } from '../shared/formatBytes'
+import { formatBytes, formatNumber } from '../shared/format'
 import { isApple } from '../shared/native'
 import { BACKED_UP_KEY, fetchBackedUp, fetchWithDeleted, freeSpace } from '../shared/phone'
 import ModalShell from './modals/ModalShell'
 import OptionCards from './OptionCards'
-import { LOCALE } from '../shared/language'
 import { count as countOf, t } from '../shared/i18n'
 import LoadFailed from './LoadFailed'
 
@@ -23,7 +22,7 @@ const NONE = { value: '36500', title: t('None of them') }
 const photos = (count: number) =>
   count === 1
     ? t('1 photo or video')
-    : t('{count} photos and videos', { count: count.toLocaleString(LOCALE) })
+    : t('{count} photos and videos', { count: formatNumber(count) })
 
 const InTrash = ({ count }: { count: number }) => (
   <p className="text-body text-text-muted">
@@ -107,7 +106,7 @@ export default function FreeSpaceDialog({ onClose }: { onClose: () => void }) {
                 setDeletedToo(event.target.checked)
                 free.reset()
               }}
-              className="h-4 w-4 shrink-0 accent-primary"
+              className="accent-primary"
             />
             <span>
               {t('Also what I deleted in Arciva')}
@@ -136,7 +135,7 @@ export default function FreeSpaceDialog({ onClose }: { onClose: () => void }) {
               more.deleted,
               '{value} of them is deleted in Arciva, and is gone for good afterwards.',
               '{value} of them are deleted in Arciva, and are gone for good afterwards.',
-              { value: more.deleted.toLocaleString(LOCALE) }
+              { value: formatNumber(more.deleted) }
             )}
           </p>
         ) : null}

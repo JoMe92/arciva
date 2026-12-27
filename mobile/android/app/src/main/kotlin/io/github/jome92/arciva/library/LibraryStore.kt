@@ -425,8 +425,8 @@ class LibraryStore(private val database: LibraryDatabase) {
     private fun SQLiteDatabase.keepOlderEdits(scope: String, project: String, one: Pair<String, MarkRow>, two: Pair<String, MarkRow>) {
         val (new, old) = if ((two.second.updatedAt ?: 0) > (one.second.updatedAt ?: 0)) two to one else one to two
         val edits = editsOf(old.second.edits) ?: return
-        val kept = editsOf(new.second.edits) ?: return
-        if (edits.toString() == kept.toString()) return
+        // Without any, the older ones stay. After a reset there are some, and they are empty.
+        if (new.second.edits == null || edits.toString() == editsOf(new.second.edits)?.toString()) return
         // Edits that no change waits for are those of the server, which looks after them itself.
         val at = first(
             "SELECT at FROM changes WHERE scope = ? AND kind = 'phone-edits' AND project = ? AND photo = ? ORDER BY at DESC LIMIT 1", scope, project, old.first,

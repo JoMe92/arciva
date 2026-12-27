@@ -297,6 +297,23 @@ class LibraryTest {
     }
 
     @Test
+    fun editsThatWereResetOnTheOtherPhotoLaterAreAVersion() {
+        val edits = "{\"quick_fix\":{\"exposure\":{\"exposure\":1}}}"
+        // Never edited, and all edits taken back.
+        for ((later, left, versions) in listOf(Triple(null, edits, 0L), Triple("{}", "{}", 1L))) {
+            for (table in listOf("photos", "inProjects", "changes")) run("DELETE FROM $table")
+            photo(ONE)
+            photo(TWO)
+            mark(ONE, "p", null, null, edits, 10)
+            mark(TWO, "p", 3, null, later, 20)
+            run("INSERT INTO changes (id, scope, kind, project, photo, at) VALUES ('1', '', 'phone-edits', 'p', ?, 1766600000000)", ONE)
+            store.follow("", listOf(Said(ONE, TWO, "here", true)))
+            assertEquals(left, one("SELECT editsJson FROM inProjects"))
+            assertEquals(versions, one("SELECT count(*) FROM changes WHERE kind = 'version'"))
+        }
+    }
+
+    @Test
     fun anotherAccountKeepsItsRows() {
         photo(ONE)
         photo(TWO, scope = "key other")

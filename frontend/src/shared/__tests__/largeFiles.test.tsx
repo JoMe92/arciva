@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { createPortal } from 'react-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { addPicture } from '../api/agent'
 import { restoreBackup } from '../api/backups'
@@ -147,6 +148,26 @@ it('explains a choice for no mobile data, and offers no way that fails', async (
   expect(screen.queryByRole('button', { name: 'Use mobile data' })).toBeNull()
   await answer('Close')
   expect(clicked).toEqual([])
+})
+
+it('lies above the dialog that has asked', async () => {
+  const Settings = () =>
+    createPortal(
+      <div role="dialog" aria-label="Settings">
+        <button onClick={() => triggerBrowserDownload('/v1/a.zip')}>All</button>
+      </div>,
+      document.body
+    )
+  render(
+    <>
+      <MobileDataQuestion />
+      <Settings />
+    </>
+  )
+  fireEvent.click(screen.getByText('All'))
+  const question = await screen.findByRole('dialog', { name: 'Use mobile data?' })
+  const settings = screen.getByRole('dialog', { name: 'Settings' })
+  expect(settings.compareDocumentPosition(question)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
 })
 
 it('holds a film again that was begun on Wi-Fi, instead of calling it unreadable', async () => {

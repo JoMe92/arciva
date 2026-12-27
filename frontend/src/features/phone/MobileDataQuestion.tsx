@@ -1,11 +1,19 @@
+import { createPortal } from 'react-dom'
 import ModalShell from '../../components/modals/ModalShell'
 import { formatBytes } from '../../shared/format'
 import { t } from '../../shared/i18n'
 import { answerQuestion, useDataQuestion } from '../../shared/mobileData'
 import { whyHeldBack } from './whyHeldBack'
 
-/** Asks before something large crosses mobile data. Whoever waits for it called `askBefore`. */
+/**
+ * Asks before something large crosses mobile data. Whoever waits for it called `askBefore`, often
+ * in another dialog. As the last part of the page, the question lies above that one.
+ */
 export default function MobileDataQuestion() {
+  return useDataQuestion() ? createPortal(<Question />, document.body) : null
+}
+
+function Question() {
   const question = useDataQuestion()
   if (!question) return null
   const { bytes, reason } = question

@@ -125,7 +125,7 @@ Every other rule follows from one of these. If no rule fits what you see, name t
 | BTN-5 | While it works, a button is disabled and says so: "Creating…" | [Button](components.md#button) | Eye |
 | BTN-6 | A button that cannot be used says why, in its `title` or in a line beside it | [Button](components.md#button) | Eye |
 | BTN-7 | Buttons side by side are equally high: 44 px for fingers and in dialogs, 36 px in bars for a mouse | [Button](components.md#button) | Audit |
-| BTN-8 | A button without text has an `aria-label` and the same `title`. An icon alone is enough only for what everybody knows: back, close, more, turn, zoom. Every other tool shows its word all the time: a tooltip is no word, as a phone has none and nobody looks for it | [Icons](foundations.md#icons) | `iconButtons.test.ts`, Eye |
+| BTN-8 | A button without text has an `aria-label` and the same `title`. An icon alone is enough only for what everybody knows: back, close, more, turn, zoom. Every other tool shows its word all the time: a tooltip is no word, as a phone has none and nobody looks for it. LAY-11 is the only exception | [Icons](foundations.md#icons) | `iconButtons.test.ts`, Eye |
 | BTN-9 | The chosen button of a group has `aria-pressed` and the chosen look | [Button](components.md#button) | Eye |
 | BTN-10 | The button for filters always has its icon and, where there is room, the word "Filters" | [Button](components.md#button) | Eye |
 | BTN-11 | The action of a section, a card or a panel is never filled, also if it is the most important one there. A form in a section has "Cancel" on the left and the action on its right, and deleting there is quiet red after a warning that asks | [Button](components.md#button) | `settingsForms.test.ts` |

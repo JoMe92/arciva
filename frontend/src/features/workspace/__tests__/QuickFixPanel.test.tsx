@@ -121,7 +121,6 @@ describe('QuickFixPanel', () => {
     }
     const { unmount } = renderPanel(compact, undefined, { crop })
     openTab('Crop')
-    if (!compact) fireEvent.click(screen.getByRole('button', { name: 'Crop & Align' }))
     // The first change starts it.
     fireEvent.click(screen.getByRole('button', { name: '1:1' }))
     expect(crop.onChange).toHaveBeenCalledWith(expect.objectContaining({ ratioId: '1:1' }))
@@ -176,7 +175,7 @@ describe('QuickFixPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Auto color' }))
     openTab('Crop')
     if (compact) fireEvent.click(screen.getByRole('button', { name: 'Crop' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Auto crop & Align' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Auto crop & align' }))
     expect(onAuto.mock.calls).toEqual([['auto_exposure'], ['auto_white_balance'], ['auto_crop']])
   })
 

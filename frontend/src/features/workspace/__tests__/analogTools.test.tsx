@@ -94,7 +94,7 @@ it('is under Develop for those who do, and opens with N', async () => {
   fireEvent.click(screen.getByRole('tab', { name: 'Develop' }))
   expect(screen.getByText(/Only a scan of film/)).toBeInTheDocument()
   expect(film()).toHaveAttribute('aria-expanded', 'false')
-  fireEvent.click(screen.getByRole('tab', { name: 'Light' }))
+  fireEvent.click(screen.getByRole('tab', { name: /^Light/ }))
   fireEvent.keyDown(window, { key: 'n' })
   await waitFor(() => expect(film()).toHaveAttribute('aria-expanded', 'true'))
   expect(screen.queryByRole('slider', { name: 'Exposure' })).toBeNull()

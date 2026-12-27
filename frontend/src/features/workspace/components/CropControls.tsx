@@ -67,7 +67,8 @@ export function CropControls({ draft, onChange, onCancel, onDone, panel }: CropC
   const row = panel ? '' : 'lg:w-[640px]'
   return (
     <section
-      aria-label={t('Crop')}
+      // In the panel, the tool around it has a name.
+      aria-label={panel ? undefined : t('Crop')}
       className={
         panel
           ? 'flex flex-col gap-3'

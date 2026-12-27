@@ -295,8 +295,6 @@ const texts: Texts = {
   'Removes the development. The crop stays.': 'Entfernt die Entwicklung. Der Zuschnitt bleibt.',
   'Back to the scan': 'Zurück zum Scan',
   'Development profile': 'Entwicklungsprofil',
-  Tones: 'Töne',
-  Colors: 'Farben',
   'Pick black': 'Schwarz wählen',
   'Pick white': 'Weiß wählen',
   'The place you pick becomes neutral.': 'Die gewählte Stelle wird neutral.',

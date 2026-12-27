@@ -389,7 +389,7 @@ it('crops a photo on a phone that was not opened in the grid before', async () =
   fireEvent.click(await screen.findByRole('button', { name: 'Edit' }))
   fireEvent.click(await screen.findByRole('tab', { name: 'Crop' }))
   fireEvent.click(await screen.findByRole('button', { name: 'Crop photo' }))
-  expect(await screen.findByTestId('crop-frame')).toBeInTheDocument()
+  expect(await screen.findByRole('button', { name: 'Done' })).toBeInTheDocument()
   // The controls are where they were, and so are the parts of the edits.
   expect(screen.getByLabelText('Aspect ratio')).toBeInTheDocument()
   expect(screen.getByRole('tab', { name: 'Light' })).toBeInTheDocument()
@@ -398,6 +398,6 @@ it('crops a photo on a phone that was not opened in the grid before', async () =
   const back = new Event('arciva:back', { cancelable: true })
   act(() => void window.dispatchEvent(back))
   expect(back.defaultPrevented).toBe(true)
-  await waitFor(() => expect(screen.queryByTestId('crop-frame')).toBeNull())
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Done' })).toBeNull())
   expect(screen.getByRole('button', { name: 'Crop photo' })).toBeInTheDocument()
 })

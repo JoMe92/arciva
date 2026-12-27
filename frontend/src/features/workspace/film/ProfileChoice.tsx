@@ -128,7 +128,7 @@ export function ProfileChoice({
           <ChevronRightIcon
             className={`h-4 w-4 text-text-muted transition-transform duration-200 ${showStyles ? 'rotate-90' : ''}`}
           />
-          {t('Print style')}
+          {t('Print style')}{' '}
           {chosenStyle ? (
             <span className="ml-auto truncate font-normal text-text-muted">{chosenStyle.name}</span>
           ) : null}

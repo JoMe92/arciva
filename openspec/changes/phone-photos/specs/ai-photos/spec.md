@@ -94,8 +94,8 @@ Phone photos SHALL only be sent to the AI after the user has allowed it for them
 - **THEN** photos that the restored backup does not know go to the AI as before
 
 #### Scenario: Consent taken back
-- **WHEN** a user takes the consent back while phone photos wait for the AI
-- **THEN** none of them is sent any more
+- **WHEN** a user chooses a narrower answer in the settings while phone photos wait for the AI
+- **THEN** it counts at once without another button, and none of the photos that it leaves out is sent any more
 
 #### Scenario: The assistant looks
 - **WHEN** the assistant in the chat wants to see a phone photo that the user has not allowed

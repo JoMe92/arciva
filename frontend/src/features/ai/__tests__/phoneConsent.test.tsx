@@ -79,6 +79,46 @@ it('allows phone photos only when it is saved, and offers those from before', as
   expect(sent).toEqual([['PUT /v1/ai/phone', { consent: 'photos', account: 'anna' }]])
 })
 
+it('sends no more photos as soon as less is chosen', async () => {
+  state.phone = 'yes'
+  show(<AiSettings />)
+  fireEvent.click(await choice(/^No/))
+  expect(await screen.findByText('Saved')).toBeInTheDocument()
+  expect(sent).toEqual([['PUT /v1/ai/phone', { consent: 'no', account: 'anna' }]])
+  // To allow it again needs the button.
+  fireEvent.click(await choice(/^Yes, without/))
+  expect(await screen.findByRole('button', { name: 'Save' })).toBeEnabled()
+  expect(sent).toHaveLength(1)
+})
+
+it('can be taken back while the answer before is still on its way', async () => {
+  show(<AiSettings />)
+  fireEvent.click(await choice(/^Yes, all/))
+  let answer = () => {}
+  const known = globalThis.fetch
+  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+    if (init?.method === 'PUT' && String(init.body).includes('yes'))
+      await new Promise<void>((done) => (answer = done))
+    return known(input, init)
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await screen.findByRole('button', { name: 'Saving…' })
+  fireEvent.click(await choice(/^No/))
+  await act(async () => answer())
+  expect(await screen.findByText('Saved')).toBeInTheDocument()
+  expect(sent.map(([, body]) => (body as { consent: string }).consent)).toEqual(['yes', 'no'])
+  expect(await choice(/^No/)).toBeChecked()
+})
+
+it('says so if the photos could not be taken back', async () => {
+  state.phone = 'yes'
+  refuses = true
+  show(<AiSettings />)
+  fireEvent.click(await choice(/^No/))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Not now.')
+  expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
+})
+
 it('does not show a late answer to the account that has logged in meanwhile', async () => {
   const client = newClient()
   const before = show(<AiSettings />, client)

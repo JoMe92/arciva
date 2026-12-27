@@ -758,3 +758,29 @@ def test_a_look_over_a_photo():
     schemas.QuickFixAdjustments.model_validate({**after, "ownProfile": None})
     again = agent_orders._edited(action, after, None)
     assert again["look"] == after["look"] and len(again["layers"]) == 2
+
+
+def test_a_look_does_not_count_twice():
+    values = {
+        "exposure": {"exposure": 0.4},
+        "color": {"temperature": 0.2, "tint": 0.0},
+        "grain": {"amount": 0.2, "size": "fine"},
+    }
+    action = {
+        "kind": "look",
+        "look": {"id": "1", "name": "Mine", "adjustments": values},
+    }
+    own = {**values, "color": {"temperature": 0.2}, "crop": {"rotation": 3}}
+    after = agent_orders._edited(action, own, None)
+    # The values move from the sliders into the look, with the same pattern of grain.
+    assert set(after) - {"layers"} == {"crop", "look"} and not after.get("layers")
+    assert after["look"]["adjustments"] == values and after["look"]["strength"] == 1
+    # One other value, and the photo keeps all of its own.
+    other = {**own, "color": {"temperature": 0.3}}
+    after = agent_orders._edited(action, other, None)
+    assert {k: after[k] for k in other} == other
+    # What the look before it gives the photo counts as well.
+    step = {"id": "0", "strength": 1.0, "adjustments": {"color": values["color"]}}
+    mixed = {k: v for k, v in own.items() if k != "color"} | {"look": step}
+    after = agent_orders._edited(action, mixed, None)
+    assert "exposure" not in after and after["look"]["id"] == "1"

@@ -148,7 +148,7 @@ A look is a finished style that lies over your own edits. Open **Edit → Looks*
 - If a look has a camera profile, Arciva also sets it in **Develop** for a RAW photo, and tells you. The profile stays when you take the look away.
 - If you have set grain or a vignette yourself, yours count, and not those of the look.
 
-**Save your own look:** when you like a result, choose **+ Save…**. Enter a name, choose a group, and tick what belongs to the look, for example without the vignette. It is then available in all projects and on all devices of your account. Crop, geometry, repairs, noise reduction and layers are not part of a look, because they belong to a single photo.
+**Save your own look:** when you like a result, choose **+ Save…**. Enter a name, choose a group, and tick what belongs to the look, for example without the vignette. It is then available in all projects and on all devices of your account. Crop, geometry, repairs, noise reduction and layers are not part of a look, because they belong to a single photo. If you then tap the look on the same photo, the photo stays as it is: its values move from the sliders into the look.
 
 **Change it later:** **⋮** on the picture of your look changes its name and group, updates it with the edits of the open photo, or deletes it. Photos that have the look already stay as they are.
 

@@ -6,6 +6,7 @@ import {
   editsForLook,
   LOOK_CATEGORIES,
   partsOf,
+  previewOf,
   valuesOfParts,
   type Look,
 } from '../lookSteps'
@@ -37,6 +38,7 @@ const look = (adjustments: Look['adjustments'], id = 'l1'): Look => ({
   adjustments,
 })
 const warm = look({ color: { temperature: 0.4, tint: 0 } })
+const stepOf = ({ adjustments }: Look) => ({ adjustments })
 const layer = (name: string, more = {}) => ({
   id: name,
   name,
@@ -139,6 +141,88 @@ describe('a look as a step', () => {
     const after = { ...before, look: { ...before.look!, strength: 0.3 } }
     const other = applyLook(photo(), look({ clarity: { amount: 1 } }, 'l2'), false)
     expect(copyChangedGroups(before, after, other).look).toEqual({ ...other.look, strength: 0.3 })
+  })
+})
+
+describe('a look whose values the photo has already', () => {
+  const edited = () =>
+    photo((state) => {
+      state.exposure.exposure = 0.4
+      state.color.temperature = 0.2
+      state.detail.clarity = 0.3
+      state.detail.denoiseColor = 0.5
+      state.grain = { ...state.grain, amount: 0.2 }
+      state.crop.rotation = 3
+    })
+  const all = new Set(['light', 'color', 'detail', 'grain', 'tones', 'lut'])
+  const savedFrom = (state: QuickFixState, parts = all) => look(valuesOfParts(state, parts), 'new')
+
+  it('takes them over from the sliders, instead of adding them again', () => {
+    const own = edited()
+    const saved = savedFrom(own)
+    const next = applyLook(own, saved, false)
+    expect(next.look).toEqual({ id: 'new', name: 'Evening', strength: 1, ...stepOf(saved) })
+    const rest = photo((state) => {
+      state.detail.denoiseColor = 0.5
+      state.crop.rotation = 3
+    })
+    expect({ ...next, look: null }).toEqual(rest)
+    // Another tap changes nothing, and the picture of the look shows the same.
+    expect(applyLook(next, saved, false)).toBe(next)
+    expect({ ...previewOf(own, saved), look: null }).toEqual(rest)
+  })
+
+  it('leaves the edits that are not part of the look', () => {
+    const own = edited()
+    const next = applyLook(own, savedFrom(own, new Set(['color'])), false)
+    expect(next.color).toEqual(photo().color)
+    expect(next.exposure).toEqual(own.exposure)
+    expect(next.detail).toEqual(own.detail)
+  })
+
+  it('never does so if a value differs', () => {
+    const saved = savedFrom(edited())
+    const own = edited()
+    own.color.temperature = 0.25
+    const next = applyLook(own, saved, false)
+    expect({ ...next, look: null }).toEqual(own)
+    // A look with a profile only fits a RAW photo that has it.
+    const profiled = { ...saved, adjustments: { ...saved.adjustments, profile: 'velvia' } }
+    expect(applyLook(edited(), profiled, true).exposure).toEqual(own.exposure)
+    expect(applyLook(edited(), profiled, false).exposure).toEqual(photo().exposure)
+  })
+
+  it('counts the look that the photo has as well', () => {
+    const own = applyLook(
+      photo((state) => (state.exposure.exposure = 0.4)),
+      warm,
+      false
+    )
+    own.look!.strength = 0.5
+    const saved = savedFrom(own)
+    const next = applyLook(own, saved, false)
+    expect(next.exposure).toEqual(photo().exposure)
+    expect(next.look).toMatchObject({ id: 'new', strength: 1, ...stepOf(saved) })
+    // The same after "Update with this photo".
+    const updated = applyLook(own, { ...saved, id: warm.id }, false)
+    expect(updated.exposure).toEqual(photo().exposure)
+    expect(updated.look?.strength).toBe(1)
+  })
+
+  it('takes over the layers of an older look too', () => {
+    const own = photo((state) => {
+      state.color.temperature = 0.4
+      state.layers = quickFixStateFromApi({ layers: [layer('Edge'), layer('Sky')] })!.layers
+    })
+    const old = look({ color: { temperature: 0.4 }, layers: [layer('Edge')] })
+    const next = applyLook(own, old, false)
+    expect(next.layers.map(({ name, preset }) => [name, preset])).toEqual([
+      ['Edge', 'look'],
+      ['Sky', undefined],
+    ])
+    expect(next.color).toEqual(photo().color)
+    const other = look({ color: { temperature: 0.4 }, layers: [layer('Other')] })
+    expect(applyLook(own, other, false).color).toEqual(own.color)
   })
 })
 

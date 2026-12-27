@@ -10,7 +10,7 @@ import TrashIcon from '../../../shared/icons/TrashIcon'
 import { askInAgent } from '../../agent/agentStore'
 import { useAi } from '../../ai/useAi'
 import { BUILT_IN_LOOKS } from '../builtInLooks'
-import { applyLook, categoryOf, LOOK_CATEGORIES, partsOf, type Look } from '../lookSteps'
+import { categoryOf, LOOK_CATEGORIES, partsOf, previewOf, type Look } from '../lookSteps'
 import { createDefaultQuickFixState, type QuickFixState } from '../quickFixState'
 import { LookDialog, type LookTask } from './LookDialog'
 import { LookPreview } from './LookPreview'
@@ -87,12 +87,12 @@ export function LooksTool({
 
   // They show the photo with its own edits below the look, and do not follow its strength.
   const below = (saved === undefined ? state : saved) ?? createDefaultQuickFixState()
-  // As text, so that a new strength or an equal state does not render all of them again.
-  const ownEdits = JSON.stringify({ ...below, look: null })
+  // As text, so that an equal state does not calculate all of them again.
+  const ownEdits = JSON.stringify(below)
   const tiles = useMemo(() => {
     const photoState = JSON.parse(ownEdits) as QuickFixState
     const all: (Look | null)[] = [null, ...looks]
-    return new Map(all.map((look) => [look?.id ?? '', applyLook(photoState, look, false)]))
+    return new Map(all.map((look) => [look?.id ?? '', previewOf(photoState, look)]))
   }, [ownEdits, looks])
 
   const tile = (look: Look | null) => {

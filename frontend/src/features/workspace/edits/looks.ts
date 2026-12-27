@@ -99,6 +99,8 @@ export function withOwnGrain(
 ): QuickFixLookState | null {
   const grain = grainOf(look)
   if (!look || !grain) return look
-  const seed = grainOf(own)?.seed ?? crypto.getRandomValues(new Uint32Array(1))[0]
+  // One that came from the sliders of the photo may have none, and keeps its pattern.
+  const before = grainOf(own)
+  const seed = before ? before.seed : crypto.getRandomValues(new Uint32Array(1))[0]
   return { ...look, adjustments: { ...look.adjustments, grain: { ...grain, seed } } }
 }

@@ -167,7 +167,7 @@ A user SHALL be able to copy the edits of a photo and paste them to all selected
 ### Requirement: Looks
 A user SHALL be able to save the edits of a photo as a named look, apply it to photos of any project and delete it. Looks belong to the user and MUST NOT be visible to others. Crop, geometry with its perspective, and the development of film are not part of a look, and a look contains no other look. Built-in looks SHALL be offered as well, for color, black and white and film, and cannot be deleted.
 
-A look SHALL be a step of its own over the edits of the user, with a strength. Applying it, changing it for another one, making it weaker or taking it away MUST NOT change the values of any other tool, except for the camera profile of a RAW photo. The preview, the enlarged photo, the small pictures and all exports SHALL show the same. If the user has set grain or a vignette, these SHALL count and not those of the look. Photos that got a look before it was a step SHALL keep their values and look as before.
+A look SHALL be a step of its own over the edits of the user, with a strength. Applying it, changing it for another one, making it weaker or taking it away MUST NOT change the values of any other tool, except for the camera profile of a RAW photo and for values that the photo has already. The preview, the enlarged photo, the small pictures and all exports SHALL show the same. If the user has set grain or a vignette, these SHALL count and not those of the look. Photos that got a look before it was a step SHALL keep their values and look as before.
 
 #### Scenario: Save
 - **WHEN** a user saves the edits of a cropped photo as "Evening"
@@ -192,6 +192,14 @@ A look SHALL be a step of its own over the edits of the user, with a strength. A
 #### Scenario: Apply
 - **WHEN** a user taps a look
 - **THEN** the photo has this look over its own edits, all sliders stay where they are, and one undo takes the look away
+
+#### Scenario: Values that the photo has already
+- **WHEN** a user saves the edits of a photo as a look and taps it on the same photo
+- **THEN** the photo does not change: the values move from the sliders into the look at 100 %, edits that are not part of the look stay, and one undo brings the sliders back
+
+#### Scenario: Values that differ
+- **WHEN** a photo has other values than the look in one of the parts that the look has
+- **THEN** all sliders stay, and the look is added over them
 
 #### Scenario: Edit afterwards
 - **WHEN** a photo has a look and the user changes the exposure

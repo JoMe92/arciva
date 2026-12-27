@@ -3,12 +3,7 @@ import { act, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import * as auth from '../../shared/api/auth'
 import { noteMobileData, resetMobileData } from '../../shared/mobileData'
-import {
-  editImages,
-  keepFor,
-  picturesOf,
-  type MobileDataStatus,
-} from '../../shared/offline'
+import { editImages, keepFor, picturesOf, type MobileDataStatus } from '../../shared/offline'
 import * as outbox from '../../shared/saving/outbox'
 import type { AssetListItem } from '../../shared/api/assets'
 import { profilePreviewPath } from '../../shared/api/profiles'

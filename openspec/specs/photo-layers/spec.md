@@ -22,12 +22,21 @@ The editor SHALL let users add up to 16 layers to a photo, name, reorder, hide a
 - **AND** beside a wide photo they stay in their place in gray and say that they are only for the whole photo, while the bar of a phone, which has no room for them, leaves them out
 
 ### Requirement: The stack of layers
-On a wide screen, the layers SHALL be above the tools and SHALL stay in sight while the tools scroll, so that nobody changes the whole photo by mistake. Each layer SHALL show whether it is visible, a small picture of its mask, its name, and whether it changes anything. Layers SHALL be sorted by dragging, with the arrow keys and in the menu of the layer.
+On a wide screen, the layers SHALL be above the tools and SHALL stay in sight while the tools scroll, so that nobody changes the whole photo by mistake. Each layer SHALL show whether it is visible, a small picture of its mask, its name, and whether it changes anything. Below all layers SHALL be the photo itself, with a picture in color, how it was developed and how many tools have changed it, and without a way to move, hide or delete it. Layers SHALL be sorted by dragging, with the arrow keys and in the menu of the layer.
 
 #### Scenario: New layer
 - **WHEN** a user adds a layer
-- **THEN** it applies nowhere, and the brush is ready
-- **AND** a filled layer and an object are offered beside it
+- **THEN** the editor asks what to edit and offers object, background, brush, gradient, circle, brightness, color and the whole photo, each with a short explanation
+- **AND** the tool for the answer is ready, and the photo says what to do until that has been done once
+
+#### Scenario: Nothing moves
+- **WHEN** a user chooses another layer, the photo, another tool or another mask
+- **THEN** the list, the tools of the mask and everything below them stay in their place
+- **AND** what a tool can beyond two controls is offered under "More"
+
+#### Scenario: Phone
+- **WHEN** a user chooses a layer on a phone, which has no room for all of it
+- **THEN** the tools of the layer take the place of the list, and one press leads back to it
 
 #### Scenario: Choosing
 - **WHEN** a user clicks on the layer that is already chosen
@@ -38,7 +47,7 @@ On a wide screen, the layers SHALL be above the tools and SHALL stay in sight wh
 - **THEN** a message says so and offers to undo it
 
 ### Requirement: Masks
-A mask SHALL consist of parts that add to, subtract from or intersect with the parts before. A part SHALL be a linear gradient, a radial gradient, brush strokes, a range of brightness, a color or an object found in the photo.
+A mask SHALL consist of parts that add to, subtract from or intersect with the parts before. A part SHALL be a linear gradient, a radial gradient (called circle), brush strokes, a range of brightness, a color or an object found in the photo.
 
 #### Scenario: Mask on the photo
 - **WHEN** a user paints or moves a mask
@@ -47,12 +56,21 @@ A mask SHALL consist of parts that add to, subtract from or intersect with the p
 
 #### Scenario: Tools of the mask
 - **WHEN** a layer is chosen
-- **THEN** brush, eraser, gradients, brightness, color and object are one press away
-- **AND** a tool goes on with the part that it has made before
+- **THEN** brush, object, gradient, circle, brightness and color are one press away, with their names always in sight
+- **AND** the user chooses whether they add to the mask or take away from it
+- **AND** a tool goes on with the part that it has made before, unless a later part would undo it
+
+#### Scenario: Last part deleted
+- **WHEN** a user deletes the only part of a mask
+- **THEN** the layer applies nowhere, and does not suddenly change the whole photo
+
+#### Scenario: Show the mask
+- **WHEN** a user presses "Show mask"
+- **THEN** the photo shows or hides at once where the layer applies
 
 #### Scenario: Keys
 - **WHEN** a layer is chosen while its photo is edited
-- **THEN** `B` takes the brush, `E` the eraser, Alt changes between them while it is held, `M` changes how the mask is shown, and `[` and `]` change the size of the brush
+- **THEN** `B` takes the brush, `E` lets the brush take away, Alt changes between both while it is held, `M` shows or hides the mask, and `[` and `]` change the size of the brush
 - **AND** without a layer, `B` shows the photo without edits and `E` exports
 
 #### Scenario: Opposite mask
@@ -66,9 +84,22 @@ A mask SHALL consist of parts that add to, subtract from or intersect with the p
 ### Requirement: Objects by a click
 The editor SHALL find the object at a clicked place and use it as a mask. The model SHALL run on the device, and on the server if the device cannot.
 
+#### Scenario: Correct the object
+- **WHEN** a user clicks beside the chosen object
+- **THEN** what is found there is added, and nothing is taken away
+- **AND** a click on the object takes away what is found there, and adds nothing
+
 #### Scenario: Wrong size
-- **WHEN** the found object is too small or too large
-- **THEN** the user can choose another size, or add and exclude places by further clicks
+- **WHEN** the last click has found too little or too much
+- **THEN** the user can choose "Only this part" or "The whole object"
+
+#### Scenario: Background
+- **WHEN** a user chooses the background for a new layer and clicks on an object
+- **THEN** the layer applies everywhere but on the object
+
+#### Scenario: Object from before
+- **WHEN** a user opens a photo whose mask was stored earlier
+- **THEN** the photo looks the same, and further clicks go on with the stored mask
 
 #### Scenario: Export
 - **WHEN** a photo with such a mask is exported

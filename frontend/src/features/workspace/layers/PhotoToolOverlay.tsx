@@ -2,9 +2,9 @@ import React, { useRef, useState } from 'react'
 import type { QuickFixState } from '../quickFixState'
 import type { PhotoSource, QuickFixAdjustments } from '../worker/client'
 import { brushRadius, extendStroke, startStroke, strokePath } from './brush'
-import type { Box } from './besidePlace'
+import { shared, type Box } from './besidePlace'
 import { isDust, middleOf } from './dust'
-import { isReversed } from './layerState'
+import { createMaskPart, isReversed } from './layerState'
 import { MaskShade } from './MaskShade'
 import type { PhotoMap } from './photoMap'
 import type { LinearMask, MaskPart, Position, RadialMask, RetouchStep, Stroke } from './types'
@@ -108,8 +108,61 @@ export function PhotoToolOverlay(props: OverlayProps) {
       {part?.type === 'linear' ? <LinearHandles {...{ part, map, width, height, change }} /> : null}
       {part?.type === 'radial' ? <RadialHandles {...{ part, map, width, height, change }} /> : null}
       {retouching ? <RepairMarks {...props} /> : null}
+      <ToolHint {...{ width, height, local, viewer, part }} />
       <WorkOnPhoto {...{ map, width, height, local, viewer }} />
     </div>
+  )
+}
+
+/** What to do on the photo, until it has been done once. */
+function hintOf({ tool, erase }: LocalEdits, part: MaskPart | undefined): string | null {
+  if (tool?.type === 'object') {
+    if (tool.op === 'subtract') return t('Tap the object that is to be taken away.')
+    return tool.background
+      ? t('Tap the object. Everything around it gets edited.')
+      : t('Tap the object that you want to edit.')
+  }
+  if (part?.type === 'brush')
+    return part.strokes.length
+      ? null
+      : erase
+        ? t('Paint over what is not to be edited.')
+        : t('Paint over what you want to edit.')
+  // An object is there already, and the brightness is chosen with sliders.
+  if (!part || part.type === 'image' || part.type === 'luma') return null
+  const { op, invert, ...rest } = part
+  if (JSON.stringify(rest) !== JSON.stringify(createMaskPart(part.type))) return null
+  return part.type === 'color'
+    ? t('Tap the color that you want to edit.')
+    : part.type === 'linear'
+      ? t('Drag the points to place the gradient.')
+      : t('Drag the points to place the circle.')
+}
+
+function ToolHint({
+  local,
+  part,
+  viewer,
+  width,
+  height,
+}: Pick<OverlayProps, 'local' | 'viewer' | 'width' | 'height'> & { part: MaskPart | undefined }) {
+  const hint = local.works.length || local.failure ? null : hintOf(local, part)
+  const seen = shared({ left: 0, top: 0, right: width, bottom: height }, viewer)
+  if (!hint || !seen) return null
+  return (
+    <p
+      role="status"
+      data-testid="tool-hint"
+      className="photo-hint"
+      style={{
+        left: (seen.left + seen.right) / 2,
+        // The buttons for comparing are at the top.
+        bottom: height - seen.bottom + 12,
+        maxWidth: viewer.right - viewer.left - 16,
+      }}
+    >
+      {hint}
+    </p>
   )
 }
 

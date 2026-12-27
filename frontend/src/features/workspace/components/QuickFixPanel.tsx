@@ -359,7 +359,7 @@ function QuickFixPanelComponent({
         </div>
       ) : null}
 
-      {compact && onLayer ? (
+      {compact && onLayer && tool !== t('Layers') ? (
         <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-[var(--border,#EDE1C6)] bg-[var(--sand-100,#F3EBDD)] px-4 py-1 text-xs text-[var(--text,#1F1E1B)]">
           <span className="min-w-0 truncate">
             {t('Editing')} <strong>{local?.layer?.name}</strong>
@@ -454,7 +454,7 @@ function QuickFixPanelComponent({
         {histogram}
         {local && !disableMessage ? (
           // It stays in sight, so that nobody changes the whole photo by mistake.
-          <div className="max-h-[60%] flex-shrink-0 overflow-y-auto border-b border-border-strong bg-surface-subtle px-4 py-2">
+          <div className="max-h-[65%] flex-shrink-0 overflow-y-auto border-b border-border-strong bg-surface-subtle px-4 py-2">
             <LayersOfPhoto />
           </div>
         ) : null}

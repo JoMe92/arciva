@@ -15,7 +15,7 @@ const source = (name: string) => {
 
 it('chooses with the shared parts in the tools for editing (FORM-5, FORM-6)', () => {
   expect(source('RetouchTool')).toMatch(/<SegmentedChoice[^>]*\slabel=\{t\('What to remove'\)\}/)
-  expect(source('MaskTools')).toMatch(/<SegmentedChoice[^>]*\slabel=\{t\('Tapping'\)\}/)
+  expect(source('MaskTools')).toMatch(/<ViewSegments[^>]*\slabel=\{t\('What the tools do'\)\}/)
   expect(source('tools/GrainGroup')).toMatch(/<SegmentedChoice[^>]*\slabel=\{t\('Size'\)\}/)
   expect(source('QuickFixCurves')).toContain('<ViewSegments')
   expect(source('QuickFixHSL')).toContain('className="color-swatch')

@@ -14,14 +14,17 @@ export type ListedAction = {
 export default function ActionList({
   label,
   actions,
+  tiles = false,
   onSelect,
 }: {
   label: string
   actions: ListedAction[]
+  /** Side by side, if there are more than five. */
+  tiles?: boolean
   onSelect: (key: string) => void
 }) {
   return (
-    <ul aria-label={label} className="action-list">
+    <ul aria-label={label} className={`action-list ${tiles ? 'action-list--tiles' : ''}`}>
       {actions.map(({ key, icon, title, hint, disabled }) => (
         <li key={key}>
           <button
@@ -37,10 +40,12 @@ export default function ActionList({
               <span className="block text-body font-semibold">{title}</span>
               {hint ? <span className="block text-caption text-text-muted">{hint}</span> : null}
             </span>
-            <ChevronRightIcon
-              className="h-4 w-4 flex-shrink-0 text-text-muted"
-              aria-hidden="true"
-            />
+            {tiles ? null : (
+              <ChevronRightIcon
+                className="h-4 w-4 flex-shrink-0 text-text-muted"
+                aria-hidden="true"
+              />
+            )}
           </button>
         </li>
       ))}

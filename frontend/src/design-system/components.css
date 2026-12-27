@@ -499,6 +499,27 @@
     opacity: 0.5;
   }
 
+  /* Many of them, side by side and without an arrow. */
+  .action-list--tiles {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+    border: 0;
+    background-color: transparent;
+    overflow: visible;
+  }
+
+  .action-list--tiles > li {
+    display: flex;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    background-color: var(--surface);
+  }
+
+  .action-list--tiles .action-row {
+    border-radius: inherit;
+  }
+
   /* Where files can be dropped. `data-over` while some are held above it. */
   .drop-area {
     display: flex;
@@ -733,6 +754,164 @@
     }
   }
 
+  /* A sentence on the photo that says what to do there. It goes with the first step. */
+  .photo-hint {
+    position: absolute;
+    width: max-content;
+    transform: translateX(-50%);
+    border-radius: var(--radius-item);
+    background-color: var(--photo-control);
+    padding: 0.5rem 0.875rem;
+    color: var(--on-photo);
+    font-size: var(--text-footnote);
+    font-weight: 600;
+    text-align: center;
+    pointer-events: none;
+  }
+
+  /* The photo below its layers: stronger than they are, as it carries them. */
+  .photo-foundation {
+    display: flex;
+    width: 100%;
+    height: 2.75rem;
+    flex: none;
+    align-items: center;
+    gap: 0.625rem;
+    overflow: hidden;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-item);
+    background-color: var(--surface-muted);
+    padding-right: 0.75rem;
+    color: var(--text);
+    text-align: left;
+  }
+
+  .photo-foundation[aria-pressed='true'] {
+    border-color: var(--text);
+    box-shadow: inset 0 0 0 1px var(--text);
+  }
+
+  .photo-foundation:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  .photo-foundation__picture {
+    width: 3.75rem;
+    height: 100%;
+    flex: none;
+    overflow: hidden;
+  }
+
+  /* A slider with its name and its value beside it, where the height is scarce. */
+  .slider-line {
+    display: grid;
+    height: 1.75rem;
+    align-items: center;
+    column-gap: 0.5rem;
+    grid-template-columns: 5rem minmax(0, 1fr) 4.25rem;
+    font-size: var(--text-caption);
+  }
+
+  .slider-line > :last-child {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  @media (pointer: coarse) {
+    .slider-line {
+      height: var(--spacing-control);
+    }
+  }
+
+  /* Three such lines for the chosen tool of a layer. The last one keeps its place. */
+  .layer-controls {
+    display: flex;
+    height: 5.25rem;
+    flex-direction: column;
+    gap: 0;
+    overflow: hidden;
+  }
+
+  .layer-controls__last {
+    margin-top: auto;
+  }
+
+  /* As high as all tools for a mask, so that nothing below moves when they are gone. */
+  .layer-tools-placeholder {
+    display: flex;
+    height: 11rem;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    padding: 0 1rem;
+    text-align: center;
+  }
+
+  /* The layers above the photo. They scroll, however many there are. */
+  .layer-list {
+    height: 5.5rem;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+  }
+
+  @media (pointer: coarse) {
+    .layer-controls {
+      height: 8.25rem;
+    }
+
+    .layer-tools-placeholder {
+      height: 14.5rem;
+    }
+
+    .layer-list {
+      height: 6.75rem;
+    }
+
+    .photo-foundation {
+      height: 3.25rem;
+    }
+  }
+
+  /* An icon with its name below, for tools that stand side by side. */
+  .tool-button {
+    display: flex;
+    min-width: 0;
+    min-height: var(--spacing-control);
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.125rem;
+    border-radius: var(--radius-item);
+    padding: 0.25rem;
+    color: var(--text);
+    font-size: var(--text-caption2);
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .tool-button:hover:not(:disabled) {
+    background-color: var(--surface-hover);
+  }
+
+  .tool-button[aria-pressed='true'] {
+    background-color: var(--surface-muted);
+    box-shadow: inset 0 0 0 1px var(--text);
+  }
+
+  .tool-button:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  .tool-button:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
   /* Hangs below its button. `Popover.tsx` measures where that is. */
   .popover {
     position: absolute;
@@ -759,6 +938,16 @@
     background: linear-gradient(135deg, var(--surface) 50%, transparent 50%);
     content: '';
     rotate: 45deg;
+  }
+
+  .popover[data-above] {
+    transform-origin: var(--popover-point, 50%) 100%;
+  }
+
+  .popover[data-above]::before {
+    top: auto;
+    bottom: -0.4375rem;
+    rotate: 225deg;
   }
 
   .popover__content {

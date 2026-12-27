@@ -86,7 +86,7 @@ function ToolButtons({ title, changed }: { title: string; changed: boolean }) {
   )
 }
 
-function EyeIcon({ closed }: { closed: boolean }) {
+export function EyeIcon({ closed }: { closed: boolean }) {
   return (
     <svg
       viewBox="0 0 24 24"

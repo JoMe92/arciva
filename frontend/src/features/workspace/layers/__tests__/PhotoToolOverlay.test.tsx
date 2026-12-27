@@ -1,9 +1,10 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { createDefaultQuickFixState } from '../../quickFixState'
+import { createDefaultQuickFixState, createLayerLook } from '../../quickFixState'
 import type { PhotoMap } from '../photoMap'
 import { PhotoToolOverlay } from '../PhotoToolOverlay'
-import type { Repair } from '../types'
+import { createMaskPart } from '../layerState'
+import type { MaskPart, Repair } from '../types'
 import type { LocalEdits } from '../useLocalEdits'
 
 vi.mock('../MaskShade', () => ({ MaskShade: () => null }))
@@ -154,5 +155,49 @@ describe('work at the photo', () => {
   it('announces the end', () => {
     show({ outcome: 'cancelled' })
     expect(screen.getByRole('status')).toHaveTextContent('Cancelled. The photo is as it was.')
+  })
+})
+
+describe('what to do on the photo', () => {
+  const show = (mask: MaskPart[], values: object = {}) => {
+    const layer = { id: 'l', name: 'l', enabled: true, opacity: 1, look: createLayerLook(), mask }
+    const local = {
+      tool: { type: 'mask', part: 0 },
+      brush: { size: 0.5, softness: 0.5, opacity: 1 },
+      ...{ layer, points: [], works: [], step: null, failure: null, outcome: null },
+      ...values,
+    }
+    return render(
+      <PhotoToolOverlay
+        map={map}
+        state={{ ...createDefaultQuickFixState(), layers: [layer] }}
+        width={400}
+        height={300}
+        adjustments={null}
+        source={{ url: '/photo', assetId: 'a' }}
+        local={local as unknown as LocalEdits}
+        viewer={{ left: 0, top: 0, right: 400, bottom: 300 }}
+        adjusting={false}
+      />
+    )
+  }
+  const hint = () => screen.queryByTestId('tool-hint')?.textContent ?? null
+
+  it('is said until it has been done once', () => {
+    const { unmount } = show([createMaskPart('linear')])
+    expect(hint()).toBe('Drag the points to place the gradient.')
+    unmount()
+    show([{ ...createMaskPart('linear'), from: [0.1, 0.1] } as MaskPart])
+    expect(hint()).toBeNull()
+  })
+
+  it('says what a tap does, but not while something is worked on', () => {
+    const background = { type: 'object', op: null, background: true }
+    const { unmount } = show([], { tool: background })
+    expect(hint()).toBe('Tap the object. Everything around it gets edited.')
+    unmount()
+    const place = { point: [0.5, 0.5] }
+    show([], { tool: background, works: [{ id: 1, title: 'Finding…', place, since: null }] })
+    expect(hint()).toBeNull()
   })
 })

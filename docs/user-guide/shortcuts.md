@@ -79,9 +79,9 @@ While a layer is chosen, its mask has keys of its own. To see the photo without 
 | Key | Effect |
 | --- | --- |
 | `B` | Brush |
-| `E` | Eraser |
-| `Alt` (hold) | The other one of brush and eraser |
-| `M` | Show the mask always, while painting, or never |
+| `E` | Brush that removes |
+| `Alt` (hold) | Change between adding and removing |
+| `M` | Show or hide the mask |
 | `[` / `]` | Smaller / larger brush, also for repairs |
 
 While a mask or a repair is being made, `Esc` puts the tool away.

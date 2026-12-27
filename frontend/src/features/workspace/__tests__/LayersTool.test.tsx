@@ -10,6 +10,7 @@ import type { Layer } from '../layers/types'
 vi.mock('../worker/client', () => ({
   renderLayerMask: async () => ({ width: 1, height: 1, data: new Uint8Array(1) }),
 }))
+vi.mock('../components/LookPreview', () => ({ LookPreview: () => null }))
 vi.mock('../components/LooksTool', () => ({ LooksTool: () => null }))
 
 const layer = (name: string, change: Partial<Layer> = {}): Layer => ({
@@ -27,7 +28,7 @@ const onNotice = vi.fn()
 /** What the page has now. */
 const now = {} as { state: QuickFixState; local: LocalEdits }
 
-function Page({ layers }: { layers: Layer[] }) {
+function Page({ layers, compact }: { layers: Layer[]; compact?: boolean }) {
   const [saved, setSaved] = useState(() => ({ ...createDefaultQuickFixState(), layers }))
   const [source] = useState({ url: '/photo', assetId: 'a' })
   const [onLive] = useState(() => () => undefined)
@@ -36,6 +37,7 @@ function Page({ layers }: { layers: Layer[] }) {
   useEffect(() => void Object.assign(now, { state: saved, local: edits }))
   return (
     <QuickFixPanel
+      compact={compact}
       hasSelection
       selectionCount={1}
       cropping={false}
@@ -67,14 +69,120 @@ beforeEach(() => {
   onNotice.mockReset()
 })
 
-it('makes an empty layer at once, and the brush is ready', () => {
+const newLayer = (name: RegExp) => {
+  fireEvent.click(screen.getByRole('button', { name: 'New layer' }))
+  const choice = screen.getByRole('dialog', { name: 'What do you want to edit?' })
+  fireEvent.click(within(choice).getByRole('button', { name }))
+}
+const photo = () => screen.getByTestId('photo-foundation')
+
+it('asks what to edit, and the tool for it is ready', () => {
   render(<Page layers={[]} />)
-  fireEvent.click(screen.getByRole('button', { name: 'New layer with the brush' }))
+  fireEvent.click(screen.getByRole('button', { name: 'New layer' }))
+  const choice = screen.getByRole('dialog', { name: 'What do you want to edit?' })
+  expect(
+    within(choice)
+      .getAllByRole('listitem')
+      .map(({ textContent }) => textContent)
+  ).toEqual([
+    expect.stringMatching(/^Object/),
+    expect.stringMatching(/^Background/),
+    expect.stringMatching(/^Brush/),
+    expect.stringMatching(/^Gradient/),
+    expect.stringMatching(/^Circle/),
+    expect.stringMatching(/^Brightness/),
+    expect.stringMatching(/^Color/),
+    expect.stringMatching(/^Whole photo/),
+  ])
+  fireEvent.click(within(choice).getByRole('button', { name: /^Brush/ }))
   expect(now.state.layers).toMatchObject([{ mask: [{ type: 'brush', strokes: [] }] }])
   expect(tool('Brush')).toHaveAttribute('aria-pressed', 'true')
   // Another tool takes the place of the brush that has painted nothing.
-  fireEvent.click(tool('Linear gradient'))
+  fireEvent.click(tool('Gradient'))
   expect(now.state.layers[0].mask.map(({ type }) => type)).toEqual(['linear'])
+
+  newLayer(/^Whole photo/)
+  expect(now.state.layers[1]).toMatchObject({ name: 'Whole photo', mask: [] })
+  expect(now.local.tool).toBeNull()
+})
+
+it('waits for a tap before there is a layer for an object', () => {
+  render(<Page layers={[]} />)
+  newLayer(/^Background/)
+  expect(now.state.layers).toEqual([])
+  expect(now.local.tool).toMatchObject({ type: 'object', background: true })
+  expect(screen.getByText(/Everything around it gets edited/)).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  expect(now.local.tool).toBeNull()
+})
+
+it('has the photo below the layers, which cannot be moved, hidden or deleted', () => {
+  render(<Page layers={[layer('Sky')]} />)
+  expect(within(list()).getAllByRole('listitem')).toHaveLength(1)
+  expect(list().compareDocumentPosition(photo())).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  expect(photo()).toHaveTextContent('Photo')
+  expect(photo()).toHaveTextContent('No changes')
+  expect(screen.queryByRole('button', { name: /^(Actions for|Move) Photo/ })).toBeNull()
+  expect(photo()).toHaveAttribute('aria-pressed', 'true')
+  choose('Sky')
+  expect(photo()).toHaveAttribute('aria-pressed', 'false')
+})
+
+it('takes away with any tool, and has no list of areas in the way', () => {
+  const sky = layer('Sky', { mask: [{ type: 'linear', from: [0, 0], to: [0, 1] }] })
+  render(<Page layers={[sky]} />)
+  choose('Sky')
+  expect(screen.queryByRole('list', { name: 'Areas of the mask' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
+  expect(screen.getByText('Choose the tool that takes away.')).toBeInTheDocument()
+  fireEvent.click(tool('Circle'))
+  expect(now.state.layers[0].mask).toMatchObject([
+    { type: 'linear' },
+    { type: 'radial', op: 'subtract' },
+  ])
+  fireEvent.click(screen.getByRole('button', { name: 'More for the mask' }))
+  const areas = screen.getByRole('list', { name: 'Areas of the mask' })
+  expect(within(areas).getAllByRole('listitem')).toHaveLength(2)
+  const other = screen.getByRole('group', { name: 'Only where another area is as well' })
+  fireEvent.click(within(other).getByRole('button', { name: 'Brightness' }))
+  expect(now.state.layers[0].mask[2]).toMatchObject({ type: 'luma', op: 'intersect' })
+})
+
+it('shows the list or the tools of a layer on a phone, which has no room for both', () => {
+  render(<Page compact layers={[layer('Sky')]} />)
+  fireEvent.click(screen.getByRole('tab', { name: /^Local/ }))
+  const tools = screen.getByRole('group', { name: 'Tools' })
+  fireEvent.click(within(tools).getByRole('button', { name: /^Layers/ }))
+  expect(screen.queryByRole('group', { name: 'Mask tools' })).toBeNull()
+  choose('Sky')
+  expect(screen.queryByRole('list', { name: 'Layers' })).toBeNull()
+  expect(tool('Brush')).toBeInTheDocument()
+  // The layer is named above its tools already.
+  expect(screen.queryByText(/^Editing/)).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Back to the layers' }))
+  expect(now.local.layer?.name).toBe('Sky')
+  choose('Sky')
+  expect(tool('Brush')).toBeInTheDocument()
+
+  // Only the panel moves, or the photo would be gone.
+  const page = vi.fn()
+  Element.prototype.scrollIntoView = page
+  fireEvent.click(screen.getByRole('button', { name: 'More' }))
+  expect(screen.getByText('When to show the mask')).toBeInTheDocument()
+  expect(page).not.toHaveBeenCalled()
+})
+
+it('shows and hides the mask with a button in words', () => {
+  render(<Page layers={[layer('Sky', { mask: [{ type: 'brush', strokes: [] }] })]} />)
+  choose('Sky')
+  const button = screen.getByRole('button', { name: 'Show mask' })
+  expect(button).toHaveAttribute('aria-pressed', 'false')
+  fireEvent.click(button)
+  expect(now.local.showMask).toBe(true)
+  // It stays hidden while painting, until it is wanted again.
+  fireEvent.click(button)
+  act(() => now.local.changePart(0, { type: 'brush', strokes: [] }))
+  expect(now.local.showMask).toBe(false)
 })
 
 it('keeps a layer chosen until the photo is', () => {
@@ -87,7 +195,7 @@ it('keeps a layer chosen until the photo is', () => {
   const vignette = screen.getByRole('region', { name: 'Vignette' })
   expect(vignette).toHaveTextContent('Only for the whole photo')
   expect(within(vignette).queryByRole('button')).not.toBeInTheDocument()
-  choose('Photo')
+  fireEvent.click(photo())
   expect(now.local.layer).toBeNull()
   expect(screen.getByRole('button', { name: 'Vignette' })).toBeInTheDocument()
 })
@@ -127,7 +235,7 @@ it('changes the whole mask in the menu of a layer', () => {
   expect(now.state.layers[0].mask).toMatchObject([{ type: 'brush', strokes: [] }])
   fromMenu('Sky', 'Copy mask from…')
   fireEvent.click(
-    within(screen.getByRole('group', { name: 'Copy mask from' })).getByRole('button', {
+    within(screen.getByRole('list', { name: 'Copy mask from' })).getByRole('button', {
       name: 'Sea',
     })
   )
@@ -136,10 +244,7 @@ it('changes the whole mask in the menu of a layer', () => {
 
 it('says that a layer is gone, so that it can come back', () => {
   render(<Page layers={[layer('Sky')]} />)
-  const bin = () => within(list().parentElement!).getByRole('button', { name: 'Delete layer' })
-  expect(bin()).toBeDisabled()
-  choose('Sky')
-  fireEvent.click(bin())
+  fromMenu('Sky', 'Delete layer')
   expect(now.state.layers).toEqual([])
   expect(onDeleted).toHaveBeenCalledWith('Layer deleted.', undefined)
 })
@@ -156,18 +261,20 @@ it('has keys for the mask only while a layer is chosen', () => {
   press('e')
   // On a filled layer, the eraser makes a hole.
   expect(now.state.layers[0].mask).toMatchObject([{ type: 'brush', op: 'subtract' }])
-  expect(tool('Eraser')).toHaveAttribute('aria-pressed', 'true')
-  press('Alt')
+  const removes = () => screen.getByRole('button', { name: 'Remove' })
   expect(tool('Brush')).toHaveAttribute('aria-pressed', 'true')
+  expect(removes()).toHaveAttribute('aria-pressed', 'true')
+  press('Alt')
+  expect(removes()).toHaveAttribute('aria-pressed', 'false')
   act(() => void fireEvent.keyUp(document.body, { key: 'Alt' }))
-  expect(tool('Eraser')).toHaveAttribute('aria-pressed', 'true')
+  expect(removes()).toHaveAttribute('aria-pressed', 'true')
 
   const size = now.local.brush.size
   press(']')
   expect(now.local.brush.size).toBeGreaterThan(size)
   expect(now.local.showMask).toBe(true)
   press('m')
-  expect(onNotice).toHaveBeenLastCalledWith('The mask is not shown.')
+  expect(onNotice).toHaveBeenLastCalledWith('The mask is hidden.')
   expect(now.local.showMask).toBe(false)
   expect(page).toHaveBeenCalledTimes(1)
   window.removeEventListener('keydown', page)

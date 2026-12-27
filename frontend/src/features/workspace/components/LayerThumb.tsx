@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { memo, useEffect, useRef } from 'react'
 import { renderedPayload, type QuickFixState } from '../quickFixState'
 import type { MaskPart } from '../layers/types'
 import { renderLayerMask, type PhotoSource } from '../worker/client'
@@ -8,8 +8,11 @@ const EDGE = 64
 /** They depend on what the photo shows, not only on its frame. */
 const readsPhoto = (part: MaskPart) => part.type === 'luma' || part.type === 'color'
 
-/** A small picture of the mask, white where the layer applies. */
-export function LayerThumb({
+/**
+ * A small picture of the mask, white where the layer applies. Comparing long strokes takes time,
+ * so it is not done again for every movement of the brush.
+ */
+export const LayerThumb = memo(function LayerThumb({
   source,
   state,
   index,
@@ -77,4 +80,4 @@ export function LayerThumb({
       )}
     </span>
   )
-}
+})

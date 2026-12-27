@@ -93,6 +93,10 @@ All of them have a visible focus, a pressed state and a disabled state. Keep the
 
 **Link:** what opens a page is an `<a>` or `Link`, also if it looks like a button.
 
+### Tool button
+
+`.tool-button`: an icon with its name below, for tools that stand side by side, with `aria-pressed` for the chosen one. The name is always there, not only below the mouse: on a phone there is no mouse, and an icon alone has to be guessed. At least 44 px high.
+
 ## Fields
 
 `Field.tsx` for everything that is written or chosen from a selection list. From top to bottom: the label, the control, a hint, an error. It sets `.field-label`, `.field`, `.field-hint` and `.field-error`, and connects them for screen readers with `aria-describedby` and `aria-invalid`.
@@ -170,6 +174,8 @@ They only choose, and nothing opens. What starts something at once is an [action
 - No row looks chosen: under the pointer it only gets `--surface-hover`, and the focus ring lies inside.
 - For one main action and "Cancel", use buttons.
 
+With `tiles`, more than five of them stand in two columns without an arrow, such as the ways to begin a layer in `NewLayer.tsx`.
+
 ## Drop area
 
 `.drop-area` shows where files can be dropped: a dashed line in `--text-muted`, an icon and a sentence. While files are held above it, it has `data-over`, which fills it, and says what happens: "Drop to add the photos". It is only there with a mouse, and never the only way.
@@ -183,6 +189,8 @@ They only choose, and nothing opens. What starts something at once is an [action
 - Give the value a unit where there is one, through `format`.
 - On touch screens the area is 44 px high; the panel has the class `.touch-panel`, and in a dialog a `div` around the sliders.
 - In a form, `initial` is the usual value, to which it resets, and `onChange` rounds to what can be saved.
+
+With `inline`, the name, the slider and the value are in one line (`.slider-line`), where the height is scarce, as for the mask of a layer. On a touch screen the line is still 44 px high.
 
 ## Color wheel and swatch
 
@@ -281,7 +289,7 @@ Both are a sheet at the bottom on a phone. [When to use a dialog](patterns.md#di
 
 ## Popover
 
-`Popover.tsx`, with `.popover`: more about what its button shows, such as the ring of an import. It hangs below the button and points at it, on a phone as well.
+`Popover.tsx`, with `.popover`: more about what its button shows, such as the ring of an import. It hangs below the button and points at it, on a phone as well. Near the bottom of the window, where it would have less than 320 px, it opens above the button.
 
 - It opens on request only, never by itself.
 - Escape and a press beside it close it, and the focus goes back to its button. When the page changes, it is closed.
@@ -409,10 +417,12 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 
 ## Stack of layers
 
-`LayersTool.tsx`, pinned above the tools of the edit panel. A header with the actions that always work, the opacity of the chosen layer, the list, and below it the tools for its mask (`MaskTools.tsx`).
+`LayersTool.tsx`, pinned above the tools of the edit panel: a header with "New layer" (`NewLayer.tsx`), the list, the photo as the foundation (`PhotoFoundation.tsx`, `.photo-foundation`), and the tools for the mask (`MaskTools.tsx`).
 
+- Its parts have a constant height: `.layer-list`, `.layer-controls` with three lines, and `.layer-tools-placeholder` as long as there is no mask to change. So nothing below moves.
+- `.photo-hint` says on the photo what to do there. It takes no clicks and goes with the first step.
 - A click only chooses. What brings the user back to the whole photo is a row of its own.
-- The tick of a row shows and hides the layer at once. It is the only checkbox in the tools for editing that is not a `SwitchRow`: a switch in every row would leave no room for the name.
+- The eye of a row shows and hides the layer at once. It is the only checkbox in the tools for editing that is not a `SwitchRow`: a switch in every row would leave no room for the name.
 - A row is sorted by its handle, with the arrow keys on it, or in its menu. Its name is changed with a double click or in the menu.
 - What cannot change a layer stays in its place in gray and says why (`wholePhotoOnly` of `QuickFixGroup`). What can has an edge in `--primary`.
 

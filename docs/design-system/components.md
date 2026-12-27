@@ -391,6 +391,10 @@ Changes of photos go through `shared/saving/outbox.ts`, which keeps them on the 
 - A row is sorted by its handle, with the arrow keys on it, or in its menu. Its name is changed with a double click or in the menu.
 - What cannot change a layer stays in its place in gray and says why (`wholePhotoOnly` of `QuickFixGroup`). What can has an edge in `--primary`.
 
+## Samples of grain
+
+`GrainFilms.tsx`. Chips choose the kind of film, and each tile shows a film on the photo of the user, with its name below. Such a sample shows one pixel of the photo for each pixel of the screen and is cut at its edges, never made smaller: grain that is made smaller is another grain. The part of the photo is there at once, and the grain follows tile by tile, so nothing moves (FB-4). `JudgeHint` below says that grain is judged at 100 %, and its button leads there.
+
 ## Assistant
 
 `AgentPanel.tsx`, on every page. Below 1024 px it is a sheet at the bottom, above it a column on the right that `ResizeHandle.tsx` makes up to half of the screen wide. From 1280 px on, the page makes room for it. On every screen it can fill the whole screen, where it is a dialog and its content is at most 48 rem wide (`.agent-column`).

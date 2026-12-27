@@ -45,7 +45,7 @@ Scans of negatives and slides have one more tool, **Film development**, which co
 | **Color Grading** | A colour for the dark, the middle and the bright tones, or for all, chosen on a colour wheel. |
 | **Split Toning** | One colour for the shadows and one for the highlights. Only for photos that have it from before, because **Color Grading** does the same and more. |
 | **Detail & Denoise** | Sharpening, on request only at edges, texture (below 0 it smooths skin), clarity (below 0 it softens the photo), dehaze, noise reduction for brightness and colour, and removing purple and green fringes at edges. |
-| **Grain** | Film grain: amount, and fine, medium or coarse. |
+| **Grain** | The grain of a film. See [Film grain](#film-grain). |
 | **Vignette** | Darker or lighter corners: amount, midpoint, roundness, feather. |
 | **Geometry** | Correct leaning lines and the distortion of a lens. |
 | **Versions** | Several developments of the same photo, each with a name. See [Versions of a photo](#versions-of-a-photo). |
@@ -74,6 +74,27 @@ For a post or a story, turn the frame with the button at the end of the list: th
 ![The tool Curves](images/tool-curves.webp "Curves") ![The tool HSL](images/tool-hsl.webp "HSL") ![The tool for colour grading](images/tool-grading.webp "Colour grading")
 
 ![The tool Looks](images/tool-looks.webp "Looks") ![The tool Detail](images/tool-detail.webp "Detail") ![The tool Vignette](images/tool-effects.webp "Vignette")
+
+## Film grain
+
+**Detail → Grain** gives a photo the grain of a film. Choose a kind of film first: **Black & White**, **Color negative**, **Slide** or **Cinema**. Each film is shown on a small part of your own photo at 100 %, in the way it looks after a tap. **None** takes the grain away.
+
+| Setting | What it does |
+| --- | --- |
+| **Amount** | How strong the grain is. |
+| **Size** | How large it is, compared with that of the film. |
+| **Roughness** | From even to uneven, with clumps. Under **More**, like all below. |
+| **Film format** | 35 mm, medium or large. On a larger film, the same grain is smaller in the photo. |
+| **Color share** | From gray grain to grain in many colours. |
+| **Shadows**, **Midtones**, **Highlights** | How much grain these tones get. |
+
+- **Judge grain at 100 %.** The whole photo on the screen is much smaller than it really is, and shows only a little of a fine grain. **Show at 100%** zooms there.
+- The grain belongs to the photo and not to its size: the preview, the zoomed photo and the export show the same grain. If you crop a photo, its grain becomes larger, as with film.
+- Each photo has a pattern of its own. It keeps it when you paste the edits of another photo.
+- If the grain comes from a look, the tool says so. What you choose there takes its place.
+- **Simple** is the grain from before, fine, medium or coarse. Its size counts in pixels, so a large export looks finer than the preview. Photos that have it do not change.
+
+The names say what kind of film is meant. They follow no product, because none was measured.
 
 ## Change a single colour
 

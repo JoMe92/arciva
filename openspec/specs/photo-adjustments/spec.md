@@ -218,6 +218,37 @@ Edits SHALL be able to hold a look as a step of its own with a strength, the cor
 - **WHEN** the look of a photo uses a lookup table that was deleted
 - **THEN** the table is kept, and backups of the project contain it
 
+### Requirement: Grain of a film
+A user SHALL be able to give a photo the grain of a kind of film, chosen by its name from groups: black and white, color negative, slide and cinema. The names SHALL NOT be those of products as long as none was measured. Each film SHALL be shown on a part of the user's own photo at 100 %, exactly as a tap on it gives, and the preview SHALL NOT wait for these pictures. Strength and size SHALL be offered at once; roughness, film format, color share, shadows, midtones and highlights only for grain of a film. The simple grain in three sizes SHALL stay, and photos that have it SHALL look as before.
+
+#### Scenario: Same grain everywhere
+- **WHEN** a photo with the grain of a film is shown as a thumbnail, as a preview and zoomed in, and is exported
+- **THEN** all of them have the same grain at the same place, and a smaller picture shows as much of it as if the export was made smaller
+
+#### Scenario: Crop
+- **WHEN** a user crops a photo with the grain of a film to its half
+- **THEN** the grain is twice as large in the finished photo, as with film
+
+#### Scenario: Judge the grain
+- **WHEN** a user opens the grain while the whole photo is shown
+- **THEN** a hint says that grain is judged at 100 %, and a button beside it zooms there
+
+#### Scenario: Another film while zoomed in
+- **WHEN** a user changes the grain of a film while the photo is shown at 100 %
+- **THEN** the server puts it on the visible part only, and does not render the whole photo again
+
+#### Scenario: Each photo has its own pattern
+- **WHEN** the grain of a photo is copied to three others
+- **THEN** all have the same film, but none has its grains at the places of another, and a photo that had a pattern keeps it
+
+#### Scenario: Grain of a look
+- **WHEN** a photo has no grain of its own, and its look brings one
+- **THEN** the tool names the look and its grain, a film or "None" chosen here takes its place, and one button brings the grain of the look back
+
+#### Scenario: Photo from before
+- **WHEN** a photo with fine, medium or coarse grain from an earlier version is opened or exported
+- **THEN** each pixel is as before, and the tool shows this size under "Simple"
+
 ### Requirement: Versions
 A user SHALL be able to keep all edits of a photo, with crop, geometry, repairs and layers, as a named version, bring it back and delete it. Versions belong to the photo in one project and MUST NOT be reachable by others. The original file is not changed or copied.
 

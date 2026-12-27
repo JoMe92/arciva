@@ -31,8 +31,8 @@ Each part is a pull request of its own.
 - [ ] F.2 Lines on the photo, "Auto", crop without empty corners
 
 ## G. Grain
-- [ ] G.1 Renderer: profiles, size by the picture
-- [ ] G.2 Library of profiles
+- [x] G.1 Renderer: profiles, size by the picture
+- [x] G.2 Library of profiles
 
 ## Whole application
 - [ ] H.1 Rules in the design system

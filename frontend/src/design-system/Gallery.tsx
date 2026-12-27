@@ -15,6 +15,7 @@ import NoticeBar from '../components/NoticeBar'
 import OptionCards from '../components/OptionCards'
 import { OverflowMenu } from '../components/OverflowMenu'
 import ProgressState from '../components/ProgressState'
+import { PhotoArea } from '../shared/components/GridPicture'
 import ProjectTile, { ProjectTileSkeleton } from '../components/ProjectTile'
 import Section from '../components/Section'
 import SectionNav from '../components/SectionNav'
@@ -797,6 +798,11 @@ function Photos() {
           menuItems={[]}
         />
         <ProjectTileSkeleton />
+        {[1.5, 0.75].map((ratio) => (
+          <div key={ratio} className="relative aspect-square border border-border bg-surface-muted">
+            <PhotoArea ratio={ratio} />
+          </div>
+        ))}
         <div className="col-span-2 overflow-hidden rounded-card border border-border">
           <CullingBar
             value={culling}

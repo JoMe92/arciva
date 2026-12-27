@@ -165,7 +165,7 @@ const mixOf = (
 
 /** Like a colored glass in front of the lens: its own color becomes brighter, the opposite darker. */
 const FILTERS: { value: string; label: string; mix: Mix }[] = [
-  { value: 'none', label: t('None ¦ filter'), mix: mixOf(0, 0, 0, 0, 0, 0, 0, 0) },
+  { value: 'none', label: t('None', undefined, 'filter'), mix: mixOf(0, 0, 0, 0, 0, 0, 0, 0) },
   { value: 'yellow', label: t('Yellow'), mix: mixOf(0.1, 0.15, 0.2, 0.1, -0.15, -0.35, -0.2, 0) },
   {
     value: 'orange',

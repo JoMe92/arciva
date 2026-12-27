@@ -18,7 +18,9 @@ function renderTool(edit?: (state: QuickFixState) => void) {
   edit?.(state)
   const onApply = vi.fn()
   render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
       <LooksTool state={state} disabled={false} onApply={onApply} />
     </QueryClientProvider>
   )
@@ -43,7 +45,7 @@ describe('LooksTool', () => {
     fireEvent.click(button)
     expect(onApply.mock.calls[0][0].color.temperature).toBe(0.4)
     fireEvent.click(screen.getByRole('button', { name: 'Mono' }))
-    expect(onApply.mock.calls[1][0].color.saturation).toBe(-1)
+    expect(onApply.mock.calls[1][0].blackWhite.enabled).toBe(true)
   })
 
   it('saves the edits without the crop', async () => {

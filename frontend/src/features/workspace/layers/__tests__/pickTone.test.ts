@@ -63,6 +63,7 @@ describe('what a tone goes through before', () => {
     expect(blue.curves.blue.points).toHaveLength(2)
     const light = before({ group: 'curves', channel: 'luminance' }).curves
     expect(light.intensity).toBe(0.5)
-    expect([light.blue.points.length, light.luminance.points.length]).toEqual([3, 2])
+    expect(light.blue.points).toHaveLength(3)
+    expect(light).not.toHaveProperty('luminance')
   })
 })

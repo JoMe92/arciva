@@ -562,10 +562,6 @@ const texts: Texts = {
     'Angleichen macht ähnliche Farben einheitlicher, zum Beispiel bei roten Flecken auf der Haut.',
   'Remove this color': 'Diese Farbe entfernen',
   // features/workspace/components/ToneDroppers.tsx, for the levels and curves
-  'Choose a place in the photo that should be black.':
-    'Wähle eine Stelle im Foto, die schwarz sein soll.',
-  'Choose a place in the photo that should be white.':
-    'Wähle eine Stelle im Foto, die weiß sein soll.',
   'Pick a tone in the photo': 'Ton im Foto wählen',
   'Choose a place. Its tone becomes a point on the curve that you can drag.':
     'Wähle eine Stelle. Ihr Ton wird ein Punkt auf der Kurve, den du ziehen kannst.',

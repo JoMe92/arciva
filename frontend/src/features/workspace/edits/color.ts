@@ -226,7 +226,7 @@ export function blackWhiteToPayload(state: QuickFixBlackWhiteState) {
   return {
     blackWhite: {
       ...mix,
-      aside: { ...amounts, ...hslToPayload(hsl), ...pointColorsToPayload(pointColors) },
+      aside: { ...amounts, hsl, ...pointColorsToPayload(pointColors) },
     },
   }
 }

@@ -43,7 +43,7 @@ export const TOOLS: EditTool[] = [
     tab: 'color',
     group: 'blackWhite',
     title: t('Black & White'),
-    label: t('Mix ¦ of colors'),
+    label: t('Mix', undefined, 'of colors'),
     only: 'gray',
   },
   { tab: 'color', group: 'profile', title: t('Profile'), label: t('Profile') },

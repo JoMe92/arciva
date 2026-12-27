@@ -16,7 +16,7 @@ Each part is a pull request of its own.
 - [ ] B.3 Objects: tapping adds or takes away
 
 ## C. Color wheels
-- [ ] C.1 Four wheels at once, with keys
+- [x] C.1 Four wheels at once, with keys
 
 ## D. Looks
 - [ ] D.1 Renderer: look as a step

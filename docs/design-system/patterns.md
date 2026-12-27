@@ -140,6 +140,9 @@ Who sends a message trusts that it arrives, and goes on. Arciva works the same w
 | Edit all (of the selected photos) | Batch |
 | Selection (what a client has chosen) | Choices, feedback |
 | Clear filters, and "Clear all" in the bar of the active filters | Reset filters |
+| Previous photo, Next photo | Previous image |
+| Change capture date | Change date |
+| Archive, Unarchive | Move back to the projects |
 | Keep (in a question before deleting) | Keep it, No |
 | Selected, "12 selected" | Marked, chosen |
 

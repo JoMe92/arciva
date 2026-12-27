@@ -352,7 +352,7 @@ export default function ProjectIndex({ archiveMode = false }: { archiveMode?: bo
     },
     {
       key: 'archive',
-      label: archiveMode ? say('Move back to the projects') : say('Archive', undefined, 'put away'),
+      label: archiveMode ? say('Unarchive') : say('Archive', undefined, 'put away'),
       icon: <ArchiveIcon className="h-5 w-5" />,
       onSelect: () => (archiveMode ? onUnarchive(project.id) : onArchive(project.id)),
     },

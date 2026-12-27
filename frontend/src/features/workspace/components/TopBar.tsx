@@ -335,7 +335,7 @@ export function TopBar({
           {
             key: 'stack',
             separated: true,
-            label: t('Stack RAW pairs'),
+            label: t('Stack RAW and JPEG pairs'),
             icon: <StackIcon className="h-5 w-5" />,
             onSelect: () => onToggleStackPairs(!stackPairsEnabled),
             disabled: stackTogglePending,

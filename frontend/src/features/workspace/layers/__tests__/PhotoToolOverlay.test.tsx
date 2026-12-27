@@ -129,8 +129,12 @@ describe('work at the photo', () => {
 
   it('keeps the place marked and says beside it what happens, with "Cancel"', () => {
     const { local, touched } = show({ works: [work, { ...work, id: 2 }] })
-    expect(screen.getByTestId('work-place')).toHaveClass('work-place')
-    expect(screen.getByTestId('work-place').querySelectorAll('path')).toHaveLength(2)
+    const places = screen.getByTestId('work-place')
+    expect(places.querySelectorAll('mask')).toHaveLength(2)
+    // Dark around white, so that it is seen on every photo (KEY-8).
+    expect(places.querySelectorAll('g [stroke="black"]')).toHaveLength(2)
+    // Only the one that runs pulses.
+    expect(places.querySelectorAll('.work-place')).toHaveLength(1)
     expect(screen.getByRole('status')).toHaveTextContent(/^Removing the object…$/)
     expect(screen.getByText('1 more after this')).toBeInTheDocument()
     const cancel = screen.getByRole('button', { name: 'Cancel' })
@@ -146,7 +150,7 @@ describe('work at the photo', () => {
     const again = vi.fn()
     show({ failure: { message: 'Removing did not work.', place: { stroke }, again } })
     expect(screen.getByRole('alert')).toHaveTextContent('Removing did not work.')
-    expect(screen.getByTestId('work-place')).not.toHaveClass('work-place')
+    expect(screen.getByTestId('work-place').querySelector('.work-place')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(again).toHaveBeenCalledOnce()
   })
@@ -154,5 +158,12 @@ describe('work at the photo', () => {
   it('announces the end', () => {
     show({ outcome: 'cancelled' })
     expect(screen.getByRole('status')).toHaveTextContent('Cancelled. The photo is as it was.')
+  })
+
+  it('announces the end also if the next one has the same words', () => {
+    show({ outcome: 'cancelled', works: [work] })
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Cancelled. The photo is as it was. Removing the object…'
+    )
   })
 })

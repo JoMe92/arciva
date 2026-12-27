@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { CloseIcon } from '../features/workspace/components/icons'
+import WarningIcon from '../shared/icons/WarningIcon'
 import { formatPercent } from '../shared/format'
 import { t } from '../shared/i18n'
 
@@ -40,9 +41,10 @@ export function WorkMessage({
 }) {
   const seconds = useSeconds(since)
   return (
-    <div role="group" aria-label={title} className={`${CARD} work-message w-72`}>
-      <div className="flex items-center gap-3">
-        <p className="min-w-0 flex-1 text-headline">
+    <div role="group" aria-label={title} className={`${CARD} work-message @container w-72`}>
+      {/* With large letters, the button goes below, and the words are smaller to cover less. */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <p className="min-w-0 flex-1 basis-36 text-headline @max-[14rem]:text-footnote">
           {title}{' '}
           {seconds ? (
             <span className="whitespace-nowrap font-normal tabular-nums text-text-muted">
@@ -85,8 +87,9 @@ export function WorkFailed({
   return (
     // Wide and low, as a photo on a phone has little height beside the place.
     <div role="alert" className={`${CARD} w-88`}>
-      <div className="flex items-center gap-2">
-        <p className="min-w-0 flex-1 text-body font-semibold">{message}</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <WarningIcon className="h-5 w-5 flex-none text-danger" aria-hidden="true" />
+        <p className="min-w-0 flex-1 basis-24 text-body font-semibold">{message}</p>
         {onRetry ? (
           <button type="button" onClick={onRetry} className="btn btn--secondary btn--compact">
             {t('Try again')}

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type SVGProps } from 'react'
 import { WorkFailed, WorkMessage } from '../../../components/WorkMessage'
 import { besidePlace, shared, type Box } from './besidePlace'
 import { strokePath } from './brush'
@@ -36,23 +36,52 @@ function boxOf(place: WorkPlace, frame: Frame): Box | null {
   }
 }
 
-/** The place itself, which stays marked until the result is there. */
-function Mark({ place, ...frame }: Frame & { place: WorkPlace }) {
+/**
+ * The place itself, which stays marked until the result is there. Its edge is a white line with a
+ * dark one around it, so that it is seen on a white sky as well. Only the area inside pulses, and
+ * only where something is happening.
+ */
+function Mark({ place, running, ...frame }: Frame & { place: WorkPlace; running: boolean }) {
+  const maskId = useId()
   if (place === 'photo') return null
   const { map, width, height } = frame
+  const inside = running ? { className: 'work-place', opacity: 0.55 } : { opacity: 0.15 }
   if ('point' in place) {
     const [cx, cy] = screenOf(frame, ...place.point)
-    return <circle cx={cx} cy={cy} r={POINT} fillOpacity={0.35} fill="white" strokeWidth={2} />
+    const circle = { cx, cy, r: POINT }
+    return (
+      <>
+        <circle {...circle} stroke="black" strokeOpacity={0.8} strokeWidth={6} />
+        <circle {...circle} strokeWidth={2} />
+        <circle {...circle} stroke="none" fill="white" {...inside} />
+      </>
+    )
   }
   const { points, radius } = place.stroke
-  return (
+  const d = strokePath(points, map, width, height)
+  const wide = 2 * radius * map.longEdge(width)
+  const area = { x: -wide, y: -wide, width: width + 2 * wide, height: height + 2 * wide }
+  const line = (strokeWidth: number, more?: SVGProps<SVGPathElement>) => (
     <path
-      d={strokePath(points, map, width, height)}
-      strokeOpacity={0.55}
-      strokeWidth={2 * radius * map.longEdge(width)}
+      d={d}
+      strokeWidth={Math.max(1, strokeWidth)}
       strokeLinecap="round"
       strokeLinejoin="round"
+      {...more}
     />
+  )
+  return (
+    <>
+      <mask id={maskId} maskUnits="userSpaceOnUse" {...area}>
+        <rect {...area} fill="white" stroke="none" />
+        {line(wide - 4, { stroke: 'black' })}
+      </mask>
+      <g mask={`url("#${maskId}")`}>
+        {line(wide + 4, { stroke: 'black', strokeOpacity: 0.8 })}
+        {line(wide)}
+      </g>
+      {line(wide - 4, inside)}
+    </>
   )
 }
 
@@ -92,9 +121,8 @@ export function WorkOnPhoto({
   const hasRoom =
     seen && seen.right - seen.left >= size.width && seen.bottom - seen.top >= size.height
   const at = place && besidePlace(size, boxOf(place, frame), hasRoom ? seen : viewer)
-  const said = current
-    ? current.title
-    : outcome === 'done'
+  const ended =
+    outcome === 'done'
       ? t('Done.')
       : outcome === 'cancelled'
         ? t('Cancelled. The photo is as it was.')
@@ -103,22 +131,23 @@ export function WorkOnPhoto({
     <>
       {/* Always there, as some screen readers only notice a change. */}
       <p role="status" className="sr-only">
-        {said}
+        {/* A new element, as the next one can have the same words. */}
+        <span key={current?.id ?? 'none'}>{[ended, current?.title].filter(Boolean).join(' ')}</span>
       </p>
       {works.length || failed?.place ? (
         <svg
           width={frame.width}
           height={frame.height}
-          className={`pointer-events-none absolute inset-0 overflow-visible ${works.length ? 'work-place' : ''}`}
+          className="pointer-events-none absolute inset-0 overflow-visible"
           fill="none"
           stroke="white"
           aria-hidden="true"
           data-testid="work-place"
         >
           {works.map((work) => (
-            <Mark key={work.id} place={work.place} {...frame} />
+            <Mark key={work.id} place={work.place} running={work === current} {...frame} />
           ))}
-          {failed?.place ? <Mark place={failed.place} {...frame} /> : null}
+          {failed?.place ? <Mark place={failed.place} running={false} {...frame} /> : null}
         </svg>
       ) : null}
       {at ? (

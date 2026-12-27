@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
 from ..constants import VIDEO_FORMATS
-from ..schemas import PhotoSource
+from ..schemas import SourceFilter
 from ..storage import PosixStorage
 from .derivatives import THUMB_VARIANT, file_variant
 from .folders import origin_condition
@@ -127,7 +127,7 @@ async def find_similar(
     db: AsyncSession,
     user_id: UUID,
     storage: PosixStorage,
-    source: PhotoSource | None = None,
+    source: SourceFilter | None = None,
 ) -> list[SimilarGroup]:
     """The newest groups first, and the shots of each in the order they were taken."""
     asset, state = models.Asset, models.MetadataState

@@ -283,10 +283,9 @@ async def test_wrong_changes_are_refused(client, body):
 @pytest.mark.asyncio
 async def test_open_pages_learn_of_a_change(client, add):
     long_ago = datetime.now(timezone.utc) - timedelta(days=9)
-    marked, by_hand, same = [
-        await add(changed_at=long_ago, source=source)
-        for source in (None, None, "phone")
-    ]
+    marked, by_hand = [await add(changed_at=long_ago) for _ in range(2)]
+    known = {"source": "phone", "kind": "photo", "kind_by": "user"}
+    same = await add(changed_at=long_ago, **known)
     since = (datetime.now(timezone.utc) - timedelta(minutes=1)).isoformat()
 
     async def changed():
@@ -416,7 +415,7 @@ async def test_details_say_where_a_photo_comes_from(client, photo):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("source", ["phone", "not-phone"])
+@pytest.mark.parametrize("source", ["phone", "not-phone", "phone:document"])
 async def test_sqlite_reads_no_rows_for_the_filter(database, source):  # noqa: F811
     if database.dialect.name != "sqlite":
         pytest.skip("PostgreSQL keeps large values out of the rows")

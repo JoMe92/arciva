@@ -396,7 +396,9 @@ A phone screen is 1,080 to 1,344 px wide. So:
 | `note` | Shot to remember something for a short time: price tag, parking place, label, serial number | Model of the look |
 | `received` | Picture from a messenger, a download, a meme | Album such as "WhatsApp Images", "Telegram", "Download", no camera in the metadata |
 
-`assets.kind_by` says who found it: `rule`, `model`, `ai` or `user`. A later source replaces an earlier one in this order, and nothing replaces the user.
+`assets.kind_by` says who found it: `rule`, `model`, `ai` or `user`. A later source replaces an earlier one in this order, and nothing replaces the user. Two exceptions: the picture of a letter on the screen is a screenshot, whatever the model sees in it. And of a received picture the model only says whether it is a document. Once it has looked, `kind_by` is `model`, also if the kind stays as it was. So the AI functions know which photos nobody has looked at yet.
+
+A rule that finds nothing stores `photo`. So an empty kind means that nobody has looked, as with photos from before. The user can have these sorted with a button, and can also take back a change by hand: Arciva then finds the kind out again.
 
 **Model of the look.** The recognition keeps a vector for each photo. The same model turns sentences into vectors. So "a photo of a printed document" and a few more sentences can be compared with each photo, on the server, for nothing. It tells them apart well enough (task 7.1). It was measured with 80 generated documents (letters, receipts, slides, whiteboards) and 80 generated notes (price tags, parking signs, labels, slips of paper), laid at an angle on parts of photos, with uneven light, blur and noise, and with 300 free photos. For each kind, the best of 5 to 10 sentences counts:
 
@@ -409,13 +411,15 @@ A phone screen is 1,080 to 1,344 px wide. So:
 
 Documents and notes were mixed up in 3 of 160 cases. So a photo gets the kind `document` or `note` if it wins against "photo" by 0.02, and the better one of the two counts. Generated pictures are easier than real ones, and the sentences name what was generated. So this is a kind that the user can change, and nothing is deleted because of it.
 
+The vectors of the sentences are a file of 31 KB that comes with Arciva (`backend/app/data/kind_sentences.npz`, made by `tools/kind_sentences.py`). So the server does not load the model for words, about 280 MB, for this. A photo gets its kind in the moment in which its look is stored, also if a helper has looked at it.
+
 **Without the AI, kinds need the recognition of things** for documents and notes. It is off at first. Without it and without the AI there are only screenshots and received pictures, by rule, and the app says what would add the rest.
 
 **Films** have a kind by rule only. A screen recording is a screenshot.
 
 **With the AI functions** and the consent for phone photos, the analysis answers the kind in the same request as description and stars. It costs no further request. This is the only way in which a kind is found outside the server.
 
-Kinds are filters of the library as well, and words of the search ("Screenshot", "Dokument").
+Kinds are part of the filter `source`: `phone:screenshot` shows the screenshots of the phone. So they work wherever that filter works: library, map, smart albums, projects and every search. They are also words of the search ("Screenshot", "Dokument"). `no-screenshots-or-documents` hides both and keeps everything else, also the photos of a camera. This choice is remembered on the device. The interface does not remember a kind for the next start, as it does for "Without phone photos".
 
 ## Suggested deletions
 

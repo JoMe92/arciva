@@ -1,3 +1,4 @@
+import type { ImageHubAssetFilters } from './hub'
 import { request } from './request'
 
 export type AiState = {
@@ -162,7 +163,7 @@ export const searchByMeaning = (
   question: string,
   projectId?: string,
   without: string[] = [],
-  source?: 'phone' | 'not-phone'
+  source?: ImageHubAssetFilters['source']
 ) =>
   post<SearchAnswer>('search', {
     question,

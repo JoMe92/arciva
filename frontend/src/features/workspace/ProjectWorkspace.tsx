@@ -120,7 +120,9 @@ import RuleDialog from '../phone/RuleDialog'
 import { useBackup } from '../phone/useBackup'
 import { usePhotoSource } from '../../shared/hooks/usePhotoSource'
 import { useServerCan } from '../../shared/hooks/useServerCan'
-import type { SourceFilter } from '../../shared/sourceFilter'
+import { showsSource, type SourceFilter } from '../../shared/sourceFilter'
+import { usePhotoKind } from '../../shared/hooks/usePhotoKind'
+import PhotoKindDialog from '../../components/modals/PhotoKindDialog'
 import { usePhotoPlaces } from '../../shared/hooks/usePhotoPlaces'
 import { usePhotoTexts } from '../../shared/hooks/usePhotoTexts'
 import { useFilmData } from '../../shared/hooks/useFilmData'
@@ -595,6 +597,7 @@ export function mapAssetToPhoto(item: AssetListItem, existing?: Photo): Photo {
     onPhone: item.on_phone ?? false,
     // Null is an answer too: somebody took the mark back.
     source: item.source === undefined ? existing?.source : item.source,
+    kind: item.kind === undefined ? existing?.kind : item.kind,
     metadataWarnings: Array.isArray(item.metadata_warnings)
       ? item.metadata_warnings
       : (existing?.metadataWarnings ?? []),
@@ -1583,7 +1586,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
               ? showRAW
               : showJPEG
       if (p.exported && !showExports) return false
-      if (source && (p.source === 'phone') !== (source === 'phone')) return false
+      if (!showsSource(source, p)) return false
       const ratingOk = shownStars(p, suggestions) >= minStars
       const pickOk = !onlyPicked || p.picked
       const rejectOk = !hideRejected || !p.rejected
@@ -3056,6 +3059,16 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
             selectedPhotos.length
           )
       : undefined
+  const canKinds = useServerCan('photo-kinds')
+  const changeKind = usePhotoKind({ refresh: refreshAfterDates, notify: setNotice, pushStep })
+  const [sorting, setSorting] = useState<Photo[] | null>(null)
+  const askForKind =
+    canKinds && allFromPhone && possibleFor('details', selectedPhotos)
+      ? () => {
+          setNotice(null)
+          setSorting(selectedPhotos)
+        }
+      : undefined
   const [placing, setPlacing] = useState<Photo[] | null>(null)
   const askForPlace = (list: Photo[]) => {
     setNotice(null)
@@ -3829,6 +3842,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
     onChangeDate: canChangeDetails ? () => askForDate(selectedPhotos) : undefined,
     onChangePlace: canChangeDetails ? () => askForPlace(selectedPhotos) : undefined,
     onToggleSource: acting ? toggleSource : undefined,
+    onChangeKind: acting ? askForKind : undefined,
     fromPhone: allFromPhone,
     onChangeTexts: canChangeDetails ? () => askForTexts(selectedPhotos) : undefined,
     onChangeFilmData:
@@ -4310,6 +4324,7 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
               onChangeDate: canChangeDetails ? () => askForDate(selectedPhotos) : undefined,
               onChangePlace: canChangeDetails ? () => askForPlace(selectedPhotos) : undefined,
               onToggleSource: toggleSource,
+              onChangeKind: askForKind,
               fromPhone: allFromPhone,
               onChangeTexts: canChangeDetails ? () => askForTexts(selectedPhotos) : undefined,
               onChangeFilmData:
@@ -4408,6 +4423,22 @@ function ProjectWorkspace({ id }: { id: string | undefined }) {
               )
             }
             onClose={() => setDating(null)}
+          />
+        ) : null}
+        {sorting ? (
+          <PhotoKindDialog
+            count={sorting.length}
+            kinds={sorting.map((photo) => photo.kind)}
+            onChange={(kind) =>
+              changeKind(
+                sorting.flatMap(({ id, pairedAssetId, isStacked }) =>
+                  isStacked && pairedAssetId ? [id, pairedAssetId] : [id]
+                ),
+                kind,
+                sorting.length
+              )
+            }
+            onClose={() => setSorting(null)}
           />
         ) : null}
         {placing ? (

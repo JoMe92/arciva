@@ -54,6 +54,8 @@ export type Photo = {
   onPhone?: boolean
   /** Whether the backup of a phone sent it. */
   source?: PhotoSource
+  /** What a photo of a phone shows, see `shared/photoKinds.ts`. */
+  kind?: string | null
 }
 
 export type DateTreeDayNode = {

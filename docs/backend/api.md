@@ -119,6 +119,9 @@ The catalog file is deleted once it is read, and its entries after 90 days. Rati
 | --- | --- |
 | `GET /v1/assets/{id}` | Details and metadata |
 | `PUT /v1/assets/source` | Set the `source` of `asset_ids` by hand: `phone`, `not-phone` or `null`. Answers with what each had `before`, to take it back |
+| `GET /v1/assets/kinds` | How many photos of a phone are `unsorted`, because they came before there were kinds, and whether documents can be found (`finds_documents`) |
+| `POST /v1/assets/kinds` | Sort these photos in the background |
+| `PUT /v1/assets/kinds` | Set the `kind` of phone photos by hand: `photo`, `screenshot`, `document`, `note` or `received`, or `null` to let the server find it out again. Answers with the kind that each had `before`, and who said it (`by`) |
 | `GET /v1/assets/{id}/projects` | The projects that use the photo |
 | `GET /v1/assets/{id}/thumbs/256` | Small preview |
 | `GET /v1/assets/{id}/preview` | Large preview |
@@ -141,7 +144,7 @@ A photo has one of these states: `UPLOADING`, `QUEUED`, `PROCESSING`, `READY`, `
 
 ## Library, looks and trash
 
-The filter `source` is `phone` for photos that the backup of a phone sent, or `not-phone` for all others. It is one of the `filters` of the lists, a parameter of `facets`, `places`, `similar` and `alike`, and in the body of `/v1/ai/search`.
+The filter `source` is `phone` for photos that the backup of a phone sent, or `not-phone` for all others. `phone:document` and the like show one kind of phone photos. `no-screenshots-or-documents` shows all photos except the screenshots and documents of a phone. It is one of the `filters` of the lists, a parameter of `facets`, `places`, `similar` and `alike`, and in the body of `/v1/ai/search`.
 
 | Request | Purpose |
 | --- | --- |
@@ -314,7 +317,7 @@ Requests that need an original that is only at home wait for it for up to 90 sec
 
 `GET /v1/storage-space` tells how full the disk with the photos is, and about how many more photos fit. The estimate rests on the latest 200 photos of the account with their previews, and leaves 1 GB free.
 
-`GET /v1/features` names what the server can do, for apps that are newer than it. `photo-source` stands for everything about the `source` of photos, `phone-ids` for `asset_id`, `marks` and `edits_follow` of an upload, and `library-order` for the parameter `sort` of the library.
+`GET /v1/features` names what the server can do, for apps that are newer than it. `photo-source` stands for everything about the `source` of photos, `photo-kinds` for their kinds, `phone-ids` for `asset_id`, `marks` and `edits_follow` of an upload, and `library-order` for the parameter `sort` of the library.
 
 `GET /health` answers without login. With a random number as `nonce`, the answer has the public key of the server as `identity` and a signature of the number as `proof`. The app for phones and the desktop application use this to recognise their server without HTTPS. The key follows from `SECRET_KEY`.
 

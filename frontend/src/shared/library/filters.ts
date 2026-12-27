@@ -1,4 +1,5 @@
 import type { ImageHubAssetFilters } from '../api/hub'
+import { kindIn, NO_PAPERS } from '../sourceFilter'
 import { needsServerFor } from './abilities'
 import { IN_PROJECT, ONLY_HERE, TYPE } from './photos'
 import { marks as places, type Value } from './rows'
@@ -58,6 +59,10 @@ export function choiceOf(scope: string, query: URLSearchParams): Choice | null {
   if (types?.length && types.length < 3) add(`${TYPE} IN (${places(types)})`, ...types)
   // All of them come from this phone, and none is a finished photo.
   if (filters.source === 'not-phone' || filters.origin === 'export') add('0')
+  if (filters.source === NO_PAPERS)
+    add(`coalesce(photos.kind, 'photo') NOT IN ('screenshot', 'document')`)
+  const kind = kindIn(filters.source)
+  if (kind) add(`coalesce(photos.kind, 'photo') = ?`, kind)
   const here = project ? ' AND i.project = ?' : ''
   const inProject = project ? [project] : []
   if (ratings?.length && Math.min(...ratings) > 0)

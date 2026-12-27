@@ -14,13 +14,12 @@ from typing import Literal, NamedTuple
 from uuid import UUID
 
 import numpy as np
-from sqlalchemy import ColumnElement, Select, func, select
+from sqlalchemy import ColumnElement
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models
 from . import photo_scan, recognition_models
-from .recognition_models import LOOK_MODEL
-from .subjects import as_rows
+from .subjects import as_rows, looks
 
 logger = logging.getLogger("arciva.search")
 
@@ -53,31 +52,12 @@ class Pictures(NamedTuple):
     compared: list[UUID]
 
 
-def _looks(user_id: UUID) -> Select[tuple[UUID, bytes]]:
-    """Each photo with what it looks like. Of a pair, one file has it for both."""
-    asset, scan = models.Asset, models.PhotoScan
-    thing, vector = models.PhotoThing, models.ThingVector
-    return (
-        select(asset.id, vector.vector)
-        .join(scan, scan.asset_id == asset.id)
-        .join(thing, thing.asset_id == func.coalesce(scan.same_as, scan.asset_id))
-        .join(vector, vector.thing_id == thing.id)
-        .where(
-            asset.user_id == user_id,
-            asset.status == models.AssetStatus.READY,
-            thing.user_id == user_id,
-            thing.kind == photo_scan.WHOLE,
-            vector.model == LOOK_MODEL,
-        )
-    )
-
-
 async def is_ready(db: AsyncSession, user_id: UUID) -> bool:
     if not recognition_models.can_read_words():
         return False
     if not (await photo_scan.load_settings(db, user_id)).things:
         return False
-    return (await db.execute(_looks(user_id).limit(1))).first() is not None
+    return (await db.execute(looks(user_id).limit(1))).first() is not None
 
 
 async def state(db: AsyncSession, user_id: UUID) -> LookState:
@@ -94,7 +74,7 @@ async def _compare(
     wanted: np.ndarray,
     conditions: Sequence[ColumnElement[bool]],
 ) -> list[Picture]:
-    query = _looks(user_id).where(*conditions)
+    query = looks(user_id).where(*conditions)
     found: list[Picture] = []
     # In parts, as a large library would not fit into memory.
     result = await db.stream(query.execution_options(yield_per=_CHUNK))
@@ -152,7 +132,7 @@ async def find_alike(
 
     The conditions are for the others. The photo itself always comes first.
     """
-    own = await db.execute(_looks(user_id).where(models.Asset.id == asset_id))
+    own = await db.execute(looks(user_id).where(models.Asset.id == asset_id))
     row = own.first()
     if row is None:
         return None

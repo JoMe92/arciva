@@ -154,6 +154,23 @@ describe('lists of server and phone', () => {
     expect(page.body.phone_left_out).toBeUndefined()
   })
 
+  it('leaves out screenshots and documents of the phone, and keeps the rest', async () => {
+    const [plain, screenshot] = [ONE, TWO]
+    phone.photo({ id: plain, taken: JUNE, rule: 'camera' })
+    phone.photo({ id: screenshot, taken: JUNE + DAY, rule: 'camera' })
+    ruled()
+    const { ask } = await start()
+    phone.rows(`UPDATE photos SET kind = 'screenshot' WHERE id = '${screenshot}'`)
+    const list = async (source: string) =>
+      ids(
+        await ask(
+          `/v1/image-hub/assets?mode=all&filters=${encodeURIComponent(JSON.stringify({ source }))}`
+        )
+      )
+    expect(await list('no-screenshots-or-documents')).toEqual([plain])
+    expect(await list('phone:screenshot')).toEqual([screenshot])
+  })
+
   it('says that a filter leaves out the photos of the phone', async () => {
     many(6)
     const { ask, needsServerFor } = await start()

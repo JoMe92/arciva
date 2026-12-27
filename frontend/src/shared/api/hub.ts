@@ -1,6 +1,7 @@
 import { read } from './early'
 import { errorFrom, request } from './request'
 import type { ColorLabelValue, PhotoOrder } from './assets'
+import type { PhotoKind } from './photoKind'
 import type { PhotoSource } from './photoSource'
 import type { PhotoChanges } from '../hooks/useChanges'
 import type { AiState } from './ai'
@@ -109,8 +110,9 @@ export type ImageHubAssetFilters = {
   aiPicks?: boolean
   /** Finished photos, or all others. */
   origin?: 'original' | 'export'
-  /** Photos of a phone, or all others. Only for a server with `photo-source`. */
-  source?: 'phone' | 'not-phone'
+  /** Photos of a phone, or all others. Only for a server with `photo-source`,
+   *  and kinds of them for one with `photo-kinds`. */
+  source?: 'phone' | 'not-phone' | 'no-screenshots-or-documents' | `phone:${PhotoKind}`
   /** Taken in this part of the map. */
   area?: MapArea
   /** Only these photos, in this order. */

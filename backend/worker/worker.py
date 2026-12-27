@@ -55,6 +55,7 @@ from backend.app.services import (
     lost_previews,
     modern_photos,
     original_places,
+    photo_kinds,
     photo_merges,
     shared_work,
     project_backup,
@@ -665,6 +666,8 @@ async def _ingest_asset(asset_id: str):
                     metadata_payload, asset.metadata_json
                 )
                 index_photo(asset)
+            # Names the album and the camera, so after these are known.
+            await photo_kinds.sort_new(db, asset)
             asset.pixel_format = pixel_format
             asset.pixel_hash = pixel_hash
             asset.reference_count = max(asset.reference_count or 1, 1)
@@ -928,6 +931,12 @@ async def index_photos(ctx):
 WORDS_COMPARABLE = "search_terms_without_accents"
 
 
+async def sort_phone_photos(ctx, user_id: str):
+    """Asked for by a user, for photos from before there were kinds."""
+    async with SessionLocal() as db:
+        await photo_kinds.sort_unsorted(db, UUID(user_id))
+
+
 async def fold_search_terms(ctx):
     """Let the search find words with accents in photos that are known already."""
     asset = models.Asset
@@ -1115,6 +1124,7 @@ class WorkerSettings:
         correct_capture_dates,
         index_photos,
         fold_search_terms,
+        sort_phone_photos,
         match_all_pairs,
         refresh_statistics,
         delete_expired_photos,

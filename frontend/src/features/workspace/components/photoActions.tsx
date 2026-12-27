@@ -15,6 +15,7 @@ import {
   FolderPlusIcon,
   FrameIcon,
   LabelIcon,
+  LayoutListIcon,
   MergeIcon,
   PanoramaIcon,
   PasteIcon,
@@ -48,6 +49,8 @@ export type PhotoActions = {
   onChangePlace?: () => void
   /** Marks the photos as from the phone, or takes the mark away. Missing if the server cannot. */
   onToggleSource?: () => void
+  /** Only for photos of a phone. */
+  onChangeKind?: () => void
   /** All of them are marked. */
   fromPhone?: boolean
   onChangeTexts?: () => void
@@ -159,6 +162,7 @@ export function photoItems({
   onChangeDate,
   onChangePlace,
   onToggleSource,
+  onChangeKind,
   fromPhone,
   onChangeTexts,
   onChangeFilmData,
@@ -232,6 +236,16 @@ export function photoItems({
             label: fromPhone ? t('Not from the phone') : t('From the phone'),
             icon: <PhoneIcon className="h-5 w-5" />,
             onSelect: onToggleSource,
+          },
+        ]
+      : []),
+    ...(onChangeKind
+      ? [
+          {
+            key: 'kind',
+            label: t('Kind of photo'),
+            icon: <LayoutListIcon className="h-5 w-5" />,
+            onSelect: onChangeKind,
           },
         ]
       : []),

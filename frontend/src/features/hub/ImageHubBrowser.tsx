@@ -113,6 +113,7 @@ import {
   ImportIcon,
   PreviewIcon,
   LabelIcon,
+  LayoutListIcon,
   ChevronRightIcon,
   ExportIcon,
   FilterIcon,
@@ -145,7 +146,10 @@ import { count as countOf, t } from '../../shared/i18n'
 import { colorName } from '../../shared/colorName'
 import { rememberedFilters, rememberSource, type SourceFilter } from '../../shared/sourceFilter'
 import { useServerCan } from '../../shared/hooks/useServerCan'
+import { useKnownSource } from '../../shared/hooks/useSourceFilter'
 import { usePhotoSource } from '../../shared/hooks/usePhotoSource'
+import { usePhotoKind } from '../../shared/hooks/usePhotoKind'
+import PhotoKindDialog from '../../components/modals/PhotoKindDialog'
 import { PhoneIcon } from '../../shared/icons/PhoneIcon'
 import { canDo, onPhotoId, useLibraryOpen, type ServerAbility } from '../../shared/library'
 import SourceSelect, { sourceLabelOf } from '../../components/SourceSelect'
@@ -329,10 +333,10 @@ export default function ImageHubBrowser({
     () => last?.filters ?? { ...createDefaultFilters(), ...(asked ?? rememberedFilters()) }
   )
   const canSource = useServerCan('photo-source')
-  // An older server ignores this filter, and the page must not name it then.
+  const knownSource = useKnownSource(chosenFilters.source)
   const filters = useMemo(
-    () => (canSource === false ? { ...chosenFilters, source: undefined } : chosenFilters),
-    [canSource, chosenFilters]
+    () => ({ ...chosenFilters, source: knownSource }),
+    [knownSource, chosenFilters]
   )
   const chooseSource = (source: SourceFilter) => {
     rememberSource(source)
@@ -856,6 +860,9 @@ export default function ImageHubBrowser({
   }
   const changePlaces = usePhotoPlaces({ refresh: refreshAll, notify: notifyStep })
   const changeSource = usePhotoSource({ refresh: refreshAll, notify: notifyStep })
+  const canKinds = useServerCan('photo-kinds')
+  const changeKind = usePhotoKind({ refresh: refreshAll, notify: notifyStep })
+  const [sorting, setSorting] = useState<HubTile[] | null>(null)
   const [writing, setWriting] = useState<string[] | null>(null)
   const askForTexts = (list: HubTile[]) => {
     setNotice(null)
@@ -1024,6 +1031,21 @@ export default function ImageHubBrowser({
                 allFromPhone(list) ? 'not-phone' : 'phone',
                 list.length
               ),
+          },
+        ]
+      : []),
+    ...(canKinds && allFromPhone(list)
+      ? [
+          {
+            key: 'kind',
+            more: true,
+            label: t('Kind of photo'),
+            shortLabel: t('Kind', undefined, 'photo'),
+            icon: <LayoutListIcon className="h-5 w-5" />,
+            onSelect: () => {
+              setNotice(null)
+              setSorting(list)
+            },
           },
         ]
       : []),
@@ -2079,6 +2101,20 @@ export default function ImageHubBrowser({
               setPicked(null)
             }}
             onClose={() => setDating(null)}
+          />
+        ) : null}
+        {sorting ? (
+          <PhotoKindDialog
+            count={sorting.length}
+            kinds={sorting.map((tile) => tile.primary.kind)}
+            onChange={(kind) =>
+              changeKind(
+                sorting.flatMap((tile) => tile.assetIds),
+                kind,
+                sorting.length
+              )
+            }
+            onClose={() => setSorting(null)}
           />
         ) : null}
         {placing ? (

@@ -34,6 +34,18 @@ Phone photos SHALL be sorted into photo, screenshot, document, note and received
 - **WHEN** a user changes a document into a photo, and the photo is analysed again
 - **THEN** it stays a photo
 
+#### Scenario: Document on the screen
+- **WHEN** a screenshot shows a letter
+- **THEN** it stays a screenshot
+
+#### Scenario: Without screenshots and documents
+- **WHEN** a user filters the library by "Without screenshots and documents"
+- **THEN** it leaves out the screenshots and documents of the phone, and shows all other photos, also those without a kind
+
+#### Scenario: Photos from before
+- **WHEN** an account has phone photos from before there were kinds
+- **THEN** the settings name their number and offer to sort them, and nothing happens until the user asks for it
+
 ### Requirement: Sort out
 The library SHALL offer a view that lists the suggested deletions and the kinds of phone photos with their number and size. From there, a user SHALL be able to move a whole group or parts of it to the trash, and to keep photos. Kept photos SHALL NOT be suggested again.
 

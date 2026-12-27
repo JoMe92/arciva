@@ -54,6 +54,8 @@ def _read(question, *, today=TODAY, **options):
         ("Handyfotos vom Strand 2024", "vom Strand", ["Phone photos", "2024"]),
         ("beach, photos from my phone", "beach", ["Phone photos"]),
         ("Strand ohne Handybilder", "Strand", ["Without phone photos"]),
+        ("Fahrplan, Screenshots 2024", "Fahrplan", ["Screenshots", "2024"]),
+        ("code ohne Screenshots", "code ohne Screenshots", []),
         # These show a phone.
         ("woman with phone", "woman with phone", []),
         ("Mann mit Handy", "Mann mit Handy", []),

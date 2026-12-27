@@ -8,6 +8,7 @@ import {
 } from '../../shared/api/things'
 import { RECOGNITION_KEY, refreshThings } from './keys'
 import { useRecognition } from './useRecognition'
+import PhoneKinds from './PhoneKinds'
 import { fromServer, t } from '../../shared/i18n'
 import { LOCALE } from '../../shared/language'
 import { countPhotos as photos } from '../../shared/countPhotos'
@@ -162,6 +163,7 @@ export default function RecognitionSettings() {
         </div>
       ) : null}
       {error && !state ? <LoadFailed onRetry={refetch}>{error.message}</LoadFailed> : null}
+      <PhoneKinds />
       {failure ? (
         <p role="alert" className="field-error">
           {failure.message}

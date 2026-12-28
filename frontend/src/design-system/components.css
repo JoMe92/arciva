@@ -936,6 +936,12 @@
     overflow: hidden;
   }
 
+  /* Dodge & Burn has the strength further up. The few tools with three lines need one more. */
+  .layer-controls--tones {
+    height: auto;
+    min-height: 5.875rem;
+  }
+
   .layer-controls__last {
     margin-top: auto;
     border-top: 1px solid var(--border);
@@ -999,6 +1005,11 @@
   @media (pointer: coarse) {
     .layer-controls {
       height: 11.625rem;
+    }
+
+    .layer-controls--tones {
+      height: auto;
+      min-height: 8.875rem;
     }
 
     .layer-tools-placeholder {

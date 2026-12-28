@@ -65,15 +65,14 @@ export function AlbumNameForm({
 }
 
 /**
- * Saved filters: opens them, and asks for the name of a new one. The button for that is with
- * the filters that are set, so that no row comes and goes while somebody types.
+ * Saved filters: opens and deletes them. `AlbumNameForm` for a new one is with the filters that
+ * are set, so that no row comes and goes while somebody types.
  */
 export default function SmartAlbums({
   albums,
   active,
   filters,
   naming,
-  formElsewhere = false,
   onNaming,
   onOpen,
 }: {
@@ -82,10 +81,8 @@ export default function SmartAlbums({
   active?: SmartAlbum
   /** What can be saved. Nothing while no filter is set. */
   filters?: ImageHubAssetFilters
-  /** Whether the user is just giving a name. */
+  /** Whether the user is just giving a name, in `AlbumNameForm` beside the filters. */
   naming: boolean
-  /** `AlbumNameForm` stands in place of the button that asked for it. */
-  formElsewhere?: boolean
   onNaming: (naming: boolean) => void
   /** Undefined closes the open album. */
   onOpen: (album?: SmartAlbum) => void
@@ -103,14 +100,13 @@ export default function SmartAlbums({
     if (naming && (!filters || active)) onNaming(false)
   }, [naming, filters, active, onNaming])
   const asking = Boolean(active && deleting === active.id)
-  const asksName = naming && !formElsewhere && !active && Boolean(filters)
   const failed = remove.error
 
-  if (!albums.length && !asksName && !failed) return null
+  if (!albums.length && !failed) return null
   return (
     <div
       // One row on a phone, however many there are. Saving and deleting need the whole width.
-      className={`flex w-full flex-shrink-0 items-center gap-2 ${!asksName && !asking && !failed ? 'overflow-x-auto [scrollbar-width:none] lg:flex-wrap' : 'flex-wrap'}`}
+      className={`flex w-full flex-shrink-0 items-center gap-2 ${!asking && !failed ? 'overflow-x-auto [scrollbar-width:none] lg:flex-wrap' : 'flex-wrap'}`}
     >
       {albums.length ? (
         <div role="group" aria-label={t('Albums')} className="contents">
@@ -151,8 +147,6 @@ export default function SmartAlbums({
             {t('Delete album')}
           </button>
         )
-      ) : asksName ? (
-        <AlbumNameForm albums={albums} filters={filters!} onClose={() => onNaming(false)} />
       ) : null}
       {failed ? (
         <p role="alert" className="field-error w-full">

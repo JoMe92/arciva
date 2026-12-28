@@ -1,6 +1,7 @@
 import Loading from '../../components/Loading'
 import ViewSegments from '../../components/ViewSegments'
 import { useTellAgent } from '../agent/agentStore'
+import { usePageFrom } from '../agent/agentSize'
 import AnalysisPaused from '../ai/AnalysisPaused'
 import MeaningSearchBar from '../ai/MeaningSearchBar'
 import { SparkIcon } from '../ai/SparkIcon'
@@ -284,6 +285,8 @@ type AskedPhotos = {
 
 /** What most people want with selected photos. The rest is in the menu, as on a phone. */
 const WIDE_ACTIONS = new Set(['ai', 'add', 'export', 'share-gallery', 'keep', 'trash'])
+/** Where the filters that are set would have no room beside all of them. */
+const FEWER_ACTIONS = new Set(['add', 'export'])
 const BAR_BUTTON = 'btn btn--compact whitespace-nowrap px-3'
 
 const photosOf = (list: HubTile[]) =>
@@ -1181,6 +1184,8 @@ export default function ImageHubBrowser({
     [pickedTiles]
   )
   const pickedActions = actionsFor(pickedTiles)
+  const allActionsFit = usePageFrom(1400)
+  const inBar = ({ key }: BarAction) => (allActionsFit ? WIDE_ACTIONS : FEWER_ACTIONS).has(key)
   const barButton = ({ key, label, icon, onSelect, danger }: BarAction) => (
     <button
       key={key}
@@ -1406,16 +1411,10 @@ export default function ImageHubBrowser({
     clearFilters()
   }
   // With the filters: in their bar, or in the open panel. A phone has room for it only there.
+  // The name is asked for in the same place.
   const saveAlbumButton =
     !albumFilters || activeAlbum ? null : namingAlbum ? (
-      // On a phone, the form has a row of its own, as it needs the whole width.
-      compact ? null : (
-        <AlbumNameForm
-          albums={albums}
-          filters={albumFilters}
-          onClose={() => setNamingAlbum(false)}
-        />
-      )
+      <AlbumNameForm albums={albums} filters={albumFilters} onClose={() => setNamingAlbum(false)} />
     ) : (
       <button
         type="button"
@@ -1464,6 +1463,7 @@ export default function ImageHubBrowser({
   const titleRow = !summaryOnTop || tab !== 'all' || (short && !!filtersPayload)
   // Wide screens have that row anyway. A second one would push the photos down.
   const filtersInRow = !compact && currentFilters.length > 0 && !filtersOpen
+  const selectAllInMenu = !compact && !allActionsFit && pickedTiles.length > 0
   const pickedLabel =
     compact && !pickedTiles.length
       ? t('Select photos')
@@ -1476,7 +1476,10 @@ export default function ImageHubBrowser({
       }`}
     >
       <span
-        className={`text-xs text-[var(--text-muted,#6B645B)] ${summaryOnTop ? 'max-sm:sr-only' : ''}`}
+        className={`text-xs text-[var(--text-muted,#6B645B)] ${
+          // Always the same room, or the field beside it would change its width while one types.
+          summaryOnTop ? 'text-right max-sm:sr-only sm:min-w-20' : ''
+        }`}
         aria-live="polite"
       >
         {picked ? pickedLabel : null}
@@ -1487,7 +1490,7 @@ export default function ImageHubBrowser({
         {selectedIds?.size && !compact ? ' · ' : ''}
         {picked || (selectedIds?.size && compact) ? null : totalLabel}
       </span>
-      {picking ? (
+      {picking && !selectAllInMenu ? (
         <button
           type="button"
           onClick={pickAll}
@@ -1509,12 +1512,23 @@ export default function ImageHubBrowser({
       ) : null}
       {pickedTiles.length && !compact ? (
         <>
-          {pickedActions
-            .filter(({ key, danger }) => WIDE_ACTIONS.has(key) && !danger)
-            .map(barButton)}
+          {pickedActions.filter((action) => inBar(action) && !action.danger).map(barButton)}
           <OverflowMenu
             label={t('More actions for the selected photos')}
-            items={pickedActions.filter(({ key }) => !WIDE_ACTIONS.has(key))}
+            items={[
+              ...(selectAllInMenu
+                ? [
+                    {
+                      key: 'select-all',
+                      label: t('Select all'),
+                      icon: <CheckIcon className="h-5 w-5" />,
+                      disabled: !pickAll || pickedTiles.length === tiles.length,
+                      onSelect: () => pickAll?.(),
+                    },
+                  ]
+                : []),
+              ...pickedActions.filter((action) => !inBar(action)),
+            ]}
             trigger={{
               className: `${BAR_BUTTON} btn--plain`,
               content: (
@@ -1525,7 +1539,7 @@ export default function ImageHubBrowser({
               ),
             }}
           />
-          {pickedActions.filter(({ danger }) => danger).map(barButton)}
+          {pickedActions.filter((action) => inBar(action) && action.danger).map(barButton)}
         </>
       ) : null}
       {mode === 'page' ? (
@@ -1640,7 +1654,6 @@ export default function ImageHubBrowser({
             active={activeAlbum}
             filters={albumFilters}
             naming={namingAlbum}
-            formElsewhere={!compact}
             onNaming={setNamingAlbum}
             onOpen={(album) => {
               setTab('all')

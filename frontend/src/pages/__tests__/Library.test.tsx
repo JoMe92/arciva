@@ -123,6 +123,7 @@ const tile = (name: string) => screen.findByRole('button', { name: new RegExp(`^
 
 describe('Library', () => {
   beforeEach(() => {
+    window.innerWidth = 1440
     vi.clearAllMocks()
     vi.mocked(fetchFeatures).mockResolvedValue(['photo-source', 'library-order'])
     vi.mocked(fetchAlbums).mockResolvedValue([])
@@ -781,6 +782,24 @@ describe('Library', () => {
     fireEvent.click(screen.getByRole('button', { name: 'More actions for the selected photos' }))
     expect(screen.getByRole('menuitem', { name: 'Change capture date' })).toBeInTheDocument()
     expect(screen.queryByRole('menuitem', { name: 'Export' })).toBeNull()
+  })
+
+  it('leaves the filters their room on a small desktop', async () => {
+    window.innerWidth = 1024
+    renderLibrary()
+    await tile('one')
+    fireEvent.click(screen.getByRole('button', { name: 'Select' }))
+    expect(screen.getByRole('button', { name: 'Select all' })).toBeInTheDocument()
+    fireEvent.click(await tile('one'))
+    for (const name of ['Add to project', 'Export', 'Done'])
+      expect(screen.getByRole('button', { name })).toBeInTheDocument()
+    for (const name of ['Select all', 'Share gallery', 'Move to trash'])
+      expect(screen.queryByRole('button', { name })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'More actions for the selected photos' }))
+    expect(screen.getByRole('menuitem', { name: 'Share gallery' })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Move to trash' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Select all' }))
+    expect(screen.getByText('2 selected')).toBeInTheDocument()
   })
 
   it('selects a range with shift', async () => {

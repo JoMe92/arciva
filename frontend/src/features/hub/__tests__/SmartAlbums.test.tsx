@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import SmartAlbums from '../components/SmartAlbums'
+import SmartAlbums, { AlbumNameForm } from '../components/SmartAlbums'
 import { buildFilters, filtersOfAlbum, sameFilters } from '../utils'
 import { deleteAlbum, saveAlbum, type SmartAlbum } from '../../../shared/api/smartAlbums'
 
@@ -47,7 +47,12 @@ describe('smart albums', () => {
   })
 
   it('saves the filters under a name', async () => {
-    show({ filters: { ratings: [5] }, naming: true })
+    const onClose = vi.fn()
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <AlbumNameForm albums={[best]} filters={{ ratings: [5] }} onClose={onClose} />
+      </QueryClientProvider>
+    )
     const input = screen.getByRole('textbox', { name: 'Name of the album' })
     fireEvent.change(input, { target: { value: 'Best RAW' } })
     expect(screen.getByRole('button', { name: 'Replace' })).toBeEnabled()
@@ -58,7 +63,7 @@ describe('smart albums', () => {
       name: 'Five stars',
       filters: { ratings: [5] },
     })
-    await waitFor(() => expect(onNaming).toHaveBeenCalledWith(false))
+    await waitFor(() => expect(onClose).toHaveBeenCalled())
   })
 
   it('takes no row of its own while a filter is set', () => {

@@ -132,6 +132,7 @@ describe('QuickFixPanel', () => {
             onQuickFixChange={vi.fn()}
             onQuickFixGroupReset={vi.fn()}
             onQuickFixGlobalReset={vi.fn()}
+            previewBusy={false}
             {...more}
           />
         </MemoryRouter>

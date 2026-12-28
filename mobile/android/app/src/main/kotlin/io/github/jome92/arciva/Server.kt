@@ -47,9 +47,11 @@ object Server {
     /**
      * `identity` is the public key of the server. Without one, the first answer brings it. `moved` is
      * saved in the same step: the next start finds the old address or the new one with its settings.
+     * With `alone`, the library of this phone is what comes without a server.
      */
-    fun save(context: Context, origin: String?, identity: String? = null, moved: String? = null) {
+    fun save(context: Context, origin: String?, identity: String? = null, moved: String? = null, alone: Boolean = false) {
         settings(context).edit(commit = true) {
+            if (alone) putBoolean(ALONE, true)
             if (moved == null) remove(MOVED) else putString(MOVED, moved)
             if (origin == null) remove(KEY) else putString(KEY, origin)
             if (identity == null) remove(IDENTITY) else putString(IDENTITY, identity)

@@ -1,8 +1,9 @@
 import { useSyncExternalStore } from 'react'
 import { askLibraryFirst } from '../api/send'
-import { hasPlugin, listenNative } from '../native'
+import { callNative, hasPlugin, listenNative } from '../native'
 import { leaveOutbox, openOutbox, renamePhoto } from '../saving/outbox'
 import type { OddPhoto } from './gallery'
+import type { BeforeLogout, Goodbye } from './leave'
 import type { Library } from './library'
 import type { ReplacedPhoto } from './replaced'
 import type { SyncEvent, WaitingChange } from './sync'
@@ -14,7 +15,15 @@ import type { OtherLibrary } from './takeOver'
  */
 
 export { canDo, needsServerError, needsServerFor, type ServerAbility } from './abilities'
-export type { OddPhoto, OtherLibrary, ReplacedPhoto, SyncEvent, WaitingChange }
+export type {
+  BeforeLogout,
+  Goodbye,
+  OddPhoto,
+  OtherLibrary,
+  ReplacedPhoto,
+  SyncEvent,
+  WaitingChange,
+}
 export type { WaitingFor } from './sync'
 
 type Parts = typeof import('./open')
@@ -105,6 +114,7 @@ export async function openLibrary(account: string, email?: string): Promise<void
     await found
       .noteLogin(lib, email)
       .catch((error) => console.warn('Nobody knows whose library this is', error))
+  await found.takeBack(lib).catch((error) => console.warn('The library waits on the phone', error))
   await openOutbox(account, found.keptChanges(lib))
   await followRules(found, lib)
   void found.look()
@@ -120,6 +130,22 @@ export async function closeLibrary(): Promise<void> {
   const found = await parts
   found?.close()
   setOpen(false)
+}
+
+/** What the user has to know before a logout. Null if the phone has no library to decide about. */
+export const beforeLogout = () =>
+  withLibrary<BeforeLogout | null>(null, (found, lib) => found.beforeLogout(lib))
+
+/** Instead of `closeLibrary`, if the user does not want the library to be locked. */
+export async function partLibrary(goodbye: 'phone' | 'remove'): Promise<void> {
+  const found = await parts
+  // What the page still writes belongs to the account.
+  await leaveOutbox('')
+  setOpen(false)
+  await found?.part(goodbye)
+  const rules = callNative('ArcivaBackup', 'partRules', { remove: goodbye === 'remove' })
+  // Without them, the phone begins with the album of the camera.
+  await (goodbye === 'phone' ? rules.catch(console.warn) : rules)
 }
 
 const withLibrary = async <T>(

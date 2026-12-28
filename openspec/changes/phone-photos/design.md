@@ -285,18 +285,26 @@ The first page offers two ways: **"Use Arciva on this phone"** and "Connect with
 
 "Connect with a server" in the settings, at any time:
 
-1. The user logs in. The library of the phone now belongs to this account.
+1. The user logs in. If something was made in the library of the phone, the app asks whose it becomes, see below.
 2. The user sets the rules of the backup. Photos are sent with their IDs, projects are created with theirs, changes follow. Sending a project twice changes nothing, which the server already guarantees.
 3. Until a photo has arrived, it is "On phone", as above. Nothing has to be done at once, and nothing is asked twice.
 
 If a library cannot simply go over to the account, because the account has one already or it belongs to another server, its rows are copied. The app remembers this. It offers the same library again only if something in it is newer, and then copies only that, into the same projects.
+
+**The question at the first login** is about a library that never had an account.
+
+- It names the account, suggests neither answer, and sends nothing before one is given.
+- **"Take over"**: the library belongs to this account from now on, with its rules, which wait until the backup is turned on. Nothing of it stays where the phone looks without an account, and no other account hears of it. If the library of the account is not empty, the rows are copied, and those of before are kept under a name that no login shows.
+- **"Keep apart"**: nothing goes to the server, and nothing is deleted. The account is not asked again, and can still take the library over under "This phone". Without a server, it is there as before.
+- This is another case than a library that had an account and does not say which. That one is offered to nobody, see "Whose library it is".
 
 A library without a server that has nothing but photos of the gallery is not offered: nobody has made anything in it. Up to version 0.54.0 the app could write such rows by mistake, as the page of a server lives on for a moment after the user has left it. The app now refuses what such a page still asks for.
 
 **The change of the address**, in this order: first everything is in the SQLite file and confirmed, then the address of the server is saved, then the page is loaded again. If the app ends in between, the next start finds the old state or the new one, never half of both.
 
 - **Settings of the interface** move along: every key in the storage of the page, except those that belong to an account and those that are caches. A new key has to be put in one of these groups, or a test fails.
-- **If the login fails**, its page leads back to "Use Arciva on this phone", with the library as it was. Only a successful login ties the library to the account.
+- **Before the address changes**, every change that the page still has goes into the library. If that does not work, the app stays without a server and says so.
+- **If the login fails**, its page leads back to this phone, with the library as it was. Only a successful login ties the library to the account.
 
 Photos that no rule covers stay on the phone only, with their changes. The page "This phone" counts them.
 
@@ -310,7 +318,15 @@ Photos that no rule covers stay on the phone only, with their changes. The page 
 - A library that does not say whose it is, is not offered.
 - Another account on the same server starts with an empty library, and the old one is kept apart and locked. It sees no photo, project or change of it.
 
-**Logging out** asks what happens with the library of the phone: it stays on the phone without an account, or it is removed from Arciva. Staying is the first choice, because it is the only copy of the edits. What was kept of the server is removed in both cases, as today.
+**Logging out** asks what happens with the library of the phone. The question says how many changes the server does not have yet.
+
+- **"Keep locked"** is the first choice. Nobody sees the library until the same account logs in again, and the dialog says that this needs this server and this account. If the phone was used without a server before, its own library is there after the server is left, and nothing of the account is in it.
+- **"Open on this phone"**: the app goes on without a server, with the same photos, projects and rules. The next login of the same account gets all of it back without a question. Other accounts hear nothing of it. Changes that wait for photos of the server stay with the account. The phone has room for one library without an account, so this is not possible if there is one that was kept apart.
+- **"Remove from Arciva"** asks once more, and says how many changes are gone for good. It also removes the rules and the log of the backup of this account. The photos stay in the gallery, and nothing on the server changes.
+
+What was kept of the server is removed in all cases, as today. If the login has only expired, nothing is asked and nothing changes. If the library cannot be changed after the end of the session, it stays locked, and the app says so.
+
+Until the app can be started without a server, nobody sees this question (`ALONE_IS_OFFERED`), and a logout keeps the library locked.
 
 ## On the way
 
@@ -620,7 +636,7 @@ Each can be changed until its part is built.
 | 4 | Suggested X for photos of a camera? | No | A strict judge is right for snapshots, and wrong for work |
 | 5 | Mobile data at the start | "Changes and lists". A limit for pictures is off until the user sets one, and then starts at 500 MB | Nobody is surprised by a bill |
 | 6 | Announced photos | Not in this change. Changes follow the original | It is a new state on every device. Later, as a change of its own |
-| 7 | Logout with a library on the phone | The app asks. "Stays on this phone" is the first choice | It is the only copy of the edits |
+| 7 | Logout with a library on the phone | The app asks. "Keep locked" is the first choice | Whoever logs out may hand the phone on. Nothing is lost, and the same login shows it again |
 | 8 | Start without a server | The camera album, others can be added | As the backup does |
 | 9 | AI for phone photos | Asked once, off at first, and screenshots and documents are left out unless the user includes them | They show accounts, chats and codes |
 | 10 | Who sends changes while the app is closed | Nobody. The background run sends files. Changes are sent by the interface when the app is open | Otherwise the protocol of changes would exist twice, in TypeScript and in Kotlin |

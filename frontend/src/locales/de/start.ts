@@ -542,6 +542,33 @@ const texts: Texts = {
   'Arciva sends no emails. Ask the owner of this server: under Settings, Accounts of this server, the owner can set a new password for you. If you are the owner, <0>set it on the server</0>.':
     'Arciva verschickt keine E-Mails. Frag, wer diesen Server betreibt: Unter Einstellungen, Konten dieses Servers, lässt sich ein neues Passwort für dich festlegen. Wenn du ihn selbst betreibst, <0>lege es auf dem Server fest</0>.',
   '{host} · Change server': '{host} · Server wechseln',
+  // features/auth/LogoutDialog.tsx
+  'Logging out…': 'Wird abgemeldet…',
+  'Remove and log out': 'Entfernen und abmelden',
+  'You are logged out': 'Du bist abgemeldet',
+  'The library of this phone could not be changed as you wanted. What is left of it is locked. {message}':
+    'Die Bibliothek dieses Handys ließ sich nicht so ändern, wie du wolltest. Was davon noch da ist, ist gesperrt. {message}',
+  '{n} change has not reached the server and is gone for good.':
+    '{n} Änderung ist nicht auf dem Server angekommen und ist dann endgültig weg.',
+  '{n} changes have not reached the server and are gone for good.':
+    '{n} Änderungen sind nicht auf dem Server angekommen und sind dann endgültig weg.',
+  'All changes have reached the server.': 'Alle Änderungen sind auf dem Server angekommen.',
+  'Projects, stars and edits are removed from this phone. The photos stay in the gallery, and nothing on the server changes.':
+    'Projekte, Sterne und Bearbeitungen werden von diesem Handy entfernt. Die Fotos bleiben in der Galerie, und auf dem Server ändert sich nichts.',
+  '{n} change is only on this phone. The server does not have it yet.':
+    '{n} Änderung ist nur auf diesem Handy. Der Server hat sie noch nicht.',
+  '{n} changes are only on this phone. The server does not have them yet.':
+    '{n} Änderungen sind nur auf diesem Handy. Der Server hat sie noch nicht.',
+  'Projects, stars and edits on this phone': 'Projekte, Sterne und Bearbeitungen auf diesem Handy',
+  'Keep locked': 'Gesperrt behalten',
+  'Nobody sees them until you log in again. That needs this server and this account.':
+    'Niemand sieht sie, bis du dich wieder anmeldest. Dafür braucht es diesen Server und dieses Konto.',
+  'Open on this phone': 'Offen auf diesem Handy',
+  'Arciva goes on without a server. Whoever has this phone sees them. With your next login, they belong to this account again.':
+    'Arciva läuft ohne Server weiter. Wer dieses Handy hat, sieht sie. Mit deiner nächsten Anmeldung gehören sie wieder zu diesem Konto.',
+  'Not possible, because this phone already has projects without an account.':
+    'Geht nicht, weil dieses Handy schon Projekte ohne Konto hat.',
+  'The photos stay in the gallery of the phone.': 'Die Fotos bleiben in der Galerie des Handys.',
   '{host} · Back to this phone without a server': '{host} · Zurück zu diesem Handy ohne Server',
   // features/auth/AuthPage.tsx
   'Organize once, find forever.': 'Einmal ordnen, immer finden.',

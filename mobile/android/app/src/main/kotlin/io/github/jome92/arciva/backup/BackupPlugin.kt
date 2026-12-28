@@ -180,6 +180,23 @@ class BackupPlugin : Plugin() {
         call.resolve()
     }
 
+    /**
+     * During a logout. The library goes to the phone, and its rules as well, or with `remove`, nothing
+     * of the backup of this account stays.
+     */
+    @PluginMethod
+    fun partRules(call: PluginCall) {
+        val account = viewer?.takeIf { it != RuleOwners.PHONE } ?: return call.reject("Nobody is logged in.")
+        if (call.getBoolean("remove") == true) {
+            settings.forget(account)
+            BackupSchedule.update(context)
+            log(account).forgetAll()
+        } else {
+            settings.givePhoneRules(account)
+        }
+        call.resolve()
+    }
+
     private class Refused(message: String) : Exception(message)
 
     /** What runs at the moment still has the old settings, so it starts again. */

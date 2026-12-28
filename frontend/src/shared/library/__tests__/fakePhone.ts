@@ -145,6 +145,7 @@ export class FakePhone {
       this.rulesTaken.push(options.projects)
       return
     }
+    if (plugin === 'ArcivaBackup' && method === 'partRules') return
     if (plugin === 'ArcivaBackup') {
       const account = this.rulesOf === undefined ? this.scope?.split(' ').at(-1) : this.rulesOf
       return { rules: this.rules, account: account || null }

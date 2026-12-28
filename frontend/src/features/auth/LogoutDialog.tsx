@@ -1,0 +1,161 @@
+import { useState } from 'react'
+import { createPortal } from 'react-dom'
+import OptionCards from '../../components/OptionCards'
+import ModalShell from '../../components/modals/ModalShell'
+import { count, t } from '../../shared/i18n'
+import type { BeforeLogout, Goodbye } from '../../shared/library'
+
+/** Asks what happens with the library of this phone, before the login of its account ends. */
+export default function LogoutDialog({
+  email,
+  library,
+  onLogout,
+  onClose,
+}: {
+  email: string
+  library: BeforeLogout
+  /** Answers why the library is not as the user wanted, although the login has ended. */
+  onLogout: (goodbye: Goodbye) => Promise<string | null>
+  onClose: () => void
+}) {
+  const [goodbye, setGoodbye] = useState<Goodbye>('locked')
+  const [asksAgain, setAsksAgain] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [problem, setProblem] = useState<string | null>(null)
+  const leave = async () => {
+    if (goodbye === 'remove' && !asksAgain) return setAsksAgain(true)
+    setBusy(true)
+    setError(null)
+    try {
+      const reason = await onLogout(goodbye)
+      if (reason === null) return onClose()
+      setProblem(reason)
+      setBusy(false)
+    } catch (reason) {
+      setError(t('Could not log out. {message}', { message: (reason as Error).message }))
+      setBusy(false)
+    }
+  }
+  if (problem !== null)
+    return createPortal(
+      <ModalShell title={t('You are logged out')} onClose={onClose}>
+        <p role="alert" className="message message--warning">
+          {t(
+            'The library of this phone could not be changed as you wanted. What is left of it is locked. {message}',
+            { message: problem }
+          )}
+        </p>
+      </ModalShell>,
+      document.body
+    )
+  const { unsent, canStay } = library
+  const lost = unsent
+    ? count(
+        unsent,
+        '{n} change has not reached the server and is gone for good.',
+        '{n} changes have not reached the server and are gone for good.'
+      )
+    : t('All changes have reached the server.')
+  return createPortal(
+    <ModalShell
+      // A new one, so that the focus begins at its start.
+      key={String(asksAgain)}
+      title={asksAgain ? t('Remove from Arciva') : t('Log out')}
+      subtitle={asksAgain ? undefined : email}
+      danger={asksAgain}
+      onClose={asksAgain ? () => setAsksAgain(false) : onClose}
+      closeDisabled={busy}
+      footerRight={
+        <>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={asksAgain ? () => setAsksAgain(false) : onClose}
+            className="btn btn--secondary"
+          >
+            {t('Cancel')}
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void leave()}
+            className={`btn ${asksAgain ? 'btn--danger' : 'btn--primary'}`}
+          >
+            {busy
+              ? t('Logging out…')
+              : asksAgain
+                ? t('Remove and log out')
+                : goodbye === 'remove'
+                  ? t('Continue')
+                  : t('Log out')}
+          </button>
+        </>
+      }
+    >
+      <div className="space-y-4 text-body">
+        {asksAgain ? (
+          <>
+            <p>{lost}</p>
+            <p>
+              {t(
+                'Projects, stars and edits are removed from this phone. The photos stay in the gallery, and nothing on the server changes.'
+              )}
+            </p>
+          </>
+        ) : (
+          <>
+            {unsent ? (
+              <p className="message message--warning">
+                {count(
+                  unsent,
+                  '{n} change is only on this phone. The server does not have it yet.',
+                  '{n} changes are only on this phone. The server does not have them yet.'
+                )}
+              </p>
+            ) : null}
+            <OptionCards
+              legend={t('Projects, stars and edits on this phone')}
+              name="goodbye"
+              value={goodbye}
+              disabled={busy}
+              onChange={setGoodbye}
+              options={[
+                {
+                  value: 'locked',
+                  title: t('Keep locked'),
+                  text: t(
+                    'Nobody sees them until you log in again. That needs this server and this account.'
+                  ),
+                },
+                {
+                  value: 'phone',
+                  title: t('Open on this phone'),
+                  text: canStay
+                    ? t(
+                        'Arciva goes on without a server. Whoever has this phone sees them. With your next login, they belong to this account again.'
+                      )
+                    : t(
+                        'Not possible, because this phone already has projects without an account.'
+                      ),
+                  disabled: !canStay,
+                },
+                {
+                  value: 'remove',
+                  title: t('Remove from Arciva'),
+                  text: t('The photos stay in the gallery of the phone.'),
+                },
+              ]}
+            />
+          </>
+        )}
+        {error ? (
+          <p role="alert" className="message message--danger">
+            {error}
+          </p>
+        ) : null}
+      </div>
+    </ModalShell>,
+    document.body
+  )
+}

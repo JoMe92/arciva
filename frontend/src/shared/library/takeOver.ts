@@ -29,6 +29,9 @@ const COPIED_PROJECT = 'copied.project/'
 /** The rules of the phone have not followed its library yet. */
 const RULES = 'copied.rules'
 
+/** Whose library the phone shows without an account, since that one has logged out. */
+const OWNER = 'owner'
+
 /** Whose library it is, in `facts`. Without it, nobody hears of the library. */
 const LOGIN = 'login'
 
@@ -44,6 +47,9 @@ export const noteLogin = async (lib: Library, email: string) => {
 
 const serverOf = (scope: string) => scope.slice(0, scope.lastIndexOf(' ') + 1).trim()
 
+/** A library of the phone that no account has left there. */
+const OF_NOBODY = `NOT EXISTS (SELECT 1 FROM facts WHERE scope = '' AND name IN ('${LOGIN}', '${OWNER}'))`
+
 /**
  * Libraries that may be offered: those of the same login on other servers, and that of the phone
  * itself. Everything else belongs to somebody else, who should not even be named. With `email`,
@@ -55,7 +61,7 @@ export async function otherLibraries(lib: Library, email?: string): Promise<Othe
     `SELECT scope, count(*) AS photos, sum(EXISTS (SELECT 1 FROM inProjects i
        WHERE i.photo = photos.id AND coalesce(i.rating, i.label, i.flag, i.editsJson) IS NOT NULL))
        AS changed
-     FROM photos WHERE scope <> ? AND (${mark === null ? "scope = '' OR" : ''} scope IN
+     FROM photos WHERE scope <> ? AND (${mark === null ? `(scope = '' AND ${OF_NOBODY}) OR` : ''} scope IN
        (SELECT scope FROM facts WHERE name = '${LOGIN}' AND value =
          coalesce(?, (SELECT value FROM facts WHERE scope = ? AND name = '${LOGIN}'))))
      GROUP BY scope ORDER BY scope`,
@@ -109,7 +115,7 @@ const mapped = (kind: 'photo' | 'project', id: string) =>
   `(SELECT value FROM facts WHERE scope = ? AND name = 'take.${kind}/' || ${id})`
 
 /** What nobody has to send any more, as the library belonged to nobody before. */
-function moveSteps(from: string, to: string): Step[] {
+export function moveSteps(from: string, to: string): Step[] {
   return [
     ...['photos', 'projects', 'changes'].map((table) => ({
       sql: `UPDATE ${table} SET scope = ? WHERE scope = ?`,
@@ -281,6 +287,19 @@ export async function takeOver(lib: Library, from: string, email?: string): Prom
   if (from === lib.scope) return
   const allowed = (await otherLibraries(lib, email)).some(({ scope }) => scope === from)
   if (!allowed) throw new Error('This library cannot be taken over.')
+  await bringOver(lib, from)
+}
+
+/** After a logout, the phone has shown the library of this account. The login needs no question. */
+export async function takeBack(lib: Library): Promise<void> {
+  const owner = await lib.one<{ value: string }>(
+    "SELECT value FROM facts WHERE scope = '' AND name = ?",
+    OWNER
+  )
+  if (!lib.alone && owner?.value === lib.scope) await bringOver(lib, '')
+}
+
+async function bringOver(lib: Library, from: string): Promise<void> {
   const own = await lib.one<{ n: number }>(
     'SELECT count(*) AS n FROM photos WHERE scope = ?',
     lib.scope
@@ -294,15 +313,38 @@ export async function takeOver(lib: Library, from: string, email?: string): Prom
   lib.noteAll()
 }
 
+/** Rows that no login shows any more. They can only be removed together with those of the account. */
+export const putAwayName = (scope: string, now?: number) => `${scope}/phone-${now ?? ''}`
+
+/** Nobody else hears of the library that this account has left to the phone. */
+export const sealSteps = (scope: string): Step[] => [
+  {
+    sql: "INSERT OR REPLACE INTO facts (scope, name, value) VALUES ('', ?, ?)",
+    values: [OWNER, scope],
+  },
+]
+
+/** Whether nobody has made anything in the library of the phone, and it is no account's either. */
+export async function ownsNothing(lib: Library): Promise<boolean> {
+  const free = await lib.one(`SELECT 1 WHERE ${OF_NOBODY}`)
+  return Boolean(free) && !(await hasNews(lib, '', 0))
+}
+
 /**
  * The library of the phone belongs to the account from now on. So nothing of it may be left where
  * the phone looks without an account, or where the next account is asked about it. Its rows stay
  * under a name that no login has. With a new library of the phone, everything is new again.
  */
 const putAway = (to: string, now: number): Step[] => [
-  ...moveSteps('', `${to}/phone-${now}`),
+  {
+    // What this account has decided about other libraries before it left this one to the phone.
+    sql: `INSERT OR IGNORE INTO facts (scope, name, value) SELECT ?, name, value FROM facts
+          WHERE scope = '' AND (name LIKE 'copied.%' OR name LIKE 'library.%')`,
+    values: [to],
+  },
+  ...moveSteps('', putAwayName(to, now)),
   { sql: "DELETE FROM facts WHERE scope = ''", values: [] },
-  { sql: 'DELETE FROM facts WHERE scope = ? AND name = ?', values: [to, COPIED] },
+  { sql: 'DELETE FROM facts WHERE scope = ? AND name IN (?, ?)', values: [to, COPIED, OWNER] },
   {
     sql: "INSERT OR REPLACE INTO facts (scope, name, value) VALUES (?, ?, '1')",
     values: [to, RULES],

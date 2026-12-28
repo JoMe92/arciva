@@ -514,3 +514,86 @@ describe('the library of the phone, which never had an account', () => {
     expect(assets.map(({ rating }: { rating: number }) => rating).sort()).toEqual([3, 5])
   })
 })
+
+describe('a logout', () => {
+  const counts = (where: string) =>
+    ['photos', 'projects', 'changes', 'facts'].map(
+      (table) => phone.rows(`SELECT 1 FROM ${table} WHERE ${where}`).length
+    )
+  beforeEach(() => {
+    phone.photo({ id: ONE, rule: 'camera' })
+    phone.rules = [ruleFor(P)]
+  })
+  const rated = async () => {
+    const page = await start(phone, server)
+    await page.ask(...mark(P, [ONE], { rating: 5 }))
+    return page
+  }
+
+  it('says what only this phone has', async () => {
+    const { beforeLogout } = await rated()
+    expect(await beforeLogout()).toEqual({ photos: 1, unsent: 1, canStay: true })
+  })
+
+  it('can leave the library to the phone, and only the same account gets it back', async () => {
+    const page = await rated()
+    phone.db.exec(`INSERT INTO changes (id, scope, kind, project, photo, dataJson, at)
+      VALUES ('wait', 'server account', 'edits', '${P}', '${TWO}', '{}', 1)`)
+    await page.partLibrary('phone')
+    phone.scope = ''
+    const alone = await start(phone, server)
+    const list = (await alone.ask('/v1/image-hub/assets?mode=all')).body.assets
+    expect(list).toMatchObject([{ asset_id: ONE, rating: 5 }])
+    await alone.ask(...mark(P, [ONE], { rating: 3 }))
+    // About a photo of the server, which the phone alone would refuse.
+    expect(phone.rows("SELECT id FROM changes WHERE scope = 'server account'")).toEqual([
+      { id: 'wait' },
+    ])
+
+    phone.scope = 'server other'
+    const next = await start(phone, server, 'other', 'other@example.com')
+    expect(await next.otherLibraries()).toEqual([])
+    await expect(next.takeOverLibrary('')).rejects.toThrow()
+    expect((await next.beforeLogout())?.canStay).toBe(false)
+    expect((await next.ask('/v1/image-hub/assets?mode=all')).body.total).toBe(0)
+
+    phone.scope = 'server account'
+    const back = await start(phone, server)
+    expect((await back.ask('/v1/image-hub/assets?mode=all')).body.assets).toMatchObject([
+      { asset_id: ONE, rating: 3 },
+    ])
+    expect(counts("scope = ''")).toEqual([0, 0, 0, 0])
+    expect(await back.otherLibraries()).toEqual([])
+  })
+
+  it('does not offer it if the phone has a library that was kept apart', async () => {
+    phone.photo({ id: TWO, scope: '' })
+    phone.db.exec(
+      `INSERT INTO projects (id, scope, title, createdAt) VALUES ('${Q}', '', 'Mine', 1)`
+    )
+    const page = await rated()
+    await page.leaveLibrary('')
+    expect((await page.beforeLogout())?.canStay).toBe(false)
+  })
+
+  it('can remove the library, and nothing of others', async () => {
+    phone.photo({ id: TWO, scope: 'server account2' })
+    phone.photo({ id: THREE, scope: '' })
+    phone.db.exec(
+      `INSERT INTO projects (id, scope, title, createdAt) VALUES ('${Q}', '', 'Mine', 1)`
+    )
+    const page = await rated()
+    // What the account has taken over goes as well.
+    await page.takeOverLibrary('')
+    phone.photo({ id: idOf('4444'), scope: '' })
+    await page.partLibrary('remove')
+    expect(counts("scope LIKE 'server account%' AND scope <> 'server account2'")).toEqual([
+      0, 0, 0, 0,
+    ])
+    expect(phone.rows('SELECT * FROM inProjects')).toEqual([])
+    expect(phone.rows('SELECT id FROM photos ORDER BY id')).toEqual([
+      { id: TWO },
+      { id: idOf('4444') },
+    ])
+  })
+})

@@ -61,6 +61,13 @@ data class RuleOwners(
         )
     }
 
+    /** This account leaves its library to the phone, which goes on with the same albums and projects. */
+    fun givePhoneRules(account: String): RuleOwners = of(account)?.let { with(PHONE, it) } ?: this
+
+    /** Nothing of this account stays, and its backup is off. */
+    fun forget(account: String): RuleOwners =
+        if (account == owner) copy(owner = null, rules = emptyList(), active = false) else copy(others = others - account)
+
     /** The backup of this account is on now, and that of anybody else waits with its rules. */
     fun connect(account: String, new: List<Rule>): RuleOwners =
         if (account == owner) {

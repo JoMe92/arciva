@@ -156,6 +156,11 @@ class BackupLog(private val database: BackupDatabase, private val account: Strin
         database.writableDatabase.delete("files", "account = ? AND state = ?", arrayOf(account, Entry.FAILED))
     }
 
+    /** The library of this account is removed from the phone. */
+    fun forgetAll() {
+        for (table in listOf("files", "confirmed")) database.writableDatabase.delete(table, "account = ?", arrayOf(account))
+    }
+
     fun forget(file: SourceFile) {
         database.writableDatabase.delete("files", key, arrayOf(account, file.key))
     }

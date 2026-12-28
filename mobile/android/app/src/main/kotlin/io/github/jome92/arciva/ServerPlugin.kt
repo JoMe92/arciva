@@ -72,14 +72,15 @@ class ServerPlugin : Plugin() {
         call.resolve()
     }
 
-    /** Back to choosing a server. Nothing on the server changes. */
+    /** Back to choosing a server, or with `alone` to the library of this phone. Nothing on the server changes. */
     @PluginMethod
     fun disconnect(call: PluginCall) {
         // The photos are for this server. Another one gets them only if the user wants it.
         // The rules stay, and wait until the user confirms them.
         BackupSettings(context).disconnect()
         BackupSettings(context).forgetImports()
-        Server.save(context, null, moved = MovedSettings.pack(call.getObject("settings")))
+        val moved = MovedSettings.pack(call.getObject("settings"))
+        Server.save(context, null, moved = moved, alone = call.getBoolean("alone") == true)
         BackupSchedule.update(context)
         Offline.leaveServer(context)
         Downloads.endOthers(context, null)

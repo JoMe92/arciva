@@ -342,6 +342,37 @@ class AppTest {
         assertEquals("null", saved("workspace:left-width"))
     }
 
+    /** A login that nobody has begun, or that does not work, changes nothing of the phone. */
+    @Test
+    fun theLoginLeadsBackToThePhoneWithoutAServer() {
+        Server.startAlone(context)
+        open()
+        waitFor("page without a server", "location.origin", "\"${Server.NONE}\"")
+        val fact = "ArcivaLibrary', 'run', {steps: [{sql"
+        assertEquals("ok:1", await("Capacitor.nativePromise('$fact: \"INSERT OR REPLACE INTO facts VALUES ('', 'test', 'mine')\"}]}).then(r => r.results[0].changed)"))
+        run("Capacitor.nativePromise('ArcivaServer', 'connect', {address: '$origin', settings: {}}); 1")
+        waitFor("login", "location.origin === '$origin' && !!document.querySelector('input[type=password]')")
+        assertFalse(Server.isAlone(context))
+        val back = "[...document.querySelectorAll('button')].find(b => /this phone|diesem Handy/.test(b.textContent))"
+        waitFor("way back", "!!$back")
+        run("$back.click()")
+        waitFor("page without a server", "location.origin", "\"${Server.NONE}\"")
+        assertTrue(Server.isAlone(context))
+        assertEquals("ok:mine", await("Capacitor.nativePromise('$fact: \"SELECT value FROM facts WHERE scope = '' AND name = 'test'\"}]}).then(r => r.results[0].rows[0].value)"))
+        await("Capacitor.nativePromise('$fact: \"DELETE FROM facts WHERE scope = '' AND name = 'test'\"}]})")
+    }
+
+    /** After a logout that leaves the library to the phone. */
+    @Test
+    fun leavingAServerCanLeadToThePhoneAlone() {
+        Server.save(context, origin)
+        open()
+        waitFor("page of the server", "location.origin", "\"$origin\"")
+        run("Capacitor.nativePromise('ArcivaServer', 'disconnect', {settings: {}, alone: true}); 1")
+        waitFor("page without a server", "location.origin", "\"${Server.NONE}\"")
+        assertEquals("ok:true", await("Capacitor.nativePromise('ArcivaServer', 'state').then(r => r.alone)"))
+    }
+
     /** The app can end right after the address was saved, before any page has got the settings. */
     @Test
     fun settingsAreNotLostIfTheAppEndsWhileTheAddressChanges() {

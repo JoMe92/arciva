@@ -1,17 +1,19 @@
 import { forgetEarlyAnswers } from '../api/early'
 import { askServer, type Answer } from '../api/send'
 import { answerOf } from './answer'
+import { beforeLogout, openSteps, removeSteps } from './leave'
 import { dropChanges, lookAtGallery, noteOutside, photosInState } from './gallery'
 import { Library } from './library'
 import { keptChanges } from './outboxRows'
 import { isOnServer } from './projects'
 import { status } from './rows'
 import { onSync, stopSync, sync, syncSoon, waitingChanges } from './sync'
-import { bringRules, noteLogin, otherLibraries, takeOver } from './takeOver'
+import { bringRules, noteLogin, otherLibraries, takeBack, takeOver } from './takeOver'
 
 /** The library that is open now, one at a time. Loaded only in an app that has the plugin. */
 
 export {
+  beforeLogout,
   bringRules,
   dropChanges,
   isOnServer,
@@ -21,6 +23,7 @@ export {
   otherLibraries,
   photosInState,
   sync,
+  takeBack,
   takeOver,
   waitingChanges,
 }
@@ -61,6 +64,14 @@ export async function open(account?: string): Promise<boolean> {
 }
 
 export const close = () => use(null)
+
+/** After the end of the session. Nothing of this account writes any more. */
+export async function part(goodbye: 'phone' | 'remove'): Promise<void> {
+  const lib = current
+  close()
+  if (!lib || lib.alone) return
+  await lib.write(goodbye === 'phone' ? openSteps(lib.scope, Date.now()) : removeSteps(lib.scope))
+}
 
 let looking: Promise<void> | null = null
 let lookAgain = false

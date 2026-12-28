@@ -99,7 +99,7 @@ describe('ProfileTool', () => {
     show(null, () => Promise.resolve(FUJI))
     await screen.findByRole('radio', { name: 'PROVIA' })
     const names = screen.getAllByRole('radio').map((option) => option.getAttribute('aria-label'))
-    expect(names).toEqual(['Arciva Standard', 'Classic Chrome, set in the camera', 'PROVIA'])
+    expect(names).toEqual(['Arciva Standard', 'In camera, Classic Chrome', 'PROVIA'])
   })
 
   it('keeps the profiles in place for the next photo, without its pictures', async () => {

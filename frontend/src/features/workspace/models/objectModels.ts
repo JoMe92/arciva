@@ -13,6 +13,7 @@ import { mayCost, reasonToAsk } from '../../../shared/mobileData'
 import { hasModels } from './keptModels'
 import ModelWorker from './modelWorker?worker'
 import { t } from '../../../shared/i18n'
+import { canDo } from '../../../shared/library'
 
 /** How much of a model is loaded, from 0 to 1, and null once it is there. */
 export type Report = (loaded: number | null) => void
@@ -127,6 +128,8 @@ async function onDevice<T>(
   signal: AbortSignal
 ): Promise<{ done: true; result: T } | { done: false }> {
   const no = { done: false } as const
+  // The worker loads the models from the server, and past the local library.
+  if (!canDo('server')) return no
   // Browsers only have it for pages from https or from this computer.
   if (cannot.has(kind) || !('gpu' in navigator) || !navigator.gpu) return no
   // The server can do it as well, and that costs next to nothing. The models are up to 135 MB.
@@ -189,6 +192,7 @@ export async function fillGap(
 
 /** Loads the model and looks at the photo, before somebody taps an object. */
 export async function prepareFinding(source: PhotoSource, signal: AbortSignal): Promise<void> {
+  if (!canDo('objects')) return
   const job = await findJob(source, [])
   signal.throwIfAborted()
   const here = await onDevice('find', job, () => undefined, signal)

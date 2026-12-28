@@ -1,16 +1,17 @@
 package io.github.jome92.arciva
 
+import android.Manifest
 import android.app.DownloadManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
-import android.webkit.CookieManager
 import android.webkit.URLUtil
 import android.webkit.WebView
 import android.widget.Toast
 import androidx.activity.addCallback
 import androidx.activity.enableEdgeToEdge
+import androidx.core.app.ActivityCompat
 import com.getcapacitor.Bridge
 import com.getcapacitor.BridgeActivity
 import com.getcapacitor.CapConfig
@@ -22,6 +23,7 @@ import io.github.jome92.arciva.card.CardPlugin
 import io.github.jome92.arciva.card.CardWorker
 import io.github.jome92.arciva.data.MobileData
 import io.github.jome92.arciva.data.PhoneData
+import io.github.jome92.arciva.download.Downloads
 import io.github.jome92.arciva.library.LibraryPlugin
 import io.github.jome92.arciva.lock.AppLock
 import io.github.jome92.arciva.lock.LockPlugin
@@ -72,7 +74,6 @@ class MainActivity : BridgeActivity() {
         // The plugin tells the page, together with what mobile data allows.
         Offline.open(this, server) { PhoneData.listener() }
         lock = AppLock(this, bridge.webView)
-        bridge.webViewClient = ServerRequests(bridge)
         bridge.webView.setDownloadListener { url, _, disposition, type, length ->
             download(url, disposition, type, length.takeIf { it > 0 })
         }
@@ -123,21 +124,32 @@ class MainActivity : BridgeActivity() {
     /**
      * Files of the server, such as all originals at once. The system downloads them, also when the
      * app is closed. All downloads come here, so here is the question about mobile data as well.
+     * Without HTTPS, the app does it itself: the system would not ask who the server is.
      */
     private fun download(url: String, disposition: String?, type: String?, bytes: Long?) {
-        if (!URLUtil.isNetworkUrl(url)) return
-        val decision = PhoneData.of(this).download(Uri.parse(url).path.orEmpty(), bytes)
+        if (!URLUtil.isNetworkUrl(url) || Server.saved(this) == null) return
+        val isOwn = ServerAddress.origin(url) == Server.saved(this) && url.startsWith("http:", ignoreCase = true)
+        val decision = PhoneData.of(this).download(Uri.parse(url).path.orEmpty(), bytes, isOwn)
         if (decision == MobileData.Download.ASK) {
             val question = JSONObject().put("url", url).put("bytes", bytes ?: JSONObject.NULL)
             return bridge.triggerWindowJSEvent("arciva:download", question.toString())
         }
         val name = FilesPlugin.fileName(URLUtil.guessFileName(url, disposition, type))
+        if (isOwn) {
+            // It shows how far it is, and has the button to cancel it.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 0)
+            }
+            Downloads.start(this, url, name, type, decision == MobileData.Download.ANY_NETWORK)
+            Toast.makeText(this, name, Toast.LENGTH_SHORT).show()
+            return
+        }
         val request = DownloadManager.Request(Uri.parse(url))
             .setTitle(name)
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             .setAllowedOverMetered(decision == MobileData.Download.ANY_NETWORK)
         if (ServerAddress.origin(url) == Server.saved(this)) {
-            CookieManager.getInstance().getCookie(url)?.let { request.addRequestHeader("Cookie", it) }
+            WebCookies(this, url).read()?.let { request.addRequestHeader("Cookie", it) }
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)

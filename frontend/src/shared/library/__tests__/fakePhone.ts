@@ -51,6 +51,10 @@ export class FakePhone {
   rules: Partial<BackupRule>[] = []
   /** Whose rules they are. Undefined for the account of the library. */
   rulesOf: string | null | undefined
+  /** Whether the user has chosen to work without a server. Undefined in an app that is older. */
+  alone: boolean | undefined
+  /** How often the page asked for it. */
+  askedAlone = 0
   /** What the plugin answers next instead of writing. */
   failure: Error | null = null
   private readonly listeners = new Map<string, Set<(data: never) => void>>()
@@ -129,6 +133,11 @@ export class FakePhone {
     method: string,
     options: { steps: Step[]; ids: string[]; email: string }
   ) {
+    if (plugin === 'ArcivaServer') {
+      this.askedAlone++
+      if (this.alone === undefined) throw new Error('not implemented')
+      return { alone: this.alone }
+    }
     if (plugin === 'ArcivaBackup') {
       const account = this.rulesOf === undefined ? this.scope?.split(' ').at(-1) : this.rulesOf
       return { rules: this.rules, account: account || null }

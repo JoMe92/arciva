@@ -50,6 +50,16 @@ const NO_SERVER = 'arciva.invalid'
 
 export const needsServer = (hostname = window.location.hostname) => hostname === NO_SERVER
 
+/**
+ * Whether the user works without a server, with the library of this phone. An app that is older
+ * than the interface does not know it.
+ */
+export const isAlone = () =>
+  callNative<{ alone?: boolean }>('ArcivaServer', 'state').then(
+    ({ alone }) => alone === true,
+    () => false
+  )
+
 /** Afterwards, the app opens again with the address of the server. */
 export const connectServer = (address: string) =>
   bridge()!.nativePromise<void>('ArcivaServer', 'connect', { address })

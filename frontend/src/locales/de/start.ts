@@ -505,6 +505,10 @@ const texts: Texts = {
   'New password (at least {MIN_PASSWORD_LENGTH} characters)':
     'Neues Passwort (mindestens {MIN_PASSWORD_LENGTH} Zeichen)',
   'Recent activity': 'Letzte Aktivitäten',
+  // features/auth/AuthContext.tsx
+  'You are not logged in yet, because the last logout on this phone is not finished. Try again in a moment. {message}':
+    'Du bist noch nicht angemeldet, weil das letzte Abmelden auf diesem Handy noch nicht abgeschlossen ist. Versuch es gleich noch einmal. {message}',
+
   // features/auth/StartWaits.tsx
   'The server has a problem': 'Der Server hat ein Problem',
   'Nothing is lost. Arciva goes on by itself as soon as the server answers again.':
@@ -848,6 +852,8 @@ const texts: Texts = {
   'Move without snapping to lines': 'Verschieben, ohne an Linien einzurasten',
   'Shift + drag a corner': 'Umschalt + Ecke ziehen',
   'Keep the proportions': 'Seitenverhältnis beibehalten',
+  'This needs a server. You use Arciva only on this phone.':
+    'Das braucht einen Server. Du nutzt Arciva nur auf diesem Handy.',
   'This needs your server. Only this phone has the photo so far.':
     'Dafür brauchst du deinen Server. Bisher hat nur dieses Handy das Foto.',
   'Undo, with Shift redo': 'Rückgängig machen, mit Umschalt wiederholen',

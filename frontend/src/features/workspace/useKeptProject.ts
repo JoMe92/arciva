@@ -13,6 +13,7 @@ import {
 } from '../../shared/offline'
 import { t } from '../../shared/i18n'
 import { formatPercent } from '../../shared/format'
+import { canDo } from '../../shared/library'
 
 /** Keeps a project on the phone, and loads what is new whenever it is opened. */
 export function useKeptProject(
@@ -25,7 +26,7 @@ export function useKeptProject(
   const { data } = useQuery({
     queryKey: OFFLINE_KEY,
     queryFn: fetchOffline,
-    enabled: isNative(),
+    enabled: isNative() && canDo('server'),
     refetchInterval: ({ state }) =>
       state.data?.projects.some(({ running }) => running) ? 2_000 : false,
   })

@@ -104,6 +104,26 @@ export async function keepFor(account: string) {
   // The app keeps this answer. Without it, the next start without a connection shows the login.
   void me().catch(() => undefined)
 }
+/**
+ * Before anything else of a logout. If the app ends before the logout has, its next start shows
+ * nothing of the account. An app that is older than the interface does not know this.
+ */
+export async function beginLogout() {
+  if (isNative()) await call('leaving', { value: true }).catch(() => undefined)
+}
+/** The server did not end the login, so the account stays. */
+export async function cancelLogout() {
+  if (isNative()) await call('leaving', { value: false }).catch(() => undefined)
+}
+/** Whether the app has ended in the middle of a logout, and the login may still be valid. */
+export const isLogoutUnfinished = () =>
+  isNative()
+    ? call<{ leaving: boolean }>('leaving').then(
+        ({ leaving }) => leaving === true,
+        () => false
+      )
+    : Promise.resolve(false)
+
 /** After the logout, nothing of the account stays on this phone. */
 export async function forgetAccount() {
   if (isNative()) await call('clear').catch(console.error)

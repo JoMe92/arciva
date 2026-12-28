@@ -1,6 +1,7 @@
 package io.github.jome92.arciva.backup
 
 import android.app.Activity
+import android.app.PendingIntent
 import android.content.Context
 import android.content.pm.ServiceInfo
 import android.os.Build
@@ -22,8 +23,11 @@ abstract class LongWorker(
     @StringRes title: Int,
     private val notificationId: Int,
     private val network: WorkNetwork,
+    channel: ProgressNotification.Channel = ProgressNotification.BACKUP,
+    /** For a button that ends the work. */
+    cancel: PendingIntent? = null,
 ) : Worker(context, parameters) {
-    private val notification = ProgressNotification(context, title, notificationId)
+    private val notification = ProgressNotification(context, title, notificationId, channel, cancel)
 
     /**
      * With a notification, Android lets the work run without a break. It does not allow it if the app is
@@ -53,18 +57,16 @@ abstract class LongWorker(
     /** Plans the same work anew. */
     protected abstract fun again()
 
-    /** Plans the same work anew behind this one, so that this one can end by itself. */
-    protected abstract fun afterPause()
-
     /**
      * The server was not there. WorkManager doubles the pause after each try, up to five hours. After
-     * a day somewhere else, the photos would then wait for hours at home.
+     * a day somewhere else, the photos would then wait for hours at home. `planNext` plans the same work
+     * anew behind this one, so that this one can end by itself.
      */
-    protected fun waitForServer(): Result {
+    protected fun waitForServer(planNext: () -> Unit): Result {
         val isLong = ServerPause.isTooLong(runAttemptCount, inputData.getBoolean(ServerPause.PAUSED, false))
         // Whoever has stopped it has planned something else, or Android plans it again.
         if (!isLong || isStopped) return Result.retry()
-        afterPause()
+        planNext()
         return Result.success()
     }
 
@@ -86,7 +88,7 @@ abstract class LongWorker(
         }
     }
 
-    protected fun showProgress(progress: String) = notification.show(progress)
+    protected fun showProgress(progress: String, done: Long = 0, total: Long? = null) = notification.show(progress, done, total)
 
     /**
      * Since Android 15, such work may take 6 hours a day while the app is closed. The files are

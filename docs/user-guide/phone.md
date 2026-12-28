@@ -122,6 +122,7 @@ On the way, Arciva sends your stars, edits and other changes and loads the lists
 - An open photo starts with the largest picture that is on the phone. To judge the sharpness and to edit, load the large one.
 - Before a video, an import by hand, a memory card, a download or anything else that is large, Arciva asks you.
 - What you began on Wi-Fi does not go on with mobile data: an import, a memory card and a download wait for the next Wi-Fi and then continue by themselves. For an import, **Go on** or **Use mobile data** continues it at once.
+- If your server has no HTTPS, the app for Android asks once whether it may show notifications when you download something. They say how far the download is, and have a button to cancel it. Logging out ends open downloads.
 - While pictures are saved, zooming in shows the picture that is on the phone, without the sharp part of the original. Finding objects and filling gaps in the editor runs on your server, so that no model has to be loaded.
 
 Under **This phone → With mobile data**, you choose what is loaded: **Nothing** (also no maps), **Changes and lists** (as at first), **Also pictures, up to an amount** a month, or **Everything**. It also shows how much Arciva has used this month. The rules of the backup have their own choice, and what they send counts too. A metered Wi-Fi counts as mobile data.
@@ -196,7 +197,7 @@ To work with several photos, choose **Select** in the grid and tap them. The bar
 - **In the app for Android:** open **Import** in a project and choose **From this device**. You can close the app afterwards. The photos are sent like those of the backup, with mobile data only if the rule of the project allows it. If the project has no rule, they wait for Wi-Fi.
 - **In a browser, or into the library:** keep Arciva open until the upload is done, because phones stop apps in the background.
 - **By itself:** with the [backup of the app for Android](#back-up-the-photos-of-the-phone).
-- **From other apps (Android, if Arciva is installed in one of the two ways):** share photos in your gallery and choose **Arciva**. It asks where the photos should go before it imports them.
+- **From other apps (Android, if Arciva is installed in one of the two ways):** share photos in your gallery and choose **Arciva**. It asks where the photos should go before it imports them. Until then, only the account that was logged in while you shared them sees them, for up to a week.
 
 ## Get photos out
 

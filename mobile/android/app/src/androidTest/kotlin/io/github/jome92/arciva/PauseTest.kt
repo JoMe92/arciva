@@ -111,8 +111,8 @@ class PauseTest {
 
     private fun login(who: String) {
         account = who
-        WebCookies(origin).write("session=$who; HttpOnly; Path=/; Max-Age=3600")
-        assertEquals("session=$who", WebCookies(origin).read())
+        WebCookies(context, origin).write("session=$who; HttpOnly; Path=/; Max-Age=3600")
+        assertEquals("session=$who", WebCookies(context, origin).read())
     }
 
     private fun logout() {

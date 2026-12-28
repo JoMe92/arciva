@@ -46,7 +46,7 @@ class CardWorker(context: Context, parameters: WorkerParameters) :
         start(applicationContext)
     }
 
-    override fun afterPause() =
+    private fun planAfterPause() =
         ServerPause.plan(applicationContext, RUN, request(WorkNetwork.NONE)) { settings.current != null }
 
     override fun doWork(): Result {
@@ -90,16 +90,16 @@ class CardWorker(context: Context, parameters: WorkerParameters) :
             Result.retry()
         } catch (_: Server.OtherServer) {
             settings.problem = "other-server"
-            waitForServer()
+            waitForServer(::planAfterPause)
         } catch (_: Server.UnknownServer) {
             settings.problem = UncheckedWifi.UNKNOWN_SERVER
-            waitForServer()
+            waitForServer(::planAfterPause)
         } catch (_: IOException) {
             settings.problem = "no-connection"
             // A copy to the phone needs no network at all.
             if (card.copy) return Result.retry()
             if (gate.isShutSoon(::pause)) return waitForWifi(gate.reason)
-            waitForServer()
+            waitForServer(::planAfterPause)
         } finally {
             progress = null
         }
@@ -178,7 +178,7 @@ class CardWorker(context: Context, parameters: WorkerParameters) :
 
     private fun send(card: CardImport, files: List<CardFile>, data: MobileData, gate: NetworkGate): Boolean {
         val origin = Server.saved(applicationContext) ?: throw IOException()
-        val api = ArcivaApi(origin, WebCookies(origin)) {
+        val api = ArcivaApi(origin, WebCookies(applicationContext, origin)) {
             // While somebody uses the app, its interface asks the same server.
             Server.check(applicationContext, origin, mayLearn = isAppOpen || !UncheckedWifi.isUnchecked(applicationContext))
         }

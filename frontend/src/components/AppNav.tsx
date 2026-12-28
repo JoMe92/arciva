@@ -25,12 +25,16 @@ import LibraryIcon from '../shared/icons/LibraryIcon'
 import PaletteIcon from '../shared/icons/PaletteIcon'
 import { isSettingsPage, pagesAround, wayBack } from './navPages'
 import { count, t } from '../shared/i18n'
+import { canDo } from '../shared/library'
 
 const PAGES = [
   { to: '/', label: t('Projects'), Icon: FolderIcon },
   { to: '/library', label: t('Library'), Icon: LibraryIcon },
   { to: '/archive', label: t('Archive'), Icon: ArchiveIcon },
-  { to: '/color-profiles', label: t('Color profiles'), Icon: PaletteIcon },
+  // The server measures and keeps them.
+  ...(canDo('server')
+    ? [{ to: '/color-profiles', label: t('Color profiles'), Icon: PaletteIcon }]
+    : []),
 ]
 
 function usePages() {
@@ -257,26 +261,30 @@ export function AppHeader({ title, children }: { title: string; children?: React
                 icon: <HelpIcon className="h-4 w-4" />,
                 onSelect: openHelp,
               },
-              {
-                key: 'logout',
-                separated: true,
-                label: t('Log out'),
-                hint: user?.email,
-                icon: <LogoutIcon className="h-4 w-4" />,
-                onSelect: () => {
-                  logout().catch(({ message }: Error) =>
-                    setLogoutProblem({
-                      message: t('Could not log out. {message}', { message }),
-                      failed: true,
-                    })
-                  )
-                },
-              },
+              ...(canDo('server')
+                ? [
+                    {
+                      key: 'logout',
+                      separated: true,
+                      label: t('Log out'),
+                      hint: user?.email,
+                      icon: <LogoutIcon className="h-4 w-4" />,
+                      onSelect: () => {
+                        logout().catch(({ message }: Error) =>
+                          setLogoutProblem({
+                            message: t('Could not log out. {message}', { message }),
+                            failed: true,
+                          })
+                        )
+                      },
+                    },
+                  ]
+                : []),
             ]}
           />
         </div>
       </div>
-      {!compact && around ? <PagesNav {...around} /> : null}
+      {!compact && around && around.pages.length > 1 ? <PagesNav {...around} /> : null}
       {logoutProblem ? (
         <NoticeBar notice={logoutProblem} onClose={() => setLogoutProblem(null)} />
       ) : null}

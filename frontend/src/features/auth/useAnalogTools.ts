@@ -1,5 +1,6 @@
 import { useCallback } from 'react'
 import { changeMe } from '../../shared/api/auth'
+import { canDo } from '../../shared/library'
 import { useAuth } from './AuthContext'
 
 /**
@@ -21,6 +22,8 @@ export function useAnalogTools() {
     },
     [noteChange]
   )
+  // Only a server develops scans.
+  if (!canDo('film-analysis')) return { analogTools: false, changeAnalogTools: undefined }
   return {
     // The app for phones may be newer than the server, which then always had these tools.
     analogTools: chosen ?? true,

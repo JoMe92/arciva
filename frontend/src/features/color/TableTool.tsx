@@ -18,6 +18,7 @@ import {
 import { TABLES_KEY } from './colorValues'
 import { TABLE_FILES, useTableImport } from './useTableImport'
 import { t } from '../../shared/i18n'
+import { canDo } from '../../shared/library'
 import { formatPercent } from '../../shared/format'
 import LoadFailed from '../../components/LoadFailed'
 
@@ -61,6 +62,7 @@ export function TableTool({
   sliderEvents: SliderEvents
 }) {
   const queryClient = useQueryClient()
+  const withServer = canDo('server')
   const { lut } = state
   const {
     data: tables,
@@ -161,15 +163,17 @@ export function TableTool({
           event.target.value = ''
         }}
       />
-      <button
-        type="button"
-        disabled={disabled || files.busy}
-        onClick={() => fileRef.current?.click()}
-        className="btn btn--secondary w-full"
-      >
-        {files.busy ? t('Importing…') : t('Import a lookup table…')}
-      </button>
-      {edits ? (
+      {withServer ? (
+        <button
+          type="button"
+          disabled={disabled || files.busy}
+          onClick={() => fileRef.current?.click()}
+          className="btn btn--secondary w-full"
+        >
+          {files.busy ? t('Importing…') : t('Import a lookup table…')}
+        </button>
+      ) : null}
+      {edits && withServer ? (
         <form
           onSubmit={(event) => {
             event.preventDefault()
@@ -210,11 +214,13 @@ export function TableTool({
           {error}
         </p>
       ) : null}
-      <p className="text-xs">
-        <Link to="/color-profiles" className="font-semibold underline">
-          {t('Manage lookup tables')}
-        </Link>
-      </p>
+      {withServer ? (
+        <p className="text-xs">
+          <Link to="/color-profiles" className="font-semibold underline">
+            {t('Manage lookup tables')}
+          </Link>
+        </p>
+      ) : null}
     </div>
   )
 }
